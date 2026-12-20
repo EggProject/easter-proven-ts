@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "commonjs",
+    "strict": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "fake-jsx",
+    "paths": { "fake-jsx/*": ["./vendor/fake-jsx/*"] },
+    "rootDir": "src",
+    "outDir": "dist",
+    "plugins": [{ "transform": "@ts-contracts/plugin" }]
+  },
+  "include": ["src"]
+}

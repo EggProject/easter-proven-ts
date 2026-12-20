@@ -223,9 +223,12 @@ func execute(command string, arguments []string) int {
 
 	program := loaded.program
 
+	// TypeScript checks the whole program before the analysis queries types:
+	// a type query first leaves the checker without the JSX namespace of .tsx
+	// files (tests/fixtures/jsx-diagnostics-order).
+	typeScriptDiagnostics := program.Diagnostics()
 	result, analysisDiagnostics := analyzeProgram(program, options, commandFlags)
 	pluginDiagnostics = append(pluginDiagnostics, analysisDiagnostics...)
-	typeScriptDiagnostics := program.Diagnostics()
 	all := append(append([]driver.Diagnostic{}, typeScriptDiagnostics...), pluginDiagnostics...)
 
 	report.Report(
