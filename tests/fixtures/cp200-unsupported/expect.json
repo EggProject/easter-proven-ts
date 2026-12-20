@@ -1,0 +1,35 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 8,
+        "contains": [
+          "function:",
+          "obligation:",
+          "condition:",
+          "hypotheses:",
+          "reason:",
+          "call to isBulk, whose return type has no contract",
+          "suggestion:  give isBulk a return type"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 12,
+        "contains": [
+          "function:",
+          "obligation:",
+          "condition:",
+          "hypotheses:",
+          "reason:",
+          "let and var declarations",
+          "suggestion:  use const"
+        ]
+      }
+    ]
+  }
+}

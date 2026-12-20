@@ -1,0 +1,32 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 3,
+        "contains": [
+          "parameter xs",
+          "phase 2"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 7,
+        "contains": [
+          "Promise<NonNegative>"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 12,
+        "contains": [
+          "object and array literals"
+        ]
+      }
+    ]
+  }
+}

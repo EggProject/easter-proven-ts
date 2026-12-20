@@ -1,0 +1,17 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/discount.ts",
+        "line": 4,
+        "contains": [
+          "counterexample:",
+          "total = ",
+          "=> returns -"
+        ]
+      }
+    ]
+  }
+}

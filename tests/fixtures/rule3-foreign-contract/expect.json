@@ -1,0 +1,15 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP020",
+        "file": "src/main.ts",
+        "line": 7,
+        "contains": [
+          "can only be declared in @ts-contracts/types"
+        ]
+      }
+    ]
+  }
+}

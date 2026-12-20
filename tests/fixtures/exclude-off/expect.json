@@ -1,0 +1,24 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 6,
+        "contains": [
+          "call to scale, whose return type has no contract",
+          "add its package (fake-math) to \"exclude\""
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 12,
+        "contains": [
+          "call to scale"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 16,
+        "contains": [
+          "call to id"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 21,
+        "contains": [
+          "array literals"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 12,
+        "contains": [
+          "depends on unanalysed values: scale(...) from excluded package fake-math",
+          "candidate:"
+        ]
+      }
+    ]
+  }
+}

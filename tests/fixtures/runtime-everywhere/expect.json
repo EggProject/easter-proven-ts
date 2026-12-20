@@ -1,0 +1,89 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "main.js",
+      "expr": "m.half(4)",
+      "returns": 2
+    },
+    {
+      "module": "main.js",
+      "expr": "m.half(-1)",
+      "throws": "ContractViolation",
+      "message": "half parameter x"
+    },
+    {
+      "module": "main.js",
+      "expr": "m.greet('Ann')",
+      "returns": "Hello, Ann"
+    },
+    {
+      "module": "main.js",
+      "expr": "m.greet('')",
+      "throws": "ContractViolation",
+      "message": "greet parameter name"
+    },
+    {
+      "module": "main.js",
+      "expr": "new m.Cart(2).add(3)",
+      "returns": true
+    },
+    {
+      "module": "main.js",
+      "expr": "new m.Cart(0)",
+      "throws": "ContractViolation",
+      "message": "Cart.constructor parameter count"
+    },
+    {
+      "module": "main.js",
+      "expr": "new m.Cart(2).add(1.5)",
+      "throws": "ContractViolation",
+      "message": "Cart.add parameter qty"
+    },
+    {
+      "module": "main.js",
+      "expr": "new m.Cart(1).discounted(100, 15)",
+      "returns": 85
+    },
+    {
+      "module": "main.js",
+      "expr": "new m.Cart(1).discounted(100, 150)",
+      "throws": "ContractViolation",
+      "message": "Cart.discounted parameter off"
+    },
+    {
+      "module": "main.js",
+      "expr": "m.optional()",
+      "returns": true
+    },
+    {
+      "module": "main.js",
+      "expr": "m.optional(0)",
+      "throws": "ContractViolation",
+      "message": "optional parameter x"
+    },
+    {
+      "module": "main.js",
+      "expr": "m.callDouble(2)",
+      "returns": 4
+    },
+    {
+      "module": "main.js",
+      "expr": "m.callDouble(NaN)",
+      "throws": "ContractViolation",
+      "message": "callDouble parameter x"
+    },
+    {
+      "module": "main.js",
+      "expr": "m.castCaller()",
+      "throws": "ContractViolation",
+      "message": "half parameter x"
+    }
+  ]
+}

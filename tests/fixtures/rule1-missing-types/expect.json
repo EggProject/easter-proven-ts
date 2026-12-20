@@ -1,0 +1,32 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP002",
+        "file": "src/main.ts",
+        "line": 3
+      },
+      {
+        "code": "CP001",
+        "file": "src/main.ts",
+        "line": 7
+      },
+      {
+        "code": "TS7006",
+        "file": "src/main.ts",
+        "line": 7
+      },
+      {
+        "code": "CP002",
+        "file": "src/main.ts",
+        "line": 11
+      },
+      {
+        "code": "CP002",
+        "file": "src/main.ts",
+        "line": 14
+      }
+    ]
+  }
+}
