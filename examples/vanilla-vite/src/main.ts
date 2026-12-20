@@ -1,9 +1,5 @@
 import { addItem, emptyCart, firstLineTotal, parseItem, roundCents } from "./cart";
 
-const price = document.querySelector<HTMLInputElement>("#price");
-const quantity = document.querySelector<HTMLInputElement>("#quantity");
-const output = document.querySelector<HTMLOutputElement>("#total");
-
 /**
  * The line total of the input, rounded to cents.
  * @param priceText - The text of the price field.
@@ -30,14 +26,17 @@ const resultText = (priceText: string, quantityText: string): string => {
 };
 
 /**
- * Shows the result of the current input.
+ * Shows the result of the current input. It looks the elements up on every run: a listener that captured them would be a second holder of the elements the module registers it on.
  */
 const update = (): void => {
+  const price = document.querySelector<HTMLInputElement>("#price");
+  const quantity = document.querySelector<HTMLInputElement>("#quantity");
+  const output = document.querySelector<HTMLOutputElement>("#total");
   if (output !== null) {
     output.textContent = resultText(price?.value ?? "", quantity?.value ?? "");
   }
 };
 
-price?.addEventListener("input", update);
-quantity?.addEventListener("input", update);
+document.querySelector<HTMLInputElement>("#price")?.addEventListener("input", update);
+document.querySelector<HTMLInputElement>("#quantity")?.addEventListener("input", update);
 update();

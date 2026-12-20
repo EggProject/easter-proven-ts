@@ -1,6 +1,6 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { NonNegative, Owned } from "@easter-proven-ts/types";
 
-export function identity<Type>(value: Type): Type {
+export function identity<Type>(value: Owned<Type>): Type {
   return value;
 }
 
