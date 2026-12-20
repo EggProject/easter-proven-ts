@@ -272,14 +272,15 @@ func (edits *fileEdits) render() string {
 func helperSource(name string, contract *Contract) string {
 	label := javaScriptString("[ts-contracts] contract " + contract.Label() + " violated at ")
 
-	check := "typeof v === " + javaScriptString(contract.Primitive)
+	check := "typeof checked === " + javaScriptString(contract.Primitive)
 	if contract.Predicate != nil {
-		check += " && " + contract.Predicate.JavaScript("v")
+		check += " && " + contract.Predicate.JavaScript("checked")
 	}
 
-	return "function " + name + "(value: unknown, site: string): any { const v: any = value; if (!(" + check + ")) { " +
-		"const e = new RangeError(" + label + " + site + \": got \" + " +
-		"(typeof v === \"number\" ? (v === 0 && 1 / v < 0 ? \"-0\" : \"\" + v) : " +
-		"typeof v === \"string\" ? JSON.stringify(v) : typeof v)); " +
-		"e.name = \"ContractViolation\"; throw e; } return value; } "
+	return "function " + name + "(value: unknown, site: string): any { const checked: any = value; " +
+		"if (!(" + check + ")) { " +
+		"const violation = new RangeError(" + label + " + site + \": got \" + " +
+		"(typeof checked === \"number\" ? (checked === 0 && 1 / checked < 0 ? \"-0\" : \"\" + checked) : " +
+		"typeof checked === \"string\" ? JSON.stringify(checked) : typeof checked)); " +
+		"violation.name = \"ContractViolation\"; throw violation; } return value; } "
 }
