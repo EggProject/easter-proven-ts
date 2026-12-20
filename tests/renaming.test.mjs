@@ -15,7 +15,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const ttsc = path.join(root, "node_modules", "ttsc", "lib", "launcher", "ttsc.js");
 
 /**
- * The renamed identifiers: in cp200-unsupported renaming quantity to units once turned a disproof into an exhausted resource limit; in objects-wrong price is a field of an object type, read through objects, spreads and literals; in loops-wrong and loops-unproven total and down are the state of loops, in the candidates of Houdini, the clauses for Spacer and the unrolled counterexamples; in ownership-errors item is the variable moved, borrowed, stored, returned and captured in every ownership diagnostic.
+ * The renamed identifiers: in cp200-unsupported renaming quantity to units once turned a disproof into an exhausted resource limit; in objects-wrong price is a field of an object type, read through objects, spreads and literals; in loops-wrong and loops-unproven total and down are the state of loops, in the candidates of Houdini, the clauses for Spacer and the unrolled counterexamples; in ownership-errors item is the variable moved, borrowed, stored, returned and captured in every ownership diagnostic; in ownership-captures-wrong cart is the variable a function that runs later captures and the function uses afterwards.
  * @type {readonly RenamingCase[]}
  */
 const renamingCases = [
