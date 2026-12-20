@@ -11,7 +11,7 @@ Conventions that are not readable from the code.
 
 * `typescript` 7.1.2 and `ttsc` 0.41.1, pinned exactly in `package.json`. ttsc 0.41 requires TypeScript 7.1 or newer. The plugin imports only ttsc driver and shim APIs (`github.com/samchon/ttsc/packages/ttsc/driver`, `github.com/microsoft/typescript-go/shim/...`), never TypeScript internals; shim symbols move between TypeScript minors (for example `property.Name` became a method in 7.1).
 * z3 4.13.4, taken from the `z3-solver` 4.13.4.0 manylinux x86_64 wheel on PyPI. `scripts/install-z3.mjs` pins the wheel URL, the wheel SHA-256 (also published by PyPI) and the SHA-256 of the extracted `z3` binary. Upgrading z3 means updating all three and re-running `npm test`: proofs and counterexamples can change between solver versions.
-* Go: the plugin is built by ttsc's bundled Go toolchain (`node_modules/@ttsc/<platform>/bin/go`). Tests use the same toolchain through `scripts/go-env.mjs`, which writes a `go.work` mirroring the workspace ttsc generates. `go.work` is generated and ignored.
+* Go: the plugin is built by ttsc's bundled Go toolchain (`node_modules/@ttsc/<platform>/bin/go`). Tests use the same toolchain through `scripts/go-environment.mjs`, which writes a `go.work` mirroring the workspace ttsc generates. `go.work` is generated and ignored.
 
 ## Why z3 is a binary over stdin, never cgo
 
@@ -49,6 +49,7 @@ Every construct the prover does not understand is an unknown value, so the oblig
 
 ## Tests
 
+* Before every `git push`, run `npm run ci` and push only when it passes. It runs locally exactly what `.github/workflows/ci.yml` runs (`npm ci`, `npm run z3:install`, `npm test`) with `CI=true`, so a missing tool fails instead of skipping. The repository has no GitHub Actions minutes, so the local run is the CI.
 * `npm test` runs everything (`scripts/test.mjs`). In CI (`CI` or `GITHUB_ACTIONS` set) a missing tool fails; locally it skips with a notice.
 * Go unit tests live next to the code; external tools come from `internal/testenvironment`.
 * Fixtures: `tests/fixtures/<name>/` with `expect.json`. The diagnostic list is exact (code, file, line).

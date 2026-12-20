@@ -110,8 +110,8 @@ func TestRealsWouldWronglyProveAddSub(test *testing.T) {
 	}
 }
 
-// TestNumEncodesExactBits verifies literals denote the exact double.
-func TestNumEncodesExactBits(test *testing.T) {
+// TestNumberEncodesExactBits verifies literals denote the exact double.
+func TestNumberEncodesExactBits(test *testing.T) {
 	test.Parallel()
 
 	cases := map[float64]string{
@@ -121,7 +121,7 @@ func TestNumEncodesExactBits(test *testing.T) {
 	}
 	for number, want := range cases {
 		if got := Number(number).Text; got != want {
-			test.Errorf("Num(%v) = %s, want %s", number, got, want)
+			test.Errorf("Number(%v) = %s, want %s", number, got, want)
 		}
 	}
 

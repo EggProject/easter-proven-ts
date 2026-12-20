@@ -1,6 +1,6 @@
 # Examples
 
-Complete projects that build through `@ts-contracts/plugin`. All of them use the same small cart module (`lineTotal`, `applyDiscount`, `percentOff`, `roundCents`, `addQty`, `lineLabel`) with contracts from `@ts-contracts/types`. `npm test` at the repository root builds every example, runs it, and builds a broken variant (a bug injected into a temporary copy) that must fail with `CP100`. Each `example.json` lists the exact commands.
+Complete projects that build through `@ts-contracts/plugin`. All of them use the same small cart module (`lineTotal`, `applyDiscount`, `percentOff`, `roundCents`, `addQuantity`, `lineLabel`) with contracts from `@ts-contracts/types`. `npm test` at the repository root builds every example, runs it, and builds a broken variant (a bug injected into a temporary copy) that must fail with `CP100`. Each `example.json` lists the exact commands.
 
 | Example | Toolchain | How the plugin runs | Runtime checks in the output |
 | --- | --- | --- | --- |
@@ -23,11 +23,11 @@ npx ttsc check -p tsconfig.broken.json   # CP100 with a counterexample
 
 ## What the plugin found while writing these examples
 
-The first version of `addQty` was `return qty + more;`. The build failed:
+The first version of `addQuantity` was `return quantity + more;`. The build failed:
 
 ```text
-src/cart.ts:29:10 - error TS100: [CP100] Contract violated: return value of addQty can break PositiveInt (Number.isInteger(n) && n > 0).
-  counterexample:  qty = 1.7915225375824925e+308, more = 6.170597279823379e+305 => returns Infinity
+src/cart.ts:29:10 - error TS100: [CP100] Contract violated: return value of addQuantity can break PositiveInt (Number.isInteger(n) && n > 0).
+  counterexample:  quantity = 1.7915225375824925e+308, more = 6.170597279823379e+305 => returns Infinity
 ```
 
 Two finite quantities can overflow to `Infinity`, which is not an integer. The fixed version rejects sums above `Number.MAX_SAFE_INTEGER`.

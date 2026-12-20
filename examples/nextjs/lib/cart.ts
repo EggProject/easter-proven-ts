@@ -1,8 +1,8 @@
 import type { NonEmptyString, NonNegative, Percent, PositiveInt } from "@ts-contracts/types";
 
 /** Price of one cart line. */
-export function lineTotal(price: NonNegative, qty: PositiveInt): NonNegative {
-  const total = price * qty;
+export function lineTotal(price: NonNegative, quantity: PositiveInt): NonNegative {
+  const total = price * quantity;
   if (total === Infinity) {
     throw new RangeError("line total too large");
   }
@@ -33,8 +33,8 @@ export function roundCents(amount: NonNegative): NonNegative {
 }
 
 /** Adds items to a line. Quantities stay safe integers. */
-export function addQty(qty: PositiveInt, more: PositiveInt): PositiveInt {
-  const sum = qty + more;
+export function addQuantity(quantity: PositiveInt, more: PositiveInt): PositiveInt {
+  const sum = quantity + more;
   if (sum > 9007199254740991) {
     throw new RangeError("quantity too large");
   }
@@ -42,8 +42,8 @@ export function addQty(qty: PositiveInt, more: PositiveInt): PositiveInt {
 }
 
 /** Display label of a line. */
-export function lineLabel(name: NonEmptyString, qty: PositiveInt): NonEmptyString {
-  return qty > 1 ? name + " (multiple)" : name;
+export function lineLabel(name: NonEmptyString, quantity: PositiveInt): NonEmptyString {
+  return quantity > 1 ? name + " (multiple)" : name;
 }
 
 /** Reads a price from untrusted input (a form field, a query parameter). */

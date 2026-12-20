@@ -3,7 +3,7 @@
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 
-import { bundledGo, pluginGoDir, root, writeGoWork } from "./go-env.mjs";
+import { bundledGo, pluginGoDir, root, writeGoWork } from "./go-environment.mjs";
 import { installGolangciLint } from "./install-golangci-lint.mjs";
 
 const linter = await installGolangciLint();

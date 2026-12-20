@@ -8,7 +8,8 @@
     "test": "node scripts/test.mjs",
     "z3:install": "node scripts/install-z3.mjs",
     "golangci-lint:install": "node scripts/install-golangci-lint.mjs",
-    "lint:go": "node scripts/lint-go.mjs"
+    "lint:go": "node scripts/lint-go.mjs",
+    "ci": "node scripts/ci.mjs"
   },
   "devDependencies": {
     "ttsc": "0.41.1",

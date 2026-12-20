@@ -4,31 +4,31 @@
   ],
   "steps": [
     {
-      "cmd": [
+      "exit": 0,
+      "command": [
         "ttsc",
         "check"
-      ],
-      "exit": 0
-    },
-    {
-      "cmd": [
-        "vite",
-        "build"
-      ],
-      "exit": 0,
-      "absent": [
-        "left untransformed"
       ]
     },
     {
-      "cmd": [
-        "node",
-        "-e",
-        "const fs=require('fs');const d='dist/assets/';const js=fs.readdirSync(d).filter(f=>f.endsWith('.js')).map(f=>fs.readFileSync(d+f,'utf8')).join('');for(const s of ['lineTotal parameter qty (src/cart.ts:4)','applyDiscount return value (src/cart.ts:14)','ContractViolation'])if(!js.includes(s)){console.error('missing '+s);process.exit(1)}console.log('runtime checks bundled')"
+      "exit": 0,
+      "absent": [
+        "left untransformed"
       ],
+      "command": [
+        "vite",
+        "build"
+      ]
+    },
+    {
       "exit": 0,
       "contains": [
         "runtime checks bundled"
+      ],
+      "command": [
+        "node",
+        "-e",
+        "const fileSystem=require('fs');const directory='dist/assets/';const bundle=fileSystem.readdirSync(directory).filter((fileName)=>fileName.endsWith('.js')).map((fileName)=>fileSystem.readFileSync(directory+fileName,'utf8')).join('');for(const expected of ['lineTotal parameter quantity (src/cart.ts:4)','applyDiscount return value (src/cart.ts:14)','ContractViolation'])if(!bundle.includes(expected)){console.error('missing '+expected);process.exit(1)}console.log('runtime checks bundled')"
       ]
     }
   ],
@@ -38,15 +38,15 @@
       "return discount >= total ? 0 : total - discount;",
       "return total - discount;"
     ],
-    "cmd": [
-      "vite",
-      "build"
-    ],
     "exit": 1,
     "contains": [
       "[CP100]",
       "applyDiscount",
       "counterexample:"
+    ],
+    "command": [
+      "vite",
+      "build"
     ]
   }
 }

@@ -1,7 +1,7 @@
 import { lineTotal, parsePrice, parseQuantity, roundCents } from "./cart";
 
 const price = document.querySelector<HTMLInputElement>("#price");
-const quantity = document.querySelector<HTMLInputElement>("#qty");
+const quantity = document.querySelector<HTMLInputElement>("#quantity");
 const output = document.querySelector<HTMLOutputElement>("#total");
 
 /** Shows the line total, or why the input is rejected. */

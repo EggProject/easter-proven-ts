@@ -2,12 +2,61 @@
   "check": {
     "exit": 2,
     "diagnostics": [
-      { "code": "CP100", "file": "src/main.ts", "line": 14, "contains": ["argument discount of applyDiscount in negative can break NonNegative", "=> passes discount = -5"] },
-      { "code": "CP100", "file": "src/main.ts", "line": 19, "contains": ["argument total of applyDiscount in infinite", "=> passes total = Infinity"] },
-      { "code": "CP200", "file": "src/main.ts", "line": 24, "contains": ["argument total of applyDiscount in untracked", "Number(raw) (its declared type has no contract)", "candidate:"] },
-      { "code": "CP100", "file": "src/main.ts", "line": 39, "contains": ["initial value of variable less in annotated", "=> stores less = "] },
-      { "code": "CP100", "file": "src/main.ts", "line": 45, "contains": ["argument total of applyDiscount in cast", "=> passes total = -5"] },
-      { "code": "CP100", "file": "src/main.ts", "line": 49, "contains": ["argument discount of applyDiscount in module top level", "=> passes discount = -1"] }
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 14,
+        "contains": [
+          "argument discount of applyDiscount in negative can break NonNegative",
+          "=> passes discount = -5"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 19,
+        "contains": [
+          "argument total of applyDiscount in infinite",
+          "=> passes total = Infinity"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 24,
+        "contains": [
+          "argument total of applyDiscount in untracked",
+          "Number(raw) (its declared type has no contract)",
+          "candidate:"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 39,
+        "contains": [
+          "initial value of variable less in annotated",
+          "=> stores less = "
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 45,
+        "contains": [
+          "argument total of applyDiscount in cast",
+          "=> passes total = -5"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 49,
+        "contains": [
+          "argument discount of applyDiscount in module top level",
+          "=> passes discount = -1"
+        ]
+      }
     ]
   }
 }

@@ -13,7 +13,7 @@ export default function Page(): JSX.Element {
         {lineLabel("Green tea", 3)}: {total}
       </p>
       <p>
-        API: <code>/api/total?price=4.5&amp;qty=3&amp;discount=2</code>
+        API: <code>/api/total?price=4.5&amp;quantity=3&amp;discount=2</code>
       </p>
     </main>
   );

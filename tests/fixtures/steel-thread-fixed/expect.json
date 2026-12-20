@@ -9,37 +9,37 @@
   "runtime": [
     {
       "module": "discount.js",
-      "expr": "m.applyDiscount(10, 3)",
-      "returns": 7
+      "returns": 7,
+      "expression": "module.applyDiscount(10, 3)"
     },
     {
       "module": "discount.js",
-      "expr": "m.applyDiscount(3, 10)",
-      "returns": 0
+      "returns": 0,
+      "expression": "module.applyDiscount(3, 10)"
     },
     {
       "module": "discount.js",
-      "expr": "m.applyDiscount(Infinity, Infinity)",
       "throws": "ContractViolation",
-      "message": "applyDiscount parameter total"
+      "message": "applyDiscount parameter total",
+      "expression": "module.applyDiscount(Infinity, Infinity)"
     },
     {
       "module": "discount.js",
-      "expr": "m.applyDiscount(-1, 0)",
       "throws": "ContractViolation",
-      "message": "applyDiscount parameter total"
+      "message": "applyDiscount parameter total",
+      "expression": "module.applyDiscount(-1, 0)"
     },
     {
       "module": "discount.js",
-      "expr": "m.applyDiscount(10, NaN)",
       "throws": "ContractViolation",
-      "message": "applyDiscount parameter discount"
+      "message": "applyDiscount parameter discount",
+      "expression": "module.applyDiscount(10, NaN)"
     },
     {
       "module": "discount.js",
-      "expr": "m.applyDiscount('10', 1)",
       "throws": "ContractViolation",
-      "message": "got \"10\""
+      "message": "got \"10\"",
+      "expression": "module.applyDiscount('10', 1)"
     }
   ]
 }

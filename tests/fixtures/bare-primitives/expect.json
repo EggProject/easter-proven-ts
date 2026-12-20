@@ -9,35 +9,35 @@
   "runtime": [
     {
       "module": "main.js",
-      "expr": "m.clampAmount(-3)",
-      "returns": 0
+      "returns": 0,
+      "expression": "module.clampAmount(-3)"
     },
     {
       "module": "main.js",
-      "expr": "m.clampAmount(Infinity)",
-      "returns": 0
+      "returns": 0,
+      "expression": "module.clampAmount(Infinity)"
     },
     {
       "module": "main.js",
-      "expr": "m.clampAmount('5')",
       "throws": "ContractViolation",
-      "message": "contract number violated at clampAmount parameter x"
+      "message": "contract number violated at clampAmount parameter x",
+      "expression": "module.clampAmount('5')"
     },
     {
       "module": "main.js",
-      "expr": "m.describe(1)",
-      "returns": "ok"
+      "returns": "ok",
+      "expression": "module.describe(1)"
     },
     {
       "module": "main.js",
-      "expr": "m.pick('7', 'tea')",
       "throws": "ContractViolation",
-      "message": "contract number violated at pick parameter x"
+      "message": "contract number violated at pick parameter x",
+      "expression": "module.pick('7', 'tea')"
     },
     {
       "module": "main.js",
-      "expr": "m.hasItems([1])",
-      "returns": true
+      "returns": true,
+      "expression": "module.hasItems([1])"
     }
   ]
 }

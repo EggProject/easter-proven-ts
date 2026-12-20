@@ -2,7 +2,15 @@
   "check": {
     "exit": 2,
     "diagnostics": [
-      { "code": "CP100", "file": "src/main.ts", "line": 14, "contains": ["return value of f", "=> returns Infinity"] }
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 14,
+        "contains": [
+          "return value of f",
+          "=> returns Infinity"
+        ]
+      }
     ]
   }
 }

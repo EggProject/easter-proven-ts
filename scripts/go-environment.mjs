@@ -10,24 +10,24 @@ export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 export const pluginGoDir = path.join(root, "packages", "plugin", "go");
 
 export function bundledGo() {
-  const p = path.join(root, "node_modules", "@ttsc", `${process.platform}-${process.arch}`, "bin", "go", "bin", process.platform === "win32" ? "go.exe" : "go");
-  if (!existsSync(p)) throw new Error(`bundled Go toolchain not found at ${p}; run npm ci`);
-  return p;
+  const goBinary = path.join(root, "node_modules", "@ttsc", `${process.platform}-${process.arch}`, "bin", "go", "bin", process.platform === "win32" ? "go.exe" : "go");
+  if (!existsSync(goBinary)) throw new Error(`bundled Go toolchain not found at ${goBinary}; run npm ci`);
+  return goBinary;
 }
 
-function findGoMods(dir, out) {
-  const entries = readdirSync(dir, { withFileTypes: true });
-  if (entries.some((e) => e.isFile() && e.name === "go.mod")) out.push(dir);
-  for (const e of entries) if (e.isDirectory()) findGoMods(path.join(dir, e.name), out);
+function findGoModules(directory, found) {
+  const entries = readdirSync(directory, { withFileTypes: true });
+  if (entries.some((entry) => entry.isFile() && entry.name === "go.mod")) found.push(directory);
+  for (const entry of entries) if (entry.isDirectory()) findGoModules(path.join(directory, entry.name), found);
 }
 
 export function writeGoWork() {
   const ttscRoot = path.join(root, "node_modules", "ttsc");
-  const mods = [];
-  for (const tree of ["shim", "bridge"]) findGoMods(path.join(ttscRoot, tree), mods);
-  const replaces = mods.map((dir) => {
-    const json = JSON.parse(execFileSync(bundledGo(), ["mod", "edit", "-json", path.join(dir, "go.mod")], { encoding: "utf8" }));
-    return `replace ${json.Module.Path} => ${dir}`;
+  const modules = [];
+  for (const tree of ["shim", "bridge"]) findGoModules(path.join(ttscRoot, tree), modules);
+  const replaces = modules.map((directory) => {
+    const json = JSON.parse(execFileSync(bundledGo(), ["mod", "edit", "-json", path.join(directory, "go.mod")], { encoding: "utf8" }));
+    return `replace ${json.Module.Path} => ${directory}`;
   });
   replaces.push(`replace github.com/samchon/ttsc/packages/ttsc v0.0.0 => ${ttscRoot}`);
   const text = `go 1.27\n\nuse (\n\t${pluginGoDir}\n\t${ttscRoot}\n)\n\n${replaces.sort().join("\n")}\n`;

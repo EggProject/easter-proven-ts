@@ -17,34 +17,34 @@ const BINARY_SHA256 = "275ba1a7f0db41112c5cc0c0a6f99e702eb3867c282ecfcf16cbdd41c
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const Z3_PATH = path.join(root, ".tools", "z3", "z3");
 
-const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
+const sha256 = (buffer) => createHash("sha256").update(buffer).digest("hex");
 
 function extractMember(zip, name) {
   // Locate the end of central directory record.
-  let eocd = zip.length - 22;
-  while (eocd >= 0 && zip.readUInt32LE(eocd) !== 0x06054b50) eocd--;
-  if (eocd < 0) throw new Error("wheel: end of central directory not found");
-  const count = zip.readUInt16LE(eocd + 10);
-  let p = zip.readUInt32LE(eocd + 16);
-  for (let i = 0; i < count; i++) {
-    if (zip.readUInt32LE(p) !== 0x02014b50) throw new Error("wheel: bad central directory");
-    const method = zip.readUInt16LE(p + 10);
-    const compSize = zip.readUInt32LE(p + 20);
-    const nameLen = zip.readUInt16LE(p + 28);
-    const extraLen = zip.readUInt16LE(p + 30);
-    const commentLen = zip.readUInt16LE(p + 32);
-    const localOffset = zip.readUInt32LE(p + 42);
-    const entryName = zip.toString("utf8", p + 46, p + 46 + nameLen);
+  let directoryEnd = zip.length - 22;
+  while (directoryEnd >= 0 && zip.readUInt32LE(directoryEnd) !== 0x06054b50) directoryEnd--;
+  if (directoryEnd < 0) throw new Error("wheel: end of central directory not found");
+  const count = zip.readUInt16LE(directoryEnd + 10);
+  let position = zip.readUInt32LE(directoryEnd + 16);
+  for (let entry = 0; entry < count; entry++) {
+    if (zip.readUInt32LE(position) !== 0x02014b50) throw new Error("wheel: bad central directory");
+    const method = zip.readUInt16LE(position + 10);
+    const compressedSize = zip.readUInt32LE(position + 20);
+    const nameLength = zip.readUInt16LE(position + 28);
+    const extraLength = zip.readUInt16LE(position + 30);
+    const commentLength = zip.readUInt16LE(position + 32);
+    const localOffset = zip.readUInt32LE(position + 42);
+    const entryName = zip.toString("utf8", position + 46, position + 46 + nameLength);
     if (entryName === name) {
-      const lNameLen = zip.readUInt16LE(localOffset + 26);
-      const lExtraLen = zip.readUInt16LE(localOffset + 28);
-      const start = localOffset + 30 + lNameLen + lExtraLen;
-      const data = zip.subarray(start, start + compSize);
+      const localNameLength = zip.readUInt16LE(localOffset + 26);
+      const localExtraLength = zip.readUInt16LE(localOffset + 28);
+      const start = localOffset + 30 + localNameLength + localExtraLength;
+      const data = zip.subarray(start, start + compressedSize);
       if (method === 0) return Buffer.from(data);
       if (method === 8) return inflateRawSync(data);
       throw new Error(`wheel: unsupported compression method ${method}`);
     }
-    p += 46 + nameLen + extraLen + commentLen;
+    position += 46 + nameLength + extraLength + commentLength;
   }
   throw new Error(`wheel: member ${name} not found`);
 }
@@ -54,17 +54,17 @@ export async function installZ3() {
   if (process.platform !== "linux" || process.arch !== "x64") {
     throw new Error(`install-z3: only linux-x64 is pinned (got ${process.platform}-${process.arch})`);
   }
-  const res = await fetch(WHEEL_URL);
-  if (!res.ok) throw new Error(`install-z3: download failed with HTTP ${res.status}`);
-  const wheel = Buffer.from(await res.arrayBuffer());
+  const response = await fetch(WHEEL_URL);
+  if (!response.ok) throw new Error(`install-z3: download failed with HTTP ${response.status}`);
+  const wheel = Buffer.from(await response.arrayBuffer());
   const wheelDigest = sha256(wheel);
   if (wheelDigest !== WHEEL_SHA256) {
     throw new Error(`install-z3: wheel sha256 mismatch: expected ${WHEEL_SHA256}, got ${wheelDigest}`);
   }
   const binary = extractMember(wheel, MEMBER);
-  const binDigest = sha256(binary);
-  if (binDigest !== BINARY_SHA256) {
-    throw new Error(`install-z3: binary sha256 mismatch: expected ${BINARY_SHA256}, got ${binDigest}`);
+  const binaryDigest = sha256(binary);
+  if (binaryDigest !== BINARY_SHA256) {
+    throw new Error(`install-z3: binary sha256 mismatch: expected ${BINARY_SHA256}, got ${binaryDigest}`);
   }
   mkdirSync(path.dirname(Z3_PATH), { recursive: true });
   writeFileSync(Z3_PATH, binary);
@@ -73,6 +73,6 @@ export async function installZ3() {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const p = await installZ3();
-  console.log(`z3 ${Z3_VERSION} installed and verified at ${p}`);
+  const installed = await installZ3();
+  console.log(`z3 ${Z3_VERSION} installed and verified at ${installed}`);
 }

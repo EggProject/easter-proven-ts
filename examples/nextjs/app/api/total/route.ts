@@ -7,7 +7,7 @@ export function GET(request: Request): Response {
   const url = new URL(request.url);
   try {
     const price = parsePrice(Number(url.searchParams.get("price")));
-    const quantity = parseQuantity(Number(url.searchParams.get("qty")));
+    const quantity = parseQuantity(Number(url.searchParams.get("quantity")));
     const discount = parsePrice(Number(url.searchParams.get("discount") ?? "0"));
     const total = roundCents(applyDiscount(lineTotal(price, quantity), discount));
     return Response.json({ total });

@@ -175,6 +175,7 @@ Known limits:
 npm ci
 npm run z3:install   # pinned z3 4.13.4, SHA-256 verified
 npm test             # Go unit tests, fixture tests, example projects
+npm run ci           # mandatory before every push: what CI runs, locally, with CI=true
 npm run lint:go      # golangci-lint 2.16.0, every linter enabled (not part of npm test yet, see AGENTS.md)
 ```
 

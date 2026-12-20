@@ -4,30 +4,30 @@
   ],
   "steps": [
     {
-      "cmd": [
+      "exit": 0,
+      "command": [
         "ttsc",
         "check"
-      ],
-      "exit": 0
-    },
-    {
-      "cmd": [
-        "next",
-        "build"
-      ],
-      "exit": 0,
-      "absent": [
-        "left untransformed"
       ]
     },
     {
-      "cmd": [
-        "node",
-        "verify.mjs"
+      "exit": 0,
+      "absent": [
+        "left untransformed"
       ],
+      "command": [
+        "next",
+        "build"
+      ]
+    },
+    {
       "exit": 0,
       "contains": [
         "GET /api/total"
+      ],
+      "command": [
+        "node",
+        "verify.mjs"
       ]
     }
   ],
@@ -37,15 +37,15 @@
       "return discount >= total ? 0 : total - discount;",
       "return total - discount;"
     ],
-    "cmd": [
-      "ttsc",
-      "check"
-    ],
     "exit": 2,
     "contains": [
       "[CP100]",
       "applyDiscount",
       "counterexample:"
+    ],
+    "command": [
+      "ttsc",
+      "check"
     ]
   }
 }

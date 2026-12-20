@@ -1,12 +1,42 @@
 {
-  "check": { "exit": 0, "diagnostics": [] },
-  "build": { "exit": 0 },
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
   "runtime": [
-    { "module": "main.js", "expr": "m.reassignTracked(1, 2, true)", "returns": 2 },
-    { "module": "main.js", "expr": "m.throughGenericPick(1, 2, false)", "returns": 2 },
-    { "module": "main.js", "expr": "m.throughArray(1, 2)", "returns": 2 },
-    { "module": "main.js", "expr": "m.throughForOf(1, 12)", "returns": 12 },
-    { "module": "main.js", "expr": "m.throughMap(8)", "returns": 4 },
-    { "module": "main.js", "expr": "m.throughMap(-8)", "throws": "ContractViolation", "message": "throughMap parameter x" }
+    {
+      "module": "main.js",
+      "returns": 2,
+      "expression": "module.reassignTracked(1, 2, true)"
+    },
+    {
+      "module": "main.js",
+      "returns": 2,
+      "expression": "module.throughGenericPick(1, 2, false)"
+    },
+    {
+      "module": "main.js",
+      "returns": 2,
+      "expression": "module.throughArray(1, 2)"
+    },
+    {
+      "module": "main.js",
+      "returns": 12,
+      "expression": "module.throughForOf(1, 12)"
+    },
+    {
+      "module": "main.js",
+      "returns": 4,
+      "expression": "module.throughMap(8)"
+    },
+    {
+      "module": "main.js",
+      "throws": "ContractViolation",
+      "message": "throughMap parameter x",
+      "expression": "module.throughMap(-8)"
+    }
   ]
 }

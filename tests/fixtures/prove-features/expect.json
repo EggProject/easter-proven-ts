@@ -9,74 +9,74 @@
   "runtime": [
     {
       "module": "main.js",
-      "expr": "m.clampPercent(90, 20)",
-      "returns": 100
+      "returns": 100,
+      "expression": "module.clampPercent(90, 20)"
     },
     {
       "module": "main.js",
-      "expr": "m.clampPercent(101, 0)",
-      "throws": "ContractViolation"
-    },
-    {
-      "module": "main.js",
-      "expr": "m.cartTotal(2.5, 2, 1, 3)",
-      "returns": 8
-    },
-    {
-      "module": "main.js",
-      "expr": "m.roundedCents(10.006)",
-      "returns": 10.01
-    },
-    {
-      "module": "main.js",
-      "expr": "m.biggerQty(2, 7)",
-      "returns": 7
-    },
-    {
-      "module": "main.js",
-      "expr": "m.nextQty(9007199254740991)",
-      "throws": "RangeError"
-    },
-    {
-      "module": "main.js",
-      "expr": "m.label('Tea', true)",
-      "returns": "Tea (express)"
-    },
-    {
-      "module": "main.js",
-      "expr": "m.label('', false)",
-      "throws": "ContractViolation"
-    },
-    {
-      "module": "main.js",
-      "expr": "m.discountRate(true)",
-      "returns": 15
-    },
-    {
-      "module": "main.js",
-      "expr": "m.addQty(2, 3)",
-      "returns": 5
-    },
-    {
-      "module": "main.js",
-      "expr": "m.addQty(9007199254740991, 1)",
-      "throws": "RangeError"
-    },
-    {
-      "module": "main.js",
-      "expr": "m.lineTotal(Infinity, 1)",
       "throws": "ContractViolation",
-      "message": "lineTotal parameter price"
+      "expression": "module.clampPercent(101, 0)"
     },
     {
       "module": "main.js",
-      "expr": "m.lineTotal(1e308, 2)",
-      "throws": "RangeError"
+      "returns": 8,
+      "expression": "module.cartTotal(2.5, 2, 1, 3)"
     },
     {
       "module": "main.js",
-      "expr": "m.roundedCents(1e307)",
-      "throws": "RangeError"
+      "returns": 10.01,
+      "expression": "module.roundedCents(10.006)"
+    },
+    {
+      "module": "main.js",
+      "returns": 7,
+      "expression": "module.biggerQty(2, 7)"
+    },
+    {
+      "module": "main.js",
+      "throws": "RangeError",
+      "expression": "module.nextQty(9007199254740991)"
+    },
+    {
+      "module": "main.js",
+      "returns": "Tea (express)",
+      "expression": "module.label('Tea', true)"
+    },
+    {
+      "module": "main.js",
+      "throws": "ContractViolation",
+      "expression": "module.label('', false)"
+    },
+    {
+      "module": "main.js",
+      "returns": 15,
+      "expression": "module.discountRate(true)"
+    },
+    {
+      "module": "main.js",
+      "returns": 5,
+      "expression": "module.addQty(2, 3)"
+    },
+    {
+      "module": "main.js",
+      "throws": "RangeError",
+      "expression": "module.addQty(9007199254740991, 1)"
+    },
+    {
+      "module": "main.js",
+      "throws": "ContractViolation",
+      "message": "lineTotal parameter price",
+      "expression": "module.lineTotal(Infinity, 1)"
+    },
+    {
+      "module": "main.js",
+      "throws": "RangeError",
+      "expression": "module.lineTotal(1e308, 2)"
+    },
+    {
+      "module": "main.js",
+      "throws": "RangeError",
+      "expression": "module.roundedCents(1e307)"
     }
   ]
 }

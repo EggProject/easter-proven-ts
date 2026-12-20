@@ -9,75 +9,75 @@
   "runtime": [
     {
       "module": "main.js",
-      "expr": "m.half(4)",
-      "returns": 2
+      "returns": 2,
+      "expression": "module.half(4)"
     },
     {
       "module": "main.js",
-      "expr": "m.half(-1)",
       "throws": "ContractViolation",
-      "message": "half parameter x"
+      "message": "half parameter x",
+      "expression": "module.half(-1)"
     },
     {
       "module": "main.js",
-      "expr": "m.greet('Ann')",
-      "returns": "Hello, Ann"
+      "returns": "Hello, Ann",
+      "expression": "module.greet('Ann')"
     },
     {
       "module": "main.js",
-      "expr": "m.greet('')",
       "throws": "ContractViolation",
-      "message": "greet parameter name"
+      "message": "greet parameter name",
+      "expression": "module.greet('')"
     },
     {
       "module": "main.js",
-      "expr": "new m.Cart(2).add(3)",
-      "returns": true
+      "returns": true,
+      "expression": "new module.Cart(2).add(3)"
     },
     {
       "module": "main.js",
-      "expr": "new m.Cart(0)",
       "throws": "ContractViolation",
-      "message": "Cart.constructor parameter count"
+      "message": "Cart.constructor parameter count",
+      "expression": "new module.Cart(0)"
     },
     {
       "module": "main.js",
-      "expr": "new m.Cart(2).add(1.5)",
       "throws": "ContractViolation",
-      "message": "Cart.add parameter qty"
+      "message": "Cart.add parameter qty",
+      "expression": "new module.Cart(2).add(1.5)"
     },
     {
       "module": "main.js",
-      "expr": "new m.Cart(1).discounted(100, 15)",
-      "returns": 85
+      "returns": 85,
+      "expression": "new module.Cart(1).discounted(100, 15)"
     },
     {
       "module": "main.js",
-      "expr": "new m.Cart(1).discounted(100, 150)",
       "throws": "ContractViolation",
-      "message": "Cart.discounted parameter off"
+      "message": "Cart.discounted parameter off",
+      "expression": "new module.Cart(1).discounted(100, 150)"
     },
     {
       "module": "main.js",
-      "expr": "m.optional()",
-      "returns": true
+      "returns": true,
+      "expression": "module.optional()"
     },
     {
       "module": "main.js",
-      "expr": "m.optional(0)",
       "throws": "ContractViolation",
-      "message": "optional parameter x"
+      "message": "optional parameter x",
+      "expression": "module.optional(0)"
     },
     {
       "module": "main.js",
-      "expr": "m.callDouble(2)",
-      "returns": 4
+      "returns": 4,
+      "expression": "module.callDouble(2)"
     },
     {
       "module": "main.js",
-      "expr": "m.callDouble(NaN)",
       "throws": "ContractViolation",
-      "message": "callDouble parameter x"
+      "message": "callDouble parameter x",
+      "expression": "module.callDouble(NaN)"
     }
   ]
 }

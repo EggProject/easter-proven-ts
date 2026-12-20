@@ -4,58 +4,58 @@
   ],
   "steps": [
     {
-      "cmd": [
+      "exit": 0,
+      "command": [
         "ttsc",
         "check"
-      ],
-      "exit": 0
+      ]
     },
     {
-      "cmd": [
+      "exit": 0,
+      "command": [
         "ttsc",
         "build",
         "--emit"
-      ],
-      "exit": 0
+      ]
     },
     {
-      "cmd": [
+      "exit": 0,
+      "contains": [
+        "item (multiple): 10.35"
+      ],
+      "command": [
         "node",
         "dist/cli.js",
         "4.5",
         "3",
         "2",
         "10"
-      ],
-      "exit": 0,
-      "contains": [
-        "item (multiple): 10.35"
       ]
     },
     {
-      "cmd": [
+      "exit": 1,
+      "contains": [
+        "invalid quantity: 1.5"
+      ],
+      "command": [
         "node",
         "dist/cli.js",
         "4.5",
         "1.5"
-      ],
-      "exit": 1,
-      "contains": [
-        "invalid quantity: 1.5"
       ]
     },
     {
-      "cmd": [
-        "ttsc",
-        "check",
-        "-p",
-        "tsconfig.broken.json"
-      ],
       "exit": 2,
       "contains": [
         "[CP100]",
         "applyDiscountUnchecked",
         "counterexample:"
+      ],
+      "command": [
+        "ttsc",
+        "check",
+        "-p",
+        "tsconfig.broken.json"
       ]
     }
   ]

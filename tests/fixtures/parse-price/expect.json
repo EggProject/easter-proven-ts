@@ -1,12 +1,45 @@
 {
-  "check": { "exit": 0, "diagnostics": [] },
-  "build": { "exit": 0 },
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
   "runtime": [
-    { "module": "main.js", "expr": "m.parsePrice('12.5')", "returns": 12.5 },
-    { "module": "main.js", "expr": "m.parsePrice('-1')", "throws": "Error", "message": "bad price" },
-    { "module": "main.js", "expr": "m.parsePrice('abc')", "throws": "Error", "message": "bad price" },
-    { "module": "main.js", "expr": "m.parsePrice('Infinity')", "throws": "Error", "message": "bad price" },
-    { "module": "main.js", "expr": "m.totalOf('2.5', '4')", "returns": 10 },
-    { "module": "main.js", "expr": "m.parsePrice(12)", "throws": "ContractViolation", "message": "contract string violated at parsePrice parameter raw" }
+    {
+      "module": "main.js",
+      "returns": 12.5,
+      "expression": "module.parsePrice('12.5')"
+    },
+    {
+      "module": "main.js",
+      "throws": "Error",
+      "message": "bad price",
+      "expression": "module.parsePrice('-1')"
+    },
+    {
+      "module": "main.js",
+      "throws": "Error",
+      "message": "bad price",
+      "expression": "module.parsePrice('abc')"
+    },
+    {
+      "module": "main.js",
+      "throws": "Error",
+      "message": "bad price",
+      "expression": "module.parsePrice('Infinity')"
+    },
+    {
+      "module": "main.js",
+      "returns": 10,
+      "expression": "module.totalOf('2.5', '4')"
+    },
+    {
+      "module": "main.js",
+      "throws": "ContractViolation",
+      "message": "contract string violated at parsePrice parameter raw",
+      "expression": "module.parsePrice(12)"
+    }
   ]
 }

@@ -8,21 +8,21 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const assets = path.join(here, "dist", "assets");
-const bundle = readdirSync(assets).find((f) => f.endsWith(".js"));
+const bundle = readdirSync(assets).find((fileName) => fileName.endsWith(".js"));
 
 const listeners = [];
-const input = (value) => ({ value, addEventListener: (_type, fn) => listeners.push(fn) });
-const elements = { "#price": input("4.5"), "#qty": input("2"), "#total": { textContent: "" } };
+const input = (value) => ({ value, addEventListener: (_type, listener) => listeners.push(listener) });
+const elements = { "#price": input("4.5"), "#quantity": input("2"), "#total": { textContent: "" } };
 // createElement only serves Vite's modulepreload feature check.
 globalThis.document = {
-  querySelector: (sel) => elements[sel] ?? null,
+  querySelector: (selector) => elements[selector] ?? null,
   createElement: () => ({ relList: { supports: () => true } }),
 };
 
 await import(pathToFileURL(path.join(assets, bundle)).href);
 assert.equal(elements["#total"].textContent, "9");
 
-elements["#qty"].value = "1.5";
+elements["#quantity"].value = "1.5";
 listeners[0]();
 assert.equal(elements["#total"].textContent, "invalid quantity: 1.5");
 console.log("vanilla-vite bundle: total 9 for (4.5, 2); invalid quantity for 1.5");
