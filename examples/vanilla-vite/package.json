@@ -1,0 +1,18 @@
+{
+  "name": "example-vanilla-vite",
+  "private": true,
+  "type": "module",
+  "description": "Framework-free TypeScript web page built with Vite; @ttsc/unplugin runs @ts-contracts/plugin.",
+  "scripts": {
+    "check": "ttsc check",
+    "build": "ttsc check && vite build"
+  },
+  "devDependencies": {
+    "@ts-contracts/plugin": "file:../../packages/plugin",
+    "@ts-contracts/types": "file:../../packages/types",
+    "@ttsc/unplugin": "0.41.1",
+    "ttsc": "0.41.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.4"
+  }
+}

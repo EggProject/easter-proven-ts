@@ -1,0 +1,17 @@
+{
+  "name": "example-node-cli",
+  "private": true,
+  "description": "Plain TypeScript (Node CLI) built with ttsc and @ts-contracts/plugin.",
+  "scripts": {
+    "check": "ttsc check",
+    "build": "ttsc build --emit",
+    "start": "node dist/cli.js"
+  },
+  "devDependencies": {
+    "@ts-contracts/plugin": "file:../../packages/plugin",
+    "@ts-contracts/types": "file:../../packages/types",
+    "@types/node": "22.15.3",
+    "ttsc": "0.41.1",
+    "typescript": "7.1.2"
+  }
+}

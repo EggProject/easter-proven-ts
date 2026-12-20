@@ -1,0 +1,25 @@
+{
+  "name": "example-nextjs",
+  "private": true,
+  "description": "Next.js app with a backend route handler; @ttsc/unplugin/next runs @ts-contracts/plugin in next build.",
+  "scripts": {
+    "check": "ttsc check",
+    "build": "ttsc check && next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@ts-contracts/plugin": "file:../../packages/plugin",
+    "@ts-contracts/types": "file:../../packages/types",
+    "@ttsc/unplugin": "0.41.1",
+    "@types/node": "22.15.3",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "ttsc": "0.41.1",
+    "typescript": "7.1.2"
+  }
+}

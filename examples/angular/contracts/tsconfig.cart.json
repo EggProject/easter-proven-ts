@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "declaration": true,
+    "types": [],
+    "rootDir": "../cart/src",
+    "outDir": "../cart/dist",
+    "plugins": [{ "transform": "@ts-contracts/plugin" }]
+  },
+  "include": ["../cart/src"]
+}

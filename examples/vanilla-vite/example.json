@@ -1,0 +1,51 @@
+{
+  "install": [
+    "."
+  ],
+  "steps": [
+    {
+      "cmd": [
+        "ttsc",
+        "check"
+      ],
+      "exit": 0
+    },
+    {
+      "cmd": [
+        "vite",
+        "build"
+      ],
+      "exit": 0,
+      "absent": [
+        "left untransformed"
+      ]
+    },
+    {
+      "cmd": [
+        "node",
+        "verify.mjs"
+      ],
+      "exit": 0,
+      "contains": [
+        "ContractViolation for qty 1.5"
+      ]
+    }
+  ],
+  "broken": {
+    "file": "src/cart.ts",
+    "replace": [
+      "return discount >= total ? 0 : total - discount;",
+      "return total - discount;"
+    ],
+    "cmd": [
+      "vite",
+      "build"
+    ],
+    "exit": 1,
+    "contains": [
+      "[CP100]",
+      "applyDiscount",
+      "counterexample:"
+    ]
+  }
+}

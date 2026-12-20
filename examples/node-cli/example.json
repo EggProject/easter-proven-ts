@@ -1,0 +1,62 @@
+{
+  "install": [
+    "."
+  ],
+  "steps": [
+    {
+      "cmd": [
+        "ttsc",
+        "check"
+      ],
+      "exit": 0
+    },
+    {
+      "cmd": [
+        "ttsc",
+        "build",
+        "--emit"
+      ],
+      "exit": 0
+    },
+    {
+      "cmd": [
+        "node",
+        "dist/cli.js",
+        "4.5",
+        "3",
+        "2",
+        "10"
+      ],
+      "exit": 0,
+      "contains": [
+        "item (multiple): 10.35"
+      ]
+    },
+    {
+      "cmd": [
+        "node",
+        "dist/cli.js",
+        "4.5",
+        "1.5"
+      ],
+      "exit": 1,
+      "contains": [
+        "contract PositiveInt (Number.isInteger(n) && n > 0) violated at lineTotal parameter qty (src/cart.ts:4): got 1.5"
+      ]
+    },
+    {
+      "cmd": [
+        "ttsc",
+        "check",
+        "-p",
+        "tsconfig.broken.json"
+      ],
+      "exit": 2,
+      "contains": [
+        "[CP100]",
+        "applyDiscountUnchecked",
+        "counterexample:"
+      ]
+    }
+  ]
+}

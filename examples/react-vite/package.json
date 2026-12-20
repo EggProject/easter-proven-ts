@@ -1,0 +1,25 @@
+{
+  "name": "example-react-vite",
+  "private": true,
+  "type": "module",
+  "description": "React + Vite app; @ttsc/unplugin runs @ts-contracts/plugin inside the Vite build.",
+  "scripts": {
+    "check": "ttsc check",
+    "build": "ttsc check && vite build"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@ts-contracts/plugin": "file:../../packages/plugin",
+    "@ts-contracts/types": "file:../../packages/types",
+    "@ttsc/unplugin": "0.41.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "ttsc": "0.41.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.4"
+  }
+}

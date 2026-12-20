@@ -5,3 +5,6 @@ go.work.sum
 *.log
 .cache/
 go.work
+.next/
+.angular/
+next-env.d.ts

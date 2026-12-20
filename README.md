@@ -43,8 +43,16 @@ Status: **phase 1** (numbers and strings, function contracts). See [What phase 1
 
 ## Install
 
-```sh
-npm i -D typescript@7.1.2 ttsc@0.41.1 @ts-contracts/plugin @ts-contracts/types
+The packages are not published to npm yet. Use them from this repository (the examples do this with `file:` dependencies):
+
+```jsonc
+// package.json
+"devDependencies": {
+  "@ts-contracts/plugin": "file:../path/to/packages/plugin",
+  "@ts-contracts/types": "file:../path/to/packages/types",
+  "ttsc": "0.41.1",
+  "typescript": "7.1.2"
+}
 ```
 
 The plugin needs a z3 binary (pinned: z3 4.13.4). This repository installs a hash-verified copy with `npm run z3:install` (to `.tools/z3/z3`). The plugin looks for z3 in this order: the `z3Path` option, the `TS_CONTRACTS_Z3` environment variable, `z3` on `PATH`.
@@ -62,7 +70,7 @@ The plugin needs a z3 binary (pinned: z3 4.13.4). This repository installs a has
         "transform": "@ts-contracts/plugin",
         "exclude": ["some-lib", "@some-scope"],
         "z3Path": "./.tools/z3/z3",
-        "rlimit": 10000000
+        "rlimit": 50000000
       }
     ]
   }
@@ -73,7 +81,7 @@ The plugin needs a z3 binary (pinned: z3 4.13.4). This repository installs a has
 | --- | --- | --- | --- |
 | `exclude` | `string[]` | `[]` | Package names whose functions are not analysed. A call into them yields an unknown value of the declared result type; the proof can still succeed when the code guards that value (`y >= 0 ? y : 0`). A scope such as `"@acme"` excludes every package of the scope. |
 | `z3Path` | `string` | (unset) | Path to the z3 binary, relative to the tsconfig directory. Overrides `TS_CONTRACTS_Z3` and `PATH`. |
-| `rlimit` | `number` | `10000000` | z3 resource limit per proof obligation. It is deterministic, unlike a timeout: the same input always gives the same answer. |
+| `rlimit` | `number` | `50000000` | z3 resource limit per proof obligation. It is deterministic, unlike a timeout: the same input always gives the same answer. |
 
 An unknown option (for example the typo `exlude`) is a `CP900` error.
 
@@ -160,4 +168,4 @@ npm run z3:install   # pinned z3 4.13.4, SHA-256 verified
 npm test             # Go unit tests, fixture tests, example projects
 ```
 
-Fixtures live in `tests/fixtures/<name>` with an `expect.json` (diagnostic codes and lines, exit codes, runtime calls against the emitted JavaScript). Example projects live in `examples/`. See `AGENTS.md` for the conventions.
+Fixtures live in `tests/fixtures/<name>` with an `expect.json` (diagnostic codes and lines, exit codes, runtime calls against the emitted JavaScript). Example projects (plain TypeScript CLI, vanilla Vite, React, Next.js with a backend route, Angular) live in [`examples/`](examples/README.md); bundlers run the plugin through `@ttsc/unplugin`. See `AGENTS.md` for the conventions.

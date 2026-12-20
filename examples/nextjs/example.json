@@ -1,0 +1,51 @@
+{
+  "install": [
+    "."
+  ],
+  "steps": [
+    {
+      "cmd": [
+        "ttsc",
+        "check"
+      ],
+      "exit": 0
+    },
+    {
+      "cmd": [
+        "next",
+        "build"
+      ],
+      "exit": 0,
+      "absent": [
+        "left untransformed"
+      ]
+    },
+    {
+      "cmd": [
+        "node",
+        "verify.mjs"
+      ],
+      "exit": 0,
+      "contains": [
+        "GET /api/total"
+      ]
+    }
+  ],
+  "broken": {
+    "file": "lib/cart.ts",
+    "replace": [
+      "return discount >= total ? 0 : total - discount;",
+      "return total - discount;"
+    ],
+    "cmd": [
+      "ttsc",
+      "check"
+    ],
+    "exit": 2,
+    "contains": [
+      "[CP100]",
+      "applyDiscount",
+      "counterexample:"
+    ]
+  }
+}
