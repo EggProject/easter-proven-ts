@@ -2,7 +2,9 @@ package analyze
 
 import (
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -15,8 +17,8 @@ import (
 // term for a number, string or boolean, the element facts of a tracked array,
 // or nothing (objects, undefined, functions).
 type value struct {
-	term   smt.Term
 	array  *arrayFacts
+	term   smt.Term
 	scalar bool
 }
 
@@ -163,7 +165,12 @@ func (analyzer *Analyzer) proveFunction(file *shimast.SourceFile, function *shim
 
 // proveStatements checks the obligations of code that is not a function body:
 // the top level of a module and class static blocks.
-func (analyzer *Analyzer) proveStatements(file *shimast.SourceFile, name string, scope *shimast.Node, statements []*shimast.Node) {
+func (analyzer *Analyzer) proveStatements(
+	file *shimast.SourceFile,
+	name string,
+	scope *shimast.Node,
+	statements []*shimast.Node,
+) {
 	prover := analyzer.newProver(file, name, scope)
 	prover.executeStatements(statements)
 	analyzer.finish(prover)
@@ -176,7 +183,13 @@ func (analyzer *Analyzer) proveInitializer(file *shimast.SourceFile, property *s
 	initial := prover.value(property.Initializer())
 	if property.Type() != nil {
 		if condition := analyzer.conditionOf(property.Type()); condition != nil && initial.scalar {
-			prover.obligate(property.Initializer(), condition, initial.term, "initial value of field "+nodeText(file, property.Name()), "stores =")
+			prover.obligate(
+				property.Initializer(),
+				condition,
+				initial.term,
+				"initial value of field "+nodeText(file, property.Name()),
+				"stores =",
+			)
 		}
 	}
 
@@ -187,7 +200,8 @@ func (prover *prover) bindParameter(parameter *shimast.Node) {
 	declaration := parameter.AsParameterDeclaration()
 
 	name := parameter.Name()
-	if name == nil || name.Kind != shimast.KindIdentifier || declaration.Type == nil || declaration.DotDotDotToken != nil {
+	if name == nil || name.Kind != shimast.KindIdentifier || declaration.Type == nil ||
+		declaration.DotDotDotToken != nil {
 		return
 	}
 
@@ -201,7 +215,13 @@ func (prover *prover) bindParameter(parameter *shimast.Node) {
 	if declaration.Initializer != nil {
 		initial := prover.value(declaration.Initializer)
 		if initial.scalar {
-			prover.obligate(declaration.Initializer, condition, initial.term, "default value of parameter "+name.Text(), "defaults to")
+			prover.obligate(
+				declaration.Initializer,
+				condition,
+				initial.term,
+				"default value of parameter "+name.Text(),
+				"defaults to",
+			)
 		}
 	}
 
@@ -226,13 +246,22 @@ func (prover *prover) symbolOf(identifier *shimast.Node) *shimast.Symbol {
 
 // obligate records that term must satisfy condition. Bare primitive types
 // have nothing to prove: TypeScript already guarantees the typeof.
-func (prover *prover) obligate(node *shimast.Node, condition *Contract, term smt.Term, what, shows string, extraPath ...smt.Term) {
+func (prover *prover) obligate(
+	node *shimast.Node,
+	condition *Contract,
+	term smt.Term,
+	what, shows string,
+	extraPath ...smt.Term,
+) {
 	if condition == nil || condition.Predicate == nil || term.Sort != sortOfPrimitive(condition.Primitive) {
 		return
 	}
 
 	path := append(append([]smt.Term{}, prover.path...), extraPath...)
-	prover.obligations = append(prover.obligations, obligation{node: node, what: what, shows: shows, condition: condition, path: path, term: term})
+	prover.obligations = append(
+		prover.obligations,
+		obligation{node: node, what: what, shows: shows, condition: condition, path: path, term: term},
+	)
 }
 
 func (prover *prover) returnValue(expression *shimast.Node) {
@@ -244,9 +273,7 @@ func (prover *prover) returnValue(expression *shimast.Node) {
 
 func copyState(state map[*shimast.Symbol]value) map[*shimast.Symbol]value {
 	out := make(map[*shimast.Symbol]value, len(state))
-	for symbol, current := range state {
-		out[symbol] = current
-	}
+	maps.Copy(out, state)
 
 	return out
 }
@@ -298,13 +325,7 @@ func (prover *prover) havoc(node *shimast.Node, why string) {
 // executeStatements runs statements in order and reports whether every path
 // through them stopped (return, throw, break or continue).
 func (prover *prover) executeStatements(statements []*shimast.Node) bool {
-	for _, statement := range statements {
-		if prover.executeStatement(statement) {
-			return true
-		}
-	}
-
-	return false
+	return slices.ContainsFunc(statements, prover.executeStatement)
 }
 
 func (prover *prover) executeStatement(statement *shimast.Node) bool {
@@ -487,7 +508,8 @@ func (prover *prover) elementOf(iterable value, node *shimast.Node, what string)
 // statement itself; afterwards the state is the same unknown state.
 func (prover *prover) executeUnknown(statement *shimast.Node) {
 	if statement.Kind == shimast.KindForStatement {
-		if initializer := statement.AsForStatement().Initializer; initializer != nil && initializer.Kind == shimast.KindVariableDeclarationList {
+		if initializer := statement.AsForStatement().Initializer; initializer != nil &&
+			initializer.Kind == shimast.KindVariableDeclarationList {
 			prover.declare(initializer)
 		}
 	}
@@ -554,14 +576,29 @@ func (prover *prover) declare(list *shimast.Node) {
 			if condition := prover.analyzer.conditionOf(variable.Type); condition != nil && condition.Predicate != nil {
 				prover.declared[symbol] = condition
 				if initial.scalar {
-					prover.obligate(variable.Initializer, condition, initial.term, "initial value of variable "+name.Text(), "stores "+name.Text()+" =")
+					prover.obligate(
+						variable.Initializer,
+						condition,
+						initial.term,
+						"initial value of variable "+name.Text(),
+						"stores "+name.Text()+" =",
+					)
 				}
 			}
 
-			if element := prover.analyzer.elementContractOf(variable.Type); element != nil && variable.Initializer != nil {
+			if element := prover.analyzer.elementContractOf(
+				variable.Type,
+			); element != nil &&
+				variable.Initializer != nil {
 				term, extra := prover.anyElement(initial, sortOfPrimitive(element.Primitive), "element of "+name.Text())
 				if term.scalar {
-					prover.obligate(variable.Initializer, element, term.term, "elements of variable "+name.Text(), "contains element =", extra...)
+					prover.obligate(
+						variable.Initializer,
+						element,
+						term.term,
+						"elements of variable "+name.Text(),
+						"contains element =",
+						extra...)
 				}
 			}
 		}
@@ -592,6 +629,7 @@ func (prover *prover) bindPattern(pattern *shimast.Node) {
 
 		node.ForEachChild(func(child *shimast.Node) bool {
 			visit(child)
+
 			return false
 		})
 	}
@@ -610,7 +648,10 @@ func skipOuter(node *shimast.Node) *shimast.Node {
 		switch node.Kind {
 		case shimast.KindParenthesizedExpression:
 			node = node.AsParenthesizedExpression().Expression
-		case shimast.KindAsExpression, shimast.KindSatisfiesExpression, shimast.KindNonNullExpression, shimast.KindTypeAssertionExpression:
+		case shimast.KindAsExpression,
+			shimast.KindSatisfiesExpression,
+			shimast.KindNonNullExpression,
+			shimast.KindTypeAssertionExpression:
 			// Type assertions do not change the value. They get no special
 			// handling: the value is proven or checked like any other.
 			node = node.Expression()
@@ -798,7 +839,13 @@ func (prover *prover) assign(target *shimast.Node, stored value) {
 	}
 
 	if condition := prover.declared[symbol]; condition != nil && stored.scalar {
-		prover.obligate(target.Parent, condition, stored.term, "value assigned to "+target.Text(), "stores "+target.Text()+" =")
+		prover.obligate(
+			target.Parent,
+			condition,
+			stored.term,
+			"value assigned to "+target.Text(),
+			"stores "+target.Text()+" =",
+		)
 	}
 
 	if _, local := prover.state[symbol]; local {
@@ -870,7 +917,10 @@ func (prover *prover) binary(node *shimast.Node) value {
 		return prover.arithmetic(node, "*", left.term, right.term)
 	case shimast.KindSlashToken:
 		return prover.arithmetic(node, "/", left.term, right.term)
-	case shimast.KindLessThanToken, shimast.KindLessThanEqualsToken, shimast.KindGreaterThanToken, shimast.KindGreaterThanEqualsToken:
+	case shimast.KindLessThanToken,
+		shimast.KindLessThanEqualsToken,
+		shimast.KindGreaterThanToken,
+		shimast.KindGreaterThanEqualsToken:
 		if left.term.Sort == smt.Float && right.term.Sort == smt.Float {
 			relation := map[shimast.Kind]string{shimast.KindLessThanToken: "<", shimast.KindLessThanEqualsToken: "<=", shimast.KindGreaterThanToken: ">", shimast.KindGreaterThanEqualsToken: ">="}[operator]
 
@@ -931,7 +981,11 @@ func (prover *prover) logical(node *shimast.Node) value {
 
 	prover.path = path
 	if !left.scalar || left.term.Sort != smt.Boolean || !right.scalar || right.term.Sort != smt.Boolean {
-		prover.state = mergeState(prover.opaqueValue(smt.Boolean, "whether "+nodeText(prover.file, expression.Right)+" ran").term, after, before)
+		prover.state = mergeState(
+			prover.opaqueValue(smt.Boolean, "whether "+nodeText(prover.file, expression.Right)+" ran").term,
+			after,
+			before,
+		)
 
 		return prover.opaqueOf(node, nodeText(prover.file, node))
 	}
@@ -991,7 +1045,8 @@ func (prover *prover) elementAccess(node *shimast.Node) value {
 	index := skipOuter(access.ArgumentExpression)
 	if object.array != nil && access.QuestionDotToken == nil && index.Kind == shimast.KindNumericLiteral {
 		position, elementAccessError := parseNumericLiteral(index.Text())
-		if elementAccessError == nil && position == math.Trunc(position) && position >= 0 && int(position) < object.array.length {
+		if elementAccessError == nil && position == math.Trunc(position) && position >= 0 &&
+			int(position) < object.array.length {
 			element, extra := prover.elementOf(object, node, nodeText(prover.file, node))
 			prover.hypotheses = append(prover.hypotheses, extra...)
 
@@ -1012,7 +1067,8 @@ func (prover *prover) arrayLiteral(node *shimast.Node) value {
 
 	for _, element := range elements {
 		current := prover.value(element)
-		if element.Kind == shimast.KindSpreadElement || element.Kind == shimast.KindOmittedExpression || !current.scalar ||
+		if element.Kind == shimast.KindSpreadElement || element.Kind == shimast.KindOmittedExpression ||
+			!current.scalar ||
 			(len(terms) > 0 && terms[0].Sort != current.term.Sort) {
 			tracked = false
 

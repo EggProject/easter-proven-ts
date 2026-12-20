@@ -50,6 +50,7 @@ func Parse(pluginsJSON string) (Options, error) {
 	}
 
 	var entries []entry
+
 	parseError := json.Unmarshal([]byte(pluginsJSON), &entries)
 	if parseError != nil {
 		return options, fmt.Errorf("--plugins-json is not valid JSON: %w", parseError)
@@ -76,7 +77,11 @@ func Parse(pluginsJSON string) (Options, error) {
 		sort.Strings(unknown)
 
 		if len(unknown) > 0 {
-			return options, fmt.Errorf("unknown option(s) %s in the %s plugin entry; known options: exclude, z3Path, rlimit", strings.Join(unknown, ", "), PluginName)
+			return options, fmt.Errorf(
+				"unknown option(s) %s in the %s plugin entry; known options: exclude, z3Path, rlimit",
+				strings.Join(unknown, ", "),
+				PluginName,
+			)
 		}
 
 		if raw, found := item.Config["exclude"]; found {
@@ -101,6 +106,7 @@ func Parse(pluginsJSON string) (Options, error) {
 
 		if raw, found := item.Config["rlimit"]; found {
 			var number float64
+
 			parseError := json.Unmarshal(raw, &number)
 			if parseError != nil || number < 1 || number != math.Trunc(number) || number > 1e15 {
 				return options, errors.New(`option "rlimit" must be a positive integer`)
@@ -117,7 +123,8 @@ func Parse(pluginsJSON string) (Options, error) {
 // entry such as "@scope" matches every package of that scope.
 func (observed Options) Excluded(packageName string) bool {
 	for _, value := range observed.Exclude {
-		if packageName == value || (strings.HasPrefix(value, "@") && !strings.Contains(value, "/") && strings.HasPrefix(packageName, value+"/")) {
+		if packageName == value ||
+			(strings.HasPrefix(value, "@") && !strings.Contains(value, "/") && strings.HasPrefix(packageName, value+"/")) {
 			return true
 		}
 	}

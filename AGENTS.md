@@ -41,6 +41,12 @@ The library types are plain aliases of `number` and `string` (`Contract<Base, Co
 
 Every construct the prover does not understand is an unknown value, so the obligations that depend on it are `CP200`. Do not add a case that skips an obligation or assumes a fact without a proof or a runtime check. A missing z3 is `CP900` when a proof is needed.
 
+## Lint
+
+* Go: golangci-lint 2.16.0 (`npm run lint:go`, configuration `.golangci.yml`), pinned with its SHA-256 in `scripts/install-golangci-lint.mjs`. Every linter is enabled (`linters.default: all`); a linter or rule is disabled only where it contradicts an owner rule or another enabled linter, with the reason next to it. `forbidigo` carries the abbreviation deny list (the default replacements of eslint-plugin-unicorn plus Go ones). A `//nolint` needs a specific linter and a reason.
+* Not enforced yet: `npm test` does not run the linter while findings remain (308 at the last count: exhaustruct, noinlineerr, err113, cyclop, godoclint, exhaustive and others). It becomes part of `npm test` and CI once the count is zero.
+* TypeScript and JavaScript: not linted yet. typescript-eslint 8.76.0 declares the peer dependency `typescript >=4.8.4 <6.1.0`, which conflicts with the pinned TypeScript 7.1.2 (npm ERESOLVE without `--legacy-peer-deps`).
+
 ## Tests
 
 * `npm test` runs everything (`scripts/test.mjs`). In CI (`CI` or `GITHUB_ACTIONS` set) a missing tool fails; locally it skips with a notice.

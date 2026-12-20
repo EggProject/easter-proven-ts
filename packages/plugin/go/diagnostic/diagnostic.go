@@ -36,7 +36,10 @@ var All = []Information{
 	{Code: ForeignContract, Summary: "contract type declared outside @ts-contracts/types (rule 2)"},
 	{Code: Disproved, Summary: "contract disproved by z3, with a counterexample (rule 4)"},
 	{Code: Unproven, Summary: "contract not proven: solver unknown, resource limit, or unsupported construct (rule 4)"},
-	{Code: InvalidContractDefinition, Summary: "a contract in the library has a condition outside the whitelisted grammar"},
+	{
+		Code:    InvalidContractDefinition,
+		Summary: "a contract in the library has a condition outside the whitelisted grammar",
+	},
 	{Code: Configuration, Summary: "invalid plugin configuration or z3 solver unavailable"},
 }
 
@@ -93,7 +96,12 @@ type DisprovedReport struct {
 // Format renders a CP100 message.
 func (right DisprovedReport) Format() string {
 	var builder strings.Builder
-	fmt.Fprintf(&builder, "Contract violated: %s can break %s.\n", obligationIn(right.Obligation, right.Function), right.Condition)
+	fmt.Fprintf(
+		&builder,
+		"Contract violated: %s can break %s.\n",
+		obligationIn(right.Obligation, right.Function),
+		right.Condition,
+	)
 	fmt.Fprintf(&builder, "  at:              %s\n", right.Location)
 	fmt.Fprintf(&builder, "  hypotheses:      %s\n", hypotheses(right.Hypotheses))
 	fmt.Fprintf(&builder, "  counterexample:  %s", right.Counterexample)

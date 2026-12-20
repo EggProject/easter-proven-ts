@@ -21,7 +21,9 @@ func functionName(functionNode *shimast.Node) string {
 	}
 
 	if name := functionNode.Name(); name != nil && name.Kind == shimast.KindIdentifier {
-		if functionNode.Parent != nil && (functionNode.Parent.Kind == shimast.KindClassDeclaration || functionNode.Parent.Kind == shimast.KindClassExpression) && functionNode.Parent.Name() != nil {
+		if functionNode.Parent != nil &&
+			(functionNode.Parent.Kind == shimast.KindClassDeclaration || functionNode.Parent.Kind == shimast.KindClassExpression) &&
+			functionNode.Parent.Name() != nil {
 			return functionNode.Parent.Name().Text() + "." + name.Text()
 		}
 
@@ -64,11 +66,21 @@ func (analyzer *Analyzer) checkSignature(file *shimast.SourceFile, functionNode 
 	for _, parameter := range functionNode.Parameters() {
 		parameterDeclaration := parameter.AsParameterDeclaration()
 		if parameterDeclaration.Type == nil {
-			if parameter.Name() != nil && parameter.Name().Kind == shimast.KindIdentifier && parameter.Name().Text() == "this" {
+			if parameter.Name() != nil && parameter.Name().Kind == shimast.KindIdentifier &&
+				parameter.Name().Text() == "this" {
 				continue
 			}
 
-			analyzer.report(file, parameter, diagnostic.MissingParameterType, fmt.Sprintf("Parameter %s of %s needs an explicit type annotation.", nodeText(file, parameter.Name()), name))
+			analyzer.report(
+				file,
+				parameter,
+				diagnostic.MissingParameterType,
+				fmt.Sprintf(
+					"Parameter %s of %s needs an explicit type annotation.",
+					nodeText(file, parameter.Name()),
+					name,
+				),
+			)
 		}
 	}
 
@@ -98,11 +110,20 @@ func (analyzer *Analyzer) checkForeignContracts(file *shimast.SourceFile) {
 
 	visit = func(node *shimast.Node) {
 		if node.Kind == shimast.KindTypeReference && analyzer.isContractHelper(node) {
-			analyzer.report(file, node, diagnostic.ForeignContract, fmt.Sprintf("Contract types can only be declared in %s. Use one of its contracts (NonNegative, PositiveInt, NonEmptyString, Percent) or add a new contract to the library.", LibraryPackage))
+			analyzer.report(
+				file,
+				node,
+				diagnostic.ForeignContract,
+				fmt.Sprintf(
+					"Contract types can only be declared in %s. Use one of its contracts (NonNegative, PositiveInt, NonEmptyString, Percent) or add a new contract to the library.",
+					LibraryPackage,
+				),
+			)
 		}
 
 		node.ForEachChild(func(node *shimast.Node) bool {
 			visit(node)
+
 			return false
 		})
 	}

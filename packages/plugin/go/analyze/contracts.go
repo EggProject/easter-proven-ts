@@ -51,7 +51,9 @@ func (analyzer *Analyzer) conditionOf(typeNode *shimast.Node) *Contract {
 		case shimast.KindParenthesizedType:
 			typeNode = typeNode.AsParenthesizedTypeNode().Type
 		case shimast.KindTypeReference:
-			declaration := typeAliasDeclaration(resolveTypeSymbol(analyzer.checker, typeNode.AsTypeReferenceNode().TypeName))
+			declaration := typeAliasDeclaration(
+				resolveTypeSymbol(analyzer.checker, typeNode.AsTypeReferenceNode().TypeName),
+			)
 			if declaration == nil || seen[declaration] || analyzer.isLibraryFile(sourceFileOf(declaration)) {
 				return nil
 			}
@@ -199,7 +201,8 @@ func (analyzer *Analyzer) isContractHelper(reference *shimast.Node) bool {
 
 	declaration := typeAliasDeclaration(resolveTypeSymbol(analyzer.checker, reference.AsTypeReferenceNode().TypeName))
 
-	return declaration != nil && declaration.Name() != nil && declaration.Name().Text() == "Contract" && analyzer.isLibraryFile(sourceFileOf(declaration))
+	return declaration != nil && declaration.Name() != nil && declaration.Name().Text() == "Contract" &&
+		analyzer.isLibraryFile(sourceFileOf(declaration))
 }
 
 // contractOf resolves a type annotation to a library contract, following
@@ -219,7 +222,9 @@ func (analyzer *Analyzer) contractOf(typeNode *shimast.Node) *Contract {
 			return nil
 		}
 
-		declaration := typeAliasDeclaration(resolveTypeSymbol(analyzer.checker, typeNode.AsTypeReferenceNode().TypeName))
+		declaration := typeAliasDeclaration(
+			resolveTypeSymbol(analyzer.checker, typeNode.AsTypeReferenceNode().TypeName),
+		)
 		if declaration == nil || seen[declaration] {
 			return nil
 		}
@@ -267,10 +272,14 @@ func (analyzer *Analyzer) libraryContract(declaration, helperReference *shimast.
 
 		literal := arguments.Nodes[1]
 		if contract.DefinitionError == nil {
-			if literal.Kind != shimast.KindLiteralType || literal.AsLiteralTypeNode().Literal.Kind != shimast.KindStringLiteral {
+			if literal.Kind != shimast.KindLiteralType ||
+				literal.AsLiteralTypeNode().Literal.Kind != shimast.KindStringLiteral {
 				contract.DefinitionError = formatError("the condition of a contract must be a string literal type")
 			} else {
-				contract.Predicate, contract.DefinitionError = predicate.Parse(literal.AsLiteralTypeNode().Literal.Text(), base)
+				contract.Predicate, contract.DefinitionError = predicate.Parse(
+					literal.AsLiteralTypeNode().Literal.Text(),
+					base,
+				)
 			}
 		}
 	}

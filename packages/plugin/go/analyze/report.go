@@ -12,7 +12,8 @@ import (
 )
 
 func isStatement(node *shimast.Node) bool {
-	return node.Kind >= shimast.KindFirstStatement && node.Kind <= shimast.KindLastStatement || node.Kind == shimast.KindBlock
+	return node.Kind >= shimast.KindFirstStatement && node.Kind <= shimast.KindLastStatement ||
+		node.Kind == shimast.KindBlock
 }
 
 func isTypeNode(node *shimast.Node) bool {
@@ -61,7 +62,8 @@ func assignmentTarget(node *shimast.Node) *shimast.Node {
 			target = node.AsBinaryExpression().Left
 		}
 	case shimast.KindPrefixUnaryExpression:
-		if operator := node.AsPrefixUnaryExpression().Operator; operator == shimast.KindPlusPlusToken || operator == shimast.KindMinusMinusToken {
+		if operator := node.AsPrefixUnaryExpression().Operator; operator == shimast.KindPlusPlusToken ||
+			operator == shimast.KindMinusMinusToken {
 			target = node.AsPrefixUnaryExpression().Operand
 		}
 	case shimast.KindPostfixUnaryExpression:
@@ -105,7 +107,10 @@ func scanScope(scope *shimast.Node) (volatile, unstable map[string]bool) {
 		}
 
 		node.ForEachChild(func(child *shimast.Node) bool {
-			visit(child, nested || shimast.IsFunctionLike(child) || child.Kind == shimast.KindClassStaticBlockDeclaration)
+			visit(
+				child,
+				nested || shimast.IsFunctionLike(child) || child.Kind == shimast.KindClassStaticBlockDeclaration,
+			)
 
 			return false
 		})
@@ -138,13 +143,15 @@ func isArrayRead(identifier *shimast.Node) bool {
 			return true
 		case "map":
 			call := parent.Parent
-			if call == nil || call.Kind != shimast.KindCallExpression || call.Expression() != parent || len(call.Arguments()) != 1 {
+			if call == nil || call.Kind != shimast.KindCallExpression || call.Expression() != parent ||
+				len(call.Arguments()) != 1 {
 				return false
 			}
 
 			callback := skipOuter(call.Arguments()[0])
 
-			return (callback.Kind == shimast.KindArrowFunction || callback.Kind == shimast.KindFunctionExpression) && len(callback.Parameters()) <= 1
+			return (callback.Kind == shimast.KindArrowFunction || callback.Kind == shimast.KindFunctionExpression) &&
+				len(callback.Parameters()) <= 1
 		}
 	}
 
@@ -165,7 +172,8 @@ func isWriteTarget(node *shimast.Node) bool {
 
 	switch parent.Kind {
 	case shimast.KindBinaryExpression:
-		return isAssignmentOperator(parent.AsBinaryExpression().OperatorToken.Kind) && parent.AsBinaryExpression().Left == node
+		return isAssignmentOperator(parent.AsBinaryExpression().OperatorToken.Kind) &&
+			parent.AsBinaryExpression().Left == node
 	case shimast.KindPrefixUnaryExpression, shimast.KindPostfixUnaryExpression, shimast.KindDeleteExpression:
 		return true
 	}
@@ -207,7 +215,10 @@ func (analyzer *Analyzer) decide(prover *prover, current obligation) {
 	location := analyzer.location(prover.file, current.node)
 	condition := current.condition.Label()
 	hypotheses := append(append([]smt.Term{}, prover.hypotheses...), current.path...)
-	observe := append(append([]smt.Observed{}, prover.observe...), smt.Observed{Label: current.shows, Term: current.term})
+	observe := append(
+		append([]smt.Observed{}, prover.observe...),
+		smt.Observed{Label: current.shows, Term: current.term},
+	)
 	unproven := func(reason, candidate, suggestion string) {
 		analyzer.report(prover.file, current.node, diagnostic.Unproven, diagnostic.UnprovenReport{
 			Location: location, Function: prover.name, Obligation: current.what, Condition: condition,
@@ -215,7 +226,14 @@ func (analyzer *Analyzer) decide(prover *prover, current obligation) {
 		}.Format())
 	}
 
-	result, solveError := analyzer.solver.Check(smt.Query{Declarations: prover.declarations, Hypotheses: hypotheses, Goal: smt.ApplyPredicate(current.condition.Predicate, current.term), Observe: observe})
+	result, solveError := analyzer.solver.Check(
+		smt.Query{
+			Declarations: prover.declarations,
+			Hypotheses:   hypotheses,
+			Goal:         smt.ApplyPredicate(current.condition.Predicate, current.term),
+			Observe:      observe,
+		},
+	)
 	if solveError != nil {
 		unproven("the solver failed: "+solveError.Error(), "", "check the z3 installation (see the z3Path option)")
 
@@ -239,8 +257,11 @@ func (analyzer *Analyzer) decide(prover *prover, current obligation) {
 		}
 
 		if len(unknown) > 0 {
-			unproven("the proof depends on values the prover does not analyse: "+strings.Join(unknown, ", "), counterexample,
-				"guard the value before using it, for example with a comparison that throws or falls back")
+			unproven(
+				"the proof depends on values the prover does not analyse: "+strings.Join(unknown, ", "),
+				counterexample,
+				"guard the value before using it, for example with a comparison that throws or falls back",
+			)
 
 			return
 		}

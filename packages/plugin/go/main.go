@@ -82,7 +82,11 @@ func parseFlags(arguments []string) flags {
 }
 
 func configError(message string) driver.Diagnostic {
-	return driver.Diagnostic{Code: int32(diagnostic.Configuration), Message: diagnostic.Message(diagnostic.Configuration, message), Severity: driver.SeverityError}
+	return driver.Diagnostic{
+		Code:     int32(diagnostic.Configuration),
+		Message:  diagnostic.Message(diagnostic.Configuration, message),
+		Severity: driver.SeverityError,
+	}
 }
 
 // resolveZ3 picks the solver binary: the z3Path option, then the
@@ -113,7 +117,9 @@ func resolveZ3(program *driver.Program, options configuration.Options, configura
 		return text, nil
 	}
 
-	return "", errors.New(`z3 not found: set the "z3Path" plugin option, the TS_CONTRACTS_Z3 environment variable, or put z3 on PATH`)
+	return "", errors.New(
+		`z3 not found: set the "z3Path" plugin option, the TS_CONTRACTS_Z3 environment variable, or put z3 on PATH`,
+	)
 }
 
 func execute(command string, arguments []string) int {
@@ -130,7 +136,11 @@ func execute(command string, arguments []string) int {
 		options = configuration.Options{Rlimit: configuration.DefaultRlimit}
 	}
 
-	program, parseDiagnostics, executeError := driver.LoadProgram(commandFlags.workingDirectory, commandFlags.configurationPath, driver.LoadProgramOptions{})
+	program, parseDiagnostics, executeError := driver.LoadProgram(
+		commandFlags.workingDirectory,
+		commandFlags.configurationPath,
+		driver.LoadProgramOptions{},
+	)
 	if executeError != nil {
 		fmt.Fprintf(os.Stderr, "@ts-contracts/plugin: %v\n", executeError)
 
@@ -166,7 +176,10 @@ func execute(command string, arguments []string) int {
 	typeScriptDiagnostics := program.Diagnostics()
 	all := append(append([]driver.Diagnostic{}, typeScriptDiagnostics...), pluginDiagnostics...)
 
-	report.Report(os.Stderr, func(element io.Writer) { driver.WritePrettyDiagnostics(element, all, commandFlags.workingDirectory) })
+	report.Report(
+		os.Stderr,
+		func(element io.Writer) { driver.WritePrettyDiagnostics(element, all, commandFlags.workingDirectory) },
+	)
 
 	if driver.CountErrors(pluginDiagnostics) > 0 {
 		return 2
@@ -225,7 +238,11 @@ func emit(commandFlags flags, result *analyze.Result) int {
 		overlay.Set(name, text)
 	}
 
-	program, _, emitError := driver.LoadProgram(commandFlags.workingDirectory, commandFlags.configurationPath, driver.LoadProgramOptions{FS: overlay, ForceEmit: commandFlags.emit, OutDir: commandFlags.outputDirectory})
+	program, _, emitError := driver.LoadProgram(
+		commandFlags.workingDirectory,
+		commandFlags.configurationPath,
+		driver.LoadProgramOptions{FS: overlay, ForceEmit: commandFlags.emit, OutDir: commandFlags.outputDirectory},
+	)
 	if emitError != nil {
 		fmt.Fprintf(os.Stderr, "@ts-contracts/plugin: %v\n", emitError)
 

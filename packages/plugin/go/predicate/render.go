@@ -71,11 +71,15 @@ func format(expression *Expression, binder string) string {
 	}
 
 	left, right := format(arguments[0], binder), format(arguments[1], binder)
-	if arguments[0].Kind == KindApply && (arguments[0].Operator == OperatorOr || (arguments[0].Operator == OperatorAnd && expression.Operator == OperatorOr)) && expression.Operator != arguments[0].Operator {
+	if arguments[0].Kind == KindApply &&
+		(arguments[0].Operator == OperatorOr || (arguments[0].Operator == OperatorAnd && expression.Operator == OperatorOr)) &&
+		expression.Operator != arguments[0].Operator {
 		left = "(" + left + ")"
 	}
 
-	if arguments[1].Kind == KindApply && (arguments[1].Operator == OperatorOr || arguments[1].Operator == OperatorAnd) && expression.Operator != arguments[1].Operator {
+	if arguments[1].Kind == KindApply &&
+		(arguments[1].Operator == OperatorOr || arguments[1].Operator == OperatorAnd) &&
+		expression.Operator != arguments[1].Operator {
 		right = "(" + right + ")"
 	}
 
@@ -128,5 +132,13 @@ func javaScriptOf(expression *Expression, text string) string {
 		return "(" + value + " - " + value + " === 0 && " + value + " % 1 === 0)"
 	}
 
-	return "(" + javaScriptOf(arguments[0], text) + " " + string(expression.Operator) + " " + javaScriptOf(arguments[1], text) + ")"
+	return "(" + javaScriptOf(
+		arguments[0],
+		text,
+	) + " " + string(
+		expression.Operator,
+	) + " " + javaScriptOf(
+		arguments[1],
+		text,
+	) + ")"
 }

@@ -19,10 +19,20 @@ func analyzeSource(test *testing.T, source string) []string {
 	solverPath := testenvironment.Z3(test)
 	directory := filepath.Join(testenvironment.RepositoryRoot(), "tests", "go-virtual-project")
 	overlay := driver.NewOverlayFS(driver.DefaultFS())
-	overlay.Set(filepath.Join(directory, "tsconfig.json"), `{"compilerOptions":{"strict":true,"target":"ES2022","module":"commonjs","rootDir":"src"},"files":["src/main.ts"]}`)
-	overlay.Set(filepath.Join(directory, "src", "main.ts"), "import type { NonNegative } from \"@ts-contracts/types\";\n"+source)
+	overlay.Set(
+		filepath.Join(directory, "tsconfig.json"),
+		`{"compilerOptions":{"strict":true,"target":"ES2022","module":"commonjs","rootDir":"src"},"files":["src/main.ts"]}`,
+	)
+	overlay.Set(
+		filepath.Join(directory, "src", "main.ts"),
+		"import type { NonNegative } from \"@ts-contracts/types\";\n"+source,
+	)
 
-	program, parseDiagnostics, loadError := driver.LoadProgram(directory, filepath.Join(directory, "tsconfig.json"), driver.LoadProgramOptions{FS: overlay})
+	program, parseDiagnostics, loadError := driver.LoadProgram(
+		directory,
+		filepath.Join(directory, "tsconfig.json"),
+		driver.LoadProgramOptions{FS: overlay},
+	)
 	if loadError != nil {
 		test.Fatal(loadError)
 	}
@@ -30,13 +40,19 @@ func analyzeSource(test *testing.T, source string) []string {
 	if len(parseDiagnostics) > 0 {
 		test.Fatalf("configuration diagnostics: %+v", parseDiagnostics)
 	}
+
 	defer program.Close()
 
 	for _, typeScriptDiagnostic := range program.Diagnostics() {
 		test.Fatalf("TypeScript error in the test source: %s", typeScriptDiagnostic.Message)
 	}
 
-	result := New(program, directory, configuration.Options{Rlimit: configuration.DefaultRlimit}, &smt.Solver{Path: solverPath, Rlimit: configuration.DefaultRlimit}).Run()
+	result := New(
+		program,
+		directory,
+		configuration.Options{Rlimit: configuration.DefaultRlimit},
+		&smt.Solver{Path: solverPath, Rlimit: configuration.DefaultRlimit},
+	).Run()
 
 	messages := make([]string, 0, len(result.Diagnostics))
 	for _, reported := range result.Diagnostics {
@@ -63,6 +79,8 @@ func expectMessages(test *testing.T, messages []string, want ...string) {
 // TestGenericCallPropagatesTheArgument verifies that id(x) carries the facts
 // of x, and that the result is still the same value: id(x) - 1 is disproved.
 func TestGenericCallPropagatesTheArgument(test *testing.T) {
+	test.Parallel()
+
 	messages := analyzeSource(test, `
 function id<T>(value: T): T { return value; }
 export function proven(x: NonNegative): NonNegative { return id(x); }
@@ -74,6 +92,8 @@ export function wrong(x: NonNegative): NonNegative { return id(x) - 1; }
 // TestGenericCallWithCallbackIsNotPropagated verifies that a type parameter
 // that also flows through a callback gives no facts (never a false proof).
 func TestGenericCallWithCallbackIsNotPropagated(test *testing.T) {
+	test.Parallel()
+
 	messages := analyzeSource(test, `
 function apply<T>(value: T, change: (input: T) => T): T { return change(value); }
 export function f(x: NonNegative): NonNegative { return apply(x, (input: number): number => input - 5); }
@@ -84,6 +104,8 @@ export function f(x: NonNegative): NonNegative { return apply(x, (input: number)
 // TestArrayLiteralElementsAreTheListedValues verifies the element facts of an
 // array literal and that an index beyond its length is not trusted.
 func TestArrayLiteralElementsAreTheListedValues(test *testing.T) {
+	test.Parallel()
+
 	messages := analyzeSource(test, `
 export function inBounds(x: NonNegative, y: NonNegative): NonNegative { const xs = [x, y]; return xs[1]; }
 export function outOfBounds(x: NonNegative): NonNegative { const xs = [x]; return xs[1]; }
@@ -94,6 +116,8 @@ export function outOfBounds(x: NonNegative): NonNegative { const xs = [x]; retur
 // TestArrayFactsNeedAConstantReadOnlyArray verifies that an array mentioned
 // anywhere it could change (a method call, an assignment, an alias) has no facts.
 func TestArrayFactsNeedAConstantReadOnlyArray(test *testing.T) {
+	test.Parallel()
+
 	messages := analyzeSource(test, `
 export function pushed(x: NonNegative): NonNegative { const xs = [x]; xs.push(-1); return xs[0]; }
 export function aliased(x: NonNegative): NonNegative { const xs = [x]; const ys = xs; ys[0] = -1; return xs[0]; }
@@ -106,6 +130,8 @@ export function reassigned(x: NonNegative): NonNegative { let xs = [x]; return x
 // element is proven against the callback's parameter contract, and every
 // result element carries the callback's return contract.
 func TestMapCarriesTheCallbackContract(test *testing.T) {
+	test.Parallel()
+
 	messages := analyzeSource(test, `
 function half(value: NonNegative): NonNegative { return value / 2; }
 export function proven(x: NonNegative): NonNegative { const xs = [x]; const ys = xs.map((v: NonNegative): NonNegative => half(v)); return ys[0]; }
@@ -117,6 +143,8 @@ export function wrongArgument(x: NonNegative): NonNegative { const xs = [x - 1];
 // TestLetLosesTheFactOnReassignment verifies the state of a let through
 // branches, reassignment and loops.
 func TestLetLosesTheFactOnReassignment(test *testing.T) {
+	test.Parallel()
+
 	messages := analyzeSource(test, `
 export function merged(x: NonNegative, y: NonNegative, c: boolean): NonNegative { let r = x; if (c) { r = y; } return r; }
 export function minus(x: NonNegative, c: boolean): NonNegative { let r = x; if (c) { r = x - 1; } return r; }
@@ -127,18 +155,27 @@ export function loop(x: NonNegative, n: number): NonNegative { let r = x; while 
 
 // TestCallArgumentsAreProven verifies call-site obligations with guards.
 func TestCallArgumentsAreProven(test *testing.T) {
+	test.Parallel()
+
 	messages := analyzeSource(test, `
 function half(value: NonNegative): NonNegative { return value / 2; }
 export function guarded(raw: string): NonNegative { const n = Number(raw); return n >= 0 && n < Infinity ? half(n) : 0; }
 export function unguarded(raw: string): NonNegative { return half(Number(raw)); }
 export function negative(): NonNegative { return half(-2); }
 `)
-	expectMessages(test, messages, "[CP200] Contract not proven for argument value of half in unguarded", "[CP100] Contract violated: argument value of half in negative")
+	expectMessages(
+		test,
+		messages,
+		"[CP200] Contract not proven for argument value of half in unguarded",
+		"[CP100] Contract violated: argument value of half in negative",
+	)
 }
 
 // TestScanScope verifies the names the scope scan marks as volatile and as
 // unstable arrays.
 func TestScanScope(test *testing.T) {
+	test.Parallel()
+
 	messages := analyzeSource(test, `
 export function f(x: NonNegative): NonNegative {
   let a = x;

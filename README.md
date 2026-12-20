@@ -175,6 +175,7 @@ Known limits:
 npm ci
 npm run z3:install   # pinned z3 4.13.4, SHA-256 verified
 npm test             # Go unit tests, fixture tests, example projects
+npm run lint:go      # golangci-lint 2.16.0, every linter enabled (not part of npm test yet, see AGENTS.md)
 ```
 
 Fixtures live in `tests/fixtures/<name>` with an `expect.json` (diagnostic codes and lines, exit codes, runtime calls against the emitted JavaScript). Example projects (plain TypeScript CLI, vanilla Vite, React, Next.js with a backend route) live in [`examples/`](examples/README.md); bundlers run the plugin through `@ttsc/unplugin`. See `AGENTS.md` for the conventions.

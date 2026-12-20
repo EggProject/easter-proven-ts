@@ -8,7 +8,11 @@ import (
 // TestParseReadsOptions verifies exclude, z3Path and rlimit are read from
 // this plugin's entry only.
 func TestParseReadsOptions(test *testing.T) {
-	observed, testError := Parse(`[{"name":"other","config":{"exclude":["x"]}},{"name":"@ts-contracts/plugin","config":{"transform":"@ts-contracts/plugin","exclude":["lodash","@acme"],"z3Path":"./z3","rlimit":5}}]`)
+	test.Parallel()
+
+	observed, testError := Parse(
+		`[{"name":"other","config":{"exclude":["x"]}},{"name":"@ts-contracts/plugin","config":{"transform":"@ts-contracts/plugin","exclude":["lodash","@acme"],"z3Path":"./z3","rlimit":5}}]`,
+	)
 	if testError != nil {
 		test.Fatal(testError)
 	}
@@ -17,7 +21,8 @@ func TestParseReadsOptions(test *testing.T) {
 		test.Fatalf("got %+v", observed)
 	}
 
-	if !observed.Excluded("lodash") || !observed.Excluded("@acme/util") || observed.Excluded("lodash-es") || observed.Excluded("@acme2/x") {
+	if !observed.Excluded("lodash") || !observed.Excluded("@acme/util") || observed.Excluded("lodash-es") ||
+		observed.Excluded("@acme2/x") {
 		test.Fatal("exclude matching")
 	}
 }
@@ -25,6 +30,8 @@ func TestParseReadsOptions(test *testing.T) {
 // TestParseRejectsUnknownAndInvalidOptions verifies a typo such as
 // "exlude" fails instead of silently analysing everything.
 func TestParseRejectsUnknownAndInvalidOptions(test *testing.T) {
+	test.Parallel()
+
 	bad := map[string]string{
 		`{"exlude":["x"]}`: "unknown option(s) exlude",
 		`{"exclude":"x"}`:  `"exclude" must be an array`,

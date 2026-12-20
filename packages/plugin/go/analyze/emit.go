@@ -29,11 +29,18 @@ type fileEdits struct {
 func newFileEdits(file *shimast.SourceFile) *fileEdits {
 	sum := sha256.Sum256([]byte(file.FileName()))
 
-	return &fileEdits{file: file, prefix: "__tsContracts_" + hex.EncodeToString(sum[:4]) + "_", helpers: map[string]*Contract{}}
+	return &fileEdits{
+		file:    file,
+		prefix:  "__tsContracts_" + hex.EncodeToString(sum[:4]) + "_",
+		helpers: map[string]*Contract{},
+	}
 }
 
 func (edits *fileEdits) add(position, deleted int, text string) {
-	edits.edits = append(edits.edits, edit{position: position, deleted: deleted, text: text, sequence: len(edits.edits)})
+	edits.edits = append(
+		edits.edits,
+		edit{position: position, deleted: deleted, text: text, sequence: len(edits.edits)},
+	)
 }
 
 func (edits *fileEdits) helper(contract *Contract) string {
@@ -75,7 +82,10 @@ func (analyzer *Analyzer) instrument(edits *fileEdits, functionNode *shimast.Nod
 
 	for _, parameter := range functionNode.Parameters() {
 		parameterDeclaration := parameter.AsParameterDeclaration()
-		if parameterDeclaration.Type == nil || parameter.Name() == nil || parameter.Name().Kind != shimast.KindIdentifier || parameterDeclaration.DotDotDotToken != nil || parameter.Name().Text() == "this" {
+		if parameterDeclaration.Type == nil || parameter.Name() == nil ||
+			parameter.Name().Kind != shimast.KindIdentifier ||
+			parameterDeclaration.DotDotDotToken != nil ||
+			parameter.Name().Text() == "this" {
 			continue
 		}
 
@@ -120,10 +130,12 @@ func (analyzer *Analyzer) instrument(edits *fileEdits, functionNode *shimast.Nod
 	start := skipTrivia(text, body.Pos())
 
 	prefix := "("
+
 	var prefixSb107 strings.Builder
 	for _, text := range entry {
 		prefixSb107.WriteString(text + ", ")
 	}
+
 	prefix += prefixSb107.String()
 
 	if returnContract != nil {
@@ -143,12 +155,19 @@ func isSuperCall(node *shimast.Node) bool {
 
 	expression := node.AsExpressionStatement().Expression
 
-	return expression.Kind == shimast.KindCallExpression && expression.AsCallExpression().Expression.Kind == shimast.KindSuperKeyword
+	return expression.Kind == shimast.KindCallExpression &&
+		expression.AsCallExpression().Expression.Kind == shimast.KindSuperKeyword
 }
 
-func (analyzer *Analyzer) wrapReturns(edits *fileEdits, functionNode, node *shimast.Node, returnContract *Contract, name string) {
+func (analyzer *Analyzer) wrapReturns(
+	edits *fileEdits,
+	functionNode, node *shimast.Node,
+	returnContract *Contract,
+	name string,
+) {
 	node.ForEachChild(func(child *shimast.Node) bool {
-		if shimast.IsFunctionLike(child) || child.Kind == shimast.KindClassDeclaration || child.Kind == shimast.KindClassExpression {
+		if shimast.IsFunctionLike(child) || child.Kind == shimast.KindClassDeclaration ||
+			child.Kind == shimast.KindClassExpression {
 			return false
 		}
 

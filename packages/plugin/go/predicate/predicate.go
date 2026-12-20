@@ -195,7 +195,11 @@ func tokenize(source string) ([]token, error) {
 			}
 
 			if !matched {
-				return nil, fmt.Errorf("character %q at offset %d is not allowed in a contract condition", character, index)
+				return nil, fmt.Errorf(
+					"character %q at offset %d is not allowed in a contract condition",
+					character,
+					index,
+				)
 			}
 		}
 	}
@@ -213,6 +217,7 @@ func (parser *parser) peek() token { return parser.tokens[parser.index] }
 func (parser *parser) next() token {
 	current := parser.tokens[parser.index]
 	parser.index++
+
 	return current
 }
 
@@ -512,7 +517,11 @@ func (parser *parser) primary() (*Expression, error) {
 
 			return binder, nil
 		default:
-			return nil, fmt.Errorf("identifier %q is not allowed in a contract condition (only %q)", current.text, parser.base.Binder())
+			return nil, fmt.Errorf(
+				"identifier %q is not allowed in a contract condition (only %q)",
+				current.text,
+				parser.base.Binder(),
+			)
 		}
 	case tokenOperator:
 		if current.text == "(" {

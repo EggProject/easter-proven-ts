@@ -62,7 +62,11 @@ func Number(number float64) Term {
 	mantissa := bits & ((1 << 52) - 1)
 	literal := number
 
-	return Term{Text: fmt.Sprintf("(fp #b%01b #b%011b #b%052b)", sign, exponent, mantissa), Sort: Float, literal: &literal}
+	return Term{
+		Text:    fmt.Sprintf("(fp #b%01b #b%011b #b%052b)", sign, exponent, mantissa),
+		Sort:    Float,
+		literal: &literal,
+	}
 }
 
 // StrLit encodes a string literal. Characters outside printable ASCII use the
@@ -256,7 +260,11 @@ func MathCall(name string, arguments []Term) (Term, bool) {
 			value := arguments[0]
 			term := apply(Float, "fp.roundToIntegral RTN", value)
 			half := Number(0.5)
-			roundedUp := IfThenElse(apply(Boolean, "fp.geq", Arithmetic("-", value, term), half), Arithmetic("+", term, Number(1)), term)
+			roundedUp := IfThenElse(
+				apply(Boolean, "fp.geq", Arithmetic("-", value, term), half),
+				Arithmetic("+", term, Number(1)),
+				term,
+			)
 			// Math.round returns -0 for x in [-0.5, -0].
 			negativeZero := And(apply(Boolean, "fp.isNegative", value), apply(Boolean, "fp.geq", value, Number(-0.5)))
 
@@ -277,7 +285,11 @@ func MathCall(name string, arguments []Term) (Term, bool) {
 				tie = IfThenElse(apply(Boolean, "fp.isNegative", left), right, left)
 			}
 
-			body := IfThenElse(apply(Boolean, lessThan, left, right), left, IfThenElse(apply(Boolean, greaterThan, left, right), right, tie))
+			body := IfThenElse(
+				apply(Boolean, lessThan, left, right),
+				left,
+				IfThenElse(apply(Boolean, greaterThan, left, right), right, tie),
+			)
 
 			return IfThenElse(Or(IsNaN(left), IsNaN(right)), Number(math.NaN()), body), true
 		}
@@ -318,8 +330,16 @@ func encodePredicate(expression *predicate.Expression, value Term) Term {
 	case predicate.OperatorIsFinite:
 		return IsFinite(encodePredicate(arguments[0], value))
 	case predicate.OperatorAdd, predicate.OperatorSubtract, predicate.OperatorMultiply, predicate.OperatorDivide:
-		return Arithmetic(string(expression.Operator), encodePredicate(arguments[0], value), encodePredicate(arguments[1], value))
+		return Arithmetic(
+			string(expression.Operator),
+			encodePredicate(arguments[0], value),
+			encodePredicate(arguments[1], value),
+		)
 	default:
-		return Compare(string(expression.Operator), encodePredicate(arguments[0], value), encodePredicate(arguments[1], value))
+		return Compare(
+			string(expression.Operator),
+			encodePredicate(arguments[0], value),
+			encodePredicate(arguments[1], value),
+		)
 	}
 }

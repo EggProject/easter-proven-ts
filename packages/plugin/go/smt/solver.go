@@ -29,8 +29,8 @@ type Declaration struct {
 
 // Observed is a term whose value the counterexample reports.
 type Observed struct {
-	Term  Term
 	Label string
+	Term  Term
 }
 
 // Query asks whether Hyps imply Goal. The solver searches for a model of
@@ -152,7 +152,10 @@ func parseOutput(out string, query Query) (Result, error) {
 					break
 				}
 
-				result.Model = append(result.Model, Value{Label: observed.Label, Text: RenderValue(pairs[index].list[1])})
+				result.Model = append(
+					result.Model,
+					Value{Label: observed.Label, Text: RenderValue(pairs[index].list[1])},
+				)
 			}
 		}
 
@@ -326,7 +329,11 @@ func decodeSMTString(literal string) string {
 		if strings.HasPrefix(body[index:], `\u{`) {
 			end := strings.IndexByte(body[index:], '}')
 			if end > 0 {
-				if right, decodeSMTStringError := strconv.ParseUint(body[index+3:index+end], 16, 32); decodeSMTStringError == nil {
+				if right, decodeSMTStringError := strconv.ParseUint(
+					body[index+3:index+end],
+					16,
+					32,
+				); decodeSMTStringError == nil {
 					builder.WriteRune(rune(right))
 
 					index += end

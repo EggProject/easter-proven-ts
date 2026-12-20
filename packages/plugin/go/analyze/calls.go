@@ -49,7 +49,10 @@ func (prover *prover) call(node *shimast.Node) value {
 
 	declaration := signature.Declaration()
 	if file := sourceFileOf(declaration); file != nil {
-		if packageName := prover.analyzer.packageResolver.dependencyPackage(string(file.FileName())); packageName != "" && prover.analyzer.options.Excluded(packageName) {
+		if packageName := prover.analyzer.packageResolver.dependencyPackage(
+			string(file.FileName()),
+		); packageName != "" &&
+			prover.analyzer.options.Excluded(packageName) {
 			return prover.opaqueOf(node, calleeName+"(...) from excluded package "+packageName)
 		}
 	}
@@ -93,7 +96,8 @@ func (prover *prover) builtin(node, callee *shimast.Node) (value, bool) {
 	access := callee.AsPropertyAccessExpression()
 
 	object := skipOuter(access.Expression)
-	if object.Kind != shimast.KindIdentifier || (object.Text() != "Math" && object.Text() != "Number") || !prover.analyzer.isGlobalLibrary(object) {
+	if object.Kind != shimast.KindIdentifier || (object.Text() != "Math" && object.Text() != "Number") ||
+		!prover.analyzer.isGlobalLibrary(object) {
 		return value{}, false
 	}
 
@@ -143,12 +147,14 @@ func (prover *prover) arrayMap(node, callee *shimast.Node) (value, bool) {
 	}
 
 	callback := skipOuter(node.Arguments()[0])
-	if (callback.Kind != shimast.KindArrowFunction && callback.Kind != shimast.KindFunctionExpression) || len(callback.Parameters()) != 1 {
+	if (callback.Kind != shimast.KindArrowFunction && callback.Kind != shimast.KindFunctionExpression) ||
+		len(callback.Parameters()) != 1 {
 		return value{}, false
 	}
 
 	signature := prover.analyzer.checker.GetResolvedSignature(node)
-	if signature == nil || signature.Declaration() == nil || !isStandardLibraryFile(sourceFileOf(signature.Declaration())) {
+	if signature == nil || signature.Declaration() == nil ||
+		!isStandardLibraryFile(sourceFileOf(signature.Declaration())) {
 		return value{}, false
 	}
 
@@ -161,9 +167,19 @@ func (prover *prover) arrayMap(node, callee *shimast.Node) (value, bool) {
 	if parameterType := parameter.AsParameterDeclaration().Type; parameterType != nil {
 		condition := prover.analyzer.conditionOf(parameterType)
 
-		element, extra := prover.elementOf(source, parameter.Name(), "element of "+nodeText(prover.file, callee.Expression()))
+		element, extra := prover.elementOf(
+			source,
+			parameter.Name(),
+			"element of "+nodeText(prover.file, callee.Expression()),
+		)
 		if element.scalar {
-			prover.obligate(node.Arguments()[0], condition, element.term, "argument "+declarationName(parameter)+" of the map callback", "passes "+declarationName(parameter)+" =", extra...)
+			prover.obligate(
+				node.Arguments()[0],
+				condition,
+				element.term,
+				"argument "+declarationName(parameter)+" of the map callback",
+				"passes "+declarationName(parameter)+" =",
+				extra...)
 		}
 	}
 
@@ -185,7 +201,11 @@ func (prover *prover) arrayMap(node, callee *shimast.Node) (value, bool) {
 // one of the arguments passed to parameters of type T (or to a rest parameter
 // of type T[]): a function generic in T cannot make a new T value. A cast to
 // T inside the callee breaks this; the exit check of the caller still runs.
-func (prover *prover) genericResult(node, declaration *shimast.Node, calleeName string, arguments []value) (value, bool) {
+func (prover *prover) genericResult(
+	node, declaration *shimast.Node,
+	calleeName string,
+	arguments []value,
+) (value, bool) {
 	typeParameter := ownTypeParameter(prover.analyzer, declaration, declaration.Type())
 	if typeParameter == nil {
 		return value{}, false
@@ -240,7 +260,10 @@ func (prover *prover) genericResult(node, declaration *shimast.Node, calleeName 
 	}
 
 	prover.hypotheses = append(prover.hypotheses, smt.Or(options...))
-	prover.hypothesisText = append(prover.hypothesisText, calleeName+"(...): one of its arguments of type "+typeParameter.Name())
+	prover.hypothesisText = append(
+		prover.hypothesisText,
+		calleeName+"(...): one of its arguments of type "+typeParameter.Name(),
+	)
 
 	return scalarValue(result), true
 }
@@ -276,7 +299,8 @@ func mentionsTypeParameter(analyzer *Analyzer, typeNode *shimast.Node, typeParam
 			return
 		}
 
-		if node.Kind == shimast.KindTypeReference && analyzer.checker.GetSymbolAtLocation(node.AsTypeReferenceNode().TypeName) == typeParameter {
+		if node.Kind == shimast.KindTypeReference &&
+			analyzer.checker.GetSymbolAtLocation(node.AsTypeReferenceNode().TypeName) == typeParameter {
 			found = true
 
 			return
@@ -284,6 +308,7 @@ func mentionsTypeParameter(analyzer *Analyzer, typeNode *shimast.Node, typeParam
 
 		node.ForEachChild(func(child *shimast.Node) bool {
 			visit(child)
+
 			return false
 		})
 	}
@@ -311,7 +336,9 @@ func (analyzer *Analyzer) elementContractOf(typeNode *shimast.Node) *Contract {
 
 			return contract
 		case shimast.KindTypeReference:
-			declaration := typeAliasDeclaration(resolveTypeSymbol(analyzer.checker, typeNode.AsTypeReferenceNode().TypeName))
+			declaration := typeAliasDeclaration(
+				resolveTypeSymbol(analyzer.checker, typeNode.AsTypeReferenceNode().TypeName),
+			)
 			if declaration == nil || seen[declaration] || analyzer.isLibraryFile(sourceFileOf(declaration)) {
 				return nil
 			}

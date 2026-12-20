@@ -41,6 +41,8 @@ func parseJavaScriptNumber(test *testing.T, text string) float64 {
 // TestAddSubIsNotIdentityInFloat64 verifies (a + b) - b === a is disproved
 // under IEEE binary64 and that the counterexample really breaks it.
 func TestAddSubIsNotIdentityInFloat64(test *testing.T) {
+	test.Parallel()
+
 	left, right := Variable("a", Float), Variable("b", Float)
 	query := Query{
 		Declarations: []Declaration{{"a", Float}, {"b", Float}},
@@ -57,19 +59,36 @@ func TestAddSubIsNotIdentityInFloat64(test *testing.T) {
 		test.Fatalf("expected a counterexample, got %+v", result)
 	}
 
-	leftNumber, rightNumber := parseJavaScriptNumber(test, result.Model[0].Text), parseJavaScriptNumber(test, result.Model[1].Text)
+	leftNumber, rightNumber := parseJavaScriptNumber(
+		test,
+		result.Model[0].Text,
+	), parseJavaScriptNumber(
+		test,
+		result.Model[1].Text,
+	)
 	if (leftNumber+rightNumber)-rightNumber == leftNumber {
 		test.Fatalf("counterexample a=%v b=%v does not break the identity", leftNumber, rightNumber)
 	}
 	// The same goal over finite, non-negative inputs still fails: rounding.
-	query.Hypotheses = []Term{IsFinite(left), IsFinite(right), Compare(">=", left, Number(0)), Compare(">=", right, Number(0))}
+	query.Hypotheses = []Term{
+		IsFinite(left),
+		IsFinite(right),
+		Compare(">=", left, Number(0)),
+		Compare(">=", right, Number(0)),
+	}
 
 	result, testError = solver(test).Check(query)
 	if testError != nil {
 		test.Fatal(testError)
 	}
 
-	leftNumber, rightNumber = parseJavaScriptNumber(test, result.Model[0].Text), parseJavaScriptNumber(test, result.Model[1].Text)
+	leftNumber, rightNumber = parseJavaScriptNumber(
+		test,
+		result.Model[0].Text,
+	), parseJavaScriptNumber(
+		test,
+		result.Model[1].Text,
+	)
 	if result.Status != Disproved || (leftNumber+rightNumber)-rightNumber == leftNumber {
 		test.Fatalf("expected a finite rounding counterexample, got %+v", result)
 	}
@@ -78,6 +97,8 @@ func TestAddSubIsNotIdentityInFloat64(test *testing.T) {
 // TestRealsWouldWronglyProveAddSub documents why numbers are not encoded as
 // Reals: over the reals z3 proves the false JavaScript identity.
 func TestRealsWouldWronglyProveAddSub(test *testing.T) {
+	test.Parallel()
+
 	z3 := testenvironment.Z3(test)
 	script := "(declare-const a Real)(declare-const b Real)(assert (not (= (- (+ b a) b) a)))(check-sat)"
 	command := exec.Command(z3, "-in", "-smt2")
@@ -91,6 +112,8 @@ func TestRealsWouldWronglyProveAddSub(test *testing.T) {
 
 // TestNumEncodesExactBits verifies literals denote the exact double.
 func TestNumEncodesExactBits(test *testing.T) {
+	test.Parallel()
+
 	cases := map[float64]string{
 		0.1:                  "(fp #b0 #b01111111011 #b1001100110011001100110011001100110011001100110011010)",
 		math.Copysign(0, -1): "(fp #b1 #b00000000000 #b0000000000000000000000000000000000000000000000000000)",
@@ -109,7 +132,11 @@ func TestNumEncodesExactBits(test *testing.T) {
 
 // TestPointOnePlusPointTwo verifies 0.1 + 0.2 === 0.3 is false, as in JS.
 func TestPointOnePlusPointTwo(test *testing.T) {
-	result, testError := solver(test).Check(Query{Goal: Not(Compare("===", Arithmetic("+", Number(0.1), Number(0.2)), Number(0.3)))})
+	test.Parallel()
+
+	result, testError := solver(
+		test,
+	).Check(Query{Goal: Not(Compare("===", Arithmetic("+", Number(0.1), Number(0.2)), Number(0.3)))})
 	if testError != nil || result.Status != Proved {
 		test.Fatalf("0.1 + 0.2 !== 0.3 should be proved, got %+v %v", result, testError)
 	}
@@ -118,10 +145,35 @@ func TestPointOnePlusPointTwo(test *testing.T) {
 // TestMathBuiltinsMatchNode compares the SMT encoding of each supported Math
 // builtin with node on edge values (signed zeros, halves, NaN, infinities).
 func TestMathBuiltinsMatchNode(test *testing.T) {
+	test.Parallel()
+
 	node := testenvironment.Node(test)
 	solver := solver(test)
-	inputs := []float64{0, math.Copysign(0, -1), 0.5, -0.5, 1.5, -1.5, 2.5, -2.5, -0.2, 0.49999999999999994, 4503599627370495.5, 1e300, -7.25, math.NaN(), math.Inf(1), math.Inf(-1)}
-	pairs := [][2]float64{{0, math.Copysign(0, -1)}, {math.Copysign(0, -1), 0}, {1, math.NaN()}, {-3, 2}, {math.Inf(-1), 5}}
+	inputs := []float64{
+		0,
+		math.Copysign(0, -1),
+		0.5,
+		-0.5,
+		1.5,
+		-1.5,
+		2.5,
+		-2.5,
+		-0.2,
+		0.49999999999999994,
+		4503599627370495.5,
+		1e300,
+		-7.25,
+		math.NaN(),
+		math.Inf(1),
+		math.Inf(-1),
+	}
+	pairs := [][2]float64{
+		{0, math.Copysign(0, -1)},
+		{math.Copysign(0, -1), 0},
+		{1, math.NaN()},
+		{-3, 2},
+		{math.Inf(-1), 5},
+	}
 	render := func(number float64) string { return predicate.FormatNumber(number) }
 
 	var expressions []string
@@ -147,7 +199,10 @@ func TestMathBuiltinsMatchNode(test *testing.T) {
 		}
 	}
 
-	script := "const r = [" + strings.Join(expressions, ",") + "].map((v) => Object.is(v, -0) ? \"-0\" : String(v)); console.log(JSON.stringify(r));"
+	script := "const r = [" + strings.Join(
+		expressions,
+		",",
+	) + "].map((v) => Object.is(v, -0) ? \"-0\" : String(v)); console.log(JSON.stringify(r));"
 
 	out, testError := exec.Command(node, "-e", script).Output()
 	if testError != nil {
@@ -172,7 +227,14 @@ func TestMathBuiltinsMatchNode(test *testing.T) {
 
 		value := Variable("x", Float)
 
-		result, testError := solver.Check(Query{Declarations: []Declaration{{"x", Float}}, Hypotheses: []Term{{Text: "(= x " + term.Text + ")", Sort: Boolean}}, Goal: BooleanLiteral(false), Observe: []Observed{{Label: "x", Term: value}}})
+		result, testError := solver.Check(
+			Query{
+				Declarations: []Declaration{{"x", Float}},
+				Hypotheses:   []Term{{Text: "(= x " + term.Text + ")", Sort: Boolean}},
+				Goal:         BooleanLiteral(false),
+				Observe:      []Observed{{Label: "x", Term: value}},
+			},
+		)
 		if testError != nil || result.Status != Disproved || len(result.Model) != 1 {
 			test.Fatalf("%s: %+v %v", expressions[index], result, testError)
 		}
@@ -187,6 +249,8 @@ func TestMathBuiltinsMatchNode(test *testing.T) {
 // s.length was compared in floating point: z3 exhausted its resource limit
 // on `"Hello, " + name` being non-empty.
 func TestStringLengthOfConcatIsDecided(test *testing.T) {
+	test.Parallel()
+
 	predicate, _ := predicate.Parse("s.length > 0", predicate.BaseString)
 	name := Variable("name", String)
 
@@ -219,11 +283,18 @@ func TestStringLengthOfConcatIsDecided(test *testing.T) {
 // TestRlimitYieldsUnknown verifies a tiny resource limit gives unknown with
 // a reason, never a wrong answer.
 func TestRlimitYieldsUnknown(test *testing.T) {
+	test.Parallel()
+
 	solver := solver(test)
 	solver.Rlimit = 1
 	left, right := Variable("a", Float), Variable("b", Float)
 
-	result, testError := solver.Check(Query{Declarations: []Declaration{{"a", Float}, {"b", Float}}, Goal: Compare(">=", Arithmetic("*", left, right), Number(0))})
+	result, testError := solver.Check(
+		Query{
+			Declarations: []Declaration{{"a", Float}, {"b", Float}},
+			Goal:         Compare(">=", Arithmetic("*", left, right), Number(0)),
+		},
+	)
 	if testError != nil || result.Status != Unknown || !strings.Contains(result.Reason, "rlimit") {
 		test.Fatalf("expected unknown (rlimit), got %+v %v", result, testError)
 	}
@@ -231,6 +302,8 @@ func TestRlimitYieldsUnknown(test *testing.T) {
 
 // TestRenderValueParsesModels verifies model values become JS text.
 func TestRenderValueParsesModels(test *testing.T) {
+	test.Parallel()
+
 	cases := map[string]string{
 		"(_ -zero 11 53)":                        "-0",
 		"(_ +oo 11 53)":                          "Infinity",

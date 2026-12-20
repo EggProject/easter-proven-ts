@@ -23,6 +23,8 @@ var library = []struct {
 // TestParseAcceptsLibraryConditions verifies every condition shipped in
 // @ts-contracts/types is inside the whitelisted grammar.
 func TestParseAcceptsLibraryConditions(test *testing.T) {
+	test.Parallel()
+
 	for _, testCase := range library {
 		predicate, testError := Parse(testCase.source, testCase.base)
 		if testError != nil {
@@ -45,6 +47,8 @@ func TestParseAcceptsLibraryConditions(test *testing.T) {
 // TestParseRejectsInjection verifies that anything outside the grammar is a
 // parse error, so no predicate text can become executable code.
 func TestParseRejectsInjection(test *testing.T) {
+	test.Parallel()
+
 	attacks := []string{
 		"n > 0 || (globalThis.pwned = 1, true)",
 		"n > 0; process.exit(1)",
@@ -81,11 +85,21 @@ func TestParseRejectsInjection(test *testing.T) {
 	}
 }
 
-var allowedJavaScriptTokens = map[string]bool{"typeof": true, "v": true, "length": true, "true": true, "false": true, "number": true, "string": true}
+var allowedJavaScriptTokens = map[string]bool{
+	"typeof": true,
+	"v":      true,
+	"length": true,
+	"true":   true,
+	"false":  true,
+	"number": true,
+	"string": true,
+}
 
 // TestJSUsesNoGlobals verifies the generated runtime check references only
 // the checked value, so patched globals or prototypes cannot change it.
 func TestJavaScriptUsesNoGlobals(test *testing.T) {
+	test.Parallel()
+
 	identifier := regexp.MustCompile(`[A-Za-z_$][A-Za-z0-9_$]*`)
 
 	for _, testCase := range library {
@@ -103,6 +117,8 @@ func TestJavaScriptUsesNoGlobals(test *testing.T) {
 // TestJSMatchesPredicateSemantics evaluates the generated check and the
 // original condition in node for edge values and requires equal answers.
 func TestJavaScriptMatchesPredicateSemantics(test *testing.T) {
+	test.Parallel()
+
 	node := testenvironment.Node(test)
 	values := `[0, -0, 1, -1, 0.5, 1.5, 100, 100.5, 101, 2**53, NaN, Infinity, -Infinity, "", "a", "\u{1F600}", null, undefined, true, {}]`
 
@@ -135,6 +151,8 @@ console.log(JSON.stringify(out));`
 
 // TestFormatIsCanonical verifies messages render the AST, not the source.
 func TestFormatIsCanonical(test *testing.T) {
+	test.Parallel()
+
 	predicate, _ := Parse("  Number.isInteger( n )&&n>0 ", BaseNumber)
 	if got := predicate.Format(); got != "Number.isInteger(n) && n > 0" {
 		test.Fatalf("got %q", got)
