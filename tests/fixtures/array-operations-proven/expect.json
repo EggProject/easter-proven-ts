@@ -1,0 +1,67 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "main.js",
+      "expression": "module.halfPrices([{sku: \"tea\", price: 3, quantity: 1}])[0]",
+      "returns": 1.5
+    },
+    {
+      "module": "main.js",
+      "expression": "module.lineTotals([{sku: \"tea\", price: 3, quantity: 2}])[0]",
+      "returns": 6
+    },
+    {
+      "module": "main.js",
+      "expression": "module.firstWhenAllPositive([2, 3])",
+      "returns": 2
+    },
+    {
+      "module": "main.js",
+      "expression": "module.firstWhenAllPositive([2, -3])",
+      "returns": 0
+    },
+    {
+      "module": "main.js",
+      "expression": "module.firstWhenNoneInvalid([0, 3])",
+      "returns": 0
+    },
+    {
+      "module": "main.js",
+      "expression": "module.priceAboveTen([{sku: \"tea\", price: 3, quantity: 1}, {sku: \"cake\", price: 12, quantity: 1}])",
+      "returns": 2
+    },
+    {
+      "module": "main.js",
+      "expression": "module.allowedRate(50)",
+      "returns": 50
+    },
+    {
+      "module": "main.js",
+      "expression": "module.allowedRate(51)",
+      "returns": 0
+    },
+    {
+      "module": "main.js",
+      "expression": "module.validPrices([1, -1, Infinity, 2]).length",
+      "returns": 2
+    },
+    {
+      "module": "main.js",
+      "expression": "module.allItems([{items: [{sku: \"tea\", price: 3, quantity: 1}]}, {items: []}]).length",
+      "returns": 1
+    },
+    {
+      "module": "main.js",
+      "expression": "module.allItems([{items: [{sku: \"tea\", price: 3, quantity: 1}]}, {items: [{sku: \"\", price: 3, quantity: 1}]}])",
+      "throws": "ContractViolation",
+      "message": "violated at allItems parameter carts[1].items[0].sku (src/main.ts:65): got \"\""
+    }
+  ]
+}

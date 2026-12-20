@@ -371,3 +371,26 @@ func TestScriptPinsTheRandomSeeds(test *testing.T) {
 		}
 	}
 }
+
+// TestNumberLiteralIsKnownOnlyForLiterals verifies that the number a literal
+// term denotes is known (an array index written as a constant), and that a
+// constant or a computed term has none.
+func TestNumberLiteralIsKnownOnlyForLiterals(test *testing.T) {
+	test.Parallel()
+
+	const index = 3
+
+	literal := smt.Number(index)
+	if number, found := literal.NumberLiteral(); !found || number != index {
+		test.Errorf("Number(%d).NumberLiteral() = %v, %v", index, number, found)
+	}
+
+	for _, term := range []smt.Term{
+		smt.Variable(leftName, smt.Float),
+		smt.Negate(smt.Number(index)),
+	} {
+		if _, found := term.NumberLiteral(); found {
+			test.Errorf("%s has a number literal", term.Text)
+		}
+	}
+}

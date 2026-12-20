@@ -121,7 +121,7 @@ func helperBaseNames() map[shapeKind]func(current *shape) string {
 }
 
 func literalHelperName(literal string) string {
-	names := map[string]string{"undefined": "Undefined", "null": "Null", "true": "True", "false": "False"}
+	names := map[string]string{undefinedText: "Undefined", "null": "Null", trueText: "True", falseText: "False"}
 	if name, found := names[literal]; found {
 		return name
 	}

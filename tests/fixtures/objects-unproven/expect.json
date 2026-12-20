@@ -1,0 +1,31 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 13,
+        "contains": ["return value of Wallet.spend", "this.balance"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 19,
+        "contains": ["return value of parsed", "condition:   Item", "JSON.parse(text) as Item"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 23,
+        "contains": ["parameter prices", "index signature"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 24,
+        "contains": ["return value of priceOf", "prices[sku]"]
+      }
+    ]
+  }
+}

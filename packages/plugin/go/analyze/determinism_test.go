@@ -37,6 +37,17 @@ export function accumulate(limit: PositiveInt): NonNegative {
 }
 `
 
+// objectSource reads fields and elements and calls array methods, so its
+// queries hold the constants of fields, elements and quantifiers.
+const objectSource = `
+type Item = { readonly sku: NonEmptyString; readonly price: NonNegative; readonly quantity: PositiveInt };
+export function cheaper(items: readonly Item[], limit: NonNegative): NonNegative {
+  const found = items.find((item: Item): boolean => item.price < limit);
+  return found === undefined ? 0 : limit - found.price;
+}
+export function copied(item: Item): Item { return { ...item, sku: item.sku }; }
+`
+
 // queryLogSuffix names the log of a recording solver: its path plus this suffix.
 const queryLogSuffix = ".smt2"
 
@@ -102,7 +113,7 @@ func rename(source string, names map[string]string) string {
 func TestQueriesAreIndependentOfSourceNames(test *testing.T) {
 	test.Parallel()
 
-	renamedSource := bulkSource + loopSource
+	renamedSource := bulkSource + loopSource + objectSource
 
 	baseline := queriesOf(test, renamedSource)
 	if baseline == "" {
@@ -114,6 +125,7 @@ func TestQueriesAreIndependentOfSourceNames(test *testing.T) {
 		{renamedIdentifier: "units", "limit": "upperBound", "second": "aardvark", "index": "position"},
 		{renamedIdentifier: "count", "isBulk": "isLargeOrder", "third": "middle", "fourth": "beta"},
 		{renamedIdentifier: "numberOfItemsInTheShoppingCartOfTheCustomer", "price": "unitPriceBeforeAnyDiscount"},
+		{"item": "line", "items": "lines", "sku": "code", "found": "match", "Item": "Product"},
 	} {
 		if renamed := queriesOf(test, rename(renamedSource, names)); renamed != baseline {
 			test.Errorf(

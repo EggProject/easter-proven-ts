@@ -97,17 +97,19 @@ func assignedExpression(node *shimast.Node) *shimast.Node {
 type scopeNames struct {
 	// volatile are the bindings that nested functions assign.
 	volatile map[string]bool
-	// unstableArrays are the names mentioned anywhere other than an array read.
-	unstableArrays map[string]bool
+	// unstable are the names mentioned anywhere other than a read.
+	unstable map[string]bool
 }
 
 // scanScope finds, by name, the bindings that nested functions assign
-// (volatile) and the arrays mentioned anywhere other than a read: for...of,
-// values[index] read, values.length read, or values.map with a one-parameter callback. Such
-// an array could be changed or aliased, so its facts are not kept. Matching
+// (volatile) and the bindings mentioned anywhere other than a read: for...of,
+// values[index], a field read, values.length, or a modelled array method
+// (map, filter, flatMap, every, some, find, includes) with one callback of at
+// most one parameter. An array or object literal stored in such a binding
+// could be changed or aliased, so its known contents are not kept. Matching
 // by name only makes both sets larger, never smaller.
 func scanScope(scope *shimast.Node) scopeNames {
-	names := scopeNames{volatile: map[string]bool{}, unstableArrays: map[string]bool{}}
+	names := scopeNames{volatile: map[string]bool{}, unstable: map[string]bool{}}
 	if scope != nil {
 		names.scanOwn(scope)
 	}
@@ -149,7 +151,7 @@ func (names scopeNames) scanNested(node *shimast.Node) {
 // array read.
 func (names scopeNames) recordArrayUse(node *shimast.Node) {
 	if node.Kind == shimast.KindIdentifier && !isArrayRead(node) {
-		names.unstableArrays[node.Text()] = true
+		names.unstable[node.Text()] = true
 	}
 }
 
@@ -179,26 +181,22 @@ func isReadOf(access, identifier *shimast.Node) bool {
 	return access.Expression() == identifier && !isWriteTarget(access)
 }
 
-// isArrayPropertyRead reports whether a property access reads values.length
-// or calls values.map with a callback of at most one parameter.
+// isArrayPropertyRead reports whether a property access reads a field or the
+// length, or calls a modelled array method with one callback of at most one
+// parameter (or includes with one argument). Calling any other method could
+// change the object.
 func isArrayPropertyRead(access *shimast.Node) bool {
-	switch access.AsPropertyAccessExpression().Name().Text() {
-	case "length":
+	call := access.Parent
+	if call == nil || call.Kind != shimast.KindCallExpression || call.Expression() != access {
 		return true
-	case "map":
-		call := access.Parent
-		if call == nil || call.Kind != shimast.KindCallExpression || call.Expression() != access ||
-			len(call.Arguments()) != singleArgument {
-			return false
-		}
-
-		callback := skipOuter(call.Arguments()[firstElement])
-
-		return (callback.Kind == shimast.KindArrowFunction || callback.Kind == shimast.KindFunctionExpression) &&
-			len(callback.Parameters()) <= singleParameter
 	}
 
-	return false
+	name := access.AsPropertyAccessExpression().Name().Text()
+	if !isArrayOperationName(name) || len(call.Arguments()) != singleArgument {
+		return false
+	}
+
+	return name == includesMethod || isCallback(skipOuter(call.Arguments()[firstElement]))
 }
 
 // isWriteTarget reports whether node is the target of an assignment,
@@ -264,7 +262,7 @@ func (analyzer *Analyzer) finish(prover *prover) {
 
 func (analyzer *Analyzer) decide(prover *prover, current *obligation) {
 	location := analyzer.location(prover.file, current.node)
-	condition := current.condition.Label()
+	condition := current.condition
 	unproven := func(reason, candidate, suggestion string) {
 		analyzer.reportUnproven(prover.file, current.node, &diagnostic.UnprovenReport{
 			Location:   location,
@@ -281,11 +279,8 @@ func (analyzer *Analyzer) decide(prover *prover, current *obligation) {
 	result, solveError := analyzer.solver.Check(&smt.Query{
 		Declarations: prover.declarations,
 		Hypotheses:   slices.Concat(prover.hypotheses, current.path),
-		Goal:         smt.ApplyPredicate(current.condition.Predicate, current.term),
-		Observe: append(
-			append([]smt.Observed{}, prover.observe...),
-			smt.Observed{Label: current.shows, Term: current.term},
-		),
+		Goal:         current.goal,
+		Observe:      observedFor(prover.observe, current),
 	})
 	if solveError != nil {
 		unproven("the solver failed: "+solveError.Error(), "", "check the z3 installation (see the z3Path option)")
@@ -330,9 +325,10 @@ func (prover *prover) opaqueMentions(current *obligation) []string {
 	var unknown []string
 
 	for _, opaque := range prover.opaque {
-		if mentions(current.term, opaque.name) || slices.ContainsFunc(current.path, func(term smt.Term) bool {
-			return mentions(term, opaque.name)
-		}) {
+		if mentions(current.term, opaque.name) || mentions(current.goal, opaque.name) ||
+			slices.ContainsFunc(current.path, func(term smt.Term) bool {
+				return mentions(term, opaque.name)
+			}) {
 			unknown = append(unknown, opaque.what)
 		}
 	}
@@ -351,19 +347,45 @@ func isSymbolSeparator(character rune) bool {
 	return unicode.IsSpace(character) || character == '(' || character == ')'
 }
 
-// renderModel renders the observed values, then "=> <shows> <value>".
+// absentLabel labels whether the value of an obligation is undefined in
+// the observed values; it is not a name of the program.
+const absentLabel = "\x00undefined"
+
+// observedFor is what the counterexample of an obligation shows: the
+// observed values, the value of the obligation, and whether it is undefined.
+func observedFor(observe []smt.Observed, current *obligation) []smt.Observed {
+	observed := slices.Clone(observe)
+	if !current.hidden {
+		observed = append(observed, smt.Observed{Label: current.shows, Term: current.term})
+	}
+
+	if current.absent != nil {
+		observed = append(observed, smt.Observed{Label: absentLabel, Term: *current.absent})
+	}
+
+	return observed
+}
+
+// renderModel renders the observed values, then "=> <shows> <value>", or
+// "=> <shows> undefined" when the value is undefined.
 func renderModel(values []smt.Value, shows string) string {
 	parts := make([]string, emptyLength, len(values))
 	result := ""
+	undefined := false
 
 	for _, observed := range values {
-		if observed.Label == shows {
+		switch observed.Label {
+		case shows:
 			result = " => " + shows + " " + observed.Text
-
-			continue
+		case absentLabel:
+			undefined = observed.Text == trueText
+		default:
+			parts = append(parts, observed.Label+" = "+observed.Text)
 		}
+	}
 
-		parts = append(parts, observed.Label+" = "+observed.Text)
+	if undefined {
+		result = " => " + shows + " undefined"
 	}
 
 	return strings.TrimPrefix(strings.Join(parts, ", ")+result, " ")

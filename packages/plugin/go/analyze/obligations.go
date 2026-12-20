@@ -1,0 +1,265 @@
+package analyze
+
+import (
+	"slices"
+	"strconv"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
+)
+
+// obligation is one goal z3 must prove: a value stored in a place whose
+// declared type has a condition (a return value, an argument, a variable, a
+// field, an element). term is the value the counterexample shows.
+type obligation struct {
+	node *shimast.Node
+	goal smt.Term
+	term smt.Term
+	// absent is when the value is undefined, shown as undefined in a
+	// counterexample; it is nil when the value is never undefined.
+	absent    *smt.Term
+	condition string
+	what      string
+	shows     string
+	path      []smt.Term
+	// hidden marks an obligation whose term is not a value of the program.
+	hidden bool
+}
+
+// obligationTarget names the place a value is stored in, for messages: what
+// describes the obligation and shows labels the value in a counterexample,
+// both for the path of a part of the value (.price, [0], [].sku).
+type obligationTarget struct {
+	what  func(path string) string
+	shows func(path string) string
+}
+
+// target is an obligationTarget whose texts are prefix, the path and suffix.
+func target(whatPrefix, whatSuffix, showsPrefix, showsSuffix string) obligationTarget {
+	return obligationTarget{
+		what:  func(path string) string { return whatPrefix + path + whatSuffix },
+		shows: func(path string) string { return showsPrefix + path + showsSuffix },
+	}
+}
+
+// place is where a value is stored: the node reported, the target, the path
+// of the part of the value, and the conditions under which the part exists.
+type place struct {
+	node      *shimast.Node
+	target    obligationTarget
+	path      string
+	condition []smt.Term
+	optional  bool
+}
+
+// at is the place of a part of the value.
+func (current place) at(path string, condition []smt.Term, optional bool) place {
+	return place{
+		node:      current.node,
+		target:    current.target,
+		path:      current.path + path,
+		condition: slices.Concat(current.condition, condition),
+		optional:  optional,
+	}
+}
+
+// hasConditions reports whether a value of the shape can break a condition
+// TypeScript does not guarantee: a library contract somewhere in it, or a
+// part the plugin cannot check.
+func (analyzer *Analyzer) hasConditions(declared *shape) bool {
+	if known, found := analyzer.conditions[declared]; found {
+		return known
+	}
+
+	analyzer.conditions[declared] = false
+	found := declared.kind == shapeUnsupported ||
+		declared.kind == shapeScalar && declared.contract.Predicate != nil ||
+		slices.ContainsFunc(declared.members, analyzer.hasConditions) ||
+		slices.ContainsFunc(declared.fields, func(current *field) bool { return analyzer.hasConditions(current.shape) })
+	analyzer.conditions[declared] = found
+
+	return found
+}
+
+// obligateShape records that a value stored in a place satisfies the shape
+// declared there: every field of an object, every element of an array and
+// every number, string or boolean with a library contract.
+func (prover *prover) obligateShape(declared *shape, stored value, where place) {
+	inner, union := optionalInner(declared)
+	stored, where = prover.defined(declared, inner, stored, where.at("", nil, union || where.optional))
+
+	if !prover.analyzer.hasConditions(inner) && (inner.kind != shapeScalar || !stored.mayBeAbsent()) {
+		return
+	}
+
+	switch inner.kind {
+	case shapeScalar:
+		prover.obligateScalar(inner, stored, where)
+	case shapeObject:
+		prover.obligateObject(inner, stored, where)
+	case shapeArray:
+		prover.obligateArray(inner, stored, where)
+	default:
+		prover.obligateUnknown(inner, where, where.target.what(where.path)+" (a "+inner.name+
+			" value the prover does not analyse)")
+	}
+}
+
+// defined handles a value that can be undefined: in an optional place the
+// obligations of the shape apply when it is defined; elsewhere it must be
+// defined (a number, string or boolean checks this with its condition).
+func (prover *prover) defined(declared, inner *shape, stored value, where place) (value, place) {
+	if !stored.mayBeAbsent() {
+		return stored, where
+	}
+
+	isDefined := smt.Not(absentTerm(stored))
+
+	switch {
+	case where.optional:
+		stored.absent = nil
+	case inner.kind != shapeScalar:
+		prover.record(where, isDefined, absentOnly(stored), declared.name)
+
+		stored.absent = nil
+	default:
+		return stored, where
+	}
+
+	return stored, where.at("", []smt.Term{isDefined}, false)
+}
+
+// record adds an obligation about a value.
+func (prover *prover) record(where place, goal smt.Term, stored value, condition string) {
+	prover.obligations = append(prover.obligations, obligation{
+		node:      where.node,
+		goal:      goal,
+		term:      stored.term,
+		absent:    stored.absent,
+		hidden:    !stored.isScalar(),
+		condition: condition,
+		what:      where.target.what(where.path),
+		shows:     where.target.shows(where.path),
+		path:      slices.Concat(prover.path, where.condition),
+	})
+}
+
+// obligateScalar records the condition of a number, string or boolean. A
+// value that can be undefined must not be, unless the place is optional.
+func (prover *prover) obligateScalar(declared *shape, stored value, where place) {
+	sort := sortOfPrimitive(declared.contract.Primitive)
+	if !stored.isScalar() || stored.term.Sort != sort {
+		if declared.contract.Predicate == nil {
+			return
+		}
+
+		opaque := prover.opaqueValue(sort, where.target.what(where.path)+" (a value the prover does not analyse)")
+		opaque.absent = stored.absent
+		stored = opaque
+	}
+
+	goal := smt.BooleanLiteral(true)
+	if declared.contract.Predicate != nil {
+		goal = smt.ApplyPredicate(declared.contract.Predicate, stored.term)
+	}
+
+	if stored.mayBeAbsent() {
+		goal = smt.And(smt.Not(absentTerm(stored)), goal)
+	}
+
+	prover.record(where, goal, stored, declared.contract.Label())
+}
+
+// obligateObject records the conditions of the fields of an object.
+func (prover *prover) obligateObject(declared *shape, stored value, where place) {
+	if stored.object == nil {
+		prover.obligateUnknown(declared, where, nodeText(prover.file, where.node)+
+			" (an object the prover does not analyse)")
+
+		return
+	}
+
+	// A checked object of a recursive type whose obligations are already
+	// being recorded for an arbitrary object of the same type adds nothing new.
+	if stored.object.shape == declared && prover.obligating[declared] {
+		return
+	}
+
+	prover.obligating[declared] = true
+	defer delete(prover.obligating, declared)
+
+	for _, declaredField := range declared.fields {
+		prover.obligateField(declaredField, stored.object, where)
+	}
+}
+
+// obligateField records the conditions of one field of an object.
+func (prover *prover) obligateField(declaredField *field, object *objectValue, where place) {
+	if !prover.analyzer.hasConditions(declaredField.shape) {
+		return
+	}
+
+	if declaredField.shape.kind == shapeUnsupported {
+		prover.obligateUnknown(declaredField.shape, where, declaredField.name+" (not a field the prover analyses)")
+
+		return
+	}
+
+	fieldValue := prover.readField(object, declaredField.name, nil)
+	prover.obligateShape(declaredField.shape, fieldValue, where.at("."+declaredField.name, nil, declaredField.optional))
+}
+
+// obligateArray records the conditions of the elements of an array: each
+// listed element of an array literal, and an arbitrary element otherwise.
+func (prover *prover) obligateArray(declared *shape, stored value, where place) {
+	if stored.array == nil {
+		prover.obligateUnknown(declared, where, nodeText(prover.file, where.node)+
+			" (an array the prover does not analyse)")
+
+		return
+	}
+
+	element := declared.element()
+
+	snapshot := prover.snapshotOf(stored.array)
+	if !snapshot.literal {
+		anyElement, facts := prover.anyElement(stored.array, nil, stored.array.label+anyElementPath)
+		prover.obligateShape(element, anyElement, where.at(anyElementPath, facts, false))
+
+		return
+	}
+
+	spread := hasSpread(snapshot.parts)
+	for index, part := range snapshot.parts {
+		path := "[" + strconv.Itoa(index) + "]"
+		if spread {
+			path = anyElementPath
+		}
+
+		if part.spread == nil {
+			prover.obligateShape(element, part.value, where.at(path, nil, false))
+
+			continue
+		}
+
+		anyElement, facts := prover.anyElement(part.spread, nil, part.spread.label+anyElementPath)
+		prover.obligateShape(element, anyElement, where.at(path, facts, false))
+	}
+}
+
+// obligateUnknown records an obligation that depends on a value the prover
+// does not analyse: it is CP200, never proven and never a counterexample.
+func (prover *prover) obligateUnknown(declared *shape, where place, description string) {
+	unknown := prover.opaqueValue(smt.Boolean, description).term
+
+	prover.record(where, unknown, unknownValue(), declared.name)
+}
+
+// absentOnly is a value that shows only whether it is undefined.
+func absentOnly(stored value) value {
+	shown := unknownValue()
+	shown.absent = stored.absent
+
+	return shown
+}

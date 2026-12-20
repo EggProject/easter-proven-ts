@@ -1,0 +1,49 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 16,
+        "contains": ["return value of firstPrice", "prices.length = 0"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 20,
+        "contains": ["return value[1] of pair", "first = 0"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 24,
+        "contains": ["return value.items[].sku of addEmptyItem", "returns.items[].sku \"\""]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 29,
+        "contains": ["return value of firstAboveWrong", "counterexample:"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 35,
+        "contains": ["argument prices[1] of count in countNegative", "counterexample:"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 39,
+        "contains": ["argument items[0] of prices.push in pushNegative", "passes items[0] = -1"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 43,
+        "contains": ["value assigned to prices[0] in storeNegative", "-1"]
+      }
+    ]
+  }
+}

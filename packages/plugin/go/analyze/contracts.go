@@ -50,48 +50,6 @@ func primitiveCondition(kind shimast.Kind) (*Contract, bool) {
 	return &Contract{Name: primitive, Primitive: primitive, Predicate: nil, DefinitionError: nil}, true
 }
 
-// conditionOf resolves a type annotation to its condition: a library
-// contract, or a bare number, string or boolean (also through user type
-// aliases such as type Amount = number). It returns nil for every other type.
-func (analyzer *Analyzer) conditionOf(typeNode *shimast.Node) *Contract {
-	if contract := analyzer.contractOf(typeNode); contract != nil {
-		return contract
-	}
-
-	seen := map[*shimast.Node]bool{}
-
-	for typeNode != nil {
-		if contract, found := primitiveCondition(typeNode.Kind); found {
-			return contract
-		}
-
-		switch typeNode.Kind {
-		case shimast.KindParenthesizedType:
-			typeNode = typeNode.AsParenthesizedTypeNode().Type
-		case shimast.KindTypeReference:
-			typeNode = analyzer.userTypeAliasBody(typeNode, seen)
-		default:
-			return nil
-		}
-	}
-
-	return nil
-}
-
-// userTypeAliasBody returns the body of the user type alias a type reference
-// names, the first time it is seen, or nil for anything else (an alias of the
-// library, another type, an alias seen before).
-func (analyzer *Analyzer) userTypeAliasBody(reference *shimast.Node, seen map[*shimast.Node]bool) *shimast.Node {
-	declaration := typeAliasDeclaration(resolveTypeSymbol(analyzer.checker, reference.AsTypeReferenceNode().TypeName))
-	if declaration == nil || seen[declaration] || analyzer.isLibraryFile(sourceFileOf(declaration)) {
-		return nil
-	}
-
-	seen[declaration] = true
-
-	return declaration.Type()
-}
-
 // Label renders "Name (condition)" from the parsed AST.
 func (contract *Contract) Label() string {
 	if contract.Predicate == nil {

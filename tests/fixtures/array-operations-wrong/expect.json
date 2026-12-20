@@ -1,0 +1,55 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 8,
+        "contains": ["return value[] of pricesMinusOne", "counterexample:"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 13,
+        "contains": ["return value of firstWhenAllNonZero", "counterexample:"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 20,
+        "contains": ["return value of firstWhenSomePositive", "counterexample:"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 27,
+        "contains": ["return value of priceAboveTenMinusTwenty", "counterexample:"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 32,
+        "contains": ["return value of allowedRate", "rate = 150"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 36,
+        "contains": ["return value[] of nonNegativePrices", "counterexample:"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 40,
+        "contains": ["return value[] of flattened", "counterexample:"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 44,
+        "contains": ["argument value of the map callback in mappedCount", "counterexample:"]
+      }
+    ]
+  }
+}

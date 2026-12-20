@@ -1,0 +1,56 @@
+import type { NonEmptyString, NonNegative, PositiveInt } from "@easter-proven-ts/types";
+
+// Each function is proven only because the prover knows the conditions of
+// array elements: an element read carries the condition of the elements, and
+// an array literal proves each element.
+
+type Item = { readonly sku: NonEmptyString; readonly price: NonNegative; readonly quantity: PositiveInt };
+
+interface Cart {
+  readonly items: readonly Item[];
+}
+
+function count(...prices: NonNegative[]): number {
+  return prices.length;
+}
+
+// An element read carries the condition of the elements; the length guard keeps the index in bounds.
+export function firstPrice(prices: readonly NonNegative[]): NonNegative {
+  return prices.length > 0 ? prices[0] : 0;
+}
+
+// Elements that are objects too.
+export function firstItemPrice(cart: Cart): NonNegative {
+  return cart.items.length > 0 ? cart.items[0].price : 0;
+}
+
+// An array literal proves each element.
+export function pair(first: NonNegative, second: NonNegative): readonly NonNegative[] {
+  return [first, second / 2];
+}
+
+// The elements of a spread keep their conditions.
+export function addItem(cart: Cart, item: Item): Cart {
+  return { items: [...cart.items, item] };
+}
+
+// for...of gives every element the condition of the elements.
+export function firstAbove(prices: readonly NonNegative[], limit: NonNegative): NonNegative {
+  for (const price of prices) {
+    if (price > limit) {
+      return price - limit;
+    }
+  }
+  return 0;
+}
+
+// The arguments of a rest parameter are its elements.
+export function countOf(first: NonNegative): number {
+  return count(first, first / 2);
+}
+
+// An element added to a mutable array is proven.
+export function appended(prices: NonNegative[], price: NonNegative): number {
+  prices.push(price / 2);
+  return prices.length;
+}

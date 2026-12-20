@@ -1,0 +1,313 @@
+package analyze_test
+
+import "testing"
+
+// itemType is the object type the tests of objects and arrays use.
+const itemType = `
+type Item = { readonly sku: NonEmptyString; readonly price: NonNegative; readonly quantity: PositiveInt };
+`
+
+// TestFieldReadCarriesTheFieldCondition verifies that a field of a checked
+// object carries the condition of its declared type, and that the
+// counterexample names the field.
+func TestFieldReadCarriesTheFieldCondition(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, itemType+`
+export function proven(item: Item): NonNegative { return item.price; }
+export function wrong(item: Item): NonNegative { return item.price - 1; }
+`)
+	expectMessages(test, messages, "counterexample:  item.price = 0 => returns -1")
+}
+
+// TestReadonlyFieldIsTheSameValue verifies that a readonly field read twice
+// is the same value, also after a call, while a mutable field is read again
+// after a call.
+func TestReadonlyFieldIsTheSameValue(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, itemType+`
+class Counter { count: PositiveInt; constructor(start: PositiveInt) { this.count = start; } }
+function touch(): void {}
+export function readonlyField(item: Item): NonNegative {
+  if (item.price > 5) { touch(); return item.price - 5; } return 0;
+}
+export function mutableField(counter: Counter): PositiveInt {
+  if (counter.count > 1) { return counter.count - 1; } return 1;
+}
+export function mutableFieldAfterCall(counter: Counter): PositiveInt {
+  if (counter.count > 1) { touch(); return counter.count - 1; } return 1;
+}
+`)
+	expectMessages(test, messages, "[CP100] Contract violated: return value of mutableFieldAfterCall")
+}
+
+// TestObjectLiteralProvesEachField verifies the obligation of every field of
+// an object literal, with the path of the field in the message.
+func TestObjectLiteralProvesEachField(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, itemType+`
+export function proven(sku: NonEmptyString, price: NonNegative): Item { return { sku, price, quantity: 1 }; }
+export function wrong(sku: NonEmptyString, price: NonNegative): Item { return { sku, price: price - 1, quantity: 1 }; }
+`)
+	expectMessages(test, messages, "return value.price of wrong")
+}
+
+// TestSpreadCopiesTheFields verifies that a spread copies the fields with
+// their facts and that a later field replaces one.
+func TestSpreadCopiesTheFields(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, itemType+`
+export function proven(item: Item): Item { return { ...item, quantity: item.quantity }; }
+export function wrong(item: Item): Item { return { ...item, quantity: item.quantity - 1 }; }
+`)
+	expectMessages(test, messages, "return value.quantity of wrong")
+}
+
+// TestFieldAndElementWritesAreObligations verifies that a value written to a
+// field or an element, or added by push, satisfies the declared type, and
+// that a longer length is not proven.
+func TestFieldAndElementWritesAreObligations(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, `
+class Counter { count: PositiveInt; constructor(start: PositiveInt) { this.count = start; } }
+export function field(counter: Counter): void { counter.count = 0; }
+export function element(prices: NonNegative[]): void { prices[0] = -1; }
+export function pushed(prices: NonNegative[]): void { prices.push(1, -1); }
+export function length(prices: NonNegative[]): void { prices.length = 3; }
+`)
+	expectMessages(
+		test,
+		messages,
+		"value assigned to counter.count in field",
+		"value assigned to prices[0] in element",
+		"argument items[1] of prices.push in pushed",
+		"[CP200] Contract not proven for value assigned to prices.length in length",
+	)
+}
+
+// TestUnknownObjectIsOneUnprovenObligation verifies that an object the
+// prover does not analyse gives one CP200, not a proof and not a
+// counterexample.
+func TestUnknownObjectIsOneUnprovenObligation(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, itemType+`
+export function parsed(text: string): Item { return JSON.parse(text) as Item; }
+`)
+	expectMessages(test, messages, "[CP200] Contract not proven for return value of parsed")
+}
+
+// TestElementReadPastTheEndIsUndefined verifies that an element read at a
+// literal index carries the element condition only in bounds, and is
+// undefined otherwise.
+func TestElementReadPastTheEndIsUndefined(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, `
+export function proven(prices: readonly NonNegative[]): NonNegative { return prices.length > 1 ? prices[1] : 0; }
+export function wrong(prices: readonly NonNegative[]): NonNegative { return prices[1]; }
+`)
+	expectMessages(test, messages, "=> returns undefined")
+}
+
+// TestArrayLiteralProvesEachElement verifies the obligation of every listed
+// element of an array literal, and of the elements of a spread array.
+func TestArrayLiteralProvesEachElement(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, `
+export function listed(first: NonNegative): readonly NonNegative[] { return [first, first - 1]; }
+export function spread(prices: readonly number[]): readonly NonNegative[] { return [...prices, 1]; }
+`)
+	expectMessages(test, messages, "return value[1] of listed", "return value[] of spread")
+}
+
+// TestRestArgumentsAreElements verifies that every argument of a rest
+// parameter satisfies its element type.
+func TestRestArgumentsAreElements(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, `
+function count(...prices: NonNegative[]): number { return prices.length; }
+export function wrong(): number { return count(1, -1); }
+`)
+	expectMessages(test, messages, "argument prices[1] of count in wrong")
+}
+
+// TestMapAppliesTheCallbackToEveryElement verifies map with a callback that
+// is inlined, and with one whose return type gives the facts.
+func TestMapAppliesTheCallbackToEveryElement(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, itemType+`
+export function inlined(items: readonly Item[]): readonly NonNegative[] {
+  return items.map((item: Item): number => item.price / 2);
+}
+export function declared(items: readonly Item[]): readonly NonNegative[] {
+  return items.map((item: Item): NonNegative => { const half = item.price / 2; return half; });
+}
+export function wrong(items: readonly Item[]): readonly NonNegative[] {
+  return items.map((item: Item): number => item.price - 1);
+}
+`)
+	expectMessages(test, messages, "return value[] of wrong")
+}
+
+// TestEveryAppliesToEveryElementRead verifies that the fact of every holds
+// for elements read after it and for elements read before it.
+func TestEveryAppliesToEveryElementRead(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, `
+export function after(values: readonly number[]): NonNegative {
+  if (values.length > 0 && values.every((value: number): boolean => value >= 0 && value <= 1)) { return values[0]; }
+  return 0;
+}
+export function before(values: readonly number[]): NonNegative {
+  const first = values[0];
+  if (values.length > 0 && values.every((value: number): boolean => value >= 0 && value <= 1)) { return first; }
+  return 0;
+}
+export function wrong(values: readonly number[]): NonNegative {
+  if (values.length > 0 && values.every((value: number): boolean => value <= 1)) { return values[0]; }
+  return 0;
+}
+`)
+	expectMessages(test, messages, "return value of wrong")
+}
+
+// TestWitnessExistsOnlyInItsCase verifies that the witness element of every
+// is an element only when every is false: two every that are both true for
+// an empty array do not contradict each other.
+func TestWitnessExistsOnlyInItsCase(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, `
+export function both(values: readonly number[]): NonNegative {
+  const positive = values.every((value: number): boolean => value > 0);
+  const negative = values.every((value: number): boolean => value < 0);
+  return positive && negative ? values.length - 1 : 0;
+}
+`)
+	expectMessages(test, messages, "[CP100] Contract violated: return value of both")
+}
+
+// TestSomeAndFindHaveAWitness verifies some (no element satisfies the
+// callback when it is false) and find (the result satisfies the callback or
+// is undefined).
+func TestSomeAndFindHaveAWitness(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, itemType+`
+export function some(values: readonly number[]): NonNegative {
+  if (values.length > 0 && !values.some((value: number): boolean => !(value >= 0 && value <= 1))) { return values[0]; }
+  return 0;
+}
+export function find(items: readonly Item[]): NonNegative {
+  const found = items.find((item: Item): boolean => item.price > 10);
+  return found === undefined ? 0 : found.price - 10;
+}
+export function findWrong(items: readonly Item[]): NonNegative {
+  const found = items.find((item: Item): boolean => item.price > 10);
+  return found === undefined ? 0 : found.price - 11;
+}
+`)
+	expectMessages(test, messages, "return value of findWrong")
+}
+
+// TestIncludesUsesSameValueZero verifies that includes finds NaN: with ===
+// the second branch would return -1 for NaN.
+func TestIncludesUsesSameValueZero(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, `
+export function proven(value: number): NonNegative {
+  return [NaN].includes(value) ? 0 : Number.isNaN(value) ? -1 : 0;
+}
+export function wrong(value: number): NonNegative { return [0, -1].includes(value) ? value : 0; }
+`)
+	expectMessages(test, messages, "value = -1 => returns -1")
+}
+
+// TestFilterAndFlatMapElements verifies the elements of filter (elements of
+// the source that satisfy the callback) and flatMap (elements of the arrays
+// the callback returns).
+func TestFilterAndFlatMapElements(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, `
+export function filtered(values: readonly number[]): readonly NonNegative[] {
+  return values.filter((value: number): boolean => value >= 0 && value <= 1);
+}
+export function flattened(lists: readonly (readonly NonNegative[])[]): readonly NonNegative[] {
+  return lists.flatMap((list: readonly NonNegative[]): readonly NonNegative[] => list);
+}
+export function flattenedWrong(lists: readonly (readonly number[])[]): readonly NonNegative[] {
+  return lists.flatMap((list: readonly number[]): readonly number[] => list);
+}
+`)
+	expectMessages(test, messages, "return value[] of flattenedWrong")
+}
+
+// TestReduceAndSortAreUnproven verifies that array methods the prover does
+// not model give CP200.
+func TestReduceAndSortAreUnproven(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, `
+export function total(values: readonly NonNegative[]): NonNegative {
+  return values.reduce((sum: number, value: number): number => sum + value, 0);
+}
+export function sorted(values: readonly NonNegative[]): readonly NonNegative[] {
+  return [...values].sort((left: number, right: number): number => left - right);
+}
+`)
+	expectMessages(
+		test,
+		messages,
+		"[CP200] Contract not proven for return value of total",
+		"[CP200] Contract not proven for return value of sorted",
+	)
+}
+
+// TestRecursiveTypeEnds verifies that the obligations and the runtime check
+// of a recursive type end, and that a wrong value deep in it is found.
+func TestRecursiveTypeEnds(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, `
+type Tree = { readonly size: NonNegative; readonly children: readonly Tree[] };
+function size(tree: Tree): NonNegative { return tree.size; }
+export function passed(tree: Tree): NonNegative { return size(tree); }
+export function wrapped(tree: Tree): Tree { return { size: tree.size, children: [tree] }; }
+export function wrong(tree: Tree): Tree { return { size: 1, children: [{ size: -1, children: [] }] }; }
+`)
+	expectMessages(test, messages, "return value.children[0].size of wrong")
+}
+
+// TestCallbackSeesTheBindingsOfItsCall verifies that a callback applied to an
+// element read later still sees the bindings of the time the method was
+// called: limit changes after filter.
+func TestCallbackSeesTheBindingsOfItsCall(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, `
+export function laterLimit(values: readonly number[]): NonNegative {
+  let limit = 0;
+  const kept = values.filter((value: number): boolean => value >= limit && value <= 1);
+  limit = -5;
+  return kept.length > 0 ? kept[0] - limit - 5 : 0;
+}
+export function wrong(values: readonly number[]): NonNegative {
+  let limit = -1;
+  const kept = values.filter((value: number): boolean => value >= limit && value <= 1);
+  limit = 0;
+  return kept.length > 0 ? kept[0] : 0;
+}
+`)
+	expectMessages(test, messages, "[CP100] Contract violated: return value of wrong")
+}

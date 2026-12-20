@@ -1,0 +1,355 @@
+package analyze
+
+import (
+	"slices"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
+)
+
+// The bounds of the length of a JavaScript array: a whole number from 0 to
+// 2^32 - 1.
+const (
+	shortestLength = 0
+	longestLength  = 4294967295
+)
+
+// freshValue is a new value that satisfies a declared shape: a parameter, a
+// field of a checked object, an element of a checked array, or the result of
+// a call with a declared return type. It returns the value and the facts the
+// value satisfies; the caller decides under which condition they hold. node,
+// when not nil, has the type of the value. A value of a union with undefined
+// is undefined or satisfies the other member.
+func (prover *prover) freshValue(declared *shape, label string, node *shimast.Node) (value, []smt.Term) {
+	if inner, union := optionalInner(declared); union {
+		fresh, facts := prover.freshValue(inner, label, node)
+		absent := prover.freshVariable(smt.Boolean)
+
+		guarded := make([]smt.Term, emptyLength, len(facts))
+		for _, fact := range facts {
+			guarded = append(guarded, smt.Or(absent, fact))
+		}
+
+		return fresh.withAbsent(absent), guarded
+	}
+
+	switch declared.kind {
+	case shapeScalar:
+		term := prover.freshVariable(sortOfPrimitive(declared.contract.Primitive))
+		if declared.contract.Predicate == nil {
+			return scalarValue(term), nil
+		}
+
+		return scalarValue(term), []smt.Term{smt.ApplyPredicate(declared.contract.Predicate, term)}
+	case shapeObject:
+		return objectOf(shapedObject(declared, label)), nil
+	case shapeArray:
+		return arrayOf(prover.shapedArray(declared, label)), nil
+	default:
+		return prover.opaqueOf(node, label+" (a "+declared.name+" value the prover does not analyse)"), nil
+	}
+}
+
+// assumeFresh is freshValue whose facts always hold.
+func (prover *prover) assumeFresh(declared *shape, label string, node *shimast.Node) value {
+	fresh, facts := prover.freshValue(declared, label, node)
+	prover.assume(facts, label+": "+shapeLabel(declared))
+
+	return fresh
+}
+
+// observeValue adds a number, string or boolean to the values a
+// counterexample shows.
+func (prover *prover) observeValue(label string, observed value) {
+	if observed.isScalar() {
+		prover.observe = append(prover.observe, smt.Observed{Label: label, Term: observed.term})
+	}
+}
+
+// assume adds facts as hypotheses, described by text.
+func (prover *prover) assume(facts []smt.Term, text string) {
+	if len(facts) == emptyLength {
+		return
+	}
+
+	prover.hypotheses = append(prover.hypotheses, facts...)
+	prover.hypothesisText = append(prover.hypothesisText, text)
+}
+
+// optionalInner returns the other member of a union with undefined, and
+// whether the shape is such a union.
+func optionalInner(declared *shape) (*shape, bool) {
+	const optionalMembers = 2
+
+	if declared.kind != shapeUnion || len(declared.members) != optionalMembers {
+		return declared, false
+	}
+
+	for index, member := range declared.members {
+		if member.kind == shapeLiteral && member.literal == undefinedText {
+			return declared.members[optionalMembers-singleMember-index], true
+		}
+	}
+
+	return declared, false
+}
+
+// optionalShape is the union of a shape with undefined.
+func optionalShape(inner *shape) *shape {
+	return newShape(shapeUnion, inner.name+" | "+undefinedText, inner, literalShape(undefinedText))
+}
+
+// field returns the field of an object shape with the name.
+func (current *shape) field(name string) (*field, bool) {
+	for _, candidate := range current.fields {
+		if candidate.name == name {
+			return candidate, true
+		}
+	}
+
+	return nil, false
+}
+
+// readField reads a field of an object. A field of a checked object carries
+// the condition of its declared type; a readonly field read again is the same
+// value, and a mutable field is the same value until a call or a write.
+func (prover *prover) readField(object *objectValue, name string, node *shimast.Node) value {
+	if object.merged != nil {
+		return mergeValue(
+			object.merged.condition,
+			prover.readField(object.merged.whenTrue, name, node),
+			prover.readField(object.merged.whenFalse, name, node),
+		)
+	}
+
+	label := object.label + "." + name
+	if object.isLiteral && (!object.mutable || object.epoch == prover.epoch) {
+		return literalField(object, name)
+	}
+
+	if object.shape == nil {
+		return prover.opaqueOf(node, label+" (a field of an object the prover does not analyse)")
+	}
+
+	return prover.shapedField(object, name, node, label)
+}
+
+// shapedField reads a field of a checked object.
+func (prover *prover) shapedField(object *objectValue, name string, node *shimast.Node, label string) value {
+	declared, found := object.shape.field(name)
+	if !found {
+		return prover.opaqueOf(node, label+" (not a field of "+object.shape.name+")")
+	}
+
+	if cached, found := object.cache[name]; found && (declared.readonly || cached.epoch == prover.epoch) {
+		return cached.value
+	}
+
+	fieldShape := declared.shape
+	if declared.optional {
+		fieldShape = optionalShape(fieldShape)
+	}
+
+	fieldValue := prover.assumeFresh(fieldShape, label, node)
+	prover.observeValue(label, fieldValue)
+	object.cache[name] = cachedField{value: fieldValue, epoch: prover.epoch}
+
+	return fieldValue
+}
+
+// literalField reads a field of an object literal: the value written in it,
+// or undefined for a field it does not have.
+func literalField(object *objectValue, name string) value {
+	index := slices.IndexFunc(object.literal, func(candidate objectField) bool { return candidate.name == name })
+	if index == notFoundIndex {
+		return absentValue()
+	}
+
+	return object.literal[index].value
+}
+
+// notFoundIndex is what slices.IndexFunc returns when nothing matches.
+const notFoundIndex = -1
+
+// objectLiteral evaluates { name: value, shorthand, ...spread }. A computed
+// name, or a spread of an object whose fields are not known, makes the fields
+// unknown.
+func (prover *prover) objectLiteral(node *shimast.Node) value {
+	var fields []objectField
+
+	known := true
+
+	for _, property := range node.Properties() {
+		added, addedKnown := prover.objectLiteralProperty(property)
+		known = known && addedKnown
+
+		for index := range added {
+			fields = setField(fields, &added[index])
+		}
+	}
+
+	label := nodeText(prover.file, node)
+	if !known {
+		return objectOf(unknownObject(label))
+	}
+
+	return objectOf(literalObject(fields, label, prover.epoch))
+}
+
+// objectLiteralProperty evaluates one property of an object literal and
+// returns the fields it writes, or false when they are not known.
+func (prover *prover) objectLiteralProperty(property *shimast.Node) ([]objectField, bool) {
+	switch property.Kind {
+	case shimast.KindSpreadAssignment:
+		return prover.spreadFields(prover.value(property.Expression()))
+	case shimast.KindPropertyAssignment:
+		written := prover.stored(prover.value(property.Initializer()))
+		name, named := fieldName(property)
+
+		return []objectField{{name: name, value: written}}, named
+	case shimast.KindShorthandPropertyAssignment:
+		written := prover.stored(prover.readShorthand(property))
+
+		return []objectField{{name: property.Name().Text(), value: written}}, true
+	default:
+		name, named := fieldName(property)
+
+		return []objectField{{name: name, value: unknownValue()}}, named
+	}
+}
+
+// stored is a value as it is stored in an object or array literal: an array
+// or object literal stored there can be changed through the outer value.
+func (prover *prover) stored(current value) value {
+	if current.array != nil && !current.array.mutable {
+		mutable := *current.array
+		mutable.mutable, mutable.fresh, mutable.epoch = true, false, prover.epoch
+		current.array = &mutable
+	}
+
+	if current.object != nil && current.object.isLiteral && !current.object.mutable {
+		mutable := *current.object
+		mutable.mutable, mutable.epoch = true, prover.epoch
+		current.object = &mutable
+	}
+
+	return current
+}
+
+// setField adds a field, replacing an earlier field of the same name.
+func setField(fields []objectField, next *objectField) []objectField {
+	index := slices.IndexFunc(fields, func(candidate objectField) bool { return candidate.name == next.name })
+	if index == notFoundIndex {
+		return append(fields, *next)
+	}
+
+	fields[index] = *next
+
+	return fields
+}
+
+// spreadFields returns the fields a spread copies: the fields of an object
+// literal, or the declared fields of a checked object. It returns false for
+// anything else.
+func (prover *prover) spreadFields(spread value) ([]objectField, bool) {
+	object := spread.object
+	if object == nil || object.merged != nil || spread.mayBeAbsent() {
+		return nil, false
+	}
+
+	if object.isLiteral {
+		return slices.Clone(object.literal), !object.mutable || object.epoch == prover.epoch
+	}
+
+	if object.shape == nil {
+		return nil, false
+	}
+
+	fields := make([]objectField, emptyLength, len(object.shape.fields))
+	for _, declared := range object.shape.fields {
+		fields = append(fields, objectField{name: declared.name, value: prover.readField(object, declared.name, nil)})
+	}
+
+	return fields, true
+}
+
+// bindPattern binds the names of a destructuring pattern. A name taken from
+// a field of a known object without a default value gets the field; every
+// other name is an unanalysed value.
+func (prover *prover) bindPattern(pattern *shimast.Node, initial value) {
+	if pattern.Kind == shimast.KindObjectBindingPattern && initial.object != nil && !initial.mayBeAbsent() {
+		for _, element := range pattern.Elements() {
+			prover.bindObjectElement(element, initial.object)
+		}
+
+		return
+	}
+
+	prover.bindUnknownPattern(pattern)
+}
+
+// bindObjectElement binds one element of an object destructuring pattern.
+func (prover *prover) bindObjectElement(element *shimast.Node, object *objectValue) {
+	binding := element.AsBindingElement()
+
+	name := element.Name()
+	if binding.DotDotDotToken != nil || binding.Initializer != nil || name == nil ||
+		name.Kind != shimast.KindIdentifier {
+		prover.bindUnknownPattern(element)
+
+		return
+	}
+
+	property := name
+	if binding.PropertyName != nil {
+		property = binding.PropertyName
+	}
+
+	fieldNameText, named := literalPropertyName(property)
+	if !named {
+		prover.bindUnknownPattern(element)
+
+		return
+	}
+
+	if symbol := prover.symbolOf(name); symbol != nil {
+		prover.state[symbol] = prover.readField(object, fieldNameText, name)
+	}
+}
+
+// literalPropertyName returns a property name written as an identifier, a
+// string literal or a numeric literal.
+func literalPropertyName(name *shimast.Node) (string, bool) {
+	switch name.Kind {
+	case shimast.KindIdentifier, shimast.KindStringLiteral, shimast.KindNumericLiteral:
+		return name.Text(), true
+	default:
+		return "", false
+	}
+}
+
+// bindUnknownPattern binds every name of a destructuring pattern to an
+// unanalysed value, read once.
+func (prover *prover) bindUnknownPattern(pattern *shimast.Node) {
+	if pattern.Kind == shimast.KindBindingElement {
+		if name := pattern.Name(); name != nil && name.Kind == shimast.KindIdentifier {
+			prover.bindDestructured(name)
+
+			return
+		}
+	}
+
+	pattern.ForEachChild(func(child *shimast.Node) bool {
+		prover.bindUnknownPattern(child)
+
+		return false
+	})
+}
+
+// bindDestructured binds a name of a destructuring pattern.
+func (prover *prover) bindDestructured(name *shimast.Node) {
+	if symbol := prover.symbolOf(name); symbol != nil {
+		prover.state[symbol] = prover.opaqueOf(name, name.Text()+" (destructured)")
+	}
+}

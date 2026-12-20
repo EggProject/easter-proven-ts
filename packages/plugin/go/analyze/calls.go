@@ -1,46 +1,78 @@
 package analyze
 
 import (
+	"strconv"
+
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
 // call evaluates a call or a new expression. Every argument passed to a
-// parameter with a contract is an obligation. The result is a value with the
-// callee's return contract as a hypothesis, the result of a generic callee
-// mapped from its arguments, or an unanalysed value of its type.
+// parameter with a declared type has the obligations of that type. The
+// result is a value of the callee's declared return type, the result of a
+// generic callee mapped from its arguments, or an unanalysed value of its
+// type. A call can change any mutable field or array, so it starts a new epoch.
 func (prover *prover) call(node *shimast.Node) value {
 	callee := skipOuter(node.Expression())
 	if result, found := prover.specialCall(node, callee); found {
 		return result
 	}
 
+	receiver := unknownValue()
 	if callee.Kind == shimast.KindPropertyAccessExpression || callee.Kind == shimast.KindElementAccessExpression {
-		prover.value(callee.Expression())
+		receiver = prover.value(callee.Expression())
+	}
+
+	if result, found := prover.arrayOperation(node, callee, receiver); found {
+		return result
 	}
 
 	argumentNodes := node.Arguments()
 	arguments := prover.values(argumentNodes)
 	calleeName := nodeText(prover.file, callee)
 
-	signature := prover.analyzer.checker.GetResolvedSignature(node)
-	if signature == nil || signature.Declaration() == nil {
-		return prover.opaqueOf(node, nodeText(prover.file, node)+" (unresolved call)")
+	resolved := prover.analysedCallee(node, calleeName)
+	if resolved.declaration == nil {
+		prover.epoch++
+
+		return prover.opaqueOf(node, resolved.reason)
 	}
 
-	declaration := signature.Declaration()
-	if packageName := prover.excludedPackage(declaration); packageName != "" {
-		return prover.opaqueOf(node, calleeName+"(...) from excluded package "+packageName)
-	}
+	declaration := resolved.declaration
 
 	prover.obligateArguments(declaration, calleeName, argumentNodes, arguments)
+	prover.obligateArrayChange(node, callee, receiver, arguments)
+	prover.epoch++
 
 	if result, found := prover.callResult(node, declaration, calleeName, arguments); found {
 		return result
 	}
 
 	return prover.opaqueOf(node, nodeText(prover.file, node)+" (its declared type has no contract)")
+}
+
+// resolvedCallee is the declaration a call resolves to, or nil and why the
+// call is not analysed.
+type resolvedCallee struct {
+	declaration *shimast.Node
+	reason      string
+}
+
+// analysedCallee resolves the declaration of a call: nil when the call is
+// unresolved or calls into an excluded package.
+func (prover *prover) analysedCallee(node *shimast.Node, calleeName string) resolvedCallee {
+	signature := prover.analyzer.checker.GetResolvedSignature(node)
+	if signature == nil || signature.Declaration() == nil {
+		return resolvedCallee{declaration: nil, reason: nodeText(prover.file, node) + " (unresolved call)"}
+	}
+
+	declaration := signature.Declaration()
+	if packageName := prover.excludedPackage(declaration); packageName != "" {
+		return resolvedCallee{declaration: nil, reason: calleeName + "(...) from excluded package " + packageName}
+	}
+
+	return resolvedCallee{declaration: declaration, reason: ""}
 }
 
 // values evaluates expressions in order.
@@ -53,20 +85,17 @@ func (prover *prover) values(nodes []*shimast.Node) []value {
 	return evaluated
 }
 
-// specialCall evaluates an optional call (not analysed), a Math or Number
-// builtin, and values.map(callback) on a tracked array.
+// specialCall evaluates an optional call (not analysed) and a Math or Number
+// builtin.
 func (prover *prover) specialCall(node, callee *shimast.Node) (value, bool) {
 	if node.Kind == shimast.KindCallExpression && node.AsCallExpression().QuestionDotToken != nil {
 		prover.walk(node)
+		prover.epoch++
 
 		return prover.opaqueOf(node, nodeText(prover.file, node)), true
 	}
 
-	if result, found := prover.builtin(node, callee); found {
-		return result, true
-	}
-
-	return prover.arrayMap(node, callee)
+	return prover.builtin(node, callee)
 }
 
 // excludedPackage returns the excluded package that declares a callee, or "".
@@ -84,8 +113,9 @@ func (prover *prover) excludedPackage(declaration *shimast.Node) string {
 	return packageName
 }
 
-// obligateArguments records an obligation for every argument passed to a
-// parameter whose declared type has a contract.
+// obligateArguments records the obligations of every argument passed to a
+// parameter with a declared type. The arguments of a rest parameter are its
+// elements.
 func (prover *prover) obligateArguments(
 	declaration *shimast.Node,
 	calleeName string,
@@ -93,20 +123,85 @@ func (prover *prover) obligateArguments(
 	arguments []value,
 ) {
 	for index, parameter := range declaration.Parameters() {
-		parameterDeclaration := parameter.AsParameterDeclaration()
-		if index >= len(arguments) || parameterDeclaration.Type == nil || parameterDeclaration.DotDotDotToken != nil ||
-			argumentNodes[index].Kind == shimast.KindSpreadElement || !arguments[index].scalar {
-			continue
+		if index >= len(arguments) || parameter.Type() == nil ||
+			!prover.obligateArgument(parameter, calleeName, argumentNodes[index:], arguments[index:]) {
+			return
 		}
-
-		condition := prover.analyzer.conditionOf(parameterDeclaration.Type)
-		prover.obligate(argumentNodes[index], condition, arguments[index].term,
-			"argument "+declarationName(parameter)+" of "+calleeName, "passes "+declarationName(parameter)+" =")
 	}
 }
 
-// callResult is the result of a call whose callee declares a contract return
-// type, or whose generic result is one of its arguments.
+// obligateArgument records the obligations of the first of the remaining
+// arguments, or of all of them for a rest parameter. It reports false when
+// no later parameter gets an argument: after a rest parameter, and after a
+// spread argument, whose elements have positions that are not known.
+func (prover *prover) obligateArgument(
+	parameter *shimast.Node,
+	calleeName string,
+	argumentNodes []*shimast.Node,
+	arguments []value,
+) bool {
+	declared := prover.analyzer.shapeOf(parameter.Type())
+	if parameter.AsParameterDeclaration().DotDotDotToken != nil {
+		prover.obligateRest(declared, declarationName(parameter), calleeName, argumentNodes, arguments)
+
+		return false
+	}
+
+	argumentNode, argument := argumentNodes[firstElement], arguments[firstElement]
+	name := declarationName(parameter)
+	where := place{
+		node:      argumentNode,
+		target:    target("argument "+name, " of "+calleeName, "passes "+name, equalsText),
+		path:      "",
+		condition: nil,
+		optional:  parameter.QuestionToken() != nil || parameter.Initializer() != nil,
+	}
+
+	if argumentNode.Kind != shimast.KindSpreadElement {
+		prover.obligateShape(declared, argument, where)
+
+		return true
+	}
+
+	if prover.analyzer.hasConditions(declared) {
+		prover.obligateUnknown(declared, where, "the elements of "+nodeText(prover.file, argumentNode))
+	}
+
+	return false
+}
+
+// obligateRest records the obligations of the arguments of a rest
+// parameter: each argument is an element, a spread argument is an array.
+func (prover *prover) obligateRest(
+	declared *shape,
+	name, calleeName string,
+	argumentNodes []*shimast.Node,
+	arguments []value,
+) {
+	if declared.kind != shapeArray {
+		return
+	}
+
+	for index, argument := range arguments {
+		position := name + "[" + strconv.Itoa(index) + "]"
+		where := place{
+			node:      argumentNodes[index],
+			target:    target("argument "+position, " of "+calleeName, "passes "+position, equalsText),
+			path:      "",
+			condition: nil,
+			optional:  false,
+		}
+
+		if argumentNodes[index].Kind == shimast.KindSpreadElement {
+			prover.obligateShape(declared, argument, where)
+		} else {
+			prover.obligateShape(declared.element(), argument, where)
+		}
+	}
+}
+
+// callResult is the result of a call whose callee declares a return type
+// with conditions, or whose generic result is one of its arguments.
 func (prover *prover) callResult(
 	node, declaration *shimast.Node,
 	calleeName string,
@@ -117,12 +212,10 @@ func (prover *prover) callResult(
 		return unknownValue(), false
 	}
 
-	if contract := prover.analyzer.contractOf(returnType); contract != nil && contract.Predicate != nil {
-		result := prover.freshVariable(sortOfPrimitive(contract.Primitive))
-		prover.hypotheses = append(prover.hypotheses, smt.ApplyPredicate(contract.Predicate, result))
-		prover.hypothesisText = append(prover.hypothesisText, calleeName+"(...): "+contract.Label())
-
-		return scalarValue(result), true
+	declared := prover.analyzer.shapeOf(returnType)
+	if inner, _ := optionalInner(declared); inner.kind == shapeObject || inner.kind == shapeArray ||
+		inner.kind == shapeScalar && inner.contract.Predicate != nil {
+		return prover.assumeFresh(declared, calleeName+"(...)", node), true
 	}
 
 	return prover.genericResult(node, declaration, calleeName, arguments)
@@ -197,7 +290,7 @@ func (prover *prover) numberArguments(node *shimast.Node) ([]smt.Term, bool) {
 
 	for _, argument := range node.Arguments() {
 		current := prover.value(argument)
-		if !current.scalar || current.term.Sort != smt.Float || argument.Kind == shimast.KindSpreadElement {
+		if !current.isScalar() || current.term.Sort != smt.Float || argument.Kind == shimast.KindSpreadElement {
 			numbers = false
 
 			continue
@@ -207,95 +300,6 @@ func (prover *prover) numberArguments(node *shimast.Node) ([]smt.Term, bool) {
 	}
 
 	return arguments, numbers
-}
-
-// mapCallback returns the callback of values.map(callback) when it is a function
-// or arrow expression with one parameter, or nil.
-func mapCallback(node, callee *shimast.Node) *shimast.Node {
-	if node.Kind != shimast.KindCallExpression || callee.Kind != shimast.KindPropertyAccessExpression ||
-		callee.AsPropertyAccessExpression().Name().Text() != "map" || len(node.Arguments()) != singleArgument {
-		return nil
-	}
-
-	callback := skipOuter(node.Arguments()[firstElement])
-	if (callback.Kind != shimast.KindArrowFunction && callback.Kind != shimast.KindFunctionExpression) ||
-		len(callback.Parameters()) != singleArgument {
-		return nil
-	}
-
-	return callback
-}
-
-// arrayMap handles values.map(callback) on a tracked array, with a callback of one
-// parameter. Every element is an argument of the callback (an obligation when
-// its parameter has a contract), and every element of the result carries the
-// return contract of the callback.
-func (prover *prover) arrayMap(node, callee *shimast.Node) (value, bool) {
-	callback := mapCallback(node, callee)
-	if callback == nil {
-		return unknownValue(), false
-	}
-
-	signature := prover.analyzer.checker.GetResolvedSignature(node)
-	if signature == nil || signature.Declaration() == nil ||
-		!isStandardLibraryFile(sourceFileOf(signature.Declaration())) {
-		return unknownValue(), false
-	}
-
-	source := prover.value(callee.Expression())
-	if source.array == nil {
-		return untrackedArray(), true
-	}
-
-	prover.obligateCallbackParameter(node, callee, callback, source)
-
-	return arrayValue(&arrayFacts{element: prover.returnFacts(callback), length: source.array.length}), true
-}
-
-// returnFacts is the fact the return contract of a callback gives each value
-// it returns, or nil when it declares no contract.
-func (prover *prover) returnFacts(callback *shimast.Node) func(element smt.Term) []smt.Term {
-	returnType := callback.Type()
-	if returnType == nil {
-		return nil
-	}
-
-	contract := prover.analyzer.contractOf(returnType)
-	if contract == nil || contract.Predicate == nil {
-		return nil
-	}
-
-	return func(element smt.Term) []smt.Term {
-		return []smt.Term{smt.ApplyPredicate(contract.Predicate, element)}
-	}
-}
-
-// obligateCallbackParameter records that every element of source is an
-// argument of the map callback.
-func (prover *prover) obligateCallbackParameter(node, callee, callback *shimast.Node, source value) {
-	parameter := callback.Parameters()[firstElement]
-
-	parameterType := parameter.AsParameterDeclaration().Type
-	if parameterType == nil {
-		return
-	}
-
-	condition := prover.analyzer.conditionOf(parameterType)
-
-	element, extra := prover.elementOf(
-		source,
-		parameter.Name(),
-		"element of "+nodeText(prover.file, callee.Expression()),
-	)
-	if element.scalar {
-		prover.obligate(
-			node.Arguments()[firstElement],
-			condition,
-			element.term,
-			"argument "+declarationName(parameter)+" of the map callback",
-			"passes "+declarationName(parameter)+" =",
-			extra...)
-	}
 }
 
 // genericResult maps the arguments of a generic call to its result. For a
@@ -373,7 +377,7 @@ func (prover *prover) genericSources(
 func scalarTerms(values []value, sort smt.Sort) ([]smt.Term, bool) {
 	terms := make([]smt.Term, emptyLength, len(values))
 	for _, argument := range values {
-		if !argument.scalar || argument.term.Sort != sort {
+		if !argument.isScalar() || argument.term.Sort != sort {
 			return nil, false
 		}
 
@@ -462,43 +466,6 @@ func mentionsTypeParameter(analyzer *Analyzer, typeNode *shimast.Node, typeParam
 	visit(typeNode)
 
 	return found
-}
-
-// elementContractOf returns the contract of the elements of an array type
-// annotation (C[], readonly C[], also through user type aliases), or nil.
-func (analyzer *Analyzer) elementContractOf(typeNode *shimast.Node) *Contract {
-	seen := map[*shimast.Node]bool{}
-
-	for typeNode != nil {
-		if typeNode.Kind == shimast.KindArrayType {
-			contract := analyzer.contractOf(typeNode.AsArrayTypeNode().ElementType)
-			if contract == nil || contract.Predicate == nil {
-				return nil
-			}
-
-			return contract
-		}
-
-		typeNode = analyzer.unwrapArrayType(typeNode, seen)
-	}
-
-	return nil
-}
-
-// unwrapArrayType returns the type an annotation stands for on the way to an
-// array type: the type inside parentheses or readonly, or the body of a user
-// type alias seen for the first time. It returns nil for any other type.
-func (analyzer *Analyzer) unwrapArrayType(typeNode *shimast.Node, seen map[*shimast.Node]bool) *shimast.Node {
-	switch typeNode.Kind {
-	case shimast.KindParenthesizedType:
-		return typeNode.AsParenthesizedTypeNode().Type
-	case shimast.KindTypeOperator:
-		return typeNode.AsTypeOperatorNode().Type
-	case shimast.KindTypeReference:
-		return analyzer.userTypeAliasBody(typeNode, seen)
-	default:
-		return nil
-	}
 }
 
 // declarationName is the name of a declaration, read from its own file.

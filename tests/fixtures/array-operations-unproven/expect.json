@@ -1,0 +1,25 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 8,
+        "contains": ["return value of total", "values.reduce"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 13,
+        "contains": ["return value of smallest", "sorted"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 22,
+        "contains": ["return value of firstWhenAllValid", "values.every(isValid)"]
+      }
+    ]
+  }
+}

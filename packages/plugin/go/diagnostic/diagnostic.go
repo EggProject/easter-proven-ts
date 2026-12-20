@@ -128,7 +128,7 @@ func hypotheses(stated []string) string {
 // obligationIn names an obligation with its function: "return value of f",
 // "argument price of lineTotal in render".
 func obligationIn(obligation, function string) string {
-	if obligation == "return value" {
+	if strings.HasPrefix(obligation, "return value") {
 		return obligation + " of " + function
 	}
 

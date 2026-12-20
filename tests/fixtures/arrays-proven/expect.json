@@ -1,0 +1,70 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "main.js",
+      "expression": "module.firstPrice([3, 4])",
+      "returns": 3
+    },
+    {
+      "module": "main.js",
+      "expression": "module.firstPrice([3, -4])",
+      "throws": "ContractViolation",
+      "message": "violated at firstPrice parameter prices[1] (src/main.ts:18): got -4"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.firstItemPrice({items: [{sku: \"tea\", price: 2, quantity: 1}]})",
+      "returns": 2
+    },
+    {
+      "module": "main.js",
+      "expression": "module.firstItemPrice({items: [{sku: \"tea\", price: 2, quantity: 1}, {sku: \"cake\", price: 2, quantity: 0}]})",
+      "throws": "ContractViolation",
+      "message": "violated at firstItemPrice parameter cart.items[1].quantity (src/main.ts:23): got 0"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.pair(1, 4)[1]",
+      "returns": 2
+    },
+    {
+      "module": "main.js",
+      "expression": "module.addItem({items: [{sku: \"tea\", price: 2, quantity: 1}]}, {sku: \"cake\", price: 3, quantity: 2}).items.length",
+      "returns": 2
+    },
+    {
+      "module": "main.js",
+      "expression": "module.addItem({items: []}, {sku: \"cake\", price: NaN, quantity: 2})",
+      "throws": "ContractViolation",
+      "message": "violated at addItem parameter item.price (src/main.ts:33): got NaN"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.firstAbove([1, 5, 9], 4)",
+      "returns": 1
+    },
+    {
+      "module": "main.js",
+      "expression": "module.countOf(2)",
+      "returns": 2
+    },
+    {
+      "module": "main.js",
+      "expression": "module.appended([1], 4)",
+      "returns": 2
+    },
+    {
+      "module": "main.js",
+      "expression": "module.appended([1, -1], 4)",
+      "throws": "ContractViolation",
+      "message": "violated at appended parameter prices[1] (src/main.ts:53): got -1"
+    }
+  ]
+}

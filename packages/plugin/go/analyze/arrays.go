@@ -1,0 +1,326 @@
+package analyze
+
+import (
+	"strconv"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
+)
+
+// The comparisons the array encoding builds.
+const (
+	lessThanOperator       = "<"
+	greaterOrEqualOperator = ">="
+	lessOrEqualOperator    = "<="
+)
+
+// firstLength is the length of an array with one element.
+const firstLength = 1
+
+// implies is the boolean implication.
+func implies(condition, consequence smt.Term) smt.Term {
+	return smt.Or(smt.Not(condition), consequence)
+}
+
+// shapedArray is an array of a declared shape: every element carries the
+// condition of the element shape. A readonly array keeps its snapshot; a
+// mutable one gets a new snapshot after a call or a write.
+func (prover *prover) shapedArray(declared *shape, label string) *arrayHandle {
+	handle := &arrayHandle{
+		element: declared.element(), label: label, mutable: !declared.readonly, epoch: prover.epoch, snapshot: nil,
+		fresh: false,
+	}
+	handle.snapshot = prover.shapedSnapshot(handle)
+
+	return handle
+}
+
+// shapedSnapshot is a snapshot of a checked array: an unknown length and
+// elements that satisfy the element shape.
+func (prover *prover) shapedSnapshot(handle *arrayHandle) *arraySnapshot {
+	length := prover.freshVariable(smt.Float)
+	prover.observe = append(prover.observe, smt.Observed{Label: handle.label + ".length", Term: length})
+	prover.assume([]smt.Term{lengthFact(length)}, handle.label+".length: the length of an array")
+
+	return &arraySnapshot{
+		length: length,
+		element: func(node *shimast.Node, label string, _ smt.Term) (value, []smt.Term) {
+			return prover.freshValue(handle.element, label, node)
+		},
+		indexed: map[int]value{}, parts: nil, quantified: nil, read: nil, literal: false,
+	}
+}
+
+// lengthFact is what every array length satisfies: a whole number from 0 to
+// 2^32 - 1.
+func lengthFact(length smt.Term) smt.Term {
+	return smt.And(
+		smt.IsInteger(length),
+		smt.Compare(greaterOrEqualOperator, length, smt.Number(shortestLength)),
+		smt.Compare(lessOrEqualOperator, length, smt.Number(longestLength)),
+	)
+}
+
+// unknownArray is an array whose length and elements are not known.
+func (prover *prover) unknownArray(label string) *arrayHandle {
+	return &arrayHandle{
+		element: nil, label: label, mutable: false, epoch: prover.epoch, snapshot: prover.unknownSnapshot(label),
+		fresh: false,
+	}
+}
+
+// snapshotOf returns what the prover knows about an array now: a mutable
+// array read after a call or a write gets a new snapshot.
+func (prover *prover) snapshotOf(handle *arrayHandle) *arraySnapshot {
+	if !handle.mutable || handle.epoch == prover.epoch {
+		return handle.snapshot
+	}
+
+	handle.epoch = prover.epoch
+	if handle.element != nil {
+		handle.snapshot = prover.shapedSnapshot(handle)
+	} else {
+		handle.snapshot = prover.unknownSnapshot(handle.label)
+	}
+
+	return handle.snapshot
+}
+
+// anyElement is an arbitrary element of an array, with the facts it
+// satisfies: the facts of the elements, the quantified facts of the array
+// and a length of at least one.
+func (prover *prover) anyElement(handle *arrayHandle, node *shimast.Node, label string) (value, []smt.Term) {
+	return prover.elementWhen(handle, node, label, smt.BooleanLiteral(true))
+}
+
+// elementWhen is anyElement for an element that is one of the array only
+// when exists holds (the witness of a quantifier, an element of an array
+// derived from this one); the caller makes its facts conditional on exists.
+func (prover *prover) elementWhen(
+	handle *arrayHandle,
+	node *shimast.Node,
+	label string,
+	exists smt.Term,
+) (value, []smt.Term) {
+	snapshot := prover.snapshotOf(handle)
+
+	elementOf := snapshot.element
+	if snapshot.literal {
+		elementOf = func(node *shimast.Node, label string, exists smt.Term) (value, []smt.Term) {
+			return prover.literalElement(snapshot, node, label, exists)
+		}
+	}
+
+	element, facts := elementOf(node, label, exists)
+	facts = append(facts, smt.Compare(greaterOrEqualOperator, snapshot.length, smt.Number(firstLength)))
+	facts = append(facts, quantifiedFacts(snapshot, element, exists)...)
+	snapshot.read = append(snapshot.read, readElement{value: element, inBounds: exists})
+
+	return element, facts
+}
+
+// quantifiedFacts instantiates the quantified facts of an array for one
+// element that is in bounds when inBounds holds.
+func quantifiedFacts(snapshot *arraySnapshot, element value, inBounds smt.Term) []smt.Term {
+	facts := make([]smt.Term, emptyLength, len(snapshot.quantified))
+
+	for _, quantified := range snapshot.quantified {
+		if holds, known := quantified.holds(element); known {
+			facts = append(facts, implies(smt.And(quantified.guard, inBounds), holds))
+		}
+	}
+
+	return facts
+}
+
+// addQuantified adds a fact that every element of an array satisfies when
+// its guard holds, and instantiates it for the elements read so far.
+func (prover *prover) addQuantified(handle *arrayHandle, fact quantifiedFact, text string) {
+	snapshot := prover.snapshotOf(handle)
+	snapshot.quantified = append(snapshot.quantified, fact)
+
+	for _, read := range snapshot.read {
+		if holds, known := fact.holds(read.value); known {
+			prover.assume([]smt.Term{implies(smt.And(fact.guard, read.inBounds), holds)}, text)
+		}
+	}
+
+	// Every listed element of an array literal is an element.
+	for _, part := range snapshot.parts {
+		if holds, known := fact.holds(part.value); known && part.spread == nil {
+			prover.assume([]smt.Term{implies(fact.guard, holds)}, text)
+		}
+	}
+}
+
+// literalElement is an arbitrary element of an array literal: one of its
+// listed values or an element of one of its spread arrays.
+func (prover *prover) literalElement(
+	snapshot *arraySnapshot,
+	node *shimast.Node,
+	label string,
+	exists smt.Term,
+) (value, []smt.Term) {
+	candidates := make([]value, emptyLength, len(snapshot.parts))
+
+	var facts []smt.Term
+
+	for _, part := range snapshot.parts {
+		if part.spread == nil {
+			candidates = append(candidates, part.value)
+
+			continue
+		}
+
+		element, elementFacts := prover.elementWhen(part.spread, node, label, exists)
+		candidates = append(candidates, element)
+		facts = append(facts, elementFacts...)
+	}
+
+	element, chosen := prover.oneOf(candidates, node, label)
+
+	return element, append(facts, chosen...)
+}
+
+// oneOf is a value that is one of candidates: for numbers, strings and
+// booleans a new constant equal to one of them, for objects the candidates
+// chosen by new conditions.
+func (prover *prover) oneOf(candidates []value, node *shimast.Node, label string) (value, []smt.Term) {
+	if len(candidates) == emptyLength {
+		return prover.opaqueOf(node, label+" (an element of an empty array)"), nil
+	}
+
+	if terms, scalar := scalarTerms(candidates, candidates[firstElement].term.Sort); scalar &&
+		!anyMayBeAbsent(candidates) {
+		element := prover.freshVariable(terms[firstElement].Sort)
+
+		options := make([]smt.Term, emptyLength, len(terms))
+		for _, term := range terms {
+			options = append(options, smt.Equal(element, term))
+		}
+
+		return scalarValue(element), []smt.Term{smt.Or(options...)}
+	}
+
+	chosen := candidates[firstElement]
+	for _, candidate := range candidates[singleArgument:] {
+		chosen = mergeValue(prover.freshVariable(smt.Boolean), candidate, chosen)
+	}
+
+	return chosen, nil
+}
+
+func anyMayBeAbsent(values []value) bool {
+	for _, current := range values {
+		if current.mayBeAbsent() {
+			return true
+		}
+	}
+
+	return false
+}
+
+// indexRead reads values[index] for a literal index. For an array literal
+// without spread elements it is the listed value; otherwise the element
+// satisfies the facts of the elements when the index is in bounds, and is
+// undefined when it is not.
+func (prover *prover) indexRead(handle *arrayHandle, index int, node *shimast.Node) value {
+	snapshot := prover.snapshotOf(handle)
+	if snapshot.literal {
+		return prover.literalIndexRead(snapshot, index, node)
+	}
+
+	if cached, found := snapshot.indexed[index]; found {
+		return cached
+	}
+
+	label := handle.label + "[" + strconv.Itoa(index) + "]"
+	inBounds := smt.Compare(lessThanOperator, smt.Number(float64(index)), snapshot.length)
+	element, facts := snapshot.element(node, label, inBounds)
+	prover.assume([]smt.Term{implies(inBounds, smt.And(facts...))}, label+": an element when the index is in bounds")
+	prover.assume(quantifiedFacts(snapshot, element, inBounds), label+": the facts of every element")
+
+	element = element.withAbsent(smt.Not(inBounds))
+	snapshot.read = append(snapshot.read, readElement{value: element, inBounds: inBounds})
+	snapshot.indexed[index] = element
+
+	return element
+}
+
+// literalIndexRead reads a literal index of an array literal.
+func (prover *prover) literalIndexRead(snapshot *arraySnapshot, index int, node *shimast.Node) value {
+	if index >= len(snapshot.parts) {
+		return prover.opaqueOf(node, nodeText(prover.file, node)+" (index not proven in bounds)")
+	}
+
+	for _, part := range snapshot.parts[:index+singleArgument] {
+		if part.spread != nil {
+			return prover.opaqueOf(node, nodeText(prover.file, node)+" (index not proven in bounds)")
+		}
+	}
+
+	return snapshot.parts[index].value
+}
+
+// arrayLiteral evaluates [a, b, ...rest]. A hole or a spread of something
+// that is not a known array makes the elements unknown.
+func (prover *prover) arrayLiteral(node *shimast.Node) value {
+	elements := node.AsArrayLiteralExpression().Elements.Nodes
+	parts := make([]arrayPart, emptyLength, len(elements))
+	length := smt.Number(float64(emptyLength))
+	known := true
+
+	for _, element := range elements {
+		part, partLength, partKnown := prover.arrayLiteralPart(element)
+		known = known && partKnown
+
+		parts = append(parts, part)
+		length = smt.Arithmetic(addition, length, partLength)
+	}
+
+	label := nodeText(prover.file, node)
+	if !known {
+		return arrayOf(prover.unknownArray(label))
+	}
+
+	if len(parts) == len(elements) && !hasSpread(parts) {
+		length = smt.Number(float64(len(parts)))
+	}
+
+	return arrayOf(&arrayHandle{
+		element: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true,
+		snapshot: &arraySnapshot{
+			literal: true, parts: parts, length: length, element: nil, indexed: map[int]value{},
+			quantified: nil, read: nil,
+		},
+	})
+}
+
+// arrayLiteralPart evaluates one element of an array literal and returns its
+// part, the number of elements it adds, and false when it is not known.
+func (prover *prover) arrayLiteralPart(element *shimast.Node) (arrayPart, smt.Term, bool) {
+	switch element.Kind {
+	case shimast.KindOmittedExpression:
+		return arrayPart{spread: nil, value: absentValue()}, smt.Number(firstLength), false
+	case shimast.KindSpreadElement:
+		spread := prover.value(element.Expression())
+		if spread.array == nil || spread.mayBeAbsent() {
+			return arrayPart{spread: nil, value: unknownValue()}, smt.Number(firstLength), false
+		}
+
+		return arrayPart{spread: spread.array, value: unknownValue()}, prover.snapshotOf(spread.array).length, true
+	default:
+		return arrayPart{spread: nil, value: prover.stored(prover.value(element))}, smt.Number(firstLength), true
+	}
+}
+
+func hasSpread(parts []arrayPart) bool {
+	for _, part := range parts {
+		if part.spread != nil {
+			return true
+		}
+	}
+
+	return false
+}

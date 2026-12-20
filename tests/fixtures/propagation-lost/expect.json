@@ -23,7 +23,7 @@
         "file": "src/main.ts",
         "line": 26,
         "contains": [
-          "values[0] (index not proven in bounds)"
+          "values[0] (an element of an array the prover does not analyse)"
         ]
       },
       {

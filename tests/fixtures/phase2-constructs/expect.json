@@ -5,15 +5,6 @@
       {
         "code": "CP200",
         "file": "src/main.ts",
-        "line": 3,
-        "contains": [
-          "parameter values",
-          "phase 2"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/main.ts",
         "line": 7,
         "contains": [
           "Promise<NonNegative>"

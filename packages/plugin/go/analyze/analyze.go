@@ -6,6 +6,7 @@ package analyze
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -27,8 +28,6 @@ const (
 	// callback of at most one parameter.
 	singleDeclaration = 1
 	singleParameter   = 1
-	// unknownLength is the length of an array whose elements are not known.
-	unknownLength = -1
 	// incrementStep is what ++ adds and -- subtracts.
 	incrementStep = 1
 	noVariables   = 0
@@ -50,6 +49,21 @@ const (
 	subtraction    = "-"
 	multiplication = "*"
 	division       = "/"
+)
+
+// The JavaScript texts of true, false and undefined.
+const (
+	trueText      = "true"
+	falseText     = "false"
+	undefinedText = "undefined"
+)
+
+// The texts of obligations: what a value is stored in, and the path of an
+// arbitrary element.
+const (
+	storesText     = "stores "
+	equalsText     = " ="
+	anyElementPath = "[]"
 )
 
 // The parentheses and line breaks of the generated code and of messages.
@@ -76,6 +90,7 @@ type Analyzer struct {
 	shapes           map[*shimast.Node]*shape
 	declaredShapes   map[*shimast.Node]*shape
 	scalarShapes     map[string]*shape
+	conditions       map[*shape]bool
 	reported         map[string]bool
 	workingDirectory string
 	diagnostics      []driver.Diagnostic
@@ -101,6 +116,7 @@ func New(
 		shapes:           map[*shimast.Node]*shape{},
 		declaredShapes:   map[*shimast.Node]*shape{},
 		scalarShapes:     map[string]*shape{},
+		conditions:       map[*shape]bool{},
 		reported:         map[string]bool{},
 		diagnostics:      nil,
 		proved:           noneProved,
@@ -274,25 +290,28 @@ func (analyzer *Analyzer) function(edits *fileEdits, file *shimast.SourceFile, f
 		(functionNode.BodyData() != nil && functionNode.BodyData().AsteriskToken != nil) {
 		// The declared return type of an async function or a generator is not
 		// the type of the returned expressions.
-		returns = returnTypeContracts{shape: anythingShape(), contract: nil}
+		returns = returnTypeContracts{shape: anythingShape()}
 	}
 
 	if validSignature {
-		analyzer.proveFunction(file, functionNode, returns.contract)
+		analyzer.proveFunction(file, functionNode, returns.shape)
 	}
 
 	analyzer.instrument(edits, functionNode, returns.shape)
 }
 
 // returnTypeContracts is what the declared return type of a function asks
-// for: its shape, checked at runtime, and its library contract, proven.
+// for: its shape, checked at runtime and proven.
 type returnTypeContracts struct {
-	shape    *shape
-	contract *Contract
+	shape *shape
 }
 
-// checkParameterContract reports a parameter whose contract is invalid,
-// nested in another type or on a rest parameter.
+// unsupportedReason explains a CP200 for a type the plugin cannot check.
+const unsupportedReason = " cannot be checked: contracts inside Promise, generic types, " +
+	"index signatures and call signatures are not modelled"
+
+// checkParameterContract reports a parameter whose contract is invalid, or
+// whose type has a contract where the plugin cannot check it.
 func (analyzer *Analyzer) checkParameterContract(file *shimast.SourceFile, name string, parameter *shimast.Node) {
 	parameterDeclaration := parameter.AsParameterDeclaration()
 	if parameterDeclaration.Type == nil {
@@ -304,28 +323,14 @@ func (analyzer *Analyzer) checkParameterContract(file *shimast.SourceFile, name 
 		analyzer.reportInvalidDefinition(file, parameterDeclaration.Type, contract)
 	}
 
-	if contract == nil && analyzer.containsContract(parameterDeclaration.Type) {
+	if part := unsupportedPart(analyzer.shapeOf(parameterDeclaration.Type)); part != nil {
 		analyzer.reportUnproven(file, parameterDeclaration.Type, &diagnostic.UnprovenReport{
 			Location:   analyzer.location(file, parameter),
 			Function:   name,
 			Obligation: "parameter " + nodeText(file, parameter.Name()),
 			Condition:  "contract nested in " + nodeText(file, parameterDeclaration.Type),
-			Reason: "unsupported construct: contracts inside arrays, unions, objects or generics " +
-				"are checked in phase 2",
-			Suggestion: "use the contract type directly as the parameter type",
-			Candidate:  "",
-			Hypotheses: nil,
-		})
-	}
-
-	if contract != nil && parameterDeclaration.DotDotDotToken != nil {
-		analyzer.reportUnproven(file, parameter, &diagnostic.UnprovenReport{
-			Location:   analyzer.location(file, parameter),
-			Function:   name,
-			Obligation: "parameter " + nodeText(file, parameter.Name()),
-			Condition:  contract.Label(),
-			Reason:     "unsupported construct: rest parameters are arrays (phase 2)",
-			Suggestion: "",
+			Reason:     "unsupported construct: " + part.name + unsupportedReason,
+			Suggestion: "use object types, arrays, unions with undefined, Map or Set of the contract types",
 			Candidate:  "",
 			Hypotheses: nil,
 		})
@@ -333,8 +338,8 @@ func (analyzer *Analyzer) checkParameterContract(file *shimast.SourceFile, name 
 }
 
 // returnContracts returns what the declared return type of a function asks
-// for, and reports a return contract that is invalid or nested in another
-// type.
+// for, and reports a return contract that is invalid, or a contract where
+// the plugin cannot check it.
 func (analyzer *Analyzer) returnContracts(
 	file *shimast.SourceFile,
 	name string,
@@ -342,36 +347,60 @@ func (analyzer *Analyzer) returnContracts(
 ) returnTypeContracts {
 	node := functionNode.Type()
 	if node == nil {
-		return returnTypeContracts{shape: anythingShape(), contract: nil}
+		return returnTypeContracts{shape: anythingShape()}
 	}
 
 	returnShape := analyzer.shapeOf(node)
 	if returnShape.kind == shapeScalar && returnShape.contract.DefinitionError != nil {
+		analyzer.reportInvalidDefinition(file, node, returnShape.contract)
+
 		returnShape = anythingShape()
 	}
 
-	returnContract := analyzer.contractOf(node)
-	if returnContract != nil && returnContract.DefinitionError != nil {
-		analyzer.reportInvalidDefinition(file, node, returnContract)
-
-		returnContract = nil
-	}
-
-	if returnContract == nil && analyzer.containsContract(node) && functionNode.Body() != nil {
+	if part := unsupportedPart(returnShape); part != nil && functionNode.Body() != nil {
 		analyzer.reportUnproven(file, node, &diagnostic.UnprovenReport{
 			Location:   analyzer.location(file, node),
 			Function:   name,
 			Obligation: "return value",
 			Condition:  "contract nested in " + nodeText(file, node),
-			Reason: "unsupported construct: contracts inside Promise, arrays, unions, objects or generics " +
-				"are checked in later phases",
-			Suggestion: "return the contract type directly",
+			Reason:     "unsupported construct: " + part.name + unsupportedReason,
+			Suggestion: "return object types, arrays, unions with undefined, Map or Set of the contract types",
 			Candidate:  "",
 			Hypotheses: nil,
 		})
 	}
 
-	return returnTypeContracts{shape: returnShape, contract: returnContract}
+	return returnTypeContracts{shape: returnShape}
+}
+
+// unsupportedPart returns a part of a shape the plugin cannot check, or nil.
+func unsupportedPart(declared *shape) *shape {
+	return findPart(declared, func(part *shape) bool { return part.kind == shapeUnsupported }, map[*shape]bool{})
+}
+
+// findPart returns the shape or a shape inside it that accepts holds for, or nil.
+func findPart(declared *shape, accepts func(part *shape) bool, seen map[*shape]bool) *shape {
+	if seen[declared] {
+		return nil
+	}
+
+	seen[declared] = true
+	if accepts(declared) {
+		return declared
+	}
+
+	parts := slices.Clone(declared.members)
+	for _, declaredField := range declared.fields {
+		parts = append(parts, declaredField.shape)
+	}
+
+	for _, part := range parts {
+		if found := findPart(part, accepts, seen); found != nil {
+			return found
+		}
+	}
+
+	return nil
 }
 
 // containsContract reports whether a type annotation mentions a library

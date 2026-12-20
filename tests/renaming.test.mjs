@@ -1,4 +1,4 @@
-// A proof must not depend on the names in the source: z3 can answer differently for the same formula under other symbol names, so the plugin never puts a source name in a query. A fixture is checked with one identifier renamed, and every diagnostic (code, file, line, condition, reason, counterexample) must be the same, apart from the name itself.
+// A proof must not depend on the names in the source: z3 can answer differently for the same formula under other symbol names, so the plugin never puts a source name in a query. Each fixture below is checked with one identifier renamed (a parameter, a field of an object type), and every diagnostic (code, file, line, condition, reason, counterexample) must be the same, apart from the name itself.
 import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import os from "node:os";
@@ -6,11 +6,22 @@ import path from "node:path";
 import { runCaptured } from "#scripts/child-process.mjs";
 import { test } from "node:test";
 
+/**
+ * A fixture, the identifier renamed in it and the names it gets.
+ * @typedef {{ readonly fixture: string, readonly renamedIdentifier: string, readonly otherNames: readonly string[] }} RenamingCase
+ */
+
 const root = path.resolve(import.meta.dirname, "..");
-const fixture = path.join(root, "tests", "fixtures", "cp200-unsupported");
 const ttsc = path.join(root, "node_modules", "ttsc", "lib", "launcher", "ttsc.js");
-const renamedIdentifier = "quantity";
-const otherNames = ["qty", "units", "count", "amount", "numberOfItemsInTheShoppingCartOfTheCustomer"];
+
+/**
+ * The renamed identifiers: in cp200-unsupported renaming quantity to units once turned a disproof into an exhausted resource limit; in objects-wrong price is a field of an object type, read through objects, spreads and literals.
+ * @type {readonly RenamingCase[]}
+ */
+const renamingCases = [
+  { fixture: "cp200-unsupported", otherNames: ["qty", "units", "count", "amount", "numberOfItemsInTheShoppingCartOfTheCustomer"], renamedIdentifier: "quantity" },
+  { fixture: "objects-wrong", otherNames: ["cost", "amount", "total", "unitPriceBeforeAnyDiscount"], renamedIdentifier: "price" },
+];
 
 /**
  * Matches a whole identifier.
@@ -24,12 +35,14 @@ const diagnosticLine = /^(?:\S+:\d+:\d+ - error | {2}[a-z]+: )/u;
 
 /**
  * Writes a copy of the fixture in which the renamed identifier has another name.
+ * @param {RenamingCase} renaming - The fixture and the renamed identifier.
  * @param {string} name - The name the identifier gets.
  * @param {string} copy - The directory of the copy.
  */
-const writeRenamedCopy = async (name, copy) => {
+const writeRenamedCopy = async (renaming, name, copy) => {
+  const fixture = path.join(root, "tests", "fixtures", renaming.fixture);
   const source = await readFile(path.join(fixture, "src", "main.ts"), "utf8");
-  const renamed = source.replaceAll(wholeWord(renamedIdentifier), () => name);
+  const renamed = source.replaceAll(wholeWord(renaming.renamedIdentifier), () => name);
   await mkdir(path.join(copy, "src"));
   await Promise.all([
     copyFile(path.join(fixture, "tsconfig.json"), path.join(copy, "tsconfig.json")),
@@ -40,30 +53,44 @@ const writeRenamedCopy = async (name, copy) => {
 
 /**
  * Checks a copy of the fixture in which the renamed identifier has another name.
+ * @param {RenamingCase} renaming - The fixture and the renamed identifier.
  * @param {string} name - The name the identifier gets.
  * @returns {Promise<{ status: number, diagnostics: string[] }>} The exit status and the lines of the diagnostics without terminal colors, with the name written back as the original identifier.
  */
-const checkRenamed = async (name) => {
+const checkRenamed = async (renaming, name) => {
   const copy = await mkdtemp(path.join(os.tmpdir(), `easter-proven-ts-rename-${name}-`));
   try {
-    await writeRenamedCopy(name, copy);
+    await writeRenamedCopy(renaming, name, copy);
     const result = await runCaptured(process.execPath, [ttsc, "check", "--cwd", copy], { directory: copy, environment: process.env });
     // oxlint-disable-next-line eslint/no-control-regex -- the escape character starts the terminal color codes this removes
     const lines = result.output.replaceAll(/\u{1B}\[[\d;]*m/gu, "").split("\n");
-    const diagnostics = lines.filter((line) => diagnosticLine.test(line)).map((line) => line.replaceAll(wholeWord(name), () => renamedIdentifier));
+    const diagnostics = lines.filter((line) => diagnosticLine.test(line)).map((line) => line.replaceAll(wholeWord(name), () => renaming.renamedIdentifier));
     return { diagnostics, status: result.status };
   } finally {
     await rm(copy, { force: true, recursive: true });
   }
 };
 
-await test(`cp200-unsupported gives the same diagnostics for every name of ${renamedIdentifier}`, async () => {
-  const [baseline, ...renamed] = await Promise.all([renamedIdentifier, ...otherNames].map(async (name) => checkRenamed(name)));
-  assert.ok(
-    baseline.diagnostics.some((line) => line.includes("[CP200]")),
-    "the fixture reports its diagnostics",
-  );
-  for (const [index, result] of renamed.entries()) {
-    assert.deepEqual(result, baseline, `renaming ${renamedIdentifier} to ${otherNames[index] ?? ""} changed the diagnostics`);
-  }
-});
+/**
+ * Checks that a fixture gives the same diagnostics for every name of its renamed identifier.
+ * @param {RenamingCase} renaming - The fixture and the renamed identifier.
+ * @returns {Promise<void>} When the test is done.
+ */
+const testRenaming = async (renaming) => {
+  await test(`${renaming.fixture} gives the same diagnostics for every name of ${renaming.renamedIdentifier}`, async () => {
+    const names = [renaming.renamedIdentifier, ...renaming.otherNames];
+    const [baseline, ...renamed] = await Promise.all(names.map(async (name) => checkRenamed(renaming, name)));
+    assert.ok(
+      baseline.diagnostics.some((line) => line.includes("[CP")),
+      "the fixture reports its diagnostics",
+    );
+    for (const [index, result] of renamed.entries()) {
+      assert.deepEqual(result, baseline, `renaming ${renaming.renamedIdentifier} to ${renaming.otherNames[index] ?? ""} changed the diagnostics`);
+    }
+  });
+};
+
+for (const renaming of renamingCases) {
+  // oxlint-disable-next-line eslint/no-await-in-loop -- the renaming tests run one after the other, each with its copies in parallel
+  await testRenaming(renaming);
+}

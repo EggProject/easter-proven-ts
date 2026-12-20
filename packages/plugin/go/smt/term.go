@@ -138,6 +138,16 @@ func Number(number float64) Term {
 	}
 }
 
+// NumberLiteral returns the number a term made by Number denotes, or false
+// for any other term.
+func (term *Term) NumberLiteral() (float64, bool) {
+	if term.literal == nil {
+		return zero, false
+	}
+
+	return *term.literal, true
+}
+
 // StringLiteral encodes a string literal. Characters outside printable ASCII
 // use the \u{...} escape of SMT-LIB 2.6.
 func StringLiteral(text string) Term {

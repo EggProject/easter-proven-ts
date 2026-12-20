@@ -1,0 +1,25 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 8,
+        "contains": ["return value of byIndex", "prices[index] (index not proven in bounds)"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 13,
+        "contains": ["return value of first", "pair[0]"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 18,
+        "contains": ["value assigned to prices.length in lengthened", "holes"]
+      }
+    ]
+  }
+}

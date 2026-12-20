@@ -1,0 +1,80 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "main.js",
+      "expression": "module.priceOf({sku: \"tea\", price: 4.5, quantity: 2})",
+      "returns": 4.5
+    },
+    {
+      "module": "main.js",
+      "expression": "module.priceOf({sku: \"tea\", price: -1, quantity: 2})",
+      "throws": "ContractViolation",
+      "message": "contract NonNegative (Number.isFinite(value) && value >= 0) violated at priceOf parameter item.price (src/main.ts:26): got -1"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.discountedPrice({item: {sku: \"tea\", price: 7, quantity: 1}})",
+      "returns": 2
+    },
+    {
+      "module": "main.js",
+      "expression": "module.discountedPrice({item: {sku: \"\", price: 7, quantity: 1}})",
+      "throws": "ContractViolation",
+      "message": "violated at discountedPrice parameter line.item.sku (src/main.ts:31): got \"\""
+    },
+    {
+      "module": "main.js",
+      "expression": "module.single(\"tea\", 2).quantity",
+      "returns": 1
+    },
+    {
+      "module": "main.js",
+      "expression": "module.halved({sku: \"tea\", price: 4, quantity: 2}).price",
+      "returns": 2
+    },
+    {
+      "module": "main.js",
+      "expression": "module.noted({sku: \"tea\", price: 4, quantity: 2}).note",
+      "returns": "tea"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.halfPrice({sku: \"tea\", price: 3, quantity: 1})",
+      "returns": 1.5
+    },
+    {
+      "module": "main.js",
+      "expression": "module.halvedPrice({sku: \"tea\", price: 3, quantity: 1})",
+      "returns": 1.5
+    },
+    {
+      "module": "main.js",
+      "expression": "(() => { const counter = new module.Counter(3); module.decrement(counter); return counter.count; })()",
+      "returns": 2
+    },
+    {
+      "module": "main.js",
+      "expression": "module.decrement({count: 0})",
+      "throws": "ContractViolation",
+      "message": "violated at decrement parameter counter.count (src/main.ts:63): got 0"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.noteOrSku({item: {sku: \"tea\", price: 3, quantity: 1}})",
+      "returns": "tea"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.noteOrSku({item: {sku: \"tea\", price: 3, quantity: 1}, note: \"\"})",
+      "throws": "ContractViolation",
+      "message": "violated at noteOrSku parameter line.note (src/main.ts:68): got \"\""
+    }
+  ]
+}

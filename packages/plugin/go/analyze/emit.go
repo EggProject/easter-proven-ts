@@ -118,7 +118,6 @@ func (analyzer *Analyzer) entryCheck(edits *fileEdits, parameter *shimast.Node, 
 	parameterDeclaration := parameter.AsParameterDeclaration()
 	if parameterDeclaration.Type == nil || parameter.Name() == nil ||
 		parameter.Name().Kind != shimast.KindIdentifier ||
-		parameterDeclaration.DotDotDotToken != nil ||
 		isThisParameter(parameter) {
 		return "", false
 	}

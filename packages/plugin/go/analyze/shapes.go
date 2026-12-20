@@ -622,14 +622,31 @@ func (analyzer *Analyzer) memberFields(members []*shimast.Node) []*field {
 	var fields []*field
 
 	for _, member := range members {
-		if member.Kind == shimast.KindConstructor {
+		switch {
+		case member.Kind == shimast.KindConstructor:
 			fields = append(fields, analyzer.parameterPropertyFields(member)...)
-		} else if memberField, isField := analyzer.memberField(member); isField {
-			fields = append(fields, memberField)
+		case isSignature(member) && analyzer.containsContract(member):
+			fields = append(fields, &field{
+				name:     nodeText(sourceFileOf(member), member),
+				shape:    newShape(shapeUnsupported, nodeText(sourceFileOf(member), member)),
+				optional: false,
+				readonly: true,
+			})
+		default:
+			if memberField, isField := analyzer.memberField(member); isField {
+				fields = append(fields, memberField)
+			}
 		}
 	}
 
 	return fields
+}
+
+// isSignature reports whether a member is an index, call or construct
+// signature: not a field, and not checked.
+func isSignature(member *shimast.Node) bool {
+	return member.Kind == shimast.KindIndexSignature || member.Kind == shimast.KindCallSignature ||
+		member.Kind == shimast.KindConstructSignature
 }
 
 // memberField is the field a property or method declares, or false for a

@@ -148,21 +148,25 @@ export function outOfBounds(first: NonNegative): NonNegative { const amounts = [
 	expectMessages(test, messages, "amounts[1] (index not proven in bounds)")
 }
 
-// TestArrayFactsNeedAConstantReadOnlyArray verifies that an array mentioned
-// anywhere it could change (a method call, an assignment, an alias) has no facts.
-func TestArrayFactsNeedAConstantReadOnlyArray(test *testing.T) {
+// TestArrayFactsAreLostWhenTheArrayCanChange verifies that an array literal
+// stored in a binding mentioned anywhere it could change (a method call, an
+// alias, a let) has no facts after a call or a write, and that a let read
+// before any call keeps them.
+func TestArrayFactsAreLostWhenTheArrayCanChange(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
+function touch(): void {}
 export function pushed(amount: NonNegative): NonNegative {
   const amounts = [amount]; amounts.push(-1); return amounts[0];
 }
 export function aliased(amount: NonNegative): NonNegative {
   const amounts = [amount]; const alias = amounts; alias[0] = -1; return amounts[0];
 }
-export function reassigned(amount: NonNegative): NonNegative { let amounts = [amount]; return amounts[0]; }
+export function changedLet(amount: NonNegative): NonNegative { let amounts = [amount]; touch(); return amounts[0]; }
+export function unchangedLet(amount: NonNegative): NonNegative { let amounts = [amount]; return amounts[0]; }
 `)
-	expectMessages(test, messages, "return value of pushed", "return value of aliased", "return value of reassigned")
+	expectMessages(test, messages, "return value of pushed", "return value of aliased", "return value of changedLet")
 }
 
 // TestMapCarriesTheCallbackContract verifies both directions of map: every

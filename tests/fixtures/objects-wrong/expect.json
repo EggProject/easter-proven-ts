@@ -1,0 +1,43 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 23,
+        "contains": ["return value of priceMinusOne", "item.price: NonNegative", "counterexample:  item.price = 0"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 27,
+        "contains": ["return value.sku of emptySku", "NonEmptyString", "returns.sku \"\""]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 31,
+        "contains": ["return value.quantity of lessQuantity", "item.quantity = 1", "returns.quantity 0"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 35,
+        "contains": ["value assigned to counter.count in storeLess", "counter.count = 1"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 41,
+        "contains": ["return value of readAfterCall", "counterexample:"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 47,
+        "contains": ["return value.item.price of nestedLiteral", "returns.item.price -1"]
+      }
+    ]
+  }
+}
