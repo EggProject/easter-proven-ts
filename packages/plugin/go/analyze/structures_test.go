@@ -244,10 +244,10 @@ export function filtered(values: readonly number[]): readonly NonNegative[] {
   return values.filter((value: number): boolean => value >= 0 && value <= 1);
 }
 export function flattened(lists: readonly (readonly NonNegative[])[]): readonly NonNegative[] {
-  return lists.flatMap((list: readonly NonNegative[]): readonly NonNegative[] => list);
+  return lists.flatMap((list: readonly NonNegative[]): readonly NonNegative[] => [...list]);
 }
 export function flattenedWrong(lists: readonly (readonly number[])[]): readonly NonNegative[] {
-  return lists.flatMap((list: readonly number[]): readonly number[] => list);
+  return lists.flatMap((list: readonly number[]): readonly number[] => [...list]);
 }
 `)
 	expectMessages(test, messages, "return value[] of flattenedWrong")
@@ -283,7 +283,7 @@ func TestRecursiveTypeEnds(test *testing.T) {
 type Tree = { readonly size: NonNegative; readonly children: readonly Tree[] };
 function size(tree: Tree): NonNegative { return tree.size; }
 export function passed(tree: Tree): NonNegative { return size(tree); }
-export function wrapped(tree: Tree): Tree { return { size: tree.size, children: [tree] }; }
+export function wrapped(tree: Owned<Tree>): Tree { return { size: tree.size, children: [tree] }; }
 export function wrong(tree: Tree): Tree { return { size: 1, children: [{ size: -1, children: [] }] }; }
 `)
 	expectMessages(test, messages, "return value.children[0].size of wrong")

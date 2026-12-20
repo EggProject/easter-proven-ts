@@ -29,17 +29,22 @@ type arrayOperation struct {
 func arrayOperations() map[string]arrayOperationKind {
 	return map[string]arrayOperationKind{
 		"map":          (*prover).arrayMap,
-		"filter":       (*prover).arrayFilter,
+		filterMethod:   (*prover).arrayFilter,
 		"flatMap":      (*prover).arrayFlatMap,
 		"every":        (*prover).arrayEvery,
 		"some":         (*prover).arraySome,
-		"find":         (*prover).arrayFind,
+		findMethod:     (*prover).arrayFind,
 		includesMethod: (*prover).arrayIncludes,
 	}
 }
 
-// includesMethod is the array method whose argument is a value, not a callback.
-const includesMethod = "includes"
+// The array methods whose names other code compares with. includes is the
+// one whose argument is a value, not a callback.
+const (
+	includesMethod = "includes"
+	filterMethod   = "filter"
+	findMethod     = "find"
+)
 
 // notInlined describes the result of an array method whose callback the
 // prover does not inline.

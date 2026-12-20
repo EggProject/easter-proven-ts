@@ -20,4 +20,11 @@ type NonEmptyString = Contract<string, "value.length > 0">;
  */
 type Percent = Contract<number, "value >= 0 && value <= 100">;
 
-export type { NonEmptyString, NonNegative, Percent, PositiveInt };
+/**
+ * Marks a parameter that takes ownership of its argument: the function may keep, store or return the value, and the caller cannot use the variable it passed afterwards. A parameter without it borrows its argument for the call.
+ *
+ * TypeScript sees Value itself; @easter-proven-ts/plugin reads the marker from the parameter's type annotation.
+ */
+type Owned<Value> = Value;
+
+export type { NonEmptyString, NonNegative, Owned, Percent, PositiveInt };

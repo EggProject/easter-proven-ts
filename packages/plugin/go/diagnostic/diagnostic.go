@@ -21,6 +21,9 @@ const (
 	Disproved                 Code = 100
 	Unproven                  Code = 200
 	InvalidContractDefinition Code = 300
+	UsedAfterMove             Code = 401
+	MovedBorrow               Code = 402
+	SecondHolder              Code = 403
 	Configuration             Code = 900
 )
 
@@ -44,6 +47,13 @@ func All() []Information {
 		{
 			Code:    InvalidContractDefinition,
 			Summary: "a contract in the library has a condition outside the whitelisted grammar",
+		},
+		{Code: UsedAfterMove, Summary: "a variable is used after its value was moved into an Owned parameter"},
+		{Code: MovedBorrow, Summary: "a value the function does not own is moved into an Owned parameter"},
+		{
+			Code: SecondHolder,
+			Summary: "a second live holder of a value the function borrows: stored, returned, captured by a " +
+				"function that escapes, or lent together with a part of it",
 		},
 		{Code: Configuration, Summary: "invalid plugin configuration or z3 solver unavailable"},
 	}
@@ -125,12 +135,42 @@ func hypotheses(stated []string) string {
 	return strings.Join(stated, "; ")
 }
 
+// WhenItReturns ends the obligation of a borrowed parameter when its
+// function returns: "parameter item.price when it returns".
+const WhenItReturns = " when it returns"
+
 // obligationIn names an obligation with its function: "return value of f",
-// "argument price of lineTotal in render".
+// "argument price of lineTotal in render", "parameter item of f when it
+// returns".
 func obligationIn(obligation, function string) string {
 	if strings.HasPrefix(obligation, "return value") {
 		return obligation + " of " + function
 	}
 
+	if parameter, found := strings.CutSuffix(obligation, WhenItReturns); found {
+		return parameter + " of " + function + WhenItReturns
+	}
+
 	return obligation + " in " + function
+}
+
+// OwnershipReport describes a CP401, CP402 or CP403 diagnostic: what happened
+// to which value, where, in which function, and how to fix it.
+type OwnershipReport struct {
+	Headline   string
+	Location   string
+	Function   string
+	Suggestion string
+	Code       Code
+}
+
+// Format renders an ownership message.
+func (right *OwnershipReport) Format() string {
+	var builder strings.Builder
+	fmt.Fprintf(&builder, "%s.\n", right.Headline)
+	fmt.Fprintf(&builder, "  at:          %s\n", right.Location)
+	fmt.Fprintf(&builder, "  function:    %s\n", right.Function)
+	fmt.Fprintf(&builder, "  suggestion:  %s", right.Suggestion)
+
+	return Message(right.Code, builder.String())
 }

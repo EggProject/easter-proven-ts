@@ -131,13 +131,18 @@ func (prover *prover) specialCall(node, callee *shimast.Node) (value, bool) {
 
 // excludedPackage returns the excluded package that declares a callee, or "".
 func (prover *prover) excludedPackage(declaration *shimast.Node) string {
+	return prover.analyzer.excludedPackage(declaration)
+}
+
+// excludedPackage returns the excluded package that declares a callee, or "".
+func (analyzer *Analyzer) excludedPackage(declaration *shimast.Node) string {
 	file := sourceFileOf(declaration)
 	if file == nil {
 		return ""
 	}
 
-	packageName := prover.analyzer.packageResolver.dependencyPackage(string(file.FileName()))
-	if packageName == "" || !prover.analyzer.options.Excluded(packageName) {
+	packageName := analyzer.packageResolver.dependencyPackage(string(file.FileName()))
+	if packageName == "" || !analyzer.options.Excluded(packageName) {
 		return ""
 	}
 
@@ -303,7 +308,7 @@ func (prover *prover) builtin(node, callee *shimast.Node) (value, bool) {
 
 // builtinCall encodes a call of a method of Math or Number on numbers.
 func builtinCall(object, method string, arguments []smt.Term) (smt.Term, bool) {
-	if object == "Math" {
+	if object == mathObject {
 		return smt.MathCall(method, arguments)
 	}
 
@@ -325,7 +330,7 @@ func (prover *prover) builtinObject(node, callee *shimast.Node) string {
 	}
 
 	object := skipOuter(callee.AsPropertyAccessExpression().Expression)
-	if object.Kind != shimast.KindIdentifier || (object.Text() != "Math" && object.Text() != "Number") ||
+	if object.Kind != shimast.KindIdentifier || (object.Text() != mathObject && object.Text() != numberObject) ||
 		!prover.analyzer.isGlobalLibrary(object) {
 		return ""
 	}

@@ -1,4 +1,4 @@
-import type { NonEmptyString, NonNegative, Percent, PositiveInt } from "@easter-proven-ts/types";
+import type { NonEmptyString, NonNegative, Owned, Percent, PositiveInt } from "@easter-proven-ts/types";
 
 // Every declared type is checked structurally on entry and on exit: each
 // field, element, union member and map entry gets the check of its own type,
@@ -29,7 +29,7 @@ interface Cart {
 export class Line {
   readonly item: Item;
   count: PositiveInt;
-  constructor(item: Item, count: PositiveInt) {
+  constructor(item: Owned<Item>, count: PositiveInt) {
     this.item = item;
     this.count = count;
   }
@@ -47,6 +47,6 @@ export function lineCount(line: Line): number {
   return line.count;
 }
 
-export function echo(item: Item): Item {
+export function echo(item: Owned<Item>): Item {
   return item;
 }

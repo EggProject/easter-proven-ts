@@ -92,12 +92,17 @@ type Analyzer struct {
 	scalarShapes    map[string]*shape
 	conditions      map[*shape]bool
 	reported        map[string]bool
+	// summaries remembers for each function whether a call of it can change
+	// only its arguments for mutable parameters (changesOnlyItsParameters).
+	summaries map[*shimast.Node]bool
 	// library is every contract of the library, ordered by name, once read.
 	library          []*Contract
 	workingDirectory string
 	diagnostics      []driver.Diagnostic
 	options          configuration.Options
 	proved           int
+	// ownership applies the ownership rules and lets the prover rely on them.
+	ownership bool
 }
 
 // New creates an analyzer for program.
@@ -120,10 +125,21 @@ func New(
 		scalarShapes:     map[string]*shape{},
 		conditions:       map[*shape]bool{},
 		reported:         map[string]bool{},
+		summaries:        map[*shimast.Node]bool{},
+		ownership:        true,
 		library:          nil,
 		diagnostics:      nil,
 		proved:           noneProved,
 	}
+}
+
+// WithoutOwnership turns the ownership rules off: no CP401, CP402 or CP403,
+// and no proof relies on them. Tests use it to show what a proof owes to
+// ownership.
+func (analyzer *Analyzer) WithoutOwnership() *Analyzer {
+	analyzer.ownership = false
+
+	return analyzer
 }
 
 // Run analyses every project file.
@@ -137,6 +153,7 @@ func (analyzer *Analyzer) Run() *Result {
 
 		edits := newFileEdits(file)
 		analyzer.checkForeignContracts(file)
+		analyzer.checkModuleOwnership(file)
 		analyzer.proveStatements(file, "module top level", file.AsNode(), file.Statements.Nodes)
 		analyzer.visit(edits, file, file.AsNode())
 
@@ -295,6 +312,8 @@ func (analyzer *Analyzer) function(edits *fileEdits, file *shimast.SourceFile, f
 		// the type of the returned expressions.
 		returns = returnTypeContracts{shape: anythingShape()}
 	}
+
+	analyzer.checkOwnership(file, functionNode)
 
 	if validSignature {
 		analyzer.proveFunction(file, functionNode, returns.shape)

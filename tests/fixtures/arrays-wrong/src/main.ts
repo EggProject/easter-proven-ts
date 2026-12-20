@@ -1,4 +1,4 @@
-import type { NonEmptyString, NonNegative, PositiveInt } from "@easter-proven-ts/types";
+import type { NonEmptyString, NonNegative, Owned, PositiveInt } from "@easter-proven-ts/types";
 
 // Each function breaks an element condition; z3 finds a counterexample.
 
@@ -20,7 +20,7 @@ export function pair(first: NonNegative): readonly NonNegative[] {
   return [first, first - 1];
 }
 
-export function addEmptyItem(cart: Cart, item: Item): Cart {
+export function addEmptyItem(cart: Owned<Cart>, item: Item): Cart {
   return { items: [...cart.items, { ...item, sku: "" }] };
 }
 

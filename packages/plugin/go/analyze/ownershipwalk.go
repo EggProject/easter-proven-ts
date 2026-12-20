@@ -1,0 +1,758 @@
+package analyze
+
+import (
+	"slices"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
+)
+
+// statementWalkers walks each statement the ownership rules look into and
+// reports whether every path through it stopped. Any other statement
+// (switch, try, labels) is walked as parts that may or may not run.
+func (walker *ownershipWalker) statementWalkers() map[shimast.Kind]func(statement *shimast.Node) bool {
+	stops := func(*shimast.Node) bool { return true }
+	noEffect := func(*shimast.Node) bool { return false }
+	loop := func(statement *shimast.Node) bool {
+		walker.loop(statement)
+
+		return false
+	}
+	nested := func(statement *shimast.Node) bool {
+		walker.nested(statement)
+
+		return false
+	}
+
+	return map[shimast.Kind]func(statement *shimast.Node) bool{
+		shimast.KindBlock: func(statement *shimast.Node) bool {
+			return walker.statements(statement.AsBlock().Statements.Nodes)
+		},
+		shimast.KindVariableStatement: func(statement *shimast.Node) bool {
+			walker.declarations(statement.AsVariableStatement().DeclarationList)
+
+			return false
+		},
+		shimast.KindExpressionStatement: func(statement *shimast.Node) bool {
+			walker.expression(statement.AsExpressionStatement().Expression)
+
+			return false
+		},
+		shimast.KindReturnStatement:         walker.returnStatement,
+		shimast.KindThrowStatement:          walker.throwStatement,
+		shimast.KindBreakStatement:          stops,
+		shimast.KindContinueStatement:       stops,
+		shimast.KindIfStatement:             walker.ifStatement,
+		shimast.KindForStatement:            loop,
+		shimast.KindForOfStatement:          loop,
+		shimast.KindForInStatement:          loop,
+		shimast.KindWhileStatement:          loop,
+		shimast.KindDoStatement:             loop,
+		shimast.KindFunctionDeclaration:     nested,
+		shimast.KindClassDeclaration:        nested,
+		shimast.KindInterfaceDeclaration:    noEffect,
+		shimast.KindTypeAliasDeclaration:    noEffect,
+		shimast.KindImportDeclaration:       noEffect,
+		shimast.KindImportEqualsDeclaration: noEffect,
+		shimast.KindEmptyStatement:          noEffect,
+		shimast.KindDebuggerStatement:       noEffect,
+	}
+}
+
+// statements walks statements in order and reports whether every path
+// through them stopped.
+func (walker *ownershipWalker) statements(statements []*shimast.Node) bool {
+	return slices.ContainsFunc(statements, walker.statement)
+}
+
+func (walker *ownershipWalker) statement(statement *shimast.Node) bool {
+	if walk, found := walker.statementKinds[statement.Kind]; found {
+		return walk(statement)
+	}
+
+	walker.branches(statement)
+
+	return false
+}
+
+func (walker *ownershipWalker) returnStatement(statement *shimast.Node) bool {
+	if expression := statement.AsReturnStatement().Expression; expression != nil {
+		walker.expression(expression)
+		walker.returned(expression)
+	}
+
+	return true
+}
+
+func (walker *ownershipWalker) throwStatement(statement *shimast.Node) bool {
+	walker.expression(statement.AsThrowStatement().Expression)
+
+	return true
+}
+
+// declarations binds the variables of a declaration list.
+func (walker *ownershipWalker) declarations(list *shimast.Node) {
+	for _, declaration := range list.AsVariableDeclarationList().Declarations.Nodes {
+		var from []*holder
+
+		if initializer := declaration.Initializer(); initializer != nil {
+			walker.expression(initializer)
+			from = walker.holdersOf(initializer)
+		}
+
+		walker.bindTo(declaration.Name(), from)
+	}
+}
+
+func (walker *ownershipWalker) ifStatement(node *shimast.Node) bool {
+	statement := node.AsIfStatement()
+	walker.expression(statement.Expression)
+	before := walker.state.copied()
+	thenStopped := walker.statement(statement.ThenStatement)
+	afterThen := walker.state
+
+	walker.state = before.copied()
+
+	elseStopped := false
+	if statement.ElseStatement != nil {
+		elseStopped = walker.statement(statement.ElseStatement)
+	}
+
+	switch {
+	case thenStopped && !elseStopped:
+	case elseStopped && !thenStopped:
+		walker.state = afterThen
+	default:
+		walker.state = afterThen.mergedWith(walker.state)
+	}
+
+	return thenStopped && elseStopped
+}
+
+// loopPasses is how often a loop body is walked: the second pass sees what
+// the first moved, as the next iteration would.
+const loopPasses = 2
+
+// loop walks a loop twice; afterwards a binding belongs to the holders of
+// every pass and of no pass at all.
+func (walker *ownershipWalker) loop(statement *shimast.Node) {
+	switch statement.Kind {
+	case shimast.KindForStatement:
+		if initializer := statement.AsForStatement().Initializer; initializer != nil {
+			walker.part(initializer)
+		}
+	case shimast.KindForOfStatement, shimast.KindForInStatement:
+		walker.expression(statement.AsForInOrOfStatement().Expression)
+	default:
+	}
+
+	merged := walker.state.copied()
+	for range loopPasses {
+		walker.loopPass(statement)
+		merged = merged.mergedWith(walker.state)
+		walker.state = merged.copied()
+	}
+
+	walker.state = merged
+}
+
+// loopPass walks the condition, the body and the step of a loop once.
+func (walker *ownershipWalker) loopPass(statement *shimast.Node) {
+	switch statement.Kind {
+	case shimast.KindForStatement:
+		loop := statement.AsForStatement()
+		walker.optionalExpression(loop.Condition)
+		walker.statement(loop.Statement)
+		walker.optionalExpression(loop.Incrementor)
+	case shimast.KindForOfStatement, shimast.KindForInStatement:
+		walker.iteration(statement.AsForInOrOfStatement())
+	case shimast.KindWhileStatement:
+		loop := statement.AsWhileStatement()
+		walker.expression(loop.Expression)
+		walker.statement(loop.Statement)
+	case shimast.KindDoStatement:
+		loop := statement.AsDoStatement()
+		walker.statement(loop.Statement)
+		walker.expression(loop.Expression)
+	default:
+	}
+}
+
+// iteration binds the variable of a for...of or for...in loop to the holders
+// of what it iterates and walks the body.
+func (walker *ownershipWalker) iteration(loop *shimast.ForInOrOfStatement) {
+	from := walker.holdersOf(loop.Expression)
+
+	if loop.Initializer.Kind == shimast.KindVariableDeclarationList {
+		for _, declaration := range loop.Initializer.AsVariableDeclarationList().Declarations.Nodes {
+			walker.bindTo(declaration.Name(), from)
+		}
+	} else {
+		walker.assigned(loop.Initializer, loop.Expression)
+	}
+
+	walker.statement(loop.Statement)
+}
+
+func (walker *ownershipWalker) optionalExpression(node *shimast.Node) {
+	if node != nil {
+		walker.expression(node)
+	}
+}
+
+// part walks a statement or an expression that is part of a statement.
+func (walker *ownershipWalker) part(node *shimast.Node) {
+	switch {
+	case node.Kind == shimast.KindVariableDeclarationList:
+		walker.declarations(node)
+	case isStatement(node):
+		walker.statement(node)
+	case isTypeNode(node):
+	default:
+		walker.expression(node)
+	}
+}
+
+// branches walks the parts of any other statement (switch, try, labels),
+// each from the state before it, and joins their states: a part may run or
+// not.
+func (walker *ownershipWalker) branches(statement *shimast.Node) {
+	merged := walker.state.copied()
+
+	statement.ForEachChild(func(child *shimast.Node) bool {
+		merged = walker.branch(child, merged)
+
+		return false
+	})
+
+	walker.state = merged
+}
+
+// branch walks one part of a statement from merged and returns merged joined
+// with the state after it.
+func (walker *ownershipWalker) branch(child *shimast.Node, merged *ownershipState) *ownershipState {
+	walker.state = merged.copied()
+
+	switch child.Kind {
+	case shimast.KindCaseBlock:
+		return walker.clauses(child, merged)
+	case shimast.KindCatchClause:
+		if variable := child.AsCatchClause().VariableDeclaration; variable != nil {
+			walker.bindTo(variable.Name(), nil)
+		}
+
+		walker.statement(child.AsCatchClause().Block)
+	default:
+		walker.part(child)
+	}
+
+	return merged.mergedWith(walker.state)
+}
+
+// clauses walks each clause of a switch from merged.
+func (walker *ownershipWalker) clauses(caseBlock *shimast.Node, merged *ownershipState) *ownershipState {
+	caseBlock.ForEachChild(func(clause *shimast.Node) bool {
+		walker.state = merged.copied()
+
+		clause.ForEachChild(func(part *shimast.Node) bool {
+			walker.part(part)
+
+			return false
+		})
+
+		merged = merged.mergedWith(walker.state)
+
+		return false
+	})
+
+	return merged
+}
+
+// expressionWalkers walks each expression the ownership rules look into.
+// Any other expression is walked through its parts.
+func (walker *ownershipWalker) expressionWalkers() map[shimast.Kind]func(expression *shimast.Node) {
+	return map[shimast.Kind]func(expression *shimast.Node){
+		shimast.KindIdentifier: func(expression *shimast.Node) {
+			walker.used(expression, walker.symbolOf(expression))
+		},
+		shimast.KindPropertyAccessExpression: func(expression *shimast.Node) {
+			walker.expression(expression.Expression())
+		},
+		shimast.KindCallExpression:          walker.call,
+		shimast.KindNewExpression:           walker.call,
+		shimast.KindBinaryExpression:        walker.binary,
+		shimast.KindConditionalExpression:   walker.conditional,
+		shimast.KindPrefixUnaryExpression:   walker.changed,
+		shimast.KindPostfixUnaryExpression:  walker.changed,
+		shimast.KindDeleteExpression:        walker.changed,
+		shimast.KindArrowFunction:           walker.nested,
+		shimast.KindFunctionExpression:      walker.nested,
+		shimast.KindClassExpression:         walker.nested,
+		shimast.KindObjectLiteralExpression: walker.objectLiteral,
+		shimast.KindShorthandPropertyAssignment: func(expression *shimast.Node) {
+			walker.used(expression.Name(), walker.shorthandSymbol(expression))
+		},
+		shimast.KindJsxElement:            walker.element,
+		shimast.KindJsxSelfClosingElement: walker.element,
+		shimast.KindJsxFragment:           walker.element,
+	}
+}
+
+// expression walks an expression in evaluation order.
+func (walker *ownershipWalker) expression(node *shimast.Node) {
+	if walk, found := walker.expressionKinds[node.Kind]; found {
+		walk(node)
+
+		return
+	}
+
+	walker.parts(node)
+}
+
+// parts walks the parts of an expression in order.
+func (walker *ownershipWalker) parts(node *shimast.Node) {
+	node.ForEachChild(func(child *shimast.Node) bool {
+		walker.part(child)
+
+		return false
+	})
+}
+
+// element walks a JSX element, which calls code a summary does not see.
+func (walker *ownershipWalker) element(node *shimast.Node) {
+	walker.unanalysedCall()
+	walker.parts(node)
+}
+
+func (walker *ownershipWalker) conditional(node *shimast.Node) {
+	conditional := node.AsConditionalExpression()
+	walker.expression(conditional.Condition)
+	walker.alternatives(conditional.WhenTrue, conditional.WhenFalse)
+}
+
+// alternatives walks two expressions of which one runs and joins their states.
+func (walker *ownershipWalker) alternatives(first, second *shimast.Node) {
+	before := walker.state.copied()
+	walker.expression(first)
+
+	afterFirst := walker.state
+	walker.state = before
+	walker.expression(second)
+	walker.state = afterFirst.mergedWith(walker.state)
+}
+
+func (walker *ownershipWalker) binary(node *shimast.Node) {
+	expression := node.AsBinaryExpression()
+
+	switch operator := expression.OperatorToken.Kind; operator {
+	case shimast.KindEqualsToken:
+		walker.expression(expression.Right)
+		walker.assigned(expression.Left, expression.Right)
+	case shimast.KindAmpersandAmpersandToken, shimast.KindBarBarToken, shimast.KindQuestionQuestionToken:
+		walker.expression(expression.Left)
+
+		before := walker.state.copied()
+		walker.expression(expression.Right)
+		walker.state = before.mergedWith(walker.state)
+	default:
+		walker.expression(expression.Left)
+		walker.expression(expression.Right)
+
+		if isAssignmentOperator(operator) {
+			walker.written(expression.Left)
+		}
+	}
+}
+
+// changed walks ++, -- and delete, which write their operand.
+func (walker *ownershipWalker) changed(node *shimast.Node) {
+	operand := unaryOperand(node)
+	walker.expression(operand)
+
+	if node.Kind == shimast.KindDeleteExpression || isIncrement(node) {
+		walker.written(operand)
+	}
+}
+
+// unaryOperand is the operand of a unary expression or of delete.
+func unaryOperand(node *shimast.Node) *shimast.Node {
+	switch node.Kind {
+	case shimast.KindPrefixUnaryExpression:
+		return node.AsPrefixUnaryExpression().Operand
+	case shimast.KindPostfixUnaryExpression:
+		return node.AsPostfixUnaryExpression().Operand
+	default:
+		return node.Expression()
+	}
+}
+
+// isIncrement reports whether a unary expression is ++ or --.
+func isIncrement(node *shimast.Node) bool {
+	if node.Kind == shimast.KindPostfixUnaryExpression {
+		return true
+	}
+
+	operator := node.AsPrefixUnaryExpression().Operator
+
+	return operator == shimast.KindPlusPlusToken || operator == shimast.KindMinusMinusToken
+}
+
+func (walker *ownershipWalker) objectLiteral(node *shimast.Node) {
+	for _, property := range node.Properties() {
+		switch property.Kind {
+		case shimast.KindPropertyAssignment:
+			walker.expression(property.Initializer())
+		case shimast.KindShorthandPropertyAssignment:
+			walker.expression(property)
+		case shimast.KindSpreadAssignment:
+			walker.expression(property.Expression())
+		default:
+			walker.nested(property)
+		}
+	}
+}
+
+// assigned walks the target of an assignment of value.
+func (walker *ownershipWalker) assigned(target, value *shimast.Node) {
+	target = skipOuter(target)
+
+	switch target.Kind {
+	case shimast.KindIdentifier:
+		walker.assignedName(target, value)
+	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
+		walker.expression(target.Expression())
+
+		if target.Kind == shimast.KindElementAccessExpression {
+			walker.expression(target.AsElementAccessExpression().ArgumentExpression)
+		}
+
+		walker.written(target)
+		walker.storedIn(value, target.Expression(), nodeText(walker.file, target))
+	default:
+		walker.expression(target)
+		walker.assignedPattern(target, value)
+	}
+}
+
+// assignedName assigns value to a binding: a binding of the function now
+// holds it; a variable declared outside the function outlives the call.
+func (walker *ownershipWalker) assignedName(target, value *shimast.Node) {
+	symbol := walker.symbolOf(target)
+
+	current := walker.holderOf(symbol)
+	switch {
+	case current == nil:
+	case walker.isLocal(symbol) || current.kind == holderLocal:
+		walker.bindTo(target, walker.holdersOf(value))
+	default:
+		walker.storedOutside(value, target.Text()+", a variable declared outside this function")
+	}
+}
+
+// assignedPattern binds the variables a destructuring assignment writes.
+func (walker *ownershipWalker) assignedPattern(pattern, value *shimast.Node) {
+	from := walker.holdersOf(value)
+
+	pattern.ForEachChild(func(child *shimast.Node) bool {
+		switch target := skipOuter(child); target.Kind {
+		case shimast.KindIdentifier:
+			if walker.isLocal(walker.symbolOf(target)) {
+				walker.bindTo(target, from)
+			}
+		case shimast.KindShorthandPropertyAssignment:
+			walker.bindTo(target.Name(), from)
+		default:
+			walker.assignedPattern(target, value)
+		}
+
+		return false
+	})
+}
+
+// written records a write through a field or an element in a summary.
+func (walker *ownershipWalker) written(target *shimast.Node) {
+	target = skipOuter(target)
+	if target.Kind == shimast.KindPropertyAccessExpression || target.Kind == shimast.KindElementAccessExpression {
+		walker.writtenThrough(target.Expression())
+	}
+}
+
+// writtenThrough records in a summary a change of the object an expression
+// evaluates to: it may change a value someone else holds unless the function
+// may change every holder of it.
+func (walker *ownershipWalker) writtenThrough(container *shimast.Node) {
+	if walker.summary == nil {
+		return
+	}
+
+	holders := walker.containerHolders(container)
+	if len(holders) == emptyLength || slices.ContainsFunc(holders, func(current *holder) bool {
+		return !walker.mayChange(current)
+	}) {
+		walker.summary.changesOther = true
+	}
+}
+
+// storedIn handles a value stored in a field or an element of container:
+// where the function owns every holder of the container, the container now
+// also holds the value; otherwise the value outlives the call there.
+func (walker *ownershipWalker) storedIn(value, container *shimast.Node, place string) {
+	containers := walker.containerHolders(container)
+	if len(containers) == emptyLength || slices.ContainsFunc(containers, func(current *holder) bool {
+		return !current.owned()
+	}) {
+		walker.storedOutside(value, place)
+
+		return
+	}
+
+	added := walker.holdersOf(value)
+	for symbol, holders := range walker.state.holders {
+		if sharesHolder(holders, containers) {
+			walker.state.holders[symbol] = unionOfHolders(holders, added)
+		}
+	}
+}
+
+// nested walks a nested function or class: what it captures is used at this
+// point, cannot be moved afterwards unless the function runs only here, and
+// gets a second holder when the function can run after the call returns. A
+// summary walks its body as code of the function.
+func (walker *ownershipWalker) nested(node *shimast.Node) {
+	captured := walker.captures(node)
+	for _, identifier := range captured {
+		walker.used(identifier, walker.capturedSymbol(identifier))
+	}
+
+	if !walker.runsOnlyHere(node) {
+		walker.capture(node, captured)
+	}
+
+	if walker.summary != nil {
+		walker.summarizeNested(node)
+
+		return
+	}
+
+	if walker.escapes(node) {
+		for _, identifier := range captured {
+			walker.capturedByEscaping(node, identifier)
+		}
+	}
+}
+
+// capture records the holders a function that can run later captured.
+func (walker *ownershipWalker) capture(function *shimast.Node, captured []*shimast.Node) {
+	for _, identifier := range captured {
+		for _, current := range walker.state.holders[walker.capturedSymbol(identifier)] {
+			if _, found := walker.state.captured[current]; !found {
+				walker.state.captured[current] = function
+			}
+		}
+	}
+}
+
+// capturedSymbol is the binding a captured identifier names, also the name of
+// a shorthand property.
+func (walker *ownershipWalker) capturedSymbol(identifier *shimast.Node) *shimast.Symbol {
+	if parent := identifier.Parent; parent != nil && parent.Kind == shimast.KindShorthandPropertyAssignment {
+		return walker.shorthandSymbol(parent)
+	}
+
+	return walker.symbolOf(identifier)
+}
+
+// capturedByEscaping reports a borrowed value captured by a function that
+// can run after the call returns.
+func (walker *ownershipWalker) capturedByEscaping(function, identifier *shimast.Node) {
+	if !walker.analyzer.isReference(identifier) {
+		return
+	}
+
+	if reasons := borrowedReasons(walker.state.holders[walker.capturedSymbol(identifier)]); reasons != "" {
+		walker.report(function, diagnostic.SecondHolder,
+			identifier.Text()+" is captured by a function that can run after "+walker.name+" returns: "+reasons,
+			"declare the parameter as Owned to take ownership, or capture a new object with the same fields")
+	}
+}
+
+// summarizeNested walks the body of a nested function, or of the members of
+// a nested class, as code of the function summarized: their parameters
+// belong to nobody the summary knows.
+func (walker *ownershipWalker) summarizeNested(node *shimast.Node) {
+	if shimast.IsFunctionLike(node) && node.Body() != nil {
+		walker.walkBody(node)
+
+		return
+	}
+
+	node.ForEachChild(func(child *shimast.Node) bool {
+		if shimast.IsFunctionLike(child) || child.Kind == shimast.KindPropertyDeclaration {
+			walker.summarizeNested(child)
+		}
+
+		return false
+	})
+}
+
+// captures returns the identifiers in a nested function that name bindings
+// of the function walked.
+func (walker *ownershipWalker) captures(node *shimast.Node) []*shimast.Node {
+	var captured []*shimast.Node
+
+	node.ForEachChild(func(child *shimast.Node) bool {
+		captured = walker.capturedIn(child, captured)
+
+		return false
+	})
+
+	return captured
+}
+
+func (walker *ownershipWalker) capturedIn(node *shimast.Node, captured []*shimast.Node) []*shimast.Node {
+	if isTypeNode(node) {
+		return captured
+	}
+
+	if identifier := walker.capturedIdentifier(node); identifier != nil {
+		captured = append(captured, identifier)
+	}
+
+	node.ForEachChild(func(child *shimast.Node) bool {
+		captured = walker.capturedIn(child, captured)
+
+		return false
+	})
+
+	return captured
+}
+
+// capturedIdentifier is the identifier a node reads a binding of the
+// function walked through, or nil.
+func (walker *ownershipWalker) capturedIdentifier(node *shimast.Node) *shimast.Node {
+	switch node.Kind {
+	case shimast.KindIdentifier:
+		if !isDeclarationName(node) && walker.isLocal(walker.symbolOf(node)) {
+			return node
+		}
+	case shimast.KindShorthandPropertyAssignment:
+		if walker.isLocal(walker.shorthandSymbol(node)) {
+			return node.Name()
+		}
+	default:
+	}
+
+	return nil
+}
+
+// isDeclarationName reports whether an identifier is the name a
+// declaration introduces, or the name of a property.
+func isDeclarationName(identifier *shimast.Node) bool {
+	parent := identifier.Parent
+	if parent == nil {
+		return false
+	}
+
+	switch parent.Kind {
+	case shimast.KindPropertyAccessExpression, shimast.KindPropertyAssignment, shimast.KindVariableDeclaration,
+		shimast.KindParameter, shimast.KindBindingElement, shimast.KindFunctionDeclaration,
+		shimast.KindFunctionExpression, shimast.KindClassDeclaration, shimast.KindMethodDeclaration,
+		shimast.KindPropertyDeclaration, shimast.KindPropertySignature, shimast.KindShorthandPropertyAssignment:
+		return parent.Name() == identifier
+	default:
+		return false
+	}
+}
+
+// placement is a node, or the outermost parentheses around it (child), and
+// their parent.
+type placement struct {
+	child  *shimast.Node
+	parent *shimast.Node
+}
+
+// outerParent is the placement of a node in the code around it.
+func outerParent(node *shimast.Node) placement {
+	child, parent := node, node.Parent
+	for parent != nil && parent.Kind == shimast.KindParenthesizedExpression {
+		child, parent = parent, parent.Parent
+	}
+
+	return placement{child: child, parent: parent}
+}
+
+// runsOnlyHere reports whether a nested function runs only where it is
+// written: called right there, or a callback of an array method of the
+// standard library.
+func (walker *ownershipWalker) runsOnlyHere(node *shimast.Node) bool {
+	placed := outerParent(node)
+
+	return placed.parent != nil && placed.parent.Kind == shimast.KindCallExpression &&
+		(placed.parent.Expression() == placed.child || walker.isArrayMethodCall(placed.parent))
+}
+
+// escapes reports whether a nested function can run after the call of the
+// function walked returns. A callback of an array method of the standard
+// library runs during that call, a function called where it is written runs
+// there, and a local function that is only ever called runs when it is
+// called; anything else (an argument of any other call, a returned or stored
+// function) can run later.
+func (walker *ownershipWalker) escapes(node *shimast.Node) bool {
+	if node.Kind == shimast.KindFunctionDeclaration && node.Name() != nil {
+		return walker.localFunctionEscapes(walker.symbolOf(node.Name()))
+	}
+
+	if walker.runsOnlyHere(node) {
+		return false
+	}
+
+	if parent := outerParent(node).parent; parent != nil && parent.Kind == shimast.KindVariableDeclaration &&
+		parent.Name().Kind == shimast.KindIdentifier && isConstantDeclaration(parent) {
+		return walker.localFunctionEscapes(walker.symbolOf(parent.Name()))
+	}
+
+	return true
+}
+
+// localFunctionEscapes reports whether a local function binding is used
+// other than by calling it.
+func (walker *ownershipWalker) localFunctionEscapes(symbol *shimast.Symbol) bool {
+	if symbol == nil {
+		return true
+	}
+
+	if known, found := walker.escapingFunctions[symbol]; found {
+		return known
+	}
+
+	scope := walker.function
+	if scope == nil {
+		scope = walker.file.AsNode()
+	}
+
+	escapes := walker.usedOtherThanCalled(scope, symbol)
+	walker.escapingFunctions[symbol] = escapes
+
+	return escapes
+}
+
+// usedOtherThanCalled reports whether node or a node in it names the binding
+// other than as the function a call calls.
+func (walker *ownershipWalker) usedOtherThanCalled(node *shimast.Node, symbol *shimast.Symbol) bool {
+	if node.Kind == shimast.KindIdentifier && !isDeclarationName(node) && walker.symbolOf(node) == symbol {
+		parent := node.Parent
+
+		return parent == nil || parent.Kind != shimast.KindCallExpression || parent.Expression() != node
+	}
+
+	found := false
+
+	node.ForEachChild(func(child *shimast.Node) bool {
+		found = walker.usedOtherThanCalled(child, symbol)
+
+		return found
+	})
+
+	return found
+}

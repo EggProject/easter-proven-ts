@@ -180,16 +180,24 @@ func (prover *prover) declaredShapeOf(name *shimast.Node) *shape {
 	return anythingShape()
 }
 
+// The array methods that add elements to an array.
+const (
+	pushMethod    = "push"
+	unshiftMethod = "unshift"
+	fillMethod    = "fill"
+	spliceMethod  = "splice"
+)
+
 // arrayChangeArguments are the methods that add elements to an array, and
 // the first argument that is an element.
 func arrayChangeArguments() map[string]int {
 	const firstInsertedBySplice = 2
 
 	return map[string]int{
-		"push":    firstElement,
-		"unshift": firstElement,
-		"fill":    firstElement,
-		"splice":  firstInsertedBySplice,
+		pushMethod:    firstElement,
+		unshiftMethod: firstElement,
+		fillMethod:    firstElement,
+		spliceMethod:  firstInsertedBySplice,
 	}
 }
 
@@ -224,7 +232,7 @@ func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver v
 		return
 	}
 
-	if method == "fill" {
+	if method == fillMethod {
 		arguments = arguments[:min(len(arguments), singleArgument)]
 	}
 
