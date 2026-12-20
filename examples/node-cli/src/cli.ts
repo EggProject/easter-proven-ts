@@ -25,11 +25,13 @@ const [priceArgument = "", quantityArgument = "", discountArgument = "0", percen
  */
 const describeLine = (): string => {
   const item = parseItem("item", Number(priceArgument), Number(quantityArgument));
+  // The cart takes ownership of item (addItem), so its label is read before the call.
+  const label = lineLabel(item.name, item.quantity);
   const line = firstLineTotal(addItem(emptyCart(), item));
   const afterDiscount = applyDiscount(line, parsePrice(Number(discountArgument)));
   const rate = parsePercent(Number(percentArgument));
   const total = roundCents(percentOff(afterDiscount, rate));
-  return `${lineLabel(item.name, item.quantity)}: ${total}`;
+  return `${label}: ${total}`;
 };
 
 try {

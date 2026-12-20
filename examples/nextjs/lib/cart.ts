@@ -1,4 +1,4 @@
-import type { NonEmptyString, NonNegative, Percent, PositiveInt } from "@easter-proven-ts/types";
+import type { NonEmptyString, NonNegative, Owned, Percent, PositiveInt } from "@easter-proven-ts/types";
 
 /**
  * Price of one cart line.
@@ -160,12 +160,12 @@ interface Cart {
 const emptyCart = (): Cart => ({ items: [] });
 
 /**
- * Adds a line to a cart.
+ * Adds a line to a cart. It takes ownership of both (Owned): the new cart holds the lines of cart and item, so the caller cannot use them afterwards.
  * @param cart - The cart.
  * @param item - The line to add.
  * @returns A new cart with the line after the lines of cart.
  */
-const addItem = (cart: Cart, item: Item): Cart => ({ items: [...cart.items, item] });
+const addItem = (cart: Owned<Cart>, item: Owned<Item>): Cart => ({ items: [...cart.items, item] });
 
 /**
  * Reads a line from untrusted input.
