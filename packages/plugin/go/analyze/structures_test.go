@@ -311,3 +311,21 @@ export function wrong(values: readonly number[]): NonNegative {
 `)
 	expectMessages(test, messages, "[CP100] Contract violated: return value of wrong")
 }
+
+// TestUndefinedIsAValueOfTheTypesThatAcceptIt is the regression test of a
+// false CP100: returning undefined where the declared type accepts it (void,
+// unknown, a union with undefined of more than two members) was reported
+// with the counterexample "returns undefined". A type that does not accept
+// undefined still needs a defined value.
+func TestUndefinedIsAValueOfTheTypesThatAcceptIt(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, `
+export function nothing(): void { return undefined; }
+export function anything(): unknown { return undefined; }
+export function either(flag: boolean): "open" | "closed" | undefined { return flag ? "open" : undefined; }
+type Priced = { readonly price: NonNegative };
+export function wrong(): Priced { return undefined as unknown as Priced; }
+`)
+	expectMessages(test, messages, "[CP100] Contract violated: return value of wrong")
+}

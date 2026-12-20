@@ -1,0 +1,32 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "main.js",
+      "expression": "module.filled()",
+      "resolves": 1
+    },
+    {
+      "module": "main.js",
+      "expression": "module.local(2)",
+      "resolves": { "items": [2] }
+    },
+    {
+      "module": "main.js",
+      "expression": "module.addOwned({ items: [1] }, 2).then((cart) => cart.items.join(\" \"))",
+      "resolves": "1 2"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.addOwned({ items: [-1] }, 2)",
+      "rejects": "ContractViolation",
+      "message": "violated at addOwned parameter cart.items[0] (src/main.ts:14): got -1"
+    }
+  ]
+}

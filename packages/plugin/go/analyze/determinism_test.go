@@ -85,6 +85,17 @@ export function recomputed(holder: { amount: number }): NonNegative {
 }
 `
 
+// asyncSource awaits project calls, Promise.resolve and Promise.all, so its
+// queries hold the constants of resolved values.
+const asyncSource = `
+async function fetched(amount: NonNegative): Promise<NonNegative> { return amount; }
+export async function settled(amount: NonNegative, rebate: NonNegative): Promise<NonNegative> {
+  const current = await fetched(amount);
+  const pair = await Promise.all([fetched(rebate), Promise.resolve(current)]);
+  return pair[1] - pair[0] >= 0 ? pair[1] - pair[0] : current - rebate;
+}
+`
+
 // queryLogSuffix names the log of a recording solver: its path plus this suffix.
 const queryLogSuffix = ".smt2"
 
@@ -150,7 +161,7 @@ func rename(source string, names map[string]string) string {
 func TestQueriesAreIndependentOfSourceNames(test *testing.T) {
 	test.Parallel()
 
-	renamedSource := bulkSource + loopSource + foldSource + objectSource + ownershipSource
+	renamedSource := bulkSource + loopSource + foldSource + objectSource + ownershipSource + asyncSource
 
 	baseline := queriesOf(test, renamedSource)
 	if baseline == "" {
@@ -165,6 +176,7 @@ func TestQueriesAreIndependentOfSourceNames(test *testing.T) {
 		{"item": "line", "items": "lines", "sku": "code", "found": "match", "Item": "Product"},
 		{"total": "runningSum", "values": "amounts", "seen": "positives", "value": "worth", "summed": "added"},
 		{"log": "journal", "view": "shown", "entries": "records", "holder": "box", "amount": "sum", "priced": "tagged"},
+		{"fetched": "looked", "settled": "waited", "current": "now", "pair": "both", "rebate": "reduction"},
 	} {
 		if renamed := queriesOf(test, rename(renamedSource, names)); renamed != baseline {
 			test.Errorf(

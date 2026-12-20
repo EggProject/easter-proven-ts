@@ -15,7 +15,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const ttsc = path.join(root, "node_modules", "ttsc", "lib", "launcher", "ttsc.js");
 
 /**
- * The renamed identifiers: in cp200-unsupported renaming quantity to units once turned a disproof into an exhausted resource limit; in objects-wrong price is a field of an object type, read through objects, spreads and literals; in loops-wrong and loops-unproven total and down are the state of loops, in the candidates of Houdini, the clauses for Spacer and the unrolled counterexamples; in ownership-errors item is the variable moved, borrowed, stored, returned and captured in every ownership diagnostic; in ownership-captures-wrong cart is the variable a function that runs later captures and the function uses afterwards.
+ * The renamed identifiers: in cp200-unsupported renaming quantity to units once turned a disproof into an exhausted resource limit; in objects-wrong price is a field of an object type, read through objects, spreads and literals; in loops-wrong and loops-unproven total and down are the state of loops, in the candidates of Houdini, the clauses for Spacer and the unrolled counterexamples; in ownership-errors item is the variable moved, borrowed, stored, returned and captured in every ownership diagnostic; in ownership-captures-wrong cart is the variable a function that runs later captures and the function uses afterwards; in async-wrong current is the value await gives, a constant of the resolved type of the callee, in two of the disproved returns.
  * @type {readonly RenamingCase[]}
  */
 const renamingCases = [
@@ -25,6 +25,7 @@ const renamingCases = [
   { fixture: "loops-unproven", otherNames: ["second", "lower", "decreasingCounterOfMatchedValues"], renamedIdentifier: "down" },
   { fixture: "ownership-errors", otherNames: ["product", "entry", "purchasedArticleOfTheCustomer"], renamedIdentifier: "item" },
   { fixture: "ownership-captures-wrong", otherNames: ["basket", "order", "shoppingBasketOfTheCustomer"], renamedIdentifier: "cart" },
+  { fixture: "async-wrong", otherNames: ["resolvedPrice", "now", "priceTheServiceAnsweredWith"], renamedIdentifier: "current" },
 ];
 
 /**

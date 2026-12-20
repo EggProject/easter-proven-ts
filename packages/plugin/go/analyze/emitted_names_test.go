@@ -27,7 +27,7 @@ const oneModule = 1
 var helperDefinition = regexp.MustCompile(
 	`^__easterProvenTs_[0-9a-f]{8}_(NonNegative|PositiveInt|NonEmptyString|Percent|number|_check|_failure|_describe|` +
 		`Item|ArrayOfItem|Tuple|MapOfNonEmptyStringToNonNegative|SetOfNonEmptyString|LiteralOrUndefined|Literal|` +
-		`Undefined|_isArray)$`,
+		`Undefined|_isArray|_checkResolved)$`,
 )
 
 // isArrayCapture matches the statement that captures Array.isArray when the
@@ -52,7 +52,7 @@ func isAllowedWord(token string) bool {
 		"null", "undefined", "any", "unknown", "string", "number", "object",
 		"RangeError", "JSON", "stringify", "name", "length", "get", "entries", "has", "values",
 		"value", "checked", "violation", "check", "failure", "label", "path", "location", "index", "entry",
-		"element", "Array", "isArray",
+		"element", "Array", "isArray", "async", "await",
 	}
 
 	return slices.Contains(allowed, token) || helperDefinition.MatchString(token)
@@ -96,11 +96,12 @@ export function count(
 ): number {
   return items.length;
 }
+export async function resolved(price: NonNegative): Promise<NonNegative> { return price; }
 `)
 
 	_, helpers, found := strings.Cut(text, helperMarker)
-	if !found {
-		test.Fatalf("no check helper in the emitted module:\n%s", text)
+	if !found || !strings.Contains(helpers, "_checkResolved(") {
+		test.Fatalf("no check helper or no checkResolved helper in the emitted module:\n%s", text)
 	}
 
 	capture := isArrayCapture.FindString(text)

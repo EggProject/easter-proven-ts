@@ -1,0 +1,48 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 13,
+        "contains": [
+          "return value of discounted can break NonNegative",
+          "lookupPrice(...): NonNegative",
+          "counterexample:",
+          "=> returns -"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 17,
+        "contains": [
+          "return value of resolvedLater can break NonNegative",
+          "counterexample:",
+          "=> returns -"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 22,
+        "contains": [
+          "return value of difference can break NonNegative",
+          "counterexample:",
+          "=> returns -"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 27,
+        "contains": [
+          "return value.price of priced can break NonNegative",
+          "counterexample:",
+          "=> returns.price -"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 12,
+        "contains": ["return value of unguarded", "read(...)"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 18,
+        "contains": ["return value of recovered", "catch"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 23,
+        "contains": ["return value of constructed", "new Promise"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 31,
+        "contains": ["return value of largestOf", "resolved.length"]
+      }
+    ]
+  }
+}

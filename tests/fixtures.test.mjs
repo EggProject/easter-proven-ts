@@ -1,6 +1,6 @@
 // Fixture-based integration tests: every directory under tests/fixtures with an expect.json is checked with `ttsc check`, optionally built with `ttsc build --emit`, and the emitted JavaScript is executed with node.
 //
-// The expect.json of a fixture has check (exit, diagnostics: code, file, line, contains), the exact multiset of (code, file, line); build (exit), optional; runtime (module, expression, returns or throws and message), optional, where module is the emitted module.
+// The expect.json of a fixture has check (exit, diagnostics: code, file, line, contains), the exact multiset of (code, file, line); build (exit), optional; runtime (module, expression, and returns, throws and message, resolves, or rejects and message), optional, where module is the emitted module. resolves and rejects require a promise: an async function rejects instead of throwing.
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import assert from "node:assert/strict";
 import os from "node:os";
@@ -17,7 +17,7 @@ import vm from "node:vm";
 
 /**
  * A call of the emitted JavaScript and what it must return or throw.
- * @typedef {{ readonly module: string, readonly expression: string, readonly returns?: unknown, readonly throws?: string, readonly message?: string }} RuntimeCall
+ * @typedef {{ readonly module: string, readonly expression: string, readonly returns?: unknown, readonly throws?: string, readonly resolves?: unknown, readonly rejects?: string, readonly message?: string }} RuntimeCall
  */
 
 /**
@@ -165,7 +165,25 @@ const assertDiagnostics = (actual, expected, output) => {
 };
 
 /**
- * Runs a call of the emitted JavaScript and checks what it returns or throws.
+ * Checks the promise a call returns: it resolves to the expected value, or it rejects with the expected error.
+ * @param {RuntimeCall} call - The call.
+ * @param {unknown} result - What the call returned.
+ */
+const checkSettled = async (call, result) => {
+  assert.ok(result instanceof Promise, `${call.expression} should return a promise`);
+  if ("rejects" in call) {
+    await assert.rejects(
+      result,
+      (error) => error instanceof Error && error.name === call.rejects && error.message.includes(call.message ?? ""),
+      `${call.expression} should reject with ${call.rejects ?? ""}`,
+    );
+    return;
+  }
+  assert.deepEqual(await result, call.resolves, call.expression);
+};
+
+/**
+ * Runs a call of the emitted JavaScript and checks what it returns, throws, resolves to or rejects with.
  * @param {RuntimeCall} call - The call.
  * @param {string} outputDirectory - Where the JavaScript was emitted.
  */
@@ -185,6 +203,10 @@ const checkRuntimeCall = async (call, outputDirectory) => {
       (error) => error instanceof Error && error.name === call.throws && error.message.includes(call.message ?? ""),
       `${call.expression} should throw ${call.throws ?? ""}`,
     );
+    return;
+  }
+  if ("resolves" in call || "rejects" in call) {
+    await checkSettled(call, evaluate());
     return;
   }
   assert.deepEqual(evaluate(), call.returns, call.expression);

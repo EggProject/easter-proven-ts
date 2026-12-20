@@ -1,0 +1,78 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "main.js",
+      "expression": "module.discounted(5, 2)",
+      "resolves": 3
+    },
+    {
+      "module": "main.js",
+      "expression": "module.discounted(-1, 2)",
+      "rejects": "ContractViolation",
+      "message": "contract NonNegative (Number.isFinite(value) && value >= 0) violated at discounted parameter price (src/main.ts:13): got -1"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.resolvedLater(4)",
+      "resolves": 4
+    },
+    {
+      "module": "main.js",
+      "expression": "module.forwarded(4)",
+      "resolves": 4
+    },
+    {
+      "module": "main.js",
+      "expression": "module.cheaper(3, 2)",
+      "resolves": 2
+    },
+    {
+      "module": "main.js",
+      "expression": "module.parsedPrice(async () => 7)",
+      "resolves": 7
+    },
+    {
+      "module": "main.js",
+      "expression": "module.parsedPrice(async () => -1)",
+      "rejects": "RangeError",
+      "message": "invalid price"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.priced(\"tea\", 4.5)",
+      "resolves": {
+        "name": "tea",
+        "price": 4.5
+      }
+    },
+    {
+      "module": "main.js",
+      "expression": "module.halved(5)",
+      "resolves": 2.5
+    },
+    {
+      "module": "main.js",
+      "expression": "module.fromSource(async () => 6)",
+      "resolves": 6
+    },
+    {
+      "module": "main.js",
+      "expression": "module.fromSource(async () => -1)",
+      "rejects": "ContractViolation",
+      "message": "contract NonNegative (Number.isFinite(value) && value >= 0) violated at fromSource return value (src/main.ts:63): got -1"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.itemFrom(async () => ({ name: \"tea\", price: -1 }))",
+      "rejects": "ContractViolation",
+      "message": "contract NonNegative (Number.isFinite(value) && value >= 0) violated at itemFrom return value.price (src/main.ts:68): got -1"
+    }
+  ]
+}
