@@ -5,7 +5,7 @@ type Amount = number;
 // Bare number and string are allowed in signatures. They carry no condition:
 // a bare parameter is an unconstrained value in the proof.
 export function clampAmount(x: number): NonNegative {
-  return x >= 0 ? x : 0;
+  return x >= 0 && x < Infinity ? x : 0;
 }
 
 export function describe(x: NonNegative): string {

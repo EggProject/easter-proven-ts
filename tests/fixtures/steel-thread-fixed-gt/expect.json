@@ -1,15 +1,6 @@
 {
   "check": {
-    "exit": 2,
-    "diagnostics": [
-      {
-        "code": "CP100",
-        "file": "src/discount.ts",
-        "line": 6,
-        "contains": [
-          "total = Infinity, discount = Infinity => returns NaN"
-        ]
-      }
-    ]
+    "exit": 0,
+    "diagnostics": []
   }
 }

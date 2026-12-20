@@ -2,7 +2,11 @@ import type { NonEmptyString, NonNegative, Percent, PositiveInt } from "@ts-cont
 
 /** Price of one cart line. */
 export function lineTotal(price: NonNegative, qty: PositiveInt): NonNegative {
-  return price * qty;
+  const total = price * qty;
+  if (total === Infinity) {
+    throw new RangeError("line total too large");
+  }
+  return total;
 }
 
 /** Subtracts a fixed discount; never goes below zero. */
@@ -21,7 +25,11 @@ export function percentOff(total: NonNegative, rate: Percent): NonNegative {
 
 /** Rounds to whole cents. */
 export function roundCents(amount: NonNegative): NonNegative {
-  return Math.round(amount * 100) / 100;
+  const cents = Math.round(amount * 100);
+  if (cents === Infinity) {
+    throw new RangeError("amount too large");
+  }
+  return cents / 100;
 }
 
 /** Adds items to a line. Quantities stay safe integers. */

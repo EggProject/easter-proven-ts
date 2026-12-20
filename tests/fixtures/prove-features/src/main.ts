@@ -9,17 +9,29 @@ export function clampPercent(p: Percent, extra: NonNegative): Percent {
 }
 
 export function lineTotal(price: NonNegative, qty: PositiveInt): NonNegative {
-  return price * qty;
+  const total = price * qty;
+  if (total === Infinity) {
+    throw new RangeError("line total too large");
+  }
+  return total;
 }
 
 export function cartTotal(a: NonNegative, qa: PositiveInt, b: NonNegative, qb: PositiveInt): NonNegative {
   const first = lineTotal(a, qa);
   const second = lineTotal(b, qb);
-  return first + second;
+  const sum = first + second;
+  if (sum === Infinity) {
+    throw new RangeError("cart total too large");
+  }
+  return sum;
 }
 
 export function roundedCents(amount: NonNegative): NonNegative {
-  return Math.round(amount * 100) / 100;
+  const cents = Math.round(amount * 100);
+  if (cents === Infinity) {
+    throw new RangeError("amount too large");
+  }
+  return cents / 100;
 }
 
 export function biggerQty(a: PositiveInt, b: PositiveInt): PositiveInt {

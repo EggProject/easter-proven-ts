@@ -20,7 +20,8 @@
     {
       "module": "discount.js",
       "expr": "m.applyDiscount(Infinity, Infinity)",
-      "returns": 0
+      "throws": "ContractViolation",
+      "message": "applyDiscount parameter total"
     },
     {
       "module": "discount.js",

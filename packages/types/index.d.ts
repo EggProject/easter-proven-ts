@@ -1,7 +1,7 @@
 import type { Contract } from "./internal";
 
-/** A number that is greater than or equal to zero (Infinity included, NaN excluded). */
-export type NonNegative = Contract<number, "n >= 0">;
+/** A real number greater than or equal to zero: finite (Infinity and NaN excluded); -0 is allowed because -0 === 0. */
+export type NonNegative = Contract<number, "Number.isFinite(n) && n >= 0">;
 
 /** A finite integer greater than zero. */
 export type PositiveInt = Contract<number, "Number.isInteger(n) && n > 0">;

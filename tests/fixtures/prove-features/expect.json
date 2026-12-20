@@ -61,6 +61,22 @@
       "module": "main.js",
       "expr": "m.addQty(9007199254740991, 1)",
       "throws": "RangeError"
+    },
+    {
+      "module": "main.js",
+      "expr": "m.lineTotal(Infinity, 1)",
+      "throws": "ContractViolation",
+      "message": "lineTotal parameter price"
+    },
+    {
+      "module": "main.js",
+      "expr": "m.lineTotal(1e308, 2)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "main.js",
+      "expr": "m.roundedCents(1e307)",
+      "throws": "RangeError"
     }
   ]
 }

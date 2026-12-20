@@ -1,0 +1,13 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 11,
+        "contains": ["return value of add", "NonNegative (Number.isFinite(n) && n >= 0)", "=> returns Infinity"]
+      }
+    ]
+  }
+}

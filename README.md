@@ -11,10 +11,10 @@ export function applyDiscount(total: NonNegative, discount: NonNegative): NonNeg
 ```
 
 ```text
-src/discount.ts:4:10 - error TS100: [CP100] Contract violated: return value of applyDiscount can break NonNegative (n >= 0).
+src/discount.ts:4:10 - error TS100: [CP100] Contract violated: return value of applyDiscount can break NonNegative (Number.isFinite(n) && n >= 0).
   at:              src/discount.ts:4
-  hypotheses:      total: NonNegative (n >= 0); discount: NonNegative (n >= 0)
-  counterexample:  total = -0, discount = 5.777528161003094e+126 => returns -5.777528161003094e+126
+  hypotheses:      total: NonNegative (Number.isFinite(n) && n >= 0); discount: NonNegative (Number.isFinite(n) && n >= 0)
+  counterexample:  total = 0, discount = 22647.95542553156 => returns -22647.95542553156
 ```
 
 The fixed version (`return discount >= total ? 0 : total - discount;`) builds, and the emitted JavaScript still checks every parameter on entry and every return value on exit:
@@ -27,7 +27,7 @@ function applyDiscount(total, discount) {
 }
 ```
 
-`applyDiscount(-1, 0)` throws `ContractViolation: [ts-contracts] contract NonNegative (n >= 0) violated at applyDiscount parameter total (src/discount.ts:3): got -1`.
+`applyDiscount(-1, 0)` throws `ContractViolation: [ts-contracts] contract NonNegative (Number.isFinite(n) && n >= 0) violated at applyDiscount parameter total (src/discount.ts:3): got -1`.
 
 Status: **phase 1** (numbers and strings, function contracts). See [What phase 1 covers](#what-phase-1-covers).
 
@@ -99,7 +99,7 @@ npx ttsc build --emit       # also writes JavaScript with the runtime checks
 
 | Type | Base | Condition |
 | --- | --- | --- |
-| `NonNegative` | `number` | `n >= 0` (NaN excluded, Infinity included) |
+| `NonNegative` | `number` | `Number.isFinite(n) && n >= 0`: a real number greater than or equal to zero (NaN and Infinity excluded, -0 allowed because -0 === 0) |
 | `PositiveInt` | `number` | `Number.isInteger(n) && n > 0` |
 | `NonEmptyString` | `string` | `s.length > 0` |
 | `Percent` | `number` | `n >= 0 && n <= 100` |

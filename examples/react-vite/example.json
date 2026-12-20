@@ -24,7 +24,7 @@
       "cmd": [
         "node",
         "-e",
-        "const fs=require('fs');const d='dist/assets/';const js=fs.readdirSync(d).filter(f=>f.endsWith('.js')).map(f=>fs.readFileSync(d+f,'utf8')).join('');for(const s of ['lineTotal parameter qty (src/cart.ts:4)','applyDiscount return value (src/cart.ts:10)','ContractViolation'])if(!js.includes(s)){console.error('missing '+s);process.exit(1)}console.log('runtime checks bundled')"
+        "const fs=require('fs');const d='dist/assets/';const js=fs.readdirSync(d).filter(f=>f.endsWith('.js')).map(f=>fs.readFileSync(d+f,'utf8')).join('');for(const s of ['lineTotal parameter qty (src/cart.ts:4)','applyDiscount return value (src/cart.ts:14)','ContractViolation'])if(!js.includes(s)){console.error('missing '+s);process.exit(1)}console.log('runtime checks bundled')"
       ],
       "exit": 0,
       "contains": [

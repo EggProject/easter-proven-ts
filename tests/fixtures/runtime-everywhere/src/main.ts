@@ -2,7 +2,11 @@ import type { NonEmptyString, NonNegative, Percent, PositiveInt } from "@ts-cont
 
 // Not exported: entry and exit checks still apply.
 function double(x: NonNegative): NonNegative {
-  return x + x;
+  const sum = x + x;
+  if (sum === Infinity) {
+    throw new RangeError("too large");
+  }
+  return sum;
 }
 
 export const half = (x: NonNegative): NonNegative => x / 2;

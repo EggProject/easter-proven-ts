@@ -14,6 +14,11 @@
     },
     {
       "module": "main.js",
+      "expr": "m.clampAmount(Infinity)",
+      "returns": 0
+    },
+    {
+      "module": "main.js",
       "expr": "m.clampAmount('5')",
       "throws": "ContractViolation",
       "message": "contract number violated at clampAmount parameter x"

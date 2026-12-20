@@ -10,8 +10,8 @@
           "at:          src/main.ts:4",
           "function:    applyDiscount",
           "obligation:  return value",
-          "condition:   NonNegative (n >= 0)",
-          "hypotheses:  total: NonNegative (n >= 0); discount: NonNegative (n >= 0)",
+          "condition:   NonNegative (Number.isFinite(n) && n >= 0)",
+          "hypotheses:  total: NonNegative (Number.isFinite(n) && n >= 0); discount: NonNegative (Number.isFinite(n) && n >= 0)",
           "reason:      z3 answered unknown: resource limit (rlimit) exhausted",
           "suggestion:",
           "\"rlimit\" option"
