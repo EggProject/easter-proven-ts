@@ -32,12 +32,14 @@ type summaryCall struct {
 	arguments   []lentArgument
 }
 
-// lentArgument is an argument of a call of a project function, its holders
-// and the parameter that gets it.
+// lentArgument is an argument of a call of a project function, also the
+// receiver of a method, its holders, and the name of the parameter that gets
+// it and whether that parameter is deeply readonly.
 type lentArgument struct {
 	node      *shimast.Node
-	parameter *shimast.Node
+	parameter string
 	holders   []*holder
+	readonly  bool
 }
 
 // changesOnlyItsParameters reports whether a call of a function can change
@@ -76,7 +78,7 @@ func (analyzer *Analyzer) changesOnlyItsParameters(declaration *shimast.Node) bo
 // call gets belongs only to values the function may change.
 func (walker *ownershipWalker) lendsOnlyItsOwn(call summaryCall) bool {
 	return !slices.ContainsFunc(call.arguments, func(argument lentArgument) bool {
-		return !walker.analyzer.readonlyParameter(argument.parameter) &&
+		return !argument.readonly &&
 			slices.ContainsFunc(argument.holders, func(current *holder) bool { return !walker.mayChange(current) })
 	})
 }
@@ -89,6 +91,10 @@ func (walker *ownershipWalker) mayChange(current *holder) bool {
 	case holderLocal:
 		return true
 	case holderOwnedParameter, holderBorrowedParameter:
+		if current.symbol == nil {
+			return false
+		}
+
 		declaration := current.symbol.ValueDeclaration()
 
 		return declaration != nil && !walker.analyzer.readonlyParameter(declaration)
@@ -156,7 +162,7 @@ func (walker *ownershipWalker) call(node *shimast.Node) {
 	}
 
 	lent := walker.lent(node, declaration)
-	walker.lentTogether(node, declaration, lent)
+	walker.lentTogether(node, lent)
 
 	switch {
 	case walker.summary == nil:
@@ -168,12 +174,15 @@ func (walker *ownershipWalker) call(node *shimast.Node) {
 }
 
 // lent moves every argument an Owned parameter gets and returns the
-// arguments of the call with their holders.
+// arguments of the call with their holders, the receiver of a method first.
 func (walker *ownershipWalker) lent(node, declaration *shimast.Node) []lentArgument {
-	parameters := declaration.Parameters()
+	parameters := argumentParameters(declaration)
 	calleeName := nodeText(walker.file, skipOuter(node.Expression()))
 
 	var lent []lentArgument
+	if receiver, found := walker.lentReceiver(node, declaration, calleeName); found {
+		lent = append(lent, receiver)
+	}
 
 	for index, argument := range node.Arguments() {
 		parameter := parameterAt(parameters, index)
@@ -183,13 +192,48 @@ func (walker *ownershipWalker) lent(node, declaration *shimast.Node) []lentArgum
 
 		holders := walker.lentHolders(argument)
 		if walker.analyzer.isOwnedMarker(parameter.Type()) {
-			walker.moved(argument, holders, "parameter "+declarationName(parameter)+" of "+calleeName)
+			walker.moved(argument, holders, parameterOf(declarationName(parameter), calleeName))
 		}
 
-		lent = append(lent, lentArgument{node: argument, parameter: parameter, holders: holders})
+		lent = append(lent, lentArgument{
+			node: argument, parameter: declarationName(parameter), holders: holders,
+			readonly: walker.analyzer.readonlyParameter(parameter),
+		})
 	}
 
 	return lent
+}
+
+// parameterOf names a parameter of a callee in messages.
+func parameterOf(parameter, calleeName string) string {
+	return "parameter " + parameter + " of " + calleeName
+}
+
+// lentReceiver is the receiver of a call of a method of the project, lent to
+// its this parameter, which is implicit unless the method declares it: an
+// Owned this parameter moves the receiver.
+func (walker *ownershipWalker) lentReceiver(node, declaration *shimast.Node, calleeName string) (lentArgument, bool) {
+	callee := skipOuter(node.Expression())
+	parameter := thisParameterOf(declaration)
+
+	if node.Kind != shimast.KindCallExpression || callee.Kind != shimast.KindPropertyAccessExpression ||
+		parameter == nil && declaration.Kind != shimast.KindMethodDeclaration &&
+			declaration.Kind != shimast.KindMethodSignature {
+		return lentArgument{node: nil, parameter: "", holders: nil, readonly: false}, false
+	}
+
+	receiver := callee.Expression()
+	holders := walker.holdersOf(receiver)
+	readonly := !walker.analyzer.mutableType(walker.analyzer.checker.GetTypeAtLocation(receiver))
+
+	if parameter != nil {
+		readonly = walker.analyzer.readonlyParameter(parameter)
+		if walker.analyzer.isOwnedMarker(parameter.Type()) {
+			walker.moved(receiver, holders, parameterOf(thisKeyword, calleeName))
+		}
+	}
+
+	return lentArgument{node: receiver, parameter: thisKeyword, holders: holders, readonly: readonly}, true
 }
 
 // lentHolders are the holders of an argument; a function passed as an
@@ -205,7 +249,7 @@ func (walker *ownershipWalker) lentHolders(argument *shimast.Node) []*holder {
 
 	for _, identifier := range walker.captures(function) {
 		if walker.analyzer.isReference(identifier) {
-			holders = unionOfHolders(holders, walker.state.holders[walker.capturedSymbol(identifier)])
+			holders = unionOfHolders(holders, walker.capturedHolders(identifier))
 		}
 	}
 
@@ -230,33 +274,32 @@ func parameterAt(parameters []*shimast.Node, index int) *shimast.Node {
 // lentTogether reports two arguments of one call that share a holder when
 // the parameter of one of them can change it: the callee would hold the same
 // value twice, once mutably.
-func (walker *ownershipWalker) lentTogether(node, declaration *shimast.Node, lent []lentArgument) {
+func (walker *ownershipWalker) lentTogether(node *shimast.Node, lent []lentArgument) {
 	calleeName := nodeText(walker.file, skipOuter(node.Expression()))
 
 	for first := range lent {
 		for _, second := range lent[first+singleArgument:] {
-			walker.lentPair(calleeName, declaration, lent[first], second)
+			walker.lentPair(calleeName, lent[first], second)
 		}
 	}
 }
 
 // lentPair reports two arguments of one call that share a holder when the
 // parameter of one of them can change it.
-func (walker *ownershipWalker) lentPair(calleeName string, declaration *shimast.Node, first, second lentArgument) {
-	changing := first.parameter
-	if walker.analyzer.readonlyParameter(changing) {
-		changing = second.parameter
+func (walker *ownershipWalker) lentPair(calleeName string, first, second lentArgument) {
+	changing := first
+	if changing.readonly {
+		changing = second
 	}
 
-	if walker.analyzer.readonlyParameter(changing) || !sharesHolder(first.holders, second.holders) {
+	if changing.readonly || !sharesHolder(first.holders, second.holders) {
 		return
 	}
 
 	walker.report(second.node, diagnostic.SecondHolder,
 		nodeText(walker.file, first.node)+" and "+nodeText(walker.file, second.node)+" are passed to "+
-			calleeName+" together, and parameter "+declarationName(changing)+" of "+calleeName+" can change them",
-		"pass values that do not contain each other, or make the parameters of "+functionName(declaration)+
-			" readonly")
+			calleeName+" together, and "+parameterOf(changing.parameter, calleeName)+" can change them",
+		"pass values that do not contain each other, or make the parameters of "+calleeName+" readonly")
 }
 
 // unanalysedCallee handles a call of the standard library, of an excluded
@@ -383,10 +426,8 @@ func (walker *ownershipWalker) holderReaders() map[shimast.Kind]func(expression 
 	part := func(expression *shimast.Node) []*holder { return walker.containerHolders(expression.Expression()) }
 
 	return map[shimast.Kind]func(expression *shimast.Node) []*holder{
-		shimast.KindIdentifier: walker.identifierHolders,
-		shimast.KindThisKeyword: func(*shimast.Node) []*holder {
-			return []*holder{walker.receiver}
-		},
+		shimast.KindIdentifier:               walker.identifierHolders,
+		shimast.KindThisKeyword:              walker.receiverHolders,
 		shimast.KindPropertyAccessExpression: part,
 		shimast.KindElementAccessExpression:  part,
 		shimast.KindConditionalExpression: func(expression *shimast.Node) []*holder {
@@ -429,9 +470,25 @@ func (walker *ownershipWalker) containerHolders(node *shimast.Node) []*holder {
 	return nil
 }
 
+// receiverHolders are the holders of this. Unless the function declares a
+// this parameter, the type of the first this decides whether its value can
+// change.
+func (walker *ownershipWalker) receiverHolders(node *shimast.Node) []*holder {
+	if !walker.receiverTyped {
+		walker.receiverTyped = true
+		walker.receiver.mutable = walker.analyzer.mutableType(walker.analyzer.checker.GetTypeAtLocation(node))
+	}
+
+	return []*holder{walker.receiver}
+}
+
 // identifierHolders are the holders of the value of a binding.
 func (walker *ownershipWalker) identifierHolders(identifier *shimast.Node) []*holder {
-	symbol := walker.symbolOf(identifier)
+	return walker.symbolHolders(walker.symbolOf(identifier))
+}
+
+// symbolHolders are the holders of the value of the binding a symbol names.
+func (walker *ownershipWalker) symbolHolders(symbol *shimast.Symbol) []*holder {
 	if holders, found := walker.state.holders[symbol]; found {
 		return slices.Clone(holders)
 	}
@@ -490,7 +547,9 @@ func (walker *ownershipWalker) propertyHolders(properties []*shimast.Node) []*ho
 		case shimast.KindPropertyAssignment:
 			holders = unionOfHolders(holders, walker.holdersOf(property.Initializer()))
 		case shimast.KindShorthandPropertyAssignment:
-			holders = unionOfHolders(holders, walker.holdersOf(property.Name()))
+			if walker.analyzer.isReference(property.Name()) {
+				holders = unionOfHolders(holders, walker.symbolHolders(walker.shorthandSymbol(property)))
+			}
 		case shimast.KindSpreadAssignment:
 			holders = unionOfHolders(holders, walker.spreadOrValueHolders(property))
 		default:

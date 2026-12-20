@@ -276,6 +276,9 @@ func (walker *ownershipWalker) expressionWalkers() map[shimast.Kind]func(express
 		shimast.KindIdentifier: func(expression *shimast.Node) {
 			walker.used(expression, walker.symbolOf(expression))
 		},
+		shimast.KindThisKeyword: func(expression *shimast.Node) {
+			walker.usedHolders(expression, walker.receiverHolders(expression))
+		},
 		shimast.KindPropertyAccessExpression: func(expression *shimast.Node) {
 			walker.expression(expression.Expression())
 		},
@@ -496,18 +499,23 @@ func (walker *ownershipWalker) writtenThrough(container *shimast.Node) {
 
 // storedIn handles a value stored in a field or an element of container:
 // where the function owns every holder of the container, the container now
-// also holds the value; otherwise the value outlives the call there.
+// also holds the value; otherwise the value outlives the call there. A
+// container the function holds because it captured it from the function it
+// is written in (holderCaptured) may get only values the function holds too:
+// the function is their one holder either way.
 func (walker *ownershipWalker) storedIn(value, container *shimast.Node, place string) {
 	containers := walker.containerHolders(container)
-	if len(containers) == emptyLength || slices.ContainsFunc(containers, func(current *holder) bool {
-		return !current.owned()
-	}) {
+	added := walker.holdersOf(value)
+	notHeld := func(current *holder) bool { return !current.owned() && current.kind != holderCaptured }
+	captured := func(current *holder) bool { return current.kind == holderCaptured }
+
+	if len(containers) == emptyLength || slices.ContainsFunc(containers, notHeld) ||
+		slices.ContainsFunc(containers, captured) && slices.ContainsFunc(added, notHeld) {
 		walker.storedOutside(value, place)
 
 		return
 	}
 
-	added := walker.holdersOf(value)
 	for symbol, holders := range walker.state.holders {
 		if sharesHolder(holders, containers) {
 			walker.state.holders[symbol] = unionOfHolders(holders, added)
@@ -516,36 +524,97 @@ func (walker *ownershipWalker) storedIn(value, container *shimast.Node, place st
 }
 
 // nested walks a nested function or class: what it captures is used at this
-// point, cannot be moved afterwards unless the function runs only here, and
-// gets a second holder when the function can run after the call returns. A
-// summary walks its body as code of the function.
+// point. A function that can run after the call returns holds the mutable
+// values it captures: a value the function owns moves into it, any other
+// value cannot (CP402). A function that runs only during the call (a local
+// function that is only called) keeps the values it captures from being
+// moved afterwards. A summary walks its body as code of the function.
 func (walker *ownershipWalker) nested(node *shimast.Node) {
 	captured := walker.captures(node)
 	for _, identifier := range captured {
-		walker.used(identifier, walker.capturedSymbol(identifier))
+		walker.usedHolders(identifier, walker.capturedHolders(identifier))
 	}
 
-	if !walker.runsOnlyHere(node) {
-		walker.capture(node, captured)
-	}
-
-	if walker.summary != nil {
-		walker.summarizeNested(node)
-
-		return
-	}
-
-	if walker.escapes(node) {
-		for _, identifier := range captured {
-			walker.capturedByEscaping(node, identifier)
+	switch {
+	case walker.summary != nil:
+		if !walker.runsOnlyHere(node) {
+			walker.capture(node, captured)
 		}
+
+		walker.summarizeNested(node)
+	case walker.holdsLater(node):
+		walker.capturedByLaterFunction(node, captured)
+	case walker.runsOnlyHere(node):
+	default:
+		walker.capture(node, captured)
+		walker.capturedByCallback(node, captured)
 	}
 }
 
-// capture records the holders a function that can run later captured.
+// holdsLater reports whether a nested function holds what it captures after
+// the call returns: it can run then, and it is not written as an argument of
+// a function of the project.
+func (walker *ownershipWalker) holdsLater(node *shimast.Node) bool {
+	return walker.escapes(node) && !walker.passedToProjectFunction(node)
+}
+
+// passedToProjectFunction reports whether a nested function is written as an
+// argument of a call of a function of the project. Whether a callback
+// parameter borrows what the function captures is an open question, so such
+// a function keeps the rule it had before functions that run later became
+// holders: a borrowed value it captures is a second holder, and an owned one
+// is not reported.
+func (walker *ownershipWalker) passedToProjectFunction(node *shimast.Node) bool {
+	placed := outerParent(node)
+
+	return placed.parent != nil &&
+		(placed.parent.Kind == shimast.KindCallExpression || placed.parent.Kind == shimast.KindNewExpression) &&
+		placed.parent.Expression() != placed.child && walker.projectCallee(placed.parent) != nil
+}
+
+// capturedByLaterFunction moves the mutable values a function that can run
+// after the call returns captures into it: using them afterwards is a second
+// holder (CP403), and a value the function does not own cannot move (CP402).
+func (walker *ownershipWalker) capturedByLaterFunction(function *shimast.Node, captured []*shimast.Node) {
+	location := walker.analyzer.location(walker.file, function)
+	handled := map[*holder]bool{}
+
+	for _, identifier := range captured {
+		holders := walker.newlyCaptured(identifier, handled)
+		record := moveRecord{
+			at: identifier, location: location, later: true,
+			into: "the function at " + location + ", which can run after " + walker.ending(),
+		}
+		walker.moveInto(identifier, holders, &record,
+			"declare the parameter as Owned to take ownership, or capture a new object with the same fields")
+	}
+}
+
+// newlyCaptured are the holders of the mutable values a captured identifier
+// names that are not handled yet, marked as handled: a function captures a
+// value once, however often it names it.
+func (walker *ownershipWalker) newlyCaptured(identifier *shimast.Node, handled map[*holder]bool) []*holder {
+	if !walker.analyzer.isReference(identifier) {
+		return nil
+	}
+
+	var holders []*holder
+
+	for _, current := range walker.capturedHolders(identifier) {
+		if current.mutable && !handled[current] {
+			handled[current] = true
+			holders = append(holders, current)
+		}
+	}
+
+	return holders
+}
+
+// capture records the holders a function that runs during the call but not
+// only where it is written captured: they cannot be moved afterwards.
 func (walker *ownershipWalker) capture(function *shimast.Node, captured []*shimast.Node) {
 	for _, identifier := range captured {
-		for _, current := range walker.state.holders[walker.capturedSymbol(identifier)] {
+		for _, current := range walker.capturedHolders(identifier) {
 			if _, found := walker.state.captured[current]; !found {
 				walker.state.captured[current] = function
 			}
@@ -553,27 +622,39 @@ func (walker *ownershipWalker) capture(function *shimast.Node, captured []*shima
 	}
 }
 
-// capturedSymbol is the binding a captured identifier names, also the name of
-// a shorthand property.
-func (walker *ownershipWalker) capturedSymbol(identifier *shimast.Node) *shimast.Symbol {
-	if parent := identifier.Parent; parent != nil && parent.Kind == shimast.KindShorthandPropertyAssignment {
-		return walker.shorthandSymbol(parent)
+// capturedHolders are the holders of what a captured identifier names: a
+// binding, the name of a shorthand property, or this.
+func (walker *ownershipWalker) capturedHolders(identifier *shimast.Node) []*holder {
+	if identifier.Kind == shimast.KindThisKeyword {
+		return walker.receiverHolders(identifier)
 	}
 
-	return walker.symbolOf(identifier)
+	symbol := walker.symbolOf(identifier)
+	if parent := identifier.Parent; parent != nil && parent.Kind == shimast.KindShorthandPropertyAssignment {
+		symbol = walker.shorthandSymbol(parent)
+	}
+
+	return walker.state.holders[symbol]
 }
 
-// capturedByEscaping reports a borrowed value captured by a function that
-// can run after the call returns.
-func (walker *ownershipWalker) capturedByEscaping(function, identifier *shimast.Node) {
-	if !walker.analyzer.isReference(identifier) {
+// capturedByCallback reports the borrowed values captured by a function
+// passed to a function of the project, which can run after the call returns.
+func (walker *ownershipWalker) capturedByCallback(function *shimast.Node, captured []*shimast.Node) {
+	if !walker.escapes(function) {
 		return
 	}
 
-	if reasons := borrowedReasons(walker.state.holders[walker.capturedSymbol(identifier)]); reasons != "" {
-		walker.report(function, diagnostic.SecondHolder,
-			identifier.Text()+" is captured by a function that can run after "+walker.name+" returns: "+reasons,
-			"declare the parameter as Owned to take ownership, or capture a new object with the same fields")
+	for _, identifier := range captured {
+		if !walker.analyzer.isReference(identifier) {
+			continue
+		}
+
+		if reasons := borrowedReasons(walker.capturedHolders(identifier)); reasons != "" {
+			walker.report(function, diagnostic.SecondHolder,
+				nodeText(walker.file, identifier)+" is captured by a function that can run after "+walker.ending()+
+					": "+reasons,
+				"declare the parameter as Owned to take ownership, or capture a new object with the same fields")
+		}
 	}
 }
 
@@ -629,9 +710,11 @@ func (walker *ownershipWalker) capturedIn(node *shimast.Node, captured []*shimas
 }
 
 // capturedIdentifier is the identifier a node reads a binding of the
-// function walked through, or nil.
+// function walked through, or the this of the function walked, or nil.
 func (walker *ownershipWalker) capturedIdentifier(node *shimast.Node) *shimast.Node {
 	switch node.Kind {
+	case shimast.KindThisKeyword:
+		return walker.capturedThis(node)
 	case shimast.KindIdentifier:
 		if !isDeclarationName(node) && walker.isLocal(walker.symbolOf(node)) {
 			return node
@@ -641,6 +724,30 @@ func (walker *ownershipWalker) capturedIdentifier(node *shimast.Node) *shimast.N
 			return node.Name()
 		}
 	default:
+	}
+
+	return nil
+}
+
+// capturedThis is a this keyword that names the this of the function walked,
+// or nil.
+func (walker *ownershipWalker) capturedThis(node *shimast.Node) *shimast.Node {
+	if walker.function != nil && thisOwner(node) == walker.function {
+		return node
+	}
+
+	return nil
+}
+
+// thisOwner is the function whose this a this keyword is: the nearest
+// function around it that is not an arrow function, a class static block or
+// a field initializer, or nil at the top level of a module.
+func thisOwner(node *shimast.Node) *shimast.Node {
+	for current := node.Parent; current != nil; current = current.Parent {
+		if shimast.IsFunctionLike(current) && current.Kind != shimast.KindArrowFunction && current.Body() != nil ||
+			current.Kind == shimast.KindClassStaticBlockDeclaration || current.Kind == shimast.KindPropertyDeclaration {
+			return current
+		}
 	}
 
 	return nil

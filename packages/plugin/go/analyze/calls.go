@@ -185,7 +185,7 @@ func (prover *prover) obligateArguments(
 ) {
 	covered := emptyLength
 
-	for index, parameter := range declaration.Parameters() {
+	for index, parameter := range argumentParameters(declaration) {
 		if index >= len(arguments) || parameter.Type() == nil {
 			break
 		}
@@ -434,7 +434,7 @@ func (prover *prover) genericSources(
 ) ([]smt.Term, bool) {
 	var sources []smt.Term
 
-	for index, parameter := range declaration.Parameters() {
+	for index, parameter := range argumentParameters(declaration) {
 		parameterType := parameter.AsParameterDeclaration().Type
 		if parameterType == nil || !mentionsTypeParameter(prover.analyzer, parameterType, typeParameter) {
 			continue
@@ -503,6 +503,7 @@ func genericArguments(
 // ownTypeParameter returns the type parameter of declaration that typeNode
 // names directly, or nil.
 func ownTypeParameter(analyzer *Analyzer, declaration, typeNode *shimast.Node) *shimast.Symbol {
+	typeNode = analyzer.withoutOwned(typeNode)
 	if typeNode == nil || typeNode.Kind != shimast.KindTypeReference {
 		return nil
 	}

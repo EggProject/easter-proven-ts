@@ -265,19 +265,10 @@ export function owned(item: Owned<Item>): void {
 	expectMessages(test, messages, "[CP200] Contract not proven for parameter item.price of changed when it returns")
 }
 
-// TestLaterFunctionHoldsWhatItCaptures verifies that a function that can run
-// after the call (setTimeout, then, an event handler, a returned function)
-// holds the mutable values it captures: a value the function owns moves into
-// it, and using, returning or storing the value afterwards is a second holder
-// (CP403); a value the function does not own cannot move into it (CP402). A
-// value not used afterwards, a readonly value and a value captured by a
-// function that runs only during the call are not reported.
-func TestLaterFunctionHoldsWhatItCaptures(test *testing.T) {
-	test.Parallel()
-
-	messages := analyzeSource(test, ownershipTypes+`
+// laterFunctionSource captures carts in functions that can run after the
+// call returns, and uses them afterwards or not.
+const laterFunctionSource = `
 let lastCart: Cart | undefined = undefined;
-const shared: Cart = { items: [] };
 function consume(cart: Owned<Cart>): number { return cart.items.length; }
 export function returned(line: Owned<Item>): Cart {
   const cart: Cart = { items: [] };
@@ -313,9 +304,6 @@ export function inALoop(count: number): void {
 export function borrowed(cart: Cart): void {
   setTimeout((): void => { cart.items.splice(0); }, 0);
 }
-export function outer(): void {
-  setTimeout((): void => { shared.items.splice(0); }, 0);
-}
 export function notUsedAfterwards(line: Owned<Item>): void {
   const cart: Cart = { items: [] };
   setTimeout((): void => { cart.items.push(line); }, 0);
@@ -333,27 +321,37 @@ export function returnedFunction(): () => number {
   cart.items.splice(0);
   return count;
 }
-`)
+`
+
+// TestLaterFunctionHoldsWhatItCaptures verifies that a function that can run
+// after the call (setTimeout, then, an event handler, a returned function)
+// holds the mutable values it captures: a value the function owns moves into
+// it, and using, returning or storing the value afterwards is a second holder
+// (CP403); a value the function does not own cannot move into it (CP402). A
+// value not used afterwards, a readonly value and a value captured by a
+// function that runs only during the call are not reported.
+func TestLaterFunctionHoldsWhatItCaptures(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, ownershipTypes+laterFunctionSource)
 	expectMessages(
 		test,
 		messages,
-		"[CP403] cart is used after it was captured by the function at src/main.ts:13, "+
+		"[CP403] cart is used after it was captured by the function at src/main.ts:12, "+
 			"which can run after returned returns",
-		"[CP403] cart is used after it was captured by the function at src/main.ts:18, "+
+		"[CP403] cart is used after it was captured by the function at src/main.ts:17, "+
 			"which can run after stored returns",
-		"[CP403] cart is used after it was captured by the function at src/main.ts:23, "+
+		"[CP403] cart is used after it was captured by the function at src/main.ts:22, "+
 			"which can run after read returns",
-		"[CP403] cart is used after it was captured by the function at src/main.ts:28, "+
+		"[CP403] cart is used after it was captured by the function at src/main.ts:27, "+
 			"which can run after moved returns",
-		"[CP403] cart is used after it was captured by the function at src/main.ts:33, "+
+		"[CP403] cart is used after it was captured by the function at src/main.ts:32, "+
 			"which can run after capturedTwice returns",
-		"[CP403] cart is used after it was captured by the function at src/main.ts:39, "+
+		"[CP403] cart is used after it was captured by the function at src/main.ts:38, "+
 			"which can run after inALoop returns, in an earlier iteration of the loop",
-		"[CP402] cart cannot be moved into the function at src/main.ts:43, which can run after borrowed returns: "+
+		"[CP402] cart cannot be moved into the function at src/main.ts:42, which can run after borrowed returns: "+
 			"cart is a parameter without Owned",
-		"[CP402] shared cannot be moved into the function at src/main.ts:46, which can run after outer returns: "+
-			"shared is declared outside this function",
-		"[CP403] cart is used after it was captured by the function at src/main.ts:61, "+
+		"[CP403] cart is used after it was captured by the function at src/main.ts:57, "+
 			"which can run after returnedFunction returns",
 	)
 }
@@ -384,8 +382,9 @@ export function owned(): number {
 
 // TestEveryMutableValueHasOneHolder verifies that ownership covers every
 // mutable object and array, also those whose types carry no library
-// contract: their TypeScript types are conditions too. Readonly values,
-// numbers, strings and functions have no holder.
+// contract: their TypeScript types are conditions too, and a type parameter
+// can be such a type. Readonly values, numbers, strings and functions have no
+// holder.
 func TestEveryMutableValueHasOneHolder(test *testing.T) {
 	test.Parallel()
 
@@ -399,6 +398,8 @@ export function readonlyNames(list: readonly string[]): readonly string[] { retu
 export function readonlyPerson(value: { readonly name: string }): { readonly name: string } { return value; }
 export function text(value: string): string { return value; }
 export function callback(value: () => void): () => void { return value; }
+export function same<Type>(value: Type): Type { return value; }
+export function sameOwned<Type>(value: Owned<Type>): Type { return value; }
 `)
 	expectMessages(
 		test,
@@ -407,6 +408,7 @@ export function callback(value: () => void): () => void { return value; }
 		"[CP403] value is stored in lastPerson, a variable declared outside this function: "+
 			"value is a parameter without Owned",
 		"[CP403] { list } is returned: list is a parameter without Owned",
+		"[CP403] value is returned: value is a parameter without Owned",
 	)
 }
 
@@ -449,10 +451,14 @@ export function closed(counter: Owned<Counter>): number {
 		"[CP402] this cannot be moved into parameter counter of keep: this is an implicit parameter without Owned",
 		"[CP402] this cannot be moved into the function at src/main.ts:16, which can run after Counter.later returns: "+
 			"this is an implicit parameter without Owned",
-		"[CP403] this and this.items are passed to this.merge together, and parameter this of this.merge can change them",
+		"[CP403] this and this.items are passed to this.merge together, "+
+			"and parameter this of this.merge can change them",
 		"[CP401] counter is used after it was moved into parameter this of counter.close at src/main.ts:23",
 	)
 }
+
+// misplacedOwned is the headline of CP404 for Owned<Item>.
+const misplacedOwned = "[CP404] Owned<Item> is written outside the type annotation of a parameter"
 
 // TestOwnedOutsideAParameterIsReported verifies CP404: Owned marks only the
 // type annotation of a parameter, in the function's own signature, also the
@@ -467,17 +473,17 @@ export function result(): Owned<Item> { return { price: 1 }; }
 export function element(items: Owned<Item>[]): number { return items.length; }
 export class Shelf {
   item: Owned<Item> = { price: 1 };
-  take(this: Owned<Shelf>, item: Owned<Item>): Shelf { this.item = item; return this; }
+  take(this: Owned<Shelf>, item: Owned<Item>): void { this.item = item; }
 }
 `)
 	expectMessages(
 		test,
 		messages,
-		"[CP404] Owned<Item> is written outside the type annotation of a parameter",
-		"[CP404] Owned<Item> is written outside the type annotation of a parameter",
-		"[CP404] Owned<Item> is written outside the type annotation of a parameter",
-		"[CP404] Owned<Item> is written outside the type annotation of a parameter",
-		"[CP404] Owned<Item> is written outside the type annotation of a parameter",
+		misplacedOwned,
+		misplacedOwned,
+		misplacedOwned,
+		misplacedOwned,
+		misplacedOwned,
 	)
 }
 

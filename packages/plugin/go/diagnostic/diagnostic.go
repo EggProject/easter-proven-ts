@@ -24,6 +24,7 @@ const (
 	UsedAfterMove             Code = 401
 	MovedBorrow               Code = 402
 	SecondHolder              Code = 403
+	MisplacedOwned            Code = 404
 	Configuration             Code = 900
 )
 
@@ -52,8 +53,13 @@ func All() []Information {
 		{Code: MovedBorrow, Summary: "a value the function does not own is moved into an Owned parameter"},
 		{
 			Code: SecondHolder,
-			Summary: "a second live holder of a value the function borrows: stored, returned, captured by a " +
-				"function that escapes, or lent together with a part of it",
+			Summary: "a second live holder of a mutable object or array: a value the function borrows stored, " +
+				"returned or lent together with a part of it, or a value used after a function that can run " +
+				"later captured it",
+		},
+		{
+			Code:    MisplacedOwned,
+			Summary: "Owned is written somewhere other than the type annotation of a parameter",
 		},
 		{Code: Configuration, Summary: "invalid plugin configuration or z3 solver unavailable"},
 	}

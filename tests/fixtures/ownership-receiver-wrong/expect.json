@@ -5,7 +5,7 @@
       {
         "code": "CP404",
         "file": "src/main.ts",
-        "line": 51,
+        "line": 52,
         "contains": ["Owned<Counter> is written outside the type annotation of a parameter"]
       },
       {
@@ -35,8 +35,8 @@
       {
         "code": "CP401",
         "file": "src/main.ts",
-        "line": 46,
-        "contains": ["counter is used after it was moved into parameter this of counter.close at src/main.ts:45"]
+        "line": 47,
+        "contains": ["counter is used after it was moved into parameter this of counter.close at src/main.ts:46"]
       }
     ]
   }

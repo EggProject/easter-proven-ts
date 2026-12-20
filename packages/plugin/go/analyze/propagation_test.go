@@ -135,7 +135,7 @@ func TestGenericCallPropagatesTheArgument(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-function identity<Type>(value: Type): Type { return value; }
+function identity<Type>(value: Owned<Type>): Type { return value; }
 export function proven(amount: NonNegative): NonNegative { return identity(amount); }
 export function wrong(amount: NonNegative): NonNegative { return identity(amount) - 1; }
 `)

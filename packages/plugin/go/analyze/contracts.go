@@ -250,6 +250,15 @@ func (analyzer *Analyzer) ownedInner(typeNode *shimast.Node) *shimast.Node {
 	return reference.TypeArguments.Nodes[firstElement]
 }
 
+// withoutOwned is the type Owned wraps, or the type itself.
+func (analyzer *Analyzer) withoutOwned(typeNode *shimast.Node) *shimast.Node {
+	if inner := analyzer.ownedInner(typeNode); inner != nil {
+		return inner
+	}
+
+	return typeNode
+}
+
 // isOwnedMarker reports whether a parameter's type annotation is Owned<Value>:
 // the function takes ownership of its argument.
 func (analyzer *Analyzer) isOwnedMarker(typeNode *shimast.Node) bool {

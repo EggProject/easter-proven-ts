@@ -170,6 +170,30 @@ func (analyzer *Analyzer) checkForeignContracts(file *shimast.SourceFile) {
 	visit(file.AsNode())
 }
 
+// checkOwnedPlacement reports every Owned written anywhere other than the
+// type annotation of a parameter: the marker belongs only in the signature
+// of the function that takes ownership.
+func (analyzer *Analyzer) checkOwnedPlacement(file *shimast.SourceFile) {
+	var visit func(node *shimast.Node)
+
+	visit = func(node *shimast.Node) {
+		if node.Kind == shimast.KindTypeReference && analyzer.isOwnedMarker(node) &&
+			(node.Parent == nil || node.Parent.Kind != shimast.KindParameter || node.Parent.Type() != node) {
+			analyzer.report(file, node, diagnostic.MisplacedOwned,
+				nodeText(file, node)+" is written outside the type annotation of a parameter: Owned marks only a "+
+					"parameter, in the signature of the function that takes ownership. Remove it here, and write "+
+					"it on the parameter that takes the value.")
+		}
+
+		node.ForEachChild(func(child *shimast.Node) bool {
+			visit(child)
+
+			return false
+		})
+	}
+	visit(file.AsNode())
+}
+
 func nodeText(file *shimast.SourceFile, node *shimast.Node) string {
 	if node == nil {
 		return "?"

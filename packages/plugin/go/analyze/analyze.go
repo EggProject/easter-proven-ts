@@ -153,6 +153,7 @@ func (analyzer *Analyzer) Run() *Result {
 
 		edits := newFileEdits(file)
 		analyzer.checkForeignContracts(file)
+		analyzer.checkOwnedPlacement(file)
 		analyzer.checkModuleOwnership(file)
 		analyzer.proveStatements(file, "module top level", file.AsNode(), file.Statements.Nodes)
 		analyzer.visit(edits, file, file.AsNode())

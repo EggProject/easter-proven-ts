@@ -64,7 +64,7 @@ func (prover *prover) lendingOf(node, declaration *shimast.Node, arguments []val
 	}
 
 	result := lending{identities: map[*identity]bool{}, call: call, values: nil, before: prover.epoch}
-	parameters := declaration.Parameters()
+	parameters := argumentParameters(declaration)
 
 	for index, argumentNode := range node.Arguments() {
 		lent, modelled := prover.lentAt(parameterAt(parameters, index), argumentNode, arguments, index)

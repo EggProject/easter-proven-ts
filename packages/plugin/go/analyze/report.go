@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
@@ -402,17 +401,6 @@ func (prover *prover) opaqueConnected(terms, hypotheses []smt.Term) []string {
 	}
 
 	return unknown
-}
-
-// mentions reports whether term contains the constant name as a whole
-// symbol: variable1 is not mentioned by variable12.
-func mentions(term smt.Term, name string) bool {
-	return slices.Contains(strings.FieldsFunc(term.Text, isSymbolSeparator), name)
-}
-
-// isSymbolSeparator reports whether a character ends an SMT-LIB2 symbol.
-func isSymbolSeparator(character rune) bool {
-	return unicode.IsSpace(character) || character == '(' || character == ')'
 }
 
 // absentLabel labels whether the value of an obligation is undefined in
