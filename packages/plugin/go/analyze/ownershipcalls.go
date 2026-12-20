@@ -445,6 +445,10 @@ func (walker *ownershipWalker) holderReaders() map[shimast.Kind]func(expression 
 			return walker.propertyHolders(expression.Properties())
 		},
 		shimast.KindCallExpression: walker.resultHolders,
+		// await gives what its operand settles to: the holders of the value a
+		// call returns, of what Promise.resolve gets, of the elements of an
+		// array literal Promise.all gets.
+		shimast.KindAwaitExpression: part,
 	}
 }
 

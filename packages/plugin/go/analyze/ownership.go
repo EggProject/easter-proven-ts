@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 	"strings"
@@ -77,12 +78,16 @@ type moveRecord struct {
 }
 
 // ownershipState is what the walk knows at one point of a function: the
-// holders of each local binding, the holders whose value was moved, and the
-// holders a nested function that can run later captured.
+// holders of each local binding, the holders whose value was moved, the
+// holders a nested function that can run later captured, and the first
+// await on a path to this point.
 type ownershipState struct {
 	holders  map[*shimast.Symbol][]*holder
 	moved    map[*holder]moveRecord
 	captured map[*holder]*shimast.Node
+	// awaited is the first await on a path to this point, or nil: the code
+	// from here on can run after the function returned its promise.
+	awaited *shimast.Node
 }
 
 func newOwnershipState() *ownershipState {
@@ -90,6 +95,7 @@ func newOwnershipState() *ownershipState {
 		holders:  map[*shimast.Symbol][]*holder{},
 		moved:    map[*holder]moveRecord{},
 		captured: map[*holder]*shimast.Node{},
+		awaited:  nil,
 	}
 }
 
@@ -101,14 +107,18 @@ func (state *ownershipState) copied() *ownershipState {
 
 	maps.Copy(copied.moved, state.moved)
 	maps.Copy(copied.captured, state.captured)
+	copied.awaited = state.awaited
 
 	return copied
 }
 
 // mergedWith joins the states of two paths: a binding belongs to the holders
-// of both, and a holder moved or captured on one path is moved or captured.
+// of both, a holder moved or captured on one path is moved or captured, and
+// an await on one path has happened.
 func (state *ownershipState) mergedWith(other *ownershipState) *ownershipState {
 	merged := state.copied()
+	merged.awaited = cmp.Or(state.awaited, other.awaited)
+
 	for symbol, holders := range other.holders {
 		merged.holders[symbol] = unionOfHolders(merged.holders[symbol], holders)
 	}
@@ -167,10 +177,13 @@ type ownershipWalker struct {
 	// is used other than by calling it.
 	escapingFunctions map[*shimast.Symbol]bool
 	reported          map[*shimast.Node]bool
-	statementKinds    map[shimast.Kind]func(statement *shimast.Node) bool
-	expressionKinds   map[shimast.Kind]func(expression *shimast.Node)
-	holderKinds       map[shimast.Kind]func(expression *shimast.Node) []*holder
-	name              string
+	// awaitReported holds the borrowed values already reported as used after
+	// an await.
+	awaitReported   map[*holder]bool
+	statementKinds  map[shimast.Kind]func(statement *shimast.Node) bool
+	expressionKinds map[shimast.Kind]func(expression *shimast.Node)
+	holderKinds     map[shimast.Kind]func(expression *shimast.Node) []*holder
+	name            string
 	// receiverTyped is set once whether the value of this can change is known.
 	receiverTyped bool
 }
@@ -184,7 +197,7 @@ func (analyzer *Analyzer) newOwnershipWalker(file *shimast.SourceFile, function 
 	walker := &ownershipWalker{
 		analyzer: analyzer, file: file, function: function, state: newOwnershipState(), summary: nil,
 		holders: map[*shimast.Symbol]*holder{}, escapingFunctions: map[*shimast.Symbol]bool{},
-		reported: map[*shimast.Node]bool{}, name: name, receiverTyped: false,
+		reported: map[*shimast.Node]bool{}, awaitReported: map[*holder]bool{}, name: name, receiverTyped: false,
 		receiver:       nil,
 		statementKinds: nil, expressionKinds: nil, holderKinds: nil,
 	}
@@ -542,7 +555,47 @@ func (walker *ownershipWalker) usedHolders(identifier *shimast.Node, holders []*
 			return
 		}
 	}
+
+	walker.usedAfterAwait(identifier, holders)
 }
+
+// usedAfterAwait reports CP402 for a mutable value the function borrows that
+// is used after an await. The part of an async function after an await runs
+// after the function returned its promise, when the caller can use the
+// value again: it is a function that runs later, and a borrowed value cannot
+// move into one. A value of a variable declared outside the function is left
+// to the rules that already apply to it.
+func (walker *ownershipWalker) usedAfterAwait(identifier *shimast.Node, holders []*holder) {
+	awaited := walker.state.awaited
+	if awaited == nil || walker.function == nil {
+		return
+	}
+
+	for _, current := range holders {
+		if current.kind == holderBorrowedParameter && current.mutable && !walker.awaitReported[current] {
+			walker.awaitReported[current] = true
+			walker.reportUsedAfterAwait(identifier, current, awaited)
+		}
+	}
+}
+
+// reportUsedAfterAwait reports CP402 for a borrowed value used after the
+// await awaited, which can be in an earlier iteration of a loop.
+func (walker *ownershipWalker) reportUsedAfterAwait(identifier *shimast.Node, current *holder, awaited *shimast.Node) {
+	headline := nodeText(walker.file, identifier) + " cannot be moved into the part of " + walker.name +
+		" after the await at " + walker.analyzer.location(walker.file, awaited) + ", which runs after " +
+		walker.ending()
+
+	if awaited.Pos() >= identifier.Pos() {
+		headline += ", in an earlier iteration of the loop"
+	}
+
+	walker.report(identifier, diagnostic.MovedBorrow, headline+reasonSeparator+current.reason(),
+		"declare the parameter as Owned to take ownership, or use it only before the first await")
+}
+
+// reasonSeparator separates what happened from why it is not allowed.
+const reasonSeparator = ": "
 
 // reportUseAfterMove reports CP401, or CP403 after a move into a function
 // that can run later: that function still holds the value.
@@ -597,7 +650,7 @@ func (walker *ownershipWalker) storedOutside(value *shimast.Node, place string) 
 
 	if reasons := borrowedReasons(holders); reasons != "" {
 		walker.report(value, diagnostic.SecondHolder,
-			nodeText(walker.file, value)+" is stored in "+place+": "+reasons,
+			nodeText(walker.file, value)+" is stored in "+place+reasonSeparator+reasons,
 			"declare the parameter as Owned to take ownership, or store a new object with the same fields")
 	}
 }
@@ -652,9 +705,18 @@ func (walker *ownershipWalker) moveInto(node *shimast.Node, holders []*holder, r
 	}
 
 	if len(reasons) > emptyLength {
-		walker.report(node, diagnostic.MovedBorrow,
-			nodeText(walker.file, node)+" cannot be moved into "+record.into+": "+strings.Join(reasons, "; "),
-			suggestion)
+		walker.report(
+			node,
+			diagnostic.MovedBorrow,
+			nodeText(
+				walker.file,
+				node,
+			)+" cannot be moved into "+record.into+reasonSeparator+strings.Join(
+				reasons,
+				"; ",
+			),
+			suggestion,
+		)
 	}
 }
 

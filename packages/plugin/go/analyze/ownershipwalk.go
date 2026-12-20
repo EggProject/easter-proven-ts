@@ -166,6 +166,10 @@ func (walker *ownershipWalker) loopPass(statement *shimast.Node) {
 		walker.statement(loop.Statement)
 		walker.optionalExpression(loop.Incrementor)
 	case shimast.KindForOfStatement, shimast.KindForInStatement:
+		if isForAwait(statement) {
+			walker.awaits(statement)
+		}
+
 		walker.iteration(statement.AsForInOrOfStatement())
 	case shimast.KindWhileStatement:
 		loop := statement.AsWhileStatement()
@@ -299,6 +303,21 @@ func (walker *ownershipWalker) expressionWalkers() map[shimast.Kind]func(express
 		shimast.KindJsxElement:            walker.element,
 		shimast.KindJsxSelfClosingElement: walker.element,
 		shimast.KindJsxFragment:           walker.element,
+		shimast.KindAwaitExpression:       walker.awaitExpression,
+	}
+}
+
+// awaitExpression walks await operand: the operand runs first, and the code
+// after it can run after the function returned its promise.
+func (walker *ownershipWalker) awaitExpression(node *shimast.Node) {
+	walker.expression(node.Expression())
+	walker.awaits(node)
+}
+
+// awaits records an await: the first on the path is the one messages name.
+func (walker *ownershipWalker) awaits(node *shimast.Node) {
+	if walker.state.awaited == nil {
+		walker.state.awaited = node
 	}
 }
 
@@ -791,21 +810,58 @@ func outerParent(node *shimast.Node) placement {
 
 // runsOnlyHere reports whether a nested function runs only where it is
 // written: called right there, or a callback of an array method of the
-// standard library.
+// standard library, and not an async function that awaits.
 func (walker *ownershipWalker) runsOnlyHere(node *shimast.Node) bool {
 	placed := outerParent(node)
 
-	return placed.parent != nil && placed.parent.Kind == shimast.KindCallExpression &&
+	return !resumesLater(node) && placed.parent != nil && placed.parent.Kind == shimast.KindCallExpression &&
 		(placed.parent.Expression() == placed.child || walker.isArrayMethodCall(placed.parent))
 }
 
+// resumesLater reports whether a function is async and awaits: the part
+// after its first await runs after the call that started it returned, so the
+// function can run later wherever it is written. The whole function is
+// taken as that part: what it captures before its first await is held too.
+func resumesLater(function *shimast.Node) bool {
+	if !shimast.IsFunctionLike(function) || function.Body() == nil ||
+		function.ModifierFlags()&shimast.ModifierFlagsAsync == noFlags {
+		return false
+	}
+
+	return containsAwait(function.Body())
+}
+
+// containsAwait reports whether node or a node in it, outside nested
+// functions, is an await or a for await...of loop.
+func containsAwait(node *shimast.Node) bool {
+	if node.Kind == shimast.KindAwaitExpression || isForAwait(node) {
+		return true
+	}
+
+	found := false
+
+	node.ForEachChild(func(child *shimast.Node) bool {
+		found = !shimast.IsFunctionLike(child) && child.Kind != shimast.KindClassExpression &&
+			child.Kind != shimast.KindClassDeclaration && containsAwait(child)
+
+		return found
+	})
+
+	return found
+}
+
 // escapes reports whether a nested function can run after the call of the
-// function walked returns. A callback of an array method of the standard
-// library runs during that call, a function called where it is written runs
-// there, and a local function that is only ever called runs when it is
-// called; anything else (an argument of any other call, a returned or stored
-// function) can run later.
+// function walked returns. An async function that awaits can (resumesLater).
+// Otherwise a callback of an array method of the standard library runs
+// during that call, a function called where it is written runs there, and a
+// local function that is only ever called runs when it is called; anything
+// else (an argument of any other call, a returned or stored function) can
+// run later.
 func (walker *ownershipWalker) escapes(node *shimast.Node) bool {
+	if resumesLater(node) {
+		return true
+	}
+
 	if node.Kind == shimast.KindFunctionDeclaration && node.Name() != nil {
 		return walker.localFunctionEscapes(walker.symbolOf(node.Name()))
 	}
