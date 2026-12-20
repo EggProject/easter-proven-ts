@@ -89,7 +89,8 @@ func (prover *prover) obligateShape(declared *shape, stored value, where place) 
 	prover.exposeTo(declared, stored)
 
 	inner, union := optionalInner(declared)
-	stored, where = prover.defined(declared, inner, stored, where.at("", nil, union || where.optional))
+	stored, where = prover.defined(declared, inner, stored,
+		where.at("", nil, union || where.optional || acceptsUndefined(inner)))
 
 	if !prover.analyzer.hasConditions(inner) && (inner.kind != shapeScalar || !stored.mayBeAbsent()) {
 		return
@@ -105,6 +106,23 @@ func (prover *prover) obligateShape(declared *shape, stored value, where place) 
 	default:
 		prover.obligateUnknown(inner, where, where.target.what(where.path)+" (a "+inner.name+
 			" value the prover does not analyse)")
+	}
+}
+
+// acceptsUndefined reports whether undefined is a value of a shape: a shape
+// that asks for no check (unknown, any, a type declared outside the
+// project), the literal undefined (also void), or a union with such a
+// member.
+func acceptsUndefined(declared *shape) bool {
+	switch declared.kind {
+	case shapeAnything:
+		return true
+	case shapeLiteral:
+		return declared.literal == undefinedText
+	case shapeUnion:
+		return slices.ContainsFunc(declared.members, acceptsUndefined)
+	default:
+		return false
 	}
 }
 
