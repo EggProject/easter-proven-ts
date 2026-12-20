@@ -14,6 +14,7 @@
     "skipLibCheck": true,
     "incremental": false,
     "types": ["node"],
+    "paths": { "@/*": ["./*"] },
     "plugins": [{ "transform": "@ts-contracts/plugin" }]
   },
   "include": ["app", "lib"],

@@ -1,22 +1,36 @@
-// Runs locally exactly what .github/workflows/ci.yml runs, with CI=true so
-// that a missing tool fails instead of skipping. Mandatory before every push
-// (see AGENTS.md): the repository has no GitHub Actions minutes.
-import { spawnSync } from "node:child_process";
-
+// Runs locally exactly what .github/workflows/ci.yml runs (scripts/ci-steps.mjs), with CI=true so that a missing tool fails instead of skipping. Mandatory before every push (see AGENTS.md): the repository has no GitHub Actions minutes.
 import { root } from "./go-environment.mjs";
+import { runInherited } from "./child-process.mjs";
+import { steps } from "./ci-steps.mjs";
 
-const environment = { ...process.env, CI: "true" };
-const steps = [
-  ["npm", ["ci"]],
-  ["npm", ["run", "z3:install"]],
-  ["npm", ["test"]],
-];
-for (const [command, commandArguments] of steps) {
-  console.log(`\n=== ci: ${command} ${commandArguments.join(" ")}`);
-  const result = spawnSync(command, commandArguments, { cwd: root, stdio: "inherit", env: environment });
-  if (result.status !== 0) {
-    console.error(`\nci FAILED at: ${command} ${commandArguments.join(" ")} (exit ${result.status})`);
-    process.exit(1);
+const SUCCESS = 0;
+const NONE = 0;
+
+/**
+ * Runs the steps one after the other and stops at the first that fails.
+ * @param {readonly (readonly string[])[]} remaining - The steps still to run.
+ * @returns {Promise<boolean>} True when every step passed.
+ */
+const runSteps = async (remaining) => {
+  if (remaining.length === NONE) {
+    return true;
   }
+  const [step, ...rest] = remaining;
+  const [command, ...commandArguments] = step;
+  console.log(`\n=== ci: ${step.join(" ")}`);
+  const status = await runInherited(command, commandArguments, {
+    directory: root,
+    environment: { ...process.env, CI: "true" },
+  });
+  if (status !== SUCCESS) {
+    console.error(`\nci FAILED at: ${step.join(" ")} (exit ${status})`);
+    return false;
+  }
+  return runSteps(rest);
+};
+
+if (await runSteps(steps)) {
+  console.log("\nci: every step of .github/workflows/ci.yml passed locally with CI=true.");
+} else {
+  process.exitCode = 1;
 }
-console.log("\nci: every step of .github/workflows/ci.yml passed locally with CI=true.");

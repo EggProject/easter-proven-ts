@@ -1,0 +1,455 @@
+{
+  // Oxlint 1.98.0 with oxlint-tsgolint 7.1.2000 (type-aware rules on TypeScript 7)
+  // and eslint-plugin-unicorn 81.0.2 as a JavaScript plugin, pinned in package.json.
+  // Every category and every built-in plugin that applies to this repository is
+  // enabled as an error. A rule is turned off only where it contradicts an owner
+  // rule (AGENTS.md) or another enabled rule; the reason is next to it.
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "eslint",
+    "typescript",
+    "unicorn",
+    "oxc",
+    "import",
+    "jsdoc",
+    "promise",
+    "node",
+    "react",
+    "react-perf",
+    "jsx-a11y",
+    "nextjs"
+  ],
+  // The rules of eslint-plugin-unicorn that Oxlint does not implement natively.
+  "jsPlugins": [{ "name": "unicorn-js", "specifier": "eslint-plugin-unicorn" }],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "pedantic": "error",
+    "perf": "error",
+    "style": "error",
+    "restriction": "error",
+    "nursery": "error"
+  },
+  "options": {
+    "typeAware": true,
+    "typeCheck": true,
+    "reportUnusedDisableDirectives": "error",
+    "denyWarnings": true
+  },
+  "env": { "builtin": true, "es2026": true },
+  "ignorePatterns": [
+    // Inputs of the plugin under test: they break the contract rules on purpose
+    // (missing types, disproved contracts) and their names and lines are part of
+    // the expected diagnostics in expect.json and example.json.
+    "tests/fixtures/**",
+    "examples/node-cli/broken/**"
+  ],
+  "rules": {
+    // No abbreviation (AGENTS.md). Unicorn 81 suggests the shorter config and
+    // app for configuration and application; this configuration turns that around.
+    "unicorn-js/name-replacements": [
+      "error",
+      {
+        "checkProperties": true,
+        "checkVariables": true,
+        "checkFilenames": true,
+        "checkShorthandProperties": true,
+        "checkDefaultAndNamespaceImports": true,
+        "checkShorthandImports": true,
+        "replacements": {
+          "configuration": false,
+          "application": false,
+          "applications": false,
+          "config": { "configuration": true },
+          "app": { "application": true },
+          "apps": { "applications": true }
+        },
+        // Names fixed by external APIs (AGENTS.md): the env option of
+        // node:child_process, Element.relList of the DOM and defineConfig of Vite.
+        "allowList": { "env": true, "relList": true, "defineConfig": true },
+        // File names fixed by Next.js and Vite.
+        "ignore": ["^(next|vite)\\.config$"]
+      }
+    ],
+    // Contradicts import/no-default-export: one of the two has to go, and named
+    // exports are what TypeScript tooling refactors reliably.
+    "import/no-named-export": "off",
+    // Contradicts import/no-default-export.
+    "import/prefer-default-export": "off",
+    // Contradicts unicorn/prefer-ternary.
+    "eslint/no-ternary": "off",
+    // Contradicts promise/prefer-await-to-then and unicorn-js/prefer-await.
+    "oxc/no-async-await": "off",
+    // Contradicts typescript/prefer-optional-chain.
+    "oxc/no-optional-chaining": "off",
+    // Contradicts eslint/prefer-object-spread.
+    "oxc/no-rest-spread-properties": "off",
+    // Contradicts unicorn/prefer-top-level-await.
+    "node/no-top-level-await": "off",
+    // Contradicts jsdoc/require-asterisk-prefix.
+    "unicorn-js/no-asterisk-prefix-in-documentation-comments": "off",
+    // "always" contradicts eslint/sort-vars for declarations that depend on
+    // each other; "never" is the strict form that agrees with it.
+    "eslint/one-var": ["error", "never"],
+    // A sentence of a comment continues on the next line in lower case.
+    "eslint/capitalized-comments": ["error", "always", { "ignoreConsecutiveComments": true }],
+    // JSX lives in .tsx files: the default allows only .jsx.
+    "react/jsx-filename-extension": ["error", { "extensions": [".tsx"] }],
+    // import/consistent-type-specifier-style asks for a separate type-only
+    // import of a module that is also imported for values.
+    "eslint/no-duplicate-imports": ["error", { "allowSeparateTypeImports": true, "includeExports": true }],
+    // No abbreviation (AGENTS.md): unicorn 81 replaces application with app in comments.
+    "unicorn-js/comment-content": [
+      "error",
+      { "replacements": { "\\bapplication\\b(?!/)": false, "\\bapplications\\b": false } }
+    ],
+    // Next.js reads the metadata of a page from a named export of its layout.
+    "react/only-export-components": ["error", { "allowExportNames": ["metadata"] }],
+    // Components are arrow functions, as eslint/func-style asks of every function.
+    "react/function-component-definition": [
+      "error",
+      { "namedComponents": "arrow-function", "unnamedComponents": "arrow-function" }
+    ],
+    // Text children are string expressions, as react/jsx-no-literals asks.
+    "react/jsx-curly-brace-presence": ["error", { "props": "never", "children": "always" }],
+    // Types of external APIs (React, the DOM, ttsc, Node.js buffers) whose nested members are
+    // not readonly: TypeScript has no deep readonly form of them, and the
+    // plugin's rule 1 requires the explicit annotation of every parameter
+    // (README). The type of an inferred callback parameter is chosen by the
+    // API that calls the callback (for example the Dirent of readdir).
+    "typescript/prefer-readonly-parameter-types": [
+      "error",
+      {
+        "ignoreInferredTypes": true,
+        "allow": [
+          { "from": "package", "package": "react", "name": ["ChangeEvent", "ReactNode"] },
+          { "from": "package", "package": "ttsc", "name": ["ITtscPluginFactoryContext"] },
+          { "from": "package", "package": "@types/node", "name": ["Buffer"] },
+          { "from": "lib", "name": ["Request"] }
+        ]
+      }
+    ],
+    // A JSDoc type cast is the JavaScript form of a TypeScript type assertion
+    // and stands inline before the expression it types.
+    "eslint/no-inline-comments": ["error", { "ignorePattern": "^\\*\\s*@type\\s*\\{" }],
+    // Contradicts typescript/promise-function-async for a function that
+    // returns a promise without awaiting it; typescript/require-await extends
+    // this rule with type information and accepts such a function.
+    "eslint/require-await": "off",
+    // They ask for APIs that Node.js 22, the version package.json and the
+    // workflow pin, does not have (Uint8Array.fromHex, Uint8Array.fromBase64,
+    // Error.isError).
+    "unicorn-js/prefer-uint8array-hex": "off",
+    "unicorn-js/prefer-uint8array-base64": "off",
+    "unicorn-js/prefer-error-is-error": "off",
+    // Contradicts unicorn-js/consistent-arrow-return-style, which asks for an
+    // explicit return in a multiline arrow function body.
+    "eslint/arrow-body-style": "off",
+    // Every other rule of eslint-plugin-unicorn that Oxlint does not implement natively.
+    "unicorn-js/try-complexity": "error",
+    "unicorn-js/better-dom-traversing": "error",
+    "unicorn-js/class-reference-in-static-methods": "error",
+    "unicorn-js/comma-spacing": "error",
+    "unicorn-js/consistent-arrow-return-style": "error",
+    "unicorn-js/consistent-boolean-name": "error",
+    "unicorn-js/consistent-class-member-order": "error",
+    "unicorn-js/consistent-compound-words": "error",
+    "unicorn-js/consistent-conditional-object-spread": "error",
+    "unicorn-js/consistent-destructuring": "error",
+    "unicorn-js/consistent-export-decorator-position": "error",
+    "unicorn-js/consistent-function-style": "error",
+    "unicorn-js/consistent-json-file-read": "error",
+    "unicorn-js/consistent-optional-chaining": "error",
+    "unicorn-js/consistent-tuple-labels": "error",
+    "unicorn-js/default-export-style": "error",
+    "unicorn-js/dom-node-dataset": "error",
+    "unicorn-js/expiring-todo-comments": "error",
+    "unicorn-js/id-match": "error",
+    "unicorn-js/indent": "error",
+    "unicorn-js/isolated-functions": "error",
+    "unicorn-js/iteration-fallback-style": "error",
+    "unicorn-js/key-name-casing": "error",
+    "unicorn-js/logical-assignment-operators": "error",
+    "unicorn-js/no-accidental-bitwise-operator": "error",
+    "unicorn-js/no-adjacent-block-comments": "error",
+    "unicorn-js/no-array-concat-in-loop": "error",
+    "unicorn-js/no-array-from-fill": "error",
+    "unicorn-js/no-array-front-mutation": "error",
+    "unicorn-js/no-array-sort-for-min-max": "error",
+    "unicorn-js/no-array-splice": "error",
+    "unicorn-js/no-async-iterator-callback": "error",
+    "unicorn-js/no-async-promise-finally": "error",
+    "unicorn-js/no-barrel-files": "error",
+    "unicorn-js/no-blob-to-file": "error",
+    "unicorn-js/no-boolean-sort-comparator": "error",
+    "unicorn-js/no-break-in-nested-loop": "error",
+    "unicorn-js/no-canvas-to-image": "error",
+    "unicorn-js/no-caught-error-message-rewrite": "error",
+    "unicorn-js/no-chained-comparison": "error",
+    "unicorn-js/no-collection-bracket-access": "error",
+    "unicorn-js/no-computed-property-existence-check": "error",
+    "unicorn-js/no-conflicting-constraints": "error",
+    "unicorn-js/no-confusing-array-splice": "error",
+    "unicorn-js/no-constant-zero-expression": "error",
+    "unicorn-js/no-declarations-before-early-exit": "error",
+    "unicorn-js/no-double-comparison": "error",
+    "unicorn-js/no-duplicate-if-branches": "error",
+    "unicorn-js/no-duplicate-logical-operands": "error",
+    "unicorn-js/no-duplicate-loops": "error",
+    "unicorn-js/no-duplicate-set-values": "error",
+    "unicorn-js/no-empty-link-text": "error",
+    "unicorn-js/no-error-property-assignment": "error",
+    "unicorn-js/no-exports-in-scripts": "error",
+    "unicorn-js/no-for-each": "error",
+    "unicorn-js/no-for-loop": "error",
+    "unicorn-js/no-global-object-property-assignment": "error",
+    "unicorn-js/no-impossible-length-comparison": "error",
+    "unicorn-js/no-incomplete-accessor-override": "error",
+    "unicorn-js/no-incorrect-query-selector": "error",
+    "unicorn-js/no-incorrect-template-string-interpolation": "error",
+    "unicorn-js/no-ineffective-csp-directives": "error",
+    "unicorn-js/no-invalid-argument-count": "error",
+    "unicorn-js/no-invalid-boolean-attribute-value": "error",
+    "unicorn-js/no-invalid-character-comparison": "error",
+    "unicorn-js/no-invalid-dom-token": "error",
+    "unicorn-js/no-invalid-file-input-accept": "error",
+    "unicorn-js/no-invalid-integrity": "error",
+    "unicorn-js/no-invalid-intl-options": "error",
+    "unicorn-js/no-invalid-property-descriptor": "error",
+    "unicorn-js/no-invalid-response-options": "error",
+    "unicorn-js/no-invalid-style-set-property": "error",
+    "unicorn-js/no-invalid-temporal-arithmetic": "error",
+    "unicorn-js/no-invalid-url-protocol-comparison": "error",
+    "unicorn-js/no-invalid-well-known-symbol-methods": "error",
+    "unicorn-js/no-javascript-url": "error",
+    "unicorn-js/no-keyword-prefix": "error",
+    "unicorn-js/no-late-current-target-access": "error",
+    "unicorn-js/no-late-event-control": "error",
+    "unicorn-js/no-leading-empty-lines": "error",
+    "unicorn-js/no-loop-iterable-mutation": "error",
+    "unicorn-js/no-loss-of-precision": "error",
+    "unicorn-js/no-magic-escape-sequences": "error",
+    "unicorn-js/no-manually-wrapped-comments": "error",
+    "unicorn-js/no-mismatched-map-key": "error",
+    "unicorn-js/no-misrefactored-assignment": "error",
+    "unicorn-js/no-missing-local-resource": "error",
+    "unicorn-js/no-multiple-promise-resolver-calls": "error",
+    "unicorn-js/no-named-default": "error",
+    "unicorn-js/no-negated-array-predicate": "error",
+    "unicorn-js/no-negated-comparison": "error",
+    "unicorn-js/no-non-function-verb-prefix": "error",
+    "unicorn-js/no-nonstandard-builtin-properties": "error",
+    "unicorn-js/no-object-methods-with-collections": "error",
+    "unicorn-js/no-optional-chaining-on-undeclared-variable": "error",
+    "unicorn-js/no-prevent-default-in-passive-listener": "error",
+    "unicorn-js/no-redundant-comparison": "error",
+    "unicorn-js/no-repeated-call-wrappers": "error",
+    "unicorn-js/no-return-array-push": "error",
+    "unicorn-js/no-selector-as-dom-name": "error",
+    "unicorn-js/no-shorthand-property-overrides": "error",
+    "unicorn-js/no-subtraction-comparison": "error",
+    "unicorn-js/no-this-outside-of-class": "error",
+    "unicorn-js/no-top-level-assignment-in-function": "error",
+    "unicorn-js/no-top-level-side-effects": "error",
+    "unicorn-js/no-transition-all": "error",
+    "unicorn-js/no-two-element-array-literal-loop": "error",
+    "unicorn-js/no-uncalled-method": "error",
+    "unicorn-js/no-undeclared-class-members": "error",
+    "unicorn-js/no-unnecessary-array-flat-map": "error",
+    "unicorn-js/no-unnecessary-boolean-comparison": "error",
+    "unicorn-js/no-unnecessary-default-arguments": "error",
+    "unicorn-js/no-unnecessary-fetch-options": "error",
+    "unicorn-js/no-unnecessary-global-this": "error",
+    "unicorn-js/no-unnecessary-nested-ternary": "error",
+    "unicorn-js/no-unnecessary-parameters": "error",
+    "unicorn-js/no-unnecessary-polyfills": "error",
+    "unicorn-js/no-unnecessary-splice": "error",
+    "unicorn-js/no-unnecessary-string-trim": "error",
+    "unicorn-js/no-unreadable-for-of-expression": "error",
+    "unicorn-js/no-unreadable-new-expression": "error",
+    "unicorn-js/no-unreadable-object-destructuring": "error",
+    "unicorn-js/no-unsafe-buffer-conversion": "error",
+    "unicorn-js/no-unsafe-dom-html": "error",
+    "unicorn-js/no-unsafe-json-serialization": "error",
+    "unicorn-js/no-unsafe-promise-all-settled-values": "error",
+    "unicorn-js/no-unsafe-property-key": "error",
+    "unicorn-js/no-unsafe-sqlite-interpolation": "error",
+    "unicorn-js/no-unsafe-string-replacement": "error",
+    "unicorn-js/no-unused-builtin-method-return": "error",
+    "unicorn-js/no-unused-iterator-helper": "error",
+    "unicorn-js/no-unused-properties": "error",
+    "unicorn-js/no-url-in-search-params": "error",
+    "unicorn-js/no-useless-boolean-cast": "error",
+    "unicorn-js/no-useless-coercion": "error",
+    "unicorn-js/no-useless-compound-assignment": "error",
+    "unicorn-js/no-useless-concat": "error",
+    "unicorn-js/no-useless-continue": "error",
+    "unicorn-js/no-useless-delete-check": "error",
+    "unicorn-js/no-useless-else": "error",
+    "unicorn-js/no-useless-logical-operand": "error",
+    "unicorn-js/no-useless-override": "error",
+    "unicorn-js/no-useless-re-export": "error",
+    "unicorn-js/no-useless-recursion": "error",
+    "unicorn-js/no-useless-set-construction": "error",
+    "unicorn-js/no-useless-template-literals": "error",
+    "unicorn-js/no-using-resource-escape": "error",
+    "unicorn-js/no-xor-as-exponentiation": "error",
+    "unicorn-js/operator-assignment": "error",
+    "unicorn-js/prefer-abort-signal-any": "error",
+    "unicorn-js/prefer-abort-signal-timeout": "error",
+    "unicorn-js/prefer-add-event-listener-options": "error",
+    "unicorn-js/prefer-aggregate-error": "error",
+    "unicorn-js/prefer-array-from-async": "error",
+    "unicorn-js/prefer-array-from-map": "error",
+    "unicorn-js/prefer-array-from-range": "error",
+    "unicorn-js/prefer-array-iterable-methods": "error",
+    "unicorn-js/prefer-array-last-methods": "error",
+    "unicorn-js/prefer-array-slice": "error",
+    "unicorn-js/prefer-await": "error",
+    "unicorn-js/prefer-block-statement-over-iife": "error",
+    "unicorn-js/prefer-boolean-return": "error",
+    "unicorn-js/prefer-combined-guards": "error",
+    "unicorn-js/prefer-continue": "error",
+    "unicorn-js/prefer-direct-iteration": "error",
+    "unicorn-js/prefer-dispose": "error",
+    "unicorn-js/prefer-dom-node-html-methods": "error",
+    "unicorn-js/prefer-dom-node-replace-children": "error",
+    "unicorn-js/prefer-early-return": "error",
+    "unicorn-js/prefer-else-if": "error",
+    "unicorn-js/prefer-escaped-irregular-whitespace": "error",
+    "unicorn-js/prefer-flat-math-min-max": "error",
+    "unicorn-js/prefer-get-or-insert-computed": "error",
+    "unicorn-js/prefer-global-number-constants": "error",
+    "unicorn-js/prefer-group-by": "error",
+    "unicorn-js/prefer-has-check": "error",
+    "unicorn-js/prefer-hoisting-branch-code": "error",
+    "unicorn-js/prefer-https": "error",
+    "unicorn-js/prefer-identifier-import-export-specifiers": "error",
+    "unicorn-js/prefer-includes-over-repeated-comparisons": "error",
+    "unicorn-js/prefer-iterable-in-constructor": "error",
+    "unicorn-js/prefer-iterator-concat": "error",
+    "unicorn-js/prefer-iterator-helpers": "error",
+    "unicorn-js/prefer-iterator-to-array": "error",
+    "unicorn-js/prefer-iterator-to-array-at-end": "error",
+    "unicorn-js/prefer-iterator-zip": "error",
+    "unicorn-js/prefer-json-import": "error",
+    "unicorn-js/prefer-literal-ascii": "error",
+    "unicorn-js/prefer-location-assign": "error",
+    "unicorn-js/prefer-map-from-entries": "error",
+    "unicorn-js/prefer-map-get": "error",
+    "unicorn-js/prefer-math-abs": "error",
+    "unicorn-js/prefer-math-constants": "error",
+    "unicorn-js/prefer-minimal-ternary": "error",
+    "unicorn-js/prefer-named-character-references": "error",
+    "unicorn-js/prefer-number-is-safe-integer": "error",
+    "unicorn-js/prefer-object-define-properties": "error",
+    "unicorn-js/prefer-object-destructuring-defaults": "error",
+    "unicorn-js/prefer-object-iterable-methods": "error",
+    "unicorn-js/prefer-observer-apis": "error",
+    "unicorn-js/prefer-options-parameter": "error",
+    "unicorn-js/prefer-path2d": "error",
+    "unicorn-js/prefer-private-class-fields": "error",
+    "unicorn-js/prefer-promise-static-methods": "error",
+    "unicorn-js/prefer-promise-try": "error",
+    "unicorn-js/prefer-promise-with-resolvers": "error",
+    "unicorn-js/prefer-queue-microtask": "error",
+    "unicorn-js/prefer-regexp-escape": "error",
+    "unicorn-js/prefer-regexp-exec": "error",
+    "unicorn-js/prefer-scoped-selector": "error",
+    "unicorn-js/prefer-set-methods": "error",
+    "unicorn-js/prefer-short-arrow-method": "error",
+    "unicorn-js/prefer-short-escape-sequences": "error",
+    "unicorn-js/prefer-simple-condition-first": "error",
+    "unicorn-js/prefer-simple-sort-comparator": "error",
+    "unicorn-js/prefer-simplified-conditions": "error",
+    "unicorn-js/prefer-single-array-predicate": "error",
+    "unicorn-js/prefer-single-object-destructuring": "error",
+    "unicorn-js/prefer-single-replace": "error",
+    "unicorn-js/prefer-smaller-scope": "error",
+    "unicorn-js/prefer-split-limit": "error",
+    "unicorn-js/prefer-string-coercion": "error",
+    "unicorn-js/prefer-string-match-all": "error",
+    "unicorn-js/prefer-string-pad-start-end": "error",
+    "unicorn-js/prefer-string-repeat": "error",
+    "unicorn-js/prefer-switch": "error",
+    "unicorn-js/prefer-temporal": "error",
+    "unicorn-js/prefer-temporal-conversion": "error",
+    "unicorn-js/prefer-then-catch": "error",
+    "unicorn-js/prefer-toggle-attribute": "error",
+    "unicorn-js/prefer-type-literal-last": "error",
+    "unicorn-js/prefer-unary-minus": "error",
+    "unicorn-js/prefer-unicode-code-point-escapes": "error",
+    "unicorn-js/prefer-url-can-parse": "error",
+    "unicorn-js/prefer-url-href": "error",
+    "unicorn-js/prefer-url-search-parameters": "error",
+    "unicorn-js/prefer-while-loop-condition": "error",
+    "unicorn-js/require-array-sort-compare": "error",
+    "unicorn-js/require-css-escape": "error",
+    "unicorn-js/require-frontmatter-fields": "error",
+    "unicorn-js/require-passive-events": "error",
+    "unicorn-js/require-proxy-trap-boolean-return": "error",
+    "unicorn-js/require-spread-parentheses": "error",
+    "unicorn-js/require-text-decoder-streaming": "error",
+    "unicorn-js/single-line-block-comment-style": "error",
+    "unicorn-js/string-content": "error",
+    "unicorn-js/template-indent": "error"
+  },
+  "overrides": [
+    {
+      // Node.js programs: the build and test tooling, the plugin descriptor and
+      // the example build files.
+      "files": [
+        "scripts/**",
+        "tests/*.mjs",
+        "packages/plugin/plugin.cjs",
+        "examples/*/verify.mjs",
+        "examples/*/*.config.mjs",
+        "examples/*/*.config.ts",
+        "examples/node-cli/src/**"
+      ],
+      "env": { "node": true },
+      "rules": {
+        // These programs run only in Node.js; the rule is for code that also
+        // runs in browsers.
+        "import/no-nodejs-modules": "off",
+        // The console is the output of these command-line programs; ESLint
+        // documents that the rule does not apply to Node.js programs.
+        "eslint/no-console": "off",
+        // The owner's rule that a missing tool fails in continuous integration
+        // (AGENTS.md) is read from the CI and GITHUB_ACTIONS environment variables.
+        "node/no-process-env": "off"
+      }
+    },
+    {
+      // The plugin descriptor is the CommonJS module ttsc loads (package.json main).
+      "files": ["packages/plugin/plugin.cjs"],
+      "rules": {
+        "import/no-commonjs": "off",
+        "import/unambiguous": "off",
+        "typescript/no-require-imports": "off",
+        "typescript/no-var-requires": "off"
+      }
+    },
+    {
+      // Code that runs in browsers.
+      "files": ["examples/react-vite/src/**", "examples/vanilla-vite/src/**"],
+      "env": { "browser": true }
+    },
+    {
+      // Next.js code runs on the server and in browsers.
+      "files": ["examples/nextjs/app/**", "examples/nextjs/lib/**"],
+      "env": { "shared-node-browser": true }
+    },
+    {
+      // The examples compile JSX with the automatic runtime (tsconfig jsx:
+      // react-jsx), which needs no React in scope.
+      "files": ["examples/react-vite/src/**", "examples/nextjs/app/**"],
+      "rules": { "react/react-in-jsx-scope": "off" }
+    },
+    {
+      // Next.js and Vite load these files through their default export.
+      "files": ["examples/*/*.config.mjs", "examples/*/*.config.ts", "examples/nextjs/app/**/page.tsx", "examples/nextjs/app/**/layout.tsx"],
+      "rules": { "import/no-default-export": "off" }
+    }
+  ]
+}

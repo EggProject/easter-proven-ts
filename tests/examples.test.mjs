@@ -1,83 +1,255 @@
-// Builds every example project under examples/ and runs the steps in its
-// example.json: commands with expected exit codes and output, and a broken
-// variant (a bug injected into a temporary copy) that must fail with CP100.
+// Builds every example project under examples/ and runs the steps in its example.json: commands with expected exit codes and output, and a broken variant (a bug injected into a temporary copy) that must fail with CP100.
+import { access, cp, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { runCaptured } from "#scripts/child-process.mjs";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+/**
+ * A command of an example and what it must exit with and print.
+ * @typedef {{ readonly command: readonly string[], readonly directory?: string, readonly exit: number, readonly contains?: readonly string[], readonly absent?: readonly string[] }} ExampleStep
+ */
+
+/**
+ * The broken variant of an example: a text replaced in one file, and the command that must then fail.
+ * @typedef {{ readonly file: string, readonly replace: readonly [string, string], readonly command: readonly string[], readonly directory?: string, readonly exit: number, readonly contains?: readonly string[], readonly absent?: readonly string[] }} BrokenVariant
+ */
+
+/**
+ * The example.json of an example.
+ * @typedef {{ readonly install: readonly string[], readonly steps: readonly ExampleStep[], readonly broken?: BrokenVariant }} ExampleDescription
+ */
+
+const root = path.resolve(import.meta.dirname, "..");
 const examplesDirectory = path.join(root, "examples");
+const NONE = 0;
+const SHOWN_LINES = 12;
+const SHOWN_DIAGNOSTIC_LINES = 6;
+const NOT_COPIED = new Set(["node_modules", "dist", ".next"]);
 const environment = {
   ...process.env,
+  NEXT_TELEMETRY_DISABLED: "1",
   // All examples share the plugin build cache of the repository.
   TTSC_CACHE_DIR: process.env.TTSC_CACHE_DIR ?? path.join(root, "node_modules", ".cache", "ttsc"),
-  NEXT_TELEMETRY_DISABLED: "1",
 };
 
-function execute(command, workingDirectory) {
-  const [binary, ...commandArguments] = command;
-  const local = path.join(workingDirectory, "node_modules", ".bin", binary);
-  const file = binary === "node" ? process.execPath : existsSync(local) ? local : binary;
-  const result = spawnSync(file, commandArguments, { cwd: workingDirectory, env: environment, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-  return { status: result.status, output: `${result.stdout ?? ""}${result.stderr ?? ""}`.replace(/\x1b\[[0-9;]*m/g, ""), error: result.error };
-}
+/**
+ * Whether a path exists.
+ * @param {string} location - The path.
+ * @returns {Promise<boolean>} True when it exists.
+ */
+const exists = async (location) => {
+  try {
+    await access(location);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
-function expectStep(step, result, label) {
-  assert.ok(!result.error, `${label}: ${result.error}`);
+/**
+ * Orders text by UTF-16 code units, like the default sort of an array.
+ * @param {string} first - A text.
+ * @param {string} second - Another text.
+ * @returns {number} Negative, zero or positive.
+ */
+const compareText = (first, second) => Number(first > second) - Number(first < second);
+
+/**
+ * The program that runs a command of an example: this node for node, the example's node_modules/.bin for the programs it installs, otherwise the program on PATH.
+ * @param {string} binary - The program of the command.
+ * @param {string} directory - Where the command runs.
+ * @returns {Promise<string>} The program to run.
+ */
+const programOf = async (binary, directory) => {
+  if (binary === "node") {
+    return process.execPath;
+  }
+  const local = path.join(directory, "node_modules", ".bin", binary);
+  return (await exists(local)) ? local : binary;
+};
+
+/**
+ * Runs a command of an example.
+ * @param {readonly string[]} command - The program and its arguments.
+ * @param {string} directory - Where it runs.
+ * @returns {Promise<{ status: number, output: string }>} The exit status and the output without terminal colors.
+ */
+const execute = async (command, directory) => {
+  const [binary = "", ...commandArguments] = command;
+  const result = await runCaptured(await programOf(binary, directory), commandArguments, { directory, environment });
+  // oxlint-disable-next-line eslint/no-control-regex -- the escape character starts the terminal color codes this removes
+  return { output: result.output.replaceAll(/\u{1B}\[[\d;]*m/gu, ""), status: result.status };
+};
+
+/**
+ * Checks the exit status and the output of a command against its step.
+ * @param {ExampleStep | BrokenVariant} step - What the command must exit with and print.
+ * @param {{ readonly status: number, readonly output: string }} result - What it did.
+ * @param {string} label - The command, for the failure messages.
+ */
+const expectStep = (step, result, label) => {
   assert.equal(result.status, step.exit, `${label}: exit code\n${result.output}`);
-  for (const text of step.contains ?? []) assert.ok(result.output.includes(text), `${label}: output should contain ${JSON.stringify(text)}\n${result.output}`);
-  for (const text of step.absent ?? []) assert.ok(!result.output.includes(text), `${label}: output should not contain ${JSON.stringify(text)}\n${result.output}`);
-}
+  const contained = step.contains ?? [];
+  for (const text of contained) {
+    assert.ok(result.output.includes(text), `${label}: output should contain ${JSON.stringify(text)}\n${result.output}`);
+  }
+  const absent = step.absent ?? [];
+  for (const text of absent) {
+    assert.ok(!result.output.includes(text), `${label}: output should not contain ${JSON.stringify(text)}\n${result.output}`);
+  }
+};
 
-const SKIP = new Set(["node_modules", "dist", ".next"]);
+/**
+ * Prints lines of output indented below the command.
+ * @param {readonly string[]} lines - The lines.
+ */
+const show = (lines) => {
+  process.stdout.write(`${lines.map((line) => `  | ${line}`).join("\n")}\n`);
+};
 
-for (const name of readdirSync(examplesDirectory).sort()) {
-  const configurationPath = path.join(examplesDirectory, name, "example.json");
-  if (!existsSync(configurationPath)) continue;
-  const configuration = JSON.parse(readFileSync(configurationPath, "utf8"));
+/**
+ * Runs the steps of an example one after the other.
+ * @param {readonly ExampleStep[]} steps - The steps still to run.
+ * @param {string} name - The example.
+ * @param {string} directory - Its directory.
+ * @returns {Promise<void>} When every step passed.
+ */
+const runSteps = async (steps, name, directory) => {
+  if (steps.length === NONE) {
+    return;
+  }
+  const [step, ...rest] = steps;
+  console.log(`[${name}] $ ${step.command.join(" ")}`);
+  const result = await execute(step.command, path.join(directory, step.directory ?? "."));
+  show(result.output.split("\n").slice(-SHOWN_LINES));
+  expectStep(step, result, `${name}: ${step.command.join(" ")}`);
+  await runSteps(rest, name, directory);
+};
+
+/**
+ * Installs the dependencies of the directories of an example: always in continuous integration, otherwise only where there are none.
+ * @param {readonly string[]} directories - The directories still to install.
+ * @param {string} name - The example.
+ * @returns {Promise<void>} When every directory is installed.
+ */
+const install = async (directories, name) => {
+  if (directories.length === NONE) {
+    return;
+  }
+  const [directory, ...rest] = directories;
+  const isContinuousIntegration = (process.env.CI ?? "") !== "";
+  if (isContinuousIntegration || !(await exists(path.join(directory, "node_modules")))) {
+    const result = await execute(["npm", "ci", "--no-audit", "--no-fund"], directory);
+    expectStep({ command: ["npm", "ci"], exit: 0 }, result, `${name}: npm ci in ${directory}`);
+  }
+  await install(rest, name);
+};
+
+/**
+ * Copies an example without its dependencies and build output, links the dependencies of the original and injects the bug.
+ * @param {ExampleDescription} description - The example.json of the example.
+ * @param {BrokenVariant} broken - The bug.
+ * @param {{ readonly directory: string, readonly copy: string }} locations - The example directory and the directory of the copy.
+ * @returns {Promise<void>} When the copy is ready.
+ */
+const prepareCopy = async (description, broken, locations) => {
+  await cp(locations.directory, locations.copy, {
+    filter: (source) => {
+      const parts = path.relative(locations.directory, source).split(path.sep);
+      const [first = ""] = parts;
+      return !parts.includes("node_modules") && !NOT_COPIED.has(first);
+    },
+    recursive: true,
+  });
+  await Promise.all(
+    description.install.map(async (subdirectory) =>
+      symlink(path.join(locations.directory, subdirectory, "node_modules"), path.join(locations.copy, subdirectory, "node_modules"), "dir"),
+    ),
+  );
+  const file = path.join(locations.copy, broken.file);
+  const text = await readFile(file, "utf8");
+  const [pattern, replacement] = broken.replace;
+  assert.ok(text.includes(pattern), `broken variant pattern not found in ${broken.file}`);
+  await writeFile(file, text.replace(pattern, () => replacement));
+};
+
+/**
+ * Builds the broken variant in a prepared copy; the build must fail as described.
+ * @param {BrokenVariant} broken - The bug.
+ * @param {string} name - The example.
+ * @param {string} copy - The directory of the copy.
+ * @returns {Promise<void>} When the variant failed as described.
+ */
+const buildBroken = async (broken, name, copy) => {
+  const [, replacement] = broken.replace;
+  console.log(`[${name}] broken variant: ${broken.file}: ${replacement}\n[${name}] $ ${broken.command.join(" ")}`);
+  const result = await execute(broken.command, path.join(copy, broken.directory ?? "."));
+  show(result.output.split("\n").filter((line) => /CP\d{3}|counterexample|error/u.test(line)).slice(NONE, SHOWN_DIAGNOSTIC_LINES));
+  expectStep(broken, result, `${name}: broken variant`);
+};
+
+/**
+ * Prepares the copy of an example with the bug, and builds it.
+ * @param {ExampleDescription} description - The example.json of the example.
+ * @param {BrokenVariant} broken - The bug.
+ * @param {{ readonly name: string, readonly directory: string, readonly copy: string }} locations - The example, its directory and the directory of the copy.
+ * @returns {Promise<void>} When the variant failed as described.
+ */
+const prepareAndBuild = async (description, broken, locations) => {
+  await prepareCopy(description, broken, locations);
+  await buildBroken(broken, locations.name, locations.copy);
+};
+
+/**
+ * Builds the broken variant of an example in a temporary copy.
+ * @param {ExampleDescription} description - The example.json of the example.
+ * @param {BrokenVariant} broken - The bug.
+ * @param {{ readonly name: string, readonly directory: string }} example - The example and its directory.
+ * @returns {Promise<void>} When the variant failed as described.
+ */
+const checkBroken = async (description, broken, example) => {
+  const copy = await mkdtemp(path.join(os.tmpdir(), `ts-contracts-example-${example.name}-`));
+  try {
+    await prepareAndBuild(description, broken, { copy, directory: example.directory, name: example.name });
+  } finally {
+    await rm(copy, { force: true, recursive: true });
+  }
+};
+
+/**
+ * Tests one example: its installation, the steps of its example.json and its broken variant.
+ * @param {string} name - The example.
+ * @returns {Promise<void>} When the test is done.
+ */
+const testExample = async (name) => {
   const directory = path.join(examplesDirectory, name);
-
-  test(`example ${name}`, () => {
-    for (const subdirectory of configuration.install) {
-      const workingDirectory = path.join(directory, subdirectory);
-      if (process.env.CI || !existsSync(path.join(workingDirectory, "node_modules"))) {
-        expectStep({ exit: 0 }, execute(["npm", "ci", "--no-audit", "--no-fund"], workingDirectory), `${name}: npm ci in ${subdirectory}`);
-      }
-    }
-    for (const step of configuration.steps) {
-      const workingDirectory = path.join(directory, step.directory ?? ".");
-      console.log(`[${name}] $ ${step.command.join(" ")}`);
-      const result = execute(step.command, workingDirectory);
-      process.stdout.write(result.output.split("\n").slice(-12).map((line) => `  | ${line}`).join("\n") + "\n");
-      expectStep(step, result, `${name}: ${step.command.join(" ")}`);
-    }
-    if (configuration.broken) {
-      const broken = configuration.broken;
-      const copy = mkdtempSync(path.join(os.tmpdir(), `ts-contracts-example-${name}-`));
-      try {
-        cpSync(directory, copy, {
-          recursive: true,
-          filter: (source) => {
-            const parts = path.relative(directory, source).split(path.sep);
-            return !parts.includes("node_modules") && !SKIP.has(parts[0]);
-          },
-        });
-        for (const subdirectory of configuration.install) symlinkSync(path.join(directory, subdirectory, "node_modules"), path.join(copy, subdirectory, "node_modules"), "dir");
-        const file = path.join(copy, broken.file);
-        const text = readFileSync(file, "utf8");
-        assert.ok(text.includes(broken.replace[0]), `${name}: broken variant pattern not found in ${broken.file}`);
-        writeFileSync(file, text.replace(broken.replace[0], broken.replace[1]));
-        console.log(`[${name}] broken variant: ${broken.file}: ${broken.replace[1]}\n[${name}] $ ${broken.command.join(" ")}`);
-        const result = execute(broken.command, path.join(copy, broken.directory ?? "."));
-        process.stdout.write(result.output.split("\n").filter((line) => /CP\d{3}|counterexample|error/.test(line)).slice(0, 6).map((line) => `  | ${line}`).join("\n") + "\n");
-        expectStep(broken, result, `${name}: broken variant`);
-      } finally {
-        rmSync(copy, { recursive: true, force: true });
-      }
+  const description = /** @type {ExampleDescription} */ (JSON.parse(await readFile(path.join(directory, "example.json"), "utf8")));
+  await test(`example ${name}`, async () => {
+    await install(description.install.map((subdirectory) => path.join(directory, subdirectory)), name);
+    await runSteps(description.steps, name, directory);
+    if (description.broken) {
+      await checkBroken(description, description.broken, { directory, name });
     }
   });
-}
+};
+
+/**
+ * Tests the examples one after the other, in alphabetical order.
+ * @param {readonly string[]} names - The examples still to test.
+ * @returns {Promise<void>} When every example is tested.
+ */
+const testInOrder = async (names) => {
+  if (names.length === NONE) {
+    return;
+  }
+  const [name, ...rest] = names;
+  await testExample(name);
+  await testInOrder(rest);
+};
+
+const entries = await readdir(examplesDirectory, { withFileTypes: true });
+const directories = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+const described = await Promise.all(directories.map(async (name) => exists(path.join(examplesDirectory, name, "example.json"))));
+await testInOrder(directories.filter((_name, index) => described[index]).toSorted(compareText));

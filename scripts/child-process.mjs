@@ -1,0 +1,89 @@
+// Runs child processes for the build and test tooling, asynchronously.
+import { spawn } from "node:child_process";
+
+/**
+ * Where and how a child process runs.
+ * @typedef {{ readonly directory?: string, readonly environment?: Readonly<Record<string, string | undefined>> }} RunOptions
+ */
+
+/**
+ * The exit status and the combined standard output and standard error of a finished child process.
+ * @typedef {{ readonly status: number, readonly output: string }} CapturedRun
+ */
+
+/**
+ * Where a child process runs, and whether it writes to the streams of this process or to pipes.
+ * @typedef {{ readonly directory?: string, readonly environment?: Readonly<Record<string, string | undefined>>, readonly streams: "inherit" | "pipe" }} StartOptions
+ */
+
+/**
+ * A started child process and the promise of its exit status.
+ * @typedef {{ readonly child: import("node:child_process").ChildProcess, readonly exited: Promise<number> }} StartedProcess
+ */
+
+const failedToStart = 127;
+
+/**
+ * Starts a command; a process that cannot start or is killed by a signal exits with the status 127.
+ * @param {string} command - The program.
+ * @param {readonly string[]} commandArguments - Its arguments.
+ * @param {StartOptions} options - Where it runs and where it writes.
+ * @returns {StartedProcess} The process and the promise of its exit status.
+ */
+const start = (command, commandArguments, options) => {
+  const child = spawn(command, commandArguments, {
+    cwd: options.directory,
+    env: options.environment,
+    stdio: options.streams,
+  });
+  /**
+   * The promise of the exit status.
+   * @type {PromiseWithResolvers<number>}
+   */
+  const exit = Promise.withResolvers();
+  child.once("error", () => {
+    exit.resolve(failedToStart);
+  });
+  child.once("close", (status) => {
+    exit.resolve(status ?? failedToStart);
+  });
+  return { child, exited: exit.promise };
+};
+
+/**
+ * Runs a command with the standard streams of this process and returns its exit status.
+ * @param {string} command - The program.
+ * @param {readonly string[]} commandArguments - Its arguments.
+ * @param {RunOptions} options - Where and how it runs.
+ * @returns {Promise<number>} The exit status.
+ */
+const runInherited = async (command, commandArguments, options) => {
+  const status = await start(command, commandArguments, { ...options, streams: "inherit" }).exited;
+  return status;
+};
+
+/**
+ * Runs a command and captures its standard output and standard error.
+ * @param {string} command - The program.
+ * @param {readonly string[]} commandArguments - Its arguments.
+ * @param {RunOptions} options - Where and how it runs.
+ * @returns {Promise<CapturedRun>} The exit status and the output.
+ */
+const runCaptured = async (command, commandArguments, options) => {
+  const { child, exited } = start(command, commandArguments, { ...options, streams: "pipe" });
+  /**
+   * The output, in the order it arrived.
+   * @type {string[]}
+   */
+  const chunks = [];
+  child.stdout?.on("data", (chunk) => {
+    chunks.push(String(chunk));
+  });
+  child.stderr?.on("data", (chunk) => {
+    chunks.push(String(chunk));
+  });
+  const status = await exited;
+  return { output: chunks.join(""), status };
+};
+
+export { runCaptured, runInherited };

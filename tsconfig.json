@@ -1,0 +1,25 @@
+{
+  // Type information for the type-aware lint (npm run lint:ts) of the
+  // repository's own JavaScript: scripts, tests, the plugin descriptor and the
+  // example build files. The examples' sources have their own tsconfig.json.
+  "compilerOptions": {
+    "target": "ES2024",
+    "lib": ["ES2024"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": ["node"],
+    "allowJs": true,
+    "checkJs": true,
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": [
+    "scripts",
+    "tests/*.mjs",
+    "packages/plugin/plugin.cjs",
+    "examples/*/verify.mjs",
+    "examples/*/*.config.mjs",
+    "examples/*/*.config.ts"
+  ]
+}

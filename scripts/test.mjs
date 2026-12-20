@@ -1,68 +1,92 @@
-// Runs every test: Go unit tests (with the Go toolchain bundled with ttsc),
-// the fixture integration tests and the example projects. A tool that is
-// missing locally skips its tests with a notice; in CI (CI or GITHUB_ACTIONS
-// set) a missing tool fails the run.
-import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import path from "node:path";
-
-import { bundledGo, pluginGoDir, root, writeGoWork } from "./go-environment.mjs";
+// Runs every test: Go unit tests (with the Go toolchain bundled with ttsc), the tests of the scripts, the fixture integration tests and the example projects. A tool that is missing locally skips its tests with a notice; in continuous integration (CI or GITHUB_ACTIONS set) a missing tool fails the run. Arguments (go, scripts, fixtures, examples) select steps.
+import { bundledGo, pluginGoDirectory, root, writeGoWork } from "./go-environment.mjs";
 import { installZ3 } from "./install-z3.mjs";
+import path from "node:path";
+import { runInherited } from "./child-process.mjs";
 
-const inContinuousIntegration = Boolean(process.env.CI || process.env.GITHUB_ACTIONS);
-const only = process.argv.slice(2);
-const wants = (step) => only.length === 0 || only.includes(step);
-let failed = false;
+/**
+ * One test step: a command, where it runs, and whether it needs z3.
+ * @typedef {{ readonly name: string, readonly label: string, readonly command: string, readonly commandArguments: readonly string[], readonly directory: string, readonly needsZ3: boolean }} TestStep
+ */
 
-function run(label, command, commandArguments, options = {}) {
-  console.log(`\n=== ${label}\n$ ${[command, ...commandArguments].join(" ")}`);
-  const result = spawnSync(command, commandArguments, { stdio: "inherit", ...options });
-  if (result.status !== 0) {
-    console.error(`FAILED: ${label} (exit ${result.status})`);
-    failed = true;
+const SUCCESS = 0;
+const NONE = 0;
+const ARGUMENTS_START = 2;
+const isContinuousIntegration = (process.env.CI ?? "") !== "" || (process.env.GITHUB_ACTIONS ?? "") !== "";
+const selected = process.argv.slice(ARGUMENTS_START);
+
+/**
+ * The pinned z3 binary: TS_CONTRACTS_Z3, or the one npm run z3:install installs; "" when it is unavailable locally.
+ * @returns {Promise<string>} The path, or "".
+ * @throws {Error} When z3 is unavailable in continuous integration.
+ */
+const findZ3 = async () => {
+  const configured = process.env.TS_CONTRACTS_Z3 ?? "";
+  if (configured !== "") {
+    return configured;
   }
-  return result.status === 0;
-}
-
-let z3 = process.env.TS_CONTRACTS_Z3;
-if (!z3) {
   try {
-    z3 = await installZ3();
+    return await installZ3();
   } catch (error) {
-    if (inContinuousIntegration) {
-      console.error(`z3 is required in CI: ${error.message}`);
-      process.exit(1);
+    if (isContinuousIntegration) {
+      throw new Error("z3 is required in continuous integration", { cause: error });
     }
-    console.warn(`NOTICE: z3 unavailable (${error.message}); solver tests skip locally and fail in CI.`);
+    console.warn(`NOTICE: z3 unavailable (${String(error)}); solver tests skip locally and fail in CI.`);
+    return "";
   }
-}
-const environment = { ...process.env, ...(z3 ? { TS_CONTRACTS_Z3: z3 } : {}) };
+};
 
-if (wants("go")) {
-  writeGoWork();
-  const go = bundledGo();
-  run("go vet", go, ["vet", "./..."], { cwd: pluginGoDir, env: environment });
-  run("go test", go, ["test", "-count=1", "-v", "./..."], { cwd: pluginGoDir, env: environment });
-}
+/**
+ * The test steps, in the order they run.
+ * @returns {Promise<TestStep[]>} The steps.
+ */
+const testSteps = async () => {
+  const goBinary = await bundledGo();
+  const node = process.execPath;
+  const tests = path.join(root, "tests");
+  return [
+    { command: goBinary, commandArguments: ["vet", "./..."], directory: pluginGoDirectory, label: "go vet", name: "go", needsZ3: false },
+    { command: goBinary, commandArguments: ["test", "-count=1", "-v", "./..."], directory: pluginGoDirectory, label: "go test", name: "go", needsZ3: false },
+    { command: node, commandArguments: ["--test", "--test-reporter=spec", path.join(tests, "scripts.test.mjs")], directory: root, label: "script tests", name: "scripts", needsZ3: false },
+    { command: node, commandArguments: ["--test", "--test-reporter=spec", path.join(tests, "fixtures.test.mjs")], directory: root, label: "fixture tests", name: "fixtures", needsZ3: true },
+    { command: node, commandArguments: ["--test", "--test-concurrency=1", "--test-reporter=spec", path.join(tests, "examples.test.mjs")], directory: root, label: "example projects", name: "examples", needsZ3: true },
+  ];
+};
 
-if (wants("fixtures")) {
-  if (!z3 && !inContinuousIntegration) {
-    console.warn("NOTICE: skipping fixture tests locally because z3 is unavailable.");
-  } else {
-    run("fixture tests", process.execPath, ["--test", "--test-reporter=spec", path.join(root, "tests", "fixtures.test.mjs")], { env: environment });
+/**
+ * Runs the steps one after the other, also after a failure.
+ * @param {readonly TestStep[]} remaining - The steps still to run.
+ * @param {string} z3 - The z3 binary, or "" when it is unavailable locally.
+ * @returns {Promise<string[]>} The labels of the failed steps.
+ */
+const runSteps = async (remaining, z3) => {
+  if (remaining.length === NONE) {
+    return [];
   }
-}
-
-if (wants("examples") && existsSync(path.join(root, "tests", "examples.test.mjs"))) {
-  if (!z3 && !inContinuousIntegration) {
-    console.warn("NOTICE: skipping example projects locally because z3 is unavailable.");
-  } else {
-    run("example projects", process.execPath, ["--test", "--test-concurrency=1", "--test-reporter=spec", path.join(root, "tests", "examples.test.mjs")], { env: environment });
+  const [step, ...rest] = remaining;
+  if (z3 === "" && step.needsZ3) {
+    console.warn(`NOTICE: skipping ${step.label} locally because z3 is unavailable.`);
+    return runSteps(rest, z3);
   }
-}
+  console.log(`\n=== ${step.label}\n$ ${[step.command, ...step.commandArguments].join(" ")}`);
+  const status = await runInherited(step.command, step.commandArguments, {
+    directory: step.directory,
+    environment: { ...process.env, TS_CONTRACTS_Z3: z3 },
+  });
+  const failed = await runSteps(rest, z3);
+  return status === SUCCESS ? failed : [step.label, ...failed];
+};
 
-if (failed) {
-  console.error("\nSome tests failed.");
-  process.exit(1);
+const allSteps = await testSteps();
+const steps = allSteps.filter((step) => selected.length === NONE || selected.includes(step.name));
+const z3 = await findZ3();
+if (steps.some((step) => step.name === "go")) {
+  await writeGoWork();
 }
-console.log("\nAll tests passed.");
+const failed = await runSteps(steps, z3);
+if (failed.length === NONE) {
+  console.log("\nAll tests passed.");
+} else {
+  console.error(`\nSome tests failed: ${failed.join(", ")}.`);
+  process.exitCode = 1;
+}

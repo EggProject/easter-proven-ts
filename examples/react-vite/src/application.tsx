@@ -1,0 +1,46 @@
+import type { NonNegative, Percent, PositiveInt } from "@ts-contracts/types";
+import { applyDiscount, lineTotal, parseQuantity, percentOff, roundCents } from "./cart";
+import { useCallback, useState } from "react";
+import { CartLine } from "./cart-line";
+import type { JSX } from "react";
+
+/**
+ * The cart: one line whose quantity the user can change, and the total.
+ * @returns {JSX.Element} The cart.
+ */
+const Application = (): JSX.Element => {
+  const initialQuantity: PositiveInt = 2;
+  const teaPrice: NonNegative = 4.5;
+  const discount: NonNegative = 1;
+  const vipRate: Percent = 10;
+  const [teaQuantity, setTeaQuantity] = useState<PositiveInt>(initialQuantity);
+  const [problem, setProblem] = useState("");
+
+  const updateQuantity = useCallback((quantity: number): void => {
+    try {
+      setTeaQuantity(parseQuantity(quantity));
+      setProblem("");
+    } catch (error) {
+      setProblem(error instanceof RangeError ? error.message : "invalid quantity");
+    }
+  }, []);
+
+  const subtotal = lineTotal(teaPrice, parseQuantity(teaQuantity));
+  const total = roundCents(percentOff(applyDiscount(subtotal, discount), vipRate));
+
+  return (
+    <main>
+      <h1>{"Cart"}</h1>
+      <ul>
+        <CartLine name="Green tea" price={teaPrice} quantity={teaQuantity} onQuantity={updateQuantity} />
+      </ul>
+      <p>
+        {"Total: "}
+        {total}
+      </p>
+      <p role="alert">{problem}</p>
+    </main>
+  );
+};
+
+export { Application };

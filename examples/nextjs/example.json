@@ -34,7 +34,7 @@
   "broken": {
     "file": "lib/cart.ts",
     "replace": [
-      "return discount >= total ? 0 : total - discount;",
+      "return discount >= total ? free : total - discount;",
       "return total - discount;"
     ],
     "exit": 2,

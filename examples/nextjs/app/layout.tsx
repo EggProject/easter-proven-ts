@@ -1,11 +1,21 @@
 import type { JSX, ReactNode } from "react";
 
-export const metadata = { title: "ts-contracts Next.js cart" };
+const metadata = { title: "ts-contracts Next.js cart" };
 
-export default function RootLayout(properties: { children: ReactNode }): JSX.Element {
+/**
+ * The root layout of the application.
+ * @param {object} properties - The properties of the layout.
+ * @param {ReactNode} properties.children - The page.
+ * @returns {JSX.Element} The document.
+ */
+const RootLayout = (properties: Readonly<{ children: ReactNode }>): JSX.Element => {
+  const { children } = properties;
   return (
     <html lang="en">
-      <body>{properties.children}</body>
+      <body>{children}</body>
     </html>
   );
-}
+};
+
+export { metadata };
+export default RootLayout;

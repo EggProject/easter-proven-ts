@@ -1,22 +1,35 @@
-import { applyDiscount, lineTotal, parsePrice, parseQuantity, roundCents } from "../../../lib/cart";
+import { applyDiscount, lineTotal, parsePrice, parseQuantity, roundCents } from "@/lib/cart";
 
-// Backend route: query values are untrusted. The parse functions of the cart
-// prove the contracts at build time and reject bad input with a RangeError;
-// the handler answers 400.
-export function GET(request: Request): Response {
+/**
+ * The total of the cart line a query describes.
+ * @param {URLSearchParams} query - The query of the request.
+ * @returns {number} The total, rounded to cents.
+ */
+const totalOf = (query: Readonly<URLSearchParams>): number => {
+  const price = parsePrice(Number(query.get("price")));
+  const quantity = parseQuantity(Number(query.get("quantity")));
+  const discount = parsePrice(Number(query.get("discount") ?? "0"));
+  return roundCents(applyDiscount(lineTotal(price, quantity), discount));
+};
+
+/**
+ * Backend route: query values are untrusted. The parse functions of the cart prove the contracts at build time and reject bad input with a RangeError; the handler answers 400.
+ * @param {Request} request - The request.
+ * @returns {Response} The total, or the reason the input is rejected.
+ */
+const GET = (request: Request): Response => {
+  const badRequest = 400;
   const url = new URL(request.url);
   try {
-    const price = parsePrice(Number(url.searchParams.get("price")));
-    const quantity = parseQuantity(Number(url.searchParams.get("quantity")));
-    const discount = parsePrice(Number(url.searchParams.get("discount") ?? "0"));
-    const total = roundCents(applyDiscount(lineTotal(price, quantity), discount));
-    return Response.json({ total });
+    return Response.json({ total: totalOf(url.searchParams) });
   } catch (error) {
-    if (error instanceof RangeError) {
-      return Response.json({ error: error.message }, { status: 400 });
+    if (!(error instanceof RangeError)) {
+      throw error;
     }
-    throw error;
+    return Response.json({ error: error.message }, { status: badRequest });
   }
-}
+};
 
-export const dynamic = "force-dynamic";
+const dynamic = "force-dynamic";
+
+export { GET, dynamic };

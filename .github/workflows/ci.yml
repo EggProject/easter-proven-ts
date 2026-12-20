@@ -33,5 +33,11 @@ jobs:
           key: go-${{ runner.os }}-${{ hashFiles('package-lock.json', 'packages/plugin/go/**') }}
           restore-keys: go-${{ runner.os }}-
 
+      - name: Lint Go with the pinned golangci-lint 2.16.0 (SHA-256 verified)
+        run: npm run lint:go
+
       - name: Test
         run: npm test
+
+      - name: Lint JavaScript and TypeScript with the pinned Oxlint 1.98.0, type-aware
+        run: npm run lint:ts
