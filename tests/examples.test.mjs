@@ -23,7 +23,8 @@ import { test } from "node:test";
 
 const root = path.resolve(import.meta.dirname, "..");
 const examplesDirectory = path.join(root, "examples");
-const NONE = 0;
+const EMPTY_LENGTH = 0;
+const FIRST_LINE = 0;
 const SHOWN_LINES = 12;
 const SHOWN_DIAGNOSTIC_LINES = 6;
 const NOT_COPIED = new Set(["node_modules", "dist", ".next"]);
@@ -117,7 +118,7 @@ const show = (lines) => {
  * @returns {Promise<void>} When every step passed.
  */
 const runSteps = async (steps, name, directory) => {
-  if (steps.length === NONE) {
+  if (steps.length === EMPTY_LENGTH) {
     return;
   }
   const [step, ...rest] = steps;
@@ -135,7 +136,7 @@ const runSteps = async (steps, name, directory) => {
  * @returns {Promise<void>} When every directory is installed.
  */
 const install = async (directories, name) => {
-  if (directories.length === NONE) {
+  if (directories.length === EMPTY_LENGTH) {
     return;
   }
   const [directory, ...rest] = directories;
@@ -186,7 +187,7 @@ const buildBroken = async (broken, name, copy) => {
   const [, replacement] = broken.replace;
   console.log(`[${name}] broken variant: ${broken.file}: ${replacement}\n[${name}] $ ${broken.command.join(" ")}`);
   const result = await execute(broken.command, path.join(copy, broken.directory ?? "."));
-  show(result.output.split("\n").filter((line) => /CP\d{3}|counterexample|error/u.test(line)).slice(NONE, SHOWN_DIAGNOSTIC_LINES));
+  show(result.output.split("\n").filter((line) => /CP\d{3}|counterexample|error/u.test(line)).slice(FIRST_LINE, SHOWN_DIAGNOSTIC_LINES));
   expectStep(broken, result, `${name}: broken variant`);
 };
 
@@ -241,7 +242,7 @@ const testExample = async (name) => {
  * @returns {Promise<void>} When every example is tested.
  */
 const testInOrder = async (names) => {
-  if (names.length === NONE) {
+  if (names.length === EMPTY_LENGTH) {
     return;
   }
   const [name, ...rest] = names;

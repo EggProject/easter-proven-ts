@@ -30,8 +30,8 @@ const LOCAL_HEADER_OFFSET = 42;
 const LOCAL_HEADER_SIZE = 30;
 const LOCAL_NAME_LENGTH_OFFSET = 26;
 const LOCAL_EXTRA_LENGTH_OFFSET = 28;
-const STORED = 0;
-const DEFLATED = 8;
+const STORED_METHOD = 0;
+const DEFLATED_METHOD = 8;
 const NOT_FOUND = -1;
 const NO_ENTRY = 0;
 const ONE_ENTRY = 1;
@@ -110,10 +110,10 @@ const entryData = async (zip, entry) => {
     zip.readUInt16LE(localOffset + LOCAL_EXTRA_LENGTH_OFFSET);
   const data = zip.subarray(start, start + zip.readUInt32LE(entry + COMPRESSED_SIZE_OFFSET));
   const method = zip.readUInt16LE(entry + METHOD_OFFSET);
-  if (method === STORED) {
+  if (method === STORED_METHOD) {
     return Buffer.from(data);
   }
-  if (method === DEFLATED) {
+  if (method === DEFLATED_METHOD) {
     return inflate(data);
   }
   throw new Error(`wheel: unsupported compression method ${method}`);

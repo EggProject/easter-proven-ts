@@ -21,8 +21,8 @@ const lineTotal = (price: NonNegative, quantity: PositiveInt): NonNegative => {
  * @returns The price after the discount.
  */
 const applyDiscount = (total: NonNegative, discount: NonNegative): NonNegative => {
-  const free = 0;
-  return discount >= total ? free : total - discount;
+  const lowestPrice = 0;
+  return discount >= total ? lowestPrice : total - discount;
 };
 
 /**
@@ -32,13 +32,14 @@ const applyDiscount = (total: NonNegative, discount: NonNegative): NonNegative =
  * @returns The price after the reduction.
  */
 const percentOff = (total: NonNegative, rate: Percent): NonNegative => {
-  const free = 0;
-  if (rate === free) {
+  const noReduction = 0;
+  if (rate === noReduction) {
     return total;
   }
-  const whole = 100;
-  const cut = (total * rate) / whole;
-  return cut >= total ? free : total - cut;
+  const hundredPercent = 100;
+  const lowestPrice = 0;
+  const cut = (total * rate) / hundredPercent;
+  return cut >= total ? lowestPrice : total - cut;
 };
 
 /**
@@ -77,9 +78,9 @@ const addQuantity = (quantity: PositiveInt, more: PositiveInt): PositiveInt => {
  * @returns The name, marked when the line has more than one item.
  */
 const lineLabel = (name: NonEmptyString, quantity: PositiveInt): NonEmptyString => {
-  const single = 1;
+  const singleItem = 1;
   // oxlint-disable-next-line eslint/prefer-template -- the prover models + on strings, not template literals (README, What the prover covers)
-  return quantity > single ? name + " (multiple)" : name;
+  return quantity > singleItem ? name + " (multiple)" : name;
 };
 
 /**
@@ -88,8 +89,8 @@ const lineLabel = (name: NonEmptyString, quantity: PositiveInt): NonEmptyString 
  * @returns The price.
  */
 const parsePrice = (value: number): NonNegative => {
-  const free = 0;
-  if (!Number.isFinite(value) || value < free) {
+  const lowestPrice = 0;
+  if (!Number.isFinite(value) || value < lowestPrice) {
     throw new RangeError(`invalid price: ${String(value)}`);
   }
   return value;
@@ -101,9 +102,9 @@ const parsePrice = (value: number): NonNegative => {
  * @returns The quantity.
  */
 const parseQuantity = (value: number): PositiveInt => {
-  const none = 0;
+  const noItems = 0;
   // oxlint-disable-next-line unicorn-js/prefer-number-is-safe-integer -- the prover models Number.isInteger, not Number.isSafeInteger (README, What the prover covers)
-  if (!Number.isInteger(value) || value <= none) {
+  if (!Number.isInteger(value) || value <= noItems) {
     throw new RangeError(`invalid quantity: ${String(value)}`);
   }
   return value;
@@ -115,9 +116,9 @@ const parseQuantity = (value: number): PositiveInt => {
  * @returns The rate in percent.
  */
 const parsePercent = (value: number): Percent => {
-  const none = 0;
-  const whole = 100;
-  if (!(value >= none && value <= whole)) {
+  const lowestPercent = 0;
+  const highestPercent = 100;
+  if (!(value >= lowestPercent && value <= highestPercent)) {
     throw new RangeError(`invalid percent: ${String(value)}`);
   }
   return value;

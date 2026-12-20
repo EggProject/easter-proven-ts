@@ -4,7 +4,7 @@ import { runInherited } from "./child-process.mjs";
 import { steps } from "./ci-steps.mjs";
 
 const SUCCESS = 0;
-const NONE = 0;
+const EMPTY_LENGTH = 0;
 
 /**
  * Runs the steps one after the other and stops at the first that fails.
@@ -12,7 +12,7 @@ const NONE = 0;
  * @returns {Promise<boolean>} True when every step passed.
  */
 const runSteps = async (remaining) => {
-  if (remaining.length === NONE) {
+  if (remaining.length === EMPTY_LENGTH) {
     return true;
   }
   const [step, ...rest] = remaining;

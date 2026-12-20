@@ -34,7 +34,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const fixturesDirectory = path.join(root, "tests", "fixtures");
 const ttsc = path.join(root, "node_modules", "ttsc", "lib", "launcher", "ttsc.js");
 const NO_LINE = 0;
-const NONE = 0;
+const EMPTY_LENGTH = 0;
 
 /**
  * Orders text by UTF-16 code units, like the default sort of an array.
@@ -102,10 +102,10 @@ const diagnosticBlocks = (output) => {
    */
   let current = [];
   for (const line of output.split("\n")) {
-    if (parseHeader(line).length > NONE) {
+    if (parseHeader(line).length > EMPTY_LENGTH) {
       current = [line];
       blocks.push(current);
-    } else if (current.length > NONE && /^ {2}\S/u.test(line) && !/^ {2}- error/u.test(line)) {
+    } else if (current.length > EMPTY_LENGTH && /^ {2}\S/u.test(line) && !/^ {2}- error/u.test(line)) {
       current.push(line);
     } else {
       current = [];
@@ -248,7 +248,7 @@ const testFixture = async (name) => {
  * @returns {Promise<void>} When every fixture is tested.
  */
 const testInOrder = async (names) => {
-  if (names.length === NONE) {
+  if (names.length === EMPTY_LENGTH) {
     return;
   }
   const [name, ...rest] = names;

@@ -6,7 +6,7 @@ import { runInherited } from "./child-process.mjs";
 
 const examplesDirectory = path.join(root, "examples");
 const SUCCESS = 0;
-const NONE = 0;
+const EMPTY_LENGTH = 0;
 
 /**
  * Whether a path exists.
@@ -48,7 +48,7 @@ const exampleInstallDirectories = async () => {
  * @returns {Promise<number>} The exit status of the first failed install, or 0.
  */
 const installMissing = async (directories) => {
-  if (directories.length === NONE) {
+  if (directories.length === EMPTY_LENGTH) {
     return SUCCESS;
   }
   const [directory, ...rest] = directories;

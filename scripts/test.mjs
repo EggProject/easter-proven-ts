@@ -10,7 +10,7 @@ import { runInherited } from "./child-process.mjs";
  */
 
 const SUCCESS = 0;
-const NONE = 0;
+const EMPTY_LENGTH = 0;
 const ARGUMENTS_START = 2;
 const isContinuousIntegration = (process.env.CI ?? "") !== "" || (process.env.GITHUB_ACTIONS ?? "") !== "";
 const selected = process.argv.slice(ARGUMENTS_START);
@@ -60,7 +60,7 @@ const testSteps = async () => {
  * @returns {Promise<string[]>} The labels of the failed steps.
  */
 const runSteps = async (remaining, z3) => {
-  if (remaining.length === NONE) {
+  if (remaining.length === EMPTY_LENGTH) {
     return [];
   }
   const [step, ...rest] = remaining;
@@ -78,13 +78,13 @@ const runSteps = async (remaining, z3) => {
 };
 
 const allSteps = await testSteps();
-const steps = allSteps.filter((step) => selected.length === NONE || selected.includes(step.name));
+const steps = allSteps.filter((step) => selected.length === EMPTY_LENGTH || selected.includes(step.name));
 const z3 = await findZ3();
 if (steps.some((step) => step.name === "go")) {
   await writeGoWork();
 }
 const failed = await runSteps(steps, z3);
-if (failed.length === NONE) {
+if (failed.length === EMPTY_LENGTH) {
   console.log("\nAll tests passed.");
 } else {
   console.error(`\nSome tests failed: ${failed.join(", ")}.`);

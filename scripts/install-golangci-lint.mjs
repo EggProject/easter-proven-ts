@@ -20,7 +20,7 @@ const NAME_START = 0;
 const NAME_END = 100;
 const SIZE_START = 124;
 const SIZE_END = 136;
-const OCTAL = 8;
+const OCTAL_BASE = 8;
 const decompress = promisify(gunzip);
 
 /**
@@ -53,7 +53,7 @@ const tarMembers = function* tarMembers(archive) {
     if (name === "") {
       return;
     }
-    const size = Number.parseInt(headerField(header, SIZE_START, SIZE_END).trim(), OCTAL);
+    const size = Number.parseInt(headerField(header, SIZE_START, SIZE_END).trim(), OCTAL_BASE);
     const start = offset + BLOCK_SIZE;
     yield { name, size, start };
     offset = start + Math.ceil(size / BLOCK_SIZE) * BLOCK_SIZE;
