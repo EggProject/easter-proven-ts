@@ -1,4 +1,4 @@
-import { lineTotal, parsePrice, parseQuantity, roundCents } from "./cart";
+import { addItem, emptyCart, firstLineTotal, parseItem, roundCents } from "./cart";
 
 const price = document.querySelector<HTMLInputElement>("#price");
 const quantity = document.querySelector<HTMLInputElement>("#quantity");
@@ -11,8 +11,8 @@ const output = document.querySelector<HTMLOutputElement>("#total");
  * @returns The total, as text.
  */
 const totalText = (priceText: string, quantityText: string): string => {
-  const line = lineTotal(parsePrice(Number(priceText)), parseQuantity(Number(quantityText)));
-  return String(roundCents(line));
+  const cart = addItem(emptyCart(), parseItem("line", Number(priceText), Number(quantityText)));
+  return String(roundCents(firstLineTotal(cart)));
 };
 
 /**

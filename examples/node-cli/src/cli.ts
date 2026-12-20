@@ -1,7 +1,19 @@
 // Usage: node dist/cli.js <price> <quantity> [discount] [percent]
 // Arguments arrive as strings. The parse functions of the cart prove the
-// contracts at build time; a bad argument throws a RangeError.
-import { applyDiscount, lineLabel, lineTotal, parsePercent, parsePrice, parseQuantity, percentOff, roundCents } from "./cart";
+// contracts at build time; a bad argument throws a RangeError. The line is
+// an Item in a Cart, whose fields carry their contracts into the proofs.
+import {
+  addItem,
+  applyDiscount,
+  emptyCart,
+  firstLineTotal,
+  lineLabel,
+  parseItem,
+  parsePercent,
+  parsePrice,
+  percentOff,
+  roundCents,
+} from "./cart";
 
 const argumentsStart = 2;
 const [priceArgument = "", quantityArgument = "", discountArgument = "0", percentArgument = "0"] =
@@ -12,12 +24,12 @@ const [priceArgument = "", quantityArgument = "", discountArgument = "0", percen
  * @returns The line, as text.
  */
 const describeLine = (): string => {
-  const quantity = parseQuantity(Number(quantityArgument));
-  const line = lineTotal(parsePrice(Number(priceArgument)), quantity);
+  const item = parseItem("item", Number(priceArgument), Number(quantityArgument));
+  const line = firstLineTotal(addItem(emptyCart(), item));
   const afterDiscount = applyDiscount(line, parsePrice(Number(discountArgument)));
   const rate = parsePercent(Number(percentArgument));
   const total = roundCents(percentOff(afterDiscount, rate));
-  return `${lineLabel("item", quantity)}: ${total}`;
+  return `${lineLabel(item.name, item.quantity)}: ${total}`;
 };
 
 try {

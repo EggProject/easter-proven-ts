@@ -137,15 +137,99 @@ const parseName = (value: string): NonEmptyString => {
   return value;
 };
 
+/**
+ * One line of a cart: a product, its price and how many of it.
+ */
+interface Item {
+  readonly name: NonEmptyString;
+  readonly price: NonNegative;
+  readonly quantity: PositiveInt;
+}
+
+/**
+ * A cart: its lines, in the order they were added.
+ */
+interface Cart {
+  readonly items: readonly Item[];
+}
+
+/**
+ * A cart without lines.
+ * @returns The cart.
+ */
+const emptyCart = (): Cart => ({ items: [] });
+
+/**
+ * Adds a line to a cart.
+ * @param cart - The cart.
+ * @param item - The line to add.
+ * @returns A new cart with the line after the lines of cart.
+ */
+const addItem = (cart: Cart, item: Item): Cart => ({ items: [...cart.items, item] });
+
+/**
+ * Reads a line from untrusted input.
+ * @param name - The text read for the product name.
+ * @param price - The number read for the price.
+ * @param quantity - The number read for the quantity.
+ * @returns The line.
+ */
+const parseItem = (name: string, price: number, quantity: number): Item => {
+  return {
+    name: parseName(name),
+    price: parsePrice(price),
+    quantity: parseQuantity(quantity),
+  };
+};
+
+/**
+ * The price of each line of a cart.
+ * @param cart - The cart.
+ * @returns The line totals, in the order of the lines.
+ */
+const lineTotals = (cart: Cart): readonly NonNegative[] => cart.items.map((item: Item): NonNegative => lineTotal(item.price, item.quantity));
+
+/**
+ * The price of the first line of a cart.
+ * @param cart - The cart.
+ * @returns The total of its first line, or 0 for an empty cart.
+ */
+const firstLineTotal = (cart: Cart): NonNegative => {
+  const totals = lineTotals(cart);
+  const firstLine = 0;
+  const noTotal = 0;
+  return totals.length > firstLine ? totals[firstLine] : noTotal;
+};
+
+/**
+ * The quantity of a product in a cart.
+ * @param cart - The cart.
+ * @param name - The name of the product.
+ * @returns The quantity of its first line, or 0 when the cart has none.
+ */
+const quantityOf = (cart: Cart, name: NonEmptyString): number => {
+  const found = cart.items.find((item: Item): boolean => item.name === name);
+  const noItems = 0;
+  return found ? found.quantity : noItems;
+};
+
+export type { Cart, Item };
+
 export {
+  addItem,
   addQuantity,
   applyDiscount,
+  emptyCart,
+  firstLineTotal,
   lineLabel,
   lineTotal,
+  lineTotals,
+  parseItem,
   parseName,
   parsePercent,
   parsePrice,
   parseQuantity,
   percentOff,
+  quantityOf,
   roundCents,
 };

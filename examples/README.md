@@ -1,6 +1,6 @@
 # Examples
 
-Complete projects that build through `@easter-proven-ts/plugin`. All of them use the same small cart module (`lineTotal`, `applyDiscount`, `percentOff`, `roundCents`, `addQuantity`, `lineLabel`) with contracts from `@easter-proven-ts/types`. `npm test` at the repository root builds every example, runs it, and builds a broken variant (a bug injected into a temporary copy) that must fail with `CP100`. Each `example.json` lists the exact commands.
+Complete projects that build through `@easter-proven-ts/plugin`. All of them use the same small cart module with contracts from `@easter-proven-ts/types`: the line functions (`lineTotal`, `applyDiscount`, `percentOff`, `roundCents`, `addQuantity`, `lineLabel`) and the cart itself, an `Item` object type and a `Cart` with `readonly items: readonly Item[]` (`emptyCart`, `addItem(cart: Cart, item: Item): Cart`, `parseItem`, `lineTotals` with `map`, `firstLineTotal`, `quantityOf` with `find`). `npm test` at the repository root builds every example, runs it, and builds a broken variant (a bug injected into a temporary copy) that must fail with `CP100`. Each `example.json` lists the exact commands.
 
 | Example | Toolchain | How the plugin runs | Runtime checks in the output |
 | --- | --- | --- | --- |
@@ -34,6 +34,6 @@ Two finite quantities can overflow to `Infinity`, which is not an integer. The f
 
 ## What the examples show
 
-Untrusted values (command line arguments, form inputs, query parameters, component properties) are plain numbers and strings. The cart's parse functions (`parsePrice`, `parseQuantity`, `parsePercent`, `parseName`) guard them and return contract types, so every call into the cart is proven at build time; a bad value throws a `RangeError` with a message such as `invalid quantity: 1.5`. The entry and exit checks of every cart function still run in the output.
+Untrusted values (command line arguments, form inputs, query parameters, component properties) are plain numbers and strings. The cart's parse functions (`parsePrice`, `parseQuantity`, `parsePercent`, `parseName`, and `parseItem` for a whole line) guard them and return contract types, so every call into the cart is proven at build time; a bad value throws a `RangeError` with a message such as `invalid quantity: 1.5`. Each example puts the parsed line into a cart with `addItem` and reads its total back with `firstLineTotal`: the fields of `Item` and the elements of `items` carry their contracts through every call, and `totals.length > firstLine ? totals[firstLine] : noTotal` is proven. The entry and exit checks of every cart function still run in the output and check carts structurally (a bad line fails at `addItem parameter cart.items[0].price`).
 
-Parts that later steps extend: objects (cart lines as objects, structural checks of component properties and API payloads), ownership (`Owned`), and `async` functions and `Promise` results (the Next.js route handler is synchronous on purpose).
+Parts that later steps extend: a cart total over all lines (`reduce` and loops), ownership (`Owned`), and `async` functions and `Promise` results (the Next.js route handler is synchronous on purpose).

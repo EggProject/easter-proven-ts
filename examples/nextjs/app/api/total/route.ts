@@ -1,4 +1,4 @@
-import { applyDiscount, lineTotal, parsePrice, parseQuantity, roundCents } from "@/lib/cart";
+import { addItem, applyDiscount, emptyCart, firstLineTotal, parseItem, parsePrice, roundCents } from "@/lib/cart";
 
 /**
  * The total of the cart line a query describes.
@@ -6,10 +6,10 @@ import { applyDiscount, lineTotal, parsePrice, parseQuantity, roundCents } from 
  * @returns The total, rounded to cents.
  */
 const totalOf = (query: Readonly<URLSearchParams>): number => {
-  const price = parsePrice(Number(query.get("price")));
-  const quantity = parseQuantity(Number(query.get("quantity")));
+  const item = parseItem("line", Number(query.get("price")), Number(query.get("quantity")));
   const discount = parsePrice(Number(query.get("discount") ?? "0"));
-  return roundCents(applyDiscount(lineTotal(price, quantity), discount));
+  const line = firstLineTotal(addItem(emptyCart(), item));
+  return roundCents(applyDiscount(line, discount));
 };
 
 /**
