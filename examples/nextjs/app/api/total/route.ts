@@ -30,6 +30,7 @@ const GET = (request: Request): Response => {
   }
 };
 
-const dynamic = "force-dynamic";
+export { GET };
 
-export { GET, dynamic };
+// Next.js reads the route segment configuration only from a direct export const; it rejects a re-export.
+export const dynamic = "force-dynamic";

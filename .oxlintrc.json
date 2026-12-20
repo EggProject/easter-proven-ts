@@ -447,6 +447,12 @@
       "rules": { "react/react-in-jsx-scope": "off" }
     },
     {
+      // Next.js reads the route segment configuration (dynamic) only from a
+      // direct export const and rejects it in an export list.
+      "files": ["examples/nextjs/app/**/route.ts"],
+      "rules": { "import/group-exports": "off" }
+    },
+    {
       // Next.js and Vite load these files through their default export.
       "files": ["examples/*/*.config.mjs", "examples/*/*.config.ts", "examples/nextjs/app/**/page.tsx", "examples/nextjs/app/**/layout.tsx"],
       "rules": { "import/no-default-export": "off" }
