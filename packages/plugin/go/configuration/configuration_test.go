@@ -43,7 +43,7 @@ func TestParseRejectsUnknownAndInvalidOptions(test *testing.T) {
 	test.Parallel()
 
 	invalid := map[string]string{
-		`{"exlude":["x"]}`: "unknown option(s) exlude",
+		`{"exlude":["package"]}`: "unknown option(s) exlude",
 		`{"exclude":"x"}`:  `"exclude" must be an array`,
 		`{"exclude":[""]}`: "empty names",
 		`{"rlimit":0}`:     `"rlimit" must be a positive integer`,

@@ -26,7 +26,7 @@ npx ttsc check -p tsconfig.broken.json   # CP100 with a counterexample
 The first version of `addQuantity` was `return quantity + more;`. The build failed:
 
 ```text
-src/cart.ts:29:10 - error TS100: [CP100] Contract violated: return value of addQuantity can break PositiveInt (Number.isInteger(n) && n > 0).
+src/cart.ts:29:10 - error TS100: [CP100] Contract violated: return value of addQuantity can break PositiveInt (Number.isInteger(value) && value > 0).
   counterexample:  quantity = 1.7915225375824925e+308, more = 6.170597279823379e+305 => returns Infinity
 ```
 
