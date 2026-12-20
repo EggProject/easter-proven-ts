@@ -1,0 +1,706 @@
+package analyze
+
+import (
+	"encoding/json"
+	"slices"
+	"strings"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+)
+
+// shapeKind is what a declared type asks of a value at runtime and in proofs.
+type shapeKind int
+
+// The kinds of shapes. shapeAnything has no check: any, unknown, type
+// parameters, and types declared outside the project. shapeUnsupported is a
+// type that mentions a library contract where the plugin cannot check it
+// (Promise<NonNegative>, a generic type of the project): the obligations of
+// such a value are CP200.
+const (
+	shapeAnything shapeKind = iota
+	shapeScalar
+	shapeLiteral
+	shapeTypeof
+	shapeObject
+	shapeArray
+	shapeTuple
+	shapeUnion
+	shapeIntersection
+	shapeMap
+	shapeSet
+	shapeFunction
+	shapeNonPrimitive
+	shapeUnsupported
+)
+
+// shape is the structure of a declared type: a scalar condition (a library
+// contract or a bare number, string or boolean), a literal, an object with
+// its fields, an array or tuple with its elements, a union or intersection
+// with its members, or a Map or Set with its keys and values.
+type shape struct {
+	// contract is the condition of a scalar.
+	contract *Contract
+	// declaration is the type alias, interface or class a named shape comes from.
+	declaration *shimast.Node
+	// name is the type as messages show it: Item, readonly Item[], Item | undefined.
+	name string
+	// literal is the JavaScript text of a literal type ("open", 1, true, null,
+	// undefined), or the typeof name of a shapeTypeof (bigint, symbol).
+	literal string
+	// fields are the fields of an object, in declaration order.
+	fields []*field
+	// members are the members of a union or intersection, the elements of a
+	// tuple, the element of an array or Set, or the key and value of a Map.
+	members []*shape
+	kind    shapeKind
+	// readonly marks readonly T[], ReadonlyArray<T> and readonly tuples.
+	readonly bool
+}
+
+// field is one field of an object shape.
+type field struct {
+	shape    *shape
+	name     string
+	optional bool
+	readonly bool
+}
+
+// The positions of the members of a Map shape and of the element of an array
+// or Set shape.
+const (
+	elementMember = 0
+	keyMember     = 0
+	valueMember   = 1
+	// mapMembers and singleMember are the numbers of type arguments of
+	// Map<Key, Value> and of Array<Element> or Set<Element>.
+	mapMembers   = 2
+	singleMember = 1
+)
+
+// The standard library types whose shape is structural.
+const (
+	arrayTypeName         = "Array"
+	readonlyArrayTypeName = "ReadonlyArray"
+	mapTypeName           = "Map"
+	readonlyMapTypeName   = "ReadonlyMap"
+	setTypeName           = "Set"
+	readonlySetTypeName   = "ReadonlySet"
+)
+
+// anythingShape is the shape of a type that asks for no check.
+func anythingShape() *shape { return newShape(shapeAnything, "unknown") }
+
+func newShape(kind shapeKind, name string, members ...*shape) *shape {
+	return &shape{
+		kind: kind, name: name, members: members, contract: nil, declaration: nil, literal: "",
+		fields: nil, readonly: false,
+	}
+}
+
+// element is the element shape of an array or Set.
+func (current *shape) element() *shape { return current.members[elementMember] }
+
+// shapeOf resolves a type annotation to its shape.
+func (analyzer *Analyzer) shapeOf(typeNode *shimast.Node) *shape {
+	if typeNode == nil {
+		return anythingShape()
+	}
+
+	if known, found := analyzer.shapes[typeNode]; found {
+		return known
+	}
+
+	resolved := analyzer.resolveShape(typeNode)
+	analyzer.shapes[typeNode] = resolved
+
+	return resolved
+}
+
+// resolveShape resolves a type annotation that is not resolved yet.
+func (analyzer *Analyzer) resolveShape(typeNode *shimast.Node) *shape {
+	if contract := analyzer.contractOf(typeNode); contract != nil {
+		return analyzer.scalarShape(contract)
+	}
+
+	if contract, found := primitiveCondition(typeNode.Kind); found {
+		return analyzer.scalarShape(contract)
+	}
+
+	if resolve, found := analyzer.shapeResolvers()[typeNode.Kind]; found {
+		return resolve(typeNode)
+	}
+
+	return analyzer.notStructural(typeNode)
+}
+
+// shapeResolvers resolves each kind of type annotation the plugin checks
+// structurally.
+func (analyzer *Analyzer) shapeResolvers() map[shimast.Kind]func(typeNode *shimast.Node) *shape {
+	typeofShape := func(name string) func(*shimast.Node) *shape {
+		return func(*shimast.Node) *shape {
+			resolved := newShape(shapeTypeof, name)
+			resolved.literal = name
+
+			return resolved
+		}
+	}
+	undefinedShape := func(*shimast.Node) *shape { return literalShape("undefined") }
+
+	return map[shimast.Kind]func(typeNode *shimast.Node) *shape{
+		shimast.KindParenthesizedType: func(typeNode *shimast.Node) *shape {
+			return analyzer.shapeOf(typeNode.AsParenthesizedTypeNode().Type)
+		},
+		shimast.KindTypeOperator:     analyzer.typeOperatorShape,
+		shimast.KindArrayType:        analyzer.arrayTypeShape,
+		shimast.KindTupleType:        analyzer.tupleShape,
+		shimast.KindUnionType:        analyzer.unionShape,
+		shimast.KindIntersectionType: analyzer.intersectionShape,
+		shimast.KindLiteralType:      analyzer.literalTypeShape,
+		shimast.KindUndefinedKeyword: undefinedShape,
+		shimast.KindVoidKeyword:      undefinedShape,
+		shimast.KindNullKeyword:      func(*shimast.Node) *shape { return literalShape("null") },
+		shimast.KindBigIntKeyword:    typeofShape("bigint"),
+		shimast.KindSymbolKeyword:    typeofShape("symbol"),
+		shimast.KindObjectKeyword:    func(*shimast.Node) *shape { return newShape(shapeNonPrimitive, "object") },
+		shimast.KindFunctionType:     functionShape,
+		shimast.KindConstructorType:  functionShape,
+		shimast.KindTypeLiteral:      analyzer.typeLiteralShape,
+		shimast.KindTypeReference:    analyzer.referenceShape,
+		shimast.KindAnyKeyword:       func(*shimast.Node) *shape { return anythingShape() },
+		shimast.KindUnknownKeyword:   func(*shimast.Node) *shape { return anythingShape() },
+		shimast.KindNeverKeyword:     func(*shimast.Node) *shape { return anythingShape() },
+		shimast.KindThisType:         analyzer.notStructural,
+		shimast.KindExpressionWithTypeArguments: func(typeNode *shimast.Node) *shape {
+			return analyzer.notStructural(typeNode)
+		},
+	}
+}
+
+// scalarShape returns the one shape of a library contract or bare primitive,
+// so that every module has one check helper for it.
+func (analyzer *Analyzer) scalarShape(contract *Contract) *shape {
+	if known, found := analyzer.scalarShapes[contract.Name]; found {
+		return known
+	}
+
+	resolved := newShape(shapeScalar, contract.Name)
+	resolved.contract = contract
+	analyzer.scalarShapes[contract.Name] = resolved
+
+	return resolved
+}
+
+func literalShape(text string) *shape {
+	resolved := newShape(shapeLiteral, text)
+	resolved.literal = text
+
+	return resolved
+}
+
+// notStructural is the shape of a type the plugin does not check
+// structurally: nothing to check, or CP200 when a library contract is in it.
+func (analyzer *Analyzer) notStructural(typeNode *shimast.Node) *shape {
+	if analyzer.containsContract(typeNode) {
+		return newShape(shapeUnsupported, nodeText(sourceFileOf(typeNode), typeNode))
+	}
+
+	return anythingShape()
+}
+
+func functionShape(typeNode *shimast.Node) *shape {
+	return newShape(shapeFunction, nodeText(sourceFileOf(typeNode), typeNode))
+}
+
+// typeOperatorShape resolves readonly T[] and readonly tuples. keyof and
+// unique symbol are not checked structurally.
+func (analyzer *Analyzer) typeOperatorShape(typeNode *shimast.Node) *shape {
+	operator := typeNode.AsTypeOperatorNode()
+	if operator.Operator != shimast.KindReadonlyKeyword {
+		return analyzer.notStructural(typeNode)
+	}
+
+	inner := analyzer.shapeOf(operator.Type)
+	if inner.kind != shapeArray && inner.kind != shapeTuple {
+		return inner
+	}
+
+	return readonlyOf(inner, "readonly "+inner.name)
+}
+
+// readonlyOf is a readonly copy of an array or tuple shape, named name.
+func readonlyOf(inner *shape, name string) *shape {
+	readonlyShape := *inner
+	readonlyShape.readonly = true
+	readonlyShape.name = name
+
+	return &readonlyShape
+}
+
+func (analyzer *Analyzer) arrayTypeShape(typeNode *shimast.Node) *shape {
+	return arrayShape(analyzer.shapeOf(typeNode.AsArrayTypeNode().ElementType))
+}
+
+// arrayShape is the shape of a mutable array of element.
+func arrayShape(element *shape) *shape {
+	name := element.name + "[]"
+	if element.kind == shapeUnion || element.kind == shapeIntersection || element.kind == shapeFunction {
+		name = openParenthesis + element.name + ")[]"
+	}
+
+	return newShape(shapeArray, name, element)
+}
+
+// tupleShape resolves a tuple of fixed length. Tuples with optional or rest
+// elements are not checked structurally.
+func (analyzer *Analyzer) tupleShape(typeNode *shimast.Node) *shape {
+	elements := typeNode.Elements()
+	members := make([]*shape, emptyLength, len(elements))
+
+	for _, element := range elements {
+		elementType, fixed := fixedTupleElement(element)
+		if !fixed {
+			return analyzer.notStructural(typeNode)
+		}
+
+		members = append(members, analyzer.shapeOf(elementType))
+	}
+
+	return newShape(shapeTuple, nodeText(sourceFileOf(typeNode), typeNode), members...)
+}
+
+// fixedTupleElement returns the type of a tuple element, or false for an
+// optional or rest element.
+func fixedTupleElement(element *shimast.Node) (*shimast.Node, bool) {
+	elementType := element
+	if element.Kind == shimast.KindNamedTupleMember {
+		if element.AsNamedTupleMember().DotDotDotToken != nil || element.QuestionToken() != nil {
+			return nil, false
+		}
+
+		elementType = element.Type()
+	}
+
+	return elementType, elementType.Kind != shimast.KindOptionalType && elementType.Kind != shimast.KindRestType
+}
+
+func (analyzer *Analyzer) unionShape(typeNode *shimast.Node) *shape {
+	return analyzer.combinedShape(shapeUnion, typeNode.AsUnionTypeNode().Types.Nodes, " | ")
+}
+
+func (analyzer *Analyzer) intersectionShape(typeNode *shimast.Node) *shape {
+	return analyzer.combinedShape(shapeIntersection, typeNode.AsIntersectionTypeNode().Types.Nodes, " & ")
+}
+
+// combinedShape resolves a union or an intersection. A union with a member
+// that accepts anything accepts anything; an intersection leaves such a
+// member out.
+func (analyzer *Analyzer) combinedShape(kind shapeKind, typeNodes []*shimast.Node, separator string) *shape {
+	members := make([]*shape, emptyLength, len(typeNodes))
+	names := make([]string, emptyLength, len(typeNodes))
+
+	for _, typeNode := range typeNodes {
+		member := analyzer.shapeOf(typeNode)
+		names = append(names, member.name)
+
+		switch {
+		case member.kind == shapeUnsupported:
+			return newShape(shapeUnsupported, strings.Join(names, separator))
+		case member.kind == shapeAnything && kind == shapeUnion:
+			return anythingShape()
+		case member.kind == shapeAnything:
+		default:
+			members = append(members, member)
+		}
+	}
+
+	if len(members) == singleMember {
+		return members[elementMember]
+	}
+
+	if len(members) == emptyLength {
+		return anythingShape()
+	}
+
+	return newShape(kind, strings.Join(names, separator), members...)
+}
+
+// literalTypeShape resolves a string, number, boolean or null literal type.
+func (analyzer *Analyzer) literalTypeShape(typeNode *shimast.Node) *shape {
+	literal := typeNode.AsLiteralTypeNode().Literal
+
+	switch literal.Kind {
+	case shimast.KindStringLiteral:
+		return literalShape(javaScriptString(literal.Text()))
+	case shimast.KindNumericLiteral:
+		return numberLiteralShape(literal.Text(), "")
+	case shimast.KindTrueKeyword:
+		return literalShape("true")
+	case shimast.KindFalseKeyword:
+		return literalShape("false")
+	case shimast.KindNullKeyword:
+		return literalShape("null")
+	case shimast.KindPrefixUnaryExpression:
+		unary := literal.AsPrefixUnaryExpression()
+		if unary.Operator == shimast.KindMinusToken && unary.Operand.Kind == shimast.KindNumericLiteral {
+			return numberLiteralShape(unary.Operand.Text(), "-")
+		}
+	default:
+	}
+
+	return analyzer.notStructural(typeNode)
+}
+
+// numberLiteralShape is the shape of a numeric literal type, written as the
+// number it denotes.
+func numberLiteralShape(text, sign string) *shape {
+	number, parseError := parseNumericLiteral(text)
+	if parseError != nil {
+		return anythingShape()
+	}
+
+	encoded, encodeError := json.Marshal(number)
+	if encodeError != nil {
+		return anythingShape()
+	}
+
+	return literalShape(sign + string(encoded))
+}
+
+// typeLiteralShape resolves an object type written in place: { sku: NonEmptyString }.
+func (analyzer *Analyzer) typeLiteralShape(typeNode *shimast.Node) *shape {
+	resolved := newShape(shapeObject, nodeText(sourceFileOf(typeNode), typeNode))
+	resolved.fields = analyzer.memberFields(typeNode.Members())
+
+	return resolved
+}
+
+// referenceShape resolves a reference to a type alias, an interface or a
+// class of the project, or to Array, ReadonlyArray, Map, ReadonlyMap, Set or
+// ReadonlySet of the standard library.
+func (analyzer *Analyzer) referenceShape(typeNode *shimast.Node) *shape {
+	reference := typeNode.AsTypeReferenceNode()
+
+	symbol := resolveTypeSymbol(analyzer.checker, reference.TypeName)
+	if symbol == nil || symbol.Flags()&shimast.SymbolFlagsTypeParameter != noFlags ||
+		len(symbol.Declarations()) == emptyLength {
+		return analyzer.notStructural(typeNode)
+	}
+
+	declaration := symbol.Declarations()[firstElement]
+
+	file := sourceFileOf(declaration)
+	if isStandardLibraryFile(file) {
+		return analyzer.standardLibraryShape(typeNode, symbol.Name())
+	}
+
+	if !analyzer.isProjectFile(file) || typeNode.TypeArguments() != nil {
+		return analyzer.notStructural(typeNode)
+	}
+
+	return analyzer.declaredShape(typeNode, symbol, declaration)
+}
+
+// declaredShape resolves a type alias, interface or class of the project,
+// once: a type that refers to itself gets the same shape.
+func (analyzer *Analyzer) declaredShape(
+	typeNode *shimast.Node,
+	symbol *shimast.Symbol,
+	declaration *shimast.Node,
+) *shape {
+	if known, found := analyzer.declaredShapes[declaration]; found {
+		return known
+	}
+
+	resolved := newShape(shapeObject, symbol.Name())
+	resolved.declaration = declaration
+	analyzer.declaredShapes[declaration] = resolved
+
+	switch declaration.Kind {
+	case shimast.KindTypeAliasDeclaration:
+		analyzer.aliasShape(resolved, declaration)
+	case shimast.KindInterfaceDeclaration, shimast.KindClassDeclaration:
+		resolved.fields = analyzer.declarationFields(symbol.Declarations())
+	default:
+		*resolved = *analyzer.notStructural(typeNode)
+	}
+
+	return resolved
+}
+
+// aliasShape fills the shape of a type alias of the project with the shape
+// of its body, keeping the alias name.
+func (analyzer *Analyzer) aliasShape(resolved *shape, declaration *shimast.Node) {
+	if declaration.TypeParameters() != nil {
+		*resolved = *analyzer.notStructural(declaration.Type())
+
+		return
+	}
+
+	body := analyzer.shapeOf(declaration.Type())
+	if body.kind == shapeAnything || body.kind == shapeUnsupported || body.kind == shapeScalar {
+		*resolved = *body
+
+		return
+	}
+
+	name := resolved.name
+	*resolved = *body
+	resolved.name = name
+	resolved.declaration = declaration
+}
+
+// standardLibraryShape resolves Array, ReadonlyArray, Map, ReadonlyMap, Set
+// and ReadonlySet; every other type of the standard library is not checked
+// structurally.
+func (analyzer *Analyzer) standardLibraryShape(typeNode *shimast.Node, name string) *shape {
+	arguments := typeNode.TypeArguments()
+	members := make([]*shape, emptyLength, len(arguments))
+
+	for _, argument := range arguments {
+		members = append(members, analyzer.shapeOf(argument))
+	}
+
+	build, found := standardLibraryShapes()[name]
+	if !found || len(members) != build.arguments {
+		return analyzer.notStructural(typeNode)
+	}
+
+	return build.shape(nodeText(sourceFileOf(typeNode), typeNode), members)
+}
+
+// standardLibraryBuilder builds the shape of a generic type of the standard
+// library from the shapes of its type arguments.
+type standardLibraryBuilder struct {
+	shape     func(text string, members []*shape) *shape
+	arguments int
+}
+
+// standardLibraryShapes are the generic types of the standard library that
+// are checked structurally.
+func standardLibraryShapes() map[string]standardLibraryBuilder {
+	array := standardLibraryBuilder{arguments: singleMember, shape: func(text string, members []*shape) *shape {
+		resolved := arrayShape(members[elementMember])
+		resolved.name = text
+
+		return resolved
+	}}
+	readonlyArray := standardLibraryBuilder{arguments: singleMember, shape: func(text string, members []*shape) *shape {
+		return readonlyOf(arrayShape(members[elementMember]), text)
+	}}
+	mapShape := standardLibraryBuilder{arguments: mapMembers, shape: func(text string, members []*shape) *shape {
+		return newShape(shapeMap, text, members...)
+	}}
+	setShape := standardLibraryBuilder{arguments: singleMember, shape: func(text string, members []*shape) *shape {
+		return newShape(shapeSet, text, members...)
+	}}
+
+	return map[string]standardLibraryBuilder{
+		arrayTypeName: array, readonlyArrayTypeName: readonlyArray,
+		mapTypeName: mapShape, readonlyMapTypeName: mapShape,
+		setTypeName: setShape, readonlySetTypeName: setShape,
+	}
+}
+
+// declarationFields collects the fields of an interface or class of the
+// project from all its declarations, with the fields of the types it extends
+// first. A field declared again replaces the inherited one.
+func (analyzer *Analyzer) declarationFields(declarations []*shimast.Node) []*field {
+	var fields []*field
+
+	for _, declaration := range declarations {
+		if declaration.Kind != shimast.KindInterfaceDeclaration && declaration.Kind != shimast.KindClassDeclaration {
+			continue
+		}
+
+		for _, base := range analyzer.baseShapes(declaration) {
+			fields = replaceFields(fields, base.fields)
+		}
+
+		fields = replaceFields(fields, analyzer.memberFields(declaration.Members()))
+	}
+
+	return fields
+}
+
+// replaceFields appends added to fields; a field of the same name replaces
+// the earlier one in its place.
+func replaceFields(fields, added []*field) []*field {
+	const notFound = -1
+
+	for _, next := range added {
+		index := slices.IndexFunc(fields, func(earlier *field) bool { return earlier.name == next.name })
+		if index == notFound {
+			fields = append(fields, next)
+		} else {
+			fields[index] = next
+		}
+	}
+
+	return fields
+}
+
+// baseShapes returns the object shapes an interface or class extends.
+func (analyzer *Analyzer) baseShapes(declaration *shimast.Node) []*shape {
+	var clauses *shimast.NodeList
+	if declaration.Kind == shimast.KindInterfaceDeclaration {
+		clauses = declaration.AsInterfaceDeclaration().HeritageClauses
+	} else {
+		clauses = declaration.ClassLikeData().HeritageClauses
+	}
+
+	if clauses == nil {
+		return nil
+	}
+
+	var bases []*shape
+
+	for _, base := range extendedTypes(clauses.Nodes) {
+		if resolved := analyzer.heritageShape(base); resolved.kind == shapeObject {
+			bases = append(bases, resolved)
+		}
+	}
+
+	return bases
+}
+
+// extendedTypes returns the types of the extends clauses.
+func extendedTypes(clauses []*shimast.Node) []*shimast.Node {
+	var extended []*shimast.Node
+
+	for _, clause := range clauses {
+		if clause.AsHeritageClause().Token == shimast.KindExtendsKeyword {
+			extended = append(extended, clause.AsHeritageClause().Types.Nodes...)
+		}
+	}
+
+	return extended
+}
+
+// heritageShape resolves the type an interface or class extends.
+func (analyzer *Analyzer) heritageShape(base *shimast.Node) *shape {
+	if base.TypeArguments() != nil {
+		return anythingShape()
+	}
+
+	name := base
+	switch base.Kind {
+	case shimast.KindExpressionWithTypeArguments:
+		name = base.Expression()
+	case shimast.KindTypeReference:
+		name = base.AsTypeReferenceNode().TypeName
+	default:
+	}
+
+	symbol := resolveTypeSymbol(analyzer.checker, name)
+	if symbol == nil || len(symbol.Declarations()) == emptyLength {
+		return anythingShape()
+	}
+
+	declaration := symbol.Declarations()[firstElement]
+	if !analyzer.isProjectFile(sourceFileOf(declaration)) {
+		return anythingShape()
+	}
+
+	if known, found := analyzer.declaredShapes[declaration]; found {
+		return known
+	}
+
+	resolved := newShape(shapeObject, symbol.Name())
+	resolved.declaration = declaration
+	analyzer.declaredShapes[declaration] = resolved
+	resolved.fields = analyzer.declarationFields(symbol.Declarations())
+
+	return resolved
+}
+
+// memberFields returns the fields of the members of an object type,
+// interface or class: properties with their declared types, methods as
+// functions, and the parameter properties of a constructor. Static members,
+// accessors, private names, computed names and index signatures are not
+// fields.
+func (analyzer *Analyzer) memberFields(members []*shimast.Node) []*field {
+	var fields []*field
+
+	for _, member := range members {
+		if member.Kind == shimast.KindConstructor {
+			fields = append(fields, analyzer.parameterPropertyFields(member)...)
+		} else if memberField, isField := analyzer.memberField(member); isField {
+			fields = append(fields, memberField)
+		}
+	}
+
+	return fields
+}
+
+// memberField is the field a property or method declares, or false for a
+// static member, a private or computed name, or any other member.
+func (analyzer *Analyzer) memberField(member *shimast.Node) (*field, bool) {
+	name, named := fieldName(member)
+	if !named || member.ModifierFlags()&shimast.ModifierFlagsStatic != noFlags {
+		return nil, false
+	}
+
+	memberShape, isField := analyzer.memberShape(member, name)
+	if !isField {
+		return nil, false
+	}
+
+	return &field{
+		name:     name,
+		shape:    memberShape,
+		optional: member.QuestionToken() != nil,
+		readonly: member.ModifierFlags()&shimast.ModifierFlagsReadonly != noFlags,
+	}, true
+}
+
+// memberShape returns the shape of a property or method, or false for any
+// other member.
+func (analyzer *Analyzer) memberShape(member *shimast.Node, name string) (*shape, bool) {
+	switch member.Kind {
+	case shimast.KindPropertySignature, shimast.KindPropertyDeclaration:
+		return analyzer.shapeOf(member.Type()), true
+	case shimast.KindMethodSignature, shimast.KindMethodDeclaration:
+		return newShape(shapeFunction, name), true
+	default:
+		return nil, false
+	}
+}
+
+// parameterPropertyFields returns the fields a constructor declares with
+// parameter properties (constructor(readonly price: NonNegative)).
+func (analyzer *Analyzer) parameterPropertyFields(constructor *shimast.Node) []*field {
+	var fields []*field
+
+	for _, parameter := range constructor.Parameters() {
+		flags := parameter.ModifierFlags()
+		if flags&shimast.ModifierFlagsParameterPropertyModifier == noFlags ||
+			parameter.Name().Kind != shimast.KindIdentifier {
+			continue
+		}
+
+		fields = append(fields, &field{
+			name:     parameter.Name().Text(),
+			shape:    analyzer.shapeOf(parameter.Type()),
+			optional: parameter.QuestionToken() != nil,
+			readonly: flags&shimast.ModifierFlagsReadonly != noFlags,
+		})
+	}
+
+	return fields
+}
+
+// fieldName returns the name of a member written as an identifier, a
+// string literal or a numeric literal.
+func fieldName(member *shimast.Node) (string, bool) {
+	name := member.Name()
+	if name == nil {
+		return "", false
+	}
+
+	switch name.Kind {
+	case shimast.KindIdentifier, shimast.KindStringLiteral, shimast.KindNumericLiteral:
+		return name.Text(), true
+	default:
+		return "", false
+	}
+}

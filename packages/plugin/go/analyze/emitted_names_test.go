@@ -18,9 +18,12 @@ const everyMatch = -1
 const oneModule = 1
 
 // helperDefinition matches the generated name of a check helper: the prefix,
-// the hash of the file name and the contract name.
+// the hash of the file name and the name of the checked type, or of a shared
+// helper.
 var helperDefinition = regexp.MustCompile(
-	`^__easterProvenTs_[0-9a-f]{8}_(NonNegative|PositiveInt|NonEmptyString|Percent)$`,
+	`^__easterProvenTs_[0-9a-f]{8}_(NonNegative|PositiveInt|NonEmptyString|Percent|number|_check|_failure|_describe|` +
+		`Item|ArrayOfItem|Tuple|MapOfNonEmptyStringToNonNegative|SetOfNonEmptyString|LiteralOrUndefined|Literal|` +
+		`Undefined)$`,
 )
 
 var (
@@ -37,10 +40,11 @@ var (
 // fails the test, so a new name has to be a full word and be added on purpose.
 func isAllowedWord(token string) bool {
 	allowed := []string{
-		"function", "const", "if", "return", "throw", "new", "typeof", "true", "false",
-		"any", "unknown", "string", "number",
-		"RangeError", "JSON", "stringify", "name", "length",
-		"value", "site", "checked", "violation",
+		"function", "const", "let", "if", "for", "of", "return", "throw", "new", "typeof", "true", "false",
+		"null", "undefined", "any", "unknown", "string", "number", "object",
+		"RangeError", "JSON", "stringify", "name", "length", "get", "entries", "has", "values",
+		"value", "checked", "violation", "check", "failure", "label", "path", "location", "index", "entry",
+		"element",
 	}
 
 	return slices.Contains(allowed, token) || helperDefinition.MatchString(token)
@@ -71,8 +75,18 @@ func TestEmittedHelperUsesOnlyFullWords(test *testing.T) {
 	test.Parallel()
 
 	text := emittedModule(test, `
+type Item = { readonly price: NonNegative; readonly note?: NonEmptyString };
 export function total(price: NonNegative, quantity: PositiveInt, label: NonEmptyString, share: Percent): NonNegative {
   return price * quantity + share + label.length;
+}
+export function count(
+  items: readonly Item[],
+  pair: readonly [Percent, PositiveInt],
+  prices: ReadonlyMap<NonEmptyString, NonNegative>,
+  labels: ReadonlySet<NonEmptyString>,
+  status: "open" | undefined,
+): number {
+  return items.length;
 }
 `)
 
@@ -99,7 +113,12 @@ func TestEmittedHelperNamesAreSpelledOut(test *testing.T) {
 export function double(amount: NonNegative): NonNegative { return amount > 1e300 ? 0 : amount * 2; }
 `)
 
-	for _, want := range []string{"__easterProvenTs_", "[easter-proven-ts] contract NonNegative"} {
+	for _, want := range []string{
+		"__easterProvenTs_",
+		`"[easter-proven-ts] " + failure`,
+		`"contract " + label + " violated at "`,
+		`"NonNegative (Number.isFinite(value) && value >= 0)"`,
+	} {
 		if !strings.Contains(text, want) {
 			test.Errorf("emitted module does not contain %q:\n%s", want, text)
 		}

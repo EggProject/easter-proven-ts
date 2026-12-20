@@ -22,7 +22,8 @@ type edit struct {
 // fileEdits collects the runtime checks for one source file.
 type fileEdits struct {
 	file    *shimast.SourceFile
-	helpers map[string]*Contract
+	helpers map[string]*shape
+	names   map[*shape]string
 	prefix  string
 	edits   []edit
 }
@@ -35,19 +36,14 @@ func newFileEdits(file *shimast.SourceFile) *fileEdits {
 	return &fileEdits{
 		file:    file,
 		prefix:  "__easterProvenTs_" + hex.EncodeToString(sum[:prefixBytes]) + "_",
-		helpers: map[string]*Contract{},
+		helpers: map[string]*shape{},
+		names:   map[*shape]string{},
 		edits:   nil,
 	}
 }
 
 func (edits *fileEdits) insert(position int, text string) {
 	edits.edits = append(edits.edits, edit{position: position, text: text, sequence: len(edits.edits)})
-}
-
-func (edits *fileEdits) helper(contract *Contract) string {
-	edits.helpers[contract.Name] = contract
-
-	return edits.prefix + contract.Name
 }
 
 // javaScriptString renders text as a JavaScript string literal (JSON
@@ -67,16 +63,24 @@ func javaScriptString(text string) string {
 	return strings.TrimSuffix(builder.String(), newline)
 }
 
-// checkCall renders a call of the generated check for the value expression text.
-func (edits *fileEdits) checkCall(contract *Contract, text, site string) string {
-	return edits.helper(contract) + "(" + text + ", " + javaScriptString(site) + ")"
+// checkCall renders a call of the generated check of a shape for the value
+// expression text, or "" when the shape asks for no check.
+func (edits *fileEdits) checkCall(current *shape, text, path, location string) string {
+	name := edits.checkerName(current)
+	if name == "" {
+		return ""
+	}
+
+	return edits.prefix + checkHelper + openParenthesis + text + argumentSeparator + edits.prefix + name +
+		argumentSeparator + javaScriptString(path) + argumentSeparator + javaScriptString(location) + closeParenthesis
 }
 
 // instrument adds entry checks for every parameter and exit checks for every
-// return whose declared type has a condition (a library contract or a bare
-// number, string or boolean). All insertions stay on their original line, so
-// emitted line numbers are unchanged.
-func (analyzer *Analyzer) instrument(edits *fileEdits, functionNode *shimast.Node, returnContract *Contract) {
+// return whose declared type asks for a check: a library contract, a bare
+// number, string or boolean, or a structure (object, array, union, Map, Set,
+// class) whose parts ask for checks. All insertions stay on their original
+// line, so emitted line numbers are unchanged.
+func (analyzer *Analyzer) instrument(edits *fileEdits, functionNode *shimast.Node, returnShape *shape) {
 	body := functionNode.Body()
 	if body == nil {
 		return
@@ -86,12 +90,12 @@ func (analyzer *Analyzer) instrument(edits *fileEdits, functionNode *shimast.Nod
 	entry := analyzer.entryChecks(edits, functionNode, name)
 
 	if body.Kind == shimast.KindBlock {
-		analyzer.instrumentBlock(edits, functionNode, entry, returnContract, name)
+		analyzer.instrumentBlock(edits, functionNode, entry, returnShape, name)
 
 		return
 	}
 
-	analyzer.instrumentExpressionBody(edits, body, entry, returnContract, name)
+	analyzer.instrumentExpressionBody(edits, body, entry, returnShape, name)
 }
 
 // entryChecks renders the check of every parameter whose declared type has
@@ -119,15 +123,23 @@ func (analyzer *Analyzer) entryCheck(edits *fileEdits, parameter *shimast.Node, 
 		return "", false
 	}
 
-	contract := analyzer.conditionOf(parameterDeclaration.Type)
-	if contract == nil || contract.DefinitionError != nil {
+	parameterShape := analyzer.shapeOf(parameterDeclaration.Type)
+	if parameterShape.kind == shapeScalar && parameterShape.contract.DefinitionError != nil {
 		return "", false
 	}
 
 	parameterName := parameter.Name().Text()
-	site := name + " parameter " + parameterName + " (" + analyzer.location(edits.file, parameter) + ")"
 
-	call := edits.checkCall(contract, parameterName, site)
+	call := edits.checkCall(
+		parameterShape,
+		parameterName,
+		name+" parameter "+parameterName,
+		analyzer.location(edits.file, parameter),
+	)
+	if call == "" {
+		return "", false
+	}
+
 	if parameterDeclaration.QuestionToken != nil {
 		return openParenthesis + parameterName + " === undefined || " + call + closeParenthesis, true
 	}
@@ -141,7 +153,7 @@ func (analyzer *Analyzer) instrumentBlock(
 	edits *fileEdits,
 	functionNode *shimast.Node,
 	entry []string,
-	returnContract *Contract,
+	returnShape *shape,
 	name string,
 ) {
 	body := functionNode.Body()
@@ -159,9 +171,7 @@ func (analyzer *Analyzer) instrumentBlock(
 		edits.insert(position, " "+strings.Join(entry, "; ")+";")
 	}
 
-	if returnContract != nil {
-		analyzer.wrapReturns(edits, body, returnContract, name)
-	}
+	analyzer.wrapReturns(edits, body, returnShape, name)
 }
 
 // instrumentExpressionBody wraps the body of an expression-bodied arrow
@@ -170,7 +180,7 @@ func (analyzer *Analyzer) instrumentExpressionBody(
 	edits *fileEdits,
 	body *shimast.Node,
 	entry []string,
-	returnContract *Contract,
+	returnShape *shape,
 	name string,
 ) {
 	start := skipTrivia(edits.file.Text(), body.Pos())
@@ -183,10 +193,10 @@ func (analyzer *Analyzer) instrumentExpressionBody(
 		prefix.WriteString(check + ", ")
 	}
 
-	if returnContract != nil {
-		site := name + " return value (" + analyzer.location(edits.file, body) + closeParenthesis
-		edits.insert(start, prefix.String()+edits.helper(returnContract)+"((")
-		edits.insert(body.End(), "), "+javaScriptString(site)+"))")
+	if checker := edits.checkerName(returnShape); checker != "" {
+		edits.insert(start, prefix.String()+edits.prefix+checkHelper+"((")
+		location := analyzer.location(edits.file, body)
+		edits.insert(body.End(), "), "+edits.returnCheckArguments(checker, name, location)+"))")
 
 		return
 	}
@@ -211,9 +221,13 @@ func isSuperCall(node *shimast.Node) bool {
 func (analyzer *Analyzer) wrapReturns(
 	edits *fileEdits,
 	node *shimast.Node,
-	returnContract *Contract,
+	returnShape *shape,
 	name string,
 ) {
+	if edits.checkerName(returnShape) == "" {
+		return
+	}
+
 	node.ForEachChild(func(child *shimast.Node) bool {
 		if shimast.IsFunctionLike(child) || child.Kind == shimast.KindClassDeclaration ||
 			child.Kind == shimast.KindClassExpression {
@@ -221,10 +235,10 @@ func (analyzer *Analyzer) wrapReturns(
 		}
 
 		if child.Kind == shimast.KindReturnStatement {
-			analyzer.wrapReturn(edits, child, returnContract, name)
+			analyzer.wrapReturn(edits, child, returnShape, name)
 		}
 
-		analyzer.wrapReturns(edits, child, returnContract, name)
+		analyzer.wrapReturns(edits, child, returnShape, name)
 
 		return false
 	})
@@ -234,7 +248,7 @@ func (analyzer *Analyzer) wrapReturns(
 func (analyzer *Analyzer) wrapReturn(
 	edits *fileEdits,
 	statement *shimast.Node,
-	returnContract *Contract,
+	returnShape *shape,
 	name string,
 ) {
 	expression := statement.AsReturnStatement().Expression
@@ -243,9 +257,18 @@ func (analyzer *Analyzer) wrapReturn(
 	}
 
 	start := skipTrivia(edits.file.Text(), expression.Pos())
-	site := name + " return value (" + analyzer.location(edits.file, expression) + closeParenthesis
-	edits.insert(start, edits.helper(returnContract)+"((")
-	edits.insert(expression.End(), "), "+javaScriptString(site)+closeParenthesis)
+	checker := edits.checkerName(returnShape)
+	edits.insert(start, edits.prefix+checkHelper+"((")
+	edits.insert(
+		expression.End(),
+		"), "+edits.returnCheckArguments(checker, name, analyzer.location(edits.file, expression))+closeParenthesis,
+	)
+}
+
+// returnCheckArguments renders the arguments after the value of the exit check.
+func (edits *fileEdits) returnCheckArguments(checker, name, location string) string {
+	return edits.prefix + checker + argumentSeparator + javaScriptString(name+" return value") + argumentSeparator +
+		javaScriptString(location)
 }
 
 // render applies the edits and appends the check helpers on a new last line.
@@ -269,34 +292,14 @@ func (edits *fileEdits) render() string {
 
 	if len(names) > emptyLength {
 		builder.WriteString(newline)
+		builder.WriteString(edits.sharedHelpersSource())
 
 		for _, helperName := range names {
-			builder.WriteString(helperSource(edits.prefix+helperName, edits.helpers[helperName]))
+			builder.WriteString(edits.shapeHelperSource(helperName, edits.helpers[helperName]))
 		}
 
 		builder.WriteString(newline)
 	}
 
 	return builder.String()
-}
-
-// helperSource generates one runtime check: the typeof of the base type and,
-// for a library contract, the condition generated from the parsed predicate
-// syntax tree. The predicate's source text never reaches the output; the
-// message uses the canonical rendering of the syntax tree, as a JSON-escaped
-// string literal.
-func helperSource(name string, contract *Contract) string {
-	label := javaScriptString("[easter-proven-ts] contract " + contract.Label() + " violated at ")
-
-	check := "typeof checked === " + javaScriptString(contract.Primitive)
-	if contract.Predicate != nil {
-		check += " && " + contract.Predicate.JavaScript("checked")
-	}
-
-	return "function " + name + "(value: unknown, site: string): any { const checked: any = value; " +
-		"if (!(" + check + ")) { " +
-		"const violation = new RangeError(" + label + " + site + \": got \" + " +
-		"(typeof checked === \"number\" ? (checked === 0 && 1 / checked < 0 ? \"-0\" : \"\" + checked) : " +
-		"typeof checked === \"string\" ? JSON.stringify(checked) : typeof checked)); " +
-		"violation.name = \"ContractViolation\"; throw violation; } return value; } "
 }

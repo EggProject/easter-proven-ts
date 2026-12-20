@@ -73,6 +73,9 @@ type Analyzer struct {
 	solver           *smt.Solver
 	packageResolver  *packages
 	contracts        map[*shimast.Node]*Contract
+	shapes           map[*shimast.Node]*shape
+	declaredShapes   map[*shimast.Node]*shape
+	scalarShapes     map[string]*shape
 	reported         map[string]bool
 	workingDirectory string
 	diagnostics      []driver.Diagnostic
@@ -95,6 +98,9 @@ func New(
 		solver:           solver,
 		packageResolver:  newPackages(),
 		contracts:        map[*shimast.Node]*Contract{},
+		shapes:           map[*shimast.Node]*shape{},
+		declaredShapes:   map[*shimast.Node]*shape{},
+		scalarShapes:     map[string]*shape{},
 		reported:         map[string]bool{},
 		diagnostics:      nil,
 		proved:           noneProved,
@@ -268,21 +274,21 @@ func (analyzer *Analyzer) function(edits *fileEdits, file *shimast.SourceFile, f
 		(functionNode.BodyData() != nil && functionNode.BodyData().AsteriskToken != nil) {
 		// The declared return type of an async function or a generator is not
 		// the type of the returned expressions.
-		returns = returnTypeContracts{condition: nil, contract: nil}
+		returns = returnTypeContracts{shape: anythingShape(), contract: nil}
 	}
 
 	if validSignature {
 		analyzer.proveFunction(file, functionNode, returns.contract)
 	}
 
-	analyzer.instrument(edits, functionNode, returns.condition)
+	analyzer.instrument(edits, functionNode, returns.shape)
 }
 
 // returnTypeContracts is what the declared return type of a function asks
-// for: its condition, checked at runtime, and its library contract, proven.
+// for: its shape, checked at runtime, and its library contract, proven.
 type returnTypeContracts struct {
-	condition *Contract
-	contract  *Contract
+	shape    *shape
+	contract *Contract
 }
 
 // checkParameterContract reports a parameter whose contract is invalid,
@@ -336,12 +342,12 @@ func (analyzer *Analyzer) returnContracts(
 ) returnTypeContracts {
 	node := functionNode.Type()
 	if node == nil {
-		return returnTypeContracts{condition: nil, contract: nil}
+		return returnTypeContracts{shape: anythingShape(), contract: nil}
 	}
 
-	returnCondition := analyzer.conditionOf(node)
-	if returnCondition != nil && returnCondition.DefinitionError != nil {
-		returnCondition = nil
+	returnShape := analyzer.shapeOf(node)
+	if returnShape.kind == shapeScalar && returnShape.contract.DefinitionError != nil {
+		returnShape = anythingShape()
 	}
 
 	returnContract := analyzer.contractOf(node)
@@ -365,7 +371,7 @@ func (analyzer *Analyzer) returnContracts(
 		})
 	}
 
-	return returnTypeContracts{condition: returnCondition, contract: returnContract}
+	return returnTypeContracts{shape: returnShape, contract: returnContract}
 }
 
 // containsContract reports whether a type annotation mentions a library

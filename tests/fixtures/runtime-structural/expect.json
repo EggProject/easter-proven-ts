@@ -1,0 +1,143 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "main.js",
+      "expression": "module.itemCount({customer: {name: \"Ann\", discount: 10}, items: [{sku: \"tea\", price: 4.5, quantity: 2}], status: \"open\", coupons: new Map([[\"WINTER\", 15]]), labels: new Set([\"gift\"]), position: [1, 2], onChange: () => {}})",
+      "returns": 1
+    },
+    {
+      "module": "main.js",
+      "expression": "module.itemCount({customer: {name: \"Ann\"}, items: [{sku: \"tea\", price: 4.5, quantity: 2}], status: \"open\", coupons: new Map([[\"WINTER\", 15]]), labels: new Set([\"gift\"]), position: [1, 2], onChange: () => {}})",
+      "returns": 1
+    },
+    {
+      "module": "main.js",
+      "expression": "module.itemCount({customer: {name: \"\"}, items: [{sku: \"tea\", price: 4.5, quantity: 2}], status: \"open\", coupons: new Map([[\"WINTER\", 15]]), labels: new Set([\"gift\"]), position: [1, 2], onChange: () => {}})",
+      "throws": "ContractViolation",
+      "message": "contract NonEmptyString (value.length > 0) violated at itemCount parameter cart.customer.name (src/main.ts:38): got \"\""
+    },
+    {
+      "module": "main.js",
+      "expression": "module.itemCount({customer: {name: \"Ann\", discount: 101}, items: [{sku: \"tea\", price: 4.5, quantity: 2}], status: \"open\", coupons: new Map([[\"WINTER\", 15]]), labels: new Set([\"gift\"]), position: [1, 2], onChange: () => {}})",
+      "throws": "ContractViolation",
+      "message": "violated at itemCount parameter cart.customer.discount (src/main.ts:38): got 101"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.itemCount({customer: {name: \"Ann\", discount: 10}, items: [{sku: \"tea\", price: 4.5, quantity: 2}, {sku: \"cake\", price: -1, quantity: 1}], status: \"open\", coupons: new Map([[\"WINTER\", 15]]), labels: new Set([\"gift\"]), position: [1, 2], onChange: () => {}})",
+      "throws": "ContractViolation",
+      "message": "contract NonNegative (Number.isFinite(value) && value >= 0) violated at itemCount parameter cart.items[1].price (src/main.ts:38): got -1"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.itemCount({customer: {name: \"Ann\", discount: 10}, items: [{sku: \"tea\", price: 4.5}], status: \"open\", coupons: new Map([[\"WINTER\", 15]]), labels: new Set([\"gift\"]), position: [1, 2], onChange: () => {}})",
+      "throws": "ContractViolation",
+      "message": "violated at itemCount parameter cart.items[0].quantity (src/main.ts:38): got undefined"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.itemCount({customer: {name: \"Ann\", discount: 10}, items: {}, status: \"open\", coupons: new Map([[\"WINTER\", 15]]), labels: new Set([\"gift\"]), position: [1, 2], onChange: () => {}})",
+      "throws": "ContractViolation",
+      "message": "violated at itemCount parameter cart.items (src/main.ts:38): got object"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.itemCount({customer: {name: \"Ann\", discount: 10}, items: [{sku: \"tea\", price: 4.5, quantity: 2}], status: \"closed\", coupons: new Map([[\"WINTER\", 15]]), labels: new Set([\"gift\"]), position: [1, 2], onChange: () => {}})",
+      "throws": "ContractViolation",
+      "message": "contract Status violated at itemCount parameter cart.status (src/main.ts:38): got \"closed\""
+    },
+    {
+      "module": "main.js",
+      "expression": "module.itemCount({customer: {name: \"Ann\", discount: 10}, items: [{sku: \"tea\", price: 4.5, quantity: 2}], status: \"open\", coupons: new Map([[\"WINTER\", 150]]), labels: new Set([\"gift\"]), position: [1, 2], onChange: () => {}})",
+      "throws": "ContractViolation",
+      "message": "violated at itemCount parameter cart.coupons.get(\"WINTER\") (src/main.ts:38): got 150"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.itemCount({customer: {name: \"Ann\", discount: 10}, items: [{sku: \"tea\", price: 4.5, quantity: 2}], status: \"open\", coupons: new Map([[\"\", 15]]), labels: new Set([\"gift\"]), position: [1, 2], onChange: () => {}})",
+      "throws": "ContractViolation",
+      "message": "violated at itemCount parameter cart.coupons key (src/main.ts:38): got \"\""
+    },
+    {
+      "module": "main.js",
+      "expression": "module.itemCount({customer: {name: \"Ann\", discount: 10}, items: [{sku: \"tea\", price: 4.5, quantity: 2}], status: \"open\", coupons: new Map([[\"WINTER\", 15]]), labels: new Set([\"\"]), position: [1, 2], onChange: () => {}})",
+      "throws": "ContractViolation",
+      "message": "violated at itemCount parameter cart.labels element (src/main.ts:38): got \"\""
+    },
+    {
+      "module": "main.js",
+      "expression": "module.itemCount({customer: {name: \"Ann\", discount: 10}, items: [{sku: \"tea\", price: 4.5, quantity: 2}], status: \"open\", coupons: new Map([[\"WINTER\", 15]]), labels: new Set([\"gift\"]), position: [1, -2], onChange: () => {}})",
+      "throws": "ContractViolation",
+      "message": "violated at itemCount parameter cart.position[1] (src/main.ts:38): got -2"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.itemCount({customer: {name: \"Ann\", discount: 10}, items: [{sku: \"tea\", price: 4.5, quantity: 2}], status: \"open\", coupons: new Map([[\"WINTER\", 15]]), labels: new Set([\"gift\"]), position: [1, 2, 3], onChange: () => {}})",
+      "throws": "ContractViolation",
+      "message": "violated at itemCount parameter cart.position (src/main.ts:38): got object"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.itemCount({customer: {name: \"Ann\", discount: 10}, items: [{sku: \"tea\", price: 4.5, quantity: 2}], status: \"open\", coupons: new Map([[\"WINTER\", 15]]), labels: new Set([\"gift\"]), position: [1, 2], onChange: \"no\"})",
+      "throws": "ContractViolation",
+      "message": "violated at itemCount parameter cart.onChange (src/main.ts:38): got \"no\""
+    },
+    {
+      "module": "main.js",
+      "expression": "module.itemCount(null)",
+      "throws": "ContractViolation",
+      "message": "violated at itemCount parameter cart (src/main.ts:38): got null"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.firstOrNothing(undefined)",
+      "returns": true
+    },
+    {
+      "module": "main.js",
+      "expression": "module.firstOrNothing({sku: \"tea\", price: 1, quantity: 1})",
+      "returns": false
+    },
+    {
+      "module": "main.js",
+      "expression": "module.firstOrNothing({sku: \"tea\", price: 1, quantity: 0})",
+      "throws": "ContractViolation",
+      "message": "violated at firstOrNothing parameter item (src/main.ts:42): got object"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.lineCount(new module.Line({sku: \"tea\", price: 1, quantity: 1}, 3))",
+      "returns": 3
+    },
+    {
+      "module": "main.js",
+      "expression": "module.lineCount({item: {sku: \"tea\", price: 1, quantity: 1}, count: 0})",
+      "throws": "ContractViolation",
+      "message": "violated at lineCount parameter line.count (src/main.ts:46): got 0"
+    },
+    {
+      "module": "main.js",
+      "expression": "new module.Line({sku: \"tea\", price: 1, quantity: 1.5}, 1)",
+      "throws": "ContractViolation",
+      "message": "violated at Line.constructor parameter item.quantity (src/main.ts:32): got 1.5"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.echo({sku: \"tea\", price: 1, quantity: 1}).price",
+      "returns": 1
+    },
+    {
+      "module": "main.js",
+      "expression": "module.echo({sku: \"tea\", price: Infinity, quantity: 1})",
+      "throws": "ContractViolation",
+      "message": "violated at echo parameter item.price (src/main.ts:50): got Infinity"
+    }
+  ]
+}
