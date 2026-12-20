@@ -55,8 +55,9 @@ func (f *fileEdits) checkCall(c *Contract, v, site string) string {
 	return f.helper(c) + "(" + v + ", " + jsString(site) + ")"
 }
 
-// instrument adds entry checks for contract parameters and exit checks for
-// every return of a function with a contract return type. All insertions
+// instrument adds entry checks for every parameter and exit checks for every
+// return whose declared type has a condition (a library contract or a bare
+// number, string or boolean). All insertions
 // stay on their original line, so emitted line numbers are unchanged.
 func (a *Analyzer) instrument(fe *fileEdits, fn *shimast.Node, ret *Contract) {
 	body := fn.Body()
@@ -67,11 +68,11 @@ func (a *Analyzer) instrument(fe *fileEdits, fn *shimast.Node, ret *Contract) {
 	var entry []string
 	for _, param := range fn.Parameters() {
 		pd := param.AsParameterDeclaration()
-		if pd.Type == nil || param.Name() == nil || param.Name().Kind != shimast.KindIdentifier {
+		if pd.Type == nil || param.Name() == nil || param.Name().Kind != shimast.KindIdentifier || pd.DotDotDotToken != nil || param.Name().Text() == "this" {
 			continue
 		}
-		c := a.contractOf(pd.Type)
-		if c == nil || c.Pred == nil {
+		c := a.conditionOf(pd.Type)
+		if c == nil || c.Err != nil {
 			continue
 		}
 		pname := param.Name().Text()
@@ -172,12 +173,17 @@ func (f *fileEdits) render() string {
 	return b.String()
 }
 
-// helperSource generates one runtime check from the parsed predicate AST.
+// helperSource generates one runtime check: the typeof of the base type and,
+// for a library contract, the condition generated from the parsed predicate AST.
 // The predicate's source text never reaches the output; the message uses the
 // canonical rendering of the AST, as a JSON-escaped string literal.
 func helperSource(name string, c *Contract) string {
 	label := jsString("[ts-contracts] contract " + c.Label() + " violated at ")
-	return "function " + name + "(value: unknown, site: string): any { const v: any = value; if (!" + c.Pred.JS("v") + ") { " +
+	check := "typeof v === " + jsString(c.Primitive)
+	if c.Pred != nil {
+		check += " && " + c.Pred.JS("v")
+	}
+	return "function " + name + "(value: unknown, site: string): any { const v: any = value; if (!(" + check + ")) { " +
 		"const e = new RangeError(" + label + " + site + \": got \" + (typeof v === \"number\" ? (v === 0 && 1 / v < 0 ? \"-0\" : \"\" + v) : typeof v === \"string\" ? JSON.stringify(v) : typeof v)); " +
 		"e.name = \"ContractViolation\"; throw e; } return value; } "
 }

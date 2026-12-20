@@ -1,7 +1,6 @@
-// Package analyze runs the phase 1 rules over a loaded Program: explicit
-// signatures (rule 1), no bare number/string (rule 2), contracts only from the
-// library (rule 3), z3 proofs of return contracts (rule 5) and the runtime
-// entry/exit checks (rule 6), honouring the exclude list (rule 7).
+// Package analyze runs the rules over a loaded Program: explicit signatures
+// (rule 1), contracts only from the library (rule 2), z3 proofs (rule 4) and
+// the runtime entry/exit checks (rule 5), honouring the exclude list (rule 6).
 package analyze
 
 import (
@@ -166,8 +165,12 @@ func (a *Analyzer) function(res *Result, fe *fileEdits, file *shimast.SourceFile
 			}.Format())
 		}
 	}
-	var ret *Contract
+	var ret, retCondition *Contract
 	if t := fn.Type(); t != nil {
+		retCondition = a.conditionOf(t)
+		if retCondition != nil && retCondition.Err != nil {
+			retCondition = nil
+		}
 		ret = a.contractOf(t)
 		if ret != nil && ret.Err != nil {
 			a.report(file, t, diag.InvalidContractDef, fmt.Sprintf("Contract %s in %s has an invalid condition: %v", ret.Name, LibraryPackage, ret.Err))
@@ -187,7 +190,12 @@ func (a *Analyzer) function(res *Result, fe *fileEdits, file *shimast.SourceFile
 	if ret != nil && validSignature {
 		a.proveFunction(file, fn, ret)
 	}
-	a.instrument(fe, fn, ret)
+	if fn.ModifierFlags()&shimast.ModifierFlagsAsync != 0 || (fn.BodyData() != nil && fn.BodyData().AsteriskToken != nil) {
+		// The declared return type of an async function or a generator is not
+		// the type of the returned expressions.
+		retCondition = nil
+	}
+	a.instrument(fe, fn, retCondition)
 }
 
 // containsContract reports whether a type annotation mentions a library

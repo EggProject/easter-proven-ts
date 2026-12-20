@@ -26,6 +26,16 @@
         "code": "CP002",
         "file": "src/main.ts",
         "line": 14
+      },
+      {
+        "code": "CP001",
+        "file": "src/main.ts",
+        "line": 22
+      },
+      {
+        "code": "CP002",
+        "file": "src/main.ts",
+        "line": 22
       }
     ]
   }

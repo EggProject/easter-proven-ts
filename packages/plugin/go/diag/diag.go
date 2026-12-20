@@ -16,7 +16,6 @@ type Code int32
 const (
 	MissingParamType   Code = 1
 	MissingReturnType  Code = 2
-	BarePrimitive      Code = 10
 	ForeignContract    Code = 20
 	Disproved          Code = 100
 	Unproven           Code = 200
@@ -34,10 +33,9 @@ type Info struct {
 var All = []Info{
 	{MissingParamType, "parameter has no explicit type annotation (rule 1)"},
 	{MissingReturnType, "function has no explicit return type annotation (rule 1)"},
-	{BarePrimitive, "bare `number` or `string` in a parameter or return type (rule 2)"},
-	{ForeignContract, "contract type declared outside @ts-contracts/types (rule 3)"},
-	{Disproved, "contract disproved by z3, with a counterexample (rule 5)"},
-	{Unproven, "contract not proven: solver unknown, resource limit, or unsupported construct (rule 5)"},
+	{ForeignContract, "contract type declared outside @ts-contracts/types (rule 2)"},
+	{Disproved, "contract disproved by z3, with a counterexample (rule 4)"},
+	{Unproven, "contract not proven: solver unknown, resource limit, or unsupported construct (rule 4)"},
 	{InvalidContractDef, "a contract in the library has a condition outside the whitelisted grammar"},
 	{Configuration, "invalid plugin configuration or z3 solver unavailable"},
 }

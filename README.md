@@ -33,13 +33,14 @@ Status: **phase 1** (numbers and strings, function contracts). See [What phase 1
 
 ## Rules
 
-1. Every function (declarations, methods, accessors, constructors, and function or arrow expressions assigned to a variable, class field or object property, exported or not) has explicit parameter types and an explicit return type.
-2. Bare `number` and `string` are not allowed in parameter and return types. Use a contract type from `@ts-contracts/types`.
-3. Contracts are declared only in `@ts-contracts/types`. Application code uses the type names; it never writes conditions.
-4. Numbers are IEEE 754 binary64, exactly like JavaScript (NaN, Infinity, -0 and rounding included).
-5. Every `return` of a function with a contract return type is proven with z3, assuming the parameter contracts and the return contracts of called functions. A disproof fails the build with `CP100` and a counterexample. If the solver cannot decide (resource limit, unsupported construct, nonlinear arithmetic) the build also fails, with `CP200`.
-6. Every contract is also checked at runtime: on entry for each contract parameter and on exit for each return value, in every function.
-7. Calls into packages listed in `exclude` are not analysed.
+1. Every function (declarations, methods, accessors, constructors, and function or arrow expressions, including inline callbacks, exported or not) has explicit parameter types and an explicit return type.
+2. Contracts are declared only in `@ts-contracts/types`. Application code uses the type names; it never writes conditions.
+3. Numbers are IEEE 754 binary64, exactly like JavaScript (NaN, Infinity, -0 and rounding included).
+4. Every `return` of a function with a contract return type is proven with z3, assuming the parameter contracts and the return contracts of called functions. A disproof fails the build with `CP100` and a counterexample. If the solver cannot decide (resource limit, unsupported construct, nonlinear arithmetic) the build also fails, with `CP200`.
+5. Every declared type with a condition is also checked at runtime: on entry for each parameter and on exit for each return value, in every function. A library contract checks its base type and its condition; a bare `number`, `string` or `boolean` checks its `typeof`.
+6. Calls into packages listed in `exclude` are not analysed.
+
+Bare `number` and `string` are allowed in signatures: a value read from an input or a request is a plain string or number. A bare type carries no condition beyond its `typeof`.
 
 ## Install
 
@@ -115,8 +116,7 @@ The TypeScript renderer prints the number after `TS` (for example `TS100`); ever
 | --- | --- |
 | `CP001` | A parameter has no explicit type annotation (rule 1). |
 | `CP002` | A function has no explicit return type annotation (rule 1). |
-| `CP010` | Bare `number` or `string` in a parameter or return type, also through a type alias (rule 2). |
-| `CP020` | A contract type is declared outside `@ts-contracts/types` (rule 3). |
+| `CP020` | A contract type is declared outside `@ts-contracts/types` (rule 2). |
 | `CP100` | z3 disproved a return contract. The message shows the hypotheses and a counterexample: parameter values and the returned value. |
 | `CP200` | A contract is not proven. The message names the location (file:line), the function, the obligation (return value or parameter), the unproven condition, the known hypotheses, the reason (solver unknown, resource limit, unsupported construct, unanalysed value) and a suggestion when one exists. The build fails. |
 | `CP300` | A contract in the library has a condition outside the whitelisted grammar. |
@@ -127,7 +127,7 @@ The TypeScript renderer prints the number after `TS` (for example `TS100`); ever
 ```mermaid
 flowchart TD
   A[ttsc check / ttsc build] --> B[plugin sidecar: load Program with TypeScript 7]
-  B --> C[rules 1-3: signatures, bare number/string, contracts only from the library]
+  B --> C[rules 1-2: explicit signatures, contracts only from the library]
   B --> D[resolve contract types to library declarations]
   D --> E[parse conditions with the whitelisted grammar into an AST]
   E --> F[symbolic execution of each function with a contract return type]
@@ -149,15 +149,13 @@ The plugin is one transform-stage ttsc plugin (Go source, built by ttsc on first
 
 ## What phase 1 covers
 
-Proofs understand: parameters with a contract type and `boolean` parameters, `const` locals, number and string literals, `+ - * /`, comparisons, `=== !==`, `&& || !`, `?:`, `if`/`else`, `throw`, `s.length`, string concatenation, `Math.abs/floor/ceil/trunc/round/min/max` (exact ECMAScript semantics), and calls to functions with a contract return type (their return contract is a hypothesis, guaranteed by their exit check). `as` casts get no special handling: the value is still checked at runtime.
+Proofs understand: parameters with a contract type or a bare `number`, `string` or `boolean` type (a bare type is an unconstrained value), `const` locals, number and string literals, `+ - * /`, comparisons, `=== !==`, `&& || !`, `?:`, `if`/`else`, `throw`, `s.length`, string concatenation, `Math.abs/floor/ceil/trunc/round/min/max` (exact ECMAScript semantics), and calls to functions with a contract return type (their return contract is a hypothesis, guaranteed by their exit check). `as` casts get no special handling: the value is still checked at runtime.
 
 Anything else inside a function with a contract return type is reported as `CP200` (unsupported) instead of passing silently: loops, `let`, objects, arrays, property access other than `length`, generic calls, nested functions, `async`/`await`, calls to functions without a contract, and contracts nested in arrays, unions, objects or `Promise`. These are planned for later phases.
 
 Known limits of phase 1:
 
 * Only `return` values are proven. Arguments at call sites and `const x: NonNegative = ...` initializers are checked at runtime (callee entry), not at compile time.
-* Inline callbacks passed as arguments are not covered by rule 1.
-* Rule 2 inspects signature types and user type aliases, not the members of interfaces or object type literals.
 * z3 strings count Unicode code points while JavaScript counts UTF-16 code units; emptiness and comparisons of lengths with integer literals are exact, other length arithmetic can differ for astral-plane characters.
 
 ## Development

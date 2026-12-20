@@ -1,0 +1,38 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "main.js",
+      "expr": "m.clampAmount(-3)",
+      "returns": 0
+    },
+    {
+      "module": "main.js",
+      "expr": "m.clampAmount('5')",
+      "throws": "ContractViolation",
+      "message": "contract number violated at clampAmount parameter x"
+    },
+    {
+      "module": "main.js",
+      "expr": "m.describe(1)",
+      "returns": "ok"
+    },
+    {
+      "module": "main.js",
+      "expr": "m.pick('7', 'tea')",
+      "throws": "ContractViolation",
+      "message": "contract number violated at pick parameter x"
+    },
+    {
+      "module": "main.js",
+      "expr": "m.hasItems([1])",
+      "returns": true
+    }
+  ]
+}

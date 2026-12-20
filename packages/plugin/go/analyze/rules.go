@@ -35,32 +35,20 @@ func functionName(fn *shimast.Node) string {
 	return "(anonymous function)"
 }
 
-// isRuleFunction reports whether rule 1 and rule 2 apply: declarations,
-// methods, accessors, constructors, and function or arrow expressions
-// assigned to a variable, class field or object property. Inline callbacks
-// passed as arguments are not covered in phase 1.
+// isRuleFunction reports whether rule 1 applies: every function, method,
+// accessor and constructor, including function and arrow expressions passed
+// inline as callbacks. Type-only signatures (in interfaces and function
+// types) are types, not functions.
 func isRuleFunction(n *shimast.Node) bool {
 	switch n.Kind {
 	case shimast.KindFunctionDeclaration, shimast.KindMethodDeclaration, shimast.KindConstructor,
-		shimast.KindGetAccessor, shimast.KindSetAccessor:
+		shimast.KindGetAccessor, shimast.KindSetAccessor, shimast.KindArrowFunction, shimast.KindFunctionExpression:
 		return true
-	case shimast.KindArrowFunction, shimast.KindFunctionExpression:
-		p := n.Parent
-		for p != nil && (p.Kind == shimast.KindParenthesizedExpression || p.Kind == shimast.KindAsExpression || p.Kind == shimast.KindSatisfiesExpression) {
-			p = p.Parent
-		}
-		if p == nil {
-			return false
-		}
-		switch p.Kind {
-		case shimast.KindVariableDeclaration, shimast.KindPropertyDeclaration, shimast.KindPropertyAssignment:
-			return true
-		}
 	}
 	return false
 }
 
-// checkSignature applies rules 1 and 2 and reports whether the signature is
+// checkSignature applies rule 1 and reports whether the signature is
 // valid. A function with an invalid signature is not proven: its errors
 // already fail the build and a proof attempt would only add noise.
 func (a *Analyzer) checkSignature(file *shimast.SourceFile, fn *shimast.Node) bool {
@@ -73,9 +61,7 @@ func (a *Analyzer) checkSignature(file *shimast.SourceFile, fn *shimast.Node) bo
 				continue
 			}
 			a.report(file, p, diag.MissingParamType, fmt.Sprintf("Parameter %s of %s needs an explicit type annotation.", nodeText(file, p.Name()), name))
-			continue
 		}
-		a.checkBare(file, pd.Type, fmt.Sprintf("parameter %s of %s", nodeText(file, p.Name()), name), map[*shimast.Node]bool{})
 	}
 	switch fn.Kind {
 	case shimast.KindConstructor, shimast.KindSetAccessor:
@@ -89,63 +75,11 @@ func (a *Analyzer) checkSignature(file *shimast.SourceFile, fn *shimast.Node) bo
 		a.report(file, at, diag.MissingReturnType, fmt.Sprintf("%s needs an explicit return type annotation.", name))
 		return false
 	}
-	a.checkBare(file, fn.Type(), "return type of "+name, map[*shimast.Node]bool{})
 	return len(a.diags) == before
 }
 
-// checkBare reports bare number and string keywords in a signature type,
-// following type aliases declared in project files. Object type literals and
-// interfaces are structural (phase 2) and not inspected.
-func (a *Analyzer) checkBare(file *shimast.SourceFile, t *shimast.Node, where string, seen map[*shimast.Node]bool) {
-	a.walkBare(file, t, t, where, seen)
-}
-
-func (a *Analyzer) walkBare(file *shimast.SourceFile, at, t *shimast.Node, where string, seen map[*shimast.Node]bool) {
-	if t == nil {
-		return
-	}
-	switch t.Kind {
-	case shimast.KindNumberKeyword, shimast.KindStringKeyword:
-		kw := "number"
-		if t.Kind == shimast.KindStringKeyword {
-			kw = "string"
-		}
-		a.report(file, at, diag.BarePrimitive, fmt.Sprintf("Bare `%s` is not allowed in the %s; use a contract type from %s (for example %s).", kw, where, LibraryPackage, map[string]string{"number": "NonNegative, PositiveInt or Percent", "string": "NonEmptyString"}[kw]))
-		return
-	case shimast.KindTypeLiteral, shimast.KindFunctionType, shimast.KindConstructorType, shimast.KindMappedType, shimast.KindTypeQuery:
-		return
-	case shimast.KindTypeReference:
-		ref := t.AsTypeReferenceNode()
-		if a.contractOf(t) != nil || a.isContractHelper(t) {
-			// A library contract, or a foreign contract (reported as CP020).
-			return
-		}
-		if args := ref.TypeArguments; args != nil {
-			for _, arg := range args.Nodes {
-				a.walkBare(file, arg, arg, where, seen)
-			}
-		}
-		decl := typeAliasDecl(resolveTypeSymbol(a.checker, ref.TypeName))
-		if decl == nil || seen[decl] || !a.isProjectFile(sourceFileOf(decl)) {
-			return
-		}
-		seen[decl] = true
-		// Report at the reference in the signature, which is what the user wrote.
-		a.walkBare(file, at, decl.Type(), where+" (through type alias "+decl.Name().Text()+")", seen)
-		return
-	}
-	t.ForEachChild(func(child *shimast.Node) bool {
-		target := at
-		if at == t {
-			target = child
-		}
-		a.walkBare(file, target, child, where, seen)
-		return false
-	})
-}
-
 // checkForeignContracts reports every use of the library's Contract helper
-// outside the library package (rule 3).
+// outside the library package (rule 2).
 func (a *Analyzer) checkForeignContracts(file *shimast.SourceFile) {
 	var visit func(n *shimast.Node)
 	visit = func(n *shimast.Node) {

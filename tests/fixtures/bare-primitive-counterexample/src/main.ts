@@ -1,0 +1,7 @@
+import type { NonNegative } from "@ts-contracts/types";
+
+// Nothing is known about a bare number, so returning it as NonNegative is
+// disproved with a counterexample.
+export function unchecked(x: number): NonNegative {
+  return x;
+}

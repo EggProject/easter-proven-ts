@@ -2,6 +2,11 @@
 
 Conventions that are not readable from the code.
 
+## Rules
+
+* No abbreviation and no shortening. Identifiers are written out in full (`configuration`, `context`, `diagnostic`, not `cfg`, `ctx`, `diag`), except names fixed by external APIs or the language. Documentation, diagnostics, error messages, reports and commit messages are complete: never summarized, truncated or replaced by a shorter version of themselves.
+* Code, comments and docs are in English. No em dashes anywhere.
+
 ## Pinned versions
 
 * `typescript` 7.1.2 and `ttsc` 0.41.1, pinned exactly in `package.json`. ttsc 0.41 requires TypeScript 7.1 or newer. The plugin imports only ttsc driver and shim APIs (`github.com/samchon/ttsc/packages/ttsc/driver`, `github.com/microsoft/typescript-go/shim/...`), never TypeScript internals; shim symbols move between TypeScript minors (for example `property.Name` became a method in 7.1).
@@ -34,4 +39,3 @@ Every construct the prover does not understand inside a function with a contract
 * Go unit tests live next to the code; external tools come from `internal/testenv`.
 * Fixtures: `tests/fixtures/<name>/` with `expect.json`. The diagnostic list is exact (code, file, line).
 * Every bug fix gets a regression test that fails without the fix.
-* Code, comments and docs are in English. No em dashes anywhere.

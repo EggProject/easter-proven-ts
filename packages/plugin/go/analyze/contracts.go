@@ -15,12 +15,53 @@ import (
 // LibraryPackage is the only package allowed to declare contracts.
 const LibraryPackage = "@ts-contracts/types"
 
-// Contract is a condition type declared in the contract library.
+// Contract is the condition a declared type puts on a value: a library
+// contract (a primitive base plus a predicate) or a bare primitive type
+// (number, string or boolean), whose only condition is its typeof.
 type Contract struct {
 	Name string
+	// Primitive is the typeof name of the base: "number", "string" or "boolean".
+	Primitive string
+	// Pred is the library condition; nil for a bare primitive.
 	Pred *predicate.Predicate
 	// Err is set when the library condition is outside the grammar.
 	Err error
+}
+
+// primitiveConditions are the conditions of the bare primitive types.
+var primitiveConditions = map[shimast.Kind]*Contract{
+	shimast.KindNumberKeyword:  {Name: "number", Primitive: "number"},
+	shimast.KindStringKeyword:  {Name: "string", Primitive: "string"},
+	shimast.KindBooleanKeyword: {Name: "boolean", Primitive: "boolean"},
+}
+
+// conditionOf resolves a type annotation to its condition: a library
+// contract, or a bare number, string or boolean (also through user type
+// aliases such as type Amount = number). It returns nil for every other type.
+func (a *Analyzer) conditionOf(typeNode *shimast.Node) *Contract {
+	if c := a.contractOf(typeNode); c != nil {
+		return c
+	}
+	seen := map[*shimast.Node]bool{}
+	for typeNode != nil {
+		if c, ok := primitiveConditions[typeNode.Kind]; ok {
+			return c
+		}
+		switch typeNode.Kind {
+		case shimast.KindParenthesizedType:
+			typeNode = typeNode.AsParenthesizedTypeNode().Type
+		case shimast.KindTypeReference:
+			declaration := typeAliasDecl(resolveTypeSymbol(a.checker, typeNode.AsTypeReferenceNode().TypeName))
+			if declaration == nil || seen[declaration] || a.isLibraryFile(sourceFileOf(declaration)) {
+				return nil
+			}
+			seen[declaration] = true
+			typeNode = declaration.Type()
+		default:
+			return nil
+		}
+	}
+	return nil
 }
 
 // Label renders "Name (condition)" from the parsed AST.
@@ -174,7 +215,7 @@ func (a *Analyzer) libraryContract(decl, helperRef *shimast.Node) *Contract {
 	if c, ok := a.contracts[decl]; ok {
 		return c
 	}
-	c := &Contract{Name: decl.Name().Text()}
+	c := &Contract{Name: decl.Name().Text(), Primitive: "number"}
 	args := helperRef.AsTypeReferenceNode().TypeArguments
 	if args == nil || len(args.Nodes) != 2 {
 		c.Err = errorf("Contract<Base, Condition> needs exactly two type arguments")
@@ -184,6 +225,7 @@ func (a *Analyzer) libraryContract(decl, helperRef *shimast.Node) *Contract {
 		case shimast.KindNumberKeyword:
 		case shimast.KindStringKeyword:
 			base = predicate.BaseString
+			c.Primitive = "string"
 		default:
 			c.Err = errorf("the base type of a contract must be number or string")
 		}

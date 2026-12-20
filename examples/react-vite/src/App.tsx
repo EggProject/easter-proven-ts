@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { JSX } from "react";
+import type { ChangeEvent, JSX } from "react";
 import type { NonEmptyString, NonNegative, Percent, PositiveInt } from "@ts-contracts/types";
 
 import { applyDiscount, lineLabel, lineTotal, percentOff, roundCents } from "./cart";
@@ -18,10 +18,9 @@ function CartLine(props: LineProps): JSX.Element {
       <input
         type="number"
         value={props.qty}
-        // Inline callbacks are not covered by rule 1 in phase 1. A bad value
-        // (0, 1.5, empty) is rejected at runtime by the entry check of the
-        // cart function that receives it.
-        onChange={(e) => props.onQty(Number(e.target.value))}
+        // A bad value (0, 1.5, empty) is rejected at runtime by the entry
+        // check of the cart function that receives it.
+        onChange={(event: ChangeEvent<HTMLInputElement>): void => props.onQty(Number(event.target.value))}
       />
     </li>
   );

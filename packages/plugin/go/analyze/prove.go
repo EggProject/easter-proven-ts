@@ -78,6 +78,16 @@ func (p *prover) freshVar(prefix string, sort smt.Sort) smt.Term {
 	return smt.Var(name, sort)
 }
 
+func sortOfPrimitive(primitive string) smt.Sort {
+	switch primitive {
+	case "string":
+		return smt.Str
+	case "boolean":
+		return smt.Bool
+	}
+	return smt.Float
+}
+
 func sortOfBase(b predicate.Base) smt.Sort {
 	if b == predicate.BaseString {
 		return smt.Str
@@ -98,17 +108,17 @@ func (a *Analyzer) proveFunction(file *shimast.SourceFile, fn *shimast.Node, ret
 		if pd.Type == nil {
 			continue
 		}
-		if c := a.contractOf(pd.Type); c != nil && c.Pred != nil && pd.QuestionToken == nil && pd.DotDotDotToken == nil {
-			v := p.freshVar("param:"+name, sortOfBase(c.Pred.Base))
+		c := a.conditionOf(pd.Type)
+		if c == nil || c.Err != nil || pd.QuestionToken != nil || pd.DotDotDotToken != nil {
+			continue
+		}
+		v := p.freshVar("param:"+name, sortOfPrimitive(c.Primitive))
+		if c.Pred != nil {
 			p.hyps = append(p.hyps, smt.ApplyPredicate(c.Pred, v))
 			p.hypText = append(p.hypText, name+": "+c.Label())
-			p.observe = append(p.observe, smt.Observed{Label: name, Term: v})
-			env.vars[name] = v
-		} else if pd.Type.Kind == shimast.KindBooleanKeyword && pd.QuestionToken == nil && pd.DotDotDotToken == nil {
-			v := p.freshVar("param:"+name, smt.Bool)
-			p.observe = append(p.observe, smt.Observed{Label: name, Term: v})
-			env.vars[name] = v
 		}
+		p.observe = append(p.observe, smt.Observed{Label: name, Term: v})
+		env.vars[name] = v
 	}
 	if fn.ModifierFlags()&shimast.ModifierFlagsAsync != 0 || (fn.BodyData() != nil && fn.BodyData().AsteriskToken != nil) {
 		p.unsupported(fn, "async functions and generators are not supported in phase 1", "")
