@@ -1,0 +1,25 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP403",
+        "file": "src/main.ts",
+        "line": 9,
+        "contains": ["names is returned", "names is a parameter without Owned"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/main.ts",
+        "line": 13,
+        "contains": ["person is stored in lastPerson, a variable declared outside this function", "person is a parameter without Owned"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/main.ts",
+        "line": 17,
+        "contains": ["{ names } is returned", "names is a parameter without Owned"]
+      }
+    ]
+  }
+}

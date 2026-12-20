@@ -1,0 +1,13 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 13,
+        "contains": ["return value of firstPrice", "the proof depends on values the prover does not analyse: lowestPrice (declared outside this function)", "candidate:"]
+      }
+    ]
+  }
+}

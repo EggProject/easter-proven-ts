@@ -53,6 +53,12 @@ export function movesACapturedValue(): number {
   return consume(item) + read();
 }
 
+export function capturedByAnEscapingFunction(item: Item): void {
+  setTimeout((): void => {
+    item.price = 0;
+  }, 0);
+}
+
 // CP403: a second live holder of a value the function only borrows.
 
 let lastItem: Item | undefined = undefined;
@@ -71,12 +77,6 @@ export function returnsABorrowedParameter(item: Item): Item {
 
 export function returnsInANewObject(item: Item): Cart {
   return { items: [item] };
-}
-
-export function capturedByAnEscapingFunction(item: Item): void {
-  setTimeout((): void => {
-    item.price = 0;
-  }, 0);
 }
 
 function emptyBoth(target: Cart, source: Item[]): void {

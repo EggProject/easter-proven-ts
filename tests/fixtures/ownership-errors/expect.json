@@ -39,34 +39,34 @@
         "contains": ["item cannot be moved into parameter item of consume", "captured by the function at src/main.ts:52"]
       },
       {
+        "code": "CP402",
+        "file": "src/main.ts",
+        "line": 58,
+        "contains": ["item cannot be moved into the function at src/main.ts:57, which can run after capturedByAnEscapingFunction returns", "item is a parameter without Owned"]
+      },
+      {
         "code": "CP403",
         "file": "src/main.ts",
-        "line": 61,
+        "line": 67,
         "contains": ["item is stored in lastItem, a variable declared outside this function", "item is a parameter without Owned"]
       },
       {
         "code": "CP403",
         "file": "src/main.ts",
-        "line": 65,
+        "line": 71,
         "contains": ["item is stored in cart.items", "item is a parameter without Owned"]
       },
       {
         "code": "CP403",
         "file": "src/main.ts",
-        "line": 69,
+        "line": 75,
         "contains": ["item is returned", "item is a parameter without Owned"]
       },
       {
         "code": "CP403",
         "file": "src/main.ts",
-        "line": 73,
+        "line": 79,
         "contains": ["{ items: [item] } is returned", "item is a parameter without Owned"]
-      },
-      {
-        "code": "CP403",
-        "file": "src/main.ts",
-        "line": 77,
-        "contains": ["item is captured by a function that can run after capturedByAnEscapingFunction returns"]
       },
       {
         "code": "CP403",

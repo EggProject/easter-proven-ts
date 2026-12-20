@@ -1,0 +1,25 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP403",
+        "file": "src/main.ts",
+        "line": 14,
+        "contains": ["cart is used after it was captured by the function at src/main.ts:11", "which can run after returnedAfterCapture returns"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/main.ts",
+        "line": 24,
+        "contains": ["cart is used after it was captured by the function at src/main.ts:21", "which can run after readAfterCapture returns"]
+      },
+      {
+        "code": "CP402",
+        "file": "src/main.ts",
+        "line": 31,
+        "contains": ["cart cannot be moved into the function at src/main.ts:30, which can run after capturesABorrow returns", "cart is a parameter without Owned"]
+      }
+    ]
+  }
+}

@@ -24,6 +24,7 @@ const renamingCases = [
   { fixture: "loops-wrong", otherNames: ["sum", "accumulated", "runningTotalOfAllPrices"], renamedIdentifier: "total" },
   { fixture: "loops-unproven", otherNames: ["second", "lower", "decreasingCounterOfMatchedValues"], renamedIdentifier: "down" },
   { fixture: "ownership-errors", otherNames: ["product", "entry", "purchasedArticleOfTheCustomer"], renamedIdentifier: "item" },
+  { fixture: "ownership-captures-wrong", otherNames: ["basket", "order", "shoppingBasketOfTheCustomer"], renamedIdentifier: "cart" },
 ];
 
 /**

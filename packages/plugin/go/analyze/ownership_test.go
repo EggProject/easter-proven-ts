@@ -109,9 +109,9 @@ export function owned(item: Owned<Item>): number { return consume(item); }
 }
 
 // TestSecondHolderIsReported verifies CP403 for a borrowed value stored in a
-// module variable, in another object and in a returned value, captured by a
-// function that escapes, and lent twice to one call; and that an owned value
-// may be stored and returned.
+// module variable, in another object and in a returned value, and lent twice
+// to one call; CP402 for a borrowed value captured by a function that
+// escapes; and that an owned value may be stored and returned.
 func TestSecondHolderIsReported(test *testing.T) {
 	test.Parallel()
 
@@ -141,7 +141,7 @@ export function owned(cart: Owned<Cart>, item: Owned<Item>): Cart { cart.items.p
 		"[CP403] item is stored in last, a variable declared outside this function: item is a parameter without Owned",
 		"[CP403] item is stored in cart.items: item is a parameter without Owned",
 		"[CP403] { items: [item] } is returned: item is a parameter without Owned",
-		"[CP403] item is captured by a function that can run after escaping returns: "+
+		"[CP402] item cannot be moved into the function at src/main.ts:14, which can run after escaping returns: "+
 			"item is a parameter without Owned",
 		"[CP403] cart and cart.items are passed to both together, and parameter target of both can change them",
 		"[CP403] item and (): void => { plain.price = -1; } are passed to change together, "+
@@ -264,3 +264,250 @@ export function owned(item: Owned<Item>): void {
 `)
 	expectMessages(test, messages, "[CP200] Contract not proven for parameter item.price of changed when it returns")
 }
+
+// TestLaterFunctionHoldsWhatItCaptures verifies that a function that can run
+// after the call (setTimeout, then, an event handler, a returned function)
+// holds the mutable values it captures: a value the function owns moves into
+// it, and using, returning or storing the value afterwards is a second holder
+// (CP403); a value the function does not own cannot move into it (CP402). A
+// value not used afterwards, a readonly value and a value captured by a
+// function that runs only during the call are not reported.
+func TestLaterFunctionHoldsWhatItCaptures(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, ownershipTypes+`
+let lastCart: Cart | undefined = undefined;
+const shared: Cart = { items: [] };
+function consume(cart: Owned<Cart>): number { return cart.items.length; }
+export function returned(line: Owned<Item>): Cart {
+  const cart: Cart = { items: [] };
+  setTimeout((): void => { cart.items.push(line); }, 0);
+  return cart;
+}
+export function stored(): void {
+  const cart: Cart = { items: [] };
+  setTimeout((): void => { cart.items.splice(0); }, 0);
+  lastCart = cart;
+}
+export function read(): number {
+  const cart: Cart = { items: [] };
+  setTimeout((): void => { cart.items.splice(0); }, 0);
+  return cart.items.length;
+}
+export function moved(): number {
+  const cart: Cart = { items: [] };
+  setTimeout((): void => { cart.items.splice(0); }, 0);
+  return consume(cart);
+}
+export function capturedTwice(): void {
+  const cart: Cart = { items: [] };
+  setTimeout((): void => { cart.items.splice(0); }, 0);
+  setTimeout((): void => { cart.items.splice(0); }, 0);
+}
+export function inALoop(count: number): void {
+  const cart: Cart = { items: [] };
+  for (let index = 0; index < count; index++) {
+    setTimeout((): void => { cart.items.splice(0); }, 0);
+  }
+}
+export function borrowed(cart: Cart): void {
+  setTimeout((): void => { cart.items.splice(0); }, 0);
+}
+export function outer(): void {
+  setTimeout((): void => { shared.items.splice(0); }, 0);
+}
+export function notUsedAfterwards(line: Owned<Item>): void {
+  const cart: Cart = { items: [] };
+  setTimeout((): void => { cart.items.push(line); }, 0);
+}
+export function readonlyValue(prices: readonly NonNegative[]): number {
+  setTimeout((): void => { console.log(prices.length); }, 0);
+  return prices.length;
+}
+export function onlyDuringTheCall(cart: Cart): number {
+  return cart.items.filter((item: Item): boolean => item.price > 0).length + cart.items.length;
+}
+export function returnedFunction(): () => number {
+  const cart: Cart = { items: [] };
+  const count = (): number => cart.items.length;
+  cart.items.splice(0);
+  return count;
+}
+`)
+	expectMessages(
+		test,
+		messages,
+		"[CP403] cart is used after it was captured by the function at src/main.ts:13, "+
+			"which can run after returned returns",
+		"[CP403] cart is used after it was captured by the function at src/main.ts:18, "+
+			"which can run after stored returns",
+		"[CP403] cart is used after it was captured by the function at src/main.ts:23, "+
+			"which can run after read returns",
+		"[CP403] cart is used after it was captured by the function at src/main.ts:28, "+
+			"which can run after moved returns",
+		"[CP403] cart is used after it was captured by the function at src/main.ts:33, "+
+			"which can run after capturedTwice returns",
+		"[CP403] cart is used after it was captured by the function at src/main.ts:39, "+
+			"which can run after inALoop returns, in an earlier iteration of the loop",
+		"[CP402] cart cannot be moved into the function at src/main.ts:43, which can run after borrowed returns: "+
+			"cart is a parameter without Owned",
+		"[CP402] shared cannot be moved into the function at src/main.ts:46, which can run after outer returns: "+
+			"shared is declared outside this function",
+		"[CP403] cart is used after it was captured by the function at src/main.ts:61, "+
+			"which can run after returnedFunction returns",
+	)
+}
+
+// TestCallbackOfAProjectFunctionKeepsItsBehaviour verifies that a function
+// passed to a function of the project keeps the behaviour it had before
+// later functions became holders: whether a callback parameter borrows is an
+// open question. A captured borrowed value is a second holder, and a
+// captured owned value is not reported.
+func TestCallbackOfAProjectFunctionKeepsItsBehaviour(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, ownershipTypes+`
+function run(callback: () => void): void { callback(); }
+export function borrowed(cart: Cart): void { run((): void => { cart.items.splice(0); }); }
+export function owned(): number {
+  const cart: Cart = { items: [] };
+  run((): void => { cart.items.splice(0); });
+  return cart.items.length;
+}
+`)
+	expectMessages(
+		test,
+		messages,
+		"[CP403] cart is captured by a function that can run after borrowed returns: cart is a parameter without Owned",
+	)
+}
+
+// TestEveryMutableValueHasOneHolder verifies that ownership covers every
+// mutable object and array, also those whose types carry no library
+// contract: their TypeScript types are conditions too. Readonly values,
+// numbers, strings and functions have no holder.
+func TestEveryMutableValueHasOneHolder(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, ownershipTypes+`
+type Person = { name: string };
+let lastPerson: Person | undefined = undefined;
+export function names(list: string[]): string[] { return list; }
+export function person(value: Person): void { lastPerson = value; }
+export function inside(list: string[]): { list: string[] } { return { list }; }
+export function readonlyNames(list: readonly string[]): readonly string[] { return list; }
+export function readonlyPerson(value: { readonly name: string }): { readonly name: string } { return value; }
+export function text(value: string): string { return value; }
+export function callback(value: () => void): () => void { return value; }
+`)
+	expectMessages(
+		test,
+		messages,
+		"[CP403] list is returned: list is a parameter without Owned",
+		"[CP403] value is stored in lastPerson, a variable declared outside this function: "+
+			"value is a parameter without Owned",
+		"[CP403] { list } is returned: list is a parameter without Owned",
+	)
+}
+
+// TestThisIsABorrowedParameter verifies that this in a method is an implicit
+// parameter that borrows its value by default: returning or storing it is a
+// second holder, moving it or capturing it in a later function moves what
+// the method does not own, and passing it to one call together with a part
+// of it is a second holder. A this parameter declared Owned takes ownership:
+// the method may return it, and the caller cannot use the receiver
+// afterwards.
+func TestThisIsABorrowedParameter(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, ownershipTypes+`
+let lastCounter: Counter | undefined = undefined;
+function keep(counter: Owned<Counter>): number { return counter.count; }
+class Counter {
+  count = 0;
+  items: string[] = [];
+  self(): Counter { return this; }
+  remember(): void { lastCounter = this; }
+  give(): number { return keep(this); }
+  later(): void { setTimeout((): void => { this.count = 1; }, 0); }
+  merge(items: string[]): void { this.items.splice(0); items.splice(0); }
+  mergeOwn(): void { this.merge(this.items); }
+  close(this: Owned<Counter>): Counter { return this; }
+  read(): number { return this.count; }
+}
+export function closed(counter: Owned<Counter>): number {
+  counter.close();
+  return counter.count;
+}
+`)
+	expectMessages(
+		test,
+		messages,
+		"[CP403] this is returned: this is an implicit parameter without Owned",
+		"[CP403] this is stored in lastCounter, a variable declared outside this function: "+
+			"this is an implicit parameter without Owned",
+		"[CP402] this cannot be moved into parameter counter of keep: this is an implicit parameter without Owned",
+		"[CP402] this cannot be moved into the function at src/main.ts:16, which can run after Counter.later returns: "+
+			"this is an implicit parameter without Owned",
+		"[CP403] this and this.items are passed to this.merge together, and parameter this of this.merge can change them",
+		"[CP401] counter is used after it was moved into parameter this of counter.close at src/main.ts:23",
+	)
+}
+
+// TestOwnedOutsideAParameterIsReported verifies CP404: Owned marks only the
+// type annotation of a parameter, in the function's own signature, also the
+// this parameter.
+func TestOwnedOutsideAParameterIsReported(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, ownershipTypes+`
+type OwnedItem = Owned<Item>;
+export function variable(): number { const item: Owned<Item> = { price: 1 }; return item.price; }
+export function result(): Owned<Item> { return { price: 1 }; }
+export function element(items: Owned<Item>[]): number { return items.length; }
+export class Shelf {
+  item: Owned<Item> = { price: 1 };
+  take(this: Owned<Shelf>, item: Owned<Item>): Shelf { this.item = item; return this; }
+}
+`)
+	expectMessages(
+		test,
+		messages,
+		"[CP404] Owned<Item> is written outside the type annotation of a parameter",
+		"[CP404] Owned<Item> is written outside the type annotation of a parameter",
+		"[CP404] Owned<Item> is written outside the type annotation of a parameter",
+		"[CP404] Owned<Item> is written outside the type annotation of a parameter",
+		"[CP404] Owned<Item> is written outside the type annotation of a parameter",
+	)
+}
+
+// TestDisproofThroughAHypothesisAboutAnUnanalysedValueIsUnproven verifies
+// that a counterexample connected to an unanalysed value only through a
+// hypothesis is CP200 listing that value, not CP100: lowestPrice is 10, so
+// the first price is at least 10, but the prover does not analyse constants
+// declared outside the function.
+func TestDisproofThroughAHypothesisAboutAnUnanalysedValueIsUnproven(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, `
+const lowestPrice = 10;
+export function firstPrice(prices: readonly number[]): NonNegative {
+  if (prices.length > 0 && prices.every((price: number): boolean => Number.isFinite(price) && price >= lowestPrice)) {
+    return prices[0];
+  }
+  return 0;
+}
+`)
+	expectMessages(
+		test,
+		messages,
+		"[CP200] Contract not proven for return value of firstPrice",
+	)
+
+	if !strings.Contains(messages[firstMessage], "lowestPrice (declared outside this function)") {
+		test.Errorf("want the unanalysed value listed:\n%s", messages[firstMessage])
+	}
+}
+
+// firstMessage is the position of the first diagnostic.
+const firstMessage = 0
