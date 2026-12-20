@@ -7,17 +7,15 @@ import (
 
 // The shared helpers every module with checks gets: check throws the
 // violation a shape check returns, failure renders a violation and describe
-// renders the value that breaks a check. Their names start with an
-// underscore after the prefix, so that a type of the same name gets another
-// helper name.
+// renders the value that breaks a check. isArray is Array.isArray, captured
+// when the module loads (see render). Their names start with an underscore
+// after the prefix, so that a type of the same name gets another helper name.
 const (
 	checkHelper    = "_check"
 	failureHelper  = "_failure"
 	describeHelper = "_describe"
+	isArrayHelper  = "_isArray"
 )
-
-// largestArrayLength is the largest length of a JavaScript array, 2^32 - 1.
-const largestArrayLength = "4294967295"
 
 // The pieces of generated JavaScript used more than twice.
 const (
@@ -77,7 +75,7 @@ func (edits *fileEdits) uniqueName(base string, current *shape) string {
 }
 
 func isSharedHelper(name string) bool {
-	return name == checkHelper || name == failureHelper || name == describeHelper
+	return name == checkHelper || name == failureHelper || name == describeHelper || name == isArrayHelper
 }
 
 // helperBaseName names the helper of a shape after its type: the contract or
@@ -200,11 +198,14 @@ func (edits *fileEdits) part(current *shape, valueText, pathText string) string 
 // isObjectCondition accepts an object or a function, which can carry fields.
 const isObjectCondition = "((typeof checked === \"object\" && checked !== null) || typeof checked === \"function\")"
 
-// isArrayCondition accepts a value with the length of an array. It uses only
-// operators, so a patched global cannot weaken it.
-const isArrayCondition = "(typeof checked === \"object\" && checked !== null && " +
-	"typeof checked.length === \"number\" && checked.length % 1 === 0 && checked.length >= 0 && " +
-	"checked.length <= " + largestArrayLength + ")"
+// isArrayCondition accepts an array: Array.isArray as the module captured it
+// when it loaded, so a global patched later cannot weaken it. An object that
+// only has a length, such as { length: 0 }, is not an array.
+func (edits *fileEdits) isArrayCondition() string {
+	edits.checksArrays = true
+
+	return edits.prefix + isArrayHelper + "(checked)"
+}
 
 func (edits *fileEdits) shapeCheckBody(current *shape) string {
 	if body, found := edits.checkBodies()[current.kind]; found {
@@ -304,7 +305,7 @@ func (edits *fileEdits) arrayCheckBody(current *shape) string {
 		loop = "for (let index = 0; index < checked.length; index++) { const failure = " + check + returnFirstFailure
 	}
 
-	return failIf + isArrayCondition + failThen + edits.fail(current) + endBlock + loop + noViolation
+	return failIf + edits.isArrayCondition() + failThen + edits.fail(current) + endBlock + loop + noViolation
 }
 
 func (edits *fileEdits) tupleCheckBody(current *shape) string {
@@ -319,7 +320,7 @@ func (edits *fileEdits) tupleCheckBody(current *shape) string {
 
 	length := strconv.Itoa(len(current.members))
 
-	return failIf + openParenthesis + isArrayCondition + " && checked.length === " + length + closeParenthesis +
+	return failIf + openParenthesis + edits.isArrayCondition() + " && checked.length === " + length + closeParenthesis +
 		failThen + edits.fail(current) + endBlock + edits.firstFailure(checks)
 }
 

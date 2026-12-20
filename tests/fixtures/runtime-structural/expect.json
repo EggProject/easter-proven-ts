@@ -138,6 +138,24 @@
       "expression": "module.echo({sku: \"tea\", price: Infinity, quantity: 1})",
       "throws": "ContractViolation",
       "message": "violated at echo parameter item.price (src/main.ts:50): got Infinity"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.itemCount({customer: {name: \"Ann\", discount: 10}, items: {length: 0}, status: \"open\", coupons: new Map([[\"WINTER\", 15]]), labels: new Set([\"gift\"]), position: [1, 2], onChange: () => {}})",
+      "throws": "ContractViolation",
+      "message": "violated at itemCount parameter cart.items (src/main.ts:38): got object"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.itemCount({customer: {name: \"Ann\", discount: 10}, items: [{sku: \"tea\", price: 4.5, quantity: 2}], status: \"open\", coupons: new Map([[\"WINTER\", 15]]), labels: new Set([\"gift\"]), position: {length: 2, 0: 1, 1: 2}, onChange: () => {}})",
+      "throws": "ContractViolation",
+      "message": "violated at itemCount parameter cart.position (src/main.ts:38): got object"
+    },
+    {
+      "module": "main.js",
+      "expression": "(() => { const MainArray = module.itemCount.constructor(\"return Array\")(); const original = MainArray.isArray; MainArray.isArray = () => true; try { return module.itemCount({customer: {name: \"Ann\", discount: 10}, items: {length: 0}, status: \"open\", coupons: new Map([[\"WINTER\", 15]]), labels: new Set([\"gift\"]), position: [1, 2], onChange: () => {}}); } finally { MainArray.isArray = original; } })()",
+      "throws": "ContractViolation",
+      "message": "violated at itemCount parameter cart.items (src/main.ts:38): got object"
     }
   ]
 }

@@ -5,6 +5,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
 // helperMarker starts the generated check helpers, which the plugin appends
@@ -23,8 +27,12 @@ const oneModule = 1
 var helperDefinition = regexp.MustCompile(
 	`^__easterProvenTs_[0-9a-f]{8}_(NonNegative|PositiveInt|NonEmptyString|Percent|number|_check|_failure|_describe|` +
 		`Item|ArrayOfItem|Tuple|MapOfNonEmptyStringToNonNegative|SetOfNonEmptyString|LiteralOrUndefined|Literal|` +
-		`Undefined)$`,
+		`Undefined|_isArray)$`,
 )
+
+// isArrayCapture matches the statement that captures Array.isArray when the
+// module loads.
+var isArrayCapture = regexp.MustCompile(`const __easterProvenTs_[0-9a-f]{8}__isArray = Array\.isArray; `)
 
 var (
 	stringLiteral   = regexp.MustCompile(`"(?:[^"\\]|\\.)*"`)
@@ -44,7 +52,7 @@ func isAllowedWord(token string) bool {
 		"null", "undefined", "any", "unknown", "string", "number", "object",
 		"RangeError", "JSON", "stringify", "name", "length", "get", "entries", "has", "values",
 		"value", "checked", "violation", "check", "failure", "label", "path", "location", "index", "entry",
-		"element",
+		"element", "Array", "isArray",
 	}
 
 	return slices.Contains(allowed, token) || helperDefinition.MatchString(token)
@@ -95,7 +103,12 @@ export function count(
 		test.Fatalf("no check helper in the emitted module:\n%s", text)
 	}
 
-	withoutLiterals := stringLiteral.ReplaceAllString(helpers, `""`)
+	capture := isArrayCapture.FindString(text)
+	if capture == "" {
+		test.Fatalf("no capture of Array.isArray in the emitted module:\n%s", text)
+	}
+
+	withoutLiterals := stringLiteral.ReplaceAllString(capture+helpers, `""`)
 	for _, token := range word.FindAllString(withoutLiterals, everyMatch) {
 		if !isNumber(token) && !isAllowedWord(token) {
 			test.Errorf("emitted helper identifier %q is not an allowed full word", token)
@@ -122,5 +135,31 @@ export function double(amount: NonNegative): NonNegative { return amount > 1e300
 		if !strings.Contains(text, want) {
 			test.Errorf("emitted module does not contain %q:\n%s", want, text)
 		}
+	}
+}
+
+// TestArrayCheckCapturesIsArrayAfterTheDirectives fails when the capture of
+// Array.isArray is not the first statement after the directive prologue: a
+// check that runs while the module loads needs it, and a directive such as
+// "use client" must stay first.
+func TestArrayCheckCapturesIsArrayAfterTheDirectives(test *testing.T) {
+	test.Parallel()
+
+	result := analyzeModule(test, "\"use client\";\n"+libraryImport+
+		"export function count(values: readonly NonNegative[]): number { return values.length; }\n",
+		&smt.Solver{Path: testenvironment.Z3(test), Rlimit: configuration.DefaultRlimit})
+
+	text := ""
+	for _, rewritten := range result.Rewritten {
+		text = rewritten
+	}
+
+	directive, rest, found := strings.Cut(text, "\n")
+	if !found || !strings.HasPrefix(directive, `"use client";`) {
+		test.Fatalf("the directive is not first:\n%s", text)
+	}
+
+	if !strings.HasPrefix(rest, isArrayCapture.FindString(rest)) || isArrayCapture.FindString(rest) == "" {
+		test.Errorf("the capture of Array.isArray does not start the first statement:\n%s", text)
 	}
 }

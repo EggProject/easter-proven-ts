@@ -26,6 +26,9 @@ type fileEdits struct {
 	names   map[*shape]string
 	prefix  string
 	edits   []edit
+	// checksArrays is set when a helper checks an array or a tuple, which
+	// needs the captured Array.isArray.
+	checksArrays bool
 }
 
 func newFileEdits(file *shimast.SourceFile) *fileEdits {
@@ -39,6 +42,8 @@ func newFileEdits(file *shimast.SourceFile) *fileEdits {
 		helpers: map[string]*shape{},
 		names:   map[*shape]string{},
 		edits:   nil,
+
+		checksArrays: false,
 	}
 }
 
@@ -271,7 +276,28 @@ func (edits *fileEdits) returnCheckArguments(checker, name, location string) str
 }
 
 // render applies the edits and appends the check helpers on a new last line.
+// A module whose helpers check arrays also captures Array.isArray before its
+// first statement, on the same line, so that a check called while the module
+// loads already has it and a global patched later cannot weaken it.
 func (edits *fileEdits) render() string {
+	names := slices.Sorted(maps.Keys(edits.helpers))
+
+	var helpers strings.Builder
+	if len(names) > emptyLength {
+		helpers.WriteString(newline)
+		helpers.WriteString(edits.sharedHelpersSource())
+
+		for _, helperName := range names {
+			helpers.WriteString(edits.shapeHelperSource(helperName, edits.helpers[helperName]))
+		}
+
+		helpers.WriteString(newline)
+	}
+
+	if edits.checksArrays {
+		edits.insert(edits.firstStatementPosition(), "const "+edits.prefix+isArrayHelper+" = Array.isArray; ")
+	}
+
 	text := edits.file.Text()
 	ordered := slices.Clone(edits.edits)
 	// From the end of the text backwards, so that every position is still
@@ -284,21 +310,26 @@ func (edits *fileEdits) render() string {
 		text = text[:change.position] + change.text + text[change.position:]
 	}
 
-	names := slices.Sorted(maps.Keys(edits.helpers))
+	return text + helpers.String()
+}
 
-	var builder strings.Builder
-	builder.WriteString(text)
-
-	if len(names) > emptyLength {
-		builder.WriteString(newline)
-		builder.WriteString(edits.sharedHelpersSource())
-
-		for _, helperName := range names {
-			builder.WriteString(edits.shapeHelperSource(helperName, edits.helpers[helperName]))
+// firstStatementPosition is where the first statement after the directive
+// prologue ("use strict", "use client") starts: code inserted there runs
+// before every other statement of the module and keeps the directives first.
+func (edits *fileEdits) firstStatementPosition() int {
+	statements := edits.file.Statements.Nodes
+	for _, statement := range statements {
+		if !isDirective(statement) {
+			return skipTrivia(edits.file.Text(), statement.Pos())
 		}
-
-		builder.WriteString(newline)
 	}
 
-	return builder.String()
+	return len(edits.file.Text())
+}
+
+// isDirective reports whether a statement is a string literal expression
+// statement, as the directives of a prologue are.
+func isDirective(statement *shimast.Node) bool {
+	return statement.Kind == shimast.KindExpressionStatement &&
+		statement.AsExpressionStatement().Expression.Kind == shimast.KindStringLiteral
 }

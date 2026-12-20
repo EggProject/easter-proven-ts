@@ -40,8 +40,20 @@ func analyzeResult(test *testing.T, source string) *analyze.Result {
 	return analyzeWithSolver(test, source, solver)
 }
 
+// libraryImport imports every contract of the library; the test sources use
+// them without importing them.
+const libraryImport = "import type { NonEmptyString, NonNegative, Percent, PositiveInt } " +
+	"from \"@easter-proven-ts/types\";\n"
+
 // analyzeWithSolver is analyzeResult with the given solver.
 func analyzeWithSolver(test *testing.T, source string, solver *smt.Solver) *analyze.Result {
+	test.Helper()
+
+	return analyzeModule(test, libraryImport+source, solver)
+}
+
+// analyzeModule analyses a module whose whole text is given.
+func analyzeModule(test *testing.T, module string, solver *smt.Solver) *analyze.Result {
 	test.Helper()
 
 	directory := filepath.Join(testenvironment.RepositoryRoot(), "tests", "go-virtual-project")
@@ -53,7 +65,7 @@ func analyzeWithSolver(test *testing.T, source string, solver *smt.Solver) *anal
 	)
 	overlay.Set(
 		filepath.Join(directory, "src", "main.ts"),
-		"import type { NonEmptyString, NonNegative, Percent, PositiveInt } from \"@easter-proven-ts/types\";\n"+source,
+		module,
 	)
 
 	var options driver.LoadProgramOptions
