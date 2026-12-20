@@ -1,0 +1,37 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.15.0
+          cache: npm
+
+      - name: Install pinned toolchain (typescript 7.1.2, ttsc 0.41.1)
+        run: npm ci
+
+      - name: Install pinned z3 4.13.4 (SHA-256 verified)
+        run: npm run z3:install
+
+      - name: Cache Go modules and ttsc plugin builds
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+            node_modules/.cache/ttsc
+          key: go-${{ runner.os }}-${{ hashFiles('package-lock.json', 'packages/plugin/go/**') }}
+          restore-keys: go-${{ runner.os }}-
+
+      - name: Test
+        run: npm test
