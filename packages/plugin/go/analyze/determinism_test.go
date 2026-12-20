@@ -74,7 +74,9 @@ type Priced = { readonly price: NonNegative };
 type Log = { entries: NonNegative[] };
 type Holder = { amount: NonNegative };
 function record(log: Log, view: Priced): void { log.entries.push(view.price); }
-export function kept(log: Log): NonNegative { const priced = { price: 5 }; record(log, priced); return priced.price - 5; }
+export function kept(log: Log): NonNegative {
+  const priced = { price: 5 }; record(log, priced); return priced.price - 5;
+}
 function halve(target: Holder): void { target.amount = target.amount / 2; }
 export function recomputed(holder: { amount: number }): NonNegative {
   if (!Number.isFinite(holder.amount) || holder.amount < 0) { return 0; }
