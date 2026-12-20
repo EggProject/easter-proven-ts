@@ -1,0 +1,12 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      { "code": "CP100", "file": "src/main.ts", "line": 12, "contains": ["return value of letMinus", "counterexample:"] },
+      { "code": "CP100", "file": "src/main.ts", "line": 16, "contains": ["return value of genericMinus", "id(...): one of its arguments of type T", "counterexample:"] },
+      { "code": "CP100", "file": "src/main.ts", "line": 21, "contains": ["return value of arrayMinus", "counterexample:"] },
+      { "code": "CP100", "file": "src/main.ts", "line": 26, "contains": ["return value of forOfMinus", "counterexample:"] },
+      { "code": "CP100", "file": "src/main.ts", "line": 33, "contains": ["argument v of the map callback in mapArgument", "counterexample:"] }
+    ]
+  }
+}

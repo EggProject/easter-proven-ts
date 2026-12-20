@@ -27,7 +27,7 @@
       ],
       "exit": 0,
       "contains": [
-        "ContractViolation for qty 1.5"
+        "invalid quantity for 1.5"
       ]
     }
   ],

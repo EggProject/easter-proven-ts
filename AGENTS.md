@@ -27,11 +27,19 @@ A predicate string copied into JavaScript is code injection: `"x > 0 || (globalT
 
 ## Contracts are plain aliases
 
-The library types are plain aliases of `number` and `string` (`Contract<Base, Condition> = Base`). Branded or intersection types are not used: that was a TypeScript-level workaround the project owner rejected. The plugin tracks conditions itself by resolving annotations to library declarations; whatever it cannot track inside a proof is `CP200`, never a silent pass.
+The library types are plain aliases of `number` and `string` (`Contract<Base, Condition> = Base`). Branded or intersection types are not used: that was a TypeScript-level workaround the project owner rejected. TypeScript 7 drops the alias of a primitive type everywhere (`getDeclaredTypeOfTypeAlias` returns the shared `number` type), so the checker cannot tell a `NonNegative` from a `number`. The plugin tracks conditions itself: it resolves annotations to library declarations and propagates facts through the prover (`analyze/prove.go`, `analyze/calls.go`).
+
+## The prover
+
+* Every function body, field initializer, class static block and module top level is executed symbolically. Obligations are returns, call-site arguments of parameters with a contract, and values stored in variables declared with a contract.
+* Facts are hypotheses for z3, never a separate entailment engine: z3 decides every implication. Propagation only keeps terms (a `let` holds its current term, a generic result is one of its `T` arguments, an array element is one of the literal's values).
+* Anything not modelled becomes an opaque value of its TypeScript type (`opaqueOf`). A disproof that mentions an opaque value is `CP200`, not `CP100`. Never return a known value for something not modelled.
+* Array facts are kept only for `const` arrays that are only read (`scanScope`). Any other mention drops them, because the array could change or be aliased.
+* `havoc` makes a binding unknown when code may run any number of times (loops) or stop at any point (`try`). A `let` assigned in a nested function is unknown at every read.
 
 ## Fail closed
 
-Every construct the prover does not understand inside a function with a contract return type is `CP200`. Do not add a case that skips an obligation. A missing z3 is `CP900` when a proof is needed.
+Every construct the prover does not understand is an unknown value, so the obligations that depend on it are `CP200`. Do not add a case that skips an obligation or assumes a fact without a proof or a runtime check. A missing z3 is `CP900` when a proof is needed.
 
 ## Tests
 

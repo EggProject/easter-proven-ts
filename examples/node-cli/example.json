@@ -41,7 +41,7 @@
       ],
       "exit": 1,
       "contains": [
-        "contract PositiveInt (Number.isInteger(n) && n > 0) violated at lineTotal parameter qty (src/cart.ts:4): got 1.5"
+        "invalid quantity: 1.5"
       ]
     },
     {

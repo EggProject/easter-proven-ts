@@ -45,3 +45,35 @@ export function addQty(qty: PositiveInt, more: PositiveInt): PositiveInt {
 export function lineLabel(name: NonEmptyString, qty: PositiveInt): NonEmptyString {
   return qty > 1 ? name + " (multiple)" : name;
 }
+
+/** Reads a price from untrusted input (a form field, a query parameter). */
+export function parsePrice(value: number): NonNegative {
+  if (!Number.isFinite(value) || value < 0) {
+    throw new RangeError("invalid price: " + String(value));
+  }
+  return value;
+}
+
+/** Reads a quantity from untrusted input. */
+export function parseQuantity(value: number): PositiveInt {
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new RangeError("invalid quantity: " + String(value));
+  }
+  return value;
+}
+
+/** Reads a discount rate in percent from untrusted input. */
+export function parsePercent(value: number): Percent {
+  if (!(value >= 0 && value <= 100)) {
+    throw new RangeError("invalid percent: " + String(value));
+  }
+  return value;
+}
+
+/** Reads a product name from untrusted input. */
+export function parseName(value: string): NonEmptyString {
+  if (value.length === 0) {
+    throw new RangeError("invalid name: empty");
+  }
+  return value;
+}

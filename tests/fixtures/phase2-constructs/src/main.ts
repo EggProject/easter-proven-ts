@@ -7,8 +7,3 @@ export function sum(xs: NonNegative[]): NonNegative {
 export async function later(x: NonNegative): Promise<NonNegative> {
   return x;
 }
-
-export function first(x: NonNegative, y: NonNegative): NonNegative {
-  const pair = [x, y];
-  return x;
-}

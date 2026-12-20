@@ -1,0 +1,12 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      { "code": "CP200", "file": "src/main.ts", "line": 12, "contains": ["untracked(raw) (its declared type has no contract)"] },
+      { "code": "CP200", "file": "src/main.ts", "line": 20, "contains": ["y (assigned in a loop or another statement the prover does not analyse)"] },
+      { "code": "CP200", "file": "src/main.ts", "line": 26, "contains": ["xs[0] (index not proven in bounds)"] },
+      { "code": "CP200", "file": "src/main.ts", "line": 35, "contains": ["y (assigned in a nested function)"] },
+      { "code": "CP200", "file": "src/main.ts", "line": 40, "contains": ["xs[i] (index not proven in bounds)"] }
+    ]
+  }
+}

@@ -27,10 +27,10 @@ try {
   assert.deepEqual(await ok.json(), { total: 11.5 });
   const bad = await get("/api/total?price=4.5&qty=1.5");
   assert.equal(bad.status, 400);
-  assert.match((await bad.json()).error, /PositiveInt .* violated at lineTotal parameter qty \(lib\/cart\.ts:4\): got 1\.5/);
+  assert.equal((await bad.json()).error, "invalid quantity: 1.5");
   const page = await get("/");
   assert.match(await page.text(), /Green tea \(multiple\)(<!-- -->)?: (<!-- -->)?11\.5/);
-  console.log("GET /api/total: 200 {total: 11.5} for valid input, 400 ContractViolation for qty 1.5; page renders 11.5");
+  console.log("GET /api/total: 200 {total: 11.5} for valid input, 400 invalid quantity for 1.5; page renders 11.5");
 } finally {
   server.kill();
 }

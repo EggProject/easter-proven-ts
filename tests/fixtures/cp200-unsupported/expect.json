@@ -12,22 +12,17 @@
           "condition:",
           "hypotheses:",
           "reason:",
-          "call to isBulk, whose return type has no contract",
-          "suggestion:  give isBulk a return type"
+          "isBulk(qty) (its declared type has no contract)",
+          "candidate:",
+          "suggestion:  guard the value"
         ]
       },
       {
         "code": "CP200",
         "file": "src/main.ts",
-        "line": 12,
+        "line": 16,
         "contains": [
-          "function:",
-          "obligation:",
-          "condition:",
-          "hypotheses:",
-          "reason:",
-          "let and var declarations",
-          "suggestion:  use const"
+          "total (assigned in a loop or another statement the prover does not analyse)"
         ]
       }
     ]

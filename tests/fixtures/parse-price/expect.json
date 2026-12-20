@@ -1,0 +1,12 @@
+{
+  "check": { "exit": 0, "diagnostics": [] },
+  "build": { "exit": 0 },
+  "runtime": [
+    { "module": "main.js", "expr": "m.parsePrice('12.5')", "returns": 12.5 },
+    { "module": "main.js", "expr": "m.parsePrice('-1')", "throws": "Error", "message": "bad price" },
+    { "module": "main.js", "expr": "m.parsePrice('abc')", "throws": "Error", "message": "bad price" },
+    { "module": "main.js", "expr": "m.parsePrice('Infinity')", "throws": "Error", "message": "bad price" },
+    { "module": "main.js", "expr": "m.totalOf('2.5', '4')", "returns": 10 },
+    { "module": "main.js", "expr": "m.parsePrice(12)", "throws": "ContractViolation", "message": "contract string violated at parsePrice parameter raw" }
+  ]
+}

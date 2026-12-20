@@ -23,8 +23,6 @@ await import(pathToFileURL(path.join(assets, bundle)).href);
 assert.equal(elements["#total"].textContent, "9");
 
 elements["#qty"].value = "1.5";
-assert.throws(
-  () => listeners[0](),
-  (e) => e.name === "ContractViolation" && /PositiveInt .* violated at render parameter qtyValue \(src\/main\.ts:10\): got 1\.5/.test(e.message),
-);
-console.log("vanilla-vite bundle: total 9 for (4.5, 2); ContractViolation for qty 1.5");
+listeners[0]();
+assert.equal(elements["#total"].textContent, "invalid quantity: 1.5");
+console.log("vanilla-vite bundle: total 9 for (4.5, 2); invalid quantity for 1.5");

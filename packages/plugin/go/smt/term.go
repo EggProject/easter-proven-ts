@@ -148,7 +148,15 @@ func And(ts ...Term) Term {
 	}
 	return app(Bool, "and", ts...)
 }
-func Or(a, b Term) Term { return app(Bool, "or", a, b) }
+func Or(ts ...Term) Term {
+	if len(ts) == 0 {
+		return BoolLit(false)
+	}
+	if len(ts) == 1 {
+		return ts[0]
+	}
+	return app(Bool, "or", ts...)
+}
 func Not(a Term) Term  { return app(Bool, "not", a) }
 
 // Ite is the conditional operator.
@@ -205,7 +213,8 @@ func IsInteger(a Term) Term {
 	return And(IsFinite(a), app(Bool, "fp.eq", app(Float, "fp.roundToIntegral RTZ", a), a))
 }
 
-func isNaN(a Term) Term { return app(Bool, "fp.isNaN", a) }
+// IsNaN is Number.isNaN for a double.
+func IsNaN(a Term) Term { return app(Bool, "fp.isNaN", a) }
 
 // MathCall encodes the JavaScript Math builtins the analyser supports, with
 // their exact ECMAScript semantics for NaN, infinities and signed zeros.
@@ -244,7 +253,7 @@ func MathCall(name string, args []Term) (Term, bool) {
 				tie = Ite(app(Bool, "fp.isNegative", a), b, a)
 			}
 			body := Ite(app(Bool, lt, a, b), a, Ite(app(Bool, gt, a, b), b, tie))
-			return Ite(Or(isNaN(a), isNaN(b)), Num(math.NaN()), body), true
+			return Ite(Or(IsNaN(a), IsNaN(b)), Num(math.NaN()), body), true
 		}
 	}
 	return Term{}, false

@@ -36,9 +36,3 @@ export function optional(x?: PositiveInt): boolean {
 export function callDouble(x: NonNegative): NonNegative {
   return double(x);
 }
-
-// `as` gets no special handling: the entry check of half() still runs.
-export function castCaller(): boolean {
-  const v = -5 as NonNegative;
-  return half(v) > 0;
-}

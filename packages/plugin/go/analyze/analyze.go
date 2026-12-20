@@ -90,9 +90,9 @@ func (a *Analyzer) isProjectFile(file *shimast.SourceFile) bool {
 	return !a.isLibraryFile(file)
 }
 
-// isGlobalLib reports whether an identifier resolves to the TypeScript
+// isGlobalLibrary reports whether an identifier resolves to the TypeScript
 // standard library (for example the global Math object).
-func (a *Analyzer) isGlobalLib(id *shimast.Node) bool {
+func (a *Analyzer) isGlobalLibrary(id *shimast.Node) bool {
 	sym := a.checker.GetSymbolAtLocation(id)
 	if sym == nil {
 		return false
@@ -121,11 +121,17 @@ func (a *Analyzer) Run() *Result {
 		a.checkForeignContracts(file)
 		var visit func(n *shimast.Node)
 		visit = func(n *shimast.Node) {
-			if shimast.IsFunctionLike(n) && n.Body() != nil || isRuleFunction(n) {
+			switch {
+			case shimast.IsFunctionLike(n) && n.Body() != nil || isRuleFunction(n):
 				a.function(res, fe, file, n)
+			case n.Kind == shimast.KindClassStaticBlockDeclaration:
+				a.proveStatements(file, "class static block", n, n.Body().AsBlock().Statements.Nodes)
+			case n.Kind == shimast.KindPropertyDeclaration && n.Initializer() != nil:
+				a.proveInitializer(file, n)
 			}
 			n.ForEachChild(func(c *shimast.Node) bool { visit(c); return false })
 		}
+		a.proveStatements(file, "module top level", file.AsNode(), file.Statements.Nodes)
 		visit(file.AsNode())
 		if len(fe.edits) > 0 {
 			res.Rewritten[string(file.FileName())] = fe.render()
@@ -187,13 +193,13 @@ func (a *Analyzer) function(res *Result, fe *fileEdits, file *shimast.SourceFile
 	if fn.Body() == nil {
 		return
 	}
-	if ret != nil && validSignature {
-		a.proveFunction(file, fn, ret)
-	}
 	if fn.ModifierFlags()&shimast.ModifierFlagsAsync != 0 || (fn.BodyData() != nil && fn.BodyData().AsteriskToken != nil) {
 		// The declared return type of an async function or a generator is not
 		// the type of the returned expressions.
-		retCondition = nil
+		retCondition, ret = nil, nil
+	}
+	if validSignature {
+		a.proveFunction(file, fn, ret)
 	}
 	a.instrument(fe, fn, retCondition)
 }

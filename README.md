@@ -29,14 +29,14 @@ function applyDiscount(total, discount) {
 
 `applyDiscount(-1, 0)` throws `ContractViolation: [ts-contracts] contract NonNegative (Number.isFinite(n) && n >= 0) violated at applyDiscount parameter total (src/discount.ts:3): got -1`.
 
-Status: **phase 1** (numbers and strings, function contracts). See [What phase 1 covers](#what-phase-1-covers).
+Status: numbers, strings and booleans, function contracts, call sites and annotated variables, with facts propagated through locals, calls, generics and arrays. See [What the prover covers](#what-the-prover-covers).
 
 ## Rules
 
 1. Every function (declarations, methods, accessors, constructors, and function or arrow expressions, including inline callbacks, exported or not) has explicit parameter types and an explicit return type.
 2. Contracts are declared only in `@ts-contracts/types`. Application code uses the type names; it never writes conditions.
 3. Numbers are IEEE 754 binary64, exactly like JavaScript (NaN, Infinity, -0 and rounding included).
-4. Every `return` of a function with a contract return type is proven with z3, assuming the parameter contracts and the return contracts of called functions. A disproof fails the build with `CP100` and a counterexample. If the solver cannot decide (resource limit, unsupported construct, nonlinear arithmetic) the build also fails, with `CP200`.
+4. Everything that can be proven at build time is proven with z3: every `return` of a function with a contract return type, every argument passed to a parameter with a contract type, every value stored in a variable or field declared with a contract type, in every function, callback and at the top level of every module. A disproof fails the build with `CP100` and a counterexample. If the proof is undecided (resource limit, nonlinear arithmetic, or a value the prover does not analyse, such as `Number(input.value)` without a guard) the build also fails, with `CP200`.
 5. Every declared type with a condition is also checked at runtime: on entry for each parameter and on exit for each return value, in every function. A library contract checks its base type and its condition; a bare `number`, `string` or `boolean` checks its `typeof`.
 6. Calls into packages listed in `exclude` are not analysed.
 
@@ -117,8 +117,8 @@ The TypeScript renderer prints the number after `TS` (for example `TS100`); ever
 | `CP001` | A parameter has no explicit type annotation (rule 1). |
 | `CP002` | A function has no explicit return type annotation (rule 1). |
 | `CP020` | A contract type is declared outside `@ts-contracts/types` (rule 2). |
-| `CP100` | z3 disproved a return contract. The message shows the hypotheses and a counterexample: parameter values and the returned value. |
-| `CP200` | A contract is not proven. The message names the location (file:line), the function, the obligation (return value or parameter), the unproven condition, the known hypotheses, the reason (solver unknown, resource limit, unsupported construct, unanalysed value) and a suggestion when one exists. The build fails. |
+| `CP100` | z3 disproved a contract: a return value, an argument at a call site, or a value stored in a variable declared with a contract type. The message shows the hypotheses and a counterexample: parameter values and the value that breaks the contract. |
+| `CP200` | A contract is not proven. The message names the location (file:line), the function, the obligation (return value, argument, variable or parameter), the unproven condition, the known hypotheses, the reason (solver unknown, resource limit, unsupported construct, the values the prover does not analyse) with the candidate values z3 found, and a suggestion when one exists. The build fails. |
 | `CP300` | A contract in the library has a condition outside the whitelisted grammar. |
 | `CP900` | Invalid plugin configuration, or z3 is needed but not found. |
 
@@ -130,8 +130,10 @@ flowchart TD
   B --> C[rules 1-2: explicit signatures, contracts only from the library]
   B --> D[resolve contract types to library declarations]
   D --> E[parse conditions with the whitelisted grammar into an AST]
-  E --> F[symbolic execution of each function with a contract return type]
-  F --> G[z3 over SMT-LIB2 via stdin, Float64 semantics, rlimit]
+  E --> F[symbolic execution of every function, callback, field initializer and module top level]
+  F --> P[propagate facts: locals and branches, contract return types of callees, generic calls, array literals, element reads, for...of, map]
+  P --> Q[obligations: returns, call-site arguments, annotated variables]
+  Q --> G[z3 over SMT-LIB2 via stdin, Float64 semantics, rlimit]
   G -->|unsat| H[proved]
   G -->|sat| I[CP100 with counterexample]
   G -->|unknown / unsupported| J[CP200]
@@ -147,15 +149,24 @@ flowchart TD
 
 The plugin is one transform-stage ttsc plugin (Go source, built by ttsc on first use). `check` runs the analysis; `build` additionally emits JavaScript from a second Program whose source files carry the inserted checks (all insertions stay on their original line, so line numbers and stack traces match); `transform` returns the instrumented TypeScript for bundler adapters.
 
-## What phase 1 covers
+## What the prover covers
 
-Proofs understand: parameters with a contract type or a bare `number`, `string` or `boolean` type (a bare type is an unconstrained value), `const` locals, number and string literals, `+ - * /`, comparisons, `=== !==`, `&& || !`, `?:`, `if`/`else`, `throw`, `s.length`, string concatenation, `Math.abs/floor/ceil/trunc/round/min/max` (exact ECMAScript semantics), and calls to functions with a contract return type (their return contract is a hypothesis, guaranteed by their exit check). `as` casts get no special handling: the value is still checked at runtime.
+The prover executes every function body symbolically. A value is a number, string or boolean term with its hypotheses, a tracked array, or nothing.
 
-Anything else inside a function with a contract return type is reported as `CP200` (unsupported) instead of passing silently: loops, `let`, objects, arrays, property access other than `length`, generic calls, nested functions, `async`/`await`, calls to functions without a contract, and contracts nested in arrays, unions, objects or `Promise`. These are planned for later phases.
+Proofs understand: parameters with a contract type or a bare `number`, `string` or `boolean` type (a bare type is an unconstrained value), number, string and boolean literals, `+ - * /`, comparisons, `=== !==`, `&& || !`, `?:`, `if`/`else`, `try`/`catch`/`finally`, `throw`, `s.length`, string concatenation, `Math.abs/floor/ceil/trunc/round/min/max` and `Number.isFinite/isInteger/isNaN` (exact ECMAScript semantics), and calls to functions with a contract return type (their return contract is a hypothesis, guaranteed by their exit check). `as` casts do not change the value: `-5 as NonNegative` passed to a `NonNegative` parameter is `CP100`.
 
-Known limits of phase 1:
+Facts propagate on top of the TypeScript types (TypeScript 7 sees a contract as its plain base type, so the plugin tracks the conditions itself):
 
-* Only `return` values are proven. Arguments at call sites and `const x: NonNegative = ...` initializers are checked at runtime (callee entry), not at compile time.
+* `const` and `let` initialised from a tracked value keep it; an assignment replaces it; after an `if` both branches are joined. A `let` assigned in a loop, in a `try` block (seen from `catch`) or in a nested function is unknown there.
+* Calls to a function whose declared return type is a contract: the result has that contract.
+* Generic calls: when the callee's return type is its own type parameter `T` and `T` comes in only through parameters of type `T` (or a rest parameter `T[]`), the result is one of those arguments (`id(nn)` is `nn`, `pick(a, b, c)` is `a` or `b`). This relies on the callee being generic in `T`; a cast to `T` inside it is caught by the caller's exit check at runtime.
+* Arrays: every element of an array literal is one of its listed values. A `const` array that is only read (`xs[i]`, `xs.length`, `for...of`, `xs.map` with a one-parameter callback) keeps this fact; mentioning it anywhere else (a method call such as `push`, an assignment, an alias, an argument) drops it. `xs[i]` uses the fact when `i` is a literal below the known length. `for (const v of xs)` gives `v` the fact. `xs.map(callback)` proves the callback's parameter contract for every element, and every element of the result has the callback's return contract.
+* Everything else (property reads, calls to functions without a contract, `await`, loops) becomes a value the prover does not analyse, of its TypeScript type. A proof that depends on one is `CP200` with the values listed; a guard (`if (!Number.isFinite(n) || n < 0) throw ...`) makes it provable.
+
+Not covered yet: objects and their properties (component properties, request payloads), contracts nested in arrays, unions, objects or `Promise` in signatures (`CP200`), `reduce`, `filter`, `sort` and other array methods, loop invariants, ownership, `async` results, JSX attributes typed with contracts, and functions with contract parameters passed to code that calls them with unproven arguments (their entry check still runs).
+
+Known limits:
+
 * z3 strings count Unicode code points while JavaScript counts UTF-16 code units; emptiness and comparisons of lengths with integer literals are exact, other length arithmetic can differ for astral-plane characters.
 
 ## Development

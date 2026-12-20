@@ -1,0 +1,12 @@
+{
+  "check": { "exit": 0, "diagnostics": [] },
+  "build": { "exit": 0 },
+  "runtime": [
+    { "module": "main.js", "expr": "m.reassignTracked(1, 2, true)", "returns": 2 },
+    { "module": "main.js", "expr": "m.throughGenericPick(1, 2, false)", "returns": 2 },
+    { "module": "main.js", "expr": "m.throughArray(1, 2)", "returns": 2 },
+    { "module": "main.js", "expr": "m.throughForOf(1, 12)", "returns": 12 },
+    { "module": "main.js", "expr": "m.throughMap(8)", "returns": 4 },
+    { "module": "main.js", "expr": "m.throughMap(-8)", "throws": "ContractViolation", "message": "throughMap parameter x" }
+  ]
+}

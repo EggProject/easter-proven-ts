@@ -11,12 +11,12 @@ export function throughConst(x: NonNegative): NonNegative {
   return again;
 }
 
-// Tracking through a generic call is not supported in phase 1: CP200.
+// A generic call returns one of its arguments of type T.
 export function throughGeneric(x: NonNegative): NonNegative {
   return id(x);
 }
 
-// Tracking through an array literal is phase 2: CP200.
+// An array literal does not lose the facts of its elements.
 export function throughArray(x: NonNegative): NonNegative {
   const box = [x];
   return x;

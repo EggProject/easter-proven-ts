@@ -2,24 +2,25 @@ import { useState } from "react";
 import type { ChangeEvent, JSX } from "react";
 import type { NonEmptyString, NonNegative, Percent, PositiveInt } from "@ts-contracts/types";
 
-import { applyDiscount, lineLabel, lineTotal, percentOff, roundCents } from "./cart";
+import { applyDiscount, lineLabel, lineTotal, parseName, parsePrice, parseQuantity, percentOff, roundCents } from "./cart";
 
+// Properties of a component are an object: their fields are not tracked by
+// the prover, so the component parses them before calling the cart.
 interface LineProps {
-  name: NonEmptyString;
-  price: NonNegative;
-  qty: PositiveInt;
-  onQty: (qty: PositiveInt) => void;
+  name: string;
+  price: number;
+  qty: number;
+  onQty: (qty: number) => void;
 }
 
 function CartLine(props: LineProps): JSX.Element {
   return (
     <li>
-      {lineLabel(props.name, props.qty)}: {roundCents(lineTotal(props.price, props.qty))}
+      {lineLabel(parseName(props.name), parseQuantity(props.qty))}: {roundCents(lineTotal(parsePrice(props.price), parseQuantity(props.qty)))}
       <input
         type="number"
         value={props.qty}
-        // A bad value (0, 1.5, empty) is rejected at runtime by the entry
-        // check of the cart function that receives it.
+        // A bad value (0, 1.5, empty) is rejected by parseQuantity in updateQty.
         onChange={(event: ChangeEvent<HTMLInputElement>): void => props.onQty(Number(event.target.value))}
       />
     </li>
@@ -32,17 +33,17 @@ export function App(): JSX.Element {
   const discount: NonNegative = 1;
   const vipRate: Percent = 10;
 
-  const updateQty = (qty: PositiveInt): void => {
+  const updateQty = (qty: number): void => {
     try {
-      lineTotal(4.5, qty);
-      setTeaQty(qty);
+      const checked = parseQuantity(qty);
+      setTeaQty(checked);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "invalid quantity");
     }
   };
 
-  const subtotal = lineTotal(4.5, teaQty);
+  const subtotal = lineTotal(4.5, parseQuantity(teaQty));
   const total = roundCents(percentOff(applyDiscount(subtotal, discount), vipRate));
 
   return (

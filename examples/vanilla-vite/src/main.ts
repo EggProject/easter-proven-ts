@@ -1,24 +1,24 @@
-import type { NonNegative, PositiveInt } from "@ts-contracts/types";
-
-import { lineTotal, roundCents } from "./cart";
+import { lineTotal, parsePrice, parseQuantity, roundCents } from "./cart";
 
 const price = document.querySelector<HTMLInputElement>("#price");
-const qty = document.querySelector<HTMLInputElement>("#qty");
+const quantity = document.querySelector<HTMLInputElement>("#qty");
 const output = document.querySelector<HTMLOutputElement>("#total");
 
-/** Shows the line total, or the contract violation for bad input. */
-function render(priceValue: NonNegative, qtyValue: PositiveInt): void {
+/** Shows the line total, or why the input is rejected. */
+function render(rawPrice: string, rawQuantity: string): void {
   if (!output) {
     return;
   }
   try {
-    output.textContent = String(roundCents(lineTotal(priceValue, qtyValue)));
+    output.textContent = String(roundCents(lineTotal(parsePrice(Number(rawPrice)), parseQuantity(Number(rawQuantity)))));
   } catch (error) {
     output.textContent = error instanceof Error ? error.message : "invalid input";
   }
 }
 
-const update = (): void => render(Number(price?.value), Number(qty?.value));
+const update = (): void => {
+  render(price?.value ?? "", quantity?.value ?? "");
+};
 price?.addEventListener("input", update);
-qty?.addEventListener("input", update);
+quantity?.addEventListener("input", update);
 update();

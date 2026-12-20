@@ -61,7 +61,7 @@ type UnprovenReport struct {
 // Format renders a CP200 message.
 func (r UnprovenReport) Format() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Contract not proven for %s of %s.\n", r.Obligation, r.Function)
+	fmt.Fprintf(&b, "Contract not proven for %s.\n", obligationIn(r.Obligation, r.Function))
 	fmt.Fprintf(&b, "  at:          %s\n", r.Location)
 	fmt.Fprintf(&b, "  function:    %s\n", r.Function)
 	fmt.Fprintf(&b, "  obligation:  %s\n", r.Obligation)
@@ -90,7 +90,7 @@ type DisprovedReport struct {
 // Format renders a CP100 message.
 func (r DisprovedReport) Format() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Contract violated: %s of %s can break %s.\n", r.Obligation, r.Function, r.Condition)
+	fmt.Fprintf(&b, "Contract violated: %s can break %s.\n", obligationIn(r.Obligation, r.Function), r.Condition)
 	fmt.Fprintf(&b, "  at:              %s\n", r.Location)
 	fmt.Fprintf(&b, "  hypotheses:      %s\n", hypotheses(r.Hypotheses))
 	fmt.Fprintf(&b, "  counterexample:  %s", r.Counterexample)
@@ -102,4 +102,13 @@ func hypotheses(h []string) string {
 		return "(none)"
 	}
 	return strings.Join(h, "; ")
+}
+
+// obligationIn names an obligation with its function: "return value of f",
+// "argument price of lineTotal in render".
+func obligationIn(obligation, function string) string {
+	if obligation == "return value" {
+		return obligation + " of " + function
+	}
+	return obligation + " in " + function
 }

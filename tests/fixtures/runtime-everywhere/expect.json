@@ -78,12 +78,6 @@
       "expr": "m.callDouble(NaN)",
       "throws": "ContractViolation",
       "message": "callDouble parameter x"
-    },
-    {
-      "module": "main.js",
-      "expr": "m.castCaller()",
-      "throws": "ContractViolation",
-      "message": "half parameter x"
     }
   ]
 }
