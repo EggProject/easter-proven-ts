@@ -36,6 +36,9 @@ const (
 	mantissaPart       = 3
 )
 
+// unknownAnswer is the answer of z3 when it decides nothing.
+const unknownAnswer = "unknown"
+
 // The quotes of an SMT-LIB2 string literal, in which "" is an escaped quote.
 const (
 	quote        = `"`
@@ -160,7 +163,7 @@ func parseOutput(output string, query *Query) (Result, error) {
 	switch head {
 	case "unsat":
 		return Result{Reason: "", Model: nil, Status: Proved}, nil
-	case "unknown":
+	case unknownAnswer:
 		return Result{Reason: unknownReason(reason), Model: nil, Status: Unknown}, nil
 	case "sat":
 		return Result{Reason: "", Model: counterexample(expressions, query), Status: Disproved}, nil
@@ -174,7 +177,7 @@ func unanswered() Result { return Result{Reason: "", Model: nil, Status: Unknown
 
 func unknownReason(reason string) string {
 	if reason == "" {
-		return "unknown"
+		return unknownAnswer
 	}
 
 	if strings.Contains(reason, "max. resource limit") || strings.Contains(reason, "canceled") {

@@ -1,0 +1,244 @@
+package smt_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
+)
+
+// The names of the constants and of the relation of the Horn tests.
+const (
+	seenName       = "seen"
+	lastName       = "last"
+	elementName    = "element"
+	invariantName  = "Invariant"
+	seenNextName   = "seenNext"
+	lastNextName   = "lastNext"
+	knownName      = "lastIsNonNegative"
+	knownNextName  = "lastNextIsNonNegative"
+	spacerRlimit   = 50_000_000
+	negativeOne    = -1
+	floatingRlimit = 5_000_000
+	zeroNumber     = 0
+	space          = " "
+	// The clauses of abstractLoop: the start, one iteration and the query.
+	startClause = 0
+	stepClause  = 1
+	queryClause = 2
+	// The position of the constraint of seenNext in the step clause.
+	seenNextConstraint = 1
+	// The conjuncts of the condition of TestConjunctsAndRelax.
+	comparisonConjunct = 1
+	equalityConjunct   = 2
+	firstRelation      = 0
+	firstPremise       = 0
+)
+
+// nonNegative is Number.isFinite(value) && value >= 0.
+func nonNegative(value smt.Term) smt.Term {
+	return smt.And(smt.IsFinite(value), smt.Compare(greaterOrEqual, value, smt.Number(zeroNumber)))
+}
+
+func booleanVariable(name string) smt.Term { return smt.Variable(name, smt.Boolean) }
+
+func floatVariable(name string) smt.Term { return smt.Variable(name, smt.Float) }
+
+// abstractLoop is the loop
+//
+//	let seen = false; let last = -1;
+//	for (const element of values) { if (NonNegative(element)) { seen = true; last = element; } }
+//
+// with the property seen => NonNegative(last), over the predicate abstraction
+// the prover builds: the relation holds the boolean state and the truth of
+// the predicate NonNegative(last), never the number itself.
+func abstractLoop() *smt.HornQuery {
+	seen, last, element := booleanVariable(seenName), floatVariable(lastName), floatVariable(elementName)
+	seenNext, lastNext := booleanVariable(seenNextName), floatVariable(lastNextName)
+	known, knownNext := booleanVariable(knownName), booleanVariable(knownNextName)
+	invariant := func(arguments ...smt.Term) smt.Application {
+		return smt.Application{Relation: invariantName, Arguments: arguments}
+	}
+	taken := nonNegative(element)
+
+	return &smt.HornQuery{
+		Declarations: []smt.Declaration{
+			{Name: seenName, Sort: smt.Boolean},
+			{Name: lastName, Sort: smt.Float},
+			{Name: elementName, Sort: smt.Float},
+			{Name: seenNextName, Sort: smt.Boolean},
+			{Name: lastNextName, Sort: smt.Float},
+			{Name: knownName, Sort: smt.Boolean},
+			{Name: knownNextName, Sort: smt.Boolean},
+		},
+		Relations: []smt.Relation{{Name: invariantName, Sorts: []smt.Sort{smt.Boolean, smt.Boolean}}},
+		Clauses: []smt.Clause{
+			{
+				Premises: nil,
+				Constraints: []smt.Term{
+					smt.Not(seen), smt.Equal(last, smt.Number(negativeOne)), smt.Equal(known, nonNegative(last)),
+				},
+				Head: &smt.Application{Relation: invariantName, Arguments: []smt.Term{seen, known}},
+			},
+			{
+				Premises: []smt.Application{invariant(seen, known)},
+				Constraints: []smt.Term{
+					smt.Equal(known, nonNegative(last)),
+					smt.Equal(seenNext, smt.IfThenElse(taken, smt.BooleanLiteral(true), seen)),
+					smt.Equal(lastNext, smt.IfThenElse(taken, element, last)),
+					smt.Equal(knownNext, nonNegative(lastNext)),
+				},
+				Head: &smt.Application{Relation: invariantName, Arguments: []smt.Term{seenNext, knownNext}},
+			},
+			{
+				Premises:    []smt.Application{invariant(seen, known)},
+				Constraints: []smt.Term{smt.Equal(known, nonNegative(last)), seen, smt.Not(nonNegative(last))},
+				Head:        nil,
+			},
+		},
+	}
+}
+
+func checkHorn(test *testing.T, solver *smt.Solver, query *smt.HornQuery) smt.Result {
+	test.Helper()
+
+	result, checkError := solver.CheckHorn(query)
+	if checkError != nil {
+		test.Fatal(checkError)
+	}
+
+	return result
+}
+
+// TestHornScriptQuantifiesEachClause pins the CHC encoding: Spacer is the
+// engine, the seeds are pinned, the relation is declared with declare-fun,
+// each clause is universally closed over exactly the constants it mentions,
+// in declaration order, and a query clause implies false.
+func TestHornScriptQuantifiesEachClause(test *testing.T) {
+	test.Parallel()
+
+	script := (&smt.Solver{Path: "", Rlimit: spacerRlimit}).HornScript(abstractLoop())
+
+	for _, want := range []string{
+		"(set-option :fp.engine spacer)\n",
+		"(set-option :rlimit 50000000)\n",
+		"(set-option :fp.spacer.random_seed 0)\n",
+		"(declare-fun Invariant (" + smt.Boolean.SMT() + space + smt.Boolean.SMT() + ") Bool)\n",
+		"(assert (forall ((seen Bool) (last (_ FloatingPoint 11 53)) (lastIsNonNegative Bool)) " +
+			"(=> (and (not seen) (= last (fp #b1 #b01111111111 " +
+			"#b0000000000000000000000000000000000000000000000000000))",
+		"(Invariant seenNext lastNextIsNonNegative))))\n",
+		" false)))\n",
+		"(check-sat)\n(get-info :reason-unknown)\n",
+	} {
+		if !strings.Contains(script, want) {
+			test.Errorf("the script does not contain %q:\n%s", want, script)
+		}
+	}
+
+	if strings.Contains(script, "declare-const") {
+		test.Errorf("a Horn script quantifies its constants instead of declaring them:\n%s", script)
+	}
+}
+
+// TestSpacerFindsAnImplicationOverPredicates shows why the prover gives
+// Spacer the predicate abstraction: over the truth of NonNegative(last) and
+// the boolean seen, Spacer finds the invariant seen => NonNegative(last),
+// which no conjunction of the candidates (Houdini) expresses.
+func TestSpacerFindsAnImplicationOverPredicates(test *testing.T) {
+	test.Parallel()
+
+	result := checkHorn(test, &smt.Solver{Path: newSolver(test).Path, Rlimit: spacerRlimit}, abstractLoop())
+	if result.Status != smt.Proved {
+		test.Fatalf("want an invariant (sat), got %+v", result)
+	}
+}
+
+// TestSpacerReportsAReachableQuery checks that unsat, a derivation of false,
+// is not a proof: without the guard, seen can be true while last is -1.
+func TestSpacerReportsAReachableQuery(test *testing.T) {
+	test.Parallel()
+
+	query := abstractLoop()
+	query.Clauses[stepClause].Constraints[seenNextConstraint] = smt.Equal(
+		booleanVariable(seenNextName), smt.BooleanLiteral(true),
+	)
+
+	result := checkHorn(test, &smt.Solver{Path: newSolver(test).Path, Rlimit: spacerRlimit}, query)
+	if result.Status != smt.Disproved {
+		test.Fatalf("want a derivation of false (unsat), got %+v", result)
+	}
+}
+
+// TestSpacerAnswersUnknownOverFloatingPointState documents why the relation
+// never takes a number: with the number last itself as an argument, the
+// pinned z3 answers unknown within the resource limit.
+func TestSpacerAnswersUnknownOverFloatingPointState(test *testing.T) {
+	test.Parallel()
+
+	seen, last := booleanVariable(seenName), floatVariable(lastName)
+	query := abstractLoop()
+	query.Relations[firstRelation].Sorts = []smt.Sort{smt.Boolean, smt.Float}
+	query.Clauses[startClause].Head.Arguments = []smt.Term{seen, last}
+	query.Clauses[stepClause].Premises[firstPremise].Arguments = []smt.Term{seen, last}
+	query.Clauses[stepClause].Head.Arguments = []smt.Term{booleanVariable(seenNextName), floatVariable(lastNextName)}
+	query.Clauses[queryClause].Premises[firstPremise].Arguments = []smt.Term{seen, last}
+
+	result := checkHorn(test, &smt.Solver{Path: newSolver(test).Path, Rlimit: floatingRlimit}, query)
+	if result.Status != smt.Unknown {
+		test.Fatalf("want unknown over Float64 state, got %+v", result)
+	}
+}
+
+// TestSubstituteReplacesWholeSymbolsOutsideStrings checks that substitution
+// replaces a constant as a whole symbol and leaves string literals alone.
+func TestSubstituteReplacesWholeSymbolsOutsideStrings(test *testing.T) {
+	test.Parallel()
+
+	term := smt.And(
+		smt.Equal(smt.Variable("variable1", smt.String), smt.StringLiteral("variable1 (variable12)")),
+		smt.Not(smt.Variable("variable12", smt.Boolean)),
+	)
+	replaced := smt.Substitute(term, map[string]smt.Term{"variable1": smt.Variable("variable7", smt.String)})
+
+	want := `(and (= variable7 "variable1 (variable12)") (not variable12))`
+	if replaced.Text != want {
+		test.Errorf("got %s, want %s", replaced.Text, want)
+	}
+
+	symbols := smt.Symbols(term)
+	if strings.Join(symbols, " ") != "and = variable1 not variable12" {
+		test.Errorf("symbols outside string literals: got %v", symbols)
+	}
+}
+
+// TestConjunctsAndRelax checks the splitting and relaxing of loop
+// conditions that give loop invariant candidates.
+func TestConjunctsAndRelax(test *testing.T) {
+	test.Parallel()
+
+	index, length := floatVariable("index"), floatVariable("length")
+	condition := smt.And(smt.Not(smt.BooleanLiteral(false)), smt.And(
+		smt.Compare("<", index, length), smt.Equal(smt.StringLiteral("a (b"), smt.Variable("text", smt.String)),
+	))
+
+	conjuncts := smt.Conjuncts(condition)
+
+	texts := make([]string, emptyLength, len(conjuncts))
+	for _, conjunct := range conjuncts {
+		texts = append(texts, conjunct.Text)
+	}
+
+	if strings.Join(texts, " | ") != `(not false) | (fp.lt index length) | (= "a (b" text)` {
+		test.Errorf("conjuncts: got %v", texts)
+	}
+
+	relaxed, found := smt.Relax(conjuncts[comparisonConjunct])
+	if !found || relaxed.Text != "(fp.leq index length)" {
+		test.Errorf("relaxed: got %v %v", relaxed.Text, found)
+	}
+
+	if _, found := smt.Relax(conjuncts[equalityConjunct]); found {
+		test.Errorf("an equality of strings is not relaxed")
+	}
+}

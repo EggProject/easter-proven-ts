@@ -78,6 +78,29 @@ func exponentForm(number float64) string {
 // original source text.
 func (predicate *Predicate) Format() string { return format(predicate.Root) }
 
+// Conjuncts splits a condition at its top-level && into the conditions it
+// requires, in order: Number.isFinite(value) && value >= 0 gives both sides.
+// A condition without a top-level && is its only conjunct.
+func (predicate *Predicate) Conjuncts() []*Predicate {
+	var conjuncts []*Predicate
+
+	var split func(expression *Expression)
+
+	split = func(expression *Expression) {
+		if expression.Kind == KindApply && expression.Operator == OperatorAnd {
+			split(expression.Left())
+			split(expression.Right())
+
+			return
+		}
+
+		conjuncts = append(conjuncts, &Predicate{Root: expression, Source: format(expression), Base: predicate.Base})
+	}
+	split(predicate.Root)
+
+	return conjuncts
+}
+
 func format(expression *Expression) string {
 	switch expression.Kind {
 	case KindNumber:
