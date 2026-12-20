@@ -105,10 +105,13 @@ func resolveZ3(prog *driver.Program, opts config.Options, tsconfig string) (stri
 func execute(command string, args []string) int {
 	f := parseFlags(args)
 	report := diagnosticcompletion.Capture(command, args)
+	var pluginDiags []driver.Diagnostic
 	opts, err := config.Parse(f.pluginsJSON)
 	if err != nil {
-		driver.WritePrettyDiagnostics(os.Stderr, []driver.Diagnostic{configError(err.Error())}, f.cwd)
-		return 2
+		// Keep analysing with the defaults so the report is a complete batch,
+		// but the build fails on the configuration error.
+		pluginDiags = append(pluginDiags, configError(err.Error()))
+		opts = config.Options{Rlimit: config.DefaultRlimit}
 	}
 	prog, parseDiags, err := driver.LoadProgram(f.cwd, f.tsconfig, driver.LoadProgramOptions{})
 	if err != nil {
@@ -121,19 +124,19 @@ func execute(command string, args []string) int {
 		return 2
 	}
 	solver := &smt.Solver{Rlimit: opts.Rlimit}
-	var pluginDiags []driver.Diagnostic
-	if z3, err := resolveZ3(prog, opts, f.tsconfig); err != nil {
+	z3, z3Err := resolveZ3(prog, opts, f.tsconfig)
+	if z3Err != nil {
 		solver.Path = filepath.Join(os.TempDir(), "ts-contracts-z3-unavailable")
-		pluginDiags = append(pluginDiags, configError(err.Error()))
 	} else {
 		solver.Path = z3
 	}
 	res := analyze.New(prog, f.cwd, opts, solver).Run()
-	if len(pluginDiags) > 0 && !needsSolver(res) {
-		pluginDiags = nil
+	missing := z3Err != nil && needsSolver(res)
+	if missing {
+		pluginDiags = append(pluginDiags, configError(z3Err.Error()))
 	}
-	pluginDiags = append(pluginDiags, withoutSolverFailures(res.Diagnostics, len(pluginDiags) > 0)...)
-	tsDiags := res.FilterTypeScript(prog.Diagnostics())
+	pluginDiags = append(pluginDiags, withoutSolverFailures(res.Diagnostics, missing)...)
+	tsDiags := prog.Diagnostics()
 	all := append(append([]driver.Diagnostic{}, tsDiags...), pluginDiags...)
 	report.Report(os.Stderr, func(w io.Writer) { driver.WritePrettyDiagnostics(w, all, f.cwd) })
 	if driver.CountErrors(pluginDiags) > 0 {
@@ -162,7 +165,7 @@ func needsSolver(res *analyze.Result) bool {
 			return true
 		}
 	}
-	return res.Proved > 0
+	return false
 }
 
 // withoutSolverFailures drops per-obligation solver failures when the missing

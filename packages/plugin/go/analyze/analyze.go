@@ -25,9 +25,6 @@ type Result struct {
 	// Rewritten maps absolute source file names to TypeScript text with the
 	// runtime checks inserted. Files without checks are absent.
 	Rewritten map[string]string
-	// suppress lists TypeScript assignability errors at return positions of
-	// contract functions; the plugin proves those returns instead.
-	suppress map[string][][2]int
 	Proved   int
 }
 
@@ -114,7 +111,7 @@ func (a *Analyzer) isGlobalLib(id *shimast.Node) bool {
 
 // Run analyses every project file.
 func (a *Analyzer) Run() *Result {
-	res := &Result{Rewritten: map[string]string{}, suppress: map[string][][2]int{}}
+	res := &Result{Rewritten: map[string]string{}}
 	for _, file := range a.prog.SourceFiles() {
 		if !a.isProjectFile(file) {
 			continue
@@ -139,8 +136,9 @@ func (a *Analyzer) Run() *Result {
 }
 
 func (a *Analyzer) function(res *Result, fe *fileEdits, file *shimast.SourceFile, fn *shimast.Node) {
+	validSignature := true
 	if isRuleFunction(fn) {
-		a.checkSignature(file, fn)
+		validSignature = a.checkSignature(file, fn)
 	}
 	name := functionName(fn)
 	for _, param := range fn.Parameters() {
@@ -184,9 +182,8 @@ func (a *Analyzer) function(res *Result, fe *fileEdits, file *shimast.SourceFile
 	if fn.Body() == nil {
 		return
 	}
-	if ret != nil {
+	if ret != nil && validSignature {
 		a.proveFunction(file, fn, ret)
-		a.recordSuppressions(res, file, fn, ret)
 	}
 	a.instrument(fe, fn, ret)
 }
@@ -208,64 +205,4 @@ func (a *Analyzer) containsContract(t *shimast.Node) bool {
 	}
 	visit(t)
 	return found
-}
-
-// recordSuppressions remembers the return positions whose TypeScript
-// "number is not assignable to NonNegative" error is replaced by a proof.
-func (a *Analyzer) recordSuppressions(res *Result, file *shimast.SourceFile, fn *shimast.Node, ret *Contract) {
-	name := string(file.FileName())
-	body := fn.Body()
-	if body.Kind != shimast.KindBlock {
-		res.suppress[name] = append(res.suppress[name], [2]int{body.Pos(), body.End()})
-		return
-	}
-	var visit func(n *shimast.Node)
-	visit = func(n *shimast.Node) {
-		n.ForEachChild(func(c *shimast.Node) bool {
-			if shimast.IsFunctionLike(c) {
-				return false
-			}
-			if c.Kind == shimast.KindReturnStatement && c.AsReturnStatement().Expression != nil && a.baseTyped(c.AsReturnStatement().Expression, ret) {
-				res.suppress[name] = append(res.suppress[name], [2]int{c.Pos(), c.End()})
-			}
-			visit(c)
-			return false
-		})
-	}
-	visit(body)
-}
-
-// baseTyped reports whether the checker types e as the contract's base type
-// (number-like for number contracts, string-like for string contracts).
-func (a *Analyzer) baseTyped(e *shimast.Node, c *Contract) bool {
-	t := a.checker.GetTypeAtLocation(e)
-	if t == nil {
-		return false
-	}
-	flags := t.Flags()
-	if c.Pred.Base == 0 {
-		return flags&shimchecker.TypeFlagsNumberLike != 0
-	}
-	return flags&shimchecker.TypeFlagsStringLike != 0
-}
-
-// FilterTypeScript drops TS2322 errors at proved return positions.
-func (r *Result) FilterTypeScript(diags []driver.Diagnostic) []driver.Diagnostic {
-	out := diags[:0:0]
-	for _, d := range diags {
-		if d.Code == 2322 && d.Start != nil {
-			drop := false
-			for _, rg := range r.suppress[d.File] {
-				if *d.Start >= rg[0] && *d.Start < rg[1] {
-					drop = true
-					break
-				}
-			}
-			if drop {
-				continue
-			}
-		}
-		out = append(out, d)
-	}
-	return out
 }

@@ -9,6 +9,7 @@ package smt
 import (
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 
 	"github.com/ts-contracts/plugin/predicate"
@@ -38,6 +39,10 @@ func (s Sort) SMT() string {
 type Term struct {
 	S    string
 	Sort Sort
+	// lenOf is set for s.length terms: the SMT spelling of s.
+	lenOf string
+	// lit is set for numeric literals.
+	lit *float64
 }
 
 // Num encodes a float64 by its exact bit pattern, so the term denotes the very
@@ -45,17 +50,18 @@ type Term struct {
 func Num(v float64) Term {
 	switch {
 	case math.IsNaN(v):
-		return Term{"(_ NaN 11 53)", Float}
+		return Term{S: "(_ NaN 11 53)", Sort: Float}
 	case math.IsInf(v, 1):
-		return Term{"(_ +oo 11 53)", Float}
+		return Term{S: "(_ +oo 11 53)", Sort: Float}
 	case math.IsInf(v, -1):
-		return Term{"(_ -oo 11 53)", Float}
+		return Term{S: "(_ -oo 11 53)", Sort: Float}
 	}
 	bits := math.Float64bits(v)
 	sign := bits >> 63
 	exp := (bits >> 52) & 0x7ff
 	mant := bits & ((1 << 52) - 1)
-	return Term{fmt.Sprintf("(fp #b%01b #b%011b #b%052b)", sign, exp, mant), Float}
+	lit := v
+	return Term{S: fmt.Sprintf("(fp #b%01b #b%011b #b%052b)", sign, exp, mant), Sort: Float, lit: &lit}
 }
 
 // StrLit encodes a string literal. Characters outside printable ASCII use the
@@ -74,19 +80,19 @@ func StrLit(s string) Term {
 		}
 	}
 	b.WriteByte('"')
-	return Term{b.String(), Str}
+	return Term{S: b.String(), Sort: Str}
 }
 
 // BoolLit encodes true or false.
 func BoolLit(v bool) Term {
 	if v {
-		return Term{"true", Bool}
+		return Term{S: "true", Sort: Bool}
 	}
-	return Term{"false", Bool}
+	return Term{S: "false", Sort: Bool}
 }
 
 // Var references a declared constant.
-func Var(name string, s Sort) Term { return Term{name, s} }
+func Var(name string, s Sort) Term { return Term{S: name, Sort: s} }
 
 func app(sort Sort, head string, args ...Term) Term {
 	parts := make([]string, 0, len(args)+1)
@@ -94,7 +100,7 @@ func app(sort Sort, head string, args ...Term) Term {
 	for _, a := range args {
 		parts = append(parts, a.S)
 	}
-	return Term{"(" + strings.Join(parts, " ") + ")", sort}
+	return Term{S: "(" + strings.Join(parts, " ") + ")", Sort: sort}
 }
 
 // Arith applies a JavaScript arithmetic operator (+ - * /) to two doubles.
@@ -109,6 +115,9 @@ func Neg(a Term) Term { return app(Float, "fp.neg", a) }
 // Compare applies a JavaScript relational operator to two doubles. NaN
 // compares false, and +0 === -0, exactly as in JavaScript.
 func Compare(op string, a, b Term) Term {
+	if t, ok := compareLength(op, a, b); ok {
+		return t
+	}
 	switch op {
 	case "<":
 		return app(Bool, "fp.lt", a, b)
@@ -152,7 +161,38 @@ func Concat(a, b Term) Term { return app(Str, "str.++", a, b) }
 // Unicode code points, JavaScript counts UTF-16 code units; they agree on
 // emptiness and on all strings without astral-plane characters.
 func Length(s Term) Term {
-	return Term{"((_ to_fp 11 53) RNE (to_real (str.len " + s.S + ")))", Float}
+	return Term{S: "((_ to_fp 11 53) RNE (to_real (str.len " + s.S + ")))", Sort: Float, lenOf: s.S}
+}
+
+// compareLength decides s.length <op> literal in integer arithmetic. The
+// length is a non-negative integer below 2^53, so it converts to a double
+// exactly and comparing it with an integer literal in Int is equivalent to
+// the Float64 comparison. Mixing the string and floating-point theories
+// otherwise makes z3 run out of resources on trivial goals.
+func compareLength(op string, a, b Term) (Term, bool) {
+	flip := map[string]string{"<": ">", "<=": ">=", ">": "<", ">=": "<=", "===": "===", "!==": "!=="}
+	if a.lenOf == "" && b.lenOf != "" {
+		a, b, op = b, a, flip[op]
+	}
+	if a.lenOf == "" || b.lit == nil {
+		return Term{}, false
+	}
+	v := *b.lit
+	if math.IsNaN(v) || math.IsInf(v, 0) || v != math.Trunc(v) || math.Abs(v) > 1<<53 {
+		return Term{}, false
+	}
+	n := strconv.FormatInt(int64(math.Abs(v)), 10)
+	if v < 0 {
+		n = "(- " + n + ")"
+	}
+	l := "(str.len " + a.lenOf + ")"
+	switch op {
+	case "===":
+		return Term{S: "(= " + l + " " + n + ")", Sort: Bool}, true
+	case "!==":
+		return Term{S: "(not (= " + l + " " + n + "))", Sort: Bool}, true
+	}
+	return Term{S: "(" + op + " " + l + " " + n + ")", Sort: Bool}, true
 }
 
 // IsFinite is Number.isFinite for a double.

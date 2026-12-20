@@ -60,7 +60,11 @@ func isRuleFunction(n *shimast.Node) bool {
 	return false
 }
 
-func (a *Analyzer) checkSignature(file *shimast.SourceFile, fn *shimast.Node) {
+// checkSignature applies rules 1 and 2 and reports whether the signature is
+// valid. A function with an invalid signature is not proven: its errors
+// already fail the build and a proof attempt would only add noise.
+func (a *Analyzer) checkSignature(file *shimast.SourceFile, fn *shimast.Node) bool {
+	before := len(a.diags)
 	name := functionName(fn)
 	for _, p := range fn.Parameters() {
 		pd := p.AsParameterDeclaration()
@@ -75,7 +79,7 @@ func (a *Analyzer) checkSignature(file *shimast.SourceFile, fn *shimast.Node) {
 	}
 	switch fn.Kind {
 	case shimast.KindConstructor, shimast.KindSetAccessor:
-		return
+		return len(a.diags) == before
 	}
 	if fn.Type() == nil {
 		at := fn.Name()
@@ -83,9 +87,10 @@ func (a *Analyzer) checkSignature(file *shimast.SourceFile, fn *shimast.Node) {
 			at = fn
 		}
 		a.report(file, at, diag.MissingReturnType, fmt.Sprintf("%s needs an explicit return type annotation.", name))
-		return
+		return false
 	}
 	a.checkBare(file, fn.Type(), "return type of "+name, map[*shimast.Node]bool{})
+	return len(a.diags) == before
 }
 
 // checkBare reports bare number and string keywords in a signature type,
@@ -111,7 +116,8 @@ func (a *Analyzer) walkBare(file *shimast.SourceFile, at, t *shimast.Node, where
 		return
 	case shimast.KindTypeReference:
 		ref := t.AsTypeReferenceNode()
-		if a.contractOf(t) != nil {
+		if a.contractOf(t) != nil || a.isContractHelper(t) {
+			// A library contract, or a foreign contract (reported as CP020).
 			return
 		}
 		if args := ref.TypeArguments; args != nil {
