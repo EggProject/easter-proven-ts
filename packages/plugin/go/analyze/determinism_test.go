@@ -66,6 +66,23 @@ export function cheaper(items: readonly Item[], limit: NonNegative): NonNegative
 export function copied(item: Item): Item { return { ...item, sku: item.sku }; }
 `
 
+// ownershipSource keeps the facts of an object across a readonly borrow and
+// recomputes them from the callee's parameter type after a mutable borrow,
+// so its queries hold the constants those calls create.
+const ownershipSource = `
+type Priced = { readonly price: NonNegative };
+type Log = { entries: NonNegative[] };
+type Holder = { amount: NonNegative };
+function record(log: Log, view: Priced): void { log.entries.push(view.price); }
+export function kept(log: Log): NonNegative { const priced = { price: 5 }; record(log, priced); return priced.price - 5; }
+function halve(target: Holder): void { target.amount = target.amount / 2; }
+export function recomputed(holder: { amount: number }): NonNegative {
+  if (!Number.isFinite(holder.amount) || holder.amount < 0) { return 0; }
+  halve(holder);
+  return holder.amount;
+}
+`
+
 // queryLogSuffix names the log of a recording solver: its path plus this suffix.
 const queryLogSuffix = ".smt2"
 
@@ -131,7 +148,7 @@ func rename(source string, names map[string]string) string {
 func TestQueriesAreIndependentOfSourceNames(test *testing.T) {
 	test.Parallel()
 
-	renamedSource := bulkSource + loopSource + foldSource + objectSource
+	renamedSource := bulkSource + loopSource + foldSource + objectSource + ownershipSource
 
 	baseline := queriesOf(test, renamedSource)
 	if baseline == "" {
@@ -144,7 +161,8 @@ func TestQueriesAreIndependentOfSourceNames(test *testing.T) {
 		{renamedIdentifier: "count", "isBulk": "isLargeOrder", "third": "middle", "fourth": "beta"},
 		{renamedIdentifier: "numberOfItemsInTheShoppingCartOfTheCustomer", "price": "unitPriceBeforeAnyDiscount"},
 		{"item": "line", "items": "lines", "sku": "code", "found": "match", "Item": "Product"},
-		{"total": "runningSum", "values": "amounts", "seen": "positives", "value": "amount", "summed": "added"},
+		{"total": "runningSum", "values": "amounts", "seen": "positives", "value": "worth", "summed": "added"},
+		{"log": "journal", "view": "shown", "entries": "records", "holder": "box", "amount": "sum", "priced": "tagged"},
 	} {
 		if renamed := queriesOf(test, rename(renamedSource, names)); renamed != baseline {
 			test.Errorf(

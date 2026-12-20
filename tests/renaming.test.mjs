@@ -15,7 +15,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const ttsc = path.join(root, "node_modules", "ttsc", "lib", "launcher", "ttsc.js");
 
 /**
- * The renamed identifiers: in cp200-unsupported renaming quantity to units once turned a disproof into an exhausted resource limit; in objects-wrong price is a field of an object type, read through objects, spreads and literals; in loops-wrong and loops-unproven total and down are the state of loops, in the candidates of Houdini, the clauses for Spacer and the unrolled counterexamples.
+ * The renamed identifiers: in cp200-unsupported renaming quantity to units once turned a disproof into an exhausted resource limit; in objects-wrong price is a field of an object type, read through objects, spreads and literals; in loops-wrong and loops-unproven total and down are the state of loops, in the candidates of Houdini, the clauses for Spacer and the unrolled counterexamples; in ownership-errors item is the variable moved, borrowed, stored, returned and captured in every ownership diagnostic.
  * @type {readonly RenamingCase[]}
  */
 const renamingCases = [
@@ -23,6 +23,7 @@ const renamingCases = [
   { fixture: "objects-wrong", otherNames: ["cost", "amount", "total", "unitPriceBeforeAnyDiscount"], renamedIdentifier: "price" },
   { fixture: "loops-wrong", otherNames: ["sum", "accumulated", "runningTotalOfAllPrices"], renamedIdentifier: "total" },
   { fixture: "loops-unproven", otherNames: ["second", "lower", "decreasingCounterOfMatchedValues"], renamedIdentifier: "down" },
+  { fixture: "ownership-errors", otherNames: ["product", "entry", "purchasedArticleOfTheCustomer"], renamedIdentifier: "item" },
 ];
 
 /**

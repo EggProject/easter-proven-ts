@@ -1,0 +1,79 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP401",
+        "file": "src/main.ts",
+        "line": 20,
+        "contains": ["item is used after it was moved", "parameter item of addItem", "src/main.ts:19"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/main.ts",
+        "line": 28,
+        "contains": ["item is used after it was moved", "parameter item of addItem", "src/main.ts:26"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/main.ts",
+        "line": 35,
+        "contains": ["item is used after it was moved", "parameter item of consume", "an earlier iteration"]
+      },
+      {
+        "code": "CP402",
+        "file": "src/main.ts",
+        "line": 43,
+        "contains": ["item cannot be moved into parameter item of addItem", "item is a parameter without Owned"]
+      },
+      {
+        "code": "CP402",
+        "file": "src/main.ts",
+        "line": 47,
+        "contains": ["cart.items[0] cannot be moved into parameter item of consume", "cart is a parameter without Owned"]
+      },
+      {
+        "code": "CP402",
+        "file": "src/main.ts",
+        "line": 53,
+        "contains": ["item cannot be moved into parameter item of consume", "captured by the function at src/main.ts:52"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/main.ts",
+        "line": 61,
+        "contains": ["item is stored in lastItem, a variable declared outside this function", "item is a parameter without Owned"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/main.ts",
+        "line": 65,
+        "contains": ["item is stored in cart.items", "item is a parameter without Owned"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/main.ts",
+        "line": 69,
+        "contains": ["item is returned", "item is a parameter without Owned"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/main.ts",
+        "line": 73,
+        "contains": ["{ items: [item] } is returned", "item is a parameter without Owned"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/main.ts",
+        "line": 77,
+        "contains": ["item is captured by a function that can run after capturedByAnEscapingFunction returns"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/main.ts",
+        "line": 88,
+        "contains": ["cart and cart.items are passed to emptyBoth together", "parameter target of emptyBoth can change"]
+      }
+    ]
+  }
+}

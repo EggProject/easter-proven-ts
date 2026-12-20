@@ -42,7 +42,7 @@ func analyzeResult(test *testing.T, source string) *analyze.Result {
 
 // libraryImport imports every contract of the library; the test sources use
 // them without importing them.
-const libraryImport = "import type { NonEmptyString, NonNegative, Percent, PositiveInt } " +
+const libraryImport = "import type { NonEmptyString, NonNegative, Owned, Percent, PositiveInt } " +
 	"from \"@easter-proven-ts/types\";\n"
 
 // analyzeWithSolver is analyzeResult with the given solver.
@@ -52,8 +52,18 @@ func analyzeWithSolver(test *testing.T, source string, solver *smt.Solver) *anal
 	return analyzeModule(test, libraryImport+source, solver)
 }
 
-// analyzeModule analyses a module whose whole text is given.
-func analyzeModule(test *testing.T, module string, solver *smt.Solver) *analyze.Result {
+// adjustment changes an analyzer before it runs.
+type adjustment func(analyzer *analyze.Analyzer) *analyze.Analyzer
+
+// withoutOwnership runs the analysis without ownership, to show what a proof
+// owes to it.
+func withoutOwnership(analyzer *analyze.Analyzer) *analyze.Analyzer {
+	return analyzer.WithoutOwnership()
+}
+
+// analyzeModule analyses a module whose whole text is given, after the
+// adjustments.
+func analyzeModule(test *testing.T, module string, solver *smt.Solver, adjustments ...adjustment) *analyze.Result {
 	test.Helper()
 
 	directory := filepath.Join(testenvironment.RepositoryRoot(), "tests", "go-virtual-project")
@@ -96,12 +106,12 @@ func analyzeModule(test *testing.T, module string, solver *smt.Solver) *analyze.
 		test.Fatalf("TypeScript error in the test source: %s", typeScriptDiagnostic.Message)
 	}
 
-	return analyze.New(
-		program,
-		directory,
-		configuration.Defaults(),
-		solver,
-	).Run()
+	analyzer := analyze.New(program, directory, configuration.Defaults(), solver)
+	for _, adjust := range adjustments {
+		analyzer = adjust(analyzer)
+	}
+
+	return analyzer.Run()
 }
 
 func expectMessages(test *testing.T, messages []string, want ...string) {

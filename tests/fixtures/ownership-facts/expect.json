@@ -1,0 +1,13 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 53,
+        "contains": ["return value of forgottenAfterAMutableBorrow can break NonNegative", "counterexample:"]
+      }
+    ]
+  }
+}

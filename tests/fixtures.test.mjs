@@ -35,6 +35,8 @@ const fixturesDirectory = path.join(root, "tests", "fixtures");
 const ttsc = path.join(root, "node_modules", "ttsc", "lib", "launcher", "ttsc.js");
 const NO_LINE = 0;
 const EMPTY_LENGTH = 0;
+const NOT_FOUND = -1;
+const SINGLE_ELEMENT = 1;
 
 /**
  * Orders text by UTF-16 code units, like the default sort of an array.
@@ -151,13 +153,14 @@ const assertDiagnostics = (actual, expected, output) => {
     expected.map((diagnostic) => keyOf(diagnostic)).toSorted(compareText),
     `diagnostics differ.\n--- output ---\n${output}`,
   );
+  // Several diagnostics can share a code, file and line (a return value and a borrowed parameter when the function returns): each expected one is matched with a printed one of its own that contains all its texts.
+  const unmatched = [...actual];
   for (const diagnostic of expected) {
-    const match = actual.find((candidate) => keyOf(candidate) === keyOf(diagnostic));
-    assert.ok(match, `${keyOf(diagnostic)} was not printed`);
     const texts = diagnostic.contains ?? [];
-    for (const text of texts) {
-      assert.ok(match.text.includes(text), `${keyOf(diagnostic)} should contain ${JSON.stringify(text)}:\n${match.text}`);
-    }
+    const candidates = unmatched.filter((candidate) => keyOf(candidate) === keyOf(diagnostic));
+    const index = unmatched.findIndex((candidate) => keyOf(candidate) === keyOf(diagnostic) && texts.every((text) => candidate.text.includes(text)));
+    assert.ok(index !== NOT_FOUND, `${keyOf(diagnostic)} should contain ${JSON.stringify(texts)}, printed:\n${candidates.map((candidate) => candidate.text).join("\n")}`);
+    unmatched.splice(index, SINGLE_ELEMENT);
   }
 };
 
