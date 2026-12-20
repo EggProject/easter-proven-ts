@@ -73,11 +73,22 @@ type OutputError struct {
 
 func (outputError *OutputError) Error() string { return outputError.Message }
 
-// Script renders the SMT-LIB2 script for query.
+// randomSeeds pins the seeds of the SMT core (smt.random_seed) and of the SAT
+// solver the floating-point theory is bit-blasted into (sat.random_seed). Both
+// default to 0 (z3 parameter reference,
+// https://microsoft.github.io/z3guide/programming/Parameters, and z3 -pm:smt,
+// z3 -pm:sat of the pinned binary); the script states them so that the answer
+// never depends on a default.
+const randomSeeds = "(set-option :smt.random_seed 0)\n(set-option :sat.random_seed 0)\n"
+
+// Script renders the SMT-LIB2 script for query. The script is a function of
+// the query alone: the same query always gives the same text, and with the
+// same z3 binary the same answer.
 func (solver *Solver) Script(query *Query) string {
 	var builder strings.Builder
 	builder.WriteString("(set-option :produce-models true)\n")
 	fmt.Fprintf(&builder, "(set-option :rlimit %d)\n", solver.Rlimit)
+	builder.WriteString(randomSeeds)
 
 	for _, declaration := range query.Declarations {
 		fmt.Fprintf(&builder, "(declare-const %s %s)\n", declaration.Name, declaration.Sort.SMT())

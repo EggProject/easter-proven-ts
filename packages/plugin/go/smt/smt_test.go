@@ -350,3 +350,24 @@ func TestRlimitYieldsUnknown(test *testing.T) {
 		test.Fatalf("expected unknown (rlimit), got %+v", result)
 	}
 }
+
+// TestScriptPinsTheRandomSeeds verifies that every script states the seeds of
+// the SMT core and of the SAT solver, so a changed default of z3 cannot change
+// an answer. Every test that runs z3 shows that z3 accepts both options.
+func TestScriptPinsTheRandomSeeds(test *testing.T) {
+	test.Parallel()
+
+	solver := smt.Solver{Path: "", Rlimit: testRlimit}
+	script := solver.Script(&smt.Query{
+		Declarations: nil,
+		Hypotheses:   nil,
+		Goal:         smt.BooleanLiteral(true),
+		Observe:      nil,
+	})
+
+	for _, option := range []string{"(set-option :smt.random_seed 0)", "(set-option :sat.random_seed 0)"} {
+		if !strings.Contains(script, option+"\n") {
+			test.Errorf("the script does not contain %s:\n%s", option, script)
+		}
+	}
+}
