@@ -12,8 +12,8 @@ interface LineProperties {
 
 /**
  * One line of the cart with an input for its quantity.
- * @param {LineProperties} properties - The line and the handler of a new quantity.
- * @returns {ReactElement} The line.
+ * @param properties - The line and the handler of a new quantity.
+ * @returns The line.
  */
 const CartLine = (properties: LineProperties): ReactElement => {
   const { name, price, quantity, onQuantity } = properties;

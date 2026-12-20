@@ -6,7 +6,7 @@ import type { JSX } from "react";
 
 /**
  * The cart: one line whose quantity the user can change, and the total.
- * @returns {JSX.Element} The cart.
+ * @returns The cart.
  */
 const Application = (): JSX.Element => {
   const initialQuantity: PositiveInt = 2;

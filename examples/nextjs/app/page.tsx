@@ -3,7 +3,7 @@ import type { JSX } from "react";
 
 /**
  * A server component: the cart functions run on the server with their entry and exit checks.
- * @returns {JSX.Element} The page.
+ * @returns The page.
  */
 const Page = (): JSX.Element => {
   const teaPrice = 4.5;

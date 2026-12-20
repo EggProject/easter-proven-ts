@@ -2,9 +2,9 @@ import type { NonEmptyString, NonNegative, Percent, PositiveInt } from "@ts-cont
 
 /**
  * Price of one cart line.
- * @param {NonNegative} price - The price of one item.
- * @param {PositiveInt} quantity - The number of items.
- * @returns {NonNegative} The price of all items of the line.
+ * @param price - The price of one item.
+ * @param quantity - The number of items.
+ * @returns The price of all items of the line.
  */
 const lineTotal = (price: NonNegative, quantity: PositiveInt): NonNegative => {
   const total = price * quantity;
@@ -16,9 +16,9 @@ const lineTotal = (price: NonNegative, quantity: PositiveInt): NonNegative => {
 
 /**
  * Subtracts a fixed discount; never goes below zero.
- * @param {NonNegative} total - The price before the discount.
- * @param {NonNegative} discount - The amount to subtract.
- * @returns {NonNegative} The price after the discount.
+ * @param total - The price before the discount.
+ * @param discount - The amount to subtract.
+ * @returns The price after the discount.
  */
 const applyDiscount = (total: NonNegative, discount: NonNegative): NonNegative => {
   const free = 0;
@@ -27,9 +27,9 @@ const applyDiscount = (total: NonNegative, discount: NonNegative): NonNegative =
 
 /**
  * Takes `rate` percent off the total.
- * @param {NonNegative} total - The price before the reduction.
- * @param {Percent} rate - The reduction in percent.
- * @returns {NonNegative} The price after the reduction.
+ * @param total - The price before the reduction.
+ * @param rate - The reduction in percent.
+ * @returns The price after the reduction.
  */
 const percentOff = (total: NonNegative, rate: Percent): NonNegative => {
   const free = 0;
@@ -43,8 +43,8 @@ const percentOff = (total: NonNegative, rate: Percent): NonNegative => {
 
 /**
  * Rounds to whole cents.
- * @param {NonNegative} amount - The amount to round.
- * @returns {NonNegative} The amount rounded to whole cents.
+ * @param amount - The amount to round.
+ * @returns The amount rounded to whole cents.
  */
 const roundCents = (amount: NonNegative): NonNegative => {
   const centsPerUnit = 100;
@@ -57,9 +57,9 @@ const roundCents = (amount: NonNegative): NonNegative => {
 
 /**
  * Adds items to a line. Quantities stay safe integers.
- * @param {PositiveInt} quantity - The quantity of the line.
- * @param {PositiveInt} more - The number of items to add.
- * @returns {PositiveInt} The new quantity.
+ * @param quantity - The quantity of the line.
+ * @param more - The number of items to add.
+ * @returns The new quantity.
  */
 const addQuantity = (quantity: PositiveInt, more: PositiveInt): PositiveInt => {
   const largestSafeInteger = 9_007_199_254_740_991;
@@ -72,9 +72,9 @@ const addQuantity = (quantity: PositiveInt, more: PositiveInt): PositiveInt => {
 
 /**
  * Display label of a line.
- * @param {NonEmptyString} name - The name of the product.
- * @param {PositiveInt} quantity - The quantity of the line.
- * @returns {NonEmptyString} The name, marked when the line has more than one item.
+ * @param name - The name of the product.
+ * @param quantity - The quantity of the line.
+ * @returns The name, marked when the line has more than one item.
  */
 const lineLabel = (name: NonEmptyString, quantity: PositiveInt): NonEmptyString => {
   const single = 1;
@@ -84,8 +84,8 @@ const lineLabel = (name: NonEmptyString, quantity: PositiveInt): NonEmptyString 
 
 /**
  * Reads a price from untrusted input (a form field, a query parameter).
- * @param {number} value - The number read from the input.
- * @returns {NonNegative} The price.
+ * @param value - The number read from the input.
+ * @returns The price.
  */
 const parsePrice = (value: number): NonNegative => {
   const free = 0;
@@ -97,8 +97,8 @@ const parsePrice = (value: number): NonNegative => {
 
 /**
  * Reads a quantity from untrusted input.
- * @param {number} value - The number read from the input.
- * @returns {PositiveInt} The quantity.
+ * @param value - The number read from the input.
+ * @returns The quantity.
  */
 const parseQuantity = (value: number): PositiveInt => {
   const none = 0;
@@ -111,8 +111,8 @@ const parseQuantity = (value: number): PositiveInt => {
 
 /**
  * Reads a discount rate in percent from untrusted input.
- * @param {number} value - The number read from the input.
- * @returns {Percent} The rate in percent.
+ * @param value - The number read from the input.
+ * @returns The rate in percent.
  */
 const parsePercent = (value: number): Percent => {
   const none = 0;
@@ -125,8 +125,8 @@ const parsePercent = (value: number): Percent => {
 
 /**
  * Reads a product name from untrusted input.
- * @param {string} value - The text read from the input.
- * @returns {NonEmptyString} The name.
+ * @param value - The text read from the input.
+ * @returns The name.
  */
 const parseName = (value: string): NonEmptyString => {
   const emptyLength = 0;

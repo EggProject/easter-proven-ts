@@ -2,8 +2,8 @@ import { applyDiscount, lineTotal, parsePrice, parseQuantity, roundCents } from 
 
 /**
  * The total of the cart line a query describes.
- * @param {URLSearchParams} query - The query of the request.
- * @returns {number} The total, rounded to cents.
+ * @param query - The query of the request.
+ * @returns The total, rounded to cents.
  */
 const totalOf = (query: Readonly<URLSearchParams>): number => {
   const price = parsePrice(Number(query.get("price")));
@@ -14,8 +14,8 @@ const totalOf = (query: Readonly<URLSearchParams>): number => {
 
 /**
  * Backend route: query values are untrusted. The parse functions of the cart prove the contracts at build time and reject bad input with a RangeError; the handler answers 400.
- * @param {Request} request - The request.
- * @returns {Response} The total, or the reason the input is rejected.
+ * @param request - The request.
+ * @returns The total, or the reason the input is rejected.
  */
 const GET = (request: Request): Response => {
   const badRequest = 400;

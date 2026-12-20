@@ -396,6 +396,20 @@
   },
   "overrides": [
     {
+      // TypeScript files carry an explicit type on every parameter and return
+      // value (the plugin's rule 1, README), so a JSDoc type there only repeats
+      // the annotation and can drift from it. JavaScript files keep these rules:
+      // their types are the JSDoc types, checked through checkJs.
+      "files": ["**/*.ts", "**/*.tsx"],
+      "rules": {
+        "jsdoc/require-param-type": "off",
+        "jsdoc/require-returns-type": "off",
+        "jsdoc/require-property-type": "off",
+        "jsdoc/require-throws-type": "off",
+        "jsdoc/require-yields-type": "off"
+      }
+    },
+    {
       // Node.js programs: the build and test tooling, the plugin descriptor and
       // the example build files.
       "files": [

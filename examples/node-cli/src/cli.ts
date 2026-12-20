@@ -9,7 +9,7 @@ const [priceArgument = "", quantityArgument = "", discountArgument = "0", percen
 
 /**
  * The label and total of the cart line the arguments describe.
- * @returns {string} The line, as text.
+ * @returns The line, as text.
  */
 const describeLine = (): string => {
   const quantity = parseQuantity(Number(quantityArgument));

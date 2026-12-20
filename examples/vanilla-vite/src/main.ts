@@ -6,9 +6,9 @@ const output = document.querySelector<HTMLOutputElement>("#total");
 
 /**
  * The line total of the input, rounded to cents.
- * @param {string} priceText - The text of the price field.
- * @param {string} quantityText - The text of the quantity field.
- * @returns {string} The total, as text.
+ * @param priceText - The text of the price field.
+ * @param quantityText - The text of the quantity field.
+ * @returns The total, as text.
  */
 const totalText = (priceText: string, quantityText: string): string => {
   const line = lineTotal(parsePrice(Number(priceText)), parseQuantity(Number(quantityText)));
@@ -17,9 +17,9 @@ const totalText = (priceText: string, quantityText: string): string => {
 
 /**
  * The line total, or why the input is rejected.
- * @param {string} priceText - The text of the price field.
- * @param {string} quantityText - The text of the quantity field.
- * @returns {string} The text to show.
+ * @param priceText - The text of the price field.
+ * @param quantityText - The text of the quantity field.
+ * @returns The text to show.
  */
 const resultText = (priceText: string, quantityText: string): string => {
   try {
