@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -25,11 +26,28 @@ type Contract struct {
 	Primitive       string
 }
 
-// primitiveConditions are the conditions of the bare primitive types.
-var primitiveConditions = map[shimast.Kind]*Contract{
-	shimast.KindNumberKeyword:  {Name: "number", Primitive: "number"},
-	shimast.KindStringKeyword:  {Name: "string", Primitive: "string"},
-	shimast.KindBooleanKeyword: {Name: "boolean", Primitive: "boolean"},
+// The JavaScript typeof names of the primitive base types.
+const (
+	primitiveNumber  = "number"
+	primitiveString  = "string"
+	primitiveBoolean = "boolean"
+)
+
+// primitiveCondition returns the condition of a bare primitive type keyword,
+// whose only condition is its typeof.
+func primitiveCondition(kind shimast.Kind) (*Contract, bool) {
+	primitives := map[shimast.Kind]string{
+		shimast.KindNumberKeyword:  primitiveNumber,
+		shimast.KindStringKeyword:  primitiveString,
+		shimast.KindBooleanKeyword: primitiveBoolean,
+	}
+
+	primitive, found := primitives[kind]
+	if !found {
+		return nil, false
+	}
+
+	return &Contract{Name: primitive, Primitive: primitive, Predicate: nil, DefinitionError: nil}, true
 }
 
 // conditionOf resolves a type annotation to its condition: a library
@@ -43,7 +61,7 @@ func (analyzer *Analyzer) conditionOf(typeNode *shimast.Node) *Contract {
 	seen := map[*shimast.Node]bool{}
 
 	for typeNode != nil {
-		if contract, found := primitiveConditions[typeNode.Kind]; found {
+		if contract, found := primitiveCondition(typeNode.Kind); found {
 			return contract
 		}
 
@@ -104,15 +122,10 @@ func (resolver *packages) nameOf(fileName string) string {
 		}
 
 		visited = append(visited, directory)
-		if data, nameOfError := os.ReadFile(filepath.Join(directory, "package.json")); nameOfError == nil {
-			var packageName struct {
-				Name string `json:"name"`
-			}
-			if json.Unmarshal(data, &packageName) == nil && packageName.Name != "" {
-				name = packageName.Name
+		if declared := declaredPackageName(directory); declared != "" {
+			name = declared
 
-				break
-			}
+			break
 		}
 
 		parent := filepath.Dir(directory)
@@ -128,6 +141,26 @@ func (resolver *packages) nameOf(fileName string) string {
 	}
 
 	return name
+}
+
+// declaredPackageName returns the name in the package.json of directory, or
+// "" when there is none.
+func declaredPackageName(directory string) string {
+	data, readError := fs.ReadFile(os.DirFS(directory), "package.json")
+	if readError != nil {
+		return ""
+	}
+
+	var manifest struct {
+		Name string `json:"name"`
+	}
+
+	decodeError := json.Unmarshal(data, &manifest)
+	if decodeError != nil {
+		return ""
+	}
+
+	return manifest.Name
 }
 
 // dependencyPackage returns the package of a file under node_modules, or ""
@@ -253,38 +286,51 @@ func (analyzer *Analyzer) libraryContract(declaration, helperReference *shimast.
 		return contract
 	}
 
-	contract := &Contract{Name: declaration.Name().Text(), Primitive: "number"}
-
-	arguments := helperReference.AsTypeReferenceNode().TypeArguments
-	if arguments == nil || len(arguments.Nodes) != 2 {
-		contract.DefinitionError = formatError("Contract<Base, Condition> needs exactly two type arguments")
-	} else {
-		base := predicate.BaseNumber
-
-		switch arguments.Nodes[0].Kind {
-		case shimast.KindNumberKeyword:
-		case shimast.KindStringKeyword:
-			base = predicate.BaseString
-			contract.Primitive = "string"
-		default:
-			contract.DefinitionError = formatError("the base type of a contract must be number or string")
-		}
-
-		literal := arguments.Nodes[1]
-		if contract.DefinitionError == nil {
-			if literal.Kind != shimast.KindLiteralType ||
-				literal.AsLiteralTypeNode().Literal.Kind != shimast.KindStringLiteral {
-				contract.DefinitionError = formatError("the condition of a contract must be a string literal type")
-			} else {
-				contract.Predicate, contract.DefinitionError = predicate.Parse(
-					literal.AsLiteralTypeNode().Literal.Text(),
-					base,
-				)
-			}
-		}
+	contract := &Contract{
+		Name:            declaration.Name().Text(),
+		Primitive:       primitiveNumber,
+		Predicate:       nil,
+		DefinitionError: nil,
 	}
-
+	contract.Primitive, contract.Predicate, contract.DefinitionError = parseDefinition(
+		helperReference.AsTypeReferenceNode().TypeArguments,
+	)
 	analyzer.contracts[declaration] = contract
 
 	return contract
+}
+
+// definitionError is the error of a contract definition that is not
+// Contract<number | string, "condition">.
+func definitionError(message string) error { return &ContractDefinitionError{Message: message} }
+
+// parseDefinition reads the type arguments of Contract<Base, Condition>: the
+// primitive base and the parsed condition. A primitive is returned even with
+// an error.
+func parseDefinition(arguments *shimast.NodeList) (string, *predicate.Predicate, error) {
+	const typeArguments = 2
+
+	if arguments == nil || len(arguments.Nodes) != typeArguments {
+		return primitiveNumber, nil, definitionError("Contract<Base, Condition> needs exactly two type arguments")
+	}
+
+	bases := map[shimast.Kind]predicate.Base{
+		shimast.KindNumberKeyword: predicate.BaseNumber,
+		shimast.KindStringKeyword: predicate.BaseString,
+	}
+
+	base, found := bases[arguments.Nodes[0].Kind]
+	if !found {
+		return primitiveNumber, nil, definitionError("the base type of a contract must be number or string")
+	}
+
+	literal := arguments.Nodes[1]
+	if literal.Kind != shimast.KindLiteralType ||
+		literal.AsLiteralTypeNode().Literal.Kind != shimast.KindStringLiteral {
+		return base.String(), nil, definitionError("the condition of a contract must be a string literal type")
+	}
+
+	parsed, parseError := predicate.Parse(literal.AsLiteralTypeNode().Literal.Text(), base)
+
+	return base.String(), parsed, parseError
 }

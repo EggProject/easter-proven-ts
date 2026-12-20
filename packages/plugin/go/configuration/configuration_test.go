@@ -1,8 +1,10 @@
-package configuration
+package configuration_test
 
 import (
 	"strings"
 	"testing"
+
+	"github.com/ts-contracts/plugin/configuration"
 )
 
 // TestParseReadsOptions verifies exclude, z3Path and rlimit are read from
@@ -10,8 +12,10 @@ import (
 func TestParseReadsOptions(test *testing.T) {
 	test.Parallel()
 
-	observed, testError := Parse(
-		`[{"name":"other","config":{"exclude":["x"]}},{"name":"@ts-contracts/plugin","config":{"transform":"@ts-contracts/plugin","exclude":["lodash","@acme"],"z3Path":"./z3","rlimit":5}}]`,
+	observed, testError := configuration.Parse(
+		`[{"name":"other","config":{"exclude":["x"]}},` +
+			`{"name":"@ts-contracts/plugin","config":{"transform":"@ts-contracts/plugin",` +
+			`"exclude":["lodash","@acme"],"z3Path":"./z3","rlimit":5}}]`,
 	)
 	if testError != nil {
 		test.Fatal(testError)
@@ -32,7 +36,7 @@ func TestParseReadsOptions(test *testing.T) {
 func TestParseRejectsUnknownAndInvalidOptions(test *testing.T) {
 	test.Parallel()
 
-	bad := map[string]string{
+	invalid := map[string]string{
 		`{"exlude":["x"]}`: "unknown option(s) exlude",
 		`{"exclude":"x"}`:  `"exclude" must be an array`,
 		`{"exclude":[""]}`: "empty names",
@@ -40,14 +44,15 @@ func TestParseRejectsUnknownAndInvalidOptions(test *testing.T) {
 		`{"rlimit":1.5}`:   `"rlimit" must be a positive integer`,
 		`{"z3Path":""}`:    `"z3Path" must be a non-empty string`,
 	}
-	for configuration, want := range bad {
-		_, testError := Parse(`[{"name":"@ts-contracts/plugin","config":` + configuration + `}]`)
+	for entryConfiguration, want := range invalid {
+		_, testError := configuration.Parse(`[{"name":"@ts-contracts/plugin","config":` + entryConfiguration + `}]`)
 		if testError == nil || !strings.Contains(testError.Error(), want) {
-			test.Errorf("%s: got %v, want %q", configuration, testError, want)
+			test.Errorf("%s: got %v, want %q", entryConfiguration, testError, want)
 		}
 	}
 
-	if observed, testError := Parse(""); testError != nil || observed.Rlimit != DefaultRlimit {
+	observed, testError := configuration.Parse("")
+	if testError != nil || observed.Rlimit != configuration.DefaultRlimit {
 		test.Fatalf("defaults: %+v %v", observed, testError)
 	}
 }

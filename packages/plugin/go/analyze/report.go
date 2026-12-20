@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"fmt"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -54,24 +55,7 @@ func assignedNames(node *shimast.Node) map[string]bool {
 
 // assignmentTarget returns the identifier a node assigns, or nil.
 func assignmentTarget(node *shimast.Node) *shimast.Node {
-	var target *shimast.Node
-
-	switch node.Kind {
-	case shimast.KindBinaryExpression:
-		if isAssignmentOperator(node.AsBinaryExpression().OperatorToken.Kind) {
-			target = node.AsBinaryExpression().Left
-		}
-	case shimast.KindPrefixUnaryExpression:
-		if operator := node.AsPrefixUnaryExpression().Operator; operator == shimast.KindPlusPlusToken ||
-			operator == shimast.KindMinusMinusToken {
-			target = node.AsPrefixUnaryExpression().Operand
-		}
-	case shimast.KindPostfixUnaryExpression:
-		target = node.AsPostfixUnaryExpression().Operand
-	case shimast.KindForInStatement, shimast.KindForOfStatement:
-		target = node.AsForInOrOfStatement().Initializer
-	}
-
+	target := assignedExpression(node)
 	if target == nil {
 		return nil
 	}
@@ -84,26 +68,57 @@ func assignmentTarget(node *shimast.Node) *shimast.Node {
 	return target
 }
 
+// assignedExpression returns the expression a node assigns (=, compound
+// assignments, ++, -- and the binding of for...in and for...of), or nil.
+func assignedExpression(node *shimast.Node) *shimast.Node {
+	switch node.Kind {
+	case shimast.KindBinaryExpression:
+		if isAssignmentOperator(node.AsBinaryExpression().OperatorToken.Kind) {
+			return node.AsBinaryExpression().Left
+		}
+	case shimast.KindPrefixUnaryExpression:
+		if operator := node.AsPrefixUnaryExpression().Operator; operator == shimast.KindPlusPlusToken ||
+			operator == shimast.KindMinusMinusToken {
+			return node.AsPrefixUnaryExpression().Operand
+		}
+	case shimast.KindPostfixUnaryExpression:
+		return node.AsPostfixUnaryExpression().Operand
+	case shimast.KindForInStatement, shimast.KindForOfStatement:
+		return node.AsForInOrOfStatement().Initializer
+	default:
+	}
+
+	return nil
+}
+
+// scopeNames are the names scanScope finds in a scope.
+type scopeNames struct {
+	// volatile are the bindings that nested functions assign.
+	volatile map[string]bool
+	// unstableArrays are the names mentioned anywhere other than an array read.
+	unstableArrays map[string]bool
+}
+
 // scanScope finds, by name, the bindings that nested functions assign
 // (volatile) and the arrays mentioned anywhere other than a read: for...of,
-// xs[i] read, xs.length read, or xs.map with a one-parameter callback. Such
+// values[index] read, values.length read, or values.map with a one-parameter callback. Such
 // an array could be changed or aliased, so its facts are not kept. Matching
 // by name only makes both sets larger, never smaller.
-func scanScope(scope *shimast.Node) (volatile, unstable map[string]bool) {
-	volatile, unstable = map[string]bool{}, map[string]bool{}
+func scanScope(scope *shimast.Node) scopeNames {
+	names := scopeNames{volatile: map[string]bool{}, unstableArrays: map[string]bool{}}
 	if scope == nil {
-		return volatile, unstable
+		return names
 	}
 
 	var visit func(node *shimast.Node, nested bool)
 
 	visit = func(node *shimast.Node, nested bool) {
 		if target := assignmentTarget(node); target != nil && nested {
-			volatile[target.Text()] = true
+			names.volatile[target.Text()] = true
 		}
 
 		if node.Kind == shimast.KindIdentifier && !isArrayRead(node) {
-			unstable[node.Text()] = true
+			names.unstableArrays[node.Text()] = true
 		}
 
 		node.ForEachChild(func(child *shimast.Node) bool {
@@ -117,7 +132,7 @@ func scanScope(scope *shimast.Node) (volatile, unstable map[string]bool) {
 	}
 	visit(scope, false)
 
-	return volatile, unstable
+	return names
 }
 
 func isArrayRead(identifier *shimast.Node) bool {
@@ -132,27 +147,37 @@ func isArrayRead(identifier *shimast.Node) bool {
 	case shimast.KindForOfStatement:
 		return parent.AsForInOrOfStatement().Expression == identifier
 	case shimast.KindElementAccessExpression:
-		return parent.Expression() == identifier && assignmentTarget(parent.Parent) == nil && !isWriteTarget(parent)
+		return isReadOf(parent, identifier) && assignmentTarget(parent.Parent) == nil
 	case shimast.KindPropertyAccessExpression:
-		if parent.Expression() != identifier || isWriteTarget(parent) {
+		return isReadOf(parent, identifier) && isArrayPropertyRead(parent)
+	default:
+		return false
+	}
+}
+
+// isReadOf reports whether access reads a property or an element of
+// identifier without writing it.
+func isReadOf(access, identifier *shimast.Node) bool {
+	return access.Expression() == identifier && !isWriteTarget(access)
+}
+
+// isArrayPropertyRead reports whether a property access reads values.length
+// or calls values.map with a callback of at most one parameter.
+func isArrayPropertyRead(access *shimast.Node) bool {
+	switch access.AsPropertyAccessExpression().Name().Text() {
+	case "length":
+		return true
+	case "map":
+		call := access.Parent
+		if call == nil || call.Kind != shimast.KindCallExpression || call.Expression() != access ||
+			len(call.Arguments()) != 1 {
 			return false
 		}
 
-		switch parent.AsPropertyAccessExpression().Name().Text() {
-		case "length":
-			return true
-		case "map":
-			call := parent.Parent
-			if call == nil || call.Kind != shimast.KindCallExpression || call.Expression() != parent ||
-				len(call.Arguments()) != 1 {
-				return false
-			}
+		callback := skipOuter(call.Arguments()[0])
 
-			callback := skipOuter(call.Arguments()[0])
-
-			return (callback.Kind == shimast.KindArrowFunction || callback.Kind == shimast.KindFunctionExpression) &&
-				len(callback.Parameters()) <= 1
-		}
+		return (callback.Kind == shimast.KindArrowFunction || callback.Kind == shimast.KindFunctionExpression) &&
+			len(callback.Parameters()) <= 1
 	}
 
 	return false
@@ -176,9 +201,9 @@ func isWriteTarget(node *shimast.Node) bool {
 			parent.AsBinaryExpression().Left == node
 	case shimast.KindPrefixUnaryExpression, shimast.KindPostfixUnaryExpression, shimast.KindDeleteExpression:
 		return true
+	default:
+		return false
 	}
-
-	return false
 }
 
 // parseNumericLiteral reads a JavaScript numeric literal exactly as the
@@ -192,48 +217,55 @@ func parseNumericLiteral(text string) (float64, error) {
 		base int
 	}{{"0x", 16}, {"0o", 8}, {"0b", 2}} {
 		if strings.HasPrefix(lower, prefix.text) {
-			parsed, parseError := strconv.ParseUint(digits[2:], prefix.base, 64)
+			parsed, parseError := strconv.ParseUint(digits[len(prefix.text):], prefix.base, 64)
 			if parseError != nil {
-				return 0, parseError
+				return 0, fmt.Errorf("numeric literal %q: %w", text, parseError)
 			}
 
 			return float64(parsed), nil
 		}
 	}
 
-	return strconv.ParseFloat(digits, 64)
+	parsed, parseError := strconv.ParseFloat(digits, 64)
+	if parseError != nil {
+		return 0, fmt.Errorf("numeric literal %q: %w", text, parseError)
+	}
+
+	return parsed, nil
 }
 
 // finish runs the solver on every obligation and reports CP100 or CP200.
 func (analyzer *Analyzer) finish(prover *prover) {
-	for _, current := range prover.obligations {
-		analyzer.decide(prover, current)
+	for index := range prover.obligations {
+		analyzer.decide(prover, &prover.obligations[index])
 	}
 }
 
-func (analyzer *Analyzer) decide(prover *prover, current obligation) {
+func (analyzer *Analyzer) decide(prover *prover, current *obligation) {
 	location := analyzer.location(prover.file, current.node)
 	condition := current.condition.Label()
-	hypotheses := append(append([]smt.Term{}, prover.hypotheses...), current.path...)
-	observe := append(
-		append([]smt.Observed{}, prover.observe...),
-		smt.Observed{Label: current.shows, Term: current.term},
-	)
 	unproven := func(reason, candidate, suggestion string) {
-		analyzer.report(prover.file, current.node, diagnostic.Unproven, diagnostic.UnprovenReport{
-			Location: location, Function: prover.name, Obligation: current.what, Condition: condition,
-			Hypotheses: prover.hypothesisText, Reason: reason, Candidate: candidate, Suggestion: suggestion,
-		}.Format())
+		analyzer.reportUnproven(prover.file, current.node, &diagnostic.UnprovenReport{
+			Location:   location,
+			Function:   prover.name,
+			Obligation: current.what,
+			Condition:  condition,
+			Hypotheses: prover.hypothesisText,
+			Reason:     reason,
+			Candidate:  candidate,
+			Suggestion: suggestion,
+		})
 	}
 
-	result, solveError := analyzer.solver.Check(
-		smt.Query{
-			Declarations: prover.declarations,
-			Hypotheses:   hypotheses,
-			Goal:         smt.ApplyPredicate(current.condition.Predicate, current.term),
-			Observe:      observe,
-		},
-	)
+	result, solveError := analyzer.solver.Check(&smt.Query{
+		Declarations: prover.declarations,
+		Hypotheses:   append(append([]smt.Term{}, prover.hypotheses...), current.path...),
+		Goal:         smt.ApplyPredicate(current.condition.Predicate, current.term),
+		Observe: append(
+			append([]smt.Observed{}, prover.observe...),
+			smt.Observed{Label: current.shows, Term: current.term},
+		),
+	})
 	if solveError != nil {
 		unproven("the solver failed: "+solveError.Error(), "", "check the z3 installation (see the z3Path option)")
 
@@ -242,20 +274,13 @@ func (analyzer *Analyzer) decide(prover *prover, current obligation) {
 
 	switch result.Status {
 	case smt.Proved:
-		analyzer.statistics.proved++
+		analyzer.proved++
 	case smt.Unknown:
 		unproven("z3 answered unknown: "+result.Reason, "", suggestionForUnknown(result.Reason))
 	case smt.Disproved:
 		counterexample := renderModel(result.Model, current.shows)
 
-		var unknown []string
-
-		for _, opaque := range prover.opaque {
-			if strings.Contains(current.term.Text, opaque.name) || pathMentions(current.path, opaque.name) {
-				unknown = append(unknown, opaque.what)
-			}
-		}
-
+		unknown := prover.opaqueMentions(current)
 		if len(unknown) > 0 {
 			unproven(
 				"the proof depends on values the prover does not analyse: "+strings.Join(unknown, ", "),
@@ -266,11 +291,29 @@ func (analyzer *Analyzer) decide(prover *prover, current obligation) {
 			return
 		}
 
-		analyzer.report(prover.file, current.node, diagnostic.Disproved, diagnostic.DisprovedReport{
-			Location: location, Function: prover.name, Obligation: current.what, Condition: condition,
-			Hypotheses: prover.hypothesisText, Counterexample: counterexample,
-		}.Format())
+		report := diagnostic.DisprovedReport{
+			Location:       location,
+			Function:       prover.name,
+			Obligation:     current.what,
+			Condition:      condition,
+			Hypotheses:     prover.hypothesisText,
+			Counterexample: counterexample,
+		}
+		analyzer.report(prover.file, current.node, diagnostic.Disproved, report.Format())
 	}
+}
+
+// opaqueMentions describes the unanalysed values an obligation depends on.
+func (prover *prover) opaqueMentions(current *obligation) []string {
+	var unknown []string
+
+	for _, opaque := range prover.opaque {
+		if strings.Contains(current.term.Text, opaque.name) || pathMentions(current.path, opaque.name) {
+			unknown = append(unknown, opaque.what)
+		}
+	}
+
+	return unknown
 }
 
 func pathMentions(path []smt.Term, name string) bool {

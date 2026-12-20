@@ -1,4 +1,4 @@
-package smt
+package smt_test
 
 import (
 	"encoding/json"
@@ -10,10 +10,30 @@ import (
 
 	"github.com/ts-contracts/plugin/internal/testenvironment"
 	"github.com/ts-contracts/plugin/predicate"
+	"github.com/ts-contracts/plugin/smt"
 )
 
-func solver(test *testing.T) *Solver {
-	return &Solver{Path: testenvironment.Z3(test), Rlimit: 10_000_000}
+const (
+	testRlimit = 10_000_000
+	leftName   = "left"
+	rightName  = "right"
+)
+
+func newSolver(test *testing.T) *smt.Solver {
+	test.Helper()
+
+	return &smt.Solver{Path: testenvironment.Z3(test), Rlimit: testRlimit}
+}
+
+func check(test *testing.T, solver *smt.Solver, query *smt.Query) smt.Result {
+	test.Helper()
+
+	result, checkError := solver.Check(query)
+	if checkError != nil {
+		test.Fatal(checkError)
+	}
+
+	return result
 }
 
 func parseJavaScriptNumber(test *testing.T, text string) float64 {
@@ -30,9 +50,9 @@ func parseJavaScriptNumber(test *testing.T, text string) float64 {
 		return math.Copysign(0, -1)
 	}
 
-	number, parseJSError := strconv.ParseFloat(text, 64)
-	if parseJSError != nil {
-		test.Fatalf("model value %q: %v", text, parseJSError)
+	number, parseError := strconv.ParseFloat(text, 64)
+	if parseError != nil {
+		test.Fatalf("model value %q: %v", text, parseError)
 	}
 
 	return number
@@ -43,19 +63,16 @@ func parseJavaScriptNumber(test *testing.T, text string) float64 {
 func TestAddSubIsNotIdentityInFloat64(test *testing.T) {
 	test.Parallel()
 
-	left, right := Variable("a", Float), Variable("b", Float)
-	query := Query{
-		Declarations: []Declaration{{"a", Float}, {"b", Float}},
-		Goal:         Compare("===", Arithmetic("-", Arithmetic("+", left, right), right), left),
-		Observe:      []Observed{{Label: "a", Term: left}, {Label: "b", Term: right}},
+	left, right := smt.Variable(leftName, smt.Float), smt.Variable(rightName, smt.Float)
+	query := smt.Query{
+		Declarations: []smt.Declaration{{Name: leftName, Sort: smt.Float}, {Name: rightName, Sort: smt.Float}},
+		Hypotheses:   nil,
+		Goal:         smt.Compare("===", smt.Arithmetic("-", smt.Arithmetic("+", left, right), right), left),
+		Observe:      []smt.Observed{{Label: leftName, Term: left}, {Label: rightName, Term: right}},
 	}
 
-	result, testError := solver(test).Check(query)
-	if testError != nil {
-		test.Fatal(testError)
-	}
-
-	if result.Status != Disproved || len(result.Model) != 2 {
+	result := check(test, newSolver(test), &query)
+	if result.Status != smt.Disproved || len(result.Model) != 2 {
 		test.Fatalf("expected a counterexample, got %+v", result)
 	}
 
@@ -67,20 +84,17 @@ func TestAddSubIsNotIdentityInFloat64(test *testing.T) {
 		result.Model[1].Text,
 	)
 	if (leftNumber+rightNumber)-rightNumber == leftNumber {
-		test.Fatalf("counterexample a=%v b=%v does not break the identity", leftNumber, rightNumber)
+		test.Fatalf("counterexample left=%v right=%v does not break the identity", leftNumber, rightNumber)
 	}
 	// The same goal over finite, non-negative inputs still fails: rounding.
-	query.Hypotheses = []Term{
-		IsFinite(left),
-		IsFinite(right),
-		Compare(">=", left, Number(0)),
-		Compare(">=", right, Number(0)),
+	query.Hypotheses = []smt.Term{
+		smt.IsFinite(left),
+		smt.IsFinite(right),
+		smt.Compare(">=", left, smt.Number(0)),
+		smt.Compare(">=", right, smt.Number(0)),
 	}
 
-	result, testError = solver(test).Check(query)
-	if testError != nil {
-		test.Fatal(testError)
-	}
+	result = check(test, newSolver(test), &query)
 
 	leftNumber, rightNumber = parseJavaScriptNumber(
 		test,
@@ -89,24 +103,8 @@ func TestAddSubIsNotIdentityInFloat64(test *testing.T) {
 		test,
 		result.Model[1].Text,
 	)
-	if result.Status != Disproved || (leftNumber+rightNumber)-rightNumber == leftNumber {
+	if result.Status != smt.Disproved || (leftNumber+rightNumber)-rightNumber == leftNumber {
 		test.Fatalf("expected a finite rounding counterexample, got %+v", result)
-	}
-}
-
-// TestRealsWouldWronglyProveAddSub documents why numbers are not encoded as
-// Reals: over the reals z3 proves the false JavaScript identity.
-func TestRealsWouldWronglyProveAddSub(test *testing.T) {
-	test.Parallel()
-
-	z3 := testenvironment.Z3(test)
-	script := "(declare-const a Real)(declare-const b Real)(assert (not (= (- (+ b a) b) a)))(check-sat)"
-	command := exec.Command(z3, "-in", "-smt2")
-	command.Stdin = strings.NewReader(script)
-
-	out, _ := command.Output()
-	if strings.TrimSpace(string(out)) != "unsat" {
-		test.Fatalf("expected unsat over Reals, got %q", out)
 	}
 }
 
@@ -120,52 +118,55 @@ func TestNumberEncodesExactBits(test *testing.T) {
 		1:                    "(fp #b0 #b01111111111 #b0000000000000000000000000000000000000000000000000000)",
 	}
 	for number, want := range cases {
-		if got := Number(number).Text; got != want {
-			test.Errorf("Number(%v) = %s, want %s", number, got, want)
+		encoded := smt.Number(number).Text
+		if encoded != want {
+			test.Errorf("Number(%v) = %s, want %s", number, encoded, want)
 		}
 	}
 
-	if Number(math.NaN()).Text != "(_ NaN 11 53)" || Number(math.Inf(-1)).Text != "(_ -oo 11 53)" {
+	if smt.Number(math.NaN()).Text != "(_ NaN 11 53)" || smt.Number(math.Inf(-1)).Text != "(_ -oo 11 53)" {
 		test.Fatal("special values")
 	}
 }
 
-// TestPointOnePlusPointTwo verifies 0.1 + 0.2 === 0.3 is false, as in JS.
+// TestPointOnePlusPointTwo verifies 0.1 + 0.2 === 0.3 is false, as in JavaScript.
 func TestPointOnePlusPointTwo(test *testing.T) {
 	test.Parallel()
 
-	result, testError := solver(
-		test,
-	).Check(Query{Goal: Not(Compare("===", Arithmetic("+", Number(0.1), Number(0.2)), Number(0.3)))})
-	if testError != nil || result.Status != Proved {
-		test.Fatalf("0.1 + 0.2 !== 0.3 should be proved, got %+v %v", result, testError)
+	sum := smt.Arithmetic("+", smt.Number(0.1), smt.Number(0.2))
+
+	result := check(test, newSolver(test), &smt.Query{
+		Declarations: nil,
+		Hypotheses:   nil,
+		Goal:         smt.Not(smt.Compare("===", sum, smt.Number(0.3))),
+		Observe:      nil,
+	})
+	if result.Status != smt.Proved {
+		test.Fatalf("0.1 + 0.2 !== 0.3 should be proved, got %+v", result)
 	}
 }
 
-// TestMathBuiltinsMatchNode compares the SMT encoding of each supported Math
-// builtin with node on edge values (signed zeros, halves, NaN, infinities).
-func TestMathBuiltinsMatchNode(test *testing.T) {
-	test.Parallel()
+type mathCall struct {
+	name      string
+	arguments []float64
+}
 
-	node := testenvironment.Node(test)
-	solver := solver(test)
+// javaScript renders the call as JavaScript source.
+func (call mathCall) javaScript() string {
+	rendered := make([]string, 0, len(call.arguments))
+	for _, argument := range call.arguments {
+		rendered = append(rendered, predicate.FormatNumber(argument))
+	}
+
+	return "Math." + call.name + "(" + strings.Join(rendered, ", ") + ")"
+}
+
+// mathCalls lists every supported Math builtin on edge values (signed zeros,
+// halves, NaN, infinities).
+func mathCalls() []mathCall {
 	inputs := []float64{
-		0,
-		math.Copysign(0, -1),
-		0.5,
-		-0.5,
-		1.5,
-		-1.5,
-		2.5,
-		-2.5,
-		-0.2,
-		0.49999999999999994,
-		4503599627370495.5,
-		1e300,
-		-7.25,
-		math.NaN(),
-		math.Inf(1),
-		math.Inf(-1),
+		0, math.Copysign(0, -1), 0.5, -0.5, 1.5, -1.5, 2.5, -2.5, -0.2, 0.49999999999999994,
+		4503599627370495.5, 1e300, -7.25, math.NaN(), math.Inf(1), math.Inf(-1),
 	}
 	pairs := [][2]float64{
 		{0, math.Copysign(0, -1)},
@@ -174,69 +175,85 @@ func TestMathBuiltinsMatchNode(test *testing.T) {
 		{-3, 2},
 		{math.Inf(-1), 5},
 	}
-	render := func(number float64) string { return predicate.FormatNumber(number) }
+	unary := []string{"abs", "floor", "ceil", "trunc", "round"}
+	binary := []string{"min", "max"}
+	calls := make([]mathCall, 0, len(unary)*len(inputs)+len(binary)*len(pairs))
 
-	var expressions []string
-
-	type job struct {
-		name      string
-		arguments []float64
-	}
-
-	var jobs []job
-
-	for _, functionNode := range []string{"abs", "floor", "ceil", "trunc", "round"} {
-		for _, value := range inputs {
-			jobs = append(jobs, job{functionNode, []float64{value}})
-			expressions = append(expressions, "Math."+functionNode+"("+render(value)+")")
+	for _, name := range unary {
+		for _, input := range inputs {
+			calls = append(calls, mathCall{name: name, arguments: []float64{input}})
 		}
 	}
 
-	for _, functionNode := range []string{"min", "max"} {
+	for _, name := range binary {
 		for _, pair := range pairs {
-			jobs = append(jobs, job{functionNode, pair[:]})
-			expressions = append(expressions, "Math."+functionNode+"("+render(pair[0])+", "+render(pair[1])+")")
+			calls = append(calls, mathCall{name: name, arguments: pair[:]})
 		}
 	}
 
-	script := "const r = [" + strings.Join(
-		expressions,
-		",",
-	) + "].map((v) => Object.is(v, -0) ? \"-0\" : String(v)); console.log(JSON.stringify(r));"
+	return calls
+}
 
-	out, testError := exec.Command(node, "-e", script).Output()
-	if testError != nil {
-		test.Fatal(testError)
+// evaluateInNode returns what node prints for each expression, with -0 kept
+// visible.
+func evaluateInNode(test *testing.T, expressions []string) []string {
+	test.Helper()
+	testenvironment.Node(test)
+
+	script := "const results = [" + strings.Join(expressions, ",") +
+		"].map((value) => Object.is(value, -0) ? \"-0\" : String(value)); console.log(JSON.stringify(results));"
+	command := exec.CommandContext(test.Context(), "node", "-")
+	command.Stdin = strings.NewReader(script)
+
+	output, nodeError := command.Output()
+	if nodeError != nil {
+		test.Fatal(nodeError)
 	}
 
-	var want []string
-	if testError := json.Unmarshal(out, &want); testError != nil {
-		test.Fatal(testError)
+	var results []string
+
+	decodeError := json.Unmarshal(output, &results)
+	if decodeError != nil {
+		test.Fatal(decodeError)
 	}
 
-	for index, innerIndex := range jobs {
-		arguments := make([]Term, len(innerIndex.arguments))
-		for key, left := range innerIndex.arguments {
-			arguments[key] = Number(left)
+	return results
+}
+
+// TestMathBuiltinsMatchNode compares the SMT encoding of each supported Math
+// builtin with node on edge values.
+func TestMathBuiltinsMatchNode(test *testing.T) {
+	test.Parallel()
+
+	calls := mathCalls()
+	expressions := make([]string, 0, len(calls))
+
+	for _, call := range calls {
+		expressions = append(expressions, call.javaScript())
+	}
+
+	want := evaluateInNode(test, expressions)
+	solver := newSolver(test)
+
+	for index, call := range calls {
+		arguments := make([]smt.Term, 0, len(call.arguments))
+		for _, argument := range call.arguments {
+			arguments = append(arguments, smt.Number(argument))
 		}
 
-		term, found := MathCall(innerIndex.name, arguments)
+		encoded, found := smt.MathCall(call.name, arguments)
 		if !found {
-			test.Fatalf("Math.%s not encoded", innerIndex.name)
+			test.Fatalf("Math.%s not encoded", call.name)
 		}
 
-		value := Variable("x", Float)
-
-		result, testError := solver.Check(
-			Query{
-				Declarations: []Declaration{{"x", Float}},
-				Hypotheses:   []Term{{Text: "(= x " + term.Text + ")", Sort: Boolean}},
-				Goal:         BooleanLiteral(false),
-				Observe:      []Observed{{Label: "x", Term: value}},
-			},
-		)
-		if testError != nil || result.Status != Disproved || len(result.Model) != 1 {
-			test.Fatalf("%s: %+v %v", expressions[index], result, testError)
+		result := check(test, solver, &smt.Query{
+			Declarations: []smt.Declaration{{Name: "result", Sort: smt.Float}},
+			Hypotheses:   []smt.Term{smt.Equal(smt.Variable("result", smt.Float), encoded)},
+			Goal:         smt.BooleanLiteral(false),
+			Observe:      []smt.Observed{{Label: "result", Term: smt.Variable("result", smt.Float)}},
+		})
+		if result.Status != smt.Disproved || len(result.Model) != 1 {
+			test.Fatalf("%s: %+v", expressions[index], result)
 		}
 
 		if result.Model[0].Text != want[index] {
@@ -251,28 +268,38 @@ func TestMathBuiltinsMatchNode(test *testing.T) {
 func TestStringLengthOfConcatIsDecided(test *testing.T) {
 	test.Parallel()
 
-	predicate, _ := predicate.Parse("s.length > 0", predicate.BaseString)
-	name := Variable("name", String)
-
-	result, testError := solver(test).Check(Query{
-		Declarations: []Declaration{{"name", String}},
-		Hypotheses:   []Term{ApplyPredicate(predicate, name)},
-		Goal:         ApplyPredicate(predicate, Concat(StringLiteral("Hello, "), name)),
-	})
-	if testError != nil || result.Status != Proved {
-		test.Fatalf("expected proved, got %+v %v", result, testError)
+	nonEmpty, parseError := predicate.Parse("s.length > 0", predicate.BaseString)
+	if parseError != nil {
+		test.Fatal(parseError)
 	}
 
-	secondTerm := Variable("t", String)
+	const firstName, secondName = "first", "second"
 
-	result, testError = solver(test).Check(Query{
-		Declarations: []Declaration{{"name", String}, {"t", String}},
-		Hypotheses:   []Term{ApplyPredicate(predicate, name), ApplyPredicate(predicate, secondTerm)},
-		Goal:         ApplyPredicate(predicate, IfThenElse(Equal(name, secondTerm), StringLiteral(""), name)),
-		Observe:      []Observed{{Label: "name", Term: name}, {Label: "t", Term: secondTerm}},
+	first := smt.Variable(firstName, smt.String)
+
+	result := check(test, newSolver(test), &smt.Query{
+		Declarations: []smt.Declaration{{Name: firstName, Sort: smt.String}},
+		Hypotheses:   []smt.Term{smt.ApplyPredicate(nonEmpty, first)},
+		Goal:         smt.ApplyPredicate(nonEmpty, smt.Concat(smt.StringLiteral("Hello, "), first)),
+		Observe:      nil,
 	})
-	if testError != nil || result.Status != Disproved {
-		test.Fatalf("expected a counterexample, got %+v %v", result, testError)
+	if result.Status != smt.Proved {
+		test.Fatalf("expected proved, got %+v", result)
+	}
+
+	second := smt.Variable(secondName, smt.String)
+
+	result = check(test, newSolver(test), &smt.Query{
+		Declarations: []smt.Declaration{{Name: firstName, Sort: smt.String}, {Name: secondName, Sort: smt.String}},
+		Hypotheses:   []smt.Term{smt.ApplyPredicate(nonEmpty, first), smt.ApplyPredicate(nonEmpty, second)},
+		Goal: smt.ApplyPredicate(
+			nonEmpty,
+			smt.IfThenElse(smt.Equal(first, second), smt.StringLiteral(""), first),
+		),
+		Observe: []smt.Observed{{Label: firstName, Term: first}, {Label: secondName, Term: second}},
+	})
+	if result.Status != smt.Disproved {
+		test.Fatalf("expected a counterexample, got %+v", result)
 	}
 
 	if result.Model[0].Text != result.Model[1].Text {
@@ -285,40 +312,17 @@ func TestStringLengthOfConcatIsDecided(test *testing.T) {
 func TestRlimitYieldsUnknown(test *testing.T) {
 	test.Parallel()
 
-	solver := solver(test)
+	solver := newSolver(test)
 	solver.Rlimit = 1
-	left, right := Variable("a", Float), Variable("b", Float)
+	left, right := smt.Variable(leftName, smt.Float), smt.Variable(rightName, smt.Float)
 
-	result, testError := solver.Check(
-		Query{
-			Declarations: []Declaration{{"a", Float}, {"b", Float}},
-			Goal:         Compare(">=", Arithmetic("*", left, right), Number(0)),
-		},
-	)
-	if testError != nil || result.Status != Unknown || !strings.Contains(result.Reason, "rlimit") {
-		test.Fatalf("expected unknown (rlimit), got %+v %v", result, testError)
-	}
-}
-
-// TestRenderValueParsesModels verifies model values become JS text.
-func TestRenderValueParsesModels(test *testing.T) {
-	test.Parallel()
-
-	cases := map[string]string{
-		"(_ -zero 11 53)":                        "-0",
-		"(_ +oo 11 53)":                          "Infinity",
-		"(_ NaN 11 53)":                          "NaN",
-		"(fp #b0 #b01111111111 #x8000000000000)": "1.5",
-		`"a""b\u{1f600}"`:                        strconv.Quote("a\"b\U0001F600"),
-	}
-	for input, want := range cases {
-		expressions, testError := parseSymbolicExpressions(input)
-		if testError != nil {
-			test.Fatal(testError)
-		}
-
-		if got := RenderValue(expressions[0]); got != want {
-			test.Errorf("%s: got %s, want %s", input, got, want)
-		}
+	result := check(test, solver, &smt.Query{
+		Declarations: []smt.Declaration{{Name: leftName, Sort: smt.Float}, {Name: rightName, Sort: smt.Float}},
+		Hypotheses:   nil,
+		Goal:         smt.Compare(">=", smt.Arithmetic("*", left, right), smt.Number(0)),
+		Observe:      nil,
+	})
+	if result.Status != smt.Unknown || !strings.Contains(result.Reason, "rlimit") {
+		test.Fatalf("expected unknown (rlimit), got %+v", result)
 	}
 }

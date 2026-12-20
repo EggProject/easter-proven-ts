@@ -1,4 +1,4 @@
-// Package diag is the registry of every diagnostic code the plugin emits and
+// Package diagnostic is the registry of every diagnostic code the plugin emits and
 // the formatting of their messages. README.md documents each code; a unit test
 // fails when a code registered here is missing from it.
 package diagnostic
@@ -13,6 +13,7 @@ import (
 // "CPnnn" spelling users search for.
 type Code int32
 
+// The codes the plugin emits. README.md documents each one.
 const (
 	MissingParameterType      Code = 1
 	MissingReturnType         Code = 2
@@ -23,24 +24,29 @@ const (
 	Configuration             Code = 900
 )
 
-// Info describes a code for documentation and tests.
+// Information describes a code for documentation and tests.
 type Information struct {
 	Summary string
 	Code    Code
 }
 
 // All lists every code the plugin can emit.
-var All = []Information{
-	{Code: MissingParameterType, Summary: "parameter has no explicit type annotation (rule 1)"},
-	{Code: MissingReturnType, Summary: "function has no explicit return type annotation (rule 1)"},
-	{Code: ForeignContract, Summary: "contract type declared outside @ts-contracts/types (rule 2)"},
-	{Code: Disproved, Summary: "contract disproved by z3, with a counterexample (rule 4)"},
-	{Code: Unproven, Summary: "contract not proven: solver unknown, resource limit, or unsupported construct (rule 4)"},
-	{
-		Code:    InvalidContractDefinition,
-		Summary: "a contract in the library has a condition outside the whitelisted grammar",
-	},
-	{Code: Configuration, Summary: "invalid plugin configuration or z3 solver unavailable"},
+func All() []Information {
+	return []Information{
+		{Code: MissingParameterType, Summary: "parameter has no explicit type annotation (rule 1)"},
+		{Code: MissingReturnType, Summary: "function has no explicit return type annotation (rule 1)"},
+		{Code: ForeignContract, Summary: "contract type declared outside @ts-contracts/types (rule 2)"},
+		{Code: Disproved, Summary: "contract disproved by z3, with a counterexample (rule 4)"},
+		{
+			Code:    Unproven,
+			Summary: "contract not proven: solver unknown, resource limit, or unsupported construct (rule 4)",
+		},
+		{
+			Code:    InvalidContractDefinition,
+			Summary: "a contract in the library has a condition outside the whitelisted grammar",
+		},
+		{Code: Configuration, Summary: "invalid plugin configuration or z3 solver unavailable"},
+	}
 }
 
 // String renders the code as CPnnn.
@@ -49,7 +55,7 @@ func (code Code) String() string { return fmt.Sprintf("CP%03d", int32(code)) }
 // Message prefixes a message with its code.
 func Message(code Code, text string) string { return "[" + code.String() + "] " + text }
 
-// Unproven describes every field a CP200 diagnostic must carry.
+// UnprovenReport describes every field a CP200 diagnostic must carry.
 type UnprovenReport struct {
 	Location   string
 	Function   string
@@ -62,7 +68,7 @@ type UnprovenReport struct {
 }
 
 // Format renders a CP200 message.
-func (right UnprovenReport) Format() string {
+func (right *UnprovenReport) Format() string {
 	var builder strings.Builder
 	fmt.Fprintf(&builder, "Contract not proven for %s.\n", obligationIn(right.Obligation, right.Function))
 	fmt.Fprintf(&builder, "  at:          %s\n", right.Location)
@@ -94,7 +100,7 @@ type DisprovedReport struct {
 }
 
 // Format renders a CP100 message.
-func (right DisprovedReport) Format() string {
+func (right *DisprovedReport) Format() string {
 	var builder strings.Builder
 	fmt.Fprintf(
 		&builder,

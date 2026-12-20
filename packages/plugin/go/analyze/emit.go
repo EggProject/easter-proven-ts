@@ -10,11 +10,10 @@ import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 )
 
-// edit replaces text[pos:pos+del] with text.
+// edit inserts text at position.
 type edit struct {
 	text     string
 	position int
-	deleted  int
 	sequence int
 }
 
@@ -27,20 +26,20 @@ type fileEdits struct {
 }
 
 func newFileEdits(file *shimast.SourceFile) *fileEdits {
+	const prefixBytes = 4
+
 	sum := sha256.Sum256([]byte(file.FileName()))
 
 	return &fileEdits{
 		file:    file,
-		prefix:  "__tsContracts_" + hex.EncodeToString(sum[:4]) + "_",
+		prefix:  "__tsContracts_" + hex.EncodeToString(sum[:prefixBytes]) + "_",
 		helpers: map[string]*Contract{},
+		edits:   nil,
 	}
 }
 
-func (edits *fileEdits) add(position, deleted int, text string) {
-	edits.edits = append(
-		edits.edits,
-		edit{position: position, deleted: deleted, text: text, sequence: len(edits.edits)},
-	)
+func (edits *fileEdits) insert(position int, text string) {
+	edits.edits = append(edits.edits, edit{position: position, text: text, sequence: len(edits.edits)})
 }
 
 func (edits *fileEdits) helper(contract *Contract) string {
@@ -49,27 +48,32 @@ func (edits *fileEdits) helper(contract *Contract) string {
 	return edits.prefix + contract.Name
 }
 
-// jsString renders s as a JavaScript string literal (JSON escaping, which
-// also escapes U+2028 and U+2029).
+// javaScriptString renders text as a JavaScript string literal (JSON
+// escaping, which also escapes U+2028 and U+2029).
 func javaScriptString(text string) string {
 	var builder strings.Builder
 
 	encoder := json.NewEncoder(&builder)
 	encoder.SetEscapeHTML(false)
-	_ = encoder.Encode(text)
+
+	encodeError := encoder.Encode(text)
+	if encodeError != nil {
+		// A string always encodes, and a strings.Builder never fails to write.
+		panic(encodeError)
+	}
 
 	return strings.TrimSuffix(builder.String(), "\n")
 }
 
-// checkCall renders a call of the generated check for value expression v.
+// checkCall renders a call of the generated check for the value expression text.
 func (edits *fileEdits) checkCall(contract *Contract, text, site string) string {
 	return edits.helper(contract) + "(" + text + ", " + javaScriptString(site) + ")"
 }
 
 // instrument adds entry checks for every parameter and exit checks for every
 // return whose declared type has a condition (a library contract or a bare
-// number, string or boolean). All insertions
-// stay on their original line, so emitted line numbers are unchanged.
+// number, string or boolean). All insertions stay on their original line, so
+// emitted line numbers are unchanged.
 func (analyzer *Analyzer) instrument(edits *fileEdits, functionNode *shimast.Node, returnContract *Contract) {
 	body := functionNode.Body()
 	if body == nil {
@@ -77,7 +81,20 @@ func (analyzer *Analyzer) instrument(edits *fileEdits, functionNode *shimast.Nod
 	}
 
 	name := functionName(functionNode)
+	entry := analyzer.entryChecks(edits, functionNode, name)
 
+	if body.Kind == shimast.KindBlock {
+		analyzer.instrumentBlock(edits, functionNode, entry, returnContract, name)
+
+		return
+	}
+
+	analyzer.instrumentExpressionBody(edits, body, entry, returnContract, name)
+}
+
+// entryChecks renders the check of every parameter whose declared type has
+// a condition.
+func (analyzer *Analyzer) entryChecks(edits *fileEdits, functionNode *shimast.Node, name string) []string {
 	var entry []string
 
 	for _, parameter := range functionNode.Parameters() {
@@ -105,46 +122,68 @@ func (analyzer *Analyzer) instrument(edits *fileEdits, functionNode *shimast.Nod
 		entry = append(entry, call)
 	}
 
-	text := edits.file.Text()
-	if body.Kind == shimast.KindBlock {
-		at := skipTrivia(text, body.Pos()) + 1 // after "{"
-		if functionNode.Kind == shimast.KindConstructor {
-			// Keep a leading super(...) call first.
-			statements := body.AsBlock().Statements.Nodes
-			if len(statements) > 0 && isSuperCall(statements[0]) {
-				at = statements[0].End()
-			}
+	return entry
+}
+
+// instrumentBlock inserts the entry checks after the opening brace (after a
+// leading super(...) call in a constructor) and wraps every return.
+func (analyzer *Analyzer) instrumentBlock(
+	edits *fileEdits,
+	functionNode *shimast.Node,
+	entry []string,
+	returnContract *Contract,
+	name string,
+) {
+	body := functionNode.Body()
+	position := skipTrivia(edits.file.Text(), body.Pos()) + len("{")
+
+	if functionNode.Kind == shimast.KindConstructor {
+		// Keep a leading super(...) call first.
+		statements := body.AsBlock().Statements.Nodes
+		if len(statements) > 0 && isSuperCall(statements[0]) {
+			position = statements[0].End()
 		}
-
-		if len(entry) > 0 {
-			edits.add(at, 0, " "+strings.Join(entry, "; ")+";")
-		}
-
-		if returnContract != nil {
-			analyzer.wrapReturns(edits, functionNode, body, returnContract, name)
-		}
-
-		return
-	}
-	// Expression-bodied arrow function.
-	start := skipTrivia(text, body.Pos())
-
-	prefix := "("
-
-	var prefixSb107 strings.Builder
-	for _, text := range entry {
-		prefixSb107.WriteString(text + ", ")
 	}
 
-	prefix += prefixSb107.String()
+	if len(entry) > 0 {
+		edits.insert(position, " "+strings.Join(entry, "; ")+";")
+	}
+
+	if returnContract != nil {
+		analyzer.wrapReturns(edits, body, returnContract, name)
+	}
+}
+
+// instrumentExpressionBody wraps the body of an expression-bodied arrow
+// function in a comma expression that runs the entry checks first.
+func (analyzer *Analyzer) instrumentExpressionBody(
+	edits *fileEdits,
+	body *shimast.Node,
+	entry []string,
+	returnContract *Contract,
+	name string,
+) {
+	start := skipTrivia(edits.file.Text(), body.Pos())
+
+	var prefix strings.Builder
+
+	prefix.WriteString("(")
+
+	for _, check := range entry {
+		prefix.WriteString(check + ", ")
+	}
 
 	if returnContract != nil {
 		site := name + " return value (" + analyzer.location(edits.file, body) + ")"
-		edits.add(start, 0, prefix+edits.helper(returnContract)+"((")
-		edits.add(body.End(), 0, "), "+javaScriptString(site)+"))")
-	} else if len(entry) > 0 {
-		edits.add(start, 0, prefix+"(")
-		edits.add(body.End(), 0, "))")
+		edits.insert(start, prefix.String()+edits.helper(returnContract)+"((")
+		edits.insert(body.End(), "), "+javaScriptString(site)+"))")
+
+		return
+	}
+
+	if len(entry) > 0 {
+		edits.insert(start, prefix.String()+"(")
+		edits.insert(body.End(), "))")
 	}
 }
 
@@ -161,7 +200,7 @@ func isSuperCall(node *shimast.Node) bool {
 
 func (analyzer *Analyzer) wrapReturns(
 	edits *fileEdits,
-	functionNode, node *shimast.Node,
+	node *shimast.Node,
 	returnContract *Contract,
 	name string,
 ) {
@@ -175,12 +214,12 @@ func (analyzer *Analyzer) wrapReturns(
 			if expression := child.AsReturnStatement().Expression; expression != nil {
 				start := skipTrivia(edits.file.Text(), expression.Pos())
 				site := name + " return value (" + analyzer.location(edits.file, expression) + ")"
-				edits.add(start, 0, edits.helper(returnContract)+"((")
-				edits.add(expression.End(), 0, "), "+javaScriptString(site)+")")
+				edits.insert(start, edits.helper(returnContract)+"((")
+				edits.insert(expression.End(), "), "+javaScriptString(site)+")")
 			}
 		}
 
-		analyzer.wrapReturns(edits, functionNode, child, returnContract, name)
+		analyzer.wrapReturns(edits, child, returnContract, name)
 
 		return false
 	})
@@ -190,16 +229,16 @@ func (analyzer *Analyzer) wrapReturns(
 func (edits *fileEdits) render() string {
 	text := edits.file.Text()
 	ordered := append([]edit(nil), edits.edits...)
-	sort.SliceStable(ordered, func(index, innerIndex int) bool {
-		if ordered[index].position != ordered[innerIndex].position {
-			return ordered[index].position > ordered[innerIndex].position
+	sort.SliceStable(ordered, func(first, second int) bool {
+		if ordered[first].position != ordered[second].position {
+			return ordered[first].position > ordered[second].position
 		}
 
-		return ordered[index].sequence > ordered[innerIndex].sequence
+		return ordered[first].sequence > ordered[second].sequence
 	})
 
 	for _, change := range ordered {
-		text = text[:change.position] + change.text + text[change.position+change.deleted:]
+		text = text[:change.position] + change.text + text[change.position:]
 	}
 
 	names := make([]string, 0, len(edits.helpers))
@@ -215,8 +254,8 @@ func (edits *fileEdits) render() string {
 	if len(names) > 0 {
 		builder.WriteString("\n")
 
-		for _, text := range names {
-			builder.WriteString(helperSource(edits.prefix+text, edits.helpers[text]))
+		for _, helperName := range names {
+			builder.WriteString(helperSource(edits.prefix+helperName, edits.helpers[helperName]))
 		}
 
 		builder.WriteString("\n")
@@ -226,9 +265,10 @@ func (edits *fileEdits) render() string {
 }
 
 // helperSource generates one runtime check: the typeof of the base type and,
-// for a library contract, the condition generated from the parsed predicate AST.
-// The predicate's source text never reaches the output; the message uses the
-// canonical rendering of the AST, as a JSON-escaped string literal.
+// for a library contract, the condition generated from the parsed predicate
+// syntax tree. The predicate's source text never reaches the output; the
+// message uses the canonical rendering of the syntax tree, as a JSON-escaped
+// string literal.
 func helperSource(name string, contract *Contract) string {
 	label := javaScriptString("[ts-contracts] contract " + contract.Label() + " violated at ")
 
@@ -238,6 +278,8 @@ func helperSource(name string, contract *Contract) string {
 	}
 
 	return "function " + name + "(value: unknown, site: string): any { const v: any = value; if (!(" + check + ")) { " +
-		"const e = new RangeError(" + label + " + site + \": got \" + (typeof v === \"number\" ? (v === 0 && 1 / v < 0 ? \"-0\" : \"\" + v) : typeof v === \"string\" ? JSON.stringify(v) : typeof v)); " +
+		"const e = new RangeError(" + label + " + site + \": got \" + " +
+		"(typeof v === \"number\" ? (v === 0 && 1 / v < 0 ? \"-0\" : \"\" + v) : " +
+		"typeof v === \"string\" ? JSON.stringify(v) : typeof v)); " +
 		"e.name = \"ContractViolation\"; throw e; } return value; } "
 }

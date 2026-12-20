@@ -1,4 +1,4 @@
-package analyze
+package analyze_test
 
 import (
 	"path/filepath"
@@ -7,6 +7,7 @@ import (
 
 	"github.com/samchon/ttsc/packages/ttsc/driver"
 
+	"github.com/ts-contracts/plugin/analyze"
 	"github.com/ts-contracts/plugin/configuration"
 	"github.com/ts-contracts/plugin/internal/testenvironment"
 	"github.com/ts-contracts/plugin/smt"
@@ -28,29 +29,38 @@ func analyzeSource(test *testing.T, source string) []string {
 		"import type { NonNegative } from \"@ts-contracts/types\";\n"+source,
 	)
 
+	var options driver.LoadProgramOptions
+
+	options.FS = overlay
+
 	program, parseDiagnostics, loadError := driver.LoadProgram(
 		directory,
 		filepath.Join(directory, "tsconfig.json"),
-		driver.LoadProgramOptions{FS: overlay},
+		options,
 	)
 	if loadError != nil {
 		test.Fatal(loadError)
 	}
 
+	test.Cleanup(func() {
+		closeError := program.Close()
+		if closeError != nil {
+			test.Error(closeError)
+		}
+	})
+
 	if len(parseDiagnostics) > 0 {
 		test.Fatalf("configuration diagnostics: %+v", parseDiagnostics)
 	}
-
-	defer program.Close()
 
 	for _, typeScriptDiagnostic := range program.Diagnostics() {
 		test.Fatalf("TypeScript error in the test source: %s", typeScriptDiagnostic.Message)
 	}
 
-	result := New(
+	result := analyze.New(
 		program,
 		directory,
-		configuration.Options{Rlimit: configuration.DefaultRlimit},
+		configuration.Defaults(),
 		&smt.Solver{Path: solverPath, Rlimit: configuration.DefaultRlimit},
 	).Run()
 
@@ -76,15 +86,16 @@ func expectMessages(test *testing.T, messages []string, want ...string) {
 	}
 }
 
-// TestGenericCallPropagatesTheArgument verifies that id(x) carries the facts
-// of x, and that the result is still the same value: id(x) - 1 is disproved.
+// TestGenericCallPropagatesTheArgument verifies that identity(amount)
+// carries the facts of amount, and that the result is still the same value:
+// identity(amount) - 1 is disproved.
 func TestGenericCallPropagatesTheArgument(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-function id<T>(value: T): T { return value; }
-export function proven(x: NonNegative): NonNegative { return id(x); }
-export function wrong(x: NonNegative): NonNegative { return id(x) - 1; }
+function identity<T>(value: T): T { return value; }
+export function proven(amount: NonNegative): NonNegative { return identity(amount); }
+export function wrong(amount: NonNegative): NonNegative { return identity(amount) - 1; }
 `)
 	expectMessages(test, messages, "[CP100] Contract violated: return value of wrong")
 }
@@ -96,9 +107,11 @@ func TestGenericCallWithCallbackIsNotPropagated(test *testing.T) {
 
 	messages := analyzeSource(test, `
 function apply<T>(value: T, change: (input: T) => T): T { return change(value); }
-export function f(x: NonNegative): NonNegative { return apply(x, (input: number): number => input - 5); }
+export function changed(amount: NonNegative): NonNegative {
+  return apply(amount, (input: number): number => input - 5);
+}
 `)
-	expectMessages(test, messages, "[CP200] Contract not proven for return value of f")
+	expectMessages(test, messages, "[CP200] Contract not proven for return value of changed")
 }
 
 // TestArrayLiteralElementsAreTheListedValues verifies the element facts of an
@@ -107,10 +120,12 @@ func TestArrayLiteralElementsAreTheListedValues(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-export function inBounds(x: NonNegative, y: NonNegative): NonNegative { const xs = [x, y]; return xs[1]; }
-export function outOfBounds(x: NonNegative): NonNegative { const xs = [x]; return xs[1]; }
+export function inBounds(first: NonNegative, second: NonNegative): NonNegative {
+  const amounts = [first, second]; return amounts[1];
+}
+export function outOfBounds(first: NonNegative): NonNegative { const amounts = [first]; return amounts[1]; }
 `)
-	expectMessages(test, messages, "xs[1] (index not proven in bounds)")
+	expectMessages(test, messages, "amounts[1] (index not proven in bounds)")
 }
 
 // TestArrayFactsNeedAConstantReadOnlyArray verifies that an array mentioned
@@ -119,9 +134,13 @@ func TestArrayFactsNeedAConstantReadOnlyArray(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-export function pushed(x: NonNegative): NonNegative { const xs = [x]; xs.push(-1); return xs[0]; }
-export function aliased(x: NonNegative): NonNegative { const xs = [x]; const ys = xs; ys[0] = -1; return xs[0]; }
-export function reassigned(x: NonNegative): NonNegative { let xs = [x]; return xs[0]; }
+export function pushed(amount: NonNegative): NonNegative {
+  const amounts = [amount]; amounts.push(-1); return amounts[0];
+}
+export function aliased(amount: NonNegative): NonNegative {
+  const amounts = [amount]; const alias = amounts; alias[0] = -1; return amounts[0];
+}
+export function reassigned(amount: NonNegative): NonNegative { let amounts = [amount]; return amounts[0]; }
 `)
 	expectMessages(test, messages, "return value of pushed", "return value of aliased", "return value of reassigned")
 }
@@ -134,10 +153,18 @@ func TestMapCarriesTheCallbackContract(test *testing.T) {
 
 	messages := analyzeSource(test, `
 function half(value: NonNegative): NonNegative { return value / 2; }
-export function proven(x: NonNegative): NonNegative { const xs = [x]; const ys = xs.map((v: NonNegative): NonNegative => half(v)); return ys[0]; }
-export function wrongArgument(x: NonNegative): NonNegative { const xs = [x - 1]; const ys = xs.map((v: NonNegative): NonNegative => v); return x; }
+export function proven(amount: NonNegative): NonNegative {
+  const amounts = [amount];
+  const halves = amounts.map((element: NonNegative): NonNegative => half(element));
+  return halves[0];
+}
+export function wrongArgument(amount: NonNegative): NonNegative {
+  const amounts = [amount - 1];
+  const copies = amounts.map((element: NonNegative): NonNegative => element);
+  return amount;
+}
 `)
-	expectMessages(test, messages, "[CP100] Contract violated: argument v of the map callback in wrongArgument")
+	expectMessages(test, messages, "[CP100] Contract violated: argument element of the map callback in wrongArgument")
 }
 
 // TestLetLosesTheFactOnReassignment verifies the state of a let through
@@ -146,11 +173,17 @@ func TestLetLosesTheFactOnReassignment(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-export function merged(x: NonNegative, y: NonNegative, c: boolean): NonNegative { let r = x; if (c) { r = y; } return r; }
-export function minus(x: NonNegative, c: boolean): NonNegative { let r = x; if (c) { r = x - 1; } return r; }
-export function loop(x: NonNegative, n: number): NonNegative { let r = x; while (r < n) { r = r * 2; } return r; }
+export function merged(first: NonNegative, second: NonNegative, condition: boolean): NonNegative {
+  let result = first; if (condition) { result = second; } return result;
+}
+export function minus(amount: NonNegative, condition: boolean): NonNegative {
+  let result = amount; if (condition) { result = amount - 1; } return result;
+}
+export function loop(amount: NonNegative, limit: number): NonNegative {
+  let result = amount; while (result < limit) { result = result * 2; } return result;
+}
 `)
-	expectMessages(test, messages, "[CP100] Contract violated: return value of minus", "r (assigned in a loop")
+	expectMessages(test, messages, "[CP100] Contract violated: return value of minus", "result (assigned in a loop")
 }
 
 // TestCallArgumentsAreProven verifies call-site obligations with guards.
@@ -159,8 +192,10 @@ func TestCallArgumentsAreProven(test *testing.T) {
 
 	messages := analyzeSource(test, `
 function half(value: NonNegative): NonNegative { return value / 2; }
-export function guarded(raw: string): NonNegative { const n = Number(raw); return n >= 0 && n < Infinity ? half(n) : 0; }
-export function unguarded(raw: string): NonNegative { return half(Number(raw)); }
+export function guarded(text: string): NonNegative {
+  const parsed = Number(text); return parsed >= 0 && parsed < Infinity ? half(parsed) : 0;
+}
+export function unguarded(text: string): NonNegative { return half(Number(text)); }
 export function negative(): NonNegative { return half(-2); }
 `)
 	expectMessages(
@@ -177,16 +212,17 @@ func TestScanScope(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-export function f(x: NonNegative): NonNegative {
-  let a = x;
-  const xs = [x];
-  const ys = [x];
-  const set = (): void => { a = -1; };
+export function scanned(amount: NonNegative): NonNegative {
+  let stored = amount;
+  const amounts = [amount];
+  const others = [amount];
+  const set = (): void => { stored = -1; };
   set();
-  for (const v of xs) { if (v > 1) { return v; } }
-  return xs.length > 0 && ys[0] > 5 ? ys[0] : a;
+  for (const element of amounts) { if (element > 1) { return element; } }
+  return amounts.length > 0 && others[0] > 5 ? others[0] : stored;
 }
 `)
-	// a is volatile, so the last return is not proven; xs and ys stay tracked.
-	expectMessages(test, messages, "a (assigned in a nested function)")
+	// stored is volatile, so the last return is not proven; amounts and
+	// others stay tracked.
+	expectMessages(test, messages, "stored (assigned in a nested function)")
 }

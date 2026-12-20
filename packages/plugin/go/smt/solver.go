@@ -2,12 +2,14 @@ package smt
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"math"
 	"os/exec"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/ts-contracts/plugin/predicate"
 )
@@ -15,13 +17,14 @@ import (
 // Status is the outcome of a proof obligation.
 type Status int
 
+// The outcomes of a proof obligation.
 const (
 	Proved Status = iota
 	Disproved
 	Unknown
 )
 
-// Decl declares a free constant.
+// Declaration declares a free constant.
 type Declaration struct {
 	Name string
 	Sort Sort
@@ -33,8 +36,8 @@ type Observed struct {
 	Term  Term
 }
 
-// Query asks whether Hyps imply Goal. The solver searches for a model of
-// Hyps and not(Goal); such a model is a counterexample.
+// Query asks whether Hypotheses imply Goal. The solver searches for a model
+// of Hypotheses and not(Goal); such a model is a counterexample.
 type Query struct {
 	Declarations []Declaration
 	Hypotheses   []Term
@@ -62,8 +65,26 @@ type Solver struct {
 	Rlimit uint64
 }
 
-// Script renders the SMT-LIB2 script for q.
-func (solver *Solver) Script(query Query) string {
+// UnavailableError reports that the z3 binary could not be started.
+type UnavailableError struct {
+	Cause error
+}
+
+func (unavailableError *UnavailableError) Error() string {
+	return "z3 solver unavailable: " + unavailableError.Cause.Error()
+}
+
+func (unavailableError *UnavailableError) Unwrap() error { return unavailableError.Cause }
+
+// OutputError reports output of z3 that is not an answer to the query.
+type OutputError struct {
+	Message string
+}
+
+func (outputError *OutputError) Error() string { return outputError.Message }
+
+// Script renders the SMT-LIB2 script for query.
+func (solver *Solver) Script(query *Query) string {
 	var builder strings.Builder
 	builder.WriteString("(set-option :produce-models true)\n")
 	fmt.Fprintf(&builder, "(set-option :rlimit %d)\n", solver.Rlimit)
@@ -72,8 +93,8 @@ func (solver *Solver) Script(query Query) string {
 		fmt.Fprintf(&builder, "(declare-const %s %s)\n", declaration.Name, declaration.Sort.SMT())
 	}
 
-	for _, helper := range query.Hypotheses {
-		fmt.Fprintf(&builder, "(assert %s)\n", helper.Text)
+	for _, hypothesis := range query.Hypotheses {
+		fmt.Fprintf(&builder, "(assert %s)\n", hypothesis.Text)
 	}
 
 	fmt.Fprintf(&builder, "(assert (not %s))\n", query.Goal.Text)
@@ -96,30 +117,41 @@ func (solver *Solver) Script(query Query) string {
 	return builder.String()
 }
 
-// ErrSolverUnavailable reports that the z3 binary could not be started.
-var ErrSolverUnavailable = errors.New("z3 solver unavailable")
-
-// Check decides q.
-func (solver *Solver) Check(query Query) (Result, error) {
-	command := exec.Command(solver.Path, "-in", "-smt2")
-	command.Stdin = strings.NewReader(solver.Script(query))
-
-	var out, errorOutput bytes.Buffer
-
-	command.Stdout, command.Stderr = &out, &errorOutput
-	runError := command.Run()
-
-	if _, ok := errors.AsType[*exec.Error](runError); ok {
-		return Result{}, fmt.Errorf("%w: %w", ErrSolverUnavailable, runError)
+// Check decides query.
+func (solver *Solver) Check(query *Query) (Result, error) {
+	output, runError := runScript(solver.Path, solver.Script(query))
+	if runError != nil {
+		return Result{Reason: "", Model: nil, Status: Unknown}, runError
 	}
 
-	return parseOutput(out.String(), query)
+	return parseOutput(output, query)
 }
 
-func parseOutput(out string, query Query) (Result, error) {
-	expressions, parseOutputError := parseSymbolicExpressions(out)
-	if parseOutputError != nil || len(expressions) == 0 {
-		return Result{}, fmt.Errorf("z3: unreadable output %q", out)
+// runScript runs the z3 binary at path on an SMT-LIB2 script given on stdin
+// and returns its standard output. Only a failure to start z3 is an error:
+// z3 reports problems with the script in its output.
+func runScript(path, script string) (string, error) {
+	// z3 is bounded by its deterministic rlimit, never by a deadline, so the
+	// process has no cancellation context.
+	command := exec.CommandContext(context.Background(), path, "-in", "-smt2")
+	command.Stdin = strings.NewReader(script)
+
+	var output, errorOutput bytes.Buffer
+
+	command.Stdout, command.Stderr = &output, &errorOutput
+	runError := command.Run()
+
+	if startError, isStartError := errors.AsType[*exec.Error](runError); isStartError {
+		return "", &UnavailableError{Cause: startError}
+	}
+
+	return output.String(), nil
+}
+
+func parseOutput(output string, query *Query) (Result, error) {
+	expressions, parseError := parseSymbolicExpressions(output)
+	if parseError != nil || len(expressions) == 0 {
+		return unanswered(), &OutputError{Message: fmt.Sprintf("z3: unreadable output %q", output)}
 	}
 
 	head := expressions[0].atom
@@ -131,134 +163,161 @@ func parseOutput(out string, query Query) (Result, error) {
 
 	switch head {
 	case "unsat":
-		return Result{Status: Proved}, nil
+		return Result{Reason: "", Model: nil, Status: Proved}, nil
 	case "unknown":
-		if reason == "" {
-			reason = "unknown"
-		}
-
-		if strings.Contains(reason, "max. resource limit") || strings.Contains(reason, "canceled") {
-			reason = "resource limit (rlimit) exhausted"
-		}
-
-		return Result{Status: Unknown, Reason: reason}, nil
+		return Result{Reason: unknownReason(reason), Model: nil, Status: Unknown}, nil
 	case "sat":
-		result := Result{Status: Disproved}
-
-		if len(expressions) > 2 && len(query.Observe) > 0 {
-			pairs := expressions[2].list
-			for index, observed := range query.Observe {
-				if index >= len(pairs) || len(pairs[index].list) != 2 {
-					break
-				}
-
-				result.Model = append(
-					result.Model,
-					Value{Label: observed.Label, Text: RenderValue(pairs[index].list[1])},
-				)
-			}
-		}
-
-		return result, nil
+		return Result{Reason: "", Model: counterexample(expressions, query), Status: Disproved}, nil
 	}
 
-	return Result{}, fmt.Errorf("z3: unexpected answer %q (output %q)", head, out)
+	return unanswered(), &OutputError{Message: fmt.Sprintf("z3: unexpected answer %q (output %q)", head, output)}
 }
 
-// sexpr is a parsed S-expression.
+func unanswered() Result { return Result{Reason: "", Model: nil, Status: Unknown} }
+
+func unknownReason(reason string) string {
+	if reason == "" {
+		return "unknown"
+	}
+
+	if strings.Contains(reason, "max. resource limit") || strings.Contains(reason, "canceled") {
+		return "resource limit (rlimit) exhausted"
+	}
+
+	return reason
+}
+
+// counterexample reads the observed values from the answer to get-value.
+func counterexample(expressions []symbolicExpression, query *Query) []Value {
+	if len(expressions) <= 2 || len(query.Observe) == 0 {
+		return nil
+	}
+
+	var model []Value
+
+	pairs := expressions[2].list
+	for index, observed := range query.Observe {
+		if index >= len(pairs) || len(pairs[index].list) != 2 {
+			break
+		}
+
+		model = append(model, Value{Label: observed.Label, Text: renderValue(pairs[index].list[1])})
+	}
+
+	return model
+}
+
+// symbolicExpression is a parsed S-expression.
 type symbolicExpression struct {
 	atom   string
 	list   []symbolicExpression
 	isList bool
 }
 
+func atom(text string) symbolicExpression {
+	return symbolicExpression{atom: text, list: nil, isList: false}
+}
+
+func isSeparator(character byte) bool {
+	return character == ' ' || character == '\n' || character == '\t' || character == '\r'
+}
+
+func skipSeparators(text string, index int) int {
+	for index < len(text) && isSeparator(text[index]) {
+		index++
+	}
+
+	return index
+}
+
 func parseSymbolicExpressions(text string) ([]symbolicExpression, error) {
-	var out []symbolicExpression
+	var expressions []symbolicExpression
 
 	index := 0
 	for {
-		for index < len(text) && (text[index] == ' ' || text[index] == '\n' || text[index] == '\t' || text[index] == '\r') {
-			index++
-		}
-
+		index = skipSeparators(text, index)
 		if index >= len(text) {
-			return out, nil
+			return expressions, nil
 		}
 
-		parsed, count, parseSexprsError := parseSymbolicExpression(text, index)
-		if parseSexprsError != nil {
-			return nil, parseSexprsError
+		parsed, end, parseError := parseSymbolicExpression(text, index)
+		if parseError != nil {
+			return nil, parseError
 		}
 
-		out = append(out, parsed)
-		index = count
+		expressions = append(expressions, parsed)
+		index = end
 	}
 }
 
 func parseSymbolicExpression(text string, index int) (symbolicExpression, int, error) {
-	if text[index] == '(' {
-		index++
-
-		var items []symbolicExpression
-
-		for {
-			for index < len(text) && (text[index] == ' ' || text[index] == '\n' || text[index] == '\t' || text[index] == '\r') {
-				index++
-			}
-
-			if index >= len(text) {
-				return symbolicExpression{}, index, errors.New("unbalanced")
-			}
-
-			if text[index] == ')' {
-				return symbolicExpression{list: items, isList: true}, index + 1, nil
-			}
-
-			parsed, count, parseSexprError := parseSymbolicExpression(text, index)
-			if parseSexprError != nil {
-				return symbolicExpression{}, count, parseSexprError
-			}
-
-			items = append(items, parsed)
-			index = count
-		}
+	switch text[index] {
+	case '(':
+		return parseList(text, index+1)
+	case '"':
+		return parseStringAtom(text, index)
 	}
 
-	if text[index] == '"' {
-		innerIndex := index + 1
-		for innerIndex < len(text) {
-			if text[innerIndex] == '"' {
-				if innerIndex+1 < len(text) && text[innerIndex+1] == '"' {
-					innerIndex += 2
-
-					continue
-				}
-
-				return symbolicExpression{atom: text[index : innerIndex+1]}, innerIndex + 1, nil
-			}
-
-			innerIndex++
-		}
-
-		return symbolicExpression{}, innerIndex, errors.New("unterminated string")
+	end := index
+	for end < len(text) && !isSeparator(text[end]) && text[end] != '(' && text[end] != ')' {
+		end++
 	}
 
-	innerIndex := index
-	for innerIndex < len(text) && text[innerIndex] != ' ' && text[innerIndex] != '\n' && text[innerIndex] != '\t' && text[innerIndex] != '\r' && text[innerIndex] != '(' && text[innerIndex] != ')' {
-		innerIndex++
-	}
-
-	return symbolicExpression{atom: text[index:innerIndex]}, innerIndex, nil
+	return atom(text[index:end]), end, nil
 }
 
-// RenderValue renders a model value as JavaScript source text.
-func RenderValue(parsed symbolicExpression) string {
+// parseList parses the items of a list that starts at index, after its "(".
+func parseList(text string, index int) (symbolicExpression, int, error) {
+	var items []symbolicExpression
+
+	for {
+		index = skipSeparators(text, index)
+		if index >= len(text) {
+			return atom(""), index, &OutputError{Message: "unbalanced"}
+		}
+
+		if text[index] == ')' {
+			return symbolicExpression{atom: "", list: items, isList: true}, index + 1, nil
+		}
+
+		parsed, end, parseError := parseSymbolicExpression(text, index)
+		if parseError != nil {
+			return atom(""), end, parseError
+		}
+
+		items = append(items, parsed)
+		index = end
+	}
+}
+
+// parseStringAtom parses a string literal that starts at index; "" inside it
+// is an escaped quote.
+func parseStringAtom(text string, index int) (symbolicExpression, int, error) {
+	end := index + 1
+	for end < len(text) {
+		if text[end] != '"' {
+			end++
+
+			continue
+		}
+
+		if end+1 < len(text) && text[end+1] == '"' {
+			end += 2
+
+			continue
+		}
+
+		return atom(text[index : end+1]), end + 1, nil
+	}
+
+	return atom(""), end, &OutputError{Message: "unterminated string"}
+}
+
+// renderValue renders a model value as JavaScript source text.
+func renderValue(parsed symbolicExpression) string {
 	if !parsed.isList {
-		switch {
-		case strings.HasPrefix(parsed.atom, `"`):
+		if strings.HasPrefix(parsed.atom, `"`) {
 			return strconv.Quote(decodeSMTString(parsed.atom))
-		case parsed.atom == "true" || parsed.atom == "false":
-			return parsed.atom
 		}
 
 		return parsed.atom
@@ -271,80 +330,106 @@ func RenderValue(parsed symbolicExpression) string {
 	return "?"
 }
 
-// FloatValue converts a z3 floating-point model value to float64.
+// specialFloatingPointValues are the z3 spellings of the binary64 values
+// without a bit pattern literal.
+func specialFloatingPointValues() map[string]float64 {
+	return map[string]float64{
+		"+zero": 0,
+		"-zero": math.Copysign(0, -1),
+		"+oo":   math.Inf(1),
+		"-oo":   math.Inf(-1),
+		"NaN":   math.NaN(),
+	}
+}
+
+// floatingPointValue converts a z3 floating-point model value to float64.
 func floatingPointValue(parsed symbolicExpression) (float64, bool) {
-	left := parsed.list
-	if len(left) == 4 && left[0].atom == "_" {
-		switch left[1].atom {
-		case "+zero":
-			return 0, true
-		case "-zero":
-			return math.Copysign(0, -1), true
-		case "+oo":
-			return math.Inf(1), true
-		case "-oo":
-			return math.Inf(-1), true
-		case "NaN":
-			return math.NaN(), true
-		}
+	const parts = 4
+
+	items := parsed.list
+	if len(items) != parts {
+		return 0, false
 	}
 
-	if len(left) == 4 && left[0].atom == "fp" {
-		sign, signFound := bitsOf(left[1].atom)
-		exponent, exponentFound := bitsOf(left[2].atom)
+	switch items[0].atom {
+	case "_":
+		number, found := specialFloatingPointValues()[items[1].atom]
 
-		mantissa, mantissaFound := bitsOf(left[3].atom)
-		if signFound && exponentFound && mantissaFound {
-			return math.Float64frombits(sign<<63 | exponent<<52 | mantissa), true
+		return number, found
+	case "fp":
+		sign, signFound := bitsOf(items[1].atom)
+		exponent, exponentFound := bitsOf(items[2].atom)
+		mantissa, mantissaFound := bitsOf(items[3].atom)
+
+		if !signFound || !exponentFound || !mantissaFound {
+			return 0, false
 		}
+
+		return math.Float64frombits(sign<<signShift | exponent<<exponentShift | mantissa), true
 	}
 
 	return 0, false
 }
 
-func bitsOf(literal string) (uint64, bool) {
-	var (
-		bits        uint64
-		bitsOfError error
-	)
+// The bases of the numeric literals z3 prints.
+const (
+	binary      = 2
+	hexadecimal = 16
+)
 
-	switch {
-	case strings.HasPrefix(literal, "#b"):
-		bits, bitsOfError = strconv.ParseUint(literal[2:], 2, 64)
-	case strings.HasPrefix(literal, "#x"):
-		bits, bitsOfError = strconv.ParseUint(literal[2:], 16, 64)
-	default:
+func bitsOf(literal string) (uint64, bool) {
+	const prefixLength = len("#b")
+
+	bases := map[string]int{"#b": binary, "#x": hexadecimal}
+
+	base, found := bases[literal[:min(prefixLength, len(literal))]]
+	if !found {
 		return 0, false
 	}
 
-	return bits, bitsOfError == nil
+	bits, parseError := strconv.ParseUint(literal[prefixLength:], base, 64)
+
+	return bits, parseError == nil
 }
 
 func decodeSMTString(literal string) string {
-	body := strings.ReplaceAll(literal[1:len(literal)-1], `""`, `"`)
+	rest := strings.ReplaceAll(literal[1:len(literal)-1], `""`, `"`)
 
 	var builder strings.Builder
 
-	for index := 0; index < len(body); index++ {
-		if strings.HasPrefix(body[index:], `\u{`) {
-			end := strings.IndexByte(body[index:], '}')
-			if end > 0 {
-				if right, decodeSMTStringError := strconv.ParseUint(
-					body[index+3:index+end],
-					16,
-					32,
-				); decodeSMTStringError == nil {
-					builder.WriteRune(rune(right))
+	for {
+		before, after, found := strings.Cut(rest, escapePrefix)
+		builder.WriteString(before)
 
-					index += end
-
-					continue
-				}
-			}
+		if !found {
+			return builder.String()
 		}
 
-		builder.WriteByte(body[index])
+		rest = decodeEscape(&builder, after)
+	}
+}
+
+// escapePrefix starts a \u{...} escape of SMT-LIB 2.6 strings.
+const escapePrefix = `\u{`
+
+// decodeEscape writes the character of a \u{...} escape whose hexadecimal
+// digits start text and returns the text after the escape. Text that does
+// not complete an escape is written unchanged.
+func decodeEscape(builder *strings.Builder, text string) string {
+	digits, after, found := strings.Cut(text, "}")
+
+	codePoint, parseError := strconv.ParseUint(digits, hexadecimal, 32)
+	if !found || parseError != nil {
+		builder.WriteString(escapePrefix)
+
+		return text
 	}
 
-	return builder.String()
+	if codePoint > unicode.MaxRune {
+		builder.WriteRune(unicode.ReplacementChar)
+	} else {
+		builder.WriteRune(rune(codePoint))
+	}
+
+	return after
 }

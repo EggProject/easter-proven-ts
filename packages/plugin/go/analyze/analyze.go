@@ -36,10 +36,10 @@ type Analyzer struct {
 	workingDirectory string
 	diagnostics      []driver.Diagnostic
 	options          configuration.Options
-	statistics       struct{ proved int }
+	proved           int
 }
 
-// New creates an analyzer for prog.
+// New creates an analyzer for program.
 func New(
 	program *driver.Program,
 	workingDirectory string,
@@ -55,7 +55,53 @@ func New(
 		packageResolver:  newPackages(),
 		contracts:        map[*shimast.Node]*Contract{},
 		reported:         map[string]bool{},
+		diagnostics:      nil,
+		proved:           0,
 	}
+}
+
+// Run analyses every project file.
+func (analyzer *Analyzer) Run() *Result {
+	result := &Result{Rewritten: map[string]string{}, Diagnostics: nil, Proved: 0}
+
+	for _, file := range analyzer.program.SourceFiles() {
+		if !analyzer.isProjectFile(file) {
+			continue
+		}
+
+		edits := newFileEdits(file)
+		analyzer.checkForeignContracts(file)
+		analyzer.proveStatements(file, "module top level", file.AsNode(), file.Statements.Nodes)
+		analyzer.visit(edits, file, file.AsNode())
+
+		if len(edits.edits) > 0 {
+			result.Rewritten[string(file.FileName())] = edits.render()
+		}
+	}
+
+	result.Diagnostics = analyzer.diagnostics
+	result.Proved = analyzer.proved
+
+	return result
+}
+
+// visit analyses every function, class static block and field initializer
+// in node and below it.
+func (analyzer *Analyzer) visit(edits *fileEdits, file *shimast.SourceFile, node *shimast.Node) {
+	switch {
+	case shimast.IsFunctionLike(node) && node.Body() != nil || isRuleFunction(node):
+		analyzer.function(edits, file, node)
+	case node.Kind == shimast.KindClassStaticBlockDeclaration:
+		analyzer.proveStatements(file, "class static block", node, node.Body().AsBlock().Statements.Nodes)
+	case node.Kind == shimast.KindPropertyDeclaration && node.Initializer() != nil:
+		analyzer.proveInitializer(file, node)
+	}
+
+	node.ForEachChild(func(child *shimast.Node) bool {
+		analyzer.visit(edits, file, child)
+
+		return false
+	})
 }
 
 func skipTrivia(text string, position int) int { return shimscanner.SkipTrivia(text, position) }
@@ -82,13 +128,40 @@ func (analyzer *Analyzer) report(file *shimast.SourceFile, node *shimast.Node, c
 	)
 }
 
+// reportUnproven reports a CP200 diagnostic.
+func (analyzer *Analyzer) reportUnproven(
+	file *shimast.SourceFile,
+	node *shimast.Node,
+	report *diagnostic.UnprovenReport,
+) {
+	analyzer.report(file, node, diagnostic.Unproven, report.Format())
+}
+
+// reportInvalidDefinition reports a CP300 diagnostic for a contract whose
+// definition in the library is invalid.
+func (analyzer *Analyzer) reportInvalidDefinition(file *shimast.SourceFile, node *shimast.Node, contract *Contract) {
+	analyzer.report(
+		file,
+		node,
+		diagnostic.InvalidContractDefinition,
+		fmt.Sprintf(
+			"Contract %s in %s has an invalid condition: %v",
+			contract.Name,
+			LibraryPackage,
+			contract.DefinitionError,
+		),
+	)
+}
+
 func (analyzer *Analyzer) location(file *shimast.SourceFile, node *shimast.Node) string {
 	line, _ := shimscanner.GetECMALineAndByteOffsetOfPosition(file, skipTrivia(file.Text(), node.Pos()))
 	// Always relative to the project directory: the site string ends up in
 	// bundles, which must not carry absolute paths of the build machine.
 	name := string(file.FileName())
-	if rel, locationError := filepath.Rel(analyzer.workingDirectory, name); locationError == nil {
-		name = filepath.ToSlash(rel)
+
+	relative, relativeError := filepath.Rel(analyzer.workingDirectory, name)
+	if relativeError == nil {
+		name = filepath.ToSlash(relative)
 	}
 
 	return fmt.Sprintf("%s:%d", name, line+1)
@@ -132,57 +205,7 @@ func (analyzer *Analyzer) isGlobalLibrary(identifier *shimast.Node) bool {
 	return len(symbol.Declarations()) > 0
 }
 
-// Run analyses every project file.
-func (analyzer *Analyzer) Run() *Result {
-	result := &Result{Rewritten: map[string]string{}}
-
-	for _, file := range analyzer.program.SourceFiles() {
-		if !analyzer.isProjectFile(file) {
-			continue
-		}
-
-		edits := newFileEdits(file)
-		analyzer.checkForeignContracts(file)
-
-		var visit func(node *shimast.Node)
-
-		visit = func(node *shimast.Node) {
-			switch {
-			case shimast.IsFunctionLike(node) && node.Body() != nil || isRuleFunction(node):
-				analyzer.function(result, edits, file, node)
-			case node.Kind == shimast.KindClassStaticBlockDeclaration:
-				analyzer.proveStatements(file, "class static block", node, node.Body().AsBlock().Statements.Nodes)
-			case node.Kind == shimast.KindPropertyDeclaration && node.Initializer() != nil:
-				analyzer.proveInitializer(file, node)
-			}
-
-			node.ForEachChild(func(node *shimast.Node) bool {
-				visit(node)
-
-				return false
-			})
-		}
-
-		analyzer.proveStatements(file, "module top level", file.AsNode(), file.Statements.Nodes)
-		visit(file.AsNode())
-
-		if len(edits.edits) > 0 {
-			result.Rewritten[string(file.FileName())] = edits.render()
-		}
-	}
-
-	result.Diagnostics = analyzer.diagnostics
-	result.Proved = analyzer.statistics.proved
-
-	return result
-}
-
-func (analyzer *Analyzer) function(
-	result *Result,
-	edits *fileEdits,
-	file *shimast.SourceFile,
-	functionNode *shimast.Node,
-) {
+func (analyzer *Analyzer) function(edits *fileEdits, file *shimast.SourceFile, functionNode *shimast.Node) {
 	validSignature := true
 	if isRuleFunction(functionNode) {
 		validSignature = analyzer.checkSignature(file, functionNode)
@@ -190,94 +213,10 @@ func (analyzer *Analyzer) function(
 
 	name := functionName(functionNode)
 	for _, parameter := range functionNode.Parameters() {
-		parameterDeclaration := parameter.AsParameterDeclaration()
-		if parameterDeclaration.Type == nil {
-			continue
-		}
-
-		contract := analyzer.contractOf(parameterDeclaration.Type)
-		if contract != nil && contract.DefinitionError != nil {
-			analyzer.report(
-				file,
-				parameterDeclaration.Type,
-				diagnostic.InvalidContractDefinition,
-				fmt.Sprintf(
-					"Contract %s in %s has an invalid condition: %v",
-					contract.Name,
-					LibraryPackage,
-					contract.DefinitionError,
-				),
-			)
-		}
-
-		if contract == nil && analyzer.containsContract(parameterDeclaration.Type) {
-			analyzer.report(file, parameterDeclaration.Type, diagnostic.Unproven, diagnostic.UnprovenReport{
-				Location: analyzer.location(
-					file,
-					parameter,
-				),
-				Function:   name,
-				Obligation: "parameter " + nodeText(file, parameter.Name()),
-				Condition: "contract nested in " + nodeText(
-					file,
-					parameterDeclaration.Type,
-				),
-				Reason:     "unsupported construct: contracts inside arrays, unions, objects or generics are checked in phase 2",
-				Suggestion: "use the contract type directly as the parameter type",
-			}.Format())
-		}
-
-		if contract != nil && parameterDeclaration.DotDotDotToken != nil {
-			analyzer.report(file, parameter, diagnostic.Unproven, diagnostic.UnprovenReport{
-				Location: analyzer.location(
-					file,
-					parameter,
-				),
-				Function:   name,
-				Obligation: "parameter " + nodeText(file, parameter.Name()),
-				Condition:  contract.Label(),
-				Reason:     "unsupported construct: rest parameters are arrays (phase 2)",
-			}.Format())
-		}
+		analyzer.checkParameterContract(file, name, parameter)
 	}
 
-	var returnContract, returnCondition *Contract
-	if node := functionNode.Type(); node != nil {
-		returnCondition = analyzer.conditionOf(node)
-		if returnCondition != nil && returnCondition.DefinitionError != nil {
-			returnCondition = nil
-		}
-
-		returnContract = analyzer.contractOf(node)
-		if returnContract != nil && returnContract.DefinitionError != nil {
-			analyzer.report(
-				file,
-				node,
-				diagnostic.InvalidContractDefinition,
-				fmt.Sprintf(
-					"Contract %s in %s has an invalid condition: %v",
-					returnContract.Name,
-					LibraryPackage,
-					returnContract.DefinitionError,
-				),
-			)
-			returnContract = nil
-		}
-
-		if returnContract == nil && analyzer.containsContract(node) && functionNode.Body() != nil {
-			analyzer.report(file, node, diagnostic.Unproven, diagnostic.UnprovenReport{
-				Location:   analyzer.location(file, node),
-				Function:   name,
-				Obligation: "return value",
-				Condition: "contract nested in " + nodeText(
-					file,
-					node,
-				),
-				Reason:     "unsupported construct: contracts inside Promise, arrays, unions, objects or generics are checked in later phases",
-				Suggestion: "return the contract type directly",
-			}.Format())
-		}
-	}
+	returns := analyzer.returnContracts(file, name, functionNode)
 
 	if functionNode.Body() == nil {
 		return
@@ -287,14 +226,103 @@ func (analyzer *Analyzer) function(
 		(functionNode.BodyData() != nil && functionNode.BodyData().AsteriskToken != nil) {
 		// The declared return type of an async function or a generator is not
 		// the type of the returned expressions.
-		returnCondition, returnContract = nil, nil
+		returns = returnTypeContracts{condition: nil, contract: nil}
 	}
 
 	if validSignature {
-		analyzer.proveFunction(file, functionNode, returnContract)
+		analyzer.proveFunction(file, functionNode, returns.contract)
 	}
 
-	analyzer.instrument(edits, functionNode, returnCondition)
+	analyzer.instrument(edits, functionNode, returns.condition)
+}
+
+// returnTypeContracts is what the declared return type of a function asks
+// for: its condition, checked at runtime, and its library contract, proven.
+type returnTypeContracts struct {
+	condition *Contract
+	contract  *Contract
+}
+
+// checkParameterContract reports a parameter whose contract is invalid,
+// nested in another type or on a rest parameter.
+func (analyzer *Analyzer) checkParameterContract(file *shimast.SourceFile, name string, parameter *shimast.Node) {
+	parameterDeclaration := parameter.AsParameterDeclaration()
+	if parameterDeclaration.Type == nil {
+		return
+	}
+
+	contract := analyzer.contractOf(parameterDeclaration.Type)
+	if contract != nil && contract.DefinitionError != nil {
+		analyzer.reportInvalidDefinition(file, parameterDeclaration.Type, contract)
+	}
+
+	if contract == nil && analyzer.containsContract(parameterDeclaration.Type) {
+		analyzer.reportUnproven(file, parameterDeclaration.Type, &diagnostic.UnprovenReport{
+			Location:   analyzer.location(file, parameter),
+			Function:   name,
+			Obligation: "parameter " + nodeText(file, parameter.Name()),
+			Condition:  "contract nested in " + nodeText(file, parameterDeclaration.Type),
+			Reason:     "unsupported construct: contracts inside arrays, unions, objects or generics are checked in phase 2",
+			Suggestion: "use the contract type directly as the parameter type",
+			Candidate:  "",
+			Hypotheses: nil,
+		})
+	}
+
+	if contract != nil && parameterDeclaration.DotDotDotToken != nil {
+		analyzer.reportUnproven(file, parameter, &diagnostic.UnprovenReport{
+			Location:   analyzer.location(file, parameter),
+			Function:   name,
+			Obligation: "parameter " + nodeText(file, parameter.Name()),
+			Condition:  contract.Label(),
+			Reason:     "unsupported construct: rest parameters are arrays (phase 2)",
+			Suggestion: "",
+			Candidate:  "",
+			Hypotheses: nil,
+		})
+	}
+}
+
+// returnContracts returns what the declared return type of a function asks
+// for, and reports a return contract that is invalid or nested in another
+// type.
+func (analyzer *Analyzer) returnContracts(
+	file *shimast.SourceFile,
+	name string,
+	functionNode *shimast.Node,
+) returnTypeContracts {
+	node := functionNode.Type()
+	if node == nil {
+		return returnTypeContracts{condition: nil, contract: nil}
+	}
+
+	returnCondition := analyzer.conditionOf(node)
+	if returnCondition != nil && returnCondition.DefinitionError != nil {
+		returnCondition = nil
+	}
+
+	returnContract := analyzer.contractOf(node)
+	if returnContract != nil && returnContract.DefinitionError != nil {
+		analyzer.reportInvalidDefinition(file, node, returnContract)
+
+		returnContract = nil
+	}
+
+	if returnContract == nil && analyzer.containsContract(node) && functionNode.Body() != nil {
+		analyzer.reportUnproven(file, node, &diagnostic.UnprovenReport{
+			Location:   analyzer.location(file, node),
+			Function:   name,
+			Obligation: "return value",
+			Condition:  "contract nested in " + nodeText(file, node),
+			Reason: "unsupported construct: contracts inside Promise, arrays, unions, objects or generics " +
+				"are checked in later phases",
+			Suggestion: "return the contract type directly",
+			Candidate:  "",
+			Hypotheses: nil,
+		})
+	}
+
+	return returnTypeContracts{condition: returnCondition, contract: returnContract}
 }
 
 // containsContract reports whether a type annotation mentions a library

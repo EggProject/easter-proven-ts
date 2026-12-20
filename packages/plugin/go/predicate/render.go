@@ -39,25 +39,35 @@ func FormatNumber(number float64) string {
 	return strconv.FormatFloat(number, 'f', -1, 64)
 }
 
-// Format renders the predicate from its AST in a canonical, fully
+// Format renders the predicate from its syntax tree in a canonical, fully
 // parenthesized form. It is used for messages; it never reproduces the
 // original source text.
 func (predicate *Predicate) Format() string { return format(predicate.Root, predicate.Base.Binder()) }
+
+func booleanText(truth bool) string {
+	if truth {
+		return trueKeyword
+	}
+
+	return falseKeyword
+}
 
 func format(expression *Expression, binder string) string {
 	switch expression.Kind {
 	case KindNumber:
 		return FormatNumber(expression.Number)
 	case KindBoolean:
-		if expression.Boolean {
-			return "true"
-		}
-
-		return "false"
+		return booleanText(expression.Boolean)
 	case KindBinder:
 		return binder
+	case KindApply:
+		return formatApply(expression, binder)
 	}
 
+	return binder
+}
+
+func formatApply(expression *Expression, binder string) string {
 	arguments := expression.Arguments
 	switch expression.Operator {
 	case OperatorNot:
@@ -68,29 +78,41 @@ func format(expression *Expression, binder string) string {
 		return string(expression.Operator) + "(" + format(arguments[0], binder) + ")"
 	case OperatorLength:
 		return format(arguments[0], binder) + ".length"
+	default:
+		return formatBinary(expression, binder)
 	}
+}
 
+// isConnective reports whether expression is an application of || or &&.
+func isConnective(expression *Expression) bool {
+	return expression.Kind == KindApply &&
+		(expression.Operator == OperatorOr || expression.Operator == OperatorAnd)
+}
+
+func formatBinary(expression *Expression, binder string) string {
+	arguments := expression.Arguments
 	left, right := format(arguments[0], binder), format(arguments[1], binder)
-	if arguments[0].Kind == KindApply &&
-		(arguments[0].Operator == OperatorOr || (arguments[0].Operator == OperatorAnd && expression.Operator == OperatorOr)) &&
-		expression.Operator != arguments[0].Operator {
+
+	leftOperator := arguments[0].Operator
+	if isConnective(arguments[0]) &&
+		(leftOperator == OperatorOr || expression.Operator == OperatorOr) &&
+		expression.Operator != leftOperator {
 		left = "(" + left + ")"
 	}
 
-	if arguments[1].Kind == KindApply &&
-		(arguments[1].Operator == OperatorOr || arguments[1].Operator == OperatorAnd) &&
-		expression.Operator != arguments[1].Operator {
+	if isConnective(arguments[1]) && expression.Operator != arguments[1].Operator {
 		right = "(" + right + ")"
 	}
 
 	return left + " " + string(expression.Operator) + " " + right
 }
 
-// JS generates a JavaScript boolean expression that evaluates the predicate
-// for the value held in the identifier v. The output uses only operators and
-// the `length` of a string primitive: no global object (Number, Math, ...) is
-// referenced, so user code that patches globals or prototypes cannot change
-// what a runtime check accepts. A typeof guard is always included.
+// JavaScript generates a JavaScript boolean expression that evaluates the
+// predicate for the value held in the identifier text. The output uses only
+// operators and the `length` of a string primitive: no global object
+// (Number, Math, ...) is referenced, so user code that patches globals or
+// prototypes cannot change what a runtime check accepts. A typeof guard is
+// always included.
 func (predicate *Predicate) JavaScript(text string) string {
 	guard := "typeof " + text + ` === "number"`
 	if predicate.Base == BaseString {
@@ -105,15 +127,17 @@ func javaScriptOf(expression *Expression, text string) string {
 	case KindNumber:
 		return "(" + FormatNumber(expression.Number) + ")"
 	case KindBoolean:
-		if expression.Boolean {
-			return "true"
-		}
-
-		return "false"
+		return booleanText(expression.Boolean)
 	case KindBinder:
 		return text
+	case KindApply:
+		return javaScriptOfApply(expression, text)
 	}
 
+	return text
+}
+
+func javaScriptOfApply(expression *Expression, text string) string {
 	arguments := expression.Arguments
 	switch expression.Operator {
 	case OperatorNot:
@@ -130,15 +154,9 @@ func javaScriptOf(expression *Expression, text string) string {
 		value := javaScriptOf(arguments[0], text)
 
 		return "(" + value + " - " + value + " === 0 && " + value + " % 1 === 0)"
-	}
+	default:
+		left, right := javaScriptOf(arguments[0], text), javaScriptOf(arguments[1], text)
 
-	return "(" + javaScriptOf(
-		arguments[0],
-		text,
-	) + " " + string(
-		expression.Operator,
-	) + " " + javaScriptOf(
-		arguments[1],
-		text,
-	) + ")"
+		return "(" + left + " " + string(expression.Operator) + " " + right + ")"
+	}
 }

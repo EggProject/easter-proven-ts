@@ -8,38 +8,60 @@ import (
 	"github.com/ts-contracts/plugin/diagnostic"
 )
 
-func formatError(format string, arguments ...any) error { return fmt.Errorf(format, arguments...) }
+// ContractDefinitionError reports a contract in the library whose
+// definition is not a valid Contract<Base, Condition>.
+type ContractDefinitionError struct {
+	Message string
+}
+
+func (definitionError *ContractDefinitionError) Error() string { return definitionError.Message }
 
 // functionName names a function-like node for messages.
 func functionName(functionNode *shimast.Node) string {
+	parent := functionNode.Parent
+
 	if functionNode.Kind == shimast.KindConstructor {
-		if classNode := functionNode.Parent; classNode != nil && classNode.Name() != nil {
-			return classNode.Name().Text() + ".constructor"
+		if parent != nil && parent.Name() != nil {
+			return parent.Name().Text() + ".constructor"
 		}
 
 		return "constructor"
 	}
 
 	if name := functionNode.Name(); name != nil && name.Kind == shimast.KindIdentifier {
-		if functionNode.Parent != nil &&
-			(functionNode.Parent.Kind == shimast.KindClassDeclaration || functionNode.Parent.Kind == shimast.KindClassExpression) &&
-			functionNode.Parent.Name() != nil {
-			return functionNode.Parent.Name().Text() + "." + name.Text()
+		if isClass(parent) && parent.Name() != nil {
+			return parent.Name().Text() + "." + name.Text()
 		}
 
 		return name.Text()
 	}
 
-	if node := functionNode.Parent; node != nil {
-		switch node.Kind {
-		case shimast.KindVariableDeclaration, shimast.KindPropertyDeclaration, shimast.KindPropertyAssignment:
-			if nameNode := node.Name(); nameNode != nil && nameNode.Kind == shimast.KindIdentifier {
-				return nameNode.Text()
-			}
-		}
+	if name := assignedName(parent); name != "" {
+		return name
 	}
 
 	return "(anonymous function)"
+}
+
+func isClass(node *shimast.Node) bool {
+	return node != nil && (node.Kind == shimast.KindClassDeclaration || node.Kind == shimast.KindClassExpression)
+}
+
+// assignedName is the identifier a function expression is stored in, or "".
+func assignedName(parent *shimast.Node) string {
+	if parent == nil {
+		return ""
+	}
+
+	switch parent.Kind {
+	case shimast.KindVariableDeclaration, shimast.KindPropertyDeclaration, shimast.KindPropertyAssignment:
+		if name := parent.Name(); name != nil && name.Kind == shimast.KindIdentifier {
+			return name.Text()
+		}
+	default:
+	}
+
+	return ""
 }
 
 // isRuleFunction reports whether rule 1 applies: every function, method,
@@ -51,9 +73,9 @@ func isRuleFunction(node *shimast.Node) bool {
 	case shimast.KindFunctionDeclaration, shimast.KindMethodDeclaration, shimast.KindConstructor,
 		shimast.KindGetAccessor, shimast.KindSetAccessor, shimast.KindArrowFunction, shimast.KindFunctionExpression:
 		return true
+	default:
+		return false
 	}
-
-	return false
 }
 
 // checkSignature applies rule 1 and reports whether the signature is
@@ -84,18 +106,17 @@ func (analyzer *Analyzer) checkSignature(file *shimast.SourceFile, functionNode 
 		}
 	}
 
-	switch functionNode.Kind {
-	case shimast.KindConstructor, shimast.KindSetAccessor:
+	if functionNode.Kind == shimast.KindConstructor || functionNode.Kind == shimast.KindSetAccessor {
 		return len(analyzer.diagnostics) == before
 	}
 
 	if functionNode.Type() == nil {
-		at := functionNode.Name()
-		if at == nil {
-			at = functionNode
+		reported := functionNode.Name()
+		if reported == nil {
+			reported = functionNode
 		}
 
-		analyzer.report(file, at, diagnostic.MissingReturnType, name+" needs an explicit return type annotation.")
+		analyzer.report(file, reported, diagnostic.MissingReturnType, name+" needs an explicit return type annotation.")
 
 		return false
 	}
@@ -115,7 +136,8 @@ func (analyzer *Analyzer) checkForeignContracts(file *shimast.SourceFile) {
 				node,
 				diagnostic.ForeignContract,
 				fmt.Sprintf(
-					"Contract types can only be declared in %s. Use one of its contracts (NonNegative, PositiveInt, NonEmptyString, Percent) or add a new contract to the library.",
+					"Contract types can only be declared in %s. Use one of its contracts "+
+						"(NonNegative, PositiveInt, NonEmptyString, Percent) or add a new contract to the library.",
 					LibraryPackage,
 				),
 			)

@@ -21,7 +21,6 @@
 package predicate
 
 import (
-	"errors"
 	"fmt"
 	"math"
 	"strconv"
@@ -31,17 +30,25 @@ import (
 // Base is the runtime base type of a contract.
 type Base int
 
+// The base types a contract can restrict.
 const (
 	BaseNumber Base = iota
 	BaseString
 )
 
+const (
+	trueKeyword  = "true"
+	falseKeyword = "false"
+	numberName   = "number"
+	stringName   = "string"
+)
+
 func (base Base) String() string {
 	if base == BaseString {
-		return "string"
+		return stringName
 	}
 
-	return "number"
+	return numberName
 }
 
 // Binder returns the only identifier a predicate over this base may use.
@@ -56,15 +63,17 @@ func (base Base) Binder() string {
 // Sort is the static type of a predicate subexpression.
 type Sort int
 
+// The sorts of predicate subexpressions.
 const (
 	SortNumber Sort = iota
 	SortBoolean
 	SortString
 )
 
-// Op enumerates the whitelisted operators and calls.
+// Operator enumerates the whitelisted operators and calls.
 type Operator string
 
+// The whitelisted operators and calls.
 const (
 	OperatorOr             Operator = "||"
 	OperatorAnd            Operator = "&&"
@@ -85,7 +94,7 @@ const (
 	OperatorLength         Operator = "length"
 )
 
-// Expr is a node of the predicate AST.
+// Expression is a node of the predicate syntax tree.
 type Expression struct {
 	Operator  Operator
 	Token     string
@@ -96,9 +105,10 @@ type Expression struct {
 	Boolean   bool
 }
 
-// ExprKind discriminates Expr.
+// ExpressionKind discriminates Expression.
 type ExpressionKind int
 
+// The kinds of Expression.
 const (
 	KindNumber ExpressionKind = iota
 	KindBoolean
@@ -113,15 +123,22 @@ type Predicate struct {
 	Base   Base
 }
 
-// Parse parses and type-checks src as a condition over base. The result is
-// always boolean-sorted.
+// ConditionError reports a contract condition outside the whitelisted grammar.
+type ConditionError struct {
+	Message string
+}
+
+func (conditionError *ConditionError) Error() string { return conditionError.Message }
+
+// Parse parses and type-checks source as a condition over base. The result
+// is always boolean-sorted.
 func Parse(source string, base Base) (*Predicate, error) {
 	tokens, parseError := tokenize(source)
 	if parseError != nil {
 		return nil, parseError
 	}
 
-	parser := &parser{tokens: tokens, base: base}
+	parser := &parser{tokens: tokens, index: 0, base: base}
 
 	expression, parseError := parser.or()
 	if parseError != nil {
@@ -129,11 +146,11 @@ func Parse(source string, base Base) (*Predicate, error) {
 	}
 
 	if parser.peek().kind != tokenEnd {
-		return nil, fmt.Errorf("unexpected %q at offset %d", parser.peek().text, parser.peek().position)
+		return nil, unexpected(parser.peek())
 	}
 
 	if expression.Sort != SortBoolean {
-		return nil, errors.New("condition must be boolean")
+		return nil, &ConditionError{Message: "condition must be boolean"}
 	}
 
 	return &Predicate{Base: base, Source: source, Root: expression}, nil
@@ -154,57 +171,78 @@ type token struct {
 	position int
 }
 
-var operators = []string{"===", "!==", "<=", ">=", "&&", "||", "<", ">", "!", "+", "-", "*", "/", "(", ")", "."}
+func operators() []string {
+	return []string{"===", "!==", "<=", ">=", "&&", "||", "<", ">", "!", "+", "-", "*", "/", "(", ")", "."}
+}
+
+func isSpace(character byte) bool {
+	return character == ' ' || character == '\t' || character == '\n' || character == '\r'
+}
+
+func isDigit(character byte) bool { return character >= '0' && character <= '9' }
+
+func isNumberPart(character byte) bool { return isDigit(character) || character == '.' }
+
+func isIdentifierStart(character byte) bool {
+	return character >= 'a' && character <= 'z' || character >= 'A' && character <= 'Z' || character == '_'
+}
+
+func isIdentifierPart(character byte) bool { return isIdentifierStart(character) || isDigit(character) }
+
+// scanWhile returns the index of the first character from start on that
+// does not satisfy accepts.
+func scanWhile(source string, start int, accepts func(character byte) bool) int {
+	end := start
+	for end < len(source) && accepts(source[end]) {
+		end++
+	}
+
+	return end
+}
+
+func operatorAt(source string, index int) (string, bool) {
+	for _, operator := range operators() {
+		if strings.HasPrefix(source[index:], operator) {
+			return operator, true
+		}
+	}
+
+	return "", false
+}
 
 func tokenize(source string) ([]token, error) {
-	var out []token
+	var tokens []token
 
 	index := 0
 	for index < len(source) {
 		character := source[index]
 		switch {
-		case character == ' ' || character == '\t' || character == '\n' || character == '\r':
+		case isSpace(character):
 			index++
-		case character >= '0' && character <= '9':
-			innerIndex := index
-			for innerIndex < len(source) && (source[innerIndex] >= '0' && source[innerIndex] <= '9' || source[innerIndex] == '.') {
-				innerIndex++
-			}
-
-			out = append(out, token{kind: tokenNumber, text: source[index:innerIndex], position: index})
-			index = innerIndex
-		case character >= 'a' && character <= 'z' || character >= 'A' && character <= 'Z' || character == '_':
-			innerIndex := index
-			for innerIndex < len(source) && (source[innerIndex] >= 'a' && source[innerIndex] <= 'z' || source[innerIndex] >= 'A' && source[innerIndex] <= 'Z' || source[innerIndex] >= '0' && source[innerIndex] <= '9' || source[innerIndex] == '_') {
-				innerIndex++
-			}
-
-			out = append(out, token{kind: tokenIdentifier, text: source[index:innerIndex], position: index})
-			index = innerIndex
+		case isDigit(character):
+			end := scanWhile(source, index, isNumberPart)
+			tokens = append(tokens, token{kind: tokenNumber, text: source[index:end], position: index})
+			index = end
+		case isIdentifierStart(character):
+			end := scanWhile(source, index, isIdentifierPart)
+			tokens = append(tokens, token{kind: tokenIdentifier, text: source[index:end], position: index})
+			index = end
 		default:
-			matched := false
-
-			for _, operator := range operators {
-				if strings.HasPrefix(source[index:], operator) {
-					out = append(out, token{kind: tokenOperator, text: operator, position: index})
-					index += len(operator)
-					matched = true
-
-					break
-				}
-			}
-
-			if !matched {
-				return nil, fmt.Errorf(
+			operator, found := operatorAt(source, index)
+			if !found {
+				return nil, &ConditionError{Message: fmt.Sprintf(
 					"character %q at offset %d is not allowed in a contract condition",
 					character,
 					index,
-				)
+				)}
 			}
+
+			tokens = append(tokens, token{kind: tokenOperator, text: operator, position: index})
+			index += len(operator)
 		}
 	}
 
-	return append(out, token{kind: tokenEnd, text: "", position: len(source)}), nil
+	return append(tokens, token{kind: tokenEnd, text: "", position: len(source)}), nil
 }
 
 type parser struct {
@@ -214,6 +252,7 @@ type parser struct {
 }
 
 func (parser *parser) peek() token { return parser.tokens[parser.index] }
+
 func (parser *parser) next() token {
 	current := parser.tokens[parser.index]
 	parser.index++
@@ -229,7 +268,12 @@ func (parser *parser) isOperator(text string) bool {
 
 func (parser *parser) expectOperator(text string) error {
 	if !parser.isOperator(text) {
-		return fmt.Errorf("expected %q at offset %d, found %q", text, parser.peek().position, parser.peek().text)
+		return &ConditionError{Message: fmt.Sprintf(
+			"expected %q at offset %d, found %q",
+			text,
+			parser.peek().position,
+			parser.peek().text,
+		)}
 	}
 
 	parser.index++
@@ -237,16 +281,74 @@ func (parser *parser) expectOperator(text string) error {
 	return nil
 }
 
+func unexpected(current token) error {
+	return &ConditionError{Message: fmt.Sprintf("unexpected %q at offset %d", current.text, current.position)}
+}
+
 func apply(operator Operator, sort Sort, arguments ...*Expression) *Expression {
-	return &Expression{Kind: KindApply, Operator: operator, Sort: sort, Arguments: arguments}
+	return &Expression{
+		Kind:      KindApply,
+		Operator:  operator,
+		Sort:      sort,
+		Arguments: arguments,
+		Token:     "",
+		Number:    0,
+		Boolean:   false,
+	}
+}
+
+func numberLiteral(number float64, text string) *Expression {
+	return &Expression{
+		Kind:      KindNumber,
+		Operator:  "",
+		Sort:      SortNumber,
+		Arguments: nil,
+		Token:     text,
+		Number:    number,
+		Boolean:   false,
+	}
+}
+
+func booleanLiteral(truth bool) *Expression {
+	return &Expression{
+		Kind:      KindBoolean,
+		Operator:  "",
+		Sort:      SortBoolean,
+		Arguments: nil,
+		Token:     "",
+		Number:    0,
+		Boolean:   truth,
+	}
+}
+
+func binderOf(sort Sort) *Expression {
+	return &Expression{
+		Kind:      KindBinder,
+		Operator:  "",
+		Sort:      sort,
+		Arguments: nil,
+		Token:     "",
+		Number:    0,
+		Boolean:   false,
+	}
 }
 
 func want(expression *Expression, sort Sort, what string) error {
 	if expression.Sort != sort {
-		return fmt.Errorf("%s expects a %s operand", what, sortName(sort))
+		return &ConditionError{Message: fmt.Sprintf("%s expects a %s operand", what, sortName(sort))}
 	}
 
 	return nil
+}
+
+// wantBoth checks the sort of both operands of a binary operator.
+func wantBoth(left, right *Expression, sort Sort, what string) error {
+	leftError := want(left, sort, what)
+	if leftError != nil {
+		return leftError
+	}
+
+	return want(right, sort, what)
 }
 
 func sortName(sort Sort) string {
@@ -254,85 +356,86 @@ func sortName(sort Sort) string {
 	case SortBoolean:
 		return "boolean"
 	case SortString:
-		return "string"
+		return stringName
+	case SortNumber:
+		return numberName
 	}
 
-	return "number"
+	return numberName
+}
+
+// binaryLevel parses one left-associative level of binary operators: operand
+// (operator operand)*, where every operand has the sort operandSort and the
+// result has the sort resultSort.
+func (parser *parser) binaryLevel(
+	operand func() (*Expression, error),
+	operatorTexts []string,
+	operandSort, resultSort Sort,
+) (*Expression, error) {
+	left, levelError := operand()
+	if levelError != nil {
+		return nil, levelError
+	}
+
+	for {
+		operator, found := parser.oneOf(operatorTexts)
+		if !found {
+			return left, nil
+		}
+
+		parser.next()
+
+		right, rightError := operand()
+		if rightError != nil {
+			return nil, rightError
+		}
+
+		sortError := wantBoth(left, right, operandSort, operator)
+		if sortError != nil {
+			return nil, sortError
+		}
+
+		left = apply(Operator(operator), resultSort, left, right)
+	}
+}
+
+// oneOf returns the operator among texts that the next token is.
+func (parser *parser) oneOf(texts []string) (string, bool) {
+	for _, text := range texts {
+		if parser.isOperator(text) {
+			return text, true
+		}
+	}
+
+	return "", false
 }
 
 func (parser *parser) or() (*Expression, error) {
-	left, orError := parser.and()
-	if orError != nil {
-		return nil, orError
-	}
-
-	for parser.isOperator("||") {
-		parser.next()
-
-		right, orError := parser.and()
-		if orError != nil {
-			return nil, orError
-		}
-
-		if orError := want(left, SortBoolean, "||"); orError != nil {
-			return nil, orError
-		}
-
-		if orError := want(right, SortBoolean, "||"); orError != nil {
-			return nil, orError
-		}
-
-		left = apply(OperatorOr, SortBoolean, left, right)
-	}
-
-	return left, nil
+	return parser.binaryLevel(parser.and, []string{string(OperatorOr)}, SortBoolean, SortBoolean)
 }
 
 func (parser *parser) and() (*Expression, error) {
-	left, andError := parser.not()
-	if andError != nil {
-		return nil, andError
-	}
-
-	for parser.isOperator("&&") {
-		parser.next()
-
-		right, andError := parser.not()
-		if andError != nil {
-			return nil, andError
-		}
-
-		if andError := want(left, SortBoolean, "&&"); andError != nil {
-			return nil, andError
-		}
-
-		if andError := want(right, SortBoolean, "&&"); andError != nil {
-			return nil, andError
-		}
-
-		left = apply(OperatorAnd, SortBoolean, left, right)
-	}
-
-	return left, nil
+	return parser.binaryLevel(parser.not, []string{string(OperatorAnd)}, SortBoolean, SortBoolean)
 }
 
 func (parser *parser) not() (*Expression, error) {
-	if parser.isOperator("!") {
-		parser.next()
-
-		expression, notError := parser.not()
-		if notError != nil {
-			return nil, notError
-		}
-
-		if notError := want(expression, SortBoolean, "!"); notError != nil {
-			return nil, notError
-		}
-
-		return apply(OperatorNot, SortBoolean, expression), nil
+	if !parser.isOperator("!") {
+		return parser.compare()
 	}
 
-	return parser.compare()
+	parser.next()
+
+	expression, notError := parser.not()
+	if notError != nil {
+		return nil, notError
+	}
+
+	sortError := want(expression, SortBoolean, "!")
+	if sortError != nil {
+		return nil, sortError
+	}
+
+	return apply(OperatorNot, SortBoolean, expression), nil
 }
 
 func (parser *parser) compare() (*Expression, error) {
@@ -341,206 +444,195 @@ func (parser *parser) compare() (*Expression, error) {
 		return nil, compareError
 	}
 
-	for _, operator := range []Operator{OperatorEqual, OperatorNotEqual, OperatorLessOrEqual, OperatorGreaterOrEqual, OperatorLessThan, OperatorGreaterThan} {
-		if parser.isOperator(string(operator)) {
-			parser.next()
-
-			right, compareError := parser.additive()
-			if compareError != nil {
-				return nil, compareError
-			}
-
-			if compareError := want(left, SortNumber, string(operator)); compareError != nil {
-				return nil, compareError
-			}
-
-			if compareError := want(right, SortNumber, string(operator)); compareError != nil {
-				return nil, compareError
-			}
-
-			return apply(operator, SortBoolean, left, right), nil
-		}
+	operator, found := parser.oneOf([]string{
+		string(OperatorEqual), string(OperatorNotEqual), string(OperatorLessOrEqual),
+		string(OperatorGreaterOrEqual), string(OperatorLessThan), string(OperatorGreaterThan),
+	})
+	if !found {
+		return left, nil
 	}
 
-	return left, nil
+	parser.next()
+
+	right, rightError := parser.additive()
+	if rightError != nil {
+		return nil, rightError
+	}
+
+	sortError := wantBoth(left, right, SortNumber, operator)
+	if sortError != nil {
+		return nil, sortError
+	}
+
+	return apply(Operator(operator), SortBoolean, left, right), nil
 }
 
 func (parser *parser) additive() (*Expression, error) {
-	left, additiveError := parser.multiplicative()
-	if additiveError != nil {
-		return nil, additiveError
-	}
-
-	for parser.isOperator("+") || parser.isOperator("-") {
-		operator := Operator(parser.next().text)
-
-		right, additiveError := parser.multiplicative()
-		if additiveError != nil {
-			return nil, additiveError
-		}
-
-		if additiveError := want(left, SortNumber, string(operator)); additiveError != nil {
-			return nil, additiveError
-		}
-
-		if additiveError := want(right, SortNumber, string(operator)); additiveError != nil {
-			return nil, additiveError
-		}
-
-		left = apply(operator, SortNumber, left, right)
-	}
-
-	return left, nil
+	return parser.binaryLevel(
+		parser.multiplicative,
+		[]string{string(OperatorAdd), string(OperatorSubtract)},
+		SortNumber,
+		SortNumber,
+	)
 }
 
 func (parser *parser) multiplicative() (*Expression, error) {
-	left, multiplicativeError := parser.unary()
-	if multiplicativeError != nil {
-		return nil, multiplicativeError
-	}
-
-	for parser.isOperator("*") || parser.isOperator("/") {
-		operator := Operator(parser.next().text)
-
-		right, multiplicativeError := parser.unary()
-		if multiplicativeError != nil {
-			return nil, multiplicativeError
-		}
-
-		if multiplicativeError := want(left, SortNumber, string(operator)); multiplicativeError != nil {
-			return nil, multiplicativeError
-		}
-
-		if multiplicativeError := want(right, SortNumber, string(operator)); multiplicativeError != nil {
-			return nil, multiplicativeError
-		}
-
-		left = apply(operator, SortNumber, left, right)
-	}
-
-	return left, nil
+	return parser.binaryLevel(
+		parser.unary,
+		[]string{string(OperatorMultiply), string(OperatorDivide)},
+		SortNumber,
+		SortNumber,
+	)
 }
 
 func (parser *parser) unary() (*Expression, error) {
-	if parser.isOperator("-") {
-		parser.next()
-
-		expression, unaryError := parser.unary()
-		if unaryError != nil {
-			return nil, unaryError
-		}
-
-		if unaryError := want(expression, SortNumber, "unary -"); unaryError != nil {
-			return nil, unaryError
-		}
-
-		return apply(OperatorNegate, SortNumber, expression), nil
+	if !parser.isOperator("-") {
+		return parser.primary()
 	}
 
-	return parser.primary()
+	parser.next()
+
+	expression, unaryError := parser.unary()
+	if unaryError != nil {
+		return nil, unaryError
+	}
+
+	sortError := want(expression, SortNumber, "unary -")
+	if sortError != nil {
+		return nil, sortError
+	}
+
+	return apply(OperatorNegate, SortNumber, expression), nil
 }
 
 func (parser *parser) primary() (*Expression, error) {
 	current := parser.next()
 	switch current.kind {
 	case tokenNumber:
-		if strings.Count(current.text, ".") > 1 || strings.HasSuffix(current.text, ".") {
-			return nil, fmt.Errorf("malformed number %q", current.text)
-		}
-
-		number, primaryError := strconv.ParseFloat(current.text, 64)
-		if primaryError != nil || math.IsInf(number, 0) {
-			return nil, fmt.Errorf("malformed number %q", current.text)
-		}
-
-		return &Expression{Kind: KindNumber, Number: number, Sort: SortNumber, Token: current.text}, nil
+		return parseNumber(current)
 	case tokenIdentifier:
-		switch current.text {
-		case "true", "false":
-			return &Expression{Kind: KindBoolean, Boolean: current.text == "true", Sort: SortBoolean}, nil
-		case "Number":
-			if primaryError := parser.expectOperator("."); primaryError != nil {
-				return nil, primaryError
-			}
-
-			functionNode := parser.next()
-
-			var operator Operator
-
-			switch functionNode.text {
-			case "isInteger":
-				operator = OperatorIsInteger
-			case "isFinite":
-				operator = OperatorIsFinite
-			default:
-				return nil, fmt.Errorf("Number.%s is not allowed in a contract condition", functionNode.text)
-			}
-
-			if primaryError := parser.expectOperator("("); primaryError != nil {
-				return nil, primaryError
-			}
-
-			argument, primaryError := parser.or()
-			if primaryError != nil {
-				return nil, primaryError
-			}
-
-			if primaryError := parser.expectOperator(")"); primaryError != nil {
-				return nil, primaryError
-			}
-
-			if primaryError := want(argument, SortNumber, string(operator)); primaryError != nil {
-				return nil, primaryError
-			}
-
-			return apply(operator, SortBoolean, argument), nil
-		case parser.base.Binder():
-			binder := &Expression{Kind: KindBinder, Sort: SortNumber}
-			if parser.base == BaseString {
-				binder.Sort = SortString
-			}
-
-			if parser.isOperator(".") {
-				parser.next()
-
-				property := parser.next()
-				if property.text != "length" || parser.base != BaseString {
-					return nil, fmt.Errorf("property %q is not allowed in a contract condition", property.text)
-				}
-
-				return apply(OperatorLength, SortNumber, binder), nil
-			}
-
-			if binder.Sort == SortString {
-				return nil, fmt.Errorf("a string binder may only be used as %s.length", parser.base.Binder())
-			}
-
-			return binder, nil
-		default:
-			return nil, fmt.Errorf(
-				"identifier %q is not allowed in a contract condition (only %q)",
-				current.text,
-				parser.base.Binder(),
-			)
-		}
+		return parser.identifier(current)
 	case tokenOperator:
 		if current.text == "(" {
-			expression, primaryError := parser.or()
-			if primaryError != nil {
-				return nil, primaryError
-			}
-
-			if primaryError := parser.expectOperator(")"); primaryError != nil {
-				return nil, primaryError
-			}
-
-			return expression, nil
+			return parser.parenthesized()
 		}
+	case tokenEnd:
+		return nil, &ConditionError{Message: "unexpected end of condition"}
 	}
 
-	if current.kind == tokenEnd {
-		return nil, errors.New("unexpected end of condition")
+	return nil, unexpected(current)
+}
+
+func parseNumber(current token) (*Expression, error) {
+	malformed := &ConditionError{Message: fmt.Sprintf("malformed number %q", current.text)}
+	if strings.Count(current.text, ".") > 1 || strings.HasSuffix(current.text, ".") {
+		return nil, malformed
 	}
 
-	return nil, fmt.Errorf("unexpected %q at offset %d", current.text, current.position)
+	number, parseError := strconv.ParseFloat(current.text, 64)
+	if parseError != nil || math.IsInf(number, 0) {
+		return nil, malformed
+	}
+
+	return numberLiteral(number, current.text), nil
+}
+
+func (parser *parser) identifier(current token) (*Expression, error) {
+	switch current.text {
+	case trueKeyword, falseKeyword:
+		return booleanLiteral(current.text == trueKeyword), nil
+	case "Number":
+		return parser.numberCall()
+	case parser.base.Binder():
+		return parser.binder()
+	}
+
+	return nil, &ConditionError{Message: fmt.Sprintf(
+		"identifier %q is not allowed in a contract condition (only %q)",
+		current.text,
+		parser.base.Binder(),
+	)}
+}
+
+// numberCall parses Number.isInteger(...) or Number.isFinite(...).
+func (parser *parser) numberCall() (*Expression, error) {
+	dotError := parser.expectOperator(".")
+	if dotError != nil {
+		return nil, dotError
+	}
+
+	functionName := parser.next()
+
+	functions := map[string]Operator{"isInteger": OperatorIsInteger, "isFinite": OperatorIsFinite}
+
+	operator, found := functions[functionName.text]
+	if !found {
+		return nil, &ConditionError{Message: fmt.Sprintf(
+			"Number.%s is not allowed in a contract condition",
+			functionName.text,
+		)}
+	}
+
+	openError := parser.expectOperator("(")
+	if openError != nil {
+		return nil, openError
+	}
+
+	argument, argumentError := parser.or()
+	if argumentError != nil {
+		return nil, argumentError
+	}
+
+	closeError := parser.expectOperator(")")
+	if closeError != nil {
+		return nil, closeError
+	}
+
+	sortError := want(argument, SortNumber, string(operator))
+	if sortError != nil {
+		return nil, sortError
+	}
+
+	return apply(operator, SortBoolean, argument), nil
+}
+
+// binder parses the binder alone (number contracts) or binder.length
+// (string contracts).
+func (parser *parser) binder() (*Expression, error) {
+	if !parser.isOperator(".") {
+		if parser.base == BaseString {
+			return nil, &ConditionError{Message: fmt.Sprintf(
+				"a string binder may only be used as %s.length",
+				parser.base.Binder(),
+			)}
+		}
+
+		return binderOf(SortNumber), nil
+	}
+
+	parser.next()
+
+	property := parser.next()
+	if property.text != "length" || parser.base != BaseString {
+		return nil, &ConditionError{Message: fmt.Sprintf(
+			"property %q is not allowed in a contract condition",
+			property.text,
+		)}
+	}
+
+	return apply(OperatorLength, SortNumber, binderOf(SortString)), nil
+}
+
+func (parser *parser) parenthesized() (*Expression, error) {
+	expression, expressionError := parser.or()
+	if expressionError != nil {
+		return nil, expressionError
+	}
+
+	closeError := parser.expectOperator(")")
+	if closeError != nil {
+		return nil, closeError
+	}
+
+	return expression, nil
 }

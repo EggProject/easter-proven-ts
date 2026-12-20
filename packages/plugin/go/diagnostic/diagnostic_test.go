@@ -1,4 +1,4 @@
-package diagnostic
+package diagnostic_test
 
 import (
 	"os"
@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/ts-contracts/plugin/configuration"
+	"github.com/ts-contracts/plugin/diagnostic"
 	"github.com/ts-contracts/plugin/internal/testenvironment"
 )
 
@@ -15,7 +16,7 @@ import (
 func TestUnprovenCarriesEveryField(test *testing.T) {
 	test.Parallel()
 
-	message := UnprovenReport{
+	report := diagnostic.UnprovenReport{
 		Location:   "src/a.ts:4",
 		Function:   "applyDiscount",
 		Obligation: "return value",
@@ -23,7 +24,10 @@ func TestUnprovenCarriesEveryField(test *testing.T) {
 		Hypotheses: []string{"total: NonNegative (n >= 0)", "discount: NonNegative (n >= 0)"},
 		Reason:     "z3 answered unknown: resource limit (rlimit) exhausted",
 		Suggestion: "raise the \"rlimit\" option",
-	}.Format()
+		Candidate:  "",
+	}
+
+	message := report.Format()
 	for _, want := range []string{
 		"[CP200]", "at:          src/a.ts:4", "function:    applyDiscount", "obligation:  return value",
 		"condition:   NonNegative (n >= 0)", "hypotheses:  total: NonNegative (n >= 0); discount: NonNegative (n >= 0)",
@@ -34,7 +38,18 @@ func TestUnprovenCarriesEveryField(test *testing.T) {
 		}
 	}
 
-	noSuggestion := UnprovenReport{Reason: "x"}.Format()
+	withoutSuggestion := diagnostic.UnprovenReport{
+		Location:   "",
+		Function:   "",
+		Obligation: "",
+		Condition:  "",
+		Hypotheses: nil,
+		Reason:     "unknown",
+		Suggestion: "",
+		Candidate:  "",
+	}
+
+	noSuggestion := withoutSuggestion.Format()
 	if strings.Contains(noSuggestion, "suggestion:") || !strings.Contains(noSuggestion, "hypotheses:  (none)") {
 		test.Errorf("unexpected rendering:\n%s", noSuggestion)
 	}
@@ -44,16 +59,22 @@ func TestUnprovenCarriesEveryField(test *testing.T) {
 func TestDisprovedCarriesCounterexample(test *testing.T) {
 	test.Parallel()
 
-	message := DisprovedReport{
-		Location: "src/a.ts:4", Function: "f", Obligation: "return value", Condition: "NonNegative (n >= 0)",
+	report := diagnostic.DisprovedReport{
+		Location:       "src/a.ts:4",
+		Function:       "applyDiscount",
+		Obligation:     "return value",
+		Condition:      "NonNegative (n >= 0)",
 		Counterexample: "total = 0, discount = 1 => returns -1",
-	}.Format()
+		Hypotheses:     nil,
+	}
+
+	message := report.Format()
 	if !strings.HasPrefix(message, "[CP100] ") ||
 		!strings.Contains(message, "counterexample:  total = 0, discount = 1 => returns -1") {
 		test.Fatalf("got\n%s", message)
 	}
 
-	if Disproved.String() != "CP100" || MissingParameterType.String() != "CP001" {
+	if diagnostic.Disproved.String() != "CP100" || diagnostic.MissingParameterType.String() != "CP001" {
 		test.Fatal("code spelling")
 	}
 }
@@ -69,13 +90,13 @@ func TestReadmeDocumentsEveryCodeAndOption(test *testing.T) {
 	}
 
 	readme := string(data)
-	for _, information := range All {
+	for _, information := range diagnostic.All() {
 		if !strings.Contains(readme, "`"+information.Code.String()+"`") {
 			test.Errorf("README.md does not document %s (%s)", information.Code, information.Summary)
 		}
 	}
 
-	for _, key := range configuration.Keys {
+	for _, key := range configuration.Keys() {
 		if !strings.Contains(readme, "`"+key.Name+"`") {
 			test.Errorf("README.md does not document the option %q", key.Name)
 		}

@@ -1,14 +1,18 @@
 version: "2"
 
 # golangci-lint v2.16.0, pinned in scripts/install-golangci-lint.mjs.
-# Every linter is enabled. A linter is disabled only where it contradicts an
-# owner rule or another enabled linter; the reason is next to it.
+# Every linter is enabled, and every check of staticcheck, gocritic and govet.
+# A linter is disabled only where it contradicts an owner rule or another
+# enabled linter, or is deprecated and replaced; the reason is next to it.
+# Error values are types named <What>Error: sentinel error variables would
+# need the Err prefix (errname), an abbreviation (forbidigo).
 
 linters:
   default: all
   disable:
     - wsl # deprecated in v2.2 and replaced by wsl_v5, which is enabled
-    - errname # requires sentinel errors to start with Err, which contradicts the no-abbreviation rule (AGENTS.md)
+    - exhaustruct # deprecated in v2.13 and replaced by exhaustruct_v5, which is enabled
+    - gomodguard # deprecated in v2.12 and replaced by gomodguard_v2, which is enabled
   settings:
     depguard:
       rules:
@@ -29,9 +33,9 @@ linters:
       forbid:
         - pattern: '^[a-zA-Z]$'
           msg: "abbreviation: a single letter is not a name, write the word in full (AGENTS.md)"
-        - pattern: '(^|[._])(abs|acc|app|arg|args|arr|attr|attrs|btn|buf|cb|cfg|cmd|conf|ctx|cur|curr|cwd|db|decl|decls|def|dep|deps|dest|dev|diag|diags|dir|dirs|dist|doc|docs|dst|el|elem|elems|enc|env|envs|eq|err|ev|evt|expr|exprs|ext|exts|fn|hyp|hyps|id|ident|idents|idx|info|js|lex|lib|lit|lits|loc|mant|mod|msg|mult|neg|num|obj|ok|op|ops|opts|param|params|pd|perf|pkg|pkgs|pos|prev|prod|prog|prop|props|proto|ref|refs|rel|repo|req|res|ret|retval|sep|seq|src|stat|stats|stdDev|stmt|stmts|str|sym|syms|tbl|temp|tit|tmp|tok|toks|util|utils|val|vars|ver)([A-Z0-9_.]|$)'
+        - pattern: '(^|[._])(abs|acc|app|arg|args|arr|attr|attrs|btn|buf|cb|cfg|cmd|conf|config|ctx|cur|curr|cwd|db|decl|decls|def|dep|deps|dest|dev|diag|diags|dir|dirs|dist|doc|docs|dst|el|elem|elems|enc|env|envs|eq|err|ev|evt|expr|exprs|ext|exts|fn|hyp|hyps|id|ident|idents|idx|info|js|lex|lib|lit|lits|loc|mant|mod|msg|mult|neg|num|obj|ok|op|ops|opts|param|params|pd|perf|pkg|pkgs|pos|prev|prod|prog|prop|props|proto|ref|refs|rel|repo|req|res|ret|retval|sep|seq|src|stat|stats|stdDev|stmt|stmts|str|sym|syms|tbl|temp|tit|tmp|tok|toks|util|utils|val|vars|ver)([A-Z0-9_.]|$)'
           msg: "abbreviation: write the word in full (AGENTS.md)"
-        - pattern: '[a-z0-9](Abs|Acc|App|Arg|Args|Arr|Attr|Attrs|Btn|Buf|Cb|Cfg|Cmd|Conf|Ctx|Cur|Curr|Cwd|Db|Decl|Decls|Def|Dep|Deps|Dest|Dev|Diag|Diags|Dir|Dirs|Dist|Doc|Docs|Dst|El|Elem|Elems|Enc|Env|Envs|Eq|Err|Ev|Evt|Expr|Exprs|Ext|Exts|Fn|Hyp|Hyps|Id|Ident|Idents|Idx|Info|Js|Lex|Lib|Lit|Lits|Loc|Mant|Mod|Msg|Mult|Neg|Num|Obj|Ok|Op|Ops|Opts|Param|Params|Pd|Perf|Pkg|Pkgs|Pos|Prev|Prod|Prog|Prop|Props|Proto|Ref|Refs|Rel|Repo|Req|Res|Ret|Retval|Sep|Seq|Src|Stat|Stats|StdDev|Stmt|Stmts|Str|Sym|Syms|Tbl|Temp|Tit|Tmp|Tok|Toks|Util|Utils|Val|Vars|Ver)([A-Z0-9_.]|$)'
+        - pattern: '(^|[a-z0-9_])(Abs|Acc|App|Arg|Args|Arr|Attr|Attrs|Btn|Buf|Cb|Cfg|Cmd|Conf|Config|Ctx|Cur|Curr|Cwd|Db|Decl|Decls|Def|Dep|Deps|Dest|Dev|Diag|Diags|Dir|Dirs|Dist|Doc|Docs|Dst|El|Elem|Elems|Enc|Env|Envs|Eq|Err|Ev|Evt|Expr|Exprs|Ext|Exts|Fn|Hyp|Hyps|Id|Ident|Idents|Idx|Info|Js|Lex|Lib|Lit|Lits|Loc|Mant|Mod|Msg|Mult|Neg|Num|Obj|Ok|Op|Ops|Opts|Param|Params|Pd|Perf|Pkg|Pkgs|Pos|Prev|Prod|Prog|Prop|Props|Proto|Ref|Refs|Rel|Repo|Req|Res|Ret|Retval|Sep|Seq|Src|Stat|Stats|StdDev|Stmt|Stmts|Str|Sym|Syms|Tbl|Temp|Tit|Tmp|Tok|Toks|Util|Utils|Val|Vars|Ver)([A-Z0-9_.]|$)'
           msg: "abbreviation: write the word in full (AGENTS.md)"
     gocritic:
       enable-all: true
@@ -43,6 +47,8 @@ linters:
     thelper:
       test:
         name: false # it asks for the parameter name t; the no-abbreviation rule asks for a full word (test)
+    staticcheck:
+      checks: ["all"]
     revive:
       rules:
         - name: receiver-naming
@@ -56,8 +62,8 @@ linters:
   exclusions:
     rules:
       - linters: [forbidigo]
-        # names of the Go standard library, fixed by an external API
-        text: "use of `(filepath.IsAbs|os.TempDir)` forbidden"
+        # names fixed by external APIs: the Go standard library and the ttsc driver (LoadProgramOptions.OutDir)
+        text: "use of `(filepath.IsAbs|os.TempDir|[a-zA-Z]+\\.OutDir)` forbidden"
 
 issues:
   max-issues-per-linter: 0
