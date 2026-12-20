@@ -8,7 +8,7 @@
         "line": 6,
         "contains": [
           "return value of unchecked",
-          "counterexample:  x = "
+          "counterexample:  value = "
         ]
       }
     ]

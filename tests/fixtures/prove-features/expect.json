@@ -30,12 +30,12 @@
     {
       "module": "main.js",
       "returns": 7,
-      "expression": "module.biggerQty(2, 7)"
+      "expression": "module.biggerQuantity(2, 7)"
     },
     {
       "module": "main.js",
       "throws": "RangeError",
-      "expression": "module.nextQty(9007199254740991)"
+      "expression": "module.nextQuantity(9007199254740991)"
     },
     {
       "module": "main.js",
@@ -55,12 +55,12 @@
     {
       "module": "main.js",
       "returns": 5,
-      "expression": "module.addQty(2, 3)"
+      "expression": "module.addQuantity(2, 3)"
     },
     {
       "module": "main.js",
       "throws": "RangeError",
-      "expression": "module.addQty(9007199254740991, 1)"
+      "expression": "module.addQuantity(9007199254740991, 1)"
     },
     {
       "module": "main.js",

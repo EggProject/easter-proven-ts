@@ -1,15 +1,15 @@
 import type { NonEmptyString, NonNegative, Percent, PositiveInt } from "@ts-contracts/types";
 
 // Not exported: entry and exit checks still apply.
-function double(x: NonNegative): NonNegative {
-  const sum = x + x;
+function double(value: NonNegative): NonNegative {
+  const sum = value + value;
   if (sum === Infinity) {
     throw new RangeError("too large");
   }
   return sum;
 }
 
-export const half = (x: NonNegative): NonNegative => x / 2;
+export const half = (value: NonNegative): NonNegative => value / 2;
 
 export const greet = function (name: NonEmptyString): NonEmptyString {
   return "Hello, " + name;
@@ -20,8 +20,8 @@ export class Cart {
   constructor(count: PositiveInt) {
     this.count = count;
   }
-  add(qty: PositiveInt): boolean {
-    return qty > this.count;
+  add(quantity: PositiveInt): boolean {
+    return quantity > this.count;
   }
   discounted(price: NonNegative, off: Percent): NonNegative {
     const cut = (price * off) / 100;
@@ -29,10 +29,10 @@ export class Cart {
   }
 }
 
-export function optional(x?: PositiveInt): boolean {
-  return x === undefined;
+export function optional(value?: PositiveInt): boolean {
+  return value === undefined;
 }
 
-export function callDouble(x: NonNegative): NonNegative {
-  return double(x);
+export function callDouble(value: NonNegative): NonNegative {
+  return double(value);
 }

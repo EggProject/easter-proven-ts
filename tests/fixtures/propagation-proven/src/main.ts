@@ -1,10 +1,10 @@
 import type { NonNegative } from "@ts-contracts/types";
 
-export function id<T>(value: T): T {
+export function identity<Type>(value: Type): Type {
   return value;
 }
 
-export function pick<T>(first: T, second: T, takeFirst: boolean): T {
+export function pick<Type>(first: Type, second: Type, takeFirst: boolean): Type {
   return takeFirst ? first : second;
 }
 
@@ -13,48 +13,48 @@ export function half(value: NonNegative): NonNegative {
 }
 
 // let and const initialised from a tracked value.
-export function throughLet(x: NonNegative): NonNegative {
-  let copy = x;
+export function throughLet(value: NonNegative): NonNegative {
+  let copy = value;
   const again = copy;
   return again;
 }
 
 // A let reassigned with a tracked value keeps a tracked value.
-export function reassignTracked(x: NonNegative, y: NonNegative, useY: boolean): NonNegative {
-  let result = x;
-  if (useY) {
-    result = y;
+export function reassignTracked(value: NonNegative, other: NonNegative, useOther: boolean): NonNegative {
+  let result = value;
+  if (useOther) {
+    result = other;
   }
   return result;
 }
 
 // The declared return type of the callee is a fact about the result.
-export function throughCall(x: NonNegative): NonNegative {
-  const h = half(x);
-  return h;
+export function throughCall(value: NonNegative): NonNegative {
+  const halved = half(value);
+  return halved;
 }
 
-// A generic call returns one of its arguments of type T.
-export function throughGeneric(x: NonNegative): NonNegative {
-  const y = id(x);
-  return y;
+// A generic call returns one of its arguments of its generic type.
+export function throughGeneric(value: NonNegative): NonNegative {
+  const other = identity(value);
+  return other;
 }
 
-export function throughGenericPick(x: NonNegative, y: NonNegative, first: boolean): NonNegative {
-  return pick(x, y, first);
+export function throughGenericPick(value: NonNegative, other: NonNegative, first: boolean): NonNegative {
+  return pick(value, other, first);
 }
 
 // Every element of an array literal is one of the listed values.
-export function throughArray(x: NonNegative, y: NonNegative): NonNegative {
-  const xs = [x, y];
-  return xs[1];
+export function throughArray(value: NonNegative, other: NonNegative): NonNegative {
+  const values = [value, other];
+  return values[1];
 }
 
-export function throughForOf(x: NonNegative, y: NonNegative): NonNegative {
-  const xs = [x, y];
-  for (const v of xs) {
-    if (v > 10) {
-      return v;
+export function throughForOf(value: NonNegative, other: NonNegative): NonNegative {
+  const values = [value, other];
+  for (const element of values) {
+    if (element > 10) {
+      return element;
     }
   }
   return 0;
@@ -62,14 +62,14 @@ export function throughForOf(x: NonNegative, y: NonNegative): NonNegative {
 
 // Elements of map's result carry the return contract of the callback; the
 // callback's parameter contract is proven for every element.
-export function throughMap(x: NonNegative): NonNegative {
-  const xs = [x];
-  const halves = xs.map((v: NonNegative): NonNegative => half(v));
+export function throughMap(value: NonNegative): NonNegative {
+  const values = [value];
+  const halves = values.map((element: NonNegative): NonNegative => half(element));
   return halves[0];
 }
 
 // Arguments are proven through the same facts.
-export function argumentThroughArray(x: NonNegative): NonNegative {
-  const xs = [x];
-  return half(xs[0]);
+export function argumentThroughArray(value: NonNegative): NonNegative {
+  const values = [value];
+  return half(values[0]);
 }

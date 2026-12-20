@@ -20,7 +20,7 @@
     {
       "module": "main.js",
       "throws": "ContractViolation",
-      "message": "contract number violated at clampAmount parameter x",
+      "message": "contract number violated at clampAmount parameter value",
       "expression": "module.clampAmount('5')"
     },
     {
@@ -31,7 +31,7 @@
     {
       "module": "main.js",
       "throws": "ContractViolation",
-      "message": "contract number violated at pick parameter x",
+      "message": "contract number violated at pick parameter value",
       "expression": "module.pick('7', 'tea')"
     },
     {

@@ -1,9 +1,9 @@
 import type { NonNegative } from "@ts-contracts/types";
 
-export function sum(xs: NonNegative[]): NonNegative {
+export function sum(values: NonNegative[]): NonNegative {
   return 0;
 }
 
-export async function later(x: NonNegative): Promise<NonNegative> {
-  return x;
+export async function later(value: NonNegative): Promise<NonNegative> {
+  return value;
 }

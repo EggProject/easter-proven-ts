@@ -12,7 +12,7 @@
           "condition:",
           "hypotheses:",
           "reason:",
-          "isBulk(qty) (its declared type has no contract)",
+          "isBulk(quantity) (its declared type has no contract)",
           "candidate:",
           "suggestion:  guard the value"
         ]

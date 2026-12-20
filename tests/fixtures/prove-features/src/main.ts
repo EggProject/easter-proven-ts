@@ -1,24 +1,24 @@
 import type { NonEmptyString, NonNegative, Percent, PositiveInt } from "@ts-contracts/types";
 
-export function clampPercent(p: Percent, extra: NonNegative): Percent {
-  const sum = p + extra;
+export function clampPercent(percent: Percent, extra: NonNegative): Percent {
+  const sum = percent + extra;
   if (sum > 100) {
     return 100;
   }
   return sum;
 }
 
-export function lineTotal(price: NonNegative, qty: PositiveInt): NonNegative {
-  const total = price * qty;
+export function lineTotal(price: NonNegative, quantity: PositiveInt): NonNegative {
+  const total = price * quantity;
   if (total === Infinity) {
     throw new RangeError("line total too large");
   }
   return total;
 }
 
-export function cartTotal(a: NonNegative, qa: PositiveInt, b: NonNegative, qb: PositiveInt): NonNegative {
-  const first = lineTotal(a, qa);
-  const second = lineTotal(b, qb);
+export function cartTotal(firstPrice: NonNegative, firstQuantity: PositiveInt, secondPrice: NonNegative, secondQuantity: PositiveInt): NonNegative {
+  const first = lineTotal(firstPrice, firstQuantity);
+  const second = lineTotal(secondPrice, secondQuantity);
   const sum = first + second;
   if (sum === Infinity) {
     throw new RangeError("cart total too large");
@@ -34,27 +34,27 @@ export function roundedCents(amount: NonNegative): NonNegative {
   return cents / 100;
 }
 
-export function biggerQty(a: PositiveInt, b: PositiveInt): PositiveInt {
-  return Math.max(a, b);
+export function biggerQuantity(left: PositiveInt, right: PositiveInt): PositiveInt {
+  return Math.max(left, right);
 }
 
-export function nextQty(q: PositiveInt): PositiveInt {
-  if (q >= 9007199254740991) {
+export function nextQuantity(quantity: PositiveInt): PositiveInt {
+  if (quantity >= 9007199254740991) {
     throw new RangeError("quantity too large");
   }
-  return q + 1;
+  return quantity + 1;
 }
 
 export function label(name: NonEmptyString, express: boolean): NonEmptyString {
   return express ? name + " (express)" : name;
 }
 
-export const discountRate = (vip: boolean): Percent => (vip ? 15 : 5);
+export const discountRate = (premium: boolean): Percent => (premium ? 15 : 5);
 
 // Regression: needed about 20.5M z3 resource units; the old default rlimit
 // (10M) answered unknown.
-export function addQty(qty: PositiveInt, more: PositiveInt): PositiveInt {
-  const sum = qty + more;
+export function addQuantity(quantity: PositiveInt, more: PositiveInt): PositiveInt {
+  const sum = quantity + more;
   if (sum > 9007199254740991) {
     throw new RangeError("quantity too large");
   }

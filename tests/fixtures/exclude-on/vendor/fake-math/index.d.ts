@@ -1,1 +1,1 @@
-export declare function scale(x: number): number;
+export declare function scale(value: number): number;

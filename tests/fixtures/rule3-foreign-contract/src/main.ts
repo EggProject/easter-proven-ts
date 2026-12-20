@@ -4,8 +4,8 @@ import type { Contract } from "../../../../packages/types/internal";
 
 // Application code must not declare its own contracts, and a predicate is
 // never copied into the output, so this injection attempt is rejected.
-type Evil = Contract<number, "n > 0 || (globalThis.pwned = 1, true)">;
+type Evil = Contract<number, "value > 0 || (globalThis.pwned = 1, true)">;
 
-export function f(x: Evil): Evil {
-  return x;
+export function useEvil(value: Evil): Evil {
+  return value;
 }

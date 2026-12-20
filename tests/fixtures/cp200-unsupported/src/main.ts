@@ -1,17 +1,17 @@
 import type { NonNegative, PositiveInt } from "@ts-contracts/types";
 
-export function isBulk(qty: PositiveInt): boolean {
-  return qty > 10;
+export function isBulk(quantity: PositiveInt): boolean {
+  return quantity > 10;
 }
 
-export function lineTotal(price: NonNegative, qty: PositiveInt): NonNegative {
-  return isBulk(qty) ? price * qty * 0.9 : price * qty;
+export function lineTotal(price: NonNegative, quantity: PositiveInt): NonNegative {
+  return isBulk(quantity) ? price * quantity * 0.9 : price * quantity;
 }
 
-export function sumTo(n: PositiveInt): NonNegative {
+export function sumTo(limit: PositiveInt): NonNegative {
   let total = 0;
-  for (let i = 1; i <= n; i++) {
-    total = total + i;
+  for (let index = 1; index <= limit; index++) {
+    total = total + index;
   }
   return total;
 }

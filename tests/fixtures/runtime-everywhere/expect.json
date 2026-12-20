@@ -15,7 +15,7 @@
     {
       "module": "main.js",
       "throws": "ContractViolation",
-      "message": "half parameter x",
+      "message": "half parameter value",
       "expression": "module.half(-1)"
     },
     {
@@ -43,7 +43,7 @@
     {
       "module": "main.js",
       "throws": "ContractViolation",
-      "message": "Cart.add parameter qty",
+      "message": "Cart.add parameter quantity",
       "expression": "new module.Cart(2).add(1.5)"
     },
     {
@@ -65,7 +65,7 @@
     {
       "module": "main.js",
       "throws": "ContractViolation",
-      "message": "optional parameter x",
+      "message": "optional parameter value",
       "expression": "module.optional(0)"
     },
     {
@@ -76,7 +76,7 @@
     {
       "module": "main.js",
       "throws": "ContractViolation",
-      "message": "callDouble parameter x",
+      "message": "callDouble parameter value",
       "expression": "module.callDouble(NaN)"
     }
   ]

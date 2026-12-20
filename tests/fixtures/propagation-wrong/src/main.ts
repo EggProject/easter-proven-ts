@@ -1,35 +1,35 @@
 import type { NonNegative } from "@ts-contracts/types";
 
-export function id<T>(value: T): T {
+export function identity<Type>(value: Type): Type {
   return value;
 }
 
 // Each function uses a propagated NonNegative wrongly: z3 finds a counterexample.
 
-export function letMinus(x: NonNegative): NonNegative {
-  let y = x;
-  y = y - 1;
-  return y;
+export function letMinus(value: NonNegative): NonNegative {
+  let current = value;
+  current = current - 1;
+  return current;
 }
 
-export function genericMinus(x: NonNegative): NonNegative {
-  return id(x) - 1;
+export function genericMinus(value: NonNegative): NonNegative {
+  return identity(value) - 1;
 }
 
-export function arrayMinus(x: NonNegative): NonNegative {
-  const xs = [x];
-  return xs[0] - 1;
+export function arrayMinus(value: NonNegative): NonNegative {
+  const values = [value];
+  return values[0] - 1;
 }
 
-export function forOfMinus(x: NonNegative): NonNegative {
-  for (const v of [x]) {
-    return v - 1;
+export function forOfMinus(value: NonNegative): NonNegative {
+  for (const element of [value]) {
+    return element - 1;
   }
   return 0;
 }
 
-export function mapArgument(x: NonNegative): NonNegative {
-  const xs = [x - 1];
-  const ys = xs.map((v: NonNegative): NonNegative => v);
-  return x;
+export function mapArgument(value: NonNegative): NonNegative {
+  const values = [value - 1];
+  const mapped = values.map((element: NonNegative): NonNegative => element);
+  return value;
 }

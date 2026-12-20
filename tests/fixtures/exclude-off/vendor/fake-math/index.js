@@ -1,2 +1,2 @@
 "use strict";
-exports.scale = function scale(x) { return x * 2 - 100; };
+exports.scale = function scale(value) { return value * 2 - 100; };

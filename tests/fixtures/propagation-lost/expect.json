@@ -15,7 +15,7 @@
         "file": "src/main.ts",
         "line": 20,
         "contains": [
-          "y (assigned in a loop or another statement the prover does not analyse)"
+          "current (assigned in a loop or another statement the prover does not analyse)"
         ]
       },
       {
@@ -23,7 +23,7 @@
         "file": "src/main.ts",
         "line": 26,
         "contains": [
-          "xs[0] (index not proven in bounds)"
+          "values[0] (index not proven in bounds)"
         ]
       },
       {
@@ -31,7 +31,7 @@
         "file": "src/main.ts",
         "line": 35,
         "contains": [
-          "y (assigned in a nested function)"
+          "current (assigned in a nested function)"
         ]
       },
       {
@@ -39,7 +39,7 @@
         "file": "src/main.ts",
         "line": 40,
         "contains": [
-          "xs[i] (index not proven in bounds)"
+          "values[index] (index not proven in bounds)"
         ]
       }
     ]

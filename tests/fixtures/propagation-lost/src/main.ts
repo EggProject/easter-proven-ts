@@ -6,36 +6,36 @@ export function untracked(raw: string): number {
 
 // Each function loses the fact it started with: never a false proof.
 
-export function reassignedUntracked(x: NonNegative, raw: string): NonNegative {
-  let y = x;
-  y = untracked(raw);
-  return y;
+export function reassignedUntracked(value: NonNegative, raw: string): NonNegative {
+  let current = value;
+  current = untracked(raw);
+  return current;
 }
 
-export function assignedInLoop(x: NonNegative, n: number): NonNegative {
-  let y = x;
-  for (let i = 0; i < n; i++) {
-    y = y - 1;
+export function assignedInLoop(value: NonNegative, count: number): NonNegative {
+  let current = value;
+  for (let index = 0; index < count; index++) {
+    current = current - 1;
   }
-  return y;
+  return current;
 }
 
-export function mutatedArray(x: NonNegative): NonNegative {
-  const xs = [x];
-  xs.push(-1);
-  return xs[0];
+export function mutatedArray(value: NonNegative): NonNegative {
+  const values = [value];
+  values.push(-1);
+  return values[0];
 }
 
-export function assignedInNestedFunction(x: NonNegative): NonNegative {
-  let y = x;
+export function assignedInNestedFunction(value: NonNegative): NonNegative {
+  let current = value;
   const reset = (): void => {
-    y = -1;
+    current = -1;
   };
   reset();
-  return y;
+  return current;
 }
 
-export function indexNotProven(x: NonNegative, i: number): NonNegative {
-  const xs = [x];
-  return xs[i];
+export function indexNotProven(value: NonNegative, index: number): NonNegative {
+  const values = [value];
+  return values[index];
 }

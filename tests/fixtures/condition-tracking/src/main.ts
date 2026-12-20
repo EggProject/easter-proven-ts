@@ -1,23 +1,23 @@
 import type { NonNegative } from "@ts-contracts/types";
 
-export function id<T>(value: T): T {
+export function identity<Type>(value: Type): Type {
   return value;
 }
 
 // TypeScript sees NonNegative as number; the plugin tracks the condition.
-export function throughConst(x: NonNegative): NonNegative {
-  const copy = x;
+export function throughConst(value: NonNegative): NonNegative {
+  const copy = value;
   const again = copy;
   return again;
 }
 
-// A generic call returns one of its arguments of type T.
-export function throughGeneric(x: NonNegative): NonNegative {
-  return id(x);
+// A generic call returns one of its arguments of its generic type.
+export function throughGeneric(value: NonNegative): NonNegative {
+  return identity(value);
 }
 
 // An array literal does not lose the facts of its elements.
-export function throughArray(x: NonNegative): NonNegative {
-  const box = [x];
-  return x;
+export function throughArray(value: NonNegative): NonNegative {
+  const box = [value];
+  return value;
 }

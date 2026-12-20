@@ -3,9 +3,9 @@ import type { NonNegative } from "@ts-contracts/types";
 // A value from an input is a plain string. Parsing it with a guard proves
 // the contract of the result.
 export function parsePrice(raw: string): NonNegative {
-  const n = Number(raw);
-  if (!Number.isFinite(n) || n < 0) throw new Error("bad price");
-  return n;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 0) throw new Error("bad price");
+  return parsed;
 }
 
 export function lineTotal(price: NonNegative, quantity: NonNegative): NonNegative {

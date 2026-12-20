@@ -17,7 +17,7 @@
         "line": 16,
         "contains": [
           "return value of genericMinus",
-          "id(...): one of its arguments of type T",
+          "identity(...): one of its arguments of type Type",
           "counterexample:"
         ]
       },
@@ -44,7 +44,7 @@
         "file": "src/main.ts",
         "line": 33,
         "contains": [
-          "argument v of the map callback in mapArgument",
+          "argument element of the map callback in mapArgument",
           "counterexample:"
         ]
       }

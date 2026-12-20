@@ -35,7 +35,7 @@
     {
       "module": "main.js",
       "throws": "ContractViolation",
-      "message": "throughMap parameter x",
+      "message": "throughMap parameter value",
       "expression": "module.throughMap(-8)"
     }
   ]

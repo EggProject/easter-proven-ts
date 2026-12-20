@@ -7,7 +7,7 @@
         "file": "src/main.ts",
         "line": 12,
         "contains": [
-          "depends on values the prover does not analyse: scale(x) (its declared type has no contract)",
+          "depends on values the prover does not analyse: scale(value) (its declared type has no contract)",
           "candidate:"
         ]
       }
