@@ -37,6 +37,15 @@ The library types are plain aliases of `number` and `string` (`Contract<Base, Co
 * Array facts are kept only for `const` arrays that are only read (`scanScope`). Any other mention drops them, because the array could change or be aliased.
 * `havoc` makes a binding unknown when code may run any number of times (loops) or stop at any point (`try`). A `let` assigned in a nested function is unknown at every read.
 
+## Determinism
+
+A build result is a function of the program's meaning, never of its identifier names or of the run. z3 answers differently for the same formula under other symbol names: in `cp200-unsupported`, renaming `quantity` to `units` turned a disproof into an exhausted rlimit.
+
+* No source text other than literals reaches a query. `freshVariable` (`analyze/prove.go`) names every constant `variable0`, `variable1` and so on in creation order. Source names live beside the terms, for messages only: `Observed.Label`, `opaqueValue.what`, `hypothesisText`. A mention of a constant is a whole symbol (`mentions` in `analyze/report.go`): `variable1` is not mentioned by `variable12`.
+* Nothing that creates constants iterates a Go map: `havoc` visits bindings in declaration order (`inDeclarationOrder`). A new loop over a map that declares constants or adds hypotheses must sort first.
+* `Solver.Script` sets `smt.random_seed` and `sat.random_seed` to 0 (their defaults, see `z3 -pm:smt` and `z3 -pm:sat`); with `rlimit` and the pinned binary the same query gives the same answer.
+* `TestQueriesAreIndependentOfSourceNames`, `TestQueriesAreTheSameOnEveryRun` and `TestOpaqueValueIsMatchedAsAWholeSymbol` (`analyze/determinism_test.go`) and `tests/renaming.test.mjs` fail when one of these breaks. Never fix a rename-dependent result by choosing another name in a test input.
+
 ## Fail closed
 
 Every construct the prover does not understand is an unknown value, so the obligations that depend on it are `CP200`. Do not add a case that skips an obligation or assumes a fact without a proof or a runtime check. A missing z3 is `CP900` when a proof is needed.
@@ -53,7 +62,7 @@ Both linters are part of `npm run ci` and of the workflow, and report zero findi
 ## Tests
 
 * Before every `git push`, run `npm run ci` and push only when it passes. It runs locally exactly what `.github/workflows/ci.yml` runs (`npm ci`, `npm run z3:install`, `npm run lint:go`, `npm test`, `npm run lint:ts`; the list is `scripts/ci-steps.mjs`, and `tests/scripts.test.mjs` fails when it differs from the workflow) with `CI=true`, so a missing tool fails instead of skipping. The repository has no GitHub Actions minutes, so the local run is the CI.
-* `npm test` runs every test (`scripts/test.mjs`): Go unit tests, the tests of the scripts, the fixtures and the examples. In CI (`CI` or `GITHUB_ACTIONS` set) a missing tool fails; locally it skips with a notice.
+* `npm test` runs every test (`scripts/test.mjs`): Go unit tests, the tests of the scripts, the fixtures, the renaming test and the examples. In CI (`CI` or `GITHUB_ACTIONS` set) a missing tool fails; locally it skips with a notice.
 * The scripts and tests are asynchronous Node.js modules; `scripts/child-process.mjs` runs every child process. Tests import scripts through the package import `#scripts/...`.
 * Go unit tests live next to the code; external tools come from `internal/testenvironment`. `TestEmittedHelperUsesOnlyFullWords` (`analyze/emitted_names_test.go`) fails when an identifier of the emitted runtime helper is not an allowed full word.
 * Fixtures: `tests/fixtures/<name>/` with `expect.json`. The diagnostic list is exact (code, file, line).

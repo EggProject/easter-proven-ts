@@ -133,7 +133,8 @@ flowchart TD
   E --> F[symbolic execution of every function, callback, field initializer and module top level]
   F --> P[propagate facts: locals and branches, contract return types of callees, generic calls, array literals, element reads, for...of, map]
   P --> Q[obligations: returns, call-site arguments, annotated variables]
-  Q --> G[z3 over SMT-LIB2 via stdin, Float64 semantics, rlimit]
+  Q --> R[SMT-LIB2 query: constants named variable0, variable1 and so on in creation order, never source names, random seeds pinned]
+  R --> G[z3 over SMT-LIB2 via stdin, Float64 semantics, rlimit]
   G -->|unsat| H[proved]
   G -->|sat| I[CP100 with counterexample]
   G -->|unknown / unsupported| J[CP200]
@@ -148,6 +149,17 @@ flowchart TD
 ```
 
 The plugin is one transform-stage ttsc plugin (Go source, built by ttsc on first use). `check` runs the analysis; `build` additionally emits JavaScript from a second Program whose source files carry the inserted checks (all insertions stay on their original line, so line numbers and stack traces match); `transform` returns the instrumented TypeScript for bundler adapters.
+
+## Determinism
+
+The same program gives the same diagnostics on every run and on every machine, and renaming an identifier never changes a result. z3 can answer differently for the same formula under other symbol names (in the `cp200-unsupported` fixture, renaming `quantity` to `units` turned a disproof into an exhausted resource limit), so nothing from the source names reaches a query:
+
+* Every constant of a query is named `variable0`, `variable1` and so on, in the order the symbolic execution creates it. Messages name values through the source names kept beside the terms: the counterexample labels, the descriptions of the values the prover does not analyse and the hypothesis texts.
+* Bindings forgotten together (by a loop or a `try` block) get their new constants in the order of their declarations, never in the random order of Go map iteration.
+* Every query sets `smt.random_seed` and `sat.random_seed` to 0, their documented defaults ([z3 parameters](https://microsoft.github.io/z3guide/programming/Parameters)), so a changed default cannot change an answer.
+* The limit is z3's deterministic `rlimit`, never a wall-clock timeout, and the z3 binary is pinned by its SHA-256.
+
+`TestQueriesAreIndependentOfSourceNames` and `TestQueriesAreTheSameOnEveryRun` (`analyze/determinism_test.go`) check that the queries are byte-identical; `tests/renaming.test.mjs` checks that the fixture gives the same diagnostics for five names of the same identifier.
 
 ## What the prover covers
 
@@ -174,7 +186,7 @@ Known limits:
 ```sh
 npm ci
 npm run z3:install   # pinned z3 4.13.4, SHA-256 verified
-npm test             # Go unit tests, script tests, fixture tests, example projects
+npm test             # Go unit tests, script tests, fixture tests, renaming test, example projects
 npm run lint:go      # golangci-lint 2.16.0, every linter enabled
 npm run lint:ts      # Oxlint 1.98.0, type-aware, every category and eslint-plugin-unicorn
 npm run ci           # mandatory before every push: what CI runs, locally, with CI=true
