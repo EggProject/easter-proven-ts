@@ -107,6 +107,9 @@ type objectValue struct {
 	// mutable marks an object literal that can be changed through another
 	// reference: one stored in another object or array.
 	mutable bool
+	// unordered marks an element of a sorted array, whose fields a disproof
+	// must not rely on.
+	unordered bool
 }
 
 // objectField is a field of an object literal.
@@ -131,14 +134,14 @@ type mergedObject struct {
 func literalObject(fields []objectField, label string, epoch int) *objectValue {
 	return &objectValue{
 		isLiteral: true, literal: fields, shape: nil, merged: nil, cache: map[string]cachedField{}, label: label,
-		epoch: epoch, mutable: false, identity: newIdentity(),
+		epoch: epoch, mutable: false, identity: newIdentity(), unordered: false,
 	}
 }
 
 func shapedObject(declared *shape, label string) *objectValue {
 	return &objectValue{
 		shape: declared, label: label, isLiteral: false, literal: nil, merged: nil, cache: map[string]cachedField{},
-		epoch: noEpoch, mutable: false, identity: newIdentity(),
+		epoch: noEpoch, mutable: false, identity: newIdentity(), unordered: false,
 	}
 }
 

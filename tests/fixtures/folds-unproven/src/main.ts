@@ -1,5 +1,7 @@
 import type { NonNegative } from "@easter-proven-ts/types";
 
+type Item = { readonly price: NonNegative };
+
 // Folds and sorts whose obligations the prover cannot decide: each is CP200
 // with what was tried, never a silent pass.
 
@@ -14,6 +16,12 @@ export function lengthMinusCount(values: readonly number[]): NonNegative {
 export function spread(values: readonly NonNegative[]): NonNegative {
   const sorted = values.toSorted((left: number, right: number): number => left - right);
   return sorted.length > 1 ? sorted[1] - sorted[0] : 0;
+}
+
+// The order of objects after sorting is not modelled either.
+export function priceSpread(items: readonly Item[]): NonNegative {
+  const sorted = items.toSorted((left: Item, right: Item): number => left.price - right.price);
+  return sorted.length > 1 ? sorted[1].price - sorted[0].price : 0;
 }
 
 // The comparator must declare the types of its parameters and its result:

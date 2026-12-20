@@ -222,13 +222,40 @@ func (prover *prover) permutedElement(
 	exists smt.Term,
 ) (value, []smt.Term) {
 	element, facts := prover.elementWhen(source, node, label, exists)
-	if element.isScalar() {
-		prover.opaque = append(prover.opaque, opaqueValue{
-			name: element.term.Text, what: label + " (its position after sorting is not modelled)",
-		})
-	}
 
-	return element, facts
+	return prover.unordered(element, label), facts
+}
+
+// unorderedReason describes a value read from a sorted array.
+const unorderedReason = " (its position after sorting is not modelled)"
+
+// unordered is a value read from a sorted array, which a disproof must not
+// rely on, because the position it was read from is not modelled: a number,
+// string or boolean is a new unanalysed constant equal to it (so its facts
+// still hold), the fields of an object are read the same way, and an array
+// is not analysed.
+func (prover *prover) unordered(current value, label string) value {
+	switch {
+	case current.isScalar():
+		equal := prover.opaqueValue(current.term.Sort, label+unorderedReason)
+		prover.assume([]smt.Term{smt.Equal(equal.term, current.term)}, label+": an element of the sorted array")
+		equal.absent = current.absent
+
+		return equal
+	case current.object != nil:
+		copied := *current.object
+		copied.unordered = true
+		current.object = &copied
+
+		return current
+	case current.array != nil:
+		unknown := prover.unknownArray(label)
+		unknown.snapshot = prover.unknownSnapshotBecause(label, unorderedReason, unorderedReason)
+
+		return arrayOf(unknown)
+	default:
+		return current
+	}
 }
 
 // comparatorParameters is the number of parameters of a sort comparator.

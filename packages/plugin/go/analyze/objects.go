@@ -115,6 +115,16 @@ func (current *shape) field(name string) (*field, bool) {
 // the condition of its declared type; a readonly field read again is the same
 // value, and a mutable field is the same value until a call or a write.
 func (prover *prover) readField(object *objectValue, name string, node *shimast.Node) value {
+	if object.unordered {
+		return prover.unordered(prover.orderedField(object, name, node), object.label+"."+name)
+	}
+
+	return prover.orderedField(object, name, node)
+}
+
+// orderedField reads a field of an object that is not an element of a
+// sorted array.
+func (prover *prover) orderedField(object *objectValue, name string, node *shimast.Node) value {
 	if object.merged != nil {
 		return mergeValue(
 			object.merged.condition,
