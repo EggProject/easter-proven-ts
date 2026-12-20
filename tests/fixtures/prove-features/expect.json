@@ -51,6 +51,16 @@
       "module": "main.js",
       "expr": "m.discountRate(true)",
       "returns": 15
+    },
+    {
+      "module": "main.js",
+      "expr": "m.addQty(2, 3)",
+      "returns": 5
+    },
+    {
+      "module": "main.js",
+      "expr": "m.addQty(9007199254740991, 1)",
+      "throws": "RangeError"
     }
   ]
 }

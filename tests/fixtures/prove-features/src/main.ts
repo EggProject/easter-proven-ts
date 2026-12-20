@@ -38,3 +38,13 @@ export function label(name: NonEmptyString, express: boolean): NonEmptyString {
 }
 
 export const discountRate = (vip: boolean): Percent => (vip ? 15 : 5);
+
+// Regression: needed about 20.5M z3 resource units; the old default rlimit
+// (10M) answered unknown.
+export function addQty(qty: PositiveInt, more: PositiveInt): PositiveInt {
+  const sum = qty + more;
+  if (sum > 9007199254740991) {
+    throw new RangeError("quantity too large");
+  }
+  return sum;
+}

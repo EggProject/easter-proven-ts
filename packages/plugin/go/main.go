@@ -212,11 +212,17 @@ func transform(f flags, prog *driver.Program, res *analyze.Result) int {
 	out := struct {
 		TypeScript map[string]string `json:"typescript"`
 	}{TypeScript: map[string]string{}}
+	// Every program source is listed, unchanged ones with their own text:
+	// bundler adapters treat a missing entry as a file outside the program
+	// and leave it untransformed with a warning.
 	for _, file := range prog.SourceFiles() {
 		name := string(file.FileName())
+		if file.IsDeclarationFile || strings.Contains(filepath.ToSlash(name), "/node_modules/") {
+			continue
+		}
 		text, ok := res.Rewritten[name]
 		if !ok {
-			continue
+			text = file.Text()
 		}
 		out.TypeScript[driver.TransformOutputKey(f.cwd, name)] = text
 	}

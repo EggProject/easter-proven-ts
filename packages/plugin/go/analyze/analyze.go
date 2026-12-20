@@ -69,8 +69,10 @@ func (a *Analyzer) report(file *shimast.SourceFile, n *shimast.Node, code diag.C
 
 func (a *Analyzer) location(file *shimast.SourceFile, n *shimast.Node) string {
 	line, _ := shimscanner.GetECMALineAndByteOffsetOfPosition(file, skipTrivia(file.Text(), n.Pos()))
+	// Always relative to the project directory: the site string ends up in
+	// bundles, which must not carry absolute paths of the build machine.
 	name := string(file.FileName())
-	if rel, err := filepath.Rel(a.cwd, name); err == nil && !strings.HasPrefix(rel, "..") {
+	if rel, err := filepath.Rel(a.cwd, name); err == nil {
 		name = filepath.ToSlash(rel)
 	}
 	return fmt.Sprintf("%s:%d", name, line+1)

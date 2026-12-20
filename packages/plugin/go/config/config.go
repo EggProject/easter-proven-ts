@@ -14,7 +14,7 @@ import (
 const PluginName = "@ts-contracts/plugin"
 
 // DefaultRlimit is z3's deterministic resource limit per proof obligation.
-const DefaultRlimit = 10_000_000
+const DefaultRlimit = 50_000_000
 
 // Key documents one option.
 type Key struct {
