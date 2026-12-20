@@ -1,4 +1,4 @@
-import type { NonNegative } from "@ts-contracts/types";
+import type { NonNegative } from "@easter-proven-ts/types";
 
 // A value from an input is a plain string. Parsing it with a guard proves
 // the contract of the result.

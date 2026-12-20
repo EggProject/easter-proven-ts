@@ -10,11 +10,11 @@ import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
-	"github.com/ts-contracts/plugin/predicate"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/predicate"
 )
 
 // LibraryPackage is the only package allowed to declare contracts.
-const LibraryPackage = "@ts-contracts/types"
+const LibraryPackage = "@easter-proven-ts/types"
 
 // Contract is the condition a declared type puts on a value: a library
 // contract (a primitive base plus a predicate) or a bare primitive type

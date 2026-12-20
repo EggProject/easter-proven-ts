@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ts-contracts/plugin/internal/testenvironment"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
 )
 
 // TestRealsWouldWronglyProveAddSub documents why numbers are not encoded as

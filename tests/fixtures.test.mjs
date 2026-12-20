@@ -210,7 +210,7 @@ const buildAndRun = async (expectation, directory, outputDirectory) => {
  * @param {string} directory - Its directory.
  */
 const checkBuild = async (expectation, name, directory) => {
-  const outputDirectory = await mkdtemp(path.join(os.tmpdir(), `ts-contracts-${name}-`));
+  const outputDirectory = await mkdtemp(path.join(os.tmpdir(), `easter-proven-ts-${name}-`));
   try {
     await buildAndRun(expectation, directory, outputDirectory);
   } finally {

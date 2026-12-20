@@ -5,7 +5,7 @@
     "strict": true,
     "rootDir": "src",
     "outDir": "dist",
-    "plugins": [{ "transform": "@ts-contracts/plugin", "rlimit": 1 }]
+    "plugins": [{ "transform": "@easter-proven-ts/plugin", "rlimit": 1 }]
   },
   "include": ["src"]
 }

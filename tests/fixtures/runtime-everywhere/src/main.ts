@@ -1,4 +1,4 @@
-import type { NonEmptyString, NonNegative, Percent, PositiveInt } from "@ts-contracts/types";
+import type { NonEmptyString, NonNegative, Percent, PositiveInt } from "@easter-proven-ts/types";
 
 // Not exported: entry and exit checks still apply.
 function double(value: NonNegative): NonNegative {

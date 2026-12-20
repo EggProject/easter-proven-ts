@@ -8,7 +8,7 @@
     "paths": { "fake-jsx/*": ["./vendor/fake-jsx/*"] },
     "rootDir": "src",
     "outDir": "dist",
-    "plugins": [{ "transform": "@ts-contracts/plugin" }]
+    "plugins": [{ "transform": "@easter-proven-ts/plugin" }]
   },
   "include": ["src"]
 }

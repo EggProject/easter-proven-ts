@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ts-contracts/plugin/internal/testenvironment"
-	"github.com/ts-contracts/plugin/predicate"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/predicate"
 )
 
 // checkedName is the identifier that holds the checked value in the generated
@@ -23,7 +23,7 @@ type libraryContract struct {
 	base         predicate.Base
 }
 
-// library returns the conditions shipped in @ts-contracts/types.
+// library returns the conditions shipped in @easter-proven-ts/types.
 func library() []libraryContract {
 	return []libraryContract{
 		{name: "NonNegative", source: "Number.isFinite(value) && value >= 0", base: predicate.BaseNumber},
@@ -45,7 +45,7 @@ func mustParse(test *testing.T, source string, base predicate.Base) *predicate.P
 }
 
 // TestParseAcceptsLibraryConditions verifies every condition shipped in
-// @ts-contracts/types is inside the whitelisted grammar.
+// @easter-proven-ts/types is inside the whitelisted grammar.
 func TestParseAcceptsLibraryConditions(test *testing.T) {
 	test.Parallel()
 

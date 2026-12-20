@@ -13,9 +13,9 @@ import (
 	shimscanner "github.com/microsoft/typescript-go/shim/scanner"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
 
-	"github.com/ts-contracts/plugin/configuration"
-	"github.com/ts-contracts/plugin/diagnostic"
-	"github.com/ts-contracts/plugin/smt"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
 // The lengths, positions and signs the analysis compares with and indexes by.

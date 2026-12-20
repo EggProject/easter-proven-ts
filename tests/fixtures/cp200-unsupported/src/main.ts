@@ -1,4 +1,4 @@
-import type { NonNegative, PositiveInt } from "@ts-contracts/types";
+import type { NonNegative, PositiveInt } from "@easter-proven-ts/types";
 
 export function isBulk(count: PositiveInt): boolean {
   return count > 10;

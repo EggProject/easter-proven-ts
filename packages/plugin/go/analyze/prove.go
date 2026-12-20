@@ -10,7 +10,7 @@ import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
-	"github.com/ts-contracts/plugin/smt"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
 // value is what the prover knows about the value of an expression: an SMT

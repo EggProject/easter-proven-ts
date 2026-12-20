@@ -9,8 +9,8 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
-	"github.com/ts-contracts/plugin/diagnostic"
-	"github.com/ts-contracts/plugin/smt"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
 func isStatement(node *shimast.Node) bool {

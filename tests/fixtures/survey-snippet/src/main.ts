@@ -1,4 +1,4 @@
-import type { NonNegative } from "@ts-contracts/types";
+import type { NonNegative } from "@easter-proven-ts/types";
 
 function identity<Type>(value: Type): Type {
   return value;

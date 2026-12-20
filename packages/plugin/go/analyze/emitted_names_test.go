@@ -9,7 +9,7 @@ import (
 
 // helperMarker starts the generated check helpers, which the plugin appends
 // after the rewritten source on lines of their own.
-const helperMarker = "\nfunction __typeScriptContracts_"
+const helperMarker = "\nfunction __easterProvenTs_"
 
 // everyMatch asks regexp for every match, not a limited number of them.
 const everyMatch = -1
@@ -20,7 +20,7 @@ const oneModule = 1
 // helperDefinition matches the generated name of a check helper: the prefix,
 // the hash of the file name and the contract name.
 var helperDefinition = regexp.MustCompile(
-	`^__typeScriptContracts_[0-9a-f]{8}_(NonNegative|PositiveInt|NonEmptyString|Percent)$`,
+	`^__easterProvenTs_[0-9a-f]{8}_(NonNegative|PositiveInt|NonEmptyString|Percent)$`,
 )
 
 var (
@@ -90,8 +90,8 @@ export function total(price: NonNegative, quantity: PositiveInt, label: NonEmpty
 }
 
 // TestEmittedHelperNamesAreSpelledOut pins the text the plugin prints for
-// users: the helper prefix and the violation message prefix spell typescript
-// out.
+// users: the helper prefix and the violation message prefix carry the repository
+// name.
 func TestEmittedHelperNamesAreSpelledOut(test *testing.T) {
 	test.Parallel()
 
@@ -99,15 +99,9 @@ func TestEmittedHelperNamesAreSpelledOut(test *testing.T) {
 export function double(amount: NonNegative): NonNegative { return amount > 1e300 ? 0 : amount * 2; }
 `)
 
-	for _, want := range []string{"__typeScriptContracts_", "[typescript-contracts] contract NonNegative"} {
+	for _, want := range []string{"__easterProvenTs_", "[easter-proven-ts] contract NonNegative"} {
 		if !strings.Contains(text, want) {
 			test.Errorf("emitted module does not contain %q:\n%s", want, text)
-		}
-	}
-
-	for _, unwanted := range []string{"__tsContracts", "[ts-contracts]"} {
-		if strings.Contains(text, unwanted) {
-			test.Errorf("emitted module still contains %q:\n%s", unwanted, text)
 		}
 	}
 }

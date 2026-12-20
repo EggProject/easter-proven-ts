@@ -1,4 +1,4 @@
-import type { NonEmptyString, NonNegative, Percent, PositiveInt } from "@ts-contracts/types";
+import type { NonEmptyString, NonNegative, Percent, PositiveInt } from "@easter-proven-ts/types";
 
 /**
  * Price of one cart line.

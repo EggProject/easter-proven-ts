@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ts-contracts/plugin/configuration"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
 )
 
 // TestParseReadsOptions verifies exclude, z3Path and rlimit are read from
@@ -18,7 +18,7 @@ func TestParseReadsOptions(test *testing.T) {
 
 	observed, testError := configuration.Parse(fmt.Sprintf(
 		`[{"name":"other","config":{"exclude":["x"]}},`+
-			`{"name":"@ts-contracts/plugin","config":{"transform":"@ts-contracts/plugin",`+
+			`{"name":"@easter-proven-ts/plugin","config":{"transform":"@easter-proven-ts/plugin",`+
 			`"exclude":["lodash","@acme"],"z3Path":"./z3","rlimit":%d}}]`,
 		configuredRlimit,
 	))
@@ -51,7 +51,7 @@ func TestParseRejectsUnknownAndInvalidOptions(test *testing.T) {
 		`{"z3Path":""}`:    `"z3Path" must be a non-empty string`,
 	}
 	for entryConfiguration, want := range invalid {
-		_, testError := configuration.Parse(`[{"name":"@ts-contracts/plugin","config":` + entryConfiguration + `}]`)
+		_, testError := configuration.Parse(`[{"name":"@easter-proven-ts/plugin","config":` + entryConfiguration + `}]`)
 		if testError == nil || !strings.Contains(testError.Error(), want) {
 			test.Errorf("%s: got %v, want %q", entryConfiguration, testError, want)
 		}

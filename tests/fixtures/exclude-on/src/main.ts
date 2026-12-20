@@ -1,4 +1,4 @@
-import type { NonNegative } from "@ts-contracts/types";
+import type { NonNegative } from "@easter-proven-ts/types";
 import { scale } from "../vendor/fake-math";
 
 // Guarded: proved even though scale() is not analysed.

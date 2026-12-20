@@ -211,7 +211,7 @@ const prepareAndBuild = async (description, broken, locations) => {
  * @returns {Promise<void>} When the variant failed as described.
  */
 const checkBroken = async (description, broken, example) => {
-  const copy = await mkdtemp(path.join(os.tmpdir(), `ts-contracts-example-${example.name}-`));
+  const copy = await mkdtemp(path.join(os.tmpdir(), `easter-proven-ts-example-${example.name}-`));
   try {
     await prepareAndBuild(description, broken, { copy, directory: example.directory, name: example.name });
   } finally {

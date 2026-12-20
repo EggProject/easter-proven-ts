@@ -1,4 +1,4 @@
-module github.com/ts-contracts/plugin
+module github.com/EggProject/easter-proven-ts/packages/plugin/go
 
 go 1.26
 

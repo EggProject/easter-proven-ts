@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/ts-contracts/plugin/predicate"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/predicate"
 )
 
 // Sort is the SMT sort of a term.

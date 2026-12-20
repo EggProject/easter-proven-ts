@@ -1,4 +1,4 @@
-import type { NonNegative } from "@ts-contracts/types";
+import type { NonNegative } from "@easter-proven-ts/types";
 
 export function noReturnType(value: NonNegative) {
   return value;

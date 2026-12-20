@@ -1,5 +1,5 @@
 {
-  "name": "ts-contracts-monorepo",
+  "name": "easter-proven-ts",
   "private": true,
   "workspaces": [
     "packages/*"

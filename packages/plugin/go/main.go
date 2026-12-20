@@ -1,4 +1,4 @@
-// Command plugin is the ttsc sidecar of @ts-contracts/plugin. ttsc invokes it
+// Command plugin is the ttsc sidecar of @easter-proven-ts/plugin. ttsc invokes it
 // with the check, build and transform subcommands (transform stage).
 package main
 
@@ -16,10 +16,10 @@ import (
 	"github.com/samchon/ttsc/packages/ttsc/driver"
 	"github.com/samchon/ttsc/packages/ttsc/driver/diagnosticcompletion"
 
-	"github.com/ts-contracts/plugin/analyze"
-	"github.com/ts-contracts/plugin/configuration"
-	"github.com/ts-contracts/plugin/diagnostic"
-	"github.com/ts-contracts/plugin/smt"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/analyze"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
 const version = "0.1.0"
@@ -56,7 +56,7 @@ func failureLog() *log.Logger {
 	// No date, time or source file before a message.
 	const plainMessages = 0
 
-	return log.New(os.Stderr, "@ts-contracts/plugin: ", plainMessages)
+	return log.New(os.Stderr, "@easter-proven-ts/plugin: ", plainMessages)
 }
 
 // printOutput writes the output of a command to the standard output stream.
@@ -82,7 +82,7 @@ func run(arguments []string) int {
 	command, options := arguments[commandPosition], arguments[optionsStart:]
 	switch command {
 	case "version", "-v", "--version":
-		return printOutput("@ts-contracts/plugin " + version)
+		return printOutput("@easter-proven-ts/plugin " + version)
 	case "check", "build", "transform":
 		return execute(command, options)
 	default:
@@ -160,7 +160,7 @@ type SolverNotFoundError struct {
 func (solverNotFoundError *SolverNotFoundError) Error() string { return solverNotFoundError.Message }
 
 // resolveZ3 picks the solver binary: the z3Path option, then the
-// TS_CONTRACTS_Z3 environment variable, then z3 on PATH.
+// EASTER_PROVEN_TS_Z3 environment variable, then z3 on PATH.
 func resolveZ3(program *driver.Program, options configuration.Options, configurationPath string) (string, error) {
 	if options.Z3Path != "" {
 		text := options.Z3Path
@@ -171,8 +171,8 @@ func resolveZ3(program *driver.Program, options configuration.Options, configura
 		return existingSolver(text, `option "z3Path"`)
 	}
 
-	if text, found := program.Env("TS_CONTRACTS_Z3"); found && text != "" {
-		return existingSolver(text, "TS_CONTRACTS_Z3")
+	if text, found := program.Env("EASTER_PROVEN_TS_Z3"); found && text != "" {
+		return existingSolver(text, "EASTER_PROVEN_TS_Z3")
 	}
 
 	text, lookError := exec.LookPath("z3")
@@ -181,7 +181,7 @@ func resolveZ3(program *driver.Program, options configuration.Options, configura
 	}
 
 	return "", &SolverNotFoundError{
-		Message: `z3 not found: set the "z3Path" plugin option, the TS_CONTRACTS_Z3 environment variable, ` +
+		Message: `z3 not found: set the "z3Path" plugin option, the EASTER_PROVEN_TS_Z3 environment variable, ` +
 			`or put z3 on PATH`,
 	}
 }
@@ -309,7 +309,7 @@ func analyzeProgram(
 
 	z3, z3Error := resolveZ3(program, options, commandFlags.configurationPath)
 	if z3Error != nil {
-		solver.Path = filepath.Join(os.TempDir(), "ts-contracts-z3-unavailable")
+		solver.Path = filepath.Join(os.TempDir(), "easter-proven-ts-z3-unavailable")
 	} else {
 		solver.Path = z3
 	}

@@ -1,4 +1,4 @@
-import type { NonEmptyString, NonNegative, PositiveInt } from "@ts-contracts/types";
+import type { NonEmptyString, NonNegative, PositiveInt } from "@easter-proven-ts/types";
 
 // Float64: (left + right) - right is not always left.
 export function roundTrip(left: NonNegative, right: NonNegative): NonNegative {

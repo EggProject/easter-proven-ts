@@ -1,4 +1,4 @@
-import type { NonNegative, Percent, PositiveInt } from "@ts-contracts/types";
+import type { NonNegative, Percent, PositiveInt } from "@easter-proven-ts/types";
 import { applyDiscount, lineTotal, parseQuantity, percentOff, roundCents } from "./cart";
 import { useCallback, useState } from "react";
 import { CartLine } from "./cart-line";

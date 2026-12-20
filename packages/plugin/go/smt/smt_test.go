@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ts-contracts/plugin/internal/testenvironment"
-	"github.com/ts-contracts/plugin/predicate"
-	"github.com/ts-contracts/plugin/smt"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/predicate"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
 const (

@@ -5,7 +5,7 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
-	"github.com/ts-contracts/plugin/diagnostic"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
 )
 
 // ContractDefinitionError reports a contract in the library whose

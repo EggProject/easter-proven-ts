@@ -7,16 +7,16 @@ import (
 
 	"github.com/samchon/ttsc/packages/ttsc/driver"
 
-	"github.com/ts-contracts/plugin/analyze"
-	"github.com/ts-contracts/plugin/configuration"
-	"github.com/ts-contracts/plugin/internal/testenvironment"
-	"github.com/ts-contracts/plugin/smt"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/analyze"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
 const emptyLength = 0
 
 // analyzeSource analyses one TypeScript module held in memory, in a virtual
-// project inside the repository so that @ts-contracts/types resolves.
+// project inside the repository so that @easter-proven-ts/types resolves.
 func analyzeSource(test *testing.T, source string) []string {
 	test.Helper()
 
@@ -44,7 +44,7 @@ func analyzeResult(test *testing.T, source string) *analyze.Result {
 	)
 	overlay.Set(
 		filepath.Join(directory, "src", "main.ts"),
-		"import type { NonEmptyString, NonNegative, Percent, PositiveInt } from \"@ts-contracts/types\";\n"+source,
+		"import type { NonEmptyString, NonNegative, Percent, PositiveInt } from \"@easter-proven-ts/types\";\n"+source,
 	)
 
 	var options driver.LoadProgramOptions

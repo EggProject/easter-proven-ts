@@ -16,12 +16,12 @@ const isContinuousIntegration = (process.env.CI ?? "") !== "" || (process.env.GI
 const selected = process.argv.slice(ARGUMENTS_START);
 
 /**
- * The pinned z3 binary: TS_CONTRACTS_Z3, or the one npm run z3:install installs; "" when it is unavailable locally.
+ * The pinned z3 binary: EASTER_PROVEN_TS_Z3, or the one npm run z3:install installs; "" when it is unavailable locally.
  * @returns {Promise<string>} The path, or "".
  * @throws {Error} When z3 is unavailable in continuous integration.
  */
 const findZ3 = async () => {
-  const configured = process.env.TS_CONTRACTS_Z3 ?? "";
+  const configured = process.env.EASTER_PROVEN_TS_Z3 ?? "";
   if (configured !== "") {
     return configured;
   }
@@ -71,7 +71,7 @@ const runSteps = async (remaining, z3) => {
   console.log(`\n=== ${step.label}\n$ ${[step.command, ...step.commandArguments].join(" ")}`);
   const status = await runInherited(step.command, step.commandArguments, {
     directory: step.directory,
-    environment: { ...process.env, TS_CONTRACTS_Z3: z3 },
+    environment: { ...process.env, EASTER_PROVEN_TS_Z3: z3 },
   });
   const failed = await runSteps(rest, z3);
   return status === SUCCESS ? failed : [step.label, ...failed];

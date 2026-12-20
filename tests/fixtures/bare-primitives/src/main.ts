@@ -1,4 +1,4 @@
-import type { NonEmptyString, NonNegative } from "@ts-contracts/types";
+import type { NonEmptyString, NonNegative } from "@easter-proven-ts/types";
 
 type Amount = number;
 

@@ -6,5 +6,5 @@ const nextConfiguration = {
   typescript: { tsconfigPath: "tsconfig.next.json" },
 };
 
-// The withTtsc wrapper runs @ts-contracts/plugin on every TypeScript module, for both Turbopack (the default) and webpack.
+// The withTtsc wrapper runs @easter-proven-ts/plugin on every TypeScript module, for both Turbopack (the default) and webpack.
 export default withTtsc(nextConfiguration);

@@ -15,7 +15,7 @@
     "incremental": false,
     "types": ["node"],
     "paths": { "@/*": ["./*"] },
-    "plugins": [{ "transform": "@ts-contracts/plugin" }]
+    "plugins": [{ "transform": "@easter-proven-ts/plugin" }]
   },
   "include": ["app", "lib"],
   "exclude": ["node_modules"]

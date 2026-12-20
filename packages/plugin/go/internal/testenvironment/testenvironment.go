@@ -26,12 +26,12 @@ func missing(test *testing.T, what string) {
 	test.Skipf("%s not found; skipping locally (this fails in continuous integration)", what)
 }
 
-// Z3 returns the pinned z3 binary: TS_CONTRACTS_Z3, then <repository>/.tools/z3/z3.
+// Z3 returns the pinned z3 binary: EASTER_PROVEN_TS_Z3, then <repository>/.tools/z3/z3.
 func Z3(test *testing.T) string {
 	test.Helper()
 
 	for _, candidate := range []string{
-		os.Getenv("TS_CONTRACTS_Z3"),
+		os.Getenv("EASTER_PROVEN_TS_Z3"),
 		filepath.Join(RepositoryRoot(), ".tools", "z3", "z3"),
 	} {
 		if candidate == "" {

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/ts-contracts/plugin/predicate"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/predicate"
 )
 
 // The answers of z3 to a script, in order: sat, unsat or unknown, then

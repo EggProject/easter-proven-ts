@@ -11,7 +11,7 @@ import (
 )
 
 // PluginName is the name the descriptor reports to ttsc.
-const PluginName = "@ts-contracts/plugin"
+const PluginName = "@easter-proven-ts/plugin"
 
 // DefaultRlimit is z3's deterministic resource limit per proof obligation.
 const DefaultRlimit = 50_000_000
@@ -40,7 +40,7 @@ func Keys() []Key {
 		{
 			Name: "z3Path",
 			Description: "path to the z3 binary, relative to the tsconfig directory; " +
-				"overrides TS_CONTRACTS_Z3 and PATH",
+				"overrides EASTER_PROVEN_TS_Z3 and PATH",
 		},
 		{Name: "rlimit", Description: "z3 resource limit per proof obligation (deterministic, unlike a timeout)"},
 	}

@@ -1,4 +1,4 @@
-import type { NonNegative } from "@ts-contracts/types";
+import type { NonNegative } from "@easter-proven-ts/types";
 
 // The fix as first written. While NonNegative admitted Infinity this was
 // disproved (Infinity - Infinity is NaN); NonNegative is finite, so it proves.

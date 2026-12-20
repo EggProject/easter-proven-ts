@@ -1,6 +1,6 @@
 import type { JSX, ReactNode } from "react";
 
-const metadata = { title: "ts-contracts Next.js cart" };
+const metadata = { title: "easter-proven-ts Next.js cart" };
 
 /**
  * The root layout of the application.

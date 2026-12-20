@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ts-contracts/plugin/configuration"
-	"github.com/ts-contracts/plugin/diagnostic"
-	"github.com/ts-contracts/plugin/internal/testenvironment"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
 )
 
 // TestUnprovenCarriesEveryField verifies a CP200 message names the location,

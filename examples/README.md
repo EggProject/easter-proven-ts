@@ -1,6 +1,6 @@
 # Examples
 
-Complete projects that build through `@ts-contracts/plugin`. All of them use the same small cart module (`lineTotal`, `applyDiscount`, `percentOff`, `roundCents`, `addQuantity`, `lineLabel`) with contracts from `@ts-contracts/types`. `npm test` at the repository root builds every example, runs it, and builds a broken variant (a bug injected into a temporary copy) that must fail with `CP100`. Each `example.json` lists the exact commands.
+Complete projects that build through `@easter-proven-ts/plugin`. All of them use the same small cart module (`lineTotal`, `applyDiscount`, `percentOff`, `roundCents`, `addQuantity`, `lineLabel`) with contracts from `@easter-proven-ts/types`. `npm test` at the repository root builds every example, runs it, and builds a broken variant (a bug injected into a temporary copy) that must fail with `CP100`. Each `example.json` lists the exact commands.
 
 | Example | Toolchain | How the plugin runs | Runtime checks in the output |
 | --- | --- | --- | --- |

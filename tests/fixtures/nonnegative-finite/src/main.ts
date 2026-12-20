@@ -1,4 +1,4 @@
-import type { NonNegative } from "@ts-contracts/types";
+import type { NonNegative } from "@easter-proven-ts/types";
 
 // NonNegative is a finite real number >= 0: Infinity and NaN are not
 // NonNegative, so Infinity - Infinity (NaN) cannot happen here.

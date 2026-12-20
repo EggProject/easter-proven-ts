@@ -1,9 +1,9 @@
-# ts-contracts
+# easter-proven-ts
 
 A [ttsc](https://github.com/samchon/ttsc) plugin for TypeScript 7 that **proves function contracts at compile time** with the z3 SMT solver and **emits the same checks at runtime**.
 
 ```ts
-import type { NonNegative } from "@ts-contracts/types";
+import type { NonNegative } from "@easter-proven-ts/types";
 
 export function applyDiscount(total: NonNegative, discount: NonNegative): NonNegative {
   return total - discount;
@@ -21,20 +21,20 @@ The fixed version (`return discount >= total ? 0 : total - discount;`) builds, a
 
 ```js
 function applyDiscount(total, discount) {
-    __typeScriptContracts_b208efa8_NonNegative(total, "applyDiscount parameter total (src/discount.ts:3)");
-    __typeScriptContracts_b208efa8_NonNegative(discount, "applyDiscount parameter discount (src/discount.ts:3)");
-    return __typeScriptContracts_b208efa8_NonNegative((discount >= total ? 0 : total - discount), "applyDiscount return value (src/discount.ts:4)");
+    __easterProvenTs_b208efa8_NonNegative(total, "applyDiscount parameter total (src/discount.ts:3)");
+    __easterProvenTs_b208efa8_NonNegative(discount, "applyDiscount parameter discount (src/discount.ts:3)");
+    return __easterProvenTs_b208efa8_NonNegative((discount >= total ? 0 : total - discount), "applyDiscount return value (src/discount.ts:4)");
 }
 ```
 
-`applyDiscount(-1, 0)` throws `ContractViolation: [typescript-contracts] contract NonNegative (Number.isFinite(value) && value >= 0) violated at applyDiscount parameter total (src/discount.ts:3): got -1`.
+`applyDiscount(-1, 0)` throws `ContractViolation: [easter-proven-ts] contract NonNegative (Number.isFinite(value) && value >= 0) violated at applyDiscount parameter total (src/discount.ts:3): got -1`.
 
 Status: numbers, strings and booleans, function contracts, call sites and annotated variables, with facts propagated through locals, calls, generics and arrays. See [What the prover covers](#what-the-prover-covers).
 
 ## Rules
 
 1. Every function (declarations, methods, accessors, constructors, and function or arrow expressions, including inline callbacks, exported or not) has explicit parameter types and an explicit return type.
-2. Contracts are declared only in `@ts-contracts/types`. Application code uses the type names; it never writes conditions.
+2. Contracts are declared only in `@easter-proven-ts/types`. Application code uses the type names; it never writes conditions.
 3. Numbers are IEEE 754 binary64, exactly like JavaScript (NaN, Infinity, -0 and rounding included).
 4. Everything that can be proven at build time is proven with z3: every `return` of a function with a contract return type, every argument passed to a parameter with a contract type, every value stored in a variable or field declared with a contract type, in every function, callback and at the top level of every module. A disproof fails the build with `CP100` and a counterexample. If the proof is undecided (resource limit, nonlinear arithmetic, or a value the prover does not analyse, such as `Number(input.value)` without a guard) the build also fails, with `CP200`.
 5. Every declared type with a condition is also checked at runtime: on entry for each parameter and on exit for each return value, in every function. A library contract checks its base type and its condition; a bare `number`, `string` or `boolean` checks its `typeof`.
@@ -49,14 +49,14 @@ The packages are not published to npm yet. Use them from this repository (the ex
 ```jsonc
 // package.json
 "devDependencies": {
-  "@ts-contracts/plugin": "file:../path/to/packages/plugin",
-  "@ts-contracts/types": "file:../path/to/packages/types",
+  "@easter-proven-ts/plugin": "file:../path/to/packages/plugin",
+  "@easter-proven-ts/types": "file:../path/to/packages/types",
   "ttsc": "0.41.1",
   "typescript": "7.1.2"
 }
 ```
 
-The plugin needs a z3 binary (pinned: z3 4.13.4). This repository installs a hash-verified copy with `npm run z3:install` (to `.tools/z3/z3`). The plugin looks for z3 in this order: the `z3Path` option, the `TS_CONTRACTS_Z3` environment variable, `z3` on `PATH`.
+The plugin needs a z3 binary (pinned: z3 4.13.4). This repository installs a hash-verified copy with `npm run z3:install` (to `.tools/z3/z3`). The plugin looks for z3 in this order: the `z3Path` option, the `EASTER_PROVEN_TS_Z3` environment variable, `z3` on `PATH`.
 
 ## Configure
 
@@ -68,7 +68,7 @@ The plugin needs a z3 binary (pinned: z3 4.13.4). This repository installs a has
     "strict": true,
     "plugins": [
       {
-        "transform": "@ts-contracts/plugin",
+        "transform": "@easter-proven-ts/plugin",
         "exclude": ["some-lib", "@some-scope"],
         "z3Path": "./.tools/z3/z3",
         "rlimit": 50000000
@@ -81,7 +81,7 @@ The plugin needs a z3 binary (pinned: z3 4.13.4). This repository installs a has
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `exclude` | `string[]` | `[]` | Package names whose functions are not analysed. A call into them yields an unknown value of the declared result type; the proof can still succeed when the code guards that value (`y >= 0 ? y : 0`). A scope such as `"@acme"` excludes every package of the scope. |
-| `z3Path` | `string` | (unset) | Path to the z3 binary, relative to the tsconfig directory. Overrides `TS_CONTRACTS_Z3` and `PATH`. |
+| `z3Path` | `string` | (unset) | Path to the z3 binary, relative to the tsconfig directory. Overrides `EASTER_PROVEN_TS_Z3` and `PATH`. |
 | `rlimit` | `number` | `50000000` | z3 resource limit per proof obligation. It is deterministic, unlike a timeout: the same input always gives the same answer. |
 
 An unknown option (for example the typo `exlude`) is a `CP900` error.
@@ -95,7 +95,7 @@ npx ttsc build --emit       # also writes JavaScript with the runtime checks
 
 ## The contract library
 
-`@ts-contracts/types` exports:
+`@easter-proven-ts/types` exports:
 
 | Type | Base | Condition |
 | --- | --- | --- |
@@ -116,7 +116,7 @@ The TypeScript renderer prints the number after `TS` (for example `TS100`); ever
 | --- | --- |
 | `CP001` | A parameter has no explicit type annotation (rule 1). |
 | `CP002` | A function has no explicit return type annotation (rule 1). |
-| `CP020` | A contract type is declared outside `@ts-contracts/types` (rule 2). |
+| `CP020` | A contract type is declared outside `@easter-proven-ts/types` (rule 2). |
 | `CP100` | z3 disproved a contract: a return value, an argument at a call site, or a value stored in a variable declared with a contract type. The message shows the hypotheses and a counterexample: parameter values and the value that breaks the contract. |
 | `CP200` | A contract is not proven. The message names the location (file:line), the function, the obligation (return value, argument, variable or parameter), the unproven condition, the known hypotheses, the reason (solver unknown, resource limit, unsupported construct, the values the prover does not analyse) with the candidate values z3 found, and a suggestion when one exists. The build fails. |
 | `CP300` | A contract in the library has a condition outside the whitelisted grammar. |

@@ -1,7 +1,7 @@
 {
   "name": "example-nextjs",
   "private": true,
-  "description": "Next.js app with a backend route handler; @ttsc/unplugin/next runs @ts-contracts/plugin in next build.",
+  "description": "Next.js app with a backend route handler; @ttsc/unplugin/next runs @easter-proven-ts/plugin in next build.",
   "scripts": {
     "check": "ttsc check",
     "build": "ttsc check && next build",
@@ -13,8 +13,8 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@ts-contracts/plugin": "file:../../packages/plugin",
-    "@ts-contracts/types": "file:../../packages/types",
+    "@easter-proven-ts/plugin": "file:../../packages/plugin",
+    "@easter-proven-ts/types": "file:../../packages/types",
     "@ttsc/unplugin": "0.41.1",
     "@types/node": "22.15.3",
     "@types/react": "19.3.4",

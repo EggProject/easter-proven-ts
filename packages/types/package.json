@@ -1,7 +1,7 @@
 {
-  "name": "@ts-contracts/types",
+  "name": "@easter-proven-ts/types",
   "version": "0.1.0",
-  "description": "The contract type library for @ts-contracts/plugin. Contracts are declared only here.",
+  "description": "The contract type library for @easter-proven-ts/plugin. Contracts are declared only here.",
   "license": "MIT",
   "types": "./index.d.ts",
   "exports": {

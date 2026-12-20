@@ -7,7 +7,7 @@
         "file": "src/main.ts",
         "line": 7,
         "contains": [
-          "can only be declared in @ts-contracts/types"
+          "can only be declared in @easter-proven-ts/types"
         ]
       }
     ]

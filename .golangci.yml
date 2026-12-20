@@ -21,7 +21,7 @@ linters:
           list-mode: strict
           allow:
             - $gostd
-            - github.com/ts-contracts/plugin
+            - github.com/EggProject/easter-proven-ts/packages/plugin/go
             - github.com/microsoft/typescript-go/shim
             - github.com/samchon/ttsc/packages/ttsc/driver
     errcheck:

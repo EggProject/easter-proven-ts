@@ -7,7 +7,7 @@
     "noEmit": true,
     "lib": ["ES2022", "DOM"],
     "types": [],
-    "plugins": [{ "transform": "@ts-contracts/plugin" }]
+    "plugins": [{ "transform": "@easter-proven-ts/plugin" }]
   },
   "include": ["src"]
 }

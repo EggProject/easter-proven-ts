@@ -1,8 +1,8 @@
 // Tests of the build and test tooling: the local CI runs the steps of the workflow, the lint configuration covers every rule of eslint-plugin-unicorn, and a JSDoc type in a TypeScript file is a lint error.
-import assert from "node:assert/strict";
-import path from "node:path";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import assert from "node:assert/strict";
 import os from "node:os";
+import path from "node:path";
 import { runCaptured } from "#scripts/child-process.mjs";
 import { steps } from "#scripts/ci-steps.mjs";
 import { test } from "node:test";
@@ -53,7 +53,7 @@ await test("Oxlint runs every rule of eslint-plugin-unicorn, natively or as unic
 });
 
 await test("Oxlint rejects a JSDoc type in a TypeScript file", async () => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "typescript-contracts-jsdoc-"));
+  const directory = await mkdtemp(path.join(os.tmpdir(), "easter-proven-ts-jsdoc-"));
   try {
     const file = path.join(directory, "typed.ts");
     await writeFile(
@@ -68,6 +68,6 @@ await test("Oxlint rejects a JSDoc type in a TypeScript file", async () => {
     assert.match(result.output, /jsdoc-js\(no-types\): Types are not permitted on @param/u);
     assert.match(result.output, /jsdoc-js\(no-types\): Types are not permitted on @returns/u);
   } finally {
-    await rm(directory, { recursive: true, force: true });
+    await rm(directory, { force: true, recursive: true });
   }
 });

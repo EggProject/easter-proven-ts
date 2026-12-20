@@ -34,7 +34,7 @@ func newFileEdits(file *shimast.SourceFile) *fileEdits {
 
 	return &fileEdits{
 		file:    file,
-		prefix:  "__typeScriptContracts_" + hex.EncodeToString(sum[:prefixBytes]) + "_",
+		prefix:  "__easterProvenTs_" + hex.EncodeToString(sum[:prefixBytes]) + "_",
 		helpers: map[string]*Contract{},
 		edits:   nil,
 	}
@@ -286,7 +286,7 @@ func (edits *fileEdits) render() string {
 // message uses the canonical rendering of the syntax tree, as a JSON-escaped
 // string literal.
 func helperSource(name string, contract *Contract) string {
-	label := javaScriptString("[typescript-contracts] contract " + contract.Label() + " violated at ")
+	label := javaScriptString("[easter-proven-ts] contract " + contract.Label() + " violated at ")
 
 	check := "typeof checked === " + javaScriptString(contract.Primitive)
 	if contract.Predicate != nil {
