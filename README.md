@@ -21,13 +21,13 @@ The fixed version (`return discount >= total ? 0 : total - discount;`) builds, a
 
 ```js
 function applyDiscount(total, discount) {
-    __tsContracts_b208efa8_NonNegative(total, "applyDiscount parameter total (src/discount.ts:3)");
-    __tsContracts_b208efa8_NonNegative(discount, "applyDiscount parameter discount (src/discount.ts:3)");
-    return __tsContracts_b208efa8_NonNegative((discount >= total ? 0 : total - discount), "applyDiscount return value (src/discount.ts:4)");
+    __typeScriptContracts_b208efa8_NonNegative(total, "applyDiscount parameter total (src/discount.ts:3)");
+    __typeScriptContracts_b208efa8_NonNegative(discount, "applyDiscount parameter discount (src/discount.ts:3)");
+    return __typeScriptContracts_b208efa8_NonNegative((discount >= total ? 0 : total - discount), "applyDiscount return value (src/discount.ts:4)");
 }
 ```
 
-`applyDiscount(-1, 0)` throws `ContractViolation: [ts-contracts] contract NonNegative (Number.isFinite(n) && n >= 0) violated at applyDiscount parameter total (src/discount.ts:3): got -1`.
+`applyDiscount(-1, 0)` throws `ContractViolation: [typescript-contracts] contract NonNegative (Number.isFinite(n) && n >= 0) violated at applyDiscount parameter total (src/discount.ts:3): got -1`.
 
 Status: numbers, strings and booleans, function contracts, call sites and annotated variables, with facts propagated through locals, calls, generics and arrays. See [What the prover covers](#what-the-prover-covers).
 
