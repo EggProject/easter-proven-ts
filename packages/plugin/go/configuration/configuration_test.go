@@ -44,11 +44,11 @@ func TestParseRejectsUnknownAndInvalidOptions(test *testing.T) {
 
 	invalid := map[string]string{
 		`{"exlude":["package"]}`: "unknown option(s) exlude",
-		`{"exclude":"x"}`:  `"exclude" must be an array`,
-		`{"exclude":[""]}`: "empty names",
-		`{"rlimit":0}`:     `"rlimit" must be a positive integer`,
-		`{"rlimit":1.5}`:   `"rlimit" must be a positive integer`,
-		`{"z3Path":""}`:    `"z3Path" must be a non-empty string`,
+		`{"exclude":"package"}`:  `"exclude" must be an array`,
+		`{"exclude":[""]}`:       "empty names",
+		`{"rlimit":0}`:           `"rlimit" must be a positive integer`,
+		`{"rlimit":1.5}`:         `"rlimit" must be a positive integer`,
+		`{"z3Path":""}`:          `"z3Path" must be a non-empty string`,
 	}
 	for entryConfiguration, want := range invalid {
 		_, testError := configuration.Parse(`[{"name":"@easter-proven-ts/plugin","config":` + entryConfiguration + `}]`)
