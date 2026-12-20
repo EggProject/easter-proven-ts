@@ -29,6 +29,9 @@ type fileEdits struct {
 	// checksArrays is set when a helper checks an array or a tuple, which
 	// needs the captured Array.isArray.
 	checksArrays bool
+	// checksResolved is set when a function returns a Promise whose resolved
+	// value is checked, which needs the checkResolved helper.
+	checksResolved bool
 }
 
 func newFileEdits(file *shimast.SourceFile) *fileEdits {
@@ -43,7 +46,8 @@ func newFileEdits(file *shimast.SourceFile) *fileEdits {
 		names:   map[*shape]string{},
 		edits:   nil,
 
-		checksArrays: false,
+		checksArrays:   false,
+		checksResolved: false,
 	}
 }
 
@@ -83,9 +87,10 @@ func (edits *fileEdits) checkCall(current *shape, text, path, location string) s
 // instrument adds entry checks for every parameter and exit checks for every
 // return whose declared type asks for a check: a library contract, a bare
 // number, string or boolean, or a structure (object, array, union, Map, Set,
-// class) whose parts ask for checks. All insertions stay on their original
-// line, so emitted line numbers are unchanged.
-func (analyzer *Analyzer) instrument(edits *fileEdits, functionNode *shimast.Node, returnShape *shape) {
+// class) whose parts ask for checks. For Promise<Type> the exit check is on
+// the value the returned promise resolves to (exitHelper). All insertions
+// stay on their original line, so emitted line numbers are unchanged.
+func (analyzer *Analyzer) instrument(edits *fileEdits, functionNode *shimast.Node, returns returnTypeContracts) {
 	body := functionNode.Body()
 	if body == nil {
 		return
@@ -95,12 +100,24 @@ func (analyzer *Analyzer) instrument(edits *fileEdits, functionNode *shimast.Nod
 	entry := analyzer.entryChecks(edits, functionNode, name)
 
 	if body.Kind == shimast.KindBlock {
-		analyzer.instrumentBlock(edits, functionNode, entry, returnShape, name)
+		analyzer.instrumentBlock(edits, functionNode, entry, returns, name)
 
 		return
 	}
 
-	analyzer.instrumentExpressionBody(edits, body, entry, returnShape, name)
+	analyzer.instrumentExpressionBody(edits, body, entry, returns, name)
+}
+
+// exitHelper is the helper that checks a returned value: check for a value,
+// checkResolved for a promise, whose resolved value it checks.
+func (edits *fileEdits) exitHelper(returns returnTypeContracts) string {
+	if returns.resolves {
+		edits.checksResolved = true
+
+		return edits.prefix + resolvedHelper
+	}
+
+	return edits.prefix + checkHelper
 }
 
 // entryChecks renders the check of every parameter whose declared type has
@@ -157,7 +174,7 @@ func (analyzer *Analyzer) instrumentBlock(
 	edits *fileEdits,
 	functionNode *shimast.Node,
 	entry []string,
-	returnShape *shape,
+	returns returnTypeContracts,
 	name string,
 ) {
 	body := functionNode.Body()
@@ -175,7 +192,7 @@ func (analyzer *Analyzer) instrumentBlock(
 		edits.insert(position, " "+strings.Join(entry, "; ")+";")
 	}
 
-	analyzer.wrapReturns(edits, body, returnShape, name)
+	analyzer.wrapReturns(edits, body, returns, name)
 }
 
 // instrumentExpressionBody wraps the body of an expression-bodied arrow
@@ -184,7 +201,7 @@ func (analyzer *Analyzer) instrumentExpressionBody(
 	edits *fileEdits,
 	body *shimast.Node,
 	entry []string,
-	returnShape *shape,
+	returns returnTypeContracts,
 	name string,
 ) {
 	start := skipTrivia(edits.file.Text(), body.Pos())
@@ -197,8 +214,8 @@ func (analyzer *Analyzer) instrumentExpressionBody(
 		prefix.WriteString(check + ", ")
 	}
 
-	if checker := edits.checkerName(returnShape); checker != "" {
-		edits.insert(start, prefix.String()+edits.prefix+checkHelper+"((")
+	if checker := edits.checkerName(returns.shape); checker != "" {
+		edits.insert(start, prefix.String()+edits.exitHelper(returns)+"((")
 		location := analyzer.location(edits.file, body)
 		edits.insert(body.End(), "), "+edits.returnCheckArguments(checker, name, location)+"))")
 
@@ -225,10 +242,10 @@ func isSuperCall(node *shimast.Node) bool {
 func (analyzer *Analyzer) wrapReturns(
 	edits *fileEdits,
 	node *shimast.Node,
-	returnShape *shape,
+	returns returnTypeContracts,
 	name string,
 ) {
-	if edits.checkerName(returnShape) == "" {
+	if edits.checkerName(returns.shape) == "" {
 		return
 	}
 
@@ -239,10 +256,10 @@ func (analyzer *Analyzer) wrapReturns(
 		}
 
 		if child.Kind == shimast.KindReturnStatement {
-			analyzer.wrapReturn(edits, child, returnShape, name)
+			analyzer.wrapReturn(edits, child, returns, name)
 		}
 
-		analyzer.wrapReturns(edits, child, returnShape, name)
+		analyzer.wrapReturns(edits, child, returns, name)
 
 		return false
 	})
@@ -252,7 +269,7 @@ func (analyzer *Analyzer) wrapReturns(
 func (analyzer *Analyzer) wrapReturn(
 	edits *fileEdits,
 	statement *shimast.Node,
-	returnShape *shape,
+	returns returnTypeContracts,
 	name string,
 ) {
 	expression := statement.AsReturnStatement().Expression
@@ -261,8 +278,8 @@ func (analyzer *Analyzer) wrapReturn(
 	}
 
 	start := skipTrivia(edits.file.Text(), expression.Pos())
-	checker := edits.checkerName(returnShape)
-	edits.insert(start, edits.prefix+checkHelper+"((")
+	checker := edits.checkerName(returns.shape)
+	edits.insert(start, edits.exitHelper(returns)+"((")
 	edits.insert(
 		expression.End(),
 		"), "+edits.returnCheckArguments(checker, name, analyzer.location(edits.file, expression))+closeParenthesis,

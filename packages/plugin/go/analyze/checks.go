@@ -8,13 +8,17 @@ import (
 // The shared helpers every module with checks gets: check throws the
 // violation a shape check returns, failure renders a violation and describe
 // renders the value that breaks a check. isArray is Array.isArray, captured
-// when the module loads (see render). Their names start with an underscore
-// after the prefix, so that a type of the same name gets another helper name.
+// when the module loads (see render). checkResolved, emitted only when a
+// function returns a Promise with a check, returns a new promise that
+// resolves to the checked resolved value of the promise it gets, or rejects
+// with the violation. Their names start with an underscore after the prefix,
+// so that a type of the same name gets another helper name.
 const (
 	checkHelper    = "_check"
 	failureHelper  = "_failure"
 	describeHelper = "_describe"
 	isArrayHelper  = "_isArray"
+	resolvedHelper = "_checkResolved"
 )
 
 // The pieces of generated JavaScript used more than twice.
@@ -75,7 +79,8 @@ func (edits *fileEdits) uniqueName(base string, current *shape) string {
 }
 
 func isSharedHelper(name string) bool {
-	return name == checkHelper || name == failureHelper || name == describeHelper || name == isArrayHelper
+	return name == checkHelper || name == failureHelper || name == describeHelper || name == isArrayHelper ||
+		name == resolvedHelper
 }
 
 // helperBaseName names the helper of a shape after its type: the contract or
@@ -152,7 +157,21 @@ func (edits *fileEdits) sharedHelpersSource() string {
 		"if (failure !== \"\") { const violation = new RangeError(\"[easter-proven-ts] \" + failure); " +
 		"violation.name = \"ContractViolation\"; throw violation; } return value; } "
 
-	return check + describe + failure
+	if !edits.checksResolved {
+		return check + describe + failure
+	}
+
+	// await calls no then method of a promise of this realm: Await calls
+	// PromiseResolve(%Promise%, value), which returns such a promise itself,
+	// and attaches the reactions with PerformPromiseThen (ECMAScript, Await
+	// and PromiseResolve), so a patched Promise.prototype.then cannot skip
+	// the check.
+	resolved := "async " + functionKeyword + edits.prefix + resolvedHelper +
+		"(value: unknown, check: (value: unknown, path: string, location: string) => string, " +
+		"path: string, location: string) { return " + edits.prefix + checkHelper +
+		"(await value, check, path, location); } "
+
+	return check + describe + failure + resolved
 }
 
 // shapeHelperSource generates the helper that checks a value against a

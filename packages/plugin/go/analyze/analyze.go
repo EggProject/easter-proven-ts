@@ -307,31 +307,44 @@ func (analyzer *Analyzer) function(edits *fileEdits, file *shimast.SourceFile, f
 		return
 	}
 
-	if functionNode.ModifierFlags()&shimast.ModifierFlagsAsync != noFlags ||
-		(functionNode.BodyData() != nil && functionNode.BodyData().AsteriskToken != nil) {
-		// The declared return type of an async function or a generator is not
-		// the type of the returned expressions.
-		returns = returnTypeContracts{shape: anythingShape()}
-	}
+	returns = checkedReturns(functionNode, returns)
 
 	analyzer.checkOwnership(file, functionNode)
 
 	if validSignature {
-		analyzer.proveFunction(file, functionNode, returns.shape)
+		analyzer.proveFunction(file, functionNode, returns)
 	}
 
-	analyzer.instrument(edits, functionNode, returns.shape)
+	analyzer.instrument(edits, functionNode, returns)
+}
+
+// checkedReturns is what the returns of a function are proven and checked
+// against: the declared return type of a generator, or of an async function
+// that does not declare Promise<Type>, is not the type of the returned
+// expressions, so they ask for nothing.
+func checkedReturns(functionNode *shimast.Node, returns returnTypeContracts) returnTypeContracts {
+	generator := functionNode.BodyData() != nil && functionNode.BodyData().AsteriskToken != nil
+	async := functionNode.ModifierFlags()&shimast.ModifierFlagsAsync != noFlags
+
+	if generator || async && !returns.resolves {
+		return returnTypeContracts{shape: anythingShape(), resolves: false}
+	}
+
+	return returns
 }
 
 // returnTypeContracts is what the declared return type of a function asks
-// for: its shape, checked at runtime and proven.
+// for: its shape, checked at runtime and proven. For Promise<Type>, resolves
+// is set and the shape is that of Type: the value the promise resolves to is
+// checked and proven.
 type returnTypeContracts struct {
-	shape *shape
+	shape    *shape
+	resolves bool
 }
 
 // unsupportedReason explains a CP200 for a type the plugin cannot check.
-const unsupportedReason = " cannot be checked: contracts inside Promise, generic types, " +
-	"index signatures and call signatures are not modelled"
+const unsupportedReason = " cannot be checked: contracts inside Promise (other than the declared return " +
+	"type of a function), generic types, index signatures and call signatures are not modelled"
 
 // checkParameterContract reports a parameter whose contract is invalid, or
 // whose type has a contract where the plugin cannot check it.
@@ -370,7 +383,12 @@ func (analyzer *Analyzer) returnContracts(
 ) returnTypeContracts {
 	node := functionNode.Type()
 	if node == nil {
-		return returnTypeContracts{shape: anythingShape()}
+		return returnTypeContracts{shape: anythingShape(), resolves: false}
+	}
+
+	resolved := analyzer.promisedType(node)
+	if resolved != nil {
+		node = resolved
 	}
 
 	returnShape := analyzer.shapeOf(node)
@@ -393,7 +411,7 @@ func (analyzer *Analyzer) returnContracts(
 		})
 	}
 
-	return returnTypeContracts{shape: returnShape}
+	return returnTypeContracts{shape: returnShape, resolves: resolved != nil}
 }
 
 // unsupportedPart returns a part of a shape the plugin cannot check, or nil.

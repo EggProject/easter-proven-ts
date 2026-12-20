@@ -145,16 +145,23 @@ func hypotheses(stated []string) string {
 // function returns: "parameter item.price when it returns".
 const WhenItReturns = " when it returns"
 
+// WhenItAwaits ends the obligation of a borrowed parameter at an await of an
+// async function, where its caller runs again: "parameter item.price when it
+// awaits".
+const WhenItAwaits = " when it awaits"
+
 // obligationIn names an obligation with its function: "return value of f",
 // "argument price of lineTotal in render", "parameter item of f when it
-// returns".
+// returns", "parameter item of f when it awaits".
 func obligationIn(obligation, function string) string {
 	if strings.HasPrefix(obligation, "return value") {
 		return obligation + " of " + function
 	}
 
-	if parameter, found := strings.CutSuffix(obligation, WhenItReturns); found {
-		return parameter + " of " + function + WhenItReturns
+	for _, when := range []string{WhenItReturns, WhenItAwaits} {
+		if parameter, found := strings.CutSuffix(obligation, when); found {
+			return parameter + " of " + function + when
+		}
 	}
 
 	return obligation + " in " + function

@@ -289,6 +289,13 @@ type borrowedParameter struct {
 // conditions (a weaker variable, a cast, a callee's weaker parameter) has
 // its declared type again: the caller's facts after the call come from it.
 func (prover *prover) obligateBorrowedAtExit(node *shimast.Node) {
+	prover.obligateBorrowedAt(node, diagnostic.WhenItReturns)
+}
+
+// obligateBorrowedAt is obligateBorrowedAtExit where the caller runs again:
+// when the function returns, or at an await (when, the end of the
+// obligation's text, says which).
+func (prover *prover) obligateBorrowedAt(node *shimast.Node, when string) {
 	for _, parameter := range prover.borrowed {
 		current := identityOf(parameter.value)
 		if current == nil || !current.changedThroughAlias(prover.epoch) {
@@ -299,7 +306,7 @@ func (prover *prover) obligateBorrowedAtExit(node *shimast.Node) {
 			node: node,
 			target: target(
 				"parameter "+parameter.name,
-				diagnostic.WhenItReturns,
+				when,
 				"leaves "+parameter.name,
 				equalsText,
 			),

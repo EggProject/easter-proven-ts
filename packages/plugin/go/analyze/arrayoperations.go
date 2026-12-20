@@ -117,8 +117,13 @@ func isCallback(node *shimast.Node) bool {
 
 // callbackResult returns the expression a callback returns: its expression
 // body, or the expression of a block body that is one return statement. It
-// returns nil for any other callback, which is not inlined.
+// returns nil for any other callback, which is not inlined, and for an async
+// function or a generator, whose result is not that expression.
 func callbackResult(callback *shimast.Node) *shimast.Node {
+	if !isPlainFunction(callback) {
+		return nil
+	}
+
 	body := callback.Body()
 	if body.Kind != shimast.KindBlock {
 		return body

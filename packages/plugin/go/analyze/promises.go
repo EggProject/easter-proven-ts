@@ -1,0 +1,311 @@
+package analyze
+
+import (
+	"slices"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
+)
+
+// The standard library names the prover models for promises.
+const (
+	promiseTypeName  = "Promise"
+	resolveMethod    = "resolve"
+	allMethod        = "all"
+	thenMethod       = "then"
+	settledByUnknown = " (the value a promise the prover does not analyse resolves to)"
+)
+
+// promisedType is the type argument of a Promise<Type> annotation of the
+// standard library, or nil for any other annotation.
+func (analyzer *Analyzer) promisedType(typeNode *shimast.Node) *shimast.Node {
+	if typeNode == nil || typeNode.Kind != shimast.KindTypeReference {
+		return nil
+	}
+
+	arguments := typeNode.TypeArguments()
+
+	symbol := resolveTypeSymbol(analyzer.checker, typeNode.AsTypeReferenceNode().TypeName)
+	if symbol == nil || symbol.Name() != promiseTypeName || len(arguments) != singleMember ||
+		len(symbol.Declarations()) == emptyLength ||
+		!isStandardLibraryFile(sourceFileOf(symbol.Declarations()[firstElement])) {
+		return nil
+	}
+
+	return arguments[firstElement]
+}
+
+// mayBeThenable reports whether a value of the TypeScript type of node can be
+// an object with a then property: awaiting or returning it from an async
+// function adopts the state of that object. A number, string, boolean,
+// bigint, symbol, undefined or null is never one, and awaiting it gives the
+// value itself (ECMAScript, CreateResolvingFunctions: "If resolution is not
+// an Object", the promise is fulfilled with it).
+func (analyzer *Analyzer) mayBeThenable(node *shimast.Node) bool {
+	return analyzer.typeMayBeThenable(analyzer.checker.GetTypeAtLocation(node))
+}
+
+// primitiveFlags are the types whose values are not objects.
+const primitiveFlags = shimchecker.TypeFlagsNumberLike | shimchecker.TypeFlagsStringLike |
+	shimchecker.TypeFlagsBooleanLike | shimchecker.TypeFlagsBigIntLike | shimchecker.TypeFlagsESSymbolLike |
+	shimchecker.TypeFlagsUndefined | shimchecker.TypeFlagsNull | shimchecker.TypeFlagsVoid
+
+// typeMayBeThenable is mayBeThenable for a type: an object type with a then
+// property, a union or intersection with such a member, or a type the
+// plugin does not resolve (any, unknown, a type parameter).
+func (analyzer *Analyzer) typeMayBeThenable(current *shimchecker.Type) bool {
+	switch {
+	case current == nil:
+		return true
+	case current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
+		return slices.ContainsFunc(current.Types(), analyzer.typeMayBeThenable)
+	case current.Flags()&primitiveFlags != noFlags:
+		return false
+	case current.Flags()&shimchecker.TypeFlagsObject != noFlags:
+		return shimchecker.Checker_getTypeOfPropertyOfType(analyzer.checker, current, thenMethod) != nil
+	default:
+		return true
+	}
+}
+
+// awaitExpression evaluates await operand: the value the operand settles to
+// when it is fulfilled. Other code runs while the function waits, so the
+// await starts a new epoch, and a borrowed parameter must have its declared
+// type there: the caller runs again.
+func (prover *prover) awaitExpression(node *shimast.Node) value {
+	result := prover.settled(node.Expression(), node)
+	prover.obligateBorrowedAt(node, diagnostic.WhenItAwaits)
+	prover.epoch++
+
+	return result
+}
+
+// settled is the value a promise expression resolves to when it is
+// fulfilled; a rejection never resumes the code that uses it. typed is the
+// await expression, whose TypeScript type is the type of that value, or nil
+// for the expression an async function returns.
+//
+// Modelled: a call of a function whose declared return type is Promise<Type>
+// (a value of Type, like any declared return type), Promise.resolve(value)
+// (what value settles to), Promise.all over an array literal (an array of
+// what each element settles to), then with one callback written in place
+// with a declared return type (a value of that type), and a value that is
+// never thenable (the value itself). Anything else is a value the prover
+// does not analyse.
+func (prover *prover) settled(node, typed *shimast.Node) value {
+	if call := skipOuter(node); call.Kind == shimast.KindCallExpression {
+		if result, found := prover.settledCall(call, typed); found {
+			return result
+		}
+	}
+
+	result := prover.value(node)
+	if !prover.analyzer.mayBeThenable(node) {
+		return result
+	}
+
+	return prover.unanalysedSettled(node, typed)
+}
+
+// unanalysedSettled is an unanalysed value of the type the expression node
+// settles to: the type of the await expression typed, or the declared
+// resolved type of the function for a returned expression.
+func (prover *prover) unanalysedSettled(node, typed *shimast.Node) value {
+	what := nodeText(prover.file, node) + settledByUnknown
+	if typed != nil {
+		return prover.opaqueOf(typed, what)
+	}
+
+	if prover.returnShape.kind == shapeScalar {
+		return prover.opaqueValue(sortOfPrimitive(prover.returnShape.contract.Primitive), what)
+	}
+
+	return unknownValue()
+}
+
+// settledCall is the value a call that returns a promise settles to, or
+// false when the call is not one of the modelled forms.
+func (prover *prover) settledCall(call, typed *shimast.Node) (value, bool) {
+	if arguments, found := prover.promiseMethod(call, resolveMethod); found {
+		return prover.settledResolve(arguments)
+	}
+
+	if arguments, found := prover.promiseMethod(call, allMethod); found {
+		return prover.settledAll(arguments)
+	}
+
+	if declared, found := prover.thenResult(call); found {
+		prover.value(call)
+
+		return prover.declaredResult(declared, nodeText(prover.file, call), typed)
+	}
+
+	return prover.settledProjectCall(call, typed)
+}
+
+// settledResolve is Promise.resolve(value): what value settles to, or
+// undefined without an argument. A spread argument is not modelled.
+func (prover *prover) settledResolve(arguments []*shimast.Node) (value, bool) {
+	switch {
+	case len(arguments) == emptyLength:
+		return absentValue(), true
+	case len(arguments) == singleArgument && arguments[firstElement].Kind != shimast.KindSpreadElement:
+		return prover.settled(arguments[firstElement], nil), true
+	default:
+		return unknownValue(), false
+	}
+}
+
+// promiseMethod returns the arguments of a call of a static method of the
+// global Promise of the standard library, or false.
+func (prover *prover) promiseMethod(call *shimast.Node, method string) ([]*shimast.Node, bool) {
+	callee := skipOuter(call.Expression())
+	if callee.Kind != shimast.KindPropertyAccessExpression || callee.Name() == nil ||
+		callee.Name().Text() != method || call.AsCallExpression().QuestionDotToken != nil {
+		return nil, false
+	}
+
+	object := skipOuter(callee.Expression())
+	if object.Kind != shimast.KindIdentifier || object.Text() != promiseTypeName ||
+		!prover.analyzer.isGlobalLibrary(object) {
+		return nil, false
+	}
+
+	return call.Arguments(), true
+}
+
+// settledAll is Promise.all over an array literal: an array literal of what
+// each element settles to. Any other argument is not modelled.
+func (prover *prover) settledAll(arguments []*shimast.Node) (value, bool) {
+	if len(arguments) != singleArgument {
+		return unknownValue(), false
+	}
+
+	literal := skipOuter(arguments[firstElement])
+	if literal.Kind != shimast.KindArrayLiteralExpression {
+		return unknownValue(), false
+	}
+
+	elements := literal.AsArrayLiteralExpression().Elements.Nodes
+	parts := make([]value, emptyLength, len(elements))
+
+	for _, element := range elements {
+		if element.Kind == shimast.KindSpreadElement || element.Kind == shimast.KindOmittedExpression {
+			return unknownValue(), false
+		}
+	}
+
+	for _, element := range elements {
+		parts = append(parts, prover.settled(element, nil))
+	}
+
+	return arrayOf(prover.listedArray(parts, nodeText(prover.file, literal))), true
+}
+
+// thenResult is the declared result of the callback of
+// promise.then(callback) on a Promise of the standard library, where the
+// callback is written in place, is the only argument and declares its return
+// type: the promise then returns resolves to a value of that type (of Type
+// when it is Promise<Type>). It reports false for any other call.
+func (prover *prover) thenResult(call *shimast.Node) (*shape, bool) {
+	callback := prover.thenCallback(call)
+	if callback == nil {
+		return nil, false
+	}
+
+	if promised := prover.analyzer.promisedType(callback.Type()); promised != nil {
+		return prover.analyzer.shapeOf(promised), true
+	}
+
+	if !isPlainFunction(callback) {
+		return nil, false
+	}
+
+	return prover.analyzer.shapeOf(callback.Type()), true
+}
+
+// thenCallback is the callback of promise.then(callback) on a Promise of the
+// standard library when it is the only argument, a function or arrow
+// expression written in place with a declared return type, or nil.
+func (prover *prover) thenCallback(call *shimast.Node) *shimast.Node {
+	callee := skipOuter(call.Expression())
+	if callee.Kind != shimast.KindPropertyAccessExpression || callee.Name() == nil ||
+		callee.Name().Text() != thenMethod || len(call.Arguments()) != singleArgument ||
+		!prover.analyzer.callsStandardLibrary(call) {
+		return nil
+	}
+
+	callback := skipOuter(call.Arguments()[firstElement])
+	if callback.Kind != shimast.KindArrowFunction && callback.Kind != shimast.KindFunctionExpression ||
+		callback.Type() == nil {
+		return nil
+	}
+
+	return callback
+}
+
+// settledProjectCall is the value a call of a function whose declared return
+// type is Promise<Type> resolves to: a value of Type, like the result of a
+// function that declares Type. The call itself is evaluated as any call.
+func (prover *prover) settledProjectCall(call, typed *shimast.Node) (value, bool) {
+	calleeName := nodeText(prover.file, skipOuter(call.Expression()))
+
+	declaration := prover.analysedCallee(call, calleeName).declaration
+	if declaration == nil {
+		return unknownValue(), false
+	}
+
+	promised := prover.analyzer.promisedType(declaration.Type())
+	if promised == nil {
+		return unknownValue(), false
+	}
+
+	prover.value(call)
+
+	declared := prover.analyzer.shapeOf(promised)
+	if declared.kind == shapeAnything {
+		return prover.unanalysedSettled(call, typed), true
+	}
+
+	return prover.declaredResult(declared, calleeName+"(...)", typed)
+}
+
+// declaredResult is a value of a declared type: the facts of an object, an
+// array or a contract with a condition, or an unanalysed value of the type
+// of node otherwise.
+func (prover *prover) declaredResult(declared *shape, label string, node *shimast.Node) (value, bool) {
+	if inner, _ := optionalInner(declared); inner.kind == shapeObject || inner.kind == shapeArray ||
+		inner.kind == shapeScalar && inner.contract.Predicate != nil {
+		return prover.assumeFresh(declared, label, node), true
+	}
+
+	what := label + " (its declared type has no contract)"
+	if declared.kind == shapeScalar {
+		return prover.opaqueValue(sortOfPrimitive(declared.contract.Primitive), what), true
+	}
+
+	if node == nil {
+		return unknownValue(), true
+	}
+
+	return prover.opaqueOf(node, what), true
+}
+
+// listedArray is a new array literal of values, in order.
+func (prover *prover) listedArray(values []value, label string) *arrayHandle {
+	parts := make([]arrayPart, emptyLength, len(values))
+	for _, listed := range values {
+		parts = append(parts, arrayPart{spread: nil, value: prover.stored(listed)})
+	}
+
+	return &arrayHandle{
+		element: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true, identity: newIdentity(),
+		snapshot: &arraySnapshot{
+			literal: true, parts: parts, length: smt.Number(float64(len(parts))), element: nil,
+			indexed: map[int]value{}, quantified: nil, read: nil,
+		},
+	}
+}

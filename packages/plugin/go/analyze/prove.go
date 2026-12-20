@@ -69,6 +69,10 @@ type prover struct {
 	// exposingUnanalysed is set while values are exposed to code the prover
 	// does not analyse.
 	exposingUnanalysed bool
+	// resolves marks a function whose declared return type is Promise<Type>:
+	// returnShape is Type, and a returned expression is proven by the value
+	// it resolves to.
+	resolves bool
 }
 
 func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope *shimast.Node) *prover {
@@ -84,6 +88,7 @@ func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope
 		unstable:       names.unstable,
 		escaping:       names.escaping,
 		returnShape:    anythingShape(),
+		resolves:       false,
 		declarations:   nil,
 		obligations:    nil,
 		opaque:         nil,
@@ -179,18 +184,19 @@ func sortOfPrimitive(primitive string) smt.Sort {
 }
 
 // proveFunction checks every obligation in the body of a function: its
-// returns against its declared return type, the arguments it passes to
+// returns against its declared return type (the values they resolve to for
+// Promise<Type>), the arguments it passes to
 // parameters, and the values it stores in variables, fields and elements.
 // The callback of an inlined forEach is proven as the body of a loop of the
 // function that calls forEach.
-func (analyzer *Analyzer) proveFunction(file *shimast.SourceFile, function *shimast.Node, returnShape *shape) {
+func (analyzer *Analyzer) proveFunction(file *shimast.SourceFile, function *shimast.Node, returns returnTypeContracts) {
 	if analyzer.isInlinedForEachCallback(function) {
 		return
 	}
 
 	prover := analyzer.newProver(file, functionName(function), function.Body())
 
-	prover.returnShape = returnShape
+	prover.returnShape, prover.resolves = returns.shape, returns.resolves
 	for _, parameter := range function.Parameters() {
 		prover.bindParameter(parameter)
 	}
@@ -307,13 +313,23 @@ func (prover *prover) symbolOf(identifier *shimast.Node) *shimast.Symbol {
 }
 
 func (prover *prover) returnValue(expression *shimast.Node) {
-	prover.obligateShape(prover.returnShape, prover.value(expression), place{
+	prover.obligateShape(prover.returnShape, prover.returned(expression), place{
 		node:      expression,
 		target:    target("return value", "", "returns", ""),
 		path:      "",
 		condition: nil,
 		optional:  false,
 	})
+}
+
+// returned is the value a returned expression gives the caller: the value it
+// resolves to in a function that declares Promise<Type>.
+func (prover *prover) returned(expression *shimast.Node) value {
+	if prover.resolves {
+		return prover.settled(expression, nil)
+	}
+
+	return prover.value(expression)
 }
 
 func copyState(state map[*shimast.Symbol]value) map[*shimast.Symbol]value {
@@ -857,6 +873,7 @@ func (prover *prover) expressionEvaluators() map[shimast.Kind]func(node *shimast
 		shimast.KindArrayLiteralExpression:   prover.arrayLiteral,
 		shimast.KindObjectLiteralExpression:  prover.objectLiteral,
 		shimast.KindDeleteExpression:         prover.deleteExpression,
+		shimast.KindAwaitExpression:          prover.awaitExpression,
 		shimast.KindArrowFunction:            ownFunction,
 		shimast.KindFunctionExpression:       ownFunction,
 		shimast.KindClassExpression:          ownFunction,
