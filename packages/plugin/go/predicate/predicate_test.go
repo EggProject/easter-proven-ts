@@ -56,7 +56,12 @@ func TestParseAcceptsLibraryConditions(test *testing.T) {
 		}
 	}
 
-	extra := []string{"-value < 0.5", "!(value === 1) || value !== 2", "(value + 1) * 2 / 4 - 3 >= 0", "Number.isFinite(value) && true"}
+	extra := []string{
+		"-value < 0.5",
+		"!(value === 1) || value !== 2",
+		"(value + 1) * 2 / 4 - 3 >= 0",
+		"Number.isFinite(value) && true",
+	}
 	for _, source := range extra {
 		mustParse(test, source, predicate.BaseNumber)
 	}

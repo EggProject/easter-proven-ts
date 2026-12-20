@@ -19,6 +19,21 @@ const emptyLength = 0
 // project inside the repository so that @ts-contracts/types resolves.
 func analyzeSource(test *testing.T, source string) []string {
 	test.Helper()
+
+	result := analyzeResult(test, source)
+
+	messages := make([]string, emptyLength, len(result.Diagnostics))
+	for _, reported := range result.Diagnostics {
+		messages = append(messages, reported.Message)
+	}
+
+	return messages
+}
+
+// analyzeResult is analyzeSource with the whole result: the rewritten module
+// as well as the diagnostics.
+func analyzeResult(test *testing.T, source string) *analyze.Result {
+	test.Helper()
 	solverPath := testenvironment.Z3(test)
 	directory := filepath.Join(testenvironment.RepositoryRoot(), "tests", "go-virtual-project")
 	overlay := driver.NewOverlayFS(driver.DefaultFS())
@@ -29,7 +44,7 @@ func analyzeSource(test *testing.T, source string) []string {
 	)
 	overlay.Set(
 		filepath.Join(directory, "src", "main.ts"),
-		"import type { NonNegative } from \"@ts-contracts/types\";\n"+source,
+		"import type { NonEmptyString, NonNegative, Percent, PositiveInt } from \"@ts-contracts/types\";\n"+source,
 	)
 
 	var options driver.LoadProgramOptions
@@ -60,19 +75,12 @@ func analyzeSource(test *testing.T, source string) []string {
 		test.Fatalf("TypeScript error in the test source: %s", typeScriptDiagnostic.Message)
 	}
 
-	result := analyze.New(
+	return analyze.New(
 		program,
 		directory,
 		configuration.Defaults(),
 		&smt.Solver{Path: solverPath, Rlimit: configuration.DefaultRlimit},
 	).Run()
-
-	messages := make([]string, emptyLength, len(result.Diagnostics))
-	for _, reported := range result.Diagnostics {
-		messages = append(messages, reported.Message)
-	}
-
-	return messages
 }
 
 func expectMessages(test *testing.T, messages []string, want ...string) {
@@ -96,7 +104,7 @@ func TestGenericCallPropagatesTheArgument(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-function identity<T>(value: T): T { return value; }
+function identity<Type>(value: Type): Type { return value; }
 export function proven(amount: NonNegative): NonNegative { return identity(amount); }
 export function wrong(amount: NonNegative): NonNegative { return identity(amount) - 1; }
 `)
@@ -109,7 +117,7 @@ func TestGenericCallWithCallbackIsNotPropagated(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-function apply<T>(value: T, change: (input: T) => T): T { return change(value); }
+function apply<Type>(value: Type, change: (input: Type) => Type): Type { return change(value); }
 export function changed(amount: NonNegative): NonNegative {
   return apply(amount, (input: number): number => input - 5);
 }

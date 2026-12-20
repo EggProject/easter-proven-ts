@@ -1,7 +1,8 @@
-// Tests of the build and test tooling: the local CI runs the steps of the workflow, and the lint configuration covers every rule of eslint-plugin-unicorn.
+// Tests of the build and test tooling: the local CI runs the steps of the workflow, the lint configuration covers every rule of eslint-plugin-unicorn, and a JSDoc type in a TypeScript file is a lint error.
 import assert from "node:assert/strict";
 import path from "node:path";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
 import { runCaptured } from "#scripts/child-process.mjs";
 import { steps } from "#scripts/ci-steps.mjs";
 import { test } from "node:test";
@@ -49,4 +50,24 @@ await test("Oxlint runs every rule of eslint-plugin-unicorn, natively or as unic
     .map(([name]) => name)
     .filter((name) => !nativeUnicorn.has(name) && !configured.has(`unicorn-js/${name}`));
   assert.deepEqual(missing, []);
+});
+
+await test("Oxlint rejects a JSDoc type in a TypeScript file", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "typescript-contracts-jsdoc-"));
+  try {
+    const file = path.join(directory, "typed.ts");
+    await writeFile(
+      file,
+      "/**\n * Returns the value.\n * @param {number} value - The value.\n * @returns {number} The same value.\n */\nexport const same = (value: number): number => value;\n",
+    );
+    const result = await runCaptured(oxlint, ["-c", path.join(root, ".oxlintrc.json"), file], {
+      directory: root,
+      environment: process.env,
+    });
+    assert.notEqual(result.status, SUCCESS, result.output);
+    assert.match(result.output, /jsdoc-js\(no-types\): Types are not permitted on @param/u);
+    assert.match(result.output, /jsdoc-js\(no-types\): Types are not permitted on @returns/u);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });

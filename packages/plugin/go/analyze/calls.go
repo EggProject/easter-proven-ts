@@ -299,10 +299,10 @@ func (prover *prover) obligateCallbackParameter(node, callee, callback *shimast.
 }
 
 // genericResult maps the arguments of a generic call to its result. For a
-// callee whose return type is one of its own type parameters T, the result is
-// one of the arguments passed to parameters of type T (or to a rest parameter
-// of type T[]): a function generic in T cannot make a new T value. A cast to
-// T inside the callee breaks this; the exit check of the caller still runs.
+// callee whose return type is one of its own type parameters Type, the result is
+// one of the arguments passed to parameters of type Type (or to a rest parameter
+// of type Type[]): a function generic in Type cannot make a new Type value. A cast to
+// Type inside the callee breaks this; the exit check of the caller still runs.
 func (prover *prover) genericResult(
 	node, declaration *shimast.Node,
 	calleeName string,
@@ -383,8 +383,8 @@ func scalarTerms(values []value, sort smt.Sort) ([]smt.Term, bool) {
 	return terms, true
 }
 
-// genericArguments returns the arguments passed to a parameter of type T or
-// to a rest parameter of type T[], or false when T flows in through a
+// genericArguments returns the arguments passed to a parameter of type Type or
+// to a rest parameter of type Type[], or false when Type flows in through a
 // callback, an object or an array: the possible results are not known then.
 func genericArguments(
 	analyzer *Analyzer,

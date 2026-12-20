@@ -20,7 +20,11 @@
     "nextjs"
   ],
   // The rules of eslint-plugin-unicorn that Oxlint does not implement natively.
-  "jsPlugins": [{ "name": "unicorn-js", "specifier": "eslint-plugin-unicorn" }],
+  // eslint-plugin-jsdoc as a JavaScript plugin only for jsdoc/no-types, which Oxlint lacks natively. Its name differs from the native jsdoc plugin.
+  "jsPlugins": [
+    { "name": "unicorn-js", "specifier": "eslint-plugin-unicorn" },
+    { "name": "jsdoc-js", "specifier": "eslint-plugin-jsdoc" }
+  ],
   "categories": {
     "correctness": "error",
     "suspicious": "error",
@@ -406,7 +410,9 @@
         "jsdoc/require-returns-type": "off",
         "jsdoc/require-property-type": "off",
         "jsdoc/require-throws-type": "off",
-        "jsdoc/require-yields-type": "off"
+        "jsdoc/require-yields-type": "off",
+        // The same rule from the other side: a JSDoc type in a TypeScript file is an error.
+        "jsdoc-js/no-types": "error"
       }
     },
     {

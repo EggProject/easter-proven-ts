@@ -31,7 +31,8 @@ func TestUnprovenCarriesEveryField(test *testing.T) {
 	message := report.Format()
 	for _, want := range []string{
 		"[CP200]", "at:          src/a.ts:4", "function:    applyDiscount", "obligation:  return value",
-		"condition:   NonNegative (value >= 0)", "hypotheses:  total: NonNegative (value >= 0); discount: NonNegative (value >= 0)",
+		"condition:   NonNegative (value >= 0)",
+		"hypotheses:  total: NonNegative (value >= 0); discount: NonNegative (value >= 0)",
 		"reason:      z3 answered unknown", "suggestion:  raise",
 	} {
 		if !strings.Contains(message, want) {
