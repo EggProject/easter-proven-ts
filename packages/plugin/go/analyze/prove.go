@@ -53,6 +53,9 @@ type prover struct {
 	// epoch counts the calls and writes so far: a mutable field or array read
 	// in an earlier epoch could have changed since.
 	epoch int
+	// unrolledPosition is the iteration bounded unrolling executes, or
+	// notUnrolling.
+	unrolledPosition int
 	// readByIndex is set when an element is read at an index that is not a
 	// literal.
 	readByIndex bool
@@ -85,6 +88,8 @@ func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope
 		statements:     nil,
 		loops:          nil,
 		readByIndex:    false,
+
+		unrolledPosition: notUnrolling,
 	}
 	prover.expressions = prover.expressionEvaluators()
 	prover.statements = prover.statementExecutors()

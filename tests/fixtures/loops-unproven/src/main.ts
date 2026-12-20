@@ -28,3 +28,17 @@ export function firstNegativeIndex(values: readonly number[]): NonNegative {
   }
   return found;
 }
+
+// The only element is NonNegative, so last is too, but no candidate says
+// so at the start of an iteration. Unrolling reads the element of each
+// iteration at its position, values[0], and finds no counterexample.
+export function onlyElement(values: readonly number[]): NonNegative {
+  if (values.length !== 1 || !(Number.isFinite(values[0]) && values[0] >= 0)) {
+    return 0;
+  }
+  let last = 0;
+  for (const value of values) {
+    last = value;
+  }
+  return last;
+}

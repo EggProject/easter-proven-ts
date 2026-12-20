@@ -23,6 +23,17 @@
           "return value of firstNegativeIndex",
           "break"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 43,
+        "contains": [
+          "return value of onlyElement",
+          "no loop invariant proves it",
+          "the for...of loop at src/main.ts:40",
+          "unrolling up to 3 iterations from the start of the loop found no counterexample"
+        ]
       }
     ]
   }

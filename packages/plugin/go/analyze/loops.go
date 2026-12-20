@@ -347,7 +347,10 @@ func (prover *prover) unroll(current *loop, specification *loopSpecification) {
 		prover.epoch++
 		observed := len(prover.observe)
 
+		prover.unrolledPosition = iteration
 		_, stopped := prover.runIteration(specification)
+		prover.unrolledPosition = notUnrolling
+
 		if stopped {
 			break
 		}

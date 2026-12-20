@@ -2,12 +2,13 @@ package analyze
 
 import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
 // The reasons bounded unrolling is not used for a loop.
 const (
 	iteratesUnknown = "the loop iterates a value the prover does not analyse"
-	iteratesLiteral = "the loop iterates an array literal, whose elements unrolling would take in any order"
 	iteratesMutable = "the loop iterates an array that can change while it runs"
 	readsByIndex    = "the loop reads elements by index, which unrolling would read independently"
 )
@@ -143,7 +144,7 @@ func (prover *prover) executeForOf(statement *shimast.Node) {
 		if name == nil {
 			prover.value(loop.Initializer)
 		} else {
-			element, facts := prover.iteratedElement(iterable, name, label)
+			element, facts := prover.iterationElement(iterable, name, label)
 			prover.path = append(appendTerm(prover.path), facts...)
 			prover.observeValue(label, element)
 
@@ -158,21 +159,37 @@ func (prover *prover) executeForOf(statement *shimast.Node) {
 }
 
 // iterate sets the length of the array a loop iterates and, when bounded
-// unrolling is not used for it, the reason. Unrolling takes an arbitrary
-// element in each iteration, which is a real run only for an array that
-// does not change and whose elements can be in any order.
+// unrolling is not used for it, the reason: unrolling reads the element of
+// each iteration at its position, which is a real run only for an array that
+// does not change while the loop runs.
 func (prover *prover) iterate(specification *loopSpecification, iterable value) {
 	switch {
 	case iterable.array == nil || iterable.mayBeAbsent():
 		specification.unrollReason = iteratesUnknown
-	case prover.snapshotOf(iterable.array).literal:
-		specification.unrollReason = iteratesLiteral
 	case iterable.array.mutable:
 		specification.unrollReason = iteratesMutable
 	default:
 		length := prover.snapshotOf(iterable.array).length
 		specification.iterationLength = &length
 	}
+}
+
+// notUnrolling is unrolledPosition outside bounded unrolling.
+const notUnrolling = -1
+
+// iterationElement is the element of an iteration: an arbitrary element of
+// the iterated array, or in an unrolled iteration the element at the
+// position of the iteration, so that the unrolled iterations are a real run
+// over the array in order.
+func (prover *prover) iterationElement(iterable value, node *shimast.Node, label string) (value, []smt.Term) {
+	if prover.unrolledPosition == notUnrolling || iterable.array == nil || iterable.mayBeAbsent() {
+		return prover.iteratedElement(iterable, node, label)
+	}
+
+	position := float64(prover.unrolledPosition)
+	inBounds := smt.Compare(lessThanOperator, smt.Number(position), prover.snapshotOf(iterable.array).length)
+
+	return prover.indexRead(iterable.array, prover.unrolledPosition, node), []smt.Term{inBounds}
 }
 
 // forEachMethod is the array method whose callback the prover runs as the
@@ -306,7 +323,7 @@ func (prover *prover) forEachIteration(callback *shimast.Node, receiver value, l
 // checks.
 func (prover *prover) bindElementParameter(parameter *shimast.Node, receiver value, label, method string) {
 	name := parameter.Name()
-	element, facts := prover.iteratedElement(receiver, name, label)
+	element, facts := prover.iterationElement(receiver, name, label)
 	prover.path = append(appendTerm(prover.path), facts...)
 	prover.observeValue(label, element)
 

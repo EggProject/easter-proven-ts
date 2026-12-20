@@ -101,9 +101,14 @@ func (prover *prover) fold(node, callee *shimast.Node, receiver value) (value, b
 
 	prover.iterate(specification, receiver)
 
-	if len(node.Arguments()) <= initialValueArgument {
+	switch {
+	case len(node.Arguments()) <= initialValueArgument:
 		specification.iterationLength = nil
 		specification.unrollReason = "reduce without an initial value takes the first element as the accumulator"
+	case method == reduceRightMethod:
+		specification.iterationLength = nil
+		specification.unrollReason = "reduceRight takes the elements from the end, whose position depends on the length"
+	default:
 	}
 
 	prover.runLoop(specification)
