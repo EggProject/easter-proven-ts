@@ -219,7 +219,12 @@ export function loop(amount: NonNegative, limit: number): NonNegative {
   let result = amount; while (result < limit) { result = result * 2; } return result;
 }
 `)
-	expectMessages(test, messages, "[CP100] Contract violated: return value of minus", "result (assigned in a loop")
+	expectMessages(
+		test,
+		messages,
+		"[CP100] Contract violated: return value of minus",
+		"[CP100] Contract violated: return value of loop",
+	)
 }
 
 // TestCallArgumentsAreProven verifies call-site obligations with guards.

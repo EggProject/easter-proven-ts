@@ -1,0 +1,328 @@
+package analyze
+
+import (
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
+)
+
+// constantPrefix starts the name of every constant freshVariable declares.
+const constantPrefix = "variable"
+
+// constantIndex is the position of a constant in the declarations, read from
+// its name, or false for any other symbol.
+func constantIndex(symbol string) (int, bool) {
+	digits, found := strings.CutPrefix(symbol, constantPrefix)
+	if !found {
+		return emptyLength, false
+	}
+
+	index, parseError := strconv.Atoi(digits)
+
+	return index, parseError == nil
+}
+
+// mentionsOnly reports whether every constant a term mentions was declared
+// before position end.
+func mentionsOnly(current smt.Term, end int) bool {
+	for _, symbol := range smt.Symbols(current) {
+		if index, constant := constantIndex(symbol); constant && index >= end {
+			return false
+		}
+	}
+
+	return true
+}
+
+// loopCandidates are the predicates an invariant is searched among, in a
+// fixed order: for every carried number or string, each library condition
+// of its type and each part of it joined by &&; for every carried boolean,
+// itself and its negation; that every carried binding is defined; and each
+// part of the loop condition, also with < and > relaxed to <= and >=. Only
+// predicates over the state and the values from before the loop are kept.
+func (prover *prover) loopCandidates(current *loop) []candidate {
+	candidates := make([]candidate, emptyLength, len(current.bindings))
+	for _, binding := range current.bindings {
+		candidates = append(candidates, prover.bindingCandidates(current, binding)...)
+	}
+
+	candidates = append(candidates, guardCandidates(current)...)
+
+	seen := map[string]bool{}
+	kept := make([]candidate, emptyLength, len(candidates))
+
+	for index := range candidates {
+		found := &candidates[index]
+		if !seen[found.term.Text] && !isTrivial(found.term) && mentionsOnly(found.term, current.stateEnd) {
+			seen[found.term.Text] = true
+			kept = append(kept, *found)
+		}
+	}
+
+	return kept
+}
+
+// isTrivial reports whether a candidate is true by its text alone.
+func isTrivial(current smt.Term) bool {
+	return current.Text == trueText || current.Text == "(not false)"
+}
+
+// binderPattern matches the binder of a contract condition.
+var binderPattern = regexp.MustCompile(`\bvalue\b`)
+
+// conditionOf renders a contract condition for a binding: the binder value
+// becomes the name of the binding.
+func conditionOf(condition, name string) string {
+	return binderPattern.ReplaceAllLiteralString(condition, name)
+}
+
+// bindingCandidates are the candidates about one carried binding.
+func (prover *prover) bindingCandidates(current *loop, binding loopBinding) []candidate {
+	state := current.slots[binding.value].state
+	defined := candidate{term: smt.Not(current.slots[binding.absent].state), text: binding.name + " is defined"}
+
+	if state.Sort == smt.Boolean {
+		return []candidate{
+			defined,
+			{term: state, text: binding.name},
+			{term: smt.Not(state), text: "!" + binding.name},
+		}
+	}
+
+	candidates := []candidate{defined}
+
+	for _, contract := range prover.analyzer.libraryContracts() {
+		if sortOfPrimitive(contract.Primitive) == state.Sort {
+			candidates = append(candidates, contractCandidates(contract, state, binding.name)...)
+		}
+	}
+
+	return candidates
+}
+
+// contractCandidates are a library condition for a binding and each part of
+// it joined by &&.
+func contractCandidates(contract *Contract, state smt.Term, name string) []candidate {
+	candidates := []candidate{{
+		term: smt.ApplyPredicate(contract.Predicate, state),
+		text: name + " is " + contract.Name + " (" + conditionOf(contract.Predicate.Format(), name) + ")",
+	}}
+
+	conjuncts := contract.Predicate.Conjuncts()
+	if len(conjuncts) == singleArgument {
+		return candidates
+	}
+
+	for _, conjunct := range conjuncts {
+		candidates = append(candidates, candidate{
+			term: smt.ApplyPredicate(conjunct, state),
+			text: conditionOf(conjunct.Format(), name) + " (part of " + contract.Name + ")",
+		})
+	}
+
+	return candidates
+}
+
+// guardCandidates are the parts of the loop condition, and the strict
+// comparisons among them relaxed.
+func guardCandidates(current *loop) []candidate {
+	if current.guard == nil {
+		return nil
+	}
+
+	var candidates []candidate
+
+	for index, part := range smt.Conjuncts(*current.guard) {
+		text := "part " + strconv.Itoa(index+singleArgument) + " of the loop condition " + current.guardText
+		candidates = append(candidates, candidate{term: part, text: text})
+
+		if relaxed, found := smt.Relax(part); found {
+			candidates = append(candidates, candidate{term: relaxed, text: text + " with < or > relaxed to <= or >="})
+		}
+	}
+
+	return candidates
+}
+
+// inferInvariant runs Houdini over the candidates: it keeps those that hold
+// when the loop starts, then drops every candidate the others do not keep
+// true across one iteration, until none is dropped. The rest is an inductive
+// invariant, assumed for the state of the loop.
+func (prover *prover) inferInvariant(current *loop) {
+	current.candidates = prover.loopCandidates(current)
+
+	alive := prover.initiated(current, current.candidates)
+	for {
+		next := prover.consecutive(current, alive)
+		if len(next) == len(alive) {
+			break
+		}
+
+		alive = next
+	}
+
+	current.kept, current.dropped = alive, without(current.candidates, alive)
+
+	if len(alive) > emptyLength {
+		prover.assume(candidateTerms(alive), "loop invariant of the "+current.kind+" at "+current.location+": "+
+			candidateTexts(alive))
+	}
+}
+
+// without are the candidates of all that are not in removed, in order.
+func without(all, removed []candidate) []candidate {
+	gone := map[string]bool{}
+	for index := range removed {
+		gone[removed[index].term.Text] = true
+	}
+
+	var rest []candidate
+
+	for index := range all {
+		if !gone[all[index].term.Text] {
+			rest = append(rest, all[index])
+		}
+	}
+
+	return rest
+}
+
+// initiated are the candidates that hold for the state when the loop starts.
+func (prover *prover) initiated(current *loop, candidates []candidate) []candidate {
+	start := map[string]smt.Term{}
+	for index := range current.slots {
+		start[current.slots[index].state.Text] = current.slots[index].initial
+	}
+
+	return prover.holding(slices.Concat(prover.hypotheses[:current.hypothesesBefore], current.entryPath), candidates,
+		start)
+}
+
+// holding are the candidates that hold after the replacements, assuming
+// hypotheses. z3 checks the conjunction of the remaining candidates, and
+// every candidate its counterexample makes false is dropped, until the
+// conjunction is proven. When a counterexample makes none false, or z3
+// answers unknown, each remaining candidate is checked alone.
+func (prover *prover) holding(
+	hypotheses []smt.Term,
+	candidates []candidate,
+	replacements map[string]smt.Term,
+) []candidate {
+	remaining := candidates
+	for len(remaining) > emptyLength {
+		falsified, decided := prover.falsified(hypotheses, remaining, replacements)
+		if !decided {
+			return prover.eachHolding(hypotheses, remaining, replacements)
+		}
+
+		if len(falsified) == emptyLength {
+			return remaining
+		}
+
+		remaining = without(remaining, falsified)
+	}
+
+	return nil
+}
+
+// falsified asks z3 for the conjunction of the candidates and returns the
+// candidates its counterexample makes false: none when the conjunction is
+// proven. It reports false when z3 decides nothing that drops a candidate.
+func (prover *prover) falsified(
+	hypotheses []smt.Term,
+	candidates []candidate,
+	replacements map[string]smt.Term,
+) ([]candidate, bool) {
+	goals := make([]smt.Term, emptyLength, len(candidates))
+	observed := make([]smt.Observed, emptyLength, len(candidates))
+
+	for index := range candidates {
+		goal := smt.Substitute(candidates[index].term, replacements)
+		goals = append(goals, goal)
+		observed = append(observed, smt.Observed{Label: strconv.Itoa(index), Term: goal})
+	}
+
+	result, solveError := prover.analyzer.solver.Check(&smt.Query{
+		Declarations: prover.declarations, Hypotheses: hypotheses, Goal: smt.And(goals...), Observe: observed,
+	})
+	if solveError != nil || result.Status == smt.Unknown {
+		return nil, false
+	}
+
+	dropped := falseIn(result.Model, candidates)
+
+	return dropped, result.Status == smt.Proved || len(dropped) > emptyLength
+}
+
+// falseIn are the candidates a counterexample shows false: the observed
+// value labelled with the position of each candidate.
+func falseIn(model []smt.Value, candidates []candidate) []candidate {
+	var dropped []candidate
+
+	for _, shown := range model {
+		index, parseError := strconv.Atoi(shown.Label)
+		if parseError == nil && shown.Text == falseText {
+			dropped = append(dropped, candidates[index])
+		}
+	}
+
+	return dropped
+}
+
+// eachHolding checks each candidate alone.
+func (prover *prover) eachHolding(
+	hypotheses []smt.Term,
+	candidates []candidate,
+	replacements map[string]smt.Term,
+) []candidate {
+	var holding []candidate
+
+	for index := range candidates {
+		if prover.proves(hypotheses, smt.Substitute(candidates[index].term, replacements)) {
+			holding = append(holding, candidates[index])
+		}
+	}
+
+	return holding
+}
+
+// consecutive are the candidates that hold at the end of the body when all
+// of alive hold at its start.
+func (prover *prover) consecutive(current *loop, alive []candidate) []candidate {
+	end := map[string]smt.Term{}
+	for index := range current.slots {
+		end[current.slots[index].state.Text] = current.slots[index].next
+	}
+
+	return prover.holding(slices.Concat(prover.hypotheses, current.endPath, candidateTerms(alive)), alive, end)
+}
+
+// proves reports whether z3 proves goal from hypotheses.
+func (prover *prover) proves(hypotheses []smt.Term, goal smt.Term) bool {
+	result, solveError := prover.analyzer.solver.Check(&smt.Query{
+		Declarations: prover.declarations, Hypotheses: hypotheses, Goal: goal, Observe: nil,
+	})
+
+	return solveError == nil && result.Status == smt.Proved
+}
+
+func candidateTerms(candidates []candidate) []smt.Term {
+	terms := make([]smt.Term, emptyLength, len(candidates))
+	for index := range candidates {
+		terms = append(terms, candidates[index].term)
+	}
+
+	return terms
+}
+
+func candidateTexts(candidates []candidate) string {
+	texts := make([]string, emptyLength, len(candidates))
+	for index := range candidates {
+		texts = append(texts, candidates[index].text)
+	}
+
+	return strings.Join(texts, ", ")
+}

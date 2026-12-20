@@ -1,10 +1,12 @@
 package analyze
 
 import (
+	"cmp"
 	"encoding/json"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -295,4 +297,53 @@ func parseDefinition(arguments *shimast.NodeList) (string, *predicate.Predicate,
 	parsed, parseError := predicate.Parse(literal.AsLiteralTypeNode().Literal.Text(), base)
 
 	return base.String(), parsed, parseError
+}
+
+// libraryContracts returns every contract the library declares, ordered by
+// name: the conditions loop invariants are searched among.
+func (analyzer *Analyzer) libraryContracts() []*Contract {
+	if analyzer.library != nil {
+		return analyzer.library
+	}
+
+	analyzer.library = []*Contract{}
+
+	// The declaration files of the program, which SourceFiles leaves out.
+	for _, file := range analyzer.program.TSProgram.SourceFiles() {
+		if analyzer.isLibraryFile(file) {
+			analyzer.library = append(analyzer.library, analyzer.fileContracts(file)...)
+		}
+	}
+
+	slices.SortFunc(analyzer.library, func(left, right *Contract) int { return cmp.Compare(left.Name, right.Name) })
+
+	return analyzer.library
+}
+
+// fileContracts are the valid contracts a file of the library declares.
+func (analyzer *Analyzer) fileContracts(file *shimast.SourceFile) []*Contract {
+	var contracts []*Contract
+
+	for _, statement := range file.Statements.Nodes {
+		if contract := analyzer.declaredContract(statement); contract != nil {
+			contracts = append(contracts, contract)
+		}
+	}
+
+	return contracts
+}
+
+// declaredContract is the valid contract a statement of the library declares,
+// or nil.
+func (analyzer *Analyzer) declaredContract(statement *shimast.Node) *Contract {
+	if statement.Kind != shimast.KindTypeAliasDeclaration || !analyzer.isContractHelper(statement.Type()) {
+		return nil
+	}
+
+	contract := analyzer.libraryContract(statement, statement.Type())
+	if contract.DefinitionError != nil || contract.Predicate == nil {
+		return nil
+	}
+
+	return contract
 }

@@ -82,16 +82,18 @@ type Result struct {
 
 // Analyzer holds per-run state.
 type Analyzer struct {
-	program          *driver.Program
-	checker          *shimchecker.Checker
-	solver           *smt.Solver
-	packageResolver  *packages
-	contracts        map[*shimast.Node]*Contract
-	shapes           map[*shimast.Node]*shape
-	declaredShapes   map[*shimast.Node]*shape
-	scalarShapes     map[string]*shape
-	conditions       map[*shape]bool
-	reported         map[string]bool
+	program         *driver.Program
+	checker         *shimchecker.Checker
+	solver          *smt.Solver
+	packageResolver *packages
+	contracts       map[*shimast.Node]*Contract
+	shapes          map[*shimast.Node]*shape
+	declaredShapes  map[*shimast.Node]*shape
+	scalarShapes    map[string]*shape
+	conditions      map[*shape]bool
+	reported        map[string]bool
+	// library is every contract of the library, ordered by name, once read.
+	library          []*Contract
 	workingDirectory string
 	diagnostics      []driver.Diagnostic
 	options          configuration.Options
@@ -118,6 +120,7 @@ func New(
 		scalarShapes:     map[string]*shape{},
 		conditions:       map[*shape]bool{},
 		reported:         map[string]bool{},
+		library:          nil,
 		diagnostics:      nil,
 		proved:           noneProved,
 	}

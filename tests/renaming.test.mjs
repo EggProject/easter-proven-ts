@@ -15,12 +15,14 @@ const root = path.resolve(import.meta.dirname, "..");
 const ttsc = path.join(root, "node_modules", "ttsc", "lib", "launcher", "ttsc.js");
 
 /**
- * The renamed identifiers: in cp200-unsupported renaming quantity to units once turned a disproof into an exhausted resource limit; in objects-wrong price is a field of an object type, read through objects, spreads and literals.
+ * The renamed identifiers: in cp200-unsupported renaming quantity to units once turned a disproof into an exhausted resource limit; in objects-wrong price is a field of an object type, read through objects, spreads and literals; in loops-wrong and loops-unproven total and down are the state of loops, in the candidates of Houdini, the clauses for Spacer and the unrolled counterexamples.
  * @type {readonly RenamingCase[]}
  */
 const renamingCases = [
   { fixture: "cp200-unsupported", otherNames: ["qty", "units", "count", "amount", "numberOfItemsInTheShoppingCartOfTheCustomer"], renamedIdentifier: "quantity" },
   { fixture: "objects-wrong", otherNames: ["cost", "amount", "total", "unitPriceBeforeAnyDiscount"], renamedIdentifier: "price" },
+  { fixture: "loops-wrong", otherNames: ["sum", "accumulated", "runningTotalOfAllPrices"], renamedIdentifier: "total" },
+  { fixture: "loops-unproven", otherNames: ["second", "lower", "decreasingCounterOfMatchedValues"], renamedIdentifier: "down" },
 ];
 
 /**

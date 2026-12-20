@@ -24,7 +24,7 @@ func (prover *prover) call(node *shimast.Node) value {
 		receiver = prover.value(callee.Expression())
 	}
 
-	if result, found := prover.arrayOperation(node, callee, receiver); found {
+	if result, found := prover.modelledArrayCall(node, callee, receiver); found {
 		return result
 	}
 
@@ -51,6 +51,24 @@ func (prover *prover) call(node *shimast.Node) value {
 	}
 
 	return prover.opaqueOf(node, nodeText(prover.file, node)+" (its declared type has no contract)")
+}
+
+// modelledArrayCall evaluates a call of an array method the prover models:
+// forEach as a loop, and the methods of arrayOperations.
+func (prover *prover) modelledArrayCall(node, callee *shimast.Node, receiver value) (value, bool) {
+	if prover.analyzer.isInlinedForEach(node) {
+		return prover.forEachLoop(node, callee, receiver), true
+	}
+
+	for _, model := range []func(node, callee *shimast.Node, receiver value) (value, bool){
+		prover.arrayOperation,
+	} {
+		if result, found := model(node, callee, receiver); found {
+			return result, true
+		}
+	}
+
+	return unknownValue(), false
 }
 
 // resolvedCallee is the declaration a call resolves to, or nil and why the

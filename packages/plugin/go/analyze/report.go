@@ -102,6 +102,9 @@ type scopeNames struct {
 	// escaping are the names a nested function mentions other than a read: it
 	// can alias or change the value whenever it is called.
 	escaping map[string]bool
+	// inlined reports whether a function is analysed as code of the scope
+	// (the callback of an inlined forEach).
+	inlined func(function *shimast.Node) bool
 }
 
 // scanScope finds, by name, the bindings that nested functions assign
@@ -111,8 +114,10 @@ type scopeNames struct {
 // most one parameter. An array or object literal stored in such a binding
 // could be changed or aliased, so its known contents are not kept. Matching
 // by name only makes both sets larger, never smaller.
-func scanScope(scope *shimast.Node) scopeNames {
-	names := scopeNames{volatile: map[string]bool{}, unstable: map[string]bool{}, escaping: map[string]bool{}}
+func scanScope(scope *shimast.Node, inlined func(function *shimast.Node) bool) scopeNames {
+	names := scopeNames{
+		volatile: map[string]bool{}, unstable: map[string]bool{}, escaping: map[string]bool{}, inlined: inlined,
+	}
 	if scope != nil {
 		names.scanOwn(scope)
 	}
@@ -125,7 +130,8 @@ func scanScope(scope *shimast.Node) scopeNames {
 func (names scopeNames) scanOwn(node *shimast.Node) {
 	names.recordArrayUse(node)
 	node.ForEachChild(func(child *shimast.Node) bool {
-		if shimast.IsFunctionLike(child) || child.Kind == shimast.KindClassStaticBlockDeclaration {
+		if shimast.IsFunctionLike(child) && !names.inlined(child) ||
+			child.Kind == shimast.KindClassStaticBlockDeclaration {
 			names.scanNested(child)
 		} else {
 			names.scanOwn(child)
@@ -284,15 +290,14 @@ func (analyzer *Analyzer) decide(prover *prover, current *obligation) {
 		})
 	}
 
-	result, solveError := analyzer.solver.Check(&smt.Query{
-		Declarations: prover.declarations,
-		Hypotheses:   slices.Concat(prover.hypotheses, current.path),
-		Goal:         current.goal,
-		Observe:      observedFor(prover.observe, current),
-	})
+	result, solveError := analyzer.solve(prover, current)
 	if solveError != nil {
 		unproven("the solver failed: "+solveError.Error(), "", "check the z3 installation (see the z3Path option)")
 
+		return
+	}
+
+	if analyzer.decidedAfterLoops(prover, current, result) {
 		return
 	}
 
@@ -326,6 +331,49 @@ func (analyzer *Analyzer) decide(prover *prover, current *obligation) {
 		analyzer.report(prover.file, current.node, diagnostic.Disproved, report.Format())
 	default:
 	}
+}
+
+// solve asks z3 whether the hypotheses and the path prove an obligation.
+func (analyzer *Analyzer) solve(prover *prover, current *obligation) (smt.Result, error) {
+	result, solveError := analyzer.solver.Check(&smt.Query{
+		Declarations: prover.declarations,
+		Hypotheses:   slices.Concat(prover.hypotheses, current.path),
+		Goal:         current.goal,
+		Observe:      observedFor(prover.observe, current),
+	})
+	if solveError != nil {
+		return result, fmt.Errorf("deciding %s: %w", current.what, solveError)
+	}
+
+	return result, nil
+}
+
+// decidedAfterLoops decides an obligation the first query does not prove
+// when it depends on the state of loops, and reports whether it did.
+func (analyzer *Analyzer) decidedAfterLoops(prover *prover, current *obligation, result smt.Result) bool {
+	if result.Status == smt.Proved {
+		return false
+	}
+
+	loops := prover.dependentLoops(current)
+	if len(loops) == emptyLength {
+		return false
+	}
+
+	analyzer.decideAfterLoops(prover, current, loops, allowedState(result, current.shows))
+
+	return true
+}
+
+// allowedState describes the counterexample of a query whose loop states
+// are only constrained by their invariants: a state the invariants allow,
+// which no run may reach.
+func allowedState(result smt.Result, shows string) string {
+	if result.Status != smt.Disproved {
+		return ""
+	}
+
+	return "a state the loop invariants allow, which a run may not reach: " + renderModel(result.Model, shows)
 }
 
 // opaqueMentions describes the unanalysed values an obligation depends on.

@@ -1,0 +1,37 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 13,
+        "contains": [
+          "return value of unguardedTotal",
+          "after 2 iterations of the for...of loop at src/main.ts:10",
+          "=> returns Infinity"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 22,
+        "contains": [
+          "return value of stepDown",
+          "after 1 iteration of the while loop at src/main.ts:19",
+          "=> returns "
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 31,
+        "contains": [
+          "return value of forEachUnguarded",
+          "after 2 iterations of the forEach loop at src/main.ts:28",
+          "=> returns Infinity"
+        ]
+      }
+    ]
+  }
+}

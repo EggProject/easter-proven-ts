@@ -1,0 +1,29 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 17,
+        "contains": [
+          "return value of pairedCounts",
+          "no loop invariant proves it",
+          "for...of loop at src/main.ts:11",
+          "Houdini kept",
+          "Spacer",
+          "unrolling"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 29,
+        "contains": [
+          "return value of firstNegativeIndex",
+          "break"
+        ]
+      }
+    ]
+  }
+}

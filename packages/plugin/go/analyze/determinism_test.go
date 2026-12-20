@@ -24,16 +24,34 @@ export function lineTotal(price: NonNegative, quantity: PositiveInt): NonNegativ
 }
 `
 
-// loopSource assigns several bindings in a loop, so the prover forgets them
-// all at once.
+// loopSource assigns several bindings in a loop, so the state of the loop
+// and the candidates of Houdini hold constants of several bindings, created
+// in declaration order. Each binding counts on its own: chained
+// floating-point sums made every analysis take tens of seconds without
+// testing anything more about names. foldSource reaches Spacer and bounded
+// unrolling.
 const loopSource = `
 export function accumulate(limit: PositiveInt): NonNegative {
   let first = 0; let second = 0; let third = 0; let fourth = 0; let fifth = 0;
   for (let index = 1; index <= limit; index++) {
-    first = first + index; second = second + first; third = third + second; fourth = fourth + third;
-    fifth = fifth + fourth;
+    first = first + 1; second = second + 2; third = third + 3; fourth = fourth + 4;
+    fifth = fifth + 5;
   }
-  return first + second + third + fourth + fifth;
+  return first;
+}
+`
+
+// foldSource sums with reduce and forEach, so its queries hold the state of
+// loops, their Houdini candidates, the Horn clauses for Spacer and the
+// unrolled iterations.
+const foldSource = `
+export function summed(values: readonly NonNegative[]): NonNegative {
+  return values.reduce((total: number, value: number): number => total + value, 0);
+}
+export function counted(values: readonly NonNegative[]): NonNegative {
+  let seen = 0;
+  values.forEach((value: NonNegative): void => { if (value > 0) { seen = seen + 1; } });
+  return seen;
 }
 `
 
@@ -113,7 +131,7 @@ func rename(source string, names map[string]string) string {
 func TestQueriesAreIndependentOfSourceNames(test *testing.T) {
 	test.Parallel()
 
-	renamedSource := bulkSource + loopSource + objectSource
+	renamedSource := bulkSource + loopSource + foldSource + objectSource
 
 	baseline := queriesOf(test, renamedSource)
 	if baseline == "" {
@@ -126,6 +144,7 @@ func TestQueriesAreIndependentOfSourceNames(test *testing.T) {
 		{renamedIdentifier: "count", "isBulk": "isLargeOrder", "third": "middle", "fourth": "beta"},
 		{renamedIdentifier: "numberOfItemsInTheShoppingCartOfTheCustomer", "price": "unitPriceBeforeAnyDiscount"},
 		{"item": "line", "items": "lines", "sku": "code", "found": "match", "Item": "Product"},
+		{"total": "runningSum", "values": "amounts", "seen": "positives", "value": "amount", "summed": "added"},
 	} {
 		if renamed := queriesOf(test, rename(renamedSource, names)); renamed != baseline {
 			test.Errorf(
@@ -147,9 +166,9 @@ func TestQueriesAreTheSameOnEveryRun(test *testing.T) {
 	// expose an order that depends on it.
 	const runs = 5
 
-	baseline := queriesOf(test, loopSource)
+	baseline := queriesOf(test, loopSource+foldSource)
 	for run := range runs {
-		if again := queriesOf(test, loopSource); again != baseline {
+		if again := queriesOf(test, loopSource+foldSource); again != baseline {
 			test.Fatalf("run %d sent other queries.\n--- first run ---\n%s\n--- run ---\n%s", run, baseline, again)
 		}
 	}

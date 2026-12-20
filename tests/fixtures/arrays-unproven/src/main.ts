@@ -1,9 +1,9 @@
 import type { NonNegative } from "@easter-proven-ts/types";
 
 // Arrays the prover does not analyse: each obligation is CP200, never a
-// silent pass.
+// silent pass, or a counterexample when the prover finds one.
 
-// An index that is not a literal is not proven in bounds (loops are the next step).
+// An index that is not proven in bounds reads undefined: a counterexample.
 export function byIndex(prices: readonly NonNegative[], index: number): NonNegative {
   return prices[index];
 }

@@ -259,6 +259,37 @@ func (prover *prover) indexRead(handle *arrayHandle, index int, node *shimast.No
 	return element
 }
 
+// symbolicIndexRead reads values[index] for an index that is not a literal:
+// when the index is a whole number from 0 to below the length, the element
+// satisfies the facts of the elements; otherwise it is undefined.
+func (prover *prover) symbolicIndexRead(handle *arrayHandle, index value, node *shimast.Node) value {
+	prover.readByIndex = true
+	snapshot := prover.snapshotOf(handle)
+	label := handle.label + "[" + nodeText(prover.file, node.AsElementAccessExpression().ArgumentExpression) + "]"
+	inBounds := smt.And(
+		smt.Not(absentTerm(index)),
+		smt.IsInteger(index.term),
+		smt.Compare(greaterOrEqualOperator, index.term, smt.Number(shortestLength)),
+		smt.Compare(lessThanOperator, index.term, snapshot.length),
+	)
+
+	elementOf := snapshot.element
+	if snapshot.literal {
+		elementOf = func(node *shimast.Node, label string, exists smt.Term) (value, []smt.Term) {
+			return prover.literalElement(snapshot, node, label, exists)
+		}
+	}
+
+	element, facts := elementOf(node, label, inBounds)
+	prover.assume([]smt.Term{implies(inBounds, smt.And(facts...))}, label+": an element when the index is in bounds")
+	prover.assume(quantifiedFacts(snapshot, element, inBounds), label+": the facts of every element")
+
+	element = element.withAbsent(smt.Not(inBounds))
+	snapshot.read = append(snapshot.read, readElement{value: element, inBounds: inBounds})
+
+	return element
+}
+
 // literalIndexRead reads a literal index of an array literal.
 func (prover *prover) literalIndexRead(snapshot *arraySnapshot, index int, node *shimast.Node) value {
 	if index >= len(snapshot.parts) {

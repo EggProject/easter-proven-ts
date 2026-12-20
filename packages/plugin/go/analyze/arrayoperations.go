@@ -91,7 +91,13 @@ func (prover *prover) arrayOperation(node, callee *shimast.Node, receiver value)
 // callsStandardLibrary reports whether a call resolves to a function of the
 // TypeScript standard library.
 func (prover *prover) callsStandardLibrary(node *shimast.Node) bool {
-	signature := prover.analyzer.checker.GetResolvedSignature(node)
+	return prover.analyzer.callsStandardLibrary(node)
+}
+
+// callsStandardLibrary reports whether a call resolves to a function of the
+// TypeScript standard library.
+func (analyzer *Analyzer) callsStandardLibrary(node *shimast.Node) bool {
+	signature := analyzer.checker.GetResolvedSignature(node)
 
 	return signature != nil && signature.Declaration() != nil &&
 		isStandardLibraryFile(sourceFileOf(signature.Declaration()))

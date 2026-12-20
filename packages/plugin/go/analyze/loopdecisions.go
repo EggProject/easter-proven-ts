@@ -1,0 +1,302 @@
+package analyze
+
+import (
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
+)
+
+// The names of the relation and of the constants of the Horn clauses Spacer
+// gets for a loop.
+const (
+	invariantRelation = "Invariant"
+	predicatePrefix   = "predicate"
+	nextSuffix        = "_next"
+)
+
+// dependentLoops are the loops whose state an obligation depends on: its
+// goal, value or path mentions a constant of their state, directly or
+// through the hypotheses about the constants it mentions.
+func (prover *prover) dependentLoops(current *obligation) []*loop {
+	if len(prover.loops) == emptyLength {
+		return nil
+	}
+
+	mentioned := prover.connectedConstants(append([]smt.Term{current.goal, current.term}, current.path...))
+
+	var dependent []*loop
+
+	for _, candidateLoop := range prover.loops {
+		for name := range mentioned {
+			if candidateLoop.stateNames[name] {
+				dependent = append(dependent, candidateLoop)
+
+				break
+			}
+		}
+	}
+
+	return dependent
+}
+
+// connectedConstants are the constants the terms mention and every constant
+// a hypothesis relates to one of them, repeated until nothing is added.
+func (prover *prover) connectedConstants(terms []smt.Term) map[string]bool {
+	mentioned := map[string]bool{}
+	for _, current := range terms {
+		addConstants(mentioned, current)
+	}
+
+	used := make([]bool, len(prover.hypotheses))
+	for prover.connectOnce(mentioned, used) {
+	}
+
+	return mentioned
+}
+
+// connectOnce adds the constants of every unused hypothesis that mentions a
+// constant of mentioned, and reports whether it added any.
+func (prover *prover) connectOnce(mentioned map[string]bool, used []bool) bool {
+	changed := false
+
+	for index, hypothesis := range prover.hypotheses {
+		if !used[index] && mentionsAny(hypothesis, mentioned) {
+			used[index], changed = true, true
+
+			addConstants(mentioned, hypothesis)
+		}
+	}
+
+	return changed
+}
+
+func addConstants(mentioned map[string]bool, current smt.Term) {
+	for _, symbol := range smt.Symbols(current) {
+		if _, constant := constantIndex(symbol); constant {
+			mentioned[symbol] = true
+		}
+	}
+}
+
+func mentionsAny(current smt.Term, names map[string]bool) bool {
+	return slices.ContainsFunc(smt.Symbols(current), func(symbol string) bool { return names[symbol] })
+}
+
+// loopDecision is what deciding an obligation that depends on loops tried.
+type loopDecision struct {
+	unrolled string
+	spacer   []string
+}
+
+// decideAfterLoops decides an obligation that the invariants Houdini found
+// do not prove: Spacer searches an invariant over the boolean abstraction of
+// the candidates of each loop it depends on; bounded unrolling of a single
+// loop looks for a real counterexample; otherwise it is CP200 with what was
+// tried.
+func (analyzer *Analyzer) decideAfterLoops(prover *prover, current *obligation, loops []*loop, candidate string) {
+	tried := loopDecision{spacer: nil, unrolled: ""}
+
+	for _, dependent := range slices.Backward(loops) {
+		answer := prover.spacer(dependent, current)
+		if answer == "" {
+			analyzer.proved++
+
+			return
+		}
+
+		tried.spacer = append(tried.spacer, answer)
+	}
+
+	tried.unrolled = "bounded unrolling is used only for an obligation that depends on one loop"
+	if len(loops) == singleArgument {
+		counterexample := prover.unrolledCounterexample(loops[firstElement], current, &tried)
+		if counterexample != "" {
+			analyzer.reportLoopCounterexample(prover, current, counterexample)
+
+			return
+		}
+	}
+
+	analyzer.reportUnproven(prover.file, current.node, &diagnostic.UnprovenReport{
+		Location:   analyzer.location(prover.file, current.node),
+		Function:   prover.name,
+		Obligation: current.what,
+		Condition:  current.condition,
+		Hypotheses: prover.hypothesisText,
+		Reason:     loopReason(loops, &tried, prover.analyzer.solver.Rlimit),
+		Candidate:  candidate,
+		Suggestion: "guard the values the loop changes so that a library condition holds after every " +
+			"iteration (for example, keep a sum finite), or compute them in a function with a contract",
+	})
+}
+
+// loopReason explains a CP200 of an obligation that depends on loops.
+func loopReason(loops []*loop, tried *loopDecision, rlimit uint64) string {
+	parts := make([]string, emptyLength, len(loops))
+
+	for index, current := range loops {
+		names := make([]string, emptyLength, len(current.bindings))
+		for _, binding := range current.bindings {
+			names = append(names, binding.name)
+		}
+
+		parts = append(parts, "the "+current.kind+" at "+current.location+" changes "+strings.Join(names, ", ")+
+			"; Houdini kept ["+candidateTexts(current.kept)+"] and dropped ["+candidateTexts(current.dropped)+
+			"]; Spacer over the boolean abstraction of these candidates (rlimit "+
+			strconv.FormatUint(rlimit, decimalBase)+") "+tried.spacer[len(loops)-singleArgument-index])
+	}
+
+	return "no loop invariant proves it: " + strings.Join(parts, "; ") + "; " + tried.unrolled
+}
+
+// decimalBase is the base numbers are printed in.
+const decimalBase = 10
+
+// reportLoopCounterexample reports a CP100 found by bounded unrolling.
+func (analyzer *Analyzer) reportLoopCounterexample(prover *prover, current *obligation, counterexample string) {
+	report := diagnostic.DisprovedReport{
+		Location:       analyzer.location(prover.file, current.node),
+		Function:       prover.name,
+		Obligation:     current.what,
+		Condition:      current.condition,
+		Hypotheses:     prover.hypothesisText,
+		Counterexample: counterexample,
+	}
+	analyzer.report(prover.file, current.node, diagnostic.Disproved, report.Format())
+}
+
+// spacer asks Spacer for an invariant of a loop that proves an obligation,
+// over the boolean abstraction of the loop: the relation takes the boolean
+// state and the truth of each candidate, never a number, because over
+// Float64 state the pinned z3 answers unknown. It returns "" when the
+// obligation is proven, and otherwise what Spacer answered.
+func (prover *prover) spacer(current *loop, obligation *obligation) string {
+	query := prover.hornQuery(current, obligation)
+
+	result, solveError := prover.analyzer.solver.CheckHorn(query)
+
+	switch {
+	case solveError != nil:
+		return "failed: " + solveError.Error()
+	case result.Status == smt.Proved:
+		return ""
+	case result.Status == smt.Disproved:
+		return "derived false: no invariant over these candidates and the boolean state proves it"
+	default:
+		return "answered unknown: " + result.Reason
+	}
+}
+
+// abstraction is the boolean abstraction of a loop for Spacer: the
+// predicates, the boolean slots and the extra constants the clauses need.
+type abstraction struct {
+	predicates   []smt.Term
+	booleans     []int
+	declarations []smt.Declaration
+}
+
+// abstractionOf builds the abstraction of a loop for an obligation: every
+// candidate Houdini dropped, and the goal when it is a predicate over the
+// state. The candidates Houdini kept are invariants already, and the step
+// clause assumes them.
+func (prover *prover) abstractionOf(current *loop, goal smt.Term) abstraction {
+	predicates := candidateTerms(current.dropped)
+	if mentionsOnly(goal, current.stateEnd) {
+		predicates = append(predicates, goal)
+	}
+
+	result := abstraction{predicates: predicates, booleans: nil, declarations: slices.Clone(prover.declarations)}
+
+	for index := range current.slots {
+		state := current.slots[index].state
+		if state.Sort == smt.Boolean {
+			result.booleans = append(result.booleans, index)
+		}
+
+		result.declarations = append(
+			result.declarations,
+			smt.Declaration{Name: state.Text + nextSuffix, Sort: state.Sort},
+		)
+	}
+
+	for index := range predicates {
+		name := predicatePrefix + strconv.Itoa(index)
+		result.declarations = append(result.declarations,
+			smt.Declaration{Name: name, Sort: smt.Boolean}, smt.Declaration{Name: name + nextSuffix, Sort: smt.Boolean})
+	}
+
+	return result
+}
+
+// application applies the invariant relation to the boolean slots and the
+// predicate constants, now (suffix "") or next (suffix nextSuffix).
+func (abstracted *abstraction) application(current *loop, suffix string) smt.Application {
+	arguments := make([]smt.Term, emptyLength, len(abstracted.booleans)+len(abstracted.predicates))
+	for _, index := range abstracted.booleans {
+		arguments = append(arguments, smt.Variable(current.slots[index].state.Text+suffix, smt.Boolean))
+	}
+
+	for index := range abstracted.predicates {
+		arguments = append(arguments, smt.Variable(predicatePrefix+strconv.Itoa(index)+suffix, smt.Boolean))
+	}
+
+	return smt.Application{Relation: invariantRelation, Arguments: arguments}
+}
+
+// definitions relate the predicate constants to the predicates of the state,
+// now (suffix "") or next (suffix nextSuffix).
+func (abstracted *abstraction) definitions(current *loop, suffix string) []smt.Term {
+	replacements := map[string]smt.Term{}
+
+	for index := range current.slots {
+		state := current.slots[index].state
+		replacements[state.Text] = smt.Variable(state.Text+suffix, state.Sort)
+	}
+
+	terms := make([]smt.Term, emptyLength, len(abstracted.predicates))
+	for index, predicate := range abstracted.predicates {
+		name := smt.Variable(predicatePrefix+strconv.Itoa(index)+suffix, smt.Boolean)
+		terms = append(terms, smt.Equal(name, smt.Substitute(predicate, replacements)))
+	}
+
+	return terms
+}
+
+// hornQuery is the system of constrained Horn clauses of a loop and an
+// obligation: the start of the loop satisfies the invariant, one iteration
+// keeps it, and no state that satisfies it breaks the obligation.
+func (prover *prover) hornQuery(current *loop, obligation *obligation) *smt.HornQuery {
+	abstracted := prover.abstractionOf(current, obligation.goal)
+	sorts := make([]smt.Sort, len(abstracted.booleans)+len(abstracted.predicates))
+
+	for index := range sorts {
+		sorts[index] = smt.Boolean
+	}
+
+	start := slices.Concat(prover.hypotheses[:current.hypothesesBefore], current.entryPath)
+	step := slices.Concat(prover.hypotheses[:current.bodyHypotheses], candidateTerms(current.kept), current.endPath,
+		abstracted.definitions(current, ""), abstracted.definitions(current, nextSuffix))
+
+	for index := range current.slots {
+		slot := &current.slots[index]
+		start = append(start, smt.Equal(slot.state, slot.initial))
+		step = append(step, smt.Equal(smt.Variable(slot.state.Text+nextSuffix, slot.state.Sort), slot.next))
+	}
+
+	now, next := abstracted.application(current, ""), abstracted.application(current, nextSuffix)
+	query := slices.Concat(prover.hypotheses, obligation.path, abstracted.definitions(current, ""),
+		[]smt.Term{smt.Not(obligation.goal)})
+
+	return &smt.HornQuery{
+		Declarations: abstracted.declarations,
+		Relations:    []smt.Relation{{Name: invariantRelation, Sorts: sorts}},
+		Clauses: []smt.Clause{
+			{Head: &now, Premises: nil, Constraints: append(start, abstracted.definitions(current, "")...)},
+			{Head: &next, Premises: []smt.Application{now}, Constraints: step},
+			{Head: nil, Premises: []smt.Application{now}, Constraints: query},
+		},
+	}
+}

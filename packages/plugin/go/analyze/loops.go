@@ -1,0 +1,385 @@
+package analyze
+
+import (
+	"strconv"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
+)
+
+// maximumUnrolledIterations is how many iterations bounded unrolling
+// executes from the start of a loop when it looks for a counterexample.
+const maximumUnrolledIterations = 3
+
+// loopSlot is one part of the state a loop carries from one iteration to the
+// next: the value of a binding, or whether it is undefined.
+type loopSlot struct {
+	label string
+	// state is the constant the slot holds at the start of an iteration.
+	state smt.Term
+	// initial is the value when the loop starts.
+	initial smt.Term
+	// next is the value at the end of the body.
+	next smt.Term
+}
+
+// loopBinding is a binding the loop assigns, with the slots of its value and
+// of whether it is undefined.
+type loopBinding struct {
+	symbol *shimast.Symbol
+	name   string
+	value  int
+	absent int
+}
+
+// candidate is a predicate over the state of a loop that may be invariant.
+type candidate struct {
+	text string
+	term smt.Term
+}
+
+// span is a range of positions in a list of the prover.
+type span struct {
+	start int
+	end   int
+}
+
+// unrolledIteration is the result of executing one more iteration from the
+// start of the loop: the path so far and the state after it.
+type unrolledIteration struct {
+	path    []smt.Term
+	state   []smt.Term
+	observe []smt.Observed
+}
+
+// loop is what the prover keeps about a loop: its state, the invariant it
+// inferred, and what the decision of an obligation that depends on the
+// state needs (the clauses for Spacer, the unrolled iterations).
+type loop struct {
+	stateNames map[string]bool
+	// before is the state of the bindings when the loop starts.
+	before map[*shimast.Symbol]value
+	// guard is the loop condition evaluated at the start of an iteration
+	// (for, while), or nil.
+	guard *smt.Term
+	// iterationLength is the length of the array a for...of, forEach or
+	// reduce iterates, when it is known.
+	iterationLength *smt.Term
+	location        string
+	kind            string
+	guardText       string
+	// unrollReason says why bounded unrolling is not used, or is "".
+	unrollReason string
+	slots        []loopSlot
+	bindings     []loopBinding
+	// unknown are the carried bindings that are not numbers, strings or
+	// booleans: they are unknown in the loop and after it.
+	unknown    []*shimast.Symbol
+	candidates []candidate
+	kept       []candidate
+	dropped    []candidate
+	entryPath  []smt.Term
+	endPath    []smt.Term
+	unrolled   []unrolledIteration
+	// hypothesesBefore is the number of hypotheses when the loop starts.
+	hypothesesBefore int
+	// stateEnd is the number of declarations after the state constants: the
+	// constants a candidate may mention.
+	stateEnd int
+	bodyEnd  int
+	// bodyHypotheses is the number of hypotheses at the end of the body.
+	bodyHypotheses int
+	observeStart   int
+	obligations    span
+}
+
+// loopSpecification describes a loop to runLoop.
+type loopSpecification struct {
+	// iteration runs one iteration (binds the element, runs the body and the
+	// incrementor) and reports whether every path through it stopped.
+	iteration       func() bool
+	iterationLength *smt.Term
+	node            *shimast.Node
+	guard           *shimast.Node
+	kind            string
+	unrollReason    string
+	carried         []*shimast.Symbol
+	// guardAfterBody marks do...while, whose condition follows the body.
+	guardAfterBody bool
+}
+
+// runLoop executes a loop: the state it carries becomes new constants, the
+// body runs once for an arbitrary iteration, an invariant over the state is
+// inferred (Houdini) and assumed, and the state after the loop is the state
+// at the start of an iteration whose condition is false.
+func (prover *prover) runLoop(specification *loopSpecification) {
+	current := prover.startLoop(specification)
+	loopsBefore, readByIndex := len(prover.loops), prover.readByIndex
+	prover.readByIndex = false
+	exit := prover.runMainIteration(current, specification)
+
+	switch {
+	case len(prover.loops) > loopsBefore:
+		current.unrollReason = "the loop contains another loop"
+	case prover.readByIndex && current.unrollReason == "":
+		current.unrollReason = readsByIndex
+	default:
+	}
+
+	prover.readByIndex = prover.readByIndex || readByIndex
+
+	prover.loops = append(prover.loops, current)
+	prover.inferInvariant(current)
+	prover.unroll(current, specification)
+	prover.leaveLoop(current, exit)
+}
+
+// loopExit is the state after a loop and the condition under which it is left.
+type loopExit struct {
+	values    []value
+	condition smt.Term
+}
+
+// startLoop makes the carried bindings new constants and records where the
+// loop starts.
+func (prover *prover) startLoop(specification *loopSpecification) *loop {
+	current := &loop{
+		stateNames:       map[string]bool{},
+		before:           nil,
+		iterationLength:  specification.iterationLength,
+		guard:            nil,
+		guardText:        "",
+		location:         prover.analyzer.location(prover.file, specification.node),
+		kind:             specification.kind,
+		unrollReason:     specification.unrollReason,
+		slots:            nil,
+		bindings:         nil,
+		unknown:          nil,
+		candidates:       nil,
+		kept:             nil,
+		dropped:          nil,
+		entryPath:        prover.path,
+		endPath:          nil,
+		unrolled:         nil,
+		hypothesesBefore: len(prover.hypotheses),
+		stateEnd:         emptyLength,
+		bodyEnd:          emptyLength,
+		bodyHypotheses:   emptyLength,
+		observeStart:     len(prover.observe),
+		obligations:      span{start: emptyLength, end: emptyLength},
+	}
+
+	prover.epoch++
+	current.before = copyState(prover.state)
+
+	for _, symbol := range specification.carried {
+		prover.carry(current, symbol, current.before[symbol])
+	}
+
+	current.stateEnd = len(prover.declarations)
+	current.obligations.start = len(prover.obligations)
+
+	return current
+}
+
+// carry makes one carried binding part of the state: a number, string or
+// boolean gets constants for its value and for whether it is undefined; any
+// other value is unknown in the loop and after it.
+func (prover *prover) carry(current *loop, symbol *shimast.Symbol, initial value) {
+	if !initial.isScalar() {
+		prover.state[symbol] = unknownValue()
+		current.unknown = append(current.unknown, symbol)
+
+		return
+	}
+
+	name := symbol.Name()
+	valueState := prover.freshVariable(initial.term.Sort)
+	absentState := prover.freshVariable(smt.Boolean)
+	current.stateNames[valueState.Text], current.stateNames[absentState.Text] = true, true
+
+	current.bindings = append(current.bindings, loopBinding{
+		symbol: symbol, name: name, value: len(current.slots), absent: len(current.slots) + singleArgument,
+	})
+	current.slots = append(current.slots,
+		loopSlot{state: valueState, initial: initial.term, next: valueState, label: name},
+		loopSlot{state: absentState, initial: absentTerm(initial), next: absentState, label: name + " is undefined"},
+	)
+
+	carried := scalarValue(valueState)
+	prover.state[symbol] = carried.withAbsent(absentState)
+	prover.observe = append(
+		prover.observe,
+		smt.Observed{Label: name + " (at the start of an iteration)", Term: valueState},
+	)
+}
+
+// runMainIteration runs the body once from the state constants and records
+// the state at its end, and returns the state after the loop.
+func (prover *prover) runMainIteration(current *loop, specification *loopSpecification) loopExit {
+	headState := copyState(prover.state)
+	guard, stopped := prover.runIteration(specification)
+
+	current.endPath = prover.path
+	current.obligations.end = len(prover.obligations)
+	current.bodyEnd = len(prover.declarations)
+	current.bodyHypotheses = len(prover.hypotheses)
+
+	if specification.guard != nil && !specification.guardAfterBody {
+		current.guard, current.guardText = &guard, nodeText(prover.file, specification.guard)
+	}
+
+	if stopped {
+		current.endPath = []smt.Term{smt.BooleanLiteral(false)}
+	}
+
+	for _, binding := range current.bindings {
+		next := prover.nextValue(current, binding)
+		current.slots[binding.value].next, current.slots[binding.absent].next = next.term, absentTerm(next)
+	}
+
+	return prover.exitOf(current, specification, headState, guard, stopped)
+}
+
+// exitOf is the state after the loop: the state at the start of an
+// iteration whose condition is false, or for do...while the state at the end
+// of a body after which the condition is false.
+func (prover *prover) exitOf(
+	current *loop,
+	specification *loopSpecification,
+	headState map[*shimast.Symbol]value,
+	guard smt.Term,
+	stopped bool,
+) loopExit {
+	exit := loopExit{values: make([]value, len(current.bindings)), condition: smt.BooleanLiteral(true)}
+
+	for index, binding := range current.bindings {
+		exit.values[index] = headState[binding.symbol]
+		if specification.guardAfterBody {
+			exit.values[index] = prover.state[binding.symbol]
+		}
+	}
+
+	switch {
+	case specification.guardAfterBody && stopped:
+		exit.condition = smt.BooleanLiteral(false)
+	case specification.guard != nil:
+		exit.condition = smt.Not(guard)
+	default:
+	}
+
+	return exit
+}
+
+// nextValue is the value of a carried binding at the end of the body, as a
+// number, string or boolean of its sort.
+func (prover *prover) nextValue(current *loop, binding loopBinding) value {
+	next := prover.state[binding.symbol]
+	sort := current.slots[binding.value].state.Sort
+
+	if !next.isScalar() || next.term.Sort != sort {
+		unknown := prover.opaqueValue(sort, binding.name+" (assigned a value the prover does not analyse in a loop)")
+		unknown.absent = next.absent
+
+		return unknown
+	}
+
+	return next
+}
+
+// runIteration evaluates the condition before the body (for, while), runs
+// the iteration and evaluates the condition after the body (do...while). It
+// returns the condition and whether every path through the body stopped.
+func (prover *prover) runIteration(specification *loopSpecification) (smt.Term, bool) {
+	guard := smt.BooleanLiteral(true)
+	if specification.guard != nil && !specification.guardAfterBody {
+		guard = prover.condition(specification.guard)
+		prover.path = appendTerm(prover.path, guard)
+	}
+
+	if specification.iteration() {
+		return guard, true
+	}
+
+	if specification.guard != nil && specification.guardAfterBody {
+		guard = prover.condition(specification.guard)
+		prover.path = appendTerm(prover.path, guard)
+	}
+
+	return guard, false
+}
+
+// leaveLoop sets the state after the loop.
+func (prover *prover) leaveLoop(current *loop, exit loopExit) {
+	prover.state = current.before
+	for index, binding := range current.bindings {
+		prover.state[binding.symbol] = exit.values[index]
+	}
+
+	for _, symbol := range current.unknown {
+		prover.state[symbol] = unknownValue()
+	}
+
+	prover.path = appendTerm(current.entryPath, exit.condition)
+	prover.epoch++
+}
+
+// unroll executes up to maximumUnrolledIterations iterations from the state
+// before the loop, for bounded unrolling. Their obligations are dropped:
+// the main iteration records them. Their hypotheses stay, because they only
+// describe new constants.
+func (prover *prover) unroll(current *loop, specification *loopSpecification) {
+	if current.unrollReason != "" {
+		return
+	}
+
+	obligations, observe, path, text := len(
+		prover.obligations,
+	), len(
+		prover.observe,
+	), prover.path, len(
+		prover.hypothesisText,
+	)
+	prover.state, prover.path = copyState(current.before), current.entryPath
+
+	for iteration := range maximumUnrolledIterations {
+		prover.epoch++
+		observed := len(prover.observe)
+
+		_, stopped := prover.runIteration(specification)
+		if stopped {
+			break
+		}
+
+		state := make([]smt.Term, emptyLength, len(current.slots))
+		for _, binding := range current.bindings {
+			next := prover.nextValue(current, binding)
+			state = append(state, next.term, absentTerm(next))
+		}
+
+		current.unrolled = append(current.unrolled, unrolledIteration{
+			path: prover.path, state: state, observe: iterationObservations(prover.observe[observed:], iteration),
+		})
+	}
+
+	prover.obligations, prover.observe = prover.obligations[:obligations], prover.observe[:observe]
+	prover.path, prover.hypothesisText = path, prover.hypothesisText[:text]
+	prover.epoch++
+}
+
+// iterationObservations labels the values an unrolled iteration observed
+// with the iteration.
+func iterationObservations(observed []smt.Observed, iteration int) []smt.Observed {
+	labelled := make([]smt.Observed, emptyLength, len(observed))
+	for _, current := range observed {
+		labelled = append(labelled, smt.Observed{Label: current.Label + inIteration(iteration), Term: current.Term})
+	}
+
+	return labelled
+}
+
+// inIteration names an iteration, counted from 1, in labels.
+func inIteration(iteration int) string {
+	return " in iteration " + strconv.Itoa(iteration+singleArgument)
+}

@@ -22,7 +22,11 @@
         "file": "src/main.ts",
         "line": 16,
         "contains": [
-          "total (assigned in a loop or another statement the prover does not analyse)"
+          "no loop invariant proves it",
+          "the for loop at src/main.ts:13 changes total, index",
+          "Houdini kept",
+          "Spacer over the boolean abstraction",
+          "unrolling up to 3 iterations"
         ]
       }
     ]

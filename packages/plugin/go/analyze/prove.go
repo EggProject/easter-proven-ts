@@ -47,14 +47,19 @@ type prover struct {
 	path           []smt.Term
 	obligations    []obligation
 	declarations   []smt.Declaration
-	fresh          int
+	// loops are the loops executed so far, in order.
+	loops []*loop
+	fresh int
 	// epoch counts the calls and writes so far: a mutable field or array read
 	// in an earlier epoch could have changed since.
 	epoch int
+	// readByIndex is set when an element is read at an index that is not a
+	// literal.
+	readByIndex bool
 }
 
 func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope *shimast.Node) *prover {
-	names := scanScope(scope)
+	names := scanScope(scope, analyzer.isInlinedForEachCallback)
 	prover := &prover{
 		analyzer:       analyzer,
 		file:           file,
@@ -78,6 +83,8 @@ func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope
 		obligating:     map[*shape]bool{},
 		expressions:    nil,
 		statements:     nil,
+		loops:          nil,
+		readByIndex:    false,
 	}
 	prover.expressions = prover.expressionEvaluators()
 	prover.statements = prover.statementExecutors()
@@ -150,7 +157,13 @@ func sortOfPrimitive(primitive string) smt.Sort {
 // proveFunction checks every obligation in the body of a function: its
 // returns against its declared return type, the arguments it passes to
 // parameters, and the values it stores in variables, fields and elements.
+// The callback of an inlined forEach is proven as the body of a loop of the
+// function that calls forEach.
 func (analyzer *Analyzer) proveFunction(file *shimast.SourceFile, function *shimast.Node, returnShape *shape) {
+	if analyzer.isInlinedForEachCallback(function) {
+		return
+	}
+
 	prover := analyzer.newProver(file, functionName(function), function.Body())
 
 	prover.returnShape = returnShape
@@ -381,11 +394,10 @@ func (prover *prover) statementExecutors() map[shimast.Kind]func(statement *shim
 		shimast.KindTryStatement: func(statement *shimast.Node) bool {
 			return prover.executeTry(statement.AsTryStatement())
 		},
-		shimast.KindForOfStatement: func(statement *shimast.Node) bool {
-			prover.executeForOf(statement)
-
-			return false
-		},
+		shimast.KindForOfStatement: prover.executeLoopStatement,
+		shimast.KindForStatement:   prover.executeLoopStatement,
+		shimast.KindWhileStatement: prover.executeLoopStatement,
+		shimast.KindDoStatement:    prover.executeLoopStatement,
 	}
 }
 
@@ -491,30 +503,6 @@ func (prover *prover) executeFinally(statement *shimast.TryStatement, before map
 	return false
 }
 
-// executeForOf runs the body once for an arbitrary element. Bindings the loop
-// assigns are unknown in the body and after the loop.
-func (prover *prover) executeForOf(statement *shimast.Node) {
-	loop := statement.AsForInOrOfStatement()
-	iterable := prover.value(loop.Expression)
-	prover.havoc(statement, "assigned in a loop")
-	before, path := copyState(prover.state), prover.path
-
-	name := loopVariable(loop.Initializer)
-	if name == nil {
-		prover.value(loop.Initializer)
-	} else {
-		element, extra := prover.iteratedElement(iterable, name, "element of "+nodeText(prover.file, loop.Expression))
-
-		prover.path = append(appendTerm(path), extra...)
-		if symbol := prover.symbolOf(name); symbol != nil {
-			prover.state[symbol] = element
-		}
-	}
-
-	prover.executeStatement(loop.Statement)
-	prover.state, prover.path = before, path
-}
-
 // loopVariable returns the identifier a for...of declares, or nil when the
 // loop assigns an existing binding or destructures.
 func loopVariable(initializer *shimast.Node) *shimast.Node {
@@ -545,8 +533,14 @@ func (prover *prover) iteratedElement(iterable value, node *shimast.Node, what s
 // their obligations, each from that state and without the guards of the
 // statement itself; afterwards the state is the same unknown state.
 func (prover *prover) executeUnknown(statement *shimast.Node) {
+	prover.executeUnknownBecause(statement, "assigned in a loop or another statement the prover does not analyse")
+}
+
+// executeUnknownBecause is executeUnknown with the reason the bindings the
+// statement assigns are unknown.
+func (prover *prover) executeUnknownBecause(statement *shimast.Node, why string) {
 	prover.declareLoopInitializer(statement)
-	prover.havoc(statement, "assigned in a loop or another statement the prover does not analyse")
+	prover.havoc(statement, why)
 	before, path := copyState(prover.state), prover.path
 
 	statement.ForEachChild(func(child *shimast.Node) bool {
@@ -1317,8 +1311,22 @@ func (prover *prover) elementAccess(node *shimast.Node) value {
 	}
 
 	indexValue := prover.value(access.ArgumentExpression)
-	if position, found := literalIndex(indexValue); found && access.QuestionDotToken == nil && object.array != nil {
-		return prover.indexRead(object.array, position, node)
+	if access.QuestionDotToken != nil || object.array == nil {
+		return prover.opaqueOf(node, nodeText(prover.file, node)+" (index not proven in bounds)")
+	}
+
+	return prover.elementAt(object.array, indexValue, node)
+}
+
+// elementAt reads values[index]: at a literal index, at a number, or as an
+// unanalysed value for any other index.
+func (prover *prover) elementAt(handle *arrayHandle, index value, node *shimast.Node) value {
+	if position, found := literalIndex(index); found {
+		return prover.indexRead(handle, position, node)
+	}
+
+	if index.isScalar() && index.term.Sort == smt.Float {
+		return prover.symbolicIndexRead(handle, index, node)
 	}
 
 	return prover.opaqueOf(node, nodeText(prover.file, node)+" (index not proven in bounds)")

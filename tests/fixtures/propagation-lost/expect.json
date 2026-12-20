@@ -11,11 +11,12 @@
         ]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/main.ts",
         "line": 20,
         "contains": [
-          "current (assigned in a loop or another statement the prover does not analyse)"
+          "after 1 iteration of the for loop at src/main.ts:17",
+          "=> returns -1"
         ]
       },
       {
@@ -35,11 +36,12 @@
         ]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/main.ts",
         "line": 40,
         "contains": [
-          "values[index] (index not proven in bounds)"
+          "return value of indexNotProven",
+          "=> returns undefined"
         ]
       }
     ]
