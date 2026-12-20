@@ -163,7 +163,7 @@ Facts propagate on top of the TypeScript types (TypeScript 7 sees a contract as 
 * Arrays: every element of an array literal is one of its listed values. A `const` array that is only read (`xs[i]`, `xs.length`, `for...of`, `xs.map` with a one-parameter callback) keeps this fact; mentioning it anywhere else (a method call such as `push`, an assignment, an alias, an argument) drops it. `xs[i]` uses the fact when `i` is a literal below the known length. `for (const v of xs)` gives `v` the fact. `xs.map(callback)` proves the callback's parameter contract for every element, and every element of the result has the callback's return contract.
 * Everything else (property reads, calls to functions without a contract, `await`, loops) becomes a value the prover does not analyse, of its TypeScript type. A proof that depends on one is `CP200` with the values listed; a guard (`if (!Number.isFinite(n) || n < 0) throw ...`) makes it provable.
 
-Not covered yet: objects and their properties (component properties, request payloads), contracts nested in arrays, unions, objects or `Promise` in signatures (`CP200`), `reduce`, `filter`, `sort` and other array methods, loop invariants, ownership, `async` results, JSX attributes typed with contracts, and functions with contract parameters passed to code that calls them with unproven arguments (their entry check still runs).
+Not covered yet: template literals (string concatenation with `+` is covered), `Number.isSafeInteger`, objects and their properties (component properties, request payloads), contracts nested in arrays, unions, objects or `Promise` in signatures (`CP200`), `reduce`, `filter`, `sort` and other array methods, loop invariants, ownership, `async` results, JSX attributes typed with contracts, and functions with contract parameters passed to code that calls them with unproven arguments (their entry check still runs).
 
 Known limits:
 
@@ -174,9 +174,12 @@ Known limits:
 ```sh
 npm ci
 npm run z3:install   # pinned z3 4.13.4, SHA-256 verified
-npm test             # Go unit tests, fixture tests, example projects
+npm test             # Go unit tests, script tests, fixture tests, example projects
+npm run lint:go      # golangci-lint 2.16.0, every linter enabled
+npm run lint:ts      # Oxlint 1.98.0, type-aware, every category and eslint-plugin-unicorn
 npm run ci           # mandatory before every push: what CI runs, locally, with CI=true
-npm run lint:go      # golangci-lint 2.16.0, every linter enabled (not part of npm test yet, see AGENTS.md)
 ```
+
+Both linters report zero findings and `npm run ci` fails on any finding. Their configurations (`.golangci.yml`, `.oxlintrc.json`) enable everything; a rule is turned off only where it contradicts a project rule or another enabled rule, with the reason next to it.
 
 Fixtures live in `tests/fixtures/<name>` with an `expect.json` (diagnostic codes and lines, exit codes, runtime calls against the emitted JavaScript). Example projects (plain TypeScript CLI, vanilla Vite, React, Next.js with a backend route) live in [`examples/`](examples/README.md); bundlers run the plugin through `@ttsc/unplugin`. See `AGENTS.md` for the conventions.
