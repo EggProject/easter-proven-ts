@@ -118,7 +118,7 @@ func (prover *prover) callResult(
 	}
 
 	if contract := prover.analyzer.contractOf(returnType); contract != nil && contract.Predicate != nil {
-		result := prover.freshVariable("call:"+calleeName, sortOfPrimitive(contract.Primitive))
+		result := prover.freshVariable(sortOfPrimitive(contract.Primitive))
 		prover.hypotheses = append(prover.hypotheses, smt.ApplyPredicate(contract.Predicate, result))
 		prover.hypothesisText = append(prover.hypothesisText, calleeName+"(...): "+contract.Label())
 
@@ -323,7 +323,7 @@ func (prover *prover) genericResult(
 		return unknownValue(), false
 	}
 
-	result := prover.freshVariable("call:"+calleeName, sort)
+	result := prover.freshVariable(sort)
 
 	options := make([]smt.Term, emptyLength, len(sources))
 	for _, source := range sources {

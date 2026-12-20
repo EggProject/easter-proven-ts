@@ -34,7 +34,16 @@ func analyzeSource(test *testing.T, source string) []string {
 // as well as the diagnostics.
 func analyzeResult(test *testing.T, source string) *analyze.Result {
 	test.Helper()
-	solverPath := testenvironment.Z3(test)
+
+	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: configuration.DefaultRlimit}
+
+	return analyzeWithSolver(test, source, solver)
+}
+
+// analyzeWithSolver is analyzeResult with the given solver.
+func analyzeWithSolver(test *testing.T, source string, solver *smt.Solver) *analyze.Result {
+	test.Helper()
+
 	directory := filepath.Join(testenvironment.RepositoryRoot(), "tests", "go-virtual-project")
 	overlay := driver.NewOverlayFS(driver.DefaultFS())
 	overlay.Set(
@@ -79,7 +88,7 @@ func analyzeResult(test *testing.T, source string) *analyze.Result {
 		program,
 		directory,
 		configuration.Defaults(),
-		&smt.Solver{Path: solverPath, Rlimit: configuration.DefaultRlimit},
+		solver,
 	).Run()
 }
 

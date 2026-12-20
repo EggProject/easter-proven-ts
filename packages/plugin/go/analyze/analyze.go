@@ -32,6 +32,8 @@ const (
 	// incrementStep is what ++ adds and -- subtracts.
 	incrementStep = 1
 	noVariables   = 0
+	// noPosition orders a binding without a declaration before every other.
+	noPosition = -1
 	// positiveSign selects +Infinity in math.Inf.
 	positiveSign = 1
 	// noFlags is a flag set with none of the flags tested.

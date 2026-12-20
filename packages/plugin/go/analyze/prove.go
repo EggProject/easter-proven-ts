@@ -1,11 +1,11 @@
 package analyze
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"math"
 	"slices"
-	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
@@ -123,9 +123,15 @@ func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope
 	return prover
 }
 
-func (prover *prover) freshVariable(prefix string, sort smt.Sort) smt.Term {
+// freshVariable declares a new constant. Its name is variable0, variable1 and
+// so on in the order the symbolic execution creates constants, never derived
+// from the source: z3 can answer differently for the same formula under
+// other symbol names, so a renamed identifier must give the same query.
+// Messages name values through the source names kept beside the terms
+// (Observed labels, opaque descriptions and hypothesis texts).
+func (prover *prover) freshVariable(sort smt.Sort) smt.Term {
+	name := fmt.Sprintf("variable%d", prover.fresh)
 	prover.fresh++
-	name := fmt.Sprintf("|%s#%d|", strings.ReplaceAll(prefix, "|", ""), prover.fresh)
 	prover.declarations = append(prover.declarations, smt.Declaration{Name: name, Sort: sort})
 
 	return smt.Variable(name, sort)
@@ -142,7 +148,7 @@ func (prover *prover) opaqueOf(node *shimast.Node, what string) value {
 }
 
 func (prover *prover) opaqueValue(sort smt.Sort, what string) value {
-	term := prover.freshVariable("opaque", sort)
+	term := prover.freshVariable(sort)
 	prover.opaque = append(prover.opaque, opaqueValue{name: term.Text, what: what})
 
 	return scalarValue(term)
@@ -259,7 +265,7 @@ func (prover *prover) bindParameter(parameter *shimast.Node) {
 		return
 	}
 
-	term := prover.freshVariable("parameter:"+name.Text(), sortOfPrimitive(condition.Primitive))
+	term := prover.freshVariable(sortOfPrimitive(condition.Primitive))
 	if condition.Predicate != nil {
 		prover.hypotheses = append(prover.hypotheses, smt.ApplyPredicate(condition.Predicate, term))
 		prover.hypothesisText = append(prover.hypothesisText, name.Text()+": "+condition.Label())
@@ -357,10 +363,14 @@ func mergeValue(condition smt.Term, left, right value) value {
 }
 
 // havoc forgets the value of every binding assigned anywhere in node: the
-// code there may run any number of times, or stop at any point.
+// code there may run any number of times, or stop at any point. The bindings
+// are visited in the order they are declared, not in the random order of Go
+// map iteration, so the new constants get the same names on every run.
 func (prover *prover) havoc(node *shimast.Node, why string) {
 	assigned := assignedNames(node)
-	for symbol, current := range prover.state {
+
+	for _, symbol := range inDeclarationOrder(prover.state) {
+		current := prover.state[symbol]
 		if !assigned[symbol.Name()] {
 			continue
 		}
@@ -371,6 +381,23 @@ func (prover *prover) havoc(node *shimast.Node, why string) {
 			prover.state[symbol] = unknownValue()
 		}
 	}
+}
+
+// inDeclarationOrder returns the bindings of state ordered by the position of
+// their declaration. Renaming an identifier does not change this order.
+func inDeclarationOrder(state map[*shimast.Symbol]value) []*shimast.Symbol {
+	return slices.SortedFunc(maps.Keys(state), func(left, right *shimast.Symbol) int {
+		return cmp.Compare(declarationPosition(left), declarationPosition(right))
+	})
+}
+
+// declarationPosition is where the declaration of a binding starts.
+func declarationPosition(symbol *shimast.Symbol) int {
+	if declaration := symbol.ValueDeclaration(); declaration != nil {
+		return declaration.Pos()
+	}
+
+	return noPosition
 }
 
 // executeStatements runs statements in order and reports whether every path
@@ -591,7 +618,7 @@ func loopVariable(initializer *shimast.Node) *shimast.Node {
 // that hold for it; for anything else it is an unanalysed value.
 func (prover *prover) anyElement(iterable value, sort smt.Sort, what string) (value, []smt.Term) {
 	if iterable.array != nil && iterable.array.element != nil {
-		element := prover.freshVariable("element", sort)
+		element := prover.freshVariable(sort)
 
 		return scalarValue(element), iterable.array.element(element)
 	}

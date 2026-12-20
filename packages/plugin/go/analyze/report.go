@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
@@ -329,7 +330,9 @@ func (prover *prover) opaqueMentions(current *obligation) []string {
 	var unknown []string
 
 	for _, opaque := range prover.opaque {
-		if strings.Contains(current.term.Text, opaque.name) || pathMentions(current.path, opaque.name) {
+		if mentions(current.term, opaque.name) || slices.ContainsFunc(current.path, func(term smt.Term) bool {
+			return mentions(term, opaque.name)
+		}) {
 			unknown = append(unknown, opaque.what)
 		}
 	}
@@ -337,14 +340,15 @@ func (prover *prover) opaqueMentions(current *obligation) []string {
 	return unknown
 }
 
-func pathMentions(path []smt.Term, name string) bool {
-	for _, term := range path {
-		if strings.Contains(term.Text, name) {
-			return true
-		}
-	}
+// mentions reports whether term contains the constant name as a whole
+// symbol: variable1 is not mentioned by variable12.
+func mentions(term smt.Term, name string) bool {
+	return slices.Contains(strings.FieldsFunc(term.Text, isSymbolSeparator), name)
+}
 
-	return false
+// isSymbolSeparator reports whether a character ends an SMT-LIB2 symbol.
+func isSymbolSeparator(character rune) bool {
+	return unicode.IsSpace(character) || character == '(' || character == ')'
 }
 
 // renderModel renders the observed values, then "=> <shows> <value>".

@@ -1,4 +1,4 @@
-// Runs every test: Go unit tests (with the Go toolchain bundled with ttsc), the tests of the scripts, the fixture integration tests and the example projects. A tool that is missing locally skips its tests with a notice; in continuous integration (CI or GITHUB_ACTIONS set) a missing tool fails the run. Arguments (go, scripts, fixtures, examples) select steps.
+// Runs every test: Go unit tests (with the Go toolchain bundled with ttsc), the tests of the scripts, the fixture integration tests, the renaming test and the example projects. A tool that is missing locally skips its tests with a notice; in continuous integration (CI or GITHUB_ACTIONS set) a missing tool fails the run. Arguments (go, scripts, fixtures, examples) select steps.
 import { bundledGo, pluginGoDirectory, root, writeGoWork } from "./go-environment.mjs";
 import { installZ3 } from "./install-z3.mjs";
 import path from "node:path";
@@ -49,6 +49,7 @@ const testSteps = async () => {
     { command: goBinary, commandArguments: ["test", "-count=1", "-v", "./..."], directory: pluginGoDirectory, label: "go test", name: "go", needsZ3: false },
     { command: node, commandArguments: ["--test", "--test-reporter=spec", path.join(tests, "scripts.test.mjs")], directory: root, label: "script tests", name: "scripts", needsZ3: false },
     { command: node, commandArguments: ["--test", "--test-reporter=spec", path.join(tests, "fixtures.test.mjs")], directory: root, label: "fixture tests", name: "fixtures", needsZ3: true },
+    { command: node, commandArguments: ["--test", "--test-reporter=spec", path.join(tests, "renaming.test.mjs")], directory: root, label: "renaming test", name: "fixtures", needsZ3: true },
     { command: node, commandArguments: ["--test", "--test-concurrency=1", "--test-reporter=spec", path.join(tests, "examples.test.mjs")], directory: root, label: "example projects", name: "examples", needsZ3: true },
   ];
 };
