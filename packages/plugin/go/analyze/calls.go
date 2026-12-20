@@ -34,6 +34,7 @@ func (prover *prover) call(node *shimast.Node) value {
 
 	resolved := prover.analysedCallee(node, calleeName)
 	if resolved.declaration == nil {
+		prover.exposeArguments(arguments)
 		prover.epoch++
 
 		return prover.opaqueOf(node, resolved.reason)
@@ -76,9 +77,20 @@ func (prover *prover) analysedCallee(node *shimast.Node, calleeName string) reso
 }
 
 // values evaluates expressions in order.
+// The elements of a spread argument are passed where the callee can change
+// them, so the spread array is exposed.
 func (prover *prover) values(nodes []*shimast.Node) []value {
 	evaluated := make([]value, len(nodes))
+
 	for index, node := range nodes {
+		if node.Kind == shimast.KindSpreadElement {
+			prover.exposeTo(anythingShape(), prover.value(node.Expression()))
+			prover.epoch++
+			evaluated[index] = prover.opaqueOf(node, nodeText(prover.file, node))
+
+			continue
+		}
+
 		evaluated[index] = prover.value(node)
 	}
 
@@ -122,11 +134,31 @@ func (prover *prover) obligateArguments(
 	argumentNodes []*shimast.Node,
 	arguments []value,
 ) {
+	covered := emptyLength
+
 	for index, parameter := range declaration.Parameters() {
-		if index >= len(arguments) || parameter.Type() == nil ||
-			!prover.obligateArgument(parameter, calleeName, argumentNodes[index:], arguments[index:]) {
-			return
+		if index >= len(arguments) || parameter.Type() == nil {
+			break
 		}
+
+		if !prover.obligateArgument(parameter, calleeName, argumentNodes[index:], arguments[index:]) {
+			covered = len(arguments)
+
+			break
+		}
+
+		covered = index + singleArgument
+	}
+
+	prover.exposeArguments(arguments[covered:])
+}
+
+// exposeArguments exposes arguments passed to a callee the prover does not
+// analyse, to a parameter without a declared type or to no parameter: the
+// callee can change them through any type.
+func (prover *prover) exposeArguments(arguments []value) {
+	for _, argument := range arguments {
+		prover.exposeTo(anythingShape(), argument)
 	}
 }
 

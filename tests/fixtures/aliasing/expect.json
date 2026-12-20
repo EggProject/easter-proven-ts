@@ -1,0 +1,70 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 15,
+        "contains": [
+          "return value of readonlyFieldThroughAlias",
+          "a reference whose type has no contract"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 21,
+        "contains": [
+          "return value of mutableFieldThroughAlias",
+          "a reference whose type has no contract"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 27,
+        "contains": [
+          "return value of elementsThroughAlias",
+          "a reference whose type has no contract"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 36,
+        "contains": [
+          "return value of passedWhereItCanChange",
+          "a reference whose type has no contract"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 41,
+        "contains": [
+          "return value of writtenThroughCast",
+          "a reference whose type has no contract"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 47,
+        "contains": [
+          "return value of innerObjectThroughAlias",
+          "a reference whose type has no contract"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 54,
+        "contains": [
+          "return value of literalThroughAlias",
+          "a reference whose type has no contract"
+        ]
+      }
+    ]
+  }
+}

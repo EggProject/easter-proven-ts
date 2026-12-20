@@ -203,7 +203,7 @@ func (prover *prover) derivedArray(
 	element func(node *shimast.Node, label string, exists smt.Term) (value, []smt.Term),
 ) value {
 	return arrayOf(&arrayHandle{
-		element: nil, label: operation.label, mutable: false, epoch: prover.epoch, fresh: true,
+		element: nil, label: operation.label, mutable: false, epoch: prover.epoch, fresh: true, identity: newIdentity(),
 		snapshot: &arraySnapshot{
 			length: length, element: element, indexed: map[int]value{}, parts: nil, quantified: nil, read: nil,
 			literal: false,

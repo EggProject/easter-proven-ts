@@ -31,6 +31,7 @@ type prover struct {
 	analyzer       *Analyzer
 	unstable       map[string]bool
 	volatile       map[string]bool
+	escaping       map[string]bool
 	outerConstants map[*shimast.Symbol]value
 	declared       map[*shimast.Symbol]*shape
 	state          map[*shimast.Symbol]value
@@ -63,6 +64,7 @@ func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope
 		outerConstants: map[*shimast.Symbol]value{},
 		volatile:       names.volatile,
 		unstable:       names.unstable,
+		escaping:       names.escaping,
 		returnShape:    anythingShape(),
 		declarations:   nil,
 		obligations:    nil,
@@ -222,6 +224,7 @@ func (prover *prover) bindParameter(parameter *shimast.Node) {
 
 	prover.declared[symbol] = declared
 	prover.state[symbol] = prover.assumeFresh(declared, name.Text(), name)
+	prover.escape(name.Text(), prover.state[symbol])
 	prover.observeValue(name.Text(), prover.state[symbol])
 }
 
@@ -609,7 +612,7 @@ func (prover *prover) declareVariable(declaration *shimast.Node) {
 
 	name := declaration.Name()
 	if name.Kind != shimast.KindIdentifier {
-		prover.bindPattern(name, initial)
+		prover.declarePattern(variable, initial)
 
 		return
 	}
@@ -629,7 +632,19 @@ func (prover *prover) declareVariable(declaration *shimast.Node) {
 		initial = prover.bound(initial, declared, name.Text())
 	}
 
+	prover.escape(name.Text(), initial)
 	prover.state[symbol] = initial
+}
+
+// declarePattern binds the names of a destructuring declaration. Its value
+// is stored in a place of the declared type, which can be an alias without
+// the contract.
+func (prover *prover) declarePattern(variable *shimast.VariableDeclaration, initial value) {
+	if variable.Type != nil {
+		prover.exposeTo(prover.analyzer.shapeOf(variable.Type), initial)
+	}
+
+	prover.bindPattern(variable.Name(), initial)
 }
 
 // bound is a value stored in a binding that can be reassigned, or that is
@@ -699,6 +714,24 @@ func appendTerm(path []smt.Term, terms ...smt.Term) []smt.Term {
 	return append(extended, terms...)
 }
 
+// outerAssertion returns the outermost type assertion (value as Type,
+// <Type> value, not as const) among the parentheses, non-null assertions and
+// satisfies expressions around a value, or nil.
+func outerAssertion(node *shimast.Node) *shimast.Node {
+	for {
+		switch {
+		case assertedType(node) != nil:
+			return node
+		case node.Kind == shimast.KindParenthesizedExpression || node.Kind == shimast.KindNonNullExpression ||
+			node.Kind == shimast.KindSatisfiesExpression || node.Kind == shimast.KindAsExpression ||
+			node.Kind == shimast.KindTypeAssertionExpression:
+			node = node.Expression()
+		default:
+			return nil
+		}
+	}
+}
+
 func skipOuter(node *shimast.Node) *shimast.Node {
 	for {
 		switch node.Kind {
@@ -736,6 +769,13 @@ func (prover *prover) condition(node *shimast.Node) smt.Term {
 // value evaluates an expression: its obligations are recorded, its effects on
 // local bindings are applied, and its value is returned.
 func (prover *prover) value(node *shimast.Node) value {
+	if assertion := outerAssertion(node); assertion != nil {
+		result := prover.value(assertion.Expression())
+		prover.exposeTo(prover.analyzer.shapeOf(assertedType(assertion)), result)
+
+		return result
+	}
+
 	node = skipOuter(node)
 	if evaluate, found := prover.expressions[node.Kind]; found {
 		return evaluate(node)
@@ -774,10 +814,26 @@ func (prover *prover) expressionEvaluators() map[shimast.Kind]func(node *shimast
 		shimast.KindNewExpression:            prover.call,
 		shimast.KindArrayLiteralExpression:   prover.arrayLiteral,
 		shimast.KindObjectLiteralExpression:  prover.objectLiteral,
+		shimast.KindDeleteExpression:         prover.deleteExpression,
 		shimast.KindArrowFunction:            ownFunction,
 		shimast.KindFunctionExpression:       ownFunction,
 		shimast.KindClassExpression:          ownFunction,
 	}
+}
+
+// deleteExpression evaluates delete object.name: the object changes without a
+// proof, so its facts are unknown from now on.
+func (prover *prover) deleteExpression(node *shimast.Node) value {
+	operand := skipOuter(node.Expression())
+	if operand.Kind == shimast.KindPropertyAccessExpression || operand.Kind == shimast.KindElementAccessExpression {
+		prover.exposeValue(prover.value(operand.Expression()))
+	} else {
+		prover.value(operand)
+	}
+
+	prover.epoch++
+
+	return prover.opaqueOf(node, nodeText(prover.file, node))
 }
 
 func (prover *prover) numericLiteral(node *shimast.Node) value {
@@ -966,6 +1022,7 @@ func (prover *prover) assign(assigned *shimast.Node, stored value) {
 
 	if _, local := prover.state[symbol]; local {
 		prover.state[symbol] = prover.bound(stored, declared, assigned.Text())
+		prover.escape(assigned.Text(), stored)
 	}
 }
 

@@ -75,12 +75,69 @@ func (prover *prover) assignElement(assigned *shimast.Node, stored value) {
 	}
 
 	switch {
-	case object.array != nil && object.array.element != nil:
-		prover.obligateShape(object.array.element, stored, where)
+	case object.array != nil:
+		if element := prover.writtenElement(access.Expression, object.array); element != nil {
+			prover.obligateShape(element, stored, where)
+		}
 	case object.array == nil:
 		prover.obligateShape(prover.declaredShapeOf(access.ArgumentExpression), stored, where)
 	default:
 	}
+}
+
+// writtenElement is the element type a write through an array expression
+// must keep: the declared type of the binding or field the expression names
+// (or the type it is asserted to), otherwise the element type of the array.
+// A write through an alias whose type has no contract keeps nothing: the
+// alias exposed the array, so its facts are unknown after the write. It
+// returns nil when nothing is to be kept.
+func (prover *prover) writtenElement(expression *shimast.Node, handle *arrayHandle) *shape {
+	declared := prover.declaredTypeOf(expression)
+	if declared == nil {
+		if handle.identity.exposedSince != notExposed {
+			return nil
+		}
+
+		return handle.element
+	}
+
+	if inner, _ := optionalInner(declared); inner.kind == shapeArray {
+		return inner.element()
+	}
+
+	return nil
+}
+
+// declaredTypeOf is the declared type of an expression that names a binding
+// or a field, or is asserted to a type; nil for any other expression.
+func (prover *prover) declaredTypeOf(expression *shimast.Node) *shape {
+	if assertion := outerAssertion(expression); assertion != nil {
+		return prover.analyzer.shapeOf(assertedType(assertion))
+	}
+
+	expression = skipOuter(expression)
+	switch expression.Kind {
+	case shimast.KindIdentifier:
+		return prover.declaredBinding(expression)
+	case shimast.KindPropertyAccessExpression:
+		if declared := prover.declaredShapeOf(expression.Name()); declared.kind != shapeAnything {
+			return declared
+		}
+	default:
+	}
+
+	return nil
+}
+
+// declaredBinding is the declared type of the binding an identifier names,
+// or nil.
+func (prover *prover) declaredBinding(identifier *shimast.Node) *shape {
+	symbol := prover.symbolOf(identifier)
+	if symbol == nil {
+		return nil
+	}
+
+	return prover.declared[symbol]
 }
 
 // assignPattern makes every name a destructuring assignment writes unknown.
@@ -136,11 +193,27 @@ func arrayChangeArguments() map[string]int {
 	}
 }
 
+// changedElement is the element type the elements a method call adds to its
+// receiver must keep, or nil when the receiver is not a known array or the
+// type has no conditions.
+func (prover *prover) changedElement(callee *shimast.Node, receiver value) *shape {
+	if receiver.array == nil || callee.Kind != shimast.KindPropertyAccessExpression {
+		return nil
+	}
+
+	element := prover.writtenElement(callee.Expression(), receiver.array)
+	if element == nil || !prover.analyzer.hasConditions(element) {
+		return nil
+	}
+
+	return element
+}
+
 // obligateArrayChange records that every element push, unshift, splice or
 // fill adds to an array with a declared element type satisfies it.
 func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver value, arguments []value) {
-	if receiver.array == nil || receiver.array.element == nil || callee.Kind != shimast.KindPropertyAccessExpression ||
-		!prover.analyzer.hasConditions(receiver.array.element) {
+	element := prover.changedElement(callee, receiver)
+	if element == nil {
 		return
 	}
 
@@ -170,7 +243,7 @@ func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver v
 
 		if argumentNode.Kind == shimast.KindSpreadElement {
 			prover.obligateUnknown(
-				receiver.array.element,
+				element,
 				where,
 				"the elements of "+nodeText(prover.file, argumentNode),
 			)
@@ -178,7 +251,7 @@ func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver v
 			continue
 		}
 
-		prover.obligateShape(receiver.array.element, arguments[index], where)
+		prover.obligateShape(element, arguments[index], where)
 	}
 }
 

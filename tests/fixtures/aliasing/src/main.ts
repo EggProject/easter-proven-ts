@@ -1,0 +1,75 @@
+import type { NonNegative } from "@easter-proven-ts/types";
+
+// A contract-carrying object or array aliased through a type without the
+// contract can be changed through the alias without a proof. After the next
+// write or call its facts are not known any more, so every return below that
+// depends on them is CP200, never a false proof.
+
+type Item = { readonly price: NonNegative };
+type MutableItem = { price: NonNegative };
+type Cart = { first: MutableItem };
+
+export function readonlyFieldThroughAlias(item: Item): NonNegative {
+  const plain: { price: number } = item;
+  plain.price = -1;
+  return item.price;
+}
+
+export function mutableFieldThroughAlias(item: MutableItem): NonNegative {
+  const plain: { price: number } = item;
+  plain.price = -1;
+  return item.price;
+}
+
+export function elementsThroughAlias(prices: NonNegative[]): NonNegative {
+  const plain: number[] = prices;
+  plain[0] = -1;
+  return prices.length > 0 ? prices[0] : 0;
+}
+
+function breakPrice(target: { price: number }): void {
+  target.price = -1;
+}
+
+export function passedWhereItCanChange(item: MutableItem): NonNegative {
+  breakPrice(item);
+  return item.price;
+}
+
+export function writtenThroughCast(item: Item): NonNegative {
+  (item as { price: number }).price = -1;
+  return item.price;
+}
+
+export function innerObjectThroughAlias(cart: Cart): NonNegative {
+  const plain: { price: number } = cart.first;
+  plain.price = -1;
+  return cart.first.price;
+}
+
+export function literalThroughAlias(): NonNegative {
+  const item: MutableItem = { price: 1 };
+  const plain: { price: number } = item;
+  plain.price = -1;
+  return item.price;
+}
+
+// The facts stay known: no write after the alias, an alias with the same
+// contract (its writes are proven), and an alias whose field is readonly.
+
+export function aliasWithoutWrite(item: Item): NonNegative {
+  const plain: { price: number } = item;
+  return item.price + plain.price * 0;
+}
+
+export function aliasWithTheContract(item: MutableItem): NonNegative {
+  const same: MutableItem = item;
+  same.price = 5;
+  return item.price;
+}
+
+export function readonlyAlias(item: MutableItem): NonNegative {
+  const view: { readonly price: number } = item;
+  breakPrice({ price: view.price });
+  return item.price;
+}

@@ -1,0 +1,308 @@
+package analyze
+
+import (
+	"maps"
+	"slices"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+)
+
+// notExposed is the exposure epoch of a container no reference without its
+// contract points to.
+const notExposed = -2
+
+// exposedReason ends the description of a value read from a container that
+// may have been changed through an alias without its contract.
+const exposedReason = " (may have been changed through a reference whose type has no contract)"
+
+// identity is the runtime object an object or array value stands for. The
+// copies a binding makes of a value (bound, stored) share it, because they
+// are the same object. parentObject and parentArray are the container the
+// value was read from, so that exposing a part exposes the path to it.
+type identity struct {
+	parentObject *objectValue
+	parentArray  *arrayHandle
+	// exposedSince is the epoch in which a reference whose type does not
+	// carry the contract started to point to the object, or notExposed.
+	exposedSince int
+}
+
+func newIdentity() *identity {
+	return &identity{parentObject: nil, parentArray: nil, exposedSince: notExposed}
+}
+
+// stale reports whether the facts of a container are unknown in an epoch: a
+// reference without its contract points to it, and a write or a call came
+// after.
+func (current *identity) stale(epoch int) bool {
+	return current.exposedSince != notExposed && epoch > current.exposedSince
+}
+
+// adopt records that a value was read from a field of object or from an
+// element of array.
+func adopt(child value, object *objectValue, array *arrayHandle) {
+	var childIdentity *identity
+
+	switch {
+	case child.object != nil:
+		childIdentity = child.object.identity
+	case child.array != nil:
+		childIdentity = child.array.identity
+	default:
+		return
+	}
+
+	if childIdentity.parentObject == nil && childIdentity.parentArray == nil {
+		childIdentity.parentObject, childIdentity.parentArray = object, array
+	}
+}
+
+// exposeTo records that a value is stored in a place of a declared type.
+// When that type does not keep every condition of the value (a field without
+// the contract, any, unknown, a cast), the place is an alias through which
+// the value can change without a proof: the facts of the value, of what it
+// contains and of the containers it was read from are unknown after the next
+// write or call. Ownership tracking, a later step, will narrow this.
+func (prover *prover) exposeTo(declared *shape, stored value) {
+	switch {
+	case stored.object != nil:
+		prover.exposeObjectTo(declared, stored.object)
+	case stored.array != nil:
+		prover.exposeArrayTo(declared, stored.array)
+	default:
+	}
+}
+
+func (prover *prover) exposeObjectTo(declared *shape, object *objectValue) {
+	if object.merged != nil {
+		prover.exposeObjectTo(declared, object.merged.whenTrue)
+		prover.exposeObjectTo(declared, object.merged.whenFalse)
+
+		return
+	}
+
+	if object.shape != nil && !prover.analyzer.preserves(declared, object.shape) {
+		prover.expose(object.identity)
+		prover.exposeObjectParts(object)
+
+		return
+	}
+
+	inner, _ := optionalInner(declared)
+
+	for _, literalField := range object.literal {
+		fieldShape := anythingShape()
+		if found, isField := inner.field(literalField.name); isField && inner.kind == shapeObject {
+			fieldShape = found.shape
+		}
+
+		prover.exposeTo(fieldShape, literalField.value)
+	}
+}
+
+func (prover *prover) exposeArrayTo(declared *shape, handle *arrayHandle) {
+	if handle.element != nil && !prover.analyzer.preserves(declared, arrayShapeOf(handle)) {
+		prover.expose(handle.identity)
+		prover.exposeArrayParts(handle)
+
+		return
+	}
+
+	inner, _ := optionalInner(declared)
+
+	element := anythingShape()
+	if inner.kind == shapeArray {
+		element = inner.element()
+	}
+
+	for _, part := range handle.snapshot.parts {
+		if part.spread == nil {
+			prover.exposeTo(element, part.value)
+		} else {
+			prover.exposeArrayTo(declared, part.spread)
+		}
+	}
+}
+
+// arrayShapeOf is the array shape of a handle with a declared element.
+func arrayShapeOf(handle *arrayHandle) *shape {
+	arrayShape := newShape(shapeArray, handle.label, handle.element)
+	arrayShape.readonly = !handle.mutable
+
+	return arrayShape
+}
+
+// expose marks a container and every container it was read from.
+func (prover *prover) expose(current *identity) {
+	for current != nil {
+		if current.exposedSince == notExposed {
+			current.exposedSince = prover.epoch
+		}
+
+		switch {
+		case current.parentObject != nil:
+			current = current.parentObject.identity
+		case current.parentArray != nil:
+			current = current.parentArray.identity
+		default:
+			current = nil
+		}
+	}
+}
+
+// exposeValue marks a value and everything known inside it.
+func (prover *prover) exposeValue(current value) {
+	switch {
+	case current.object != nil:
+		prover.expose(current.object.identity)
+		prover.exposeObjectParts(current.object)
+	case current.array != nil:
+		prover.expose(current.array.identity)
+		prover.exposeArrayParts(current.array)
+	default:
+	}
+}
+
+// exposeObjectParts marks the fields of an object read or written so far.
+func (prover *prover) exposeObjectParts(object *objectValue) {
+	for _, name := range slices.Sorted(maps.Keys(object.cache)) {
+		prover.exposeNested(object.cache[name].value)
+	}
+
+	for _, literalField := range object.literal {
+		prover.exposeNested(literalField.value)
+	}
+}
+
+// exposeArrayParts marks the elements of an array read or written so far.
+func (prover *prover) exposeArrayParts(handle *arrayHandle) {
+	for _, read := range handle.snapshot.read {
+		prover.exposeNested(read.value)
+	}
+
+	for _, part := range handle.snapshot.parts {
+		if part.spread != nil {
+			prover.exposeNested(arrayOf(part.spread))
+		} else {
+			prover.exposeNested(part.value)
+		}
+	}
+}
+
+// exposeNested marks a value inside an exposed container, once.
+func (prover *prover) exposeNested(current value) {
+	switch {
+	case current.object != nil && current.object.identity.exposedSince == notExposed:
+		current.object.identity.exposedSince = prover.epoch
+		prover.exposeObjectParts(current.object)
+	case current.array != nil && current.array.identity.exposedSince == notExposed:
+		current.array.identity.exposedSince = prover.epoch
+		prover.exposeArrayParts(current.array)
+	default:
+	}
+}
+
+// escape exposes a container bound to a name that a nested function uses
+// other than by reading its fields or elements: the function can change it
+// through any type whenever it is called.
+func (prover *prover) escape(name string, current value) {
+	if prover.escaping[name] {
+		prover.exposeValue(current)
+	}
+}
+
+// preserves reports whether every write a reference of type target allows
+// keeps the conditions of a value of type source: each field and element
+// with a condition is either readonly in target or has the same condition
+// there, and the containers inside keep theirs too. A type that does not
+// show a field (object, unknown, a type parameter) does not preserve it,
+// because a cast can write it.
+func (analyzer *Analyzer) preserves(target, source *shape) bool {
+	return analyzer.preservesSeen(target, source, map[shapePair]bool{})
+}
+
+// shapePair is a target and a source shape preserves compares; seen pairs end
+// the comparison of recursive types.
+type shapePair struct {
+	target *shape
+	source *shape
+}
+
+func (analyzer *Analyzer) preservesSeen(target, source *shape, seen map[shapePair]bool) bool {
+	pair := shapePair{target: target, source: source}
+	if target == source || !analyzer.hasConditions(source) || seen[pair] {
+		return true
+	}
+
+	seen[pair] = true
+	targetInner, _ := optionalInner(target)
+	sourceInner, _ := optionalInner(source)
+
+	if targetInner.kind != sourceInner.kind {
+		return false
+	}
+
+	switch sourceInner.kind {
+	case shapeObject:
+		return analyzer.preservesFields(targetInner, sourceInner, seen)
+	case shapeArray:
+		element := &field{shape: targetInner.element(), name: "", optional: false, readonly: targetInner.readonly}
+
+		return analyzer.preservesSlot(element, sourceInner.element(), seen)
+	case shapeScalar:
+		return sameContract(targetInner, sourceInner)
+	default:
+		return false
+	}
+}
+
+// preservesFields reports whether every field of source with a condition is
+// a field of target that keeps it.
+func (analyzer *Analyzer) preservesFields(target, source *shape, seen map[shapePair]bool) bool {
+	for _, sourceField := range source.fields {
+		if !analyzer.hasConditions(sourceField.shape) {
+			continue
+		}
+
+		targetField, found := target.field(sourceField.name)
+		if !found || !analyzer.preservesSlot(targetField, sourceField.shape, seen) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// preservesSlot reports whether a field or element slot of target keeps the
+// condition of what it holds in source. A readonly slot keeps a number,
+// string or boolean, which a reference cannot replace; an object or array in
+// a readonly slot can still be changed.
+func (analyzer *Analyzer) preservesSlot(target *field, source *shape, seen map[shapePair]bool) bool {
+	if inner, _ := optionalInner(source); target.readonly && inner.kind == shapeScalar {
+		return true
+	}
+
+	return analyzer.preservesSeen(target.shape, source, seen)
+}
+
+// sameContract reports whether two scalar shapes carry the same condition.
+func sameContract(target, source *shape) bool {
+	return target.contract.Primitive == source.contract.Primitive && target.contract.Label() == source.contract.Label()
+}
+
+// assertedType returns the type a type assertion (value as Type, <Type>
+// value) gives its expression, or nil for any other node and for as const.
+func assertedType(node *shimast.Node) *shimast.Node {
+	if node.Kind != shimast.KindAsExpression && node.Kind != shimast.KindTypeAssertionExpression {
+		return nil
+	}
+
+	asserted := node.Type()
+	if asserted == nil || asserted.Kind == shimast.KindTypeReference &&
+		asserted.AsTypeReferenceNode().TypeName.Kind == shimast.KindIdentifier &&
+		asserted.AsTypeReferenceNode().TypeName.Text() == "const" {
+		return nil
+	}
+
+	return asserted
+}

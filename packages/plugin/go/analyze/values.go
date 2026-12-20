@@ -93,6 +93,8 @@ type objectValue struct {
 	// cache keeps the fields read so far. A readonly field keeps its value; a
 	// mutable field is read again after a call or a write (see prover.epoch).
 	cache map[string]cachedField
+	// identity is the runtime object, shared by the copies of the value.
+	identity *identity
 	// label names the object in messages: item, cart.items[].
 	label string
 	// literal holds the fields of an object literal, in order.
@@ -129,14 +131,14 @@ type mergedObject struct {
 func literalObject(fields []objectField, label string, epoch int) *objectValue {
 	return &objectValue{
 		isLiteral: true, literal: fields, shape: nil, merged: nil, cache: map[string]cachedField{}, label: label,
-		epoch: epoch, mutable: false,
+		epoch: epoch, mutable: false, identity: newIdentity(),
 	}
 }
 
 func shapedObject(declared *shape, label string) *objectValue {
 	return &objectValue{
 		shape: declared, label: label, isLiteral: false, literal: nil, merged: nil, cache: map[string]cachedField{},
-		epoch: noEpoch, mutable: false,
+		epoch: noEpoch, mutable: false, identity: newIdentity(),
 	}
 }
 
@@ -151,6 +153,8 @@ type arrayHandle struct {
 	// literal.
 	element  *shape
 	snapshot *arraySnapshot
+	// identity is the runtime array, shared by the copies of the value.
+	identity *identity
 	label    string
 	epoch    int
 	mutable  bool
@@ -201,12 +205,19 @@ type quantifiedFact struct {
 
 // unknownSnapshot is a snapshot whose length and elements are not known.
 func (prover *prover) unknownSnapshot(label string) *arraySnapshot {
-	length := prover.opaqueValue(smt.Float, label+".length (an array the prover does not analyse)").term
+	return prover.unknownSnapshotBecause(label, " (an array the prover does not analyse)",
+		" (an element of an array the prover does not analyse)")
+}
+
+// unknownSnapshotBecause is unknownSnapshot whose length and elements are
+// described by the reasons given.
+func (prover *prover) unknownSnapshotBecause(label, lengthReason, elementReason string) *arraySnapshot {
+	length := prover.opaqueValue(smt.Float, label+".length"+lengthReason).term
 
 	return &arraySnapshot{
 		length: length,
 		element: func(node *shimast.Node, elementLabel string, _ smt.Term) (value, []smt.Term) {
-			return prover.opaqueOf(node, elementLabel+" (an element of an array the prover does not analyse)"), nil
+			return prover.opaqueOf(node, elementLabel+elementReason), nil
 		},
 		indexed: map[int]value{}, parts: nil, quantified: nil, read: nil, literal: false,
 	}

@@ -99,6 +99,9 @@ type scopeNames struct {
 	volatile map[string]bool
 	// unstable are the names mentioned anywhere other than a read.
 	unstable map[string]bool
+	// escaping are the names a nested function mentions other than a read: it
+	// can alias or change the value whenever it is called.
+	escaping map[string]bool
 }
 
 // scanScope finds, by name, the bindings that nested functions assign
@@ -109,7 +112,7 @@ type scopeNames struct {
 // could be changed or aliased, so its known contents are not kept. Matching
 // by name only makes both sets larger, never smaller.
 func scanScope(scope *shimast.Node) scopeNames {
-	names := scopeNames{volatile: map[string]bool{}, unstable: map[string]bool{}}
+	names := scopeNames{volatile: map[string]bool{}, unstable: map[string]bool{}, escaping: map[string]bool{}}
 	if scope != nil {
 		names.scanOwn(scope)
 	}
@@ -140,6 +143,11 @@ func (names scopeNames) scanNested(node *shimast.Node) {
 	}
 
 	names.recordArrayUse(node)
+
+	if node.Kind == shimast.KindIdentifier && !isArrayRead(node) {
+		names.escaping[node.Text()] = true
+	}
+
 	node.ForEachChild(func(child *shimast.Node) bool {
 		names.scanNested(child)
 

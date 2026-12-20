@@ -29,7 +29,7 @@ func implies(condition, consequence smt.Term) smt.Term {
 func (prover *prover) shapedArray(declared *shape, label string) *arrayHandle {
 	handle := &arrayHandle{
 		element: declared.element(), label: label, mutable: !declared.readonly, epoch: prover.epoch, snapshot: nil,
-		fresh: false,
+		fresh: false, identity: newIdentity(),
 	}
 	handle.snapshot = prover.shapedSnapshot(handle)
 
@@ -46,7 +46,10 @@ func (prover *prover) shapedSnapshot(handle *arrayHandle) *arraySnapshot {
 	return &arraySnapshot{
 		length: length,
 		element: func(node *shimast.Node, label string, _ smt.Term) (value, []smt.Term) {
-			return prover.freshValue(handle.element, label, node)
+			element, facts := prover.freshValue(handle.element, label, node)
+			adopt(element, nil, handle)
+
+			return element, facts
 		},
 		indexed: map[int]value{}, parts: nil, quantified: nil, read: nil, literal: false,
 	}
@@ -66,13 +69,21 @@ func lengthFact(length smt.Term) smt.Term {
 func (prover *prover) unknownArray(label string) *arrayHandle {
 	return &arrayHandle{
 		element: nil, label: label, mutable: false, epoch: prover.epoch, snapshot: prover.unknownSnapshot(label),
-		fresh: false,
+		fresh: false, identity: newIdentity(),
 	}
 }
 
 // snapshotOf returns what the prover knows about an array now: a mutable
 // array read after a call or a write gets a new snapshot.
 func (prover *prover) snapshotOf(handle *arrayHandle) *arraySnapshot {
+	if handle.identity.stale(prover.epoch) && (handle.element != nil || !handle.mutable || handle.snapshot.literal) {
+		// From now on the array is an array the prover knows nothing about.
+		handle.element, handle.mutable, handle.epoch = nil, true, prover.epoch
+		handle.snapshot = prover.unknownSnapshotBecause(handle.label, exposedReason, exposedReason)
+
+		return handle.snapshot
+	}
+
 	if !handle.mutable || handle.epoch == prover.epoch {
 		return handle.snapshot
 	}
@@ -289,7 +300,7 @@ func (prover *prover) arrayLiteral(node *shimast.Node) value {
 	}
 
 	return arrayOf(&arrayHandle{
-		element: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true,
+		element: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true, identity: newIdentity(),
 		snapshot: &arraySnapshot{
 			literal: true, parts: parts, length: length, element: nil, indexed: map[int]value{},
 			quantified: nil, read: nil,

@@ -124,6 +124,10 @@ func (prover *prover) readField(object *objectValue, name string, node *shimast.
 	}
 
 	label := object.label + "." + name
+	if object.identity.stale(prover.epoch) {
+		return prover.staleField(object, node, label)
+	}
+
 	if object.isLiteral && (!object.mutable || object.epoch == prover.epoch) {
 		return literalField(object, name)
 	}
@@ -133,6 +137,20 @@ func (prover *prover) readField(object *objectValue, name string, node *shimast.
 	}
 
 	return prover.shapedField(object, name, node, label)
+}
+
+// staleField is a field of an object that may have been changed through a
+// reference without its contract: an unknown number, string or boolean, or
+// an unknown object that is just as stale.
+func (prover *prover) staleField(object *objectValue, node *shimast.Node, label string) value {
+	if _, scalar := prover.analyzer.sortOfType(node); scalar || node == nil {
+		return prover.opaqueOf(node, label+exposedReason)
+	}
+
+	inner := unknownObject(label)
+	inner.identity.exposedSince = object.identity.exposedSince
+
+	return objectOf(inner)
 }
 
 // shapedField reads a field of a checked object.
@@ -152,6 +170,7 @@ func (prover *prover) shapedField(object *objectValue, name string, node *shimas
 	}
 
 	fieldValue := prover.assumeFresh(fieldShape, label, node)
+	adopt(fieldValue, object, nil)
 	prover.observeValue(label, fieldValue)
 	object.cache[name] = cachedField{value: fieldValue, epoch: prover.epoch}
 

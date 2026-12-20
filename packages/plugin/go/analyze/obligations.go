@@ -86,6 +86,8 @@ func (analyzer *Analyzer) hasConditions(declared *shape) bool {
 // declared there: every field of an object, every element of an array and
 // every number, string or boolean with a library contract.
 func (prover *prover) obligateShape(declared *shape, stored value, where place) {
+	prover.exposeTo(declared, stored)
+
 	inner, union := optionalInner(declared)
 	stored, where = prover.defined(declared, inner, stored, where.at("", nil, union || where.optional))
 
