@@ -31,14 +31,14 @@ func (prover *prover) shapedArray(declared *shape, label string) *arrayHandle {
 		element: declared.element(), label: label, mutable: !declared.readonly, epoch: prover.epoch, snapshot: nil,
 		fresh: false, identity: newIdentity(),
 	}
-	handle.snapshot = prover.shapedSnapshot(handle)
+	handle.snapshot = prover.shapedSnapshot(handle, handle.element)
 
 	return handle
 }
 
 // shapedSnapshot is a snapshot of a checked array: an unknown length and
 // elements that satisfy the element shape.
-func (prover *prover) shapedSnapshot(handle *arrayHandle) *arraySnapshot {
+func (prover *prover) shapedSnapshot(handle *arrayHandle, elementShape *shape) *arraySnapshot {
 	length := prover.freshVariable(smt.Float)
 	prover.observe = append(prover.observe, smt.Observed{Label: handle.label + ".length", Term: length})
 	prover.assume([]smt.Term{lengthFact(length)}, handle.label+".length: the length of an array")
@@ -46,7 +46,7 @@ func (prover *prover) shapedSnapshot(handle *arrayHandle) *arraySnapshot {
 	return &arraySnapshot{
 		length: length,
 		element: func(node *shimast.Node, label string, _ smt.Term) (value, []smt.Term) {
-			element, facts := prover.freshValue(handle.element, label, node)
+			element, facts := prover.freshValue(elementShape, label, node)
 			adopt(element, nil, handle)
 
 			return element, facts
@@ -84,18 +84,37 @@ func (prover *prover) snapshotOf(handle *arrayHandle) *arraySnapshot {
 		return handle.snapshot
 	}
 
+	if snapshot, found := prover.contractSnapshot(handle); found {
+		return snapshot
+	}
+
 	if !handle.mutable || handle.epoch == prover.epoch {
 		return handle.snapshot
 	}
 
 	handle.epoch = prover.epoch
 	if handle.element != nil {
-		handle.snapshot = prover.shapedSnapshot(handle)
+		handle.snapshot = prover.shapedSnapshot(handle, handle.element)
 	} else {
 		handle.snapshot = prover.unknownSnapshot(handle.label)
 	}
 
 	return handle.snapshot
+}
+
+// contractSnapshot is a new snapshot of an array whose facts the type of the
+// parameter a callee borrowed it as gives in this epoch, and false for any
+// other array.
+func (prover *prover) contractSnapshot(handle *arrayHandle) (*arraySnapshot, bool) {
+	contract := handle.identity.contractAt(prover.epoch)
+	if contract == nil || handle.epoch == prover.epoch {
+		return nil, false
+	}
+
+	handle.epoch = prover.epoch
+	handle.snapshot = prover.shapedSnapshot(handle, contract.element())
+
+	return handle.snapshot, true
 }
 
 // anyElement is an arbitrary element of an array, with the facts it

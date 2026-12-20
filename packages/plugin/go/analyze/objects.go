@@ -135,7 +135,11 @@ func (prover *prover) orderedField(object *objectValue, name string, node *shima
 
 	label := object.label + "." + name
 	if object.identity.stale(prover.epoch) {
-		return prover.staleField(object, node, label)
+		return prover.staleField(object, name, node, label)
+	}
+
+	if contract := object.identity.contractAt(prover.epoch); contract != nil {
+		return prover.shapedField(object, contract, name, node, label+" after "+object.identity.contractCall)
 	}
 
 	if object.isLiteral && (!object.mutable || object.epoch == prover.epoch) {
@@ -146,15 +150,15 @@ func (prover *prover) orderedField(object *objectValue, name string, node *shima
 		return prover.opaqueOf(node, label+" (a field of an object the prover does not analyse)")
 	}
 
-	return prover.shapedField(object, name, node, label)
+	return prover.shapedField(object, object.shape, name, node, label)
 }
 
 // staleField is a field of an object that may have been changed through a
 // reference without its contract: an unknown number, string or boolean, or
 // an unknown object that is just as stale.
-func (prover *prover) staleField(object *objectValue, node *shimast.Node, label string) value {
-	if _, scalar := prover.analyzer.sortOfType(node); scalar || node == nil {
-		return prover.opaqueOf(node, label+exposedReason)
+func (prover *prover) staleField(object *objectValue, name string, node *shimast.Node, label string) value {
+	if sort, scalar := staleFieldSort(prover.analyzer, object, name, node); scalar {
+		return prover.opaqueValue(sort, label+exposedReason)
 	}
 
 	inner := unknownObject(label)
@@ -163,11 +167,43 @@ func (prover *prover) staleField(object *objectValue, node *shimast.Node, label 
 	return objectOf(inner)
 }
 
-// shapedField reads a field of a checked object.
-func (prover *prover) shapedField(object *objectValue, name string, node *shimast.Node, label string) value {
+// staleFieldSort is the sort of a field that is a number, string or boolean,
+// and false otherwise: the type of the node read, or without a node (an
+// obligation reads it) the declared type of the field.
+func staleFieldSort(analyzer *Analyzer, object *objectValue, name string, node *shimast.Node) (smt.Sort, bool) {
+	if node != nil {
+		return analyzer.sortOfType(node)
+	}
+
+	if object.shape == nil {
+		return smt.Float, false
+	}
+
 	declared, found := object.shape.field(name)
 	if !found {
-		return prover.opaqueOf(node, label+" (not a field of "+object.shape.name+")")
+		return smt.Float, false
+	}
+
+	inner, _ := optionalInner(declared.shape)
+	if inner.kind != shapeScalar {
+		return smt.Float, false
+	}
+
+	return sortOfPrimitive(inner.contract.Primitive), true
+}
+
+// shapedField reads a field of a checked object, of the declared type
+// objectShape.
+func (prover *prover) shapedField(
+	object *objectValue,
+	objectShape *shape,
+	name string,
+	node *shimast.Node,
+	label string,
+) value {
+	declared, found := objectShape.field(name)
+	if !found {
+		return prover.opaqueOf(node, label+" (not a field of "+objectShape.name+")")
 	}
 
 	if cached, found := object.cache[name]; found && (declared.readonly || cached.epoch == prover.epoch) {

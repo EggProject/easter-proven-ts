@@ -1,9 +1,9 @@
 import type { NonNegative } from "@easter-proven-ts/types";
 
-// A contract-carrying object or array aliased through a type without the
-// contract can be changed through the alias without a proof. After the next
-// write or call its facts are not known any more, so every return below that
-// depends on them is CP200, never a false proof.
+// An object aliased through a type without its contract can change without a
+// proof: after the next write or call its facts are unknown (CP200), also for
+// a borrowed parameter when the function returns. A callee that borrows it is
+// the only other holder: its parameter type gives the facts (CP100 below).
 
 type Item = { readonly price: NonNegative };
 type MutableItem = { price: NonNegative };

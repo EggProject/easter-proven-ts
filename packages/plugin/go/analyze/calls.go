@@ -34,7 +34,7 @@ func (prover *prover) call(node *shimast.Node) value {
 
 	resolved := prover.analysedCallee(node, calleeName)
 	if resolved.declaration == nil {
-		prover.exposeArguments(arguments)
+		prover.exposeUnanalysed(func() { prover.exposeArguments(arguments) })
 		prover.epoch++
 
 		return prover.opaqueOf(node, resolved.reason)
@@ -42,15 +42,39 @@ func (prover *prover) call(node *shimast.Node) value {
 
 	declaration := resolved.declaration
 
-	prover.obligateArguments(declaration, calleeName, argumentNodes, arguments)
+	lent := prover.lendingOf(node, declaration, arguments)
+	prover.obligateLent(lent, declaration, calleeName, argumentNodes, arguments)
 	prover.obligateArrayChange(node, callee, receiver, arguments)
 	prover.epoch++
+	prover.lend(lent)
 
 	if result, found := prover.callResult(node, declaration, calleeName, arguments); found {
 		return result
 	}
 
 	return prover.opaqueOf(node, nodeText(prover.file, node)+" (its declared type has no contract)")
+}
+
+// obligateLent records the obligations of the arguments of an analysed
+// callee; the arguments whose facts its parameter types give after the call
+// are not exposed. A callee of the standard library or another declaration
+// file is code the prover does not analyse: it can change what it gets.
+func (prover *prover) obligateLent(
+	lent lending,
+	declaration *shimast.Node,
+	calleeName string,
+	argumentNodes []*shimast.Node,
+	arguments []value,
+) {
+	prover.lending = lent.identities
+
+	if prover.analyzer.isProjectFile(sourceFileOf(declaration)) {
+		prover.obligateArguments(declaration, calleeName, argumentNodes, arguments)
+	} else {
+		prover.exposeUnanalysed(func() { prover.obligateArguments(declaration, calleeName, argumentNodes, arguments) })
+	}
+
+	prover.lending = nil
 }
 
 // modelledArrayCall evaluates a call of an array method the prover models:
@@ -103,7 +127,8 @@ func (prover *prover) values(nodes []*shimast.Node) []value {
 
 	for index, node := range nodes {
 		if node.Kind == shimast.KindSpreadElement {
-			prover.exposeTo(anythingShape(), prover.value(node.Expression()))
+			spread := prover.value(node.Expression())
+			prover.exposeUnanalysed(func() { prover.exposeTo(anythingShape(), spread) })
 			prover.epoch++
 			evaluated[index] = prover.opaqueOf(node, nodeText(prover.file, node))
 

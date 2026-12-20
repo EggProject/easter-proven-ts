@@ -38,7 +38,11 @@ type prover struct {
 	statements     map[shimast.Kind]func(statement *shimast.Node) bool
 	// obligating holds the object shapes whose obligations are being recorded,
 	// so that a recursive type ends.
-	obligating     map[*shape]bool
+	obligating map[*shape]bool
+	// lending holds the arguments of the call being evaluated whose facts the
+	// callee's parameter types give after the call: passing them does not
+	// expose them.
+	lending        map[*identity]bool
 	name           string
 	opaque         []opaqueValue
 	observe        []smt.Observed
@@ -49,7 +53,10 @@ type prover struct {
 	declarations   []smt.Declaration
 	// loops are the loops executed so far, in order.
 	loops []*loop
-	fresh int
+	// borrowed are the parameters the function borrows, which must have their
+	// declared types where it returns.
+	borrowed []borrowedParameter
+	fresh    int
 	// epoch counts the calls and writes so far: a mutable field or array read
 	// in an earlier epoch could have changed since.
 	epoch int
@@ -59,6 +66,9 @@ type prover struct {
 	// readByIndex is set when an element is read at an index that is not a
 	// literal.
 	readByIndex bool
+	// exposingUnanalysed is set while values are exposed to code the prover
+	// does not analyse.
+	exposingUnanalysed bool
 }
 
 func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope *shimast.Node) *prover {
@@ -87,7 +97,11 @@ func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope
 		expressions:    nil,
 		statements:     nil,
 		loops:          nil,
+		borrowed:       nil,
+		lending:        nil,
 		readByIndex:    false,
+
+		exposingUnanalysed: false,
 
 		unrolledPosition: notUnrolling,
 	}
@@ -128,8 +142,13 @@ func (prover *prover) opaqueValue(sort smt.Sort, what string) value {
 	return scalarValue(term)
 }
 
-// sortOfType maps the TypeScript type of an expression to an SMT sort.
+// sortOfType maps the TypeScript type of an expression to an SMT sort. An
+// obligation reads parts of a value without a node: their sort is not known.
 func (analyzer *Analyzer) sortOfType(node *shimast.Node) (smt.Sort, bool) {
+	if node == nil {
+		return smt.Float, false
+	}
+
 	typeAtNode := analyzer.checker.GetTypeAtLocation(node)
 	if typeAtNode == nil {
 		return smt.Float, false
@@ -177,10 +196,16 @@ func (analyzer *Analyzer) proveFunction(file *shimast.SourceFile, function *shim
 	}
 
 	body := function.Body()
-	if body.Kind == shimast.KindBlock {
-		prover.executeStatements(body.AsBlock().Statements.Nodes)
-	} else {
+	if body.Kind != shimast.KindBlock {
 		prover.returnValue(body)
+		prover.obligateBorrowedAtExit(body)
+	} else if statements := body.AsBlock().Statements.Nodes; !prover.executeStatements(statements) {
+		end := body
+		if count := len(statements); count > emptyLength {
+			end = statements[count-singleArgument]
+		}
+
+		prover.obligateBorrowedAtExit(end)
 	}
 
 	analyzer.finish(prover)
@@ -244,6 +269,22 @@ func (prover *prover) bindParameter(parameter *shimast.Node) {
 	prover.state[symbol] = prover.assumeFresh(declared, name.Text(), name)
 	prover.escape(name.Text(), prover.state[symbol])
 	prover.observeValue(name.Text(), prover.state[symbol])
+	prover.recordBorrowed(declaration, declared, name.Text(), prover.state[symbol])
+}
+
+// recordBorrowed records a parameter without Owned whose value is an object
+// or an array: with ownership it must have its declared type where the
+// function returns.
+func (prover *prover) recordBorrowed(
+	declaration *shimast.ParameterDeclaration,
+	declared *shape,
+	name string,
+	bound value,
+) {
+	if prover.analyzer.ownership && !prover.analyzer.isOwnedMarker(declaration.Type) &&
+		(bound.object != nil || bound.array != nil) {
+		prover.borrowed = append(prover.borrowed, borrowedParameter{declared: declared, name: name, value: bound})
+	}
 }
 
 // obligateDefault records the obligations of the default value of a parameter.
@@ -372,6 +413,8 @@ func (prover *prover) statementExecutors() map[shimast.Kind]func(statement *shim
 			if expression := statement.AsReturnStatement().Expression; expression != nil {
 				prover.returnValue(expression)
 			}
+
+			prover.obligateBorrowedAtExit(statement)
 
 			return true
 		},

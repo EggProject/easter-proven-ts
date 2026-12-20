@@ -22,13 +22,44 @@ const exposedReason = " (may have been changed through a reference whose type ha
 type identity struct {
 	parentObject *objectValue
 	parentArray  *arrayHandle
+	// contract is the declared type of the parameter a callee borrowed the
+	// object as: when the callee returns, in the epoch contractEpoch, the
+	// object has that type and nothing else is known about it.
+	contract *shape
+	// contractCall names the call whose parameter type contract is.
+	contractCall  string
+	contractEpoch int
 	// exposedSince is the epoch in which a reference whose type does not
 	// carry the contract started to point to the object, or notExposed.
 	exposedSince int
+	// aliasedSince is exposedSince when the reference is code the prover
+	// analyses (a variable or parameter of a weaker type, a cast, delete),
+	// not a call it does not analyse; notExposed otherwise.
+	aliasedSince int
 }
 
 func newIdentity() *identity {
-	return &identity{parentObject: nil, parentArray: nil, exposedSince: notExposed}
+	return &identity{
+		parentObject: nil, parentArray: nil, contract: nil, contractEpoch: noEpoch, contractCall: "",
+		exposedSince: notExposed, aliasedSince: notExposed,
+	}
+}
+
+// contractAt is the type a callee guaranteed for the object in epoch, or nil.
+func (current *identity) contractAt(epoch int) *shape {
+	if current.contract != nil && current.contractEpoch == epoch {
+		return current.contract
+	}
+
+	return nil
+}
+
+// changedThroughAlias reports whether the object may have been changed, by
+// the epoch given, through a reference of analysed code whose type does not
+// keep its conditions: the facts its own type promises are not known.
+func (current *identity) changedThroughAlias(epoch int) bool {
+	return current.aliasedSince != notExposed &&
+		(epoch > current.aliasedSince || current.contractAt(epoch) != nil)
 }
 
 // stale reports whether the facts of a container are unknown in an epoch: a
@@ -63,11 +94,13 @@ func adopt(child value, object *objectValue, array *arrayHandle) {
 // the value can change without a proof: the facts of the value, of what it
 // contains and of the containers it was read from are unknown after the next
 // write or call. Ownership tracking, a later step, will narrow this.
+// A value a callee borrows whose facts its parameter type gives afterwards
+// (lending) is not exposed.
 func (prover *prover) exposeTo(declared *shape, stored value) {
 	switch {
-	case stored.object != nil:
+	case stored.object != nil && !prover.lending[stored.object.identity]:
 		prover.exposeObjectTo(declared, stored.object)
-	case stored.array != nil:
+	case stored.array != nil && !prover.lending[stored.array.identity]:
 		prover.exposeArrayTo(declared, stored.array)
 	default:
 	}
@@ -135,9 +168,7 @@ func arrayShapeOf(handle *arrayHandle) *shape {
 // expose marks a container and every container it was read from.
 func (prover *prover) expose(current *identity) {
 	for current != nil {
-		if current.exposedSince == notExposed {
-			current.exposedSince = prover.epoch
-		}
+		prover.markExposed(current)
 
 		switch {
 		case current.parentObject != nil:
@@ -147,6 +178,18 @@ func (prover *prover) expose(current *identity) {
 		default:
 			current = nil
 		}
+	}
+}
+
+// markExposed records the epoch a container is first exposed in, and the
+// epoch analysed code first aliases it in.
+func (prover *prover) markExposed(current *identity) {
+	if current.exposedSince == notExposed {
+		current.exposedSince = prover.epoch
+	}
+
+	if current.aliasedSince == notExposed && !prover.exposingUnanalysed {
+		current.aliasedSince = prover.epoch
 	}
 }
 
@@ -207,8 +250,19 @@ func (prover *prover) exposeNested(current value) {
 // through any type whenever it is called.
 func (prover *prover) escape(name string, current value) {
 	if prover.escaping[name] {
-		prover.exposeValue(current)
+		prover.exposeUnanalysed(func() { prover.exposeValue(current) })
 	}
+}
+
+// exposeUnanalysed runs expose, which exposes values to code the prover does
+// not analyse: a call it does not analyse, a nested function.
+func (prover *prover) exposeUnanalysed(expose func()) {
+	previous := prover.exposingUnanalysed
+	prover.exposingUnanalysed = true
+
+	expose()
+
+	prover.exposingUnanalysed = previous
 }
 
 // preserves reports whether every write a reference of type target allows

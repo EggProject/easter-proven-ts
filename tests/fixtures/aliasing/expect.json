@@ -14,10 +14,26 @@
       {
         "code": "CP200",
         "file": "src/main.ts",
+        "line": 15,
+        "contains": [
+          "parameter item.price of readonlyFieldThroughAlias when it returns"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
         "line": 21,
         "contains": [
           "return value of mutableFieldThroughAlias",
           "a reference whose type has no contract"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 21,
+        "contains": [
+          "parameter item.price of mutableFieldThroughAlias when it returns"
         ]
       },
       {
@@ -32,10 +48,26 @@
       {
         "code": "CP200",
         "file": "src/main.ts",
+        "line": 27,
+        "contains": [
+          "parameter prices[] of elementsThroughAlias when it returns"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
         "line": 36,
         "contains": [
           "return value of passedWhereItCanChange",
-          "a reference whose type has no contract"
+          "item.price after breakPrice(...) = "
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 36,
+        "contains": [
+          "parameter item.price of passedWhereItCanChange when it returns"
         ]
       },
       {
@@ -50,10 +82,26 @@
       {
         "code": "CP200",
         "file": "src/main.ts",
+        "line": 41,
+        "contains": [
+          "parameter item.price of writtenThroughCast when it returns"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
         "line": 47,
         "contains": [
           "return value of innerObjectThroughAlias",
           "a reference whose type has no contract"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 47,
+        "contains": [
+          "parameter cart.first.price of innerObjectThroughAlias when it returns"
         ]
       },
       {
