@@ -92,7 +92,7 @@ func (prover *prover) counterexampleAfter(current *loop, obligation *obligation,
 		return ""
 	}
 
-	if len(prover.opaqueIn(slices.Concat([]smt.Term{goal, shown}, obligationPath, path))) > emptyLength {
+	if len(prover.opaqueConnected([]smt.Term{goal, shown}, hypotheses)) > emptyLength {
 		return ""
 	}
 
@@ -165,17 +165,4 @@ func (prover *prover) unrolledObservations(
 	}
 
 	return observed
-}
-
-// opaqueIn describes the unanalysed values terms mention.
-func (prover *prover) opaqueIn(terms []smt.Term) []string {
-	var unknown []string
-
-	for _, opaque := range prover.opaque {
-		if slices.ContainsFunc(terms, func(term smt.Term) bool { return mentions(term, opaque.name) }) {
-			unknown = append(unknown, opaque.what)
-		}
-	}
-
-	return unknown
 }

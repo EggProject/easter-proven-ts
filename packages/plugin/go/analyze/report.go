@@ -380,15 +380,23 @@ func allowedState(result smt.Result, shows string) string {
 	return "a state the loop invariants allow, which a run may not reach: " + renderModel(result.Model, shows)
 }
 
-// opaqueMentions describes the unanalysed values an obligation depends on.
+// opaqueMentions describes the unanalysed values an obligation depends on:
+// those its goal, value or path mentions, and those a hypothesis relates to
+// a constant it depends on, repeated until nothing is added. A disproof can
+// rely on any of them.
 func (prover *prover) opaqueMentions(current *obligation) []string {
+	return prover.opaqueConnected(append([]smt.Term{current.goal, current.term}, current.path...), prover.hypotheses)
+}
+
+// opaqueConnected describes the unanalysed values the terms mention directly
+// or through the hypotheses.
+func (prover *prover) opaqueConnected(terms, hypotheses []smt.Term) []string {
+	connected := connectedConstants(terms, hypotheses)
+
 	var unknown []string
 
 	for _, opaque := range prover.opaque {
-		if mentions(current.term, opaque.name) || mentions(current.goal, opaque.name) ||
-			slices.ContainsFunc(current.path, func(term smt.Term) bool {
-				return mentions(term, opaque.name)
-			}) {
+		if connected[opaque.name] {
 			unknown = append(unknown, opaque.what)
 		}
 	}

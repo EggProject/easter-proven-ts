@@ -25,7 +25,7 @@ func (prover *prover) dependentLoops(current *obligation) []*loop {
 		return nil
 	}
 
-	mentioned := prover.connectedConstants(append([]smt.Term{current.goal, current.term}, current.path...))
+	mentioned := connectedConstants(append([]smt.Term{current.goal, current.term}, current.path...), prover.hypotheses)
 
 	var dependent []*loop
 
@@ -44,14 +44,14 @@ func (prover *prover) dependentLoops(current *obligation) []*loop {
 
 // connectedConstants are the constants the terms mention and every constant
 // a hypothesis relates to one of them, repeated until nothing is added.
-func (prover *prover) connectedConstants(terms []smt.Term) map[string]bool {
+func connectedConstants(terms, hypotheses []smt.Term) map[string]bool {
 	mentioned := map[string]bool{}
 	for _, current := range terms {
 		addConstants(mentioned, current)
 	}
 
-	used := make([]bool, len(prover.hypotheses))
-	for prover.connectOnce(mentioned, used) {
+	used := make([]bool, len(hypotheses))
+	for connectOnce(mentioned, hypotheses, used) {
 	}
 
 	return mentioned
@@ -59,10 +59,10 @@ func (prover *prover) connectedConstants(terms []smt.Term) map[string]bool {
 
 // connectOnce adds the constants of every unused hypothesis that mentions a
 // constant of mentioned, and reports whether it added any.
-func (prover *prover) connectOnce(mentioned map[string]bool, used []bool) bool {
+func connectOnce(mentioned map[string]bool, hypotheses []smt.Term, used []bool) bool {
 	changed := false
 
-	for index, hypothesis := range prover.hypotheses {
+	for index, hypothesis := range hypotheses {
 		if !used[index] && mentionsAny(hypothesis, mentioned) {
 			used[index], changed = true, true
 
