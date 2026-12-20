@@ -1,0 +1,17 @@
+{
+  "name": "@ts-contracts/plugin",
+  "version": "0.1.0",
+  "description": "ttsc (TypeScript 7) plugin that proves function contracts with z3 at compile time and emits the same checks at runtime.",
+  "license": "MIT",
+  "main": "plugin.cjs",
+  "files": [
+    "plugin.cjs",
+    "go"
+  ],
+  "peerDependencies": {
+    "@ts-contracts/types": "0.1.0"
+  },
+  "engines": {
+    "node": ">=22.15.0"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "ts-contracts-monorepo",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "test": "node scripts/test.mjs",
+    "z3:install": "node scripts/install-z3.mjs"
+  },
+  "devDependencies": {
+    "ttsc": "0.41.1",
+    "typescript": "7.1.2"
+  },
+  "engines": {
+    "node": ">=22.15.0"
+  }
+}
