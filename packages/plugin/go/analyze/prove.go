@@ -48,7 +48,7 @@ func arrayValue(facts *arrayFacts) value {
 }
 
 // untrackedArray is an array whose elements are not known.
-func untrackedArray() value { return arrayValue(&arrayFacts{element: nil, length: -1}) }
+func untrackedArray() value { return arrayValue(&arrayFacts{element: nil, length: unknownLength}) }
 
 // obligation is one value that must satisfy a condition: a return value, an
 // argument passed to a parameter, or a value stored in an annotated variable.
@@ -113,7 +113,7 @@ func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope
 		hypothesisText:  nil,
 		hypotheses:      nil,
 		path:            nil,
-		fresh:           0,
+		fresh:           noVariables,
 		expressions:     nil,
 		statements:      nil,
 	}
@@ -152,20 +152,20 @@ func (prover *prover) opaqueValue(sort smt.Sort, what string) value {
 func (analyzer *Analyzer) sortOfType(node *shimast.Node) (smt.Sort, bool) {
 	typeAtNode := analyzer.checker.GetTypeAtLocation(node)
 	if typeAtNode == nil {
-		return 0, false
+		return smt.Float, false
 	}
 
 	flags := typeAtNode.Flags()
 	switch {
-	case flags&shimchecker.TypeFlagsNumberLike != 0:
+	case flags&shimchecker.TypeFlagsNumberLike != noFlags:
 		return smt.Float, true
-	case flags&shimchecker.TypeFlagsStringLike != 0:
+	case flags&shimchecker.TypeFlagsStringLike != noFlags:
 		return smt.String, true
-	case flags&shimchecker.TypeFlagsBooleanLike != 0:
+	case flags&shimchecker.TypeFlagsBooleanLike != noFlags:
 		return smt.Boolean, true
+	default:
+		return smt.Float, false
 	}
-
-	return 0, false
 }
 
 func sortOfPrimitive(primitive string) smt.Sort {
@@ -305,7 +305,7 @@ func (prover *prover) obligate(
 		return
 	}
 
-	path := append(append([]smt.Term{}, prover.path...), extraPath...)
+	path := slices.Concat(prover.path, extraPath)
 	prover.obligations = append(
 		prover.obligations,
 		obligation{node: node, what: what, shows: shows, condition: condition, path: path, term: term},
@@ -331,26 +331,29 @@ func mergeState(condition smt.Term, whenTrue, whenFalse map[*shimast.Symbol]valu
 	merged := map[*shimast.Symbol]value{}
 
 	for symbol, left := range whenTrue {
-		right, found := whenFalse[symbol]
-		if !found {
-			continue
-		}
-
-		switch {
-		case left.scalar && right.scalar && left.term.Sort == right.term.Sort:
-			if left.term.Text == right.term.Text {
-				merged[symbol] = left
-			} else {
-				merged[symbol] = scalarValue(smt.IfThenElse(condition, left.term, right.term))
-			}
-		case left.array != nil && left.array == right.array:
-			merged[symbol] = left
-		default:
-			merged[symbol] = unknownValue()
+		if right, found := whenFalse[symbol]; found {
+			merged[symbol] = mergeValue(condition, left, right)
 		}
 	}
 
 	return merged
+}
+
+// mergeValue joins the values of a binding in the two branches of a condition.
+func mergeValue(condition smt.Term, left, right value) value {
+	if left.array != nil && left.array == right.array {
+		return left
+	}
+
+	if !left.scalar || !right.scalar || left.term.Sort != right.term.Sort {
+		return unknownValue()
+	}
+
+	if left.term.Text == right.term.Text {
+		return left
+	}
+
+	return scalarValue(smt.IfThenElse(condition, left.term, right.term))
 }
 
 // havoc forgets the value of every binding assigned anywhere in node: the
@@ -481,44 +484,68 @@ func (prover *prover) executeIf(statement *shimast.IfStatement) bool {
 func (prover *prover) executeTry(statement *shimast.TryStatement) bool {
 	before, path := copyState(prover.state), prover.path
 	tryStopped := prover.executeStatements(statement.TryBlock.AsBlock().Statements.Nodes)
-	tryState := prover.state
+	tried := branch{state: prover.state, stopped: tryStopped}
 	stopped := tryStopped
 
 	if statement.CatchClause != nil {
 		prover.state, prover.path = copyState(before), path
-		prover.havoc(statement.TryBlock, "assigned in a try block")
-		catchStopped := prover.executeStatements(statement.CatchClause.AsCatchClause().Block.AsBlock().Statements.Nodes)
-		catchState := prover.state
-
-		switch {
-		case tryStopped && catchStopped:
-		case tryStopped:
-			prover.state = catchState
-		case catchStopped:
-			prover.state = tryState
-		default:
-			threw := prover.opaqueValue(smt.Boolean, "whether the try block threw")
-			prover.state = mergeState(threw.term, catchState, tryState)
-		}
-
-		stopped = tryStopped && catchStopped
+		stopped = prover.executeCatch(statement, tried)
 	}
 
 	prover.path = path
 	if statement.FinallyBlock != nil {
-		after := prover.state
-		prover.state = copyState(before)
-		prover.havoc(statement.AsNode(), "assigned in a try statement")
-
-		if prover.executeStatements(statement.FinallyBlock.AsBlock().Statements.Nodes) {
-			return true
-		}
-
-		prover.state = after
-		prover.havoc(statement.FinallyBlock, "assigned in a finally block")
+		return prover.executeFinally(statement, before) || stopped
 	}
 
 	return stopped
+}
+
+// branch is where a block of statements left the bindings, and whether every
+// path through it stopped.
+type branch struct {
+	state   map[*shimast.Symbol]value
+	stopped bool
+}
+
+// executeCatch runs the catch block from a state where everything the try
+// block assigns is unknown, joins its state with the state after the try
+// block, and reports whether both stopped.
+func (prover *prover) executeCatch(statement *shimast.TryStatement, tried branch) bool {
+	prover.havoc(statement.TryBlock, "assigned in a try block")
+	catchStopped := prover.executeStatements(statement.CatchClause.AsCatchClause().Block.AsBlock().Statements.Nodes)
+	caught := branch{state: prover.state, stopped: catchStopped}
+
+	switch {
+	case tried.stopped && caught.stopped:
+	case tried.stopped:
+		prover.state = caught.state
+	case caught.stopped:
+		prover.state = tried.state
+	default:
+		threw := prover.opaqueValue(smt.Boolean, "whether the try block threw")
+		prover.state = mergeState(threw.term, caught.state, tried.state)
+	}
+
+	return tried.stopped && caught.stopped
+}
+
+// executeFinally runs the finally block with everything assigned anywhere in
+// the try statement unknown, and reports whether every path through it
+// stopped. Otherwise the state after the try statement is the state before
+// the finally block, without what the finally block assigns.
+func (prover *prover) executeFinally(statement *shimast.TryStatement, before map[*shimast.Symbol]value) bool {
+	after := prover.state
+	prover.state = copyState(before)
+	prover.havoc(statement.AsNode(), "assigned in a try statement")
+
+	if prover.executeStatements(statement.FinallyBlock.AsBlock().Statements.Nodes) {
+		return true
+	}
+
+	prover.state = after
+	prover.havoc(statement.FinallyBlock, "assigned in a finally block")
+
+	return false
 }
 
 // executeForOf runs the body once for an arbitrary element. Bindings the loop
@@ -553,11 +580,11 @@ func loopVariable(initializer *shimast.Node) *shimast.Node {
 	}
 
 	declarations := initializer.AsVariableDeclarationList().Declarations.Nodes
-	if len(declarations) != 1 || declarations[0].Name().Kind != shimast.KindIdentifier {
+	if len(declarations) != singleDeclaration || declarations[firstElement].Name().Kind != shimast.KindIdentifier {
 		return nil
 	}
 
-	return declarations[0].Name()
+	return declarations[firstElement].Name()
 }
 
 // anyElement is an arbitrary element of a tracked array, with the hypotheses
@@ -587,39 +614,22 @@ func (prover *prover) elementOf(iterable value, node *shimast.Node, what string)
 // their obligations, each from that state and without the guards of the
 // statement itself; afterwards the state is the same unknown state.
 func (prover *prover) executeUnknown(statement *shimast.Node) {
-	if statement.Kind == shimast.KindForStatement {
-		if initializer := statement.AsForStatement().Initializer; initializer != nil &&
-			initializer.Kind == shimast.KindVariableDeclarationList {
-			prover.declare(initializer)
-		}
-	}
-
+	prover.declareLoopInitializer(statement)
 	prover.havoc(statement, "assigned in a loop or another statement the prover does not analyse")
 	before, path := copyState(prover.state), prover.path
 
 	statement.ForEachChild(func(child *shimast.Node) bool {
 		prover.state, prover.path = copyState(before), path
 
-		switch {
-		case child.Kind == shimast.KindVariableDeclarationList:
-		case child.Kind == shimast.KindCaseBlock:
+		switch child.Kind {
+		case shimast.KindVariableDeclarationList:
+		case shimast.KindCaseBlock:
 			for _, clause := range child.AsCaseBlock().Clauses.Nodes {
 				prover.state, prover.path = copyState(before), path
-
-				clause.ForEachChild(func(part *shimast.Node) bool {
-					if isStatement(part) {
-						prover.executeStatement(part)
-					} else {
-						prover.value(part)
-					}
-
-					return false
-				})
+				clause.ForEachChild(prover.executePart)
 			}
-		case isStatement(child):
-			prover.executeStatement(child)
 		default:
-			prover.value(child)
+			prover.executePart(child)
 		}
 
 		return false
@@ -628,16 +638,40 @@ func (prover *prover) executeUnknown(statement *shimast.Node) {
 	prover.state, prover.path = before, path
 }
 
-// declare binds the variables of a declaration list. A variable whose type
-// is a contract gets an obligation for its initial value.
-func (prover *prover) declare(list *shimast.Node) {
-	constant := list.Flags&shimast.NodeFlagsConst != 0
-	for _, declaration := range list.AsVariableDeclarationList().Declarations.Nodes {
-		prover.declareVariable(declaration, constant)
+// declareLoopInitializer binds the variables a for statement declares.
+func (prover *prover) declareLoopInitializer(statement *shimast.Node) {
+	if statement.Kind != shimast.KindForStatement {
+		return
+	}
+
+	if initializer := statement.AsForStatement().Initializer; initializer != nil &&
+		initializer.Kind == shimast.KindVariableDeclarationList {
+		prover.declare(initializer)
 	}
 }
 
-func (prover *prover) declareVariable(declaration *shimast.Node, constant bool) {
+// executePart executes a statement, or evaluates an expression, that is a
+// part of a statement the prover does not analyse. It returns false so that
+// ForEachChild visits every part.
+func (prover *prover) executePart(part *shimast.Node) bool {
+	if isStatement(part) {
+		prover.executeStatement(part)
+	} else {
+		prover.value(part)
+	}
+
+	return false
+}
+
+// declare binds the variables of a declaration list. A variable whose type
+// is a contract gets an obligation for its initial value.
+func (prover *prover) declare(list *shimast.Node) {
+	for _, declaration := range list.AsVariableDeclarationList().Declarations.Nodes {
+		prover.declareVariable(declaration)
+	}
+}
+
+func (prover *prover) declareVariable(declaration *shimast.Node) {
 	variable := declaration.AsVariableDeclaration()
 
 	initial := unknownValue()
@@ -661,7 +695,7 @@ func (prover *prover) declareVariable(declaration *shimast.Node, constant bool) 
 		prover.obligateDeclared(variable, symbol, name.Text(), initial)
 	}
 
-	if initial.array != nil && (!constant || prover.unstableArrays[name.Text()]) {
+	if initial.array != nil && (!isConstantDeclaration(declaration) || prover.unstableArrays[name.Text()]) {
 		initial = unknownValue()
 	}
 
@@ -710,26 +744,26 @@ func (prover *prover) obligateDeclared(
 // bindPattern binds every name of a destructuring pattern to an unanalysed
 // value, read once.
 func (prover *prover) bindPattern(pattern *shimast.Node) {
-	var visit func(node *shimast.Node)
+	if pattern.Kind == shimast.KindBindingElement {
+		if name := pattern.Name(); name != nil && name.Kind == shimast.KindIdentifier {
+			prover.bindDestructured(name)
 
-	visit = func(node *shimast.Node) {
-		if node.Kind == shimast.KindBindingElement {
-			if name := node.Name(); name != nil && name.Kind == shimast.KindIdentifier {
-				if symbol := prover.symbolOf(name); symbol != nil {
-					prover.state[symbol] = prover.opaqueOf(name, name.Text()+" (destructured)")
-				}
-
-				return
-			}
+			return
 		}
-
-		node.ForEachChild(func(child *shimast.Node) bool {
-			visit(child)
-
-			return false
-		})
 	}
-	visit(pattern)
+
+	pattern.ForEachChild(func(child *shimast.Node) bool {
+		prover.bindPattern(child)
+
+		return false
+	})
+}
+
+// bindDestructured binds a name of a destructuring pattern.
+func (prover *prover) bindDestructured(name *shimast.Node) {
+	if symbol := prover.symbolOf(name); symbol != nil {
+		prover.state[symbol] = prover.opaqueOf(name, name.Text()+" (destructured)")
+	}
 }
 
 func appendTerm(path []smt.Term, terms ...smt.Term) []smt.Term {
@@ -791,7 +825,9 @@ func (prover *prover) expressionEvaluators() map[shimast.Kind]func(node *shimast
 		shimast.KindNumericLiteral:                prover.numericLiteral,
 		shimast.KindStringLiteral:                 literal,
 		shimast.KindNoSubstitutionTemplateLiteral: literal,
-		shimast.KindTrueKeyword:                   func(*shimast.Node) value { return scalarValue(smt.BooleanLiteral(true)) },
+		shimast.KindTrueKeyword: func(*shimast.Node) value {
+			return scalarValue(smt.BooleanLiteral(true))
+		},
 		shimast.KindFalseKeyword: func(*shimast.Node) value {
 			return scalarValue(smt.BooleanLiteral(false))
 		},
@@ -852,55 +888,89 @@ func (prover *prover) read(identifier *shimast.Node) value {
 		return current
 	}
 
-	if prover.analyzer.isGlobalLibrary(identifier) {
-		switch name {
-		case "NaN":
-			return scalarValue(smt.Number(math.NaN()))
-		case "Infinity":
-			return scalarValue(smt.Number(math.Inf(1)))
-		}
+	if global, found := prover.globalNumber(identifier); found {
+		return global
 	}
 
 	if symbol != nil && isConstant(symbol) {
-		if cached, found := prover.outerConstants[symbol]; found {
-			return cached
-		}
-
-		cached := prover.opaqueOf(identifier, name+" (declared outside this function)")
-		prover.outerConstants[symbol] = cached
-
-		return cached
+		return prover.outerConstant(identifier, symbol)
 	}
 
 	return prover.opaqueOf(identifier, name+" (declared outside this function)")
 }
 
-func isConstant(symbol *shimast.Symbol) bool {
-	declaration := symbol.ValueDeclaration()
-	if declaration == nil || declaration.Kind != shimast.KindVariableDeclaration || declaration.Parent == nil {
-		return false
+// globalNumber is the value of the global NaN or Infinity of the standard
+// library.
+func (prover *prover) globalNumber(identifier *shimast.Node) (value, bool) {
+	if !prover.analyzer.isGlobalLibrary(identifier) {
+		return unknownValue(), false
 	}
 
-	return declaration.Parent.Flags&shimast.NodeFlagsConst != 0
+	globals := map[string]float64{"NaN": math.NaN(), "Infinity": math.Inf(positiveSign)}
+
+	number, found := globals[identifier.Text()]
+	if !found {
+		return unknownValue(), false
+	}
+
+	return scalarValue(smt.Number(number)), true
+}
+
+// outerConstant is a constant declared outside the function: an unanalysed
+// value, the same one at every read.
+func (prover *prover) outerConstant(identifier *shimast.Node, symbol *shimast.Symbol) value {
+	if cached, found := prover.outerConstants[symbol]; found {
+		return cached
+	}
+
+	cached := prover.opaqueOf(identifier, identifier.Text()+" (declared outside this function)")
+	prover.outerConstants[symbol] = cached
+
+	return cached
+}
+
+func isConstant(symbol *shimast.Symbol) bool {
+	declaration := symbol.ValueDeclaration()
+
+	return declaration != nil && declaration.Kind == shimast.KindVariableDeclaration &&
+		isConstantDeclaration(declaration)
+}
+
+// isConstantDeclaration reports whether a variable declaration is in a const
+// declaration list.
+func isConstantDeclaration(declaration *shimast.Node) bool {
+	return declaration.Parent != nil && declaration.Parent.Flags&shimast.NodeFlagsConst != noFlags
 }
 
 func (prover *prover) prefixUnary(node *shimast.Node) value {
 	unary := node.AsPrefixUnaryExpression()
 
 	operand := prover.value(unary.Operand)
-	switch {
-	case unary.Operator == shimast.KindPlusPlusToken || unary.Operator == shimast.KindMinusMinusToken:
+	if unary.Operator == shimast.KindPlusPlusToken || unary.Operator == shimast.KindMinusMinusToken {
 		return prover.increment(unary.Operand, unary.Operator, operand)
-	case !operand.scalar:
-	case unary.Operator == shimast.KindMinusToken && operand.term.Sort == smt.Float:
-		return scalarValue(smt.Negate(operand.term))
-	case unary.Operator == shimast.KindPlusToken && operand.term.Sort == smt.Float:
-		return operand
-	case unary.Operator == shimast.KindExclamationToken && operand.term.Sort == smt.Boolean:
-		return scalarValue(smt.Not(operand.term))
+	}
+
+	if operand.scalar {
+		if result, found := unaryOperation(unary.Operator, operand.term); found {
+			return scalarValue(result)
+		}
 	}
 
 	return prover.opaqueOf(node, nodeText(prover.file, node))
+}
+
+// unaryOperation encodes unary -, unary + and ! on a known operand.
+func unaryOperation(operator shimast.Kind, operand smt.Term) (smt.Term, bool) {
+	switch {
+	case operator == shimast.KindMinusToken && operand.Sort == smt.Float:
+		return smt.Negate(operand), true
+	case operator == shimast.KindPlusToken && operand.Sort == smt.Float:
+		return operand, true
+	case operator == shimast.KindExclamationToken && operand.Sort == smt.Boolean:
+		return smt.Not(operand), true
+	default:
+		return operand, false
+	}
 }
 
 // increment applies ++ or -- to target and returns the new value.
@@ -908,12 +978,12 @@ func (prover *prover) increment(target *shimast.Node, operator shimast.Kind, old
 	updated := unknownValue()
 
 	if old.scalar && old.term.Sort == smt.Float {
-		operation := "+"
+		operation := addition
 		if operator == shimast.KindMinusMinusToken {
-			operation = "-"
+			operation = subtraction
 		}
 
-		updated = scalarValue(smt.Arithmetic(operation, old.term, smt.Number(1)))
+		updated = scalarValue(smt.Arithmetic(operation, old.term, smt.Number(incrementStep)))
 	}
 
 	prover.assign(target, updated)
@@ -926,15 +996,7 @@ func (prover *prover) increment(target *shimast.Node, operator shimast.Kind, old
 func (prover *prover) assign(target *shimast.Node, stored value) {
 	target = skipOuter(target)
 	if target.Kind != shimast.KindIdentifier {
-		// Properties and elements are not tracked. Their object is evaluated
-		// for its obligations and effects.
-		if target.Kind == shimast.KindPropertyAccessExpression || target.Kind == shimast.KindElementAccessExpression {
-			prover.value(target.Expression())
-
-			if target.Kind == shimast.KindElementAccessExpression {
-				prover.value(target.AsElementAccessExpression().ArgumentExpression)
-			}
-		}
+		prover.evaluateAssignedObject(target)
 
 		return
 	}
@@ -963,20 +1025,35 @@ func (prover *prover) assign(target *shimast.Node, stored value) {
 	}
 }
 
+// evaluateAssignedObject evaluates the object of a property or element that
+// is assigned, and the index of the element, for their obligations and
+// effects. Properties and elements are not tracked.
+func (prover *prover) evaluateAssignedObject(target *shimast.Node) {
+	if target.Kind != shimast.KindPropertyAccessExpression && target.Kind != shimast.KindElementAccessExpression {
+		return
+	}
+
+	prover.value(target.Expression())
+
+	if target.Kind == shimast.KindElementAccessExpression {
+		prover.value(target.AsElementAccessExpression().ArgumentExpression)
+	}
+}
+
 // arithmeticOperators maps the JavaScript arithmetic operators to their
 // SMT operation.
 func arithmeticOperators() map[shimast.Kind]string {
 	return map[shimast.Kind]string{
-		shimast.KindPlusToken: "+", shimast.KindMinusToken: "-",
-		shimast.KindAsteriskToken: "*", shimast.KindSlashToken: "/",
+		shimast.KindPlusToken: addition, shimast.KindMinusToken: subtraction,
+		shimast.KindAsteriskToken: multiplication, shimast.KindSlashToken: division,
 	}
 }
 
 // compoundOperators maps the compound assignments to their arithmetic.
 func compoundOperators() map[shimast.Kind]string {
 	return map[shimast.Kind]string{
-		shimast.KindPlusEqualsToken: "+", shimast.KindMinusEqualsToken: "-",
-		shimast.KindAsteriskEqualsToken: "*", shimast.KindSlashEqualsToken: "/",
+		shimast.KindPlusEqualsToken: addition, shimast.KindMinusEqualsToken: subtraction,
+		shimast.KindAsteriskEqualsToken: multiplication, shimast.KindSlashEqualsToken: division,
 	}
 }
 
@@ -1062,30 +1139,42 @@ func (prover *prover) operation(node *shimast.Node) value {
 		return scalarValue(smt.Compare(relation, left.term, right.term))
 	}
 
-	if operator == shimast.KindEqualsEqualsEqualsToken || operator == shimast.KindExclamationEqualsEqualsToken {
-		return strictEquality(left.term, right.term, operator == shimast.KindExclamationEqualsEqualsToken)
+	if equality, found := equalityOperators()[operator]; found {
+		return scalarValue(equality(left.term, right.term))
 	}
 
 	return prover.opaqueOf(node, nodeText(prover.file, node))
 }
 
-// strictEquality evaluates === (or !== when negated). Values of different
-// types are never strictly equal.
-func strictEquality(left, right smt.Term, negated bool) value {
+// equalityOperators maps === and !== to their encoding.
+func equalityOperators() map[shimast.Kind]func(left, right smt.Term) smt.Term {
+	return map[shimast.Kind]func(left, right smt.Term) smt.Term{
+		shimast.KindEqualsEqualsEqualsToken:      strictEqual,
+		shimast.KindExclamationEqualsEqualsToken: strictNotEqual,
+	}
+}
+
+// strictEqual evaluates ===. Values of different types are never strictly
+// equal.
+func strictEqual(left, right smt.Term) smt.Term {
 	if left.Sort != right.Sort {
-		return scalarValue(smt.BooleanLiteral(negated))
+		return smt.BooleanLiteral(false)
 	}
 
-	equal := smt.Equal(left, right)
 	if left.Sort == smt.Float {
-		equal = smt.Compare("===", left, right)
+		return smt.Compare("===", left, right)
 	}
 
-	if negated {
-		return scalarValue(smt.Not(equal))
+	return smt.Equal(left, right)
+}
+
+// strictNotEqual evaluates !==, the negation of ===.
+func strictNotEqual(left, right smt.Term) smt.Term {
+	if left.Sort != right.Sort {
+		return smt.BooleanLiteral(true)
 	}
 
-	return scalarValue(equal)
+	return smt.Not(strictEqual(left, right))
 }
 
 // arithmetic encodes + - * / on two numbers, and + on two strings.
@@ -1093,7 +1182,7 @@ func (prover *prover) arithmetic(node *shimast.Node, operation string, left, rig
 	switch {
 	case left.Sort == smt.Float && right.Sort == smt.Float:
 		return scalarValue(smt.Arithmetic(operation, left, right))
-	case operation == "+" && left.Sort == smt.String && right.Sort == smt.String:
+	case operation == addition && left.Sort == smt.String && right.Sort == smt.String:
 		return scalarValue(smt.Concat(left, right))
 	}
 
@@ -1187,7 +1276,7 @@ func (prover *prover) elementAccess(node *shimast.Node) value {
 	index := skipOuter(access.ArgumentExpression)
 	if object.array != nil && access.QuestionDotToken == nil && index.Kind == shimast.KindNumericLiteral {
 		position, elementAccessError := parseNumericLiteral(index.Text())
-		if elementAccessError == nil && position == math.Trunc(position) && position >= 0 &&
+		if elementAccessError == nil && position == math.Trunc(position) && position >= firstElement &&
 			int(position) < object.array.length {
 			element, extra := prover.elementOf(object, node, nodeText(prover.file, node))
 			prover.hypotheses = append(prover.hypotheses, extra...)
@@ -1204,14 +1293,13 @@ func (prover *prover) elementAccess(node *shimast.Node) value {
 // arrayLiteral tracks [a, b, ...]: every element is one of the listed values.
 func (prover *prover) arrayLiteral(node *shimast.Node) value {
 	elements := node.AsArrayLiteralExpression().Elements.Nodes
-	terms := make([]smt.Term, 0, len(elements))
+	terms := make([]smt.Term, emptyLength, len(elements))
 	tracked := true
 
 	for _, element := range elements {
 		current := prover.value(element)
 		if element.Kind == shimast.KindSpreadElement || element.Kind == shimast.KindOmittedExpression ||
-			!current.scalar ||
-			(len(terms) > 0 && terms[0].Sort != current.term.Sort) {
+			!current.scalar || !sameSort(terms, current.term) {
 			tracked = false
 
 			continue
@@ -1224,12 +1312,22 @@ func (prover *prover) arrayLiteral(node *shimast.Node) value {
 		return untrackedArray()
 	}
 
-	return arrayValue(&arrayFacts{length: len(terms), element: func(element smt.Term) []smt.Term {
-		options := make([]smt.Term, 0, len(terms))
+	return arrayValue(&arrayFacts{length: len(terms), element: oneOf(terms)})
+}
+
+// sameSort reports whether term has the sort of the terms before it.
+func sameSort(terms []smt.Term, term smt.Term) bool {
+	return len(terms) == emptyLength || terms[firstElement].Sort == term.Sort
+}
+
+// oneOf is the fact that an element is one of terms.
+func oneOf(terms []smt.Term) func(element smt.Term) []smt.Term {
+	return func(element smt.Term) []smt.Term {
+		options := make([]smt.Term, emptyLength, len(terms))
 		for _, term := range terms {
 			options = append(options, smt.Equal(element, term))
 		}
 
 		return []smt.Term{smt.Or(options...)}
-	}})
+	}
 }

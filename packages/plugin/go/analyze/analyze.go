@@ -18,6 +18,45 @@ import (
 	"github.com/ts-contracts/plugin/smt"
 )
 
+// The lengths, positions and signs the analysis compares with and indexes by.
+const (
+	emptyLength    = 0
+	firstElement   = 0
+	singleArgument = 1
+	// A for...of declares one variable, and values.map is tracked for a
+	// callback of at most one parameter.
+	singleDeclaration = 1
+	singleParameter   = 1
+	// unknownLength is the length of an array whose elements are not known.
+	unknownLength = -1
+	// incrementStep is what ++ adds and -- subtracts.
+	incrementStep = 1
+	noVariables   = 0
+	// positiveSign selects +Infinity in math.Inf.
+	positiveSign = 1
+	// noFlags is a flag set with none of the flags tested.
+	noFlags = 0
+	// firstLineNumber is the number of the first line in messages; the
+	// scanner counts lines from zero.
+	firstLineNumber = 1
+	noneProved      = 0
+)
+
+// The JavaScript arithmetic operators, as the smt package spells them.
+const (
+	addition       = "+"
+	subtraction    = "-"
+	multiplication = "*"
+	division       = "/"
+)
+
+// The parentheses and line breaks of the generated code and of messages.
+const (
+	openParenthesis  = "("
+	closeParenthesis = ")"
+	newline          = "\n"
+)
+
 // Result is the outcome of analysing a Program.
 type Result struct {
 	Rewritten   map[string]string
@@ -56,13 +95,13 @@ func New(
 		contracts:        map[*shimast.Node]*Contract{},
 		reported:         map[string]bool{},
 		diagnostics:      nil,
-		proved:           0,
+		proved:           noneProved,
 	}
 }
 
 // Run analyses every project file.
 func (analyzer *Analyzer) Run() *Result {
-	result := &Result{Rewritten: map[string]string{}, Diagnostics: nil, Proved: 0}
+	result := &Result{Rewritten: map[string]string{}, Diagnostics: nil, Proved: noneProved}
 
 	for _, file := range analyzer.program.SourceFiles() {
 		if !analyzer.isProjectFile(file) {
@@ -74,7 +113,7 @@ func (analyzer *Analyzer) Run() *Result {
 		analyzer.proveStatements(file, "module top level", file.AsNode(), file.Statements.Nodes)
 		analyzer.visit(edits, file, file.AsNode())
 
-		if len(edits.edits) > 0 {
+		if len(edits.edits) > emptyLength {
 			result.Rewritten[string(file.FileName())] = edits.render()
 		}
 	}
@@ -95,6 +134,7 @@ func (analyzer *Analyzer) visit(edits *fileEdits, file *shimast.SourceFile, node
 		analyzer.proveStatements(file, "class static block", node, node.Body().AsBlock().Statements.Nodes)
 	case node.Kind == shimast.KindPropertyDeclaration && node.Initializer() != nil:
 		analyzer.proveInitializer(file, node)
+	default:
 	}
 
 	node.ForEachChild(func(child *shimast.Node) bool {
@@ -164,7 +204,7 @@ func (analyzer *Analyzer) location(file *shimast.SourceFile, node *shimast.Node)
 		name = filepath.ToSlash(relative)
 	}
 
-	return fmt.Sprintf("%s:%d", name, line+1)
+	return fmt.Sprintf("%s:%d", name, line+firstLineNumber)
 }
 
 // isProjectFile reports whether file is application source: not a
@@ -202,7 +242,7 @@ func (analyzer *Analyzer) isGlobalLibrary(identifier *shimast.Node) bool {
 		}
 	}
 
-	return len(symbol.Declarations()) > 0
+	return len(symbol.Declarations()) > emptyLength
 }
 
 func (analyzer *Analyzer) function(edits *fileEdits, file *shimast.SourceFile, functionNode *shimast.Node) {
@@ -222,7 +262,7 @@ func (analyzer *Analyzer) function(edits *fileEdits, file *shimast.SourceFile, f
 		return
 	}
 
-	if functionNode.ModifierFlags()&shimast.ModifierFlagsAsync != 0 ||
+	if functionNode.ModifierFlags()&shimast.ModifierFlagsAsync != noFlags ||
 		(functionNode.BodyData() != nil && functionNode.BodyData().AsteriskToken != nil) {
 		// The declared return type of an async function or a generator is not
 		// the type of the returned expressions.
@@ -262,7 +302,8 @@ func (analyzer *Analyzer) checkParameterContract(file *shimast.SourceFile, name 
 			Function:   name,
 			Obligation: "parameter " + nodeText(file, parameter.Name()),
 			Condition:  "contract nested in " + nodeText(file, parameterDeclaration.Type),
-			Reason:     "unsupported construct: contracts inside arrays, unions, objects or generics are checked in phase 2",
+			Reason: "unsupported construct: contracts inside arrays, unions, objects or generics " +
+				"are checked in phase 2",
 			Suggestion: "use the contract type directly as the parameter type",
 			Candidate:  "",
 			Hypotheses: nil,

@@ -6,37 +6,71 @@ import (
 	"strings"
 )
 
+// The numbers that rendering a number the way JavaScript does needs.
+const (
+	// exponentFormFrom is the smallest magnitude JavaScript prints in exponent
+	// form, and exponentFormBelow the magnitude below which it prints every
+	// number other than zero in exponent form.
+	exponentFormFrom  = 1e21
+	exponentFormBelow = 1e-7
+	// shortestDigits asks strconv for the fewest digits that read back as the
+	// same number.
+	shortestDigits = -1
+	// positiveSign and negativeSign select an infinity in math.IsInf.
+	positiveSign = 1
+	negativeSign = -1
+	zero         = 0
+	// The sign of an exponent stands before its digits.
+	exponentSignPosition = 0
+	exponentDigitsStart  = 1
+)
+
 // FormatNumber renders a float64 the way JavaScript's Number.prototype.toString
 // does for the values the plugin prints (finite decimal, exponent form outside
 // [1e-7, 1e21), Infinity, NaN, and -0 kept visible as "-0").
 func FormatNumber(number float64) string {
-	switch {
-	case math.IsNaN(number):
-		return "NaN"
-	case math.IsInf(number, 1):
-		return "Infinity"
-	case math.IsInf(number, -1):
-		return "-Infinity"
-	case number == 0 && math.Signbit(number):
-		return "-0"
+	if text, special := specialNumberText(number); special {
+		return text
 	}
 
 	absolute := math.Abs(number)
-	if absolute >= 1e21 || (absolute < 1e-7 && absolute != 0) {
-		text := strconv.FormatFloat(number, 'e', -1, 64)
-		// Go prints e+06 / e-07; JavaScript prints e+6 / e-7.
-		mantissa, exponent, _ := strings.Cut(text, "e")
-		sign := exponent[0]
-
-		digits := strings.TrimLeft(exponent[1:], "0")
-		if digits == "" {
-			digits = "0"
-		}
-
-		return mantissa + "e" + string(sign) + digits
+	if absolute >= exponentFormFrom || (absolute < exponentFormBelow && absolute != zero) {
+		return exponentForm(number)
 	}
 
-	return strconv.FormatFloat(number, 'f', -1, 64)
+	return strconv.FormatFloat(number, 'f', shortestDigits, doubleBits)
+}
+
+// specialNumberText renders NaN and the infinities the way JavaScript does,
+// and -0 visibly as "-0".
+func specialNumberText(number float64) (string, bool) {
+	switch {
+	case math.IsNaN(number):
+		return "NaN", true
+	case math.IsInf(number, positiveSign):
+		return "Infinity", true
+	case math.IsInf(number, negativeSign):
+		return "-Infinity", true
+	case number == zero && math.Signbit(number):
+		return "-0", true
+	default:
+		return "", false
+	}
+}
+
+// exponentForm renders a number in the exponent form of JavaScript. Go
+// prints e+06 / e-07; JavaScript prints e+6 / e-7.
+func exponentForm(number float64) string {
+	text := strconv.FormatFloat(number, 'e', shortestDigits, doubleBits)
+	mantissa, exponent, _ := strings.Cut(text, "e")
+	sign := exponent[exponentSignPosition]
+
+	digits := strings.TrimLeft(exponent[exponentDigitsStart:], "0")
+	if digits == "" {
+		digits = "0"
+	}
+
+	return mantissa + "e" + string(sign) + digits
 }
 
 // Format renders the predicate from its syntax tree in a canonical, fully
@@ -44,20 +78,12 @@ func FormatNumber(number float64) string {
 // original source text.
 func (predicate *Predicate) Format() string { return format(predicate.Root, predicate.Base.Binder()) }
 
-func booleanText(truth bool) string {
-	if truth {
-		return trueKeyword
-	}
-
-	return falseKeyword
-}
-
 func format(expression *Expression, binder string) string {
 	switch expression.Kind {
 	case KindNumber:
 		return FormatNumber(expression.Number)
 	case KindBoolean:
-		return booleanText(expression.Boolean)
+		return strconv.FormatBool(expression.Boolean)
 	case KindBinder:
 		return binder
 	case KindApply:
@@ -68,20 +94,22 @@ func format(expression *Expression, binder string) string {
 }
 
 func formatApply(expression *Expression, binder string) string {
-	arguments := expression.Arguments
 	switch expression.Operator {
 	case OperatorNot:
-		return "!" + format(arguments[0], binder)
+		return string(OperatorNot) + format(expression.Operand(), binder)
 	case OperatorNegate:
-		return "-" + format(arguments[0], binder)
+		return string(OperatorSubtract) + format(expression.Operand(), binder)
 	case OperatorIsInteger, OperatorIsFinite:
-		return string(expression.Operator) + "(" + format(arguments[0], binder) + ")"
+		return string(expression.Operator) + parenthesized(format(expression.Operand(), binder))
 	case OperatorLength:
-		return format(arguments[0], binder) + ".length"
+		return format(expression.Operand(), binder) + ".length"
 	default:
 		return formatBinary(expression, binder)
 	}
 }
+
+// parenthesized puts text in parentheses.
+func parenthesized(text string) string { return openParenthesis + text + closeParenthesis }
 
 // isConnective reports whether expression is an application of || or &&.
 func isConnective(expression *Expression) bool {
@@ -90,21 +118,21 @@ func isConnective(expression *Expression) bool {
 }
 
 func formatBinary(expression *Expression, binder string) string {
-	arguments := expression.Arguments
-	left, right := format(arguments[0], binder), format(arguments[1], binder)
+	leftArgument, rightArgument := expression.Left(), expression.Right()
+	left, right := format(leftArgument, binder), format(rightArgument, binder)
 
-	leftOperator := arguments[0].Operator
-	if isConnective(arguments[0]) &&
+	leftOperator := leftArgument.Operator
+	if isConnective(leftArgument) &&
 		(leftOperator == OperatorOr || expression.Operator == OperatorOr) &&
 		expression.Operator != leftOperator {
-		left = "(" + left + ")"
+		left = parenthesized(left)
 	}
 
-	if isConnective(arguments[1]) && expression.Operator != arguments[1].Operator {
-		right = "(" + right + ")"
+	if isConnective(rightArgument) && expression.Operator != rightArgument.Operator {
+		right = parenthesized(right)
 	}
 
-	return left + " " + string(expression.Operator) + " " + right
+	return left + space + string(expression.Operator) + space + right
 }
 
 // JavaScript generates a JavaScript boolean expression that evaluates the
@@ -119,15 +147,15 @@ func (predicate *Predicate) JavaScript(text string) string {
 		guard = "typeof " + text + ` === "string"`
 	}
 
-	return "(" + guard + " && " + javaScriptOf(predicate.Root, text) + ")"
+	return parenthesized(guard + " && " + javaScriptOf(predicate.Root, text))
 }
 
 func javaScriptOf(expression *Expression, text string) string {
 	switch expression.Kind {
 	case KindNumber:
-		return "(" + FormatNumber(expression.Number) + ")"
+		return parenthesized(FormatNumber(expression.Number))
 	case KindBoolean:
-		return booleanText(expression.Boolean)
+		return strconv.FormatBool(expression.Boolean)
 	case KindBinder:
 		return text
 	case KindApply:
@@ -138,25 +166,24 @@ func javaScriptOf(expression *Expression, text string) string {
 }
 
 func javaScriptOfApply(expression *Expression, text string) string {
-	arguments := expression.Arguments
 	switch expression.Operator {
 	case OperatorNot:
-		return "(!" + javaScriptOf(arguments[0], text) + ")"
+		return parenthesized(string(OperatorNot) + javaScriptOf(expression.Operand(), text))
 	case OperatorNegate:
-		return "(-" + javaScriptOf(arguments[0], text) + ")"
+		return parenthesized(string(OperatorSubtract) + javaScriptOf(expression.Operand(), text))
 	case OperatorLength:
-		return "(" + javaScriptOf(arguments[0], text) + ".length)"
+		return parenthesized(javaScriptOf(expression.Operand(), text) + ".length")
 	case OperatorIsFinite:
-		value := javaScriptOf(arguments[0], text)
+		value := javaScriptOf(expression.Operand(), text)
 
-		return "(" + value + " - " + value + " === 0)"
+		return parenthesized(value + " - " + value + " === 0")
 	case OperatorIsInteger:
-		value := javaScriptOf(arguments[0], text)
+		value := javaScriptOf(expression.Operand(), text)
 
-		return "(" + value + " - " + value + " === 0 && " + value + " % 1 === 0)"
+		return parenthesized(value + " - " + value + " === 0 && " + value + " % 1 === 0")
 	default:
-		left, right := javaScriptOf(arguments[0], text), javaScriptOf(arguments[1], text)
+		left, right := javaScriptOf(expression.Left(), text), javaScriptOf(expression.Right(), text)
 
-		return "(" + left + " " + string(expression.Operator) + " " + right + ")"
+		return parenthesized(left + space + string(expression.Operator) + space + right)
 	}
 }

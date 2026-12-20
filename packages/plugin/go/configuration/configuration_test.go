@@ -1,6 +1,8 @@
 package configuration_test
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,16 +14,20 @@ import (
 func TestParseReadsOptions(test *testing.T) {
 	test.Parallel()
 
-	observed, testError := configuration.Parse(
-		`[{"name":"other","config":{"exclude":["x"]}},` +
-			`{"name":"@ts-contracts/plugin","config":{"transform":"@ts-contracts/plugin",` +
-			`"exclude":["lodash","@acme"],"z3Path":"./z3","rlimit":5}}]`,
-	)
+	const configuredRlimit = 5
+
+	observed, testError := configuration.Parse(fmt.Sprintf(
+		`[{"name":"other","config":{"exclude":["x"]}},`+
+			`{"name":"@ts-contracts/plugin","config":{"transform":"@ts-contracts/plugin",`+
+			`"exclude":["lodash","@acme"],"z3Path":"./z3","rlimit":%d}}]`,
+		configuredRlimit,
+	))
 	if testError != nil {
 		test.Fatal(testError)
 	}
 
-	if len(observed.Exclude) != 2 || observed.Z3Path != "./z3" || observed.Rlimit != 5 {
+	if !slices.Equal(observed.Exclude, []string{"lodash", "@acme"}) || observed.Z3Path != "./z3" ||
+		observed.Rlimit != configuredRlimit {
 		test.Fatalf("got %+v", observed)
 	}
 

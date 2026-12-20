@@ -3,6 +3,7 @@ package analyze
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -106,33 +107,49 @@ type scopeNames struct {
 // by name only makes both sets larger, never smaller.
 func scanScope(scope *shimast.Node) scopeNames {
 	names := scopeNames{volatile: map[string]bool{}, unstableArrays: map[string]bool{}}
-	if scope == nil {
-		return names
+	if scope != nil {
+		names.scanOwn(scope)
 	}
-
-	var visit func(node *shimast.Node, nested bool)
-
-	visit = func(node *shimast.Node, nested bool) {
-		if target := assignmentTarget(node); target != nil && nested {
-			names.volatile[target.Text()] = true
-		}
-
-		if node.Kind == shimast.KindIdentifier && !isArrayRead(node) {
-			names.unstableArrays[node.Text()] = true
-		}
-
-		node.ForEachChild(func(child *shimast.Node) bool {
-			visit(
-				child,
-				nested || shimast.IsFunctionLike(child) || child.Kind == shimast.KindClassStaticBlockDeclaration,
-			)
-
-			return false
-		})
-	}
-	visit(scope, false)
 
 	return names
+}
+
+// scanOwn scans code of the scope itself, outside nested functions and class
+// static blocks.
+func (names scopeNames) scanOwn(node *shimast.Node) {
+	names.recordArrayUse(node)
+	node.ForEachChild(func(child *shimast.Node) bool {
+		if shimast.IsFunctionLike(child) || child.Kind == shimast.KindClassStaticBlockDeclaration {
+			names.scanNested(child)
+		} else {
+			names.scanOwn(child)
+		}
+
+		return false
+	})
+}
+
+// scanNested scans code in a nested function or class static block: the
+// bindings it assigns are volatile.
+func (names scopeNames) scanNested(node *shimast.Node) {
+	if target := assignmentTarget(node); target != nil {
+		names.volatile[target.Text()] = true
+	}
+
+	names.recordArrayUse(node)
+	node.ForEachChild(func(child *shimast.Node) bool {
+		names.scanNested(child)
+
+		return false
+	})
+}
+
+// recordArrayUse records an identifier mentioned anywhere other than an
+// array read.
+func (names scopeNames) recordArrayUse(node *shimast.Node) {
+	if node.Kind == shimast.KindIdentifier && !isArrayRead(node) {
+		names.unstableArrays[node.Text()] = true
+	}
 }
 
 func isArrayRead(identifier *shimast.Node) bool {
@@ -170,14 +187,14 @@ func isArrayPropertyRead(access *shimast.Node) bool {
 	case "map":
 		call := access.Parent
 		if call == nil || call.Kind != shimast.KindCallExpression || call.Expression() != access ||
-			len(call.Arguments()) != 1 {
+			len(call.Arguments()) != singleArgument {
 			return false
 		}
 
-		callback := skipOuter(call.Arguments()[0])
+		callback := skipOuter(call.Arguments()[firstElement])
 
 		return (callback.Kind == shimast.KindArrowFunction || callback.Kind == shimast.KindFunctionExpression) &&
-			len(callback.Parameters()) <= 1
+			len(callback.Parameters()) <= singleParameter
 	}
 
 	return false
@@ -209,26 +226,29 @@ func isWriteTarget(node *shimast.Node) bool {
 // parseNumericLiteral reads a JavaScript numeric literal exactly as the
 // engine does (decimal, exponent, hex, octal, binary, separators).
 func parseNumericLiteral(text string) (float64, error) {
+	// The bases of the prefixed literals, and the size of the numbers read.
+	const hexadecimal, octal, binary, integerBits, doubleBits, noNumber = 16, 8, 2, 64, 64, 0
+
 	digits := strings.ReplaceAll(text, "_", "")
 
 	lower := strings.ToLower(digits)
 	for _, prefix := range []struct {
 		text string
 		base int
-	}{{"0x", 16}, {"0o", 8}, {"0b", 2}} {
+	}{{"0x", hexadecimal}, {"0o", octal}, {"0b", binary}} {
 		if strings.HasPrefix(lower, prefix.text) {
-			parsed, parseError := strconv.ParseUint(digits[len(prefix.text):], prefix.base, 64)
+			parsed, parseError := strconv.ParseUint(digits[len(prefix.text):], prefix.base, integerBits)
 			if parseError != nil {
-				return 0, fmt.Errorf("numeric literal %q: %w", text, parseError)
+				return noNumber, fmt.Errorf("numeric literal %q: %w", text, parseError)
 			}
 
 			return float64(parsed), nil
 		}
 	}
 
-	parsed, parseError := strconv.ParseFloat(digits, 64)
+	parsed, parseError := strconv.ParseFloat(digits, doubleBits)
 	if parseError != nil {
-		return 0, fmt.Errorf("numeric literal %q: %w", text, parseError)
+		return noNumber, fmt.Errorf("numeric literal %q: %w", text, parseError)
 	}
 
 	return parsed, nil
@@ -259,7 +279,7 @@ func (analyzer *Analyzer) decide(prover *prover, current *obligation) {
 
 	result, solveError := analyzer.solver.Check(&smt.Query{
 		Declarations: prover.declarations,
-		Hypotheses:   append(append([]smt.Term{}, prover.hypotheses...), current.path...),
+		Hypotheses:   slices.Concat(prover.hypotheses, current.path),
 		Goal:         smt.ApplyPredicate(current.condition.Predicate, current.term),
 		Observe: append(
 			append([]smt.Observed{}, prover.observe...),
@@ -281,7 +301,7 @@ func (analyzer *Analyzer) decide(prover *prover, current *obligation) {
 		counterexample := renderModel(result.Model, current.shows)
 
 		unknown := prover.opaqueMentions(current)
-		if len(unknown) > 0 {
+		if len(unknown) > emptyLength {
 			unproven(
 				"the proof depends on values the prover does not analyse: "+strings.Join(unknown, ", "),
 				counterexample,
@@ -300,6 +320,7 @@ func (analyzer *Analyzer) decide(prover *prover, current *obligation) {
 			Counterexample: counterexample,
 		}
 		analyzer.report(prover.file, current.node, diagnostic.Disproved, report.Format())
+	default:
 	}
 }
 
@@ -328,7 +349,7 @@ func pathMentions(path []smt.Term, name string) bool {
 
 // renderModel renders the observed values, then "=> <shows> <value>".
 func renderModel(values []smt.Value, shows string) string {
-	parts := make([]string, 0, len(values))
+	parts := make([]string, emptyLength, len(values))
 	result := ""
 
 	for _, observed := range values {

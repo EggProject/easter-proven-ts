@@ -69,21 +69,27 @@ func (analyzer *Analyzer) conditionOf(typeNode *shimast.Node) *Contract {
 		case shimast.KindParenthesizedType:
 			typeNode = typeNode.AsParenthesizedTypeNode().Type
 		case shimast.KindTypeReference:
-			declaration := typeAliasDeclaration(
-				resolveTypeSymbol(analyzer.checker, typeNode.AsTypeReferenceNode().TypeName),
-			)
-			if declaration == nil || seen[declaration] || analyzer.isLibraryFile(sourceFileOf(declaration)) {
-				return nil
-			}
-
-			seen[declaration] = true
-			typeNode = declaration.Type()
+			typeNode = analyzer.userTypeAliasBody(typeNode, seen)
 		default:
 			return nil
 		}
 	}
 
 	return nil
+}
+
+// userTypeAliasBody returns the body of the user type alias a type reference
+// names, the first time it is seen, or nil for anything else (an alias of the
+// library, another type, an alias seen before).
+func (analyzer *Analyzer) userTypeAliasBody(reference *shimast.Node, seen map[*shimast.Node]bool) *shimast.Node {
+	declaration := typeAliasDeclaration(resolveTypeSymbol(analyzer.checker, reference.AsTypeReferenceNode().TypeName))
+	if declaration == nil || seen[declaration] || analyzer.isLibraryFile(sourceFileOf(declaration)) {
+		return nil
+	}
+
+	seen[declaration] = true
+
+	return declaration.Type()
 }
 
 // Label renders "Name (condition)" from the parsed AST.
@@ -108,37 +114,23 @@ func (resolver *packages) nameOf(fileName string) string {
 		return ""
 	}
 
-	directory := filepath.Dir(fileName)
+	return resolver.nameIn(filepath.Dir(fileName))
+}
 
-	var visited []string
-
-	name := ""
-
-	for {
-		if text, found := resolver.byDirectory[directory]; found {
-			name = text
-
-			break
-		}
-
-		visited = append(visited, directory)
-		if declared := declaredPackageName(directory); declared != "" {
-			name = declared
-
-			break
-		}
-
-		parent := filepath.Dir(directory)
-		if parent == directory {
-			break
-		}
-
-		directory = parent
+// nameIn returns the package name of a directory, remembered for every
+// directory it looks at: the name its package.json declares, or else the
+// name of its parent directory, or "" above the root.
+func (resolver *packages) nameIn(directory string) string {
+	if name, found := resolver.byDirectory[directory]; found {
+		return name
 	}
 
-	for _, declaration := range visited {
-		resolver.byDirectory[declaration] = name
+	name := declaredPackageName(directory)
+	if parent := filepath.Dir(directory); name == "" && parent != directory {
+		name = resolver.nameIn(parent)
 	}
+
+	resolver.byDirectory[directory] = name
 
 	return name
 }
@@ -167,17 +159,23 @@ func declaredPackageName(directory string) string {
 // for a project file. The path segment after the last node_modules decides,
 // so symlinked workspace packages are recognised by their package.json.
 func (resolver *packages) dependencyPackage(fileName string) string {
-	slash := filepath.ToSlash(fileName)
-	if index := strings.LastIndex(slash, "/node_modules/"); index >= 0 {
-		rest := strings.Split(slash[index+len("/node_modules/"):], "/")
-		if strings.HasPrefix(rest[0], "@") && len(rest) > 1 {
-			return rest[0] + "/" + rest[1]
-		}
+	const nodeModules, separator, notFound = "/node_modules/", "/", -1
 
-		return rest[0]
+	slash := filepath.ToSlash(fileName)
+
+	index := strings.LastIndex(slash, nodeModules)
+	if index == notFound {
+		return resolver.nameOf(fileName)
 	}
 
-	return resolver.nameOf(fileName)
+	first, rest, nested := strings.Cut(slash[index+len(nodeModules):], separator)
+	if !strings.HasPrefix(first, "@") || !nested {
+		return first
+	}
+
+	name, _, _ := strings.Cut(rest, separator)
+
+	return first + separator + name
 }
 
 func (analyzer *Analyzer) isLibraryFile(file *shimast.SourceFile) bool {
@@ -204,7 +202,7 @@ func resolveTypeSymbol(checker *shimchecker.Checker, typeName *shimast.Node) *sh
 		return nil
 	}
 
-	if symbol.Flags()&shimast.SymbolFlagsAlias != 0 {
+	if symbol.Flags()&shimast.SymbolFlagsAlias != noFlags {
 		symbol = checker.SkipAlias(symbol)
 	}
 
@@ -242,42 +240,47 @@ func (analyzer *Analyzer) isContractHelper(reference *shimast.Node) bool {
 // user type aliases (type Price = NonNegative). It returns nil when the
 // annotation is not a contract.
 func (analyzer *Analyzer) contractOf(typeNode *shimast.Node) *Contract {
-	seen := map[*shimast.Node]bool{}
+	return analyzer.contractThrough(typeNode, map[*shimast.Node]bool{})
+}
 
-	for typeNode != nil {
-		switch typeNode.Kind {
-		case shimast.KindParenthesizedType:
-			typeNode = typeNode.AsParenthesizedTypeNode().Type
-
-			continue
-		case shimast.KindTypeReference:
-		default:
-			return nil
-		}
-
-		declaration := typeAliasDeclaration(
-			resolveTypeSymbol(analyzer.checker, typeNode.AsTypeReferenceNode().TypeName),
-		)
-		if declaration == nil || seen[declaration] {
-			return nil
-		}
-
-		seen[declaration] = true
-
-		body := declaration.Type()
-		if analyzer.isLibraryFile(sourceFileOf(declaration)) && analyzer.isContractHelper(body) {
-			return analyzer.libraryContract(declaration, body)
-		}
-
-		if analyzer.isContractHelper(body) {
-			// A contract declared outside the library: reported as CP020 by
-			// the rules pass; it is not a contract for the prover.
-			return nil
-		}
-
-		typeNode = body
+// contractThrough is contractOf for a type annotation reached through the
+// type aliases in seen.
+func (analyzer *Analyzer) contractThrough(typeNode *shimast.Node, seen map[*shimast.Node]bool) *Contract {
+	if typeNode == nil {
+		return nil
 	}
 
+	switch typeNode.Kind {
+	case shimast.KindParenthesizedType:
+		return analyzer.contractThrough(typeNode.AsParenthesizedTypeNode().Type, seen)
+	case shimast.KindTypeReference:
+		return analyzer.referencedContract(typeNode, seen)
+	default:
+		return nil
+	}
+}
+
+// referencedContract is the library contract a type reference names,
+// directly or through user type aliases, or nil.
+func (analyzer *Analyzer) referencedContract(reference *shimast.Node, seen map[*shimast.Node]bool) *Contract {
+	declaration := typeAliasDeclaration(resolveTypeSymbol(analyzer.checker, reference.AsTypeReferenceNode().TypeName))
+	if declaration == nil || seen[declaration] {
+		return nil
+	}
+
+	seen[declaration] = true
+
+	body := declaration.Type()
+	if !analyzer.isContractHelper(body) {
+		return analyzer.contractThrough(body, seen)
+	}
+
+	if analyzer.isLibraryFile(sourceFileOf(declaration)) {
+		return analyzer.libraryContract(declaration, body)
+	}
+
+	// A contract declared outside the library: reported as CP020 by the rules
+	// pass; it is not a contract for the prover.
 	return nil
 }
 
@@ -308,7 +311,8 @@ func definitionError(message string) error { return &ContractDefinitionError{Mes
 // primitive base and the parsed condition. A primitive is returned even with
 // an error.
 func parseDefinition(arguments *shimast.NodeList) (string, *predicate.Predicate, error) {
-	const typeArguments = 2
+	// Contract<Base, Condition> has two type arguments, in this order.
+	const typeArguments, baseArgument, conditionArgument = 2, 0, 1
 
 	if arguments == nil || len(arguments.Nodes) != typeArguments {
 		return primitiveNumber, nil, definitionError("Contract<Base, Condition> needs exactly two type arguments")
@@ -319,12 +323,12 @@ func parseDefinition(arguments *shimast.NodeList) (string, *predicate.Predicate,
 		shimast.KindStringKeyword: predicate.BaseString,
 	}
 
-	base, found := bases[arguments.Nodes[0].Kind]
+	base, found := bases[arguments.Nodes[baseArgument].Kind]
 	if !found {
 		return primitiveNumber, nil, definitionError("the base type of a contract must be number or string")
 	}
 
-	literal := arguments.Nodes[1]
+	literal := arguments.Nodes[conditionArgument]
 	if literal.Kind != shimast.KindLiteralType ||
 		literal.AsLiteralTypeNode().Literal.Kind != shimast.KindStringLiteral {
 		return base.String(), nil, definitionError("the condition of a contract must be a string literal type")

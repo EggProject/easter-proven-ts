@@ -13,6 +13,8 @@ import (
 	"github.com/ts-contracts/plugin/smt"
 )
 
+const emptyLength = 0
+
 // analyzeSource analyses one TypeScript module held in memory, in a virtual
 // project inside the repository so that @ts-contracts/types resolves.
 func analyzeSource(test *testing.T, source string) []string {
@@ -22,7 +24,8 @@ func analyzeSource(test *testing.T, source string) []string {
 	overlay := driver.NewOverlayFS(driver.DefaultFS())
 	overlay.Set(
 		filepath.Join(directory, "tsconfig.json"),
-		`{"compilerOptions":{"strict":true,"target":"ES2022","module":"commonjs","rootDir":"src"},"files":["src/main.ts"]}`,
+		`{"compilerOptions":{"strict":true,"target":"ES2022","module":"commonjs","rootDir":"src"},`+
+			`"files":["src/main.ts"]}`,
 	)
 	overlay.Set(
 		filepath.Join(directory, "src", "main.ts"),
@@ -49,7 +52,7 @@ func analyzeSource(test *testing.T, source string) []string {
 		}
 	})
 
-	if len(parseDiagnostics) > 0 {
+	if len(parseDiagnostics) > emptyLength {
 		test.Fatalf("configuration diagnostics: %+v", parseDiagnostics)
 	}
 
@@ -64,7 +67,7 @@ func analyzeSource(test *testing.T, source string) []string {
 		&smt.Solver{Path: solverPath, Rlimit: configuration.DefaultRlimit},
 	).Run()
 
-	messages := make([]string, 0, len(result.Diagnostics))
+	messages := make([]string, emptyLength, len(result.Diagnostics))
 	for _, reported := range result.Diagnostics {
 		messages = append(messages, reported.Message)
 	}

@@ -11,6 +11,13 @@ import (
 	"github.com/ts-contracts/plugin/predicate"
 )
 
+// checkedName is the identifier that holds the checked value in the generated
+// checks of these tests.
+const checkedName = "value"
+
+// allMatches asks a regular expression for every match.
+const allMatches = -1
+
 type libraryContract struct {
 	name, source string
 	base         predicate.Base
@@ -104,19 +111,19 @@ func TestJavaScriptUsesNoGlobals(test *testing.T) {
 	test.Parallel()
 
 	allowed := map[string]bool{
-		"typeof": true,
-		"value":  true,
-		"length": true,
-		"true":   true,
-		"false":  true,
-		"number": true,
-		"string": true,
+		"typeof":    true,
+		checkedName: true,
+		"length":    true,
+		"true":      true,
+		"false":     true,
+		"number":    true,
+		"string":    true,
 	}
 	identifierPattern := regexp.MustCompile(`[A-Za-z_$][A-Za-z0-9_$]*`)
 
 	for _, testCase := range library() {
-		generated := mustParse(test, testCase.source, testCase.base).JavaScript("value")
-		for _, identifier := range identifierPattern.FindAllString(generated, -1) {
+		generated := mustParse(test, testCase.source, testCase.base).JavaScript(checkedName)
+		for _, identifier := range identifierPattern.FindAllString(generated, allMatches) {
 			if !allowed[identifier] {
 				test.Errorf("%s: generated check %q references %q", testCase.name, generated, identifier)
 			}
@@ -135,35 +142,58 @@ func TestJavaScriptMatchesPredicateSemantics(test *testing.T) {
 		`"", "a", "\u{1F600}", null, undefined, true, {}]`
 
 	for _, testCase := range library() {
-		parsed := mustParse(test, testCase.source, testCase.base)
-		guard := "typeof " + testCase.base.Binder() + ` === "` + testCase.base.String() + `"`
-		script := `const values = ` + values + `;
-const generated = (value) => ` + parsed.JavaScript("value") + `;
-const reference = (` + testCase.base.Binder() + `) => ` + guard + ` && (` + testCase.source + `);
-const rows = values.map((value) => [String(value), generated(value), reference(value)]);
-console.log(JSON.stringify(rows));`
-
-		command := exec.CommandContext(test.Context(), "node", "-")
-		command.Stdin = strings.NewReader(script)
-
-		output, nodeError := command.CombinedOutput()
-		if nodeError != nil {
-			test.Fatalf("%s: node failed: %v\n%s", testCase.name, nodeError, output)
-		}
-
-		var rows [][3]any
-
-		decodeError := json.Unmarshal(output, &rows)
-		if decodeError != nil {
-			test.Fatalf("%s: %v\n%s", testCase.name, decodeError, output)
-		}
-
-		for _, row := range rows {
-			if row[1] != row[2] {
-				test.Errorf("%s(%v): generated %v, reference %v", testCase.name, row[0], row[1], row[2])
+		for _, row := range evaluateInNode(test, testCase, values) {
+			if row.Generated != row.Reference {
+				test.Errorf(
+					"%s(%v): generated %v, reference %v",
+					testCase.name,
+					row.Value,
+					row.Generated,
+					row.Reference,
+				)
 			}
 		}
 	}
+}
+
+// semanticsRow is the answer of the generated check and of the original
+// condition for one value.
+type semanticsRow struct {
+	Generated any    `json:"generated"`
+	Reference any    `json:"reference"`
+	Value     string `json:"value"`
+}
+
+// evaluateInNode runs the generated check and the original condition of a
+// contract in node on each of values, a JavaScript array literal.
+func evaluateInNode(test *testing.T, testCase libraryContract, values string) []semanticsRow {
+	test.Helper()
+
+	parsed := mustParse(test, testCase.source, testCase.base)
+	guard := "typeof " + testCase.base.Binder() + ` === "` + testCase.base.String() + `"`
+	script := `const values = ` + values + `;
+const generated = (` + checkedName + `) => ` + parsed.JavaScript(checkedName) + `;
+const reference = (` + testCase.base.Binder() + `) => ` + guard + ` && (` + testCase.source + `);
+const rows = values.map((value) =>
+  ({ value: String(value), generated: generated(value), reference: reference(value) }));
+console.log(JSON.stringify(rows));`
+
+	command := exec.CommandContext(test.Context(), "node", "-")
+	command.Stdin = strings.NewReader(script)
+
+	output, nodeError := command.CombinedOutput()
+	if nodeError != nil {
+		test.Fatalf("%s: node failed: %v\n%s", testCase.name, nodeError, output)
+	}
+
+	var rows []semanticsRow
+
+	decodeError := json.Unmarshal(output, &rows)
+	if decodeError != nil {
+		test.Fatalf("%s: %v\n%s", testCase.name, decodeError, output)
+	}
+
+	return rows
 }
 
 // TestFormatIsCanonical verifies messages render the AST, not the source.
@@ -175,17 +205,22 @@ func TestFormatIsCanonical(test *testing.T) {
 		test.Fatalf("got %q", formatted)
 	}
 
-	large := predicate.FormatNumber(1e21)
-	if large != "1e+21" {
-		test.Fatalf("got %q", large)
-	}
+	// The smallest number JavaScript prints in exponent form, a number it
+	// prints in full, and the smallest positive double.
+	const (
+		firstExponentForm = 1e21
+		wholeNumber       = 1234567
+		smallestDouble    = 5e-324
+	)
 
-	whole := predicate.FormatNumber(1234567)
-	if whole != "1234567" {
-		test.Fatalf("got %q", whole)
+	renderings := map[float64]string{
+		firstExponentForm: "1e+21",
+		wholeNumber:       "1234567",
+		smallestDouble:    "5e-324",
 	}
-
-	if !strings.Contains(predicate.FormatNumber(5e-324), "e-324") {
-		test.Fatalf("got %q", predicate.FormatNumber(5e-324))
+	for number, want := range renderings {
+		if rendered := predicate.FormatNumber(number); rendered != want {
+			test.Errorf("FormatNumber(%v) = %q, want %q", number, rendered, want)
+		}
 	}
 }

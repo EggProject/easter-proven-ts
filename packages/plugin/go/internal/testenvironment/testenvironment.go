@@ -63,10 +63,18 @@ func Node(test *testing.T) string {
 
 // RepositoryRoot returns the repository root.
 func RepositoryRoot() string {
-	_, here, _, found := runtime.Caller(0)
+	// This file is in packages/plugin/go/internal/testenvironment.
+	const thisFunction, directoriesBelowRoot = 0, 5
+
+	_, here, _, found := runtime.Caller(thisFunction)
 	if !found {
 		panic("testenvironment: the location of this source file is unknown")
 	}
 
-	return filepath.Join(filepath.Dir(here), "..", "..", "..", "..", "..")
+	root := filepath.Dir(here)
+	for range directoriesBelowRoot {
+		root = filepath.Dir(root)
+	}
+
+	return root
 }

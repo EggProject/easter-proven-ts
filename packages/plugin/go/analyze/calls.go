@@ -21,12 +21,7 @@ func (prover *prover) call(node *shimast.Node) value {
 	}
 
 	argumentNodes := node.Arguments()
-
-	arguments := make([]value, len(argumentNodes))
-	for index, argument := range argumentNodes {
-		arguments[index] = prover.value(argument)
-	}
-
+	arguments := prover.values(argumentNodes)
 	calleeName := nodeText(prover.file, callee)
 
 	signature := prover.analyzer.checker.GetResolvedSignature(node)
@@ -46,6 +41,16 @@ func (prover *prover) call(node *shimast.Node) value {
 	}
 
 	return prover.opaqueOf(node, nodeText(prover.file, node)+" (its declared type has no contract)")
+}
+
+// values evaluates expressions in order.
+func (prover *prover) values(nodes []*shimast.Node) []value {
+	evaluated := make([]value, len(nodes))
+	for index, node := range nodes {
+		evaluated[index] = prover.value(node)
+	}
+
+	return evaluated
 }
 
 // specialCall evaluates an optional call (not analysed), a Math or Number
@@ -143,19 +148,29 @@ func (prover *prover) builtin(node, callee *shimast.Node) (value, bool) {
 	method := callee.AsPropertyAccessExpression().Name().Text()
 	arguments, numbers := prover.numberArguments(node)
 
-	if numbers && object == "Math" {
-		if result, encoded := smt.MathCall(method, arguments); encoded {
+	if numbers {
+		if result, encoded := builtinCall(object, method, arguments); encoded {
 			return scalarValue(result), true
 		}
 	}
 
-	if numbers && object == "Number" && len(arguments) == 1 {
-		if encode, encoded := numberMethods()[method]; encoded {
-			return scalarValue(encode(arguments[0])), true
-		}
+	return prover.opaqueOf(node, nodeText(prover.file, node)+" (its declared type has no contract)"), true
+}
+
+// builtinCall encodes a call of a method of Math or Number on numbers.
+func builtinCall(object, method string, arguments []smt.Term) (smt.Term, bool) {
+	if object == "Math" {
+		return smt.MathCall(method, arguments)
 	}
 
-	return prover.opaqueOf(node, nodeText(prover.file, node)+" (its declared type has no contract)"), true
+	encode, encoded := numberMethods()[method]
+	if !encoded || len(arguments) != singleArgument {
+		var none smt.Term
+
+		return none, false
+	}
+
+	return encode(arguments[firstElement]), true
 }
 
 // builtinObject returns the global object (Math or Number) whose method a
@@ -177,7 +192,7 @@ func (prover *prover) builtinObject(node, callee *shimast.Node) string {
 // numberArguments evaluates the arguments of a call and reports whether all
 // of them are numbers.
 func (prover *prover) numberArguments(node *shimast.Node) ([]smt.Term, bool) {
-	arguments := make([]smt.Term, 0, len(node.Arguments()))
+	arguments := make([]smt.Term, emptyLength, len(node.Arguments()))
 	numbers := true
 
 	for _, argument := range node.Arguments() {
@@ -198,13 +213,13 @@ func (prover *prover) numberArguments(node *shimast.Node) ([]smt.Term, bool) {
 // or arrow expression with one parameter, or nil.
 func mapCallback(node, callee *shimast.Node) *shimast.Node {
 	if node.Kind != shimast.KindCallExpression || callee.Kind != shimast.KindPropertyAccessExpression ||
-		callee.AsPropertyAccessExpression().Name().Text() != "map" || len(node.Arguments()) != 1 {
+		callee.AsPropertyAccessExpression().Name().Text() != "map" || len(node.Arguments()) != singleArgument {
 		return nil
 	}
 
-	callback := skipOuter(node.Arguments()[0])
+	callback := skipOuter(node.Arguments()[firstElement])
 	if (callback.Kind != shimast.KindArrowFunction && callback.Kind != shimast.KindFunctionExpression) ||
-		len(callback.Parameters()) != 1 {
+		len(callback.Parameters()) != singleArgument {
 		return nil
 	}
 
@@ -234,23 +249,31 @@ func (prover *prover) arrayMap(node, callee *shimast.Node) (value, bool) {
 
 	prover.obligateCallbackParameter(node, callee, callback, source)
 
-	result := &arrayFacts{element: nil, length: source.array.length}
+	return arrayValue(&arrayFacts{element: prover.returnFacts(callback), length: source.array.length}), true
+}
 
-	if returnType := callback.Type(); returnType != nil {
-		if contract := prover.analyzer.contractOf(returnType); contract != nil && contract.Predicate != nil {
-			result.element = func(element smt.Term) []smt.Term {
-				return []smt.Term{smt.ApplyPredicate(contract.Predicate, element)}
-			}
-		}
+// returnFacts is the fact the return contract of a callback gives each value
+// it returns, or nil when it declares no contract.
+func (prover *prover) returnFacts(callback *shimast.Node) func(element smt.Term) []smt.Term {
+	returnType := callback.Type()
+	if returnType == nil {
+		return nil
 	}
 
-	return arrayValue(result), true
+	contract := prover.analyzer.contractOf(returnType)
+	if contract == nil || contract.Predicate == nil {
+		return nil
+	}
+
+	return func(element smt.Term) []smt.Term {
+		return []smt.Term{smt.ApplyPredicate(contract.Predicate, element)}
+	}
 }
 
 // obligateCallbackParameter records that every element of source is an
 // argument of the map callback.
 func (prover *prover) obligateCallbackParameter(node, callee, callback *shimast.Node, source value) {
-	parameter := callback.Parameters()[0]
+	parameter := callback.Parameters()[firstElement]
 
 	parameterType := parameter.AsParameterDeclaration().Type
 	if parameterType == nil {
@@ -266,7 +289,7 @@ func (prover *prover) obligateCallbackParameter(node, callee, callback *shimast.
 	)
 	if element.scalar {
 		prover.obligate(
-			node.Arguments()[0],
+			node.Arguments()[firstElement],
 			condition,
 			element.term,
 			"argument "+declarationName(parameter)+" of the map callback",
@@ -296,13 +319,13 @@ func (prover *prover) genericResult(
 	}
 
 	sources, known := prover.genericSources(declaration, typeParameter, sort, arguments)
-	if !known || len(sources) == 0 {
+	if !known || len(sources) == emptyLength {
 		return unknownValue(), false
 	}
 
 	result := prover.freshVariable("call:"+calleeName, sort)
 
-	options := make([]smt.Term, 0, len(sources))
+	options := make([]smt.Term, emptyLength, len(sources))
 	for _, source := range sources {
 		options = append(options, smt.Equal(result, source))
 	}
@@ -333,20 +356,31 @@ func (prover *prover) genericSources(
 		}
 
 		passed, known := genericArguments(prover.analyzer, declaration, parameter, typeParameter, arguments, index)
-		if !known {
+		terms, scalar := scalarTerms(passed, sort)
+
+		if !known || !scalar {
 			return nil, false
 		}
 
-		for _, argument := range passed {
-			if !argument.scalar || argument.term.Sort != sort {
-				return nil, false
-			}
-
-			sources = append(sources, argument.term)
-		}
+		sources = append(sources, terms...)
 	}
 
 	return sources, true
+}
+
+// scalarTerms returns the terms of values, or false when one of them is not
+// a known value of the sort.
+func scalarTerms(values []value, sort smt.Sort) ([]smt.Term, bool) {
+	terms := make([]smt.Term, emptyLength, len(values))
+	for _, argument := range values {
+		if !argument.scalar || argument.term.Sort != sort {
+			return nil, false
+		}
+
+		terms = append(terms, argument.term)
+	}
+
+	return terms, true
 }
 
 // genericArguments returns the arguments passed to a parameter of type T or
@@ -370,7 +404,7 @@ func genericArguments(
 			return nil, false
 		}
 
-		return arguments[index : index+1], true
+		return arguments[index : index+singleArgument], true
 	}
 
 	if parameterType.Kind == shimast.KindArrayType &&
@@ -389,7 +423,7 @@ func ownTypeParameter(analyzer *Analyzer, declaration, typeNode *shimast.Node) *
 	}
 
 	symbol := analyzer.checker.GetSymbolAtLocation(typeNode.AsTypeReferenceNode().TypeName)
-	if symbol == nil || symbol.Flags()&shimast.SymbolFlagsTypeParameter == 0 {
+	if symbol == nil || symbol.Flags()&shimast.SymbolFlagsTypeParameter == noFlags {
 		return nil
 	}
 
@@ -461,16 +495,7 @@ func (analyzer *Analyzer) unwrapArrayType(typeNode *shimast.Node, seen map[*shim
 	case shimast.KindTypeOperator:
 		return typeNode.AsTypeOperatorNode().Type
 	case shimast.KindTypeReference:
-		declaration := typeAliasDeclaration(
-			resolveTypeSymbol(analyzer.checker, typeNode.AsTypeReferenceNode().TypeName),
-		)
-		if declaration == nil || seen[declaration] || analyzer.isLibraryFile(sourceFileOf(declaration)) {
-			return nil
-		}
-
-		seen[declaration] = true
-
-		return declaration.Type()
+		return analyzer.userTypeAliasBody(typeNode, seen)
 	default:
 		return nil
 	}

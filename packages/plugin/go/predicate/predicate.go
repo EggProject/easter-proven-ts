@@ -37,10 +37,37 @@ const (
 )
 
 const (
-	trueKeyword  = "true"
-	falseKeyword = "false"
-	numberName   = "number"
-	stringName   = "string"
+	trueKeyword      = "true"
+	falseKeyword     = "false"
+	numberName       = "number"
+	stringName       = "string"
+	openParenthesis  = "("
+	closeParenthesis = ")"
+	space            = " "
+	memberAccess     = "."
+	decimalPoint     = "."
+)
+
+// The positions the tokenizer and the parser start at, and the positions of
+// the arguments of an applied operator.
+const (
+	startOfText    = 0
+	firstToken     = 0
+	firstArgument  = 0
+	secondArgument = 1
+)
+
+// The numbers that reading a number literal needs.
+const (
+	// maximumDecimalPoints is the number of decimal points a number literal
+	// may have.
+	maximumDecimalPoints = 1
+	// doubleBits is the size of a JavaScript number in bits.
+	doubleBits = 64
+	// eitherSign makes math.IsInf accept both infinities.
+	eitherSign = 0
+	// noNumber is the Number of an expression that is not a number literal.
+	noNumber = 0
 )
 
 func (base Base) String() string {
@@ -88,7 +115,7 @@ const (
 	OperatorSubtract       Operator = "-"
 	OperatorMultiply       Operator = "*"
 	OperatorDivide         Operator = "/"
-	OperatorNegate         Operator = "neg"
+	OperatorNegate         Operator = "negate"
 	OperatorIsInteger      Operator = "Number.isInteger"
 	OperatorIsFinite       Operator = "Number.isFinite"
 	OperatorLength         Operator = "length"
@@ -104,6 +131,15 @@ type Expression struct {
 	Sort      Sort
 	Boolean   bool
 }
+
+// Operand returns the only argument of a unary operator.
+func (expression *Expression) Operand() *Expression { return expression.Arguments[firstArgument] }
+
+// Left returns the first argument of a binary operator.
+func (expression *Expression) Left() *Expression { return expression.Arguments[firstArgument] }
+
+// Right returns the second argument of a binary operator.
+func (expression *Expression) Right() *Expression { return expression.Arguments[secondArgument] }
 
 // ExpressionKind discriminates Expression.
 type ExpressionKind int
@@ -138,7 +174,7 @@ func Parse(source string, base Base) (*Predicate, error) {
 		return nil, parseError
 	}
 
-	parser := &parser{tokens: tokens, index: 0, base: base}
+	parser := &parser{tokens: tokens, index: firstToken, base: base}
 
 	expression, parseError := parser.or()
 	if parseError != nil {
@@ -172,7 +208,24 @@ type token struct {
 }
 
 func operators() []string {
-	return []string{"===", "!==", "<=", ">=", "&&", "||", "<", ">", "!", "+", "-", "*", "/", "(", ")", "."}
+	return []string{
+		"===",
+		"!==",
+		"<=",
+		">=",
+		"&&",
+		"||",
+		"<",
+		">",
+		"!",
+		"+",
+		"-",
+		"*",
+		"/",
+		openParenthesis,
+		closeParenthesis,
+		memberAccess,
+	}
 }
 
 func isSpace(character byte) bool {
@@ -213,7 +266,7 @@ func operatorAt(source string, index int) (string, bool) {
 func tokenize(source string) ([]token, error) {
 	var tokens []token
 
-	index := 0
+	index := startOfText
 	for index < len(source) {
 		character := source[index]
 		switch {
@@ -292,7 +345,7 @@ func apply(operator Operator, sort Sort, arguments ...*Expression) *Expression {
 		Sort:      sort,
 		Arguments: arguments,
 		Token:     "",
-		Number:    0,
+		Number:    noNumber,
 		Boolean:   false,
 	}
 }
@@ -316,7 +369,7 @@ func booleanLiteral(truth bool) *Expression {
 		Sort:      SortBoolean,
 		Arguments: nil,
 		Token:     "",
-		Number:    0,
+		Number:    noNumber,
 		Boolean:   truth,
 	}
 }
@@ -328,7 +381,7 @@ func binderOf(sort Sort) *Expression {
 		Sort:      sort,
 		Arguments: nil,
 		Token:     "",
-		Number:    0,
+		Number:    noNumber,
 		Boolean:   false,
 	}
 }
@@ -385,18 +438,32 @@ func (parser *parser) binaryLevel(
 
 		parser.next()
 
-		right, rightError := operand()
-		if rightError != nil {
-			return nil, rightError
+		left, levelError = combine(left, operator, operand, operandSort, resultSort)
+		if levelError != nil {
+			return nil, levelError
 		}
-
-		sortError := wantBoth(left, right, operandSort, operator)
-		if sortError != nil {
-			return nil, sortError
-		}
-
-		left = apply(Operator(operator), resultSort, left, right)
 	}
+}
+
+// combine parses the right operand of a binary operator and applies the
+// operator, after checking that both operands have the sort operandSort.
+func combine(
+	left *Expression,
+	operator string,
+	operand func() (*Expression, error),
+	operandSort, resultSort Sort,
+) (*Expression, error) {
+	right, rightError := operand()
+	if rightError != nil {
+		return nil, rightError
+	}
+
+	sortError := wantBoth(left, right, operandSort, operator)
+	if sortError != nil {
+		return nil, sortError
+	}
+
+	return apply(Operator(operator), resultSort, left, right), nil
 }
 
 // oneOf returns the operator among texts that the next token is.
@@ -419,7 +486,7 @@ func (parser *parser) and() (*Expression, error) {
 }
 
 func (parser *parser) not() (*Expression, error) {
-	if !parser.isOperator("!") {
+	if !parser.isOperator(string(OperatorNot)) {
 		return parser.compare()
 	}
 
@@ -430,7 +497,7 @@ func (parser *parser) not() (*Expression, error) {
 		return nil, notError
 	}
 
-	sortError := want(expression, SortBoolean, "!")
+	sortError := want(expression, SortBoolean, string(OperatorNot))
 	if sortError != nil {
 		return nil, sortError
 	}
@@ -454,17 +521,7 @@ func (parser *parser) compare() (*Expression, error) {
 
 	parser.next()
 
-	right, rightError := parser.additive()
-	if rightError != nil {
-		return nil, rightError
-	}
-
-	sortError := wantBoth(left, right, SortNumber, operator)
-	if sortError != nil {
-		return nil, sortError
-	}
-
-	return apply(Operator(operator), SortBoolean, left, right), nil
+	return combine(left, operator, parser.additive, SortNumber, SortBoolean)
 }
 
 func (parser *parser) additive() (*Expression, error) {
@@ -513,11 +570,12 @@ func (parser *parser) primary() (*Expression, error) {
 	case tokenIdentifier:
 		return parser.identifier(current)
 	case tokenOperator:
-		if current.text == "(" {
+		if current.text == openParenthesis {
 			return parser.parenthesized()
 		}
 	case tokenEnd:
 		return nil, &ConditionError{Message: "unexpected end of condition"}
+	default:
 	}
 
 	return nil, unexpected(current)
@@ -525,12 +583,13 @@ func (parser *parser) primary() (*Expression, error) {
 
 func parseNumber(current token) (*Expression, error) {
 	malformed := &ConditionError{Message: fmt.Sprintf("malformed number %q", current.text)}
-	if strings.Count(current.text, ".") > 1 || strings.HasSuffix(current.text, ".") {
+	if strings.Count(current.text, decimalPoint) > maximumDecimalPoints ||
+		strings.HasSuffix(current.text, decimalPoint) {
 		return nil, malformed
 	}
 
-	number, parseError := strconv.ParseFloat(current.text, 64)
-	if parseError != nil || math.IsInf(number, 0) {
+	number, parseError := strconv.ParseFloat(current.text, doubleBits)
+	if parseError != nil || math.IsInf(number, eitherSign) {
 		return nil, malformed
 	}
 
@@ -556,7 +615,7 @@ func (parser *parser) identifier(current token) (*Expression, error) {
 
 // numberCall parses Number.isInteger(...) or Number.isFinite(...).
 func (parser *parser) numberCall() (*Expression, error) {
-	dotError := parser.expectOperator(".")
+	dotError := parser.expectOperator(memberAccess)
 	if dotError != nil {
 		return nil, dotError
 	}
@@ -573,7 +632,7 @@ func (parser *parser) numberCall() (*Expression, error) {
 		)}
 	}
 
-	openError := parser.expectOperator("(")
+	openError := parser.expectOperator(openParenthesis)
 	if openError != nil {
 		return nil, openError
 	}
@@ -583,7 +642,7 @@ func (parser *parser) numberCall() (*Expression, error) {
 		return nil, argumentError
 	}
 
-	closeError := parser.expectOperator(")")
+	closeError := parser.expectOperator(closeParenthesis)
 	if closeError != nil {
 		return nil, closeError
 	}
@@ -599,7 +658,7 @@ func (parser *parser) numberCall() (*Expression, error) {
 // binder parses the binder alone (number contracts) or binder.length
 // (string contracts).
 func (parser *parser) binder() (*Expression, error) {
-	if !parser.isOperator(".") {
+	if !parser.isOperator(memberAccess) {
 		if parser.base == BaseString {
 			return nil, &ConditionError{Message: fmt.Sprintf(
 				"a string binder may only be used as %s.length",
@@ -629,7 +688,7 @@ func (parser *parser) parenthesized() (*Expression, error) {
 		return nil, expressionError
 	}
 
-	closeError := parser.expectOperator(")")
+	closeError := parser.expectOperator(closeParenthesis)
 	if closeError != nil {
 		return nil, closeError
 	}

@@ -25,6 +25,52 @@ const (
 	Boolean
 )
 
+// The lengths, positions and signs the encoding compares with and indexes by.
+const (
+	emptyLength    = 0
+	startOfText    = 0
+	singleTerm     = 1
+	firstElement   = 0
+	firstArgument  = 0
+	secondArgument = 1
+	// positiveSign and negativeSign select an infinity in math.IsInf and
+	// math.Inf, or the sign of math.Copysign; eitherSign accepts both
+	// infinities in math.IsInf.
+	positiveSign = 1
+	negativeSign = -1
+	eitherSign   = 0
+	zero         = 0
+)
+
+// The SMT-LIB2 spelling of a list and of the floating-point predicates the
+// encoding uses more than once.
+const (
+	openParenthesis     = "("
+	closeParenthesis    = ")"
+	space               = " "
+	floatEqual          = "fp.eq"
+	floatGreaterThan    = "fp.gt"
+	floatLessThan       = "fp.lt"
+	floatGreaterOrEqual = "fp.geq"
+	floatIsNegative     = "fp.isNegative"
+	greaterThan         = ">"
+	greaterOrEqual      = ">="
+	lessThan            = "<"
+	lessOrEqual         = "<="
+)
+
+// The numbers that spelling a number as an SMT-LIB2 term needs.
+const (
+	// printableStart and printableEnd bound the printable ASCII characters,
+	// which a string literal spells as themselves.
+	printableStart = 0x20
+	printableEnd   = 0x7f
+	// exactIntegerBound is 2^53: every integer up to it in magnitude is a
+	// double.
+	exactIntegerBound = 1 << 53
+	decimal           = 10
+)
+
 // The JavaScript strict equality operators.
 const (
 	strictEqual    = "==="
@@ -71,10 +117,11 @@ func Number(number float64) Term {
 	switch {
 	case math.IsNaN(number):
 		return term("(_ NaN 11 53)", Float)
-	case math.IsInf(number, 1):
+	case math.IsInf(number, positiveSign):
 		return term("(_ +oo 11 53)", Float)
-	case math.IsInf(number, -1):
+	case math.IsInf(number, negativeSign):
 		return term("(_ -oo 11 53)", Float)
+	default:
 	}
 
 	bits := math.Float64bits(number)
@@ -101,7 +148,7 @@ func StringLiteral(text string) Term {
 		switch {
 		case character == '"':
 			builder.WriteString(`""`)
-		case character >= 0x20 && character < 0x7f && character != '\\':
+		case character >= printableStart && character < printableEnd && character != '\\':
 			builder.WriteRune(character)
 		default:
 			fmt.Fprintf(&builder, `\u{%x}`, character)
@@ -114,26 +161,23 @@ func StringLiteral(text string) Term {
 }
 
 // BooleanLiteral encodes true or false.
-func BooleanLiteral(truth bool) Term {
-	if truth {
-		return term("true", Boolean)
-	}
-
-	return term("false", Boolean)
-}
+func BooleanLiteral(truth bool) Term { return term(strconv.FormatBool(truth), Boolean) }
 
 // Variable references a declared constant.
 func Variable(name string, sort Sort) Term { return term(name, sort) }
 
 func apply(sort Sort, head string, arguments ...Term) Term {
-	parts := make([]string, 0, len(arguments)+1)
+	// The head comes before the arguments.
+	const headParts = 1
+
+	parts := make([]string, emptyLength, headParts+len(arguments))
 
 	parts = append(parts, head)
 	for _, argument := range arguments {
 		parts = append(parts, argument.Text)
 	}
 
-	return term("("+strings.Join(parts, " ")+")", sort)
+	return term(openParenthesis+strings.Join(parts, space)+closeParenthesis, sort)
 }
 
 // Arithmetic applies a JavaScript arithmetic operator (+ - * /) to two doubles.
@@ -155,18 +199,19 @@ func Compare(operator string, left, right Term) Term {
 	}
 
 	switch operator {
-	case "<":
-		return apply(Boolean, "fp.lt", left, right)
-	case "<=":
+	case lessThan:
+		return apply(Boolean, floatLessThan, left, right)
+	case lessOrEqual:
 		return apply(Boolean, "fp.leq", left, right)
-	case ">":
-		return apply(Boolean, "fp.gt", left, right)
-	case ">=":
-		return apply(Boolean, "fp.geq", left, right)
+	case greaterThan:
+		return apply(Boolean, floatGreaterThan, left, right)
+	case greaterOrEqual:
+		return apply(Boolean, floatGreaterOrEqual, left, right)
 	case strictEqual:
-		return apply(Boolean, "fp.eq", left, right)
+		return apply(Boolean, floatEqual, left, right)
 	case strictNotEqual:
-		return Not(apply(Boolean, "fp.eq", left, right))
+		return Not(apply(Boolean, floatEqual, left, right))
+	default:
 	}
 
 	panic("smt: unknown comparison " + operator)
@@ -177,12 +222,12 @@ func Equal(left, right Term) Term { return apply(Boolean, "=", left, right) }
 
 // And is the boolean conjunction of terms.
 func And(terms ...Term) Term {
-	if len(terms) == 0 {
+	if len(terms) == emptyLength {
 		return BooleanLiteral(true)
 	}
 
-	if len(terms) == 1 {
-		return terms[0]
+	if len(terms) == singleTerm {
+		return terms[firstElement]
 	}
 
 	return apply(Boolean, "and", terms...)
@@ -190,12 +235,12 @@ func And(terms ...Term) Term {
 
 // Or is the boolean disjunction of terms.
 func Or(terms ...Term) Term {
-	if len(terms) == 0 {
+	if len(terms) == emptyLength {
 		return BooleanLiteral(false)
 	}
 
-	if len(terms) == 1 {
-		return terms[0]
+	if len(terms) == singleTerm {
+		return terms[firstElement]
 	}
 
 	return apply(Boolean, "or", terms...)
@@ -233,7 +278,12 @@ func compareLength(operator string, left, right Term) (Term, bool) {
 	var none Term
 
 	flipped := map[string]string{
-		"<": ">", "<=": ">=", ">": "<", ">=": "<=", strictEqual: strictEqual, strictNotEqual: strictNotEqual,
+		lessThan:       greaterThan,
+		lessOrEqual:    greaterOrEqual,
+		greaterThan:    lessThan,
+		greaterOrEqual: lessOrEqual,
+		strictEqual:    strictEqual,
+		strictNotEqual: strictNotEqual,
 	}
 	if left.lengthOf == "" && right.lengthOf != "" {
 		left, right, operator = right, left, flipped[operator]
@@ -248,27 +298,28 @@ func compareLength(operator string, left, right Term) (Term, bool) {
 		return none, false
 	}
 
-	length := "(str.len " + left.lengthOf + ")"
+	length := "(str.len " + left.lengthOf + closeParenthesis
 
 	switch operator {
 	case strictEqual:
-		return term("(= "+length+" "+integer+")", Boolean), true
+		return term("(= "+length+space+integer+closeParenthesis, Boolean), true
 	case strictNotEqual:
-		return term("(not (= "+length+" "+integer+"))", Boolean), true
+		return term("(not (= "+length+space+integer+"))", Boolean), true
+	default:
+		return term(openParenthesis+operator+space+length+space+integer+closeParenthesis, Boolean), true
 	}
-
-	return term("("+operator+" "+length+" "+integer+")", Boolean), true
 }
 
 // integerLiteral spells an integral double below 2^53 in magnitude as an SMT
 // Int literal.
 func integerLiteral(number float64) (string, bool) {
-	if math.IsNaN(number) || math.IsInf(number, 0) || number != math.Trunc(number) || math.Abs(number) > 1<<53 {
+	if math.IsNaN(number) || math.IsInf(number, eitherSign) || number != math.Trunc(number) ||
+		math.Abs(number) > exactIntegerBound {
 		return "", false
 	}
 
-	integer := strconv.FormatInt(int64(math.Abs(number)), 10)
-	if number < 0 {
+	integer := strconv.FormatInt(int64(math.Abs(number)), decimal)
+	if number < zero {
 		integer = "(- " + integer + ")"
 	}
 
@@ -282,7 +333,7 @@ func IsFinite(operand Term) Term {
 
 // IsInteger is Number.isInteger for a double.
 func IsInteger(operand Term) Term {
-	return And(IsFinite(operand), apply(Boolean, "fp.eq", apply(Float, "fp.roundToIntegral RTZ", operand), operand))
+	return And(IsFinite(operand), apply(Boolean, floatEqual, apply(Float, "fp.roundToIntegral RTZ", operand), operand))
 }
 
 // IsNaN is Number.isNaN for a double.
@@ -292,17 +343,23 @@ func IsNaN(operand Term) Term { return apply(Boolean, "fp.isNaN", operand) }
 // arguments.
 func mathFunctions() map[string]func(arguments []Term) Term {
 	rounding := func(mode string) func(arguments []Term) Term {
-		return func(arguments []Term) Term { return apply(Float, "fp.roundToIntegral "+mode, arguments[0]) }
+		return func(arguments []Term) Term {
+			return apply(Float, "fp.roundToIntegral "+mode, arguments[firstArgument])
+		}
 	}
 
 	return map[string]func(arguments []Term) Term{
-		"abs":   func(arguments []Term) Term { return apply(Float, "fp.abs", arguments[0]) },
+		"abs":   func(arguments []Term) Term { return apply(Float, "fp.abs", arguments[firstArgument]) },
 		"floor": rounding("RTN"),
 		"ceil":  rounding("RTP"),
 		"trunc": rounding("RTZ"),
-		"round": func(arguments []Term) Term { return mathRound(arguments[0]) },
-		"min":   func(arguments []Term) Term { return mathMinimum(arguments[0], arguments[1]) },
-		"max":   func(arguments []Term) Term { return mathMaximum(arguments[0], arguments[1]) },
+		"round": func(arguments []Term) Term { return mathRound(arguments[firstArgument]) },
+		"min": func(arguments []Term) Term {
+			return mathMinimum(arguments[firstArgument], arguments[secondArgument])
+		},
+		"max": func(arguments []Term) Term {
+			return mathMaximum(arguments[firstArgument], arguments[secondArgument])
+		},
 	}
 }
 
@@ -329,33 +386,37 @@ func MathCall(name string, arguments []Term) (Term, bool) {
 }
 
 func mathRound(value Term) Term {
-	const half = 0.5
+	// Math.round rounds down, then up by a whole when the rest is at least a half.
+	const half, whole = 0.5, 1
 
 	rounded := apply(Float, "fp.roundToIntegral RTN", value)
 	roundedUp := IfThenElse(
-		apply(Boolean, "fp.geq", Arithmetic("-", value, rounded), Number(half)),
-		Arithmetic("+", rounded, Number(1)),
+		apply(Boolean, floatGreaterOrEqual, Arithmetic("-", value, rounded), Number(half)),
+		Arithmetic("+", rounded, Number(whole)),
 		rounded,
 	)
 	// Math.round returns -0 for every value in [-0.5, -0].
-	negativeZero := And(apply(Boolean, "fp.isNegative", value), apply(Boolean, "fp.geq", value, Number(-half)))
+	negativeZero := And(
+		apply(Boolean, floatIsNegative, value),
+		apply(Boolean, floatGreaterOrEqual, value, Number(-half)),
+	)
 
-	return IfThenElse(negativeZero, Number(math.Copysign(0, -1)), roundedUp)
+	return IfThenElse(negativeZero, Number(math.Copysign(zero, negativeSign)), roundedUp)
 }
 
 // mathMinimum is Math.min: on equal operands only the sign of zero can
 // differ, and min prefers -0.
 func mathMinimum(left, right Term) Term {
-	tie := IfThenElse(apply(Boolean, "fp.isNegative", left), left, right)
+	tie := IfThenElse(apply(Boolean, floatIsNegative, left), left, right)
 
-	return mathSelect(left, right, "fp.lt", "fp.gt", tie)
+	return mathSelect(left, right, floatLessThan, floatGreaterThan, tie)
 }
 
 // mathMaximum is Math.max: on equal operands max prefers +0.
 func mathMaximum(left, right Term) Term {
-	tie := IfThenElse(apply(Boolean, "fp.isNegative", left), right, left)
+	tie := IfThenElse(apply(Boolean, floatIsNegative, left), right, left)
 
-	return mathSelect(left, right, "fp.gt", "fp.lt", tie)
+	return mathSelect(left, right, floatGreaterThan, floatLessThan, tie)
 }
 
 func mathSelect(left, right Term, preferLeft, preferRight string, tie Term) Term {
@@ -417,12 +478,11 @@ func binaryEncodings() map[predicate.Operator]func(left, right Term) Term {
 }
 
 func encodeApply(expression *predicate.Expression, value Term) Term {
-	arguments := expression.Arguments
 	if unary, found := unaryEncodings()[expression.Operator]; found {
-		return unary(encodePredicate(arguments[0], value))
+		return unary(encodePredicate(expression.Operand(), value))
 	}
 
-	left, right := encodePredicate(arguments[0], value), encodePredicate(arguments[1], value)
+	left, right := encodePredicate(expression.Left(), value), encodePredicate(expression.Right(), value)
 	if binary, found := binaryEncodings()[expression.Operator]; found {
 		return binary(left, right)
 	}

@@ -1,7 +1,8 @@
 version: "2"
 
 # golangci-lint v2.16.0, pinned in scripts/install-golangci-lint.mjs.
-# Every linter is enabled, and every check of staticcheck, gocritic and govet.
+# Every linter is enabled, and every check of staticcheck, gocritic and govet,
+# and every rule of revive.
 # A linter is disabled only where it contradicts an owner rule or another
 # enabled linter, or is deprecated and replaced; the reason is next to it.
 # Error values are types named <What>Error: sentinel error variables would
@@ -49,10 +50,20 @@ linters:
         name: false # it asks for the parameter name t; the no-abbreviation rule asks for a full word (test)
     staticcheck:
       checks: ["all"]
+    lll:
+      line-length: 120
+      tab-width: 4 # a tab counts as four columns, as in revive line-length-limit and golines
     revive:
+      enable-all-rules: true
       rules:
         - name: receiver-naming
           disabled: true # it asks for short receivers; the no-abbreviation rule asks for the type's name in full
+        - name: line-length-limit
+          arguments: [120] # the limit of lll and golines
+        - name: unhandled-error
+          # A strings.Builder write never returns an error (its documentation). errcheck
+          # excludes these methods, and its check-blank forbids discarding the error with _.
+          arguments: ['^strings\.Builder\.Write(String|Byte|Rune)?$']
     varnamelen:
       min-name-length: 3
       check-receiver: true

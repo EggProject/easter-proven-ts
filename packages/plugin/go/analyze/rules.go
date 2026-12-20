@@ -21,19 +21,11 @@ func functionName(functionNode *shimast.Node) string {
 	parent := functionNode.Parent
 
 	if functionNode.Kind == shimast.KindConstructor {
-		if parent != nil && parent.Name() != nil {
-			return parent.Name().Text() + ".constructor"
-		}
-
-		return "constructor"
+		return memberName(parent, "constructor")
 	}
 
 	if name := functionNode.Name(); name != nil && name.Kind == shimast.KindIdentifier {
-		if isClass(parent) && parent.Name() != nil {
-			return parent.Name().Text() + "." + name.Text()
-		}
-
-		return name.Text()
+		return memberName(parent, name.Text())
 	}
 
 	if name := assignedName(parent); name != "" {
@@ -41,6 +33,16 @@ func functionName(functionNode *shimast.Node) string {
 	}
 
 	return "(anonymous function)"
+}
+
+// memberName names a member of a class after its class ("Cart.total"), and a
+// function outside a class by its own name.
+func memberName(parent *shimast.Node, name string) string {
+	if isClass(parent) && parent.Name() != nil {
+		return parent.Name().Text() + "." + name
+	}
+
+	return name
 }
 
 func isClass(node *shimast.Node) bool {
@@ -85,43 +87,59 @@ func (analyzer *Analyzer) checkSignature(file *shimast.SourceFile, functionNode 
 	before := len(analyzer.diagnostics)
 
 	name := functionName(functionNode)
-	for _, parameter := range functionNode.Parameters() {
-		parameterDeclaration := parameter.AsParameterDeclaration()
-		if parameterDeclaration.Type == nil {
-			if parameter.Name() != nil && parameter.Name().Kind == shimast.KindIdentifier &&
-				parameter.Name().Text() == "this" {
-				continue
-			}
+	analyzer.checkParameterTypes(file, functionNode, name)
 
-			analyzer.report(
-				file,
-				parameter,
-				diagnostic.MissingParameterType,
-				fmt.Sprintf(
-					"Parameter %s of %s needs an explicit type annotation.",
-					nodeText(file, parameter.Name()),
-					name,
-				),
-			)
-		}
-	}
-
-	if functionNode.Kind == shimast.KindConstructor || functionNode.Kind == shimast.KindSetAccessor {
-		return len(analyzer.diagnostics) == before
-	}
-
-	if functionNode.Type() == nil {
-		reported := functionNode.Name()
-		if reported == nil {
-			reported = functionNode
-		}
-
-		analyzer.report(file, reported, diagnostic.MissingReturnType, name+" needs an explicit return type annotation.")
-
+	// A constructor and a set accessor have no return type.
+	if functionNode.Kind != shimast.KindConstructor && functionNode.Kind != shimast.KindSetAccessor &&
+		!analyzer.checkReturnType(file, functionNode, name) {
 		return false
 	}
 
 	return len(analyzer.diagnostics) == before
+}
+
+// checkParameterTypes reports every parameter without a type annotation.
+func (analyzer *Analyzer) checkParameterTypes(file *shimast.SourceFile, functionNode *shimast.Node, name string) {
+	for _, parameter := range functionNode.Parameters() {
+		if parameter.AsParameterDeclaration().Type != nil || isThisParameter(parameter) {
+			continue
+		}
+
+		analyzer.report(
+			file,
+			parameter,
+			diagnostic.MissingParameterType,
+			fmt.Sprintf(
+				"Parameter %s of %s needs an explicit type annotation.",
+				nodeText(file, parameter.Name()),
+				name,
+			),
+		)
+	}
+}
+
+// checkReturnType reports a function without a return type annotation and
+// reports whether it has one.
+func (analyzer *Analyzer) checkReturnType(file *shimast.SourceFile, functionNode *shimast.Node, name string) bool {
+	if functionNode.Type() != nil {
+		return true
+	}
+
+	reported := functionNode.Name()
+	if reported == nil {
+		reported = functionNode
+	}
+
+	analyzer.report(file, reported, diagnostic.MissingReturnType, name+" needs an explicit return type annotation.")
+
+	return false
+}
+
+// isThisParameter reports whether a parameter declares the type of this.
+func isThisParameter(parameter *shimast.Node) bool {
+	name := parameter.Name()
+
+	return name != nil && name.Kind == shimast.KindIdentifier && name.Text() == "this"
 }
 
 // checkForeignContracts reports every use of the library's Contract helper

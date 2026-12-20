@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"sort"
+	"slices"
 	"strings"
 )
 
@@ -16,8 +16,12 @@ const PluginName = "@ts-contracts/plugin"
 // DefaultRlimit is z3's deterministic resource limit per proof obligation.
 const DefaultRlimit = 50_000_000
 
-// largestRlimit keeps the option an integer that a float64 holds exactly.
-const largestRlimit = 1e15
+// smallestRlimit and largestRlimit bound the option: a positive integer that
+// a float64 holds exactly.
+const (
+	smallestRlimit = 1
+	largestRlimit  = 1e15
+)
 
 // Key documents one option.
 type Key struct {
@@ -29,12 +33,14 @@ type Key struct {
 func Keys() []Key {
 	return []Key{
 		{
-			Name:        "exclude",
-			Description: "package names whose functions are not analysed; their call results are treated as unknown values",
+			Name: "exclude",
+			Description: "package names whose functions are not analysed; " +
+				"their call results are treated as unknown values",
 		},
 		{
-			Name:        "z3Path",
-			Description: "path to the z3 binary, relative to the tsconfig directory; overrides TS_CONTRACTS_Z3 and PATH",
+			Name: "z3Path",
+			Description: "path to the z3 binary, relative to the tsconfig directory; " +
+				"overrides TS_CONTRACTS_Z3 and PATH",
 		},
 		{Name: "rlimit", Description: "z3 resource limit per proof obligation (deterministic, unlike a timeout)"},
 	}
@@ -133,11 +139,11 @@ func rejectUnknownKeys(configuration map[string]json.RawMessage) error {
 		}
 	}
 
-	if len(unknown) == 0 {
+	if unknown == nil {
 		return nil
 	}
 
-	sort.Strings(unknown)
+	slices.Sort(unknown)
 
 	return &OptionError{Message: fmt.Sprintf(
 		"unknown option(s) %s in the %s plugin entry; known options: exclude, z3Path, rlimit",
@@ -174,7 +180,7 @@ func readRlimit(raw json.RawMessage, options *Options) error {
 	var number float64
 
 	parseError := json.Unmarshal(raw, &number)
-	if parseError != nil || number < 1 || number != math.Trunc(number) || number > largestRlimit {
+	if parseError != nil || number < smallestRlimit || number != math.Trunc(number) || number > largestRlimit {
 		return &OptionError{Message: `option "rlimit" must be a positive integer`}
 	}
 
@@ -188,7 +194,8 @@ func readRlimit(raw json.RawMessage, options *Options) error {
 func (observed Options) Excluded(packageName string) bool {
 	for _, value := range observed.Exclude {
 		if packageName == value ||
-			(strings.HasPrefix(value, "@") && !strings.Contains(value, "/") && strings.HasPrefix(packageName, value+"/")) {
+			(strings.HasPrefix(value, "@") && !strings.Contains(value, "/") &&
+				strings.HasPrefix(packageName, value+"/")) {
 			return true
 		}
 	}

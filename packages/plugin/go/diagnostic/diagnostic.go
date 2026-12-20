@@ -115,12 +115,14 @@ func (right *DisprovedReport) Format() string {
 	return Message(Disproved, builder.String())
 }
 
-func hypotheses(helper []string) string {
-	if len(helper) == 0 {
+func hypotheses(stated []string) string {
+	const noHypotheses = 0
+
+	if len(stated) == noHypotheses {
 		return "(none)"
 	}
 
-	return strings.Join(helper, "; ")
+	return strings.Join(stated, "; ")
 }
 
 // obligationIn names an obligation with its function: "return value of f",

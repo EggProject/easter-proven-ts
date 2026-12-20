@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/samchon/ttsc/packages/ttsc/driver"
@@ -31,24 +33,60 @@ const (
 	exitInternalFailure = 3
 )
 
-func main() { os.Exit(run(os.Args[1:])) }
+// The positions in the command line of the sidecar.
+const (
+	// argumentsStart skips the path of the executable in os.Args.
+	argumentsStart = 1
+	// commandPosition is the subcommand; its options follow it.
+	commandPosition = 0
+	optionsStart    = 1
+)
+
+// The counts the sidecar compares with.
+const (
+	emptyLength = 0
+	noErrors    = 0
+)
+
+func main() { os.Exit(run(os.Args[argumentsStart:])) }
+
+// failureLog writes the messages of the sidecar to the standard error stream,
+// each on a line of its own after the name of the plugin.
+func failureLog() *log.Logger {
+	// No date, time or source file before a message.
+	const plainMessages = 0
+
+	return log.New(os.Stderr, "@ts-contracts/plugin: ", plainMessages)
+}
+
+// printOutput writes the output of a command to the standard output stream.
+// ttsc reads that output, so a failed write fails the command.
+func printOutput(text string) int {
+	_, writeError := fmt.Println(text)
+	if writeError != nil {
+		failureLog().Printf("writing the output failed: %v", writeError)
+
+		return exitInternalFailure
+	}
+
+	return exitSuccess
+}
 
 func run(arguments []string) int {
-	if len(arguments) == 0 {
-		fmt.Fprintln(os.Stderr, "@ts-contracts/plugin: command required")
+	if len(arguments) == emptyLength {
+		failureLog().Print("command required")
 
 		return exitErrors
 	}
 
-	switch arguments[0] {
+	command, options := arguments[commandPosition], arguments[optionsStart:]
+	switch command {
 	case "version", "-v", "--version":
-		fmt.Println("@ts-contracts/plugin " + version)
-
-		return exitSuccess
+		return printOutput("@ts-contracts/plugin " + version)
 	case "check", "build", "transform":
-		return execute(arguments[0], arguments[1:])
+		return execute(command, options)
 	default:
-		fmt.Fprintf(os.Stderr, "@ts-contracts/plugin: unknown command %q\n", arguments[0])
+		failureLog().Printf("unknown command %q", command)
 
 		return exitErrors
 	}
@@ -59,6 +97,17 @@ type flags struct {
 	emit                                                              bool
 }
 
+// flagSetters stores the value of each option the sidecar reads.
+func flagSetters() map[string]func(commandFlags *flags, text string) {
+	return map[string]func(commandFlags *flags, text string){
+		"--cwd":          func(commandFlags *flags, text string) { commandFlags.workingDirectory = text },
+		"--tsconfig":     func(commandFlags *flags, text string) { commandFlags.configurationPath = text },
+		"--plugins-json": func(commandFlags *flags, text string) { commandFlags.pluginsJSON = text },
+		"--outDir":       func(commandFlags *flags, text string) { commandFlags.outputDirectory = text },
+		"--emit":         func(commandFlags *flags, _ string) { commandFlags.emit = true },
+	}
+}
+
 func parseFlags(arguments []string) (flags, error) {
 	commandFlags := flags{
 		workingDirectory:  "",
@@ -67,20 +116,13 @@ func parseFlags(arguments []string) (flags, error) {
 		outputDirectory:   "",
 		emit:              false,
 	}
+	setters := flagSetters()
 
 	for _, argument := range arguments {
 		key, text, _ := strings.Cut(argument, "=")
-		switch key {
-		case "--cwd":
-			commandFlags.workingDirectory = text
-		case "--tsconfig":
-			commandFlags.configurationPath = text
-		case "--plugins-json":
-			commandFlags.pluginsJSON = text
-		case "--outDir":
-			commandFlags.outputDirectory = text
-		case "--emit":
-			commandFlags.emit = true
+		// ttsc passes options for other stages too; the sidecar ignores them.
+		if set, found := setters[key]; found {
+			set(&commandFlags, text)
 		}
 	}
 
@@ -126,21 +168,11 @@ func resolveZ3(program *driver.Program, options configuration.Options, configura
 			text = filepath.Join(filepath.Dir(configurationPath), text)
 		}
 
-		_, accessError := os.Stat(text)
-		if accessError != nil {
-			return "", &SolverNotFoundError{Message: fmt.Sprintf(`z3 not found at %s (option "z3Path")`, text)}
-		}
-
-		return text, nil
+		return existingSolver(text, `option "z3Path"`)
 	}
 
 	if text, found := program.Env("TS_CONTRACTS_Z3"); found && text != "" {
-		_, accessError := os.Stat(text)
-		if accessError != nil {
-			return "", &SolverNotFoundError{Message: fmt.Sprintf("z3 not found at %s (TS_CONTRACTS_Z3)", text)}
-		}
-
-		return text, nil
+		return existingSolver(text, "TS_CONTRACTS_Z3")
 	}
 
 	text, lookError := exec.LookPath("z3")
@@ -152,6 +184,17 @@ func resolveZ3(program *driver.Program, options configuration.Options, configura
 		Message: `z3 not found: set the "z3Path" plugin option, the TS_CONTRACTS_Z3 environment variable, ` +
 			`or put z3 on PATH`,
 	}
+}
+
+// existingSolver returns the path of a configured z3 binary, or an error that
+// names the setting it came from when the path does not exist.
+func existingSolver(path, setting string) (string, error) {
+	_, accessError := os.Stat(path)
+	if accessError != nil {
+		return "", &SolverNotFoundError{Message: fmt.Sprintf("z3 not found at %s (%s)", path, setting)}
+	}
+
+	return path, nil
 }
 
 // loadedProgram is a TypeScript program loaded for a command.
@@ -169,7 +212,7 @@ func loadProgram(commandFlags flags, options *driver.LoadProgramOptions) (*loade
 		*options,
 	)
 	if loadError != nil {
-		fmt.Fprintf(os.Stderr, "@ts-contracts/plugin: %v\n", loadError)
+		failureLog().Print(loadError)
 
 		return nil, false
 	}
@@ -181,29 +224,20 @@ func loadProgram(commandFlags flags, options *driver.LoadProgramOptions) (*loade
 func (loaded *loadedProgram) close() {
 	closeError := loaded.program.Close()
 	if closeError != nil {
-		fmt.Fprintf(os.Stderr, "@ts-contracts/plugin: %v\n", closeError)
+		failureLog().Print(closeError)
 	}
 }
 
 func execute(command string, arguments []string) int {
 	commandFlags, flagsError := parseFlags(arguments)
 	if flagsError != nil {
-		fmt.Fprintf(os.Stderr, "@ts-contracts/plugin: %v\n", flagsError)
+		failureLog().Print(flagsError)
 
 		return exitErrors
 	}
 
 	report := diagnosticcompletion.Capture(command, arguments)
-
-	var pluginDiagnostics []driver.Diagnostic
-
-	options, optionsError := configuration.Parse(commandFlags.pluginsJSON)
-	if optionsError != nil {
-		// Keep analysing with the defaults so the report is a complete batch,
-		// but the build fails on the configuration error.
-		pluginDiagnostics = append(pluginDiagnostics, configurationDiagnostic(optionsError.Error()))
-		options = configuration.Defaults()
-	}
+	options, pluginDiagnostics := parseOptions(commandFlags.pluginsJSON)
 
 	var loadOptions driver.LoadProgramOptions
 
@@ -213,7 +247,7 @@ func execute(command string, arguments []string) int {
 	}
 	defer loaded.close()
 
-	if len(loaded.parseDiagnostics) > 0 {
+	if len(loaded.parseDiagnostics) > emptyLength {
 		report.Report(os.Stderr, func(writer io.Writer) {
 			driver.WritePrettyDiagnostics(writer, loaded.parseDiagnostics, commandFlags.workingDirectory)
 		})
@@ -229,14 +263,14 @@ func execute(command string, arguments []string) int {
 	typeScriptDiagnostics := program.Diagnostics()
 	result, analysisDiagnostics := analyzeProgram(program, options, commandFlags)
 	pluginDiagnostics = append(pluginDiagnostics, analysisDiagnostics...)
-	all := append(append([]driver.Diagnostic{}, typeScriptDiagnostics...), pluginDiagnostics...)
+	all := slices.Concat(typeScriptDiagnostics, pluginDiagnostics)
 
 	report.Report(
 		os.Stderr,
 		func(writer io.Writer) { driver.WritePrettyDiagnostics(writer, all, commandFlags.workingDirectory) },
 	)
 
-	if driver.CountErrors(pluginDiagnostics) > 0 {
+	if driver.CountErrors(pluginDiagnostics) > noErrors {
 		return exitErrors
 	}
 
@@ -245,11 +279,23 @@ func execute(command string, arguments []string) int {
 		return code
 	}
 
-	if driver.CountErrors(typeScriptDiagnostics) > 0 {
+	if driver.CountErrors(typeScriptDiagnostics) > noErrors {
 		return exitErrors
 	}
 
 	return exitSuccess
+}
+
+// parseOptions reads the plugin options. Invalid options are a diagnostic,
+// and the analysis goes on with the defaults so the report is a complete
+// batch, but the build fails on the configuration error.
+func parseOptions(pluginsJSON string) (configuration.Options, []driver.Diagnostic) {
+	options, optionsError := configuration.Parse(pluginsJSON)
+	if optionsError != nil {
+		return configuration.Defaults(), []driver.Diagnostic{configurationDiagnostic(optionsError.Error())}
+	}
+
+	return options, nil
 }
 
 // analyzeProgram runs the analysis and returns its result with the plugin
@@ -269,15 +315,14 @@ func analyzeProgram(
 	}
 
 	result := analyze.New(program, commandFlags.workingDirectory, options, solver).Run()
-
-	var diagnostics []driver.Diagnostic
-
-	missing := z3Error != nil && needsSolver(result)
-	if missing {
-		diagnostics = append(diagnostics, configurationDiagnostic(z3Error.Error()))
+	if z3Error == nil || !needsSolver(result) {
+		return result, result.Diagnostics
 	}
 
-	return result, append(diagnostics, withoutSolverFailures(result.Diagnostics, missing)...)
+	return result, append(
+		[]driver.Diagnostic{configurationDiagnostic(z3Error.Error())},
+		withoutSolverFailures(result.Diagnostics)...,
+	)
 }
 
 // write runs the output stage of build and transform.
@@ -303,14 +348,10 @@ func needsSolver(result *analyze.Result) bool {
 	return false
 }
 
-// withoutSolverFailures drops per-obligation solver failures when the missing
-// solver is already reported once as CP900.
-func withoutSolverFailures(diagnostics []driver.Diagnostic, missing bool) []driver.Diagnostic {
-	if !missing {
-		return diagnostics
-	}
-
-	kept := diagnostics[:0:0]
+// withoutSolverFailures drops the per-obligation solver failures of a missing
+// solver, which is reported once as CP900.
+func withoutSolverFailures(diagnostics []driver.Diagnostic) []driver.Diagnostic {
+	kept := make([]driver.Diagnostic, emptyLength, len(diagnostics))
 	for _, reported := range diagnostics {
 		if !strings.Contains(reported.Message, "the solver failed") {
 			kept = append(kept, reported)
@@ -341,12 +382,12 @@ func emit(commandFlags flags, result *analyze.Result) int {
 
 	_, emitDiagnostics, emitError := loaded.program.EmitAllRaw(nil)
 	if emitError != nil {
-		fmt.Fprintf(os.Stderr, "@ts-contracts/plugin: emit failed: %v\n", emitError)
+		failureLog().Printf("emit failed: %v", emitError)
 
 		return exitInternalFailure
 	}
 
-	if len(emitDiagnostics) > 0 {
+	if len(emitDiagnostics) > emptyLength {
 		driver.WritePrettyDiagnostics(os.Stderr, emitDiagnostics, commandFlags.workingDirectory)
 
 		return exitErrors
@@ -379,12 +420,10 @@ func transform(commandFlags flags, program *driver.Program, result *analyze.Resu
 
 	data, encodeError := json.Marshal(envelope)
 	if encodeError != nil {
-		fmt.Fprintf(os.Stderr, "@ts-contracts/plugin: %v\n", encodeError)
+		failureLog().Print(encodeError)
 
 		return exitInternalFailure
 	}
 
-	fmt.Println(string(data))
-
-	return exitSuccess
+	return printOutput(string(data))
 }

@@ -14,49 +14,39 @@ import (
 	"github.com/ts-contracts/plugin/predicate"
 )
 
-// Status is the outcome of a proof obligation.
-type Status int
-
-// The outcomes of a proof obligation.
+// The answers of z3 to a script, in order: sat, unsat or unknown, then
+// (:reason-unknown "text"), then the list of (term value) pairs of get-value.
 const (
-	Proved Status = iota
-	Disproved
-	Unknown
+	satisfiabilityAnswer = 0
+	reasonAnswer         = 1
+	valuesAnswer         = 2
+	// A pair is a list of a key and its value.
+	pairLength = 2
+	pairValue  = 1
 )
 
-// Declaration declares a free constant.
-type Declaration struct {
-	Name string
-	Sort Sort
-}
+// The parts of a floating-point value z3 prints: (_ +zero 11 53) or
+// (fp sign exponent mantissa).
+const (
+	floatingPointParts = 4
+	floatingPointKind  = 0
+	specialName        = 1
+	signPart           = 1
+	exponentPart       = 2
+	mantissaPart       = 3
+)
 
-// Observed is a term whose value the counterexample reports.
-type Observed struct {
-	Label string
-	Term  Term
-}
+// The quotes of an SMT-LIB2 string literal, in which "" is an escaped quote.
+const (
+	quote        = `"`
+	escapedQuote = `""`
+)
 
-// Query asks whether Hypotheses imply Goal. The solver searches for a model
-// of Hypotheses and not(Goal); such a model is a counterexample.
-type Query struct {
-	Declarations []Declaration
-	Hypotheses   []Term
-	Goal         Term
-	Observe      []Observed
-}
-
-// Value is one entry of a counterexample.
-type Value struct {
-	Label string
-	Text  string
-}
-
-// Result is the answer for one Query.
-type Result struct {
-	Reason string
-	Model  []Value
-	Status Status
-}
+// The sizes of the numbers read from the output of z3.
+const (
+	wordBits      = 64
+	codePointBits = 32
+)
 
 // Solver runs z3 as a child process, one process per query, with a
 // deterministic resource limit (rlimit) instead of a wall-clock timeout.
@@ -100,18 +90,13 @@ func (solver *Solver) Script(query *Query) string {
 	fmt.Fprintf(&builder, "(assert (not %s))\n", query.Goal.Text)
 	builder.WriteString("(check-sat)\n(get-info :reason-unknown)\n")
 
-	if len(query.Observe) > 0 {
-		builder.WriteString("(get-value (")
-
-		for index, observed := range query.Observe {
-			if index > 0 {
-				builder.WriteByte(' ')
-			}
-
-			builder.WriteString(observed.Term.Text)
+	if len(query.Observe) > emptyLength {
+		observed := make([]string, emptyLength, len(query.Observe))
+		for _, current := range query.Observe {
+			observed = append(observed, current.Term.Text)
 		}
 
-		builder.WriteString("))\n")
+		builder.WriteString("(get-value (" + strings.Join(observed, space) + "))\n")
 	}
 
 	return builder.String()
@@ -150,15 +135,15 @@ func runScript(path, script string) (string, error) {
 
 func parseOutput(output string, query *Query) (Result, error) {
 	expressions, parseError := parseSymbolicExpressions(output)
-	if parseError != nil || len(expressions) == 0 {
+	if parseError != nil || len(expressions) == emptyLength {
 		return unanswered(), &OutputError{Message: fmt.Sprintf("z3: unreadable output %q", output)}
 	}
 
-	head := expressions[0].atom
+	head := expressions[satisfiabilityAnswer].atom
 
 	reason := ""
-	if len(expressions) > 1 && len(expressions[1].list) == 2 {
-		reason = strings.Trim(expressions[1].list[1].atom, `"`)
+	if len(expressions) > reasonAnswer && len(expressions[reasonAnswer].list) == pairLength {
+		reason = strings.Trim(expressions[reasonAnswer].list[pairValue].atom, quote)
 	}
 
 	switch head {
@@ -168,6 +153,7 @@ func parseOutput(output string, query *Query) (Result, error) {
 		return Result{Reason: unknownReason(reason), Model: nil, Status: Unknown}, nil
 	case "sat":
 		return Result{Reason: "", Model: counterexample(expressions, query), Status: Disproved}, nil
+	default:
 	}
 
 	return unanswered(), &OutputError{Message: fmt.Sprintf("z3: unexpected answer %q (output %q)", head, output)}
@@ -189,19 +175,19 @@ func unknownReason(reason string) string {
 
 // counterexample reads the observed values from the answer to get-value.
 func counterexample(expressions []symbolicExpression, query *Query) []Value {
-	if len(expressions) <= 2 || len(query.Observe) == 0 {
+	if len(expressions) <= valuesAnswer || len(query.Observe) == emptyLength {
 		return nil
 	}
 
 	var model []Value
 
-	pairs := expressions[2].list
+	pairs := expressions[valuesAnswer].list
 	for index, observed := range query.Observe {
-		if index >= len(pairs) || len(pairs[index].list) != 2 {
+		if index >= len(pairs) || len(pairs[index].list) != pairLength {
 			break
 		}
 
-		model = append(model, Value{Label: observed.Label, Text: renderValue(pairs[index].list[1])})
+		model = append(model, Value{Label: observed.Label, Text: renderValue(pairs[index].list[pairValue])})
 	}
 
 	return model
@@ -233,7 +219,7 @@ func skipSeparators(text string, index int) int {
 func parseSymbolicExpressions(text string) ([]symbolicExpression, error) {
 	var expressions []symbolicExpression
 
-	index := 0
+	index := startOfText
 	for {
 		index = skipSeparators(text, index)
 		if index >= len(text) {
@@ -253,9 +239,10 @@ func parseSymbolicExpressions(text string) ([]symbolicExpression, error) {
 func parseSymbolicExpression(text string, index int) (symbolicExpression, int, error) {
 	switch text[index] {
 	case '(':
-		return parseList(text, index+1)
+		return parseList(text, index+len(openParenthesis))
 	case '"':
 		return parseStringAtom(text, index)
+	default:
 	}
 
 	end := index
@@ -277,7 +264,7 @@ func parseList(text string, index int) (symbolicExpression, int, error) {
 		}
 
 		if text[index] == ')' {
-			return symbolicExpression{atom: "", list: items, isList: true}, index + 1, nil
+			return symbolicExpression{atom: "", list: items, isList: true}, index + len(closeParenthesis), nil
 		}
 
 		parsed, end, parseError := parseSymbolicExpression(text, index)
@@ -293,21 +280,22 @@ func parseList(text string, index int) (symbolicExpression, int, error) {
 // parseStringAtom parses a string literal that starts at index; "" inside it
 // is an escaped quote.
 func parseStringAtom(text string, index int) (symbolicExpression, int, error) {
-	end := index + 1
+	end := index + len(quote)
 	for end < len(text) {
-		if text[end] != '"' {
-			end++
+		rest := text[end:]
+		if strings.HasPrefix(rest, escapedQuote) {
+			end += len(escapedQuote)
 
 			continue
 		}
 
-		if end+1 < len(text) && text[end+1] == '"' {
-			end += 2
+		if strings.HasPrefix(rest, quote) {
+			closing := end + len(quote)
 
-			continue
+			return atom(text[index:closing]), closing, nil
 		}
 
-		return atom(text[index : end+1]), end + 1, nil
+		end++
 	}
 
 	return atom(""), end, &OutputError{Message: "unterminated string"}
@@ -316,7 +304,7 @@ func parseStringAtom(text string, index int) (symbolicExpression, int, error) {
 // renderValue renders a model value as JavaScript source text.
 func renderValue(parsed symbolicExpression) string {
 	if !parsed.isList {
-		if strings.HasPrefix(parsed.atom, `"`) {
+		if strings.HasPrefix(parsed.atom, quote) {
 			return strconv.Quote(decodeSMTString(parsed.atom))
 		}
 
@@ -334,41 +322,39 @@ func renderValue(parsed symbolicExpression) string {
 // without a bit pattern literal.
 func specialFloatingPointValues() map[string]float64 {
 	return map[string]float64{
-		"+zero": 0,
-		"-zero": math.Copysign(0, -1),
-		"+oo":   math.Inf(1),
-		"-oo":   math.Inf(-1),
+		"+zero": zero,
+		"-zero": math.Copysign(zero, negativeSign),
+		"+oo":   math.Inf(positiveSign),
+		"-oo":   math.Inf(negativeSign),
 		"NaN":   math.NaN(),
 	}
 }
 
 // floatingPointValue converts a z3 floating-point model value to float64.
 func floatingPointValue(parsed symbolicExpression) (float64, bool) {
-	const parts = 4
-
 	items := parsed.list
-	if len(items) != parts {
-		return 0, false
+	if len(items) != floatingPointParts {
+		return zero, false
 	}
 
-	switch items[0].atom {
+	switch items[floatingPointKind].atom {
 	case "_":
-		number, found := specialFloatingPointValues()[items[1].atom]
+		number, found := specialFloatingPointValues()[items[specialName].atom]
 
 		return number, found
 	case "fp":
-		sign, signFound := bitsOf(items[1].atom)
-		exponent, exponentFound := bitsOf(items[2].atom)
-		mantissa, mantissaFound := bitsOf(items[3].atom)
+		sign, signFound := bitsOf(items[signPart].atom)
+		exponent, exponentFound := bitsOf(items[exponentPart].atom)
+		mantissa, mantissaFound := bitsOf(items[mantissaPart].atom)
 
 		if !signFound || !exponentFound || !mantissaFound {
-			return 0, false
+			return zero, false
 		}
 
 		return math.Float64frombits(sign<<signShift | exponent<<exponentShift | mantissa), true
+	default:
+		return zero, false
 	}
-
-	return 0, false
 }
 
 // The bases of the numeric literals z3 prints.
@@ -384,16 +370,16 @@ func bitsOf(literal string) (uint64, bool) {
 
 	base, found := bases[literal[:min(prefixLength, len(literal))]]
 	if !found {
-		return 0, false
+		return zero, false
 	}
 
-	bits, parseError := strconv.ParseUint(literal[prefixLength:], base, 64)
+	bits, parseError := strconv.ParseUint(literal[prefixLength:], base, wordBits)
 
 	return bits, parseError == nil
 }
 
 func decodeSMTString(literal string) string {
-	rest := strings.ReplaceAll(literal[1:len(literal)-1], `""`, `"`)
+	rest := strings.ReplaceAll(strings.TrimSuffix(strings.TrimPrefix(literal, quote), quote), escapedQuote, quote)
 
 	var builder strings.Builder
 
@@ -418,7 +404,7 @@ const escapePrefix = `\u{`
 func decodeEscape(builder *strings.Builder, text string) string {
 	digits, after, found := strings.Cut(text, "}")
 
-	codePoint, parseError := strconv.ParseUint(digits, hexadecimal, 32)
+	codePoint, parseError := strconv.ParseUint(digits, hexadecimal, codePointBits)
 	if !found || parseError != nil {
 		builder.WriteString(escapePrefix)
 

@@ -43,7 +43,7 @@ func TestRenderValueParsesModels(test *testing.T) {
 			test.Fatal(parseError)
 		}
 
-		rendered := renderValue(expressions[0])
+		rendered := renderValue(expressions[firstElement])
 		if rendered != want {
 			test.Errorf("%s: got %s, want %s", input, rendered, want)
 		}

@@ -1,6 +1,7 @@
 package diagnostic_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -90,19 +91,35 @@ func TestReadmeDocumentsEveryCodeAndOption(test *testing.T) {
 	}
 
 	readme := string(data)
-	for _, information := range diagnostic.All() {
-		if !strings.Contains(readme, "`"+information.Code.String()+"`") {
-			test.Errorf("README.md does not document %s (%s)", information.Code, information.Summary)
-		}
-	}
-
-	for _, key := range configuration.Keys() {
-		if !strings.Contains(readme, "`"+key.Name+"`") {
-			test.Errorf("README.md does not document the option %q", key.Name)
-		}
+	for _, missing := range undocumented(readme) {
+		test.Errorf("README.md does not document %s", missing)
 	}
 
 	if strings.ContainsRune(readme, '\u2014') {
 		test.Error("README.md contains an em dash")
 	}
+}
+
+// codeSpan renders text as a Markdown code span, the way README.md names
+// diagnostic codes and options.
+func codeSpan(text string) string { return "`" + text + "`" }
+
+// undocumented lists the diagnostic codes and options that README.md does not
+// name.
+func undocumented(readme string) []string {
+	var missing []string
+
+	for _, information := range diagnostic.All() {
+		if !strings.Contains(readme, codeSpan(information.Code.String())) {
+			missing = append(missing, fmt.Sprintf("%s (%s)", information.Code, information.Summary))
+		}
+	}
+
+	for _, key := range configuration.Keys() {
+		if !strings.Contains(readme, codeSpan(key.Name)) {
+			missing = append(missing, fmt.Sprintf("the option %q", key.Name))
+		}
+	}
+
+	return missing
 }

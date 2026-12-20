@@ -1,10 +1,12 @@
 package analyze
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"sort"
+	"maps"
+	"slices"
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -62,7 +64,7 @@ func javaScriptString(text string) string {
 		panic(encodeError)
 	}
 
-	return strings.TrimSuffix(builder.String(), "\n")
+	return strings.TrimSuffix(builder.String(), newline)
 }
 
 // checkCall renders a call of the generated check for the value expression text.
@@ -98,31 +100,39 @@ func (analyzer *Analyzer) entryChecks(edits *fileEdits, functionNode *shimast.No
 	var entry []string
 
 	for _, parameter := range functionNode.Parameters() {
-		parameterDeclaration := parameter.AsParameterDeclaration()
-		if parameterDeclaration.Type == nil || parameter.Name() == nil ||
-			parameter.Name().Kind != shimast.KindIdentifier ||
-			parameterDeclaration.DotDotDotToken != nil ||
-			parameter.Name().Text() == "this" {
-			continue
+		if call, checked := analyzer.entryCheck(edits, parameter, name); checked {
+			entry = append(entry, call)
 		}
-
-		contract := analyzer.conditionOf(parameterDeclaration.Type)
-		if contract == nil || contract.DefinitionError != nil {
-			continue
-		}
-
-		parameterName := parameter.Name().Text()
-		site := name + " parameter " + parameterName + " (" + analyzer.location(edits.file, parameter) + ")"
-
-		call := edits.checkCall(contract, parameterName, site)
-		if parameterDeclaration.QuestionToken != nil {
-			call = "(" + parameterName + " === undefined || " + call + ")"
-		}
-
-		entry = append(entry, call)
 	}
 
 	return entry
+}
+
+// entryCheck renders the check of a parameter whose declared type has a
+// condition, or reports false.
+func (analyzer *Analyzer) entryCheck(edits *fileEdits, parameter *shimast.Node, name string) (string, bool) {
+	parameterDeclaration := parameter.AsParameterDeclaration()
+	if parameterDeclaration.Type == nil || parameter.Name() == nil ||
+		parameter.Name().Kind != shimast.KindIdentifier ||
+		parameterDeclaration.DotDotDotToken != nil ||
+		isThisParameter(parameter) {
+		return "", false
+	}
+
+	contract := analyzer.conditionOf(parameterDeclaration.Type)
+	if contract == nil || contract.DefinitionError != nil {
+		return "", false
+	}
+
+	parameterName := parameter.Name().Text()
+	site := name + " parameter " + parameterName + " (" + analyzer.location(edits.file, parameter) + ")"
+
+	call := edits.checkCall(contract, parameterName, site)
+	if parameterDeclaration.QuestionToken != nil {
+		return openParenthesis + parameterName + " === undefined || " + call + closeParenthesis, true
+	}
+
+	return call, true
 }
 
 // instrumentBlock inserts the entry checks after the opening brace (after a
@@ -140,12 +150,12 @@ func (analyzer *Analyzer) instrumentBlock(
 	if functionNode.Kind == shimast.KindConstructor {
 		// Keep a leading super(...) call first.
 		statements := body.AsBlock().Statements.Nodes
-		if len(statements) > 0 && isSuperCall(statements[0]) {
-			position = statements[0].End()
+		if len(statements) > emptyLength && isSuperCall(statements[firstElement]) {
+			position = statements[firstElement].End()
 		}
 	}
 
-	if len(entry) > 0 {
+	if len(entry) > emptyLength {
 		edits.insert(position, " "+strings.Join(entry, "; ")+";")
 	}
 
@@ -167,22 +177,22 @@ func (analyzer *Analyzer) instrumentExpressionBody(
 
 	var prefix strings.Builder
 
-	prefix.WriteString("(")
+	prefix.WriteString(openParenthesis)
 
 	for _, check := range entry {
 		prefix.WriteString(check + ", ")
 	}
 
 	if returnContract != nil {
-		site := name + " return value (" + analyzer.location(edits.file, body) + ")"
+		site := name + " return value (" + analyzer.location(edits.file, body) + closeParenthesis
 		edits.insert(start, prefix.String()+edits.helper(returnContract)+"((")
 		edits.insert(body.End(), "), "+javaScriptString(site)+"))")
 
 		return
 	}
 
-	if len(entry) > 0 {
-		edits.insert(start, prefix.String()+"(")
+	if len(entry) > emptyLength {
+		edits.insert(start, prefix.String()+openParenthesis)
 		edits.insert(body.End(), "))")
 	}
 }
@@ -211,12 +221,7 @@ func (analyzer *Analyzer) wrapReturns(
 		}
 
 		if child.Kind == shimast.KindReturnStatement {
-			if expression := child.AsReturnStatement().Expression; expression != nil {
-				start := skipTrivia(edits.file.Text(), expression.Pos())
-				site := name + " return value (" + analyzer.location(edits.file, expression) + ")"
-				edits.insert(start, edits.helper(returnContract)+"((")
-				edits.insert(expression.End(), "), "+javaScriptString(site)+")")
-			}
+			analyzer.wrapReturn(edits, child, returnContract, name)
 		}
 
 		analyzer.wrapReturns(edits, child, returnContract, name)
@@ -225,40 +230,51 @@ func (analyzer *Analyzer) wrapReturns(
 	})
 }
 
+// wrapReturn wraps the expression of a return statement in the exit check.
+func (analyzer *Analyzer) wrapReturn(
+	edits *fileEdits,
+	statement *shimast.Node,
+	returnContract *Contract,
+	name string,
+) {
+	expression := statement.AsReturnStatement().Expression
+	if expression == nil {
+		return
+	}
+
+	start := skipTrivia(edits.file.Text(), expression.Pos())
+	site := name + " return value (" + analyzer.location(edits.file, expression) + closeParenthesis
+	edits.insert(start, edits.helper(returnContract)+"((")
+	edits.insert(expression.End(), "), "+javaScriptString(site)+closeParenthesis)
+}
+
 // render applies the edits and appends the check helpers on a new last line.
 func (edits *fileEdits) render() string {
 	text := edits.file.Text()
-	ordered := append([]edit(nil), edits.edits...)
-	sort.SliceStable(ordered, func(first, second int) bool {
-		if ordered[first].position != ordered[second].position {
-			return ordered[first].position > ordered[second].position
-		}
-
-		return ordered[first].sequence > ordered[second].sequence
+	ordered := slices.Clone(edits.edits)
+	// From the end of the text backwards, so that every position is still
+	// valid when its text is inserted.
+	slices.SortStableFunc(ordered, func(first, second edit) int {
+		return cmp.Or(cmp.Compare(second.position, first.position), cmp.Compare(second.sequence, first.sequence))
 	})
 
 	for _, change := range ordered {
 		text = text[:change.position] + change.text + text[change.position:]
 	}
 
-	names := make([]string, 0, len(edits.helpers))
-	for helperName := range edits.helpers {
-		names = append(names, helperName)
-	}
-
-	sort.Strings(names)
+	names := slices.Sorted(maps.Keys(edits.helpers))
 
 	var builder strings.Builder
 	builder.WriteString(text)
 
-	if len(names) > 0 {
-		builder.WriteString("\n")
+	if len(names) > emptyLength {
+		builder.WriteString(newline)
 
 		for _, helperName := range names {
 			builder.WriteString(helperSource(edits.prefix+helperName, edits.helpers[helperName]))
 		}
 
-		builder.WriteString("\n")
+		builder.WriteString(newline)
 	}
 
 	return builder.String()
