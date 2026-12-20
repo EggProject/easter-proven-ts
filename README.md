@@ -50,7 +50,7 @@ src/cart.ts:10:10 - error TS100: [CP100] Contract violated: return value.items[]
 
 With `{ items: [...cart.items, item] }` it builds, and `addItem({ items: [{ sku: "tea", price: -1, quantity: 1 }] }, item)` throws `... violated at addItem parameter cart.items[0].price (src/cart.ts:9): got -1`.
 
-Status: numbers, strings and booleans, objects, classes and arrays built from them, function contracts, call sites, annotated variables and field and element writes, with facts propagated through locals, fields, elements, calls, generics and the array methods `map`, `filter`, `flatMap`, `every`, `some`, `find` and `includes`. See [What the prover covers](#what-the-prover-covers).
+Status: numbers, strings and booleans, objects, classes and arrays built from them, function contracts, call sites, annotated variables and field and element writes, with facts propagated through locals, fields, elements, calls, generics and the array methods `map`, `filter`, `flatMap`, `every`, `some`, `find` and `includes`, loops, `reduce` and sorting, and ownership (`Owned`): one mutable holder at a time, so a fact proven about an object cannot be broken by another holder. See [What the prover covers](#what-the-prover-covers) and [Ownership](#ownership).
 
 ## Rules
 
@@ -60,6 +60,7 @@ Status: numbers, strings and booleans, objects, classes and arrays built from th
 4. Everything that can be proven at build time is proven with z3: every `return` of a function whose return type has a contract anywhere in it, every argument passed to such a parameter, every value stored in a variable, field or array element declared with such a type, in every function, callback and at the top level of every module. An object is proven field by field and an array element by element, nested ones too. A disproof fails the build with `CP100` and a counterexample. If the proof is undecided (resource limit, nonlinear arithmetic, or a value the prover does not analyse, such as `Number(input.value)` without a guard) the build also fails, with `CP200`.
 5. Every declared type is also checked at runtime: on entry for each parameter and on exit for each return value, in every function. A library contract checks its base type and its condition; a bare `number`, `string` or `boolean` checks its `typeof`. Objects, classes, arrays, tuples, unions, literal types, `Map` and `Set` are checked structurally: every field, element, member, key and value gets the check of its own type, and a violation names the path of the part that breaks it (`cart.items[1].price`).
 6. Calls into packages listed in `exclude` are not analysed.
+7. Ownership: a parameter borrows its argument for the call; a parameter declared `Owned<T>` takes ownership, and the caller cannot use the variable it passed afterwards. A borrowed object or array must not outlive the call in another holder: it is not stored where it outlives the call, returned or captured by a function that runs later. See [Ownership](#ownership).
 
 Bare `number` and `string` are allowed in signatures: a value read from an input or a request is a plain string or number. A bare type carries no condition beyond its `typeof`.
 
@@ -125,6 +126,8 @@ npx ttsc build --emit       # also writes JavaScript with the runtime checks
 | `NonEmptyString` | `string` | `value.length > 0` |
 | `Percent` | `number` | `value >= 0 && value <= 100` |
 
+`Owned<Value>` is not a contract: it is the ownership marker of a parameter (`item: Owned<Item>`, see [Ownership](#ownership)), a plain identity alias (`type Owned<Value> = Value`) that TypeScript sees as `Value`, so `Owned<Item>` is checked and proven exactly like `Item`. The plugin reads it from the parameter's type annotation, because TypeScript drops an identity alias when it infers types.
+
 A contract is a plain alias of its base type: TypeScript sees `number` or `string`, and the plugin tracks the condition (by following each annotation to its declaration in the library). Inside the library a contract is declared with an internal helper, `Contract<number, "value >= 0">`, which is not exported; using it anywhere else is a `CP020` error.
 
 Conditions use a small whitelisted grammar: number literals, the binder `value` (the checked number or string), `value.length`, `+ - * /`, unary `-`, comparisons (`< <= > >= === !==`), `&& || !`, parentheses, `Number.isInteger(...)` and `Number.isFinite(...)`. Anything else is rejected (`CP300`). The condition text is never copied into the output: the plugin parses it into an AST and generates both the SMT formula and the runtime check from that AST. The runtime check uses only operators (for example `Number.isInteger(value)` becomes `value - value === 0 && value % 1 === 0`), so code that patches globals or prototypes cannot weaken it.
@@ -152,11 +155,14 @@ The TypeScript renderer prints the number after `TS` (for example `TS100`); ever
 flowchart TD
   A[ttsc check / ttsc build] --> B[plugin sidecar: load Program with TypeScript 7]
   B --> C[rules 1-2: explicit signatures, contracts only from the library]
+  B --> W[rule 7, ownership: Owned parameters move their argument, other parameters borrow it; CP401 use after move, CP402 moving what is not owned, CP403 a second holder]
+  W --> M
+  W --> P
   B --> D[resolve declared types to shapes: library contracts, bare primitives, objects, classes, arrays, tuples, unions, literals, Map, Set]
   D --> E[parse conditions with the whitelisted grammar into an AST]
   E --> F[symbolic execution of every function, callback, field initializer and module top level]
-  F --> P[propagate facts: locals and branches, fields of checked objects, object and array literals, spread, element reads, return types of callees, generic calls, for...of, map, filter, flatMap, every, some, find, includes]
-  P --> Q[obligations by shape: returns, call-site and rest arguments, annotated variables, field and element writes, push, every field and element]
+  F --> P[propagate facts: locals and branches, fields of checked objects, object and array literals, spread, element reads, return types of callees, generic calls, loops, map, filter, flatMap, every, some, find, includes, reduce, sort; across a call: a readonly borrow keeps every fact, a mutable borrow has the type of the callee's parameter]
+  P --> Q[obligations by shape: returns, call-site and rest arguments, annotated variables, field and element writes, push, every field and element, a borrowed parameter changed through a weaker reference when the function returns]
   Q --> R[SMT-LIB2 query: constants named variable0, variable1 and so on in creation order, never source names, random seeds pinned]
   R --> G[z3 over SMT-LIB2 via stdin, Float64 semantics, rlimit]
   G -->|unsat| H[proved]
@@ -173,6 +179,8 @@ flowchart TD
   M -->|no, build| O[emit JavaScript from the instrumented source]
 ```
 
+The ownership rules run on every function and module top level next to the prover (`analyze/ownership.go`); with them the prover knows which calls can change an object (`analyze/lending.go`), see [Ownership](#ownership).
+
 The plugin is one transform-stage ttsc plugin (Go source, built by ttsc on first use). `check` runs the analysis; `build` additionally emits JavaScript from a second Program whose source files carry the inserted checks (all insertions stay on their original line, so line numbers and stack traces match); `transform` returns the instrumented TypeScript for bundler adapters.
 
 ## Determinism
@@ -185,7 +193,7 @@ The same program gives the same diagnostics on every run and on every machine, a
 * The limit is z3's deterministic `rlimit`, never a wall-clock timeout, and the z3 binary is pinned by its SHA-256. A Spacer query gets the same `rlimit` as every other query, and also pins `fp.spacer.random_seed` to 0, its default (`z3 -pm:fp` of the pinned binary).
 * Loop candidates are listed in a fixed order (bindings in declaration order, library contracts by name, parts of a condition in order), and the constants of Horn clauses and unrolled iterations are named after the constants of the query (`variable7_next`, `predicate0`).
 
-`TestQueriesAreIndependentOfSourceNames` and `TestQueriesAreTheSameOnEveryRun` (`analyze/determinism_test.go`) check that the queries are byte-identical, also when field and type names change, for loops, `forEach` and `reduce` too (the Horn clauses Spacer gets are recorded like every other query); `tests/renaming.test.mjs` checks that a fixture gives the same diagnostics for several names of the same identifier: a parameter in `cp200-unsupported`, a field of an object type in `objects-wrong`, and the state of loops in `loops-wrong` and `loops-unproven`.
+`TestQueriesAreIndependentOfSourceNames` and `TestQueriesAreTheSameOnEveryRun` (`analyze/determinism_test.go`) check that the queries are byte-identical, also when field and type names change, for loops, `forEach` and `reduce` too (the Horn clauses Spacer gets are recorded like every other query), and for the facts a readonly or mutable borrow leaves; `tests/renaming.test.mjs` checks that a fixture gives the same diagnostics for several names of the same identifier: a parameter in `cp200-unsupported`, a field of an object type in `objects-wrong`, the state of loops in `loops-wrong` and `loops-unproven`, and the variable of every ownership diagnostic in `ownership-errors`.
 
 ## What the prover covers
 
@@ -208,12 +216,79 @@ Obligations follow the declared type: every field of an object and every element
 
 Runtime checks follow the declared type too. Types of the project (type aliases, interfaces with what they extend, classes with their fields, parameter properties and methods), object type literals, `T[]`, `readonly T[]`, `Array<T>`, `ReadonlyArray<T>`, tuples of fixed length, unions, intersections, literal types, `null`, `undefined`, `Map`, `ReadonlyMap`, `Set`, `ReadonlySet`, function types and `object` are checked structurally; a recursive type gets a recursive check. The checks use operators only, with one exception: an array is accepted by `Array.isArray`, which the module captures once when it loads, so an object with only a `length` (`{ length: 0 }`) is rejected and a global patched later cannot weaken the check; then each element gets its check. A `Map` or `Set` is iterated with `entries()` or `values()`.
 
-Not covered yet: loops with `break`, `continue` or a label, `for...in` and `switch` (`CP200`), invariants that relate two numbers of a loop to each other or to the number of iterations when no library condition or loop condition expresses them (`CP200`), the order of a sorted array, `this` in methods, tuples, `Map` and `Set` contents in proofs (their runtime checks run), generic types of the project and types declared outside the project (not checked structurally; `CP200` when a contract is inside one), index signatures and call signatures (`CP200` when they carry a contract; not checked at runtime), enums, accessors and private `#` fields (not checked), destructured parameters (no entry check), template literals (string concatenation with `+` is covered), `Number.isSafeInteger`, ownership, `async` results and `Promise` (`CP200`), JSX attributes typed with contracts, and functions with contract parameters passed to code that calls them with unproven arguments (their entry check still runs).
+Not covered yet: loops with `break`, `continue` or a label, `for...in` and `switch` (`CP200`), invariants that relate two numbers of a loop to each other or to the number of iterations when no library condition or loop condition expresses them (`CP200`), the order of a sorted array, `this` in methods, tuples, `Map` and `Set` contents in proofs (their runtime checks run), generic types of the project and types declared outside the project (not checked structurally; `CP200` when a contract is inside one), index signatures and call signatures (`CP200` when they carry a contract; not checked at runtime), enums, accessors and private `#` fields (not checked), destructured parameters (no entry check), template literals (string concatenation with `+` is covered), `Number.isSafeInteger`, the cases of [Ownership](#ownership) listed under "Not covered and open questions", `async` results and `Promise` (`CP200`), JSX attributes typed with contracts, and functions with contract parameters passed to code that calls them with unproven arguments (their entry check still runs).
 
 Known limits:
 
 * z3 strings count Unicode code points while JavaScript counts UTF-16 code units; emptiness and comparisons of lengths with integer literals are exact, other length arithmetic can differ for astral-plane characters.
-* Field and element facts assume that every write to a field or array of a contract type is proven. Inside a function, a reference whose type does not keep the contract makes the facts unknown: TypeScript lets `const plain: { price: number } = item` alias an `Item` and `const numbers: number[] = prices` alias a `NonNegative[]`, so after such an alias (also a cast, a parameter without the contract, a callee the plugin does not analyse, `delete`, or a nested function that uses the object other than by reading it) and the next write or call, the facts of the object, of what it contains and of the containers it was read from are unknown, and a proof that needs them is `CP200`. A write the plugin does not see still breaks the facts until the next entry or exit check: through an alias made outside the function (a caller that keeps a `{ price: number }` alias and writes through it while the function runs), through an alias a callee returns with a type without the contract, or by code of an excluded package or plain JavaScript. Ownership is a later step.
+* Field and element facts assume that every write to a field or array of a contract type is proven. Inside a function, a reference whose type does not keep the contract makes the facts unknown: TypeScript lets `const plain: { price: number } = item` alias an `Item` and `const numbers: number[] = prices` alias a `NonNegative[]`, so after such an alias (also a cast, a callee the plugin does not analyse, `delete`, or a nested function that uses the object other than by reading it) and the next write or call, the facts of the object, of what it contains and of the containers it was read from are unknown, and a proof that needs them is `CP200`; a borrowed parameter changed that way is also `CP200` where the function returns. Aliases made outside the function are ownership errors: a callback passed to a call together with an object it can change (also through an alias of a weaker type) is a second holder of the object (`CP403`), a borrowed object cannot be captured by a function that runs later (`CP403`), and a callee cannot return what it borrows (`CP403`). A function that runs later and captures an object the caller owns is not reported yet (see [Ownership](#ownership)). A write the plugin does not see still breaks the facts until the next entry or exit check: by code of an excluded package, of the standard library or plain JavaScript that keeps a reference it was given, and through a module variable that holds an object a function also got as a parameter.
+
+## Ownership
+
+An object or array the prover has facts about must not change behind its back. Rule 7 makes sure there is one mutable holder at a time, like ownership in Rust:
+
+* A parameter borrows its argument for the call. The function may read it, and change it when its type is not readonly, but the value must not outlive the call in another holder: it is not stored in a variable declared outside the function or in another object or array the function does not own, not returned (also not inside a new object or array, such as `{ items: [...cart.items, item] }`), and not captured by a function that can run after the call returns. Each of these is `CP403`.
+* A parameter declared `Owned<T>` takes ownership. The function may store or return the value. The caller cannot use the variable it passed afterwards (`CP401`), also not after a branch that moved it or in the next iteration of a loop that moves it; assigning a new value to a `let` makes it usable again. Passing a part (`take(cart.items[0])`) moves the variable it is a part of. Only a value the function owns can be moved: a variable it declares or an `Owned` parameter. Moving a borrowed parameter or a part of one, a variable declared outside the function, or a variable a nested function that can run later has captured is `CP402`.
+* The marker is written once, in the function's own signature. A value the function creates (a literal, the result of a call) is owned by it. Storing a value the function owns where it outlives the call (a variable declared outside the function, a field or an element of an object it does not own) moves it, like passing it to an `Owned` parameter. A local alias (`const alias = item`) and an object or array literal holding a value do not move it: they are the function's own references.
+* Two arguments of one call that share a holder are `CP403` when a parameter of the callee can change them (`emptyBoth(cart, cart.items)`, or `change(item, (): void => { alias.price = -1; })` where `alias` holds `item`): the callee would hold the same value twice, once mutably. A function passed as an argument holds what it captures. Two deeply readonly parameters may get the same value.
+* Values passed into or returned from a package listed in `exclude`, and into the standard library, need no marker: those calls are not analysed, and what an excluded package returns is not tracked. The arguments of such a call are exposed as before: the facts that depend on them are unknown after it. `push`, `unshift`, `splice` and `fill` store their arguments in the array they are called on, so a borrowed value pushed into another object is `CP403`.
+* A function passed to a call that can run it later (`setTimeout`, `.then`, a React effect, any callee other than an array method of the standard library) that captures a borrowed object or array is `CP403`: the value escapes the call. A callback of an array method (`items.filter((item: Item): boolean => ...)`), a function called where it is written, and a local function that is only ever called run during the call.
+
+Ownership applies to the values whose declared type has a contract inside an object or an array, and to every value passed to an `Owned` parameter. Numbers, strings and booleans are copied, so they have no holder.
+
+### What the prover gains
+
+Ownership proves that a callee is the only code that can change what it borrows during the call. When the callee changes nothing but its own parameters whose types are not readonly (every write in it goes through such a parameter or a value it created, and it calls only `Math` and `Number` builtins, array methods, standard library constructors and functions for which the same holds; a recursive call does not count):
+
+* An argument passed to a deeply readonly parameter (every field readonly, every array `readonly`, all the way down) keeps every fact the caller had: `record(log, item)` with `view: { readonly price: NonNegative }` leaves `item.price` as it was. Without ownership this proof is `CP200`, because another holder could have changed the object (`TestReadonlyBorrowKeepsFactsOnlyWithOwnership`).
+* An argument passed to another parameter has, right after the call, exactly the declared type of that parameter: what the callee guarantees when it returns. A stronger type gives the caller new facts (`discount(target: Item)` makes `item.price` `NonNegative` for a caller that declared it a `number`); a weaker type takes them away, and a disproof is then `CP100` with the value `item.price after breakPrice(...)`. Facts from before the call are gone either way.
+* A borrowed parameter changed through a reference whose type does not keep its conditions (a weaker variable, a cast, a weaker parameter of a callee) must have its declared type again where the function returns: its caller relies on it. That is an obligation named `parameter item.price of f when it returns`; it is `CP200` when the change went through a weaker variable and `CP100` when the type of a callee's parameter allows a counterexample.
+
+Calls the prover cannot see into keep the behaviour without ownership: a mutable field or array is read again after the call with its declared conditions.
+
+### A step-by-step example
+
+1. A cart function returns a new cart with the lines of the old one and a new line:
+
+   ```ts
+   export function addItem(cart: Cart, item: Item): Cart {
+     return { items: [...cart.items, item] };
+   }
+   ```
+
+2. `npx ttsc check` reports that the borrowed values outlive the call in the new cart:
+
+   ```text
+   src/cart.ts:10:10 - error TS403: [CP403] { items: [...cart.items, item] } is returned: cart is a parameter without Owned; item is a parameter without Owned.
+     at:          src/cart.ts:10
+     function:    addItem
+     suggestion:  declare the parameter as Owned to take ownership, or return a new object with the same fields
+   ```
+
+   Whoever still held `cart` or `item` could change the lines of the new cart, and the facts proven about it would no longer hold.
+
+3. `addItem` takes ownership of both: `export function addItem(cart: Owned<Cart>, item: Owned<Item>): Cart`. Now the caller that keeps reading `item` is reported:
+
+   ```text
+   src/cart.ts:16:34 - error TS401: [CP401] item is used after it was moved into parameter item of addItem at src/cart.ts:15.
+     at:          src/cart.ts:16
+     function:    checkout
+     suggestion:  use the value the callee returns, or pass a new value instead of item
+   ```
+
+4. The caller reads the line through the cart it got back (`cart.items[0].price`), or reads what it needs before the call, as the `node-cli` example does with the label of the line. The build passes, and nobody else holds the lines of the new cart.
+
+### Not covered and open questions
+
+* A function passed somewhere it can run later that captures a value the function owns (not borrows) is not reported: the owner has not decided whether that is a move or a second holder. Example: `const cart: Cart = { items: [] }; setTimeout((): void => { cart.items.push(line); }, 0); return cart;`.
+* A function passed to another function of the project counts as escaping when it captures a borrowed value, even when the callee only calls it during the call: callback parameters have no borrow marker yet.
+* A callback whose parameter is `Owned` and which an array method of the standard library calls with the elements of a borrowed array is not checked against what it gets.
+* Lending a value held by a variable declared outside the function (a module variable) to a mutable parameter is allowed. The prover then keeps no facts across that call: a callee could reach the same object through the variable.
+* `this` in methods is not a borrowed value: returning or storing it is not reported. Storing a borrowed value in a field of `this` is `CP403`.
+* Two disjoint parts of one value passed together (`swap(cart.first, cart.second)`) count as sharing a holder.
+* A getter or setter that runs code on a field read is not seen by the summary of a callee.
+* JSX attributes are not ownership positions: a borrowed value passed as a property of an element is not reported.
+* Values without a contract inside an object or an array are not tracked (`string[]`, an object of plain numbers).
 
 ## Development
 
