@@ -7,12 +7,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ts-contracts/plugin/internal/testenv"
+	"github.com/ts-contracts/plugin/internal/testenvironment"
 )
 
 var library = []struct {
-	name, src string
-	base      Base
+	name, source string
+	base         Base
 }{
 	{"NonNegative", "n >= 0", BaseNumber},
 	{"PositiveInt", "Number.isInteger(n) && n > 0", BaseNumber},
@@ -22,27 +22,29 @@ var library = []struct {
 
 // TestParseAcceptsLibraryConditions verifies every condition shipped in
 // @ts-contracts/types is inside the whitelisted grammar.
-func TestParseAcceptsLibraryConditions(t *testing.T) {
-	for _, c := range library {
-		p, err := Parse(c.src, c.base)
-		if err != nil {
-			t.Fatalf("%s: %v", c.name, err)
+func TestParseAcceptsLibraryConditions(test *testing.T) {
+	for _, testCase := range library {
+		predicate, testError := Parse(testCase.source, testCase.base)
+		if testError != nil {
+			test.Fatalf("%s: %v", testCase.name, testError)
 		}
-		if p.Root.Sort != SortBool {
-			t.Fatalf("%s: not boolean", c.name)
+
+		if predicate.Root.Sort != SortBoolean {
+			test.Fatalf("%s: not boolean", testCase.name)
 		}
 	}
+
 	extra := []string{"-n < 0.5", "!(n === 1) || n !== 2", "(n + 1) * 2 / 4 - 3 >= 0", "Number.isFinite(n) && true"}
-	for _, src := range extra {
-		if _, err := Parse(src, BaseNumber); err != nil {
-			t.Fatalf("%q: %v", src, err)
+	for _, source := range extra {
+		if _, testError := Parse(source, BaseNumber); testError != nil {
+			test.Fatalf("%q: %v", source, testError)
 		}
 	}
 }
 
 // TestParseRejectsInjection verifies that anything outside the grammar is a
 // parse error, so no predicate text can become executable code.
-func TestParseRejectsInjection(t *testing.T) {
+func TestParseRejectsInjection(test *testing.T) {
 	attacks := []string{
 		"n > 0 || (globalThis.pwned = 1, true)",
 		"n > 0; process.exit(1)",
@@ -66,30 +68,33 @@ func TestParseRejectsInjection(t *testing.T) {
 		"1.2.3 > n",
 		"n.length > 0",
 	}
-	for _, src := range attacks {
-		if _, err := Parse(src, BaseNumber); err == nil {
-			t.Errorf("accepted %q", src)
+	for _, source := range attacks {
+		if _, testError := Parse(source, BaseNumber); testError == nil {
+			test.Errorf("accepted %q", source)
 		}
 	}
-	for _, src := range []string{"s > 0", "s.constructor", "s.length.constructor", "s === 1"} {
-		if _, err := Parse(src, BaseString); err == nil {
-			t.Errorf("accepted %q for a string contract", src)
+
+	for _, source := range []string{"s > 0", "s.constructor", "s.length.constructor", "s === 1"} {
+		if _, testError := Parse(source, BaseString); testError == nil {
+			test.Errorf("accepted %q for a string contract", source)
 		}
 	}
 }
 
-var allowedJSTokens = map[string]bool{"typeof": true, "v": true, "length": true, "true": true, "false": true, "number": true, "string": true}
+var allowedJavaScriptTokens = map[string]bool{"typeof": true, "v": true, "length": true, "true": true, "false": true, "number": true, "string": true}
 
 // TestJSUsesNoGlobals verifies the generated runtime check references only
 // the checked value, so patched globals or prototypes cannot change it.
-func TestJSUsesNoGlobals(t *testing.T) {
-	ident := regexp.MustCompile(`[A-Za-z_$][A-Za-z0-9_$]*`)
-	for _, c := range library {
-		p, _ := Parse(c.src, c.base)
-		js := p.JS("v")
-		for _, id := range ident.FindAllString(js, -1) {
-			if !allowedJSTokens[id] {
-				t.Errorf("%s: generated check %q references %q", c.name, js, id)
+func TestJavaScriptUsesNoGlobals(test *testing.T) {
+	identifier := regexp.MustCompile(`[A-Za-z_$][A-Za-z0-9_$]*`)
+
+	for _, testCase := range library {
+		predicate, _ := Parse(testCase.source, testCase.base)
+
+		js := predicate.JavaScript("v")
+		for _, identifier := range identifier.FindAllString(js, -1) {
+			if !allowedJavaScriptTokens[identifier] {
+				test.Errorf("%s: generated check %q references %q", testCase.name, js, identifier)
 			}
 		}
 	}
@@ -97,46 +102,53 @@ func TestJSUsesNoGlobals(t *testing.T) {
 
 // TestJSMatchesPredicateSemantics evaluates the generated check and the
 // original condition in node for edge values and requires equal answers.
-func TestJSMatchesPredicateSemantics(t *testing.T) {
-	node := testenv.Node(t)
+func TestJavaScriptMatchesPredicateSemantics(test *testing.T) {
+	node := testenvironment.Node(test)
 	values := `[0, -0, 1, -1, 0.5, 1.5, 100, 100.5, 101, 2**53, NaN, Infinity, -Infinity, "", "a", "\u{1F600}", null, undefined, true, {}]`
-	for _, c := range library {
-		p, _ := Parse(c.src, c.base)
-		guard := "typeof " + c.base.Binder() + ` === "` + c.base.String() + `"`
+
+	for _, testCase := range library {
+		predicate, _ := Parse(testCase.source, testCase.base)
+		guard := "typeof " + testCase.base.Binder() + ` === "` + testCase.base.String() + `"`
 		script := `const values = ` + values + `;
-const generated = (v) => ` + p.JS("v") + `;
-const reference = (` + c.base.Binder() + `) => ` + guard + ` && (` + c.src + `);
+const generated = (v) => ` + predicate.JavaScript("v") + `;
+const reference = (` + testCase.base.Binder() + `) => ` + guard + ` && (` + testCase.source + `);
 const out = values.map((x) => [String(x), generated(x), reference(x)]);
 console.log(JSON.stringify(out));`
-		out, err := exec.Command(node, "-e", script).CombinedOutput()
-		if err != nil {
-			t.Fatalf("%s: node failed: %v\n%s", c.name, err, out)
+
+		out, testError := exec.Command(node, "-e", script).CombinedOutput()
+		if testError != nil {
+			test.Fatalf("%s: node failed: %v\n%s", testCase.name, testError, out)
 		}
+
 		var rows [][3]any
-		if err := json.Unmarshal(out, &rows); err != nil {
-			t.Fatalf("%s: %v\n%s", c.name, err, out)
+		if testError := json.Unmarshal(out, &rows); testError != nil {
+			test.Fatalf("%s: %v\n%s", testCase.name, testError, out)
 		}
-		for _, r := range rows {
-			if r[1] != r[2] {
-				t.Errorf("%s(%v): generated %v, reference %v", c.name, r[0], r[1], r[2])
+
+		for _, right := range rows {
+			if right[1] != right[2] {
+				test.Errorf("%s(%v): generated %v, reference %v", testCase.name, right[0], right[1], right[2])
 			}
 		}
 	}
 }
 
 // TestFormatIsCanonical verifies messages render the AST, not the source.
-func TestFormatIsCanonical(t *testing.T) {
-	p, _ := Parse("  Number.isInteger( n )&&n>0 ", BaseNumber)
-	if got := p.Format(); got != "Number.isInteger(n) && n > 0" {
-		t.Fatalf("got %q", got)
+func TestFormatIsCanonical(test *testing.T) {
+	predicate, _ := Parse("  Number.isInteger( n )&&n>0 ", BaseNumber)
+	if got := predicate.Format(); got != "Number.isInteger(n) && n > 0" {
+		test.Fatalf("got %q", got)
 	}
+
 	if got := FormatNumber(1e21); got != "1e+21" {
-		t.Fatalf("got %q", got)
+		test.Fatalf("got %q", got)
 	}
+
 	if got := FormatNumber(1234567); got != "1234567" {
-		t.Fatalf("got %q", got)
+		test.Fatalf("got %q", got)
 	}
+
 	if !strings.Contains(FormatNumber(5e-324), "e-324") {
-		t.Fatalf("got %q", FormatNumber(5e-324))
+		test.Fatalf("got %q", FormatNumber(5e-324))
 	}
 }

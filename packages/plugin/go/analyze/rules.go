@@ -5,33 +5,38 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
-	"github.com/ts-contracts/plugin/diag"
+	"github.com/ts-contracts/plugin/diagnostic"
 )
 
-func errorf(format string, args ...any) error { return fmt.Errorf(format, args...) }
+func formatError(format string, arguments ...any) error { return fmt.Errorf(format, arguments...) }
 
 // functionName names a function-like node for messages.
-func functionName(fn *shimast.Node) string {
-	if fn.Kind == shimast.KindConstructor {
-		if cls := fn.Parent; cls != nil && cls.Name() != nil {
-			return cls.Name().Text() + ".constructor"
+func functionName(functionNode *shimast.Node) string {
+	if functionNode.Kind == shimast.KindConstructor {
+		if classNode := functionNode.Parent; classNode != nil && classNode.Name() != nil {
+			return classNode.Name().Text() + ".constructor"
 		}
+
 		return "constructor"
 	}
-	if name := fn.Name(); name != nil && name.Kind == shimast.KindIdentifier {
-		if fn.Parent != nil && (fn.Parent.Kind == shimast.KindClassDeclaration || fn.Parent.Kind == shimast.KindClassExpression) && fn.Parent.Name() != nil {
-			return fn.Parent.Name().Text() + "." + name.Text()
+
+	if name := functionNode.Name(); name != nil && name.Kind == shimast.KindIdentifier {
+		if functionNode.Parent != nil && (functionNode.Parent.Kind == shimast.KindClassDeclaration || functionNode.Parent.Kind == shimast.KindClassExpression) && functionNode.Parent.Name() != nil {
+			return functionNode.Parent.Name().Text() + "." + name.Text()
 		}
+
 		return name.Text()
 	}
-	if p := fn.Parent; p != nil {
-		switch p.Kind {
+
+	if node := functionNode.Parent; node != nil {
+		switch node.Kind {
 		case shimast.KindVariableDeclaration, shimast.KindPropertyDeclaration, shimast.KindPropertyAssignment:
-			if n := p.Name(); n != nil && n.Kind == shimast.KindIdentifier {
-				return n.Text()
+			if nameNode := node.Name(); nameNode != nil && nameNode.Kind == shimast.KindIdentifier {
+				return nameNode.Text()
 			}
 		}
 	}
+
 	return "(anonymous function)"
 }
 
@@ -39,66 +44,82 @@ func functionName(fn *shimast.Node) string {
 // accessor and constructor, including function and arrow expressions passed
 // inline as callbacks. Type-only signatures (in interfaces and function
 // types) are types, not functions.
-func isRuleFunction(n *shimast.Node) bool {
-	switch n.Kind {
+func isRuleFunction(node *shimast.Node) bool {
+	switch node.Kind {
 	case shimast.KindFunctionDeclaration, shimast.KindMethodDeclaration, shimast.KindConstructor,
 		shimast.KindGetAccessor, shimast.KindSetAccessor, shimast.KindArrowFunction, shimast.KindFunctionExpression:
 		return true
 	}
+
 	return false
 }
 
 // checkSignature applies rule 1 and reports whether the signature is
 // valid. A function with an invalid signature is not proven: its errors
 // already fail the build and a proof attempt would only add noise.
-func (a *Analyzer) checkSignature(file *shimast.SourceFile, fn *shimast.Node) bool {
-	before := len(a.diags)
-	name := functionName(fn)
-	for _, p := range fn.Parameters() {
-		pd := p.AsParameterDeclaration()
-		if pd.Type == nil {
-			if p.Name() != nil && p.Name().Kind == shimast.KindIdentifier && p.Name().Text() == "this" {
+func (analyzer *Analyzer) checkSignature(file *shimast.SourceFile, functionNode *shimast.Node) bool {
+	before := len(analyzer.diagnostics)
+
+	name := functionName(functionNode)
+	for _, parameter := range functionNode.Parameters() {
+		parameterDeclaration := parameter.AsParameterDeclaration()
+		if parameterDeclaration.Type == nil {
+			if parameter.Name() != nil && parameter.Name().Kind == shimast.KindIdentifier && parameter.Name().Text() == "this" {
 				continue
 			}
-			a.report(file, p, diag.MissingParamType, fmt.Sprintf("Parameter %s of %s needs an explicit type annotation.", nodeText(file, p.Name()), name))
+
+			analyzer.report(file, parameter, diagnostic.MissingParameterType, fmt.Sprintf("Parameter %s of %s needs an explicit type annotation.", nodeText(file, parameter.Name()), name))
 		}
 	}
-	switch fn.Kind {
+
+	switch functionNode.Kind {
 	case shimast.KindConstructor, shimast.KindSetAccessor:
-		return len(a.diags) == before
+		return len(analyzer.diagnostics) == before
 	}
-	if fn.Type() == nil {
-		at := fn.Name()
+
+	if functionNode.Type() == nil {
+		at := functionNode.Name()
 		if at == nil {
-			at = fn
+			at = functionNode
 		}
-		a.report(file, at, diag.MissingReturnType, fmt.Sprintf("%s needs an explicit return type annotation.", name))
+
+		analyzer.report(file, at, diagnostic.MissingReturnType, name+" needs an explicit return type annotation.")
+
 		return false
 	}
-	return len(a.diags) == before
+
+	return len(analyzer.diagnostics) == before
 }
 
 // checkForeignContracts reports every use of the library's Contract helper
 // outside the library package (rule 2).
-func (a *Analyzer) checkForeignContracts(file *shimast.SourceFile) {
-	var visit func(n *shimast.Node)
-	visit = func(n *shimast.Node) {
-		if n.Kind == shimast.KindTypeReference && a.isContractHelper(n) {
-			a.report(file, n, diag.ForeignContract, fmt.Sprintf("Contract types can only be declared in %s. Use one of its contracts (NonNegative, PositiveInt, NonEmptyString, Percent) or add a new contract to the library.", LibraryPackage))
+func (analyzer *Analyzer) checkForeignContracts(file *shimast.SourceFile) {
+	var visit func(node *shimast.Node)
+
+	visit = func(node *shimast.Node) {
+		if node.Kind == shimast.KindTypeReference && analyzer.isContractHelper(node) {
+			analyzer.report(file, node, diagnostic.ForeignContract, fmt.Sprintf("Contract types can only be declared in %s. Use one of its contracts (NonNegative, PositiveInt, NonEmptyString, Percent) or add a new contract to the library.", LibraryPackage))
 		}
-		n.ForEachChild(func(c *shimast.Node) bool { visit(c); return false })
+
+		node.ForEachChild(func(node *shimast.Node) bool {
+			visit(node)
+			return false
+		})
 	}
 	visit(file.AsNode())
 }
 
-func nodeText(file *shimast.SourceFile, n *shimast.Node) string {
-	if n == nil {
+func nodeText(file *shimast.SourceFile, node *shimast.Node) string {
+	if node == nil {
 		return "?"
 	}
+
 	text := file.Text()
-	start := skipTrivia(text, n.Pos())
-	if start > n.End() {
+
+	start := skipTrivia(text, node.Pos())
+	if start > node.End() {
 		return "?"
 	}
-	return text[start:n.End()]
+
+	return text[start:node.End()]
 }

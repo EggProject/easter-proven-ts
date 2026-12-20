@@ -13,212 +13,252 @@ import (
 	shimscanner "github.com/microsoft/typescript-go/shim/scanner"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
 
-	"github.com/ts-contracts/plugin/config"
-	"github.com/ts-contracts/plugin/diag"
+	"github.com/ts-contracts/plugin/configuration"
+	"github.com/ts-contracts/plugin/diagnostic"
 	"github.com/ts-contracts/plugin/smt"
 )
 
 // Result is the outcome of analysing a Program.
 type Result struct {
+	Rewritten   map[string]string
 	Diagnostics []driver.Diagnostic
-	// Rewritten maps absolute source file names to TypeScript text with the
-	// runtime checks inserted. Files without checks are absent.
-	Rewritten map[string]string
-	Proved   int
+	Proved      int
 }
 
 // Analyzer holds per-run state.
 type Analyzer struct {
-	prog      *driver.Program
-	checker   *shimchecker.Checker
-	cwd       string
-	opts      config.Options
-	solver    *smt.Solver
-	pkgs      *packages
-	contracts map[*shimast.Node]*Contract
-	diags     []driver.Diagnostic
-	reported  map[string]bool
-	stats     struct{ proved int }
+	program          *driver.Program
+	checker          *shimchecker.Checker
+	solver           *smt.Solver
+	packageResolver  *packages
+	contracts        map[*shimast.Node]*Contract
+	reported         map[string]bool
+	workingDirectory string
+	options          configuration.Options
+	diagnostics      []driver.Diagnostic
+	statistics       struct{ proved int }
 }
 
 // New creates an analyzer for prog.
-func New(prog *driver.Program, cwd string, opts config.Options, solver *smt.Solver) *Analyzer {
-	return &Analyzer{prog: prog, checker: prog.Checker, cwd: cwd, opts: opts, solver: solver,
-		pkgs: newPackages(), contracts: map[*shimast.Node]*Contract{}, reported: map[string]bool{}}
+func New(program *driver.Program, workingDirectory string, options configuration.Options, solver *smt.Solver) *Analyzer {
+	return &Analyzer{
+		program: program, checker: program.Checker, workingDirectory: workingDirectory, options: options, solver: solver,
+		packageResolver: newPackages(), contracts: map[*shimast.Node]*Contract{}, reported: map[string]bool{},
+	}
 }
 
-func skipTrivia(text string, pos int) int { return shimscanner.SkipTrivia(text, pos) }
+func skipTrivia(text string, position int) int { return shimscanner.SkipTrivia(text, position) }
 
-func (a *Analyzer) report(file *shimast.SourceFile, n *shimast.Node, code diag.Code, msg string) {
-	start := skipTrivia(file.Text(), n.Pos())
-	end := n.End()
-	if end < start {
-		end = start
-	}
-	key := fmt.Sprintf("%s:%d:%d:%s", file.FileName(), start, code, msg)
-	if a.reported[key] {
+func (analyzer *Analyzer) report(file *shimast.SourceFile, node *shimast.Node, code diagnostic.Code, message string) {
+	start := skipTrivia(file.Text(), node.Pos())
+
+	end := max(node.End(), start)
+
+	key := fmt.Sprintf("%s:%d:%d:%s", file.FileName(), start, code, message)
+	if analyzer.reported[key] {
 		return
 	}
-	a.reported[key] = true
-	if !strings.HasPrefix(msg, "[CP") {
-		msg = diag.Message(code, msg)
+
+	analyzer.reported[key] = true
+
+	if !strings.HasPrefix(message, "[CP") {
+		message = diagnostic.Message(code, message)
 	}
-	a.diags = append(a.diags, driver.NewLintDiagnostic(file, start, end, int32(code), driver.SeverityError, msg))
+
+	analyzer.diagnostics = append(analyzer.diagnostics, driver.NewLintDiagnostic(file, start, end, int32(code), driver.SeverityError, message))
 }
 
-func (a *Analyzer) location(file *shimast.SourceFile, n *shimast.Node) string {
-	line, _ := shimscanner.GetECMALineAndByteOffsetOfPosition(file, skipTrivia(file.Text(), n.Pos()))
+func (analyzer *Analyzer) location(file *shimast.SourceFile, node *shimast.Node) string {
+	line, _ := shimscanner.GetECMALineAndByteOffsetOfPosition(file, skipTrivia(file.Text(), node.Pos()))
 	// Always relative to the project directory: the site string ends up in
 	// bundles, which must not carry absolute paths of the build machine.
 	name := string(file.FileName())
-	if rel, err := filepath.Rel(a.cwd, name); err == nil {
+	if rel, locationError := filepath.Rel(analyzer.workingDirectory, name); locationError == nil {
 		name = filepath.ToSlash(rel)
 	}
+
 	return fmt.Sprintf("%s:%d", name, line+1)
 }
 
 // isProjectFile reports whether file is application source: not a
 // declaration file, not under node_modules and not the contract library.
-func (a *Analyzer) isProjectFile(file *shimast.SourceFile) bool {
+func (analyzer *Analyzer) isProjectFile(file *shimast.SourceFile) bool {
 	if file == nil || file.IsDeclarationFile {
 		return false
 	}
+
 	name := filepath.ToSlash(string(file.FileName()))
 	if strings.Contains(name, "/node_modules/") || strings.HasPrefix(name, "bundled:") {
 		return false
 	}
-	return !a.isLibraryFile(file)
+
+	return !analyzer.isLibraryFile(file)
 }
 
 // isGlobalLibrary reports whether an identifier resolves to the TypeScript
 // standard library (for example the global Math object).
-func (a *Analyzer) isGlobalLibrary(id *shimast.Node) bool {
-	sym := a.checker.GetSymbolAtLocation(id)
-	if sym == nil {
+func (analyzer *Analyzer) isGlobalLibrary(identifier *shimast.Node) bool {
+	symbol := analyzer.checker.GetSymbolAtLocation(identifier)
+	if symbol == nil {
 		return false
 	}
-	for _, d := range sym.Declarations() {
-		f := sourceFileOf(d)
-		if f == nil || !f.IsDeclarationFile {
+
+	for _, declaration := range symbol.Declarations() {
+		file := sourceFileOf(declaration)
+		if file == nil || !file.IsDeclarationFile {
 			return false
 		}
-		base := filepath.Base(string(f.FileName()))
+
+		base := filepath.Base(string(file.FileName()))
 		if !strings.HasPrefix(base, "lib.") {
 			return false
 		}
 	}
-	return len(sym.Declarations()) > 0
+
+	return len(symbol.Declarations()) > 0
 }
 
 // Run analyses every project file.
-func (a *Analyzer) Run() *Result {
-	res := &Result{Rewritten: map[string]string{}}
-	for _, file := range a.prog.SourceFiles() {
-		if !a.isProjectFile(file) {
+func (analyzer *Analyzer) Run() *Result {
+	result := &Result{Rewritten: map[string]string{}}
+
+	for _, file := range analyzer.program.SourceFiles() {
+		if !analyzer.isProjectFile(file) {
 			continue
 		}
-		fe := newFileEdits(file)
-		a.checkForeignContracts(file)
-		var visit func(n *shimast.Node)
-		visit = func(n *shimast.Node) {
+
+		edits := newFileEdits(file)
+		analyzer.checkForeignContracts(file)
+
+		var visit func(node *shimast.Node)
+
+		visit = func(node *shimast.Node) {
 			switch {
-			case shimast.IsFunctionLike(n) && n.Body() != nil || isRuleFunction(n):
-				a.function(res, fe, file, n)
-			case n.Kind == shimast.KindClassStaticBlockDeclaration:
-				a.proveStatements(file, "class static block", n, n.Body().AsBlock().Statements.Nodes)
-			case n.Kind == shimast.KindPropertyDeclaration && n.Initializer() != nil:
-				a.proveInitializer(file, n)
+			case shimast.IsFunctionLike(node) && node.Body() != nil || isRuleFunction(node):
+				analyzer.function(result, edits, file, node)
+			case node.Kind == shimast.KindClassStaticBlockDeclaration:
+				analyzer.proveStatements(file, "class static block", node, node.Body().AsBlock().Statements.Nodes)
+			case node.Kind == shimast.KindPropertyDeclaration && node.Initializer() != nil:
+				analyzer.proveInitializer(file, node)
 			}
-			n.ForEachChild(func(c *shimast.Node) bool { visit(c); return false })
+
+			node.ForEachChild(func(node *shimast.Node) bool {
+				visit(node)
+				return false
+			})
 		}
-		a.proveStatements(file, "module top level", file.AsNode(), file.Statements.Nodes)
+
+		analyzer.proveStatements(file, "module top level", file.AsNode(), file.Statements.Nodes)
 		visit(file.AsNode())
-		if len(fe.edits) > 0 {
-			res.Rewritten[string(file.FileName())] = fe.render()
+
+		if len(edits.edits) > 0 {
+			result.Rewritten[string(file.FileName())] = edits.render()
 		}
 	}
-	res.Diagnostics = a.diags
-	res.Proved = a.stats.proved
-	return res
+
+	result.Diagnostics = analyzer.diagnostics
+	result.Proved = analyzer.statistics.proved
+
+	return result
 }
 
-func (a *Analyzer) function(res *Result, fe *fileEdits, file *shimast.SourceFile, fn *shimast.Node) {
+func (analyzer *Analyzer) function(result *Result, edits *fileEdits, file *shimast.SourceFile, functionNode *shimast.Node) {
 	validSignature := true
-	if isRuleFunction(fn) {
-		validSignature = a.checkSignature(file, fn)
+	if isRuleFunction(functionNode) {
+		validSignature = analyzer.checkSignature(file, functionNode)
 	}
-	name := functionName(fn)
-	for _, param := range fn.Parameters() {
-		pd := param.AsParameterDeclaration()
-		if pd.Type == nil {
+
+	name := functionName(functionNode)
+	for _, parameter := range functionNode.Parameters() {
+		parameterDeclaration := parameter.AsParameterDeclaration()
+		if parameterDeclaration.Type == nil {
 			continue
 		}
-		c := a.contractOf(pd.Type)
-		if c != nil && c.Err != nil {
-			a.report(file, pd.Type, diag.InvalidContractDef, fmt.Sprintf("Contract %s in %s has an invalid condition: %v", c.Name, LibraryPackage, c.Err))
+
+		contract := analyzer.contractOf(parameterDeclaration.Type)
+		if contract != nil && contract.DefinitionError != nil {
+			analyzer.report(file, parameterDeclaration.Type, diagnostic.InvalidContractDefinition, fmt.Sprintf("Contract %s in %s has an invalid condition: %v", contract.Name, LibraryPackage, contract.DefinitionError))
 		}
-		if c == nil && a.containsContract(pd.Type) {
-			a.report(file, pd.Type, diag.Unproven, diag.UnprovenReport{
-				Location: a.location(file, param), Function: name, Obligation: "parameter " + nodeText(file, param.Name()),
-				Condition: "contract nested in " + nodeText(file, pd.Type), Reason: "unsupported construct: contracts inside arrays, unions, objects or generics are checked in phase 2",
+
+		if contract == nil && analyzer.containsContract(parameterDeclaration.Type) {
+			analyzer.report(file, parameterDeclaration.Type, diagnostic.Unproven, diagnostic.UnprovenReport{
+				Location: analyzer.location(file, parameter), Function: name, Obligation: "parameter " + nodeText(file, parameter.Name()),
+				Condition: "contract nested in " + nodeText(file, parameterDeclaration.Type), Reason: "unsupported construct: contracts inside arrays, unions, objects or generics are checked in phase 2",
 				Suggestion: "use the contract type directly as the parameter type",
 			}.Format())
 		}
-		if c != nil && pd.DotDotDotToken != nil {
-			a.report(file, param, diag.Unproven, diag.UnprovenReport{
-				Location: a.location(file, param), Function: name, Obligation: "parameter " + nodeText(file, param.Name()),
-				Condition: c.Label(), Reason: "unsupported construct: rest parameters are arrays (phase 2)",
+
+		if contract != nil && parameterDeclaration.DotDotDotToken != nil {
+			analyzer.report(file, parameter, diagnostic.Unproven, diagnostic.UnprovenReport{
+				Location: analyzer.location(file, parameter), Function: name, Obligation: "parameter " + nodeText(file, parameter.Name()),
+				Condition: contract.Label(), Reason: "unsupported construct: rest parameters are arrays (phase 2)",
 			}.Format())
 		}
 	}
-	var ret, retCondition *Contract
-	if t := fn.Type(); t != nil {
-		retCondition = a.conditionOf(t)
-		if retCondition != nil && retCondition.Err != nil {
-			retCondition = nil
+
+	var returnContract, returnCondition *Contract
+	if node := functionNode.Type(); node != nil {
+		returnCondition = analyzer.conditionOf(node)
+		if returnCondition != nil && returnCondition.DefinitionError != nil {
+			returnCondition = nil
 		}
-		ret = a.contractOf(t)
-		if ret != nil && ret.Err != nil {
-			a.report(file, t, diag.InvalidContractDef, fmt.Sprintf("Contract %s in %s has an invalid condition: %v", ret.Name, LibraryPackage, ret.Err))
-			ret = nil
+
+		returnContract = analyzer.contractOf(node)
+		if returnContract != nil && returnContract.DefinitionError != nil {
+			analyzer.report(file, node, diagnostic.InvalidContractDefinition, fmt.Sprintf("Contract %s in %s has an invalid condition: %v", returnContract.Name, LibraryPackage, returnContract.DefinitionError))
+			returnContract = nil
 		}
-		if ret == nil && a.containsContract(t) && fn.Body() != nil {
-			a.report(file, t, diag.Unproven, diag.UnprovenReport{
-				Location: a.location(file, t), Function: name, Obligation: "return value",
-				Condition: "contract nested in " + nodeText(file, t), Reason: "unsupported construct: contracts inside Promise, arrays, unions, objects or generics are checked in later phases",
+
+		if returnContract == nil && analyzer.containsContract(node) && functionNode.Body() != nil {
+			analyzer.report(file, node, diagnostic.Unproven, diagnostic.UnprovenReport{
+				Location: analyzer.location(file, node), Function: name, Obligation: "return value",
+				Condition: "contract nested in " + nodeText(file, node), Reason: "unsupported construct: contracts inside Promise, arrays, unions, objects or generics are checked in later phases",
 				Suggestion: "return the contract type directly",
 			}.Format())
 		}
 	}
-	if fn.Body() == nil {
+
+	if functionNode.Body() == nil {
 		return
 	}
-	if fn.ModifierFlags()&shimast.ModifierFlagsAsync != 0 || (fn.BodyData() != nil && fn.BodyData().AsteriskToken != nil) {
+
+	if functionNode.ModifierFlags()&shimast.ModifierFlagsAsync != 0 || (functionNode.BodyData() != nil && functionNode.BodyData().AsteriskToken != nil) {
 		// The declared return type of an async function or a generator is not
 		// the type of the returned expressions.
-		retCondition, ret = nil, nil
+		returnCondition, returnContract = nil, nil
 	}
+
 	if validSignature {
-		a.proveFunction(file, fn, ret)
+		analyzer.proveFunction(file, functionNode, returnContract)
 	}
-	a.instrument(fe, fn, retCondition)
+
+	analyzer.instrument(edits, functionNode, returnCondition)
 }
 
 // containsContract reports whether a type annotation mentions a library
 // contract anywhere other than at its top level.
-func (a *Analyzer) containsContract(t *shimast.Node) bool {
+func (analyzer *Analyzer) containsContract(node *shimast.Node) bool {
 	found := false
-	var visit func(n *shimast.Node)
-	visit = func(n *shimast.Node) {
+
+	var visit func(node *shimast.Node)
+
+	visit = func(node *shimast.Node) {
 		if found {
 			return
 		}
-		if n.Kind == shimast.KindTypeReference && a.contractOf(n) != nil {
+
+		if node.Kind == shimast.KindTypeReference && analyzer.contractOf(node) != nil {
 			found = true
+
 			return
 		}
-		n.ForEachChild(func(c *shimast.Node) bool { visit(c); return false })
+
+		node.ForEachChild(func(node *shimast.Node) bool {
+			visit(node)
+			return false
+		})
 	}
-	visit(t)
+	visit(node)
+
 	return found
 }

@@ -16,8 +16,8 @@ import (
 	"github.com/samchon/ttsc/packages/ttsc/driver/diagnosticcompletion"
 
 	"github.com/ts-contracts/plugin/analyze"
-	"github.com/ts-contracts/plugin/config"
-	"github.com/ts-contracts/plugin/diag"
+	"github.com/ts-contracts/plugin/configuration"
+	"github.com/ts-contracts/plugin/diagnostic"
 	"github.com/ts-contracts/plugin/smt"
 )
 
@@ -25,212 +25,260 @@ const version = "0.1.0"
 
 func main() { os.Exit(run(os.Args[1:])) }
 
-func run(args []string) int {
-	if len(args) == 0 {
+func run(arguments []string) int {
+	if len(arguments) == 0 {
 		fmt.Fprintln(os.Stderr, "@ts-contracts/plugin: command required")
+
 		return 2
 	}
-	switch args[0] {
+
+	switch arguments[0] {
 	case "version", "-v", "--version":
 		fmt.Println("@ts-contracts/plugin " + version)
+
 		return 0
 	case "check", "build", "transform":
-		return execute(args[0], args[1:])
+		return execute(arguments[0], arguments[1:])
 	default:
-		fmt.Fprintf(os.Stderr, "@ts-contracts/plugin: unknown command %q\n", args[0])
+		fmt.Fprintf(os.Stderr, "@ts-contracts/plugin: unknown command %q\n", arguments[0])
+
 		return 2
 	}
 }
 
 type flags struct {
-	cwd, tsconfig, pluginsJSON, outDir string
-	emit                               bool
+	workingDirectory, configurationPath, pluginsJSON, outputDirectory string
+	emit                                                              bool
 }
 
-func parseFlags(args []string) flags {
-	f := flags{tsconfig: "tsconfig.json"}
-	for _, a := range args {
-		k, v, _ := strings.Cut(a, "=")
-		switch k {
+func parseFlags(arguments []string) flags {
+	commandFlags := flags{configurationPath: "tsconfig.json"}
+
+	for _, text := range arguments {
+		key, text, _ := strings.Cut(text, "=")
+		switch key {
 		case "--cwd":
-			f.cwd = v
+			commandFlags.workingDirectory = text
 		case "--tsconfig":
-			f.tsconfig = v
+			commandFlags.configurationPath = text
 		case "--plugins-json":
-			f.pluginsJSON = v
+			commandFlags.pluginsJSON = text
 		case "--outDir":
-			f.outDir = v
+			commandFlags.outputDirectory = text
 		case "--emit":
-			f.emit = true
+			commandFlags.emit = true
 		}
 	}
-	if f.cwd == "" {
-		f.cwd, _ = os.Getwd()
+
+	if commandFlags.workingDirectory == "" {
+		commandFlags.workingDirectory, _ = os.Getwd()
 	}
-	if !filepath.IsAbs(f.tsconfig) {
-		f.tsconfig = filepath.Join(f.cwd, f.tsconfig)
+
+	if !filepath.IsAbs(commandFlags.configurationPath) {
+		commandFlags.configurationPath = filepath.Join(commandFlags.workingDirectory, commandFlags.configurationPath)
 	}
-	return f
+
+	return commandFlags
 }
 
-func configError(msg string) driver.Diagnostic {
-	return driver.Diagnostic{Code: int32(diag.Configuration), Message: diag.Message(diag.Configuration, msg), Severity: driver.SeverityError}
+func configError(message string) driver.Diagnostic {
+	return driver.Diagnostic{Code: int32(diagnostic.Configuration), Message: diagnostic.Message(diagnostic.Configuration, message), Severity: driver.SeverityError}
 }
 
 // resolveZ3 picks the solver binary: the z3Path option, then the
 // TS_CONTRACTS_Z3 environment variable, then z3 on PATH.
-func resolveZ3(prog *driver.Program, opts config.Options, tsconfig string) (string, error) {
-	if opts.Z3Path != "" {
-		p := opts.Z3Path
-		if !filepath.IsAbs(p) {
-			p = filepath.Join(filepath.Dir(tsconfig), p)
+func resolveZ3(program *driver.Program, options configuration.Options, configurationPath string) (string, error) {
+	if options.Z3Path != "" {
+		text := options.Z3Path
+		if !filepath.IsAbs(text) {
+			text = filepath.Join(filepath.Dir(configurationPath), text)
 		}
-		if _, err := os.Stat(p); err != nil {
-			return "", fmt.Errorf(`z3 not found at %s (option "z3Path")`, p)
+
+		if _, resolveZ3Error := os.Stat(text); resolveZ3Error != nil {
+			return "", fmt.Errorf(`z3 not found at %s (option "z3Path")`, text)
 		}
-		return p, nil
+
+		return text, nil
 	}
-	if p, ok := prog.Env("TS_CONTRACTS_Z3"); ok && p != "" {
-		if _, err := os.Stat(p); err != nil {
-			return "", fmt.Errorf("z3 not found at %s (TS_CONTRACTS_Z3)", p)
+
+	if text, found := program.Env("TS_CONTRACTS_Z3"); found && text != "" {
+		if _, resolveZ3Error := os.Stat(text); resolveZ3Error != nil {
+			return "", fmt.Errorf("z3 not found at %s (TS_CONTRACTS_Z3)", text)
 		}
-		return p, nil
+
+		return text, nil
 	}
-	if p, err := exec.LookPath("z3"); err == nil {
-		return p, nil
+
+	if text, resolveZ3Error := exec.LookPath("z3"); resolveZ3Error == nil {
+		return text, nil
 	}
+
 	return "", errors.New(`z3 not found: set the "z3Path" plugin option, the TS_CONTRACTS_Z3 environment variable, or put z3 on PATH`)
 }
 
-func execute(command string, args []string) int {
-	f := parseFlags(args)
-	report := diagnosticcompletion.Capture(command, args)
-	var pluginDiags []driver.Diagnostic
-	opts, err := config.Parse(f.pluginsJSON)
-	if err != nil {
+func execute(command string, arguments []string) int {
+	commandFlags := parseFlags(arguments)
+	report := diagnosticcompletion.Capture(command, arguments)
+
+	var pluginDiagnostics []driver.Diagnostic
+
+	options, executeError := configuration.Parse(commandFlags.pluginsJSON)
+	if executeError != nil {
 		// Keep analysing with the defaults so the report is a complete batch,
 		// but the build fails on the configuration error.
-		pluginDiags = append(pluginDiags, configError(err.Error()))
-		opts = config.Options{Rlimit: config.DefaultRlimit}
+		pluginDiagnostics = append(pluginDiagnostics, configError(executeError.Error()))
+		options = configuration.Options{Rlimit: configuration.DefaultRlimit}
 	}
-	prog, parseDiags, err := driver.LoadProgram(f.cwd, f.tsconfig, driver.LoadProgramOptions{})
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "@ts-contracts/plugin: %v\n", err)
+
+	program, parseDiagnostics, executeError := driver.LoadProgram(commandFlags.workingDirectory, commandFlags.configurationPath, driver.LoadProgramOptions{})
+	if executeError != nil {
+		fmt.Fprintf(os.Stderr, "@ts-contracts/plugin: %v\n", executeError)
+
 		return 2
 	}
-	defer prog.Close()
-	if len(parseDiags) > 0 {
-		report.Report(os.Stderr, func(w io.Writer) { driver.WritePrettyDiagnostics(w, parseDiags, f.cwd) })
+	defer program.Close()
+
+	if len(parseDiagnostics) > 0 {
+		report.Report(os.Stderr, func(element io.Writer) {
+			driver.WritePrettyDiagnostics(element, parseDiagnostics, commandFlags.workingDirectory)
+		})
+
 		return 2
 	}
-	solver := &smt.Solver{Rlimit: opts.Rlimit}
-	z3, z3Err := resolveZ3(prog, opts, f.tsconfig)
-	if z3Err != nil {
+
+	solver := &smt.Solver{Rlimit: options.Rlimit}
+
+	z3, z3Error := resolveZ3(program, options, commandFlags.configurationPath)
+	if z3Error != nil {
 		solver.Path = filepath.Join(os.TempDir(), "ts-contracts-z3-unavailable")
 	} else {
 		solver.Path = z3
 	}
-	res := analyze.New(prog, f.cwd, opts, solver).Run()
-	missing := z3Err != nil && needsSolver(res)
+
+	result := analyze.New(program, commandFlags.workingDirectory, options, solver).Run()
+
+	missing := z3Error != nil && needsSolver(result)
 	if missing {
-		pluginDiags = append(pluginDiags, configError(z3Err.Error()))
+		pluginDiagnostics = append(pluginDiagnostics, configError(z3Error.Error()))
 	}
-	pluginDiags = append(pluginDiags, withoutSolverFailures(res.Diagnostics, missing)...)
-	tsDiags := prog.Diagnostics()
-	all := append(append([]driver.Diagnostic{}, tsDiags...), pluginDiags...)
-	report.Report(os.Stderr, func(w io.Writer) { driver.WritePrettyDiagnostics(w, all, f.cwd) })
-	if driver.CountErrors(pluginDiags) > 0 {
+
+	pluginDiagnostics = append(pluginDiagnostics, withoutSolverFailures(result.Diagnostics, missing)...)
+	typeScriptDiagnostics := program.Diagnostics()
+	all := append(append([]driver.Diagnostic{}, typeScriptDiagnostics...), pluginDiagnostics...)
+
+	report.Report(os.Stderr, func(element io.Writer) { driver.WritePrettyDiagnostics(element, all, commandFlags.workingDirectory) })
+
+	if driver.CountErrors(pluginDiagnostics) > 0 {
 		return 2
 	}
+
 	switch command {
 	case "build":
-		if code := emit(f, res); code != 0 {
+		if code := emit(commandFlags, result); code != 0 {
 			return code
 		}
 	case "transform":
-		if code := transform(f, prog, res); code != 0 {
+		if code := transform(commandFlags, program, result); code != 0 {
 			return code
 		}
 	}
-	if driver.CountErrors(tsDiags) > 0 {
+
+	if driver.CountErrors(typeScriptDiagnostics) > 0 {
 		return 2
 	}
+
 	return 0
 }
 
 // needsSolver reports whether any proof was attempted.
-func needsSolver(res *analyze.Result) bool {
-	for _, d := range res.Diagnostics {
-		if strings.Contains(d.Message, "the solver failed") {
+func needsSolver(result *analyze.Result) bool {
+	for _, declaration := range result.Diagnostics {
+		if strings.Contains(declaration.Message, "the solver failed") {
 			return true
 		}
 	}
+
 	return false
 }
 
 // withoutSolverFailures drops per-obligation solver failures when the missing
 // solver is already reported once as CP900.
-func withoutSolverFailures(diags []driver.Diagnostic, missing bool) []driver.Diagnostic {
+func withoutSolverFailures(diagnostics []driver.Diagnostic, missing bool) []driver.Diagnostic {
 	if !missing {
-		return diags
+		return diagnostics
 	}
-	out := diags[:0:0]
-	for _, d := range diags {
-		if !strings.Contains(d.Message, "the solver failed") {
-			out = append(out, d)
+
+	out := diagnostics[:0:0]
+	for _, declaration := range diagnostics {
+		if !strings.Contains(declaration.Message, "the solver failed") {
+			out = append(out, declaration)
 		}
 	}
+
 	return out
 }
 
 // emit writes JavaScript from the source with runtime checks inserted.
-func emit(f flags, res *analyze.Result) int {
+func emit(commandFlags flags, result *analyze.Result) int {
 	overlay := driver.NewOverlayFS(driver.DefaultFS())
-	for name, text := range res.Rewritten {
+	for name, text := range result.Rewritten {
 		overlay.Set(name, text)
 	}
-	prog, _, err := driver.LoadProgram(f.cwd, f.tsconfig, driver.LoadProgramOptions{FS: overlay, ForceEmit: f.emit, OutDir: f.outDir})
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "@ts-contracts/plugin: %v\n", err)
+
+	program, _, emitError := driver.LoadProgram(commandFlags.workingDirectory, commandFlags.configurationPath, driver.LoadProgramOptions{FS: overlay, ForceEmit: commandFlags.emit, OutDir: commandFlags.outputDirectory})
+	if emitError != nil {
+		fmt.Fprintf(os.Stderr, "@ts-contracts/plugin: %v\n", emitError)
+
 		return 2
 	}
-	defer prog.Close()
-	_, emitDiags, err := prog.EmitAllRaw(nil)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "@ts-contracts/plugin: emit failed: %v\n", err)
+	defer program.Close()
+
+	_, emitDiagnostics, emitError := program.EmitAllRaw(nil)
+	if emitError != nil {
+		fmt.Fprintf(os.Stderr, "@ts-contracts/plugin: emit failed: %v\n", emitError)
+
 		return 3
 	}
-	if len(emitDiags) > 0 {
-		driver.WritePrettyDiagnostics(os.Stderr, emitDiags, f.cwd)
+
+	if len(emitDiagnostics) > 0 {
+		driver.WritePrettyDiagnostics(os.Stderr, emitDiagnostics, commandFlags.workingDirectory)
+
 		return 2
 	}
+
 	return 0
 }
 
 // transform prints the source-to-source envelope used by bundler adapters.
-func transform(f flags, prog *driver.Program, res *analyze.Result) int {
+func transform(commandFlags flags, program *driver.Program, result *analyze.Result) int {
 	out := struct {
 		TypeScript map[string]string `json:"typescript"`
 	}{TypeScript: map[string]string{}}
 	// Every program source is listed, unchanged ones with their own text:
 	// bundler adapters treat a missing entry as a file outside the program
 	// and leave it untransformed with a warning.
-	for _, file := range prog.SourceFiles() {
+	for _, file := range program.SourceFiles() {
 		name := string(file.FileName())
 		if file.IsDeclarationFile || strings.Contains(filepath.ToSlash(name), "/node_modules/") {
 			continue
 		}
-		text, ok := res.Rewritten[name]
-		if !ok {
+
+		text, found := result.Rewritten[name]
+		if !found {
 			text = file.Text()
 		}
-		out.TypeScript[driver.TransformOutputKey(f.cwd, name)] = text
+
+		out.TypeScript[driver.TransformOutputKey(commandFlags.workingDirectory, name)] = text
 	}
-	data, err := json.Marshal(out)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "@ts-contracts/plugin: %v\n", err)
+
+	data, transformError := json.Marshal(out)
+	if transformError != nil {
+		fmt.Fprintf(os.Stderr, "@ts-contracts/plugin: %v\n", transformError)
+
 		return 3
 	}
+
 	fmt.Println(string(data))
+
 	return 0
 }

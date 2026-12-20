@@ -1,0 +1,120 @@
+// Package diag is the registry of every diagnostic code the plugin emits and
+// the formatting of their messages. README.md documents each code; a unit test
+// fails when a code registered here is missing from it.
+package diagnostic
+
+import (
+	"fmt"
+	"strings"
+)
+
+// Code is a plugin diagnostic code. Its numeric value is what the TypeScript
+// diagnostic renderer prints after "TS"; the message always starts with the
+// "CPnnn" spelling users search for.
+type Code int32
+
+const (
+	MissingParameterType      Code = 1
+	MissingReturnType         Code = 2
+	ForeignContract           Code = 20
+	Disproved                 Code = 100
+	Unproven                  Code = 200
+	InvalidContractDefinition Code = 300
+	Configuration             Code = 900
+)
+
+// Info describes a code for documentation and tests.
+type Information struct {
+	Summary string
+	Code    Code
+}
+
+// All lists every code the plugin can emit.
+var All = []Information{
+	{Code: MissingParameterType, Summary: "parameter has no explicit type annotation (rule 1)"},
+	{Code: MissingReturnType, Summary: "function has no explicit return type annotation (rule 1)"},
+	{Code: ForeignContract, Summary: "contract type declared outside @ts-contracts/types (rule 2)"},
+	{Code: Disproved, Summary: "contract disproved by z3, with a counterexample (rule 4)"},
+	{Code: Unproven, Summary: "contract not proven: solver unknown, resource limit, or unsupported construct (rule 4)"},
+	{Code: InvalidContractDefinition, Summary: "a contract in the library has a condition outside the whitelisted grammar"},
+	{Code: Configuration, Summary: "invalid plugin configuration or z3 solver unavailable"},
+}
+
+// String renders the code as CPnnn.
+func (code Code) String() string { return fmt.Sprintf("CP%03d", int32(code)) }
+
+// Message prefixes a message with its code.
+func Message(code Code, text string) string { return "[" + code.String() + "] " + text }
+
+// Unproven describes every field a CP200 diagnostic must carry.
+type UnprovenReport struct {
+	Location   string
+	Function   string
+	Obligation string
+	Condition  string
+	Reason     string
+	Suggestion string
+	Candidate  string
+	Hypotheses []string
+}
+
+// Format renders a CP200 message.
+func (right UnprovenReport) Format() string {
+	var builder strings.Builder
+	fmt.Fprintf(&builder, "Contract not proven for %s.\n", obligationIn(right.Obligation, right.Function))
+	fmt.Fprintf(&builder, "  at:          %s\n", right.Location)
+	fmt.Fprintf(&builder, "  function:    %s\n", right.Function)
+	fmt.Fprintf(&builder, "  obligation:  %s\n", right.Obligation)
+	fmt.Fprintf(&builder, "  condition:   %s\n", right.Condition)
+	fmt.Fprintf(&builder, "  hypotheses:  %s\n", hypotheses(right.Hypotheses))
+	fmt.Fprintf(&builder, "  reason:      %s", right.Reason)
+
+	if right.Candidate != "" {
+		fmt.Fprintf(&builder, "\n  candidate:   %s", right.Candidate)
+	}
+
+	if right.Suggestion != "" {
+		fmt.Fprintf(&builder, "\n  suggestion:  %s", right.Suggestion)
+	}
+
+	return Message(Unproven, builder.String())
+}
+
+// DisprovedReport describes a CP100 diagnostic.
+type DisprovedReport struct {
+	Location       string
+	Function       string
+	Obligation     string
+	Condition      string
+	Counterexample string
+	Hypotheses     []string
+}
+
+// Format renders a CP100 message.
+func (right DisprovedReport) Format() string {
+	var builder strings.Builder
+	fmt.Fprintf(&builder, "Contract violated: %s can break %s.\n", obligationIn(right.Obligation, right.Function), right.Condition)
+	fmt.Fprintf(&builder, "  at:              %s\n", right.Location)
+	fmt.Fprintf(&builder, "  hypotheses:      %s\n", hypotheses(right.Hypotheses))
+	fmt.Fprintf(&builder, "  counterexample:  %s", right.Counterexample)
+
+	return Message(Disproved, builder.String())
+}
+
+func hypotheses(helper []string) string {
+	if len(helper) == 0 {
+		return "(none)"
+	}
+
+	return strings.Join(helper, "; ")
+}
+
+// obligationIn names an obligation with its function: "return value of f",
+// "argument price of lineTotal in render".
+func obligationIn(obligation, function string) string {
+	if obligation == "return value" {
+		return obligation + " of " + function
+	}
+
+	return obligation + " in " + function
+}

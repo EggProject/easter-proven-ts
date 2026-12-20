@@ -9,68 +9,77 @@ import (
 // FormatNumber renders a float64 the way JavaScript's Number.prototype.toString
 // does for the values the plugin prints (finite decimal, exponent form outside
 // [1e-7, 1e21), Infinity, NaN, and -0 kept visible as "-0").
-func FormatNumber(v float64) string {
+func FormatNumber(number float64) string {
 	switch {
-	case math.IsNaN(v):
+	case math.IsNaN(number):
 		return "NaN"
-	case math.IsInf(v, 1):
+	case math.IsInf(number, 1):
 		return "Infinity"
-	case math.IsInf(v, -1):
+	case math.IsInf(number, -1):
 		return "-Infinity"
-	case v == 0 && math.Signbit(v):
+	case number == 0 && math.Signbit(number):
 		return "-0"
 	}
-	abs := math.Abs(v)
-	if abs >= 1e21 || (abs < 1e-7 && abs != 0) {
-		s := strconv.FormatFloat(v, 'e', -1, 64)
+
+	absolute := math.Abs(number)
+	if absolute >= 1e21 || (absolute < 1e-7 && absolute != 0) {
+		text := strconv.FormatFloat(number, 'e', -1, 64)
 		// Go prints e+06 / e-07; JavaScript prints e+6 / e-7.
-		mant, exp, _ := strings.Cut(s, "e")
-		sign := exp[0]
-		digits := strings.TrimLeft(exp[1:], "0")
+		mantissa, exponent, _ := strings.Cut(text, "e")
+		sign := exponent[0]
+
+		digits := strings.TrimLeft(exponent[1:], "0")
 		if digits == "" {
 			digits = "0"
 		}
-		return mant + "e" + string(sign) + digits
+
+		return mantissa + "e" + string(sign) + digits
 	}
-	return strconv.FormatFloat(v, 'f', -1, 64)
+
+	return strconv.FormatFloat(number, 'f', -1, 64)
 }
 
 // Format renders the predicate from its AST in a canonical, fully
 // parenthesized form. It is used for messages; it never reproduces the
 // original source text.
-func (p *Predicate) Format() string { return format(p.Root, p.Base.Binder()) }
+func (predicate *Predicate) Format() string { return format(predicate.Root, predicate.Base.Binder()) }
 
-func format(e *Expr, binder string) string {
-	switch e.Kind {
+func format(expression *Expression, binder string) string {
+	switch expression.Kind {
 	case KindNumber:
-		return FormatNumber(e.Num)
-	case KindBool:
-		if e.Bool {
+		return FormatNumber(expression.Number)
+	case KindBoolean:
+		if expression.Boolean {
 			return "true"
 		}
+
 		return "false"
 	case KindBinder:
 		return binder
 	}
-	a := e.Args
-	switch e.Op {
-	case OpNot:
-		return "!" + format(a[0], binder)
-	case OpNeg:
-		return "-" + format(a[0], binder)
-	case OpIsInteger, OpIsFinite:
-		return string(e.Op) + "(" + format(a[0], binder) + ")"
-	case OpLength:
-		return format(a[0], binder) + ".length"
+
+	arguments := expression.Arguments
+	switch expression.Operator {
+	case OperatorNot:
+		return "!" + format(arguments[0], binder)
+	case OperatorNegate:
+		return "-" + format(arguments[0], binder)
+	case OperatorIsInteger, OperatorIsFinite:
+		return string(expression.Operator) + "(" + format(arguments[0], binder) + ")"
+	case OperatorLength:
+		return format(arguments[0], binder) + ".length"
 	}
-	l, r := format(a[0], binder), format(a[1], binder)
-	if a[0].Kind == KindApply && (a[0].Op == OpOr || (a[0].Op == OpAnd && e.Op == OpOr)) && e.Op != a[0].Op {
-		l = "(" + l + ")"
+
+	left, right := format(arguments[0], binder), format(arguments[1], binder)
+	if arguments[0].Kind == KindApply && (arguments[0].Operator == OperatorOr || (arguments[0].Operator == OperatorAnd && expression.Operator == OperatorOr)) && expression.Operator != arguments[0].Operator {
+		left = "(" + left + ")"
 	}
-	if a[1].Kind == KindApply && (a[1].Op == OpOr || a[1].Op == OpAnd) && e.Op != a[1].Op {
-		r = "(" + r + ")"
+
+	if arguments[1].Kind == KindApply && (arguments[1].Operator == OperatorOr || arguments[1].Operator == OperatorAnd) && expression.Operator != arguments[1].Operator {
+		right = "(" + right + ")"
 	}
-	return l + " " + string(e.Op) + " " + r
+
+	return left + " " + string(expression.Operator) + " " + right
 }
 
 // JS generates a JavaScript boolean expression that evaluates the predicate
@@ -78,40 +87,46 @@ func format(e *Expr, binder string) string {
 // the `length` of a string primitive: no global object (Number, Math, ...) is
 // referenced, so user code that patches globals or prototypes cannot change
 // what a runtime check accepts. A typeof guard is always included.
-func (p *Predicate) JS(v string) string {
-	guard := "typeof " + v + ` === "number"`
-	if p.Base == BaseString {
-		guard = "typeof " + v + ` === "string"`
+func (predicate *Predicate) JavaScript(text string) string {
+	guard := "typeof " + text + ` === "number"`
+	if predicate.Base == BaseString {
+		guard = "typeof " + text + ` === "string"`
 	}
-	return "(" + guard + " && " + js(p.Root, v) + ")"
+
+	return "(" + guard + " && " + javaScriptOf(predicate.Root, text) + ")"
 }
 
-func js(e *Expr, v string) string {
-	switch e.Kind {
+func javaScriptOf(expression *Expression, text string) string {
+	switch expression.Kind {
 	case KindNumber:
-		return "(" + FormatNumber(e.Num) + ")"
-	case KindBool:
-		if e.Bool {
+		return "(" + FormatNumber(expression.Number) + ")"
+	case KindBoolean:
+		if expression.Boolean {
 			return "true"
 		}
+
 		return "false"
 	case KindBinder:
-		return v
+		return text
 	}
-	a := e.Args
-	switch e.Op {
-	case OpNot:
-		return "(!" + js(a[0], v) + ")"
-	case OpNeg:
-		return "(-" + js(a[0], v) + ")"
-	case OpLength:
-		return "(" + js(a[0], v) + ".length)"
-	case OpIsFinite:
-		x := js(a[0], v)
-		return "(" + x + " - " + x + " === 0)"
-	case OpIsInteger:
-		x := js(a[0], v)
-		return "(" + x + " - " + x + " === 0 && " + x + " % 1 === 0)"
+
+	arguments := expression.Arguments
+	switch expression.Operator {
+	case OperatorNot:
+		return "(!" + javaScriptOf(arguments[0], text) + ")"
+	case OperatorNegate:
+		return "(-" + javaScriptOf(arguments[0], text) + ")"
+	case OperatorLength:
+		return "(" + javaScriptOf(arguments[0], text) + ".length)"
+	case OperatorIsFinite:
+		value := javaScriptOf(arguments[0], text)
+
+		return "(" + value + " - " + value + " === 0)"
+	case OperatorIsInteger:
+		value := javaScriptOf(arguments[0], text)
+
+		return "(" + value + " - " + value + " === 0 && " + value + " % 1 === 0)"
 	}
-	return "(" + js(a[0], v) + " " + string(e.Op) + " " + js(a[1], v) + ")"
+
+	return "(" + javaScriptOf(arguments[0], text) + " " + string(expression.Operator) + " " + javaScriptOf(arguments[1], text) + ")"
 }

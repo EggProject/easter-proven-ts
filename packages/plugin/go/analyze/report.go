@@ -7,7 +7,7 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
-	"github.com/ts-contracts/plugin/diag"
+	"github.com/ts-contracts/plugin/diagnostic"
 	"github.com/ts-contracts/plugin/smt"
 )
 
@@ -32,23 +32,29 @@ func isStandardLibraryFile(file *shimast.SourceFile) bool {
 // (=, compound assignments, ++ and --), outside nested functions.
 func assignedNames(node *shimast.Node) map[string]bool {
 	names := map[string]bool{}
+
 	var visit func(current *shimast.Node, nested bool)
+
 	visit = func(current *shimast.Node, nested bool) {
 		if target := assignmentTarget(current); target != nil && !nested {
 			names[target.Text()] = true
 		}
+
 		current.ForEachChild(func(child *shimast.Node) bool {
 			visit(child, nested || shimast.IsFunctionLike(child))
+
 			return false
 		})
 	}
 	visit(node, false)
+
 	return names
 }
 
 // assignmentTarget returns the identifier a node assigns, or nil.
 func assignmentTarget(node *shimast.Node) *shimast.Node {
 	var target *shimast.Node
+
 	switch node.Kind {
 	case shimast.KindBinaryExpression:
 		if isAssignmentOperator(node.AsBinaryExpression().OperatorToken.Kind) {
@@ -63,13 +69,16 @@ func assignmentTarget(node *shimast.Node) *shimast.Node {
 	case shimast.KindForInStatement, shimast.KindForOfStatement:
 		target = node.AsForInOrOfStatement().Initializer
 	}
+
 	if target == nil {
 		return nil
 	}
+
 	target = skipOuter(target)
 	if target.Kind != shimast.KindIdentifier {
 		return nil
 	}
+
 	return target
 }
 
@@ -83,20 +92,26 @@ func scanScope(scope *shimast.Node) (volatile, unstable map[string]bool) {
 	if scope == nil {
 		return volatile, unstable
 	}
+
 	var visit func(node *shimast.Node, nested bool)
+
 	visit = func(node *shimast.Node, nested bool) {
 		if target := assignmentTarget(node); target != nil && nested {
 			volatile[target.Text()] = true
 		}
+
 		if node.Kind == shimast.KindIdentifier && !isArrayRead(node) {
 			unstable[node.Text()] = true
 		}
+
 		node.ForEachChild(func(child *shimast.Node) bool {
 			visit(child, nested || shimast.IsFunctionLike(child) || child.Kind == shimast.KindClassStaticBlockDeclaration)
+
 			return false
 		})
 	}
 	visit(scope, false)
+
 	return volatile, unstable
 }
 
@@ -105,6 +120,7 @@ func isArrayRead(identifier *shimast.Node) bool {
 	if parent == nil {
 		return false
 	}
+
 	switch parent.Kind {
 	case shimast.KindVariableDeclaration:
 		return parent.Name() == identifier
@@ -116,6 +132,7 @@ func isArrayRead(identifier *shimast.Node) bool {
 		if parent.Expression() != identifier || isWriteTarget(parent) {
 			return false
 		}
+
 		switch parent.AsPropertyAccessExpression().Name().Text() {
 		case "length":
 			return true
@@ -124,10 +141,13 @@ func isArrayRead(identifier *shimast.Node) bool {
 			if call == nil || call.Kind != shimast.KindCallExpression || call.Expression() != parent || len(call.Arguments()) != 1 {
 				return false
 			}
+
 			callback := skipOuter(call.Arguments()[0])
+
 			return (callback.Kind == shimast.KindArrowFunction || callback.Kind == shimast.KindFunctionExpression) && len(callback.Parameters()) <= 1
 		}
 	}
+
 	return false
 }
 
@@ -138,15 +158,18 @@ func isWriteTarget(node *shimast.Node) bool {
 	for parent != nil && parent.Kind == shimast.KindParenthesizedExpression {
 		node, parent = parent, parent.Parent
 	}
+
 	if parent == nil {
 		return false
 	}
+
 	switch parent.Kind {
 	case shimast.KindBinaryExpression:
 		return isAssignmentOperator(parent.AsBinaryExpression().OperatorToken.Kind) && parent.AsBinaryExpression().Left == node
 	case shimast.KindPrefixUnaryExpression, shimast.KindPostfixUnaryExpression, shimast.KindDeleteExpression:
 		return true
 	}
+
 	return false
 }
 
@@ -154,6 +177,7 @@ func isWriteTarget(node *shimast.Node) bool {
 // engine does (decimal, exponent, hex, octal, binary, separators).
 func parseNumericLiteral(text string) (float64, error) {
 	digits := strings.ReplaceAll(text, "_", "")
+
 	lower := strings.ToLower(digits)
 	for _, prefix := range []struct {
 		text string
@@ -164,9 +188,11 @@ func parseNumericLiteral(text string) (float64, error) {
 			if parseError != nil {
 				return 0, parseError
 			}
+
 			return float64(parsed), nil
 		}
 	}
+
 	return strconv.ParseFloat(digits, 64)
 }
 
@@ -183,35 +209,43 @@ func (analyzer *Analyzer) decide(prover *prover, current obligation) {
 	hypotheses := append(append([]smt.Term{}, prover.hypotheses...), current.path...)
 	observe := append(append([]smt.Observed{}, prover.observe...), smt.Observed{Label: current.shows, Term: current.term})
 	unproven := func(reason, candidate, suggestion string) {
-		analyzer.report(prover.file, current.node, diag.Unproven, diag.UnprovenReport{
+		analyzer.report(prover.file, current.node, diagnostic.Unproven, diagnostic.UnprovenReport{
 			Location: location, Function: prover.name, Obligation: current.what, Condition: condition,
 			Hypotheses: prover.hypothesisText, Reason: reason, Candidate: candidate, Suggestion: suggestion,
 		}.Format())
 	}
-	result, solveError := analyzer.solver.Check(smt.Query{Decls: prover.declarations, Hyps: hypotheses, Goal: smt.ApplyPredicate(current.condition.Pred, current.term), Observe: observe})
+
+	result, solveError := analyzer.solver.Check(smt.Query{Declarations: prover.declarations, Hypotheses: hypotheses, Goal: smt.ApplyPredicate(current.condition.Predicate, current.term), Observe: observe})
 	if solveError != nil {
 		unproven("the solver failed: "+solveError.Error(), "", "check the z3 installation (see the z3Path option)")
+
 		return
 	}
+
 	switch result.Status {
 	case smt.Proved:
-		analyzer.stats.proved++
+		analyzer.statistics.proved++
 	case smt.Unknown:
 		unproven("z3 answered unknown: "+result.Reason, "", suggestionForUnknown(result.Reason))
 	case smt.Disproved:
 		counterexample := renderModel(result.Model, current.shows)
+
 		var unknown []string
+
 		for _, opaque := range prover.opaque {
-			if strings.Contains(current.term.S, opaque.name) || pathMentions(current.path, opaque.name) {
+			if strings.Contains(current.term.Text, opaque.name) || pathMentions(current.path, opaque.name) {
 				unknown = append(unknown, opaque.what)
 			}
 		}
+
 		if len(unknown) > 0 {
 			unproven("the proof depends on values the prover does not analyse: "+strings.Join(unknown, ", "), counterexample,
 				"guard the value before using it, for example with a comparison that throws or falls back")
+
 			return
 		}
-		analyzer.report(prover.file, current.node, diag.Disproved, diag.DisprovedReport{
+
+		analyzer.report(prover.file, current.node, diagnostic.Disproved, diagnostic.DisprovedReport{
 			Location: location, Function: prover.name, Obligation: current.what, Condition: condition,
 			Hypotheses: prover.hypothesisText, Counterexample: counterexample,
 		}.Format())
@@ -220,10 +254,11 @@ func (analyzer *Analyzer) decide(prover *prover, current obligation) {
 
 func pathMentions(path []smt.Term, name string) bool {
 	for _, term := range path {
-		if strings.Contains(term.S, name) {
+		if strings.Contains(term.Text, name) {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -231,13 +266,17 @@ func pathMentions(path []smt.Term, name string) bool {
 func renderModel(values []smt.Value, shows string) string {
 	parts := make([]string, 0, len(values))
 	result := ""
+
 	for _, observed := range values {
 		if observed.Label == shows {
 			result = " => " + shows + " " + observed.Text
+
 			continue
 		}
+
 		parts = append(parts, observed.Label+" = "+observed.Text)
 	}
+
 	return strings.TrimPrefix(strings.Join(parts, ", ")+result, " ")
 }
 
@@ -245,5 +284,6 @@ func suggestionForUnknown(reason string) string {
 	if strings.Contains(reason, "rlimit") {
 		return "simplify the expression, split it into smaller functions with contracts, or raise the \"rlimit\" option"
 	}
+
 	return "simplify the expression (nonlinear floating-point arithmetic is hard for the solver)"
 }

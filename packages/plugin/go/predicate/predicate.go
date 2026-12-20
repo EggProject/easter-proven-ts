@@ -6,21 +6,22 @@
 //
 // Grammar (precedence from low to high):
 //
-//	or      := and ("||" and)*
-//	and     := not ("&&" not)*
-//	not     := "!" not | compare
-//	compare := additive (("<" | "<=" | ">" | ">=" | "===" | "!==") additive)?
-//	additive:= mult (("+" | "-") mult)*
-//	mult    := unary (("*" | "/") unary)*
-//	unary   := "-" unary | primary
-//	primary := NUMBER | "true" | "false" | BINDER | BINDER ".length"
-//	         | ("Number.isInteger" | "Number.isFinite") "(" or ")"
-//	         | "(" or ")"
+//	or             := and ("||" and)*;
+//	and            := not ("&&" not)*;
+//	not            := "!" not | compare;
+//	compare        := additive (("<" | "<=" | ">" | ">=" | "===" | "!==") additive)?;
+//	additive       := multiplicative (("+" | "-") multiplicative)*;
+//	multiplicative := unary (("*" | "/") unary)*;
+//	unary          := "-" unary | primary;
+//	primary        := NUMBER | "true" | "false" | BINDER | BINDER ".length"
+//	                | ("Number.isInteger" | "Number.isFinite") "(" or ")"
+//	                | "(" or ")";
 //
 // BINDER is "n" for number contracts and "s" for string contracts.
 package predicate
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"strconv"
@@ -35,18 +36,20 @@ const (
 	BaseString
 )
 
-func (b Base) String() string {
-	if b == BaseString {
+func (base Base) String() string {
+	if base == BaseString {
 		return "string"
 	}
+
 	return "number"
 }
 
 // Binder returns the only identifier a predicate over this base may use.
-func (b Base) Binder() string {
-	if b == BaseString {
+func (base Base) Binder() string {
+	if base == BaseString {
 		return "s"
 	}
+
 	return "n"
 }
 
@@ -55,400 +58,480 @@ type Sort int
 
 const (
 	SortNumber Sort = iota
-	SortBool
+	SortBoolean
 	SortString
 )
 
 // Op enumerates the whitelisted operators and calls.
-type Op string
+type Operator string
 
 const (
-	OpOr        Op = "||"
-	OpAnd       Op = "&&"
-	OpNot       Op = "!"
-	OpLt        Op = "<"
-	OpLe        Op = "<="
-	OpGt        Op = ">"
-	OpGe        Op = ">="
-	OpEq        Op = "==="
-	OpNe        Op = "!=="
-	OpAdd       Op = "+"
-	OpSub       Op = "-"
-	OpMul       Op = "*"
-	OpDiv       Op = "/"
-	OpNeg       Op = "neg"
-	OpIsInteger Op = "Number.isInteger"
-	OpIsFinite  Op = "Number.isFinite"
-	OpLength    Op = "length"
+	OperatorOr             Operator = "||"
+	OperatorAnd            Operator = "&&"
+	OperatorNot            Operator = "!"
+	OperatorLessThan       Operator = "<"
+	OperatorLessOrEqual    Operator = "<="
+	OperatorGreaterThan    Operator = ">"
+	OperatorGreaterOrEqual Operator = ">="
+	OperatorEqual          Operator = "==="
+	OperatorNotEqual       Operator = "!=="
+	OperatorAdd            Operator = "+"
+	OperatorSubtract       Operator = "-"
+	OperatorMultiply       Operator = "*"
+	OperatorDivide         Operator = "/"
+	OperatorNegate         Operator = "neg"
+	OperatorIsInteger      Operator = "Number.isInteger"
+	OperatorIsFinite       Operator = "Number.isFinite"
+	OperatorLength         Operator = "length"
 )
 
 // Expr is a node of the predicate AST.
-type Expr struct {
-	Kind  ExprKind
-	Op    Op
-	Num   float64 // KindNumber
-	Bool  bool    // KindBool
-	Args  []*Expr
-	Sort  Sort
-	Token string // source spelling of a number literal, for messages
+type Expression struct {
+	Operator  Operator
+	Token     string
+	Arguments []*Expression
+	Kind      ExpressionKind
+	Number    float64
+	Sort      Sort
+	Boolean   bool
 }
 
 // ExprKind discriminates Expr.
-type ExprKind int
+type ExpressionKind int
 
 const (
-	KindNumber ExprKind = iota
-	KindBool
+	KindNumber ExpressionKind = iota
+	KindBoolean
 	KindBinder
 	KindApply
 )
 
 // Predicate is a parsed, type-checked contract condition.
 type Predicate struct {
-	Base   Base
+	Root   *Expression
 	Source string
-	Root   *Expr
+	Base   Base
 }
 
 // Parse parses and type-checks src as a condition over base. The result is
 // always boolean-sorted.
-func Parse(src string, base Base) (*Predicate, error) {
-	toks, err := lex(src)
-	if err != nil {
-		return nil, err
+func Parse(source string, base Base) (*Predicate, error) {
+	tokens, parseError := tokenize(source)
+	if parseError != nil {
+		return nil, parseError
 	}
-	p := &parser{toks: toks, base: base}
-	e, err := p.or()
-	if err != nil {
-		return nil, err
+
+	parser := &parser{tokens: tokens, base: base}
+
+	expression, parseError := parser.or()
+	if parseError != nil {
+		return nil, parseError
 	}
-	if p.peek().kind != tEOF {
-		return nil, fmt.Errorf("unexpected %q at offset %d", p.peek().text, p.peek().pos)
+
+	if parser.peek().kind != tokenEnd {
+		return nil, fmt.Errorf("unexpected %q at offset %d", parser.peek().text, parser.peek().position)
 	}
-	if e.Sort != SortBool {
-		return nil, fmt.Errorf("condition must be boolean")
+
+	if expression.Sort != SortBoolean {
+		return nil, errors.New("condition must be boolean")
 	}
-	return &Predicate{Base: base, Source: src, Root: e}, nil
+
+	return &Predicate{Base: base, Source: source, Root: expression}, nil
 }
 
-type tokKind int
+type tokenKind int
 
 const (
-	tEOF tokKind = iota
-	tNum
-	tIdent
-	tOp
+	tokenEnd tokenKind = iota
+	tokenNumber
+	tokenIdentifier
+	tokenOperator
 )
 
 type token struct {
-	kind tokKind
-	text string
-	pos  int
+	text     string
+	kind     tokenKind
+	position int
 }
 
 var operators = []string{"===", "!==", "<=", ">=", "&&", "||", "<", ">", "!", "+", "-", "*", "/", "(", ")", "."}
 
-func lex(src string) ([]token, error) {
+func tokenize(source string) ([]token, error) {
 	var out []token
-	i := 0
-	for i < len(src) {
-		c := src[i]
+
+	index := 0
+	for index < len(source) {
+		character := source[index]
 		switch {
-		case c == ' ' || c == '\t' || c == '\n' || c == '\r':
-			i++
-		case c >= '0' && c <= '9':
-			j := i
-			for j < len(src) && (src[j] >= '0' && src[j] <= '9' || src[j] == '.') {
-				j++
+		case character == ' ' || character == '\t' || character == '\n' || character == '\r':
+			index++
+		case character >= '0' && character <= '9':
+			innerIndex := index
+			for innerIndex < len(source) && (source[innerIndex] >= '0' && source[innerIndex] <= '9' || source[innerIndex] == '.') {
+				innerIndex++
 			}
-			out = append(out, token{tNum, src[i:j], i})
-			i = j
-		case c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c == '_':
-			j := i
-			for j < len(src) && (src[j] >= 'a' && src[j] <= 'z' || src[j] >= 'A' && src[j] <= 'Z' || src[j] >= '0' && src[j] <= '9' || src[j] == '_') {
-				j++
+
+			out = append(out, token{kind: tokenNumber, text: source[index:innerIndex], position: index})
+			index = innerIndex
+		case character >= 'a' && character <= 'z' || character >= 'A' && character <= 'Z' || character == '_':
+			innerIndex := index
+			for innerIndex < len(source) && (source[innerIndex] >= 'a' && source[innerIndex] <= 'z' || source[innerIndex] >= 'A' && source[innerIndex] <= 'Z' || source[innerIndex] >= '0' && source[innerIndex] <= '9' || source[innerIndex] == '_') {
+				innerIndex++
 			}
-			out = append(out, token{tIdent, src[i:j], i})
-			i = j
+
+			out = append(out, token{kind: tokenIdentifier, text: source[index:innerIndex], position: index})
+			index = innerIndex
 		default:
 			matched := false
-			for _, op := range operators {
-				if strings.HasPrefix(src[i:], op) {
-					out = append(out, token{tOp, op, i})
-					i += len(op)
+
+			for _, operator := range operators {
+				if strings.HasPrefix(source[index:], operator) {
+					out = append(out, token{kind: tokenOperator, text: operator, position: index})
+					index += len(operator)
 					matched = true
+
 					break
 				}
 			}
+
 			if !matched {
-				return nil, fmt.Errorf("character %q at offset %d is not allowed in a contract condition", c, i)
+				return nil, fmt.Errorf("character %q at offset %d is not allowed in a contract condition", character, index)
 			}
 		}
 	}
-	return append(out, token{tEOF, "", len(src)}), nil
+
+	return append(out, token{kind: tokenEnd, text: "", position: len(source)}), nil
 }
 
 type parser struct {
-	toks []token
-	i    int
-	base Base
+	tokens []token
+	index  int
+	base   Base
 }
 
-func (p *parser) peek() token { return p.toks[p.i] }
-func (p *parser) next() token  { t := p.toks[p.i]; p.i++; return t }
-func (p *parser) isOp(s string) bool {
-	t := p.peek()
-	return t.kind == tOp && t.text == s
+func (parser *parser) peek() token { return parser.tokens[parser.index] }
+func (parser *parser) next() token {
+	current := parser.tokens[parser.index]
+	parser.index++
+	return current
 }
-func (p *parser) expectOp(s string) error {
-	if !p.isOp(s) {
-		return fmt.Errorf("expected %q at offset %d, found %q", s, p.peek().pos, p.peek().text)
+
+func (parser *parser) isOperator(text string) bool {
+	current := parser.peek()
+
+	return current.kind == tokenOperator && current.text == text
+}
+
+func (parser *parser) expectOperator(text string) error {
+	if !parser.isOperator(text) {
+		return fmt.Errorf("expected %q at offset %d, found %q", text, parser.peek().position, parser.peek().text)
 	}
-	p.i++
+
+	parser.index++
+
 	return nil
 }
 
-func apply(op Op, sort Sort, args ...*Expr) *Expr {
-	return &Expr{Kind: KindApply, Op: op, Sort: sort, Args: args}
+func apply(operator Operator, sort Sort, arguments ...*Expression) *Expression {
+	return &Expression{Kind: KindApply, Operator: operator, Sort: sort, Arguments: arguments}
 }
 
-func want(e *Expr, s Sort, what string) error {
-	if e.Sort != s {
-		return fmt.Errorf("%s expects a %s operand", what, sortName(s))
+func want(expression *Expression, sort Sort, what string) error {
+	if expression.Sort != sort {
+		return fmt.Errorf("%s expects a %s operand", what, sortName(sort))
 	}
+
 	return nil
 }
 
-func sortName(s Sort) string {
-	switch s {
-	case SortBool:
+func sortName(sort Sort) string {
+	switch sort {
+	case SortBoolean:
 		return "boolean"
 	case SortString:
 		return "string"
 	}
+
 	return "number"
 }
 
-func (p *parser) or() (*Expr, error) {
-	l, err := p.and()
-	if err != nil {
-		return nil, err
+func (parser *parser) or() (*Expression, error) {
+	left, orError := parser.and()
+	if orError != nil {
+		return nil, orError
 	}
-	for p.isOp("||") {
-		p.next()
-		r, err := p.and()
-		if err != nil {
-			return nil, err
+
+	for parser.isOperator("||") {
+		parser.next()
+
+		right, orError := parser.and()
+		if orError != nil {
+			return nil, orError
 		}
-		if err := want(l, SortBool, "||"); err != nil {
-			return nil, err
+
+		if orError := want(left, SortBoolean, "||"); orError != nil {
+			return nil, orError
 		}
-		if err := want(r, SortBool, "||"); err != nil {
-			return nil, err
+
+		if orError := want(right, SortBoolean, "||"); orError != nil {
+			return nil, orError
 		}
-		l = apply(OpOr, SortBool, l, r)
+
+		left = apply(OperatorOr, SortBoolean, left, right)
 	}
-	return l, nil
+
+	return left, nil
 }
 
-func (p *parser) and() (*Expr, error) {
-	l, err := p.not()
-	if err != nil {
-		return nil, err
+func (parser *parser) and() (*Expression, error) {
+	left, andError := parser.not()
+	if andError != nil {
+		return nil, andError
 	}
-	for p.isOp("&&") {
-		p.next()
-		r, err := p.not()
-		if err != nil {
-			return nil, err
+
+	for parser.isOperator("&&") {
+		parser.next()
+
+		right, andError := parser.not()
+		if andError != nil {
+			return nil, andError
 		}
-		if err := want(l, SortBool, "&&"); err != nil {
-			return nil, err
+
+		if andError := want(left, SortBoolean, "&&"); andError != nil {
+			return nil, andError
 		}
-		if err := want(r, SortBool, "&&"); err != nil {
-			return nil, err
+
+		if andError := want(right, SortBoolean, "&&"); andError != nil {
+			return nil, andError
 		}
-		l = apply(OpAnd, SortBool, l, r)
+
+		left = apply(OperatorAnd, SortBoolean, left, right)
 	}
-	return l, nil
+
+	return left, nil
 }
 
-func (p *parser) not() (*Expr, error) {
-	if p.isOp("!") {
-		p.next()
-		e, err := p.not()
-		if err != nil {
-			return nil, err
+func (parser *parser) not() (*Expression, error) {
+	if parser.isOperator("!") {
+		parser.next()
+
+		expression, notError := parser.not()
+		if notError != nil {
+			return nil, notError
 		}
-		if err := want(e, SortBool, "!"); err != nil {
-			return nil, err
+
+		if notError := want(expression, SortBoolean, "!"); notError != nil {
+			return nil, notError
 		}
-		return apply(OpNot, SortBool, e), nil
+
+		return apply(OperatorNot, SortBoolean, expression), nil
 	}
-	return p.compare()
+
+	return parser.compare()
 }
 
-func (p *parser) compare() (*Expr, error) {
-	l, err := p.additive()
-	if err != nil {
-		return nil, err
+func (parser *parser) compare() (*Expression, error) {
+	left, compareError := parser.additive()
+	if compareError != nil {
+		return nil, compareError
 	}
-	for _, op := range []Op{OpEq, OpNe, OpLe, OpGe, OpLt, OpGt} {
-		if p.isOp(string(op)) {
-			p.next()
-			r, err := p.additive()
-			if err != nil {
-				return nil, err
+
+	for _, operator := range []Operator{OperatorEqual, OperatorNotEqual, OperatorLessOrEqual, OperatorGreaterOrEqual, OperatorLessThan, OperatorGreaterThan} {
+		if parser.isOperator(string(operator)) {
+			parser.next()
+
+			right, compareError := parser.additive()
+			if compareError != nil {
+				return nil, compareError
 			}
-			if err := want(l, SortNumber, string(op)); err != nil {
-				return nil, err
+
+			if compareError := want(left, SortNumber, string(operator)); compareError != nil {
+				return nil, compareError
 			}
-			if err := want(r, SortNumber, string(op)); err != nil {
-				return nil, err
+
+			if compareError := want(right, SortNumber, string(operator)); compareError != nil {
+				return nil, compareError
 			}
-			return apply(op, SortBool, l, r), nil
+
+			return apply(operator, SortBoolean, left, right), nil
 		}
 	}
-	return l, nil
+
+	return left, nil
 }
 
-func (p *parser) additive() (*Expr, error) {
-	l, err := p.mult()
-	if err != nil {
-		return nil, err
+func (parser *parser) additive() (*Expression, error) {
+	left, additiveError := parser.multiplicative()
+	if additiveError != nil {
+		return nil, additiveError
 	}
-	for p.isOp("+") || p.isOp("-") {
-		op := Op(p.next().text)
-		r, err := p.mult()
-		if err != nil {
-			return nil, err
+
+	for parser.isOperator("+") || parser.isOperator("-") {
+		operator := Operator(parser.next().text)
+
+		right, additiveError := parser.multiplicative()
+		if additiveError != nil {
+			return nil, additiveError
 		}
-		if err := want(l, SortNumber, string(op)); err != nil {
-			return nil, err
+
+		if additiveError := want(left, SortNumber, string(operator)); additiveError != nil {
+			return nil, additiveError
 		}
-		if err := want(r, SortNumber, string(op)); err != nil {
-			return nil, err
+
+		if additiveError := want(right, SortNumber, string(operator)); additiveError != nil {
+			return nil, additiveError
 		}
-		l = apply(op, SortNumber, l, r)
+
+		left = apply(operator, SortNumber, left, right)
 	}
-	return l, nil
+
+	return left, nil
 }
 
-func (p *parser) mult() (*Expr, error) {
-	l, err := p.unary()
-	if err != nil {
-		return nil, err
+func (parser *parser) multiplicative() (*Expression, error) {
+	left, multiplicativeError := parser.unary()
+	if multiplicativeError != nil {
+		return nil, multiplicativeError
 	}
-	for p.isOp("*") || p.isOp("/") {
-		op := Op(p.next().text)
-		r, err := p.unary()
-		if err != nil {
-			return nil, err
+
+	for parser.isOperator("*") || parser.isOperator("/") {
+		operator := Operator(parser.next().text)
+
+		right, multiplicativeError := parser.unary()
+		if multiplicativeError != nil {
+			return nil, multiplicativeError
 		}
-		if err := want(l, SortNumber, string(op)); err != nil {
-			return nil, err
+
+		if multiplicativeError := want(left, SortNumber, string(operator)); multiplicativeError != nil {
+			return nil, multiplicativeError
 		}
-		if err := want(r, SortNumber, string(op)); err != nil {
-			return nil, err
+
+		if multiplicativeError := want(right, SortNumber, string(operator)); multiplicativeError != nil {
+			return nil, multiplicativeError
 		}
-		l = apply(op, SortNumber, l, r)
+
+		left = apply(operator, SortNumber, left, right)
 	}
-	return l, nil
+
+	return left, nil
 }
 
-func (p *parser) unary() (*Expr, error) {
-	if p.isOp("-") {
-		p.next()
-		e, err := p.unary()
-		if err != nil {
-			return nil, err
+func (parser *parser) unary() (*Expression, error) {
+	if parser.isOperator("-") {
+		parser.next()
+
+		expression, unaryError := parser.unary()
+		if unaryError != nil {
+			return nil, unaryError
 		}
-		if err := want(e, SortNumber, "unary -"); err != nil {
-			return nil, err
+
+		if unaryError := want(expression, SortNumber, "unary -"); unaryError != nil {
+			return nil, unaryError
 		}
-		return apply(OpNeg, SortNumber, e), nil
+
+		return apply(OperatorNegate, SortNumber, expression), nil
 	}
-	return p.primary()
+
+	return parser.primary()
 }
 
-func (p *parser) primary() (*Expr, error) {
-	t := p.next()
-	switch t.kind {
-	case tNum:
-		if strings.Count(t.text, ".") > 1 || strings.HasSuffix(t.text, ".") {
-			return nil, fmt.Errorf("malformed number %q", t.text)
+func (parser *parser) primary() (*Expression, error) {
+	current := parser.next()
+	switch current.kind {
+	case tokenNumber:
+		if strings.Count(current.text, ".") > 1 || strings.HasSuffix(current.text, ".") {
+			return nil, fmt.Errorf("malformed number %q", current.text)
 		}
-		v, err := strconv.ParseFloat(t.text, 64)
-		if err != nil || math.IsInf(v, 0) {
-			return nil, fmt.Errorf("malformed number %q", t.text)
+
+		number, primaryError := strconv.ParseFloat(current.text, 64)
+		if primaryError != nil || math.IsInf(number, 0) {
+			return nil, fmt.Errorf("malformed number %q", current.text)
 		}
-		return &Expr{Kind: KindNumber, Num: v, Sort: SortNumber, Token: t.text}, nil
-	case tIdent:
-		switch t.text {
+
+		return &Expression{Kind: KindNumber, Number: number, Sort: SortNumber, Token: current.text}, nil
+	case tokenIdentifier:
+		switch current.text {
 		case "true", "false":
-			return &Expr{Kind: KindBool, Bool: t.text == "true", Sort: SortBool}, nil
+			return &Expression{Kind: KindBoolean, Boolean: current.text == "true", Sort: SortBoolean}, nil
 		case "Number":
-			if err := p.expectOp("."); err != nil {
-				return nil, err
+			if primaryError := parser.expectOperator("."); primaryError != nil {
+				return nil, primaryError
 			}
-			fn := p.next()
-			var op Op
-			switch fn.text {
+
+			functionNode := parser.next()
+
+			var operator Operator
+
+			switch functionNode.text {
 			case "isInteger":
-				op = OpIsInteger
+				operator = OperatorIsInteger
 			case "isFinite":
-				op = OpIsFinite
+				operator = OperatorIsFinite
 			default:
-				return nil, fmt.Errorf("Number.%s is not allowed in a contract condition", fn.text)
+				return nil, fmt.Errorf("Number.%s is not allowed in a contract condition", functionNode.text)
 			}
-			if err := p.expectOp("("); err != nil {
-				return nil, err
+
+			if primaryError := parser.expectOperator("("); primaryError != nil {
+				return nil, primaryError
 			}
-			arg, err := p.or()
-			if err != nil {
-				return nil, err
+
+			argument, primaryError := parser.or()
+			if primaryError != nil {
+				return nil, primaryError
 			}
-			if err := p.expectOp(")"); err != nil {
-				return nil, err
+
+			if primaryError := parser.expectOperator(")"); primaryError != nil {
+				return nil, primaryError
 			}
-			if err := want(arg, SortNumber, string(op)); err != nil {
-				return nil, err
+
+			if primaryError := want(argument, SortNumber, string(operator)); primaryError != nil {
+				return nil, primaryError
 			}
-			return apply(op, SortBool, arg), nil
-		case p.base.Binder():
-			binder := &Expr{Kind: KindBinder, Sort: SortNumber}
-			if p.base == BaseString {
+
+			return apply(operator, SortBoolean, argument), nil
+		case parser.base.Binder():
+			binder := &Expression{Kind: KindBinder, Sort: SortNumber}
+			if parser.base == BaseString {
 				binder.Sort = SortString
 			}
-			if p.isOp(".") {
-				p.next()
-				prop := p.next()
-				if prop.text != "length" || p.base != BaseString {
-					return nil, fmt.Errorf("property %q is not allowed in a contract condition", prop.text)
+
+			if parser.isOperator(".") {
+				parser.next()
+
+				property := parser.next()
+				if property.text != "length" || parser.base != BaseString {
+					return nil, fmt.Errorf("property %q is not allowed in a contract condition", property.text)
 				}
-				return apply(OpLength, SortNumber, binder), nil
+
+				return apply(OperatorLength, SortNumber, binder), nil
 			}
+
 			if binder.Sort == SortString {
-				return nil, fmt.Errorf("a string binder may only be used as %s.length", p.base.Binder())
+				return nil, fmt.Errorf("a string binder may only be used as %s.length", parser.base.Binder())
 			}
+
 			return binder, nil
 		default:
-			return nil, fmt.Errorf("identifier %q is not allowed in a contract condition (only %q)", t.text, p.base.Binder())
+			return nil, fmt.Errorf("identifier %q is not allowed in a contract condition (only %q)", current.text, parser.base.Binder())
 		}
-	case tOp:
-		if t.text == "(" {
-			e, err := p.or()
-			if err != nil {
-				return nil, err
+	case tokenOperator:
+		if current.text == "(" {
+			expression, primaryError := parser.or()
+			if primaryError != nil {
+				return nil, primaryError
 			}
-			if err := p.expectOp(")"); err != nil {
-				return nil, err
+
+			if primaryError := parser.expectOperator(")"); primaryError != nil {
+				return nil, primaryError
 			}
-			return e, nil
+
+			return expression, nil
 		}
 	}
-	if t.kind == tEOF {
-		return nil, fmt.Errorf("unexpected end of condition")
+
+	if current.kind == tokenEnd {
+		return nil, errors.New("unexpected end of condition")
 	}
-	return nil, fmt.Errorf("unexpected %q at offset %d", t.text, t.pos)
+
+	return nil, fmt.Errorf("unexpected %q at offset %d", current.text, current.position)
 }

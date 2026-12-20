@@ -44,6 +44,6 @@ Every construct the prover does not understand is an unknown value, so the oblig
 ## Tests
 
 * `npm test` runs everything (`scripts/test.mjs`). In CI (`CI` or `GITHUB_ACTIONS` set) a missing tool fails; locally it skips with a notice.
-* Go unit tests live next to the code; external tools come from `internal/testenv`.
+* Go unit tests live next to the code; external tools come from `internal/testenvironment`.
 * Fixtures: `tests/fixtures/<name>/` with `expect.json`. The diagnostic list is exact (code, file, line).
 * Every bug fix gets a regression test that fails without the fix.
