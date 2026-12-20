@@ -38,4 +38,6 @@ Untrusted values (command line arguments, form inputs, query parameters, compone
 
 `addItem` takes ownership of the cart and the line (`Owned`): the new cart holds the lines of the old one and the new line, so no other holder may keep them (`CP403` without the marker, see the root README). Its callers pass new values (`addItem(emptyCart(), parseItem(...))`); `node-cli` reads the label of the line before the call, because using `item` after it was moved is `CP401`.
 
-Parts that later steps extend: a cart total over all lines (the prover now proves `reduce` and loops, but the example carts do not use them yet), and `async` functions and `Promise` results (the Next.js route handler is synchronous on purpose).
+`lookupPrice(answer: Readonly<Promise<number>>): Promise<NonNegative>` waits for a price a service answers with: the number is not analysed, `parsePrice` guards it, so the promise is proven to resolve to a `NonNegative`, and the emitted code checks the value it resolves to. The `node-cli` example (an ES module, for the top-level `await`) and the Next.js route handler await it before they build the line; the route handler reads the query before its first `await`, because the query is borrowed and the rest of the function runs after it returned its promise (`CP402` otherwise).
+
+Parts that later steps extend: a cart total over all lines (the prover now proves `reduce` and loops, but the example carts do not use them yet).

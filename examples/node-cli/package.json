@@ -1,6 +1,7 @@
 {
   "name": "example-node-cli",
   "private": true,
+  "type": "module",
   "description": "Plain TypeScript (Node CLI) built with ttsc and @easter-proven-ts/plugin.",
   "scripts": {
     "check": "ttsc check",

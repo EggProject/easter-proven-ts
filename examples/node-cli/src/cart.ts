@@ -97,6 +97,13 @@ const parsePrice = (value: number): NonNegative => {
 };
 
 /**
+ * Waits for a price that a price service or a database answers with. The number comes from outside the program and is not analysed; parsePrice guards it, so the promise is proven to resolve to a NonNegative, and the emitted code checks the value it resolves to.
+ * @param answer - The pending answer of the service.
+ * @returns The price.
+ */
+const lookupPrice = async (answer: Readonly<Promise<number>>): Promise<NonNegative> => parsePrice(await answer);
+
+/**
  * Reads a quantity from untrusted input.
  * @param value - The number read from the input.
  * @returns The quantity.
@@ -224,6 +231,7 @@ export {
   lineLabel,
   lineTotal,
   lineTotals,
+  lookupPrice,
   parseItem,
   parseName,
   parsePercent,

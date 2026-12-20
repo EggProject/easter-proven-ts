@@ -1,13 +1,18 @@
-import { addItem, applyDiscount, emptyCart, firstLineTotal, parseItem, parsePrice, roundCents } from "@/lib/cart";
+import { addItem, applyDiscount, emptyCart, firstLineTotal, lookupPrice, parseItem, parsePrice, roundCents } from "@/lib/cart";
+import type { NonNegative } from "@easter-proven-ts/types";
 
 /**
- * The total of the cart line a query describes.
+ * The total of the cart line a query describes. The query is borrowed, so it is read before the first await: the rest of the function runs after it returned its promise (CP402 otherwise).
  * @param query - The query of the request.
  * @returns The total, rounded to cents.
  */
-const totalOf = (query: Readonly<URLSearchParams>): number => {
-  const item = parseItem("line", Number(query.get("price")), Number(query.get("quantity")));
-  const discount = parsePrice(Number(query.get("discount") ?? "0"));
+const totalOf = async (query: Readonly<URLSearchParams>): Promise<NonNegative> => {
+  const priceText = query.get("price");
+  const quantityText = query.get("quantity");
+  const discountText = query.get("discount") ?? "0";
+  const price = await lookupPrice(Promise.resolve(Number(priceText)));
+  const item = parseItem("line", price, Number(quantityText));
+  const discount = parsePrice(Number(discountText));
   const line = firstLineTotal(addItem(emptyCart(), item));
   return roundCents(applyDiscount(line, discount));
 };
@@ -17,11 +22,11 @@ const totalOf = (query: Readonly<URLSearchParams>): number => {
  * @param request - The request.
  * @returns The total, or the reason the input is rejected.
  */
-const GET = (request: Request): Response => {
+const GET = async (request: Request): Promise<Response> => {
   const badRequest = 400;
   const url = new URL(request.url);
   try {
-    return Response.json({ total: totalOf(url.searchParams) });
+    return Response.json({ total: await totalOf(url.searchParams) });
   } catch (error) {
     if (!(error instanceof RangeError)) {
       throw error;

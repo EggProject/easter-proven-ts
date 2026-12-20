@@ -1,19 +1,21 @@
 // Usage: node dist/cli.js <price> <quantity> [discount] [percent]
 // Arguments arrive as strings. The parse functions of the cart prove the
-// contracts at build time; a bad argument throws a RangeError. The line is
-// an Item in a Cart, whose fields carry their contracts into the proofs.
+// contracts at build time; a bad argument throws a RangeError. The price is
+// looked up asynchronously (lookupPrice resolves to a NonNegative). The line
+// is an Item in a Cart, whose fields carry their contracts into the proofs.
 import {
   addItem,
   applyDiscount,
   emptyCart,
   firstLineTotal,
   lineLabel,
+  lookupPrice,
   parseItem,
   parsePercent,
   parsePrice,
   percentOff,
   roundCents,
-} from "./cart";
+} from "./cart.js";
 
 const argumentsStart = 2;
 const [priceArgument = "", quantityArgument = "", discountArgument = "0", percentArgument = "0"] =
@@ -23,8 +25,9 @@ const [priceArgument = "", quantityArgument = "", discountArgument = "0", percen
  * The label and total of the cart line the arguments describe.
  * @returns The line, as text.
  */
-const describeLine = (): string => {
-  const item = parseItem("item", Number(priceArgument), Number(quantityArgument));
+const describeLine = async (): Promise<string> => {
+  const price = await lookupPrice(Promise.resolve(Number(priceArgument)));
+  const item = parseItem("item", price, Number(quantityArgument));
   // The cart takes ownership of item (addItem), so its label is read before the call.
   const label = lineLabel(item.name, item.quantity);
   const line = firstLineTotal(addItem(emptyCart(), item));
@@ -35,7 +38,7 @@ const describeLine = (): string => {
 };
 
 try {
-  console.log(describeLine());
+  console.log(await describeLine());
 } catch (error) {
   if (!(error instanceof RangeError)) {
     throw error;
