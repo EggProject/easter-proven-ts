@@ -253,9 +253,10 @@ export function flattenedWrong(lists: readonly (readonly number[])[]): readonly 
 	expectMessages(test, messages, "return value[] of flattenedWrong")
 }
 
-// TestReduceAndSortAreUnproven verifies that array methods the prover does
-// not model give CP200.
-func TestReduceAndSortAreUnproven(test *testing.T) {
+// TestReduceIsALoopAndSortIsAPermutation verifies that reduce runs as a loop
+// (summing NonNegative values can reach Infinity, which unrolling two
+// iterations shows) and that the elements of a sorted copy keep their facts.
+func TestReduceIsALoopAndSortIsAPermutation(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
@@ -269,8 +270,7 @@ export function sorted(values: readonly NonNegative[]): readonly NonNegative[] {
 	expectMessages(
 		test,
 		messages,
-		"[CP200] Contract not proven for return value of total",
-		"[CP200] Contract not proven for return value of sorted",
+		"[CP100] Contract violated: return value of total can break NonNegative",
 	)
 }
 

@@ -1,0 +1,44 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 9,
+        "contains": [
+          "return value of unguardedSum",
+          "after 2 iterations of the reduce loop at src/main.ts:9",
+          "=> returns Infinity"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 15,
+        "contains": [
+          "argument total of the reduce callback in negativeTotal",
+          "after 1 iteration of the reduce loop at src/main.ts:15"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 20,
+        "contains": [
+          "of the toSorted comparator in sortedAny",
+          "counterexample:"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 20,
+        "contains": [
+          "of the toSorted comparator in sortedAny",
+          "counterexample:"
+        ]
+      }
+    ]
+  }
+}

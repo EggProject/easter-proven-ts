@@ -206,6 +206,10 @@ func isArrayPropertyRead(access *shimast.Node) bool {
 	}
 
 	name := access.AsPropertyAccessExpression().Name().Text()
+	if name == toSortedMethod || name == reduceMethod || name == reduceRightMethod {
+		return true
+	}
+
 	if !isArrayOperationName(name) || len(call.Arguments()) != singleArgument {
 		return false
 	}

@@ -54,14 +54,15 @@ func (prover *prover) call(node *shimast.Node) value {
 }
 
 // modelledArrayCall evaluates a call of an array method the prover models:
-// forEach as a loop, and the methods of arrayOperations.
+// forEach, reduce and reduceRight as loops, sort and toSorted as
+// permutations, and the methods of arrayOperations.
 func (prover *prover) modelledArrayCall(node, callee *shimast.Node, receiver value) (value, bool) {
 	if prover.analyzer.isInlinedForEach(node) {
 		return prover.forEachLoop(node, callee, receiver), true
 	}
 
 	for _, model := range []func(node, callee *shimast.Node, receiver value) (value, bool){
-		prover.arrayOperation,
+		prover.fold, prover.permutation, prover.arrayOperation,
 	} {
 		if result, found := model(node, callee, receiver); found {
 			return result, true

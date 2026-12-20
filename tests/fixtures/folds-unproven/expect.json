@@ -1,0 +1,57 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 10,
+        "contains": [
+          "return value of lengthMinusCount",
+          "no loop invariant proves it",
+          "the reduce loop at src/main.ts:9 changes total",
+          "unrolling up to 3 iterations from the start of the loop found no counterexample"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 16,
+        "contains": [
+          "return value of spread",
+          "(its position after sorting is not modelled)"
+        ]
+      },
+      {
+        "code": "CP002",
+        "file": "src/main.ts",
+        "line": 22
+      },
+      {
+        "code": "CP001",
+        "file": "src/main.ts",
+        "line": 22,
+        "contains": [
+          "needs an explicit type annotation"
+        ]
+      },
+      {
+        "code": "CP001",
+        "file": "src/main.ts",
+        "line": 22,
+        "contains": [
+          "needs an explicit type annotation"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 23,
+        "contains": [
+          "return value of untypedComparator",
+          "the comparator does not declare the types of its two parameters and its result"
+        ]
+      }
+    ]
+  }
+}

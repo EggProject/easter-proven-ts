@@ -1,0 +1,267 @@
+package analyze
+
+import (
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
+)
+
+// The array methods the prover runs as loops (reduce, reduceRight) or
+// models as a permutation (sort, toSorted).
+const (
+	reduceMethod      = "reduce"
+	reduceRightMethod = "reduceRight"
+	sortMethod        = "sort"
+	toSortedMethod    = "toSorted"
+	// foldParameters is the number of parameters of a reduce callback the
+	// prover inlines: the accumulator and the element.
+	foldParameters = 2
+	// initialValueArgument is the position of the initial value of reduce.
+	initialValueArgument = 1
+)
+
+// libraryMethodCall returns the name of the standard library method a call
+// calls on a known array with at most maximumArguments arguments, or "".
+func (prover *prover) libraryMethodCall(node, callee *shimast.Node, receiver value, maximumArguments int) string {
+	if callee.Kind != shimast.KindPropertyAccessExpression {
+		return ""
+	}
+
+	method := callee.AsPropertyAccessExpression().Name().Text()
+	if !isMethodCall(node, method) || receiver.array == nil || receiver.mayBeAbsent() ||
+		len(node.Arguments()) > maximumArguments || !prover.callsStandardLibrary(node) {
+		return ""
+	}
+
+	return method
+}
+
+// foldCallback returns the callback of reduce or reduceRight when the prover
+// runs the call as a loop: a function or arrow expression, not async and not
+// a generator, whose parameters are the accumulator and the element named by
+// identifiers. It returns nil otherwise.
+func foldCallback(node *shimast.Node) *shimast.Node {
+	if len(node.Arguments()) == emptyLength {
+		return nil
+	}
+
+	callback := skipOuter(node.Arguments()[firstElement])
+	if callback.Kind != shimast.KindArrowFunction && callback.Kind != shimast.KindFunctionExpression ||
+		len(callback.Parameters()) != foldParameters || !hasIdentifierParameters(callback) ||
+		!isPlainFunction(callback) {
+		return nil
+	}
+
+	return callback
+}
+
+// fold runs values.reduce(callback, initial) and reduceRight as a loop over
+// the elements: the accumulator is the state, each iteration binds an
+// arbitrary element and stores the result of the callback (inlined when it
+// is one expression or one return, otherwise a value of its declared return
+// type) in the accumulator. The order of the elements does not matter for
+// the facts, so reduceRight is the same loop. Without an initial value the
+// accumulator starts as an element, and an empty array throws.
+func (prover *prover) fold(node, callee *shimast.Node, receiver value) (value, bool) {
+	method := prover.libraryMethodCall(node, callee, receiver, foldParameters)
+	callback := foldCallback(node)
+
+	if method != reduceMethod && method != reduceRightMethod || callback == nil {
+		return unknownValue(), false
+	}
+
+	accumulator := callback.Parameters()[firstElement]
+
+	symbol := prover.symbolOf(accumulator.Name())
+	if symbol == nil {
+		return unknownValue(), false
+	}
+
+	initial := prover.foldInitial(node, receiver)
+	if !initial.isScalar() {
+		return prover.opaqueOf(
+				node,
+				nodeText(prover.file, node)+" (an accumulator that is not a number, string or boolean)",
+			),
+			true
+	}
+
+	prover.state[symbol] = initial
+	label := "element of " + nodeText(prover.file, callee.Expression())
+
+	specification := &loopSpecification{
+		iteration: func() bool {
+			prover.foldIteration(callback, receiver, label, method)
+
+			return false
+		},
+		iterationLength: nil, node: node, guard: nil, kind: method + " loop", unrollReason: "",
+		carried: []*shimast.Symbol{symbol}, guardAfterBody: false,
+	}
+
+	prover.iterate(specification, receiver)
+
+	if len(node.Arguments()) <= initialValueArgument {
+		specification.iterationLength = nil
+		specification.unrollReason = "reduce without an initial value takes the first element as the accumulator"
+	}
+
+	prover.runLoop(specification)
+
+	result := prover.state[symbol]
+	delete(prover.state, symbol)
+
+	return result, true
+}
+
+// foldInitial is the accumulator before the first iteration: the initial
+// value, or an element of the array when there is none.
+func (prover *prover) foldInitial(node *shimast.Node, receiver value) value {
+	if len(node.Arguments()) > initialValueArgument {
+		return prover.value(node.Arguments()[initialValueArgument])
+	}
+
+	element, facts := prover.anyElement(receiver.array, node, receiver.array.label+anyElementPath)
+	prover.path = append(appendTerm(prover.path), facts...)
+
+	return element
+}
+
+// foldIteration binds the element and the accumulator parameters, records
+// that the accumulator passed satisfies the declared type of its parameter,
+// and stores the result of the callback in the accumulator.
+func (prover *prover) foldIteration(callback *shimast.Node, receiver value, label, method string) {
+	parameters := callback.Parameters()
+	accumulator := parameters[firstElement]
+	symbol := prover.symbolOf(accumulator.Name())
+
+	if accumulator.Type() != nil {
+		text := accumulator.Name().Text()
+		prover.obligateShape(prover.analyzer.shapeOf(accumulator.Type()), prover.state[symbol], place{
+			node:      accumulator,
+			target:    target("argument "+text, " of the "+method+" callback", "passes "+text, equalsText),
+			path:      "",
+			condition: nil,
+			optional:  false,
+		})
+	}
+
+	prover.bindElementParameter(parameters[singleArgument], receiver, label, method)
+	prover.state[symbol] = prover.foldResult(callback)
+}
+
+// foldResult is the result of a reduce callback: its expression evaluated
+// with the parameters bound, or a value of its declared return type. The
+// obligations inside the callback are proven when it is analysed as a
+// function of its own.
+func (prover *prover) foldResult(callback *shimast.Node) value {
+	if result := callbackResult(callback); result != nil {
+		obligations := len(prover.obligations)
+		inlined := prover.value(result)
+		prover.obligations = prover.obligations[:obligations]
+
+		return inlined
+	}
+
+	return prover.assumeFresh(prover.callbackReturnShape(callback), nodeText(prover.file, callback)+" (its result)",
+		callback)
+}
+
+// permutation is values.toSorted(comparator) and values.sort(comparator):
+// the result has the length of the array and each of its elements is an
+// element of the array, with its facts. Their order is not modelled: an
+// element read from the result is described as such, so a disproof that
+// depends on it is CP200. The comparator must declare the types of its two
+// parameters and its result; every element is an argument of it. sort
+// returns the array itself, so its result shares the identity of the array.
+func (prover *prover) permutation(node, callee *shimast.Node, receiver value) (value, bool) {
+	method := prover.libraryMethodCall(node, callee, receiver, singleArgument)
+	if method != sortMethod && method != toSortedMethod {
+		return unknownValue(), false
+	}
+
+	label := nodeText(prover.file, callee) + "(...)"
+
+	if len(node.Arguments()) == singleArgument && !prover.obligateComparator(node, receiver, method) {
+		const why = " (the comparator does not declare the types of its two parameters and its result)"
+
+		prover.epoch++
+		unknown := prover.unknownArray(label)
+		unknown.snapshot = prover.unknownSnapshotBecause(label, why, why)
+
+		return arrayOf(unknown), true
+	}
+
+	source := receiver.array
+	length := prover.snapshotOf(source).length
+	prover.epoch++
+	result := &arrayHandle{
+		element: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true, identity: newIdentity(),
+		snapshot: &arraySnapshot{
+			length: length,
+			element: func(node *shimast.Node, elementLabel string, exists smt.Term) (value, []smt.Term) {
+				return prover.permutedElement(source, node, elementLabel, exists)
+			},
+			indexed: map[int]value{}, parts: nil, quantified: nil, read: nil, literal: false,
+		},
+	}
+
+	if method == sortMethod {
+		result.identity, result.mutable, result.element, result.fresh = source.identity, true, source.element, false
+	}
+
+	return arrayOf(result), true
+}
+
+// permutedElement is an element of a sorted array: an element of the source
+// whose position is not known.
+func (prover *prover) permutedElement(
+	source *arrayHandle,
+	node *shimast.Node,
+	label string,
+	exists smt.Term,
+) (value, []smt.Term) {
+	element, facts := prover.elementWhen(source, node, label, exists)
+	if element.isScalar() {
+		prover.opaque = append(prover.opaque, opaqueValue{
+			name: element.term.Text, what: label + " (its position after sorting is not modelled)",
+		})
+	}
+
+	return element, facts
+}
+
+// comparatorParameters is the number of parameters of a sort comparator.
+const comparatorParameters = 2
+
+// obligateComparator checks that the comparator of sort or toSorted is a
+// function or arrow expression that declares the types of its two
+// parameters and its result, and records that every element of the array
+// is an argument of it. It reports false when the comparator does not.
+func (prover *prover) obligateComparator(node *shimast.Node, receiver value, method string) bool {
+	comparator := skipOuter(node.Arguments()[firstElement])
+	if comparator.Kind != shimast.KindArrowFunction && comparator.Kind != shimast.KindFunctionExpression ||
+		len(comparator.Parameters()) != comparatorParameters || comparator.Type() == nil {
+		return false
+	}
+
+	for _, parameter := range comparator.Parameters() {
+		if parameter.Type() == nil {
+			return false
+		}
+	}
+
+	for _, parameter := range comparator.Parameters() {
+		name := declarationName(parameter)
+		element, facts := prover.anyElement(receiver.array, parameter.Name(), receiver.array.label+anyElementPath)
+		prover.obligateShape(prover.analyzer.shapeOf(parameter.Type()), element, place{
+			node:      node.Arguments()[firstElement],
+			target:    target("argument "+name, " of the "+method+" comparator", "passes "+name, equalsText),
+			path:      "",
+			condition: facts,
+			optional:  false,
+		})
+	}
+
+	return true
+}
