@@ -284,13 +284,13 @@ func solveMathCall(test *testing.T, solver *smt.Solver, call mathCall) string {
 	return result.Model[firstValue].Text
 }
 
-// TestStringLengthOfConcatIsDecided is the regression test for a bug where
-// s.length was compared in floating point: z3 exhausted its resource limit
+// TestStringLengthOfConcatenationIsDecided is the regression test for a bug where
+// value.length was compared in floating point: z3 exhausted its resource limit
 // on `"Hello, " + name` being non-empty.
-func TestStringLengthOfConcatIsDecided(test *testing.T) {
+func TestStringLengthOfConcatenationIsDecided(test *testing.T) {
 	test.Parallel()
 
-	nonEmpty, parseError := predicate.Parse("s.length > 0", predicate.BaseString)
+	nonEmpty, parseError := predicate.Parse("value.length > 0", predicate.BaseString)
 	if parseError != nil {
 		test.Fatal(parseError)
 	}
@@ -302,7 +302,7 @@ func TestStringLengthOfConcatIsDecided(test *testing.T) {
 	result := check(test, newSolver(test), &smt.Query{
 		Declarations: []smt.Declaration{{Name: firstName, Sort: smt.String}},
 		Hypotheses:   []smt.Term{smt.ApplyPredicate(nonEmpty, first)},
-		Goal:         smt.ApplyPredicate(nonEmpty, smt.Concat(smt.StringLiteral("Hello, "), first)),
+		Goal:         smt.ApplyPredicate(nonEmpty, smt.Concatenate(smt.StringLiteral("Hello, "), first)),
 		Observe:      nil,
 	})
 	if result.Status != smt.Proved {

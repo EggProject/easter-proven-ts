@@ -11,9 +11,9 @@ export function applyDiscount(total: NonNegative, discount: NonNegative): NonNeg
 ```
 
 ```text
-src/discount.ts:4:10 - error TS100: [CP100] Contract violated: return value of applyDiscount can break NonNegative (Number.isFinite(n) && n >= 0).
+src/discount.ts:4:10 - error TS100: [CP100] Contract violated: return value of applyDiscount can break NonNegative (Number.isFinite(value) && value >= 0).
   at:              src/discount.ts:4
-  hypotheses:      total: NonNegative (Number.isFinite(n) && n >= 0); discount: NonNegative (Number.isFinite(n) && n >= 0)
+  hypotheses:      total: NonNegative (Number.isFinite(value) && value >= 0); discount: NonNegative (Number.isFinite(value) && value >= 0)
   counterexample:  total = 0, discount = 22647.95542553156 => returns -22647.95542553156
 ```
 
@@ -27,7 +27,7 @@ function applyDiscount(total, discount) {
 }
 ```
 
-`applyDiscount(-1, 0)` throws `ContractViolation: [typescript-contracts] contract NonNegative (Number.isFinite(n) && n >= 0) violated at applyDiscount parameter total (src/discount.ts:3): got -1`.
+`applyDiscount(-1, 0)` throws `ContractViolation: [typescript-contracts] contract NonNegative (Number.isFinite(value) && value >= 0) violated at applyDiscount parameter total (src/discount.ts:3): got -1`.
 
 Status: numbers, strings and booleans, function contracts, call sites and annotated variables, with facts propagated through locals, calls, generics and arrays. See [What the prover covers](#what-the-prover-covers).
 
@@ -99,14 +99,14 @@ npx ttsc build --emit       # also writes JavaScript with the runtime checks
 
 | Type | Base | Condition |
 | --- | --- | --- |
-| `NonNegative` | `number` | `Number.isFinite(n) && n >= 0`: a real number greater than or equal to zero (NaN and Infinity excluded, -0 allowed because -0 === 0) |
-| `PositiveInt` | `number` | `Number.isInteger(n) && n > 0` |
-| `NonEmptyString` | `string` | `s.length > 0` |
-| `Percent` | `number` | `n >= 0 && n <= 100` |
+| `NonNegative` | `number` | `Number.isFinite(value) && value >= 0`: a real number greater than or equal to zero (NaN and Infinity excluded, -0 allowed because -0 === 0) |
+| `PositiveInt` | `number` | `Number.isInteger(value) && value > 0` |
+| `NonEmptyString` | `string` | `value.length > 0` |
+| `Percent` | `number` | `value >= 0 && value <= 100` |
 
-A contract is a plain alias of its base type: TypeScript sees `number` or `string`, and the plugin tracks the condition (by following each annotation to its declaration in the library). Inside the library a contract is declared with an internal helper, `Contract<number, "n >= 0">`, which is not exported; using it anywhere else is a `CP020` error.
+A contract is a plain alias of its base type: TypeScript sees `number` or `string`, and the plugin tracks the condition (by following each annotation to its declaration in the library). Inside the library a contract is declared with an internal helper, `Contract<number, "value >= 0">`, which is not exported; using it anywhere else is a `CP020` error.
 
-Conditions use a small whitelisted grammar: number literals, the binder (`n` for numbers, `s` for strings), `s.length`, `+ - * /`, unary `-`, comparisons (`< <= > >= === !==`), `&& || !`, parentheses, `Number.isInteger(...)` and `Number.isFinite(...)`. Anything else is rejected (`CP300`). The condition text is never copied into the output: the plugin parses it into an AST and generates both the SMT formula and the runtime check from that AST. The runtime check uses only operators (for example `Number.isInteger(n)` becomes `n - n === 0 && n % 1 === 0`), so code that patches globals or prototypes cannot weaken it.
+Conditions use a small whitelisted grammar: number literals, the binder `value` (the checked number or string), `value.length`, `+ - * /`, unary `-`, comparisons (`< <= > >= === !==`), `&& || !`, parentheses, `Number.isInteger(...)` and `Number.isFinite(...)`. Anything else is rejected (`CP300`). The condition text is never copied into the output: the plugin parses it into an AST and generates both the SMT formula and the runtime check from that AST. The runtime check uses only operators (for example `Number.isInteger(value)` becomes `value - value === 0 && value % 1 === 0`), so code that patches globals or prototypes cannot weaken it.
 
 ## Diagnostics
 
@@ -153,15 +153,15 @@ The plugin is one transform-stage ttsc plugin (Go source, built by ttsc on first
 
 The prover executes every function body symbolically. A value is a number, string or boolean term with its hypotheses, a tracked array, or nothing.
 
-Proofs understand: parameters with a contract type or a bare `number`, `string` or `boolean` type (a bare type is an unconstrained value), number, string and boolean literals, `+ - * /`, comparisons, `=== !==`, `&& || !`, `?:`, `if`/`else`, `try`/`catch`/`finally`, `throw`, `s.length`, string concatenation, `Math.abs/floor/ceil/trunc/round/min/max` and `Number.isFinite/isInteger/isNaN` (exact ECMAScript semantics), and calls to functions with a contract return type (their return contract is a hypothesis, guaranteed by their exit check). `as` casts do not change the value: `-5 as NonNegative` passed to a `NonNegative` parameter is `CP100`.
+Proofs understand: parameters with a contract type or a bare `number`, `string` or `boolean` type (a bare type is an unconstrained value), number, string and boolean literals, `+ - * /`, comparisons, `=== !==`, `&& || !`, `?:`, `if`/`else`, `try`/`catch`/`finally`, `throw`, `text.length`, string concatenation, `Math.abs/floor/ceil/trunc/round/min/max` and `Number.isFinite/isInteger/isNaN` (exact ECMAScript semantics), and calls to functions with a contract return type (their return contract is a hypothesis, guaranteed by their exit check). `as` casts do not change the value: `-5 as NonNegative` passed to a `NonNegative` parameter is `CP100`.
 
 Facts propagate on top of the TypeScript types (TypeScript 7 sees a contract as its plain base type, so the plugin tracks the conditions itself):
 
 * `const` and `let` initialised from a tracked value keep it; an assignment replaces it; after an `if` both branches are joined. A `let` assigned in a loop, in a `try` block (seen from `catch`) or in a nested function is unknown there.
 * Calls to a function whose declared return type is a contract: the result has that contract.
-* Generic calls: when the callee's return type is its own type parameter `T` and `T` comes in only through parameters of type `T` (or a rest parameter `T[]`), the result is one of those arguments (`id(nn)` is `nn`, `pick(a, b, c)` is `a` or `b`). This relies on the callee being generic in `T`; a cast to `T` inside it is caught by the caller's exit check at runtime.
+* Generic calls: when the callee's return type is its own type parameter `Type` and `Type` comes in only through parameters of type `Type` (or a rest parameter `Type[]`), the result is one of those arguments (`identity(amount)` is `amount`, `pick(first, second, takeFirst)` is `first` or `second`). This relies on the callee being generic in `Type`; a cast to `Type` inside it is caught by the caller's exit check at runtime.
 * Arrays: every element of an array literal is one of its listed values. A `const` array that is only read (`xs[i]`, `xs.length`, `for...of`, `xs.map` with a one-parameter callback) keeps this fact; mentioning it anywhere else (a method call such as `push`, an assignment, an alias, an argument) drops it. `xs[i]` uses the fact when `i` is a literal below the known length. `for (const v of xs)` gives `v` the fact. `xs.map(callback)` proves the callback's parameter contract for every element, and every element of the result has the callback's return contract.
-* Everything else (property reads, calls to functions without a contract, `await`, loops) becomes a value the prover does not analyse, of its TypeScript type. A proof that depends on one is `CP200` with the values listed; a guard (`if (!Number.isFinite(n) || n < 0) throw ...`) makes it provable.
+* Everything else (property reads, calls to functions without a contract, `await`, loops) becomes a value the prover does not analyse, of its TypeScript type. A proof that depends on one is `CP200` with the values listed; a guard (`if (!Number.isFinite(value) || value < 0) throw ...`) makes it provable.
 
 Not covered yet: template literals (string concatenation with `+` is covered), `Number.isSafeInteger`, objects and their properties (component properties, request payloads), contracts nested in arrays, unions, objects or `Promise` in signatures (`CP200`), `reduce`, `filter`, `sort` and other array methods, loop invariants, ownership, `async` results, JSX attributes typed with contracts, and functions with contract parameters passed to code that calls them with unproven arguments (their entry check still runs).
 

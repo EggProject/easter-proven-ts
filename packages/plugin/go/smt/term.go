@@ -254,8 +254,8 @@ func IfThenElse(condition, whenTrue, whenFalse Term) Term {
 	return apply(whenTrue.Sort, "ite", condition, whenTrue, whenFalse)
 }
 
-// Concat is string concatenation.
-func Concat(left, right Term) Term { return apply(String, "str.++", left, right) }
+// Concatenate is string concatenation.
+func Concatenate(left, right Term) Term { return apply(String, "str.++", left, right) }
 
 // Length is the length of a string as a double. Note: SMT strings count
 // Unicode code points, JavaScript counts UTF-16 code units; they agree on
@@ -269,7 +269,7 @@ func Length(operand Term) Term {
 	}
 }
 
-// compareLength decides s.length <operator> literal in integer arithmetic.
+// compareLength decides value.length <operator> literal in integer arithmetic.
 // The length is a non-negative integer below 2^53, so it converts to a double
 // exactly and comparing it with an integer literal in Int is equivalent to
 // the Float64 comparison. Mixing the string and floating-point theories

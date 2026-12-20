@@ -76,35 +76,35 @@ func exponentForm(number float64) string {
 // Format renders the predicate from its syntax tree in a canonical, fully
 // parenthesized form. It is used for messages; it never reproduces the
 // original source text.
-func (predicate *Predicate) Format() string { return format(predicate.Root, predicate.Base.Binder()) }
+func (predicate *Predicate) Format() string { return format(predicate.Root) }
 
-func format(expression *Expression, binder string) string {
+func format(expression *Expression) string {
 	switch expression.Kind {
 	case KindNumber:
 		return FormatNumber(expression.Number)
 	case KindBoolean:
 		return strconv.FormatBool(expression.Boolean)
 	case KindBinder:
-		return binder
+		return Binder
 	case KindApply:
-		return formatApply(expression, binder)
+		return formatApply(expression)
 	}
 
-	return binder
+	return Binder
 }
 
-func formatApply(expression *Expression, binder string) string {
+func formatApply(expression *Expression) string {
 	switch expression.Operator {
 	case OperatorNot:
-		return string(OperatorNot) + format(expression.Operand(), binder)
+		return string(OperatorNot) + format(expression.Operand())
 	case OperatorNegate:
-		return string(OperatorSubtract) + format(expression.Operand(), binder)
+		return string(OperatorSubtract) + format(expression.Operand())
 	case OperatorIsInteger, OperatorIsFinite:
-		return string(expression.Operator) + parenthesized(format(expression.Operand(), binder))
+		return string(expression.Operator) + parenthesized(format(expression.Operand()))
 	case OperatorLength:
-		return format(expression.Operand(), binder) + ".length"
+		return format(expression.Operand()) + ".length"
 	default:
-		return formatBinary(expression, binder)
+		return formatBinary(expression)
 	}
 }
 
@@ -117,9 +117,9 @@ func isConnective(expression *Expression) bool {
 		(expression.Operator == OperatorOr || expression.Operator == OperatorAnd)
 }
 
-func formatBinary(expression *Expression, binder string) string {
+func formatBinary(expression *Expression) string {
 	leftArgument, rightArgument := expression.Left(), expression.Right()
-	left, right := format(leftArgument, binder), format(rightArgument, binder)
+	left, right := format(leftArgument), format(rightArgument)
 
 	leftOperator := leftArgument.Operator
 	if isConnective(leftArgument) &&

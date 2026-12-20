@@ -1183,7 +1183,7 @@ func (prover *prover) arithmetic(node *shimast.Node, operation string, left, rig
 	case left.Sort == smt.Float && right.Sort == smt.Float:
 		return scalarValue(smt.Arithmetic(operation, left, right))
 	case operation == addition && left.Sort == smt.String && right.Sort == smt.String:
-		return scalarValue(smt.Concat(left, right))
+		return scalarValue(smt.Concatenate(left, right))
 	}
 
 	return prover.opaqueOf(node, nodeText(prover.file, node))

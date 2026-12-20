@@ -26,10 +26,10 @@ type libraryContract struct {
 // library returns the conditions shipped in @ts-contracts/types.
 func library() []libraryContract {
 	return []libraryContract{
-		{name: "NonNegative", source: "Number.isFinite(n) && n >= 0", base: predicate.BaseNumber},
-		{name: "PositiveInt", source: "Number.isInteger(n) && n > 0", base: predicate.BaseNumber},
-		{name: "NonEmptyString", source: "s.length > 0", base: predicate.BaseString},
-		{name: "Percent", source: "n >= 0 && n <= 100", base: predicate.BaseNumber},
+		{name: "NonNegative", source: "Number.isFinite(value) && value >= 0", base: predicate.BaseNumber},
+		{name: "PositiveInt", source: "Number.isInteger(value) && value > 0", base: predicate.BaseNumber},
+		{name: "NonEmptyString", source: "value.length > 0", base: predicate.BaseString},
+		{name: "Percent", source: "value >= 0 && value <= 100", base: predicate.BaseNumber},
 	}
 }
 
@@ -56,7 +56,7 @@ func TestParseAcceptsLibraryConditions(test *testing.T) {
 		}
 	}
 
-	extra := []string{"-n < 0.5", "!(n === 1) || n !== 2", "(n + 1) * 2 / 4 - 3 >= 0", "Number.isFinite(n) && true"}
+	extra := []string{"-value < 0.5", "!(value === 1) || value !== 2", "(value + 1) * 2 / 4 - 3 >= 0", "Number.isFinite(value) && true"}
 	for _, source := range extra {
 		mustParse(test, source, predicate.BaseNumber)
 	}
@@ -68,27 +68,27 @@ func TestParseRejectsInjection(test *testing.T) {
 	test.Parallel()
 
 	attacks := []string{
-		"n > 0 || (globalThis.pwned = 1, true)",
-		"n > 0; process.exit(1)",
-		"n > 0 && eval(\"1\")",
-		"n.constructor",
-		"n[\"constructor\"]",
-		"Number.parseFloat(n) > 0",
+		"value > 0 || (globalThis.pwned = 1, true)",
+		"value > 0; process.exit(1)",
+		"value > 0 && eval(\"1\")",
+		"value.constructor",
+		"value[\"constructor\"]",
+		"Number.parseFloat(value) > 0",
 		"Number.constructor",
-		"`${n}`",
+		"`${value}`",
 		"\\u006e > 0",
-		"n > 0 /* */",
-		"n => n",
+		"value > 0 /* */",
+		"value => value",
 		"x > 0",
-		"n = 1",
-		"n == 1",
-		"n % 2 === 0",
+		"value = 1",
+		"value == 1",
+		"value % 2 === 0",
 		"",
-		"n >",
-		"(n > 0",
-		"n > 0)",
-		"1.2.3 > n",
-		"n.length > 0",
+		"value >",
+		"(value > 0",
+		"value > 0)",
+		"1.2.3 > value",
+		"value.length > 0",
 	}
 	for _, source := range attacks {
 		_, testError := predicate.Parse(source, predicate.BaseNumber)
@@ -97,7 +97,7 @@ func TestParseRejectsInjection(test *testing.T) {
 		}
 	}
 
-	for _, source := range []string{"s > 0", "s.constructor", "s.length.constructor", "s === 1"} {
+	for _, source := range []string{"value > 0", "value.constructor", "value.length.constructor", "value === 1"} {
 		_, testError := predicate.Parse(source, predicate.BaseString)
 		if testError == nil {
 			test.Errorf("accepted %q for a string contract", source)
@@ -170,10 +170,10 @@ func evaluateInNode(test *testing.T, testCase libraryContract, values string) []
 	test.Helper()
 
 	parsed := mustParse(test, testCase.source, testCase.base)
-	guard := "typeof " + testCase.base.Binder() + ` === "` + testCase.base.String() + `"`
+	guard := "typeof " + predicate.Binder + ` === "` + testCase.base.String() + `"`
 	script := `const values = ` + values + `;
 const generated = (` + checkedName + `) => ` + parsed.JavaScript(checkedName) + `;
-const reference = (` + testCase.base.Binder() + `) => ` + guard + ` && (` + testCase.source + `);
+const reference = (` + predicate.Binder + `) => ` + guard + ` && (` + testCase.source + `);
 const rows = values.map((value) =>
   ({ value: String(value), generated: generated(value), reference: reference(value) }));
 console.log(JSON.stringify(rows));`
@@ -200,8 +200,8 @@ console.log(JSON.stringify(rows));`
 func TestFormatIsCanonical(test *testing.T) {
 	test.Parallel()
 
-	formatted := mustParse(test, "  Number.isInteger( n )&&n>0 ", predicate.BaseNumber).Format()
-	if formatted != "Number.isInteger(n) && n > 0" {
+	formatted := mustParse(test, "  Number.isInteger( value )&&value>0 ", predicate.BaseNumber).Format()
+	if formatted != "Number.isInteger(value) && value > 0" {
 		test.Fatalf("got %q", formatted)
 	}
 

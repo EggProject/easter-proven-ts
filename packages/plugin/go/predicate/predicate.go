@@ -1,5 +1,5 @@
 // Package predicate parses contract conditions written in the contract type
-// library (for example "Number.isInteger(n) && n > 0") with a whitelisted
+// library (for example "Number.isInteger(value) && value > 0") with a whitelisted
 // grammar. The parsed AST is the single source for both the SMT encoding and
 // the generated runtime check. Predicate text is never copied into emitted
 // JavaScript: anything outside the grammar is a parse error.
@@ -17,7 +17,7 @@
 //	                | ("Number.isInteger" | "Number.isFinite") "(" or ")"
 //	                | "(" or ")";
 //
-// BINDER is "n" for number contracts and "s" for string contracts.
+// BINDER is "value", the checked number or string.
 package predicate
 
 import (
@@ -78,14 +78,8 @@ func (base Base) String() string {
 	return numberName
 }
 
-// Binder returns the only identifier a predicate over this base may use.
-func (base Base) Binder() string {
-	if base == BaseString {
-		return "s"
-	}
-
-	return "n"
-}
+// Binder is the only identifier a predicate may use: the checked value.
+const Binder = "value"
 
 // Sort is the static type of a predicate subexpression.
 type Sort int
@@ -602,14 +596,14 @@ func (parser *parser) identifier(current token) (*Expression, error) {
 		return booleanLiteral(current.text == trueKeyword), nil
 	case "Number":
 		return parser.numberCall()
-	case parser.base.Binder():
+	case Binder:
 		return parser.binder()
 	}
 
 	return nil, &ConditionError{Message: fmt.Sprintf(
 		"identifier %q is not allowed in a contract condition (only %q)",
 		current.text,
-		parser.base.Binder(),
+		Binder,
 	)}
 }
 
@@ -662,7 +656,7 @@ func (parser *parser) binder() (*Expression, error) {
 		if parser.base == BaseString {
 			return nil, &ConditionError{Message: fmt.Sprintf(
 				"a string binder may only be used as %s.length",
-				parser.base.Binder(),
+				Binder,
 			)}
 		}
 

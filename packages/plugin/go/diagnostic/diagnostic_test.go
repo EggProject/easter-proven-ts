@@ -21,8 +21,8 @@ func TestUnprovenCarriesEveryField(test *testing.T) {
 		Location:   "src/a.ts:4",
 		Function:   "applyDiscount",
 		Obligation: "return value",
-		Condition:  "NonNegative (n >= 0)",
-		Hypotheses: []string{"total: NonNegative (n >= 0)", "discount: NonNegative (n >= 0)"},
+		Condition:  "NonNegative (value >= 0)",
+		Hypotheses: []string{"total: NonNegative (value >= 0)", "discount: NonNegative (value >= 0)"},
 		Reason:     "z3 answered unknown: resource limit (rlimit) exhausted",
 		Suggestion: "raise the \"rlimit\" option",
 		Candidate:  "",
@@ -31,7 +31,7 @@ func TestUnprovenCarriesEveryField(test *testing.T) {
 	message := report.Format()
 	for _, want := range []string{
 		"[CP200]", "at:          src/a.ts:4", "function:    applyDiscount", "obligation:  return value",
-		"condition:   NonNegative (n >= 0)", "hypotheses:  total: NonNegative (n >= 0); discount: NonNegative (n >= 0)",
+		"condition:   NonNegative (value >= 0)", "hypotheses:  total: NonNegative (value >= 0); discount: NonNegative (value >= 0)",
 		"reason:      z3 answered unknown", "suggestion:  raise",
 	} {
 		if !strings.Contains(message, want) {
@@ -64,7 +64,7 @@ func TestDisprovedCarriesCounterexample(test *testing.T) {
 		Location:       "src/a.ts:4",
 		Function:       "applyDiscount",
 		Obligation:     "return value",
-		Condition:      "NonNegative (n >= 0)",
+		Condition:      "NonNegative (value >= 0)",
 		Counterexample: "total = 0, discount = 1 => returns -1",
 		Hypotheses:     nil,
 	}
