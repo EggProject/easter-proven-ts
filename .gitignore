@@ -6,5 +6,4 @@ go.work.sum
 .cache/
 go.work
 .next/
-.angular/
 next-env.d.ts

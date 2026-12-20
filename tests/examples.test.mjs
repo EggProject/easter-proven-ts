@@ -16,7 +16,6 @@ const env = {
   // All examples share the plugin build cache of the repository.
   TTSC_CACHE_DIR: process.env.TTSC_CACHE_DIR ?? path.join(root, "node_modules", ".cache", "ttsc"),
   NEXT_TELEMETRY_DISABLED: "1",
-  NG_CLI_ANALYTICS: "false",
 };
 
 function exec(cmd, cwd) {
@@ -34,7 +33,7 @@ function expectStep(step, r, label) {
   for (const s of step.absent ?? []) assert.ok(!r.output.includes(s), `${label}: output should not contain ${JSON.stringify(s)}\n${r.output}`);
 }
 
-const SKIP = new Set(["node_modules", "dist", ".next", ".angular"]);
+const SKIP = new Set(["node_modules", "dist", ".next"]);
 
 for (const name of readdirSync(examplesDir).sort()) {
   const configPath = path.join(examplesDir, name, "example.json");
