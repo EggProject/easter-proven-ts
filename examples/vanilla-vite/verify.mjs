@@ -1,8 +1,8 @@
 // Runs the production bundle against a minimal DOM stub and checks that the contract checks survived bundling: good input renders the total, bad input renders the ContractViolation message.
+import { readFile, readdir } from "node:fs/promises";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
-import { readdir } from "node:fs/promises";
+import vm from "node:vm";
 
 /**
  * A stub of an input element: its value and its input listeners.
@@ -51,12 +51,11 @@ elements.set("#price", price).set("#quantity", quantity).set("#total", total);
  */
 const querySelector = (selector) => elements.get(selector);
 
-// The bundle reads the global document of a browser, so the stub installs one. Its createElement only serves the modulepreload feature check of Vite.
-Object.assign(globalThis, {
+// The bundle reads the global document of a browser. It runs in a context of its own whose global object holds the stub page, so the global object of this program stays unchanged. Its createElement only serves the modulepreload feature check of Vite.
+const page = vm.createContext({
   document: { createElement: () => ({ relList: { supports: () => true } }), querySelector },
 });
-
-await import(pathToFileURL(path.join(assets, bundle)).href);
+vm.runInContext(await readFile(path.join(assets, bundle), "utf8"), page, { filename: bundle });
 assert.equal(total.textContent, "9");
 
 quantity.value = "1.5";
