@@ -1,34 +1,19 @@
 {
-  "install": [
-    "."
-  ],
+  "install": ["."],
   "steps": [
     {
       "exit": 0,
-      "command": [
-        "ttsc",
-        "check"
-      ]
+      "command": ["ttsc", "check"]
     },
     {
       "exit": 0,
-      "absent": [
-        "left untransformed"
-      ],
-      "command": [
-        "next",
-        "build"
-      ]
+      "absent": ["left untransformed"],
+      "command": ["next", "build"]
     },
     {
       "exit": 0,
-      "contains": [
-        "GET /api/total"
-      ],
-      "command": [
-        "node",
-        "verify.mjs"
-      ]
+      "contains": ["GET /api/total"],
+      "command": ["node", "verify.mjs"]
     }
   ],
   "broken": {
@@ -38,14 +23,7 @@
       "return total - discount;"
     ],
     "exit": 2,
-    "contains": [
-      "[CP100]",
-      "applyDiscount",
-      "counterexample:"
-    ],
-    "command": [
-      "ttsc",
-      "check"
-    ]
+    "contains": ["[CP100]", "applyDiscount", "counterexample:"],
+    "command": ["ttsc", "check"]
   }
 }

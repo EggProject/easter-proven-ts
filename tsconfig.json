@@ -1,10 +1,10 @@
 {
   // Type information for the type-aware lint (npm run lint:ts) of the
   // repository's own JavaScript: scripts, tests, the plugin descriptor and the
-  // example build files. The examples' sources have their own tsconfig.json.
+  // example build files, for the ECMAScript version of Node.js 26. The examples' sources have their own tsconfig.json.
   "compilerOptions": {
-    "target": "ES2024",
-    "lib": ["ES2024"],
+    "target": "ES2026",
+    "lib": ["ES2026"],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "types": ["node"],

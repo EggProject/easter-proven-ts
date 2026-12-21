@@ -46,7 +46,9 @@ try {
   assert.deepEqual(await invalid.json(), { error: "invalid quantity: 1.5" });
   const page = await get("/", maximumAttempts);
   assert.match(await page.text(), /Green tea \(multiple\)(?:<!-- -->)?: (?:<!-- -->)?11\.5/u);
-  console.log("GET /api/total: 200 {total: 11.5} for valid input, 400 invalid quantity for 1.5; page renders 11.5");
+  console.log(
+    "GET /api/total: 200 {total: 11.5} for valid input, 400 invalid quantity for 1.5; page renders 11.5",
+  );
 } finally {
   server.kill();
 }

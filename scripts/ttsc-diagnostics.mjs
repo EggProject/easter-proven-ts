@@ -1,0 +1,128 @@
+// Runs ttsc on a fixture and parses the diagnostics it prints. tests/fixtures.test.mjs uses it to compare a fixture with its expect.json, and tests/coverage.test.mjs reads the same expect.json types.
+import path from "node:path";
+import { runCaptured } from "./child-process.mjs";
+
+/**
+ * A diagnostic an expect.json requires.
+ * @typedef {{ readonly code: string, readonly file?: string, readonly line?: number, readonly contains?: readonly string[] }} ExpectedDiagnostic
+ */
+
+/**
+ * A call of the emitted JavaScript and what it must return or throw.
+ * @typedef {{ readonly module: string, readonly expression: string, readonly returns?: unknown, readonly throws?: string, readonly resolves?: unknown, readonly rejects?: string, readonly message?: string }} RuntimeCall
+ */
+
+/**
+ * The expect.json of a fixture.
+ * @typedef {{ readonly check: { readonly exit: number, readonly diagnostics: readonly ExpectedDiagnostic[] }, readonly build?: { readonly exit: number }, readonly runtime?: readonly RuntimeCall[] }} Expectation
+ */
+
+/**
+ * A diagnostic printed by ttsc: its code (CPnnn or TSnnnn), file, line and text with its detail lines.
+ * @typedef {{ readonly code: string, readonly file: string, readonly line: number, readonly text: string }} PrintedDiagnostic
+ */
+
+const root = path.resolve(import.meta.dirname, "..");
+const ttsc = path.join(root, "node_modules", "ttsc", "lib", "launcher", "ttsc.js");
+const NO_LINE = 0;
+const EMPTY_LENGTH = 0;
+
+// The three forms ttsc prints a diagnostic in: "src/a.ts:4:10 - error TS100: [CP100] ...", "  - error TS900: [CP900] ..." and "src/a.ts(4,10): error TS100: ...".
+const headerPatterns = [
+  /^(?<file>\S+?):(?<line>\d+):\d+ - error TS(?<code>\d+): (?<text>.*)$/u,
+  /^\s+- error TS(?<code>\d+): (?<text>.*)$/u,
+  /^(?<file>\S+?)\((?<line>\d+),\d+\): error TS(?<code>\d+): (?<text>.*)$/u,
+];
+
+/**
+ * Runs ttsc in a fixture directory.
+ * @param {readonly string[]} commandArguments - The ttsc command and its options.
+ * @param {string} directory - The fixture directory.
+ * @returns {Promise<{ status: number, output: string }>} The exit status and the output without terminal colors.
+ */
+const runTtsc = async (commandArguments, directory) => {
+  const result = await runCaptured(process.execPath, [ttsc, ...commandArguments], {
+    directory,
+    environment: process.env,
+  });
+  // oxlint-disable-next-line eslint/no-control-regex -- the escape character starts the terminal color codes this removes
+  return { output: result.output.replaceAll(/\u{1B}\[[\d;]*m/gu, ""), status: result.status };
+};
+
+/**
+ * Parses the header line of a diagnostic.
+ * @param {string} line - A line of ttsc output.
+ * @returns {PrintedDiagnostic[]} The diagnostic, or nothing when the line is not a header.
+ */
+const parseHeader = (line) => {
+  const groups =
+    headerPatterns
+      .map((pattern) => pattern.exec(line)?.groups ?? {})
+      .find((found) => "code" in found) ?? {};
+  if (!("code" in groups)) {
+    return [];
+  }
+  const { text } = groups;
+  const code = /^\[(?<code>CP\d{3})\]/u.exec(text)?.groups?.code ?? `TS${groups.code}`;
+  return [
+    {
+      code,
+      file: "file" in groups ? groups.file : "",
+      line: "line" in groups ? Number(groups.line) : NO_LINE,
+      text,
+    },
+  ];
+};
+
+/**
+ * Splits ttsc output into the lines of each diagnostic: its header and the detail lines indented below it.
+ * @param {string} output - The output.
+ * @returns {string[][]} The lines of each diagnostic.
+ */
+const diagnosticBlocks = (output) => {
+  /**
+   * The lines of each diagnostic so far.
+   * @type {string[][]}
+   */
+  const blocks = [];
+  /**
+   * The lines of the diagnostic being read.
+   * @type {string[]}
+   */
+  let current = [];
+  for (const line of output.split("\n")) {
+    if (parseHeader(line).length > EMPTY_LENGTH) {
+      current = [line];
+      blocks.push(current);
+    } else if (
+      current.length > EMPTY_LENGTH &&
+      /^ {2}\S/u.test(line) &&
+      !/^ {2}- error/u.test(line)
+    ) {
+      current.push(line);
+    } else {
+      current = [];
+    }
+  }
+  return blocks;
+};
+
+/**
+ * Parses every diagnostic of ttsc output.
+ * @param {string} output - The output.
+ * @returns {PrintedDiagnostic[]} The diagnostics.
+ */
+const parseDiagnostics = (output) => {
+  return diagnosticBlocks(output).flatMap(([header = "", ...details]) => {
+    return parseHeader(header).map((diagnostic) => {
+      return {
+        code: diagnostic.code,
+        file: diagnostic.file,
+        line: diagnostic.line,
+        text: [diagnostic.text, ...details].join("\n"),
+      };
+    });
+  });
+};
+
+export { parseDiagnostics, runTtsc };

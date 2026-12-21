@@ -18,25 +18,36 @@
         "code": "CP403",
         "file": "src/main.ts",
         "line": 18,
-        "contains": ["this is stored in lastCounter, a variable declared outside this function", "this is an implicit parameter without Owned"]
+        "contains": [
+          "this is stored in lastCounter, a variable declared outside this function",
+          "this is an implicit parameter without Owned"
+        ]
       },
       {
         "code": "CP402",
         "file": "src/main.ts",
         "line": 24,
-        "contains": ["this cannot be moved into the function at src/main.ts:23, which can run after Counter.later returns", "this is an implicit parameter without Owned"]
+        "contains": [
+          "this cannot be moved into the function at src/main.ts:23, which can run after Counter.later returns",
+          "this is an implicit parameter without Owned"
+        ]
       },
       {
         "code": "CP403",
         "file": "src/main.ts",
         "line": 35,
-        "contains": ["this and this.names are passed to this.merge together", "parameter this of this.merge can change them"]
+        "contains": [
+          "this and this.names are passed to this.merge together",
+          "parameter this of this.merge can change them"
+        ]
       },
       {
         "code": "CP401",
         "file": "src/main.ts",
         "line": 47,
-        "contains": ["counter is used after it was moved into parameter this of counter.close at src/main.ts:46"]
+        "contains": [
+          "counter is used after it was moved into parameter this of counter.close at src/main.ts:46"
+        ]
       }
     ]
   }

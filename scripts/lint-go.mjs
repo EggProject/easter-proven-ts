@@ -4,12 +4,20 @@ import { installGolangciLint } from "./install-golangci-lint.mjs";
 import path from "node:path";
 import { runInherited } from "./child-process.mjs";
 
-const [linter, goWork, goBinary] = await Promise.all([installGolangciLint(), writeGoWork(), bundledGo()]);
-process.exitCode = await runInherited(linter, ["run", "--config", path.join(root, ".golangci.yml"), "./..."], {
-  directory: pluginGoDirectory,
-  environment: {
-    ...process.env,
-    GOWORK: goWork,
-    PATH: `${path.dirname(goBinary)}${path.delimiter}${process.env.PATH ?? ""}`,
+const [linter, goWork, goBinary] = await Promise.all([
+  installGolangciLint(),
+  writeGoWork(),
+  bundledGo(),
+]);
+process.exitCode = await runInherited(
+  linter,
+  ["run", "--config", path.join(root, ".golangci.yml"), "./..."],
+  {
+    directory: pluginGoDirectory,
+    environment: {
+      ...process.env,
+      GOWORK: goWork,
+      PATH: `${path.dirname(goBinary)}${path.delimiter}${process.env.PATH ?? ""}`,
+    },
   },
-});
+);

@@ -15,10 +15,7 @@
         "code": "CP100",
         "file": "src/main.ts",
         "line": 19,
-        "contains": [
-          "argument total of applyDiscount in infinite",
-          "=> passes total = Infinity"
-        ]
+        "contains": ["argument total of applyDiscount in infinite", "=> passes total = Infinity"]
       },
       {
         "code": "CP200",
@@ -34,19 +31,13 @@
         "code": "CP100",
         "file": "src/main.ts",
         "line": 39,
-        "contains": [
-          "initial value of variable less in annotated",
-          "=> stores less = "
-        ]
+        "contains": ["initial value of variable less in annotated", "=> stores less = "]
       },
       {
         "code": "CP100",
         "file": "src/main.ts",
         "line": 45,
-        "contains": [
-          "argument total of applyDiscount in cast",
-          "=> passes total = -5"
-        ]
+        "contains": ["argument total of applyDiscount in cast", "=> passes total = -5"]
       },
       {
         "code": "CP100",

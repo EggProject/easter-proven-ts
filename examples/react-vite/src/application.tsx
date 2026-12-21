@@ -1,5 +1,14 @@
 import type { NonNegative, Percent, PositiveInt } from "@easter-proven-ts/types";
-import { addItem, applyDiscount, emptyCart, firstLineTotal, parseItem, parseQuantity, percentOff, roundCents } from "./cart";
+import {
+  addItem,
+  applyDiscount,
+  emptyCart,
+  firstLineTotal,
+  parseItem,
+  parseQuantity,
+  percentOff,
+  roundCents,
+} from "./cart";
 import { useCallback, useState } from "react";
 import { CartLine } from "./cart-line";
 import type { JSX } from "react";
@@ -25,14 +34,21 @@ const Application = (): JSX.Element => {
     }
   }, []);
 
-  const subtotal = firstLineTotal(addItem(emptyCart(), parseItem("Green tea", teaPrice, teaQuantity)));
+  const subtotal = firstLineTotal(
+    addItem(emptyCart(), parseItem("Green tea", teaPrice, teaQuantity)),
+  );
   const total = roundCents(percentOff(applyDiscount(subtotal, discount), vipRate));
 
   return (
     <main>
       <h1>{"Cart"}</h1>
       <ul>
-        <CartLine name="Green tea" price={teaPrice} quantity={teaQuantity} onQuantity={updateQuantity} />
+        <CartLine
+          name="Green tea"
+          price={teaPrice}
+          quantity={teaQuantity}
+          onQuantity={updateQuantity}
+        />
       </ul>
       <p>
         {"Total: "}

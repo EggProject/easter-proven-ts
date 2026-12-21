@@ -23,7 +23,10 @@ const SUCCESS = 0;
  * @returns {Promise<unknown>} The parsed output.
  */
 const oxlintJson = async (commandArguments) => {
-  const result = await runCaptured(oxlint, commandArguments, { directory: root, environment: process.env });
+  const result = await runCaptured(oxlint, commandArguments, {
+    directory: root,
+    environment: process.env,
+  });
   assert.equal(result.status, SUCCESS, result.output);
   const parsed = /** @type {unknown} */ (JSON.parse(result.output));
   return parsed;
@@ -31,7 +34,10 @@ const oxlintJson = async (commandArguments) => {
 
 await test("npm run ci runs exactly the commands of .github/workflows/ci.yml", async () => {
   const workflow = await readFile(path.join(root, ".github", "workflows", "ci.yml"), "utf8");
-  const commands = Array.from(workflow.matchAll(/^\s+run: (?<command>.+)$/gmu), (match) => match.groups?.command ?? "");
+  const commands = Array.from(
+    workflow.matchAll(/^\s+run: (?<command>.+)$/gmu),
+    (match) => match.groups?.command ?? "",
+  );
   assert.deepEqual(
     steps.map((step) => step.join(" ")),
     commands,
@@ -42,9 +48,13 @@ await test("Oxlint runs every rule of eslint-plugin-unicorn, natively or as unic
   const native = /** @type {OxlintRule[]} */ (await oxlintJson(["--rules", "--format=json"]));
   // The configuration has comments on lines of their own; a rule turned off there carries its reason.
   const text = await readFile(path.join(root, ".oxlintrc.json"), "utf8");
-  const configuration = /** @type {{ rules: Record<string, unknown> }} */ (JSON.parse(text.replaceAll(/^\s*\/\/.*$/gmu, "")));
+  const configuration = /** @type {{ rules: Record<string, unknown> }} */ (
+    JSON.parse(text.replaceAll(/^\s*\/\/.*$/gmu, ""))
+  );
   const configured = new Set(Object.keys(configuration.rules));
-  const nativeUnicorn = new Set(native.filter((rule) => rule.scope === "unicorn").map((rule) => rule.value));
+  const nativeUnicorn = new Set(
+    native.filter((rule) => rule.scope === "unicorn").map((rule) => rule.value),
+  );
   const missing = Object.entries(unicorn.rules ?? {})
     .filter(([, rule]) => (rule.meta?.deprecated ?? false) === false)
     .map(([name]) => name)

@@ -1,8 +1,8 @@
 {
   "name": "example-vanilla-vite",
   "private": true,
-  "type": "module",
   "description": "Framework-free TypeScript web page built with Vite; @ttsc/unplugin runs @easter-proven-ts/plugin.",
+  "type": "module",
   "scripts": {
     "check": "ttsc check",
     "build": "ttsc check && vite build"

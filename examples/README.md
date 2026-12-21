@@ -2,12 +2,12 @@
 
 Complete projects that build through `@easter-proven-ts/plugin`. All of them use the same small cart module with contracts from `@easter-proven-ts/types`: the line functions (`lineTotal`, `applyDiscount`, `percentOff`, `roundCents`, `addQuantity`, `lineLabel`) and the cart itself, an `Item` object type and a `Cart` with `readonly items: readonly Item[]` (`emptyCart`, `addItem(cart: Owned<Cart>, item: Owned<Item>): Cart`, `parseItem`, `lineTotals` with `map`, `firstLineTotal`, `quantityOf` with `find`). `npm test` at the repository root builds every example, runs it, and builds a broken variant (a bug injected into a temporary copy) that must fail with `CP100`. Each `example.json` lists the exact commands.
 
-| Example | Toolchain | How the plugin runs | Runtime checks in the output |
-| --- | --- | --- | --- |
-| `node-cli` | plain TypeScript, Node | `ttsc build --emit` | yes (`dist/*.js`) |
-| `vanilla-vite` | framework-free web page, Vite 8 | `@ttsc/unplugin/vite` inside `vite build`, plus `ttsc check` | yes (bundle, verified by running it against a DOM stub) |
-| `react-vite` | React 19, Vite 8 | `@ttsc/unplugin/vite` inside `vite build`, plus `ttsc check` | yes (bundle) |
-| `nextjs` | Next.js 16 (Turbopack), app router, backend route handler | `withTtsc` from `@ttsc/unplugin/next` inside `next build`, plus `ttsc check` | yes (server and client chunks, verified by calling the running server) |
+| Example        | Toolchain                                                 | How the plugin runs                                                          | Runtime checks in the output                                           |
+| -------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `node-cli`     | plain TypeScript, Node                                    | `ttsc build --emit`                                                          | yes (`dist/*.js`)                                                      |
+| `vanilla-vite` | framework-free web page, Vite 8                           | `@ttsc/unplugin/vite` inside `vite build`, plus `ttsc check`                 | yes (bundle, verified by running it against a DOM stub)                |
+| `react-vite`   | React 19, Vite 8                                          | `@ttsc/unplugin/vite` inside `vite build`, plus `ttsc check`                 | yes (bundle)                                                           |
+| `nextjs`       | Next.js 16 (Turbopack), app router, backend route handler | `withTtsc` from `@ttsc/unplugin/next` inside `next build`, plus `ttsc check` | yes (server and client chunks, verified by calling the running server) |
 
 Run one example by hand (z3 must be available, see the root README):
 

@@ -4,9 +4,7 @@
     "diagnostics": [
       {
         "code": "CP900",
-        "contains": [
-          "unknown option(s) exlude"
-        ]
+        "contains": ["unknown option(s) exlude"]
       }
     ]
   }

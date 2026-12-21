@@ -6,25 +6,37 @@
         "code": "CP402",
         "file": "src/main.ts",
         "line": 16,
-        "contains": ["cart cannot be moved into the part of addLater after the await at src/main.ts:15, which runs after addLater returns", "cart is a parameter without Owned"]
+        "contains": [
+          "cart cannot be moved into the part of addLater after the await at src/main.ts:15, which runs after addLater returns",
+          "cart is a parameter without Owned"
+        ]
       },
       {
         "code": "CP402",
         "file": "src/main.ts",
         "line": 32,
-        "contains": ["this cannot be moved into the part of Basket.addLater after the await at src/main.ts:31, which runs after Basket.addLater returns", "this is an implicit parameter without Owned"]
+        "contains": [
+          "this cannot be moved into the part of Basket.addLater after the await at src/main.ts:31, which runs after Basket.addLater returns",
+          "this is an implicit parameter without Owned"
+        ]
       },
       {
         "code": "CP402",
         "file": "src/main.ts",
         "line": 39,
-        "contains": ["cart cannot be moved into the part of addEach after the await at src/main.ts:40, which runs after addEach returns, in an earlier iteration of the loop", "cart is a parameter without Owned"]
+        "contains": [
+          "cart cannot be moved into the part of addEach after the await at src/main.ts:40, which runs after addEach returns, in an earlier iteration of the loop",
+          "cart is a parameter without Owned"
+        ]
       },
       {
         "code": "CP403",
         "file": "src/main.ts",
         "line": 52,
-        "contains": ["cart is used after it was captured by the function at src/main.ts:48", "which can run after startedHere returns"]
+        "contains": [
+          "cart is used after it was captured by the function at src/main.ts:48",
+          "which can run after startedHere returns"
+        ]
       },
       {
         "code": "CP401",

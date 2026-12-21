@@ -3,14 +3,14 @@
   "version": "0.1.0",
   "description": "The contract type library for @easter-proven-ts/plugin. Contracts are declared only here.",
   "license": "MIT",
+  "files": [
+    "index.d.ts",
+    "internal.d.ts"
+  ],
   "types": "./index.d.ts",
   "exports": {
     ".": {
       "types": "./index.d.ts"
     }
-  },
-  "files": [
-    "index.d.ts",
-    "internal.d.ts"
-  ]
+  }
 }

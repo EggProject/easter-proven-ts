@@ -3,11 +3,11 @@ import { inflateRaw } from "node:zlib";
 import { promisify } from "node:util";
 
 // The layout of a ZIP archive (APPNOTE.TXT): the end of central directory record and the central directory entries.
-const END_OF_CENTRAL_DIRECTORY_SIGNATURE = Buffer.from("504b0506", "hex");
+const END_OF_CENTRAL_DIRECTORY_SIGNATURE = Uint8Array.fromHex("504b0506");
 const END_OF_CENTRAL_DIRECTORY_SIZE = 22;
 const ENTRY_COUNT_OFFSET = 10;
 const DIRECTORY_START_OFFSET = 16;
-const CENTRAL_ENTRY_SIGNATURE = 0x02_01_4B_50;
+const CENTRAL_ENTRY_SIGNATURE = 0x02_01_4b_50;
 const CENTRAL_ENTRY_SIZE = 46;
 const METHOD_OFFSET = 10;
 const COMPRESSED_SIZE_OFFSET = 20;
@@ -32,7 +32,10 @@ const inflate = promisify(inflateRaw);
  * @throws {Error} When the archive has no such record.
  */
 const endOfCentralDirectory = (zip) => {
-  const found = zip.lastIndexOf(END_OF_CENTRAL_DIRECTORY_SIGNATURE, zip.length - END_OF_CENTRAL_DIRECTORY_SIZE);
+  const found = zip.lastIndexOf(
+    END_OF_CENTRAL_DIRECTORY_SIGNATURE,
+    zip.length - END_OF_CENTRAL_DIRECTORY_SIZE,
+  );
   if (found === NOT_FOUND) {
     throw new Error("wheel: end of central directory not found");
   }

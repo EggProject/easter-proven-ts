@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "ignorePatterns": [
+    // Inputs of the plugin under test: the expected diagnostics in expect.json
+    // and example.json name their files and lines, the renaming test replaces
+    // texts in them, and each probe keeps the exact form of the construct it
+    // probes. Formatting would move those lines and change those forms.
+    "tests/fixtures/*/src/**",
+    "tests/fixtures/*/vendor/**",
+    "examples/node-cli/broken/**"
+  ]
+}

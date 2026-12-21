@@ -6,10 +6,7 @@
         "code": "CP100",
         "file": "src/main.ts",
         "line": 14,
-        "contains": [
-          "return value of overflowing",
-          "=> returns Infinity"
-        ]
+        "contains": ["return value of overflowing", "=> returns Infinity"]
       }
     ]
   }

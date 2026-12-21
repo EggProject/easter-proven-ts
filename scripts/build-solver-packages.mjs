@@ -27,7 +27,6 @@ const FILE_MODE = 0o644;
 const ARGUMENTS_START = 2;
 const EMPTY_LENGTH = 0;
 
-
 /**
  * The SHA-256 digest of bytes, in hexadecimal.
  * @param {Buffer} bytes - The bytes.
@@ -46,7 +45,9 @@ const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const verified = (bytes, expected, what) => {
   const digest = sha256(bytes);
   if (digest !== expected) {
-    throw new Error(`build-solver-packages: ${what} sha256 mismatch: expected ${expected}, got ${digest}`);
+    throw new Error(
+      `build-solver-packages: ${what} sha256 mismatch: expected ${expected}, got ${digest}`,
+    );
   }
   return bytes;
 };
@@ -56,7 +57,9 @@ const verified = (bytes, expected, what) => {
  * @returns {Promise<Readonly<Record<string, PinnedSolver>>>} The solvers of packages/plugin/go/solvers/binaries.json.
  */
 const pinnedSolvers = async () => {
-  const parsed = /** @type {Readonly<Record<string, PinnedSolver>>} */ (JSON.parse(await readFile(BINARIES_PATH, "utf8")));
+  const parsed = /** @type {Readonly<Record<string, PinnedSolver>>} */ (
+    JSON.parse(await readFile(BINARIES_PATH, "utf8"))
+  );
   return parsed;
 };
 
@@ -72,7 +75,8 @@ const currentPlatform = () => `${process.platform}-${process.arch}`;
  * @param {string} platform - The npm name of the platform, for example linux-x64.
  * @returns {string} The directory.
  */
-const packageDirectory = (solver, platform) => path.join(PACKAGES_DIRECTORY, `${solver}-${platform}`);
+const packageDirectory = (solver, platform) =>
+  path.join(PACKAGES_DIRECTORY, `${solver}-${platform}`);
 
 /**
  * Whether every file of a platform package is in place with its pinned digest.
@@ -82,7 +86,11 @@ const packageDirectory = (solver, platform) => path.join(PACKAGES_DIRECTORY, `${
  */
 const isBuilt = async (directory, platform) => {
   try {
-    const matches = await Promise.all(platform.files.map(async (file) => sha256(await readFile(path.join(directory, file.path))) === file.sha256));
+    const matches = await Promise.all(
+      platform.files.map(
+        async (file) => sha256(await readFile(path.join(directory, file.path))) === file.sha256,
+      ),
+    );
     return matches.every(Boolean);
   } catch {
     return false;
@@ -98,7 +106,9 @@ const isBuilt = async (directory, platform) => {
 const downloadWheel = async (platform) => {
   const response = await fetch(platform.wheel);
   if (!response.ok) {
-    throw new Error(`build-solver-packages: download of ${platform.wheel} failed with HTTP ${response.status}`);
+    throw new Error(
+      `build-solver-packages: download of ${platform.wheel} failed with HTTP ${response.status}`,
+    );
   }
   return verified(Buffer.from(await response.arrayBuffer()), platform.wheelSha256, platform.wheel);
 };
@@ -121,7 +131,11 @@ const writeFiles = async (extraction, remaining) => {
   }
   const { wheel, directory, platform } = extraction;
   const [file, ...rest] = remaining;
-  const bytes = verified(await extractMember(wheel, file.member), file.sha256, `${file.member} of ${platform.wheel}`);
+  const bytes = verified(
+    await extractMember(wheel, file.member),
+    file.sha256,
+    `${file.member} of ${platform.wheel}`,
+  );
   const target = path.join(directory, file.path);
   await mkdir(path.dirname(target), { recursive: true });
   await writeFile(target, bytes);
@@ -164,7 +178,9 @@ const plannedBuilds = (pinned, platforms) => {
     const selected = platforms.length === EMPTY_LENGTH ? Object.keys(pinnedPlatforms) : platforms;
     return selected.map((platformName) => {
       if (!Object.hasOwn(pinnedPlatforms, platformName)) {
-        throw new Error(`build-solver-packages: no ${solver} package is pinned for ${platformName}`);
+        throw new Error(
+          `build-solver-packages: no ${solver} package is pinned for ${platformName}`,
+        );
       }
       return { platform: pinnedPlatforms[platformName], platformName, solver };
     });
@@ -177,7 +193,8 @@ const plannedBuilds = (pinned, platforms) => {
  * @returns {Promise<string[]>} The directories of the built packages.
  * @throws {Error} When a platform is not pinned, a download fails or a digest differs.
  */
-const buildSolverPackages = async (platforms) => buildInOrder(plannedBuilds(await pinnedSolvers(), platforms));
+const buildSolverPackages = async (platforms) =>
+  buildInOrder(plannedBuilds(await pinnedSolvers(), platforms));
 
 const [, script] = process.argv;
 if (script === import.meta.filename) {

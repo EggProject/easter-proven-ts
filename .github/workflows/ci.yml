@@ -20,6 +20,9 @@ jobs:
       - name: Install pinned toolchain (typescript 7.1.2, ttsc 0.41.2)
         run: npm ci
 
+      - name: Check the formatting with the pinned Oxfmt 0.83.0
+        run: npm run format:check
+
       - name: Build the z3 5.5.0 platform packages from the pinned wheels (SHA-256 verified)
         run: npm run solvers:build
 

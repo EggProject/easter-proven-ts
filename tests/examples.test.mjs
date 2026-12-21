@@ -79,7 +79,10 @@ const programOf = async (binary, directory) => {
  */
 const execute = async (command, directory) => {
   const [binary = "", ...commandArguments] = command;
-  const result = await runCaptured(await programOf(binary, directory), commandArguments, { directory, environment });
+  const result = await runCaptured(await programOf(binary, directory), commandArguments, {
+    directory,
+    environment,
+  });
   // oxlint-disable-next-line eslint/no-control-regex -- the escape character starts the terminal color codes this removes
   return { output: result.output.replaceAll(/\u{1B}\[[\d;]*m/gu, ""), status: result.status };
 };
@@ -94,11 +97,17 @@ const expectStep = (step, result, label) => {
   assert.equal(result.status, step.exit, `${label}: exit code\n${result.output}`);
   const contained = step.contains ?? [];
   for (const text of contained) {
-    assert.ok(result.output.includes(text), `${label}: output should contain ${JSON.stringify(text)}\n${result.output}`);
+    assert.ok(
+      result.output.includes(text),
+      `${label}: output should contain ${JSON.stringify(text)}\n${result.output}`,
+    );
   }
   const absent = step.absent ?? [];
   for (const text of absent) {
-    assert.ok(!result.output.includes(text), `${label}: output should not contain ${JSON.stringify(text)}\n${result.output}`);
+    assert.ok(
+      !result.output.includes(text),
+      `${label}: output should not contain ${JSON.stringify(text)}\n${result.output}`,
+    );
   }
 };
 
@@ -165,15 +174,19 @@ const prepareCopy = async (description, broken, locations) => {
     recursive: true,
   });
   await Promise.all(
-    description.install.map(async (subdirectory) =>
-      symlink(path.join(locations.directory, subdirectory, "node_modules"), path.join(locations.copy, subdirectory, "node_modules"), "dir"),
-    ),
+    description.install.map(async (subdirectory) => {
+      const target = path.join(locations.directory, subdirectory, "node_modules");
+      await symlink(target, path.join(locations.copy, subdirectory, "node_modules"), "dir");
+    }),
   );
   const file = path.join(locations.copy, broken.file);
   const text = await readFile(file, "utf8");
   const [pattern, replacement] = broken.replace;
   assert.ok(text.includes(pattern), `broken variant pattern not found in ${broken.file}`);
-  await writeFile(file, text.replace(pattern, () => replacement));
+  await writeFile(
+    file,
+    text.replace(pattern, () => replacement),
+  );
 };
 
 /**
@@ -185,9 +198,16 @@ const prepareCopy = async (description, broken, locations) => {
  */
 const buildBroken = async (broken, name, copy) => {
   const [, replacement] = broken.replace;
-  console.log(`[${name}] broken variant: ${broken.file}: ${replacement}\n[${name}] $ ${broken.command.join(" ")}`);
+  console.log(
+    `[${name}] broken variant: ${broken.file}: ${replacement}\n[${name}] $ ${broken.command.join(" ")}`,
+  );
   const result = await execute(broken.command, path.join(copy, broken.directory ?? "."));
-  show(result.output.split("\n").filter((line) => /CP\d{3}|counterexample|error/u.test(line)).slice(FIRST_LINE, SHOWN_DIAGNOSTIC_LINES));
+  show(
+    result.output
+      .split("\n")
+      .filter((line) => /CP\d{3}|counterexample|error/u.test(line))
+      .slice(FIRST_LINE, SHOWN_DIAGNOSTIC_LINES),
+  );
   expectStep(broken, result, `${name}: broken variant`);
 };
 
@@ -213,7 +233,11 @@ const prepareAndBuild = async (description, broken, locations) => {
 const checkBroken = async (description, broken, example) => {
   const copy = await mkdtemp(path.join(os.tmpdir(), `easter-proven-ts-example-${example.name}-`));
   try {
-    await prepareAndBuild(description, broken, { copy, directory: example.directory, name: example.name });
+    await prepareAndBuild(description, broken, {
+      copy,
+      directory: example.directory,
+      name: example.name,
+    });
   } finally {
     await rm(copy, { force: true, recursive: true });
   }
@@ -226,9 +250,14 @@ const checkBroken = async (description, broken, example) => {
  */
 const testExample = async (name) => {
   const directory = path.join(examplesDirectory, name);
-  const description = /** @type {ExampleDescription} */ (JSON.parse(await readFile(path.join(directory, "example.json"), "utf8")));
+  const description = /** @type {ExampleDescription} */ (
+    JSON.parse(await readFile(path.join(directory, "example.json"), "utf8"))
+  );
   await test(`example ${name}`, async () => {
-    await install(description.install.map((subdirectory) => path.join(directory, subdirectory)), name);
+    await install(
+      description.install.map((subdirectory) => path.join(directory, subdirectory)),
+      name,
+    );
     await runSteps(description.steps, name, directory);
     if (description.broken) {
       await checkBroken(description, description.broken, { directory, name });
@@ -252,5 +281,7 @@ const testInOrder = async (names) => {
 
 const entries = await readdir(examplesDirectory, { withFileTypes: true });
 const directories = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
-const described = await Promise.all(directories.map(async (name) => exists(path.join(examplesDirectory, name, "example.json"))));
+const described = await Promise.all(
+  directories.map(async (name) => exists(path.join(examplesDirectory, name, "example.json"))),
+);
 await testInOrder(directories.filter((_name, index) => described[index]).toSorted(compareText));

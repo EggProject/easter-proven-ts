@@ -19,13 +19,41 @@ const ttsc = path.join(root, "node_modules", "ttsc", "lib", "launcher", "ttsc.js
  * @type {readonly RenamingCase[]}
  */
 const renamingCases = [
-  { fixture: "cp200-unsupported", otherNames: ["qty", "units", "count", "amount", "numberOfItemsInTheShoppingCartOfTheCustomer"], renamedIdentifier: "quantity" },
-  { fixture: "objects-wrong", otherNames: ["cost", "amount", "total", "unitPriceBeforeAnyDiscount"], renamedIdentifier: "price" },
-  { fixture: "loops-wrong", otherNames: ["sum", "accumulated", "runningTotalOfAllPrices"], renamedIdentifier: "total" },
-  { fixture: "loops-unproven", otherNames: ["second", "lower", "decreasingCounterOfMatchedValues"], renamedIdentifier: "down" },
-  { fixture: "ownership-errors", otherNames: ["product", "entry", "purchasedArticleOfTheCustomer"], renamedIdentifier: "item" },
-  { fixture: "ownership-captures-wrong", otherNames: ["basket", "order", "shoppingBasketOfTheCustomer"], renamedIdentifier: "cart" },
-  { fixture: "async-wrong", otherNames: ["resolvedPrice", "now", "priceTheServiceAnsweredWith"], renamedIdentifier: "current" },
+  {
+    fixture: "cp200-unsupported",
+    otherNames: ["qty", "units", "count", "amount", "numberOfItemsInTheShoppingCartOfTheCustomer"],
+    renamedIdentifier: "quantity",
+  },
+  {
+    fixture: "objects-wrong",
+    otherNames: ["cost", "amount", "total", "unitPriceBeforeAnyDiscount"],
+    renamedIdentifier: "price",
+  },
+  {
+    fixture: "loops-wrong",
+    otherNames: ["sum", "accumulated", "runningTotalOfAllPrices"],
+    renamedIdentifier: "total",
+  },
+  {
+    fixture: "loops-unproven",
+    otherNames: ["second", "lower", "decreasingCounterOfMatchedValues"],
+    renamedIdentifier: "down",
+  },
+  {
+    fixture: "ownership-errors",
+    otherNames: ["product", "entry", "purchasedArticleOfTheCustomer"],
+    renamedIdentifier: "item",
+  },
+  {
+    fixture: "ownership-captures-wrong",
+    otherNames: ["basket", "order", "shoppingBasketOfTheCustomer"],
+    renamedIdentifier: "cart",
+  },
+  {
+    fixture: "async-wrong",
+    otherNames: ["resolvedPrice", "now", "priceTheServiceAnsweredWith"],
+    renamedIdentifier: "current",
+  },
 ];
 
 /**
@@ -66,10 +94,15 @@ const checkRenamed = async (renaming, name) => {
   const copy = await mkdtemp(path.join(os.tmpdir(), `easter-proven-ts-rename-${name}-`));
   try {
     await writeRenamedCopy(renaming, name, copy);
-    const result = await runCaptured(process.execPath, [ttsc, "check", "--cwd", copy], { directory: copy, environment: process.env });
+    const result = await runCaptured(process.execPath, [ttsc, "check", "--cwd", copy], {
+      directory: copy,
+      environment: process.env,
+    });
     // oxlint-disable-next-line eslint/no-control-regex -- the escape character starts the terminal color codes this removes
     const lines = result.output.replaceAll(/\u{1B}\[[\d;]*m/gu, "").split("\n");
-    const diagnostics = lines.filter((line) => diagnosticLine.test(line)).map((line) => line.replaceAll(wholeWord(name), () => renaming.renamedIdentifier));
+    const diagnostics = lines
+      .filter((line) => diagnosticLine.test(line))
+      .map((line) => line.replaceAll(wholeWord(name), () => renaming.renamedIdentifier));
     return { diagnostics, status: result.status };
   } finally {
     await rm(copy, { force: true, recursive: true });
@@ -84,13 +117,19 @@ const checkRenamed = async (renaming, name) => {
 const testRenaming = async (renaming) => {
   await test(`${renaming.fixture} gives the same diagnostics for every name of ${renaming.renamedIdentifier}`, async () => {
     const names = [renaming.renamedIdentifier, ...renaming.otherNames];
-    const [baseline, ...renamed] = await Promise.all(names.map(async (name) => checkRenamed(renaming, name)));
+    const [baseline, ...renamed] = await Promise.all(
+      names.map(async (name) => checkRenamed(renaming, name)),
+    );
     assert.ok(
       baseline.diagnostics.some((line) => line.includes("[CP")),
       "the fixture reports its diagnostics",
     );
     for (const [index, result] of renamed.entries()) {
-      assert.deepEqual(result, baseline, `renaming ${renaming.renamedIdentifier} to ${renaming.otherNames[index] ?? ""} changed the diagnostics`);
+      assert.deepEqual(
+        result,
+        baseline,
+        `renaming ${renaming.renamedIdentifier} to ${renaming.otherNames[index] ?? ""} changed the diagnostics`,
+      );
     }
   });
 };

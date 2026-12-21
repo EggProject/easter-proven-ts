@@ -6,43 +6,31 @@
         "code": "CP200",
         "file": "src/main.ts",
         "line": 12,
-        "contains": [
-          "untracked(raw) (its declared type has no contract)"
-        ]
+        "contains": ["untracked(raw) (its declared type has no contract)"]
       },
       {
         "code": "CP100",
         "file": "src/main.ts",
         "line": 20,
-        "contains": [
-          "after 1 iteration of the for loop at src/main.ts:17",
-          "=> returns -1"
-        ]
+        "contains": ["after 1 iteration of the for loop at src/main.ts:17", "=> returns -1"]
       },
       {
         "code": "CP200",
         "file": "src/main.ts",
         "line": 26,
-        "contains": [
-          "values[0] (an element of an array the prover does not analyse)"
-        ]
+        "contains": ["values[0] (an element of an array the prover does not analyse)"]
       },
       {
         "code": "CP200",
         "file": "src/main.ts",
         "line": 35,
-        "contains": [
-          "current (assigned in a nested function)"
-        ]
+        "contains": ["current (assigned in a nested function)"]
       },
       {
         "code": "CP100",
         "file": "src/main.ts",
         "line": 40,
-        "contains": [
-          "return value of indexNotProven",
-          "=> returns undefined"
-        ]
+        "contains": ["return value of indexNotProven", "=> returns undefined"]
       }
     ]
   }

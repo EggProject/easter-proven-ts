@@ -6,26 +6,19 @@
         "code": "CP100",
         "file": "src/main.ts",
         "line": 6,
-        "contains": [
-          "=> returns -1"
-        ]
+        "contains": ["=> returns -1"]
       },
       {
         "code": "CP100",
         "file": "src/main.ts",
         "line": 11,
-        "contains": [
-          "returns",
-          "5"
-        ]
+        "contains": ["returns", "5"]
       },
       {
         "code": "CP100",
         "file": "src/main.ts",
         "line": 15,
-        "contains": [
-          "=> returns \"\""
-        ]
+        "contains": ["=> returns \"\""]
       }
     ]
   }

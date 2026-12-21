@@ -6,7 +6,10 @@
         "code": "CP100",
         "file": "src/main.ts",
         "line": 53,
-        "contains": ["return value of forgottenAfterAMutableBorrow can break NonNegative", "counterexample:"]
+        "contains": [
+          "return value of forgottenAfterAMutableBorrow can break NonNegative",
+          "counterexample:"
+        ]
       }
     ]
   }

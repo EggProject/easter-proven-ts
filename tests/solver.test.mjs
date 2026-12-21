@@ -63,7 +63,10 @@ const exists = async (location) => {
  * @returns {Promise<{ status: number, output: string }>} The exit status and the output.
  */
 const check = async (directory, environment) => {
-  const result = await runCaptured(process.execPath, [ttsc, "check"], { directory, environment: { ...environment, TTSC_CACHE_DIR: pluginCache } });
+  const result = await runCaptured(process.execPath, [ttsc, "check"], {
+    directory,
+    environment: { ...environment, TTSC_CACHE_DIR: pluginCache },
+  });
   return result;
 };
 
@@ -79,11 +82,17 @@ const projectWithSwappedSolver = async (directory, marker) => {
   const { z3 } = await pinnedSolvers();
   const { files } = z3.platforms[currentPlatform()];
   await cp(path.join(root, "packages", "plugin"), path.join(scope, "plugin"), { recursive: true });
-  await cp(path.join(root, "packages", `z3-${currentPlatform()}`, "package.json"), path.join(solverPackage, "package.json"));
+  await cp(
+    path.join(root, "packages", `z3-${currentPlatform()}`, "package.json"),
+    path.join(solverPackage, "package.json"),
+  );
   await Promise.all([
     symlink(path.join(root, "packages", "types"), path.join(scope, "types")),
     // The TypeScript compiler of the project, which ttsc runs.
-    symlink(path.join(root, "node_modules", "typescript"), path.join(directory, "node_modules", "typescript")),
+    symlink(
+      path.join(root, "node_modules", "typescript"),
+      path.join(directory, "node_modules", "typescript"),
+    ),
     ...files.map(async (file) => writeFakeSolver(path.join(solverPackage, file.path), marker)),
     cp(fixture, path.join(directory, "project"), { recursive: true }),
   ]);

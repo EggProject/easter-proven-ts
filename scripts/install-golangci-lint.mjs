@@ -9,7 +9,13 @@ const GOLANGCI_LINT_VERSION = "2.16.0";
 const ARCHIVE_URL = `https://github.com/golangci/golangci-lint/releases/download/v${GOLANGCI_LINT_VERSION}/golangci-lint-${GOLANGCI_LINT_VERSION}-linux-amd64.tar.gz`;
 const ARCHIVE_SHA256 = "9bb2f6f4a1d527a30f4dbf185efcb6435e86578f3bef62eb0a476467ca15e758";
 const MEMBER = `golangci-lint-${GOLANGCI_LINT_VERSION}-linux-amd64/golangci-lint`;
-const GOLANGCI_LINT_PATH = path.join(import.meta.dirname, "..", ".tools", "golangci-lint", "golangci-lint");
+const GOLANGCI_LINT_PATH = path.join(
+  import.meta.dirname,
+  "..",
+  ".tools",
+  "golangci-lint",
+  "golangci-lint",
+);
 const STAMP_PATH = `${GOLANGCI_LINT_PATH}.sha256`;
 const EXECUTABLE_MODE = 0o755;
 
@@ -37,7 +43,8 @@ const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
  * @param {number} end - The offset after the field.
  * @returns {string} The text.
  */
-const headerField = (header, start, end) => header.toString("utf8", start, end).replace(/\0.*$/su, "");
+const headerField = (header, start, end) =>
+  header.toString("utf8", start, end).replace(/\0.*$/su, "");
 
 /**
  * Yields the name, the offset and the size of the data of every member of a tar archive.
@@ -82,7 +89,10 @@ const extractMember = (archive, name) => {
  */
 const isInstalled = async () => {
   try {
-    const [binary, stamp] = await Promise.all([readFile(GOLANGCI_LINT_PATH), readFile(STAMP_PATH, "utf8")]);
+    const [binary, stamp] = await Promise.all([
+      readFile(GOLANGCI_LINT_PATH),
+      readFile(STAMP_PATH, "utf8"),
+    ]);
     return stamp === sha256(binary);
   } catch {
     return false;
@@ -119,7 +129,9 @@ const installGolangciLint = async () => {
     return GOLANGCI_LINT_PATH;
   }
   if (process.platform !== "linux" || process.arch !== "x64") {
-    throw new Error(`install-golangci-lint: only linux-x64 is pinned (got ${process.platform}-${process.arch})`);
+    throw new Error(
+      `install-golangci-lint: only linux-x64 is pinned (got ${process.platform}-${process.arch})`,
+    );
   }
   const binary = await downloadBinary();
   await mkdir(path.dirname(GOLANGCI_LINT_PATH), { recursive: true });

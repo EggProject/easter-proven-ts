@@ -1,4 +1,13 @@
-import { addItem, applyDiscount, emptyCart, firstLineTotal, lookupPrice, parseItem, parsePrice, roundCents } from "@/lib/cart";
+import {
+  addItem,
+  applyDiscount,
+  emptyCart,
+  firstLineTotal,
+  lookupPrice,
+  parseItem,
+  parsePrice,
+  roundCents,
+} from "@/lib/cart";
 import type { NonNegative } from "@easter-proven-ts/types";
 
 /**

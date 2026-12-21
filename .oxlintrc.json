@@ -101,7 +101,10 @@
     "react/jsx-filename-extension": ["error", { "extensions": [".tsx"] }],
     // import/consistent-type-specifier-style asks for a separate type-only
     // import of a module that is also imported for values.
-    "eslint/no-duplicate-imports": ["error", { "allowSeparateTypeImports": true, "includeExports": true }],
+    "eslint/no-duplicate-imports": [
+      "error",
+      { "allowSeparateTypeImports": true, "includeExports": true }
+    ],
     // No abbreviation (AGENTS.md): unicorn 81 replaces application with app in comments.
     "unicorn-js/comment-content": [
       "error",
@@ -140,17 +143,19 @@
     // returns a promise without awaiting it; typescript/require-await extends
     // this rule with type information and accepts such a function.
     "eslint/require-await": "off",
-    // They ask for APIs that Node.js 22, the version package.json and the
-    // workflow pin, does not have (Uint8Array.fromHex, Uint8Array.fromBase64,
-    // Error.isError).
-    "unicorn-js/prefer-uint8array-hex": "off",
-    "unicorn-js/prefer-uint8array-base64": "off",
-    "unicorn-js/prefer-error-is-error": "off",
+    // Oxfmt prints the digits of a hexadecimal literal in lowercase, and the
+    // native rule takes no option; the rule of eslint-plugin-unicorn below
+    // checks the same with the formatter's case.
+    "unicorn/number-literal-case": "off",
+    "unicorn-js/number-literal-case": ["error", { "hexadecimalValue": "lowercase" }],
     // Contradicts unicorn-js/consistent-arrow-return-style, which asks for an
     // explicit return in a multiline arrow function body.
     "eslint/arrow-body-style": "off",
     // Every other rule of eslint-plugin-unicorn that Oxlint does not implement natively.
     "unicorn-js/try-complexity": "error",
+    "unicorn-js/prefer-uint8array-hex": "error",
+    "unicorn-js/prefer-uint8array-base64": "error",
+    "unicorn-js/prefer-error-is-error": "error",
     "unicorn-js/better-dom-traversing": "error",
     "unicorn-js/class-reference-in-static-methods": "error",
     "unicorn-js/comma-spacing": "error",
@@ -474,7 +479,12 @@
     },
     {
       // Next.js and Vite load these files through their default export.
-      "files": ["examples/*/*.config.mjs", "examples/*/*.config.ts", "examples/nextjs/app/**/page.tsx", "examples/nextjs/app/**/layout.tsx"],
+      "files": [
+        "examples/*/*.config.mjs",
+        "examples/*/*.config.ts",
+        "examples/nextjs/app/**/page.tsx",
+        "examples/nextjs/app/**/layout.tsx"
+      ],
       "rules": { "import/no-default-export": "off" }
     }
   ]

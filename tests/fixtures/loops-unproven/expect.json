@@ -19,10 +19,7 @@
         "code": "CP200",
         "file": "src/main.ts",
         "line": 29,
-        "contains": [
-          "return value of firstNegativeIndex",
-          "break"
-        ]
+        "contains": ["return value of firstNegativeIndex", "break"]
       },
       {
         "code": "CP200",

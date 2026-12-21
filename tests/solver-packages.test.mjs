@@ -1,5 +1,9 @@
 // Tests of the solver platform packages: they agree with the pins the plugin compiles in (packages/plugin/go/solvers/binaries.json) and with the optional dependencies, and every built file is a program for its platform with its pinned SHA-256. Only linux-x64 runs in this repository; the other platforms are checked by digest and by the header of each file.
-import { buildSolverPackages, packageDirectory, pinnedSolvers } from "#scripts/build-solver-packages.mjs";
+import {
+  buildSolverPackages,
+  packageDirectory,
+  pinnedSolvers,
+} from "#scripts/build-solver-packages.mjs";
 import { readFile, readdir } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { buffer } from "node:stream/consumers";
@@ -22,7 +26,9 @@ const PLATFORM_PARTS = 2;
  * @returns {Promise<PackageManifest>} Its fields.
  */
 const manifest = async (directory) => {
-  const parsed = /** @type {PackageManifest} */ (JSON.parse(await readFile(path.join(directory, "package.json"), "utf8")));
+  const parsed = /** @type {PackageManifest} */ (
+    JSON.parse(await readFile(path.join(directory, "package.json"), "utf8"))
+  );
   return parsed;
 };
 
@@ -32,14 +38,14 @@ const ELF_MAGIC = "7f454c46";
 const ELF_CLASS_OFFSET = 4;
 const ELF_64_BIT = 2;
 const ELF_MACHINE_OFFSET = 18;
-const ELF_X86_64 = 0x3E;
-const ELF_AARCH64 = 0xB7;
-const MACH_O_64_MAGIC = 0xFE_ED_FA_CF;
+const ELF_X86_64 = 0x3e;
+const ELF_AARCH64 = 0xb7;
+const MACH_O_64_MAGIC = 0xfe_ed_fa_cf;
 const MACH_O_CPU_TYPE_OFFSET = 4;
 const MACH_O_X86_64 = 0x01_00_00_07;
-const MACH_O_ARM64 = 0x01_00_00_0C;
+const MACH_O_ARM64 = 0x01_00_00_0c;
 const PE_STUB = "MZ";
-const PE_HEADER_POINTER = 0x3C;
+const PE_HEADER_POINTER = 0x3c;
 const PE_SIGNATURE = "50450000";
 const PE_SIGNATURE_SIZE = 4;
 const PE_AMD64 = 0x86_64;
@@ -58,7 +64,9 @@ const elfKind = (header) => {
     [ELF_X86_64, "elf-x86-64"],
     [ELF_AARCH64, "elf-aarch64"],
   ]);
-  return header[ELF_CLASS_OFFSET] === ELF_64_BIT ? (machines.get(header.readUInt16LE(ELF_MACHINE_OFFSET)) ?? "unknown") : "unknown";
+  return header[ELF_CLASS_OFFSET] === ELF_64_BIT
+    ? (machines.get(header.readUInt16LE(ELF_MACHINE_OFFSET)) ?? "unknown")
+    : "unknown";
 };
 
 /**
@@ -81,8 +89,11 @@ const machOKind = (header) => {
  */
 const portableExecutableKind = (header) => {
   const signature = header.readUInt32LE(PE_HEADER_POINTER);
-  const isPortableExecutable = header.toString("hex", signature, signature + PE_SIGNATURE_SIZE) === PE_SIGNATURE;
-  return isPortableExecutable && header.readUInt16LE(signature + PE_SIGNATURE_SIZE) === PE_AMD64 ? "pe-x86-64" : "unknown";
+  const isPortableExecutable =
+    header.toString("hex", signature, signature + PE_SIGNATURE_SIZE) === PE_SIGNATURE;
+  return isPortableExecutable && header.readUInt16LE(signature + PE_SIGNATURE_SIZE) === PE_AMD64
+    ? "pe-x86-64"
+    : "unknown";
 };
 
 /**
@@ -97,7 +108,9 @@ const executableKind = (header) => {
   if (header.readUInt32LE(MAGIC_START) === MACH_O_64_MAGIC) {
     return machOKind(header);
   }
-  return header.toString("latin1", MAGIC_START, STUB_SIZE) === PE_STUB ? portableExecutableKind(header) : "unknown";
+  return header.toString("latin1", MAGIC_START, STUB_SIZE) === PE_STUB
+    ? portableExecutableKind(header)
+    : "unknown";
 };
 
 /**
@@ -106,7 +119,9 @@ const executableKind = (header) => {
  * @returns {Promise<Buffer>} Its header.
  */
 const headerOf = async (location) => {
-  const header = await buffer(createReadStream(location, { end: HEADER_SIZE - SINGLE_BYTE, start: MAGIC_START }));
+  const header = await buffer(
+    createReadStream(location, { end: HEADER_SIZE - SINGLE_BYTE, start: MAGIC_START }),
+  );
   return header;
 };
 
@@ -138,7 +153,9 @@ const platformKinds = new Map([
  */
 const pinnedPackages = async () => {
   const pinned = await pinnedSolvers();
-  return Object.entries(pinned).flatMap(([solver, { platforms }]) => Object.keys(platforms).map((platform) => ({ platform, solver })));
+  return Object.entries(pinned).flatMap(([solver, { platforms }]) =>
+    Object.keys(platforms).map((platform) => ({ platform, solver })),
+  );
 };
 
 /**
@@ -153,8 +170,20 @@ const checkPlatformPackage = async (solver, platform, version) => {
   const platformManifest = await manifest(directory);
   const [operatingSystem, architecture] = platform.split("-", PLATFORM_PARTS);
   assert.deepEqual(
-    { cpu: platformManifest.cpu, files: platformManifest.files, name: platformManifest.name, os: platformManifest.os, version: platformManifest.version },
-    { cpu: [architecture], files: ["bin", "LICENSE.txt"], name: `@easter-proven-ts/${solver}-${platform}`, os: [operatingSystem], version },
+    {
+      cpu: platformManifest.cpu,
+      files: platformManifest.files,
+      name: platformManifest.name,
+      os: platformManifest.os,
+      version: platformManifest.version,
+    },
+    {
+      cpu: [architecture],
+      files: ["bin", "LICENSE.txt"],
+      name: `@easter-proven-ts/${solver}-${platform}`,
+      os: [operatingSystem],
+      version,
+    },
   );
   assert.match(await readFile(path.join(directory, "LICENSE.txt"), "utf8"), /MIT License/u);
 };
@@ -167,10 +196,23 @@ await test("the solver platform packages, the optional dependencies and binaries
     readdir(path.join(root, "packages")),
   ]);
   const names = expected.map(({ platform, solver }) => `${solver}-${platform}`);
-  assert.deepEqual(entries.filter((name) => name.startsWith(PLATFORM_PACKAGE_PREFIX)).toSorted(compareText), names.toSorted(compareText));
-  assert.deepEqual(plugin.optionalDependencies, Object.fromEntries(names.map((name) => [`@easter-proven-ts/${name}`, plugin.version])));
-  assert.deepEqual(project.optionalDependencies, Object.fromEntries(names.map((name) => [`@easter-proven-ts/${name}`, `file:packages/${name}`])));
-  await Promise.all(expected.map(async ({ platform, solver }) => checkPlatformPackage(solver, platform, plugin.version)));
+  assert.deepEqual(
+    entries.filter((name) => name.startsWith(PLATFORM_PACKAGE_PREFIX)).toSorted(compareText),
+    names.toSorted(compareText),
+  );
+  assert.deepEqual(
+    plugin.optionalDependencies,
+    Object.fromEntries(names.map((name) => [`@easter-proven-ts/${name}`, plugin.version])),
+  );
+  assert.deepEqual(
+    project.optionalDependencies,
+    Object.fromEntries(names.map((name) => [`@easter-proven-ts/${name}`, `file:packages/${name}`])),
+  );
+  await Promise.all(
+    expected.map(async ({ platform, solver }) =>
+      checkPlatformPackage(solver, platform, plugin.version),
+    ),
+  );
 });
 
 await test("every built solver file is a program for its platform, with the pinned SHA-256", async () => {
@@ -179,11 +221,16 @@ await test("every built solver file is a program for its platform, with the pinn
   const pinned = await pinnedSolvers();
   const files = Object.entries(pinned).flatMap(([solver, { platforms }]) => {
     return Object.entries(platforms).flatMap(([platform, { files: platformFiles }]) => {
-      const locations = platformFiles.map((file) => ({ location: path.join(packageDirectory(solver, platform), file.path), platform }));
+      const locations = platformFiles.map((file) => {
+        const location = path.join(packageDirectory(solver, platform), file.path);
+        return { location, platform };
+      });
       return locations;
     });
   });
-  const kinds = await Promise.all(files.map(async ({ location }) => executableKind(await headerOf(location))));
+  const kinds = await Promise.all(
+    files.map(async ({ location }) => executableKind(await headerOf(location))),
+  );
   assert.deepEqual(
     kinds,
     files.map(({ platform }) => platformKinds.get(platform)),

@@ -1,34 +1,19 @@
 {
-  "install": [
-    "."
-  ],
+  "install": ["."],
   "steps": [
     {
       "exit": 0,
-      "command": [
-        "ttsc",
-        "check"
-      ]
+      "command": ["ttsc", "check"]
     },
     {
       "exit": 0,
-      "absent": [
-        "left untransformed"
-      ],
-      "command": [
-        "vite",
-        "build"
-      ]
+      "absent": ["left untransformed"],
+      "command": ["vite", "build"]
     },
     {
       "exit": 0,
-      "contains": [
-        "invalid quantity for 1.5"
-      ],
-      "command": [
-        "node",
-        "verify.mjs"
-      ]
+      "contains": ["invalid quantity for 1.5"],
+      "command": ["node", "verify.mjs"]
     }
   ],
   "broken": {
@@ -38,14 +23,7 @@
       "return total - discount;"
     ],
     "exit": 1,
-    "contains": [
-      "[CP100]",
-      "applyDiscount",
-      "counterexample:"
-    ],
-    "command": [
-      "vite",
-      "build"
-    ]
+    "contains": ["[CP100]", "applyDiscount", "counterexample:"],
+    "command": ["vite", "build"]
   }
 }

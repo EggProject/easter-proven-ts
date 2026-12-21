@@ -6,10 +6,7 @@
         "code": "CP100",
         "file": "src/main.ts",
         "line": 12,
-        "contains": [
-          "return value of letMinus",
-          "counterexample:"
-        ]
+        "contains": ["return value of letMinus", "counterexample:"]
       },
       {
         "code": "CP100",
@@ -25,28 +22,19 @@
         "code": "CP100",
         "file": "src/main.ts",
         "line": 21,
-        "contains": [
-          "return value of arrayMinus",
-          "counterexample:"
-        ]
+        "contains": ["return value of arrayMinus", "counterexample:"]
       },
       {
         "code": "CP100",
         "file": "src/main.ts",
         "line": 26,
-        "contains": [
-          "return value of forOfMinus",
-          "counterexample:"
-        ]
+        "contains": ["return value of forOfMinus", "counterexample:"]
       },
       {
         "code": "CP100",
         "file": "src/main.ts",
         "line": 33,
-        "contains": [
-          "argument element of the map callback in mapArgument",
-          "counterexample:"
-        ]
+        "contains": ["argument element of the map callback in mapArgument", "counterexample:"]
       }
     ]
   }

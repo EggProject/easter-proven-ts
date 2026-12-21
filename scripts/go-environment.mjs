@@ -12,7 +12,16 @@ const pluginGoDirectory = path.join(root, "packages", "plugin", "go");
  */
 const bundledGo = async () => {
   const executable = process.platform === "win32" ? "go.exe" : "go";
-  const goBinary = path.join(root, "node_modules", "@ttsc", `${process.platform}-${process.arch}`, "bin", "go", "bin", executable);
+  const goBinary = path.join(
+    root,
+    "node_modules",
+    "@ttsc",
+    `${process.platform}-${process.arch}`,
+    "bin",
+    "go",
+    "bin",
+    executable,
+  );
   try {
     await access(goBinary);
   } catch (error) {
@@ -28,7 +37,9 @@ const bundledGo = async () => {
  */
 const findGoModules = async (directory) => {
   const entries = await readdir(directory, { recursive: true, withFileTypes: true });
-  return entries.filter((entry) => entry.isFile() && entry.name === "go.mod").map((entry) => entry.parentPath);
+  return entries
+    .filter((entry) => entry.isFile() && entry.name === "go.mod")
+    .map((entry) => entry.parentPath);
 };
 
 /**
@@ -52,12 +63,21 @@ const replaceDirective = async (directory) => {
  */
 const writeGoWork = async () => {
   const ttscRoot = path.join(root, "node_modules", "ttsc");
-  const modules = await Promise.all(["shim", "bridge"].map(async (tree) => findGoModules(path.join(ttscRoot, tree))));
-  const directives = await Promise.all(modules.flat().map(async (directory) => replaceDirective(directory)));
+  const modules = await Promise.all(
+    ["shim", "bridge"].map(async (tree) => findGoModules(path.join(ttscRoot, tree))),
+  );
+  const directives = await Promise.all(
+    modules.flat().map(async (directory) => replaceDirective(directory)),
+  );
   directives.push(`replace github.com/samchon/ttsc/packages/ttsc v0.0.0 => ${ttscRoot}`);
-  const sorted = directives.toSorted((first, second) => Number(first > second) - Number(first < second));
+  const sorted = directives.toSorted(
+    (first, second) => Number(first > second) - Number(first < second),
+  );
   const goWork = path.join(root, "go.work");
-  await writeFile(goWork, `go 1.27\n\nuse (\n\t${pluginGoDirectory}\n\t${ttscRoot}\n)\n\n${sorted.join("\n")}\n`);
+  await writeFile(
+    goWork,
+    `go 1.27\n\nuse (\n\t${pluginGoDirectory}\n\t${ttscRoot}\n)\n\n${sorted.join("\n")}\n`,
+  );
   return goWork;
 };
 

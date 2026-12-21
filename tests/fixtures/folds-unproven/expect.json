@@ -17,19 +17,13 @@
         "code": "CP200",
         "file": "src/main.ts",
         "line": 18,
-        "contains": [
-          "return value of spread",
-          "(its position after sorting is not modelled)"
-        ]
+        "contains": ["return value of spread", "(its position after sorting is not modelled)"]
       },
       {
         "code": "CP200",
         "file": "src/main.ts",
         "line": 24,
-        "contains": [
-          "return value of priceSpread",
-          "(its position after sorting is not modelled)"
-        ]
+        "contains": ["return value of priceSpread", "(its position after sorting is not modelled)"]
       },
       {
         "code": "CP002",
@@ -40,17 +34,13 @@
         "code": "CP001",
         "file": "src/main.ts",
         "line": 30,
-        "contains": [
-          "needs an explicit type annotation"
-        ]
+        "contains": ["needs an explicit type annotation"]
       },
       {
         "code": "CP001",
         "file": "src/main.ts",
         "line": 30,
-        "contains": [
-          "needs an explicit type annotation"
-        ]
+        "contains": ["needs an explicit type annotation"]
       },
       {
         "code": "CP200",

@@ -6,10 +6,7 @@
         "code": "CP100",
         "file": "src/main.ts",
         "line": 6,
-        "contains": [
-          "return value of unchecked",
-          "counterexample:  value = "
-        ]
+        "contains": ["return value of unchecked", "counterexample:  value = "]
       }
     ]
   }

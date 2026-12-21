@@ -1,4 +1,10 @@
-import type { NonEmptyString, NonNegative, Owned, Percent, PositiveInt } from "@easter-proven-ts/types";
+import type {
+  NonEmptyString,
+  NonNegative,
+  Owned,
+  Percent,
+  PositiveInt,
+} from "@easter-proven-ts/types";
 
 /**
  * Price of one cart line.
@@ -101,7 +107,8 @@ const parsePrice = (value: number): NonNegative => {
  * @param answer - The pending answer of the service.
  * @returns The price.
  */
-const lookupPrice = async (answer: Readonly<Promise<number>>): Promise<NonNegative> => parsePrice(await answer);
+const lookupPrice = async (answer: Readonly<Promise<number>>): Promise<NonNegative> =>
+  parsePrice(await answer);
 
 /**
  * Reads a quantity from untrusted input.
@@ -194,7 +201,8 @@ const parseItem = (name: string, price: number, quantity: number): Item => {
  * @param cart - The cart.
  * @returns The line totals, in the order of the lines.
  */
-const lineTotals = (cart: Cart): readonly NonNegative[] => cart.items.map((item: Item): NonNegative => lineTotal(item.price, item.quantity));
+const lineTotals = (cart: Cart): readonly NonNegative[] =>
+  cart.items.map((item: Item): NonNegative => lineTotal(item.price, item.quantity));
 
 /**
  * The price of the first line of a cart.

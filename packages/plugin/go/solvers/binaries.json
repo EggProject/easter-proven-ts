@@ -8,7 +8,11 @@
         "wheelSha256": "fd14a8733748c4e5a6f8aa458ab592753436c97ee0900a17bcfd6f618bc7d060",
         "executable": "bin/z3",
         "files": [
-          { "member": "z3_solver-5.5.0.0.data/data/bin/z3", "path": "bin/z3", "sha256": "da6ff4e0768c4deb4fff02b9feb77d7f0a300fcef85dccb96dff896330e874fa" }
+          {
+            "member": "z3_solver-5.5.0.0.data/data/bin/z3",
+            "path": "bin/z3",
+            "sha256": "da6ff4e0768c4deb4fff02b9feb77d7f0a300fcef85dccb96dff896330e874fa"
+          }
         ]
       },
       "linux-arm64": {
@@ -16,7 +20,11 @@
         "wheelSha256": "c5b8e9128dc835a341ab603541e8439af2c8643ee90900f77dc37e8edd6442f4",
         "executable": "bin/z3",
         "files": [
-          { "member": "z3_solver-5.5.0.0.data/data/bin/z3", "path": "bin/z3", "sha256": "61a9fdcb995c7d0a8f63d9afed24bf60415362458c24a6ba19b9d4678aadb59a" }
+          {
+            "member": "z3_solver-5.5.0.0.data/data/bin/z3",
+            "path": "bin/z3",
+            "sha256": "61a9fdcb995c7d0a8f63d9afed24bf60415362458c24a6ba19b9d4678aadb59a"
+          }
         ]
       },
       "darwin-x64": {
@@ -24,7 +32,11 @@
         "wheelSha256": "a48f023c77cbd15a9b1a91289e72a4cf186670478a06434e1bc77c98c76b2374",
         "executable": "bin/z3",
         "files": [
-          { "member": "z3_solver-5.5.0.0.data/data/bin/z3", "path": "bin/z3", "sha256": "925b53d178c6bcc9f6c91ab4a47d6295a991cba710b92328a9ce5aaab35e04cc" }
+          {
+            "member": "z3_solver-5.5.0.0.data/data/bin/z3",
+            "path": "bin/z3",
+            "sha256": "925b53d178c6bcc9f6c91ab4a47d6295a991cba710b92328a9ce5aaab35e04cc"
+          }
         ]
       },
       "darwin-arm64": {
@@ -32,7 +44,11 @@
         "wheelSha256": "e891d3a0e31f5899d3beed8345b4565787cb59d9e2bb205ec86a776674096e89",
         "executable": "bin/z3",
         "files": [
-          { "member": "z3_solver-5.5.0.0.data/data/bin/z3", "path": "bin/z3", "sha256": "f14c495a26147f522d49e0ee82f875163b36599d39ebbaa8e6559f669f0e56b0" }
+          {
+            "member": "z3_solver-5.5.0.0.data/data/bin/z3",
+            "path": "bin/z3",
+            "sha256": "f14c495a26147f522d49e0ee82f875163b36599d39ebbaa8e6559f669f0e56b0"
+          }
         ]
       },
       "win32-x64": {
@@ -40,10 +56,26 @@
         "wheelSha256": "da263914d924fae7893d4c85a6fcecfe5fd114a6db44919d38ed7b7ff7efef5c",
         "executable": "bin/z3.exe",
         "files": [
-          { "member": "z3_solver-5.5.0.0.data/data/bin/z3.exe", "path": "bin/z3.exe", "sha256": "565ceabcee90547659368f9a929c6e66a1d42eb194f400eecf6c75daf3ced261" },
-          { "member": "z3/lib/msvcp140.dll", "path": "bin/msvcp140.dll", "sha256": "59d325227321d52b9a523ea401ce6787a5d59f78229a0ff3a6f124e5d3445685" },
-          { "member": "z3/lib/vcruntime140.dll", "path": "bin/vcruntime140.dll", "sha256": "eb1ee979bf02324712346e5bdbfc59c785388bc50d18cc2688aae4b0734915a0" },
-          { "member": "z3/lib/vcruntime140_1.dll", "path": "bin/vcruntime140_1.dll", "sha256": "a14b4a42a2c6df04d6d53a8340816023d953406f7f3d94996c7cab30c414ff63" }
+          {
+            "member": "z3_solver-5.5.0.0.data/data/bin/z3.exe",
+            "path": "bin/z3.exe",
+            "sha256": "565ceabcee90547659368f9a929c6e66a1d42eb194f400eecf6c75daf3ced261"
+          },
+          {
+            "member": "z3/lib/msvcp140.dll",
+            "path": "bin/msvcp140.dll",
+            "sha256": "59d325227321d52b9a523ea401ce6787a5d59f78229a0ff3a6f124e5d3445685"
+          },
+          {
+            "member": "z3/lib/vcruntime140.dll",
+            "path": "bin/vcruntime140.dll",
+            "sha256": "eb1ee979bf02324712346e5bdbfc59c785388bc50d18cc2688aae4b0734915a0"
+          },
+          {
+            "member": "z3/lib/vcruntime140_1.dll",
+            "path": "bin/vcruntime140_1.dll",
+            "sha256": "a14b4a42a2c6df04d6d53a8340816023d953406f7f3d94996c7cab30c414ff63"
+          }
         ]
       }
     }

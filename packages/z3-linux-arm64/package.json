@@ -3,14 +3,14 @@
   "version": "0.1.0",
   "description": "z3 5.5.0 for Linux arm64, the solver binary @easter-proven-ts/plugin runs. Built by scripts/build-solver-packages.mjs from the z3-solver 5.5.0.0 wheel on PyPI; the plugin checks the SHA-256 of every file at every run.",
   "license": "MIT",
+  "files": [
+    "bin",
+    "LICENSE.txt"
+  ],
   "os": [
     "linux"
   ],
   "cpu": [
     "arm64"
-  ],
-  "files": [
-    "bin",
-    "LICENSE.txt"
   ]
 }
