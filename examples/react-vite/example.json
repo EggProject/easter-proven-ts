@@ -16,7 +16,7 @@
       "command": [
         "node",
         "-e",
-        "const fileSystem=require('fs');const directory='dist/assets/';const bundle=fileSystem.readdirSync(directory).filter((fileName)=>fileName.endsWith('.js')).map((fileName)=>fileSystem.readFileSync(directory+fileName,'utf8')).join('');for(const expected of ['lineTotal parameter quantity','src/cart.ts:9','applyDiscount return value','src/cart.ts:25','addItem parameter item','.items','ContractViolation'])if(!bundle.includes(expected)){console.error('missing '+expected);process.exit(1)}console.log('runtime checks bundled')"
+        "const fileSystem=require('fs');const directory='dist/assets/';const bundle=fileSystem.readdirSync(directory).filter((fileName)=>fileName.endsWith('.js')).map((fileName)=>fileSystem.readFileSync(directory+fileName,'utf8')).join('');for(const expected of ['lineTotal parameter quantity','src/cart.ts:15','applyDiscount return value','src/cart.ts:31','addItem parameter item','.items','ContractViolation'])if(!bundle.includes(expected)){console.error('missing '+expected);process.exit(1)}console.log('runtime checks bundled')"
       ]
     }
   ],
