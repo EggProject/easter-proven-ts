@@ -6,6 +6,7 @@ Conventions that are not readable from the code.
 
 * No abbreviation and no shortening. Identifiers are written out in full (`configuration`, `context`, `diagnostic`, not `cfg`, `ctx`, `diag`), except names fixed by external APIs or the language. Documentation, diagnostics, error messages, reports and commit messages are complete: never summarized, truncated or replaced by a shorter version of themselves.
 * Code, comments and docs are in English. No em dashes anywhere.
+* Always the newest external dependencies. Every external dependency (npm packages, ttsc and TypeScript, the Go toolchain and Go modules, z3 and any other solver, the linters) and every dependency of every example project is on its newest stable release. Before starting a task, check the registries (npm, PyPI, Go module proxy, the project's releases page) for newer releases and upgrade first; the example projects are built and tested on the newest releases of their frameworks. Versions stay pinned exactly, so a build is reproducible, but a pin is never a reason to stay on an old release.
 
 ## Pinned versions
 
