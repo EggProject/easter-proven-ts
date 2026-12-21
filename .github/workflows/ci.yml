@@ -10,11 +10,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22.15.0
+          node-version: 26.15.1
           cache: npm
 
       - name: Install pinned toolchain (typescript 7.1.2, ttsc 0.41.2)
@@ -24,7 +24,7 @@ jobs:
         run: npm run solvers:build
 
       - name: Cache Go modules and ttsc plugin builds
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/go/pkg/mod
