@@ -84,6 +84,28 @@ func (outputError *OutputError) Error() string { return outputError.Message }
 // never depends on a default.
 const randomSeeds = "(set-option :smt.random_seed 0)\n(set-option :sat.random_seed 0)\n"
 
+// stringTactic decides a query that declares a string constant: the
+// floating-point terms are bit-blasted first (fpa2bv), then the SMT core solves
+// the bit-vector and string constraints. z3 5.5.0 made theory_nseq its only
+// string solver (its RELEASE_NOTES.md, "Version 5.5.0"), and its default tactic,
+// which leaves floating point to theory_fpa beside theory_nseq, answered
+// unknown ("incomplete (theory nseq)") on goals z3 4.13.4 decided
+// (TestStringAndFloatingPointQueryIsDecided). A query without a string keeps
+// the default tactic.
+const stringTactic = "(then simplify fpa2bv smt)"
+
+// checkCommand is the check-sat command of a query: with the string tactic
+// when the query declares a string constant.
+func checkCommand(query *Query) string {
+	for _, declaration := range query.Declarations {
+		if declaration.Sort == String {
+			return "(check-sat-using " + stringTactic + ")\n"
+		}
+	}
+
+	return "(check-sat)\n"
+}
+
 // Script renders the SMT-LIB2 script for query. The script is a function of
 // the query alone: the same query always gives the same text, and with the
 // same z3 binary the same answer.
@@ -102,7 +124,8 @@ func (solver *Solver) Script(query *Query) string {
 	}
 
 	fmt.Fprintf(&builder, "(assert (not %s))\n", query.Goal.Text)
-	builder.WriteString("(check-sat)\n(get-info :reason-unknown)\n")
+	builder.WriteString(checkCommand(query))
+	builder.WriteString("(get-info :reason-unknown)\n")
 
 	if len(query.Observe) > emptyLength {
 		observed := make([]string, emptyLength, len(query.Observe))

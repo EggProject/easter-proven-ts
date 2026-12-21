@@ -10,8 +10,8 @@
   "devDependencies": {
     "@easter-proven-ts/plugin": "file:../../packages/plugin",
     "@easter-proven-ts/types": "file:../../packages/types",
-    "@ttsc/unplugin": "0.41.1",
-    "ttsc": "0.41.1",
+    "@ttsc/unplugin": "0.41.2",
+    "ttsc": "0.41.2",
     "typescript": "7.1.2",
     "vite": "8.4.4"
   }

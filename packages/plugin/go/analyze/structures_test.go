@@ -17,7 +17,11 @@ func TestFieldReadCarriesTheFieldCondition(test *testing.T) {
 export function proven(item: Item): NonNegative { return item.price; }
 export function wrong(item: Item): NonNegative { return item.price - 1; }
 `)
-	expectMessages(test, messages, "counterexample:  item.price = 0 => returns -1")
+	expectMessages(
+		test,
+		messages,
+		"counterexample:  item.price = 0.9999999996395097 => returns -3.6049030427420803e-10",
+	)
 }
 
 // TestReadonlyFieldIsTheSameValue verifies that a readonly field read twice

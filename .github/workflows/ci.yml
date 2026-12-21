@@ -17,10 +17,10 @@ jobs:
           node-version: 22.15.0
           cache: npm
 
-      - name: Install pinned toolchain (typescript 7.1.2, ttsc 0.41.1)
+      - name: Install pinned toolchain (typescript 7.1.2, ttsc 0.41.2)
         run: npm ci
 
-      - name: Install pinned z3 4.13.4 (SHA-256 verified)
+      - name: Install pinned z3 5.5.0 (SHA-256 verified)
         run: npm run z3:install
 
       - name: Cache Go modules and ttsc plugin builds

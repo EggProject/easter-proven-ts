@@ -73,12 +73,12 @@ The packages are not published to npm yet. Use them from this repository (the ex
 "devDependencies": {
   "@easter-proven-ts/plugin": "file:../path/to/packages/plugin",
   "@easter-proven-ts/types": "file:../path/to/packages/types",
-  "ttsc": "0.41.1",
+  "ttsc": "0.41.2",
   "typescript": "7.1.2"
 }
 ```
 
-The plugin needs a z3 binary (pinned: z3 4.13.4). This repository installs a hash-verified copy with `npm run z3:install` (to `.tools/z3/z3`). The plugin looks for z3 in this order: the `z3Path` option, the `EASTER_PROVEN_TS_Z3` environment variable, `z3` on `PATH`.
+The plugin needs a z3 binary (pinned: z3 5.5.0). This repository installs a hash-verified copy with `npm run z3:install` (to `.tools/z3/z3`). The plugin looks for z3 in this order: the `z3Path` option, the `EASTER_PROVEN_TS_Z3` environment variable, `z3` on `PATH`.
 
 ## Configure
 
@@ -93,7 +93,7 @@ The plugin needs a z3 binary (pinned: z3 4.13.4). This repository installs a has
         "transform": "@easter-proven-ts/plugin",
         "exclude": ["some-lib", "@some-scope"],
         "z3Path": "./.tools/z3/z3",
-        "rlimit": 50000000
+        "rlimit": 70000000
       }
     ]
   }
@@ -104,7 +104,7 @@ The plugin needs a z3 binary (pinned: z3 4.13.4). This repository installs a has
 | --- | --- | --- | --- |
 | `exclude` | `string[]` | `[]` | Package names whose functions are not analysed. A call into them yields an unknown value of the declared result type; the proof can still succeed when the code guards that value (`y >= 0 ? y : 0`). A scope such as `"@acme"` excludes every package of the scope. |
 | `z3Path` | `string` | (unset) | Path to the z3 binary, relative to the tsconfig directory. Overrides `EASTER_PROVEN_TS_Z3` and `PATH`. |
-| `rlimit` | `number` | `50000000` | z3 resource limit per proof obligation. It is deterministic, unlike a timeout: the same input always gives the same answer. |
+| `rlimit` | `number` | `70000000` | z3 resource limit per proof obligation. It is deterministic, unlike a timeout: the same input always gives the same answer. |
 
 An unknown option (for example the typo `exlude`) is a `CP900` error.
 
@@ -298,7 +298,7 @@ Calls the prover cannot see into keep the behaviour without ownership: a mutable
 
 ```sh
 npm ci
-npm run z3:install   # pinned z3 4.13.4, SHA-256 verified
+npm run z3:install   # pinned z3 5.5.0, SHA-256 verified
 npm test             # Go unit tests, script tests, fixture tests, renaming test, example projects
 npm run lint:go      # golangci-lint 2.16.0, every linter enabled
 npm run lint:ts      # Oxlint 1.98.0, type-aware, every category and eslint-plugin-unicorn

@@ -14,7 +14,10 @@ import (
 const PluginName = "@easter-proven-ts/plugin"
 
 // DefaultRlimit is z3's deterministic resource limit per proof obligation.
-const DefaultRlimit = 50_000_000
+// z3 5.5.0 needs 65,107,966 to disprove lineTotal in
+// tests/fixtures/cp200-unsupported, which z3 4.13.4 disproved within the
+// earlier limit of 50,000,000 (docs/performance.md).
+const DefaultRlimit = 70_000_000
 
 // smallestRlimit and largestRlimit bound the option: a positive integer that
 // a float64 holds exactly.

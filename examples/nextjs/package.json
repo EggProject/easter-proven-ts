@@ -15,11 +15,11 @@
   "devDependencies": {
     "@easter-proven-ts/plugin": "file:../../packages/plugin",
     "@easter-proven-ts/types": "file:../../packages/types",
-    "@ttsc/unplugin": "0.41.1",
-    "@types/node": "22.15.3",
+    "@ttsc/unplugin": "0.41.2",
+    "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "ttsc": "0.41.1",
+    "ttsc": "0.41.2",
     "typescript": "7.1.2"
   }
 }

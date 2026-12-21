@@ -18,9 +18,16 @@ const (
 	leftName   = "left"
 	rightName  = "right"
 	resultName = "result"
-	// greaterOrEqual is the JavaScript operator >=.
+	// greaterOrEqual and greaterThan are the JavaScript operators >= and >.
 	greaterOrEqual = ">="
-	emptyLength    = 0
+	greaterThan    = ">"
+	// subtraction is the JavaScript operator -.
+	subtraction = "-"
+	// zeroSource is the number 0 as JavaScript prints it.
+	zeroSource = "0"
+	// expectedCounterexample is the failure of a test that expects a disproof.
+	expectedCounterexample = "expected a counterexample, got %+v"
+	emptyLength            = 0
 	// doubleBits is the size of a JavaScript number in bits.
 	doubleBits = 64
 	// firstValue and secondValue index the values of a counterexample.
@@ -101,20 +108,20 @@ func TestAddSubIsNotIdentityInFloat64(test *testing.T) {
 	query := smt.Query{
 		Declarations: []smt.Declaration{{Name: leftName, Sort: smt.Float}, {Name: rightName, Sort: smt.Float}},
 		Hypotheses:   nil,
-		Goal:         smt.Compare("===", smt.Arithmetic("-", smt.Arithmetic("+", left, right), right), left),
+		Goal:         smt.Compare("===", smt.Arithmetic(subtraction, smt.Arithmetic("+", left, right), right), left),
 		Observe:      []smt.Observed{{Label: leftName, Term: left}, {Label: rightName, Term: right}},
 	}
 
 	result := check(test, newSolver(test), &query)
 	if result.Status != smt.Disproved || len(result.Model) != len(query.Observe) {
-		test.Fatalf("expected a counterexample, got %+v", result)
+		test.Fatalf(expectedCounterexample, result)
 	}
 
 	if keepsIdentity(test, result) {
 		test.Fatalf("counterexample %+v does not break the identity", result.Model)
 	}
 	// The same goal over finite, non-negative inputs still fails: rounding.
-	zero := javaScriptNumber(test, "0")
+	zero := javaScriptNumber(test, zeroSource)
 	query.Hypotheses = []smt.Term{
 		smt.IsFinite(left),
 		smt.IsFinite(right),
@@ -321,11 +328,36 @@ func TestStringLengthOfConcatenationIsDecided(test *testing.T) {
 		Observe: []smt.Observed{{Label: firstName, Term: first}, {Label: secondName, Term: second}},
 	})
 	if result.Status != smt.Disproved {
-		test.Fatalf("expected a counterexample, got %+v", result)
+		test.Fatalf(expectedCounterexample, result)
 	}
 
 	if result.Model[firstValue].Text != result.Model[secondValue].Text {
 		test.Fatalf("counterexample should have equal strings: %+v", result.Model)
+	}
+}
+
+// TestStringAndFloatingPointQueryIsDecided verifies that a query with a
+// string constant beside floating-point arithmetic is decided. z3 5.5.0 made
+// theory_nseq its only string solver (its RELEASE_NOTES.md, "Version 5.5.0"),
+// and its default tactic answered unknown, "incomplete (theory nseq)", for
+// text.length > 0 beside number - 1 > 0, which z3 4.13.4 disproved
+// (tests/fixtures/objects-wrong, tests/fixtures/array-operations-wrong).
+func TestStringAndFloatingPointQueryIsDecided(test *testing.T) {
+	test.Parallel()
+
+	const textName, numberName = "text", "number"
+
+	text, number := smt.Variable(textName, smt.String), smt.Variable(numberName, smt.Float)
+	zero := javaScriptNumber(test, zeroSource)
+
+	result := check(test, newSolver(test), &smt.Query{
+		Declarations: []smt.Declaration{{Name: textName, Sort: smt.String}, {Name: numberName, Sort: smt.Float}},
+		Hypotheses:   []smt.Term{smt.Compare(greaterThan, smt.Length(text), zero)},
+		Goal:         smt.Compare(greaterThan, smt.Arithmetic(subtraction, number, javaScriptNumber(test, "1")), zero),
+		Observe:      nil,
+	})
+	if result.Status != smt.Disproved {
+		test.Fatalf(expectedCounterexample, result)
 	}
 }
 
@@ -343,7 +375,7 @@ func TestRlimitYieldsUnknown(test *testing.T) {
 	result := check(test, solver, &smt.Query{
 		Declarations: []smt.Declaration{{Name: leftName, Sort: smt.Float}, {Name: rightName, Sort: smt.Float}},
 		Hypotheses:   nil,
-		Goal:         smt.Compare(greaterOrEqual, smt.Arithmetic("*", left, right), javaScriptNumber(test, "0")),
+		Goal:         smt.Compare(greaterOrEqual, smt.Arithmetic("*", left, right), javaScriptNumber(test, zeroSource)),
 		Observe:      nil,
 	})
 	if result.Status != smt.Unknown || !strings.Contains(result.Reason, "rlimit") {

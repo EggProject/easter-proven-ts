@@ -5,12 +5,12 @@ import { inflateRaw } from "node:zlib";
 import path from "node:path";
 import { promisify } from "node:util";
 
-const Z3_VERSION = "4.13.4";
+const Z3_VERSION = "5.5.0";
 const WHEEL_URL =
-  "https://files.pythonhosted.org/packages/03/53/928b21d33618c86b290408883323dbae27c307951385a634498d3507abbd/z3_solver-4.13.4.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl";
-const WHEEL_SHA256 = "2fb8a857adf1064f89581c424fd729ee3e8bad95f4ebf0fb4c1210f65b831f37";
-const MEMBER = "z3_solver-4.13.4.0.data/data/bin/z3";
-const BINARY_SHA256 = "275ba1a7f0db41112c5cc0c0a6f99e702eb3867c282ecfcf16cbdd41c739a65f";
+  "https://files.pythonhosted.org/packages/7e/46/fae38234604627a175c91baa0a02bcb4c42786e33102a0f83cd3604e5965/z3_solver-5.5.0.0-py3-none-manylinux_2_27_x86_64.whl";
+const WHEEL_SHA256 = "fd14a8733748c4e5a6f8aa458ab592753436c97ee0900a17bcfd6f618bc7d060";
+const MEMBER = "z3_solver-5.5.0.0.data/data/bin/z3";
+const BINARY_SHA256 = "da6ff4e0768c4deb4fff02b9feb77d7f0a300fcef85dccb96dff896330e874fa";
 const Z3_PATH = path.join(import.meta.dirname, "..", ".tools", "z3", "z3");
 const EXECUTABLE_MODE = 0o755;
 
