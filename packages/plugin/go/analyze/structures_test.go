@@ -114,6 +114,24 @@ export function wrong(prices: readonly NonNegative[]): NonNegative { return pric
 	expectMessages(test, messages, "=> returns undefined")
 }
 
+// TestArrayLengthIsNeverNegativeZero verifies that the length of an array is
+// +0 when it is zero: ArraySetLength and ArrayCreate store ToUint32 of the
+// length, a mathematical value converted to a Number, which is never -0
+// (ECMAScript 2027 draft, 10.4.2.4 ArraySetLength and 10.4.2.2 ArrayCreate,
+// https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html).
+// With z3 5.5.0 the length -0 appeared in a counterexample of
+// tests/fixtures/arrays-wrong.
+func TestArrayLengthIsNeverNegativeZero(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, `
+export function positiveZero(prices: readonly number[]): Percent {
+  return prices.length === 0 ? (1 / prices.length > 0 ? 0 : 200) : 0;
+}
+`)
+	expectMessages(test, messages)
+}
+
 // TestArrayLiteralProvesEachElement verifies the obligation of every listed
 // element of an array literal, and of the elements of a spread array.
 func TestArrayLiteralProvesEachElement(test *testing.T) {

@@ -55,11 +55,14 @@ func (prover *prover) shapedSnapshot(handle *arrayHandle, elementShape *shape) *
 	}
 }
 
-// lengthFact is what every array length satisfies: a whole number from 0 to
+// lengthFact is what every array length satisfies: a whole number from +0 to
 // 2^32 - 1.
 func lengthFact(length smt.Term) smt.Term {
 	return smt.And(
 		smt.IsInteger(length),
+		// A length is ToUint32 of a mathematical value, never -0
+		// (TestArrayLengthIsNeverNegativeZero).
+		smt.Not(smt.IsNegative(length)),
 		smt.Compare(greaterOrEqualOperator, length, smt.Number(shortestLength)),
 		smt.Compare(lessOrEqualOperator, length, smt.Number(longestLength)),
 	)

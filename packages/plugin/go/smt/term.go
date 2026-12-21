@@ -346,6 +346,10 @@ func IsInteger(operand Term) Term {
 	return And(IsFinite(operand), apply(Boolean, floatEqual, apply(Float, "fp.roundToIntegral RTZ", operand), operand))
 }
 
+// IsNegative is true for a double whose sign is negative: -0, a negative
+// number or -Infinity.
+func IsNegative(operand Term) Term { return apply(Boolean, floatIsNegative, operand) }
+
 // IsNaN is Number.isNaN for a double.
 func IsNaN(operand Term) Term { return apply(Boolean, "fp.isNaN", operand) }
 
