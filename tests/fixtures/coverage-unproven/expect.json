@@ -1,0 +1,471 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/array-at.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of last"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-from.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value[] of copied"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-with.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of replacedFirst"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/async-generator.ts",
+        "line": 3,
+        "contains": ["Contract not proven for return value of prices"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/async-generator.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of pricesWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/atomics.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of loaded"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bitwise-operators.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of lowByte"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/closure-writes-outer.ts",
+        "line": 13,
+        "contains": ["Contract not proven for return value of counted"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/exponent-operator.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of squared"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/for-in.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of keyCount"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/generator.ts",
+        "line": 3,
+        "contains": ["Contract not proven for return value of naturals"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/generator.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of firstNatural"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/generator.ts",
+        "line": 11,
+        "contains": ["Contract not proven for return value of negativesWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/in-narrowing.ts",
+        "line": 12,
+        "contains": ["Contract not proven for return value of amountOf"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/index-signature.ts",
+        "line": 7,
+        "contains": ["Contract not proven for parameter prices in teaPrice"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/index-signature.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of teaPrice"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/instanceof-narrowing.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of amountOf"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/intl-number-format.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of labelUnprefixed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/iterator-helpers.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value[] of doubled"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/labeled-statements.ts",
+        "line": 13,
+        "contains": ["Contract not proven for return value of firstPositive"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/mapped-type.ts",
+        "line": 6,
+        "contains": ["Contract not proven for return value of teaPrice"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/mapped-type.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of teaPriceWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/math-log.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of digits"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/math-random.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of chance"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/math-sqrt.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of root"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/nullish-assignment.ts",
+        "line": 6,
+        "contains": ["Contract not proven for return value of orZero"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/nullish-coalescing.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of orZero"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/numeric-enum.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of tierValue"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/numeric-enum.ts",
+        "line": 17,
+        "contains": ["Contract not proven for return value of offsetValueWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-assign-result.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value.price of merged"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-assign-result.ts",
+        "line": 16,
+        "contains": ["Contract not proven for return value of mergedPrice"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-create.ts",
+        "line": 8,
+        "contains": ["Contract not proven for initial value of variable item in created"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-create.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of created"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-define-property.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of defined"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-entries.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of firstEntryValue"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-freeze.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of frozen"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-from-entries.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of teaPrice"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-group-by.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of cheapCount"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-values.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of firstValue"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/optional-chaining.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of priceOrZero"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/overloads.ts",
+        "line": 6,
+        "contains": ["Contract not proven for return value of size"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/private-field.ts",
+        "line": 7,
+        "contains": ["Contract not proven for value assigned to this.#count in Counter.increment"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/private-field.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of Counter.increment"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/private-field.ts",
+        "line": 12,
+        "contains": [
+          "Contract not proven for value assigned to this.#count in Counter.decrementWrong"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/promise-catch.ts",
+        "line": 6,
+        "contains": ["Contract not proven for return value of priceOrZero"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/proxy.ts",
+        "line": 8,
+        "contains": ["Contract not proven for initial value of variable view in proxied"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/proxy.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of proxied"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/record-type.ts",
+        "line": 3,
+        "contains": ["Contract not proven for parameter prices in teaPrice"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/record-type.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of teaPrice"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/record-type.ts",
+        "line": 7,
+        "contains": ["Contract not proven for parameter prices in teaPriceWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/record-type.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of teaPriceWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-set-result.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value.price of reset"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/remainder-operator.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of remainder"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-contents.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of anyPrice"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shift-operators.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of unsigned"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-length-of-result.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of paddedLength"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-slice.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of initial"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-trim.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of trimmedUnchecked"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/structured-clone.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of cloned"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/tagged-template.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of raw"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/template-literal.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of greeting"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/this-field.ts",
+        "line": 7,
+        "contains": ["Contract not proven for value assigned to this.count in Counter.increment"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/this-field.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of Counter.increment"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/tuple.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of low"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/tuple.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of lowWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/type-guard.ts",
+        "line": 3,
+        "contains": ["Contract not proven for return value of isNonNegative"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/type-guard.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of isNonNegative"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/type-guard.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of guarded"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of firstByte"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typeof-narrowing.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of amountOf"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/using-declaration.ts",
+        "line": 13,
+        "contains": ["Contract not proven for return value of leasedPrice"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/using-declaration.ts",
+        "line": 18,
+        "contains": ["Contract not proven for return value of leasedPriceWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/variadic-tuple.ts",
+        "line": 3,
+        "contains": ["Contract not proven for parameter values in head"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/variadic-tuple.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of head"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/variadic-tuple.ts",
+        "line": 7,
+        "contains": ["Contract not proven for parameter values in headWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/variadic-tuple.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of headWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weak-reference.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of priceOf"]
+      }
+    ]
+  }
+}

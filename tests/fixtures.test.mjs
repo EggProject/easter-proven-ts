@@ -1,6 +1,6 @@
 // Fixture-based integration tests: every directory under tests/fixtures with an expect.json is checked with `ttsc check`, optionally built with `ttsc build --emit`, and the emitted JavaScript is executed with node.
 //
-// The expect.json of a fixture has check (exit, diagnostics: code, file, line, contains), the exact multiset of (code, file, line); build (exit), optional; runtime (module, expression, and returns, throws and message, resolves, or rejects and message), optional, where module is the emitted module. resolves and rejects require a promise: an async function rejects instead of throwing.
+// The expect.json of a fixture has check (exit, diagnostics: code, file, line, contains, and crashes, a text the output of a check that crashes contains), the exact multiset of (code, file, line); build (exit), optional; runtime (module, expression, and returns, throws and message, resolves, or rejects and message), optional, where module is the emitted module. resolves and rejects require a promise: an async function rejects instead of throwing.
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { parseDiagnostics, runTtsc } from "#scripts/ttsc-diagnostics.mjs";
 import assert from "node:assert/strict";
@@ -187,6 +187,10 @@ const testFixture = async (name) => {
     const check = await runTtsc(["check", "--cwd", directory], directory);
     assertDiagnostics(parseDiagnostics(check.output), expectation.check.diagnostics, check.output);
     assert.equal(check.status, expectation.check.exit, `ttsc check exit code\n${check.output}`);
+    assert.ok(
+      check.output.includes(expectation.check.crashes ?? ""),
+      `ttsc check should crash with ${expectation.check.crashes ?? ""}\n${check.output}`,
+    );
     if ("build" in expectation) {
       await checkBuild(expectation, name, directory);
     }

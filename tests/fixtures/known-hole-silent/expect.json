@@ -1,0 +1,66 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "destructured-parameter.js",
+      "expression": "module.priceOf({ price: -1 })",
+      "returns": -1
+    },
+    {
+      "module": "constrained-generic-return.js",
+      "expression": "module.lowered(0)",
+      "returns": -1
+    },
+    {
+      "module": "conditional-type.js",
+      "expression": "module.chosen()",
+      "returns": -1
+    },
+    {
+      "module": "object-assign-borrowed.js",
+      "expression": "(() => { const item = { price: 1 }; module.spoil(item); return item.price; })()",
+      "returns": -1
+    },
+    {
+      "module": "reflect-set-borrowed.js",
+      "expression": "(() => { const item = { price: 1 }; module.spoil(item); return item.price; })()",
+      "returns": -1
+    },
+    {
+      "module": "map-set.js",
+      "expression": "(() => { const prices = new Map([[\"tea\", 1]]); module.spoil(prices); return prices.get(\"tea\"); })()",
+      "returns": -1
+    },
+    {
+      "module": "module-variable-write.js",
+      "expression": "(module.subtract(1), module.current())",
+      "returns": -2
+    },
+    {
+      "module": "symbol-key.js",
+      "expression": "module.priceOf()",
+      "returns": -1
+    },
+    {
+      "module": "enum-parameter.js",
+      "expression": "module.label(7)",
+      "returns": "impossible"
+    },
+    {
+      "module": "input-getter.js",
+      "expression": "(() => { let reads = 0; return module.label({ get price() { reads += 1; return reads === 1 ? 1 : -1; } }); })()",
+      "returns": "impossible"
+    },
+    {
+      "module": "thrown-value.js",
+      "expression": "(() => { try { module.failing(101); return \"returned\"; } catch (thrown) { return thrown; } })()",
+      "returns": 7
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/any-type.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of fromAny"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bigint-conversion.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of fromBigInt"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/date-value.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of now"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/function-apply.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of applied"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/indirect-eval.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of evaluated"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/json-parse.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of parsed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/json-parse.ts",
+        "line": 12,
+        "contains": ["Contract not proven for return value of parsedGuarded"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/parse-int.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of parsed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/regular-expression.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of firstDigitIndex"]
+      }
+    ]
+  }
+}
