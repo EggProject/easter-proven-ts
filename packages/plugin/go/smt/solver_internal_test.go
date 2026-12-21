@@ -1,6 +1,9 @@
 package smt
 
 import (
+	"os"
+	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -49,3 +52,38 @@ func TestRenderValueParsesModels(test *testing.T) {
 		}
 	}
 }
+
+// TestSolverRunsWithAnEmptyEnvironment verifies that no variable of the
+// environment of the plugin reaches the solver: a script in place of z3
+// prints a variable the test sets and HOME, and prints nothing.
+func TestSolverRunsWithAnEmptyEnvironment(test *testing.T) {
+	if runtime.GOOS == "windows" {
+		test.Skip("the probe is a shell script")
+	}
+
+	test.Setenv("EASTER_PROVEN_TS_ENVIRONMENT_PROBE", "leaked")
+
+	probe := filepath.Join(test.TempDir(), "z3")
+
+	//nolint:gosec // the probe stands in for z3, so it must be executable
+	writeError := os.WriteFile(
+		probe,
+		[]byte("#!/bin/sh\nprintf '%s%s' \"$EASTER_PROVEN_TS_ENVIRONMENT_PROBE\" \"$HOME\"\n"),
+		probeMode,
+	)
+	if writeError != nil {
+		test.Fatal(writeError)
+	}
+
+	output, runError := runScript(probe, "")
+	if runError != nil {
+		test.Fatal(runError)
+	}
+
+	if output != "" {
+		test.Fatalf("the solver saw the environment: %q", output)
+	}
+}
+
+// probeMode lets the owner run the probe script.
+const probeMode = 0o700

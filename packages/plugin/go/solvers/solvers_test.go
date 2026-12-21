@@ -3,8 +3,10 @@ package solvers_test
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
@@ -26,6 +28,9 @@ const (
 	pluginName    = "plugin"
 	emptyManifest = "{}"
 )
+
+// emptyLength is the length of an empty directory listing.
+const emptyLength = 0
 
 // expectProblem fails the test unless locateError is a BinaryError with the
 // problem.
@@ -51,6 +56,7 @@ func writeFile(test *testing.T, path, content string, mode os.FileMode) {
 		test.Fatal(makeError)
 	}
 
+	//nolint:gosec // the tests write only below their own temporary directories
 	writeError := os.WriteFile(path, []byte(content), mode)
 	if writeError != nil {
 		test.Fatal(writeError)
@@ -190,4 +196,123 @@ func TestLocateResolvesLikeNode(test *testing.T) {
 	// The package in the pnpm store is found; it has no binary.
 	_, locateError := solvers.Locate(solvers.Z3, root)
 	expectProblem(test, locateError, solvers.FileUnreadable)
+}
+
+// installPinned lays out a project whose z3 platform package holds a copy of
+// the pinned files the repository built (npm run solvers:build).
+func installPinned(test *testing.T) layout {
+	test.Helper()
+
+	installed := project(test)
+	built := filepath.Dir(filepath.Dir(testenvironment.Z3(test)))
+	platform := pinnedPlatform(test)
+
+	writeFile(test, filepath.Join(installed.solverPackage, packageFile), emptyManifest, fileMode)
+
+	for _, file := range platform.Files {
+		//nolint:gosec // the path is a file of the pinned package the repository built, from binaries.json
+		content, readError := os.ReadFile(filepath.Join(built, filepath.FromSlash(file.Path)))
+		if readError != nil {
+			test.Fatal(readError)
+		}
+
+		target := filepath.Join(installed.solverPackage, filepath.FromSlash(file.Path))
+		writeFile(test, target, string(content), executableMode)
+	}
+
+	return installed
+}
+
+// locatePinned installs the pinned files in a project and locates them.
+func locatePinned(test *testing.T) *solvers.Binary {
+	test.Helper()
+
+	binary, locateError := solvers.Locate(solvers.Z3, installPinned(test).project)
+	if locateError != nil {
+		test.Fatal(locateError)
+	}
+
+	return binary
+}
+
+// answer runs a solver binary on a script that is satisfiable and returns
+// what it prints: sat for z3, unsat for the fake.
+func answer(test *testing.T, executable string) string {
+	test.Helper()
+
+	command := exec.CommandContext(test.Context(), executable, "-in", "-smt2")
+	command.Stdin = strings.NewReader("(declare-const flag Bool)(assert flag)(check-sat)\n")
+
+	output, runError := command.Output()
+	if runError != nil {
+		test.Fatal(runError)
+	}
+
+	return strings.TrimSpace(string(output))
+}
+
+// TestIsolatedCopyIsNotAffectedByASwap verifies that the plugin runs a
+// private copy of the verified files: a fake z3 that answers unsat, put in
+// place of the pinned binary after the copy, is never run, and Remove deletes
+// the copy.
+func TestIsolatedCopyIsNotAffectedByASwap(test *testing.T) {
+	test.Parallel()
+
+	if runtime.GOOS == "windows" {
+		test.Skip("the fake solver is a shell script")
+	}
+
+	binary := locatePinned(test)
+
+	isolated, isolateError := binary.Isolate()
+	if isolateError != nil {
+		test.Fatal(isolateError)
+	}
+
+	writeFile(test, binary.Executable, fakeSolver, executableMode)
+
+	if answer(test, binary.Executable) != "unsat" {
+		test.Fatal("the fake solver is not in place")
+	}
+
+	if found := answer(test, isolated.Executable); found != "sat" {
+		test.Fatalf("the private copy answered %q", found)
+	}
+
+	removeError := isolated.Remove()
+	if removeError != nil {
+		test.Fatal(removeError)
+	}
+
+	_, lookupError := os.Stat(isolated.Executable)
+	if !errors.Is(lookupError, os.ErrNotExist) {
+		test.Fatalf("the private copy is still there: %v", lookupError)
+	}
+}
+
+// TestIsolateRejectsASwapAfterLocate verifies that a file swapped between the
+// check of Locate and the copy is caught by the digest of the bytes copied,
+// and that nothing of the copy is left behind.
+func TestIsolateRejectsASwapAfterLocate(test *testing.T) {
+	temporary := test.TempDir()
+	test.Setenv("TMPDIR", temporary)
+
+	binary := locatePinned(test)
+	writeFile(test, binary.Executable, fakeSolver, executableMode)
+
+	isolated, isolateError := binary.Isolate()
+	if isolated != nil {
+		test.Fatalf("isolated %+v", isolated)
+	}
+
+	expectProblem(test, isolateError, solvers.DigestMismatch)
+
+	left, listError := os.ReadDir(temporary)
+	if listError != nil {
+		test.Fatal(listError)
+	}
+
+	if len(left) != emptyLength {
+		test.Fatalf("the failed copy left %v", left)
+	}
 }

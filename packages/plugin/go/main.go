@@ -258,7 +258,9 @@ func parseOptions(pluginsJSON string) (configuration.Options, []driver.Diagnosti
 // binary and the plugin diagnostics. The binary is the one of the plugin's
 // own platform package, verified against the digests compiled into the
 // plugin (package solvers); when it is missing or differs, the build stops
-// with one CP900, and no solver runs.
+// with one CP900, and no solver runs. The solver runs from a private copy of
+// the package, made while its bytes are hashed (solvers.Binary.Isolate), which
+// is removed when the analysis is done.
 func analyzeProgram(
 	program *driver.Program,
 	options configuration.Options,
@@ -271,7 +273,14 @@ func analyzeProgram(
 
 	binary, locateError := solvers.Locate(solvers.Z3, filepath.Dir(commandFlags.configurationPath))
 	if locateError == nil {
-		solver.Path = binary.Executable
+		isolated, isolateError := binary.Isolate()
+		if isolateError == nil {
+			solver.Path = isolated.Executable
+
+			defer removeIsolated(isolated)
+		}
+
+		locateError = isolateError
 	}
 
 	result := analyze.New(program, commandFlags.workingDirectory, options, solver).Run()
@@ -283,6 +292,15 @@ func analyzeProgram(
 		[]driver.Diagnostic{configurationDiagnostic("z3 solver unavailable: " + locateError.Error())},
 		withoutSolverFailures(result.Diagnostics)...,
 	)
+}
+
+// removeIsolated removes the private copy of the solver; a failure to remove
+// it is reported on stderr.
+func removeIsolated(isolated *solvers.Binary) {
+	removeError := isolated.Remove()
+	if removeError != nil {
+		failureLog().Print(removeError)
+	}
 }
 
 // write runs the output stage of build and transform.

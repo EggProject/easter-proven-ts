@@ -3,7 +3,9 @@
 // @easter-proven-ts/plugin) and verifies every file of them against the
 // SHA-256 digests in binaries.json, which is compiled into the plugin. No
 // plugin option, environment variable or PATH lookup chooses a binary, and a
-// binary that is missing or differs from the pinned one is an error.
+// binary that is missing or differs from the pinned one is an error. The
+// plugin runs a private copy of the verified files (Binary.Isolate), so a file
+// of the package swapped after the check is never run.
 package solvers
 
 import (
@@ -11,6 +13,7 @@ import (
 	_ "embed" // binaries.json is compiled into the plugin.
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -147,6 +150,19 @@ type Binary struct {
 	// with every symbolic link resolved.
 	RealPaths  map[string]string
 	Executable string
+	// packageName, relativeExecutable and files are what Isolate copies.
+	packageName        string
+	relativeExecutable string
+	// privateDirectory holds the copy that Isolate made; it is empty for the
+	// binary Locate returns.
+	privateDirectory string
+	files            []verifiedFile
+}
+
+// verifiedFile is a file of a platform package: its absolute path, its path in
+// the package and its pinned SHA-256 digest.
+type verifiedFile struct {
+	path, relative, digest string
 }
 
 // Locate finds the platform package of solver for the running platform and
@@ -231,9 +247,13 @@ func packageIn(directory, name string) (string, bool) {
 // verify checks the SHA-256 digest of every file of a platform package.
 func verify(packageDirectory, packageName string, platform *Platform) (*Binary, error) {
 	binary := &Binary{
-		Digests:    make(map[string]string, len(platform.Files)),
-		RealPaths:  make(map[string]string, len(platform.Files)),
-		Executable: filepath.Join(packageDirectory, filepath.FromSlash(platform.Executable)),
+		Digests:            make(map[string]string, len(platform.Files)),
+		RealPaths:          make(map[string]string, len(platform.Files)),
+		Executable:         filepath.Join(packageDirectory, filepath.FromSlash(platform.Executable)),
+		packageName:        packageName,
+		relativeExecutable: filepath.FromSlash(platform.Executable),
+		privateDirectory:   "",
+		files:              make([]verifiedFile, emptyLength, len(platform.Files)),
 	}
 
 	for _, file := range platform.Files {
@@ -264,6 +284,9 @@ func verify(packageDirectory, packageName string, platform *Platform) (*Binary, 
 
 		binary.Digests[path] = found
 		binary.RealPaths[path] = resolved
+		binary.files = append(binary.files, verifiedFile{
+			path: path, relative: filepath.FromSlash(file.Path), digest: file.SHA256,
+		})
 	}
 
 	return binary, nil
@@ -283,6 +306,131 @@ func digestOf(path string) (string, error) {
 
 	if copyError != nil {
 		return "", fmt.Errorf("reading it failed: %w", copyError)
+	}
+
+	if closeError != nil {
+		return "", fmt.Errorf("closing it failed: %w", closeError)
+	}
+
+	return hex.EncodeToString(hash.Sum(nil)), nil
+}
+
+// The permissions of the private copy: only the user who runs the plugin can
+// open the directory and the files, and only the executable can be run.
+const (
+	privateDirectoryMode  = 0o700
+	privateFileMode       = 0o600
+	privateExecutableMode = 0o700
+	// privateDirectoryPrefix starts the name of the private directory in the
+	// temporary directory of the system.
+	privateDirectoryPrefix = "easter-proven-ts-solver-"
+)
+
+// emptyLength is the length of an empty slice.
+const emptyLength = 0
+
+// Isolate copies every verified file of binary into a new directory that only
+// the user who runs the plugin can open, and checks the SHA-256 digest of the
+// bytes it writes, as it writes them, against the pinned digest. It returns
+// the copy: its Executable is the program the plugin runs, its Digests and
+// RealPaths still name the files of the package, and Remove deletes it. A file
+// of the package swapped after Locate checked it is either caught here,
+// because the bytes copied are the bytes hashed, or never read, because the
+// copy was made before the swap. Files are streamed, never held in memory.
+func (binary *Binary) Isolate() (*Binary, error) {
+	directory, directoryError := os.MkdirTemp("", privateDirectoryPrefix)
+	if directoryError != nil {
+		return nil, fmt.Errorf("creating the private directory of the solver failed: %w", directoryError)
+	}
+
+	isolated := *binary
+	isolated.Executable = filepath.Join(directory, binary.relativeExecutable)
+	isolated.privateDirectory = directory
+
+	for _, file := range binary.files {
+		copyError := binary.copyVerified(file, directory)
+		if copyError != nil {
+			return nil, errors.Join(copyError, isolated.Remove())
+		}
+	}
+
+	return &isolated, nil
+}
+
+// Remove deletes the copy Isolate made; it does nothing for the binary Locate
+// returns, whose files belong to the package.
+func (binary *Binary) Remove() error {
+	if binary.privateDirectory == "" {
+		return nil
+	}
+
+	removeError := os.RemoveAll(binary.privateDirectory)
+	if removeError != nil {
+		return fmt.Errorf("removing the private copy of the solver failed: %w", removeError)
+	}
+
+	return nil
+}
+
+// copyVerified copies one file into directory, at its path in the package,
+// and fails when the bytes written are not the pinned ones.
+func (binary *Binary) copyVerified(file verifiedFile, directory string) error {
+	target := filepath.Join(directory, file.relative)
+
+	makeError := os.MkdirAll(filepath.Dir(target), privateDirectoryMode)
+	if makeError != nil {
+		return binary.unreadable(file, makeError)
+	}
+
+	mode := os.FileMode(privateFileMode)
+	if file.relative == binary.relativeExecutable {
+		mode = privateExecutableMode
+	}
+
+	found, copyError := copyHashed(file.path, target, mode)
+	if copyError != nil {
+		return binary.unreadable(file, copyError)
+	}
+
+	if found != file.digest {
+		return &BinaryError{
+			Cause: nil, Subject: file.path, Package: binary.packageName, Expected: file.digest, Searched: "",
+			Found: found, Problem: DigestMismatch,
+		}
+	}
+
+	return nil
+}
+
+// unreadable reports a file of the package that could not be copied.
+func (binary *Binary) unreadable(file verifiedFile, cause error) error {
+	return &BinaryError{
+		Cause: cause, Subject: file.path, Package: binary.packageName, Expected: file.digest, Searched: "",
+		Found: "", Problem: FileUnreadable,
+	}
+}
+
+// copyHashed copies source to a new file target with mode, which must not
+// exist, and returns the SHA-256 digest of the bytes written, in hexadecimal.
+func copyHashed(source, target string, mode os.FileMode) (string, error) {
+	input, openError := os.Open(source) //nolint:gosec // the path is a file of the pinned package, from binaries.json
+	if openError != nil {
+		return "", fmt.Errorf("opening it failed: %w", openError)
+	}
+
+	output, createError := os.OpenFile( //nolint:gosec // the path is in the private directory the plugin created
+		target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode,
+	)
+	if createError != nil {
+		return "", errors.Join(fmt.Errorf("creating the copy failed: %w", createError), input.Close())
+	}
+
+	hash := sha256.New()
+	_, copyError := io.Copy(io.MultiWriter(output, hash), input)
+	closeError := errors.Join(output.Close(), input.Close())
+
+	if copyError != nil {
+		return "", fmt.Errorf("copying it failed: %w", copyError)
 	}
 
 	if closeError != nil {

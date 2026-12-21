@@ -159,12 +159,16 @@ func (solver *Solver) Check(query *Query) (Result, error) {
 
 // runScript runs the z3 binary at path on an SMT-LIB2 script given on stdin
 // and returns its standard output. Only a failure to start z3 is an error:
-// z3 reports problems with the script in its output.
+// z3 reports problems with the script in its output. z3 runs with an empty
+// environment, so no variable of the build environment reaches the solver
+// (on Windows, os/exec still adds SYSTEMROOT, which the system needs to load
+// a program).
 func runScript(path, script string) (string, error) {
 	// z3 is bounded by its deterministic rlimit, never by a deadline, so the
 	// process has no cancellation context.
 	command := exec.CommandContext(context.Background(), path, "-in", "-smt2")
 	command.Stdin = strings.NewReader(script)
+	command.Env = []string{}
 
 	var output, errorOutput bytes.Buffer
 
