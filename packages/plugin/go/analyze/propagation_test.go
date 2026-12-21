@@ -91,12 +91,13 @@ func analyzeModule(test *testing.T, module string, solver *smt.Solver, adjustmen
 		test.Fatal(loadError)
 	}
 
-	test.Cleanup(func() {
-		closeError := program.Close()
-		if closeError != nil {
-			test.Error(closeError)
-		}
-	})
+	// The program is closed when this function returns, not in a cleanup of
+	// the test: the testing package keeps a cleanup function in the backing
+	// array of the test's cleanup list after running it, and keeps every
+	// parallel test in the list of its parent until the whole package is done,
+	// so a cleanup that captured the program kept every program of the
+	// package reachable, up to a peak of 2.6 GB (docs/performance.md).
+	defer closeProgram(test, program)
 
 	if len(parseDiagnostics) > emptyLength {
 		test.Fatalf("configuration diagnostics: %+v", parseDiagnostics)
@@ -112,6 +113,16 @@ func analyzeModule(test *testing.T, module string, solver *smt.Solver, adjustmen
 	}
 
 	return analyzer.Run()
+}
+
+// closeProgram releases a program loaded for a test.
+func closeProgram(test *testing.T, program *driver.Program) {
+	test.Helper()
+
+	closeError := program.Close()
+	if closeError != nil {
+		test.Error(closeError)
+	}
 }
 
 func expectMessages(test *testing.T, messages []string, want ...string) {
