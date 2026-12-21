@@ -2,14 +2,15 @@
   "name": "easter-proven-ts",
   "private": true,
   "workspaces": [
-    "packages/*"
+    "packages/plugin",
+    "packages/types"
   ],
   "imports": {
     "#scripts/*": "./scripts/*"
   },
   "scripts": {
     "test": "node scripts/test.mjs",
-    "z3:install": "node scripts/install-z3.mjs",
+    "solvers:build": "node scripts/build-solver-packages.mjs",
     "golangci-lint:install": "node scripts/install-golangci-lint.mjs",
     "lint:go": "node scripts/lint-go.mjs",
     "lint:ts": "node scripts/lint-ts.mjs",
@@ -27,5 +28,12 @@
   },
   "engines": {
     "node": ">=22.15.0"
+  },
+  "optionalDependencies": {
+    "@easter-proven-ts/z3-linux-x64": "file:packages/z3-linux-x64",
+    "@easter-proven-ts/z3-linux-arm64": "file:packages/z3-linux-arm64",
+    "@easter-proven-ts/z3-darwin-x64": "file:packages/z3-darwin-x64",
+    "@easter-proven-ts/z3-darwin-arm64": "file:packages/z3-darwin-arm64",
+    "@easter-proven-ts/z3-win32-x64": "file:packages/z3-win32-x64"
   }
 }

@@ -20,8 +20,8 @@ jobs:
       - name: Install pinned toolchain (typescript 7.1.2, ttsc 0.41.2)
         run: npm ci
 
-      - name: Install pinned z3 5.5.0 (SHA-256 verified)
-        run: npm run z3:install
+      - name: Build the z3 5.5.0 platform packages from the pinned wheels (SHA-256 verified)
+        run: npm run solvers:build
 
       - name: Cache Go modules and ttsc plugin builds
         uses: actions/cache@v4

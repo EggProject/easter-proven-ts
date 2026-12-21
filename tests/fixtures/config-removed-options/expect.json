@@ -5,8 +5,7 @@
       {
         "code": "CP900",
         "contains": [
-          "z3 not found",
-          "z3Path"
+          "unknown option(s) z3Path in the @easter-proven-ts/plugin plugin entry"
         ]
       }
     ]

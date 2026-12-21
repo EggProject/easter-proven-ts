@@ -295,7 +295,11 @@ func (analyzer *Analyzer) decide(prover *prover, current *obligation) {
 
 	result, solveError := analyzer.solve(prover, current)
 	if solveError != nil {
-		unproven("the solver failed: "+solveError.Error(), "", "check the z3 installation (see the z3Path option)")
+		unproven(
+			"the solver failed: "+solveError.Error(),
+			"",
+			"reinstall @easter-proven-ts/plugin with its optional dependencies, which hold its z3 binary",
+		)
 
 		return
 	}

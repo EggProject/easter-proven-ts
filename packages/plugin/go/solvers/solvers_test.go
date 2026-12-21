@@ -1,0 +1,193 @@
+package solvers_test
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"runtime"
+	"testing"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/solvers"
+)
+
+// The permissions of the files a test writes.
+const (
+	directoryMode  = 0o750
+	fileMode       = 0o644
+	executableMode = 0o755
+)
+
+// The names of the layout of an npm project.
+const (
+	packageFile   = "package.json"
+	nodeModules   = "node_modules"
+	scope         = "@easter-proven-ts"
+	pluginName    = "plugin"
+	emptyManifest = "{}"
+)
+
+// expectProblem fails the test unless locateError is a BinaryError with the
+// problem.
+func expectProblem(test *testing.T, locateError error, problem solvers.Problem) {
+	test.Helper()
+
+	binaryError, isBinaryError := errors.AsType[*solvers.BinaryError](locateError)
+	if !isBinaryError || binaryError.Problem != problem {
+		test.Fatalf("expected the problem %d, got %v", problem, locateError)
+	}
+}
+
+// fakeSolver answers unsat to every script: a binary that would prove every
+// contract if the plugin ran it.
+const fakeSolver = "#!/bin/sh\necho unsat\n"
+
+// writeFile writes a file and the directories above it.
+func writeFile(test *testing.T, path, content string, mode os.FileMode) {
+	test.Helper()
+
+	makeError := os.MkdirAll(filepath.Dir(path), directoryMode)
+	if makeError != nil {
+		test.Fatal(makeError)
+	}
+
+	writeError := os.WriteFile(path, []byte(content), mode)
+	if writeError != nil {
+		test.Fatal(writeError)
+	}
+}
+
+// platformName is the npm name of the running platform.
+func platformName(test *testing.T) string {
+	test.Helper()
+
+	name, found := solvers.NpmPlatform(runtime.GOOS, runtime.GOARCH)
+	if !found {
+		test.Skipf("no package is pinned for %s/%s", runtime.GOOS, runtime.GOARCH)
+	}
+
+	return name
+}
+
+// layout is a project with the plugin installed: the project directory and
+// the directory where the z3 platform package of the running platform goes.
+type layout struct {
+	project, solverPackage string
+}
+
+// project lays out a project with the plugin installed.
+func project(test *testing.T) layout {
+	test.Helper()
+
+	directory := test.TempDir()
+	scopeDirectory := filepath.Join(directory, nodeModules, scope)
+	writeFile(test, filepath.Join(scopeDirectory, pluginName, packageFile), emptyManifest, fileMode)
+
+	return layout{project: directory, solverPackage: filepath.Join(scopeDirectory, "z3-"+platformName(test))}
+}
+
+// pinnedPlatform is the pinned z3 package of the running platform.
+func pinnedPlatform(test *testing.T) solvers.Platform {
+	test.Helper()
+
+	pinned, pinnedError := solvers.Pinned()
+	if pinnedError != nil {
+		test.Fatal(pinnedError)
+	}
+
+	return pinned[solvers.Z3].Platforms[platformName(test)]
+}
+
+// TestLocateVerifiesThePinnedBinary verifies that the z3 package of the
+// repository is found from the repository root through the plugin package and
+// that every file of it is the pinned one.
+func TestLocateVerifiesThePinnedBinary(test *testing.T) {
+	test.Parallel()
+
+	binary := testenvironment.Z3(test)
+	platform := pinnedPlatform(test)
+
+	if filepath.Base(binary) != filepath.Base(platform.Executable) {
+		test.Fatalf("located %s, the executable of the package is %s", binary, platform.Executable)
+	}
+}
+
+// TestLocateRejectsASwappedBinary verifies that a binary that answers unsat
+// to everything, put in place of the pinned one, is a DigestMismatch.
+func TestLocateRejectsASwappedBinary(test *testing.T) {
+	test.Parallel()
+
+	installed := project(test)
+	platform := pinnedPlatform(test)
+
+	writeFile(test, filepath.Join(installed.solverPackage, packageFile), emptyManifest, fileMode)
+
+	for _, file := range platform.Files {
+		path := filepath.Join(installed.solverPackage, filepath.FromSlash(file.Path))
+		writeFile(test, path, fakeSolver, executableMode)
+	}
+
+	_, locateError := solvers.Locate(solvers.Z3, installed.project)
+	expectProblem(test, locateError, solvers.DigestMismatch)
+}
+
+// TestLocateRejectsAMissingBinary verifies that a platform package without
+// its binary is FileUnreadable.
+func TestLocateRejectsAMissingBinary(test *testing.T) {
+	test.Parallel()
+
+	installed := project(test)
+	writeFile(test, filepath.Join(installed.solverPackage, packageFile), emptyManifest, fileMode)
+
+	_, locateError := solvers.Locate(solvers.Z3, installed.project)
+	expectProblem(test, locateError, solvers.FileUnreadable)
+}
+
+// TestLocateNeverUsesPathOrTheEnvironment verifies that without the platform
+// package the plugin finds no solver, although a z3 that answers unsat is on
+// PATH and in the EASTER_PROVEN_TS_Z3 environment variable that earlier
+// versions read.
+func TestLocateNeverUsesPathOrTheEnvironment(test *testing.T) {
+	installed := project(test)
+	fakeDirectory := test.TempDir()
+	fake := filepath.Join(fakeDirectory, "z3")
+	writeFile(test, fake, fakeSolver, executableMode)
+
+	test.Setenv("PATH", fakeDirectory+string(os.PathListSeparator)+os.Getenv("PATH"))
+	test.Setenv("EASTER_PROVEN_TS_Z3", fake)
+
+	binary, locateError := solvers.Locate(solvers.Z3, installed.project)
+	if binary != nil {
+		test.Fatalf("located %+v", binary)
+	}
+
+	expectProblem(test, locateError, solvers.PackageNotFound)
+}
+
+// TestLocateResolvesLikeNode verifies the package lookup of a pnpm layout:
+// the plugin is a real directory inside node_modules/.pnpm, and its
+// dependencies are next to it in the node_modules directory above its scope.
+func TestLocateResolvesLikeNode(test *testing.T) {
+	test.Parallel()
+
+	root := test.TempDir()
+	store := filepath.Join(root, nodeModules, ".pnpm", pluginName, nodeModules, scope)
+	writeFile(test, filepath.Join(store, pluginName, packageFile), emptyManifest, fileMode)
+	writeFile(test, filepath.Join(store, "z3-"+platformName(test), packageFile), emptyManifest, fileMode)
+
+	scopeDirectory := filepath.Join(root, nodeModules, scope)
+
+	makeError := os.MkdirAll(scopeDirectory, directoryMode)
+	if makeError != nil {
+		test.Fatal(makeError)
+	}
+
+	linkError := os.Symlink(filepath.Join(store, pluginName), filepath.Join(scopeDirectory, pluginName))
+	if linkError != nil {
+		test.Fatal(linkError)
+	}
+
+	// The package in the pnpm store is found; it has no binary.
+	_, locateError := solvers.Locate(solvers.Z3, root)
+	expectProblem(test, locateError, solvers.FileUnreadable)
+}

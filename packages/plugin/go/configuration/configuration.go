@@ -19,6 +19,9 @@ const PluginName = "@easter-proven-ts/plugin"
 // earlier limit of 50,000,000 (docs/performance.md).
 const DefaultRlimit = 70_000_000
 
+// emptyLength is the length of an empty list.
+const emptyLength = 0
+
 // smallestRlimit and largestRlimit bound the option: a positive integer that
 // a float64 holds exactly.
 const (
@@ -40,25 +43,19 @@ func Keys() []Key {
 			Description: "package names whose functions are not analysed; " +
 				"their call results are treated as unknown values",
 		},
-		{
-			Name: "z3Path",
-			Description: "path to the z3 binary, relative to the tsconfig directory; " +
-				"overrides EASTER_PROVEN_TS_Z3 and PATH",
-		},
 		{Name: "rlimit", Description: "z3 resource limit per proof obligation (deterministic, unlike a timeout)"},
 	}
 }
 
 // Options is the parsed configuration.
 type Options struct {
-	Z3Path  string
 	Exclude []string
 	Rlimit  uint64
 }
 
 // Defaults returns the options of a plugin entry without configuration.
 func Defaults() Options {
-	return Options{Z3Path: "", Exclude: nil, Rlimit: DefaultRlimit}
+	return Options{Exclude: nil, Rlimit: DefaultRlimit}
 }
 
 // OptionError reports an invalid plugin configuration.
@@ -110,7 +107,6 @@ func readEntry(configuration map[string]json.RawMessage, options *Options) error
 
 	readers := map[string]func(raw json.RawMessage, options *Options) error{
 		"exclude": readExclude,
-		"z3Path":  readZ3Path,
 		"rlimit":  readRlimit,
 	}
 	for _, key := range Keys() {
@@ -130,8 +126,11 @@ func readEntry(configuration map[string]json.RawMessage, options *Options) error
 
 func rejectUnknownKeys(configuration map[string]json.RawMessage) error {
 	known := map[string]bool{"transform": true, "enabled": true}
+	names := make([]string, emptyLength, len(Keys()))
+
 	for _, key := range Keys() {
 		known[key.Name] = true
+		names = append(names, key.Name)
 	}
 
 	var unknown []string
@@ -149,9 +148,10 @@ func rejectUnknownKeys(configuration map[string]json.RawMessage) error {
 	slices.Sort(unknown)
 
 	return &OptionError{Message: fmt.Sprintf(
-		"unknown option(s) %s in the %s plugin entry; known options: exclude, z3Path, rlimit",
+		"unknown option(s) %s in the %s plugin entry; known options: %s",
 		strings.Join(unknown, ", "),
 		PluginName,
+		strings.Join(names, ", "),
 	)}
 }
 
@@ -165,15 +165,6 @@ func readExclude(raw json.RawMessage, options *Options) error {
 		if strings.TrimSpace(value) == "" {
 			return &OptionError{Message: `option "exclude" must not contain empty names`}
 		}
-	}
-
-	return nil
-}
-
-func readZ3Path(raw json.RawMessage, options *Options) error {
-	parseError := json.Unmarshal(raw, &options.Z3Path)
-	if parseError != nil || options.Z3Path == "" {
-		return &OptionError{Message: `option "z3Path" must be a non-empty string`}
 	}
 
 	return nil

@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/solvers"
 )
 
 // InContinuousIntegration reports whether the tests run in continuous integration.
@@ -26,27 +28,20 @@ func missing(test *testing.T, what string) {
 	test.Skipf("%s not found; skipping locally (this fails in continuous integration)", what)
 }
 
-// Z3 returns the pinned z3 binary: EASTER_PROVEN_TS_Z3, then <repository>/.tools/z3/z3.
+// Z3 returns the z3 binary of the platform package the repository builds
+// (npm run solvers:build), found and verified as the plugin finds and
+// verifies it.
 func Z3(test *testing.T) string {
 	test.Helper()
 
-	for _, candidate := range []string{
-		os.Getenv("EASTER_PROVEN_TS_Z3"),
-		filepath.Join(RepositoryRoot(), ".tools", "z3", "z3"),
-	} {
-		if candidate == "" {
-			continue
-		}
+	binary, locateError := solvers.Locate(solvers.Z3, RepositoryRoot())
+	if locateError != nil {
+		missing(test, "z3 (run npm run solvers:build): "+locateError.Error())
 
-		executable, lookError := exec.LookPath(candidate)
-		if lookError == nil {
-			return executable
-		}
+		return ""
 	}
 
-	missing(test, "z3 (run npm run z3:install)")
-
-	return ""
+	return binary.Executable
 }
 
 // Node returns the node binary.

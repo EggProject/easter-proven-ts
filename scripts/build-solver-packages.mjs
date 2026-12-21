@@ -1,41 +1,32 @@
-// Downloads the pinned z3 binary (from the z3-solver wheel on PyPI), verifies the wheel and the extracted binary against pinned SHA-256 digests and writes it to .tools/z3/z3. See AGENTS.md for why z3 is a pinned binary over stdin.
+// Builds the platform packages of the solvers the plugin ships (packages/<solver>-<platform>, for example packages/z3-linux-x64). For each platform it downloads the pinned wheel from PyPI, checks the wheel's SHA-256, extracts the pinned files and checks each file's SHA-256. The pins are packages/plugin/go/solvers/binaries.json, the same digests the plugin checks at every run. A package whose files already match is left as it is, and the wheels are handled one after the other, so only one is in memory at a time. Arguments: the platforms to build (linux-x64, darwin-arm64, ...); without arguments every platform is built. See AGENTS.md for why z3 is a pinned binary over stdin.
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
-import { inflateRaw } from "node:zlib";
+import { extractMember } from "./zip.mjs";
 import path from "node:path";
-import { promisify } from "node:util";
 
-const Z3_VERSION = "5.5.0";
-const WHEEL_URL =
-  "https://files.pythonhosted.org/packages/7e/46/fae38234604627a175c91baa0a02bcb4c42786e33102a0f83cd3604e5965/z3_solver-5.5.0.0-py3-none-manylinux_2_27_x86_64.whl";
-const WHEEL_SHA256 = "fd14a8733748c4e5a6f8aa458ab592753436c97ee0900a17bcfd6f618bc7d060";
-const MEMBER = "z3_solver-5.5.0.0.data/data/bin/z3";
-const BINARY_SHA256 = "da6ff4e0768c4deb4fff02b9feb77d7f0a300fcef85dccb96dff896330e874fa";
-const Z3_PATH = path.join(import.meta.dirname, "..", ".tools", "z3", "z3");
+/**
+ * A file of a platform package: its name in the wheel, its path in the package and its SHA-256 digest.
+ * @typedef {{ readonly member: string, readonly path: string, readonly sha256: string }} PinnedFile
+ */
+
+/**
+ * The platform package of a solver for one platform: the wheel it is built from and its files.
+ * @typedef {{ readonly wheel: string, readonly wheelSha256: string, readonly executable: string, readonly files: readonly PinnedFile[] }} PinnedPlatform
+ */
+
+/**
+ * A pinned solver release and its platform packages, keyed by the npm platform name.
+ * @typedef {{ readonly version: string, readonly release: string, readonly platforms: Readonly<Record<string, PinnedPlatform>> }} PinnedSolver
+ */
+
+const root = path.resolve(import.meta.dirname, "..");
+const BINARIES_PATH = path.join(root, "packages", "plugin", "go", "solvers", "binaries.json");
+const PACKAGES_DIRECTORY = path.join(root, "packages");
 const EXECUTABLE_MODE = 0o755;
+const FILE_MODE = 0o644;
+const ARGUMENTS_START = 2;
+const EMPTY_LENGTH = 0;
 
-// The layout of a ZIP archive (APPNOTE.TXT): the end of central directory record and the central directory entries.
-const END_OF_CENTRAL_DIRECTORY_SIGNATURE = Buffer.from("504b0506", "hex");
-const END_OF_CENTRAL_DIRECTORY_SIZE = 22;
-const ENTRY_COUNT_OFFSET = 10;
-const DIRECTORY_START_OFFSET = 16;
-const CENTRAL_ENTRY_SIGNATURE = 0x02_01_4B_50;
-const CENTRAL_ENTRY_SIZE = 46;
-const METHOD_OFFSET = 10;
-const COMPRESSED_SIZE_OFFSET = 20;
-const NAME_LENGTH_OFFSET = 28;
-const EXTRA_LENGTH_OFFSET = 30;
-const COMMENT_LENGTH_OFFSET = 32;
-const LOCAL_HEADER_OFFSET = 42;
-const LOCAL_HEADER_SIZE = 30;
-const LOCAL_NAME_LENGTH_OFFSET = 26;
-const LOCAL_EXTRA_LENGTH_OFFSET = 28;
-const STORED_METHOD = 0;
-const DEFLATED_METHOD = 8;
-const NOT_FOUND = -1;
-const NO_ENTRY = 0;
-const ONE_ENTRY = 1;
-const inflate = promisify(inflateRaw);
 
 /**
  * The SHA-256 digest of bytes, in hexadecimal.
@@ -43,109 +34,6 @@ const inflate = promisify(inflateRaw);
  * @returns {string} The digest.
  */
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
-
-/**
- * Finds the end of central directory record of a ZIP archive.
- * @param {Buffer} zip - The archive.
- * @returns {number} Its offset.
- * @throws {Error} When the archive has no such record.
- */
-const endOfCentralDirectory = (zip) => {
-  const found = zip.lastIndexOf(END_OF_CENTRAL_DIRECTORY_SIGNATURE, zip.length - END_OF_CENTRAL_DIRECTORY_SIZE);
-  if (found === NOT_FOUND) {
-    throw new Error("wheel: end of central directory not found");
-  }
-  return found;
-};
-
-/**
- * Yields the offset of every central directory entry of a ZIP archive.
- * @param {Buffer} zip - The archive.
- * @yields {number} The offset of an entry.
- * @returns {Generator<number, void, undefined>} The offsets.
- * @throws {Error} When the central directory is malformed.
- */
-const centralEntries = function* centralEntries(zip) {
-  const directoryEnd = endOfCentralDirectory(zip);
-  let remaining = zip.readUInt16LE(directoryEnd + ENTRY_COUNT_OFFSET);
-  let position = zip.readUInt32LE(directoryEnd + DIRECTORY_START_OFFSET);
-  while (remaining > NO_ENTRY) {
-    if (zip.readUInt32LE(position) !== CENTRAL_ENTRY_SIGNATURE) {
-      throw new Error("wheel: bad central directory");
-    }
-    yield position;
-    position +=
-      CENTRAL_ENTRY_SIZE +
-      zip.readUInt16LE(position + NAME_LENGTH_OFFSET) +
-      zip.readUInt16LE(position + EXTRA_LENGTH_OFFSET) +
-      zip.readUInt16LE(position + COMMENT_LENGTH_OFFSET);
-    remaining -= ONE_ENTRY;
-  }
-};
-
-/**
- * The name of a central directory entry of a ZIP archive.
- * @param {Buffer} zip - The archive.
- * @param {number} entry - The offset of the entry.
- * @returns {string} The name.
- */
-const entryName = (zip, entry) => {
-  const start = entry + CENTRAL_ENTRY_SIZE;
-  return zip.toString("utf8", start, start + zip.readUInt16LE(entry + NAME_LENGTH_OFFSET));
-};
-
-/**
- * Decompresses the data of an entry of a ZIP archive.
- * @param {Buffer} zip - The archive.
- * @param {number} entry - The offset of the central directory entry.
- * @returns {Promise<Buffer>} The data.
- * @throws {Error} When the entry uses a compression method other than stored or deflated.
- */
-const entryData = async (zip, entry) => {
-  const localOffset = zip.readUInt32LE(entry + LOCAL_HEADER_OFFSET);
-  const start =
-    localOffset +
-    LOCAL_HEADER_SIZE +
-    zip.readUInt16LE(localOffset + LOCAL_NAME_LENGTH_OFFSET) +
-    zip.readUInt16LE(localOffset + LOCAL_EXTRA_LENGTH_OFFSET);
-  const data = zip.subarray(start, start + zip.readUInt32LE(entry + COMPRESSED_SIZE_OFFSET));
-  const method = zip.readUInt16LE(entry + METHOD_OFFSET);
-  if (method === STORED_METHOD) {
-    return Buffer.from(data);
-  }
-  if (method === DEFLATED_METHOD) {
-    return inflate(data);
-  }
-  throw new Error(`wheel: unsupported compression method ${method}`);
-};
-
-/**
- * Extracts one member of a ZIP archive.
- * @param {Buffer} zip - The archive.
- * @param {string} name - The name of the member.
- * @returns {Promise<Buffer>} Its data.
- * @throws {Error} When the archive is malformed or has no such member.
- */
-const extractMember = async (zip, name) => {
-  for (const entry of centralEntries(zip)) {
-    if (entryName(zip, entry) === name) {
-      return entryData(zip, entry);
-    }
-  }
-  throw new Error(`wheel: member ${name} not found`);
-};
-
-/**
- * Whether the installed binary is the pinned one.
- * @returns {Promise<boolean>} True when it is.
- */
-const isInstalled = async () => {
-  try {
-    return sha256(await readFile(Z3_PATH)) === BINARY_SHA256;
-  } catch {
-    return false;
-  }
-};
 
 /**
  * Returns bytes whose SHA-256 digest is the pinned one.
@@ -158,47 +46,145 @@ const isInstalled = async () => {
 const verified = (bytes, expected, what) => {
   const digest = sha256(bytes);
   if (digest !== expected) {
-    throw new Error(`install-z3: ${what} sha256 mismatch: expected ${expected}, got ${digest}`);
+    throw new Error(`build-solver-packages: ${what} sha256 mismatch: expected ${expected}, got ${digest}`);
   }
   return bytes;
 };
 
 /**
- * Downloads the pinned wheel and returns the verified z3 binary in it.
- * @returns {Promise<Buffer>} The binary.
- * @throws {Error} When the download fails or a digest does not match.
+ * The pinned solvers, keyed by name.
+ * @returns {Promise<Readonly<Record<string, PinnedSolver>>>} The solvers of packages/plugin/go/solvers/binaries.json.
  */
-const downloadBinary = async () => {
-  const response = await fetch(WHEEL_URL);
-  if (!response.ok) {
-    throw new Error(`install-z3: download failed with HTTP ${response.status}`);
-  }
-  const wheel = verified(Buffer.from(await response.arrayBuffer()), WHEEL_SHA256, "wheel");
-  return verified(await extractMember(wheel, MEMBER), BINARY_SHA256, "binary");
+const pinnedSolvers = async () => {
+  const parsed = /** @type {Readonly<Record<string, PinnedSolver>>} */ (JSON.parse(await readFile(BINARIES_PATH, "utf8")));
+  return parsed;
 };
 
 /**
- * Installs the pinned z3 binary unless it is installed already.
- * @returns {Promise<string>} The path of the binary.
- * @throws {Error} On a platform other than linux-x64, or when the download fails or does not verify.
+ * The npm name of the platform this process runs on, for example linux-x64.
+ * @returns {string} The name.
  */
-const installZ3 = async () => {
-  if (await isInstalled()) {
-    return Z3_PATH;
+const currentPlatform = () => `${process.platform}-${process.arch}`;
+
+/**
+ * The directory of the platform package of a solver in this repository.
+ * @param {string} solver - The name of the solver, for example z3.
+ * @param {string} platform - The npm name of the platform, for example linux-x64.
+ * @returns {string} The directory.
+ */
+const packageDirectory = (solver, platform) => path.join(PACKAGES_DIRECTORY, `${solver}-${platform}`);
+
+/**
+ * Whether every file of a platform package is in place with its pinned digest.
+ * @param {string} directory - The package directory.
+ * @param {PinnedPlatform} platform - The pins of the package.
+ * @returns {Promise<boolean>} True when every file matches.
+ */
+const isBuilt = async (directory, platform) => {
+  try {
+    const matches = await Promise.all(platform.files.map(async (file) => sha256(await readFile(path.join(directory, file.path))) === file.sha256));
+    return matches.every(Boolean);
+  } catch {
+    return false;
   }
-  if (process.platform !== "linux" || process.arch !== "x64") {
-    throw new Error(`install-z3: only linux-x64 is pinned (got ${process.platform}-${process.arch})`);
-  }
-  await mkdir(path.dirname(Z3_PATH), { recursive: true });
-  await writeFile(Z3_PATH, await downloadBinary());
-  await chmod(Z3_PATH, EXECUTABLE_MODE);
-  return Z3_PATH;
 };
+
+/**
+ * Downloads a pinned wheel and returns it after its digest is checked.
+ * @param {PinnedPlatform} platform - The pins of the package.
+ * @returns {Promise<Buffer>} The wheel.
+ * @throws {Error} When the download fails or the digest differs.
+ */
+const downloadWheel = async (platform) => {
+  const response = await fetch(platform.wheel);
+  if (!response.ok) {
+    throw new Error(`build-solver-packages: download of ${platform.wheel} failed with HTTP ${response.status}`);
+  }
+  return verified(Buffer.from(await response.arrayBuffer()), platform.wheelSha256, platform.wheel);
+};
+
+/**
+ * A downloaded wheel and the package directory its files go to.
+ * @typedef {{ readonly wheel: Buffer, readonly directory: string, readonly platform: PinnedPlatform }} Extraction
+ */
+
+/**
+ * Writes the pinned files of a wheel into a package directory, one after the other, each after its digest is checked.
+ * @param {Extraction} extraction - The wheel, the package directory and the pins of the package.
+ * @param {readonly PinnedFile[]} remaining - The files still to write.
+ * @returns {Promise<void>} When every file is written.
+ * @throws {Error} When a member is missing or its digest differs.
+ */
+const writeFiles = async (extraction, remaining) => {
+  if (remaining.length === EMPTY_LENGTH) {
+    return;
+  }
+  const { wheel, directory, platform } = extraction;
+  const [file, ...rest] = remaining;
+  const bytes = verified(await extractMember(wheel, file.member), file.sha256, `${file.member} of ${platform.wheel}`);
+  const target = path.join(directory, file.path);
+  await mkdir(path.dirname(target), { recursive: true });
+  await writeFile(target, bytes);
+  await chmod(target, file.path === platform.executable ? EXECUTABLE_MODE : FILE_MODE);
+  await writeFiles(extraction, rest);
+};
+
+/**
+ * One platform package to build.
+ * @typedef {{ readonly solver: string, readonly platformName: string, readonly platform: PinnedPlatform }} PlannedBuild
+ */
+
+/**
+ * Builds platform packages one after the other, so that only one wheel is in memory at a time, and skips a package whose files are in place already.
+ * @param {readonly PlannedBuild[]} remaining - The packages still to build.
+ * @returns {Promise<string[]>} The directories of the packages.
+ * @throws {Error} When a download fails or a digest differs.
+ */
+const buildInOrder = async (remaining) => {
+  if (remaining.length === EMPTY_LENGTH) {
+    return [];
+  }
+  const [{ solver, platformName, platform }, ...rest] = remaining;
+  const directory = packageDirectory(solver, platformName);
+  if (!(await isBuilt(directory, platform))) {
+    await writeFiles({ directory, platform, wheel: await downloadWheel(platform) }, platform.files);
+  }
+  return [directory, ...(await buildInOrder(rest))];
+};
+
+/**
+ * The packages to build for the selected platforms of every pinned solver.
+ * @param {Readonly<Record<string, PinnedSolver>>} pinned - The pinned solvers.
+ * @param {readonly string[]} platforms - The npm names of the platforms; empty selects every platform.
+ * @returns {PlannedBuild[]} The packages.
+ * @throws {Error} When a platform is not pinned.
+ */
+const plannedBuilds = (pinned, platforms) => {
+  return Object.entries(pinned).flatMap(([solver, { platforms: pinnedPlatforms }]) => {
+    const selected = platforms.length === EMPTY_LENGTH ? Object.keys(pinnedPlatforms) : platforms;
+    return selected.map((platformName) => {
+      if (!Object.hasOwn(pinnedPlatforms, platformName)) {
+        throw new Error(`build-solver-packages: no ${solver} package is pinned for ${platformName}`);
+      }
+      return { platform: pinnedPlatforms[platformName], platformName, solver };
+    });
+  });
+};
+
+/**
+ * Builds the platform packages of every pinned solver.
+ * @param {readonly string[]} platforms - The npm names of the platforms to build; empty builds every platform.
+ * @returns {Promise<string[]>} The directories of the built packages.
+ * @throws {Error} When a platform is not pinned, a download fails or a digest differs.
+ */
+const buildSolverPackages = async (platforms) => buildInOrder(plannedBuilds(await pinnedSolvers(), platforms));
 
 const [, script] = process.argv;
 if (script === import.meta.filename) {
-  const installed = await installZ3();
-  console.log(`z3 ${Z3_VERSION} installed and verified at ${installed}`);
+  const built = await buildSolverPackages(process.argv.slice(ARGUMENTS_START));
+  for (const directory of built) {
+    console.log(`built and verified ${directory}`);
+  }
 }
 
-export { Z3_PATH, Z3_VERSION, installZ3 };
+export { buildSolverPackages, currentPlatform, packageDirectory, pinnedSolvers };

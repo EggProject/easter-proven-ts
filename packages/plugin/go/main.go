@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -20,6 +20,7 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/solvers"
 )
 
 const version = "0.1.0"
@@ -152,51 +153,6 @@ func configurationDiagnostic(message string) driver.Diagnostic {
 	return reported
 }
 
-// SolverNotFoundError reports that no z3 binary was found.
-type SolverNotFoundError struct {
-	Message string
-}
-
-func (solverNotFoundError *SolverNotFoundError) Error() string { return solverNotFoundError.Message }
-
-// resolveZ3 picks the solver binary: the z3Path option, then the
-// EASTER_PROVEN_TS_Z3 environment variable, then z3 on PATH.
-func resolveZ3(program *driver.Program, options configuration.Options, configurationPath string) (string, error) {
-	if options.Z3Path != "" {
-		text := options.Z3Path
-		if !filepath.IsAbs(text) {
-			text = filepath.Join(filepath.Dir(configurationPath), text)
-		}
-
-		return existingSolver(text, `option "z3Path"`)
-	}
-
-	if text, found := program.Env("EASTER_PROVEN_TS_Z3"); found && text != "" {
-		return existingSolver(text, "EASTER_PROVEN_TS_Z3")
-	}
-
-	text, lookError := exec.LookPath("z3")
-	if lookError == nil {
-		return text, nil
-	}
-
-	return "", &SolverNotFoundError{
-		Message: `z3 not found: set the "z3Path" plugin option, the EASTER_PROVEN_TS_Z3 environment variable, ` +
-			`or put z3 on PATH`,
-	}
-}
-
-// existingSolver returns the path of a configured z3 binary, or an error that
-// names the setting it came from when the path does not exist.
-func existingSolver(path, setting string) (string, error) {
-	_, accessError := os.Stat(path)
-	if accessError != nil {
-		return "", &SolverNotFoundError{Message: fmt.Sprintf("z3 not found at %s (%s)", path, setting)}
-	}
-
-	return path, nil
-}
-
 // loadedProgram is a TypeScript program loaded for a command.
 type loadedProgram struct {
 	program          *driver.Program
@@ -261,7 +217,7 @@ func execute(command string, arguments []string) int {
 	// a type query first leaves the checker without the JSX namespace of .tsx
 	// files (tests/fixtures/jsx-diagnostics-order).
 	typeScriptDiagnostics := program.Diagnostics()
-	result, analysisDiagnostics := analyzeProgram(program, options, commandFlags)
+	result, binary, analysisDiagnostics := analyzeProgram(program, options, commandFlags)
 	pluginDiagnostics = append(pluginDiagnostics, analysisDiagnostics...)
 	all := slices.Concat(typeScriptDiagnostics, pluginDiagnostics)
 
@@ -274,7 +230,7 @@ func execute(command string, arguments []string) int {
 		return exitErrors
 	}
 
-	code := write(command, commandFlags, program, result)
+	code := write(command, commandFlags, program, result, binary)
 	if code != exitSuccess {
 		return code
 	}
@@ -298,58 +254,54 @@ func parseOptions(pluginsJSON string) (configuration.Options, []driver.Diagnosti
 	return options, nil
 }
 
-// analyzeProgram runs the analysis and returns its result with the plugin
-// diagnostics, the missing solver reported once.
+// analyzeProgram runs the analysis and returns its result, the verified z3
+// binary and the plugin diagnostics. The binary is the one of the plugin's
+// own platform package, verified against the digests compiled into the
+// plugin (package solvers); when it is missing or differs, the build stops
+// with one CP900, and no solver runs.
 func analyzeProgram(
 	program *driver.Program,
 	options configuration.Options,
 	commandFlags flags,
-) (*analyze.Result, []driver.Diagnostic) {
-	solver := &smt.Solver{Path: "", Rlimit: options.Rlimit}
+) (*analyze.Result, *solvers.Binary, []driver.Diagnostic) {
+	solver := &smt.Solver{Path: filepath.Join(os.TempDir(), "easter-proven-ts-z3-unavailable"), Rlimit: options.Rlimit}
 
-	z3, z3Error := resolveZ3(program, options, commandFlags.configurationPath)
-	if z3Error != nil {
-		solver.Path = filepath.Join(os.TempDir(), "easter-proven-ts-z3-unavailable")
-	} else {
-		solver.Path = z3
+	binary, locateError := solvers.Locate(solvers.Z3, filepath.Dir(commandFlags.configurationPath))
+	if locateError == nil {
+		solver.Path = binary.Executable
 	}
 
 	result := analyze.New(program, commandFlags.workingDirectory, options, solver).Run()
-	if z3Error == nil || !needsSolver(result) {
-		return result, result.Diagnostics
+	if locateError == nil {
+		return result, binary, result.Diagnostics
 	}
 
-	return result, append(
-		[]driver.Diagnostic{configurationDiagnostic(z3Error.Error())},
+	return result, nil, append(
+		[]driver.Diagnostic{configurationDiagnostic("z3 solver unavailable: " + locateError.Error())},
 		withoutSolverFailures(result.Diagnostics)...,
 	)
 }
 
 // write runs the output stage of build and transform.
-func write(command string, commandFlags flags, program *driver.Program, result *analyze.Result) int {
+func write(
+	command string,
+	commandFlags flags,
+	program *driver.Program,
+	result *analyze.Result,
+	binary *solvers.Binary,
+) int {
 	switch command {
 	case "build":
 		return emit(commandFlags, result)
 	case "transform":
-		return transform(commandFlags, program, result)
+		return transform(commandFlags, program, result, binary)
 	}
 
 	return exitSuccess
 }
 
-// needsSolver reports whether any proof was attempted.
-func needsSolver(result *analyze.Result) bool {
-	for _, reported := range result.Diagnostics {
-		if strings.Contains(reported.Message, "the solver failed") {
-			return true
-		}
-	}
-
-	return false
-}
-
-// withoutSolverFailures drops the per-obligation solver failures of a missing
-// solver, which is reported once as CP900.
+// withoutSolverFailures drops the per-obligation solver failures of a solver
+// that is missing or not the pinned one, which is reported once as CP900.
 func withoutSolverFailures(diagnostics []driver.Diagnostic) []driver.Diagnostic {
 	kept := make([]driver.Diagnostic, emptyLength, len(diagnostics))
 	for _, reported := range diagnostics {
@@ -396,11 +348,23 @@ func emit(commandFlags flags, result *analyze.Result) int {
 	return exitSuccess
 }
 
-// transform prints the source-to-source envelope used by bundler adapters.
-func transform(commandFlags flags, program *driver.Program, result *analyze.Result) int {
+// transform prints the source-to-source envelope used by bundler adapters. It
+// declares the files of the solver binary as host inputs with their digests
+// and real paths, the proof ttsc asks of a host input, so a bundler that keeps
+// transform results runs the plugin again, and checks the binary again, when
+// one of them changes.
+func transform(commandFlags flags, program *driver.Program, result *analyze.Result, binary *solvers.Binary) int {
 	envelope := struct {
-		TypeScript map[string]string `json:"typescript"`
-	}{TypeScript: map[string]string{}}
+		TypeScript         map[string]string `json:"typescript"`
+		HostInputHashes    map[string]string `json:"hostInputHashes"`
+		HostInputRealpaths map[string]string `json:"hostInputRealpaths"`
+		HostInputs         []string          `json:"hostInputs"`
+	}{
+		TypeScript:         map[string]string{},
+		HostInputHashes:    binary.Digests,
+		HostInputRealpaths: binary.RealPaths,
+		HostInputs:         slices.Sorted(maps.Keys(binary.Digests)),
+	}
 	// Every program source is listed, unchanged ones with their own text:
 	// bundler adapters treat a missing entry as a file outside the program
 	// and leave it untransformed with a warning.

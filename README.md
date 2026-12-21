@@ -78,7 +78,11 @@ The packages are not published to npm yet. Use them from this repository (the ex
 }
 ```
 
-The plugin needs a z3 binary (pinned: z3 5.5.0). This repository installs a hash-verified copy with `npm run z3:install` (to `.tools/z3/z3`). The plugin looks for z3 in this order: the `z3Path` option, the `EASTER_PROVEN_TS_Z3` environment variable, `z3` on `PATH`.
+The plugin ships its own z3 (5.5.0) in one package per platform, the way ttsc ships its compiler: `@easter-proven-ts/z3-linux-x64`, `-linux-arm64`, `-darwin-x64`, `-darwin-arm64` and `-win32-x64` are optional dependencies of the plugin, and npm installs the one whose `os` and `cpu` match the machine. Each holds the `z3` binary of the `z3-solver` 5.5.0.0 wheel on PyPI and z3's MIT licence; the Windows package also holds the Microsoft Visual C++ runtime libraries `z3.exe` loads, from the same wheel. The Linux binaries need glibc 2.27 (x64) or 2.38 (arm64), the macOS ones macOS 13.
+
+At every run the plugin finds its platform package the way Node resolves a dependency of `@easter-proven-ts/plugin`, and checks the SHA-256 of every file in it against the digests compiled into the plugin (`packages/plugin/go/solvers/binaries.json`). A missing package, a missing file or a file with another digest stops the build with `CP900`. Nothing else chooses the solver: there is no option for it, and the plugin reads no environment variable and never looks for `z3` on `PATH`, so no setting in a project can make the plugin run a solver that, for example, answers `unsat` to everything.
+
+From a checkout of this repository, `npm ci` and `npm run solvers:build` install the platform packages; the plugin, used through a `file:` dependency, finds them in the `node_modules` of the checkout.
 
 ## Configure
 
@@ -92,7 +96,6 @@ The plugin needs a z3 binary (pinned: z3 5.5.0). This repository installs a hash
       {
         "transform": "@easter-proven-ts/plugin",
         "exclude": ["some-lib", "@some-scope"],
-        "z3Path": "./.tools/z3/z3",
         "rlimit": 70000000
       }
     ]
@@ -103,7 +106,6 @@ The plugin needs a z3 binary (pinned: z3 5.5.0). This repository installs a hash
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `exclude` | `string[]` | `[]` | Package names whose functions are not analysed. A call into them yields an unknown value of the declared result type; the proof can still succeed when the code guards that value (`y >= 0 ? y : 0`). A scope such as `"@acme"` excludes every package of the scope. |
-| `z3Path` | `string` | (unset) | Path to the z3 binary, relative to the tsconfig directory. Overrides `EASTER_PROVEN_TS_Z3` and `PATH`. |
 | `rlimit` | `number` | `70000000` | z3 resource limit per proof obligation. It is deterministic, unlike a timeout: the same input always gives the same answer. |
 
 An unknown option (for example the typo `exlude`) is a `CP900` error.
@@ -148,7 +150,7 @@ The TypeScript renderer prints the number after `TS` (for example `TS100`); ever
 | `CP402` | A value the function does not own is moved into an `Owned` parameter or into a function that can run after the call returns (`setTimeout`, `.then`, an event handler): a parameter without `Owned` (or a part of one), `this` in a method without an `Owned` this parameter, a variable declared outside the function, or a value a nested function that runs during the call has captured. The message names the value, the parameter or the function, and why the function does not own it. |
 | `CP403` | A mutable object or array gets a second live holder: a value the function borrows is stored in a variable declared outside the function or in another object or array it does not own, returned (also inside a new object or array), or passed to one call together with a part of it while a parameter of that call can change it; or a value is used, returned or stored after a function that can run after the call returns captured it. Every mutable object and array counts, also `string[]` and `{ name: string }`: its TypeScript type is a condition too. |
 | `CP404` | `Owned` is written somewhere other than the type annotation of a parameter (a variable, a return type, a field, a type alias, inside the type of a parameter). The marker belongs only in the signature of the function that takes ownership. |
-| `CP900` | Invalid plugin configuration, or z3 is needed but not found. |
+| `CP900` | Invalid plugin configuration (an unknown option, also the removed `z3Path`), or the z3 of the plugin's platform package is missing or is not the pinned binary (a SHA-256 differs). Either stops the build. |
 
 ## How it works
 
@@ -191,7 +193,7 @@ The same program gives the same diagnostics on every run and on every machine, a
 * Every constant of a query is named `variable0`, `variable1` and so on, in the order the symbolic execution creates it, also the constants of fields, elements, lengths and quantifier witnesses. Messages name values through the source names kept beside the terms: the counterexample labels (`item.price`, `cart.items[].sku`), the descriptions of the values the prover does not analyse and the hypothesis texts. Fields are visited in the order of their declaration, never of a Go map.
 * Bindings forgotten together (by a loop or a `try` block) get their new constants in the order of their declarations, never in the random order of Go map iteration.
 * Every query sets `smt.random_seed` and `sat.random_seed` to 0, their documented defaults ([z3 parameters](https://microsoft.github.io/z3guide/programming/Parameters)), so a changed default cannot change an answer.
-* The limit is z3's deterministic `rlimit`, never a wall-clock timeout, and the z3 binary is pinned by its SHA-256. A Spacer query gets the same `rlimit` as every other query, and also pins `fp.spacer.random_seed` to 0, its default (`z3 -pm:fp` of the pinned binary).
+* The limit is z3's deterministic `rlimit`, never a wall-clock timeout, and the plugin runs only the z3 of its own platform package, whose files are checked against their SHA-256 at every run. A Spacer query gets the same `rlimit` as every other query, and also pins `fp.spacer.random_seed` to 0, its default (`z3 -pm:fp` of the pinned binary).
 * Loop candidates are listed in a fixed order (bindings in declaration order, library contracts by name, parts of a condition in order), and the constants of Horn clauses and unrolled iterations are named after the constants of the query (`variable7_next`, `predicate0`).
 
 `TestQueriesAreIndependentOfSourceNames` and `TestQueriesAreTheSameOnEveryRun` (`analyze/determinism_test.go`) check that the queries are byte-identical, also when field and type names change, for loops, `forEach` and `reduce` too (the Horn clauses Spacer gets are recorded like every other query), and for the facts a readonly or mutable borrow leaves; `tests/renaming.test.mjs` checks that a fixture gives the same diagnostics for several names of the same identifier: a parameter in `cp200-unsupported`, a field of an object type in `objects-wrong`, the state of loops in `loops-wrong` and `loops-unproven`, the variable of every ownership diagnostic in `ownership-errors`, and the variable a function that runs later captures in `ownership-captures-wrong`.
@@ -298,8 +300,8 @@ Calls the prover cannot see into keep the behaviour without ownership: a mutable
 
 ```sh
 npm ci
-npm run z3:install   # pinned z3 5.5.0, SHA-256 verified
-npm test             # Go unit tests, script tests, fixture tests, renaming test, example projects
+npm run solvers:build  # the z3 5.5.0 platform packages, built from the pinned wheels, SHA-256 verified
+npm test             # Go unit tests, script tests, fixture tests, renaming test, bundled solver test, example projects
 npm run lint:go      # golangci-lint 2.16.0, every linter enabled
 npm run lint:ts      # Oxlint 1.98.0, type-aware, every category and eslint-plugin-unicorn
 npm run ci           # mandatory before every push: what CI runs, locally, with CI=true

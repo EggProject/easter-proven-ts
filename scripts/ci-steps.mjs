@@ -6,7 +6,7 @@
  */
 const steps = [
   ["npm", "ci"],
-  ["npm", "run", "z3:install"],
+  ["npm", "run", "solvers:build"],
   ["npm", "run", "lint:go"],
   ["npm", "test"],
   ["npm", "run", "lint:ts"],
