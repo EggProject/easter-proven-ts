@@ -5,7 +5,7 @@
     "strict": true,
     "rootDir": "src",
     "outDir": "dist",
-    "plugins": [{ "transform": "@easter-proven-ts/plugin", "z3Path": "./no-such-z3" }]
+    "plugins": [{ "transform": "@easter-proven-ts/plugin", "z3Path": "./no-such-z3", "rlimit": 1 }]
   },
   "include": ["src"]
 }

@@ -95,8 +95,7 @@ From a checkout of this repository, `npm ci` and `npm run solvers:build` install
     "plugins": [
       {
         "transform": "@easter-proven-ts/plugin",
-        "exclude": ["some-lib", "@some-scope"],
-        "rlimit": 70000000
+        "exclude": ["some-lib", "@some-scope"]
       }
     ]
   }
@@ -106,9 +105,14 @@ From a checkout of this repository, `npm ci` and `npm run solvers:build` install
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `exclude` | `string[]` | `[]` | Package names whose functions are not analysed. A call into them yields an unknown value of the declared result type; the proof can still succeed when the code guards that value (`y >= 0 ? y : 0`). A scope such as `"@acme"` excludes every package of the scope. |
-| `rlimit` | `number` | `70000000` | z3 resource limit per proof obligation. It is deterministic, unlike a timeout: the same input always gives the same answer. |
 
-An unknown option (for example the typo `exlude`) is a `CP900` error.
+`exclude` is the only option. An unknown option (for example the typo `exlude`) is a `CP900` error, and so are the removed `z3Path` and `rlimit`: nothing in a project chooses the solver or lowers how much work it may do, because both could make a proof pass that should fail. The resource limit is a constant of the plugin source (`smt.ResourceLimit`, 70,000,000 per query, see [docs/performance.md](docs/performance.md)).
+
+`exclude` stays as an escape hatch: if the plugin is wrong about a package, or a project in production needs a way out, the package can be excluded. An excluded package is not analysed (its calls give unknown values and need no ownership markers), so an exclusion changes what the build checks, and the project that uses the plugin is responsible for guarding its configuration: its own CI should fail when the plugin entry in `tsconfig.json` changes, so that an exclusion is a reviewed decision and never a quiet way around a failing proof. For example, a CI step that compares the entry with the reviewed one:
+
+```sh
+node -e 'const fs = require("node:fs"); const entry = JSON.stringify(JSON.parse(fs.readFileSync("tsconfig.json", "utf8")).compilerOptions.plugins); if (entry !== fs.readFileSync("ci/plugin-entry.json", "utf8").trim()) { console.error("the @easter-proven-ts/plugin entry changed: " + entry); process.exit(1); }'
+```
 
 Run it:
 
@@ -150,7 +154,7 @@ The TypeScript renderer prints the number after `TS` (for example `TS100`); ever
 | `CP402` | A value the function does not own is moved into an `Owned` parameter or into a function that can run after the call returns (`setTimeout`, `.then`, an event handler): a parameter without `Owned` (or a part of one), `this` in a method without an `Owned` this parameter, a variable declared outside the function, or a value a nested function that runs during the call has captured. The message names the value, the parameter or the function, and why the function does not own it. |
 | `CP403` | A mutable object or array gets a second live holder: a value the function borrows is stored in a variable declared outside the function or in another object or array it does not own, returned (also inside a new object or array), or passed to one call together with a part of it while a parameter of that call can change it; or a value is used, returned or stored after a function that can run after the call returns captured it. Every mutable object and array counts, also `string[]` and `{ name: string }`: its TypeScript type is a condition too. |
 | `CP404` | `Owned` is written somewhere other than the type annotation of a parameter (a variable, a return type, a field, a type alias, inside the type of a parameter). The marker belongs only in the signature of the function that takes ownership. |
-| `CP900` | Invalid plugin configuration (an unknown option, also the removed `z3Path`), or the z3 of the plugin's platform package is missing or is not the pinned binary (a SHA-256 differs). Either stops the build. |
+| `CP900` | Invalid plugin configuration (an unknown option, also the removed `z3Path` and `rlimit`), or the z3 of the plugin's platform package is missing or is not the pinned binary (a SHA-256 differs). Either stops the build. |
 
 ## How it works
 
@@ -193,7 +197,7 @@ The same program gives the same diagnostics on every run and on every machine, a
 * Every constant of a query is named `variable0`, `variable1` and so on, in the order the symbolic execution creates it, also the constants of fields, elements, lengths and quantifier witnesses. Messages name values through the source names kept beside the terms: the counterexample labels (`item.price`, `cart.items[].sku`), the descriptions of the values the prover does not analyse and the hypothesis texts. Fields are visited in the order of their declaration, never of a Go map.
 * Bindings forgotten together (by a loop or a `try` block) get their new constants in the order of their declarations, never in the random order of Go map iteration.
 * Every query sets `smt.random_seed` and `sat.random_seed` to 0, their documented defaults ([z3 parameters](https://microsoft.github.io/z3guide/programming/Parameters)), so a changed default cannot change an answer.
-* The limit is z3's deterministic `rlimit`, never a wall-clock timeout, and the plugin runs only the z3 of its own platform package, whose files are checked against their SHA-256 at every run. A Spacer query gets the same `rlimit` as every other query, and also pins `fp.spacer.random_seed` to 0, its default (`z3 -pm:fp` of the pinned binary).
+* The limit is z3's deterministic `rlimit`, a constant of the plugin source (`smt.ResourceLimit`), never a wall-clock timeout, and the plugin runs only the z3 of its own platform package, whose files are checked against their SHA-256 at every run. A Spacer query gets the same `rlimit` as every other query, and also pins `fp.spacer.random_seed` to 0, its default (`z3 -pm:fp` of the pinned binary).
 * Loop candidates are listed in a fixed order (bindings in declaration order, library contracts by name, parts of a condition in order), and the constants of Horn clauses and unrolled iterations are named after the constants of the query (`variable7_next`, `predicate0`).
 
 `TestQueriesAreIndependentOfSourceNames` and `TestQueriesAreTheSameOnEveryRun` (`analyze/determinism_test.go`) check that the queries are byte-identical, also when field and type names change, for loops, `forEach` and `reduce` too (the Horn clauses Spacer gets are recorded like every other query), and for the facts a readonly or mutable borrow leaves; `tests/renaming.test.mjs` checks that a fixture gives the same diagnostics for several names of the same identifier: a parameter in `cp200-unsupported`, a field of an object type in `objects-wrong`, the state of loops in `loops-wrong` and `loops-unproven`, the variable of every ownership diagnostic in `ownership-errors`, and the variable a function that runs later captures in `ownership-captures-wrong`.

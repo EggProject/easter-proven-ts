@@ -5,7 +5,7 @@
       {
         "code": "CP900",
         "contains": [
-          "unknown option(s) z3Path in the @easter-proven-ts/plugin plugin entry"
+          "unknown option(s) rlimit, z3Path in the @easter-proven-ts/plugin plugin entry; known options: exclude"
         ]
       }
     ]

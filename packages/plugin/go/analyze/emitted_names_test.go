@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
@@ -148,7 +147,7 @@ func TestArrayCheckCapturesIsArrayAfterTheDirectives(test *testing.T) {
 
 	result := analyzeModule(test, "\"use client\";\n"+libraryImport+
 		"export function count(values: readonly NonNegative[]): number { return values.length; }\n",
-		&smt.Solver{Path: testenvironment.Z3(test), Rlimit: configuration.DefaultRlimit})
+		&smt.Solver{Path: testenvironment.Z3(test), Rlimit: smt.ResourceLimit})
 
 	text := ""
 	for _, rewritten := range result.Rewritten {

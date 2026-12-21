@@ -264,7 +264,10 @@ func analyzeProgram(
 	options configuration.Options,
 	commandFlags flags,
 ) (*analyze.Result, *solvers.Binary, []driver.Diagnostic) {
-	solver := &smt.Solver{Path: filepath.Join(os.TempDir(), "easter-proven-ts-z3-unavailable"), Rlimit: options.Rlimit}
+	solver := &smt.Solver{
+		Path:   filepath.Join(os.TempDir(), "easter-proven-ts-z3-unavailable"),
+		Rlimit: smt.ResourceLimit,
+	}
 
 	binary, locateError := solvers.Locate(solvers.Z3, filepath.Dir(commandFlags.configurationPath))
 	if locateError == nil {

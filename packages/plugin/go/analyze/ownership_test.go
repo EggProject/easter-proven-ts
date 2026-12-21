@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
@@ -180,7 +179,7 @@ func TestReadonlyBorrowKeepsFactsOnlyWithOwnership(test *testing.T) {
 
 	expectMessages(test, analyzeSource(test, keptSource))
 
-	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: configuration.DefaultRlimit}
+	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: smt.ResourceLimit}
 	result := analyzeModule(test, libraryImport+keptSource, solver, withoutOwnership)
 
 	messages := make([]string, emptyLength, len(result.Diagnostics))

@@ -35,7 +35,7 @@ func analyzeSource(test *testing.T, source string) []string {
 func analyzeResult(test *testing.T, source string) *analyze.Result {
 	test.Helper()
 
-	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: configuration.DefaultRlimit}
+	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: smt.ResourceLimit}
 
 	return analyzeWithSolver(test, source, solver)
 }
@@ -126,6 +126,31 @@ func expectMessages(test *testing.T, messages []string, want ...string) {
 			test.Errorf("diagnostic %d does not contain %q:\n%s", index, fragment, messages[index])
 		}
 	}
+}
+
+// TestExhaustedResourceLimitIsUnproven verifies that an obligation z3 cannot
+// decide within the resource limit is CP200 with the reason and a suggestion
+// that asks for no setting: the limit is a constant of the plugin source
+// (smt.ResourceLimit), and no option of a project changes it.
+func TestExhaustedResourceLimitIsUnproven(test *testing.T) {
+	test.Parallel()
+
+	const smallestLimit = 1
+
+	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: smallestLimit}
+	result := analyzeWithSolver(test, `
+export function applyDiscount(total: NonNegative, discount: NonNegative): NonNegative {
+  return discount >= total ? 0 : total - discount;
+}
+`, solver)
+
+	messages := make([]string, emptyLength, len(result.Diagnostics))
+	for _, reported := range result.Diagnostics {
+		messages = append(messages, reported.Message)
+	}
+
+	expectMessages(test, messages, "reason:      z3 answered unknown: resource limit (rlimit) exhausted\n"+
+		"  suggestion:  simplify the expression or split it into smaller functions with contracts")
 }
 
 // TestGenericCallPropagatesTheArgument verifies that identity(amount)

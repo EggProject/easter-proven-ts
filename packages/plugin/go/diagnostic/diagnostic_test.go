@@ -24,7 +24,7 @@ func TestUnprovenCarriesEveryField(test *testing.T) {
 		Condition:  "NonNegative (value >= 0)",
 		Hypotheses: []string{"total: NonNegative (value >= 0)", "discount: NonNegative (value >= 0)"},
 		Reason:     "z3 answered unknown: resource limit (rlimit) exhausted",
-		Suggestion: "raise the \"rlimit\" option",
+		Suggestion: "split the function",
 		Candidate:  "",
 	}
 
@@ -33,7 +33,7 @@ func TestUnprovenCarriesEveryField(test *testing.T) {
 		"[CP200]", "at:          src/a.ts:4", "function:    applyDiscount", "obligation:  return value",
 		"condition:   NonNegative (value >= 0)",
 		"hypotheses:  total: NonNegative (value >= 0); discount: NonNegative (value >= 0)",
-		"reason:      z3 answered unknown", "suggestion:  raise",
+		"reason:      z3 answered unknown", "suggestion:  split the function",
 	} {
 		if !strings.Contains(message, want) {
 			test.Errorf("missing %q in\n%s", want, message)

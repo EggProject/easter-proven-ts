@@ -453,7 +453,7 @@ func renderModel(values []smt.Value, shows string) string {
 
 func suggestionForUnknown(reason string) string {
 	if strings.Contains(reason, "rlimit") {
-		return "simplify the expression, split it into smaller functions with contracts, or raise the \"rlimit\" option"
+		return "simplify the expression or split it into smaller functions with contracts"
 	}
 
 	return "simplify the expression (nonlinear floating-point arithmetic is hard for the solver)"

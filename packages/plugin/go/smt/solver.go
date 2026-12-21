@@ -51,8 +51,16 @@ const (
 	codePointBits = 32
 )
 
+// ResourceLimit is z3's deterministic resource limit (rlimit) per query, a
+// constant of the plugin source: no option of a project changes it. z3 5.5.0
+// needs 65,107,966 to disprove lineTotal in tests/fixtures/cp200-unsupported,
+// which z3 4.13.4 disproved within the earlier limit of 50,000,000
+// (docs/performance.md).
+const ResourceLimit = 70_000_000
+
 // Solver runs z3 as a child process, one process per query, with a
-// deterministic resource limit (rlimit) instead of a wall-clock timeout.
+// deterministic resource limit (rlimit) instead of a wall-clock timeout. The
+// plugin uses ResourceLimit; tests set other limits.
 type Solver struct {
 	Path   string
 	Rlimit uint64

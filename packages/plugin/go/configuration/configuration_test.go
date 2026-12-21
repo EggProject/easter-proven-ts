@@ -1,7 +1,6 @@
 package configuration_test
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -9,24 +8,21 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
 )
 
-// TestParseReadsOptions verifies exclude and rlimit are read from this
-// plugin's entry only.
+// TestParseReadsOptions verifies exclude is read from this plugin's entry
+// only.
 func TestParseReadsOptions(test *testing.T) {
 	test.Parallel()
 
-	const configuredRlimit = 5
-
-	observed, testError := configuration.Parse(fmt.Sprintf(
-		`[{"name":"other","config":{"exclude":["x"]}},`+
-			`{"name":"@easter-proven-ts/plugin","config":{"transform":"@easter-proven-ts/plugin",`+
-			`"exclude":["lodash","@acme"],"rlimit":%d}}]`,
-		configuredRlimit,
-	))
+	observed, testError := configuration.Parse(
+		`[{"name":"other","config":{"exclude":["x"]}},` +
+			`{"name":"@easter-proven-ts/plugin","config":{"transform":"@easter-proven-ts/plugin",` +
+			`"exclude":["lodash","@acme"]}}]`,
+	)
 	if testError != nil {
 		test.Fatal(testError)
 	}
 
-	if !slices.Equal(observed.Exclude, []string{"lodash", "@acme"}) || observed.Rlimit != configuredRlimit {
+	if !slices.Equal(observed.Exclude, []string{"lodash", "@acme"}) {
 		test.Fatalf("got %+v", observed)
 	}
 
@@ -45,11 +41,10 @@ func TestParseRejectsUnknownAndInvalidOptions(test *testing.T) {
 		`{"exlude":["package"]}`: "unknown option(s) exlude",
 		`{"exclude":"package"}`:  `"exclude" must be an array`,
 		`{"exclude":[""]}`:       "empty names",
-		`{"rlimit":0}`:           `"rlimit" must be a positive integer`,
-		`{"rlimit":1.5}`:         `"rlimit" must be a positive integer`,
-		// The plugin runs only the z3 of its own platform package; no option chooses another.
-		`{"z3Path":"./z3"}`: "unknown option(s) z3Path in the @easter-proven-ts/plugin plugin entry; " +
-			"known options: exclude, rlimit",
+		// The plugin runs only the z3 of its own platform package with the resource limit of
+		// its source; no option chooses another binary or weakens the limit.
+		`{"z3Path":"./z3","rlimit":1}`: "unknown option(s) rlimit, z3Path in the @easter-proven-ts/plugin " +
+			"plugin entry; known options: exclude",
 	}
 	for entryConfiguration, want := range invalid {
 		_, testError := configuration.Parse(`[{"name":"@easter-proven-ts/plugin","config":` + entryConfiguration + `}]`)
@@ -59,7 +54,7 @@ func TestParseRejectsUnknownAndInvalidOptions(test *testing.T) {
 	}
 
 	observed, testError := configuration.Parse("")
-	if testError != nil || observed.Rlimit != configuration.DefaultRlimit {
+	if testError != nil || observed.Exclude != nil {
 		test.Fatalf("defaults: %+v %v", observed, testError)
 	}
 }

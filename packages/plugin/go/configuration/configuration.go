@@ -5,7 +5,6 @@ package configuration
 import (
 	"encoding/json"
 	"fmt"
-	"math"
 	"slices"
 	"strings"
 )
@@ -13,21 +12,8 @@ import (
 // PluginName is the name the descriptor reports to ttsc.
 const PluginName = "@easter-proven-ts/plugin"
 
-// DefaultRlimit is z3's deterministic resource limit per proof obligation.
-// z3 5.5.0 needs 65,107,966 to disprove lineTotal in
-// tests/fixtures/cp200-unsupported, which z3 4.13.4 disproved within the
-// earlier limit of 50,000,000 (docs/performance.md).
-const DefaultRlimit = 70_000_000
-
 // emptyLength is the length of an empty list.
 const emptyLength = 0
-
-// smallestRlimit and largestRlimit bound the option: a positive integer that
-// a float64 holds exactly.
-const (
-	smallestRlimit = 1
-	largestRlimit  = 1e15
-)
 
 // Key documents one option.
 type Key struct {
@@ -43,19 +29,17 @@ func Keys() []Key {
 			Description: "package names whose functions are not analysed; " +
 				"their call results are treated as unknown values",
 		},
-		{Name: "rlimit", Description: "z3 resource limit per proof obligation (deterministic, unlike a timeout)"},
 	}
 }
 
 // Options is the parsed configuration.
 type Options struct {
 	Exclude []string
-	Rlimit  uint64
 }
 
 // Defaults returns the options of a plugin entry without configuration.
 func Defaults() Options {
-	return Options{Exclude: nil, Rlimit: DefaultRlimit}
+	return Options{Exclude: nil}
 }
 
 // OptionError reports an invalid plugin configuration.
@@ -107,7 +91,6 @@ func readEntry(configuration map[string]json.RawMessage, options *Options) error
 
 	readers := map[string]func(raw json.RawMessage, options *Options) error{
 		"exclude": readExclude,
-		"rlimit":  readRlimit,
 	}
 	for _, key := range Keys() {
 		raw, found := configuration[key.Name]
@@ -166,19 +149,6 @@ func readExclude(raw json.RawMessage, options *Options) error {
 			return &OptionError{Message: `option "exclude" must not contain empty names`}
 		}
 	}
-
-	return nil
-}
-
-func readRlimit(raw json.RawMessage, options *Options) error {
-	var number float64
-
-	parseError := json.Unmarshal(raw, &number)
-	if parseError != nil || number < smallestRlimit || number != math.Trunc(number) || number > largestRlimit {
-		return &OptionError{Message: `option "rlimit" must be a positive integer`}
-	}
-
-	options.Rlimit = uint64(number)
 
 	return nil
 }

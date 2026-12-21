@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
@@ -118,7 +117,7 @@ func recordingSolver(test *testing.T) *smt.Solver {
 		test.Fatal(writeError)
 	}
 
-	return &smt.Solver{Path: wrapper, Rlimit: configuration.DefaultRlimit}
+	return &smt.Solver{Path: wrapper, Rlimit: smt.ResourceLimit}
 }
 
 // shellQuoted quotes text as one word of a POSIX shell command.
