@@ -10,8 +10,9 @@ Conventions that are not readable from the code.
 2. **One primary source and two independent confirmations** for every claim about something outside this repository (a specification, the official documentation, the source code or the paper first).
 3. **The links are written down** where the work is: in the issue, in the pull request, and in the documentation or the coverage row the claim belongs to.
 4. **What the search did not confirm is called unverified,** in exactly that word. It is never presented as a fact and never decides anything.
-5. **Research does not replace a run.** A claim about this code base is proven by the output of a command; the search shows what is known about the problem and its solution.
-6. **A pull request without its sources is not finished.** The independent review opens the links, checks that they say what is claimed, and rejects the pull request when they are missing or do not support it.
+5. **"Nobody has solved it" is not an end.** When the search finds no method, design one, try it and prove it correct. The project has the resources for new solutions. A construct stays `CP200` only when the search and our own attempt both failed, and both are written down: the sources, what was tried and where it failed.
+6. **Research does not replace a run.** A claim about this code base is proven by the output of a command; the search shows what is known about the problem and its solution.
+7. **A pull request without its sources is not finished.** The independent review opens the links, checks that they say what is claimed, and rejects the pull request when they are missing or do not support it.
 
 ```mermaid
 flowchart TD
@@ -21,7 +22,9 @@ flowchart TD
   C -- no --> E["Search again, other words, other sources"]
   E --> F{"Confirmed now?"}
   F -- yes --> D
-  F -- no --> G["Call it unverified, do not build on it"]
+  F -- "no, the claim stays open" --> G["Call it unverified, do not build on it"]
+  F -- "no, nobody has a method" --> J["Design our own method, try it, prove it"]
+  J --> D
   D --> H["Links in the issue, the pull request and the documentation"]
   H --> I["The review opens every link"]
 ```
@@ -30,7 +33,7 @@ flowchart TD
 
 - No abbreviation and no shortening. Identifiers are written out in full (`configuration`, `context`, `diagnostic`, not `cfg`, `ctx`, `diag`), except names fixed by external APIs or the language. Documentation, diagnostics, error messages, reports and commit messages are complete: never summarized, truncated or replaced by a shorter version of themselves.
 - Code, comments and docs are in English. No em dashes anywhere.
-- The main goal is to cover the whole of TypeScript: every construct of the language is proven at build time. A construct may stay unproven only when web research shows that no known method proves it, or that proving it is very hard for us too; the evidence (the sources found and what was tried) is recorded in `docs/coverage.md`, which lists every construct with its status. Where a library or a published method proves a construct, use it; otherwise build the proof ourselves. Several solvers side by side are fine (`packages/plugin/go/solvers/binaries.json` pins each one, with its own platform packages).
+- The main goal is to cover the whole of TypeScript: every construct of the language is proven at build time. A construct may stay unproven only when web research shows that no known method proves it and our own attempt to find a new one failed too; the evidence (the sources found, what we tried and where it failed) is recorded in `docs/coverage.md`, which lists every construct with its status. Where a library or a published method proves a construct, use it; otherwise build the proof ourselves. Several solvers side by side are fine (`packages/plugin/go/solvers/binaries.json` pins each one, with its own platform packages).
 - Every change that alters what the plugin proves (a construct newly proven, a new CP200 or CP100, a hole fixed or found) updates `docs/coverage.md` in the same commit: the status of the row, its probe and its planned approach or evidence. `tests/coverage.test.mjs` fails when the document and the probes disagree, so the document never goes stale.
 - Performance of our own code matters, in time and in memory. The plugin's own work (loading and walking the program, the analysis, encoding the queries, emitting, and the runtime checks it generates) stays fast and lean: no repeated traversals or quadratic work where a single pass does, compute once what is needed more than once, keep every cache bounded, leak no memory, and keep the emitted runtime checks cheap. Solver time is outside our control; our own time and memory are not. A change that makes our own time or peak memory noticeably worse, or that changes the solver or its budget, gets a row in `docs/performance.md` (the date, the change, where it was measured, the time and peak memory before and after, and the reason), not only a sentence in the commit message.
 - Flowcharts are mandatory. Every GitHub issue contains at least one Mermaid flowchart (the flow the issue changes, or the order of its work). Documentation (`README.md`, `docs/`, the documents of the examples) contains a Mermaid flowchart wherever a flow, a decision or an order of steps is described; a change of such a flow updates its flowchart in the same commit.
