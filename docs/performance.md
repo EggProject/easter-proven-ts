@@ -1,6 +1,6 @@
 # Performance log
 
-Every change that makes the plugin's own time or peak memory noticeably worse, or that changes the solver or its budget, has a row here with what was measured before and after it and the reason (AGENTS.md, Rules). Solver time is outside our control, but the solver budget and the version of the solver are our choice, so they are logged too.
+Every change that makes the plugin's own time or peak memory noticeably worse, or that changes the solver or its budget, has a row here with what was measured before and after it and the reason (AGENTS.md, Rules). Solver time counts too: the number, the size and the order of the queries, the solver budget and the version of the solver are our choice, so they are logged as well.
 
 Time is the wall-clock time of the command; peak memory is the largest resident set of any process the command ran (`getrusage(RUSAGE_CHILDREN).ru_maxrss`). Each row says where it was measured.
 

@@ -4,13 +4,13 @@ Conventions that are not readable from the code.
 
 ## MANDATORY: web research for everything
 
-**Every bug, every feature, every design decision, every answer and every technical claim is backed by a web search. Always, without exception. This is an order of the owner.**
+**Every bug, every feature, every design decision, every answer and every technical claim is backed by a web search. Always, without exception. The order is the owner's; the numbered details are ours.**
 
 1. **Search first.** Before a bug is fixed, a feature is built, a question is answered or a statement such as "this is not possible" or "this cannot be proven" is made, search the web: has somebody met this problem, is there a method, a paper, a library or a recommendation?
 2. **One primary source and two independent confirmations** for every claim about something outside this repository (a specification, the official documentation, the source code or the paper first).
 3. **The links are written down** where the work is: in the issue, in the pull request, and in the documentation or the coverage row the claim belongs to.
 4. **What the search did not confirm is called unverified,** in exactly that word. It is never presented as a fact and never decides anything.
-5. **"Nobody has solved it" is not an end.** When the search finds no method, design one, try it and prove it correct. The project has the resources for new solutions. A construct stays `CP200` only when the search and our own attempt both failed, and both are written down: the sources, what was tried and where it failed.
+5. **"Nobody has solved it" is not an end.** When the search finds no method, design one, try it and prove it correct. The project will get the resources for new solutions. A construct stays `CP200` only when the search and our own attempt both failed, and both are written down: the sources, what was tried and where it failed.
 6. **Research does not replace a run.** A claim about this code base is proven by the output of a command; the search shows what is known about the problem and its solution.
 7. **A pull request without its sources is not finished.** The independent review opens the links, checks that they say what is claimed, and rejects the pull request when they are missing or do not support it.
 
@@ -31,13 +31,14 @@ flowchart TD
 
 ## MANDATORY: performance is monitored and improved all the time
 
-**Every change is measured, and in every change we look for a cheaper way to the same result. This is an order of the owner.** It covers processor time and memory, of the plugin, of the solver queries, of the emitted runtime checks and of our own tests.
+**Every change of code is measured, and in every change we look for a cheaper way to the same result. The order is the owner's; the numbered details are ours.** It covers processor time and memory, of the plugin, of the solver queries, of the emitted runtime checks and of our own tests.
 
 1. **Measure before and after** every change: time, peak memory, number and size of the solver queries. The numbers go into the pull request, and into `docs/performance.md` when they change noticeably.
 2. **Look for gains** in the code you touch and in what calls it: work done twice, work done one after the other that could run side by side, a cheaper algorithm, a smaller query, a value kept too long. Search the web for how others solved it.
 3. **A gain is proven twice:** the measurement shows that it is cheaper, and a test shows that the result is the same (identical diagnostics and output for every fixture and example).
 4. **Never trade correctness for speed.** A faster way that can lose a check, or that makes a result depend on the load of the machine, is rejected.
 5. **Write down what was tried and rejected,** with the numbers, so that nobody repeats it.
+6. **Before a milestone closes,** profile again and open a Draft issue for every promising gain, with its numbers.
 
 ## Rules
 
@@ -45,7 +46,7 @@ flowchart TD
 - Code, comments and docs are in English. No em dashes anywhere.
 - The main goal is to cover the whole of TypeScript: every construct of the language is proven at build time. A construct may stay unproven only when web research shows that no known method proves it and our own attempt to find a new one failed too; the evidence (the sources found, what we tried and where it failed) is recorded in `docs/coverage.md`, which lists every construct with its status. Where a library or a published method proves a construct, use it; otherwise build the proof ourselves. Several solvers side by side are fine (`packages/plugin/go/solvers/binaries.json` pins each one, with its own platform packages).
 - Every change that alters what the plugin proves (a construct newly proven, a new CP200 or CP100, a hole fixed or found) updates `docs/coverage.md` in the same commit: the status of the row, its probe and its planned approach or evidence. `tests/coverage.test.mjs` fails when the document and the probes disagree, so the document never goes stale.
-- Performance of our own code matters, in time and in memory. The plugin's own work (loading and walking the program, the analysis, encoding the queries, emitting, and the runtime checks it generates) stays fast and lean: no repeated traversals or quadratic work where a single pass does, compute once what is needed more than once, keep every cache bounded, leak no memory, and keep the emitted runtime checks cheap. Solver time is outside our control; our own time and memory are not. A change that makes our own time or peak memory noticeably worse, or that changes the solver or its budget, gets a row in `docs/performance.md` (the date, the change, where it was measured, the time and peak memory before and after, and the reason), not only a sentence in the commit message.
+- Performance of our own code matters, in time and in memory. The plugin's own work (loading and walking the program, the analysis, encoding the queries, emitting, and the runtime checks it generates) stays fast and lean: no repeated traversals or quadratic work where a single pass does, compute once what is needed more than once, keep every cache bounded, leak no memory, and keep the emitted runtime checks cheap. Solver time counts too: fewer, smaller and parallel queries are ours to choose. A change that makes our own time or peak memory noticeably worse, or that changes the solver or its budget, gets a row in `docs/performance.md` (the date, the change, where it was measured, the time and peak memory before and after, and the reason), not only a sentence in the commit message.
 - Flowcharts are mandatory. Every GitHub issue contains at least one Mermaid flowchart (the flow the issue changes, or the order of its work). Documentation (`README.md`, `docs/`, the documents of the examples) contains a Mermaid flowchart wherever a flow, a decision or an order of steps is described; a change of such a flow updates its flowchart in the same commit.
 - Always the newest external dependencies. Every external dependency (npm packages, ttsc and TypeScript, the Go toolchain and Go modules, z3 and any other solver, the linters) and every dependency of every example project is on its newest stable release. Before starting a task, check the registries (npm, PyPI, Go module proxy, the project's releases page) for newer releases and upgrade first; the example projects are built and tested on the newest releases of their frameworks. Versions stay pinned exactly, so a build is reproducible, but a pin is never a reason to stay on an old release. A changed version is changed in the same commit everywhere it is written: every package, every example, the scripts, the workflow files and the documentation. This needs no question to the owner.
 
