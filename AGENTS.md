@@ -29,6 +29,16 @@ flowchart TD
   H --> I["The review opens every link"]
 ```
 
+## MANDATORY: performance is monitored and improved all the time
+
+**Every change is measured, and in every change we look for a cheaper way to the same result. This is an order of the owner.** It covers processor time and memory, of the plugin, of the solver queries, of the emitted runtime checks and of our own tests.
+
+1. **Measure before and after** every change: time, peak memory, number and size of the solver queries. The numbers go into the pull request, and into `docs/performance.md` when they change noticeably.
+2. **Look for gains** in the code you touch and in what calls it: work done twice, work done one after the other that could run side by side, a cheaper algorithm, a smaller query, a value kept too long. Search the web for how others solved it.
+3. **A gain is proven twice:** the measurement shows that it is cheaper, and a test shows that the result is the same (identical diagnostics and output for every fixture and example).
+4. **Never trade correctness for speed.** A faster way that can lose a check, or that makes a result depend on the load of the machine, is rejected.
+5. **Write down what was tried and rejected,** with the numbers, so that nobody repeats it.
+
 ## Rules
 
 - No abbreviation and no shortening. Identifiers are written out in full (`configuration`, `context`, `diagnostic`, not `cfg`, `ctx`, `diag`), except names fixed by external APIs or the language. Documentation, diagnostics, error messages, reports and commit messages are complete: never summarized, truncated or replaced by a shorter version of themselves.
