@@ -2,6 +2,30 @@
 
 Conventions that are not readable from the code.
 
+## MANDATORY: web research for everything
+
+**Every bug, every feature, every design decision, every answer and every technical claim is backed by a web search. Always, without exception. This is an order of the owner.**
+
+1. **Search first.** Before a bug is fixed, a feature is built, a question is answered or a statement such as "this is not possible" or "this cannot be proven" is made, search the web: has somebody met this problem, is there a method, a paper, a library or a recommendation?
+2. **One primary source and two independent confirmations** for every claim about something outside this repository (a specification, the official documentation, the source code or the paper first).
+3. **The links are written down** where the work is: in the issue, in the pull request, and in the documentation or the coverage row the claim belongs to.
+4. **What the search did not confirm is called unverified,** in exactly that word. It is never presented as a fact and never decides anything.
+5. **Research does not replace a run.** A claim about this code base is proven by the output of a command; the search shows what is known about the problem and its solution.
+6. **A pull request without its sources is not finished.** The independent review opens the links, checks that they say what is claimed, and rejects the pull request when they are missing or do not support it.
+
+```mermaid
+flowchart TD
+  A["Bug, feature, decision, question or claim"] --> B["Web search: primary source and two confirmations"]
+  B --> C{"Confirmed?"}
+  C -- yes --> D["Decide or build, prove it by running it"]
+  C -- no --> E["Search again, other words, other sources"]
+  E --> F{"Confirmed now?"}
+  F -- yes --> D
+  F -- no --> G["Call it unverified, do not build on it"]
+  D --> H["Links in the issue, the pull request and the documentation"]
+  H --> I["The review opens every link"]
+```
+
 ## Rules
 
 - No abbreviation and no shortening. Identifiers are written out in full (`configuration`, `context`, `diagnostic`, not `cfg`, `ctx`, `diag`), except names fixed by external APIs or the language. Documentation, diagnostics, error messages, reports and commit messages are complete: never summarized, truncated or replaced by a shorter version of themselves.
