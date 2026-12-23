@@ -114,13 +114,13 @@ Only with the owner's permission for that one step: installing something on the 
 
 ## General rules
 
+- **MANDATORY: a known defect is never left where it is.** Whoever learns that something does not meet these rules repairs it in the same work and reports it. What cannot go into the same pull request gets its issue, with its proof, at once: a note, a page of the wiki or a probe alone is not enough. New behaviour is only proposed.
 - `engineering-principles` is loaded first in every session, whatever the task is.
 - State your assumptions and name what is unclear before the work starts, and name the simpler solution when there is one. Nothing is built or invented that nobody asked for: no feature, abstraction, option, error handling, logic or rule.
 - **Never save on** the validation of what comes from outside, permissions, secrets, escaping, error handling around input and output, accessibility, and tests for logic.
 - A change is surgical: only what the task needs, in the style of the code around it. What is not broken is not rebuilt, and only what your own change made useless is removed.
 - Success criteria come first, for every task. A bug fix begins with the test that fails. Work is done only when every part was run and checked; say what was not checked.
 - Search the web before a problem is measured: the search shows whether the measurement is needed.
-- Repair a defect you find on the way and report it; only propose new behaviour.
 - Whoever presents a change says where each part of it comes from: a request, a decision, memory, or an idea of our own.
 - Before you write your own code, look in the repository, the standard library, the platform and the installed dependencies. A new dependency is the last resort: say which one and why.
 - A deliberately simpler solution is marked in the code with `SHORTCUT: <what>; <when to replace>`.

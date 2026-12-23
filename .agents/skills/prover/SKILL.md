@@ -39,7 +39,7 @@ flowchart TD
 2. **A failing test first.** Put both into a fixture, `tests/fixtures/<name>/`, whose `expect.json` lists every expected diagnostic with code, file and line. It fails before the change.
 3. **The change.** What the prover does not model stays an unknown value of its TypeScript type, so that what depends on it is `CP200`. A contract type stays a plain alias, never a brand (`number & { __brand: ... }`): two brands with the same key and different values combine to `never`. TypeScript drops the alias of a primitive type, so the plugin reads the contract from the type annotation in the source.
 4. **The tests:** `npm test -- go fixtures renaming`.
-5. **The coverage.** The probe of the construct stands in the fixture of its status (`coverage-proven`, `coverage-unproven`, `coverage-untrusted`, `coverage-runtime-only`, or `known-hole-*` for a wrong result that stays). When the status changes, the probe, both `expect.json` files and the row in `docs/coverage.md` change in the same commit; `node --test tests/coverage.test.mjs` names what does not agree.
+5. **The coverage.** The probe of the construct stands in the fixture of its status (`coverage-proven`, `coverage-unproven`, `coverage-untrusted`, `coverage-runtime-only`, or `known-hole-*` for a wrong result that is not repaired yet). A probe in `known-hole-*` needs an open issue with the proof: when there is none, write it in the same work. When the status changes, the probe, both `expect.json` files and the row in `docs/coverage.md` change in the same commit; `node --test tests/coverage.test.mjs` names what does not agree.
 
 ## Ownership
 
