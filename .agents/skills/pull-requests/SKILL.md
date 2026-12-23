@@ -71,7 +71,7 @@ On a conflict, merge `origin/<base>` into the branch, resolve the conflict, and 
 
 ### Merge
 
-- **Merge without asking when every check is green on the final head and the required reviews have accepted it.** This holds for the version (release) pull request too.
+- **Merge without asking when every check is green on the final head and the required reviews have accepted it.** This holds for the version (release) pull request too. The one exception is the pull request of a person outside the organization: the maintainer merges it, as the repository's `CONTRIBUTING.md` says.
 - **Merge only a head that has no conflict with the current base branch and has green CI on it.** Right before `gh pr merge <n>`:
   1. Require that GitHub reports no conflict: `gh pr view <n> --json mergeable --jq .mergeable` reads `MERGEABLE` ("The conflict check"). A head without a conflict is not updated with the base branch, even when the base branch has moved since its run.
   2. Require green CI on that head: every check of every CI run its files start, not only the ones a ruleset names.

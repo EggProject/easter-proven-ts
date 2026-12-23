@@ -64,7 +64,8 @@ const STATUS_MUTATION = `mutation($field: ID!, $options: [ProjectV2SingleSelectF
 // member of its organization; everybody else is an outsider, also with write access, and so is every program. GitHub shows
 // a private member as an outsider to anybody who is not a member: a membership that cannot be read does not count.
 const COMPANY_ASSOCIATIONS = new Set(['OWNER', 'MEMBER']);
-// Only someone who can label the issue can add this one, so it shows that an outsider's issue was accepted.
+// The label that shows that an outsider's issue was accepted. The script does not check who set it: a person who can label
+// and is no member can set it too.
 const ACCEPTED_LABEL = 'accepted';
 // The blocked-by and sub-issue lists of an issue: free and queue skip an issue with an open blocker or an open sub-issue.
 const DEP_FIELDS = `blockedBy(first: ${LIMIT.deps}) { totalCount nodes { number state } } subIssues(first: ${LIMIT.deps}) { totalCount nodes { number state status { category { key } } } }`;
@@ -680,7 +681,7 @@ function queue(o) {
   const issues = pickable.flatMap(s => openIssues(o.repo, ['--search', [...scope, statusQualifier(s.name), 'no:assignee', '-label:needs-human'].join(' ')], `a ${s.name} keresés`));
   // An issue with an open blocker or an open sub-issue cannot start yet: the work it waits for is not done.
   const rows = issues.length ? openDeps(o.repo) : [];
-  const held = heldBack(o.repo, rows);
+  const held = heldBack(rows);
   // The issue search does not say who wrote an issue, the dependency query does.
   const authors = new Map(rows.map(({ number, user, author_association }) => [number, { user, author_association }]));
   for (const i of issues) Object.assign(i, authors.get(i.number));
@@ -726,7 +727,7 @@ function openDeps(repo) {
 const numbers = list => list.map(n => `#${n}`).join(', ');
 
 // Why each issue may not start yet: an open blocker, an open sub-issue, or lists too long to read whole.
-function heldBack(repo, rows) {
+function heldBack(rows) {
   const held = new Map();
   for (const r of rows) {
     const why = [
@@ -755,7 +756,7 @@ function free(o, [number]) {
     const links = issueLinks(o.repo, number);
     const pulls = links.closedByPullRequestsReferences.nodes.map(pr => `${pr.repository.nameWithOwner}#${pr.number}`);
     if (pulls.length) reasons.push(`van kapcsolódó nyitott PR-je: ${pulls.join(', ')}`);
-    const held = heldBack(o.repo, [{ ...depRow({ number: Number(number), labels: { nodes: labelNames(issue).map(name => ({ name })) }, ...links }), user: issue.user, author_association: issue.author_association }]).get(Number(number));
+    const held = heldBack([{ ...depRow({ number: Number(number), labels: { nodes: labelNames(issue).map(name => ({ name })) }, ...links }), user: issue.user, author_association: issue.author_association }]).get(Number(number));
     if (held) reasons.push(held);
     else if (!isOurs(issue) && changedSinceAccepted(o.repo, number, links.lastEditedAt)) reasons.push(`külsős írta, és az ${ACCEPTED_LABEL} label óta megváltozott`);
   }

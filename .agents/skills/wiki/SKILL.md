@@ -7,7 +7,8 @@ description: >-
   Loaded when a change touches the behaviour, an error code, an error message, a setting or a known limit, when
   something about the inner working of the code has to be described or looked up, when a file of `docs/wiki/` is written
   or changed, or when the wiki is the subject ("write the wiki", "update the wiki", "new wiki page", "review the wiki
-  page", "the wiki is wrong").
+  page", "the wiki is wrong", „írd meg a wikit”, „frissítsd a wikit”, „új wikioldal”, „nézd át a wikioldalt”, „hibás a
+  wiki”).
 ---
 # Writing the wiki
 
