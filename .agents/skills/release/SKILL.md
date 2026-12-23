@@ -4,7 +4,7 @@ description: >-
   Publishes a version of this repository with release-please: the title and the body of a squash that decide the version
   and the changelog, the review and the merge of the version pull request, and the check of the tag and the GitHub release.
   Loaded when a pull request that changes something for a user is merged, when a version pull request
-  ("chore(main): release ...") is open or has to be merged, when a new file states the version of the packages, or when
+  ("chore(main): release ...") is open or has to be merged, when the workflow release has failed, when a new file states the version of the packages, or when
   somebody asks for a release ("make a release", "merge the version pull request", "what will the changelog say").
 ---
 # Release
@@ -13,6 +13,7 @@ description: >-
 
 - Before a squash into `main`: its title and body become the version and the changelog.
 - When a version pull request is open.
+- When the workflow `release` has failed.
 - When a new file states the version of the packages.
 
 ## Procedure
@@ -29,8 +30,11 @@ flowchart TD
     F --> A
     E -->|yes| G["Squash the version pull request"]
     G --> H{"release green on that commit?"}
-    H -->|no| I["Merge only a repair of that run"]
-    I --> H
+    H -->|no| I{"Is the cause in the repository?"}
+    I -->|yes| L["Merge only a repair of that run"]
+    I -->|"no, a permission or a setting"| M["Repair the cause, start the workflow again"]
+    L --> H
+    M --> H
     H -->|yes| J["Check the release and its tag"]
     J --> K(["Done: other merges go on"])
 ```
@@ -57,7 +61,13 @@ flowchart TD
 4. **Review the version pull request,** `chore(main): release <version>`. The version is the same in every changed file, every changelog entry is true for the code on `main`, and all checks are green. Its title, description and labels stay as they are, because release-please reads them in the next run. Its branch and `CHANGELOG.md` are not edited, because the next run writes them again.
 5. **Squash it** as in step 2, with its own title and an empty body.
 6. **Merge nothing else until the workflow `release` has ended green on that commit,** except a repair of that run. This run makes the tag and the GitHub release.
-7. **Check the result.** The first command prints the tag, the second one the hash of the squash of step 5.
+7. **Start a failed run again** when its cause was not in the repository, for example a permission or a setting: no merge repairs that, so no new run starts by itself. Repair the cause first. This step has not been used in earnest yet.
+
+   ```bash
+   gh workflow run release.yml --ref main
+   ```
+
+8. **Check the result.** The first command prints the tag, the second one the hash of the squash of step 5.
 
    ```bash
    gh api repos/<owner>/<repo>/releases/tags/v<version> --jq .tag_name

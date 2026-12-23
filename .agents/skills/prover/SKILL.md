@@ -37,7 +37,7 @@ flowchart TD
 
 1. **Two programs.** Write the smallest correct program and the smallest wrong one, and run the plugin on both. The output shows which of the two it gets wrong today.
 2. **A failing test first.** Put both into a fixture, `tests/fixtures/<name>/`, whose `expect.json` lists every expected diagnostic with code, file and line. It fails before the change.
-3. **The change.** What the prover does not model stays an unknown value of its TypeScript type, so that what depends on it is `CP200`.
+3. **The change.** What the prover does not model stays an unknown value of its TypeScript type, so that what depends on it is `CP200`. A contract type stays a plain alias, never a brand (`number & { __brand: ... }`): two brands with the same key and different values combine to `never`. TypeScript drops the alias of a primitive type, so the plugin reads the contract from the type annotation in the source.
 4. **The tests:** `npm test -- go fixtures renaming`.
 5. **The coverage.** The probe of the construct stands in the fixture of its status (`coverage-proven`, `coverage-unproven`, `coverage-untrusted`, `coverage-runtime-only`, or `known-hole-*` for a wrong result that stays). When the status changes, the probe, both `expect.json` files and the row in `docs/coverage.md` change in the same commit; `node --test tests/coverage.test.mjs` names what does not agree.
 
@@ -52,7 +52,6 @@ The code is not built this way yet: it still reads the marker `Owned`, which is 
 - **A false `CP100` through a hypothesis:** the goal mentioned no unknown value, but a hypothesis did (`prices.every((price) => price >= lowestPrice)` with `lowestPrice` declared outside the function), and z3 chose an impossible value for it. A disproof counts only when no unknown value is connected to it, also through the hypotheses. Whoever adds a hypothesis adds a case like the fixture `cp200-unanalysed-hypothesis`.
 - **A result that changes with a name:** z3 answers differently for the same formula under other symbol names, and a renamed parameter turned a disproof into an exhausted resource limit. Another name in the test hides the fault. Keep source names out of the query, and create constants in a fixed order, never in the order of a Go map (`TestQueriesAreIndependentOfSourceNames`, `TestQueriesAreTheSameOnEveryRun`).
 - **The text of a condition is code when it is copied:** `"x > 0 || (globalThis.pwned = 1, true)"`, compiled as written, returned true for -5 and set the global. The formula, the runtime check and the message are made from the parsed condition only, and every extension of the grammar gets a rejected case in `TestParseRejectsInjection`.
-- **A brand on a contract type:** TypeScript drops the alias of a primitive type, which makes a brand (`number & { __brand: ... }`) look like the way to keep the contract. Two brands with the same key and different values combine to `never`. The contract types stay plain aliases, and the plugin reads the contract from the type annotation in the source.
 - **A solver or a limit that a project can choose:** a program that always answers `unsat`, put on `PATH` in place of z3, proved every contract. No option, environment variable or `PATH` entry selects the solver or its limit; `tests/solver.test.mjs` and the fixture `config-removed-options` hold this.
 
 ## Checks

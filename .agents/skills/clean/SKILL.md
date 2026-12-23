@@ -68,7 +68,7 @@ flowchart TD
     J --> K(["Jelentés"])
 ```
 
-1. **A mappák.** A worktree mappa, a temp mappa és a scratchpad útvonalát a munkaterület mappakonfigurációja adja (in this repository: the worktrees in `.claude/worktrees/` of the clone, and the entries of the system's temp folder whose name starts with `easter-proven-ts-`). A worktree mappában a konfiguráció szerint review- és futásmappák is állnak (például egy futás jelentésmappája): ami ezekben nem worktree, azt a leltár `--dir` kapcsolóval listázza. A projekt checkoutja az a repository, amelyből a worktree-k készültek. A Claude Code munkamenet saját scratchpadje (a rendszerprompt „Scratchpad directory” sora, `…/<munkamenet-azonosító>/scratchpad`) is egy `--dir`.
+1. **A mappák.** A worktree mappa, a temp mappa és a scratchpad útvonalát a munkaterület mappakonfigurációja adja. In this repository the worktrees stand in `.claude/worktrees/` of the clone, and the temporary entries in the system's temp folder, with names that start with `easter-proven-ts-`. A worktree mappában a konfiguráció szerint review- és futásmappák is állnak (például egy futás jelentésmappája): ami ezekben nem worktree, azt a leltár `--dir` kapcsolóval listázza. A projekt checkoutja az a repository, amelyből a worktree-k készültek. A Claude Code munkamenet saját scratchpadje (a rendszerprompt „Scratchpad directory” sora, `…/<munkamenet-azonosító>/scratchpad`) is egy `--dir`.
 2. **Leltár előtte**, egy saját `mktemp -d` könyvtárba, a skill mappájából futtatva ([scripts/clean-inventory.mjs](scripts/clean-inventory.mjs), csak olvas):
 
    ```bash
