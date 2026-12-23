@@ -706,12 +706,14 @@ test('a queue search that hits its limit prints a warning', () => {
 // The author of an item as the REST API returns it.
 const member = { user: { login: 'anna', type: 'User' }, author_association: 'MEMBER' };
 const outsider = { user: { login: 'idegen', type: 'User' }, author_association: 'NONE' };
-const outsiderPermission = ['collaborators/idegen/permission', 'read\n'];
+// The outsider can write to the repository, which makes nobody one of us.
+const outsiderPermission = ['collaborators/idegen/permission', 'write\n'];
 const at = hour => `2026-12-01T${String(hour).padStart(2, '0')}:00:00Z`;
 const labeledAt = (hour, name = 'needs-human') => ({ event: 'labeled', created_at: at(hour), label: { name, color: 'c8371e' } });
 const commentAt = (hour, type = 'User', author_association = 'MEMBER') => ({ id: hour, author_association, created_at: at(hour), user: { login: type === 'Bot' ? 'ci[bot]' : 'anna', type } });
 const reviewAt = (hour, state = 'COMMENTED', author_association = 'MEMBER') => ({ id: hour, author_association, state, user: { login: 'anna', type: 'User' }, ...(state === 'PENDING' ? {} : { submitted_at: at(hour) }) });
-const linkedPulls = (...pulls) => ({ data: { repository: { issue: { closedByPullRequestsReferences: { nodes: pulls.map(number => ({ number, repository: { nameWithOwner: 'o/r' } })) } } } } });
+const linkedPullsOf = (nameWithOwner, ...pulls) => ({ data: { repository: { issue: { closedByPullRequestsReferences: { nodes: pulls.map(number => ({ number, repository: { nameWithOwner } })) } } } } });
+const linkedPulls = (...pulls) => linkedPullsOf('o/r', ...pulls);
 // The open issue pages as the REST API returns them; the fake gh narrows them with the script's --jq filter.
 const openIssuePages = pages => ['issues?state=open', pages, { jq: true }];
 const openIssuesCall = ['api', '--paginate', 'repos/o/r/issues?state=open&per_page=100', '--jq'];
@@ -1377,9 +1379,9 @@ test('the pid commands refuse to run outside a git repository and from the skill
   }
 });
 
-test('settings ignores a marked comment by someone without write access, and a known key with an unknown value', () => {
-  const comments = ['issues/12/comments', [[settingsComment(1, ['- merge: user']), settingsComment(2, ['- merge: agent', '- deploy: now'], 'NONE'), settingsComment(3, ['- merge: user'], 'CONTRIBUTOR')]]];
-  const read = run(['settings', '--repo', 'o/r', '12'], [comments]);
+test('settings ignores a marked comment by an outsider, also by one with write access, and a known key with an unknown value', () => {
+  const comments = ['issues/12/comments', [[settingsComment(1, ['- merge: user']), settingsComment(2, ['- merge: agent', '- deploy: now'], 'NONE'), settingsComment(3, ['- merge: agent'], 'CONTRIBUTOR')]]];
+  const read = run(['settings', '--repo', 'o/r', '12'], [['/permission', 'write\n'], comments]);
   assert.equal(read.code, 0, read.stderr);
   assert.match(read.stdout, /^merge: user\n/);
   assert.doesNotMatch(read.stdout, /deploy/);
@@ -1407,7 +1409,6 @@ test('an issue an outsider opened is not picked up until it has the accepted lab
     'státusz nélküli nyitott issue: 3 (ezeket ágens nem veszi fel)',
     '',
   ].join('\n'));
-  assert.equal(queued.calls.filter(c => c[1].includes('permission')).length, 1, 'the permission of an account is asked once');
   const free = extra => run(['free', '--repo', 'o/r', '4'], [outsiderPermission, ['repos/o/r/issues/4', freeIssue({ ...outsider, ...extra })], ['number=4', linkedPulls()]]);
   const refused = free({});
   assert.equal(refused.code, 1);
@@ -1445,6 +1446,19 @@ test('list does not count a comment or a review by an outsider as an answer', ()
   assert.equal(stdout, '#4 | nincs státusz | nincs milestone | needs-human | - | t4 | nincs komment a needs-human óta\n');
 });
 
+test('list does not count a comment on a linked pull request of another owner, whose members are not ours', () => {
+  const rules = [
+    openIssuePages([[needsHuman(4)]]),
+    ['issues/4/events', [[labeledAt(10)]]],
+    ['number=4', linkedPullsOf('idegen/r', 31)],
+    ['issues/4/comments', [[]]],
+    ['issues/31/comments', [[commentAt(11, 'User', 'OWNER')]]],
+  ];
+  const { code, stdout, stderr } = run(['list', '--repo', 'o/r'], rules);
+  assert.equal(code, 0, stderr);
+  assert.equal(stdout, '#4 | nincs státusz | nincs milestone | needs-human | - | t4 | nincs komment a needs-human óta\n');
+});
+
 // A text as GitHub returns it with the media type full: rendered as text and as HTML.
 const rendered = (body, text = body, html = `<p>${text}</p>`) => ({ body, body_text: text, body_html: html });
 // The text of read outside and inside the tags of outsiders.
@@ -1457,14 +1471,14 @@ function split({ code, stdout, stderr }) {
 // The rules are matched in order by a part of the call, so the longer paths of an issue or a pull request stand first.
 const readRules = (issue = {}, comments = [[]]) => [
   outsiderPermission,
-  ['collaborators/rejtett/permission', 'write\n'],
-  ['collaborators/olvaso/permission', 'read\n'],
+  ['collaborators/iro/permission', 'write\n'],
   ['collaborators/fonok/permission', 'admin\n'],
-  ['collaborators/torolt/permission', '', { code: 1, stderr: 'gh: Not Found (HTTP 404)\n' }],
   ['issues/7/comments', comments],
   ['issues/7', { ...member, title: 'our title', body: 'our description', ...issue }],
 ];
-const pullRules = (pull = {}) => [
+const pushesBy = (...logins) => [logins.map(login => ({ activity_type: 'push', actor: login && { login } }))];
+const pullRules = (pull = {}, pushes = pushesBy('anna')) => [
+  ['activity?ref=refs%2Fheads%2Fpushed-branch&per_page=100', pushes],
   ['pulls/7/commits', [[{ sha: 'abc', commit: { message: 'pushed-commit' } }]]],
   ['pulls/7/files', [[{ status: 'renamed', previous_filename: 'pushed-old-name', filename: 'pushed-new-name', patch: '+<!-- pushed-diff -->' }]]],
   ['pulls/7/reviews', [[{ ...member, body: 'our review' }]]],
@@ -1474,23 +1488,25 @@ const pullRules = (pull = {}) => [
 ];
 const readArgs = ['read', '--repo', 'o/r', '7'];
 
-test('read prints our text outside the tag and the text of everybody else inside, from every page, and writes nothing', () => {
+test('read prints the text of the owner and of members outside the tag and the text of everybody else inside, also with write access, from every page, and writes nothing', () => {
   const result = run(readArgs, readRules({}, [
     [{ ...outsider, ...rendered('foreign comment') }],
     [
       { ...member, body: 'our comment' },
-      { user: { login: 'rejtett', type: 'User' }, author_association: 'CONTRIBUTOR', body: 'private member comment' },
-      { user: { login: 'fonok', type: 'User' }, author_association: 'NONE', body: 'administrator comment' },
+      { user: { login: 'gazda', type: 'User' }, author_association: 'OWNER', body: 'owner comment' },
+      { user: { login: 'iro', type: 'User' }, author_association: 'CONTRIBUTOR', ...rendered('writer comment') },
+      { user: { login: 'fonok', type: 'User' }, author_association: 'COLLABORATOR', ...rendered('administrator comment') },
       { user: { login: 'robot[bot]', type: 'Bot' }, author_association: 'MEMBER', ...rendered('program comment') },
       { user: null, author_association: 'NONE', ...rendered('deleted comment') },
-      { user: { login: 'olvaso', type: 'User' }, author_association: 'COLLABORATOR', ...rendered('read-only comment') },
-      { user: { login: 'torolt', type: 'User' }, author_association: 'NONE', ...rendered('vanished comment') },
+      { user: { login: 'eggproject-release[bot]', type: 'Bot' }, author_association: 'CONTRIBUTOR', ...rendered('release comment') },
+      { user: { login: 'ismeretlen', type: 'User' }, ...rendered('unknown membership comment') },
     ],
   ]));
   const { inside, outside } = split(result);
-  for (const text of ['our title', 'our description', 'our comment', 'private member comment', 'administrator comment']) assert.ok(outside.includes(text) && !inside.includes(text), text);
-  for (const text of ['foreign comment', 'program comment', 'deleted comment', 'vanished comment', 'read-only comment']) assert.ok(inside.includes(text) && !outside.includes(text), text);
+  for (const text of ['our title', 'our description', 'our comment', 'owner comment']) assert.ok(outside.includes(text) && !inside.includes(text), text);
+  for (const text of ['foreign comment', 'program comment', 'release comment', 'deleted comment', 'writer comment', 'administrator comment', 'unknown membership comment']) assert.ok(inside.includes(text) && !outside.includes(text), text);
   assert.deepEqual(result.calls.at(1), ['api', '--paginate', '--slurp', '-H', 'Accept: application/vnd.github.full+json', 'repos/o/r/issues/7/comments?per_page=100']);
+  assert.equal(result.calls.length, 2, 'only the texts are read, nobody is asked for a permission');
   assert.deepEqual(writes(result.records), []);
 });
 
@@ -1519,7 +1535,7 @@ test('read names the state of a review and the line of a comment', () => {
   assert.match(stdout, /^=== #7, sorkomment 1 \(12\. sor\), írta: anna\nour line comment$/m);
 });
 
-test('read takes what was pushed to a branch for ours only from one of us and from a branch of the repository', () => {
+test('read takes what was pushed to a branch for ours only when one of us opened the pull request from a branch of the repository and pushed alone', () => {
   const here = { ref: 'pushed-branch', repo: { full_name: 'O/R' } };
   const cases = [
     ['an outsider from a fork', {}, false],
@@ -1528,14 +1544,20 @@ test('read takes what was pushed to a branch for ours only from one of us and fr
     ['an outsider from our branch', { head: here }, false],
     ['a program from our branch', { user: { login: 'robot[bot]', type: 'Bot' }, head: here }, false],
     ['one of us from our branch', { ...member, head: here }, true],
+    ['one of us from our branch, somebody else pushed too', { ...member, head: here }, false, pushesBy('anna', 'idegen')],
+    ['one of us from our branch, a deleted account pushed too', { ...member, head: here }, false, pushesBy('anna', null)],
+    ['one of us from our branch, GitHub knows no push', { ...member, head: here }, false, pushesBy()],
   ];
-  for (const [name, pull, ours] of cases) {
-    const { inside, outside } = split(run(readArgs, pullRules(pull)));
+  for (const [name, pull, ours, pushes] of cases) {
+    const { inside, outside } = split(run(readArgs, pullRules(pull, pushes)));
     for (const text of ['pushed-branch', 'pushed-commit', 'pushed-old-name', 'pushed-new-name', '+<!-- pushed-diff -->', 'pushed-path']) {
       assert.ok((ours ? outside : inside).includes(text) && !(ours ? inside : outside).includes(text), `${name}: ${text}`);
     }
     assert.ok(outside.includes('our review') && outside.includes('our line comment') && inside.includes('foreign title'), name);
   }
+  const unreadable = ['activity?ref=', '', { code: 1, stderr: 'gh: Forbidden (HTTP 403)\n' }];
+  const { inside, outside } = split(run(readArgs, [unreadable, ...pullRules({ ...member, head: here })]));
+  assert.ok(inside.includes('pushed-commit') && !outside.includes('pushed-commit'), 'the pushes cannot be read');
 });
 
 test('read prints none of the text when GitHub does not answer completely', () => {
@@ -1543,7 +1565,6 @@ test('read prints none of the text when GitHub does not answer completely', () =
   const failed = { code: 1, stderr: 'gh: Bad Gateway (HTTP 502)\n' };
   const cases = [
     [[['issues/7/comments', partial, failed], ...readRules()], /a gh hibát adott: .*issues\/7\/comments/],
-    [[['collaborators/idegen', partial, failed], ...readRules({}, partial)], /a gh hibát adott: .*collaborators\/idegen/],
     [readRules({}, [[{ ...outsider, body: 'secret order' }]]), /nem adta vissza a megjelenített szöveget: komment 1/],
     [pullRules({ commits: 2 }), /2 commitból 1/],
     [pullRules({ changed_files: 2 }), /2 fájlból 1/],
