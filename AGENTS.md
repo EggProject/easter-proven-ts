@@ -226,6 +226,7 @@ The CI runs on GitHub Actions and only there. Every job below is a check that `m
 flowchart LR
   P["Pull request that is no draft, or a push to main"] --> F["format"] & T["lint-typescript"] & S["test-scripts"] & B["build-plugin: z3 packages, Go packages, plugin; only what no cache holds"]
   P --> C["codeql-actions, codeql-go, codeql-javascript-typescript"]
+  P --> I["title: only for a pull request"]
   B --> G["lint-go"] & H["test-go"] & X["test-fixtures"] & R["test-renaming"] & E["test-examples"]
   F & T & S & B & G & H & X & R & E --> A{"test: did every job succeed?"}
   A -- yes --> M["Green"]
@@ -237,6 +238,7 @@ flowchart LR
 - **Our caches** and their keys stand in `.github/actions/caches/action.yml`, and only `build-plugin` saves them. The one exception is the download cache of npm: `actions/setup-node` keeps it (`cache: npm` in `.github/actions/setup/action.yml`), and any job that uses that action can save it. A pull request reads the caches of `main` and its own, so the run on `main` after a merge fills them for everyone; it also tests what the merge made of `main`. The digests of the z3 files are checked at every use, also after a cache.
 - **A test that fails only on GitHub** has a cause in the test or in the code. Fix it there, never with a condition on the place it runs.
 - **CodeQL** (`.github/workflows/codeql.yml`) replaces GitHub's default setup, which leaves out pull requests of forks and cannot resolve the Go modules that npm installs. `codeql-go` builds the plugin with the Go toolchain of ttsc.
+- **`title`** (`.github/workflows/title.yml`) checks the title of a pull request, from which the version is made ("Version and release").
 - Sources: [required checks and skipped jobs](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks), confirmed by [alls-green](https://github.com/marketplace/actions/alls-green) and [DevOps Directive](https://devopsdirective.com/posts/2025/08/github-actions-required-checks-for-conditional-jobs/); [the scope of caches](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching); [default setup and forks](https://docs.github.com/en/code-security/concepts/code-scanning/setup-types).
 
 ## Tests
@@ -248,3 +250,33 @@ flowchart LR
 - Fixtures: `tests/fixtures/<name>/` with `expect.json`. The diagnostic list is exact (code, file, line). `check.crashes` is a text the output of a check that crashes contains (a Go panic of the plugin).
 - Coverage probes: every row of `docs/coverage.md` links to one source file of a fixture, which probes one construct. `coverage-proven` (a correct function that passes and a wrong one that is CP100), `coverage-unproven` (CP200), `coverage-untrusted` (CP200 by design) and `coverage-runtime-only` (the emitted check stops the wrong value) hold what works as designed. The fixtures named `known-hole-*` hold the SILENT and BUG rows: their `expect.json` asserts today's wrong behaviour (a wrong value returned without a contract violation, a crash, a false CP100), so the fixture fails as soon as the hole is fixed. The commit that fixes a hole flips its probe deliberately: it moves the probe to the fixture of its new status, updates both `expect.json` files and changes the row. `tests/coverage.test.mjs` derives the result of each probe from the `expect.json` of its fixture (which `tests/fixtures.test.mjs` checks against the plugin) and fails when it is not the status of its row, when a linked probe is missing, when a probe is not linked, or when a SILENT or BUG row is outside a `known-hole-*` fixture or another row inside one.
 - Every bug fix gets a regression test that fails without the fix.
+
+## Version and release
+
+Every merge that changes something for a user is followed by a version: release-please opens a version pull request, it is merged like any other one, and then the tag and the GitHub release are made. All packages share one version. Nothing is published to npm.
+
+```mermaid
+flowchart TD
+  A["Pull request: the checks test and title are green"] --> B["Squash into main; the title is the subject"]
+  B --> C["The workflow release runs on main"]
+  C --> D{"Is a merged version pull request not published yet?"}
+  D -- yes --> E["Tag and GitHub release"]
+  D -- no --> F{"Something to release since the last version?"}
+  E --> F
+  F -- no --> G["Done"]
+  F -- yes --> H["Opens or updates the version pull request: the version in every place, the changelog"]
+  H --> I["Its checks are green and the workflow release has finished on the newest commit of main"]
+  I --> J["Squash of the version pull request"]
+  J --> C
+```
+
+- **The title of a pull request decides the version and is the line in the changelog.** `feat` raises the minor version; `fix`, `perf` and `revert` raise the patch version; `!` marks a breaking change, which before 1.0.0 raises only the minor version. Other types release nothing. The workflow `title` checks the form, because release-please skips any other title without an error.
+- **Squash with the title as the subject and a fixed body:** `gh pr merge <number> --squash --match-head-commit <head> --subject "<title>" --body "Pull request #<number>"`. release-please also reads the body, and the default body is the messages of the commits, whose lines can become entries. `ignore-pull-request-overrides` keeps the description of a pull request out.
+- **Merge the version pull request (`chore(main): release <version>`) after every merge that opens or updates it,** and only when the workflow `release` has finished on the newest commit of `main`. A commit merged before that is part of the version, but in no changelog.
+- **Never edit by hand:** the branch `release-please--branches--main`, which the next run overwrites, `CHANGELOG.md`, and the labels `autorelease: pending` and `autorelease: tagged`. Without the first label a merged version is never published, and while it stays on a merged pull request, no new version is opened.
+- **Never move or delete a tag.** A wrong version is followed by a new one.
+- **When the workflow fails,** repair the cause and start it again on `main` (`workflow_dispatch`). It continues where it stopped: GitHub holds the whole state.
+- **A new place that states the version** (a package, a lock file of an example, a constant) goes into `release-please-config.json` in the same commit. Otherwise `tests/release.test.mjs` fails on the next version pull request.
+- **The token** comes from the release application (variable `RELEASE_APP_CLIENT_ID`, secret `RELEASE_APP_PRIVATE_KEY`). It is only for this repository, can only write contents and pull requests, and is revoked when the job ends. GitHub starts no checks for a pull request that `GITHUB_TOKEN` opens, so the required checks would stay missing.
+- Pinned by commit: `actions/create-github-app-token` 3.5.0 and `googleapis/release-please-action` 5.0.4 with release-please 17.13.1.
+- Sources: the README of [release-please](https://github.com/googleapis/release-please#readme), of [release-please-action](https://github.com/googleapis/release-please-action#readme) and of [create-github-app-token](https://github.com/actions/create-github-app-token#readme); for the permissions the REST API of [labels](https://docs.github.com/en/rest/issues/labels), [comments](https://docs.github.com/en/rest/issues/comments) and [releases](https://docs.github.com/en/rest/releases/releases), and two other release tools with the same two permissions, [releaser-pleaser](https://apricote.github.io/releaser-pleaser/guides/github-workflow-permissions.html) and [scriv-release](https://whitphx.github.io/scriv-release/token-setup/).

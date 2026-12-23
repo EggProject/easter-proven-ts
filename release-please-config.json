@@ -1,0 +1,49 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "release-type": "simple",
+  "include-component-in-tag": false,
+  "bump-minor-pre-major": true,
+  "ignore-pull-request-overrides": true,
+  "packages": {
+    ".": {
+      "initial-version": "0.1.0",
+      "extra-files": [
+        "packages/plugin/go/main.go",
+        {
+          "type": "json",
+          "path": "packages/*/package.json",
+          "glob": true,
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "packages/*/package.json",
+          "glob": true,
+          "jsonpath": "$[?(@property.endsWith('ependencies'))][?(@property.startsWith('@easter-proven-ts/'))]"
+        },
+        {
+          "type": "json",
+          "path": "package-lock.json",
+          "jsonpath": "$.packages[?(@property.startsWith('packages/'))].version"
+        },
+        {
+          "type": "json",
+          "path": "package-lock.json",
+          "jsonpath": "$.packages[?(@property.startsWith('packages/'))][?(@property.endsWith('ependencies'))][?(@property.startsWith('@easter-proven-ts/'))]"
+        },
+        {
+          "type": "json",
+          "path": "examples/*/package-lock.json",
+          "glob": true,
+          "jsonpath": "$.packages[?(@property.startsWith('../../packages/'))].version"
+        },
+        {
+          "type": "json",
+          "path": "examples/*/package-lock.json",
+          "glob": true,
+          "jsonpath": "$.packages[?(@property.startsWith('../../packages/'))][?(@property.endsWith('ependencies'))][?(@property.startsWith('@easter-proven-ts/'))]"
+        }
+      ]
+    }
+  }
+}

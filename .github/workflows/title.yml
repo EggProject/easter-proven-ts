@@ -1,0 +1,24 @@
+# The title of a pull request becomes the commit on main, from which release-please reads the version and the changelog. It skips any other form without an error, so the change would be missing from both.
+name: title
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+jobs:
+  title:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require a Conventional Commit with a type of .agents/templates/git/commit.md
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^()[:space:]]+\))?!?: [^[:space:]]'
+          if ! [[ $TITLE =~ $pattern ]]; then
+            echo "::error::The title must have the form <type>(<scope>): <subject>, for example: fix(prover): keep -0 out of a length"
+            exit 1
+          fi
