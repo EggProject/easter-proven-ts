@@ -5,11 +5,11 @@ description: Runs scripts from inside and outside the skill, such as /opt/tools/
 # Outside script
 
 - Inside: [run](scripts/run.sh), `node scripts/check.mjs`, `node ./scripts/check.mjs`
-- Home: `node ~/projects/mi/tools/lint.mjs <dir>`
+- Home: `node ~/tools/lint.mjs <dir>`
 - Workspace scripts: `.agents/scripts/fixture-tool.sh`
 - Climbing out: `node ../../tools/lint.mjs`
 - Absolute: `/opt/tools/lint.sh`
-- Not a script: `~/projects/mi/README.md` and `#!/usr/bin/env node`
+- Not a script: `~/tools/README.md` and `#!/usr/bin/env node`
 - Ends a sentence: the helper lives at /opt/tools/check.py.
 - Closes a tag: <code>~/tools/run.sh</code>
 - Another extension after it is not a script: `/opt/tools/lint.sh.bak`

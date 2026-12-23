@@ -21,4 +21,4 @@
 - Magyarul írj; a kódot, útvonalakat, parancsokat és műveletneveket tedd backtickbe, a felületi feliratokat pontosan idézd „…” között.
 - Minden állításnál nevezd meg a forrását.
 - Mentés előtt minden fájl:sor hivatkozást és idézett sort olvass újra az eredeti forrásban.
-- Ne maradjon gondolatjel (U+2014 vagy szóközök közötti U+2013) vagy kitöltetlen helyőrző; a kész szöveget a `node ~/projects/mi/.agents/skills/skill-authoring/scripts/text-lint.mjs --no-placeholders <fájl>` paranccsal ellenőrizd.
+- Ne maradjon gondolatjel (U+2014 vagy szóközök közötti U+2013) vagy kitöltetlen helyőrző; a kész szöveget a `node .agents/skills/skill-authoring/scripts/text-lint.mjs --no-placeholders <fájl>` paranccsal ellenőrizd.
