@@ -1,0 +1,38 @@
+# One pull request a week for each ecosystem. Dependabot changes only manifests, lock files and workflows, but a version is changed everywhere at once (AGENTS.md, "Rules"): before the merge, the places it does not know (AGENTS.md, README.md, the names of workflow steps, scripts) are added to its branch.
+#
+# There is no entry for Go modules: packages/plugin/go/go.mod names only modules that come with the npm package ttsc, at the placeholder version v0.0.0, which no registry has. Every "go get" there fails, so Dependabot could update nothing.
+version: 2
+# No cooldown is set, so the default of GitHub holds: a version is proposed only 3 days after its release, because a poisoned package is mostly found before that. Security updates do not wait.
+updates:
+  - package-ecosystem: github-actions
+    # "/" covers only .github/workflows and an action.yml in the root.
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: build
+      include: scope
+    labels: []
+
+  - package-ecosystem: npm
+    # "/" covers the workspaces in packages/ too.
+    directories:
+      - /
+      - /examples/*
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ["*"]
+    # The packages of this repository: they are not in the registry, and a release sets their version.
+    ignore:
+      - dependency-name: "@easter-proven-ts/*"
+    commit-message:
+      prefix: build
+      include: scope
+    labels: []

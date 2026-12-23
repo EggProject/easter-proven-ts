@@ -1,0 +1,44 @@
+name: Proposal
+description: Something the plugin should prove or do.
+type: Feature
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A proposal is accepted only with a proof, derived step by step. The rules are in [CONTRIBUTING.md](https://github.com/EggProject/easter-proven-ts/blob/main/CONTRIBUTING.md).
+  - type: textarea
+    id: program
+    attributes:
+      label: A program that needs it
+      description: One TypeScript file, with what the plugin says about it today in a comment.
+      render: ts
+    validations:
+      required: true
+  - type: textarea
+    id: behaviour
+    attributes:
+      label: What should happen instead?
+    validations:
+      required: true
+  - type: textarea
+    id: proof
+    attributes:
+      label: The proof, step by step
+      description: |
+        Show that the proposed behaviour is correct for every input, so that no wrong program passes because of it. Each step follows from the step before it, from the ECMAScript specification or from a published method (with its link).
+    validations:
+      required: true
+  - type: textarea
+    id: ai
+    attributes:
+      label: What did you use AI for?
+      description: Name the tool and the part it made, or write "nothing".
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: Confirmation
+      options:
+        - label: I checked every step of the proof and can explain it in my own words.
+          required: true

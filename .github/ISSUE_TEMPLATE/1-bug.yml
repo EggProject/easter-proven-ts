@@ -1,0 +1,75 @@
+name: Bug report
+description: The plugin accepts wrong code, rejects correct code, crashes or gives a wrong message.
+type: Bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A bug is accepted only with a proof, derived step by step. Run everything you paste here.
+        The holes that are already known are listed in [docs/coverage.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/coverage.md). The rules are in [CONTRIBUTING.md](https://github.com/EggProject/easter-proven-ts/blob/main/CONTRIBUTING.md).
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is wrong?
+      options:
+        - Wrong code passes (a hole in the proof)
+        - Correct code is rejected
+        - The plugin crashes
+        - The message is wrong
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: program
+    attributes:
+      label: The smallest program that shows it
+      description: One TypeScript file. Remove everything that is not needed.
+      render: ts
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: The complete output of the plugin
+      description: If the plugin reports nothing, write that.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: proof
+    attributes:
+      label: The proof, step by step
+      description: |
+        Show that this output is wrong. Each step follows from the step before it, from a line of the program or from the ECMAScript specification (with its link).
+        If wrong code passes, name an input and calculate the value that breaks the condition.
+        If correct code is rejected, show that the condition holds for every input, not only for examples.
+        If the plugin crashes, name the line that causes it and show that the crash is gone without it.
+      placeholder: |
+        1. The function returns quantity - 1 and promises PositiveInt.
+        2. For quantity = 1 it returns 0.
+        3. 0 is not a PositiveInt, but the plugin reports nothing.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: easter-proven-ts (version or commit), TypeScript, ttsc, Node.js and the operating system.
+    validations:
+      required: true
+  - type: textarea
+    id: ai
+    attributes:
+      label: What did you use AI for?
+      description: Name the tool and the part it made, or write "nothing".
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: Confirmation
+      options:
+        - label: I ran the program myself, and the output is from that run.
+          required: true
+        - label: I checked every step of the proof and can explain it in my own words.
+          required: true
