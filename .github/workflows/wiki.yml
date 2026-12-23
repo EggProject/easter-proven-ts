@@ -1,0 +1,51 @@
+name: wiki
+
+# Publishes docs/wiki to the wiki of the repository. The folder is the only source: a run replaces everything in the wiki, also what somebody edited there by hand.
+on:
+  push:
+    branches: [main]
+    paths: ["docs/wiki/**", ".github/workflows/wiki.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run after the other: two at the same time could push over each other.
+concurrency:
+  group: wiki
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # Never in a fork, and by hand only from main.
+    if: github.repository == 'EggProject/easter-proven-ts' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # git push to the wiki; the job never pushes to the repository itself
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/wiki
+      - name: Replace the wiki with docs/wiki
+        env:
+          TOKEN: ${{ github.token }}
+          WIKI: ${{ github.server_url }}/${{ github.repository }}.wiki.git
+        run: |
+          # Git asks this function for the token, so the token stands in no command line and in no file. The setting belongs to the clone of the wiki alone.
+          helper='!answer() { echo username=x-access-token; echo "password=$TOKEN"; }; answer'
+          clone="$RUNNER_TEMP/wiki"
+          if ! git clone --depth 1 --config credential.helper="$helper" "$WIKI" "$clone"; then
+            echo "::error title=The wiki cannot be cloned::GitHub creates the repository of a wiki when its first page is saved by hand. Open the Wiki tab, save a first page with any text, and run this workflow again. When the wiki has a page, the error of git above names the cause."
+            exit 1
+          fi
+          git -C "$clone" rm -r --quiet --ignore-unmatch .
+          cp -R docs/wiki/. "$clone"
+          git -C "$clone" add --all
+          if git -C "$clone" diff --cached --quiet; then
+            echo "The wiki already shows docs/wiki of $GITHUB_SHA."
+            exit 0
+          fi
+          git -C "$clone" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit --quiet --message "docs(wiki): publish docs/wiki of $GITHUB_SHA"
+          git -C "$clone" push

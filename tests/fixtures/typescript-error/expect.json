@@ -1,0 +1,29 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "TS2322",
+        "file": "src/main.ts",
+        "line": 7,
+        "contains": ["Type 'number' is not assignable to type 'string'."]
+      }
+    ]
+  },
+  "build": {
+    "exit": 2
+  },
+  "runtime": [
+    {
+      "module": "main.js",
+      "expression": "module.half(4)",
+      "returns": 2
+    },
+    {
+      "module": "main.js",
+      "expression": "module.half(-1)",
+      "throws": "ContractViolation",
+      "message": "half parameter amount"
+    }
+  ]
+}

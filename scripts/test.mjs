@@ -1,4 +1,4 @@
-// Runs every test: Go unit tests (with the Go toolchain bundled with ttsc), the tests of the scripts, of the solver platform packages and of the issue flow skill, the test of docs/coverage.md, the fixture integration tests, the renaming test, the tests of the bundled solver and the example projects. The platform package of z3 for this platform is built first (scripts/build-solver-packages.mjs). A tool that is missing locally skips its tests with a notice; in continuous integration (CI or GITHUB_ACTIONS set) a missing tool fails the run. Arguments (vet, go, scripts, fixtures, renaming, solver, examples) select steps by name; an unknown name fails, so that a misspelled one never passes without a test. With --list it prints the name and the command of every step and runs nothing.
+// Runs every test: Go unit tests (with the Go toolchain bundled with ttsc), the tests of the scripts, of the solver platform packages and of the skills, the tests of docs/wiki and docs/coverage.md, the fixture integration tests, the renaming test, the tests of the bundled solver and the example projects. The platform package of z3 for this platform is built first (scripts/build-solver-packages.mjs). A tool that is missing locally skips its tests with a notice; in continuous integration (CI or GITHUB_ACTIONS set) a missing tool fails the run. Arguments (vet, go, scripts, fixtures, renaming, solver, examples) select steps by name; an unknown name fails, so that a misspelled one never passes without a test. With --list it prints the name and the command of every step and runs nothing.
 import { buildSolverPackages, currentPlatform } from "./build-solver-packages.mjs";
 import { bundledGo, pluginGoDirectory, root, writeGoWork } from "./go-environment.mjs";
 import path from "node:path";
@@ -91,6 +91,12 @@ const testSteps = async () => {
       needsZ3: false,
     }),
     nodeTest("release.test.mjs", { label: "release tests", name: "scripts", needsZ3: false }),
+    nodeTest("../.agents/skills/wiki/scripts/test/wiki-text-lint.test.mjs", {
+      label: "wiki skill tests",
+      name: "scripts",
+      needsZ3: false,
+    }),
+    nodeTest("wiki.test.mjs", { label: "wiki test", name: "scripts", needsZ3: false }),
     nodeTest("coverage.test.mjs", { label: "coverage test", name: "scripts", needsZ3: false }),
     nodeTest("fixtures.test.mjs", { label: "fixture tests", name: "fixtures", needsZ3: true }),
     nodeTest("renaming.test.mjs", { label: "renaming test", name: "renaming", needsZ3: true }),

@@ -1,0 +1,1 @@
+For AI agents that write or repair code checked by the plugin. Source: [docs/wiki](https://github.com/EggProject/easter-proven-ts/tree/main/docs/wiki). An edit made on the wiki is lost at the next publication; change the file in the repository with a pull request.

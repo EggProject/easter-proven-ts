@@ -1,0 +1,371 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP402",
+        "file": "src/after-await.ts",
+        "line": 3,
+        "contains": [
+          "[CP402] names cannot be moved into the part of report after the await at src/after-await.ts:2, which runs after report returns: names is a parameter without Owned.\n  at:          src/after-await.ts:3\n  function:    report\n  suggestion:  declare the parameter as Owned to take ownership, or use it only before the first await"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/called-function.ts",
+        "line": 11,
+        "contains": [
+          "[CP100] Contract violated: parameter item.price of loweredPrice when it returns can break NonNegative (Number.isFinite(value) && value >= 0).\n  at:              src/called-function.ts:11\n  hypotheses:      (none)\n  counterexample:  item.price after lower(...) = -4.029876833639909e-276 => leaves item.price = -4.029876833639909e-276"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/called-function.ts",
+        "line": 11,
+        "contains": [
+          "[CP100] Contract violated: return value of loweredPrice can break NonNegative (Number.isFinite(value) && value >= 0).\n  at:              src/called-function.ts:11\n  hypotheses:      (none)\n  counterexample:  item.price after lower(...) = -4.029876833639909e-276 => returns -4.029876833639909e-276"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/captured-parameter.ts",
+        "line": 4,
+        "contains": [
+          "[CP200] Contract not proven for return value of (anonymous function).\n  at:          src/captured-parameter.ts:4\n  function:    (anonymous function)\n  obligation:  return value\n  condition:   NonNegative (Number.isFinite(value) && value >= 0)\n  hypotheses:  price: NonNegative (Number.isFinite(value) && value >= 0)\n  reason:      the proof depends on values the prover does not analyse: cap (declared outside this function)\n  candidate:   price = 4.243991582e-314 => returns NaN\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/captured-parameter.ts",
+        "line": 8,
+        "contains": [
+          "Contract not proven for return value of (anonymous function)",
+          "cap (declared outside this function)"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/cast.ts",
+        "line": 4,
+        "contains": [
+          "[CP100] Contract violated: return value of refund can break NonNegative (Number.isFinite(value) && value >= 0).\n  at:              src/cast.ts:4\n  hypotheses:      paid: NonNegative (Number.isFinite(value) && value >= 0); fee: NonNegative (Number.isFinite(value) && value >= 0)\n  counterexample:  paid = 0, fee = 22647.95542553156 => returns -22647.95542553156"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/chosen-object.ts",
+        "line": 6,
+        "contains": [
+          "[CP200] Contract not proven for return value of chosenItem.\n  at:          src/chosen-object.ts:6\n  function:    chosenItem\n  obligation:  return value\n  condition:   Item\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: takeFirst ? first : second (an object the prover does not analyse)\n  candidate:   takeFirst = false\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/destructured-parameter.ts",
+        "line": 6,
+        "contains": [
+          "[CP200] Contract not proven for return value of priceOf.\n  at:          src/destructured-parameter.ts:6\n  function:    priceOf\n  obligation:  return value\n  condition:   NonNegative (Number.isFinite(value) && value >= 0)\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: price (declared outside this function)\n  candidate:   => returns -4.029876833639909e-276\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/first-element.ts",
+        "line": 4,
+        "contains": [
+          "[CP100] Contract violated: return value of firstPrice can break NonNegative (Number.isFinite(value) && value >= 0).\n  at:              src/first-element.ts:4\n  hypotheses:      prices.length: the length of an array; prices[0]: an element when the index is in bounds\n  counterexample:  prices.length = 0 => returns undefined"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/fold-statements.ts",
+        "line": 4,
+        "contains": [
+          "Contract not proven for return value of lowest",
+          "no loop invariant proves it: the reduceRight loop"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/helper.ts",
+        "line": 8,
+        "contains": [
+          "[CP200] Contract not proven for return value of parcelPrice.\n  at:          src/helper.ts:8\n  function:    parcelPrice\n  obligation:  return value\n  condition:   NonNegative (Number.isFinite(value) && value >= 0)\n  hypotheses:  weight: NonNegative (Number.isFinite(value) && value >= 0)\n  reason:      the proof depends on values the prover does not analyse: shippingCost(weight) (its declared type has no contract)\n  candidate:   weight = 0 => returns NaN\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/index-callback.ts",
+        "line": 4,
+        "contains": [
+          "[CP200] Contract not proven for return value[] of halves.\n  at:          src/index-callback.ts:4\n  function:    halves\n  obligation:  return value[]\n  condition:   NonNegative (Number.isFinite(value) && value >= 0)\n  hypotheses:  prices.length: the length of an array; prices.map(...).length: the length of an array\n  reason:      the proof depends on values the prover does not analyse: return value[] (a value the prover does not analyse)\n  candidate:   prices.length = 0, prices.map(...).length = 3896659517 => returns[] -7.291122019556398e-304\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/index-callback.ts",
+        "line": 8,
+        "contains": [
+          "Contract not proven for return value of lowest",
+          "prices.reduce(",
+          "its declared type has no contract"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/json-unknown-field.ts",
+        "line": 9,
+        "contains": [
+          "[CP200] Contract not proven for return value of readPrice.\n  at:          src/json-unknown-field.ts:9\n  function:    readPrice\n  obligation:  return value\n  condition:   NonNegative (Number.isFinite(value) && value >= 0)\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: typeof price !== \"number\", Number.isFinite(price) (its declared type has no contract), price < 0, return value (a value the prover does not analyse)\n  candidate:   text = \"\" => returns NaN\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/json.ts",
+        "line": 6,
+        "contains": [
+          "[CP200] Contract not proven for return value of readItem.\n  at:          src/json.ts:6\n  function:    readItem\n  obligation:  return value\n  condition:   Item\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: JSON.parse(text) as Item (an object the prover does not analyse)\n  candidate:   text = \"\"\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/loop.ts",
+        "line": 11,
+        "contains": [
+          "[CP200] Contract not proven for return value of firstAbove.\n  at:          src/loop.ts:11\n  function:    firstAbove\n  obligation:  return value\n  condition:   NonNegative (Number.isFinite(value) && value >= 0)\n  hypotheses:  prices.length: the length of an array; limit: NonNegative (Number.isFinite(value) && value >= 0)\n  reason:      the proof depends on values the prover does not analyse: found (assigned in a loop with break, continue or a label, which the prover does not analyse)\n  candidate:   prices.length = 13402, limit = 0 => returns -1.35807730622e-312\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-get.ts",
+        "line": 8,
+        "contains": [
+          "[CP200] Contract not proven for return value of priceOf.\n  at:          src/map-get.ts:8\n  function:    priceOf\n  obligation:  return value\n  condition:   NonNegative (Number.isFinite(value) && value >= 0)\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: price === undefined, return value (a value the prover does not analyse)\n  candidate:   sku = \"\" => returns NaN\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+        ]
+      },
+      {
+        "code": "CP404",
+        "file": "src/misplaced-owned.ts",
+        "line": 5,
+        "contains": [
+          "[CP404] Owned<Item> is written outside the type annotation of a parameter: Owned marks only a parameter, in the signature of the function that takes ownership. Remove it here, and write it on the parameter that takes the value."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/missing-nan.ts",
+        "line": 7,
+        "contains": [
+          "[CP100] Contract violated: return value of checkedAmount can break NonNegative (Number.isFinite(value) && value >= 0).\n  at:              src/missing-nan.ts:7\n  hypotheses:      (none)\n  counterexample:  amount = NaN => returns NaN"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/module-object.ts",
+        "line": 20,
+        "contains": [
+          "[CP200] Contract not proven for argument target of clearItem in clearKeptItem.\n  at:          src/module-object.ts:20\n  function:    clearKeptItem\n  obligation:  argument target of clearItem\n  condition:   Item\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: kept (an object the prover does not analyse)\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/null-union.ts",
+        "line": 5,
+        "contains": [
+          "[CP200] Contract not proven for return value of knownPrice.\n  at:          src/null-union.ts:5\n  function:    knownPrice\n  obligation:  return value\n  condition:   NonNegative | null\n  hypotheses:  price: NonNegative (Number.isFinite(value) && value >= 0)\n  reason:      the proof depends on values the prover does not analyse: return value (a NonNegative | null value the prover does not analyse)\n  candidate:   price = 6.381701068138004e-309, isKnown = true\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/null-union.ts",
+        "line": 7,
+        "contains": [
+          "[CP200] Contract not proven for return value of knownPrice.\n  at:          src/null-union.ts:7\n  function:    knownPrice\n  obligation:  return value\n  condition:   NonNegative | null\n  hypotheses:  price: NonNegative (Number.isFinite(value) && value >= 0)\n  reason:      the proof depends on values the prover does not analyse: return value (a NonNegative | null value the prover does not analyse)\n  candidate:   price = 6.381701068138004e-309, isKnown = false\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/nullish.ts",
+        "line": 4,
+        "contains": [
+          "[CP200] Contract not proven for return value of discountOf.\n  at:          src/nullish.ts:4\n  function:    discountOf\n  obligation:  return value\n  condition:   NonNegative (Number.isFinite(value) && value >= 0)\n  hypotheses:  discount: NonNegative | undefined\n  reason:      the proof depends on values the prover does not analyse: discount ?? 0\n  candidate:   discount = 0 => returns -2.1215564793750696e-292\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/optional-parameter.ts",
+        "line": 4,
+        "contains": [
+          "[CP200] Contract not proven for return value of discountOf.\n  at:          src/optional-parameter.ts:4\n  function:    discountOf\n  obligation:  return value\n  condition:   NonNegative (Number.isFinite(value) && value >= 0)\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: discount === undefined, discount (declared outside this function)\n  candidate:   => returns -Infinity\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/outer-constant.ts",
+        "line": 6,
+        "contains": [
+          "[CP200] Contract not proven for return value of feeOf.\n  at:          src/outer-constant.ts:6\n  function:    feeOf\n  obligation:  return value\n  condition:   NonNegative (Number.isFinite(value) && value >= 0)\n  hypotheses:  amount: NonNegative (Number.isFinite(value) && value >= 0)\n  reason:      the proof depends on values the prover does not analyse: minimumFee (declared outside this function)\n  candidate:   amount = 0 => returns -2.090694862362246e+42\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/overflow.ts",
+        "line": 4,
+        "contains": [
+          "[CP100] Contract violated: return value of add can break NonNegative (Number.isFinite(value) && value >= 0).\n  at:              src/overflow.ts:4\n  hypotheses:      left: NonNegative (Number.isFinite(value) && value >= 0); right: NonNegative (Number.isFinite(value) && value >= 0)\n  counterexample:  left = 9.423618562442592e+292, right = 1.797693134862315e+308 => returns Infinity"
+        ]
+      },
+      {
+        "code": "CP020",
+        "file": "src/own-condition.ts",
+        "line": 3,
+        "contains": [
+          "[CP020] Contract types can only be declared in @easter-proven-ts/types. Use one of its contracts (NonNegative, PositiveInt, NonEmptyString, Percent) or add a new contract to the library."
+        ]
+      },
+      {
+        "code": "CP001",
+        "file": "src/parameter-type.ts",
+        "line": 1,
+        "contains": [
+          "[CP001] Parameter element of (anonymous function) needs an explicit type annotation."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/passed-together.ts",
+        "line": 13,
+        "contains": [
+          "[CP403] pair.first and pair.second are passed to swap together, and parameter first of swap can change them.\n  at:          src/passed-together.ts:13\n  function:    swapPair\n  suggestion:  pass values that do not contain each other, or make the parameters of swap readonly"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/project-callback.ts",
+        "line": 7,
+        "contains": [
+          "[CP403] names is captured by a function that can run after printTwice returns: names is a parameter without Owned.\n  at:          src/project-callback.ts:7\n  function:    printTwice\n  suggestion:  declare the parameter as Owned to take ownership, or capture a new object with the same fields"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/record-key.ts",
+        "line": 4,
+        "contains": [
+          "[CP200] Contract not proven for return value of priceOf.\n  at:          src/record-key.ts:4\n  function:    priceOf\n  obligation:  return value\n  condition:   NonNegative (Number.isFinite(value) && value >= 0)\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: prices[sku] (index not proven in bounds)\n  candidate:   sku = \"\" => returns NaN\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/remainder.ts",
+        "line": 4,
+        "contains": [
+          "[CP200] Contract not proven for return value of lastDigit.\n  at:          src/remainder.ts:4\n  function:    lastDigit\n  obligation:  return value\n  condition:   NonNegative (Number.isFinite(value) && value >= 0)\n  hypotheses:  amount: NonNegative (Number.isFinite(value) && value >= 0)\n  reason:      the proof depends on values the prover does not analyse: amount % 10, amount % 10, amount % 10\n  candidate:   amount = 0 => returns -Infinity\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+        ]
+      },
+      {
+        "code": "CP002",
+        "file": "src/return-type.ts",
+        "line": 3,
+        "contains": ["[CP002] half needs an explicit return type annotation."]
+      },
+      {
+        "code": "CP403",
+        "file": "src/returned-borrow.ts",
+        "line": 3,
+        "contains": [
+          "[CP403] names is returned: names is a parameter without Owned.\n  at:          src/returned-borrow.ts:3\n  function:    sortNames\n  suggestion:  declare the parameter as Owned to take ownership, or return a new object with the same fields"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/returned-map.ts",
+        "line": 2,
+        "contains": [
+          "[CP403] prices is returned: prices is a parameter without Owned.\n  at:          src/returned-map.ts:2\n  function:    allPrices\n  suggestion:  declare the parameter as Owned to take ownership, or return a new object with the same fields"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/running-total.ts",
+        "line": 8,
+        "contains": [
+          "[CP100] Contract violated: return value of totalOf can break NonNegative (Number.isFinite(value) && value >= 0).\n  at:              src/running-total.ts:8\n  hypotheses:      prices.length: the length of an array; loop invariant of the for...of loop at src/running-total.ts:5: total is defined, total >= 0 (part of NonNegative)\n  counterexample:  after 2 iterations of the for...of loop at src/running-total.ts:5: prices.length = 2, element of prices in iteration 1 = 9.218624482398954e+300, total after iteration 1 = 9.218624482398954e+300, element of prices in iteration 2 = 1.797693042676071e+308, total after iteration 2 = Infinity => returns Infinity"
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/runs-later.ts",
+        "line": 3,
+        "contains": [
+          "[CP402] names cannot be moved into the function at src/runs-later.ts:2, which can run after clearLater returns: names is a parameter without Owned.\n  at:          src/runs-later.ts:3\n  function:    clearLater\n  suggestion:  declare the parameter as Owned to take ownership, or capture a new object with the same fields"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/stored-borrow.ts",
+        "line": 7,
+        "contains": [
+          "[CP403] item is stored in cart.items: item is a parameter without Owned.\n  at:          src/stored-borrow.ts:7\n  function:    store\n  suggestion:  declare the parameter as Owned to take ownership, or store a new object with the same fields"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/suppressed-file.ts",
+        "line": 5,
+        "contains": [
+          "[CP100] Contract violated: return value of refundFile can break NonNegative (Number.isFinite(value) && value >= 0).\n  at:              src/suppressed-file.ts:5\n  hypotheses:      paid: NonNegative (Number.isFinite(value) && value >= 0); fee: NonNegative (Number.isFinite(value) && value >= 0)\n  counterexample:  paid = 0, fee = 22647.95542553156 => returns -22647.95542553156"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/suppressed-line.ts",
+        "line": 5,
+        "contains": [
+          "[CP100] Contract violated: return value of refundLine can break NonNegative (Number.isFinite(value) && value >= 0).\n  at:              src/suppressed-line.ts:5\n  hypotheses:      paid: NonNegative (Number.isFinite(value) && value >= 0); fee: NonNegative (Number.isFinite(value) && value >= 0)\n  counterexample:  paid = 0, fee = 22647.95542553156 => returns -22647.95542553156"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/switch-assignment.ts",
+        "line": 12,
+        "contains": [
+          "[CP200] Contract not proven for return value of priceOf.\n  at:          src/switch-assignment.ts:12\n  function:    priceOf\n  obligation:  return value\n  condition:   NonNegative (Number.isFinite(value) && value >= 0)\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: price (assigned in a loop or another statement the prover does not analyse)\n  candidate:   kind = \"\" => returns NaN\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/truthiness.ts",
+        "line": 5,
+        "contains": [
+          "[CP200] Contract not proven for return value of titleOf.\n  at:          src/truthiness.ts:5\n  function:    titleOf\n  obligation:  return value\n  condition:   NonEmptyString (value.length > 0)\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: truthiness of text\n  candidate:   text = \"\" => returns \"\"\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/unknown-parameter.ts",
+        "line": 7,
+        "contains": [
+          "Contract not proven for return value of parsePrice",
+          "typeof raw !== \"number\"",
+          "raw (declared outside this function)"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/used-after-capture.ts",
+        "line": 10,
+        "contains": [
+          "[CP403] item is used after it was captured by the function at src/used-after-capture.ts:7, which can run after scheduled returns.\n  at:          src/used-after-capture.ts:10\n  function:    scheduled\n  suggestion:  read what you need before the function captures item, or capture a new object with the same fields"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/used-after-move.ts",
+        "line": 14,
+        "contains": [
+          "[CP401] item is used after it was moved into parameter item of addItem at src/used-after-move.ts:13.\n  at:          src/used-after-move.ts:14\n  function:    priceAfterAdding\n  suggestion:  use the value the callee returns, or pass a new value instead of item"
+        ]
+      }
+    ]
+  }
+}

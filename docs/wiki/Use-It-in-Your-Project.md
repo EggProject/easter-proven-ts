@@ -1,0 +1,56 @@
+How the plugin runs under Node.js, Vite, React and Next.js. Each section describes a project in [examples](https://github.com/EggProject/easter-proven-ts/tree/main/examples) that the CI builds, runs and breaks on purpose.
+
+Every setup has the same `tsconfig.json` entry, see [Getting started](https://github.com/EggProject/easter-proven-ts/wiki/Getting-Started#configure), and a build script that starts with `ttsc check` or is `ttsc build --emit`. [Vite](https://vite.dev/guide/features), [esbuild](https://esbuild.github.io/content-types/) and [Node.js](https://nodejs.org/api/typescript.html) remove types without checking them, so a build without `ttsc` can pass and prove nothing.
+
+| Project                                                                                        | Build script               | With a broken condition            |
+| ---------------------------------------------------------------------------------------------- | -------------------------- | ---------------------------------- |
+| [node-cli](https://github.com/EggProject/easter-proven-ts/tree/main/examples/node-cli)         | `ttsc build --emit`        | `ttsc check` ends with exit code 2 |
+| [vanilla-vite](https://github.com/EggProject/easter-proven-ts/tree/main/examples/vanilla-vite) | `ttsc check && vite build` | `vite build` ends with exit code 1 |
+| [react-vite](https://github.com/EggProject/easter-proven-ts/tree/main/examples/react-vite)     | `ttsc check && vite build` | `vite build` ends with exit code 1 |
+| [nextjs](https://github.com/EggProject/easter-proven-ts/tree/main/examples/nextjs)             | `ttsc check && next build` | `ttsc check` ends with exit code 2 |
+
+## Vite
+
+`@ttsc/unplugin/vite` runs the plugin on every TypeScript module inside the Vite build:
+
+```ts
+import { defineConfig } from "vite";
+import ttsc from "@ttsc/unplugin/vite";
+
+export default defineConfig({
+  plugins: [ttsc()],
+});
+```
+
+With React, `ttsc()` stands before `react()`, because the plugin has to see the types before they are removed:
+
+```ts
+  plugins: [ttsc(), react()],
+```
+
+## Next.js
+
+`withTtsc` runs the plugin inside `next build`. Next.js also writes a plugin entry of its own into the `tsconfig.json` it uses, and ttsc rejects that entry because it has no `transform`. So Next.js gets a second file:
+
+```js
+const nextConfiguration = {
+  reactStrictMode: true,
+  typescript: { tsconfigPath: "tsconfig.next.json" },
+};
+```
+
+```js
+export default withTtsc(nextConfiguration);
+```
+
+[tsconfig.next.json](https://github.com/EggProject/easter-proven-ts/blob/main/examples/nextjs/tsconfig.next.json) extends `tsconfig.json` and replaces the `plugins` entry.
+
+## Code that the frameworks ask for
+
+- **Properties of a component are not proven.** A value with a condition passed as a JSX attribute is not compared with the type of the property. Declare the property as a plain `number` or `string` and test it inside the component, as [cart-line.tsx](https://github.com/EggProject/easter-proven-ts/blob/main/examples/react-vite/src/cart-line.tsx) does.
+- **An event handler runs later.** An object it captures gets a second holder. Look an element up inside the handler, as [main.ts](https://github.com/EggProject/easter-proven-ts/blob/main/examples/vanilla-vite/src/main.ts) does.
+- **An `async` route handler** reads the borrowed request before its first `await`, as [route.ts](https://github.com/EggProject/easter-proven-ts/blob/main/examples/nextjs/app/api/total/route.ts) does.
+
+A `ContractViolation` names the line of the source, for example `src/main.ts:38`. The lines of the emitted file are others.
+
+Sources: the `example.json` of each project with its commands and exit codes ([node-cli](https://github.com/EggProject/easter-proven-ts/blob/main/examples/node-cli/example.json), [vanilla-vite](https://github.com/EggProject/easter-proven-ts/blob/main/examples/vanilla-vite/example.json), [react-vite](https://github.com/EggProject/easter-proven-ts/blob/main/examples/react-vite/example.json), [nextjs](https://github.com/EggProject/easter-proven-ts/blob/main/examples/nextjs/example.json)), [the test that runs them](https://github.com/EggProject/easter-proven-ts/blob/main/tests/examples.test.mjs), [the emitted message](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/runtime-structural/expect.json).

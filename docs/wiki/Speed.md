@@ -1,0 +1,32 @@
+Why a check takes long, and what you can change in the checked code.
+
+## Where the time goes
+
+- Each query is at least one z3 process, and they run one after the other. Every return, argument and write to a type with a condition is a query; an object needs one per field with a condition.
+- A query the solver cannot decide runs to the limit of 70,000,000 steps. These are the slow ones, and they end as `CP200`. The fixture [cp200-unsupported](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/cp200-unsupported/src/main.ts), three functions in 17 lines, took 34.7 s for this reason ([docs/performance.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/performance.md)).
+- Products of two variables are expensive. `isBulk(quantity) ? price * quantity * 0.9 : price * quantity` in that fixture needs 65,107,966 steps ([AGENTS.md](https://github.com/EggProject/easter-proven-ts/blob/main/AGENTS.md#pinned-versions)).
+- Each query carries every fact and every value of its function, so a long function makes all of its queries bigger.
+- The first run also compiles the plugin.
+
+## What helps
+
+1. Repair the `CP200` errors first whose reason contains `resource limit (rlimit) exhausted`: their queries ran to the limit.
+2. Move a product or a quotient into a small function whose return type has a condition. The caller then uses the condition and not the arithmetic:
+
+   ```ts
+   export function lineTotal(price: NonNegative, quantity: NonNegative): NonNegative {
+     const total = price * quantity;
+     if (total === Infinity) {
+       throw new RangeError("line total too large");
+     }
+     return total;
+   }
+   ```
+
+3. Split a long function in the same way.
+
+No option makes a check faster or gives it more steps. The answer does not depend on the speed of the machine, so a slow machine is no cause of a `CP200`.
+
+There are no measurements for projects of hundreds of files.
+
+Sources: [one process per query, the limit](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/solver.go), [the facts in a query](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/report.go), [the function above](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/parse-price/src/main.ts), [the measurements](https://github.com/EggProject/easter-proven-ts/blob/main/docs/performance.md).

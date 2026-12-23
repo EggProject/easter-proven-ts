@@ -4,7 +4,9 @@
     "diagnostics": [
       {
         "code": "CP900",
-        "contains": ["unknown option(s) exlude"]
+        "contains": [
+          "[CP900] unknown option(s) exlude in the @easter-proven-ts/plugin plugin entry; known options: exclude"
+        ]
       }
     ]
   }
