@@ -1,0 +1,60 @@
+---
+name: prover
+description: >-
+  Changes what the plugin proves, reports or checks at run time, and upgrades its solver: the failing test first, the
+  probe and its row in docs/coverage.md, and the mistakes that made a proof wrong before.
+  Loaded when a construct of TypeScript is to be proven, when correct code gets CP100 or wrong code passes, when the
+  grammar of the conditions, a contract type or an emitted check changes, when a result depends on a name or on the run,
+  or when z3 is upgraded ("prove this construct", "false CP100", "upgrade z3").
+---
+# Prover
+
+## When to use
+
+- A construct is to be proven, or an existing proof changes.
+- The plugin is wrong: correct code is `CP100`, or wrong code passes.
+- The grammar of the conditions, a contract type or an emitted runtime check changes.
+- z3 is upgraded: [references/solver-upgrade.md](references/solver-upgrade.md).
+
+How the prover works stands in the wiki. Start at [Inside the plugin](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Plugin), which leads to the page of each part.
+
+## Procedure
+
+```mermaid
+flowchart TD
+    A["Smallest correct and smallest wrong program"] --> B["Fixture with the expected diagnostics: it fails"]
+    B --> C["Change the prover"]
+    C --> D["npm test -- go fixtures renaming"]
+    D --> E{"Green?"}
+    E -->|no| F["Find the cause; the input of the test stays"]
+    F --> C
+    E -->|yes| G["Probe and row in docs/coverage.md"]
+    G --> H["node --test tests/coverage.test.mjs"]
+    H --> I{"Green?"}
+    I -->|no| G
+    I -->|yes| J(["Done"])
+```
+
+1. **Two programs.** Write the smallest correct program and the smallest wrong one, and run the plugin on both. The output shows which of the two it gets wrong today.
+2. **A failing test first.** Put both into a fixture, `tests/fixtures/<name>/`, whose `expect.json` lists every expected diagnostic with code, file and line. It fails before the change.
+3. **The change.** What the prover does not model stays an unknown value of its TypeScript type, so that what depends on it is `CP200`. A contract type stays a plain alias, never a brand (`number & { __brand: ... }`): two brands with the same key and different values combine to `never`. TypeScript drops the alias of a primitive type, so the plugin reads the contract from the type annotation in the source.
+4. **The tests:** `npm test -- go fixtures renaming`.
+5. **The coverage.** The probe of the construct stands in the fixture of its status (`coverage-proven`, `coverage-unproven`, `coverage-untrusted`, `coverage-runtime-only`, or `known-hole-*` for a wrong result that is not repaired yet). A probe in `known-hole-*` needs an open issue with the proof: when there is none, write it in the same work. When the status changes, the probe, both `expect.json` files and the row in `docs/coverage.md` change in the same commit; `node --test tests/coverage.test.mjs` names what does not agree.
+
+## Ownership
+
+No type marks ownership, because whoever writes the checked code could add the mark or leave it out. It has to be inferred from the bodies of the functions. Where a body is not visible, the strictest rule applies, and what cannot be inferred fails the build with full information.
+
+The code is not built this way yet: it still reads the marker `Owned`, which is going to be removed and is not extended. Today's rules stand in the wiki: [One owner at a time](https://github.com/EggProject/easter-proven-ts/wiki/One-Owner-at-a-Time) and [Inside the ownership rules](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Ownership-Rules).
+
+## Pitfalls
+
+- **A false `CP100` through a hypothesis:** the goal mentioned no unknown value, but a hypothesis did (`prices.every((price) => price >= lowestPrice)` with `lowestPrice` declared outside the function), and z3 chose an impossible value for it. A disproof counts only when no unknown value is connected to it, also through the hypotheses. Whoever adds a hypothesis adds a case like the fixture `cp200-unanalysed-hypothesis`.
+- **A result that changes with a name:** z3 answers differently for the same formula under other symbol names, and a renamed parameter turned a disproof into an exhausted resource limit. Another name in the test hides the fault. Keep source names out of the query, and create constants in a fixed order, never in the order of a Go map (`TestQueriesAreIndependentOfSourceNames`, `TestQueriesAreTheSameOnEveryRun`).
+- **The text of a condition is code when it is copied:** `"x > 0 || (globalThis.pwned = 1, true)"`, compiled as written, returned true for -5 and set the global. The formula, the runtime check and the message are made from the parsed condition only, and every extension of the grammar gets a rejected case in `TestParseRejectsInjection`.
+- **A solver or a limit that a project can choose:** a program that always answers `unsat`, put on `PATH` in place of z3, proved every contract. No option, environment variable or `PATH` entry selects the solver or its limit; `tests/solver.test.mjs` and the fixture `config-removed-options` hold this.
+
+## Checks
+
+- The new fixture fails without the change and passes with it.
+- `npm test -- go fixtures renaming scripts` is green, and no input of an existing test was changed to get there.

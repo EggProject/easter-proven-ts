@@ -1,0 +1,72 @@
+How the plugin finds, verifies and runs z3, how JavaScript values are written in a query, and why the same program gets the same answer. Read this before you change `packages/plugin/go/smt` or `packages/plugin/go/solvers`, or the version of z3.
+
+## From the package to the process
+
+```mermaid
+flowchart TD
+  A["solvers.Locate: the package z3-&lt;platform&gt;, found as Node resolves a dependency of the plugin"] --> B{"Is the SHA-256 of every file the pinned one?"}
+  B -->|"no, or a file is missing"| C["CP900, no solver runs"]
+  B -->|yes| D["Binary.Isolate: copy the files into a new directory of this user, hash the bytes while writing"]
+  D --> E{"Same digests?"}
+  E -->|no| C
+  E -->|yes| F["One z3 process per query, script on stdin, empty environment"]
+  F --> G["Binary.Remove deletes the copy after the analysis"]
+```
+
+- **The pins are one file,** [binaries.json](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/solvers/binaries.json): for each platform the wheel of `z3-solver` on PyPI, its SHA-256, and the files with theirs. The plugin has it compiled in. [build-solver-packages.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/build-solver-packages.mjs) (`npm run solvers:build`) reads the same file, downloads the wheels and extracts the files. They are not in git.
+- **Nothing in a project chooses another z3:** no option, no environment variable, no `PATH`. A program that answers `unsat` to everything would prove every condition ([solver.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/solver.test.mjs)).
+- **The plugin runs the copy and never the file in the package.** A file replaced after the check of `Locate` is found by the digest of the copied bytes, or it is not read any more (`TestIsolateRejectsASwapAfterLocate` and `TestIsolatedCopyIsNotAffectedByASwap` in [solvers_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/solvers/solvers_test.go)).
+- **The environment of z3 is empty** (`runScript` in [solver.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/solver.go)). On Windows, Go adds `SYSTEMROOT`.
+- **A bundler that keeps results** runs the plugin again when a solver file changes: `transform` in [main.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/main.go) lists the files as host inputs with digest and real path. ttsc takes an input as unchanged only when both are given and match.
+- **The Windows package has three more files,** `msvcp140.dll`, `vcruntime140.dll` and `vcruntime140_1.dll`. `z3.exe` imports them, and Windows looks [in the folder of the program](https://learn.microsoft.com/en-us/windows/win32/dlls/dynamic-link-library-search-order) before the system folders.
+- **The CI runs z3 on Linux x64 only.** The files of the other platforms are checked by digest and by the header of the executable ([solver-packages.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/solver-packages.test.mjs)).
+
+z3 is a program on stdin and no Go library, because its [Go binding](https://github.com/Z3Prover/z3/tree/master/src/api/go) needs cgo. Where the plugin is compiled without a C compiler, or with `CGO_ENABLED=0`, Go excludes the files of a cgo package and the build fails.
+
+## A query
+
+`Solver.Check` starts one process for one question: do the hypotheses imply the goal? The script asserts the hypotheses and the negated goal.
+
+| Answer of z3 | Status      | Result                                                                                                                                                                          |
+| ------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unsat`      | `Proved`    | proven                                                                                                                                                                          |
+| `sat`        | `Disproved` | `CP100` with the values, or `CP200` when an unknown value is involved; for a loop, [the next step](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover#loops) |
+| `unknown`    | `Unknown`   | `CP200` with the reason; for a loop, [the next step](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover#loops)                                               |
+
+The limit is `ResourceLimit` in [solver.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/solver.go), a count of solver steps (`rlimit`) and no time, so the load of the machine does not change the answer. It is a constant, because a project must not choose it. A changed limit or solver version can change proofs and counterexamples; [docs/performance.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/performance.md) has the measurements of each change.
+
+A query that declares a string constant is decided by `(then simplify fpa2bv smt)` in place of the default: beside floating-point terms the string solver of the pinned z3 otherwise answers `unknown` (`TestStringAndFloatingPointQueryIsDecided` in [smt_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/smt_test.go)).
+
+## How a value is written
+
+- **A number is `(_ FloatingPoint 11 53)`,** rounded to the nearest even, and a literal is its exact bits. Over the reals z3 proves `(a + b) - b === a`, which is false in JavaScript (`TestRealsWouldWronglyProveAddSub` in [solver_internal_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/solver_internal_test.go)).
+- **`Math.abs`, `floor`, `ceil`, `trunc`, `round`, `min` and `max`** follow ECMAScript for `NaN`, infinities and `-0`. `TestMathBuiltinsMatchNode` in [smt_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/smt_test.go) compares them with Node.js.
+- **The length of a string** is `str.len`, an integer. A comparison with a whole number written in the code stays in integers (`compareLength` in [term.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/term.go)); anything else converts it to a double. `str.len` counts code points and JavaScript counts UTF-16 units.
+- **Arrays and objects are never in a query.** The prover keeps them in Go and writes a constant for each element or field it reads. A query has numbers, strings and booleans and no quantifier. The one exception is [the clauses for Spacer](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover#loops).
+
+The reason is the cost. This query asks whether half of a finite number that is not negative can be infinite or negative; the array `other` has no part in the answer:
+
+```smt2
+(declare-const x (_ FloatingPoint 11 53))
+(declare-const other (Array Int (_ FloatingPoint 11 53)))
+(define-fun valid ((value (_ FloatingPoint 11 53))) Bool
+  (and (not (fp.isNaN value)) (not (fp.isInfinite value)) (fp.leq ((_ to_fp 11 53) RNE 0.0) value)))
+(assert (valid x))
+(assert (= (select other 0) x))
+(assert (not (valid (fp.div RNE x ((_ to_fp 11 53) RNE 2.0)))))
+(check-sat)
+(get-info :rlimit)
+```
+
+The z3 5.5.0 of [packages/z3-linux-x64](https://github.com/EggProject/easter-proven-ts/tree/main/packages/z3-linux-x64) answers `unsat` after 6,417,900 steps. Without the two lines that name `other` it needs 80,978.
+
+## The same program gives the same query
+
+z3 can answer differently when a symbol has another name, and new constants in another order are other names. So a query depends on what the program means and on nothing else:
+
+- `freshVariable` in [prove.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/prove.go) names constants `variable0`, `variable1`, `variable2` in the order of their creation. Of the source, only literals reach a query. The names for messages are kept beside the terms: `Observed.Label`, `opaqueValue.what`, `hypothesisText`.
+- A constant is found in a term as a whole symbol (`smt.Symbols`), so `variable1` is not found in `variable12`.
+- Go visits a map in random order. Code that creates constants therefore visits bindings and fields in the order of their declaration (`inDeclarationOrder`), the fields of a literal in the order of the source, and the condition types by name.
+- The script sets the seeds `smt.random_seed` and `sat.random_seed`, for Spacer also `fp.spacer.random_seed`, to 0.
+
+`TestQueriesAreIndependentOfSourceNames`, `TestQueriesAreTheSameOnEveryRun` and `TestOpaqueValueIsMatchedAsAWholeSymbol` in [determinism_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/determinism_test.go) compare the queries, and [renaming.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/renaming.test.mjs) the diagnostics. When one of them fails, a query depends on a name or on the order of a Go map. Another name in the test hides that.

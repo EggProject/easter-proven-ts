@@ -1,0 +1,94 @@
+Which part of the plugin does what, in which order a run passes through them, and how a condition becomes a query, a check and a message. Read this before you change the code of the plugin.
+
+The other pages about the code: [Inside the solver](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Solver), [Inside the prover](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover) and [Inside the ownership rules](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Ownership-Rules).
+
+## One run
+
+```mermaid
+flowchart TD
+  A["ttsc compiles packages/plugin/go and runs it with check, build or transform"] --> B["Read the options; a wrong one is CP900"]
+  B --> C["Load the program and ask TypeScript for its errors"]
+  C --> D["Find, verify and copy z3; a failure is CP900"]
+  D --> E["Each file: CP020, CP404, then the ownership rules and the proof of its top level"]
+  E --> F["Each function: CP001, CP002, the ownership rules, the proof, the checks written into its source text"]
+  F --> G{"Any CP error?"}
+  G -->|yes| H["Exit code 2, no output"]
+  G -->|no| I{"Command?"}
+  I -->|check| J["No output; exit code 0, or 2 after a TypeScript error"]
+  I -->|build| K["Emit the changed source text as JavaScript; the same exit codes"]
+  I -->|transform| L["Print the changed source text of every file as JSON for a bundler; the same exit codes"]
+```
+
+A function whose signature has a `CP001` or `CP002` is not proven. A TypeScript error does not stop `build` from writing unless the project sets `noEmitOnError`, and it ends the run with exit code 2 too.
+
+## The parts
+
+| Part                                                                                                                        | Task                                                                                   |
+| --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| [plugin.cjs](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/plugin.cjs)                           | tells ttsc where the Go source is and that it runs in the transform stage              |
+| [main.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/main.go)                              | the order above, the exit codes and the output                                         |
+| [configuration](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/configuration/configuration.go) | the options of the plugin entry; `exclude` is the only one                             |
+| [diagnostic](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/diagnostic/diagnostic.go)          | every `CP` code and the form of its message                                            |
+| [predicate](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/predicate/predicate.go)             | parses a condition and prints it as JavaScript and as text                             |
+| [smt](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/solver.go)                            | encodes values and conditions as SMT-LIB2, runs z3 and reads its answer                |
+| [solvers](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/solvers/solvers.go)                   | finds the solver files, compares their digests and copies them                         |
+| [analyze](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/analyze.go)                   | everything that reads TypeScript: signatures, types, ownership, proofs, runtime checks |
+| [packages/types](https://github.com/EggProject/easter-proven-ts/blob/main/packages/types/index.d.ts)                        | the condition types, the only place that may declare one                               |
+| [packages/z3-linux-x64](https://github.com/EggProject/easter-proven-ts/tree/main/packages/z3-linux-x64) and four more       | the solver of one platform each                                                        |
+
+The analysis imports ttsc's `driver` packages and ttsc's shims of typescript-go (`shim/ast`, `shim/checker`, `shim/scanner`), and nothing of TypeScript directly. ttsc brings the Go toolchain that builds the plugin. The tests use the same one: [go-environment.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/go-environment.mjs) finds it and writes a `go.work` with the modules of the installed ttsc. Git ignores that file.
+
+Every tool has an exact version: npm packages in [package.json](https://github.com/EggProject/easter-proven-ts/blob/main/package.json), Node.js in [setup/action.yml](https://github.com/EggProject/easter-proven-ts/blob/main/.github/actions/setup/action.yml), golangci-lint in [install-golangci-lint.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/install-golangci-lint.mjs), z3 in [binaries.json](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/solvers/binaries.json). The installed ttsc needs TypeScript 7.1 or newer.
+
+## A condition has one syntax tree
+
+```mermaid
+flowchart LR
+  A["The condition text in packages/types"] --> B["predicate.Parse"]
+  B -->|outside the grammar| C["CP300"]
+  B --> D["Syntax tree"]
+  D --> E["smt.ApplyPredicate: the query"]
+  D --> F["Predicate.JavaScript: the runtime check"]
+  D --> G["Predicate.Format: the message"]
+```
+
+- **The text of a condition never reaches the output.** Copied into JavaScript, `value > 0 || (globalThis.pwned = 1, true)` would run. The grammar at the top of [predicate.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/predicate/predicate.go) knows `value`, `value.length` of a string, numbers, `true`, `false`, arithmetic, comparisons, `&&`, `||`, `!`, `Number.isInteger` and `Number.isFinite`. `TestParseRejectsInjection` in [predicate_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/predicate/predicate_test.go) holds the texts it must reject.
+- **A condition type is a plain alias:** `Contract<Base, Condition>` is `Base` ([internal.d.ts](https://github.com/EggProject/easter-proven-ts/blob/main/packages/types/internal.d.ts)). TypeScript resolves the alias of a primitive to the primitive, so its checker says `number` for a `NonNegative`, also in a field. The plugin therefore reads the annotation in the source: `contractOf` in [contracts.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/contracts.go) follows aliases and imports to the declaration in the library. The prover then keeps the condition of each value itself.
+
+## The checks written into the program
+
+[emit.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/emit.go) inserts text into the TypeScript source, and ttsc emits the result. Each insertion stays on its line, so the lines after it keep their numbers. The helpers stand after the last line of the file.
+
+- Every parameter with a name of its own is checked at the start of the function, in a constructor after a leading `super(...)`. Every returned expression is wrapped. A type that [asks for nothing](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover#a-declared-type-is-a-shape) gets no check. A generator, and an `async` function without `Promise<Type>`, has no check of its returns.
+- A check uses operators: `Number.isFinite(value)` becomes `value - value === 0`. Field names stand in it as escaped strings, `checked["price"]`.
+- `Array.isArray` is the one global whose result a check uses: a test of `length` accepts `{ length: 0 }`, and `instanceof Array` rejects an array of another realm. The module stores it in a constant before its first statement and after directives such as `"use client"`. A later change of `Array.isArray` has no effect ([runtime-structural](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/runtime-structural/expect.json)).
+- The entries of a `Map` come from `entries()` and those of a `Set` from `values()`, called on the value. A program that replaces `Map.prototype.entries` or `Set.prototype.values` can hide a wrong entry from the check.
+- `JSON.stringify` and `RangeError` appear only in the text and the throwing of a violation.
+- For a declared `Promise<Type>`, `checkResolved` in [checks.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/checks.go) awaits the promise and checks the value. `await` attaches to a promise whose `constructor` is `Promise` without calling its `then` method ([ECMAScript, Await](https://tc39.es/ecma262/multipage/control-abstraction-objects.html#await)), so a replaced `Promise.prototype.then` cannot skip the check. The caller gets a new promise, also from a function that is not `async` and returns a stored one. In an `async` function a failed check of a parameter rejects the promise.
+
+Tests: [runtime-structural](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/runtime-structural/expect.json) and [runtime-everywhere](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/runtime-everywhere/expect.json) call the emitted checks, [async-proven](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/async-proven/expect.json) those of a promise. `TestJavaScriptUsesNoGlobals` in [predicate_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/predicate/predicate_test.go) fails when the check of a condition names a global, `TestArrayCheckCapturesIsArrayAfterTheDirectives` in [emitted_names_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/emitted_names_test.go) when `Array.isArray` is stored in another place. No test holds the place after `super(...)` or the escaping of a field name.
+
+## What is not understood fails
+
+A construct without a model becomes an unknown value, and an obligation (a condition that has to be proven at one place) that depends on it is `CP200`. Three places keep that true:
+
+- `opaqueOf` and `opaqueValue` in [prove.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/prove.go) make [the unknown value](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover#unknown-values).
+- `obligateUnknown` in [obligations.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/obligations.go) records an obligation that is proven only in code that cannot run.
+- `analyzeProgram` in [main.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/main.go) reports a missing or changed solver file as `CP900` and gives the analysis a path without a program, so no solver runs.
+
+A model that returns a known value without a proof, an assumption or a runtime check behind it is a hole. The known ones are in [What is proven](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
+
+## Where a behaviour is tested
+
+| Tests                                                                                                                                                                                                                  | What they hold                                                                                                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `*_test.go` next to the code                                                                                                                                                                                           | one function or one rule; z3 and Node.js come from [testenvironment](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/internal/testenvironment/testenvironment.go), which skips a test without them locally and fails it in the CI                     |
+| [tests/fixtures](https://github.com/EggProject/easter-proven-ts/tree/main/tests/fixtures), run by [fixtures.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures.test.mjs)                | a small project each. `expect.json` lists every diagnostic (code, file, line, parts of the text), the exit codes and calls of the emitted JavaScript. One `return` can give two diagnostics with the same code, file and line, one for the value and one for a borrowed parameter |
+| the fixtures `coverage-*` and `known-hole-*`                                                                                                                                                                           | one construct per file, linked from a row of [docs/coverage.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/coverage.md). A `known-hole-*` fixture expects the wrong behaviour of today and fails when the hole is closed                                       |
+| [coverage.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/coverage.test.mjs)                                                                                                                  | the status of each row is the result its fixture records                                                                                                                                                                                                                          |
+| [renaming.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/renaming.test.mjs)                                                                                                                  | the same diagnostics after an identifier got another name                                                                                                                                                                                                                         |
+| [solver.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/solver.test.mjs), [solver-packages.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/solver-packages.test.mjs) | only the pinned solver files run; each is a program for its platform                                                                                                                                                                                                              |
+| [examples.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/examples.test.mjs)                                                                                                                  | the projects in [examples](https://github.com/EggProject/easter-proven-ts/tree/main/examples) build, run and fail on a broken condition                                                                                                                                           |
+| [wiki.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/wiki.test.mjs)                                                                                                                          | the links and the code examples of this wiki                                                                                                                                                                                                                                      |
+
+[scripts/test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/test.mjs) runs them; `npm test -- fixtures` runs the steps of one name, and `node scripts/test.mjs --list` prints the names.

@@ -1,6 +1,6 @@
 # Contributing
 
-These rules are for everyone outside EggProject. Members and their agents work under [AGENTS.md](AGENTS.md).
+These rules are for everyone who is not a member of the organization EggProject, also with write access. Members and their agents work under [AGENTS.md](AGENTS.md).
 
 ```mermaid
 flowchart TD

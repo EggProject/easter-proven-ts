@@ -11,7 +11,7 @@ The prover knows facts about an object only while no other code can change it. S
 5. **The part of an `async` function after an `await` runs later,** so a borrowed mutable value cannot be used there (`CP402`).
 6. **One call must not get the same object twice** when it can change one of them: `emptyBoth(cart, cart.items)` is `CP403`.
 
-The rules count for every mutable object and array, also without a condition: `string[]`, `{ name: string }`, a type parameter. They do not count for numbers, strings, booleans, functions, and types that are `readonly` all the way down. `Map`, `Set` and `Date` count as mutable, `ReadonlyMap` and `ReadonlySet` too: return a copy, `new Map(prices)` ([failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/returned-map.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/returned-map.ts)).
+The rules count for every mutable object and array, also without a condition: `string[]`, `{ name: string }`, a type parameter. They do not count for numbers, strings, booleans, functions, classes as values, and types that are `readonly` all the way down. `readonly` counts only in a declared type: write `const view: View = make();`, because without the type a `readonly` object counts as mutable. `Map`, `Set` and `Date` count as mutable, `ReadonlyMap` and `ReadonlySet` too: return a copy, `new Map(prices)` ([failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/returned-map.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/returned-map.ts)).
 
 Callbacks of array methods and local functions that are only called run during the call and hold nothing afterwards.
 
@@ -67,7 +67,7 @@ flowchart TD
    }
    ```
 
-   Use it last. The project has decided to remove the marker ([AGENTS.md, Ownership](https://github.com/EggProject/easter-proven-ts/blob/main/AGENTS.md#ownership)), and code that is repaired in one of the first three ways does not need it.
+   Use it last: the first three ways need no marker.
 
 5. **No way fits:** leave the build red. Report the code, the `file:line` and what you tried.
 

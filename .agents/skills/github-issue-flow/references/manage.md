@@ -227,7 +227,7 @@ gh api graphql -f query='query($owner: String!, $name: String!, $number: Int!) {
 
 ## Minden nyitott issue: list
 
-A repó összes nyitott issue-ja, minden milestone-ból, a Draft issue-k is, szám szerint növekvő sorrendben, soronként egy. Csak olvas. A `needs-human` issue-k sorának végén áll, jött-e saját (nem bot és nem külsős) komment a label utolsó felrakása óta az issue-n vagy a kapcsolódó nyitott PR-en (issue-komment, beküldött review kommentje és beküldött review).
+A repó összes nyitott issue-ja, minden milestone-ból, a Draft issue-k is, szám szerint növekvő sorrendben, soronként egy. Csak olvas. A `needs-human` issue-k sorának végén áll, jött-e saját (nem bot és nem külsős) komment a label utolsó felrakása óta az issue-n vagy a kapcsolódó nyitott PR-en (issue-komment, beküldött review kommentje és beküldött review). Más tulajdonos repójában lévő PR nem számít, mert ott az `author_association` annak a tulajdonosnak a tagjait jelöli.
 
 ```bash
 node scripts/github-issue-flow.mjs list --repo OWNER/REPO
@@ -261,7 +261,7 @@ gh api --paginate --slurp 'repos/OWNER/REPO/pulls/PR/reviews?per_page=100'
 gh api --paginate --slurp 'repos/OWNER/REPO/pulls/PR/comments?per_page=100'
 ```
 
-Egy komment akkor válasz, ha saját írta (a `user.type` értéke `User`, és az `author_association` értéke `OWNER` vagy `MEMBER`, vagy a `gh api repos/OWNER/REPO/collaborators/LOGIN/permission --jq .permission` válasza `write` vagy `admin`), és a `created_at` ideje későbbi, mint a label utolsó felrakása; egy review ugyanígy, a `submitted_at` idejével. A függőben lévő (PENDING) reviewnak nincs `submitted_at` ideje, ezért nem számít, és a kommentjei sem: egy review-komment csak akkor számít, ha a `pull_request_review_id` mezője üres, vagy egy beküldött (`submitted_at` idejű) review-ra mutat. Az idő a GitHub saját ideje, ezért más gépen vagy worktree-ben futó ágens is ugyanazt látja; egy helyi fájlba írt jelölő ezt nem tudná.
+Egy komment akkor válasz, ha saját írta (a `user.type` értéke `User`, és az `author_association` értéke `OWNER` vagy `MEMBER`; az írási jog nem elég), és a `created_at` ideje későbbi, mint a label utolsó felrakása; egy review ugyanígy, a `submitted_at` idejével. A függőben lévő (PENDING) reviewnak nincs `submitted_at` ideje, ezért nem számít, és a kommentjei sem: egy review-komment csak akkor számít, ha a `pull_request_review_id` mezője üres, vagy egy beküldött (`submitted_at` idejű) review-ra mutat. Az idő a GitHub saját ideje, ezért más gépen vagy worktree-ben futó ágens is ugyanazt látja; egy helyi fájlba írt jelölő ezt nem tudná.
 
 ## Mi vár emberre: waiting
 

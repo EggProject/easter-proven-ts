@@ -39,6 +39,3 @@ jobs:
           target-branch: main
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
-
-      - if: failure()
-        run: echo '::error::If release-please failed with "Not Found" or "Resource not accessible by integration", no rerun helps. Follow "When GitHub refuses the release" in AGENTS.md.'

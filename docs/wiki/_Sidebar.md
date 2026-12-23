@@ -1,4 +1,4 @@
-For AI agents that write or repair code checked by the plugin.
+For AI agents that write or repair code checked by the plugin, or that work on the code of the plugin.
 
 **Start**
 
@@ -20,3 +20,10 @@ For AI agents that write or repair code checked by the plugin.
 - [Safeguards](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards)
 - [Speed](https://github.com/EggProject/easter-proven-ts/wiki/Speed)
 - [Contributing](https://github.com/EggProject/easter-proven-ts/wiki/Contributing)
+
+**Work on the plugin**
+
+- [Inside the plugin](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Plugin)
+- [Inside the solver](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Solver)
+- [Inside the prover](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover)
+- [Inside the ownership rules](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Ownership-Rules)

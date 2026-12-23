@@ -71,15 +71,6 @@ await test("the release workflow never runs for a fork, and its token can only w
   );
 });
 
-await test("a failed release points to a section of AGENTS.md that exists", async () => {
-  const workflow = await readFile(path.join(workflows, "release.yml"), "utf8");
-  const [, section = ""] =
-    /- if: failure\(\)\n {8}run: .*Follow "(?<section>[^"]+)" in AGENTS\.md/u.exec(workflow) ?? [];
-  assert.notEqual(section, "");
-  const instructions = await readFile(path.join(root, "AGENTS.md"), "utf8");
-  assert.ok(instructions.includes(`\n### ${section}\n`), section);
-});
-
 await test("the workflow title accepts exactly the titles release-please can read", async (context) => {
   const workflow = await readFile(path.join(workflows, "title.yml"), "utf8");
   const [, script = ""] = workflow.split("run: |\n", PARTS);

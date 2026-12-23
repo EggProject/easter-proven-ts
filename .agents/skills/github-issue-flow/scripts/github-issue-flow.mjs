@@ -60,12 +60,12 @@ const MANUAL_CHECKS = [
 const PROJECT_INFO_QUERY = `query($id: ID!) { node(id: $id) { ... on ProjectV2 { number title repositories(first: 100) { nodes { nameWithOwner } } field(name: "Status") { ... on ProjectV2SingleSelectField { id name options { id name color description } } } views(first: 50) { nodes { id name layout filter verticalGroupByFields(first: 5) { nodes { ... on ProjectV2FieldCommon { name } } } groupByFields(first: 5) { nodes { ... on ProjectV2FieldCommon { name } } } fields(first: 50) { nodes { ... on ProjectV2FieldCommon { name } } } } } workflows(first: 50) { nodes { name enabled } } } } }`;
 const PLANNING_QUERY = `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { issueTypes(first: 50) { nodes { name isEnabled } } issueFields(first: 50) { nodes { ... on IssueFieldDate { name } ... on IssueFieldMultiSelect { name } ... on IssueFieldNumber { name } ... on IssueFieldSingleSelect { name } ... on IssueFieldText { name } } } } }`;
 const STATUS_MUTATION = `mutation($field: ID!, $options: [ProjectV2SingleSelectFieldOptionInput!]) { updateProjectV2Field(input: {fieldId: $field, singleSelectOptions: $options}) { projectV2Field { ... on ProjectV2SingleSelectField { options { name } } } } }`;
-// Anyone can write into a public repository, so a text counts as ours only from a person who owns the repository, is a
-// member of its organization or can write to it; everybody else and every program is an outsider. GitHub shows a private
-// member as an outsider to anybody who is not a member, so whoever is not one of these is asked for the permission.
+// Anyone can write into a public repository, so a text counts as ours only from a person who owns the repository or is a
+// member of its organization; everybody else is an outsider, also with write access, and so is every program. GitHub shows
+// a private member as an outsider to anybody who is not a member: a membership that cannot be read does not count.
 const COMPANY_ASSOCIATIONS = new Set(['OWNER', 'MEMBER']);
-const WRITE_PERMISSIONS = new Set(['admin', 'write']);
-// Only someone who can label the issue can add this one, so it shows that an outsider's issue was accepted.
+// The label that shows that an outsider's issue was accepted. The script does not check who set it: a person who can label
+// and is no member can set it too.
 const ACCEPTED_LABEL = 'accepted';
 // The blocked-by and sub-issue lists of an issue: free and queue skip an issue with an open blocker or an open sub-issue.
 const DEP_FIELDS = `blockedBy(first: ${LIMIT.deps}) { totalCount nodes { number state } } subIssues(first: ${LIMIT.deps}) { totalCount nodes { number state status { category { key } } } }`;
@@ -238,24 +238,8 @@ const ghJsonLines = args => gh(args).split('\n').filter(Boolean).map(line => JSO
 
 const isNotFound = error => error instanceof GhError && /HTTP 404/.test(error.stderr ?? '');
 
-const permissions = new Map();
-function permissionOf(repo, login) {
-  const key = `${repo} ${login}`.toLowerCase();
-  if (!permissions.has(key)) {
-    try {
-      permissions.set(key, gh(['api', `repos/${repo}/collaborators/${login}/permission`, '--jq', '.permission']).trim());
-    } catch (error) {
-      // An account GitHub no longer has.
-      if (!isNotFound(error)) throw error;
-      permissions.set(key, 'none');
-    }
-  }
-  return permissions.get(key);
-}
-
 // item: anything with a user and an author_association, as the REST API returns an issue, a comment or a review.
-const isOurs = (repo, item) =>
-  item.user?.type === 'User' && (COMPANY_ASSOCIATIONS.has(item.author_association) || WRITE_PERMISSIONS.has(permissionOf(repo, item.user.login)));
+const isOurs = item => item.user?.type === 'User' && COMPANY_ASSOCIATIONS.has(item.author_association);
 
 function writer(apply) {
   return (args, input) => {
@@ -676,11 +660,11 @@ function editLabels(o, issue, flags) {
 }
 
 // A title is text too: an outsider could address the agent in it, so the lists do not print it.
-const shownTitle = (repo, issue) => (isOurs(repo, issue) ? issue.title : '(külsős írta, a címét a read mutatja)');
+const shownTitle = issue => (isOurs(issue) ? issue.title : '(külsős írta, a címét a read mutatja)');
 
-function printIssues(repo, issues, empty) {
+function printIssues(issues, empty) {
   if (!issues.length) print(empty);
-  for (const i of issues.sort((a, b) => a.number - b.number)) print(`#${i.number} ${shownTitle(repo, i)} ${i.url}`);
+  for (const i of issues.sort((a, b) => a.number - b.number)) print(`#${i.number} ${shownTitle(i)} ${i.url}`);
 }
 
 const openIssues = (repo, filter, what) =>
@@ -697,14 +681,14 @@ function queue(o) {
   const issues = pickable.flatMap(s => openIssues(o.repo, ['--search', [...scope, statusQualifier(s.name), 'no:assignee', '-label:needs-human'].join(' ')], `a ${s.name} keresés`));
   // An issue with an open blocker or an open sub-issue cannot start yet: the work it waits for is not done.
   const rows = issues.length ? openDeps(o.repo) : [];
-  const held = heldBack(o.repo, rows);
+  const held = heldBack(rows);
   // The issue search does not say who wrote an issue, the dependency query does.
   const authors = new Map(rows.map(({ number, user, author_association }) => [number, { user, author_association }]));
   for (const i of issues) Object.assign(i, authors.get(i.number));
   // An issue the dependency query does not know (it was opened or closed in between) waits for the next run.
   for (const i of issues.filter(i => !authors.has(i.number))) held.set(i.number, 'a szerzője és a függőségei nem olvashatók ki');
-  printIssues(o.repo, issues.filter(i => !held.has(i.number)), o.milestone === undefined ? 'nincs felvehető issue' : `nincs felvehető issue a ${o.milestone} milestone-ban`);
-  for (const i of issues.filter(i => held.has(i.number)).sort((a, b) => a.number - b.number)) print(`kihagyva: #${i.number} ${shownTitle(o.repo, i)}: ${held.get(i.number)}`);
+  printIssues(issues.filter(i => !held.has(i.number)), o.milestone === undefined ? 'nincs felvehető issue' : `nincs felvehető issue a ${o.milestone} milestone-ban`);
+  for (const i of issues.filter(i => held.has(i.number)).sort((a, b) => a.number - b.number)) print(`kihagyva: #${i.number} ${shownTitle(i)}: ${held.get(i.number)}`);
   const unset = gh(['api', '-X', 'GET', 'search/issues', '-f', `q=repo:${o.repo} is:issue is:open no:status`, '-f', 'advanced_search=true', '--jq', '.total_count']).trim();
   print(`státusz nélküli nyitott issue: ${unset} (ezeket ágens nem veszi fel)`);
   return 0;
@@ -743,11 +727,11 @@ function openDeps(repo) {
 const numbers = list => list.map(n => `#${n}`).join(', ');
 
 // Why each issue may not start yet: an open blocker, an open sub-issue, or lists too long to read whole.
-function heldBack(repo, rows) {
+function heldBack(rows) {
   const held = new Map();
   for (const r of rows) {
     const why = [
-      !r.accepted && !isOurs(repo, r) && `külsős írta, és nincs rajta ${ACCEPTED_LABEL} label`,
+      !r.accepted && !isOurs(r) && `külsős írta, és nincs rajta ${ACCEPTED_LABEL} label`,
       r.openBlockers.length && `nyitott blokkoló: ${numbers(r.openBlockers)}`,
       r.openSubs.length && `nyitott sub-issue: ${numbers(r.openSubs)}`,
       r.truncated && `több mint ${LIMIT.deps} blokkoló vagy sub-issue, kézzel nézd meg`,
@@ -772,9 +756,9 @@ function free(o, [number]) {
     const links = issueLinks(o.repo, number);
     const pulls = links.closedByPullRequestsReferences.nodes.map(pr => `${pr.repository.nameWithOwner}#${pr.number}`);
     if (pulls.length) reasons.push(`van kapcsolódó nyitott PR-je: ${pulls.join(', ')}`);
-    const held = heldBack(o.repo, [{ ...depRow({ number: Number(number), labels: { nodes: labelNames(issue).map(name => ({ name })) }, ...links }), user: issue.user, author_association: issue.author_association }]).get(Number(number));
+    const held = heldBack([{ ...depRow({ number: Number(number), labels: { nodes: labelNames(issue).map(name => ({ name })) }, ...links }), user: issue.user, author_association: issue.author_association }]).get(Number(number));
     if (held) reasons.push(held);
-    else if (!isOurs(o.repo, issue) && changedSinceAccepted(o.repo, number, links.lastEditedAt)) reasons.push(`külsős írta, és az ${ACCEPTED_LABEL} label óta megváltozott`);
+    else if (!isOurs(issue) && changedSinceAccepted(o.repo, number, links.lastEditedAt)) reasons.push(`külsős írta, és az ${ACCEPTED_LABEL} label óta megváltozott`);
   }
   print(reasons.length ? `#${number} nem szabad: ${reasons.join('; ')}` : `#${number} szabad`);
   return reasons.length ? 1 : 0;
@@ -801,9 +785,11 @@ function answerState(repo, number) {
   const linked = linkedPulls(repo, number);
   warnIfFull(`a #${number} kapcsolódó nyitott PR-jei`, linked, LIMIT.linkedPulls);
   // The settings comment is the script's own record, not an answer.
-  const later = (items, time) => items.some(c => Date.parse(c[time]) > since && isOurs(repo, c) && !isSettingsComment(repo, c));
+  const later = (items, time) => items.some(c => Date.parse(c[time]) > since && isOurs(c) && !isSettingsComment(c));
   // A pending review has no submitted_at, so neither it nor a review comment of it counts.
+  // The associations of a repository of another owner speak about that owner's members, not about ours.
   const pullAnswered = pr => {
+    if (!sameName(splitRepo(pr.repository.nameWithOwner)[0], splitRepo(repo)[0])) return false;
     const base = `repos/${pr.repository.nameWithOwner}`;
     if (later(ghPages([`${base}/issues/${pr.number}/comments?per_page=100`]), 'created_at')) return true;
     const reviews = ghPages([`${base}/pulls/${pr.number}/reviews?per_page=100`]);
@@ -819,7 +805,7 @@ function list(o) {
   const issues = openRepoIssues(o.repo);
   if (!issues.length) print('nincs nyitott issue');
   for (const issue of issues) {
-    const cells = [`#${issue.number}`, issue.status ?? 'nincs státusz', issue.milestone ?? 'nincs milestone', issue.labels.join(', ') || '-', issue.assignees.join(', ') || '-', shownTitle(o.repo, issue)];
+    const cells = [`#${issue.number}`, issue.status ?? 'nincs státusz', issue.milestone ?? 'nincs milestone', issue.labels.join(', ') || '-', issue.assignees.join(', ') || '-', shownTitle(issue)];
     if (issue.labels.some(l => sameName(l, 'needs-human'))) cells.push(answerState(o.repo, issue.number));
     print(cells.join(' | '));
   }
@@ -847,16 +833,28 @@ function visibleText({ text, rendered }) {
 }
 
 const FULL = ['-H', 'Accept: application/vnd.github.full+json'];
-function renderedText(repo, item, source) {
-  const ours = isOurs(repo, item);
+function renderedText(item, source) {
+  const ours = isOurs(item);
   if (!ours && item.body && (typeof item.body_text !== 'string' || typeof item.body_html !== 'string')) throw new CheckError(`a GitHub nem adta vissza a megjelenített szöveget: ${source}`);
   return { source, user: item.user, ours, text: item.body ?? '', rendered: item.body ? { text: item.body_text, html: item.body_html } : null };
 }
-const commentTexts = (repo, items, name) =>
+const commentTexts = (items, name) =>
   items.map((item, index) => {
     const detail = item.state ?? (item.line ? `${item.line}. sor` : null);
-    return renderedText(repo, item, `${name} ${index + 1}${detail ? ` (${detail})` : ''}`);
+    return renderedText(item, `${name} ${index + 1}${detail ? ` (${detail})` : ''}`);
   });
+
+// GitHub names who pushed, but not whether that account is a member, so anybody but the author of the pull request counts as
+// an outsider, and so do pushes that cannot be read. The author written in a commit proves nothing.
+function pushedAlone(repo, pull) {
+  try {
+    const pushes = ghPages([`repos/${repo}/activity?ref=${encodeURIComponent(`refs/heads/${pull.head.ref}`)}&per_page=100`]);
+    return pushes.length > 0 && pushes.every(({ actor }) => sameName(actor?.login ?? '', pull.user.login));
+  } catch (error) {
+    if (error instanceof GhError) return false;
+    throw error;
+  }
+}
 
 function pullTexts(repo, number) {
   const pull = ghJson(['api', `repos/${repo}/pulls/${number}`]);
@@ -865,27 +863,27 @@ function pullTexts(repo, number) {
   if (commits.length < pull.commits || files.length < pull.changed_files) {
     throw new CheckError(`a pull request túl nagy: a GitHub ${pull.commits} commitból ${commits.length}, ${pull.changed_files} fájlból ${files.length} elemet adott vissza`);
   }
-  // The branch, the commits and the file names belong to whoever can push to the branch: they are ours only when one of us
-  // opened the pull request from a branch of this repository. The author written in a commit proves nothing.
-  const ours = isOurs(repo, pull) && sameName(pull.head.repo?.full_name ?? '', repo);
+  // The branch, the commits and the file names belong to whoever pushed to the branch: they are ours only when one of us
+  // opened the pull request from a branch of this repository and pushed alone.
+  const ours = isOurs(pull) && sameName(pull.head.repo?.full_name ?? '', repo) && pushedAlone(repo, pull);
   const code = (source, text) => ({ source, user: pull.user, ours, text, rendered: null });
   return [
     code('branch', pull.head.ref),
     ...commits.map(({ sha, commit }) => code(`commit ${sha}`, commit.message)),
     ...files.map((file, index) => code(`fájl ${index + 1}`, [file.status, file.previous_filename, file.filename, file.patch ?? '(a GitHub nem ad diffet: bináris vagy túl nagy fájl)'].filter(Boolean).join('\n'))),
-    ...commentTexts(repo, reviews, 'review'),
+    ...commentTexts(reviews, 'review'),
     ...lineComments.map(({ path }, index) => code(`a ${index + 1}. sorkomment fájlja`, path)),
-    ...commentTexts(repo, lineComments, 'sorkomment'),
+    ...commentTexts(lineComments, 'sorkomment'),
   ];
 }
 
 function read(o, [number]) {
   const issue = ghJson(['api', ...FULL, `repos/${o.repo}/issues/${number}`]);
-  const description = renderedText(o.repo, issue, 'leírás');
+  const description = renderedText(issue, 'leírás');
   const texts = [
     { ...description, source: 'cím', text: issue.title, rendered: null },
     description,
-    ...commentTexts(o.repo, ghPages([...FULL, `repos/${o.repo}/issues/${number}/comments?per_page=100`]), 'komment'),
+    ...commentTexts(ghPages([...FULL, `repos/${o.repo}/issues/${number}/comments?per_page=100`]), 'komment'),
     ...(issue.pull_request ? pullTexts(o.repo, number) : []),
   ];
   // Chosen after the text was read, so no text can hold the closing tag.
@@ -980,7 +978,7 @@ function problems(o) {
 
 // Anyone who can comment on the issue could write the mark, so only a comment by one of us counts as the settings
 // comment; any other marked comment is ignored, as plain text.
-const isSettingsComment = (repo, comment) => (comment.body ?? '').startsWith(SETTINGS_MARK) && isOurs(repo, comment);
+const isSettingsComment = comment => (comment.body ?? '').startsWith(SETTINGS_MARK) && isOurs(comment);
 
 function parseSettings(body) {
   const settings = {};
@@ -1003,7 +1001,7 @@ function settingsBody(settings) {
 }
 
 function readSettingsComment(repo, number) {
-  const found = ghPages([`repos/${repo}/issues/${number}/comments?per_page=100`]).filter(comment => isSettingsComment(repo, comment)).at(-1);
+  const found = ghPages([`repos/${repo}/issues/${number}/comments?per_page=100`]).filter(isSettingsComment).at(-1);
   return found ? { id: found.id, settings: parseSettings(found.body) } : null;
 }
 
@@ -1259,7 +1257,7 @@ const RUN = {
   waiting: o => {
     const pages = ghJson(['api', '--paginate', '--slurp', `repos/${o.repo}/issues?state=open&labels=needs-human&per_page=100`]);
     const issues = pages.flat().filter(i => !i.pull_request).map(i => ({ number: i.number, title: i.title, url: i.html_url, user: i.user, author_association: i.author_association }));
-    printIssues(o.repo, issues, 'nincs emberre váró issue');
+    printIssues(issues, 'nincs emberre váró issue');
     return 0;
   },
 };

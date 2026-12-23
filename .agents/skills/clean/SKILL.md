@@ -2,8 +2,8 @@
 name: clean
 description: >-
   Az ágens a munkája végén eltakarítja a saját maradékait: leállítja a saját háttérfeladatait és monitorait, eltávolítja
-  a worktree-ket, a helyi brancheket, az ideiglenes és scratchpad bejegyzéseket, a Docker konténereket és image-eket,
-  amelyeket ő vagy az általa indított ágensek hoztak létre. Egy csak olvasó szkript leltárt ad előtte és utána, a nem
+  a worktree-ket, a helyi brancheket, az ideiglenes és scratchpad bejegyzéseket, a Docker konténereket, image-eket,
+  volume-okat, hálózatokat és build cache-t, amelyeket ő vagy az általa indított ágensek hoztak létre. Egy csak olvasó szkript leltárt ad előtte és utána, a nem
   commitolt munka megmarad, és ami nem igazolhatóan saját, azt az ágens nem törli, hanem jelenti.
   Akkor töltődik be, ha egy munka, egy egység vagy egy munkamenet véget ér, és a jelentés előtt takarítani kell, vagy ha
   takarítást kérnek („takaríts fel”, „töröld a maradékot”, „töröld a régi worktree-ket”, „takarítsd ki, amit a korábbi
@@ -16,6 +16,7 @@ description: >-
 - Egy munka (issue, egység, review, mérés) végén, a jelentés előtt.
 - Koordinátorként, amikor az általad indított ágensek futása véget ért: az ő maradékuk is a tiéd.
 - Ha takarítást kérnek egy korábbi munkameneted maradékára, akár több napos maradékra is.
+- Before a new run starts, when an earlier run of yours was interrupted: its remains go first, by the same procedure. What another process still uses stays.
 
 Egy jellemző eset: egy issue párhuzamos egységei után sok worktree marad a worktree mappában, egy részükben nem commitolt változással, és a brancheik helyben megvannak. A temp mappában több projekt és munkamenet bejegyzései állnak, sok közülük régi. A Dockerben sok nagy dangling image és soha el nem indult (Created) konténer áll. Két worktree-ben még fut egy koordinátor és több háttérágens. A skill szerint a két futó worktree érintetlen marad, a tiszta saját worktree-k és a beolvadt saját branchek eltűnnek, a változást tartalmazó worktree-k blokkolóként maradnak egy kérdéssel, hogyan őrződjön meg a munka, a temp mappa és a Docker nem igazolható tételei pedig számmal és korral a jelentésbe kerülnek, törlés nélkül.
 
@@ -37,7 +38,7 @@ Egy jellemző eset: egy issue párhuzamos egységei után sok worktree marad a w
 | Saját, tiszta worktree eltávolítása, saját, beolvadt branch törlése | nem kell |
 | A munkamenet munkakönyvtárát tartalmazó könyvtár törlése (például a worktree, amelyben a munkamenet indult) | kell |
 | Saját temp vagy scratchpad bejegyzés törlése pontos útvonallal | nem kell |
-| Saját, nem futó konténer és saját image törlése azonosítóval | nem kell |
+| Saját, nem futó konténer, saját image, volume, hálózat és builder törlése azonosítóval vagy pontos névvel | nem kell |
 | Nem igazolható, de nem használt jelölt törlése | egyetlen közös kérdés, listával; csak a kiválasztott tétel törölhető |
 | Más folyamata által használt, vagy biztosan nem saját maradék | nem törlöd: jelented, a tulajdonos dönt |
 | Változást tartalmazó worktree, be nem olvadt branch | marad: kérdés, hogyan őrződjön meg |
@@ -67,7 +68,7 @@ flowchart TD
     J --> K(["Jelentés"])
 ```
 
-1. **A mappák.** A worktree mappa, a temp mappa és a scratchpad útvonalát a munkaterület mappakonfigurációja adja (ebben a munkaterületben: worktree `~/projects/mi-working/worktrees-<repo>/<branch>`, temp `~/projects/mi-temp/<task>.XXXXXX`, scratchpad `~/projects/mi-scratchpad`). A worktree mappában a konfiguráció szerint review- és futásmappák is állnak (például egy futás jelentésmappája): ami ezekben nem worktree, azt a leltár `--dir` kapcsolóval listázza. A projekt checkoutja az a repository, amelyből a worktree-k készültek. A Claude Code munkamenet saját scratchpadje (a rendszerprompt „Scratchpad directory” sora, `…/<munkamenet-azonosító>/scratchpad`) is egy `--dir`.
+1. **A mappák.** A worktree mappa, a temp mappa és a scratchpad útvonalát a munkaterület mappakonfigurációja adja. In this repository the worktrees stand in `.claude/worktrees/` of the clone, and the temporary entries in the system's temp folder: give each one you create a name that starts with `easter-proven-ts-`. A worktree mappában a konfiguráció szerint review- és futásmappák is állnak (például egy futás jelentésmappája): ami ezekben nem worktree, azt a leltár `--dir` kapcsolóval listázza. A projekt checkoutja az a repository, amelyből a worktree-k készültek. A Claude Code munkamenet saját scratchpadje (a rendszerprompt „Scratchpad directory” sora, `…/<munkamenet-azonosító>/scratchpad`) is egy `--dir`.
 2. **Leltár előtte**, egy saját `mktemp -d` könyvtárba, a skill mappájából futtatva ([scripts/clean-inventory.mjs](scripts/clean-inventory.mjs), csak olvas):
 
    ```bash
@@ -83,7 +84,20 @@ flowchart TD
 5. **Worktree-k.** Saját worktree, ha `inUse=no` és `changes=0`: `git -C <checkout> worktree remove <pontos útvonal>`. Ha a git visszautasítja (változás, zárolás), a worktree marad, és blokkoló. A sikeres `git worktree remove` a worktree adminisztratív fájljait is törli, így utána nincs több takarítanivaló. A `git worktree prune` az 5. alapszabály alá esik.
 6. **Branchek.** Saját branch, amelyet már egy worktree sem használ: `git -C <checkout> branch -d <branch>`. Ha a git azt mondja, hogy nincs beolvadva, a branch marad, és blokkoló.
 7. **Temp és scratchpad.** Egy `error` mezős bejegyzés marad, és a jelentésbe kerül. Saját bejegyzés, ha `inUse=no`: `rm -rf <pontos teljes útvonal>`. A létrehozója törli, ezért egy általad indított ágens bejegyzése akkor a tiéd, ha az ágens már nem fut.
-8. **Docker.** Saját, nem futó konténer: `docker container rm <azonosító>`. Saját image: `docker image rm <azonosító>`, a konténerei után, mert egy konténer által használt image nem törölhető.
+8. **Docker.** Saját, nem futó konténer: `docker container rm --volumes <azonosító>`. Saját image: `docker image rm <azonosító>`, a konténerei után, mert egy konténer által használt image nem törölhető.
+
+   The inventory does not list volumes, networks and build caches. Yours are those whose name or identifier a command of yours printed or was given; `docker volume inspect`, `docker network inspect` and `docker buildx inspect` show the target before it is deleted. Remove the anonymous volumes together with their container, the others after the containers that use them:
+
+   | What | Command | What Docker does |
+   |---|---|---|
+   | anonymous volume, made by `docker run` or by the image, without a name | `docker container rm --volumes <identifier>`, together with its container | a volume with a name stays |
+   | volume | `docker volume rm <name>` | refuses while a container uses it |
+   | network | `docker network rm <identifier>` | refuses while a container is connected to it |
+   | build cache | `docker buildx rm <name of your builder>`, without `--keep-state` | removes the builder and the volume with its cache |
+
+   So that they can be found and removed, give each volume and network you create a label (`--label easter-proven-ts=<issue number>`), and build with a builder of your own: `docker buildx create --driver docker-container --name easter-proven-ts-<issue number>`, then `docker buildx build --builder easter-proven-ts-<issue number>`, with `--load` for an image that is to be run. The default builder cannot be removed, and you can clear its cache only with a prune command: what a build left there stays, and the report names it.
+
+   Sources: Docker on [volumes](https://docs.docker.com/reference/cli/docker/volume/rm/), [networks](https://docs.docker.com/reference/cli/docker/network/rm/), [anonymous volumes](https://docs.docker.com/reference/cli/docker/container/rm/), [builders](https://docs.docker.com/build/builders/manage/) and [their cache](https://docs.docker.com/build/builders/drivers/docker-container/). Confirmed for volumes by [Linuxize](https://linuxize.com/post/how-to-remove-docker-images-containers-volumes-and-networks/) and [IONOS](https://www.ionos.com/en-ie/digitalguide/server/configuration/remove-a-docker-volume/), for networks by Linuxize and [Baeldung](https://www.baeldung.com/ops/docker-networking-network-has-active-endpoints-error), for anonymous volumes by IONOS and [KodeKloud](https://notes.kodekloud.com/docs/DevOps-Interview-Questions-and-Answers-Scenario-Based-Prep/Docker/Why-docker-rm-Doesnt-Free-All-Disk-Space/page), for builders by [the manual at Linux Command Library](https://linuxcommandlibrary.com/man/docker-buildx-rm) and [a measurement](https://dev.to/kalemi/clear-the-docker-build-cache-and-what-each-command-cannot-reach-10pi).
 9. **Leltár utána**, az előző kimenettel összevetve:
 
    ```bash
@@ -107,4 +121,5 @@ flowchart TD
 ## Ellenőrzés
 
 - A 9. lépés `gone since --before` listája pontosan a saját listán törölt tételeket nevezi meg, és a megmaradt saját tételek mindegyikének oka van a jelentésben.
+- The clean-up is proven by an empty list, not by the commands that deleted: the inventory of step 9, run with `--session current` as well, shows no `own=yes` item except the blockers of the report. It lists no Docker volumes, networks and builders, so these are listed by the label or name they were created with, and nothing of yours is left there either: `docker volume ls --filter label=<label>`, `docker network ls --filter label=<label>`, `docker buildx ls`.
 - A szkript változtatása után a tesztjei a skill mappájából: `node --test scripts/test/` ([scripts/test/clean-inventory.test.mjs](scripts/test/clean-inventory.test.mjs)).

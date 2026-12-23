@@ -4,6 +4,8 @@
   // Every category and every built-in plugin that applies to this repository is
   // enabled as an error. A rule is turned off only where it contradicts an owner
   // rule (AGENTS.md) or another enabled rule; the reason is next to it.
+  // typescript-eslint is not used: its peer dependency allows only TypeScript
+  // below 6.1.0.
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": [
     "eslint",

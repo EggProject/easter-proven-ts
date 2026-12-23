@@ -19,7 +19,7 @@ const fixturesDirectory = path.join(root, "tests", "fixtures");
 const COLUMN_COUNT = 4;
 const HEADER = ["Construct", "Status", "Probe", "Planned approach or evidence"].join("|");
 const NOT_PROBED = "NOT PROBED";
-// A fixture of known holes asserts today's wrong behaviour, so it fails once the hole is fixed (AGENTS.md, Tests).
+// A fixture of known holes asserts today's wrong behaviour, so it fails once the hole is fixed (docs/wiki/Inside-the-Plugin.md).
 const KNOWN_HOLE_PREFIX = "known-hole-";
 const COVERAGE_PREFIX = "coverage-";
 const HOLE_STATUSES = new Set(["BUG", "SILENT"]);
