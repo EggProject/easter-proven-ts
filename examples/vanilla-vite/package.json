@@ -13,6 +13,6 @@
     "@ttsc/unplugin": "0.41.2",
     "ttsc": "0.41.2",
     "typescript": "7.1.2",
-    "vite": "8.4.4"
+    "vite": "8.4.5"
   }
 }
