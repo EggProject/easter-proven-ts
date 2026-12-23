@@ -6,9 +6,9 @@ How the plugin finds a second holder of an object, and what the prover may keep 
 flowchart TD
   A["ownershipWalker walks a function or the top level of a module in the order of execution"] --> B["Each variable has holders: who can change its value"]
   B --> C{"What happens to the value?"}
-  C -->|"passed to an Owned parameter"| D["Moved: a later use is CP401; not its own is CP402"]
-  C -->|"returned, or stored outside"| E["Not its own is CP403; its own is moved when it is stored outside"]
-  C -->|"captured by a function that runs later"| F["Moved into it: a later use is CP403; not its own is CP402"]
+  C -->|"passed to an Owned parameter"| D["Moved: a later use is CP401. A value the function does not own is CP402"]
+  C -->|"returned, or stored outside"| E["A value the function does not own is CP403. Its own value is moved when it is stored outside"]
+  C -->|"captured by a function that runs later"| F["Moved into the inner function: a later use is CP403. A value the function does not own is CP402"]
   C -->|"used after an await"| G["Borrowed is CP402"]
   C -->|"passed twice to one call that can change it"| H["CP403"]
 ```
@@ -29,9 +29,12 @@ The code is in [ownership.go](https://github.com/EggProject/easter-proven-ts/blo
 Only the first two kinds may be moved, stored and returned. A variable of the standard library or of a package has no holder.
 
 - **What an expression holds:** a second variable has the holders of the first. An object or array literal has those of the values in it, and those of a spread only when its parts are objects. A call of a project function returns a new value. An array method returns the array or its elements. Any other call may return its receiver or any argument. A call into an excluded package is not tracked.
-- **Which values count:** `mutableShape` decides by the declared type and `mutableType` by the TypeScript type when none is declared. Numbers, strings, booleans, literals, functions and types that are `readonly` all the way down do not count. A type the plugin cannot resolve counts. `Owned` applies to every value that can be an object, also to a `readonly` one.
+- **Which values count:** `mutableShape` decides by the declared type and `mutableType` by the TypeScript type when none is declared. Numbers, strings, booleans, literals, functions, classes as values and declared types that are `readonly` all the way down do not count. `mutableType` does not look at `readonly`, so without a declared type a `readonly` object counts. A type the plugin cannot resolve counts. `Owned` applies to every value that can be an object, also to a `readonly` one.
+- **The receiver of a method:** a call of a project method lends the receiver to its `this` parameter (`lentReceiver`), so `box.join(box.item)` passes the same object twice and is `CP403`. A `this` parameter declared `Owned` takes the receiver over. A function of any kind that declares a `this` parameter has it as a parameter.
 - **Paths:** after an `if` or a `? :` a value moved on one of the paths that go on is moved. A loop is walked twice, so the second pass sees what the first one moved. The parts of `switch`, `try` and a label may each run or not.
-- **`Owned`** is a plain alias that the checker drops. `ownedInner` in [contracts.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/contracts.go) reads it from the annotation, and everything else sees the type inside it. `checkOwnedPlacement` in [rules.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/rules.go) reports any place but the type of a parameter.
+- **`Owned`** is a plain alias that the checker drops. `ownedInner` in [contracts.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/contracts.go) reads it from the annotation, and everything else sees the type inside it. `checkOwnedPlacement` in [rules.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/rules.go) reports `Owned` in any place but the type of a parameter as `CP404`.
+
+Tests: `TestSecondHolderIsReported`, `TestThisIsABorrowedParameter`, `TestEveryMutableValueHasOneHolder` and `TestOwnedOutsideAParameterIsReported` in [ownership_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/ownership_test.go).
 
 ## A function inside the function
 
@@ -46,6 +49,8 @@ A function that took a value may change it and store it in another value it took
 
 `awaited` in the state is the first `await` on the path. A mutable borrowed value used after it is `CP402`, reported once for each value. A variable declared outside the function gets no such error.
 
+Tests: `TestLaterFunctionHoldsWhatItCaptures` and `TestCallbackOfAProjectFunctionKeepsItsBehaviour` in [ownership_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/ownership_test.go), `TestAsyncFunctionThatAwaitsHoldsWhatItCaptures` and `TestBorrowedParameterUsedAfterAnAwaitIsReported` in [promises_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/promises_test.go).
+
 ## What the caller knows after a call
 
 ```mermaid
@@ -57,11 +62,13 @@ flowchart TD
   D -->|no| E{"Type of the parameter"}
   E -->|"readonly all the way down"| F["The argument keeps every fact"]
   E -->|"mutable, keeps the conditions of the argument"| G["The argument has the type of the parameter"]
-  E -->|"mutable, without a condition of the argument"| H["The same, and the argument is exposed"]
+  E -->|"mutable, without a condition of the argument"| H["The same, and nothing is known about the argument from the next change on"]
 ```
 
-- **`changesOnlyItsParameters`** walks the body of the called function once and remembers the answer. It is true when every write, also in inner functions, goes to a mutable parameter or to a value the function created, and every call is a `Math` or `Number` method, an array method, `new` of a class of the standard library, or a project function for which the same holds and whose mutable parameters get only such values. A recursive call, JSX and any other call make it false. A write to `this` makes it false.
-- **`lendingOf`** in [lending.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/lending.go) applies the answer. `renew` carries the facts of a `readonly` argument into the new epoch. For a mutable parameter `identity.contract` gives the declared type for that epoch. A type that does not keep the conditions is applied only to a value that was not read from a container, because the container would read it again with its own type.
-- **The other half of the promise** is in the called function: `obligateBorrowedAt` proves a borrowed parameter against its declared type at every return, at the end of the body and at every `await`, when it was changed through a name without the condition or given to a parameter with a weaker one.
+- **`changesOnlyItsParameters`** walks the body of the called function once and remembers the answer. It is true when every write, also in inner functions, goes to a mutable parameter or to a value the function created, and every call is a `Math` or `Number` method, an array method, `new` of a class of the standard library, or a project function for which the same holds and whose mutable parameters get only such values. A recursive call, a write to `this`, JSX and any other call make it false.
+- **`lendingOf`** in [lending.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/lending.go) applies the answer. `renew` carries the facts of a `readonly` argument into the new [epoch](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover#epochs). For a mutable parameter `identity.contract` gives the declared type for that epoch. A type that does not keep the conditions is applied only to a value that was not read from a container, because the container would read it again with its own type.
+- **What the called function has to keep:** `obligateBorrowedAt` proves a borrowed parameter against its declared type at every return, at the end of the body and at every `await`, when it was changed through a name without the condition or given to a parameter with a weaker one.
+
+Tests: `TestReadonlyBorrowOfAnUnknownCalleeKeepsNoFacts` and `TestMutableBorrowRecomputesFactsFromTheCalleeContract` in [ownership_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/ownership_test.go).
 
 `Analyzer.WithoutOwnership` switches the rules and these facts off. Only tests call it, to show which proof needs them (`TestReadonlyBorrowKeepsFactsOnlyWithOwnership` in [ownership_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/ownership_test.go)). What the rules do not see is in [One owner at a time](https://github.com/EggProject/easter-proven-ts/wiki/One-Owner-at-a-Time#what-is-not-checked).

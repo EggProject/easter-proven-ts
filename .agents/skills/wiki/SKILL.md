@@ -1,9 +1,9 @@
 ---
 name: wiki
 description: >-
-  A projekt GitHub wikijének írása és karbantartása; a kódról szóló tudás kötelező helye a wiki: mikor kell oldalt írni
+  A projekt GitHub wikijének írása és karbantartása: mikor kell oldalt írni
   vagy módosítani, hol vannak az oldalak, milyen a szövegük, hogyan zajlik a kötelező két független review, és hogyan
-  kerül ki a wiki.
+  kerül ki a wiki. A kódról szóló tudás kötelező helye a wiki.
   Akkor töltődik be, ha egy változás a működést, egy hibakódot, egy hibaüzenetet, egy beállítást vagy egy ismert korlátot
   érint, ha a kód belső működéséről kell leírni vagy megkeresni valamit, ha a `docs/wiki/` egy fájlja készül vagy
   változik, vagy ha a wikiről van szó („írd meg a wikit”, „frissítsd a wikit”, „új wikioldal”, „nézd át a wikioldalt”,
@@ -13,6 +13,7 @@ description: >-
 
 ## Mikor használd
 
+- A kódot módosítod, vagy tudni akarod, hogyan működik: a Home oldal táblázatából megnyitod a részről szóló oldalt, és a munka előtt elolvasod.
 - Egy változás után mást csinál a kód, mint amit egy wikioldal állít: új vagy megszűnt hibakód, más hibaüzenet, más beállítás, bezárt vagy felfedezett korlát.
 - A kód belső működése változik ott, ahol egy oldal leírja, vagy olyan tény derül ki róla, amelyre a kódot módosító következő ágensnek szüksége van.
 - Új oldal kell, vagy egy oldal hibás, hiányos vagy érthetetlen.
@@ -33,6 +34,7 @@ Nem kell oldalt írni, ha a változás kívülről nem látszik, és egy oldal s
 
 ```mermaid
 flowchart TD
+    O["A részről szóló oldal elolvasása a munka előtt"] --> A
     A["A működés vagy egy oldal változik"] --> B["A kód, a tesztek és egy valódi futás elolvasása"]
     B --> C["Az oldal megírása a docs/wiki mappában"]
     C --> D["Gépi ellenőrzés: szöveg, linkek, ábrák, formázás"]

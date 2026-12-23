@@ -21,28 +21,28 @@ flowchart TD
 - **The Windows package has three more files,** `msvcp140.dll`, `vcruntime140.dll` and `vcruntime140_1.dll`. `z3.exe` imports them, and Windows looks [in the folder of the program](https://learn.microsoft.com/en-us/windows/win32/dlls/dynamic-link-library-search-order) before the system folders.
 - **The CI runs z3 on Linux x64 only.** The files of the other platforms are checked by digest and by the header of the executable ([solver-packages.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/solver-packages.test.mjs)).
 
-z3 is a program on stdin and no Go library, because its [Go binding](https://github.com/Z3Prover/z3/tree/master/src/api/go) needs cgo. Where the plugin is compiled without a C compiler, or with `CGO_ENABLED=0`, Go excludes the files of a cgo package and the build fails. The plugin has no cgo import, so it compiles in both cases.
+z3 is a program on stdin and no Go library, because its [Go binding](https://github.com/Z3Prover/z3/tree/master/src/api/go) needs cgo. Where the plugin is compiled without a C compiler, or with `CGO_ENABLED=0`, Go excludes the files of a cgo package and the build fails.
 
 ## A query
 
 `Solver.Check` starts one process for one question: do the hypotheses imply the goal? The script asserts the hypotheses and the negated goal.
 
-| Answer of z3 | Status      | Result                                                                                                                            |
-| ------------ | ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `unsat`      | `Proved`    | proven                                                                                                                            |
-| `sat`        | `Disproved` | `CP100` with the values, or `CP200` when an unknown value or the state of a loop is involved                                      |
-| `unknown`    | `Unknown`   | `CP200` with the reason; for a loop, [the next step](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover#loops) |
+| Answer of z3 | Status      | Result                                                                                                                                                                          |
+| ------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unsat`      | `Proved`    | proven                                                                                                                                                                          |
+| `sat`        | `Disproved` | `CP100` with the values, or `CP200` when an unknown value is involved; for a loop, [the next step](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover#loops) |
+| `unknown`    | `Unknown`   | `CP200` with the reason; for a loop, [the next step](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover#loops)                                               |
 
-The limit is `ResourceLimit` in [solver.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/solver.go), a count of solver steps (`rlimit`) and no time, so the load of the machine does not change the answer. It is a constant, because an option could weaken a proof. A changed limit or solver version can change proofs and counterexamples; [docs/performance.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/performance.md) has the measurements of each change.
+The limit is `ResourceLimit` in [solver.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/solver.go), a count of solver steps (`rlimit`) and no time, so the load of the machine does not change the answer. It is a constant, because a project must not choose it. A changed limit or solver version can change proofs and counterexamples; [docs/performance.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/performance.md) has the measurements of each change.
 
 A query that declares a string constant is decided by `(then simplify fpa2bv smt)` in place of the default: beside floating-point terms the string solver of the pinned z3 otherwise answers `unknown` (`TestStringAndFloatingPointQueryIsDecided` in [smt_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/smt_test.go)).
 
 ## How a value is written
 
-- **A number is `(_ FloatingPoint 11 53)`,** rounded to the nearest even, and a literal is its exact bits. Over the reals z3 proves `(a + b) - b === a`, which is false in JavaScript (`TestRealsWouldWronglyProveAddSub` in [solver_internal_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/solver_internal_test.go)). An encoding of numbers as `Real` or `Int` would bring such proofs.
-- **`Math.abs`, `floor`, `ceil`, `trunc`, `round`, `min` and `max`** follow ECMAScript for `NaN`, infinities and `-0`. `TestMathBuiltinsMatchNode` compares them with Node.js.
+- **A number is `(_ FloatingPoint 11 53)`,** rounded to the nearest even, and a literal is its exact bits. Over the reals z3 proves `(a + b) - b === a`, which is false in JavaScript (`TestRealsWouldWronglyProveAddSub` in [solver_internal_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/solver_internal_test.go)).
+- **`Math.abs`, `floor`, `ceil`, `trunc`, `round`, `min` and `max`** follow ECMAScript for `NaN`, infinities and `-0`. `TestMathBuiltinsMatchNode` in [smt_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/smt_test.go) compares them with Node.js.
 - **The length of a string** is `str.len`, an integer. A comparison with a whole number written in the code stays in integers (`compareLength` in [term.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/term.go)); anything else converts it to a double. `str.len` counts code points and JavaScript counts UTF-16 units.
-- **Arrays and objects are never in a query.** The prover keeps them in Go and writes a constant for each element or field it reads. A query has numbers, strings and booleans and no quantifier. The one exception is [the clauses for Spacer](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover#loops).
+- **Arrays and objects are never in a query,** because of the cost. With z3 5.5.0 the proof that half of a finite number `x >= 0` is again finite and not negative takes 80,986 steps. With one unrelated term more it takes 5,182,505 (an integer), 8,210,001 (a sequence) or 9,365,070 (an array). The prover keeps them in Go and writes a constant for each element or field it reads. A query has numbers, strings and booleans and no quantifier. The one exception is [the clauses for Spacer](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover#loops).
 
 ## The same program gives the same query
 

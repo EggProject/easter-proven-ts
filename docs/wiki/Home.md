@@ -1,4 +1,4 @@
-**Reader of this wiki: an AI agent that writes or repairs TypeScript code checked by `@easter-proven-ts/plugin`, or that works on the code of the plugin.** The knowledge about that code stands here. Every page answers one question on its own and links to the code or the test it was written from. The pages describe the `main` branch.
+**Reader of this wiki: an AI agent that writes or repairs TypeScript code checked by `@easter-proven-ts/plugin`, or that works on the code of the plugin.** How the code of the plugin works, and why, stands in the four pages whose names begin with Inside. Every page answers one question on its own and links to the code or the test it was written from. The pages describe the `main` branch.
 
 The plugin runs inside [ttsc](https://github.com/samchon/ttsc), a compiler for TypeScript 7. At build time it asks the solver z3 whether any input can make a value break the condition of its declared type, for example `NonNegative`. If one can, the build fails and shows the values. The emitted JavaScript checks the parameters and the return values again when it runs.
 
@@ -43,6 +43,6 @@ flowchart TD
 | [Inside the plugin](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Plugin)                   | you change the code of the plugin, or look for the part that does something                      |
 | [Inside the solver](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Solver)                   | you change how z3 is found, run or asked, or its version                                         |
 | [Inside the prover](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover)                   | you change what is proven: types, statements, objects, arrays, loops, promises                   |
-| [Inside the ownership rules](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Ownership-Rules) | you change `CP401` to `CP404`, or what is known after a call                                     |
+| [Inside the ownership rules](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Ownership-Rules) | you change a rule behind `CP401`, `CP402`, `CP403` or `CP404`, or what is known after a call     |
 
 Source of the exit codes and of the order of the steps: [main.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/main.go).

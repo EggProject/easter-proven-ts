@@ -19,27 +19,34 @@ How the prover in `packages/plugin/go/analyze` executes a function, what it keep
 - `shapeUnsupported` is a type the plugin cannot check that has a condition written in it: `Promise<NonNegative>` in a field, a generic type of the project, an index signature. It is `CP200`.
 - `shapeAnything` asks for nothing: `any`, a type parameter, a type declared outside the project without a condition in it. An object type in a place the plugin cannot check, such as `Box<Item>`, ends here too and is [a known hole](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
 
+Tests: `TestRecursiveTypeEnds` and `TestFieldReadCarriesTheFieldCondition` in [structures_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/structures_test.go).
+
 ## Execution
 
-The body of each function, each field initializer and the top level of each module run once, with SMT constants for the values. The callback of an inlined `forEach` runs as the body of a loop of its caller and not a second time on its own.
+The body of each function, each field initializer and the top level of each module run once, with SMT constants for the values. The callback of an inlined `forEach` (its body is executed in place of the call) runs as the body of a loop of its caller and not a second time on its own.
 
 - **Obligations** are recorded where a value enters a place with a declared type: a return, an argument (each argument of a rest parameter is an element), a variable, a default value, a field initializer, a write to a field or an element, and the elements that `push`, `unshift`, `splice` and `fill` add. An object is proven field by field and an array element by element. `obligating` ends a recursive type: a checked object of a type that is already being proven adds nothing.
 - **Facts are hypotheses for z3.** The prover itself draws no conclusion from them. It keeps terms: a `let` holds its current term, and the result of a generic function is one of its arguments of that type.
+- **An object** (`objectValue` in [values.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/values.go)) is a literal with its fields, a checked object whose fields are read when the code reads them, or two objects chosen by a condition.
 - **`undefined`** is a condition beside the value (`absent`). A place that is not optional gets the obligation that this condition is false.
+
+Tests: `TestCallArgumentsAreProven` and `TestGenericCallPropagatesTheArgument` in [propagation_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/propagation_test.go), `TestRestArgumentsAreElements`, `TestFieldAndElementWritesAreObligations` and `TestUndefinedIsAValueOfTheTypesThatAcceptIt` in [structures_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/structures_test.go).
 
 ## Unknown values
 
 `opaqueOf` gives a construct without a model a new constant of its TypeScript type and records what it stands for. When z3 disproves an obligation, `opaqueConnected` looks for such a constant in the goal, the value and the path, and in every hypothesis that shares a constant with them, repeated until nothing is added. One hit makes the result `CP200` and not `CP100`, because the counterexample may rest on a value that never occurs ([cp200-unanalysed-hypothesis](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/cp200-unanalysed-hypothesis/src/main.ts)).
 
-`havoc` makes the variables that a statement assigns unknown: those of a `try` block at the start of its `catch` and `finally`, and those of a labelled statement, a `switch`, a `for...in`, a `for await`, and a loop with `break`, `continue` or a label. A `let` that an inner function assigns is unknown at every read, except in an inlined `forEach`.
+`havoc` makes the variables that a statement assigns unknown. [The table in How the proof works](https://github.com/EggProject/easter-proven-ts/wiki/How-the-Proof-Works#when-a-fact-is-dropped) lists the statements. A `catch` starts with everything unknown that the `try` block assigns, a `finally` with everything the whole statement assigns, and what the `finally` assigns is unknown after it. A `let` that an inner function assigns is unknown at every read, except in an inlined `forEach`.
 
 ## Epochs
 
 `epoch` counts the moments at which other code can have changed an object: a call, a write to a field or an element, `delete`, an `await`, a loop, an unknown construct. A mutable field or array read in an older epoch is read again as a new value of its type. A `readonly` field or array keeps its value.
 
 - A call of a `Math` or `Number` method starts no epoch.
-- A call of `map`, `filter`, `flatMap`, `every`, `some`, `find` or `includes` that the prover has a model for starts none of its own. So a write in a callback that is not inlined, such as `values.map((value: number): number => { item.price = 0; return value; })`, is not seen: a fact about `item.price` from before the call stays, and a wrong value passes the build and is stopped by the check of the return value.
-- An object or array literal in a `let`, or in a variable that `scanScope` finds used for more than reading, keeps only its declared type after the next epoch (`bound`).
+- A call of `map`, `filter`, `flatMap`, `every`, `some`, `find` or `includes` that the prover has a model for starts none of its own: `call` in [calls.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/calls.go) returns before it counts. A write in a callback that is not inlined is therefore never seen, and in an inlined one of `map` or `filter` only when an element of the result is read. This is [a known hole](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
+- An object or array literal in a `let`, or in a variable that `scanScope` finds used for more than reading, keeps only its declared type after the next epoch. `bound` in [prove.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/prove.go) does this.
+
+Tests: `TestReadonlyFieldIsTheSameValue` in [structures_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/structures_test.go), `TestArrayFactsAreLostWhenTheArrayCanChange` and `TestScanScope` in [propagation_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/propagation_test.go).
 
 ## A second name without the condition
 
@@ -51,14 +58,18 @@ Every object and array has an `identity`, shared by its copies and linked to the
 
 [The ownership rules](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Ownership-Rules) exclude a second name for a parameter outside the function, except in [the cases they do not check](https://github.com/EggProject/easter-proven-ts/wiki/One-Owner-at-a-Time#what-is-not-checked).
 
+Tests: the fixture [aliasing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/aliasing/src/main.ts), and `TestBorrowedParameterChangedThroughAnAliasIsUnprovenWhenItReturns` in [ownership_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/ownership_test.go).
+
 ## Arrays
 
 A snapshot of an array holds its length, its listed parts or a function that makes an arbitrary element, and the facts that hold for every element. An element is a constant with the facts of its type, valid under the condition that the index is inside the array.
 
-- `map`, `filter` and `flatMap` make an array whose arbitrary element comes from an arbitrary element of the source.
+- `map` and `filter` make an array whose arbitrary element comes from an arbitrary element of the source. `flatMap` never reads the source: its element is a new value of the element type its callback declares as the return type.
 - `every`, `some`, `find` and `includes` add a fact for every element. It is written out for each element the function reads, before or after the call, and for each listed element of a literal. The opposite case gets a witness: one element that shows it. A witness is an element only under its own condition (`elementWhen`).
-- A callback is inlined when it is one expression or one `return`, and neither `async` nor a generator (`callbackResult`). `flatMap` never inlines. What is known otherwise is in [How the proof works](https://github.com/EggProject/easter-proven-ts/wiki/How-the-Proof-Works#what-is-understood).
+- A callback is inlined when it is one expression or one `return`, its parameter is a plain name, and it is neither `async` nor a generator (`callbackResult`, `inline`). `flatMap` never inlines. What is known otherwise is in [How the proof works](https://github.com/EggProject/easter-proven-ts/wiki/How-the-Proof-Works#what-is-understood).
 - `sort` and `toSorted` keep the length and the elements with their facts (`permutation`). A value read from the result is a new unknown constant equal to an element (`unordered`): its facts hold, and a disproof that needs its position is `CP200`.
+
+Tests: `TestMapAppliesTheCallbackToEveryElement`, `TestEveryAppliesToEveryElementRead`, `TestWitnessExistsOnlyInItsCase`, `TestFilterAndFlatMapElements` and `TestReduceIsALoopAndSortIsAPermutation` in [structures_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/structures_test.go).
 
 ## Loops
 
@@ -75,14 +86,17 @@ flowchart TD
   G -->|no| I["CP200 with what was tried"]
 ```
 
+- **Candidates** (`loopCandidates` in [invariants.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/invariants.go)) are the facts tried as an invariant: every condition of the library for each number and string the loop assigns, each boolean, that a variable is defined, and the condition of the loop.
 - **State.** An assigned variable that existed before the loop gets two constants, its value and whether it is `undefined` (`loopSlot`). An object or an array assigned in the loop is unknown. `for`, `while`, `do...while`, `for...of`, `forEach`, `reduce` and `reduceRight` all run through `runLoop`.
 - **Houdini** ([invariants.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/invariants.go)) asks z3 for all candidates at once and drops each one the counterexample makes false. When z3 gives no answer, it asks for each candidate alone. A candidate may mention only the state and constants from before the loop (`mentionsOnly`).
-- **Spacer** ([loopdecisions.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/loopdecisions.go)) is z3's engine for Horn clauses. The relation `Invariant` has only boolean arguments: over a number the pinned z3 gives no answer, over the truth of the candidates it finds implications between them (`TestSpacerAnswersUnknownOverFloatingPointState` and `TestSpacerFindsAnImplicationOverPredicates` in [horn_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/horn_test.go)). `sat` is an invariant. `unsat` says that these booleans allow none, and is no counterexample.
-- **Unrolling** ([loopunrolling.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/loopunrolling.go)) runs the body again from the start of the loop. The obligations of these runs are dropped, their hypotheses stay. It is used where the iterations are a real run, and not for an obligation that depends on several loops, a loop inside the loop, an array that is mutable or unknown, a read at an index that is not a literal, `reduceRight`, and `reduce` without a start value.
+- **Spacer** ([loopdecisions.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/loopdecisions.go)) is z3's engine for Horn clauses. The relation `Invariant` has only boolean arguments: over a number the pinned z3 gives no answer, over the truth of the candidates it finds implications between them (`TestSpacerAnswersUnknownOverFloatingPointState` and `TestSpacerFindsAnImplicationOverPredicates` in [horn_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/horn_test.go)). `sat` is an invariant ([what the answers mean](https://ece.uwaterloo.ca/~agurfink/ece750t29f18/assets/pdf/07_CHC_LIA.pdf)). `unsat` says that these booleans allow none, and is no counterexample. The [guide of z3](https://microsoft.github.io/z3guide/docs/fixedpoints/engineforpdr) names no floating point among the domains of the engine.
+- **Unrolling** ([loopunrolling.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/loopunrolling.go)) runs the body again from the start of the loop. The obligations of these runs are dropped, their hypotheses stay. An iteration over an array reads the element at its own position (`iterationElement`), so the iterations are a real run. [How the proof works](https://github.com/EggProject/easter-proven-ts/wiki/How-the-Proof-Works#loops) lists the loops for which this does not hold and that are not unrolled.
 
 ## Promises
 
 - `Promise<Type>` is understood as the declared return type of a function (`promisedType`): its returns are proven by the value they resolve to.
-- `settled` gives the value of an `await`. The forms with a model are a call of a function that declares `Promise<Type>`, `Promise.resolve`, `Promise.all` over an array literal without spread, `then` with one callback written in place that declares its return type, and a value whose type has no `then` (`mayBeThenable`). Any other promise settles to an unknown value.
+- `settled` gives the value of an `await` for [the forms with a model](https://github.com/EggProject/easter-proven-ts/wiki/How-the-Proof-Works#what-is-understood) and for a value whose type has no `then` (`mayBeThenable`). Any other promise settles to an unknown value.
 - An `await` starts an epoch, and the borrowed parameters are proven there as at a return, because the caller runs again (`obligateBorrowedAt`).
 - An `async` callback and a generator are never inlined: their expression is not their result.
+
+Tests: `TestModelledPromiseFormsAreProven`, `TestUnmodelledPromiseFormsAreUnproven` and `TestBorrowedParameterChangedThroughAnAliasIsUnprovenWhenItAwaits` in [promises_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/promises_test.go).
