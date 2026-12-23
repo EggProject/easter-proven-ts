@@ -42,13 +42,13 @@ flowchart LR
 
 ## MANDATORY: web research for everything
 
-**Every bug, every feature, every design decision, every answer and every technical claim is backed by a web search. Always, without exception. The order is the owner's; the numbered details are ours.**
+**Every bug, every feature, every design decision, every answer and every technical claim is backed by a web search. Always, without exception. The order is the owner's, and so are points 2 and 5; the rest is ours.**
 
 1. **Search first.** Before a bug is fixed, a feature is built, a question is answered or a statement such as "this is not possible" or "this cannot be proven" is made, search the web: has somebody met this problem, is there a method, a paper, a library or a recommendation?
 2. **Every source is confirmed by two further links whenever they can be found.** A claim about something outside this repository rests on one primary source (a specification, the official documentation, the source code or a paper) and on two more, independent of it and of each other. Pages that copy one another count as one. When two confirmations cannot be found after a real search, write down what was searched and call the claim unverified.
 3. **The links are written down** where the work is: in the issue, in the pull request, and in the documentation or the coverage row the claim belongs to.
 4. **What the search did not confirm is called unverified,** in exactly that word. It is never presented as a fact and never decides anything.
-5. **"Nobody has solved it" is not an end.** When the search finds no method, design one, try it and prove it correct. The project will get the resources for new solutions. A construct stays `CP200` only when the search and our own attempt both failed, and both are written down: the sources, what was tried and where it failed.
+5. **"Nobody has solved it" is not an end.** When the search finds no method, design one, try it and prove it correct. A construct stays `CP200` only when the search and our own attempt both failed, and both are written down: the sources, what was tried and where it failed.
 6. **Research does not replace a run.** A claim about this code base is proven by the output of a command; the search shows what is known about the problem and its solution.
 7. **A pull request without its sources is not finished.** The independent review opens the links, checks that they say what is claimed, and rejects the pull request when they are missing or do not support it.
 
@@ -80,7 +80,7 @@ flowchart TD
 
 ## MANDATORY: the work runs on the owner's computer
 
-**Coding, tests, measurements and benchmarks run on the owner's computer and use its resources.** The CI is something else: it runs on GitHub and only there, checks pull requests, and has no macOS machine. (The owner's decision, 2026-12-23.)
+**Coding, tests, measurements and benchmarks run on the owner's computer and use its resources.** The CI is separate: it runs on GitHub and only there, checks pull requests, and has no macOS machine. (The owner's decision, 2026-12-23.)
 
 ## MANDATORY: clean up after yourself on the owner's computer
 
@@ -123,7 +123,7 @@ flowchart TD
 - Every change that alters what the plugin proves (a construct newly proven, a new CP200 or CP100, a hole fixed or found) updates `docs/coverage.md` in the same commit: the status of the row, its probe and its planned approach or evidence. `tests/coverage.test.mjs` fails when the document and the probes disagree, so the document never goes stale.
 - Performance of our own code matters, in time and in memory. The plugin's own work (loading and walking the program, the analysis, encoding the queries, emitting, and the runtime checks it generates) stays fast and lean: no repeated traversals or quadratic work where a single pass does, compute once what is needed more than once, keep every cache bounded, leak no memory, and keep the emitted runtime checks cheap. Solver time counts too: fewer, smaller and parallel queries are ours to choose. A change that makes our own time or peak memory noticeably worse, or that changes the solver or its budget, gets a row in `docs/performance.md` (the date, the change, where it was measured, the time and peak memory before and after, and the reason), not only a sentence in the commit message.
 - Never quote the project owner. His exact words appear in no GitHub issue, and in no pull request, comment, commit message, code comment or document either. Write down the decision and its date in your own words.
-- Nobody asks before a merge. When every check is green on the final head and the required reviews have accepted it, the agent merges, the version pull request too (the owner's decision, 2026-12-23). This is the permission that the skill `pull-requests` asks for. The pull request of an outsider is merged as `CONTRIBUTING.md` says.
+- Nobody asks before a merge. When every check is green on the final head and the required reviews have accepted it, the agent merges, the version pull request too (the owner's decision, 2026-12-23). This is the permission that the skill `pull-requests` asks for. The agent merges the pull requests of Dependabot too. The pull request of a person outside the organization without write access is merged as `CONTRIBUTING.md` says.
 - The wiki is published from `docs/wiki` and is never edited by hand. A change of behaviour changes its page in the same pull request; how a page is written, reviewed and published stands in the skill `wiki`.
 - Flowcharts are mandatory. Every GitHub issue contains at least one Mermaid flowchart (the flow the issue changes, or the order of its work). Documentation (`README.md`, `docs/`, the documents of the examples) contains a Mermaid flowchart wherever a flow, a decision or an order of steps is described; a change of such a flow updates its flowchart in the same commit.
 - Always the newest external dependencies. Every external dependency (npm packages, ttsc and TypeScript, the Go toolchain and Go modules, z3 and any other solver, the linters) and every dependency of every example project is on its newest stable release. Before starting a task, check the registries (npm, PyPI, Go module proxy, the project's releases page) for newer releases and upgrade first; the example projects are built and tested on the newest releases of their frameworks. Versions stay pinned exactly, so a build is reproducible, but a pin is never a reason to stay on an old release. A changed version is changed in the same commit everywhere it is written: every package, every example, the scripts, the workflow files and the documentation. This needs no question to the owner.
@@ -305,25 +305,30 @@ flowchart TD
   B -- no --> E["Repair the permissions or the installation of the application"]
   D --> F["Start the workflow once"]
   E --> F
-  F --> G["The run is green"]
+  F --> G["The run is green and the tag names the version commit"]
 ```
 
-An agent does this on the owner's computer, in one shell, with a `gh` that has the scope `workflow`. Only the sign-in that adds the scope is the owner's: `gh auth refresh --hostname github.com --scopes workflow`. `<number>` is the merged pull request that still has the label `autorelease: pending`, `<version>` is the version in its title.
+An agent does this on the owner's computer, with a `gh` that has the scope `workflow`. Only the sign-in that adds the scope is the owner's: `gh auth refresh --hostname github.com --scopes workflow`. `<number>` is the merged pull request that still has the label `autorelease: pending`, `<version>` is the version in its title.
 
-1. Find the version commit. When the last command prints nothing, the application lacks a permission or its installation: repair that and go to step 4.
+1. Find the version commit: the second command prints its hash. Write this hash in place of `<commit>`, here and in every later step, and never put it into a shell variable, because Claude Code keeps none between two calls. When the last command prints nothing, the application lacks a permission or its installation: repair that and go to step 4.
 
    ```sh
    git fetch origin main
-   commit=$(gh pr view <number> --json mergeCommit --jq .mergeCommit.oid)
-   git diff --stat "$commit" origin/main -- .github/workflows
+   gh pr view <number> --json mergeCommit --jq .mergeCommit.oid
+   git diff --stat "<commit>" origin/main -- .github/workflows
    ```
 
-2. Create the release with the text of the changelog. It cannot be taken back, so compare the printed notes with the pull request before the last command. When that command says that the release exists already, go on with step 3.
+2. Create the release with the text of the changelog. It cannot be taken back, so first print the notes and compare them with the pull request.
 
    ```sh
-   notes=$(git show "$commit:CHANGELOG.md" | awk '/^## / { section++ } section == 1')
-   printf '%s\n' "$commit" "$notes"
-   gh release create "v<version>" --target "$commit" --title "v<version>" --notes "$notes"
+   git show "<commit>:CHANGELOG.md" | awk '/^## / { section++ } section == 1'
+   ```
+
+   Only when they agree, create the release in a call of its own. When it says that the release exists already, go on with step 3.
+
+   ```sh
+   git show "<commit>:CHANGELOG.md" | awk '/^## / { section++ } section == 1' |
+     gh release create "v<version>" --target "<commit>" --title "v<version>" --notes-file -
    ```
 
 3. Set the label. Otherwise the workflow tries to make the same release again.
@@ -338,11 +343,12 @@ An agent does this on the owner's computer, in one shell, with a `gh` that has t
    gh workflow run release.yml --ref main
    ```
 
-5. See that it worked: the newest run is `completed` and `success`, and the release exists. If something was merged that needs a version, the next version pull request is open.
+5. See that it worked: the newest run is `completed` and `success`, the release exists, and the last command prints `<commit>` as the hash of the tag. If something was merged that needs a version, the next version pull request is open.
 
    ```sh
    gh run list --workflow release.yml --limit 1
    gh release view "v<version>"
+   git ls-remote origin "refs/tags/v<version>"
    ```
 
-Sources: [REST API of releases](https://docs.github.com/en/rest/releases/releases#create-a-release) and [the announcement](https://github.blog/changelog/2023-11-02-github-actions-enforcing-workflow-scope-when-creating-a-release) for the refusal and the scope, [GitHub CLI](https://github.com/cli/cli/issues/9514) and [FLUJO](https://github.com/mario-andreschak/FLUJO/issues/1683) for a token with the right to change workflows, [copier-pyproject](https://github.com/hasansezertasan/copier-pyproject/issues/332) for the refusal with release-please.
+Sources: [REST API of releases](https://docs.github.com/en/rest/releases/releases#create-a-release) and [the announcement](https://github.blog/changelog/2023-11-02-github-actions-enforcing-workflow-scope-when-creating-a-release) for the refusal and the scope, [GitHub CLI](https://github.com/cli/cli/issues/9514) and [FLUJO](https://github.com/mario-andreschak/FLUJO/issues/1683) for a token with the right to change workflows, [copier-pyproject](https://github.com/hasansezertasan/copier-pyproject/issues/332) for the refusal with release-please, [Claude Code](https://code.claude.com/docs/en/tools-reference#what-persists-between-commands) for the variables that are lost between two calls.
