@@ -44,7 +44,7 @@ Tests: [loops-unproven](https://github.com/EggProject/easter-proven-ts/blob/main
 
 `epoch` counts the moments at which other code can have changed an object: a call, a write to a field or an element, `delete`, an `await`, a loop, an unknown construct. A mutable field or array read in an older epoch is read again as a new value of its type. A `readonly` field or array keeps its value.
 
-- A call of a `Math` or `Number` method, written like `Math.abs(value)`, starts no epoch itself; a spread argument or a call in an argument does.
+- A call of a `Math` or `Number` method, written like `Math.abs(value)`, starts no epoch itself. A spread argument starts one, and a call in an argument starts one when it does so elsewhere.
 - A call of an array method that the prover has a model for starts none of its own: `call` in [calls.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/calls.go) returns before it counts. The array has to be one the prover knows. These are the calls; every other call of an array method starts an epoch:
   - `includes` with one argument. `includes` of a string is an ordinary call.
   - `map`, `filter`, `flatMap`, `every`, `some` and `find` with one argument, a callback written in the call with at most one parameter (`arrayOperation` in [arrayoperations.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/arrayoperations.go)).
