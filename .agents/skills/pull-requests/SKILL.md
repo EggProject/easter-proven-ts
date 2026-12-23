@@ -26,33 +26,29 @@ description: "Rules for branches, commits, pushes, pull requests, merges and tag
 ```mermaid
 flowchart TD
     A["git fetch origin"] --> B{"git merge-base --is-ancestor: is origin/base in the branch?"}
-    B -->|"exit 0"| D{"Is the work still running?"}
-    D -->|yes| L["go on with the work"]
-    L -->|"after the next commit, or when the base branch has moved"| A
-    L -->|"the pull request is ready and only waits"| W["wait for the review and the CI on the head"]
-    D -->|no| K(["the pull request can be merged"])
+    B -->|"exit 0"| D{"Do the conditions of Merge hold for the head?"}
+    D -->|yes| K(["merge the pull request"])
+    D -->|no| L["go on with the work, or wait for the review and the CI"]
+    L -->|"after the next commit, when the base branch has moved, or right before the merge"| A
     B -->|"exit 1"| M["merge origin/base into the branch"]
     M --> C{"Conflict?"}
     C -->|yes| R["resolve it"]
     C -->|no| P["push"]
     R --> P
-    P --> Q{"Is the work still running?"}
-    Q -->|yes| T["run the tests of the part it touches"]
+    P --> T["run the tests of the part the work touches"]
     T --> E{"Do they pass?"}
     E -->|yes| L
     E -->|no| F["repair the break"]
     F --> T
-    Q -->|no| W
-    W -->|"green and accepted, right before the merge"| A
-    W -->|"a fix round begins"| A
 ```
 
 A pull request is merged only when its branch contains the newest commit of the base branch. Where the ruleset of the base branch demands it, GitHub refuses every other merge, also one without a conflict; this command then prints `true`: `gh api repos/<owner>/<repo>/rules/branches/<base> --jq '.[] | select(.type == "required_status_checks") | .parameters.strict_required_status_checks_policy'`.
 
 - After `git fetch origin`, `git merge-base --is-ancestor origin/<base> <head>` exits 0 when the branch contains the newest base branch, and 1 when it does not. `<head>` is `HEAD` in the checkout of the branch, or `origin/<branch>`. `gh pr view <n> --json mergeable` does not answer this: it reads `MERGEABLE` also for a branch that lacks the newest commit of the base branch.
 - On 1, merge `origin/<base>` into the branch, resolve a conflict when there is one, and push. `gh pr update-branch <n>` does the same on GitHub for a pull request without a conflict whose branch is not checked out.
-- **Running work takes every new commit of the base branch at once,** the merge of a version (release) pull request included, and does not wait for its own end. Work is running while somebody works on the branch: without a pull request, on a draft, and in a fix round after a review or a red CI. Make the check after every commit, and as soon as you learn that the base branch has moved; commit what is not committed yet before the merge, because Git refuses a merge that would overwrite uncommitted changes. After the push, wait for no CI run: run the tests of the part the work touches in the checkout, and repair a break before you go on, so that it shows during the work and not at its end.
-- **A pull request that only waits for its review or its CI is not running work.** It takes the base branch right before the merge, because every update moves its head and starts a full CI run. After that push, wait for the CI on the new head ("Checks"), and check again right before the merge: on 0 it can be merged, when the conditions of "Merge" hold for that head.
+- **Running work takes every new commit of the base branch at once,** the merge of a version (release) pull request included, and does not wait for its own end. Work is running from its first commit until its merge, also while its pull request waits for the review or the CI. Make the check after every commit, as soon as you learn that the base branch has moved, and right before the merge; commit what is not committed yet before the merge of the base branch, because Git refuses a merge that would overwrite uncommitted changes. After the push, run the tests of the part the work touches in the checkout, and repair a break before you go on, so that it shows during the work and not at its end.
+- The CI of a pull request that is ready for review starts again on every new head. Only the merge waits for it: merge when the check exits 0 and the conditions of "Merge" hold for that head.
+- Nobody works on the branch of a version pull request, and it has no checkout: the skill `release` says when it takes the base branch, and its CI runs the tests.
 
 ### Start from the current base branch
 
