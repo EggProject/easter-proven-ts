@@ -4,9 +4,10 @@ export function distance(left: PositiveOrZeroInteger, right: PositiveOrZeroInteg
   return left > right ? left - right : right - left;
 }
 
-export function distanceByReturn(left: PositiveOrZeroInteger, right: PositiveOrZeroInteger): PositiveOrZeroInteger {
-  if (left > right) {
-    return left - right;
+export function distanceTested(left: PositiveOrZeroInteger, right: PositiveOrZeroInteger): PositiveOrZeroInteger {
+  const result = left > right ? left - right : right - left;
+  if (!Number.isInteger(result) || result < 0 || result > 9007199254740991) {
+    throw new RangeError("not a distance");
   }
-  return right - left;
+  return result;
 }
