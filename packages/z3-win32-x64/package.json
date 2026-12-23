@@ -1,6 +1,6 @@
 {
   "name": "@easter-proven-ts/z3-win32-x64",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "z3 5.5.0 for Windows x64, the solver binary @easter-proven-ts/plugin runs, with the Microsoft Visual C++ runtime libraries z3.exe loads (msvcp140.dll, vcruntime140.dll, vcruntime140_1.dll), taken from the same wheel. Built by scripts/build-solver-packages.mjs from the z3-solver 5.5.0.0 wheel on PyPI; the plugin checks the SHA-256 of every file at every run.",
   "license": "MIT",
   "files": [
