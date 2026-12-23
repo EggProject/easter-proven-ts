@@ -20,7 +20,7 @@ flowchart TD
 - Anybody may [open an issue](https://github.com/EggProject/easter-proven-ts/issues/new/choose).
 - An issue is accepted only with a proof, derived step by step, whoever reports it. The forms say what the proof has to show.
 - [docs/coverage.md](docs/coverage.md) lists what the plugin does not prove yet and the holes that are already known.
-- A security problem is never reported in an issue: see [SECURITY.md](SECURITY.md).
+- A security problem is reported like every other bug: see [SECURITY.md](SECURITY.md).
 
 ## Pull requests
 

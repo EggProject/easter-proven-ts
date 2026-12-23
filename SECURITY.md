@@ -1,6 +1,6 @@
 # Security
 
-Report a security problem only in private: [Report a vulnerability](https://github.com/EggProject/easter-proven-ts/security/advisories/new). Never write about it in an issue or a pull request.
+Report a security problem in [an issue](https://github.com/EggProject/easter-proven-ts/issues/new/choose), like every other bug, or in private: [Report a vulnerability](https://github.com/EggProject/easter-proven-ts/security/advisories/new).
 
 A report needs the same proof as a bug: the smallest program or steps that show the problem, the complete output, and why each step follows from the one before it. The [AI policy](AI_POLICY.md) applies.
 
