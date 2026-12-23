@@ -6,7 +6,9 @@
         "code": "CP100",
         "file": "src/discount.ts",
         "line": 4,
-        "contains": ["counterexample:", "total = ", "=> returns -"]
+        "contains": [
+          "[CP100] Contract violated: return value of applyDiscount can break NonNegative (Number.isFinite(value) && value >= 0).\n  at:              src/discount.ts:4\n  hypotheses:      total: NonNegative (Number.isFinite(value) && value >= 0); discount: NonNegative (Number.isFinite(value) && value >= 0)\n  counterexample:  total = 0, discount = 22647.95542553156 => returns -22647.95542553156"
+        ]
       }
     ]
   }

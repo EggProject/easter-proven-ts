@@ -16,6 +16,12 @@
       },
       {
         "code": "CP100",
+        "file": "src/string-length.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of characterCount", "=> returns Infinity"]
+      },
+      {
+        "code": "CP100",
         "file": "src/string-split.ts",
         "line": 4,
         "contains": [

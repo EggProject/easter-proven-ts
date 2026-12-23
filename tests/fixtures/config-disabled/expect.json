@@ -1,0 +1,7 @@
+{
+  "check": { "exit": 0, "diagnostics": [] },
+  "build": { "exit": 0 },
+  "runtime": [
+    { "module": "discount.js", "expression": "module.applyDiscount(1, 2)", "returns": -1 }
+  ]
+}

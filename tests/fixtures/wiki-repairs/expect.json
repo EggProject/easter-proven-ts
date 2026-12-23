@@ -1,0 +1,109 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "overflow.js",
+      "expression": "module.add(1, 2)",
+      "returns": 3
+    },
+    {
+      "module": "overflow.js",
+      "expression": "module.add(1.7e308, 1.7e308)",
+      "throws": "RangeError",
+      "message": "sum too large"
+    },
+    {
+      "module": "running-total.js",
+      "expression": "module.totalOf([1, 2, 3.5])",
+      "returns": 6.5
+    },
+    {
+      "module": "first-element.js",
+      "expression": "module.firstPrice([])",
+      "returns": 0
+    },
+    {
+      "module": "loop.js",
+      "expression": "module.firstAbove([1, 5, 9], 4)",
+      "returns": 5
+    },
+    {
+      "module": "string-length.js",
+      "expression": "module.characterCount('tea')",
+      "returns": 3
+    },
+    {
+      "module": "json.js",
+      "expression": "module.readItem('{\"name\":\"tea\",\"price\":2}')",
+      "returns": {
+        "name": "tea",
+        "price": 2
+      }
+    },
+    {
+      "module": "json.js",
+      "expression": "module.readItem('{\"name\":\"tea\",\"price\":\"2\"}')",
+      "throws": "RangeError",
+      "message": "invalid price"
+    },
+    {
+      "module": "json.js",
+      "expression": "module.readItem('{\"price\":2}')",
+      "throws": "RangeError",
+      "message": "invalid name"
+    },
+    {
+      "module": "product.js",
+      "expression": "module.priceOf({ name: 'tea', price: 10, stock: 1, discount: 50 })",
+      "returns": 5
+    },
+    {
+      "module": "product.js",
+      "expression": "module.priceOf({ name: 'tea', price: -1, stock: 1 })",
+      "throws": "ContractViolation",
+      "message": "contract NonNegative (Number.isFinite(value) && value >= 0) violated at priceOf parameter product.price"
+    },
+    {
+      "module": "shared-cart.js",
+      "expression": "module.addItem({ items: [] }, { name: 'tea', price: 2 }).items[0].price",
+      "returns": 2
+    },
+    {
+      "module": "missing-nan.js",
+      "expression": "module.checkedAmount(Number.NaN)",
+      "throws": "RangeError",
+      "message": "invalid amount"
+    },
+    {
+      "module": "word-count.js",
+      "expression": "module.spaceCount('')",
+      "returns": 0
+    },
+    {
+      "module": "word-count.js",
+      "expression": "module.spaceCount('green tea')",
+      "returns": 1
+    },
+    {
+      "module": "switch-assignment.js",
+      "expression": "module.priceOf('tea')",
+      "returns": 2
+    },
+    {
+      "module": "truthiness.js",
+      "expression": "module.titleOf('')",
+      "returns": "untitled"
+    },
+    {
+      "module": "remainder.js",
+      "expression": "module.lastDigit(27)",
+      "returns": 7
+    }
+  ]
+}

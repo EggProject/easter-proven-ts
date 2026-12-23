@@ -61,6 +61,18 @@
       "module": "thrown-value.js",
       "expression": "(() => { try { module.failing(101); return \"returned\"; } catch (thrown) { return thrown; } })()",
       "returns": 7
+    },
+    {
+      "module": "utility-type.js",
+      "expression": "module.free()",
+      "returns": {
+        "price": -1
+      }
+    },
+    {
+      "module": "unresolved-union.js",
+      "expression": "module.priceOrDate()",
+      "returns": -1
     }
   ]
 }
