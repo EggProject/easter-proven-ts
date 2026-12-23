@@ -107,7 +107,7 @@ terv: gh api -X POST orgs/o/projectsV2/3/views --input - <<< '{"name":"Milestone
 - `terv:` sor: ezt futtatná; a `<<<` után a kérés JSON-törzse áll, ahogy a szabványos bemenetre megy. `ok:` sor: már rendben van, nem nyúl hozzá. Ha a Project még nincs meg, a link, a Status, a nézetek és az alapnézet törlésének parancsa a létrehozás után dől el, ezért a próbafutás csak jelzi őket. `figyelmeztetés:` sor: egy lista elérte a korlátját (például 1000 label), ezért lehet, hogy nem teljes.
 - A szkript előbb minden olvasást és ellenőrzést lefuttat (labelek, a régi labelek issue-i, milestone-ok, Projectek, a Project Status mezője, nézetei és mezői), és csak utána ír. Ha egy ellenőrzés elbukik, semmit nem ír. Kivétel az új Project: a Status mezőjét és a nézeteit csak a létrehozás után lehet kiolvasni.
 - Futtatás: ugyanaz a parancs `--apply` kapcsolóval; a sorok `fut:` előtaggal jelennek meg. Újrafuttatható: ami megvan, azt nem hozza létre újra. A nézetet név szerint keresi (pontos írásmóddal), és meglévő nézetet nem módosít.
-- Régi labelek: minden régi labelhez kiírja az issue-kat, amelyeken rajta van (`#szám ÁLLAPOT cím`, nyitottak és lezártak), és csak utána töröl, a labelt a repóban talált írásmóddal, csak `--apply` mellett.
+- Régi labelek: minden régi labelhez kiírja az issue-kat, amelyeken rajta van (`#szám ÁLLAPOT`, nyitottak és lezártak), és csak utána töröl, a labelt a repóban talált írásmóddal, csak `--apply` mellett.
 - Kilépési kód: 0 rendben; 1 a gh hibát adott (a gh hibaüzenete a stderr-en), egy ellenőrzés elbukott (a Status mezőben más vagy kétszer szereplő opció van, a cím egy lezárt projecté, két nyitott project ugyanazzal a címmel), vagy váratlan hiba történt (`hiba: váratlan hiba:` a stderr-en); 2 használati hiba (például kétszer szereplő `--area` név, vagy új milestone `--milestone-description` nélkül).
 
 **Meglévő issue-k: `--add-existing`.** Az install előtt (a próbafutás előtt is) az ágens megkérdezi a usert, hogy a repó minden nyitott issue-ja (a Draftok is, a lezártak nem) bekerüljön-e a Projectbe. Ha igen, a parancs `--add-existing` kapcsolót is kap, és az install a nézetek után, a kézi lépések előtt ugyanazt végzi, mint az `add-existing` parancs ([manage.md](manage.md#meglévő-issue-k-a-projectbe-add-existing)): kiolvassa a Project elemeit és a nyitott issue-kat, a már bent lévőre `ok:` sort ír, a többit `gh project item-add` hívással beteszi, és a végén kiírja a darabszámokat. Meglévő Projectnél az olvasás a többi olvasással együtt, az első írás előtt fut. Új Projectnél a próbafutás egyetlen sort ír, mert a Project száma csak a létrehozás után ismert:
@@ -141,7 +141,7 @@ A szkript ezeket a parancsokat futtatja. Az olvasók mindig futnak, mind az els�
 3. Régi label: az issue-k, amelyeken rajta van (nyitott és lezárt, legfeljebb 1000; JSON tömb, elemenként `number`, `title`, `state`), majd a törlés (csak `--apply`). A label neve a repóban talált írásmód (például `Bug`).
 
    ```bash
-   gh issue list --repo OWNER/REPO --label bug --state all --json number,title,state --limit 1000
+   gh issue list --repo OWNER/REPO --label bug --state all --json number,state --limit 1000
    gh label delete bug --repo OWNER/REPO --yes
    ```
 

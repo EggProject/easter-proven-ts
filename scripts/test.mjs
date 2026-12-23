@@ -1,4 +1,4 @@
-// Runs every test: Go unit tests (with the Go toolchain bundled with ttsc), the tests of the scripts and of the solver platform packages, the test of docs/coverage.md, the fixture integration tests, the renaming test, the tests of the bundled solver and the example projects. The platform package of z3 for this platform is built first (scripts/build-solver-packages.mjs). A tool that is missing locally skips its tests with a notice; in continuous integration (CI or GITHUB_ACTIONS set) a missing tool fails the run. Arguments (go, scripts, fixtures, examples) select steps.
+// Runs every test: Go unit tests (with the Go toolchain bundled with ttsc), the tests of the scripts, of the solver platform packages and of the issue flow skill, the test of docs/coverage.md, the fixture integration tests, the renaming test, the tests of the bundled solver and the example projects. The platform package of z3 for this platform is built first (scripts/build-solver-packages.mjs). A tool that is missing locally skips its tests with a notice; in continuous integration (CI or GITHUB_ACTIONS set) a missing tool fails the run. Arguments (go, scripts, fixtures, examples) select steps.
 import { buildSolverPackages, currentPlatform } from "./build-solver-packages.mjs";
 import { bundledGo, pluginGoDirectory, root, writeGoWork } from "./go-environment.mjs";
 import path from "node:path";
@@ -87,6 +87,11 @@ const testSteps = async () => {
     nodeTest("scripts.test.mjs", { label: "script tests", name: "scripts", needsZ3: false }),
     nodeTest("solver-packages.test.mjs", {
       label: "solver package tests",
+      name: "scripts",
+      needsZ3: false,
+    }),
+    nodeTest("../.agents/skills/github-issue-flow/scripts/test/github-issue-flow.test.mjs", {
+      label: "issue flow skill tests",
       name: "scripts",
       needsZ3: false,
     }),

@@ -7,6 +7,10 @@
     // probes. Formatting would move those lines and change those forms.
     "tests/fixtures/*/src/**",
     "tests/fixtures/*/vendor/**",
-    "examples/node-cli/broken/**"
+    "examples/node-cli/broken/**",
+    // The skills and templates of the owner, kept the same as in his other
+    // repositories; the skills have linters and tests of their own.
+    ".agents/**",
+    ".claude/**"
   ]
 }

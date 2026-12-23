@@ -46,7 +46,11 @@
     // (missing types, disproved contracts) and their names and lines are part of
     // the expected diagnostics in expect.json and example.json.
     "tests/fixtures/**",
-    "examples/node-cli/broken/**"
+    "examples/node-cli/broken/**",
+    // The skills of the owner, kept the same as in his other repositories; they
+    // have linters and tests of their own. .claude/skills is a link to them.
+    ".agents/**",
+    ".claude/**"
   ],
   "rules": {
     // No abbreviation (AGENTS.md). Unicorn 81 suggests the shorter config and

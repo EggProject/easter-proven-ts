@@ -70,7 +70,9 @@ await test("Oxlint rejects a JSDoc type in a TypeScript file", async () => {
       file,
       "/**\n * Returns the value.\n * @param {number} value - The value.\n * @returns {number} The same value.\n */\nexport const same = (value: number): number => value;\n",
     );
-    const result = await runCaptured(oxlint, ["-c", path.join(root, ".oxlintrc.json"), file], {
+    // On GitHub Actions Oxlint chooses another output format by itself.
+    const configuration = path.join(root, ".oxlintrc.json");
+    const result = await runCaptured(oxlint, ["--format=default", "-c", configuration, file], {
       directory: root,
       environment: process.env,
     });
