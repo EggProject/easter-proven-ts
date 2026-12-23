@@ -68,8 +68,8 @@ flowchart TD
     J --> K(["Jelentés"])
 ```
 
-1. **A mappák.** A worktree mappa, a temp mappa és a scratchpad útvonalát a munkaterület mappakonfigurációja adja. In this repository the worktrees stand in `.claude/worktrees/` of the clone, and the temporary entries in the system's temp folder: give each one you create a name that starts with `easter-proven-ts-`. A worktree mappában a konfiguráció szerint review- és futásmappák is állnak (például egy futás jelentésmappája): ami ezekben nem worktree, azt a leltár `--dir` kapcsolóval listázza. A projekt checkoutja az a repository, amelyből a worktree-k készültek. A Claude Code munkamenet saját scratchpadje (a rendszerprompt „Scratchpad directory” sora, `…/<munkamenet-azonosító>/scratchpad`) is egy `--dir`.
-2. **Leltár előtte**, egy saját `mktemp -d` könyvtárba, a skill mappájából futtatva ([scripts/clean-inventory.mjs](scripts/clean-inventory.mjs), csak olvas):
+1. **A mappák.** The task gives the paths of the worktree folder, the temp folder and the scratchpad folder; all three stand outside every repository. `git -C <checkout> worktree list --porcelain` shows where the existing worktrees stand. No tracked file, commit, issue, pull request or comment contains such a path: there a folder is named by its role. Create a temporary folder with the full template, `mktemp -d "<temp folder>/easter-proven-ts-XXXXXX"`, and start a command that makes temporary files itself (a test, the plugin) with `TMPDIR=<temp folder>`. A worktree mappában review- és futásmappák is állhatnak (például egy futás jelentésmappája): ami ezekben nem worktree, azt a leltár `--dir` kapcsolóval listázza. A projekt checkoutja az a repository, amelyből a worktree-k készültek. A Claude Code munkamenet saját scratchpadje (a rendszerprompt „Scratchpad directory” sora, `…/<munkamenet-azonosító>/scratchpad`) is egy `--dir`.
+2. **Leltár előtte**, egy saját, az 1. lépés sablonjával létrehozott könyvtárba, a skill mappájából futtatva ([scripts/clean-inventory.mjs](scripts/clean-inventory.mjs), csak olvas):
 
    ```bash
    node scripts/clean-inventory.mjs --repo <checkout> --dir <temp mappa> --dir <scratchpad> --docker --session current --json > <saját temp könyvtár>/before.json
@@ -117,6 +117,7 @@ flowchart TD
 - **A `docker image ls` alapból elrejti a dangling image-eket, a `--all` pedig a köztes rétegeket is mutatja:** ezért a leltár a címkézett és a dangling image-eket külön listázza, és így a saját, címkézett image törlése is látszik az összevetésben.
 - **A `--force` a biztonságot kapcsolja ki:** a `git worktree remove` épp azért utasítja vissza a változást tartalmazó worktree-t, hogy a munka ne vesszen el. A visszautasítás blokkoló, nem akadály, amelyet meg kell kerülni.
 - **A munkakönyvtár a törlendő worktree-ben:** ha a munkamenet a saját worktree-jében fut, annak eltávolítása elveszi a munkakönyvtárát. Ez a táblázat szerint jóváhagyást kér, és a sor végére kerül.
+- **`mktemp -d` without a template on macOS:** it ignores `TMPDIR` and creates the folder in the temp folder of the system, where the inventory of the temp folder does not see it. The full template of step 1 puts it into the right place; Node (`os.tmpdir()`) and Go (`os.TempDir()`) do follow `TMPDIR`. Sources: [Apple's source of `mktemp`](https://github.com/apple-oss-distributions/shell_cmds/blob/shell_cmds-329/mktemp/mktemp.c), confirmed by [an answer on Unix & Linux](https://unix.stackexchange.com/a/555214) and [a fix in the project hk](https://github.com/jdx/hk/pull/1984).
 
 ## Ellenőrzés
 

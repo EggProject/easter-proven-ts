@@ -95,7 +95,8 @@ flowchart TD
 
 **Coding, tests, measurements and benchmarks run on the owner's computer and use its resources.** The CI is separate: it runs on GitHub and only there, checks pull requests, and has no macOS machine.
 
-Only with the owner's permission for that one step: installing something on the computer, stopping or restarting a running service, switching the branch of the main checkout, writing live configuration or `.env`, touching the browser or the passwords. Nothing leaves the computer unasked, and a secret goes only where the owner allowed it.
+1. **Only with the owner's permission for that one step:** installing something on the computer, stopping or restarting a running service, switching the branch of the main checkout, writing live configuration or `.env`, touching the browser or the passwords. Nothing leaves the computer unasked, and a secret goes only where the owner allowed it.
+2. **The folder of the project holds only its checkout. The task names three other folders for the work, all outside every repository:** every worktree stands in the worktree folder, every temporary file and folder in the temp folder, each in its own folder, made with `mktemp -d "<temp folder>/easter-proven-ts-XXXXXX"`, that its creator deletes, and the working files of a session in the scratchpad folder. `git worktree list` shows the worktrees that exist. The working directory of a session stays outside the temp folder: use absolute paths, the directory option of the command (`git -C`, `make -C`) or a subshell, `( cd <folder> && ... )`. Deleting a folder that contains the working directory needs the owner's permission. **The path of a folder on somebody's computer is never written down:** not in this file, a skill, the wiki, the code, a commit, an issue, a pull request or a comment. A folder is named by its role, as here.
 
 ## MANDATORY: clean up after yourself on the owner's computer
 
