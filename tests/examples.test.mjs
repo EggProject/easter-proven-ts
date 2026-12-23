@@ -1,10 +1,10 @@
 // Builds every example project under examples/ and runs the steps in its example.json: commands with expected exit codes and output, and a broken variant (a bug injected into a temporary copy) that must fail with CP100.
 import { access, cp, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { suite, test } from "node:test";
 import assert from "node:assert/strict";
 import os from "node:os";
 import path from "node:path";
 import { runCaptured } from "#scripts/child-process.mjs";
-import { test } from "node:test";
 
 /**
  * A command of an example and what it must exit with and print.
@@ -244,39 +244,23 @@ const checkBroken = async (description, broken, example) => {
 };
 
 /**
- * Tests one example: its installation, the steps of its example.json and its broken variant.
+ * Checks one example: its installation, the steps of its example.json and its broken variant.
  * @param {string} name - The example.
- * @returns {Promise<void>} When the test is done.
+ * @returns {Promise<void>} When every check passed.
  */
-const testExample = async (name) => {
+const checkExample = async (name) => {
   const directory = path.join(examplesDirectory, name);
   const description = /** @type {ExampleDescription} */ (
     JSON.parse(await readFile(path.join(directory, "example.json"), "utf8"))
   );
-  await test(`example ${name}`, async () => {
-    await install(
-      description.install.map((subdirectory) => path.join(directory, subdirectory)),
-      name,
-    );
-    await runSteps(description.steps, name, directory);
-    if (description.broken) {
-      await checkBroken(description, description.broken, { directory, name });
-    }
-  });
-};
-
-/**
- * Tests the examples one after the other, in alphabetical order.
- * @param {readonly string[]} names - The examples still to test.
- * @returns {Promise<void>} When every example is tested.
- */
-const testInOrder = async (names) => {
-  if (names.length === EMPTY_LENGTH) {
-    return;
+  await install(
+    description.install.map((subdirectory) => path.join(directory, subdirectory)),
+    name,
+  );
+  await runSteps(description.steps, name, directory);
+  if (description.broken) {
+    await checkBroken(description, description.broken, { directory, name });
   }
-  const [name, ...rest] = names;
-  await testExample(name);
-  await testInOrder(rest);
 };
 
 const entries = await readdir(examplesDirectory, { withFileTypes: true });
@@ -284,4 +268,14 @@ const directories = entries.filter((entry) => entry.isDirectory()).map((entry) =
 const described = await Promise.all(
   directories.map(async (name) => exists(path.join(examplesDirectory, name, "example.json"))),
 );
-await testInOrder(directories.filter((_name, index) => described[index]).toSorted(compareText));
+const names = directories.filter((_name, index) => described[index]).toSorted(compareText);
+// An example shares only the built plugin with the others, so as many run side by side as there are processors.
+await suite("examples", { concurrency: os.availableParallelism() }, async () => {
+  await Promise.all(
+    names.map(async (name) => {
+      await test(`example ${name}`, async () => {
+        await checkExample(name);
+      });
+    }),
+  );
+});
