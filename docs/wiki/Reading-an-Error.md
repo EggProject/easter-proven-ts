@@ -145,7 +145,7 @@ export function refund(
 
 ```text
 [CP100] Contract violated: return value of refund can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0).
-  at:              src/cast.ts:4
+  at:              src/cast.ts:7
   hypotheses:      paid: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0); fee: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)
   counterexample:  paid = 0, fee = 22647.95542553156 => returns -22647.95542553156
 ```
@@ -517,8 +517,8 @@ export function priceAfterAdding(
 ```
 
 ```text
-[CP401] item is used after it was moved into parameter item of addItem at src/used-after-move.ts:13.
-  at:          src/used-after-move.ts:14
+[CP401] item is used after it was moved into parameter item of addItem at src/used-after-move.ts:16.
+  at:          src/used-after-move.ts:17
   function:    priceAfterAdding
   suggestion:  use the value the callee returns, or pass a new value instead of item
 ```

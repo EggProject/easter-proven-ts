@@ -8,7 +8,10 @@ export function parsePrice(raw: string): PositiveOrZeroNumber {
   return parsed;
 }
 
-export function lineTotal(price: PositiveOrZeroNumber, quantity: PositiveOrZeroNumber): PositiveOrZeroNumber {
+export function lineTotal(
+  price: PositiveOrZeroNumber,
+  quantity: PositiveOrZeroNumber,
+): PositiveOrZeroNumber {
   const total = price * quantity;
   if (total === Infinity) {
     throw new RangeError("line total too large");

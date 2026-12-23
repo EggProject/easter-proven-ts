@@ -1,4 +1,9 @@
-import type { NonEmptyString, PositiveOrZeroNumber, Percent, PositiveInteger } from "@easter-proven-ts/types";
+import type {
+  NonEmptyString,
+  Percent,
+  PositiveInteger,
+  PositiveOrZeroNumber,
+} from "@easter-proven-ts/types";
 
 type Price = PositiveOrZeroNumber;
 

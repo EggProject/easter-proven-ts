@@ -54,7 +54,7 @@ The check must fail with this message:
 
 ```text
 [CP100] Contract violated: return value of applyDiscount can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0).
-  at:              src/discount.ts:4
+  at:              src/discount.ts:7
   hypotheses:      total: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0); discount: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)
   counterexample:  total = 0, discount = 22647.95542553156 => returns -22647.95542553156
 ```

@@ -46,9 +46,9 @@
       {
         "code": "CP100",
         "file": "src/cast.ts",
-        "line": 4,
+        "line": 7,
         "contains": [
-          "[CP100] Contract violated: return value of refund can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0).\n  at:              src/cast.ts:4\n  hypotheses:      paid: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0); fee: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  counterexample:  paid = 0, fee = 22647.95542553156 => returns -22647.95542553156"
+          "[CP100] Contract violated: return value of refund can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0).\n  at:              src/cast.ts:7\n  hypotheses:      paid: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0); fee: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  counterexample:  paid = 0, fee = 22647.95542553156 => returns -22647.95542553156"
         ]
       },
       {
@@ -129,9 +129,9 @@
       {
         "code": "CP200",
         "file": "src/loop.ts",
-        "line": 11,
+        "line": 14,
         "contains": [
-          "[CP200] Contract not proven for return value of firstAbove.\n  at:          src/loop.ts:11\n  function:    firstAbove\n  obligation:  return value\n  condition:   PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  hypotheses:  prices.length: the length of an array; limit: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  reason:      the proof depends on values the prover does not analyse: found (assigned in a loop with break, continue or a label, which the prover does not analyse)\n  candidate:   prices.length = 13402, limit = 0 => returns -1.35807730622e-312\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+          "[CP200] Contract not proven for return value of firstAbove.\n  at:          src/loop.ts:14\n  function:    firstAbove\n  obligation:  return value\n  condition:   PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  hypotheses:  prices.length: the length of an array; limit: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  reason:      the proof depends on values the prover does not analyse: found (assigned in a loop with break, continue or a label, which the prover does not analyse)\n  candidate:   prices.length = 13402, limit = 0 => returns -1.35807730622e-312\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
         ]
       },
       {
@@ -289,7 +289,7 @@
         "file": "src/running-total.ts",
         "line": 8,
         "contains": [
-          "[CP100] Contract violated: return value of totalOf can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0).\n  at:              src/running-total.ts:8\n  hypotheses:      prices.length: the length of an array; loop invariant of the for...of loop at src/running-total.ts:5: total is defined, total >= 0 (part of PositiveOrZeroNumber)\n  counterexample:  after 2 iterations of the for...of loop at src/running-total.ts:5: prices.length = 2, element of prices in iteration 1 = 9.218624482398954e+300, total after iteration 1 = 9.218624482398954e+300, element of prices in iteration 2 = 1.797693042676071e+308, total after iteration 2 = Infinity => returns Infinity"
+          "[CP100] Contract violated: return value of totalOf can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0).\n  at:              src/running-total.ts:8\n  hypotheses:      prices.length: the length of an array; loop invariant of the for...of loop at src/running-total.ts:5: total is defined, total >= 0 (part of Percent)\n  counterexample:  after 2 iterations of the for...of loop at src/running-total.ts:5: prices.length = 2, element of prices in iteration 1 = 9.218624482398954e+300, total after iteration 1 = 9.218624482398954e+300, element of prices in iteration 2 = 1.797693042676071e+308, total after iteration 2 = Infinity => returns Infinity"
         ]
       },
       {
@@ -361,9 +361,9 @@
       {
         "code": "CP401",
         "file": "src/used-after-move.ts",
-        "line": 14,
+        "line": 17,
         "contains": [
-          "[CP401] item is used after it was moved into parameter item of addItem at src/used-after-move.ts:13.\n  at:          src/used-after-move.ts:14\n  function:    priceAfterAdding\n  suggestion:  use the value the callee returns, or pass a new value instead of item"
+          "[CP401] item is used after it was moved into parameter item of addItem at src/used-after-move.ts:16.\n  at:          src/used-after-move.ts:17\n  function:    priceAfterAdding\n  suggestion:  use the value the callee returns, or pass a new value instead of item"
         ]
       }
     ]

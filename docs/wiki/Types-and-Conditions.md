@@ -22,9 +22,9 @@ The library also exports `Owned<Value>`. It is not a condition: it marks a param
 ```ts
 import type {
   NonEmptyString,
-  PositiveOrZeroNumber,
   Percent,
   PositiveInteger,
+  PositiveOrZeroNumber,
 } from "@easter-proven-ts/types";
 
 type Price = PositiveOrZeroNumber;
