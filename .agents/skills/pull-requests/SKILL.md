@@ -32,8 +32,10 @@ flowchart TD
     C -->|yes| R["resolve it"]
     C -->|no| P["push"]
     R --> P
-    P --> Q{"Is there a pull request that is ready for review?"}
-    Q -->|no| U(["done: the branch is up to date"])
+    P --> T["while the work is running: run the tests of the part it touches"]
+    T --> Q{"Is there a pull request that is ready for review?"}
+    Q -->|no| U(["go on with the work"])
+    U -->|"after the next commit, or when the base branch has moved"| A
     Q -->|yes| W["wait for the CI on the new head"]
     W -->|"right before the merge"| A
 ```
@@ -42,7 +44,8 @@ A pull request is merged only when its branch contains the newest commit of the 
 
 - After `git fetch origin`, `git merge-base --is-ancestor origin/<base> <head>` exits 0 when the branch contains the newest base branch, and 1 when it does not. `<head>` is `HEAD` in the checkout of the branch, or `origin/<branch>`. `gh pr view <n> --json mergeable` does not answer this: it reads `MERGEABLE` also for a branch that lacks the newest commit of the base branch.
 - On 1, merge `origin/<base>` into the branch, resolve a conflict when there is one, and push. `gh pr update-branch <n>` does the same on GitHub for a pull request without a conflict whose branch is not checked out.
-- After the push, a branch without a pull request that is ready for review is done: it is up to date, and no CI run is waited for. With such a pull request, wait for the CI on the new head ("Checks"), and check again right before the merge: the conditions of "Merge" hold for that head.
+- **Work that is still running takes every new commit of the base branch at once,** the merge of a version (release) pull request included, and does not wait for its own end. Make the check after every commit, and as soon as you learn that the base branch has moved; commit what is not committed yet before the merge, because Git refuses a merge that would overwrite uncommitted changes. After the merge, run the tests of the part the work touches in the checkout before you go on: a break between the two then shows during the work and not at its end.
+- After the push, no CI run is waited for on a branch without a pull request that is ready for review. With such a pull request, wait for the CI on the new head ("Checks"), and check again right before the merge: the conditions of "Merge" hold for that head.
 
 ### Start from the current base branch
 
