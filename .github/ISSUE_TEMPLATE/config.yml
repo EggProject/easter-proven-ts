@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem
+    url: https://github.com/EggProject/easter-proven-ts/security/advisories/new
+    about: Report it in private, with the same proof as a bug.
