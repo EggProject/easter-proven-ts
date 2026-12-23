@@ -1,4 +1,4 @@
-# The only place that names the caches: their paths and keys. A key holds every input of what it stores, so an entry is never stale; without an entry a job builds the thing itself.
+# The paths and keys of our caches, except the download cache of npm, which actions/setup-node keeps (../setup/action.yml). A key holds every input of what it stores, so an entry is never stale; without an entry a job builds the thing itself. The exceptions are go-objects and plugin-objects: they also hold packages compiled from our Go sources, which their keys leave out, and Go compiles a package again when its content changed.
 name: Caches
 description: Restores the shared caches a job asks for, after npm ci, or only looks whether they exist. The job build-plugin saves them.
 

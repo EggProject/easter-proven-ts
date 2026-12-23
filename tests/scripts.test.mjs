@@ -51,11 +51,12 @@ const FINAL_JOB = "test";
 const compareText = (first, second) => Number(first > second) - Number(first < second);
 
 /**
- * Reads the jobs of .github/workflows/ci.yml.
+ * Reads the jobs of a workflow.
+ * @param {string} file - The file in .github/workflows.
  * @returns {Promise<Readonly<Record<string, WorkflowJob>>>} The jobs, keyed by name.
  */
-const workflowJobs = async () => {
-  const text = await readFile(path.join(root, ".github", "workflows", "ci.yml"), "utf8");
+const workflowJobs = async (file) => {
+  const text = await readFile(path.join(root, ".github", "workflows", file), "utf8");
   const workflow = /** @type {{ jobs: Readonly<Record<string, WorkflowJob>> }} */ (parse(text));
   return workflow.jobs;
 };
@@ -78,7 +79,7 @@ const testSteps = async () => {
 };
 
 await test("the workflow runs every test step and every check exactly once", async () => {
-  const jobs = await workflowJobs();
+  const jobs = await workflowJobs("ci.yml");
   const commands = Object.values(jobs).flatMap((job) => job.steps.map((step) => step.run ?? ""));
   const selected = commands
     .filter((command) => command.startsWith("npm test"))
@@ -103,7 +104,7 @@ await test("every test file of tests/ belongs to a step of npm test", async () =
 });
 
 await test("the last job needs every other one and runs also when one of them failed", async () => {
-  const jobs = await workflowJobs();
+  const jobs = await workflowJobs("ci.yml");
   const final = jobs[FINAL_JOB];
   assert.equal(final.if, `always() && (${NOT_A_DRAFT})`);
   assert.deepEqual(
@@ -113,8 +114,9 @@ await test("the last job needs every other one and runs also when one of them fa
 });
 
 await test("only a draft skips a job, and no failure is ignored", async () => {
-  const jobs = await workflowJobs();
-  for (const [name, job] of Object.entries(jobs)) {
+  const workflows = await Promise.all([workflowJobs("ci.yml"), workflowJobs("codeql.yml")]);
+  const jobs = workflows.flatMap((workflow) => Object.entries(workflow));
+  for (const [name, job] of jobs) {
     assert.ok(name === FINAL_JOB || job.if === NOT_A_DRAFT, `the condition of ${name}`);
     assert.ok("timeout-minutes" in job, `${name} has a time limit`);
     assert.ok(!("continue-on-error" in job), `${name} ignores no failure`);
