@@ -33,3 +33,37 @@ export function halves(prices: readonly NonNegative[]): readonly NonNegative[] {
 export function copied(prices: readonly NonNegative[]): readonly NonNegative[] {
   return prices.flatMap((price: NonNegative): NonNegative[] => [price]);
 }
+
+export function lowest(prices: readonly NonNegative[]): NonNegative {
+  return prices.reduce((low: NonNegative, price: NonNegative): NonNegative => {
+    const lower = price < low ? price : low;
+    return lower;
+  }, 5);
+}
+
+export function lowestInOneExpression(prices: readonly NonNegative[]): NonNegative {
+  return prices.reduceRight((low: number, price: NonNegative): number => (price < low ? price : low), 5);
+}
+
+export function halvesInALoop(prices: readonly NonNegative[]): readonly NonNegative[] {
+  const result: NonNegative[] = [];
+  for (const price of prices) {
+    const half = price / 2;
+    result.push(half);
+  }
+  return result;
+}
+
+export function sorted(prices: readonly NonNegative[]): readonly NonNegative[] {
+  return [...prices].sort((left: number, right: number): number => {
+    const difference = left - right;
+    return difference;
+  });
+}
+
+export function lowestFromTheEnd(prices: readonly NonNegative[]): NonNegative {
+  return prices.reduceRight((low: NonNegative, price: NonNegative): NonNegative => {
+    const lower = price < low ? price : low;
+    return lower;
+  }, 5);
+}

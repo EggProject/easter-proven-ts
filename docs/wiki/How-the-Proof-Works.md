@@ -39,13 +39,13 @@ A TypeScript error alone also ends with exit code 2, but `build --emit` [writes 
 | Loops     | `for`, `while`, `do...while`, `for...of`, `forEach` with a callback without `return`                                                                                                                                          |
 | Promises  | `await` of a function that declares `Promise<Type>`, `Promise.resolve`, `Promise.all` over an array written in place, `then` with one callback written in place that declares its return type                                 |
 
-The callback of an array method is followed when it is written in the call, has at most one parameter, and is one expression or one `return`. Otherwise:
+The callback of an array method is followed when it is written in the call, has at most one parameter, and is one expression or one `return`. [The callback of `reduce` and `reduceRight`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/guarded-forms.ts) has two, the accumulator and the element. Otherwise:
 
-- A second parameter, the index: the result of the method is unknown.
-- More than one statement: `map` knows the declared return type of the callback, `filter` the conditions the elements had before, `every`, `some` and `find` nothing.
+- One more parameter, [the index](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/index-callback.ts): the result of the method is unknown.
+- [More than one statement](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/fold-statements.ts): `map`, `reduce` and `reduceRight` know the declared return type of the callback, `filter` the conditions the elements had before, `every`, `some` and `find` nothing.
 - `flatMap` never follows its callback and knows only the declared return type.
 
-`sort` and `toSorted` keep the length and the conditions of the elements. The order is not known.
+`sort` and `toSorted` keep the length and the conditions of the elements. Their comparator has two parameters and can have more than one statement. The order is not known.
 
 Everything else is an unknown value of its TypeScript type, and a proof that needs it is `CP200`.
 

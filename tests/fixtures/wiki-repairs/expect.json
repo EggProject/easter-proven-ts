@@ -173,6 +173,60 @@
       "expression": "module.readItem('{\"name\":[\"tea\"],\"price\":2}')",
       "throws": "RangeError",
       "message": "invalid name"
+    },
+    {
+      "module": "unknown-parameter.js",
+      "expression": "module.parsePrice(2)",
+      "returns": 2
+    },
+    {
+      "module": "unknown-parameter.js",
+      "expression": "module.parsePrice(null)",
+      "throws": "RangeError",
+      "message": "invalid price"
+    },
+    {
+      "module": "unknown-parameter.js",
+      "expression": "module.parseName('tea')",
+      "returns": "tea"
+    },
+    {
+      "module": "unknown-parameter.js",
+      "expression": "module.parseName(undefined)",
+      "throws": "RangeError",
+      "message": "invalid name"
+    },
+    {
+      "module": "array-element.js",
+      "expression": "module.firstOf([4, 2])",
+      "returns": 4
+    },
+    {
+      "module": "array-element.js",
+      "expression": "module.pushed()",
+      "returns": 4
+    },
+    {
+      "module": "array-element.js",
+      "expression": "module.firstPrice([])",
+      "throws": "RangeError",
+      "message": "invalid price"
+    },
+    {
+      "module": "array-element.js",
+      "expression": "module.firstName([])",
+      "throws": "RangeError",
+      "message": "invalid name"
+    },
+    {
+      "module": "guarded-forms.js",
+      "expression": "module.lowest([3, 2])",
+      "returns": 2
+    },
+    {
+      "module": "guarded-forms.js",
+      "expression": "module.halvesInALoop([2, 4])[1]",
+      "returns": 2
     }
   ]
 }
