@@ -4,6 +4,7 @@
   "include-component-in-tag": false,
   "bump-minor-pre-major": true,
   "ignore-pull-request-overrides": true,
+  "bootstrap-sha": "89e17080a783ce0e02aecda6d2336370fa0001ce",
   "packages": {
     ".": {
       "initial-version": "0.1.0",
