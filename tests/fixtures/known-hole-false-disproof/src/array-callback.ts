@@ -17,3 +17,10 @@ export function known(prices: readonly number[]): readonly NonNegative[] {
 export function copied(prices: readonly NonNegative[]): readonly NonNegative[] {
   return prices.flatMap((price: NonNegative): number[] => [price]);
 }
+
+export function lowest(prices: readonly NonNegative[]): NonNegative {
+  return prices.reduce((low: number, price: NonNegative): number => {
+    const lower = price < low ? price : low;
+    return lower;
+  }, 5);
+}
