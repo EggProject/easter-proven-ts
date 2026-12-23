@@ -1,6 +1,6 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 // Intentionally wrong: the discount can be larger than the total.
-export function applyDiscountUnchecked(total: NonNegative, discount: NonNegative): NonNegative {
+export function applyDiscountUnchecked(total: PositiveOrZeroNumber, discount: PositiveOrZeroNumber): PositiveOrZeroNumber {
   return total - discount;
 }

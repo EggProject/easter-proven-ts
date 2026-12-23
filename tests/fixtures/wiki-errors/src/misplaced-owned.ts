@@ -1,5 +1,5 @@
-import type { NonNegative, Owned } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber, Owned } from "@easter-proven-ts/types";
 
-type Item = { price: NonNegative };
+type Item = { price: PositiveOrZeroNumber };
 
 export type Shelf = { item: Owned<Item> };

@@ -1,10 +1,10 @@
-import type { NonEmptyString, NonNegative, Owned, PositiveInt } from "@easter-proven-ts/types";
+import type { NonEmptyString, PositiveOrZeroNumber, Owned, PositiveInteger } from "@easter-proven-ts/types";
 
 // Each function is proven only because the prover knows the conditions of
 // object fields: a field read carries the condition of the field, and an
 // object literal proves each of its fields.
 
-type Item = { readonly sku: NonEmptyString; readonly price: NonNegative; readonly quantity: PositiveInt };
+type Item = { readonly sku: NonEmptyString; readonly price: PositiveOrZeroNumber; readonly quantity: PositiveInteger };
 
 interface Line {
   readonly item: Item;
@@ -12,28 +12,28 @@ interface Line {
 }
 
 export class Counter {
-  count: PositiveInt;
-  constructor(start: PositiveInt) {
+  count: PositiveInteger;
+  constructor(start: PositiveInteger) {
     this.count = start;
   }
 }
 
-function half(value: NonNegative): NonNegative {
+function half(value: PositiveOrZeroNumber): PositiveOrZeroNumber {
   return value / 2;
 }
 
 // A field read carries the condition of the field.
-export function priceOf(item: Item): NonNegative {
+export function priceOf(item: Item): PositiveOrZeroNumber {
   return item.price;
 }
 
 // Nested fields too, and a readonly field read twice is the same value.
-export function discountedPrice(line: Line): NonNegative {
+export function discountedPrice(line: Line): PositiveOrZeroNumber {
   return line.item.price > 5 ? line.item.price - 5 : 0;
 }
 
 // An object literal proves each field against the declared type.
-export function single(sku: NonEmptyString, price: NonNegative): Item {
+export function single(sku: NonEmptyString, price: PositiveOrZeroNumber): Item {
   return { sku, price, quantity: 1 };
 }
 
@@ -49,13 +49,13 @@ export function noted(item: Owned<Item>): Line {
 }
 
 // Destructuring reads the fields.
-export function halfPrice(item: Item): NonNegative {
+export function halfPrice(item: Item): PositiveOrZeroNumber {
   const { price } = item;
   return price / 2;
 }
 
 // A function with an object return type gives the fields of its result their conditions.
-export function halvedPrice(item: Item): NonNegative {
+export function halvedPrice(item: Item): PositiveOrZeroNumber {
   return halved(item).price;
 }
 

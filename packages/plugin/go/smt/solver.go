@@ -52,9 +52,9 @@ const (
 )
 
 // ResourceLimit is z3's deterministic resource limit (rlimit) per query, a
-// constant of the plugin source: no option of a project changes it. z3 5.5.0
-// needs 65,107,966 to disprove lineTotal in tests/fixtures/cp200-unsupported,
-// which z3 4.13.4 disproved within the earlier limit of 50,000,000
+// constant of the plugin source: no option of a project changes it. Of the
+// queries of tests/fixtures z3 5.5.0 decides, the one of Spacer for
+// assignedInLoop in propagation-lost needs the most, 58,401,838
 // (docs/performance.md).
 const ResourceLimit = 70_000_000
 

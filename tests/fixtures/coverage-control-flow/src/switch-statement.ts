@@ -1,6 +1,6 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function byKind(kind: string, amount: NonNegative): NonNegative {
+export function byKind(kind: string, amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
   switch (kind) {
     case "double":
       return amount / 2;
@@ -9,7 +9,7 @@ export function byKind(kind: string, amount: NonNegative): NonNegative {
   }
 }
 
-export function byKindWrong(kind: string, amount: NonNegative): NonNegative {
+export function byKindWrong(kind: string, amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
   switch (kind) {
     case "negate":
       return -amount - 1;

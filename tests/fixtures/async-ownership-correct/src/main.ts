@@ -1,17 +1,17 @@
-import type { NonNegative, Owned } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber, Owned } from "@easter-proven-ts/types";
 
 // An async function may use after an await what it owns, and what it borrows
 // before its first await.
 
-type Cart = { items: NonNegative[] };
-type Frozen = { readonly items: readonly NonNegative[] };
+type Cart = { items: PositiveOrZeroNumber[] };
+type Frozen = { readonly items: readonly PositiveOrZeroNumber[] };
 
 async function pause(): Promise<void> {
   return undefined;
 }
 
 // The cart is owned: the part after the await is its only holder.
-export async function addOwned(cart: Owned<Cart>, price: NonNegative): Promise<Cart> {
+export async function addOwned(cart: Owned<Cart>, price: PositiveOrZeroNumber): Promise<Cart> {
   await pause();
   cart.items.push(price);
   return cart;
@@ -37,7 +37,7 @@ export async function filled(): Promise<number> {
 }
 
 // A local cart the async function creates is its own after an await.
-export async function local(price: NonNegative): Promise<Cart> {
+export async function local(price: PositiveOrZeroNumber): Promise<Cart> {
   const cart: Cart = { items: [] };
   await pause();
   cart.items.push(price);

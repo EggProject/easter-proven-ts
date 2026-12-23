@@ -1,13 +1,13 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-function count(...values: NonNegative[]): NonNegative {
+function count(...values: PositiveOrZeroNumber[]): PositiveOrZeroNumber {
   return values.length;
 }
 
-export function countTwo(): NonNegative {
+export function countTwo(): PositiveOrZeroNumber {
   return count(1, 2);
 }
 
-export function countTwoWrong(): NonNegative {
+export function countTwoWrong(): PositiveOrZeroNumber {
   return count(1, -2);
 }

@@ -1,15 +1,15 @@
-import type { NonEmptyString, NonNegative, PositiveInt } from "@easter-proven-ts/types";
+import type { NonEmptyString, PositiveOrZeroNumber, PositiveInteger } from "@easter-proven-ts/types";
 
 // Objects the prover does not analyse: each obligation is CP200, never a
 // silent pass.
 
-type Item = { readonly sku: NonEmptyString; readonly price: NonNegative; readonly quantity: PositiveInt };
+type Item = { readonly sku: NonEmptyString; readonly price: PositiveOrZeroNumber; readonly quantity: PositiveInteger };
 
-type Prices = { readonly [sku: string]: NonNegative };
+type Prices = { readonly [sku: string]: PositiveOrZeroNumber };
 
 export class Wallet {
-  balance: NonNegative = 0;
-  spend(amount: NonNegative): NonNegative {
+  balance: PositiveOrZeroNumber = 0;
+  spend(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
     return this.balance - amount;
   }
 }
@@ -20,6 +20,6 @@ export function parsed(text: string): Item {
 }
 
 // An index signature is not a field.
-export function priceOf(prices: Prices, sku: string): NonNegative {
+export function priceOf(prices: Prices, sku: string): PositiveOrZeroNumber {
   return prices[sku] ?? 0;
 }

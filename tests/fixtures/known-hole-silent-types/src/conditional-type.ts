@@ -1,6 +1,6 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-type Chosen<Flag> = Flag extends true ? NonNegative : string;
+type Chosen<Flag> = Flag extends true ? PositiveOrZeroNumber : string;
 
 export function chosen(): Chosen<true> {
   return -1;

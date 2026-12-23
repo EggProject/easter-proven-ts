@@ -1,5 +1,5 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function replacedFirst(prices: readonly NonNegative[]): NonNegative[] {
+export function replacedFirst(prices: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber[] {
   return prices.length > 0 ? prices.with(0, 0) : [];
 }

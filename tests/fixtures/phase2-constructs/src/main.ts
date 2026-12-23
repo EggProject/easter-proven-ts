@@ -1,9 +1,9 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function sum(values: NonNegative[]): NonNegative {
+export function sum(values: PositiveOrZeroNumber[]): PositiveOrZeroNumber {
   return 0;
 }
 
-export async function later(value: NonNegative): Promise<NonNegative> {
+export async function later(value: PositiveOrZeroNumber): Promise<PositiveOrZeroNumber> {
   return value;
 }

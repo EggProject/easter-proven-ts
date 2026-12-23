@@ -1,9 +1,9 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 interface PriceList {
-  readonly [name: string]: NonNegative;
+  readonly [name: string]: PositiveOrZeroNumber;
 }
 
-export function teaPrice(prices: PriceList): NonNegative {
+export function teaPrice(prices: PriceList): PositiveOrZeroNumber {
   return prices["tea"] ?? 0;
 }

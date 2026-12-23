@@ -18,8 +18,8 @@ const renamedIdentifier = "quantity"
 // bulkSource is the program of the cp200-unsupported fixture whose answer
 // from z3 changed when quantity was renamed to units.
 const bulkSource = `
-export function isBulk(quantity: PositiveInt): boolean { return quantity > 10; }
-export function lineTotal(price: NonNegative, quantity: PositiveInt): NonNegative {
+export function isBulk(quantity: PositiveInteger): boolean { return quantity > 10; }
+export function lineTotal(price: PositiveOrZeroNumber, quantity: PositiveInteger): PositiveOrZeroNumber {
   return isBulk(quantity) ? price * quantity * 0.9 : price * quantity;
 }
 `
@@ -31,7 +31,7 @@ export function lineTotal(price: NonNegative, quantity: PositiveInt): NonNegativ
 // testing anything more about names. foldSource reaches Spacer and bounded
 // unrolling.
 const loopSource = `
-export function accumulate(limit: PositiveInt): NonNegative {
+export function accumulate(limit: PositiveInteger): PositiveOrZeroNumber {
   let first = 0; let second = 0; let third = 0; let fourth = 0; let fifth = 0;
   for (let index = 1; index <= limit; index++) {
     first = first + 1; second = second + 2; third = third + 3; fourth = fourth + 4;
@@ -45,12 +45,12 @@ export function accumulate(limit: PositiveInt): NonNegative {
 // loops, their Houdini candidates, the Horn clauses for Spacer and the
 // unrolled iterations.
 const foldSource = `
-export function summed(values: readonly NonNegative[]): NonNegative {
+export function summed(values: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber {
   return values.reduce((total: number, value: number): number => total + value, 0);
 }
-export function counted(values: readonly NonNegative[]): NonNegative {
+export function counted(values: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber {
   let seen = 0;
-  values.forEach((value: NonNegative): void => { if (value > 0) { seen = seen + 1; } });
+  values.forEach((value: PositiveOrZeroNumber): void => { if (value > 0) { seen = seen + 1; } });
   return seen;
 }
 `
@@ -58,8 +58,8 @@ export function counted(values: readonly NonNegative[]): NonNegative {
 // objectSource reads fields and elements and calls array methods, so its
 // queries hold the constants of fields, elements and quantifiers.
 const objectSource = `
-type Item = { readonly sku: NonEmptyString; readonly price: NonNegative; readonly quantity: PositiveInt };
-export function cheaper(items: readonly Item[], limit: NonNegative): NonNegative {
+type Item = { readonly sku: NonEmptyString; readonly price: PositiveOrZeroNumber; readonly quantity: PositiveInteger };
+export function cheaper(items: readonly Item[], limit: PositiveOrZeroNumber): PositiveOrZeroNumber {
   const found = items.find((item: Item): boolean => item.price < limit);
   return found === undefined ? 0 : limit - found.price;
 }
@@ -70,15 +70,15 @@ export function copied(item: Item): Item { return { ...item, sku: item.sku }; }
 // recomputes them from the callee's parameter type after a mutable borrow,
 // so its queries hold the constants those calls create.
 const ownershipSource = `
-type Priced = { readonly price: NonNegative };
-type Log = { entries: NonNegative[] };
-type Holder = { amount: NonNegative };
+type Priced = { readonly price: PositiveOrZeroNumber };
+type Log = { entries: PositiveOrZeroNumber[] };
+type Holder = { amount: PositiveOrZeroNumber };
 function record(log: Log, view: Priced): void { log.entries.push(view.price); }
-export function kept(log: Log): NonNegative {
+export function kept(log: Log): PositiveOrZeroNumber {
   const priced = { price: 5 }; record(log, priced); return priced.price - 5;
 }
 function halve(target: Holder): void { target.amount = target.amount / 2; }
-export function recomputed(holder: { amount: number }): NonNegative {
+export function recomputed(holder: { amount: number }): PositiveOrZeroNumber {
   if (!Number.isFinite(holder.amount) || holder.amount < 0) { return 0; }
   halve(holder);
   return holder.amount;
@@ -88,8 +88,11 @@ export function recomputed(holder: { amount: number }): NonNegative {
 // asyncSource awaits project calls, Promise.resolve and Promise.all, so its
 // queries hold the constants of resolved values.
 const asyncSource = `
-async function fetched(amount: NonNegative): Promise<NonNegative> { return amount; }
-export async function settled(amount: NonNegative, rebate: NonNegative): Promise<NonNegative> {
+async function fetched(amount: PositiveOrZeroNumber): Promise<PositiveOrZeroNumber> { return amount; }
+export async function settled(
+  amount: PositiveOrZeroNumber,
+  rebate: PositiveOrZeroNumber,
+): Promise<PositiveOrZeroNumber> {
   const current = await fetched(amount);
   const pair = await Promise.all([fetched(rebate), Promise.resolve(current)]);
   return pair[1] - pair[0] >= 0 ? pair[1] - pair[0] : current - rebate;
@@ -225,8 +228,8 @@ func TestOpaqueValueIsMatchedAsAWholeSymbol(test *testing.T) {
 	// amount is variable0, Date.now() is the unanalysed variable1 and the
 	// results of half are variable2 to variable10.
 	messages := analyzeSource(test, `
-function half(value: NonNegative): NonNegative { return value / 2; }
-export function wrong(amount: NonNegative): NonNegative {
+function half(value: PositiveOrZeroNumber): PositiveOrZeroNumber { return value / 2; }
+export function wrong(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
   const now = Date.now();
   const second = half(amount); const third = half(second); const fourth = half(third);
   const fifth = half(fourth); const sixth = half(fifth); const seventh = half(sixth);

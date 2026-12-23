@@ -1,6 +1,6 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function priceOf(prices: ReadonlyMap<string, NonNegative>, sku: string): NonNegative {
+export function priceOf(prices: ReadonlyMap<string, PositiveOrZeroNumber>, sku: string): PositiveOrZeroNumber {
   const price = prices.get(sku);
   if (price === undefined) {
     throw new RangeError("no price");

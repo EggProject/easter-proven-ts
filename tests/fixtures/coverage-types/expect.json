@@ -114,13 +114,13 @@
         "code": "CP200",
         "file": "src/type-guard.ts",
         "line": 3,
-        "contains": ["Contract not proven for return value of isNonNegative"]
+        "contains": ["Contract not proven for return value of isPositiveOrZeroNumber"]
       },
       {
         "code": "CP200",
         "file": "src/type-guard.ts",
         "line": 4,
-        "contains": ["Contract not proven for return value of isNonNegative"]
+        "contains": ["Contract not proven for return value of isPositiveOrZeroNumber"]
       },
       {
         "code": "CP200",

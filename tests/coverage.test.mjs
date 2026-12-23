@@ -1,4 +1,4 @@
-// The tables of docs/coverage list every construct of TypeScript with its status and a link to the probe that shows it, one file per topic. This test fails when docs/coverage.md does not link every one of them, when a row that starts with Evidence: lacks its sources or its attempt, when a linked probe is missing, when a probe of a coverage or known-hole fixture is not linked by exactly one row, or when the result the expect.json of its fixture records for the probe does not match the status of its row. tests/fixtures.test.mjs fails when an expect.json is not what the plugin does, so the two together compare every status with the actual result.
+// The tables of docs/coverage list every construct of TypeScript with its status and a link to the probe that shows it, one file per topic. This test fails when docs/coverage.md does not link every one of them, when the last cell of a row is empty or cut off in the middle of a sentence, when a row that starts with Evidence: lacks its sources or its attempt, when a linked probe is missing, when a probe of a coverage or known-hole fixture is not linked by exactly one row, or when the result the expect.json of its fixture records for the probe does not match the status of its row. tests/fixtures.test.mjs fails when an expect.json is not what the plugin does, so the two together compare every status with the actual result.
 import { access, readFile, readdir } from "node:fs/promises";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -225,7 +225,10 @@ await test("a row that starts with Evidence: names its sources and the attempt o
 await test("every row of docs/coverage has a known status, a planned approach or evidence, and an existing probe unless it is not probed", async () => {
   for (const row of rows) {
     assert.ok(STATUSES.has(row.status), `${row.construct}: unknown status ${row.status}`);
-    assert.notEqual(row.plan, "", `${row.construct}: the planned approach or evidence is missing`);
+    assert.ok(
+      row.plan.endsWith("."),
+      `${row.construct}: the planned approach or evidence is missing or ends in the middle of a sentence: ${row.plan}`,
+    );
     assert.equal(
       row.probe === "",
       row.status === NOT_PROBED,

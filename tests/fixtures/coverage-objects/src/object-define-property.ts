@@ -1,10 +1,10 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 interface Item {
-  price: NonNegative;
+  price: PositiveOrZeroNumber;
 }
 
-export function defined(item: Item): NonNegative {
+export function defined(item: Item): PositiveOrZeroNumber {
   Object.defineProperty(item, "price", { value: 1 });
   return item.price;
 }

@@ -19,6 +19,12 @@
       },
       {
         "code": "CP100",
+        "file": "src/string-length.ts",
+        "line": 8,
+        "contains": ["Contract violated: return value of size", "=> returns Infinity"]
+      },
+      {
+        "code": "CP100",
         "file": "src/string-split.ts",
         "line": 4,
         "contains": [

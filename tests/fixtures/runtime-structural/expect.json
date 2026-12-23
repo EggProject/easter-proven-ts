@@ -33,7 +33,7 @@
       "module": "main.js",
       "expression": "module.itemCount({customer: {name: \"Ann\", discount: 10}, items: [{sku: \"tea\", price: 4.5, quantity: 2}, {sku: \"cake\", price: -1, quantity: 1}], status: \"open\", coupons: new Map([[\"WINTER\", 15]]), labels: new Set([\"gift\"]), position: [1, 2], onChange: () => {}})",
       "throws": "ContractViolation",
-      "message": "contract NonNegative (Number.isFinite(value) && value >= 0) violated at itemCount parameter cart.items[1].price (src/main.ts:38): got -1"
+      "message": "contract PositiveOrZeroNumber (Number.isFinite(value) && value >= 0) violated at itemCount parameter cart.items[1].price (src/main.ts:38): got -1"
     },
     {
       "module": "main.js",

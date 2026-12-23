@@ -16,7 +16,7 @@
       "module": "main.js",
       "expression": "module.priceOf({sku: \"tea\", price: -1, quantity: 2})",
       "throws": "ContractViolation",
-      "message": "contract NonNegative (Number.isFinite(value) && value >= 0) violated at priceOf parameter item.price (src/main.ts:26): got -1"
+      "message": "contract PositiveOrZeroNumber (Number.isFinite(value) && value >= 0) violated at priceOf parameter item.price (src/main.ts:26): got -1"
     },
     {
       "module": "main.js",

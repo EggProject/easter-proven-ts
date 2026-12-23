@@ -1,9 +1,9 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 export class Counter {
-  #count: NonNegative = 0;
+  #count: PositiveOrZeroNumber = 0;
 
-  increment(): NonNegative {
+  increment(): PositiveOrZeroNumber {
     this.#count = this.#count + 1;
     return this.#count;
   }

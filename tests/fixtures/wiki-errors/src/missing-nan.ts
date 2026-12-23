@@ -1,6 +1,6 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function checkedAmount(amount: number): NonNegative {
+export function checkedAmount(amount: number): PositiveOrZeroNumber {
   if (amount < 0) {
     throw new RangeError("invalid amount");
   }

@@ -1,5 +1,5 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function fromBigInt(value: bigint): NonNegative {
+export function fromBigInt(value: bigint): PositiveOrZeroNumber {
   return Number(value);
 }

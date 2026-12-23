@@ -10,10 +10,10 @@ import (
 
 // ownershipTypes are the object types the ownership tests use.
 const ownershipTypes = `
-type Item = { price: NonNegative };
+type Item = { price: PositiveOrZeroNumber };
 type Cart = { items: Item[] };
-type Priced = { readonly price: NonNegative };
-type Log = { entries: NonNegative[] };
+type Priced = { readonly price: PositiveOrZeroNumber };
+type Log = { entries: PositiveOrZeroNumber[] };
 `
 
 // TestOwnedIsCheckedLikeTheTypeItWraps verifies that Owned is an identity
@@ -23,8 +23,8 @@ func TestOwnedIsCheckedLikeTheTypeItWraps(test *testing.T) {
 	test.Parallel()
 
 	result := analyzeResult(test, ownershipTypes+`
-export function owned(item: Owned<Item>): NonNegative { return item.price; }
-export function borrowed(item: Item): NonNegative { return item.price; }
+export function owned(item: Owned<Item>): PositiveOrZeroNumber { return item.price; }
+export function borrowed(item: Item): PositiveOrZeroNumber { return item.price; }
 `)
 	if len(result.Diagnostics) != emptyLength {
 		test.Fatalf("want no diagnostics, got %+v", result.Diagnostics)
@@ -129,7 +129,7 @@ export function callbackTogether(): void {
   const item: Item = { price: 1 }; const plain: { price: number } = item;
   change(item, (): void => { plain.price = -1; });
 }
-export function inline(cart: Cart, limit: NonNegative): number {
+export function inline(cart: Cart, limit: PositiveOrZeroNumber): number {
   return cart.items.filter((item: Item): boolean => item.price < limit).length;
 }
 export function owned(cart: Owned<Cart>, item: Owned<Item>): Cart { cart.items.push(item); return cart; }
@@ -164,7 +164,7 @@ export function logged(item: Item): void { console.log(item); }
 // ownership proves that the log is not the object.
 const keptSource = ownershipTypes + `
 function record(log: Log, view: Priced): void { log.entries.push(view.price); }
-export function kept(log: Log): NonNegative {
+export function kept(log: Log): PositiveOrZeroNumber {
   const item = { price: 5 };
   record(log, item);
   return item.price - 5;
@@ -201,8 +201,8 @@ func TestReadonlyBorrowOfAnUnknownCalleeKeepsNoFacts(test *testing.T) {
 const outer: Item = { price: 1 };
 function writesOuter(view: Priced): void { outer.price = view.price; }
 function logs(view: Priced): void { console.log(view.price); }
-export function first(): NonNegative { const item = { price: 5 }; writesOuter(item); return item.price - 5; }
-export function second(): NonNegative { const item = { price: 5 }; logs(item); return item.price - 5; }
+export function first(): PositiveOrZeroNumber { const item = { price: 5 }; writesOuter(item); return item.price - 5; }
+export function second(): PositiveOrZeroNumber { const item = { price: 5 }; logs(item); return item.price - 5; }
 `)
 	expectMessages(
 		test,
@@ -221,13 +221,13 @@ func TestMutableBorrowRecomputesFactsFromTheCalleeContract(test *testing.T) {
 	messages := analyzeSource(test, ownershipTypes+`
 function discount(target: Item): void { target.price = target.price / 2; }
 function breakPrice(target: { price: number }): void { target.price = -1; }
-export function stronger(item: { price: number }): NonNegative {
+export function stronger(item: { price: number }): PositiveOrZeroNumber {
   if (!Number.isFinite(item.price) || item.price < 0) { return 0; }
   discount(item);
   return item.price;
 }
-export function weaker(item: Item): NonNegative { breakPrice(item); return item.price; }
-export function previous(item: Item): NonNegative {
+export function weaker(item: Item): PositiveOrZeroNumber { breakPrice(item); return item.price; }
+export function previous(item: Item): PositiveOrZeroNumber {
   const before = item.price; discount(item); return before - item.price;
 }
 `)
@@ -252,7 +252,7 @@ export function changed(item: Item): void {
   const plain: { price: number } = item;
   plain.price = -1;
 }
-export function unchanged(item: Item): NonNegative {
+export function unchanged(item: Item): PositiveOrZeroNumber {
   const plain: { price: number } = item;
   return item.price + plain.price * 0;
 }
@@ -307,7 +307,7 @@ export function notUsedAfterwards(line: Owned<Item>): void {
   const cart: Cart = { items: [] };
   setTimeout((): void => { cart.items.push(line); }, 0);
 }
-export function readonlyValue(prices: readonly NonNegative[]): number {
+export function readonlyValue(prices: readonly PositiveOrZeroNumber[]): number {
   setTimeout((): void => { console.log(prices.length); }, 0);
   return prices.length;
 }
@@ -496,7 +496,7 @@ func TestDisproofThroughAHypothesisAboutAnUnanalysedValueIsUnproven(test *testin
 
 	messages := analyzeSource(test, `
 const lowestPrice = 10;
-export function firstPrice(prices: readonly number[]): NonNegative {
+export function firstPrice(prices: readonly number[]): PositiveOrZeroNumber {
   if (prices.length > 0 && prices.every((price: number): boolean => Number.isFinite(price) && price >= lowestPrice)) {
     return prices[0];
   }

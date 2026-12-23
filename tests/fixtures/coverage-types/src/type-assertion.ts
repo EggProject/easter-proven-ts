@@ -1,9 +1,9 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function asserted(amount: NonNegative): NonNegative {
-  return (amount + 1) as NonNegative;
+export function asserted(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
+  return (amount + 1) as PositiveOrZeroNumber;
 }
 
-export function assertedWrong(amount: NonNegative): NonNegative {
-  return (amount - 1) as NonNegative;
+export function assertedWrong(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
+  return (amount - 1) as PositiveOrZeroNumber;
 }

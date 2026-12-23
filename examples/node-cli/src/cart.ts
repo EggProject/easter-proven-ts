@@ -1,9 +1,10 @@
 import type {
   NonEmptyString,
-  NonNegative,
   Owned,
   Percent,
-  PositiveInt,
+  PositiveInteger,
+  PositiveOrZeroInteger,
+  PositiveOrZeroNumber,
 } from "@easter-proven-ts/types";
 
 /**
@@ -12,7 +13,10 @@ import type {
  * @param quantity - The number of items.
  * @returns The price of all items of the line.
  */
-const lineTotal = (price: NonNegative, quantity: PositiveInt): NonNegative => {
+const lineTotal = (
+  price: PositiveOrZeroNumber,
+  quantity: PositiveInteger,
+): PositiveOrZeroNumber => {
   const total = price * quantity;
   if (total === Infinity) {
     throw new RangeError("line total too large");
@@ -26,7 +30,10 @@ const lineTotal = (price: NonNegative, quantity: PositiveInt): NonNegative => {
  * @param discount - The amount to subtract.
  * @returns The price after the discount.
  */
-const applyDiscount = (total: NonNegative, discount: NonNegative): NonNegative => {
+const applyDiscount = (
+  total: PositiveOrZeroNumber,
+  discount: PositiveOrZeroNumber,
+): PositiveOrZeroNumber => {
   const lowestPrice = 0;
   return discount >= total ? lowestPrice : total - discount;
 };
@@ -37,7 +44,7 @@ const applyDiscount = (total: NonNegative, discount: NonNegative): NonNegative =
  * @param rate - The reduction in percent.
  * @returns The price after the reduction.
  */
-const percentOff = (total: NonNegative, rate: Percent): NonNegative => {
+const percentOff = (total: PositiveOrZeroNumber, rate: Percent): PositiveOrZeroNumber => {
   const noReduction = 0;
   if (rate === noReduction) {
     return total;
@@ -53,7 +60,7 @@ const percentOff = (total: NonNegative, rate: Percent): NonNegative => {
  * @param amount - The amount to round.
  * @returns The amount rounded to whole cents.
  */
-const roundCents = (amount: NonNegative): NonNegative => {
+const roundCents = (amount: PositiveOrZeroNumber): PositiveOrZeroNumber => {
   const centsPerUnit = 100;
   const cents = Math.round(amount * centsPerUnit);
   if (cents === Infinity) {
@@ -68,7 +75,7 @@ const roundCents = (amount: NonNegative): NonNegative => {
  * @param more - The number of items to add.
  * @returns The new quantity.
  */
-const addQuantity = (quantity: PositiveInt, more: PositiveInt): PositiveInt => {
+const addQuantity = (quantity: PositiveInteger, more: PositiveInteger): PositiveInteger => {
   const largestSafeInteger = 9_007_199_254_740_991;
   const sum = quantity + more;
   if (sum > largestSafeInteger) {
@@ -83,7 +90,7 @@ const addQuantity = (quantity: PositiveInt, more: PositiveInt): PositiveInt => {
  * @param quantity - The quantity of the line.
  * @returns The name, marked when the line has more than one item.
  */
-const lineLabel = (name: NonEmptyString, quantity: PositiveInt): NonEmptyString => {
+const lineLabel = (name: NonEmptyString, quantity: PositiveInteger): NonEmptyString => {
   const singleItem = 1;
   // oxlint-disable-next-line eslint/prefer-template -- the prover models + on strings, not template literals (docs/wiki/How-the-Proof-Works.md)
   return quantity > singleItem ? name + " (multiple)" : name;
@@ -94,7 +101,7 @@ const lineLabel = (name: NonEmptyString, quantity: PositiveInt): NonEmptyString 
  * @param value - The number read from the input.
  * @returns The price.
  */
-const parsePrice = (value: number): NonNegative => {
+const parsePrice = (value: number): PositiveOrZeroNumber => {
   const lowestPrice = 0;
   if (!Number.isFinite(value) || value < lowestPrice) {
     throw new RangeError(`invalid price: ${String(value)}`);
@@ -103,11 +110,11 @@ const parsePrice = (value: number): NonNegative => {
 };
 
 /**
- * Waits for a price that a price service or a database answers with. The number comes from outside the program and is not analysed; parsePrice guards it, so the promise is proven to resolve to a NonNegative, and the emitted code checks the value it resolves to.
+ * Waits for a price that a price service or a database answers with. The number comes from outside the program and is not analysed; parsePrice guards it, so the promise is proven to resolve to a PositiveOrZeroNumber, and the emitted code checks the value it resolves to.
  * @param answer - The pending answer of the service.
  * @returns The price.
  */
-const lookupPrice = async (answer: Readonly<Promise<number>>): Promise<NonNegative> =>
+const lookupPrice = async (answer: Readonly<Promise<number>>): Promise<PositiveOrZeroNumber> =>
   parsePrice(await answer);
 
 /**
@@ -115,10 +122,11 @@ const lookupPrice = async (answer: Readonly<Promise<number>>): Promise<NonNegati
  * @param value - The number read from the input.
  * @returns The quantity.
  */
-const parseQuantity = (value: number): PositiveInt => {
+const parseQuantity = (value: number): PositiveInteger => {
   const noItems = 0;
+  const largestSafeInteger = 9_007_199_254_740_991;
   // oxlint-disable-next-line unicorn-js/prefer-number-is-safe-integer -- the prover models Number.isInteger, not Number.isSafeInteger (docs/wiki/How-the-Proof-Works.md)
-  if (!Number.isInteger(value) || value <= noItems) {
+  if (!Number.isInteger(value) || value <= noItems || value > largestSafeInteger) {
     throw new RangeError(`invalid quantity: ${String(value)}`);
   }
   return value;
@@ -156,8 +164,8 @@ const parseName = (value: string): NonEmptyString => {
  */
 interface Item {
   readonly name: NonEmptyString;
-  readonly price: NonNegative;
-  readonly quantity: PositiveInt;
+  readonly price: PositiveOrZeroNumber;
+  readonly quantity: PositiveInteger;
 }
 
 /**
@@ -201,15 +209,15 @@ const parseItem = (name: string, price: number, quantity: number): Item => {
  * @param cart - The cart.
  * @returns The line totals, in the order of the lines.
  */
-const lineTotals = (cart: Cart): readonly NonNegative[] =>
-  cart.items.map((item: Item): NonNegative => lineTotal(item.price, item.quantity));
+const lineTotals = (cart: Cart): readonly PositiveOrZeroNumber[] =>
+  cart.items.map((item: Item): PositiveOrZeroNumber => lineTotal(item.price, item.quantity));
 
 /**
  * The price of the first line of a cart.
  * @param cart - The cart.
  * @returns The total of its first line, or 0 for an empty cart.
  */
-const firstLineTotal = (cart: Cart): NonNegative => {
+const firstLineTotal = (cart: Cart): PositiveOrZeroNumber => {
   const totals = lineTotals(cart);
   const firstLine = 0;
   const noTotal = 0;
@@ -222,7 +230,7 @@ const firstLineTotal = (cart: Cart): NonNegative => {
  * @param name - The name of the product.
  * @returns The quantity of its first line, or 0 when the cart has none.
  */
-const quantityOf = (cart: Cart, name: NonEmptyString): number => {
+const quantityOf = (cart: Cart, name: NonEmptyString): PositiveOrZeroInteger => {
   const found = cart.items.find((item: Item): boolean => item.name === name);
   const noItems = 0;
   return found ? found.quantity : noItems;

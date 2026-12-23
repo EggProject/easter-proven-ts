@@ -7,7 +7,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/solvers"
@@ -54,6 +56,41 @@ func Node(test *testing.T) string {
 	}
 
 	return executable
+}
+
+// LibraryContract is a condition type @easter-proven-ts/types declares.
+type LibraryContract struct {
+	Name, Base, Condition string
+}
+
+// LibraryContracts returns every condition type @easter-proven-ts/types
+// declares, in the order of its declaration file. A declaration it cannot read
+// fails the test, so no type is left out.
+func LibraryContracts(test *testing.T) []LibraryContract {
+	test.Helper()
+
+	const nameGroup, baseGroup, conditionGroup, everyMatch, none = 1, 2, 3, -1, 0
+
+	source, readError := os.ReadFile(filepath.Join(RepositoryRoot(), "packages", "types", "index.d.ts"))
+	if readError != nil {
+		test.Fatalf("the types of the library: %v", readError)
+	}
+
+	declaration := regexp.MustCompile(`type (\w+)\s*=\s*Contract<\s*(\w+),\s*"([^"]*)"\s*>;`)
+	matches := declaration.FindAllStringSubmatch(string(source), everyMatch)
+
+	contracts := make([]LibraryContract, len(matches))
+	for index, match := range matches {
+		contracts[index] = LibraryContract{
+			Name: match[nameGroup], Base: match[baseGroup], Condition: match[conditionGroup],
+		}
+	}
+
+	if declared := strings.Count(string(source), "Contract<"); declared == none || declared != len(contracts) {
+		test.Fatalf("read %d of the %d condition types of the library", len(contracts), declared)
+	}
+
+	return contracts
 }
 
 // RepositoryRoot returns the repository root.

@@ -40,9 +40,12 @@ The first run compiles the plugin from its Go source, so it takes longer than th
 A green build does not show that the plugin ran. Add this wrong function to a file of the project and run `npx ttsc check`:
 
 ```ts
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function applyDiscount(total: NonNegative, discount: NonNegative): NonNegative {
+export function applyDiscount(
+  total: PositiveOrZeroNumber,
+  discount: PositiveOrZeroNumber,
+): PositiveOrZeroNumber {
   return total - discount;
 }
 ```
@@ -50,16 +53,19 @@ export function applyDiscount(total: NonNegative, discount: NonNegative): NonNeg
 The check must fail with this message:
 
 ```text
-[CP100] Contract violated: return value of applyDiscount can break NonNegative (Number.isFinite(value) && value >= 0).
-  at:              src/discount.ts:4
-  hypotheses:      total: NonNegative (Number.isFinite(value) && value >= 0); discount: NonNegative (Number.isFinite(value) && value >= 0)
+[CP100] Contract violated: return value of applyDiscount can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0).
+  at:              src/discount.ts:7
+  hypotheses:      total: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0); discount: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)
   counterexample:  total = 0, discount = 22647.95542553156 => returns -22647.95542553156
 ```
 
 Then repair the return value, and the check passes:
 
 ```ts
-export function applyDiscount(total: NonNegative, discount: NonNegative): NonNegative {
+export function applyDiscount(
+  total: PositiveOrZeroNumber,
+  discount: PositiveOrZeroNumber,
+): PositiveOrZeroNumber {
   return discount >= total ? 0 : total - discount;
 }
 ```

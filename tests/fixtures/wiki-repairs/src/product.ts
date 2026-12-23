@@ -1,11 +1,16 @@
-import type { NonEmptyString, NonNegative, Percent, PositiveInt } from "@easter-proven-ts/types";
+import type {
+  NonEmptyString,
+  Percent,
+  PositiveInteger,
+  PositiveOrZeroNumber,
+} from "@easter-proven-ts/types";
 
-type Price = NonNegative;
+type Price = PositiveOrZeroNumber;
 
 interface Product {
   readonly name: NonEmptyString;
   readonly price: Price;
-  readonly stock: PositiveInt;
+  readonly stock: PositiveInteger;
   readonly discount?: Percent;
 }
 

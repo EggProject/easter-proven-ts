@@ -1,5 +1,5 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function now(): NonNegative {
+export function now(): PositiveOrZeroNumber {
   return Date.now();
 }

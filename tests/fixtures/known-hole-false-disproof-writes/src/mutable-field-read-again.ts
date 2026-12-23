@@ -1,14 +1,14 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 type Item = { price: number };
-type Priced = { readonly price: NonNegative };
+type Priced = { readonly price: PositiveOrZeroNumber };
 
-export function afterAWrite(item: Item): NonNegative {
+export function afterAWrite(item: Item): PositiveOrZeroNumber {
   item.price = 5;
   return item.price;
 }
 
-export function afterAThrowingGuard(item: Item): NonNegative {
+export function afterAThrowingGuard(item: Item): PositiveOrZeroNumber {
   if (!Number.isFinite(item.price) || item.price < 0) {
     throw new RangeError("invalid price");
   }
@@ -19,7 +19,7 @@ function doubled(priced: Priced): number {
   return priced.price * 2;
 }
 
-export function afterACall(item: { price: NonNegative }, other: Priced): NonNegative {
+export function afterACall(item: { price: PositiveOrZeroNumber }, other: Priced): PositiveOrZeroNumber {
   const before = item.price;
   doubled(other);
   return before - item.price;

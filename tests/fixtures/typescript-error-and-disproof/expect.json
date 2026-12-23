@@ -6,7 +6,7 @@
         "code": "CP100",
         "file": "src/main.ts",
         "line": 4,
-        "contains": ["return value of lowest can break NonNegative"]
+        "contains": ["return value of lowest can break PositiveOrZeroNumber"]
       },
       {
         "code": "TS2322",

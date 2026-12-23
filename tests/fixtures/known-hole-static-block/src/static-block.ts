@@ -1,13 +1,13 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 export class Limits {
-  static lowest: NonNegative = 0;
+  static lowest: PositiveOrZeroNumber = 0;
 
   static {
     Limits.lowest = 1;
   }
 }
 
-export function lowest(): NonNegative {
+export function lowest(): PositiveOrZeroNumber {
   return Limits.lowest;
 }

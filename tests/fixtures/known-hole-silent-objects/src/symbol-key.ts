@@ -1,9 +1,9 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 const priceKey: unique symbol = Symbol("price");
 
 interface Item {
-  readonly [priceKey]: NonNegative;
+  readonly [priceKey]: PositiveOrZeroNumber;
 }
 
 export function item(): Item {

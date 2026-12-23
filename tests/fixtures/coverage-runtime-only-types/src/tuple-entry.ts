@@ -1,5 +1,5 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function width(range: readonly [NonNegative, NonNegative]): number {
+export function width(range: readonly [PositiveOrZeroNumber, PositiveOrZeroNumber]): number {
   return range[1] - range[0];
 }

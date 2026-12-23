@@ -1,7 +1,7 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-type Item = { readonly price: NonNegative };
+type Item = { readonly price: PositiveOrZeroNumber };
 
-export function priceOf({ price }: Item): NonNegative {
+export function priceOf({ price }: Item): PositiveOrZeroNumber {
   return price;
 }

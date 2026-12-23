@@ -1,7 +1,7 @@
-import type { NonEmptyString, NonNegative, Percent, PositiveInt } from "@easter-proven-ts/types";
+import type { NonEmptyString, PositiveOrZeroNumber, Percent, PositiveInteger } from "@easter-proven-ts/types";
 
 // Not exported: entry and exit checks still apply.
-function double(value: NonNegative): NonNegative {
+function double(value: PositiveOrZeroNumber): PositiveOrZeroNumber {
   const sum = value + value;
   if (sum === Infinity) {
     throw new RangeError("too large");
@@ -9,30 +9,30 @@ function double(value: NonNegative): NonNegative {
   return sum;
 }
 
-export const half = (value: NonNegative): NonNegative => value / 2;
+export const half = (value: PositiveOrZeroNumber): PositiveOrZeroNumber => value / 2;
 
 export const greet = function (name: NonEmptyString): NonEmptyString {
   return "Hello, " + name;
 };
 
 export class Cart {
-  private count: PositiveInt;
-  constructor(count: PositiveInt) {
+  private count: PositiveInteger;
+  constructor(count: PositiveInteger) {
     this.count = count;
   }
-  add(quantity: PositiveInt): boolean {
+  add(quantity: PositiveInteger): boolean {
     return quantity > this.count;
   }
-  discounted(price: NonNegative, off: Percent): NonNegative {
+  discounted(price: PositiveOrZeroNumber, off: Percent): PositiveOrZeroNumber {
     const cut = (price * off) / 100;
     return price - cut >= 0 ? price - cut : 0;
   }
 }
 
-export function optional(value?: PositiveInt): boolean {
+export function optional(value?: PositiveInteger): boolean {
   return value === undefined;
 }
 
-export function callDouble(value: NonNegative): NonNegative {
+export function callDouble(value: PositiveOrZeroNumber): PositiveOrZeroNumber {
   return double(value);
 }

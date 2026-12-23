@@ -15,8 +15,8 @@ const (
 	invariantName  = "Invariant"
 	seenNextName   = "seenNext"
 	lastNextName   = "lastNext"
-	knownName      = "lastIsNonNegative"
-	knownNextName  = "lastNextIsNonNegative"
+	knownName      = "lastIsPositiveOrZero"
+	knownNextName  = "lastNextIsPositiveOrZero"
 	spacerRlimit   = 50_000_000
 	negativeOne    = -1
 	floatingRlimit = 5_000_000
@@ -35,8 +35,8 @@ const (
 	firstPremise       = 0
 )
 
-// nonNegative is Number.isFinite(value) && value >= 0.
-func nonNegative(value smt.Term) smt.Term {
+// positiveOrZero is Number.isFinite(value) && value >= 0.
+func positiveOrZero(value smt.Term) smt.Term {
 	return smt.And(smt.IsFinite(value), smt.Compare(greaterOrEqual, value, smt.Number(zeroNumber)))
 }
 
@@ -47,11 +47,11 @@ func floatVariable(name string) smt.Term { return smt.Variable(name, smt.Float) 
 // abstractLoop is the loop
 //
 //	let seen = false; let last = -1;
-//	for (const element of values) { if (NonNegative(element)) { seen = true; last = element; } }
+//	for (const element of values) { if (PositiveOrZeroNumber(element)) { seen = true; last = element; } }
 //
-// with the property seen => NonNegative(last), over the predicate abstraction
-// the prover builds: the relation holds the boolean state and the truth of
-// the predicate NonNegative(last), never the number itself.
+// with the property seen => PositiveOrZeroNumber(last), over the predicate
+// abstraction the prover builds: the relation holds the boolean state and the
+// truth of the predicate PositiveOrZeroNumber(last), never the number itself.
 func abstractLoop() *smt.HornQuery {
 	seen, last, element := booleanVariable(seenName), floatVariable(lastName), floatVariable(elementName)
 	seenNext, lastNext := booleanVariable(seenNextName), floatVariable(lastNextName)
@@ -59,7 +59,7 @@ func abstractLoop() *smt.HornQuery {
 	invariant := func(arguments ...smt.Term) smt.Application {
 		return smt.Application{Relation: invariantName, Arguments: arguments}
 	}
-	taken := nonNegative(element)
+	taken := positiveOrZero(element)
 
 	return &smt.HornQuery{
 		Declarations: []smt.Declaration{
@@ -76,23 +76,23 @@ func abstractLoop() *smt.HornQuery {
 			{
 				Premises: nil,
 				Constraints: []smt.Term{
-					smt.Not(seen), smt.Equal(last, smt.Number(negativeOne)), smt.Equal(known, nonNegative(last)),
+					smt.Not(seen), smt.Equal(last, smt.Number(negativeOne)), smt.Equal(known, positiveOrZero(last)),
 				},
 				Head: &smt.Application{Relation: invariantName, Arguments: []smt.Term{seen, known}},
 			},
 			{
 				Premises: []smt.Application{invariant(seen, known)},
 				Constraints: []smt.Term{
-					smt.Equal(known, nonNegative(last)),
+					smt.Equal(known, positiveOrZero(last)),
 					smt.Equal(seenNext, smt.IfThenElse(taken, smt.BooleanLiteral(true), seen)),
 					smt.Equal(lastNext, smt.IfThenElse(taken, element, last)),
-					smt.Equal(knownNext, nonNegative(lastNext)),
+					smt.Equal(knownNext, positiveOrZero(lastNext)),
 				},
 				Head: &smt.Application{Relation: invariantName, Arguments: []smt.Term{seenNext, knownNext}},
 			},
 			{
 				Premises:    []smt.Application{invariant(seen, known)},
-				Constraints: []smt.Term{smt.Equal(known, nonNegative(last)), seen, smt.Not(nonNegative(last))},
+				Constraints: []smt.Term{smt.Equal(known, positiveOrZero(last)), seen, smt.Not(positiveOrZero(last))},
 				Head:        nil,
 			},
 		},
@@ -124,10 +124,10 @@ func TestHornScriptQuantifiesEachClause(test *testing.T) {
 		"(set-option :rlimit 50000000)\n",
 		"(set-option :fp.spacer.random_seed 0)\n",
 		"(declare-fun Invariant (" + smt.Boolean.SMT() + space + smt.Boolean.SMT() + ") Bool)\n",
-		"(assert (forall ((seen Bool) (last (_ FloatingPoint 11 53)) (lastIsNonNegative Bool)) " +
+		"(assert (forall ((seen Bool) (last (_ FloatingPoint 11 53)) (lastIsPositiveOrZero Bool)) " +
 			"(=> (and (not seen) (= last (fp #b1 #b01111111111 " +
 			"#b0000000000000000000000000000000000000000000000000000))",
-		"(Invariant seenNext lastNextIsNonNegative))))\n",
+		"(Invariant seenNext lastNextIsPositiveOrZero))))\n",
 		" false)))\n",
 		"(check-sat)\n(get-info :reason-unknown)\n",
 	} {
@@ -142,9 +142,10 @@ func TestHornScriptQuantifiesEachClause(test *testing.T) {
 }
 
 // TestSpacerFindsAnImplicationOverPredicates shows why the prover gives
-// Spacer the predicate abstraction: over the truth of NonNegative(last) and
-// the boolean seen, Spacer finds the invariant seen => NonNegative(last),
-// which no conjunction of the candidates (Houdini) expresses.
+// Spacer the predicate abstraction: over the truth of
+// PositiveOrZeroNumber(last) and the boolean seen, Spacer finds the invariant
+// seen => PositiveOrZeroNumber(last), which no conjunction of the candidates
+// (Houdini) expresses.
 func TestSpacerFindsAnImplicationOverPredicates(test *testing.T) {
 	test.Parallel()
 

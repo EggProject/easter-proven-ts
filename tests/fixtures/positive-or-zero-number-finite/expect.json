@@ -8,7 +8,7 @@
         "line": 11,
         "contains": [
           "return value of add",
-          "NonNegative (Number.isFinite(value) && value >= 0)",
+          "PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)",
           "=> returns Infinity"
         ]
       }
