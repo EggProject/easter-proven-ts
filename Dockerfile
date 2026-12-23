@@ -1,4 +1,4 @@
-# The Linux in which the tests and the measurements run on a developer's computer (README.md, Development). It holds only what scripts/setup.sh needs: the checkout is mounted read-only at /source, and everything that is installed or built stands in the volume /workspace, so a changed file needs no new image. scripts/container.mjs builds and runs it.
+# The Linux in which the tests and the measurements run on a developer's computer (README.md, Development). It holds only what the scripts and the tests need: the checkout is mounted read-only at /source, and everything that is installed or built stands in the volume /workspace, so a changed file needs no new image. scripts/container.mjs builds and runs it.
 FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 
 RUN apt-get update \

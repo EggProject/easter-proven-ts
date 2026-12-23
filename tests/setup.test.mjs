@@ -1,4 +1,5 @@
 // Tests of what prepares a checkout: scripts/setup.sh, scripts/container-entrypoint.sh and scripts/install-golangci-lint.mjs. Each runs as a copy in a directory of its own, with the fakes of tests/setup-fakes.mjs, on every system and without the network.
+import { access, constants, readFile, readdir, writeFile } from "node:fs/promises";
 import {
   packProgram,
   pathWith,
@@ -8,7 +9,6 @@ import {
   withDirectory,
   writeExecutable,
 } from "./setup-fakes.mjs";
-import { readFile, readdir, writeFile } from "node:fs/promises";
 import { GOLANGCI_LINT_VERSION } from "#scripts/install-golangci-lint.mjs";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -19,6 +19,7 @@ import { test } from "node:test";
 const SUCCESS = 0;
 const INTERRUPTED = 1;
 const COMMAND_FAILED = 3;
+const GIT_FAILED = 128;
 const INSTALL_PACKAGES = "npm ci --no-audit --no-fund";
 const BUILD_TOOLS = ["npm run --silent solvers:build", "npm run --silent golangci-lint:install"];
 
@@ -61,6 +62,21 @@ await test("setup.sh installs the packages again only after a change of their fi
       });
     }),
   );
+});
+
+await test("setup.sh replaces an older Node.js and an unfinished one", async () => {
+  await withDirectory(async (directory) => {
+    const { checkout, setup, version } = await setupCheckout(directory, { isPinned: true });
+    const tools = path.join(checkout, ".tools");
+    const node = path.join(tools, "node", "bin", "node");
+    await writeExecutable(node, "#!/bin/sh\necho v1.0.0\n");
+    await writeExecutable(path.join(tools, "node.partial", "unfinished"), "");
+    const { output, status } = await setup({});
+    assert.equal(status, SUCCESS, output);
+    const entries = await readdir(tools, { recursive: true });
+    assert.deepEqual(new Set(entries), new Set(["node", "node/bin", "node/bin/node"]));
+    assert.equal(await readFile(node, "utf8"), `#!/bin/sh\necho v${version}\n`);
+  });
 });
 
 await test("setup.sh installs nothing from a download with another digest", async () => {
@@ -111,6 +127,13 @@ await test("setup.sh stops on a system without a pinned Node.js", async () => {
  */
 const logged = (name, status) => `#!/bin/sh\necho "${name} $*" >>"$FAKE_LOG"\nexit ${status}\n`;
 
+// Logs its arguments and stops at the lock of the file it would write, as the real one does.
+const FAKE_GIT = `#!/bin/sh
+echo "git $*" >>"$FAKE_LOG"
+if [ "$1" = init ]; then lock=config.lock; else lock=index.lock; fi
+if [ -e ".git/$lock" ]; then exit ${GIT_FAILED}; fi
+`;
+
 /**
  * Writes a copy of scripts/container-entrypoint.sh in which /source and /workspace, which exist only in the container, stand in a directory, and the programs it calls.
  * @param {string} directory - An empty directory.
@@ -123,8 +146,11 @@ const writeEntrypoint = async (directory) => {
   assert.ok(copy.includes(`${directory}/workspace/`), "/workspace is replaced");
   const programs = {
     "container-entrypoint.sh": copy,
-    "fakes/git": logged("git", SUCCESS),
+    "fakes/git": FAKE_GIT,
     "fakes/rsync": logged("rsync", SUCCESS),
+    // Runs that were killed have left the locks.
+    "workspace/.git/config.lock": "",
+    "workspace/.git/index.lock": "",
     // The given command stands where setup.sh installs Node.js.
     "workspace/.tools/node/bin/given-command": logged("given-command", COMMAND_FAILED),
     "workspace/scripts/setup.sh": logged("setup.sh", SUCCESS),
@@ -156,6 +182,9 @@ await test("container-entrypoint.sh copies the checkout, prepares it and runs th
   });
 });
 
+const LINTER_MEMBER = `golangci-lint-${GOLANGCI_LINT_VERSION}-linux-amd64/golangci-lint`;
+const LINTER = path.join(".tools", "golangci-lint", "golangci-lint");
+
 // Makes Node.js report Linux on x64 and answers a download with FAKE_ARCHIVE, or with the status 404 when none is set.
 const FAKE_RELEASE = `import { readFile } from "node:fs/promises";
 Object.defineProperty(process, "platform", { value: "linux" });
@@ -169,7 +198,7 @@ globalThis.fetch = async () => archive ? new Response(await readFile(archive)) :
  * @param {string} directory - The directory that gets the copy and the installed program.
  * @param {string} digest - The digest.
  * @param {string} archive - The archive a download gives, or an empty text when the download fails.
- * @returns {Promise<string>} The text of the installed program.
+ * @returns {Promise<{ readonly output: string, readonly status: number, readonly text: string }>} The output, the exit status and the text of the installed program, which can be run.
  */
 const installLinter = async (directory, digest, archive) => {
   const text = await readFile(path.join(scriptsDirectory, "install-golangci-lint.mjs"), "utf8");
@@ -185,24 +214,38 @@ const installLinter = async (directory, digest, archive) => {
     ["--import", pathToFileURL(preload).href, script],
     { environment: { ...process.env, FAKE_ARCHIVE: archive } },
   );
-  assert.equal(status, SUCCESS, output);
-  const installed = await readFile(
-    path.join(directory, ".tools", "golangci-lint", "golangci-lint"),
-    "utf8",
-  );
-  return installed;
+  const program = path.join(directory, LINTER);
+  await access(program, constants.X_OK);
+  return { output, status, text: await readFile(program, "utf8") };
 };
 
 await test("install-golangci-lint.mjs keeps the pinned release and replaces another one", async () => {
   await withDirectory(async (directory) => {
-    const member = `golangci-lint-${GOLANGCI_LINT_VERSION}-linux-amd64/golangci-lint`;
-    const old = await packProgram(directory, member, "old release");
-    const current = await packProgram(directory, member, "current release");
-    assert.equal(await installLinter(directory, old.digest, old.archive), "old release");
-    assert.equal(await installLinter(directory, old.digest, ""), "old release");
-    assert.equal(
-      await installLinter(directory, current.digest, current.archive),
-      "current release",
+    const old = await packProgram(directory, LINTER_MEMBER, "old release");
+    const current = await packProgram(directory, LINTER_MEMBER, "current release");
+    const installed = await installLinter(directory, old.digest, old.archive);
+    const kept = await installLinter(directory, old.digest, "");
+    const replaced = await installLinter(directory, current.digest, current.archive);
+    for (const { output, status } of [installed, kept, replaced]) {
+      assert.equal(status, SUCCESS, output);
+    }
+    assert.deepEqual(
+      [installed.text, kept.text, replaced.text],
+      ["old release", "old release", "current release"],
     );
+  });
+});
+
+await test("install-golangci-lint.mjs replaces a changed program and refuses another archive", async () => {
+  await withDirectory(async (directory) => {
+    const pinned = await packProgram(directory, LINTER_MEMBER, "pinned release");
+    const another = await packProgram(directory, LINTER_MEMBER, "another release");
+    await installLinter(directory, pinned.digest, pinned.archive);
+    await writeFile(path.join(directory, LINTER), "changed");
+    const refused = await installLinter(directory, pinned.digest, another.archive);
+    assert.match(refused.output, /archive sha256 mismatch/u);
+    assert.equal(refused.text, "changed");
+    const repaired = await installLinter(directory, pinned.digest, pinned.archive);
+    assert.equal(repaired.text, "pinned release", repaired.output);
   });
 });

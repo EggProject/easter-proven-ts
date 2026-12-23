@@ -1,5 +1,5 @@
 // Tests of scripts/container.mjs with a fake Docker: what it creates carries the label and the name of this checkout, and the clean-up removes that and nothing else.
-import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import os from "node:os";
 import path from "node:path";
@@ -32,8 +32,8 @@ fi
 `;
 
 /**
- * What the fake Docker answers: the name of the builder, when the objects of the checkout exist, and the first two words of the call that fails.
- * @typedef {{ readonly objects?: string, readonly failure?: string }} FakeAnswers
+ * What the fake Docker answers: the name of the builder, when the objects of the checkout exist, and the first two words of the call that fails. With isCopy set, the script runs as a copy in a checkout of its own.
+ * @typedef {{ readonly objects?: string, readonly failure?: string, readonly isCopy?: boolean }} FakeAnswers
  */
 
 /**
@@ -45,16 +45,18 @@ fi
  */
 const runWithFake = async (directory, commandArguments, answers) => {
   const log = path.join(directory, "log");
-  const fake = path.join(directory, "docker");
-  await writeFile(fake, FAKE_DOCKER);
-  await chmod(fake, EXECUTABLE);
+  await writeFile(path.join(directory, "docker"), FAKE_DOCKER, { mode: EXECUTABLE });
   const environment = {
     FAKE_FAILURE: answers.failure ?? "",
     FAKE_LOG: log,
     FAKE_OBJECTS: answers.objects ?? "",
     PATH: `${directory}${path.delimiter}${process.env.PATH ?? ""}`,
   };
-  const script = path.join(root, "scripts", "container.mjs");
+  if (answers.isCopy === true) {
+    await cp(path.join(root, "scripts"), path.join(directory, "scripts"), { recursive: true });
+  }
+  const checkout = answers.isCopy === true ? directory : root;
+  const script = path.join(checkout, "scripts", "container.mjs");
   const result = await runCaptured(process.execPath, [script, ...commandArguments], {
     directory: root,
     environment,
@@ -78,9 +80,16 @@ const runContainer = async (commandArguments, answers) => {
   }
 };
 
+/**
+ * The name a run gives to the builder.
+ * @param {readonly string[]} calls - The calls of Docker.
+ * @returns {string} The name, or an empty text.
+ */
+const builderName = (calls) =>
+  /--name (?<name>easter-proven-ts-[0-9a-f]+)$/mu.exec(calls.join("\n"))?.groups?.name ?? "";
+
 const first = await runContainer(["run", "npm", "run", "lint:go"], {});
-const name =
-  /--name (?<name>easter-proven-ts-[0-9a-f]+)$/mu.exec(first.calls.join("\n"))?.groups?.name ?? "";
+const name = builderName(first.calls);
 assert.notEqual(name, "", "the builder has a name of its own");
 const label = `easter-proven-ts=${name}`;
 
@@ -93,6 +102,15 @@ await test("run creates everything with the label and the name of the checkout a
     `volume create --label ${label} ${name}`,
     `run --rm --init --name ${name} --label ${label} --volume ${root}:/source:ro --volume ${name}:/workspace ${name} npm run lint:go`,
   ]);
+});
+
+await test("two checkouts have two names", async () => {
+  const [one, other] = await Promise.all([
+    runContainer(["run"], { isCopy: true }),
+    runContainer(["run"], { isCopy: true }),
+  ]);
+  assert.notEqual(builderName(one.calls), "");
+  assert.notEqual(builderName(one.calls), builderName(other.calls));
 });
 
 await test("run uses the builder that exists and runs npm test by default", async () => {

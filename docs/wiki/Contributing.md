@@ -12,7 +12,7 @@ What to do when the plugin itself is wrong, and where the rules for changing it 
 
 ## Report it
 
-1. Look for the construct in the lists that [docs/coverage.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/coverage.md) leads to and in [the issues](https://github.com/EggProject/easter-proven-ts/issues).
+1. Look for the construct in [the issues](https://github.com/EggProject/easter-proven-ts/issues) and in the lists that [docs/coverage.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/coverage.md) leads to.
 2. Reduce the code to the smallest function that still shows it.
 3. Collect the function, the whole message, the commit of the plugin and the operating system.
 4. Show step by step why the answer is wrong: for a false `CP100`, which type excludes the values; for a hole, the call and the wrong value it returns.
