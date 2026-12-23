@@ -98,11 +98,13 @@ export function addToCart(quantity: PositiveInteger): PositiveInteger {
 
 A helper that knows the limit, or that uses the literal because the program has none, can make the same tests itself and declare the integer type.
 
+A result that cannot leave the type needs a test only when the solver does not decide it. The larger integer minus the smaller one, written as `left > right ? left - right : right - left`, runs to the limit of steps and ends as `CP200`. [Store it in a `const` and test it](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-numbers-and-strings/src/integer-difference.ts).
+
 ```mermaid
 flowchart TD
   A["A helper calculates with integers"] --> B{"Can the result leave the integer type?"}
   B -- no --> C["The helper declares the integer type"]
-  B -- yes --> D{"Does the helper know the limit?"}
+  B -- yes --> D{"Does the helper know the limit, or is it the literal 9007199254740991?"}
   D -- yes --> E["The helper tests Number.isInteger, the sign and the limit, throws when a test fails, and declares the integer type"]
   D -- no --> F["The helper returns number"]
   F --> G["A caller that needs the type tests Number.isInteger, the sign and the limit, and throws when a test fails"]
@@ -129,4 +131,4 @@ export function isAdult(age: PositiveOrZeroNumber): boolean {
 }
 ```
 
-Sources: [the types](https://github.com/EggProject/easter-proven-ts/blob/main/packages/types/index.d.ts), [the eight positive and negative number types with the allowed values at their limits](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/number-types-proven/src/edges.ts) and [with the refused ones](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/number-types-wrong/src/edges.ts), [the wrong](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/number-types-wrong/src/cart.ts) and [the correct calculation](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/number-types-proven/src/cart.ts), [the example](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/product.ts) and [its runtime calls](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/expect.json), [the types that cannot be checked](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/analyze.go), [readonly and mutable fields](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/structures_test.go).
+Sources: [the types](https://github.com/EggProject/easter-proven-ts/blob/main/packages/types/index.d.ts), the values at the limits of the eight positive and negative number types, [allowed](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/number-types-proven/src/edges.ts) and [refused](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/number-types-wrong/src/edges.ts), [the wrong](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/number-types-wrong/src/cart.ts) and [the correct calculation](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/number-types-proven/src/cart.ts), [the example](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/product.ts) and [its runtime calls](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/expect.json), [the types that cannot be checked](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/analyze.go), [readonly and mutable fields](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/structures_test.go).

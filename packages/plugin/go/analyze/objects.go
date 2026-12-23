@@ -8,7 +8,7 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
-// The bounds of the length of a JavaScript array: a whole number from 0 to
+// The bounds of the length of a JavaScript array: an integer from 0 to
 // 2^32 - 1.
 const (
 	shortestLength = 0
