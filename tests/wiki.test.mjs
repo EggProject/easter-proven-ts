@@ -1,4 +1,4 @@
-// Tests of docs/wiki, the source of the wiki, without the network: every link leads to a page, a heading or a file that exists, the sidebar and Home name every page, the error page has a heading for every code the plugin emits, every code example is part of a tested file, every message is one a fixture expects, and the text has none of the marks the skill wiki forbids. After each check a test puts the fault in and expects the finding.
+// Tests of docs/wiki, the source of the wiki, without the network: every link leads to a page, a heading or a file that exists, the sidebar and Home name every page, the error page has a heading for every code the plugin emits, every code example is part of a tested file, every message is one a fixture expects, the CI step of Safeguards finds a changed plugin entry, and the text has none of the marks the skill wiki forbids. After each check a test puts the fault in and expects the finding.
 import {
   REPOSITORY,
   WIKI,
@@ -7,8 +7,9 @@ import {
   unknownBlocks,
   unlistedPages,
 } from "#scripts/wiki-checks.mjs";
-import { readFile, readdir } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
+import os from "node:os";
 import path from "node:path";
 import { runCaptured } from "#scripts/child-process.mjs";
 import { test } from "node:test";
@@ -66,6 +67,30 @@ const stringsIn = (value) => {
 };
 
 const pages = await readPages();
+
+const entryStep =
+  /```sh\n(?<command>node -e .+)\n```/u.exec(pages.Safeguards)?.groups?.command ?? "exit 3";
+
+/**
+ * Runs the CI step of the page Safeguards in a project.
+ * @param {unknown} entry - The plugins in the tsconfig.json of the project.
+ * @param {string} reviewed - The text of its ci/plugin-entry.json.
+ * @returns {Promise<number>} The exit status.
+ */
+const entryStepStatus = async (entry, reviewed) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "easter-proven-ts-entry-"));
+  try {
+    await mkdir(path.join(directory, "ci"));
+    await writeFile(path.join(directory, "ci", "plugin-entry.json"), reviewed);
+    const configuration = JSON.stringify({ compilerOptions: { plugins: entry } });
+    await writeFile(path.join(directory, "tsconfig.json"), configuration);
+    const options = { directory, environment: process.env };
+    const result = await runCaptured("sh", ["-c", entryStep], options);
+    return result.status;
+  } finally {
+    await rm(directory, { force: true, recursive: true });
+  }
+};
 const registry = await readFile(
   path.join(root, "packages", "plugin", "go", "diagnostic", "diagnostic.go"),
   "utf8",
@@ -140,6 +165,14 @@ await test("an invented example and an invented message are found", () => {
   const changed = { ...pages, Home: `${code}\n${message}` };
   assert.deepEqual(unknownBlocks(changed, CODE_LANGUAGES, sources), ["Home: const invented = 1;"]);
   assert.deepEqual(unknownBlocks(changed, MESSAGE_LANGUAGES, messages), ["Home: [CP100] invented"]);
+});
+
+await test("the CI step of Safeguards accepts the entry on one line and rejects a changed or a formatted one", async () => {
+  const entry = [{ exclude: ["some-lib"], transform: "@easter-proven-ts/plugin" }];
+  const line = JSON.stringify(entry);
+  assert.equal(await entryStepStatus(entry, `${line}\n`), SUCCESS);
+  assert.notEqual(await entryStepStatus([], line), SUCCESS);
+  assert.notEqual(await entryStepStatus(entry, line.replaceAll(",", ",\n")), SUCCESS);
 });
 
 // The linter has tests of its own in the skill, which show that it finds each fault.

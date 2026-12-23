@@ -43,16 +43,16 @@ export function priceOf(product: Product): Price {
 - **Every function has explicit types** for its parameters and its return value, inline callbacks too. A missing one is `CP001` or `CP002`.
 - **An alias keeps the condition:** `Price` is proven like `NonNegative`.
 - **Prefer `readonly` fields and `readonly` arrays.** A readonly field keeps its proven value across calls; a mutable one is read again after the next call or write and then has only the condition of its type.
-- **Write an optional value as `Type | undefined` or with `?`.** The union with `null` is not analysed and gives `CP200`.
+- **Write an optional field with `?` and an optional parameter as `Type | undefined`.** A parameter with `?` is [`CP200`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/optional-parameter.ts). The union with `null` is not analysed and gives `CP200`.
 - **Give a helper the condition as its return type.** A caller knows the declared return type of a function, not its body.
 
 TypeScript itself sees `number` or `string`. An editor and `tsc` show no error for a broken condition; only the plugin reports it.
 
 ## Where a condition is not supported
 
-These places are `CP200` when a condition is inside: `Promise<Type>` anywhere but the declared return type of a function, an index signature, a call signature, a generic type of the project, a type predicate (`value is NonNegative`) and an assertion signature (`asserts value is NonNegative`).
+These places are `CP200` when a condition type is written in them, such as `Box<NonNegative>`: `Promise<Type>` anywhere but the declared return type of a function, an index signature, a call signature, a generic type of the project, a type predicate (`value is NonNegative`) and an assertion signature (`asserts value is NonNegative`).
 
-These places give no error and no check: `Readonly<Item>` and the other forms listed in [What is proven](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
+These give no error and no check: an object type with a condition in a generic type (`Box<Item>`), in an index signature or in a `Promise` field, `Readonly<Item>`, and the other forms listed in [What is proven](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
 
 ## A condition the library does not have
 

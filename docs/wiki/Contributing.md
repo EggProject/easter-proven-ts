@@ -16,7 +16,7 @@ What to do when the plugin itself is wrong, and where the rules for changing it 
 2. Reduce the code to the smallest function that still shows it.
 3. Collect the function, the whole message, the commit of the plugin and the operating system.
 4. Show step by step why the answer is wrong: for a false `CP100`, which type excludes the values; for a hole, the call and the wrong value it returns.
-5. Open an issue. An issue without such a proof is not accepted ([AGENTS.md](https://github.com/EggProject/easter-proven-ts/blob/main/AGENTS.md)).
+5. Open an issue with [its form](https://github.com/EggProject/easter-proven-ts/issues/new/choose). An issue without such a proof is not accepted ([CONTRIBUTING.md](https://github.com/EggProject/easter-proven-ts/blob/main/CONTRIBUTING.md)).
 
 Do not weaken the types of the project while the defect is open. If no other form passes, leave the build red and hand the decision to a human.
 

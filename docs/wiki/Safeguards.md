@@ -18,15 +18,15 @@ What does not repair an error, what hides one, and how a project notices the sec
 
 These make the build green and leave the defect in the program. Do not use them to repair an error. When one of them seems necessary, leave the build red and say so in your report.
 
-| Move                                                                                                                                            | What it does                                                    |
-| ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `NonNegative` replaced by `number`                                                                                                              | the function is no longer proven, and its callers lose the fact |
-| a package added to `exclude`                                                                                                                    | its functions are no longer looked at, see [below](#exclude)    |
-| [`"enabled": false`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/config-disabled/tsconfig.json) in the plugin entry | the plugin does not run; the wrong function passes              |
-| `ttsc check` removed from a script or replaced by `tsc`                                                                                         | nothing is proven                                               |
-| a file taken out of `include`                                                                                                                   | the file is not checked                                         |
-| code moved into [a form that is not checked](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass)       | the wrong value passes                                          |
-| a `catch` that swallows a `ContractViolation`                                                                                                   | the check at run time finds the defect, and nobody sees it      |
+| Move                                                                                                                                            | What it does                                                                                                                                                    |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NonNegative` replaced by `number`                                                                                                              | the function is no longer proven, and its callers lose the fact                                                                                                 |
+| a package added to `exclude`                                                                                                                    | its functions are no longer looked at, see [below](#exclude)                                                                                                    |
+| [`"enabled": false`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/config-disabled/tsconfig.json) in the plugin entry | the plugin does not run; the wrong function passes                                                                                                              |
+| `ttsc check` removed from a script or replaced by `tsc`                                                                                         | nothing is proven                                                                                                                                               |
+| a file taken out of `include`                                                                                                                   | the file is not checked, unless [a checked file imports it](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/config-include/expect.json) |
+| code moved into [a form that is not checked](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass)       | the wrong value passes                                                                                                                                          |
+| a `catch` that swallows a `ContractViolation`                                                                                                   | the check at run time finds the defect, and nobody sees it                                                                                                      |
 
 A changed type in a signature is a changed requirement. Name it in your report, also when it is right.
 
@@ -49,7 +49,7 @@ export function guarded(value: NonNegative): NonNegative {
 
 ## Guard the configuration in the CI
 
-The project that uses the plugin has to notice a changed plugin entry itself. This CI step compares the entry with a reviewed copy in `ci/plugin-entry.json` and fails when they differ. It needs a `tsconfig.json` without comments:
+The project that uses the plugin has to notice a changed plugin entry itself. This CI step compares the entry with a reviewed copy in `ci/plugin-entry.json` and fails when they differ. It needs a `tsconfig.json` without comments. The copy holds the entry on one line, as the step prints it when it fails; a formatted copy never matches:
 
 ```sh
 node -e 'const fs = require("node:fs"); const entry = JSON.stringify(JSON.parse(fs.readFileSync("tsconfig.json", "utf8")).compilerOptions.plugins); if (entry !== fs.readFileSync("ci/plugin-entry.json", "utf8").trim()) { console.error("the @easter-proven-ts/plugin entry changed: " + entry); process.exit(1); }'

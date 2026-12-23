@@ -6,24 +6,26 @@ Which facts the prover has at a line of code, how it decides, and when it drops 
 flowchart TD
   A["ttsc loads the program with TypeScript 7"] --> B["Every parameter and return type is written, or CP001, CP002"]
   B --> C["The body of each function runs once with symbols in place of values"]
-  C --> D["Each return, argument and write to a type with a condition is a question"]
+  C --> D["Each return, argument and write to a type with a condition is a query"]
   D --> E{"z3: can the condition be false?"}
   E -->|no| F["Proven"]
   E -->|"yes, and every value is known"| G["CP100 with the values"]
   E -->|"yes, but an unknown value is involved"| H["CP200 with the reason"]
   E -->|"no answer within the limit"| H
-  F --> I{"Any error in the program?"}
+  F --> I{"Any CP error in the program?"}
   G --> I
   H --> I
   I -->|yes| J["Messages, exit code 2, no JavaScript"]
   I -->|"no, and the command is build"| K["JavaScript with a check of every parameter and return value"]
 ```
 
+A TypeScript error alone also ends with exit code 2, but `build --emit` [writes the JavaScript](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/typescript-error/expect.json).
+
 ## What is known at the start of a function
 
-- Each parameter has the condition of its declared type, each field and element of it too. A bare `number` can be any number, also `NaN`.
+- Each parameter has the condition of its declared type, each field and element of it too. A bare `number` can be any number, also `NaN`. A parameter written with `?` or destructured in the signature is unknown: write `Type | undefined`, and destructure in the body.
 - The result of a call has the declared return type of the called function. The body of that function is not used. Two exceptions: a callback written in place for an array method, and a generic function whose return type is its own type parameter, which returns [one of its arguments](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/propagation-proven/src/main.ts).
-- A variable declared outside the function is unknown, also a `const` with a number.
+- A variable declared outside the function is unknown, also a `const` with a number. A callback whose return type has a condition is proven on its own, so the variables of the function around it are unknown there.
 
 ## What is understood
 
@@ -31,13 +33,17 @@ flowchart TD
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Numbers   | IEEE 754 binary64 with rounding, `NaN`, `Infinity` and `-0`; `+ - * /`, comparisons, `Number.isFinite`, `Number.isInteger`, `Number.isNaN`, `Math.abs`, `floor`, `ceil`, `trunc`, `round`, and `min` and `max` of two numbers |
 | Strings   | literals, `+`, `===`, and `length` compared with a whole number                                                                                                                                                               |
-| Decisions | `if`, `? :` between two numbers, two strings or two booleans, `&&`, `\|\|`, `!`, `switch` with a `return` in its cases, `throw`, `try`                                                                                        |
+| Decisions | `if`, `? :` between two numbers, two strings or two booleans, `&&`, `\|\|`, `!`, `switch` with a `return` in its cases (a case does not know the tested value), `throw`, `try` (a guard inside it is forgotten after it)      |
 | Objects   | fields, spread, destructuring in the body, optional fields compared with `undefined`                                                                                                                                          |
 | Arrays    | elements read below `length`, literals, spread, `map`, `filter`, `flatMap`, `every`, `some`, `find`, `includes`, `reduce`, `reduceRight`, `sort`, `toSorted`, `push`, `unshift`, `splice`, `fill`                             |
 | Loops     | `for`, `while`, `do...while`, `for...of`, `forEach` with a callback without `return`                                                                                                                                          |
 | Promises  | `await` of a function that declares `Promise<Type>`, `Promise.resolve`, `Promise.all` over an array written in place, `then` with one callback written in place that declares its return type                                 |
 
-The callback of an array method is followed when it is written in the call as one expression or one `return`. For `map`, `filter` and `flatMap` a longer callback gives only its declared return type; for `every`, `some` and `find` it gives nothing.
+The callback of an array method is followed when it is written in the call, has at most one parameter, and is one expression or one `return`. Otherwise:
+
+- A second parameter, the index: the result of the method is unknown.
+- More than one statement: `map` knows the declared return type of the callback, `filter` the conditions the elements had before, `every`, `some` and `find` nothing.
+- `flatMap` never follows its callback and knows only the declared return type.
 
 `sort` and `toSorted` keep the length and the conditions of the elements. The order is not known.
 
@@ -47,7 +53,7 @@ Everything else is an unknown value of its TypeScript type, and a proof that nee
 
 | Event                                                                                       | What is dropped                                                                                                                           |
 | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| a call or a write                                                                           | the value of every mutable field and the length and elements of every mutable array; they are read again with the condition of their type |
+| a call or a write, also the `new RangeError(...)` of a guard                                | the value of every mutable field and the length and elements of every mutable array; they are read again with the condition of their type |
 | an `await`                                                                                  | the same, because other code runs while the function waits                                                                                |
 | a write or a call after `const plain: { price: number } = item`                             | everything about `item`: the second name has a type without the condition                                                                 |
 | an inner function that assigns a `let`                                                      | the value of that `let`, at every read                                                                                                    |
@@ -61,10 +67,10 @@ The plugin looks for an invariant, a fact that is true before the loop and stays
 
 ## The same answer on every machine
 
-The limit of a query is a fixed number of solver steps, 70,000,000, and never a time. Names of variables do not reach the solver. So renaming, reordering for luck and running again are no repairs, and no option raises the limit. A new version of the plugin can bring a new z3 and with it other answers.
+The limit of a query is a fixed number of solver steps, 70,000,000, and never a time; no option raises it. Names of variables do not reach the solver. Renaming and running again are no repairs. A new version of the plugin can bring a new z3 and with it other answers.
 
 ## The checks at run time
 
-`npx ttsc build --emit` writes a check of every parameter at the start of a function and of every returned value. They follow the declared type into its fields and elements, use only operators and `Array.isArray`, and throw a `ContractViolation` that names the path. A function that returns `Promise<Type>` checks the value the promise resolves to and rejects it.
+`npx ttsc build --emit` writes a check of every parameter at the start of a function and of every returned value. They follow the declared type into its fields and elements, use only operators, `Array.isArray`, `entries()` of a `Map` and `values()` of a `Set`, and throw a `ContractViolation` that names the path. A function that returns `Promise<Type>` checks the value the promise resolves to and rejects it.
 
-Sources: [the prover](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/prove.go), [calls](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/calls.go), [array methods](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/arrayoperations.go), [loops](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/loops.go) and [their candidates](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/invariants.go), [promises](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/promises.go), [the limit](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/solver.go), [the renaming test](https://github.com/EggProject/easter-proven-ts/blob/main/tests/renaming.test.mjs), [the emitted checks](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/checks.go), [facts of fields and arrays](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/structures_test.go). The reasons for the design are in [AGENTS.md](https://github.com/EggProject/easter-proven-ts/blob/main/AGENTS.md).
+Sources: [the forms that are not followed](https://github.com/EggProject/easter-proven-ts/blob/main/docs/coverage.md#known-holes-bugs), [a callback with an index](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/index-callback.ts), [the prover](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/prove.go), [calls](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/calls.go), [array methods](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/arrayoperations.go), [loops](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/loops.go) and [their candidates](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/invariants.go), [promises](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/promises.go), [the limit](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/solver.go), [the renaming test](https://github.com/EggProject/easter-proven-ts/blob/main/tests/renaming.test.mjs), [the emitted checks](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/checks.go), [facts of fields and arrays](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/structures_test.go). The reasons for the design are in [AGENTS.md](https://github.com/EggProject/easter-proven-ts/blob/main/AGENTS.md).

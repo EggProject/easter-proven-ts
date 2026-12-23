@@ -23,16 +23,19 @@ flowchart TD
   B -->|CP100| D["Put the values of the counterexample into the function and find the first wrong result"]
   B -->|CP200| E["Read the line reason and find it in the table of CP200"]
   B -->|"CP401, CP402, CP403"| F["Find who else holds the object"]
+  B -->|CP300| L["Install the library again"]
   B -->|CP900| G["Repair tsconfig.json or the installation"]
   D --> H["Change the code"]
   E --> H
   F --> H
   C --> I["Run npx ttsc check"]
   H --> I
+  L --> I
   G --> I
   I --> J{"Exit code 0?"}
-  J -->|no| A
   J -->|yes| K["Done"]
+  J -->|"no, an idea is left"| A
+  J -->|"no, no idea is left"| M["Leave the build red and report"]
 ```
 
 - An error starts with `file:line:column - error TS100: [CP100]`. The number after `TS` is the number of the `CP` code. `CP900` has no file and no line.
@@ -40,8 +43,9 @@ flowchart TD
 - `hypotheses` lists what the plugin knows about the inputs. A fact you expect and do not find there is the fact to add, as a type or as a guard.
 - After `CP001` or `CP002` is repaired, new `CP100` and `CP200` errors can appear: a function is proven only when its types are complete.
 - The same code gives the same answer on every run. Running again, or renaming a variable, changes nothing.
+- No idea left: leave the build red. Report the code, the `file:line` and what you tried.
 
-The examples leave out the import of the types when it is the only line above them.
+Each example leaves out its `import type` line.
 
 ## CP001
 
@@ -124,7 +128,7 @@ z3 found inputs that make a value break its condition. The values in `counterexa
 
 Numbers are IEEE 754 binary64, as in JavaScript. Rounding, `NaN` and `Infinity` in the result of an arithmetic expression are real, also when the formula is right on paper.
 
-If the values cannot occur, look at [the false errors](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#correct-programs-that-fail) before you change the code.
+If the values cannot occur, or the same field has two values in `counterexample`, look at [the false errors](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#correct-programs-that-fail) before you change the code.
 
 **Never** remove the condition from the type, never cast the value (`as NonNegative` changes nothing, see below), and never return a default such as `0` for input that is an error: throw an `Error` there.
 
@@ -227,7 +231,10 @@ Correct:
 
 ```ts
 export function firstPrice(prices: readonly NonNegative[]): NonNegative {
-  return prices.length > 0 ? prices[0] : 0;
+  if (prices.length === 0) {
+    throw new RangeError("no prices");
+  }
+  return prices[0];
 }
 ```
 
@@ -271,28 +278,46 @@ Source: [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests
 
 ### A called function can break an object
 
-`breakPrice` takes `{ price: number }`, so it may store any number. After the call the caller knows only that type:
+`lower` takes `{ price: number }`, so it may store any number. After the call the caller knows only that type:
 
 ```ts
-function breakPrice(target: { price: number }): void {
-  target.price = -1;
+type Item = { price: NonNegative };
+
+function lower(target: { price: number }): void {
+  target.price = target.price - 1;
 }
 
-export function passedWhereItCanChange(item: MutableItem): NonNegative {
-  breakPrice(item);
+export function loweredPrice(item: Item): NonNegative {
+  lower(item);
   return item.price;
 }
 ```
 
-Correct: give the parameter of the called function the type with the condition, so that its own writes are proven.
+```text
+[CP100] Contract violated: return value of loweredPrice can break NonNegative (Number.isFinite(value) && value >= 0).
+  at:              src/called-function.ts:11
+  hypotheses:      (none)
+  counterexample:  item.price after lower(...) = -4.029876833639909e-276 => returns -4.029876833639909e-276
+```
+
+A second `CP100` on the same line names `parameter item.price of loweredPrice when it returns`: the caller of `loweredPrice` gets the broken object too.
+
+Correct: give the parameter of the called function the type with the condition. Its own writes are proven then, so `lower` needs a test.
 
 ```ts
-function discount(target: Item): void {
-  target.price = target.price / 2;
+type Item = { price: NonNegative };
+
+function lower(target: Item): void {
+  target.price = target.price > 1 ? target.price - 1 : 0;
+}
+
+export function loweredPrice(item: Item): NonNegative {
+  lower(item);
+  return item.price;
 }
 ```
 
-Source: [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/aliasing/src/main.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/ownership-facts/src/main.ts).
+Source: [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/called-function.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/called-function.ts).
 
 ## CP200
 
@@ -318,26 +343,33 @@ The plugin could not decide. The code can be right or wrong, and the build fails
 
 `the proof depends on values the prover does not analyse:` is followed by a list. Find the entry of your message:
 
-| The list contains                                     | Fails                                                     | Passes                                                                         | Source                                                                                                                                                                                                                                            |
-| ----------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a call, `its declared type has no contract`           | the helper returns `number`                               | the helper returns `NonNegative`, [see below](#a-helper-returns-a-bare-number) | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/helper.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/helper.ts)                       |
-| `Number(...)`, `Number.parseInt(...)`                 | `return Number(raw);`                                     | store it in a `const`, test it, return the `const`                             | [both](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-untrusted/src/parse-int.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/parse-price/src/main.ts)                   |
-| `JSON.parse(...)`, a value of type `any`              | `JSON.parse(text) as Item`                                | read each field, [see below](#a-value-comes-from-json)                         | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/json.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/json.ts)                           |
-| `from excluded package`                               | `return scale(value);`                                    | store the result in a `const`, test it, return the `const`                     | [both](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/exclude-on/src/main.ts)                                                                                                                                            |
-| `declared outside this function`                      | a `const` of the module                                   | the same `const` inside the function                                           | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/outer-constant.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/outer-constant.ts)       |
-| `truthiness of`                                       | `if (text)`                                               | `if (text.length > 0)`                                                         | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/truthiness.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/truthiness.ts)               |
-| `??`                                                  | `discount ?? 0`                                           | `discount === undefined ? 0 : discount`                                        | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/nullish.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/nullish.ts)                     |
-| `\| null value the prover does not analyse`           | `NonNegative \| null`                                     | `NonNegative \| undefined`                                                     | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/null-union.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/null-union.ts)               |
-| `? :` between two objects                             | `return takeFirst ? first : second;`                      | `if (takeFirst) { return first; }` and then `return second;`                   | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/chosen-object.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/chosen-object.ts)         |
-| an operator such as `%`, listed more than once        | the expression written again after its test               | store it in a `const`, test the `const`, return the `const`                    | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/remainder.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/remainder.ts)                 |
-| `assigned in a loop with break, continue or a label`  | a variable set before `break`                             | `return` from the loop, [see below](#a-loop-has-a-break)                       | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/loop.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/loop.ts)                           |
-| `assigned in a loop or another statement`             | a variable set in the cases of a `switch`                 | `return` in each case                                                          | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/switch-assignment.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/switch-assignment.ts) |
-| `assigned in a nested function`                       | a `let` that an inner function writes                     | a loop or `reduce` in the function itself                                      | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/propagation-lost/src/main.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loops-proven/src/main.ts)                      |
-| `values.every(isValid)`, a callback given by its name | `values.every(isValid)`                                   | the arrow function written in the call, as one expression                      | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/array-operations-unproven/src/main.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/array-operations-proven/src/main.ts)  |
-| `its position after sorting is not modelled`          | a proof that needs the order of a sorted array            | none; the length and the conditions of the elements are known                  | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/folds-unproven/src/main.ts)                                                                                                                                     |
-| `a reference whose type has no contract`              | `const plain: { price: number } = item;` and then a write | `const same: MutableItem = item;`, a type that keeps the condition             | [both](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/aliasing/src/main.ts)                                                                                                                                              |
+| The list contains                                                           | Fails                                                       | Passes                                                                            | Source                                                                                                                                                                                                                                                      |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a call of your own function, `its declared type has no contract`            | the helper returns `number`                                 | the helper returns `NonNegative`, [see below](#a-helper-returns-a-bare-number)    | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/helper.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/helper.ts)                                 |
+| the same for a built-in or a package function                               | `return Math.sqrt(area);`                                   | store it in a `const`, test it, return the `const`                                | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-unproven/src/math-sqrt.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/built-in.ts)                      |
+| `Number(...)`, `Number.parseInt(...)`                                       | `return Number(raw);`                                       | store it in a `const`, test it, return the `const`                                | [both](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-untrusted/src/parse-int.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/parse-price/src/main.ts)                             |
+| `JSON.parse(...)`, a value of type `any`                                    | `JSON.parse(text) as Item`                                  | read each field, [see below](#a-value-comes-from-json)                            | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/json.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/json.ts)                                     |
+| `from excluded package`                                                     | `return scale(value);`                                      | store the result in a `const`, test it, return the `const`                        | [both](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/exclude-on/src/main.ts)                                                                                                                                                      |
+| `declared outside this function`                                            | a `const` of the module                                     | the same `const` inside the function                                              | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/outer-constant.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/outer-constant.ts)                 |
+| the same for a destructured parameter                                       | `({ price }: Item)`                                         | `(item: Item)`, and `const { price } = item;` in the body                         | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/destructured-parameter.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/destructured-parameter.ts) |
+| the same for an optional parameter                                          | `discount?: NonNegative`                                    | `discount: NonNegative \| undefined`                                              | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/optional-parameter.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/nullish.ts)                    |
+| the same in a callback, for a parameter of the function around it           | `(price: NonNegative): NonNegative => Math.min(price, cap)` | the return type `number` on this callback; the function around it is still proven | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/captured-parameter.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/captured-parameter.ts)         |
+| `index not proven in bounds`                                                | `return prices[sku];` on a `Record<string, number>`         | store it in a `const`, test it, return the `const`                                | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/record-key.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/record-key.ts)                         |
+| `a value the prover does not analyse`, for a value from `prices.get(sku)`   | a test of `prices.get(sku)`                                 | `const price = Number(prices.get(sku));`, then test `price`                       | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/map-get.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/map-get.ts)                               |
+| `return value[]`, for an array method whose callback has a second parameter | `(price: NonNegative, index: number)`                       | a `for` loop that pushes the elements                                             | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/index-callback.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/index-callback.ts)                 |
+| `truthiness of`                                                             | `if (text)`                                                 | `if (text.length > 0)`                                                            | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/truthiness.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/truthiness.ts)                         |
+| `??`                                                                        | `discount ?? 0`                                             | `discount === undefined ? 0 : discount`                                           | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/nullish.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/nullish.ts)                               |
+| `\| null value the prover does not analyse`                                 | `NonNegative \| null`                                       | `NonNegative \| undefined`                                                        | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/null-union.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/null-union.ts)                         |
+| `? :` between two objects                                                   | `return takeFirst ? first : second;`                        | `if (takeFirst) { return first; }` and then `return second;`                      | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/chosen-object.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/chosen-object.ts)                   |
+| an operator such as `%`, listed more than once                              | the expression written again after its test                 | store it in a `const`, test the `const`, return the `const`                       | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/remainder.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/remainder.ts)                           |
+| `assigned in a loop with break, continue or a label`                        | a variable set before `break`                               | `return` from the loop, [see below](#a-loop-has-a-break)                          | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/loop.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/loop.ts)                                     |
+| `assigned in a loop or another statement`                                   | a variable set in the cases of a `switch`                   | `return` in each case                                                             | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/switch-assignment.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/switch-assignment.ts)           |
+| `assigned in a nested function`                                             | a `let` that an inner function writes                       | a loop or `reduce` in the function itself                                         | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/propagation-lost/src/main.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loops-proven/src/main.ts)                                |
+| `values.every(isValid)`, a callback given by its name                       | `values.every(isValid)`                                     | the arrow function written in the call, as one expression                         | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/array-operations-unproven/src/main.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/array-operations-proven/src/main.ts)            |
+| `its position after sorting is not modelled`                                | a proof that needs the order of a sorted array              | none; the length and the conditions of the elements are known                     | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/folds-unproven/src/main.ts)                                                                                                                                               |
+| `a reference whose type has no contract`                                    | `const plain: { price: number } = item;` and then a write   | `const same: MutableItem = item;`, a type that keeps the condition                | [both](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/aliasing/src/main.ts)                                                                                                                                                        |
 
-For a construct that is not in this table, look it up in [docs/coverage.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/coverage.md), which lists every construct probed so far. Storing the result in a `const` and testing that `const` proves a number or a string whose value the plugin does not know; it does not work for a value of type `any`.
+For a construct that is not in this table, look it up in [docs/coverage.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/coverage.md), which lists every construct probed so far. Storing the result in a `const` and testing that `const` proves a value of the type `number` or `string`. It does not work for `any`, for `unknown` and for the result of `Map.get`; the table has their repairs.
 
 ### A helper returns a bare number
 
@@ -361,24 +393,28 @@ function shippingCost(weight: NonNegative): NonNegative {
 
 ### A value comes from JSON
 
-A cast after `JSON.parse` checks nothing. A test of the cast value does not help either, because its type stays `any` for the plugin. `Number(...)` and `String(...)` give a value that a test can prove:
+A cast after `JSON.parse` checks nothing, and a test of the cast value itself does not help. A field that you read from it into a `const` can be tested when the cast gives the field the type `number` or `string`; with `unknown` the test proves nothing.
 
 ```ts
+type Item = { readonly name: NonEmptyString; readonly price: NonNegative };
+
 export function readItem(text: string): Item {
-  const data = JSON.parse(text) as { readonly name: unknown; readonly price: unknown };
-  const name = String(data.name);
-  const price = Number(data.price);
-  if (typeof data.name !== "string" || name.length === 0) {
+  const data = JSON.parse(text) as { readonly name: string; readonly price: number };
+  const name = data.name;
+  const price = data.price;
+  if (typeof name !== "string" || name.length === 0) {
     throw new RangeError("invalid name");
   }
-  if (typeof data.price !== "number" || !Number.isFinite(price) || price < 0) {
+  if (!Number.isFinite(price) || price < 0) {
     throw new RangeError("invalid price");
   }
   return { name, price };
 }
 ```
 
-The two `typeof` tests are for the user of the program, not for the proof: without them the text `"2"` would be accepted as the price 2.
+`Number.isFinite` rejects the text `"2"` as well. The test with `typeof` is for the user of the program, not for the proof: without it a name that is no text ends in a `ContractViolation` at run time.
+
+Source: [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/json.ts), [failing for the cast value](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-untrusted/src/json-parse.ts), [failing for `unknown`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/json-unknown-field.ts).
 
 ### A loop has a break
 
@@ -412,9 +448,9 @@ export function firstAbove(prices: readonly NonNegative[], limit: NonNegative): 
 
 The plugin looks for a fact that holds before the loop and after every iteration. It tries only the conditions of the library, the condition of the loop and booleans; you cannot write one yourself. A relation between two numbers of the loop, such as `up` equals `down`, is not found.
 
-Keep each number the loop changes inside a condition of the library after every iteration, as in [the total above](#a-total-in-a-loop-can-be-infinity).
+Keep each number the loop changes inside a condition of the library after every iteration, as in [the total above](#a-total-in-a-loop-can-be-infinity), or store the result after the loop in a `const` and test it.
 
-Source: [loops that are not proven](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loops-unproven/src/main.ts), [loops that are](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loops-proven/src/main.ts), [the search](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/invariants.go).
+Source: [loops that are not proven](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loops-unproven/src/main.ts), [a result tested after the loop](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/paired-counts.ts), [loops that are proven](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loops-proven/src/main.ts), [the search](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/invariants.go).
 
 ### The reason is `z3 answered unknown`
 
@@ -424,7 +460,9 @@ Source: [the suggestion in the message](https://github.com/EggProject/easter-pro
 
 ### The reason is `unsupported construct`
 
-A condition stands inside a type the plugin cannot check: a `Promise` that is not the return type of a function, a generic type, an index signature, a call signature, `value is NonNegative` or `asserts value is NonNegative`. Write an object type, an array or a union with `undefined`. Replace a type guard by the comparison itself or by a function that returns the tested value.
+A condition type is written inside a type the plugin cannot check: a `Promise` that is not the return type of a function, a generic type such as `Box<NonNegative>`, an index signature, a call signature, `value is NonNegative` or `asserts value is NonNegative`. Write an object type, an array or a union with `undefined`. Replace a type guard by the comparison itself or by a function that returns the tested value.
+
+An object type with a condition in a generic type (`Box<Item>`), in an index signature or in a `Promise` field gives no error and is not proven: see [What is proven](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
 
 Source: [a type guard](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-unproven/src/type-guard.ts), [an assertion function](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/known-hole-false-disproof/src/assertion-function.ts), [an index signature](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-unproven/src/index-signature.ts), [a tested value that is returned](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/parse-price/src/main.ts).
 
@@ -447,6 +485,14 @@ Source: [the message](https://github.com/EggProject/easter-proven-ts/blob/main/p
 A variable is used after its value moved into an `Owned` parameter.
 
 ```ts
+type Item = { price: NonNegative };
+type Cart = { items: Item[] };
+
+function addItem(cart: Owned<Cart>, item: Owned<Item>): Cart {
+  cart.items.push(item);
+  return cart;
+}
+
 export function priceAfterAdding(cart: Owned<Cart>, price: NonNegative): NonNegative {
   const item: Item = { price };
   addItem(cart, item);
@@ -461,7 +507,7 @@ export function priceAfterAdding(cart: Owned<Cart>, price: NonNegative): NonNega
   suggestion:  use the value the callee returns, or pass a new value instead of item
 ```
 
-Correct: read what you need before the call.
+Correct: read what you need before the call. The types and `addItem` stay as they are.
 
 ```ts
 export function priceAfterAdding(cart: Owned<Cart>, price: NonNegative): NonNegative {
@@ -472,7 +518,7 @@ export function priceAfterAdding(cart: Owned<Cart>, price: NonNegative): NonNega
 }
 ```
 
-**Never** remove `Owned` from the called function to keep the variable usable: a function that stores or returns what it only borrows is `CP403`.
+**Never** remove `Owned` from the called function to keep the variable usable: a function that stores or returns what it only borrows is `CP403`. If the value is needed after the call, follow [the order of repairs](https://github.com/EggProject/easter-proven-ts/wiki/One-Owner-at-a-Time#the-order-of-repairs).
 
 Source: [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/used-after-move.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/used-after-move.ts).
 
@@ -494,7 +540,7 @@ export async function report(names: string[], pause: () => Promise<number>): Pro
   suggestion:  declare the parameter as Owned to take ownership, or use it only before the first await
 ```
 
-Correct: read before the first `await`.
+Correct: read before the first `await`. A change of the object moves there too.
 
 ```ts
 export async function report(names: string[], pause: () => Promise<number>): Promise<number> {
@@ -514,13 +560,21 @@ export function printLater(names: readonly string[]): void {
 }
 ```
 
-**Never** add `Owned` only to silence the error: the value then moves into the function, and a caller that uses it afterwards gets `CP401`.
+**Never** add `Owned` only to silence the error: the value then moves into the function, and a caller that uses it afterwards gets `CP401`. If the object has to change after the `await`, follow [the order of repairs](https://github.com/EggProject/easter-proven-ts/wiki/One-Owner-at-a-Time#the-order-of-repairs).
 
 Source: [failing after an await](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/after-await.ts), [failing in setTimeout](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/runs-later.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/after-await.ts), [correct with readonly](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/runs-later.ts).
 
 ## CP403
 
-A mutable object or array gets a second holder: a borrowed value is returned, also inside a new object, or stored outside the function; it is passed twice to one call that can change it; or it is used after a function that runs later captured it. Types without a condition count too, for example `string[]`.
+A mutable object or array gets a second holder. Types without a condition count too, for example `string[]`. The first line of the message says how:
+
+| The message says                               | Repair                                                                                                                  | Source                                                                                                                                                                                                                                              |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `is returned`                                  | return a copy, see below                                                                                                | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/returned-borrow.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/returned-borrow.ts)       |
+| `is stored in`                                 | store a new object with the same fields: `cart.items.push({ price: item.price });`                                      | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/stored-borrow.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/stored-borrow.ts)           |
+| `is used after it was captured`                | read what you need into a `const` before the function that captures it                                                  | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/used-after-capture.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/used-after-capture.ts) |
+| `is captured by a function that can run after` | read what the callback needs into a `const` before the call                                                             | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/project-callback.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/project-callback.ts)     |
+| `are passed to ... together`                   | pass the whole object once and make the change there; if the called function only reads, make its parameters `readonly` | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/passed-together.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/passed-together.ts)       |
 
 ```ts
 export function sortNames(names: string[]): string[] {
@@ -559,13 +613,15 @@ export function addItem(cart: Cart, item: Item): Cart {
 
 **Never** add `Owned` before you have looked at the callers: each one loses the use of the value it passes. [One owner at a time](https://github.com/EggProject/easter-proven-ts/wiki/One-Owner-at-a-Time) has the rules and the order in which to try the repairs.
 
-Source: [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/returned-borrow.ts), [the other forms](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/ownership-errors/src/main.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/returned-borrow.ts), [correct with readonly](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/shared-cart.ts).
+Source: [every form](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/ownership-errors/src/main.ts), [correct with readonly](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/shared-cart.ts).
 
 ## CP404
 
 `Owned` stands somewhere other than the type of a parameter.
 
 ```ts
+type Item = { price: NonNegative };
+
 export type Shelf = { item: Owned<Item> };
 ```
 
@@ -576,6 +632,8 @@ export type Shelf = { item: Owned<Item> };
 Correct:
 
 ```ts
+type Item = { price: NonNegative };
+
 export type Shelf = { item: Item };
 ```
 

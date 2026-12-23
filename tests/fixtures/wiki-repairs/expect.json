@@ -25,8 +25,14 @@
     },
     {
       "module": "first-element.js",
+      "expression": "module.firstPrice([4, 2])",
+      "returns": 4
+    },
+    {
+      "module": "first-element.js",
       "expression": "module.firstPrice([])",
-      "returns": 0
+      "throws": "RangeError",
+      "message": "no prices"
     },
     {
       "module": "loop.js",
@@ -104,6 +110,69 @@
       "module": "remainder.js",
       "expression": "module.lastDigit(27)",
       "returns": 7
+    },
+    {
+      "module": "record-key.js",
+      "expression": "module.priceOf({ tea: 2 }, 'tea')",
+      "returns": 2
+    },
+    {
+      "module": "record-key.js",
+      "expression": "module.priceOf({}, 'tea')",
+      "throws": "RangeError",
+      "message": "no price"
+    },
+    {
+      "module": "map-get.js",
+      "expression": "module.priceOf(new Map([['tea', 2]]), 'tea')",
+      "returns": 2
+    },
+    {
+      "module": "map-get.js",
+      "expression": "module.priceOf(new Map(), 'tea')",
+      "throws": "RangeError",
+      "message": "no price"
+    },
+    {
+      "module": "paired-counts.js",
+      "expression": "module.pairedCounts([3, 4])",
+      "returns": 0
+    },
+    {
+      "module": "called-function.js",
+      "expression": "module.loweredPrice({ price: 0.5 })",
+      "returns": 0
+    },
+    {
+      "module": "captured-parameter.js",
+      "expression": "module.capped([1, 9], 5)[1]",
+      "returns": 5
+    },
+    {
+      "module": "index-callback.js",
+      "expression": "module.halves([2, 4])[1]",
+      "returns": 2
+    },
+    {
+      "module": "passed-together.js",
+      "expression": "(() => { const pair = { first: { price: 1 }, second: { price: 2 } }; module.swapPair(pair); return pair.first.price; })()",
+      "returns": 2
+    },
+    {
+      "module": "guarded-forms.js",
+      "expression": "module.amountOrZero(-1)",
+      "returns": 0
+    },
+    {
+      "module": "guarded-forms.js",
+      "expression": "module.fiveOrZero(5)",
+      "returns": 5
+    },
+    {
+      "module": "json.js",
+      "expression": "module.readItem('{\"name\":[\"tea\"],\"price\":2}')",
+      "throws": "RangeError",
+      "message": "invalid name"
     }
   ]
 }

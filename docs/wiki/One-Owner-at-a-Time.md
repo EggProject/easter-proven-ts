@@ -11,7 +11,7 @@ The prover knows facts about an object only while no other code can change it. S
 5. **The part of an `async` function after an `await` runs later,** so a borrowed mutable value cannot be used there (`CP402`).
 6. **One call must not get the same object twice** when it can change one of them: `emptyBoth(cart, cart.items)` is `CP403`.
 
-The rules count for every mutable object and array, also without a condition: `string[]`, `{ name: string }`, a type parameter. They do not count for numbers, strings, booleans, functions, and types that are `readonly` all the way down.
+The rules count for every mutable object and array, also without a condition: `string[]`, `{ name: string }`, a type parameter. They do not count for numbers, strings, booleans, functions, and types that are `readonly` all the way down. `Map`, `Set` and `Date` count as mutable, `ReadonlyMap` and `ReadonlySet` too: return a copy, `new Map(prices)` ([failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/returned-map.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/returned-map.ts)).
 
 Callbacks of array methods and local functions that are only called run during the call and hold nothing afterwards.
 
@@ -25,7 +25,9 @@ flowchart TD
   D -->|yes| E["2. Move the reading before it"]
   D -->|no| F{"Are two independent objects right?"}
   F -->|yes| G["3. Return or store a copy, such as [...names]"]
-  F -->|no| H["4. Take ownership with Owned and repair the callers"]
+  F -->|no| G2{"May every caller give the object away?"}
+  G2 -->|yes| H["4. Take ownership with Owned and repair the callers"]
+  G2 -->|no| I["5. Leave the build red and report"]
 ```
 
 1. **`readonly` all the way down.** Each field and each array has to be `readonly`, also inside. Nobody can change such a value, so it may have many holders:
@@ -39,8 +41,8 @@ flowchart TD
 2. **Read first.** A number or a string read into a `const` has no holder:
 
    ```ts
-   export async function countThenWait(cart: Cart): Promise<number> {
-     const count = cart.items.length;
+   export async function report(names: string[], pause: () => Promise<number>): Promise<number> {
+     const count = names.length;
      await pause();
      return count;
    }
@@ -67,23 +69,30 @@ flowchart TD
 
    Use it last. The project has decided to remove the marker ([AGENTS.md, Ownership](https://github.com/EggProject/easter-proven-ts/blob/main/AGENTS.md#ownership)), and code that is repaired in one of the first three ways does not need it.
 
+5. **No way fits:** leave the build red. Report the code, the `file:line` and what you tried.
+
 ## What a call leaves known
 
-| The parameter of the called function                                                 | After the call the caller knows             |
-| ------------------------------------------------------------------------------------ | ------------------------------------------- |
-| `readonly` all the way down, and the function changes nothing but its own parameters | everything it knew before                   |
-| mutable                                                                              | the condition of the type of that parameter |
+| The parameter of the called function                                                 | After the call the caller knows                                                                                          |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `readonly` all the way down, and the function changes nothing but its own parameters | everything it knew about the argument; a mutable field of another parameter is read again with the condition of its type |
+| mutable                                                                              | the condition of the type of that parameter                                                                              |
 
 A function that calls code the plugin does not analyse, for example `console.log`, does not count as one that changes nothing else.
 
 ## What is not checked
 
-- A callback given to a function of the project that captures a borrowed value is `CP403`, also when it runs only during the call.
-- An object held by a variable of the module may be passed to a function that changes it, or be captured by a function that runs later. No error comes. After such a call the facts about the object are dropped.
+- An object held by a variable of the module may be passed to a function that changes it, or be captured by a function that runs later. No `CP401`, `CP402` or `CP403` comes. The prover does not know the object, so passing it to a parameter with a condition is `CP200` ([both calls](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/module-object.ts)).
 - A callback with an `Owned` parameter that an array method calls with the elements of a borrowed array gives no error.
 - A getter or a setter that runs code is not seen when the plugin decides what a called function changes.
-- Two separate parts of one object passed together, `swap(cart.first, cart.second)`, count as the same object.
 - JSX attributes are not looked at: a borrowed object passed as a property gives no error.
 - Calls into a package of `exclude` and into the standard library need no `Owned`.
+
+## Correct code that fails
+
+| Code                                                                                                                                                                                                                      | What the plugin says | Write instead                                                                                                                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [a callback given to a function of the project](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/project-callback.ts) that captures a borrowed value and runs only during the call | `CP403`              | [read what the callback needs into a `const`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/project-callback.ts) before the call |
+| [two separate parts of one object](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/passed-together.ts) passed together, `swap(pair.first, pair.second)`                           | `CP403`              | [pass the whole object](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/passed-together.ts) and make the change there              |
 
 Sources: [each error](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/ownership-errors/src/main.ts), [this](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/ownership-receiver-wrong/src/main.ts), [functions that run later](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/ownership-captures-wrong/src/main.ts) and [their correct forms](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/ownership-captures-correct/src/main.ts), [await](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/async-ownership-wrong/src/main.ts) and [its correct forms](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/async-ownership-correct/src/main.ts), [plain types](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/ownership-plain-types-correct/src/main.ts), [facts after a call](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/ownership-facts/src/main.ts), [the rules in the code](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/ownershipwalk.go), [their tests](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/ownership_test.go).
