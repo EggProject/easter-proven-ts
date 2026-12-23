@@ -114,7 +114,7 @@ Only with the owner's permission for that one step: installing something on the 
 
 ## General rules
 
-- **MANDATORY: a known defect is never left where it is.** Whoever learns of a defect, or that something does not meet these rules, repairs it in the same work and reports it. What cannot go into the same pull request gets its issue, with its proof, at once: a note, a page of the wiki or a probe alone is not enough. A security problem goes only the private way of `SECURITY.md`. New behaviour is only proposed.
+- **MANDATORY: a known defect is never left where it is.** Whoever learns of a defect, or that something does not meet these rules, repairs it in the same work and reports it. What cannot go into the same pull request gets its issue, with its proof, at once: a note, a page of the wiki or a probe alone is not enough. New behaviour is only proposed.
 - `engineering-principles` is loaded first in every session, whatever the task is.
 - State your assumptions and name what is unclear before the work starts, and name the simpler solution when there is one. Nothing is built or invented that nobody asked for: no feature, abstraction, option, error handling, logic or rule.
 - **Never save on** the validation of what comes from outside, permissions, secrets, escaping, error handling around input and output, accessibility, and tests for logic.
