@@ -50,3 +50,22 @@ export function lineCount(line: Line): number {
 export function echo(item: Owned<Item>): Item {
   return item;
 }
+
+// Each field name holds one character that a JavaScript string cannot hold as
+// it is, or U+2028, which ended a line inside a string before ECMAScript 2019.
+interface SpecialNames {
+  readonly 'quote"in name': PositiveOrZeroNumber;
+  readonly "back\\slash": PositiveOrZeroNumber;
+  readonly "line\nbreak": PositiveOrZeroNumber;
+  readonly "separator\u2028here": PositiveOrZeroNumber;
+}
+
+export function specialNames(names: SpecialNames): boolean {
+  return names["back\\slash"] === names["line\nbreak"];
+}
+
+// The declared result of a callback is a hypothesis, so a callback that breaks
+// it reaches the check of the return value.
+export function specialFrom(read: () => SpecialNames): SpecialNames {
+  return read();
+}
