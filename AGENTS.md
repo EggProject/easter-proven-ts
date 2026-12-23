@@ -226,6 +226,7 @@ The CI runs on GitHub Actions and only there. Every job below is a check that `m
 flowchart LR
   P["Pull request that is no draft, or a push to main"] --> F["format"] & T["lint-typescript"] & S["test-scripts"] & B["build-plugin: z3 packages, Go packages, plugin; only what no cache holds"]
   P --> C["codeql-actions, codeql-go, codeql-javascript-typescript"]
+  P --> I["title: only for a pull request"]
   B --> G["lint-go"] & H["test-go"] & X["test-fixtures"] & R["test-renaming"] & E["test-examples"]
   F & T & S & B & G & H & X & R & E --> A{"test: did every job succeed?"}
   A -- yes --> M["Green"]
@@ -237,6 +238,7 @@ flowchart LR
 - **Our caches** and their keys stand in `.github/actions/caches/action.yml`, and only `build-plugin` saves them. The one exception is the download cache of npm: `actions/setup-node` keeps it (`cache: npm` in `.github/actions/setup/action.yml`), and any job that uses that action can save it. A pull request reads the caches of `main` and its own, so the run on `main` after a merge fills them for everyone; it also tests what the merge made of `main`. The digests of the z3 files are checked at every use, also after a cache.
 - **A test that fails only on GitHub** has a cause in the test or in the code. Fix it there, never with a condition on the place it runs.
 - **CodeQL** (`.github/workflows/codeql.yml`) replaces GitHub's default setup, which leaves out pull requests of forks and cannot resolve the Go modules that npm installs. `codeql-go` builds the plugin with the Go toolchain of ttsc.
+- **`title`** (`.github/workflows/title.yml`) checks the title of a pull request, from which the version is made ("Version and release").
 - Sources: [required checks and skipped jobs](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks), confirmed by [alls-green](https://github.com/marketplace/actions/alls-green) and [DevOps Directive](https://devopsdirective.com/posts/2025/08/github-actions-required-checks-for-conditional-jobs/); [the scope of caches](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching); [default setup and forks](https://docs.github.com/en/code-security/concepts/code-scanning/setup-types).
 
 ## Tests
@@ -248,3 +250,89 @@ flowchart LR
 - Fixtures: `tests/fixtures/<name>/` with `expect.json`. The diagnostic list is exact (code, file, line). `check.crashes` is a text the output of a check that crashes contains (a Go panic of the plugin).
 - Coverage probes: every row of `docs/coverage.md` links to one source file of a fixture, which probes one construct. `coverage-proven` (a correct function that passes and a wrong one that is CP100), `coverage-unproven` (CP200), `coverage-untrusted` (CP200 by design) and `coverage-runtime-only` (the emitted check stops the wrong value) hold what works as designed. The fixtures named `known-hole-*` hold the SILENT and BUG rows: their `expect.json` asserts today's wrong behaviour (a wrong value returned without a contract violation, a crash, a false CP100), so the fixture fails as soon as the hole is fixed. The commit that fixes a hole flips its probe deliberately: it moves the probe to the fixture of its new status, updates both `expect.json` files and changes the row. `tests/coverage.test.mjs` derives the result of each probe from the `expect.json` of its fixture (which `tests/fixtures.test.mjs` checks against the plugin) and fails when it is not the status of its row, when a linked probe is missing, when a probe is not linked, or when a SILENT or BUG row is outside a `known-hole-*` fixture or another row inside one.
 - Every bug fix gets a regression test that fails without the fix.
+
+## Version and release
+
+Every merge that changes something for a user is followed by a version: release-please opens a version pull request, it is merged like any other one, and then the tag and the GitHub release are made. All packages share one version. Nothing is published to npm.
+
+```mermaid
+flowchart TD
+  A["Pull request: its checks are green"] --> B["Squash into main; the title is the subject"]
+  B --> C["The workflow release runs on main"]
+  C --> D{"Is a merged version pull request not published yet?"}
+  D -- yes --> E["Tag and GitHub release"]
+  D -- no --> F{"Something to release since the last version?"}
+  E --> F
+  F -- no --> G["Done"]
+  F -- yes --> H["Opens or updates the version pull request: the version in every place, the changelog"]
+  H --> I["Its checks are green and the workflow release has finished on the newest commit of main"]
+  I --> J["Squash of the version pull request; nothing else is merged until the workflow is green"]
+  J --> C
+```
+
+- **The title of a pull request decides the version and is the line in the changelog.** `feat` raises the minor version; `fix`, `perf` and `revert` raise the patch version; `!` marks a breaking change, which before 1.0.0 raises only the minor version. Other types release nothing. The workflow `title` checks the form, because release-please skips any other title without an error.
+- **Whoever merges gives the body of the squash:** `gh pr merge <number> --squash --match-head-commit <head> --subject "<title>" --body-file <file>`. GitHub fills in only the title and leaves the body empty. The body is the What, Why and How of `.agents/templates/git/commit.md`; the version pull request needs none. release-please reads the body too: a paragraph that begins like a title (`feat: ...`) becomes an entry of its own. `ignore-pull-request-overrides` keeps the description of a pull request out.
+- **Merge the version pull request (`chore(main): release <version>`) after every merge that opens or updates it,** and only when the workflow `release` has finished on the newest commit of `main`. A commit merged before that is part of the version, but in no changelog.
+- **Never edit by hand:** the branch `release-please--branches--main`, which the next run overwrites, `CHANGELOG.md`, and, outside the recovery below, the labels `autorelease: pending` and `autorelease: tagged`. Without the first label a merged version is never published, and while it stays on a merged pull request, no new version is opened.
+- **Never move or delete a tag.** A wrong version is followed by a new one.
+- **After the merge of a version pull request, merge nothing else until the workflow `release` has ended green,** except a repair of that run. A changed file in `.github/workflows/` in between makes GitHub refuse the release.
+- **When the workflow fails,** repair the cause and start it again: `gh workflow run release.yml --ref main`. It continues where it stopped, also after `Duplicate release tag`, because GitHub holds the whole state. Only a refused release needs the recovery below.
+- **A new place that states the version** (a package, a lock file of an example, a constant) goes into `release-please-config.json` in the same commit. Otherwise `tests/release.test.mjs` fails on the next version pull request.
+- **The token** comes from the release application (variable `RELEASE_APP_CLIENT_ID`, secret `RELEASE_APP_PRIVATE_KEY`). It is only for this repository, can only write contents and pull requests, and is revoked when the job ends. The checks of a pull request that `GITHUB_TOKEN` opens or updates wait until somebody with write access approves them; those of the application start at once.
+- **The private key belongs in the environment `release`,** which only `main` may use, because a workflow on any pushed branch can read a repository secret. Until the owner moves it there and deletes the repository secret, the job reads the repository secret.
+- Pinned by commit: `actions/create-github-app-token` 3.5.0 and `googleapis/release-please-action` 5.0.4 with release-please 17.13.1.
+- Sources: the README of [release-please](https://github.com/googleapis/release-please#readme), of [release-please-action](https://github.com/googleapis/release-please-action#readme) and of [create-github-app-token](https://github.com/actions/create-github-app-token#readme); for the permissions the REST API of [labels](https://docs.github.com/en/rest/issues/labels), [comments](https://docs.github.com/en/rest/issues/comments) and [releases](https://docs.github.com/en/rest/releases/releases), and two other release tools with the same two permissions, [releaser-pleaser](https://apricote.github.io/releaser-pleaser/guides/github-workflow-permissions.html) and [scriv-release](https://whitphx.github.io/scriv-release/token-setup/); for the approval of checks [GITHUB_TOKEN](https://docs.github.com/en/actions/concepts/security/github_token) and [its announcement](https://github.blog/changelog/2026-06-11-bot-created-pull-requests-can-run-workflows-if-approved/); for the secrets [the types](https://docs.github.com/en/code-security/reference/secret-security/secret-types), [their order](https://docs.github.com/en/actions/reference/security/secrets), [environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) and [env.dev](https://env.dev/guides/github-actions-secrets-env).
+
+### When GitHub refuses the release
+
+The workflow ends with `release-please failed: Not Found` or `release-please failed: Resource not accessible by integration`, and so does every rerun. GitHub makes a release of a commit whose files in `.github/workflows/` differ from those on `main` only for a token that may change workflows. The release application stays without that right, because a stolen token could then change every workflow.
+
+```mermaid
+flowchart TD
+  A["The workflow release is refused"] --> B{"Do the workflow files of the version commit differ from main?"}
+  B -- yes --> C["Create the release by hand at the version commit"]
+  C --> D["Replace the label autorelease: pending with autorelease: tagged"]
+  B -- no --> E["Repair the permissions or the installation of the application"]
+  D --> F["Start the workflow once"]
+  E --> F
+  F --> G["The run is green"]
+```
+
+The owner does this, in one shell, with a `gh` that has the scope `workflow` (`gh auth refresh --hostname github.com --scopes workflow` adds it). `<number>` is the merged pull request that still has the label `autorelease: pending`, `<version>` is the version in its title.
+
+1. Find the version commit. When the last command prints nothing, the application lacks a permission or its installation: repair that and go to step 4.
+
+   ```sh
+   git fetch origin main
+   commit=$(gh pr view <number> --json mergeCommit --jq .mergeCommit.oid)
+   git diff --stat "$commit" origin/main -- .github/workflows
+   ```
+
+2. Create the release with the text of the changelog. It cannot be taken back, so compare the printed notes with the pull request before the last command. When that command says that the release exists already, go on with step 3.
+
+   ```sh
+   notes=$(git show "$commit:CHANGELOG.md" | awk '/^## / { section++ } section == 1')
+   printf '%s\n' "$commit" "$notes"
+   gh release create "v<version>" --target "$commit" --title "v<version>" --notes "$notes"
+   ```
+
+3. Set the label. Otherwise the workflow tries to make the same release again.
+
+   ```sh
+   gh pr edit <number> --remove-label "autorelease: pending" --add-label "autorelease: tagged"
+   ```
+
+4. Start the workflow once.
+
+   ```sh
+   gh workflow run release.yml --ref main
+   ```
+
+5. See that it worked: the newest run is `completed` and `success`, and the release exists. If something was merged that needs a version, the next version pull request is open.
+
+   ```sh
+   gh run list --workflow release.yml --limit 1
+   gh release view "v<version>"
+   ```
+
+Sources: [REST API of releases](https://docs.github.com/en/rest/releases/releases#create-a-release) and [the announcement](https://github.blog/changelog/2023-11-02-github-actions-enforcing-workflow-scope-when-creating-a-release) for the refusal and the scope, [GitHub CLI](https://github.com/cli/cli/issues/9514) and [FLUJO](https://github.com/mario-andreschak/FLUJO/issues/1683) for a token with the right to change workflows, [copier-pyproject](https://github.com/hasansezertasan/copier-pyproject/issues/332) for the refusal with release-please.

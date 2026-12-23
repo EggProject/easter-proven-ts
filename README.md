@@ -85,7 +85,7 @@ Bare `number` and `string` are allowed in signatures: a value read from an input
 
 ## Install
 
-The packages are not published to npm yet. Use them from this repository (the examples do this with `file:` dependencies):
+The packages are not published to npm yet. Each version is a [release on GitHub](https://github.com/EggProject/easter-proven-ts/releases) with its changelog; `AGENTS.md` ("Version and release") describes how it is made. Use the packages from this repository (the examples do this with `file:` dependencies):
 
 ```jsonc
 // package.json

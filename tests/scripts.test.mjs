@@ -114,7 +114,11 @@ await test("the last job needs every other one and runs also when one of them fa
 });
 
 await test("only a draft skips a job, and no failure is ignored", async () => {
-  const workflows = await Promise.all([workflowJobs("ci.yml"), workflowJobs("codeql.yml")]);
+  const workflows = await Promise.all([
+    workflowJobs("ci.yml"),
+    workflowJobs("codeql.yml"),
+    workflowJobs("title.yml"),
+  ]);
   const jobs = workflows.flatMap((workflow) => Object.entries(workflow));
   for (const [name, job] of jobs) {
     assert.ok(name === FINAL_JOB || job.if === NOT_A_DRAFT, `the condition of ${name}`);

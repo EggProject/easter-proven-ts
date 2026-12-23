@@ -90,6 +90,7 @@ const testSteps = async () => {
       name: "scripts",
       needsZ3: false,
     }),
+    nodeTest("release.test.mjs", { label: "release tests", name: "scripts", needsZ3: false }),
     nodeTest("coverage.test.mjs", { label: "coverage test", name: "scripts", needsZ3: false }),
     nodeTest("fixtures.test.mjs", { label: "fixture tests", name: "fixtures", needsZ3: true }),
     nodeTest("renaming.test.mjs", { label: "renaming test", name: "renaming", needsZ3: true }),

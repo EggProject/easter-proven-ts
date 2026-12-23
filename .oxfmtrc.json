@@ -11,6 +11,8 @@
     // The skills and templates of the owner, kept the same as in his other
     // repositories; the skills have linters and tests of their own.
     ".agents/**",
-    ".claude/**"
+    ".claude/**",
+    // Written by release-please in a Markdown style of its own.
+    "CHANGELOG.md"
   ]
 }
