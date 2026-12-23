@@ -40,6 +40,30 @@ flowchart TD
 5. **Write down what was tried and rejected,** with the numbers, so that nobody repeats it.
 6. **Before a milestone closes,** profile again and open a Draft issue for every promising gain, with its numbers.
 
+## MANDATORY: clean up after yourself on the owner's computer
+
+**Whoever works on the owner's computer removes everything they created there before the work is reported as done. Always, also after a failed or interrupted run.** Leftovers fill the disk quickly. The order is the owner's; the numbered details are ours.
+
+1. **What has to go:** containers, images, volumes, networks and build caches of Docker, temporary files and folders, clones and worktrees of finished work, downloaded archives, package and compiler caches made for this project.
+2. **Everything is recognizable.** Every Docker object carries the label `easter-proven-ts=<issue number>`; every temporary folder starts with `easter-proven-ts-`. Images are built with a builder of our own (`docker buildx create --name easter-proven-ts-<issue number>`), because `docker buildx rm` then removes its build cache too.
+3. **Remove only what is ours,** by that label or name. Never run `docker system prune`, or any other prune without the filter for our label: the other containers, images and volumes on the machine are the owner's.
+4. **Clean up in the same command that creates,** in a step that also runs after an error (`docker run --rm`, `finally`, `trap`). A cache may stay between two runs of the same issue; it goes when the issue is finished.
+5. **Prove it.** List our containers, images, volumes, networks, builders and temporary folders afterwards. The list is empty, and it goes into the report together with the free disk space before and after.
+6. **Remains of an earlier, interrupted run of ours** are removed before a new run starts, unless another thread is still using them.
+
+```mermaid
+flowchart TD
+  A["Work on the owner's computer starts"] --> B["Remove remains of our interrupted runs"]
+  B --> C["Create with our label and name"]
+  C --> D["Run"]
+  D --> E{"More runs for this issue?"}
+  E -- yes --> C
+  E -- "no, failed or interrupted" --> F["Remove everything with our label and name"]
+  F --> G{"Is the list of our objects empty?"}
+  G -- no --> F
+  G -- yes --> H["Report, with the free disk space before and after"]
+```
+
 ## Rules
 
 - No abbreviation and no shortening. Identifiers are written out in full (`configuration`, `context`, `diagnostic`, not `cfg`, `ctx`, `diag`), except names fixed by external APIs or the language. Documentation, diagnostics, error messages, reports and commit messages are complete: never summarized, truncated or replaced by a shorter version of themselves.
