@@ -8,6 +8,9 @@
     "go"
   ],
   "main": "plugin.cjs",
+  "scripts": {
+    "prepack": "node -e \"fs.copyFileSync('../../LICENSE', 'LICENSE')\""
+  },
   "peerDependencies": {
     "@easter-proven-ts/types": "0.1.0"
   },

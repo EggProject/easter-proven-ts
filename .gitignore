@@ -10,3 +10,6 @@ next-env.d.ts
 .idea
 # The solver binaries of the platform packages, built by npm run solvers:build.
 packages/z3-*/bin/
+# The copies of LICENSE that the script prepack makes for npm pack.
+packages/plugin/LICENSE
+packages/types/LICENSE

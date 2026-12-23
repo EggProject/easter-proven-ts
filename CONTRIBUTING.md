@@ -27,7 +27,8 @@ flowchart TD
 - Only for an issue with the label `accepted`, and only one open at a time.
 - [README.md](README.md#development) has the commands for building and testing, and [AGENTS.md](AGENTS.md#rules) the rules for code and documents.
 - A fix comes with a test that fails without it.
-- The title has the form of the header in the [commit template](.agents/templates/git/commit.md), for example `fix(prover): keep -0 out of a length`.
+- Test what you changed before you push. The whole CI runs only on GitHub Actions: never for a draft, and for a fork it can wait until the maintainer lets it run.
+- The title has the form of the header in the [commit template](.agents/templates/git/commit.md), for example `fix(prover): keep -0 out of a length (#123)` with the number of the issue.
 - AI is allowed under the [AI policy](AI_POLICY.md).
 
-The maintainer decides what is accepted and merged. The licence is MIT, and what you contribute is published under it.
+The maintainer decides what is accepted and merged. The licence is [MIT](LICENSE), and what you contribute is published under it.

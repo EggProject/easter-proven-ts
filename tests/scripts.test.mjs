@@ -1,4 +1,4 @@
-// Tests of the build and test tooling: the workflow runs every test and every check, the lint configuration covers every rule of eslint-plugin-unicorn, and a JSDoc type in a TypeScript file is a lint error.
+// Tests of the build and test tooling: the workflow runs every test and every check, the lint configuration covers every rule of eslint-plugin-unicorn, a JSDoc type in a TypeScript file is a lint error, and the packages ship the licence of the repository.
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import os from "node:os";
@@ -165,4 +165,43 @@ await test("Oxlint rejects a JSDoc type in a TypeScript file", async () => {
   } finally {
     await rm(directory, { force: true, recursive: true });
   }
+});
+
+/**
+ * Packs a package as npm publishes it and reads the licence in the archive.
+ * @param {string} name - The directory of the package in packages/.
+ * @param {string} directory - An empty directory for the archive.
+ * @returns {Promise<string>} The text of package/LICENSE.
+ */
+const packedLicence = async (name, directory) => {
+  const options = { directory: root, environment: process.env };
+  const packed = await runCaptured(
+    "npm",
+    ["pack", `./packages/${name}`, "--pack-destination", directory],
+    options,
+  );
+  assert.equal(packed.status, SUCCESS, packed.output);
+  const [archive] = await readdir(directory);
+  const { output } = await runCaptured(
+    "tar",
+    ["-xOf", path.join(directory, archive), "package/LICENSE"],
+    options,
+  );
+  return output;
+};
+
+await test("npm packs the LICENSE of the repository into the plugin and the types", async (context) => {
+  const licence = await readFile(path.join(root, "LICENSE"), "utf8");
+  await Promise.all(
+    ["plugin", "types"].map(async (name) => {
+      await context.test(name, async () => {
+        const directory = await mkdtemp(path.join(os.tmpdir(), "easter-proven-ts-pack-"));
+        try {
+          assert.equal(await packedLicence(name, directory), licence);
+        } finally {
+          await rm(directory, { force: true, recursive: true });
+        }
+      });
+    }),
+  );
 });

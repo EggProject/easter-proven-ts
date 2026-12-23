@@ -2,6 +2,7 @@
 #
 # There is no entry for Go modules: packages/plugin/go/go.mod names only modules that come with the npm package ttsc, at the placeholder version v0.0.0, which no registry has. Every "go get" there fails, so Dependabot could update nothing.
 version: 2
+# No cooldown is set, so the default of GitHub holds: a version is proposed only 3 days after its release, because a poisoned package is mostly found before that. Security updates do not wait.
 updates:
   - package-ecosystem: github-actions
     # "/" covers only .github/workflows and an action.yml in the root.

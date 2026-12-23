@@ -1,7 +1,7 @@
 <!--
 For contributors outside EggProject. Rules: CONTRIBUTING.md and AI_POLICY.md.
 Members and their agents use .agents/templates/git/pr.md instead.
-Title: <type>(<scope>): <subject>, for example: fix(prover): keep -0 out of a length
+Title: <type>(<scope>): <subject>, for example: fix(prover): keep -0 out of a length (#123)
 -->
 
 Closes #
