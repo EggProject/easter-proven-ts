@@ -1,0 +1,23 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/main.ts",
+        "line": 4,
+        "contains": ["return value of lowest can break NonNegative"]
+      },
+      {
+        "code": "TS2322",
+        "file": "src/main.ts",
+        "line": 7,
+        "contains": ["Type 'number' is not assignable to type 'string'."]
+      }
+    ]
+  },
+  "build": {
+    "exit": 2,
+    "notWritten": ["main.js"]
+  }
+}

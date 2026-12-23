@@ -2,7 +2,7 @@
 name: prover
 description: >-
   Changes what the plugin proves, reports or checks at run time, and upgrades its solver: the failing test first, the
-  probe and its row in docs/coverage.md, and the mistakes that made a proof wrong before.
+  probe and its row in docs/coverage, and the mistakes that made a proof wrong before.
   Loaded when a construct of TypeScript is to be proven, when correct code gets CP100 or wrong code passes, when the
   grammar of the conditions, a contract type or an emitted check changes, when a result depends on a name or on the run,
   or when z3 is upgraded ("prove this construct", "false CP100", "upgrade z3").
@@ -28,7 +28,7 @@ flowchart TD
     D --> E{"Green?"}
     E -->|no| F["Find the cause; the input of the test stays"]
     F --> C
-    E -->|yes| G["Probe and row in docs/coverage.md"]
+    E -->|yes| G["Probe and row in docs/coverage"]
     G --> H["node --test tests/coverage.test.mjs"]
     H --> I{"Green?"}
     I -->|no| G
@@ -39,7 +39,7 @@ flowchart TD
 2. **A failing test first.** Put both into a fixture, `tests/fixtures/<name>/`, whose `expect.json` lists every expected diagnostic with code, file and line. It fails before the change.
 3. **The change.** What the prover does not model stays an unknown value of its TypeScript type, so that what depends on it is `CP200`. A contract type stays a plain alias, never a brand (`number & { __brand: ... }`): two brands with the same key and different values combine to `never`. TypeScript drops the alias of a primitive type, so the plugin reads the contract from the type annotation in the source.
 4. **The tests:** `npm test -- go fixtures renaming`.
-5. **The coverage.** The probe of the construct stands in the fixture of its status (`coverage-proven`, `coverage-unproven`, `coverage-untrusted`, `coverage-runtime-only`, or `known-hole-*` for a wrong result that is not repaired yet). A probe in `known-hole-*` needs an open issue with the proof: when there is none, write it in the same work. When the status changes, the probe, both `expect.json` files and the row in `docs/coverage.md` change in the same commit; `node --test tests/coverage.test.mjs` names what does not agree.
+5. **The coverage.** The probe of the construct stands in the fixture of its result and topic: `coverage-<topic>`, `coverage-runtime-only-<topic>`, or `known-hole-*` for a wrong result that is not repaired yet. `docs/coverage.md` lists the topics and says what a row that starts with `Evidence:` has to name. A probe in `known-hole-*` needs an open issue with the proof: when there is none, write it in the same work. When the status changes, the probe, every `expect.json` it touches and the row in `docs/coverage/<topic>.md` change in the same commit; `node --test tests/coverage.test.mjs` names what does not agree.
 
 ## Ownership
 

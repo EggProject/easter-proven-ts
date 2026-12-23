@@ -12,7 +12,7 @@ What to do when the plugin itself is wrong, and where the rules for changing it 
 
 ## Report it
 
-1. Look for the construct in [docs/coverage.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/coverage.md) and in [the issues](https://github.com/EggProject/easter-proven-ts/issues).
+1. Look for the construct in [the issues](https://github.com/EggProject/easter-proven-ts/issues) and in the lists that [docs/coverage.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/coverage.md) leads to.
 2. Reduce the code to the smallest function that still shows it.
 3. Collect the function, the whole message, the commit of the plugin and the operating system.
 4. Show step by step why the answer is wrong: for a false `CP100`, which type excludes the values; for a hole, the call and the wrong value it returns.
@@ -22,4 +22,4 @@ Do not weaken the types of the project while the defect is open. If no other for
 
 ## Change the plugin
 
-The commands are in [Development in the README](https://github.com/EggProject/easter-proven-ts/blob/main/README.md#development). [Inside the plugin](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Plugin) says which part of the code does what and leads to the pages about the solver, the prover and the ownership rules. The rules for the work are in [AGENTS.md](https://github.com/EggProject/easter-proven-ts/blob/main/AGENTS.md) and in the skills of [.agents/skills](https://github.com/EggProject/easter-proven-ts/tree/main/.agents/skills): each fixed defect gets a test that fails without the fix, and each change of what is proven updates [docs/coverage.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/coverage.md) and the pages of this wiki in the same pull request.
+The commands are in [Development in the README](https://github.com/EggProject/easter-proven-ts/blob/main/README.md#development). [Inside the plugin](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Plugin) says which part of the code does what and leads to the pages about the solver, the prover and the ownership rules. The rules for the work are in [AGENTS.md](https://github.com/EggProject/easter-proven-ts/blob/main/AGENTS.md) and in the skills of [.agents/skills](https://github.com/EggProject/easter-proven-ts/tree/main/.agents/skills): each fixed defect gets a test that fails without the fix, and each change of what is proven updates the row of the construct in [docs/coverage](https://github.com/EggProject/easter-proven-ts/tree/main/docs/coverage) and the pages of this wiki in the same pull request.

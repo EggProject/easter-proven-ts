@@ -1,4 +1,4 @@
-// Tests of the solver platform packages: they agree with the pins the plugin compiles in (packages/plugin/go/solvers/binaries.json) and with the optional dependencies, and every built file is a program for its platform with its pinned SHA-256. Only linux-x64 runs in this repository; the other platforms are checked by digest and by the header of each file.
+// Tests of the solver platform packages: they agree with the pins the plugin compiles in (packages/plugin/go/solvers/binaries.json) and with the optional dependencies, and every built file is a program for its platform with its pinned SHA-256. None of them is run here, because most are for another platform than the computer of the test: they are checked by digest and by the header of each file.
 import {
   buildSolverPackages,
   packageDirectory,

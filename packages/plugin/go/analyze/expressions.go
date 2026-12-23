@@ -1,0 +1,341 @@
+package analyze
+
+import (
+	"fmt"
+	"math"
+	"strconv"
+	"strings"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
+)
+
+// outerAssertion returns the outermost type assertion (value as Type,
+// <Type> value, not as const) among the parentheses, non-null assertions and
+// satisfies expressions around a value, or nil.
+func outerAssertion(node *shimast.Node) *shimast.Node {
+	for {
+		switch {
+		case assertedType(node) != nil:
+			return node
+		case node.Kind == shimast.KindParenthesizedExpression || node.Kind == shimast.KindNonNullExpression ||
+			node.Kind == shimast.KindSatisfiesExpression || node.Kind == shimast.KindAsExpression ||
+			node.Kind == shimast.KindTypeAssertionExpression:
+			node = node.Expression()
+		default:
+			return nil
+		}
+	}
+}
+
+func skipOuter(node *shimast.Node) *shimast.Node {
+	for {
+		switch node.Kind {
+		case shimast.KindParenthesizedExpression:
+			node = node.AsParenthesizedExpression().Expression
+		case shimast.KindAsExpression,
+			shimast.KindSatisfiesExpression,
+			shimast.KindNonNullExpression,
+			shimast.KindTypeAssertionExpression:
+			// Type assertions do not change the value. They get no special
+			// handling: the value is proven or checked like any other.
+			node = node.Expression()
+		default:
+			return node
+		}
+	}
+}
+
+// condition evaluates a branch condition. A condition that is not a boolean
+// (truthiness of a number, a string or an object) is an unanalysed boolean.
+func (prover *prover) condition(node *shimast.Node) smt.Term {
+	result := prover.value(node)
+
+	switch {
+	case result.isScalar() && result.term.Sort == smt.Boolean:
+		return smt.And(smt.Not(absentTerm(result)), result.term)
+	case result.object != nil || result.array != nil:
+		// An object or array is truthy; undefined is not.
+		return smt.Not(absentTerm(result))
+	default:
+		return prover.opaqueValue(smt.Boolean, "truthiness of "+nodeText(prover.file, node)).term
+	}
+}
+
+// value evaluates an expression: its obligations are recorded, its effects on
+// local bindings are applied, and its value is returned.
+func (prover *prover) value(node *shimast.Node) value {
+	if assertion := outerAssertion(node); assertion != nil {
+		result := prover.value(assertion.Expression())
+		prover.exposeTo(prover.analyzer.shapeOf(assertedType(assertion)), result)
+
+		return result
+	}
+
+	node = skipOuter(node)
+	if evaluate, found := prover.expressions[node.Kind]; found {
+		return evaluate(node)
+	}
+
+	prover.walk(node)
+	prover.epoch++
+
+	return prover.opaqueOf(node, nodeText(prover.file, node))
+}
+
+// expressionEvaluators evaluates each expression the prover models.
+// Functions and classes are analysed as functions of their own.
+func (prover *prover) expressionEvaluators() map[shimast.Kind]func(node *shimast.Node) value {
+	literal := func(node *shimast.Node) value { return scalarValue(smt.StringLiteral(node.Text())) }
+	ownFunction := func(*shimast.Node) value { return unknownValue() }
+
+	return map[shimast.Kind]func(node *shimast.Node) value{
+		shimast.KindNumericLiteral:                prover.numericLiteral,
+		shimast.KindStringLiteral:                 literal,
+		shimast.KindNoSubstitutionTemplateLiteral: literal,
+		shimast.KindTrueKeyword: func(*shimast.Node) value {
+			return scalarValue(smt.BooleanLiteral(true))
+		},
+		shimast.KindFalseKeyword: func(*shimast.Node) value {
+			return scalarValue(smt.BooleanLiteral(false))
+		},
+		shimast.KindIdentifier:               prover.read,
+		shimast.KindPrefixUnaryExpression:    prover.prefixUnary,
+		shimast.KindPostfixUnaryExpression:   prover.postfixUnary,
+		shimast.KindBinaryExpression:         prover.binary,
+		shimast.KindConditionalExpression:    prover.conditional,
+		shimast.KindPropertyAccessExpression: prover.propertyAccess,
+		shimast.KindElementAccessExpression:  prover.elementAccess,
+		shimast.KindCallExpression:           prover.call,
+		shimast.KindNewExpression:            prover.call,
+		shimast.KindArrayLiteralExpression:   prover.arrayLiteral,
+		shimast.KindObjectLiteralExpression:  prover.objectLiteral,
+		shimast.KindDeleteExpression:         prover.deleteExpression,
+		shimast.KindAwaitExpression:          prover.awaitExpression,
+		shimast.KindArrowFunction:            ownFunction,
+		shimast.KindFunctionExpression:       ownFunction,
+		shimast.KindClassExpression:          ownFunction,
+	}
+}
+
+// deleteExpression evaluates delete object.name: the object changes without a
+// proof, so its facts are unknown from now on.
+func (prover *prover) deleteExpression(node *shimast.Node) value {
+	operand := skipOuter(node.Expression())
+	if operand.Kind == shimast.KindPropertyAccessExpression || operand.Kind == shimast.KindElementAccessExpression {
+		prover.exposeValue(prover.value(operand.Expression()))
+	} else {
+		prover.value(operand)
+	}
+
+	prover.epoch++
+
+	return prover.opaqueOf(node, nodeText(prover.file, node))
+}
+
+func (prover *prover) numericLiteral(node *shimast.Node) value {
+	number, parseError := parseNumericLiteral(node.Text())
+	if parseError != nil {
+		return prover.opaqueOf(node, nodeText(prover.file, node))
+	}
+
+	return scalarValue(smt.Number(number))
+}
+
+func (prover *prover) postfixUnary(node *shimast.Node) value {
+	unary := node.AsPostfixUnaryExpression()
+	old := prover.value(unary.Operand)
+	prover.increment(unary.Operand, unary.Operator, old)
+
+	return old
+}
+
+// walk evaluates every child expression of a construct the prover does not
+// model, so that the obligations and assignments inside it are not missed.
+func (prover *prover) walk(node *shimast.Node) {
+	node.ForEachChild(func(child *shimast.Node) bool {
+		if !shimast.IsFunctionLike(child) && child.Kind != shimast.KindClassExpression && !isTypeNode(child) {
+			prover.value(child)
+		}
+
+		return false
+	})
+}
+
+func (prover *prover) read(identifier *shimast.Node) value {
+	return prover.readSymbol(identifier, prover.symbolOf(identifier))
+}
+
+// readShorthand reads the variable a shorthand property { name } names.
+func (prover *prover) readShorthand(property *shimast.Node) value {
+	return prover.readSymbol(property.Name(), prover.analyzer.checker.GetShorthandAssignmentValueSymbol(property))
+}
+
+// readSymbol reads the binding symbol an identifier refers to.
+func (prover *prover) readSymbol(identifier *shimast.Node, symbol *shimast.Symbol) value {
+	name := identifier.Text()
+	if prover.volatile[name] {
+		return prover.opaqueOf(identifier, name+" (assigned in a nested function)")
+	}
+
+	if current, found := prover.state[symbol]; found && symbol != nil {
+		return current
+	}
+
+	if global, found := prover.globalNumber(identifier); found {
+		return global
+	}
+
+	if prover.isUndefinedIdentifier(identifier) {
+		return absentValue()
+	}
+
+	if symbol != nil && isConstant(symbol) {
+		return prover.outerConstant(identifier, symbol)
+	}
+
+	return prover.opaqueOf(identifier, name+" (declared outside this function)")
+}
+
+// globalNumber is the value of the global NaN or Infinity of the standard
+// library.
+func (prover *prover) globalNumber(identifier *shimast.Node) (value, bool) {
+	if !prover.analyzer.isGlobalLibrary(identifier) {
+		return unknownValue(), false
+	}
+
+	globals := map[string]float64{"NaN": math.NaN(), "Infinity": math.Inf(positiveSign)}
+
+	number, found := globals[identifier.Text()]
+	if !found {
+		return unknownValue(), false
+	}
+
+	return scalarValue(smt.Number(number)), true
+}
+
+// outerConstant is a constant declared outside the function: an unanalysed
+// value, the same one at every read.
+func (prover *prover) outerConstant(identifier *shimast.Node, symbol *shimast.Symbol) value {
+	if cached, found := prover.outerConstants[symbol]; found {
+		return cached
+	}
+
+	cached := prover.opaqueOf(identifier, identifier.Text()+" (declared outside this function)")
+	prover.outerConstants[symbol] = cached
+
+	return cached
+}
+
+func isConstant(symbol *shimast.Symbol) bool {
+	declaration := symbol.ValueDeclaration()
+
+	return declaration != nil && declaration.Kind == shimast.KindVariableDeclaration &&
+		isConstantDeclaration(declaration)
+}
+
+// isConstantDeclaration reports whether a variable declaration is in a const
+// declaration list.
+func isConstantDeclaration(declaration *shimast.Node) bool {
+	return declaration.Parent != nil && declaration.Parent.Flags&shimast.NodeFlagsConst != noFlags
+}
+
+func (prover *prover) propertyAccess(node *shimast.Node) value {
+	access := node.AsPropertyAccessExpression()
+
+	object := prover.value(access.Expression)
+	if access.QuestionDotToken != nil || access.Name() == nil {
+		return prover.opaqueOf(node, nodeText(prover.file, node))
+	}
+
+	name := access.Name().Text()
+
+	switch {
+	case name == lengthProperty && object.isScalar() && object.term.Sort == smt.String:
+		return scalarValue(smt.Length(object.term))
+	case name == lengthProperty && object.array != nil:
+		return scalarValue(prover.snapshotOf(object.array).length)
+	case object.object != nil:
+		return prover.readField(object.object, name, node)
+	default:
+		return prover.opaqueOf(node, nodeText(prover.file, node))
+	}
+}
+
+// literalIndex returns the array index a value is when it is a number
+// literal (written in place or held by a constant), or false.
+func literalIndex(index value) (int, bool) {
+	position, found := index.term.NumberLiteral()
+	if !found || position != math.Trunc(position) || position < firstElement || position > longestLength {
+		return firstElement, false
+	}
+
+	return int(position), true
+}
+
+// lengthProperty is the property every string and array has.
+const lengthProperty = "length"
+
+// elementAccess reads values[index] for a literal index, and object["name"].
+func (prover *prover) elementAccess(node *shimast.Node) value {
+	access := node.AsElementAccessExpression()
+	object := prover.value(access.Expression)
+	index := skipOuter(access.ArgumentExpression)
+
+	if access.QuestionDotToken == nil && object.object != nil && index.Kind == shimast.KindStringLiteral {
+		return prover.readField(object.object, index.Text(), node)
+	}
+
+	indexValue := prover.value(access.ArgumentExpression)
+	if access.QuestionDotToken != nil || object.array == nil {
+		return prover.opaqueOf(node, nodeText(prover.file, node)+" (index not proven in bounds)")
+	}
+
+	return prover.elementAt(object.array, indexValue, node)
+}
+
+// elementAt reads values[index]: at a literal index, at a number, or as an
+// unanalysed value for any other index.
+func (prover *prover) elementAt(handle *arrayHandle, index value, node *shimast.Node) value {
+	if position, found := literalIndex(index); found {
+		return prover.indexRead(handle, position, node)
+	}
+
+	if index.isScalar() && index.term.Sort == smt.Float {
+		return prover.symbolicIndexRead(handle, index, node)
+	}
+
+	return prover.opaqueOf(node, nodeText(prover.file, node)+" (index not proven in bounds)")
+}
+
+// parseNumericLiteral reads a JavaScript numeric literal exactly as the
+// engine does (decimal, exponent, hex, octal, binary, separators).
+func parseNumericLiteral(text string) (float64, error) {
+	// The bases of the prefixed literals, and the size of the numbers read.
+	const hexadecimal, octal, binary, integerBits, doubleBits, noNumber = 16, 8, 2, 64, 64, 0
+
+	digits := strings.ReplaceAll(text, "_", "")
+
+	lower := strings.ToLower(digits)
+	for _, prefix := range []struct {
+		text string
+		base int
+	}{{"0x", hexadecimal}, {"0o", octal}, {"0b", binary}} {
+		if strings.HasPrefix(lower, prefix.text) {
+			parsed, parseError := strconv.ParseUint(digits[len(prefix.text):], prefix.base, integerBits)
+			if parseError != nil {
+				return noNumber, fmt.Errorf("numeric literal %q: %w", text, parseError)
+			}
+
+			return float64(parsed), nil
+		}
+	}
+
+	parsed, parseError := strconv.ParseFloat(digits, doubleBits)
+	if parseError != nil {
+		return noNumber, fmt.Errorf("numeric literal %q: %w", text, parseError)
+	}
+
+	return parsed, nil
+}

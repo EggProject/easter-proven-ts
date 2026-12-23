@@ -1,0 +1,17 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "array-hole.js",
+      "expression": "module.withHole()",
+      "throws": "ContractViolation",
+      "message": "violated at withHole return value[1] (src/array-hole.ts:6): got undefined"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/assertion-function.ts",
+        "line": 3,
+        "contains": ["Contract not proven for return value of assertNonNegative"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/assertion-function.ts",
+        "line": 11,
+        "contains": ["Contract violated: return value of asserted"]
+      }
+    ]
+  }
+}

@@ -252,21 +252,6 @@ func (analyzer *Analyzer) location(file *shimast.SourceFile, node *shimast.Node)
 	return fmt.Sprintf("%s:%d", name, line+firstLineNumber)
 }
 
-// isProjectFile reports whether file is application source: not a
-// declaration file, not under node_modules and not the contract library.
-func (analyzer *Analyzer) isProjectFile(file *shimast.SourceFile) bool {
-	if file == nil || file.IsDeclarationFile {
-		return false
-	}
-
-	name := filepath.ToSlash(string(file.FileName()))
-	if strings.Contains(name, "/node_modules/") || strings.HasPrefix(name, "bundled:") {
-		return false
-	}
-
-	return !analyzer.isLibraryFile(file)
-}
-
 // isGlobalLibrary reports whether an identifier resolves to the TypeScript
 // standard library (for example the global Math object).
 func (analyzer *Analyzer) isGlobalLibrary(identifier *shimast.Node) bool {
@@ -442,33 +427,4 @@ func findPart(declared *shape, accepts func(part *shape) bool, seen map[*shape]b
 	}
 
 	return nil
-}
-
-// containsContract reports whether a type annotation mentions a library
-// contract anywhere other than at its top level.
-func (analyzer *Analyzer) containsContract(node *shimast.Node) bool {
-	found := false
-
-	var visit func(node *shimast.Node)
-
-	visit = func(node *shimast.Node) {
-		if found {
-			return
-		}
-
-		if node.Kind == shimast.KindTypeReference && analyzer.contractOf(node) != nil {
-			found = true
-
-			return
-		}
-
-		node.ForEachChild(func(node *shimast.Node) bool {
-			visit(node)
-
-			return false
-		})
-	}
-	visit(node)
-
-	return found
 }

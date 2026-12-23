@@ -1,0 +1,17 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "overload-entry.js",
+      "expression": "module.size(-1)",
+      "throws": "ContractViolation",
+      "message": "violated at size parameter value (src/overload-entry.ts:5): got -1"
+    }
+  ]
+}

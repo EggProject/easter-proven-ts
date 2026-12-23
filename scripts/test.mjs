@@ -1,4 +1,4 @@
-// Runs every test: Go unit tests (with the Go toolchain bundled with ttsc), the tests of the scripts, of the solver platform packages and of the skills, the tests of docs/wiki and docs/coverage.md, the fixture integration tests, the renaming test, the tests of the bundled solver and the example projects. The platform package of z3 for this platform is built first (scripts/build-solver-packages.mjs). A tool that is missing locally skips its tests with a notice; in continuous integration (CI or GITHUB_ACTIONS set) a missing tool fails the run. Arguments (vet, go, scripts, fixtures, renaming, solver, examples) select steps by name; an unknown name fails, so that a misspelled one never passes without a test. With --list it prints the name and the command of every step and runs nothing.
+// Runs every test: Go unit tests (with the Go toolchain bundled with ttsc), the tests of the scripts, of the solver platform packages and of the skills, the tests of docs/wiki and docs/coverage, the fixture integration tests, the renaming test, the tests of the bundled solver and the example projects. The platform package of z3 for this platform is built first (scripts/build-solver-packages.mjs). A tool that is missing locally skips its tests with a notice; in continuous integration (CI or GITHUB_ACTIONS set) a missing tool fails the run. Arguments (vet, go, scripts, fixtures, renaming, solver, examples) select steps by name; an unknown name fails, so that a misspelled one never passes without a test. With --list it prints the name and the command of every step and runs nothing.
 import { buildSolverPackages, currentPlatform } from "./build-solver-packages.mjs";
 import { bundledGo, pluginGoDirectory, root, writeGoWork } from "./go-environment.mjs";
 import path from "node:path";
@@ -80,6 +80,8 @@ const testSteps = async () => {
     goStep(["vet", "./..."], { label: "go vet", name: "vet" }),
     goStep(["test", "-count=1", "-v", "./..."], { label: "go test", name: "go" }),
     nodeTest("scripts.test.mjs", { label: "script tests", name: "scripts", needsZ3: false }),
+    nodeTest("container.test.mjs", { label: "container tests", name: "scripts", needsZ3: false }),
+    nodeTest("setup.test.mjs", { label: "setup tests", name: "scripts", needsZ3: false }),
     nodeTest("solver-packages.test.mjs", {
       label: "solver package tests",
       name: "scripts",

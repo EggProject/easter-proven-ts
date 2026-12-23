@@ -5,8 +5,8 @@ What does not repair an error, what hides one, and how a project notices the sec
 | Move                                                                                                                                                  | Result                                              |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | [`value as NonNegative`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/cast.ts)                             | `CP100` stays                                       |
-| [`value!`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-proven/src/non-null-assertion.ts)                         | `CP100` stays                                       |
-| [`satisfies`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-proven/src/satisfies-operator.ts)                      | `CP100` stays                                       |
+| [`value!`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/non-null-assertion.ts)                          | `CP100` stays                                       |
+| [`satisfies`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/satisfies-operator.ts)                       | `CP100` stays                                       |
 | [`// @ts-ignore` above the line](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/suppressed-line.ts)          | `CP100` stays                                       |
 | [`// @ts-nocheck` at the top of the file](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/suppressed-file.ts) | `CP100` stays                                       |
 | [a condition type of your own](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/own-condition.ts)              | `CP020`                                             |

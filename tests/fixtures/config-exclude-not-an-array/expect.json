@@ -1,0 +1,11 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP900",
+        "contains": ["option \"exclude\" must be an array of package names"]
+      }
+    ]
+  }
+}

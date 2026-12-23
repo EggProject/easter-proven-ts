@@ -1,0 +1,245 @@
+package analyze
+
+import (
+	"slices"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
+)
+
+// executeStatements runs statements in order and reports whether every path
+// through them stopped (return, throw, break or continue).
+func (prover *prover) executeStatements(statements []*shimast.Node) bool {
+	return slices.ContainsFunc(statements, prover.executeStatement)
+}
+
+func (prover *prover) executeStatement(statement *shimast.Node) bool {
+	if execute, found := prover.statements[statement.Kind]; found {
+		return execute(statement)
+	}
+
+	prover.executeUnknown(statement)
+
+	return false
+}
+
+// statementExecutors executes each statement the prover models and reports
+// whether every path through it stopped. Declarations and empty statements
+// have no effect on the values.
+func (prover *prover) statementExecutors() map[shimast.Kind]func(statement *shimast.Node) bool {
+	noEffect := func(*shimast.Node) bool { return false }
+	stops := func(*shimast.Node) bool { return true }
+
+	return map[shimast.Kind]func(statement *shimast.Node) bool{
+		shimast.KindEmptyStatement:          noEffect,
+		shimast.KindFunctionDeclaration:     noEffect,
+		shimast.KindClassDeclaration:        noEffect,
+		shimast.KindInterfaceDeclaration:    noEffect,
+		shimast.KindTypeAliasDeclaration:    noEffect,
+		shimast.KindImportDeclaration:       noEffect,
+		shimast.KindImportEqualsDeclaration: noEffect,
+		shimast.KindDebuggerStatement:       noEffect,
+		shimast.KindBreakStatement:          stops,
+		shimast.KindContinueStatement:       stops,
+		shimast.KindReturnStatement: func(statement *shimast.Node) bool {
+			if expression := statement.AsReturnStatement().Expression; expression != nil {
+				prover.returnValue(expression)
+			}
+
+			prover.obligateBorrowedAtExit(statement)
+
+			return true
+		},
+		shimast.KindThrowStatement: func(statement *shimast.Node) bool {
+			prover.value(statement.AsThrowStatement().Expression)
+
+			return true
+		},
+		shimast.KindBlock: func(statement *shimast.Node) bool {
+			return prover.executeStatements(statement.AsBlock().Statements.Nodes)
+		},
+		shimast.KindIfStatement: func(statement *shimast.Node) bool {
+			return prover.executeIf(statement.AsIfStatement())
+		},
+		shimast.KindVariableStatement: func(statement *shimast.Node) bool {
+			prover.declare(statement.AsVariableStatement().DeclarationList)
+
+			return false
+		},
+		shimast.KindExpressionStatement: func(statement *shimast.Node) bool {
+			prover.value(statement.AsExpressionStatement().Expression)
+
+			return false
+		},
+		shimast.KindTryStatement: func(statement *shimast.Node) bool {
+			return prover.executeTry(statement.AsTryStatement())
+		},
+		shimast.KindForOfStatement: prover.executeLoopStatement,
+		shimast.KindForStatement:   prover.executeLoopStatement,
+		shimast.KindWhileStatement: prover.executeLoopStatement,
+		shimast.KindDoStatement:    prover.executeLoopStatement,
+	}
+}
+
+func (prover *prover) executeIf(statement *shimast.IfStatement) bool {
+	condition := prover.condition(statement.Expression)
+	before, path := copyState(prover.state), prover.path
+	prover.path = appendTerm(path, condition)
+	thenStopped := prover.executeStatement(statement.ThenStatement)
+	thenState := prover.state
+	prover.state, prover.path = copyState(before), appendTerm(path, smt.Not(condition))
+
+	elseStopped := false
+	if statement.ElseStatement != nil {
+		elseStopped = prover.executeStatement(statement.ElseStatement)
+	}
+
+	elseState := prover.state
+
+	switch {
+	case thenStopped && elseStopped:
+		prover.path = path
+
+		return true
+	case thenStopped:
+		prover.state, prover.path = elseState, appendTerm(path, smt.Not(condition))
+	case elseStopped:
+		prover.state, prover.path = thenState, appendTerm(path, condition)
+	default:
+		prover.state, prover.path = mergeState(condition, thenState, elseState), path
+	}
+
+	return false
+}
+
+// executeTry runs the try block; the catch block starts from a state where
+// everything the try block assigns is unknown, because the exception can come
+// from any point. A finally block runs with everything assigned anywhere in
+// the statement unknown.
+func (prover *prover) executeTry(statement *shimast.TryStatement) bool {
+	before, path := copyState(prover.state), prover.path
+	tryStopped := prover.executeStatements(statement.TryBlock.AsBlock().Statements.Nodes)
+	tried := branch{state: prover.state, stopped: tryStopped}
+	stopped := tryStopped
+
+	if statement.CatchClause != nil {
+		prover.state, prover.path = copyState(before), path
+		stopped = prover.executeCatch(statement, tried)
+	}
+
+	prover.path = path
+	if statement.FinallyBlock != nil {
+		return prover.executeFinally(statement, before) || stopped
+	}
+
+	return stopped
+}
+
+// branch is where a block of statements left the bindings, and whether every
+// path through it stopped.
+type branch struct {
+	state   map[*shimast.Symbol]value
+	stopped bool
+}
+
+// executeCatch runs the catch block from a state where everything the try
+// block assigns is unknown, joins its state with the state after the try
+// block, and reports whether both stopped.
+func (prover *prover) executeCatch(statement *shimast.TryStatement, tried branch) bool {
+	prover.havoc(statement.TryBlock, "assigned in a try block")
+	catchStopped := prover.executeStatements(statement.CatchClause.AsCatchClause().Block.AsBlock().Statements.Nodes)
+	caught := branch{state: prover.state, stopped: catchStopped}
+
+	switch {
+	case tried.stopped && caught.stopped:
+	case tried.stopped:
+		prover.state = caught.state
+	case caught.stopped:
+		prover.state = tried.state
+	default:
+		threw := prover.opaqueValue(smt.Boolean, "whether the try block threw")
+		prover.state = mergeState(threw.term, caught.state, tried.state)
+	}
+
+	return tried.stopped && caught.stopped
+}
+
+// executeFinally runs the finally block with everything assigned anywhere in
+// the try statement unknown, and reports whether every path through it
+// stopped. Otherwise the state after the try statement is the state before
+// the finally block, without what the finally block assigns.
+func (prover *prover) executeFinally(statement *shimast.TryStatement, before map[*shimast.Symbol]value) bool {
+	after := prover.state
+	prover.state = copyState(before)
+	prover.havoc(statement.AsNode(), "assigned in a try statement")
+
+	if prover.executeStatements(statement.FinallyBlock.AsBlock().Statements.Nodes) {
+		return true
+	}
+
+	prover.state = after
+	prover.havoc(statement.FinallyBlock, "assigned in a finally block")
+
+	return false
+}
+
+// loopVariable returns the identifier a for...of declares, or nil when the
+// loop assigns an existing binding or destructures.
+func loopVariable(initializer *shimast.Node) *shimast.Node {
+	if initializer.Kind != shimast.KindVariableDeclarationList {
+		return nil
+	}
+
+	declarations := initializer.AsVariableDeclarationList().Declarations.Nodes
+	if len(declarations) != singleDeclaration || declarations[firstElement].Name().Kind != shimast.KindIdentifier {
+		return nil
+	}
+
+	return declarations[firstElement].Name()
+}
+
+// iteratedElement is an arbitrary element of an array, with the facts it
+// satisfies; for anything else it is an unanalysed value of the type of node.
+func (prover *prover) iteratedElement(iterable value, node *shimast.Node, what string) (value, []smt.Term) {
+	if iterable.array != nil {
+		return prover.anyElement(iterable.array, node, what)
+	}
+
+	return prover.opaqueOf(node, what), nil
+}
+
+// executeUnknown handles every other statement (loops, switch, labels): the
+// bindings it assigns become unknown first, then its parts are executed for
+// their obligations, each from that state and without the guards of the
+// statement itself; afterwards the state is the same unknown state.
+func (prover *prover) executeUnknown(statement *shimast.Node) {
+	prover.executeUnknownBecause(statement, "assigned in a loop or another statement the prover does not analyse")
+}
+
+// executeUnknownBecause is executeUnknown with the reason the bindings the
+// statement assigns are unknown.
+func (prover *prover) executeUnknownBecause(statement *shimast.Node, why string) {
+	prover.declareLoopInitializer(statement)
+	prover.havoc(statement, why)
+	before, path := copyState(prover.state), prover.path
+
+	statement.ForEachChild(func(child *shimast.Node) bool {
+		prover.state, prover.path = copyState(before), path
+
+		switch child.Kind {
+		case shimast.KindVariableDeclarationList:
+		case shimast.KindCaseBlock:
+			for _, clause := range child.AsCaseBlock().Clauses.Nodes {
+				prover.state, prover.path = copyState(before), path
+				clause.ForEachChild(prover.executePart)
+			}
+		default:
+			prover.executePart(child)
+		}
+
+		return false
+	})
+
+	prover.state, prover.path = before, path
+}
