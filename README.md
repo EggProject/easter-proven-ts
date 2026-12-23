@@ -324,13 +324,12 @@ Calls the prover cannot see into keep the behaviour without ownership: a mutable
 ```sh
 npm ci
 npm run solvers:build  # the z3 5.5.0 platform packages, built from the pinned wheels, SHA-256 verified
-npm test             # Go unit tests, script tests, fixture tests, renaming test, bundled solver test, example projects
+npm test             # Go unit tests, script tests, fixture tests, renaming test, bundled solver test, example projects; npm test -- fixtures runs one kind
 npm run lint:go      # golangci-lint 2.16.0, every linter enabled
 npm run lint:ts      # Oxlint 1.98.0, type-aware, every category and eslint-plugin-unicorn
 npm run format       # Oxfmt 0.83.0 formats the repository; npm run format:check only checks it
-npm run ci           # mandatory before every push: what CI runs, locally, with CI=true
 ```
 
-Both linters report zero findings, the format check reports no file to format, and `npm run ci` fails otherwise. Their configurations (`.golangci.yml`, `.oxlintrc.json`) enable everything; a rule is turned off only where it contradicts a project rule or another enabled rule, with the reason next to it.
+Both linters report zero findings, the format check reports no file to format, and the CI on GitHub Actions fails otherwise. Their configurations (`.golangci.yml`, `.oxlintrc.json`) enable everything; a rule is turned off only where it contradicts a project rule or another enabled rule, with the reason next to it.
 
 [docs/coverage.md](docs/coverage.md) lists every construct of TypeScript probed so far with its status (proven, CP200, checked at runtime only, or a known hole), a link to its probe and the planned approach; `npm test` fails when it disagrees with the probes. Fixtures live in `tests/fixtures/<name>` with an `expect.json` (diagnostic codes and lines, exit codes, runtime calls against the emitted JavaScript). Example projects (plain TypeScript CLI, vanilla Vite, React, Next.js with a backend route) live in [`examples/`](examples/README.md); bundlers run the plugin through `@ttsc/unplugin`. See `AGENTS.md` for the conventions.

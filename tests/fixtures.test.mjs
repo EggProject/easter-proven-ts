@@ -3,11 +3,11 @@
 // The expect.json of a fixture has check (exit, diagnostics: code, file, line, contains, and crashes, a text the output of a check that crashes contains), the exact multiset of (code, file, line); build (exit), optional; runtime (module, expression, and returns, throws and message, resolves, or rejects and message), optional, where module is the emitted module. resolves and rejects require a promise: an async function rejects instead of throwing.
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { parseDiagnostics, runTtsc } from "#scripts/ttsc-diagnostics.mjs";
+import { suite, test } from "node:test";
 import assert from "node:assert/strict";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { test } from "node:test";
 import vm from "node:vm";
 
 /**
@@ -20,7 +20,6 @@ import vm from "node:vm";
 const root = path.resolve(import.meta.dirname, "..");
 const fixturesDirectory = path.join(root, "tests", "fixtures");
 const NO_LINE = 0;
-const EMPTY_LENGTH = 0;
 const NOT_FOUND = -1;
 const SINGLE_ELEMENT = 1;
 
@@ -176,39 +175,32 @@ const fixtures = entries
 /**
  * Checks one fixture: its diagnostics and, when expect.json asks for it, its build and runtime calls.
  * @param {string} name - The fixture.
- * @returns {Promise<void>} When the test is registered and done.
+ * @returns {Promise<void>} When every check passed.
  */
-const testFixture = async (name) => {
+const checkFixture = async (name) => {
   const directory = path.join(fixturesDirectory, name);
   const expectation = /** @type {Expectation} */ (
     JSON.parse(await readFile(path.join(directory, "expect.json"), "utf8"))
   );
-  await test(`fixture ${name}`, async () => {
-    const check = await runTtsc(["check", "--cwd", directory], directory);
-    assertDiagnostics(parseDiagnostics(check.output), expectation.check.diagnostics, check.output);
-    assert.equal(check.status, expectation.check.exit, `ttsc check exit code\n${check.output}`);
-    assert.ok(
-      check.output.includes(expectation.check.crashes ?? ""),
-      `ttsc check should crash with ${expectation.check.crashes ?? ""}\n${check.output}`,
-    );
-    if ("build" in expectation) {
-      await checkBuild(expectation, name, directory);
-    }
-  });
-};
-
-/**
- * Tests the fixtures one after the other, in alphabetical order.
- * @param {readonly string[]} names - The fixtures still to test.
- * @returns {Promise<void>} When every fixture is tested.
- */
-const testInOrder = async (names) => {
-  if (names.length === EMPTY_LENGTH) {
-    return;
+  const check = await runTtsc(["check", "--cwd", directory], directory);
+  assertDiagnostics(parseDiagnostics(check.output), expectation.check.diagnostics, check.output);
+  assert.equal(check.status, expectation.check.exit, `ttsc check exit code\n${check.output}`);
+  assert.ok(
+    check.output.includes(expectation.check.crashes ?? ""),
+    `ttsc check should crash with ${expectation.check.crashes ?? ""}\n${check.output}`,
+  );
+  if ("build" in expectation) {
+    await checkBuild(expectation, name, directory);
   }
-  const [name, ...rest] = names;
-  await testFixture(name);
-  await testInOrder(rest);
 };
 
-await testInOrder(fixtures);
+// A fixture uses about one processor, for ttsc and z3, so as many fixtures run side by side as there are processors.
+await suite("fixtures", { concurrency: os.availableParallelism() }, async () => {
+  await Promise.all(
+    fixtures.map(async (name) => {
+      await test(`fixture ${name}`, async () => {
+        await checkFixture(name);
+      });
+    }),
+  );
+});

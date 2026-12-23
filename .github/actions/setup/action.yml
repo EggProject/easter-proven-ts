@@ -1,0 +1,14 @@
+name: Setup
+description: Installs the pinned Node.js and the pinned npm packages (typescript, ttsc with its Go toolchain, the linters).
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 26.15.1
+        cache: npm
+
+    - name: Install the pinned packages
+      shell: bash
+      run: npm ci

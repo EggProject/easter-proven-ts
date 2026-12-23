@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -167,7 +168,7 @@ func TestQueriesAreIndependentOfSourceNames(test *testing.T) {
 		test.Fatal("the analysis sent no query to z3")
 	}
 
-	for _, names := range []map[string]string{
+	for index, names := range []map[string]string{
 		{renamedIdentifier: "qty", "price": "cost", "first": "zebra", "fifth": "alpha"},
 		{renamedIdentifier: "units", "limit": "upperBound", "second": "aardvark", "index": "position"},
 		{renamedIdentifier: "count", "isBulk": "isLargeOrder", "third": "middle", "fourth": "beta"},
@@ -177,14 +178,18 @@ func TestQueriesAreIndependentOfSourceNames(test *testing.T) {
 		{"log": "journal", "view": "shown", "entries": "records", "holder": "box", "amount": "sum", "priced": "tagged"},
 		{"fetched": "looked", "settled": "waited", "current": "now", "pair": "both", "rebate": "reduction"},
 	} {
-		if renamed := queriesOf(test, rename(renamedSource, names)); renamed != baseline {
-			test.Errorf(
-				"renaming %v changed the queries.\n--- baseline ---\n%s\n--- renamed ---\n%s",
-				names,
-				baseline,
-				renamed,
-			)
-		}
+		test.Run(strconv.Itoa(index), func(subtest *testing.T) {
+			subtest.Parallel()
+
+			if renamed := queriesOf(subtest, rename(renamedSource, names)); renamed != baseline {
+				subtest.Errorf(
+					"renaming %v changed the queries.\n--- baseline ---\n%s\n--- renamed ---\n%s",
+					names,
+					baseline,
+					renamed,
+				)
+			}
+		})
 	}
 }
 
@@ -197,11 +202,17 @@ func TestQueriesAreTheSameOnEveryRun(test *testing.T) {
 	// expose an order that depends on it.
 	const runs = 5
 
-	baseline := queriesOf(test, loopSource+foldSource)
+	source := loopSource + foldSource
+	baseline := queriesOf(test, source)
+
 	for run := range runs {
-		if again := queriesOf(test, loopSource+foldSource); again != baseline {
-			test.Fatalf("run %d sent other queries.\n--- first run ---\n%s\n--- run ---\n%s", run, baseline, again)
-		}
+		test.Run(strconv.Itoa(run), func(subtest *testing.T) {
+			subtest.Parallel()
+
+			if again := queriesOf(subtest, source); again != baseline {
+				subtest.Errorf("other queries.\n--- first run ---\n%s\n--- run ---\n%s", baseline, again)
+			}
+		})
 	}
 }
 

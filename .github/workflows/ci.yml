@@ -1,59 +1,176 @@
 name: ci
 
-# A draft starts no job. Ready for review starts the run, and each later push replaces the run before it.
+# A draft starts no job. Ready for review starts the run, and each later push replaces the run before it. The run on main tests what a merge made of main, and it saves the caches there, where every pull request can read them.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# A draft has a group of its own: in a shared one, a push seen as a draft could cancel the run of the ready pull request.
+# A draft has a group of its own: in a shared one, a push seen as a draft could cancel the run of the ready pull request. So has every run on main, and none is cancelled there.
 concurrency:
   group: ${{ github.event.pull_request.draft && format('ci-draft-{0}', github.run_id) || format('ci-{0}', github.event.pull_request.number || github.run_id) }}
   cancel-in-progress: true
 
+# The ruleset of main requires every job by its name: a new job is added there and to the needs of the job test. tests/scripts.test.mjs checks that no test and no job is forgotten here.
 jobs:
-  # The ruleset of main requires this check by its name.
-  test:
+  format:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26.15.1
-          cache: npm
-
-      - name: Install pinned toolchain (typescript 7.1.2, ttsc 0.41.2)
-        run: npm ci
-
+      - uses: ./.github/actions/setup
       - name: Check the formatting with the pinned Oxfmt 0.83.0
         run: npm run format:check
 
-      - name: Build the z3 5.5.0 platform packages from the pinned wheels (SHA-256 verified)
-        run: npm run solvers:build
-
-      - name: Cache Go modules and ttsc plugin builds
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+  lint-typescript:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: |
-            ~/go/pkg/mod
-            ~/.cache/go-build
-            node_modules/.cache/ttsc
-          key: go-${{ runner.os }}-${{ hashFiles('package-lock.json', 'packages/plugin/go/**') }}
-          restore-keys: go-${{ runner.os }}-
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Lint JavaScript and TypeScript with the pinned Oxlint 1.98.0, type-aware
+        run: npm run lint:ts
 
+  test-scripts:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/caches
+        with:
+          solvers: "true"
+      - name: Build or verify the z3 5.5.0 platform packages of every platform (SHA-256)
+        run: npm run solvers:build
+      - name: Test the scripts, the skills and the coverage document
+        run: npm test -- scripts
+
+  build-plugin:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build-plugin
+
+  lint-go:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: [build-plugin]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/caches
+        with:
+          go-objects: "true"
       - name: Lint Go with the pinned golangci-lint 2.16.0 (SHA-256 verified)
         run: npm run lint:go
 
-      - name: Test
-        run: npm test
+  test-go:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: [build-plugin]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/caches
+        with:
+          solvers: "true"
+          go-objects: "true"
+      - name: Run go vet and the Go tests
+        run: npm test -- vet go
 
-      - name: Lint JavaScript and TypeScript with the pinned Oxlint 1.98.0, type-aware
-        run: npm run lint:ts
+  test-fixtures:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: [build-plugin]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/caches
+        with:
+          solvers: "true"
+          plugin: "true"
+      - name: Test the fixtures and the bundled solver
+        run: npm test -- fixtures solver
+
+  test-renaming:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: [build-plugin]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/caches
+        with:
+          solvers: "true"
+          plugin: "true"
+      - name: Test that no proof depends on a name in the source
+        run: npm test -- renaming
+
+  test-examples:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: [build-plugin]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/caches
+        with:
+          solvers: "true"
+          plugin: "true"
+      - name: Test the example projects
+        run: npm test -- examples
+
+  # Green only when every other job succeeded. A job that is skipped because the job it needs failed or was cancelled counts as passed for the ruleset; this one fails then.
+  test:
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    needs:
+      - format
+      - lint-typescript
+      - test-scripts
+      - build-plugin
+      - lint-go
+      - test-go
+      - test-fixtures
+      - test-renaming
+      - test-examples
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require the result success of every job
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: jq --exit-status 'map_values(.result) | debug | all(. == "success")' <<< "$RESULTS"
