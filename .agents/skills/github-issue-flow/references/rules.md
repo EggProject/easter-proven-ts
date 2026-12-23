@@ -38,8 +38,8 @@ A Draft az issue natív státusza, nem label.
 ## Mikor vehet fel issue-t az ágens
 
 1. Ágens magától csak olyan issue-n kezd dolgozni, amely Backlog vagy Todo státuszú, és nincs hozzá ember rendelve.
-2. A munkát a user kérése indítja. Az ágens ebből a körből veszi fel az issue-kat: a `queue` listázza (Backlog vagy Todo, senkihez nem rendelve, `needs-human` label nélkül, minden milestone-ból, nyitott blokkoló és nyitott sub-issue nélkül). Az Agent-ready nézet (`status:Backlog,Todo no:assignee`) a Projectbe került Backlog és Todo issue-kat mutatja, a `needs-human` labelűekkel együtt.
-3. Az ágens ugyanazzal a GitHub-fiókkal dolgozik, mint a user, ezért az issue-hoz senkit nem rendel. Az issue-t a kapcsolódó draft PR lépteti In progress státuszra, és a `start` ezt visszaolvassa: ha nem váltott, az ágens állítja át, és a szülő issue-t is. Felvétel előtt a `free` paranccsal csak olvasva újra megnézi, szabad-e még: nyitott, Backlog vagy Todo, senkihez nincs rendelve, nincs rajta `needs-human` label, nincs kapcsolódó nyitott PR-je, nincs nyitott blokkolója és nyitott sub-issue-ja. Ha nem szabad (például egy másik session már felvette, vagy a kérdései még válaszra várnak), kihagyja.
+2. A munkát a user kérése indítja. Az ágens ebből a körből veszi fel az issue-kat: a `queue` listázza (Backlog vagy Todo, senkihez nem rendelve, `needs-human` label nélkül, minden milestone-ból, nyitott blokkoló és nyitott sub-issue nélkül, külsős issue-ját csak `accepted` labellel). Az Agent-ready nézet (`status:Backlog,Todo no:assignee`) a Projectbe került Backlog és Todo issue-kat mutatja, a `needs-human` labelűekkel együtt.
+3. Az ágens ugyanazzal a GitHub-fiókkal dolgozik, mint a user, ezért az issue-hoz senkit nem rendel. Az issue-t a kapcsolódó draft PR lépteti In progress státuszra, és a `start` ezt visszaolvassa: ha nem váltott, az ágens állítja át, és a szülő issue-t is. Felvétel előtt a `free` paranccsal csak olvasva újra megnézi, szabad-e még: nyitott, Backlog vagy Todo, senkihez nincs rendelve, nincs rajta `needs-human` label, nincs kapcsolódó nyitott PR-je, nincs nyitott blokkolója és nyitott sub-issue-ja, és ha külsős írta, elfogadták, és azóta nem változott. Ha nem szabad (például egy másik session már felvette, vagy a kérdései még válaszra várnak), kihagyja.
 4. Ha egy munkát embernek kell elvégeznie, az ember magát rendeli hozzá (`gh issue edit N --repo OWNER/REPO --add-assignee @me`); a GitHub ekkor Todo státuszra lépteti. Olyan issue-t, amelyhez ember van rendelve, ágens nem vesz fel.
 5. A státusz nélküli issue-t ágens nem veszi fel; a `queue` kiírja a darabszámukat, hogy ember státuszt adjon nekik, vagy a user kérésére az ágens.
 6. Ha az issue még nem elég világos, Draft marad. Ezt a szabályt a célrepó ágenseknek szóló utasításfájljába is érdemes beleírni.
@@ -70,11 +70,12 @@ Ember csak az első lépéseket (Draftként megírás, Backlogra állítás, a m
 
 ## Labelek: ki teszi fel, ki veszi le
 
-A label két dologra kell: jelezni, hogy az ágens elakadt, és megmondani, hogy a repó melyik részét érinti az issue.
+A label három dologra kell: jelezni, hogy az ágens elakadt, elfogadni egy külsős issue-ját, és megmondani, hogy a repó melyik részét érinti az issue.
 
 | Label | Jelentése | Ki teszi fel |
 |---|---|---|
 | `needs-human` | az ágens elakadt, emberi döntés kell | az ágens magától, amikor elakad, a kérdések megírása után; ember veszi le a válasz után, vagy ágens a user kérésére |
+| `accepted` | külsős nyitotta, és a user elfogadta: ágens felveheti ([outsiders.md](outsiders.md#szabályok)) | a user, vagy ágens a user kérésére |
 | `area/<név>` | a repó érintett része, például `area/prompts`, `area/evals` | aki az új issue-kat rendezi |
 
 Más labelt az ágens csak kérésre tesz fel. Hogy az ágens felveheti-e az issue-t, azt a státusz mondja meg, nem label, mert egy „kész” vagy „még nem kész” label egy második igazságforrás lenne, amely eltérhet a státusztól. Area labelből legalább 2 van, felső határ nincs: egy nagy repónak annyi lehet, ahány része van. A nevük a repó saját részei.
@@ -85,7 +86,7 @@ Előbb a tanácsadó ágens (advisor) dönt mindenben, ami a meglévő szabályo
 
 1. A kérdéseit számozva a PR-be írja, vagy ha még nincs PR, az issue-ba.
 2. Csak utána teszi fel magától a `needs-human` labelt (`needs-human` parancs). Az issue megjelenik a Rád vár nézetben.
-3. Az ember ugyanott válaszol. Az ágens és a user ugyanazzal a fiókkal ír, ezért a komment szerzője nem mutatja, ki írta: a label után írt minden nem-bot komment válasz. A `list` a `needs-human` issue-knál kiírja, jött-e ilyen komment vagy beküldött review a label utolsó felrakása óta (az issue-n és a kapcsolódó nyitott PR-en).
+3. Az ember ugyanott válaszol. Az ágens és a user ugyanazzal a fiókkal ír, ezért a komment szerzője nem mutatja, ki írta: a label után írt minden komment válasz, amelyet nem bot és nem külsős írt. A `list` a `needs-human` issue-knál kiírja, jött-e ilyen komment vagy beküldött review a label utolsó felrakása óta (az issue-n és a kapcsolódó nyitott PR-en).
 4. Amíg a `needs-human` rajta van, az ágens nem ír sem az issue-ba, sem a kapcsolódó PR-be, mert a saját kommentje is válasznak számítana. Ha újabb kérdése van, előbb `answered`, aztán megírja a kérdést, végül újra `needs-human`: a már fent lévő label újbóli felrakása nem ad új `labeled` eseményt.
 5. A labelt az ember leveszi, vagy a user kérésére az ágens (`answered` parancs). Az ágens csak ezután folytatja.
 
