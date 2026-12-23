@@ -138,7 +138,7 @@ npm run lint:ts      # Oxlint 1.99.0, type-aware, every category and eslint-plug
 npm run format       # Oxfmt 0.84.0 formats the repository; npm run format:check only checks it
 ```
 
-`npm run container` runs `npm test` in a Linux container, so that nothing but Docker is needed on the computer; `npm run container -- <command>` runs another command, for example `npm run container -- npm run lint:go`. The container works on a copy of the checkout: it writes nothing into it. `npm run container:clean` removes the container, the images, the volume with the packages and caches, and the builder of this checkout, also after a failed or interrupted run. Without Docker, `scripts/setup.sh` installs the same tools into the checkout on Linux (x64 and arm64).
+`npm run container` runs `npm test` in a Linux container. The computer needs Docker, and Node.js with npm; it does not need Go, z3, the linters or the installed packages (`npm ci`). `npm run container -- <command>` runs another command, for example `npm run container -- npm run lint:go`. The container works on a copy of the checkout: it writes nothing into it. `npm run container:clean` removes the container, the images, the volume with the packages and caches, and the builder of this checkout, also after a failed or interrupted run. Run it before you remove a worktree: the names come from the path of the checkout. The image `moby/buildkit`, which buildx pulls for the builder, stays, because other builders of the computer can use it. Without Docker, `scripts/setup.sh` installs the same tools into the checkout on Linux (x64 and arm64).
 
 ```mermaid
 flowchart LR
@@ -146,7 +146,7 @@ flowchart LR
   B --> C["Copy the checkout into the volume"]
   C --> D["scripts/setup.sh: Node.js, npm packages, z3, golangci-lint"]
   D --> E["Run the command"]
-  E --> F["npm run container:clean removes all of it"]
+  E --> F["npm run container:clean removes what was made for this checkout"]
 ```
 
 Both linters report zero findings, the format check reports no file to format, and the CI on GitHub Actions fails otherwise. Their configurations (`.golangci.yml`, `.oxlintrc.json`) enable everything; a rule is turned off only where it contradicts a project rule or another enabled rule, with the reason next to it.

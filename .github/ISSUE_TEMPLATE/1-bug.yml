@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         A bug is accepted only with a proof, derived step by step. Run everything you paste here.
-        The holes that are already known are listed in [docs/coverage.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/coverage.md). The rules are in [CONTRIBUTING.md](https://github.com/EggProject/easter-proven-ts/blob/main/CONTRIBUTING.md).
+        The holes that are already known are in the lists that [docs/coverage.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/coverage.md) leads to. The rules are in [CONTRIBUTING.md](https://github.com/EggProject/easter-proven-ts/blob/main/CONTRIBUTING.md).
   - type: dropdown
     id: kind
     attributes:

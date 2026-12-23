@@ -81,6 +81,7 @@ const testSteps = async () => {
     goStep(["test", "-count=1", "-v", "./..."], { label: "go test", name: "go" }),
     nodeTest("scripts.test.mjs", { label: "script tests", name: "scripts", needsZ3: false }),
     nodeTest("container.test.mjs", { label: "container tests", name: "scripts", needsZ3: false }),
+    nodeTest("setup.test.mjs", { label: "setup tests", name: "scripts", needsZ3: false }),
     nodeTest("solver-packages.test.mjs", {
       label: "solver package tests",
       name: "scripts",

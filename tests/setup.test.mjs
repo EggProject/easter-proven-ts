@@ -1,0 +1,208 @@
+// Tests of what prepares a checkout: scripts/setup.sh, scripts/container-entrypoint.sh and scripts/install-golangci-lint.mjs. Each runs as a copy in a directory of its own, with the fakes of tests/setup-fakes.mjs, on every system and without the network.
+import {
+  packProgram,
+  pathWith,
+  scriptsDirectory,
+  setupCheckout,
+  takeCalls,
+  withDirectory,
+  writeExecutable,
+} from "./setup-fakes.mjs";
+import { readFile, readdir, writeFile } from "node:fs/promises";
+import { GOLANGCI_LINT_VERSION } from "#scripts/install-golangci-lint.mjs";
+import assert from "node:assert/strict";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { runCaptured } from "#scripts/child-process.mjs";
+import { test } from "node:test";
+
+const SUCCESS = 0;
+const INTERRUPTED = 1;
+const COMMAND_FAILED = 3;
+const INSTALL_PACKAGES = "npm ci --no-audit --no-fund";
+const BUILD_TOOLS = ["npm run --silent solvers:build", "npm run --silent golangci-lint:install"];
+
+await test("setup.sh installs the Node.js of the processor, the packages and the tools", async (context) => {
+  const platforms = { aarch64: "linux-arm64", x86_64: "linux-x64" };
+  await Promise.all(
+    Object.entries(platforms).map(async ([machine, platform]) => {
+      await context.test(machine, async () => {
+        await withDirectory(async (directory) => {
+          const { checkout, setup, version } = await setupCheckout(directory, { isPinned: true });
+          const { calls, output, status, temporary } = await setup({ machine });
+          assert.equal(status, SUCCESS, output);
+          assert.deepEqual(calls, [
+            `curl https://nodejs.org/dist/v${version}/node-v${version}-${platform}.tar.gz`,
+            INSTALL_PACKAGES,
+            ...BUILD_TOOLS,
+          ]);
+          assert.deepEqual(await readdir(path.join(checkout, ".tools")), ["node"]);
+          assert.deepEqual(temporary, []);
+        });
+      });
+    }),
+  );
+});
+
+await test("setup.sh installs the packages again only after a change of their files", async (context) => {
+  await Promise.all(
+    ["package.json", "package-lock.json", "packages/plugin/package.json"].map(async (file) => {
+      await context.test(file, async () => {
+        await withDirectory(async (directory) => {
+          const { checkout, setup } = await setupCheckout(directory, { isPinned: true });
+          await setup({});
+          const unchanged = await setup({});
+          assert.equal(unchanged.status, SUCCESS, unchanged.output);
+          assert.deepEqual(unchanged.calls, BUILD_TOOLS);
+          await writeFile(path.join(checkout, file), '{ "changed": true }\n');
+          const changed = await setup({});
+          assert.deepEqual(changed.calls, [INSTALL_PACKAGES, ...BUILD_TOOLS]);
+        });
+      });
+    }),
+  );
+});
+
+await test("setup.sh installs nothing from a download with another digest", async () => {
+  await withDirectory(async (directory) => {
+    const { checkout, setup } = await setupCheckout(directory, { isPinned: false });
+    const { calls, status, temporary } = await setup({});
+    assert.notEqual(status, SUCCESS);
+    assert.ok(
+      calls.every((call) => !call.startsWith("npm")),
+      calls.join("\n"),
+    );
+    const entries = await readdir(checkout);
+    assert.ok(!entries.includes(".tools"));
+    assert.deepEqual(temporary, []);
+  });
+});
+
+await test("setup.sh leaves nothing behind after a failed or interrupted download", async () => {
+  await withDirectory(async (directory) => {
+    const { checkout, setup } = await setupCheckout(directory, { isPinned: true });
+    const failed = await setup({ download: "failed" });
+    assert.notEqual(failed.status, SUCCESS);
+    assert.deepEqual(failed.temporary, []);
+    const interrupted = await setup({ download: "interrupted" });
+    // Without its trap for the signal the script would be killed: some shells then skip the clean-up.
+    assert.equal(interrupted.status, INTERRUPTED, interrupted.output);
+    assert.deepEqual(interrupted.temporary, []);
+    const entries = await readdir(checkout);
+    assert.ok(!entries.includes(".tools"));
+  });
+});
+
+await test("setup.sh stops on a system without a pinned Node.js", async () => {
+  await withDirectory(async (directory) => {
+    const { setup } = await setupCheckout(directory, { isPinned: true });
+    const { calls, output, status } = await setup({ machine: "arm64", system: "Darwin" });
+    assert.notEqual(status, SUCCESS);
+    assert.match(output, /got Darwin-arm64\).*npm run container/u);
+    assert.deepEqual(calls, []);
+  });
+});
+
+/**
+ * A program that logs its name and its arguments.
+ * @param {string} name - The name.
+ * @param {number} status - Its exit status.
+ * @returns {string} The program.
+ */
+const logged = (name, status) => `#!/bin/sh\necho "${name} $*" >>"$FAKE_LOG"\nexit ${status}\n`;
+
+/**
+ * Writes a copy of scripts/container-entrypoint.sh in which /source and /workspace, which exist only in the container, stand in a directory, and the programs it calls.
+ * @param {string} directory - An empty directory.
+ * @returns {Promise<string>} The copy.
+ */
+const writeEntrypoint = async (directory) => {
+  const text = await readFile(path.join(scriptsDirectory, "container-entrypoint.sh"), "utf8");
+  const copy = text.replaceAll(/\/(?:source|workspace)(?=\/)/gu, (name) => `${directory}${name}`);
+  assert.ok(copy.includes(`${directory}/source/`), "/source is replaced");
+  assert.ok(copy.includes(`${directory}/workspace/`), "/workspace is replaced");
+  const programs = {
+    "container-entrypoint.sh": copy,
+    "fakes/git": logged("git", SUCCESS),
+    "fakes/rsync": logged("rsync", SUCCESS),
+    // The given command stands where setup.sh installs Node.js.
+    "workspace/.tools/node/bin/given-command": logged("given-command", COMMAND_FAILED),
+    "workspace/scripts/setup.sh": logged("setup.sh", SUCCESS),
+  };
+  await Promise.all(
+    Object.entries(programs).map(async ([file, program]) => {
+      await writeExecutable(path.join(directory, file), program);
+    }),
+  );
+  return path.join(directory, "container-entrypoint.sh");
+};
+
+await test("container-entrypoint.sh copies the checkout, prepares it and runs the command", async () => {
+  await withDirectory(async (directory) => {
+    const entrypoint = await writeEntrypoint(directory);
+    const log = path.join(directory, "log");
+    const { output, status } = await runCaptured(entrypoint, ["given-command", "an argument"], {
+      directory: path.join(directory, "workspace"),
+      environment: { FAKE_LOG: log, PATH: pathWith(path.join(directory, "fakes")) },
+    });
+    assert.equal(status, COMMAND_FAILED, output);
+    assert.deepEqual(await takeCalls(log), [
+      `rsync --archive --no-owner --no-group --delete --filter=:- .gitignore --exclude=/.git ${directory}/source/ ${directory}/workspace/`,
+      "git init --quiet",
+      "git add --all",
+      "setup.sh ",
+      "given-command an argument",
+    ]);
+  });
+});
+
+// Makes Node.js report Linux on x64 and answers a download with FAKE_ARCHIVE, or with the status 404 when none is set.
+const FAKE_RELEASE = `import { readFile } from "node:fs/promises";
+Object.defineProperty(process, "platform", { value: "linux" });
+Object.defineProperty(process, "arch", { value: "x64" });
+const archive = process.env.FAKE_ARCHIVE;
+globalThis.fetch = async () => archive ? new Response(await readFile(archive)) : new Response("", { status: 404 });
+`;
+
+/**
+ * Runs a copy of scripts/install-golangci-lint.mjs that pins a digest.
+ * @param {string} directory - The directory that gets the copy and the installed program.
+ * @param {string} digest - The digest.
+ * @param {string} archive - The archive a download gives, or an empty text when the download fails.
+ * @returns {Promise<string>} The text of the installed program.
+ */
+const installLinter = async (directory, digest, archive) => {
+  const text = await readFile(path.join(scriptsDirectory, "install-golangci-lint.mjs"), "utf8");
+  const script = path.join(directory, "scripts", "install-golangci-lint.mjs");
+  await writeExecutable(
+    script,
+    text.replaceAll(/(?<=sha256: ")[0-9a-f]+(?=")/gu, () => digest),
+  );
+  const preload = path.join(directory, "release.mjs");
+  await writeFile(preload, FAKE_RELEASE);
+  const { output, status } = await runCaptured(
+    process.execPath,
+    ["--import", pathToFileURL(preload).href, script],
+    { environment: { ...process.env, FAKE_ARCHIVE: archive } },
+  );
+  assert.equal(status, SUCCESS, output);
+  const installed = await readFile(
+    path.join(directory, ".tools", "golangci-lint", "golangci-lint"),
+    "utf8",
+  );
+  return installed;
+};
+
+await test("install-golangci-lint.mjs keeps the pinned release and replaces another one", async () => {
+  await withDirectory(async (directory) => {
+    const member = `golangci-lint-${GOLANGCI_LINT_VERSION}-linux-amd64/golangci-lint`;
+    const old = await packProgram(directory, member, "old release");
+    const current = await packProgram(directory, member, "current release");
+    assert.equal(await installLinter(directory, old.digest, old.archive), "old release");
+    assert.equal(await installLinter(directory, old.digest, ""), "old release");
+    assert.equal(
+      await installLinter(directory, current.digest, current.archive),
+      "current release",
+    );
+  });
+});

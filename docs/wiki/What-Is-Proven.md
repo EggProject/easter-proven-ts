@@ -63,6 +63,6 @@ The build passes, and the emitted check stops the wrong value: an array with [a 
 
 ## Every construct
 
-[docs/coverage.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/coverage.md) lists every construct probed so far with its status and its probe. A test compares each row with the result of its probe. The list is not complete: a construct that is missing there was not probed.
+[docs/coverage.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/coverage.md) leads to the lists, one per topic, of every construct probed so far with its status and its probe. A test compares each row with the result of its probe. The lists are not complete: a construct that is missing there was not probed.
 
 A construct with the status `CP200` is no risk for the program, because the build fails. [Reading an error](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#cp200) has the forms that pass.

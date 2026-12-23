@@ -34,6 +34,11 @@ const GOLANGCI_LINT_PATH = path.join(
 const STAMP_PATH = `${GOLANGCI_LINT_PATH}.sha256`;
 const EXECUTABLE_MODE = 0o755;
 
+/**
+ * A pinned archive: its name for the platform and its SHA-256 digest.
+ * @typedef {{ readonly platform: string, readonly sha256: string }} PinnedArchive
+ */
+
 // The layout of a tar archive (POSIX ustar): 512-byte blocks, a header block before the data of each member.
 const ARCHIVE_START = 0;
 const BLOCK_SIZE = 512;
@@ -99,16 +104,25 @@ const extractMember = (archive, name) => {
 };
 
 /**
- * Whether the installed binary is the one this script wrote (its digest is stamped next to it).
+ * The stamp next to an installed binary: the digest of the archive it came from and its own.
+ * @param {PinnedArchive} pinned - The archive.
+ * @param {Buffer} binary - The binary.
+ * @returns {string} The stamp.
+ */
+const stampOf = (pinned, binary) => `${pinned.sha256} ${sha256(binary)}`;
+
+/**
+ * Whether the installed binary is the one this script wrote from the pinned archive.
+ * @param {PinnedArchive} pinned - The archive pinned for this platform.
  * @returns {Promise<boolean>} True when it is.
  */
-const isInstalled = async () => {
+const isInstalled = async (pinned) => {
   try {
     const [binary, stamp] = await Promise.all([
       readFile(GOLANGCI_LINT_PATH),
       readFile(STAMP_PATH, "utf8"),
     ]);
-    return stamp === sha256(binary);
+    return stamp === stampOf(pinned, binary);
   } catch {
     return false;
   }
@@ -116,7 +130,7 @@ const isInstalled = async () => {
 
 /**
  * The archive pinned for this platform.
- * @returns {{ readonly platform: string, readonly sha256: string }} Its name for the platform and its digest.
+ * @returns {PinnedArchive} The archive.
  * @throws {Error} When no archive is pinned for this platform.
  */
 const pinnedArchive = () => {
@@ -131,11 +145,11 @@ const pinnedArchive = () => {
 
 /**
  * Downloads the pinned release archive of this platform and returns the binary in it.
+ * @param {PinnedArchive} pinned - The archive pinned for this platform.
  * @returns {Promise<Buffer>} The binary.
- * @throws {Error} When no archive is pinned for this platform, the download fails or the digest does not match.
+ * @throws {Error} When the download fails or the digest does not match.
  */
-const downloadBinary = async () => {
-  const pinned = pinnedArchive();
+const downloadBinary = async (pinned) => {
   const directory = `golangci-lint-${GOLANGCI_LINT_VERSION}-${pinned.platform}`;
   const response = await fetch(`${RELEASE_URL}/${directory}.tar.gz`);
   if (!response.ok) {
@@ -157,14 +171,15 @@ const downloadBinary = async () => {
  * @throws {Error} On a platform without a pinned archive, or when the download fails or does not verify.
  */
 const installGolangciLint = async () => {
-  if (await isInstalled()) {
+  const pinned = pinnedArchive();
+  if (await isInstalled(pinned)) {
     return GOLANGCI_LINT_PATH;
   }
-  const binary = await downloadBinary();
+  const binary = await downloadBinary(pinned);
   await mkdir(path.dirname(GOLANGCI_LINT_PATH), { recursive: true });
   await writeFile(GOLANGCI_LINT_PATH, binary);
   await chmod(GOLANGCI_LINT_PATH, EXECUTABLE_MODE);
-  await writeFile(STAMP_PATH, sha256(binary));
+  await writeFile(STAMP_PATH, stampOf(pinned, binary));
   return GOLANGCI_LINT_PATH;
 };
 
