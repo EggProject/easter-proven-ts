@@ -1,0 +1,78 @@
+# The only place that names the caches: their paths and keys. A key holds every input of what it stores, so an entry is never stale; without an entry a job builds the thing itself.
+name: Caches
+description: Restores the shared caches a job asks for, after npm ci, or only looks whether they exist. The job build-plugin saves them.
+
+inputs:
+  lookup-only:
+    description: Only look whether the entries exist.
+    default: "false"
+  solvers:
+    description: The z3 platform packages. Every use checks the SHA-256 of their files.
+    default: "false"
+  go-objects:
+    description: The Go modules and compiled packages of golangci-lint, go vet and go test.
+    default: "false"
+  plugin:
+    description: The plugin ttsc has built from the Go sources.
+    default: "false"
+  plugin-objects:
+    description: The compiled packages ttsc builds the plugin from.
+    default: "false"
+
+outputs:
+  solvers-hit:
+    value: ${{ steps.solvers.outputs.cache-hit }}
+  solvers-key:
+    value: ${{ steps.solvers.outputs.cache-primary-key }}
+  go-objects-hit:
+    value: ${{ steps.go-objects.outputs.cache-hit }}
+  go-objects-key:
+    value: ${{ steps.go-objects.outputs.cache-primary-key }}
+  plugin-hit:
+    value: ${{ steps.plugin.outputs.cache-hit }}
+  plugin-key:
+    value: ${{ steps.plugin.outputs.cache-primary-key }}
+  plugin-objects-hit:
+    value: ${{ steps.plugin-objects.outputs.cache-hit }}
+  plugin-objects-key:
+    value: ${{ steps.plugin-objects.outputs.cache-primary-key }}
+
+runs:
+  using: composite
+  steps:
+    - id: solvers
+      if: inputs.solvers == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: packages/z3-*/bin
+        key: solvers-${{ hashFiles('packages/plugin/go/solvers/binaries.json') }}
+        lookup-only: ${{ inputs.lookup-only }}
+
+    - id: go-objects
+      if: inputs.go-objects == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/go/pkg/mod
+          ~/.cache/go-build
+        key: go-objects-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+        # Go finds a compiled package by the content of its inputs, so an older entry only saves work.
+        restore-keys: go-objects-${{ runner.os }}-${{ runner.arch }}-
+        lookup-only: ${{ inputs.lookup-only }}
+
+    - id: plugin
+      if: inputs.plugin == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: node_modules/.cache/ttsc/plugins
+        key: plugin-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'packages/plugin/**') }}
+        lookup-only: ${{ inputs.lookup-only }}
+
+    - id: plugin-objects
+      if: inputs.plugin-objects == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: node_modules/.cache/ttsc/go-build
+        key: plugin-objects-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+        restore-keys: plugin-objects-${{ runner.os }}-${{ runner.arch }}-
+        lookup-only: ${{ inputs.lookup-only }}

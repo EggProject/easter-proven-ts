@@ -1,10 +1,10 @@
-// Tests of the build and test tooling: the local CI runs the steps of the workflow, the lint configuration covers every rule of eslint-plugin-unicorn, and a JSDoc type in a TypeScript file is a lint error.
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+// Tests of the build and test tooling: the workflow runs every test and every check, the lint configuration covers every rule of eslint-plugin-unicorn, and a JSDoc type in a TypeScript file is a lint error.
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import os from "node:os";
+import { parse } from "yaml";
 import path from "node:path";
 import { runCaptured } from "#scripts/child-process.mjs";
-import { steps } from "#scripts/ci-steps.mjs";
 import { test } from "node:test";
 import unicorn from "eslint-plugin-unicorn";
 
@@ -32,16 +32,97 @@ const oxlintJson = async (commandArguments) => {
   return parsed;
 };
 
-await test("npm run ci runs exactly the commands of .github/workflows/ci.yml", async () => {
-  const workflow = await readFile(path.join(root, ".github", "workflows", "ci.yml"), "utf8");
-  const commands = Array.from(
-    workflow.matchAll(/^\s+run: (?<command>.+)$/gmu),
-    (match) => match.groups?.command ?? "",
+/**
+ * A job of a workflow, as far as the tests below read it.
+ * @typedef {{ readonly if?: string, readonly needs?: readonly string[], readonly "timeout-minutes"?: number, readonly "continue-on-error"?: unknown, readonly steps: readonly { readonly run?: string, readonly if?: string, readonly "continue-on-error"?: unknown }[] }} WorkflowJob
+ */
+
+// The condition of every job: only a draft starts none.
+const NOT_A_DRAFT = "github.event_name != 'pull_request' || !github.event.pull_request.draft";
+// The job that is green only when every other job succeeded.
+const FINAL_JOB = "test";
+
+/**
+ * Orders text by UTF-16 code units, like the default sort of an array.
+ * @param {string} first - A text.
+ * @param {string} second - Another text.
+ * @returns {number} Negative, zero or positive.
+ */
+const compareText = (first, second) => Number(first > second) - Number(first < second);
+
+/**
+ * Reads the jobs of .github/workflows/ci.yml.
+ * @returns {Promise<Readonly<Record<string, WorkflowJob>>>} The jobs, keyed by name.
+ */
+const workflowJobs = async () => {
+  const text = await readFile(path.join(root, ".github", "workflows", "ci.yml"), "utf8");
+  const workflow = /** @type {{ jobs: Readonly<Record<string, WorkflowJob>> }} */ (parse(text));
+  return workflow.jobs;
+};
+
+/**
+ * Reads the steps of scripts/test.mjs.
+ * @returns {Promise<{ readonly name: string, readonly command: readonly string[] }[]>} The name and the command of each.
+ */
+const testSteps = async () => {
+  const result = await runCaptured(
+    process.execPath,
+    [path.join(root, "scripts", "test.mjs"), "--list"],
+    { directory: root, environment: process.env },
   );
+  assert.equal(result.status, SUCCESS, result.output);
+  const steps = /** @type {{ readonly name: string, readonly command: readonly string[] }[]} */ (
+    JSON.parse(result.output)
+  );
+  return steps;
+};
+
+await test("the workflow runs every test step and every check exactly once", async () => {
+  const jobs = await workflowJobs();
+  const commands = Object.values(jobs).flatMap((job) => job.steps.map((step) => step.run ?? ""));
+  const selected = commands
+    .filter((command) => command.startsWith("npm test"))
+    .flatMap((command) => command.replace(/^npm test(?: -- )?/u, "").split(" "));
+  const steps = await testSteps();
+  const names = [...new Set(steps.map((step) => step.name))];
+  assert.deepEqual(selected.toSorted(compareText), names.toSorted(compareText));
   assert.deepEqual(
-    steps.map((step) => step.join(" ")),
-    commands,
+    commands.filter((command) => /^npm run (?:format|lint)/u.test(command)).toSorted(compareText),
+    ["npm run format:check", "npm run lint:go", "npm run lint:ts"],
   );
+});
+
+await test("every test file of tests/ belongs to a step of npm test", async () => {
+  const files = await readdir(path.join(root, "tests"));
+  const steps = await testSteps();
+  const run = new Set(steps.flatMap((step) => step.command));
+  assert.deepEqual(
+    files.filter((file) => file.endsWith(".test.mjs") && !run.has(path.join(root, "tests", file))),
+    [],
+  );
+});
+
+await test("the last job needs every other one and runs also when one of them failed", async () => {
+  const jobs = await workflowJobs();
+  const final = jobs[FINAL_JOB];
+  assert.equal(final.if, `always() && (${NOT_A_DRAFT})`);
+  assert.deepEqual(
+    [FINAL_JOB, ...(final.needs ?? [])].toSorted(compareText),
+    Object.keys(jobs).toSorted(compareText),
+  );
+});
+
+await test("only a draft skips a job, and no failure is ignored", async () => {
+  const jobs = await workflowJobs();
+  for (const [name, job] of Object.entries(jobs)) {
+    assert.ok(name === FINAL_JOB || job.if === NOT_A_DRAFT, `the condition of ${name}`);
+    assert.ok("timeout-minutes" in job, `${name} has a time limit`);
+    assert.ok(!("continue-on-error" in job), `${name} ignores no failure`);
+    assert.ok(
+      job.steps.every((step) => !("if" in step || "continue-on-error" in step)),
+      `${name} skips no step and ignores no failure`,
+    );
+  }
 });
 
 await test("Oxlint runs every rule of eslint-plugin-unicorn, natively or as unicorn-js, unless turned off with a reason", async () => {

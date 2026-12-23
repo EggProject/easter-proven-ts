@@ -1,0 +1,66 @@
+# Builds what several jobs need and no cache holds yet: the z3 packages, the compiled Go packages and the plugin. When every entry exists it installs nothing and ends within seconds.
+name: Build plugin
+description: Builds and caches the z3 platform packages, the compiled Go packages and the plugin, each only when its inputs changed.
+
+runs:
+  using: composite
+  steps:
+    - name: Look which caches exist
+      id: existing
+      uses: ./.github/actions/caches
+      with:
+        lookup-only: "true"
+        solvers: "true"
+        go-objects: "true"
+        plugin: "true"
+
+    - if: steps.existing.outputs.solvers-hit != 'true' || steps.existing.outputs.go-objects-hit != 'true' || steps.existing.outputs.plugin-hit != 'true'
+      uses: ./.github/actions/setup
+
+    - name: Restore what the missing ones are built from
+      id: restored
+      uses: ./.github/actions/caches
+      with:
+        go-objects: ${{ steps.existing.outputs.go-objects-hit != 'true' }}
+        plugin-objects: ${{ steps.existing.outputs.plugin-hit != 'true' }}
+
+    - name: Build the z3 5.5.0 platform packages from the pinned wheels (SHA-256 verified)
+      if: steps.existing.outputs.solvers-hit != 'true'
+      shell: bash
+      run: npm run solvers:build
+
+    - if: steps.existing.outputs.solvers-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: packages/z3-*/bin
+        key: ${{ steps.existing.outputs.solvers-key }}
+
+    - name: Compile the Go packages
+      if: steps.existing.outputs.go-objects-hit != 'true'
+      shell: bash
+      run: npm test -- vet
+
+    - if: steps.existing.outputs.go-objects-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/go/pkg/mod
+          ~/.cache/go-build
+        key: ${{ steps.existing.outputs.go-objects-key }}
+
+    - name: Build the plugin
+      if: steps.existing.outputs.plugin-hit != 'true'
+      shell: bash
+      run: npm run plugin:build
+
+    - if: steps.existing.outputs.plugin-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: node_modules/.cache/ttsc/plugins
+        key: ${{ steps.existing.outputs.plugin-key }}
+
+    - if: steps.existing.outputs.plugin-hit != 'true' && steps.restored.outputs.plugin-objects-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: node_modules/.cache/ttsc/go-build
+        key: ${{ steps.restored.outputs.plugin-objects-key }}
