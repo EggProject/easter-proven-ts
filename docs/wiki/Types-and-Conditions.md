@@ -78,10 +78,10 @@ export function addOne(quantity: PositiveInteger): PositiveInteger {
   counterexample:  quantity = 9007199254740991 => returns 9007199254740992
 ```
 
-The helper cannot promise the type without a test. A helper that does not know the limit returns `number`, and every caller that needs the condition tests the result where the limit is known, and throws. The limit comes from the task of the program, here 100 items:
+The helper cannot promise the type without a test. A helper that does not know the limit keeps the conditions of its parameters and returns `number`. Every caller that needs the condition tests the result where the limit is known, and throws an `Error` when the test fails. The limit comes from the task of the program, here 100 items:
 
 ```ts
-export function addOne(quantity: number): number {
+export function addOne(quantity: PositiveInteger): number {
   return quantity + 1;
 }
 
@@ -96,16 +96,16 @@ export function addToCart(quantity: PositiveInteger): PositiveInteger {
 
 `addToCart` tests everything `PositiveInteger` promises, because the return type of `addOne` is `number` and a caller knows no more than that. When the program has no limit of its own, compare with the literal `9007199254740991`, for a negative type with `-9007199254740991`: the prover has no value for [`Number.MAX_SAFE_INTEGER`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-numbers-and-strings/src/number-max-safe-integer.ts) and does not know [`Number.isSafeInteger`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-numbers-and-strings/src/number-is-safe-integer.ts), so both end as `CP200`.
 
-A helper that knows the limit can make the same tests itself and declare the integer type.
+A helper that knows the limit, or that uses the literal because the program has none, can make the same tests itself and declare the integer type.
 
 ```mermaid
 flowchart TD
   A["A helper calculates with integers"] --> B{"Can the result leave the integer type?"}
   B -- no --> C["The helper declares the integer type"]
   B -- yes --> D{"Does the helper know the limit?"}
-  D -- yes --> E["The helper tests Number.isInteger, the sign and the limit, throws, and declares the integer type"]
+  D -- yes --> E["The helper tests Number.isInteger, the sign and the limit, throws when a test fails, and declares the integer type"]
   D -- no --> F["The helper returns number"]
-  F --> G["A caller that needs the type tests Number.isInteger, the sign and the limit, and throws"]
+  F --> G["A caller that needs the type tests Number.isInteger, the sign and the limit, and throws when a test fails"]
 ```
 
 ## Where a condition is not supported

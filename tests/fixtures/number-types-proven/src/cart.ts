@@ -1,6 +1,6 @@
 import type { PositiveInteger } from "@easter-proven-ts/types";
 
-export function addOne(quantity: number): number {
+export function addOne(quantity: PositiveInteger): number {
   return quantity + 1;
 }
 

@@ -390,13 +390,15 @@ export function parcelPrice(weight: PositiveOrZeroNumber): PositiveOrZeroNumber 
 }
 ```
 
-Correct: the helper declares the condition, and the plugin proves it there. A helper that returns `number` because its result can leave an integer type stays as it is: store its result in a `const`, test it and return the `const`, see [Calculate with an integer](https://github.com/EggProject/easter-proven-ts/wiki/Types-and-Conditions#calculate-with-an-integer).
+Correct: the helper declares the condition, and the plugin proves it there.
 
 ```ts
 function shippingCost(weight: PositiveOrZeroNumber): PositiveOrZeroNumber {
   return weight > 10 ? 20 : 5;
 }
 ```
+
+A helper that returns `number` because its result can leave an integer type stays as it is: store its result in a `const`, test it and return the `const`, see [Calculate with an integer](https://github.com/EggProject/easter-proven-ts/wiki/Types-and-Conditions#calculate-with-an-integer).
 
 ### A value comes from JSON
 

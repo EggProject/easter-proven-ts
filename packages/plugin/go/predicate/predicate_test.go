@@ -31,9 +31,15 @@ func library(test *testing.T) []libraryContract {
 	contracts := make([]libraryContract, len(declared))
 
 	for index, contract := range declared {
-		base := predicate.BaseNumber
-		if contract.Base == predicate.BaseString.String() {
+		var base predicate.Base
+
+		switch contract.Base {
+		case predicate.BaseNumber.String():
+			base = predicate.BaseNumber
+		case predicate.BaseString.String():
 			base = predicate.BaseString
+		default:
+			test.Fatalf("%s has the unknown base %s", contract.Name, contract.Base)
 		}
 
 		contracts[index] = libraryContract{name: contract.Name, source: contract.Condition, base: base}
