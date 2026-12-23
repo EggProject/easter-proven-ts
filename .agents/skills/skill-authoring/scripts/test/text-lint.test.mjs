@@ -96,7 +96,7 @@ test('fences in blockquotes and list items ignore code but retain container pros
 })
 
 test('CLI follows explicit and discovered symlinks once and terminates cycles', () => {
-  const root = mkdtempSync(join(fixtures, 'links-'))
+  const root = mkdtempSync(join(tmpdir(), 'text-lint-links-'))
   try {
     const target = join(root, '.target')
     mkdirSync(target)
