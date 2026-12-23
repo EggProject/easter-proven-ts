@@ -7,9 +7,9 @@ flowchart TD
   A["ownershipWalker walks a function or the top level of a module in the order of execution"] --> B["Each variable has holders: who can change its value"]
   B --> C{"What happens to the value?"}
   C -->|"passed to an Owned parameter"| D["Moved: a later use is CP401. A value the function does not own is CP402"]
-  C -->|"returned, or stored outside"| E["A value the function does not own is CP403. Its own value is moved when it is stored outside"]
+  C -->|"returned, or stored outside"| E["A value the function does not own is CP403. A value the function owns is moved when it is stored outside"]
   C -->|"captured by a function that runs later"| F["Moved into the inner function: a later use is CP403. A value the function does not own is CP402"]
-  C -->|"used after an await"| G["Borrowed is CP402"]
+  C -->|"used after an await"| G["A mutable borrowed value is CP402"]
   C -->|"passed twice to one call that can change it"| H["CP403"]
 ```
 
@@ -66,7 +66,7 @@ flowchart TD
 ```
 
 - **`changesOnlyItsParameters`** walks the body of the called function once and remembers the answer. It is true when every write, also in inner functions, goes to a mutable parameter or to a value the function created, and every call is a `Math` or `Number` method, an array method, `new` of a class of the standard library, or a project function for which the same holds and whose mutable parameters get only such values. A recursive call, a write to `this`, JSX and any other call make it false.
-- **`lendingOf`** in [lending.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/lending.go) applies the answer. `renew` carries the facts of a `readonly` argument into the new [epoch](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover#epochs). For a mutable parameter `identity.contract` gives the declared type for that epoch. A type that does not keep the conditions is applied only to a value that was not read from a container, because the container would read it again with its own type.
+- **`lendingOf`** in [lending.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/lending.go) applies the answer. `renew` carries the facts of a `readonly` argument into the new [epoch](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover#epochs). For a mutable parameter `identity.contract` gives the declared type for that epoch. A type that does not keep the conditions is applied only to a value that was not read from a field or an element, because the object or array around it would give it its own type again.
 - **What the called function has to keep:** `obligateBorrowedAt` proves a borrowed parameter against its declared type at every return, at the end of the body and at every `await`, when it was changed through a name without the condition or given to a parameter with a weaker one.
 
 Tests: `TestReadonlyBorrowOfAnUnknownCalleeKeepsNoFacts` and `TestMutableBorrowRecomputesFactsFromTheCalleeContract` in [ownership_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/ownership_test.go).

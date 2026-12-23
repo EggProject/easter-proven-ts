@@ -42,7 +42,23 @@ A query that declares a string constant is decided by `(then simplify fpa2bv smt
 - **A number is `(_ FloatingPoint 11 53)`,** rounded to the nearest even, and a literal is its exact bits. Over the reals z3 proves `(a + b) - b === a`, which is false in JavaScript (`TestRealsWouldWronglyProveAddSub` in [solver_internal_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/solver_internal_test.go)).
 - **`Math.abs`, `floor`, `ceil`, `trunc`, `round`, `min` and `max`** follow ECMAScript for `NaN`, infinities and `-0`. `TestMathBuiltinsMatchNode` in [smt_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/smt_test.go) compares them with Node.js.
 - **The length of a string** is `str.len`, an integer. A comparison with a whole number written in the code stays in integers (`compareLength` in [term.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/term.go)); anything else converts it to a double. `str.len` counts code points and JavaScript counts UTF-16 units.
-- **Arrays and objects are never in a query,** because of the cost. With z3 5.5.0 the proof that half of a finite number `x >= 0` is again finite and not negative takes 80,986 steps. With one unrelated term more it takes 5,182,505 (an integer), 8,210,001 (a sequence) or 9,365,070 (an array). The prover keeps them in Go and writes a constant for each element or field it reads. A query has numbers, strings and booleans and no quantifier. The one exception is [the clauses for Spacer](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover#loops).
+- **Arrays and objects are never in a query.** The prover keeps them in Go and writes a constant for each element or field it reads. A query has numbers, strings and booleans and no quantifier. The one exception is [the clauses for Spacer](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover#loops).
+
+The reason is the cost. This query asks whether half of a finite number that is not negative can be infinite or negative; the array `other` has no part in the answer:
+
+```smt2
+(declare-const x (_ FloatingPoint 11 53))
+(declare-const other (Array Int (_ FloatingPoint 11 53)))
+(define-fun valid ((value (_ FloatingPoint 11 53))) Bool
+  (and (not (fp.isNaN value)) (not (fp.isInfinite value)) (fp.leq ((_ to_fp 11 53) RNE 0.0) value)))
+(assert (valid x))
+(assert (= (select other 0) x))
+(assert (not (valid (fp.div RNE x ((_ to_fp 11 53) RNE 2.0)))))
+(check-sat)
+(get-info :rlimit)
+```
+
+The z3 5.5.0 of [packages/z3-linux-x64](https://github.com/EggProject/easter-proven-ts/tree/main/packages/z3-linux-x64) answers `unsat` after 6,417,900 steps. Without the two lines that name `other` it needs 80,978.
 
 ## The same program gives the same query
 
@@ -53,4 +69,4 @@ z3 can answer differently when a symbol has another name, and new constants in a
 - Go visits a map in random order. Code that creates constants therefore visits bindings and fields in the order of their declaration (`inDeclarationOrder`), the fields of a literal in the order of the source, and the condition types by name.
 - The script sets the seeds `smt.random_seed` and `sat.random_seed`, for Spacer also `fp.spacer.random_seed`, to 0.
 
-`TestQueriesAreIndependentOfSourceNames`, `TestQueriesAreTheSameOnEveryRun` and `TestOpaqueValueIsMatchedAsAWholeSymbol` in [determinism_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/determinism_test.go) compare the queries, and [renaming.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/renaming.test.mjs) the diagnostics. When one of them fails, the plugin depends on a name; another name in the test hides that.
+`TestQueriesAreIndependentOfSourceNames`, `TestQueriesAreTheSameOnEveryRun` and `TestOpaqueValueIsMatchedAsAWholeSymbol` in [determinism_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/determinism_test.go) compare the queries, and [renaming.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/renaming.test.mjs) the diagnostics. When one of them fails, a query depends on a name or on the order of a Go map. Another name in the test hides that.

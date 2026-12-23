@@ -16,7 +16,7 @@ flowchart TD
   G -->|no| I{"Command?"}
   I -->|check| J["No output; exit code 0, or 2 after a TypeScript error"]
   I -->|build| K["Emit the changed source text as JavaScript; the same exit codes"]
-  I -->|transform| L["Print the changed source text of every file as JSON for a bundler"]
+  I -->|transform| L["Print the changed source text of every file as JSON for a bundler; the same exit codes"]
 ```
 
 A function whose signature has a `CP001` or `CP002` is not proven. A TypeScript error does not stop `build` from writing unless the project sets `noEmitOnError`, and it ends the run with exit code 2 too.
@@ -57,14 +57,16 @@ flowchart LR
 
 ## The checks written into the program
 
-[emit.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/emit.go) inserts text into the TypeScript source, and ttsc emits the result. Each insertion stays on its line, so a line in a message is a line of the source. The helpers stand after the last line of the file.
+[emit.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/emit.go) inserts text into the TypeScript source, and ttsc emits the result. Each insertion stays on its line, so the lines after it keep their numbers. The helpers stand after the last line of the file.
 
 - Every parameter with a name of its own is checked at the start of the function, in a constructor after a leading `super(...)`. Every returned expression is wrapped. A type that [asks for nothing](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover#a-declared-type-is-a-shape) gets no check. A generator, and an `async` function without `Promise<Type>`, has no check of its returns.
 - A check uses operators: `Number.isFinite(value)` becomes `value - value === 0`. Field names stand in it as escaped strings, `checked["price"]`.
-- `Array.isArray` is the one global a check asks for its result, because an operator accepts `{ length: 0 }` as an array, and `instanceof Array` rejects an array of another realm. The module stores it in a constant before its first statement and after directives such as `"use client"`. A later change of `Array.isArray` has no effect ([runtime-structural](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/runtime-structural/expect.json)).
+- `Array.isArray` is the one global whose result a check uses: a test of `length` accepts `{ length: 0 }`, and `instanceof Array` rejects an array of another realm. The module stores it in a constant before its first statement and after directives such as `"use client"`. A later change of `Array.isArray` has no effect ([runtime-structural](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/runtime-structural/expect.json)).
 - The entries of a `Map` come from `entries()` and those of a `Set` from `values()`, called on the value. A program that replaces `Map.prototype.entries` or `Set.prototype.values` can hide a wrong entry from the check.
 - `JSON.stringify` and `RangeError` appear only in the text and the throwing of a violation.
 - For a declared `Promise<Type>`, `checkResolved` in [checks.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/checks.go) awaits the promise and checks the value. `await` attaches to a promise whose `constructor` is `Promise` without calling its `then` method ([ECMAScript, Await](https://tc39.es/ecma262/multipage/control-abstraction-objects.html#await)), so a replaced `Promise.prototype.then` cannot skip the check. The caller gets a new promise, also from a function that is not `async` and returns a stored one. In an `async` function a failed check of a parameter rejects the promise.
+
+Tests: [runtime-structural](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/runtime-structural/expect.json) and [runtime-everywhere](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/runtime-everywhere/expect.json) call the emitted checks, [async-proven](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/async-proven/expect.json) those of a promise. `TestJavaScriptUsesNoGlobals` in [predicate_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/predicate/predicate_test.go) fails when the check of a condition names a global, `TestArrayCheckCapturesIsArrayAfterTheDirectives` in [emitted_names_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/emitted_names_test.go) when `Array.isArray` is stored in another place. No test holds the place after `super(...)` or the escaping of a field name.
 
 ## What is not understood fails
 
