@@ -1,0 +1,14 @@
+# The Linux in which the tests and the measurements run on a developer's computer (docs/wiki/Contributing.md). It holds only what scripts/setup.sh needs: the checkout is mounted read-only at /source, and everything that is installed or built stands in the volume /workspace, so a changed file needs no new image. scripts/container.mjs builds and runs it.
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
+
+RUN apt-get update \
+  && apt-get install --yes --no-install-recommends ca-certificates curl git jq libatomic1 rsync \
+  && rm -rf /var/lib/apt/lists/*
+
+# CI: a tool that is missing fails the tests. HOME and TTSC_CACHE_DIR: the caches of npm, Go, golangci-lint and ttsc stay in the volume, and npm ci does not delete them.
+ENV CI=true \
+  HOME=/workspace/.cache/home \
+  TTSC_CACHE_DIR=/workspace/.cache/ttsc
+
+WORKDIR /workspace
+ENTRYPOINT ["/source/scripts/container-entrypoint.sh"]

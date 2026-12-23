@@ -1,0 +1,31 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/structured-clone.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of cloned"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/using-declaration.ts",
+        "line": 13,
+        "contains": ["Contract not proven for return value of leasedPrice"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/using-declaration.ts",
+        "line": 18,
+        "contains": ["Contract not proven for return value of leasedPriceWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weak-reference.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of priceOf"]
+      }
+    ]
+  }
+}

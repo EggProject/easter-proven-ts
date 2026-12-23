@@ -1,0 +1,16 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "thrown-value.js",
+      "expression": "(() => { try { module.failing(101); return \"returned\"; } catch (thrown) { return thrown; } })()",
+      "returns": 7
+    }
+  ]
+}

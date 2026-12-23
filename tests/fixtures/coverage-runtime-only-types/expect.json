@@ -1,0 +1,17 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "tuple-entry.js",
+      "expression": "module.width([1, -1])",
+      "throws": "ContractViolation",
+      "message": "violated at width parameter range[1] (src/tuple-entry.ts:3): got -1"
+    }
+  ]
+}

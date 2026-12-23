@@ -1,0 +1,21 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "symbol-key.js",
+      "expression": "module.priceOf()",
+      "returns": -1
+    },
+    {
+      "module": "input-getter.js",
+      "expression": "(() => { let reads = 0; return module.label({ get price() { reads += 1; return reads === 1 ? 1 : -1; } }); })()",
+      "returns": "impossible"
+    }
+  ]
+}

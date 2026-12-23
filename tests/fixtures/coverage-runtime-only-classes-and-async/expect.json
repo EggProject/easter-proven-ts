@@ -1,0 +1,17 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "constructor-entry.js",
+      "expression": "new module.Item(-1)",
+      "throws": "ContractViolation",
+      "message": "violated at Item.constructor parameter price (src/constructor-entry.ts:4): got -1"
+    }
+  ]
+}

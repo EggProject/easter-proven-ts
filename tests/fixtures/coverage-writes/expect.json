@@ -1,0 +1,37 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/closure-writes-outer.ts",
+        "line": 13,
+        "contains": ["Contract not proven for return value of counted"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/nullish-assignment.ts",
+        "line": 6,
+        "contains": ["Contract not proven for return value of orZero"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-assign-result.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value.price of merged"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-assign-result.ts",
+        "line": 16,
+        "contains": ["Contract not proven for return value of mergedPrice"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-set-result.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value.price of reset"]
+      }
+    ]
+  }
+}

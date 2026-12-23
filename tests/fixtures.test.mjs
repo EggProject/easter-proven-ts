@@ -1,6 +1,6 @@
 // Fixture-based integration tests: every directory under tests/fixtures with an expect.json is checked with `ttsc check`, optionally built with `ttsc build --emit`, and the emitted JavaScript is executed with node.
 //
-// The expect.json of a fixture has check (exit, diagnostics: code, file, line, contains, and crashes, a text the output of a check that crashes contains), the exact multiset of (code, file, line); build (exit), optional; runtime (module, expression, and returns, throws and message, resolves, or rejects and message), optional, where module is the emitted module. resolves and rejects require a promise: an async function rejects instead of throwing.
+// The expect.json of a fixture has check (exit, diagnostics: code, file, line, contains, and crashes, a text the output of a check that crashes contains), the exact multiset of (code, file, line); build (exit, and notWritten, the emitted files a failed build must not write), optional; runtime (module, expression, and returns, throws and message, resolves, or rejects and message), optional, where module is the emitted module. resolves and rejects require a promise: an async function rejects instead of throwing.
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { parseDiagnostics, runTtsc } from "#scripts/ttsc-diagnostics.mjs";
 import { suite, test } from "node:test";
@@ -144,6 +144,14 @@ const buildAndRun = async (expectation, directory, outputDirectory) => {
     directory,
   );
   assert.equal(build.status, expectation.build?.exit, `ttsc build exit code\n${build.output}`);
+  if (expectation.build?.notWritten) {
+    const written = new Set(await readdir(outputDirectory, { recursive: true }));
+    assert.deepEqual(
+      expectation.build.notWritten.filter((file) => written.has(file)),
+      [],
+      "ttsc build should not write these files",
+    );
+  }
   const calls = expectation.runtime ?? [];
   for (const call of calls) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- the calls of a fixture run in the order expect.json lists them

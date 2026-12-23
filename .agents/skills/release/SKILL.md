@@ -78,7 +78,7 @@ flowchart TD
 
 ## Pitfalls
 
-- **A changelog entry that promises more than the code does:** entries come from the commits on `main`, so a correction in the description of a merged pull request changes nothing (`ignore-pull-request-overrides`), and with the release the entry is published. Compare words such as "every" and "all" with `docs/coverage.md` before the squash (steps 1 and 2), and the finished entries again before the version pull request is merged (step 4).
+- **A changelog entry that promises more than the code does:** entries come from the commits on `main`, so a correction in the description of a merged pull request changes nothing (`ignore-pull-request-overrides`), and with the release the entry is published. Compare words such as "every" and "all" with the lists of `docs/coverage.md` before the squash (steps 1 and 2), and the finished entries again before the version pull request is merged (step 4).
 
 ## Checks
 

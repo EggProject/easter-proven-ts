@@ -1,0 +1,127 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/array-spread.ts",
+        "line": 8,
+        "contains": ["Contract violated: return value[] of withZeroWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/object-keys-length.ts",
+        "line": 8,
+        "contains": ["Contract violated: return value of keyCountWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/object-spread.ts",
+        "line": 13,
+        "contains": ["Contract violated: return value.price of discountedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-at.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of last"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-from.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value[] of copied"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-with.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of replacedFirst"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-create.ts",
+        "line": 8,
+        "contains": ["Contract not proven for initial value of variable item in created"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-create.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of created"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-define-property.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of defined"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-entries.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of firstEntryValue"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-freeze.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of frozen"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-from-entries.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of teaPrice"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-group-by.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of cheapCount"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-values.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of firstValue"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/proxy.ts",
+        "line": 8,
+        "contains": ["Contract not proven for initial value of variable view in proxied"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/proxy.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of proxied"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-contents.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of anyPrice"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of firstByte"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/json-parse.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of parsed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/json-parse.ts",
+        "line": 12,
+        "contains": ["Contract not proven for return value of parsedGuarded"]
+      }
+    ]
+  }
+}

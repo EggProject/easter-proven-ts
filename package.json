@@ -12,6 +12,8 @@
     "test": "node scripts/test.mjs",
     "solvers:build": "node scripts/build-solver-packages.mjs",
     "plugin:build": "ttsc prepare --cwd tests/fixtures/steel-thread-fixed",
+    "container": "node scripts/container.mjs run",
+    "container:clean": "node scripts/container.mjs clean",
     "golangci-lint:install": "node scripts/install-golangci-lint.mjs",
     "lint:go": "node scripts/lint-go.mjs",
     "lint:ts": "node scripts/lint-ts.mjs",

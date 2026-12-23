@@ -138,10 +138,6 @@ func (resolver *packages) dependencyPackage(fileName string) string {
 	return first + separator + name
 }
 
-func (analyzer *Analyzer) isLibraryFile(file *shimast.SourceFile) bool {
-	return file != nil && analyzer.packageResolver.nameOf(string(file.FileName())) == LibraryPackage
-}
-
 func sourceFileOf(node *shimast.Node) *shimast.SourceFile {
 	for node != nil && node.Kind != shimast.KindSourceFile {
 		node = node.Parent

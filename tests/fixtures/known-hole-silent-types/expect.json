@@ -1,0 +1,56 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "constrained-generic-return.js",
+      "expression": "module.lowered(0)",
+      "returns": -1
+    },
+    {
+      "module": "conditional-type.js",
+      "expression": "module.chosen()",
+      "returns": -1
+    },
+    {
+      "module": "enum-parameter.js",
+      "expression": "module.label(7)",
+      "returns": "impossible"
+    },
+    {
+      "module": "utility-type.js",
+      "expression": "module.free()",
+      "returns": {
+        "price": -1
+      }
+    },
+    {
+      "module": "unresolved-union.js",
+      "expression": "module.priceOrDate()",
+      "returns": -1
+    },
+    {
+      "module": "generic-type.js",
+      "expression": "module.boxed()",
+      "returns": {
+        "value": {
+          "price": -1
+        }
+      }
+    },
+    {
+      "module": "index-signature-of-objects.js",
+      "expression": "module.itemsByName()",
+      "returns": {
+        "tea": {
+          "price": -1
+        }
+      }
+    }
+  ]
+}

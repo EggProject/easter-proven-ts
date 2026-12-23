@@ -1,4 +1,4 @@
-// The tables of docs/coverage.md list every construct of TypeScript with its status and a link to the probe that shows it. This test fails when a linked probe is missing, when a probe of a coverage or known-hole fixture is not linked by exactly one row, or when the result the expect.json of its fixture records for the probe does not match the status of its row. tests/fixtures.test.mjs fails when an expect.json is not what the plugin does, so the two together compare every status with the actual result.
+// The tables of docs/coverage list every construct of TypeScript with its status and a link to the probe that shows it, one file per topic. This test fails when docs/coverage.md does not link every one of them, when a row that starts with Evidence: lacks its sources or its attempt, when a linked probe is missing, when a probe of a coverage or known-hole fixture is not linked by exactly one row, or when the result the expect.json of its fixture records for the probe does not match the status of its row. tests/fixtures.test.mjs fails when an expect.json is not what the plugin does, so the two together compare every status with the actual result.
 import { access, readFile, readdir } from "node:fs/promises";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -9,12 +9,13 @@ import { test } from "node:test";
  */
 
 /**
- * A row of the table in docs/coverage.md: the construct, its status, the probe it links to (an empty text for none) and the planned approach or evidence.
+ * A row of a table in docs/coverage: the construct, its status, the probe it links to (an empty text for none) and the planned approach or evidence.
  * @typedef {{ readonly construct: string, readonly status: string, readonly probe: string, readonly plan: string }} CoverageRow
  */
 
 const root = path.resolve(import.meta.dirname, "..");
-const documentPath = path.join(root, "docs", "coverage.md");
+const indexPath = path.join(root, "docs", "coverage.md");
+const listsDirectory = path.join(root, "docs", "coverage");
 const fixturesDirectory = path.join(root, "tests", "fixtures");
 const COLUMN_COUNT = 4;
 const HEADER = ["Construct", "Status", "Probe", "Planned approach or evidence"].join("|");
@@ -34,6 +35,10 @@ const STATUSES = new Set([
 ]);
 // The result each status stands for: an untrusted value that needs a guard is a CP200 too.
 const RESULT_OF_STATUS = new Map([["CP200-BY-DESIGN", "CP200"]]);
+const EVIDENCE = "Evidence:";
+// A primary source and two confirmations; a claim without them is called unverified and still names one source (AGENTS.md, web research).
+const CONFIRMED_LINK_COUNT = 3;
+const UNVERIFIED_LINK_COUNT = 1;
 
 /**
  * Orders text by UTF-16 code units, like the default sort of an array.
@@ -66,28 +71,55 @@ const isHeading = (line) => {
 };
 
 /**
- * Reads the rows of the tables in docs/coverage.md, one table per group of constructs.
+ * The lists of the topics, as absolute paths.
+ * @returns {Promise<string[]>} The files of docs/coverage.
+ */
+const listPaths = async () => {
+  const files = await readdir(listsDirectory);
+  return files.toSorted(compareText).map((file) => path.join(listsDirectory, file));
+};
+
+/**
+ * Reads the rows of the table of one topic.
+ * @param {string} listPath - The file.
  * @returns {Promise<CoverageRow[]>} The rows, in their order.
  */
-const readRows = async () => {
-  const document = await readFile(documentPath, "utf8");
-  const lines = document.split("\n").filter((line) => line.startsWith("|") && !isHeading(line));
+const readRows = async (listPath) => {
+  const list = await readFile(listPath, "utf8");
+  const lines = list.split("\n").filter((line) => line.startsWith("|") && !isHeading(line));
   return lines.map((line) => {
     const cells = cellsOf(line);
     assert.equal(
       cells.length,
       COLUMN_COUNT,
-      `a row of docs/coverage.md has ${COLUMN_COUNT} cells: ${line}`,
+      `a row of ${listPath} has ${COLUMN_COUNT} cells: ${line}`,
     );
     const [construct = "", status = "", probeCell = "", plan = ""] = cells;
     const link = /^\[[^\]]+\]\((?<target>[^)]+)\)$/u.exec(probeCell)?.groups?.target ?? "";
-    const probe = link === "" ? "" : path.resolve(path.dirname(documentPath), link);
+    const probe = link === "" ? "" : path.resolve(path.dirname(listPath), link);
     assert.ok(
       link !== "" || probeCell === "none",
       `the probe of ${construct} is a link or none: ${probeCell}`,
     );
     return { construct, plan, probe, status };
   });
+};
+
+/**
+ * What a row that starts with Evidence: lacks: the attempt of our own, or the links to its sources.
+ * @param {string} plan - The last cell of the row.
+ * @returns {string[]} The missing parts, empty when the row is complete or starts with something else.
+ */
+const missingEvidence = (plan) => {
+  if (!plan.startsWith(EVIDENCE)) {
+    return [];
+  }
+  const links = new Set(plan.match(/https:\/\/[^\s)]+/gu));
+  const required = plan.includes("unverified") ? UNVERIFIED_LINK_COUNT : CONFIRMED_LINK_COUNT;
+  return [
+    ...(plan.includes("Tried:") ? [] : ["Tried:"]),
+    ...(links.size >= required ? [] : [`${required} links`]),
+  ];
 };
 
 /**
@@ -138,14 +170,14 @@ const allProbes = async () => {
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
     .filter((name) => name.startsWith(COVERAGE_PREFIX) || name.startsWith(KNOWN_HOLE_PREFIX));
-  const lists = await Promise.all(
+  const probesOfFixtures = await Promise.all(
     fixtures.map(async (fixture) => {
       const sources = path.join(fixturesDirectory, fixture, "src");
       const files = await readdir(sources);
       return files.map((file) => path.join(sources, file));
     }),
   );
-  return lists.flat();
+  return probesOfFixtures.flat();
 };
 
 /**
@@ -160,9 +192,37 @@ const readExpectation = async (fixture) => {
   return expectation;
 };
 
-const rows = await readRows();
+const lists = await listPaths();
+const rowsOfLists = await Promise.all(
+  lists.map(async (listPath) => {
+    const rowsOfList = await readRows(listPath);
+    return rowsOfList;
+  }),
+);
+const rows = rowsOfLists.flat();
 
-await test("every row of docs/coverage.md has a known status, a planned approach or evidence, and an existing probe unless it is not probed", async () => {
+await test("docs/coverage.md links the list of every topic", async () => {
+  const index = await readFile(indexPath, "utf8");
+  const links = index
+    .matchAll(/\]\((?<target>coverage\/[^)]+)\)/gu)
+    .map((match) => path.resolve(path.dirname(indexPath), match.groups?.target ?? ""))
+    .toArray();
+  assert.deepEqual(links.toSorted(compareText), lists);
+});
+
+await test("a row that starts with Evidence: names its sources and the attempt of our own", () => {
+  const incomplete = rows.flatMap((row) =>
+    missingEvidence(row.plan).map((part) => `${row.construct}: ${part} is missing`),
+  );
+  assert.deepEqual(incomplete, []);
+  const sources = "https://a.example https://b.example";
+  assert.deepEqual(missingEvidence(`${EVIDENCE} ${sources}`), ["Tried:", "3 links"]);
+  assert.deepEqual(missingEvidence(`${EVIDENCE} ${sources} https://c.example Tried: x`), []);
+  assert.deepEqual(missingEvidence(`${EVIDENCE} unverified. Tried: x`), ["1 links"]);
+  assert.deepEqual(missingEvidence(`${EVIDENCE} unverified, ${sources}. Tried: x`), []);
+});
+
+await test("every row of docs/coverage has a known status, a planned approach or evidence, and an existing probe unless it is not probed", async () => {
   for (const row of rows) {
     assert.ok(STATUSES.has(row.status), `${row.construct}: unknown status ${row.status}`);
     assert.notEqual(row.plan, "", `${row.construct}: the planned approach or evidence is missing`);
@@ -206,7 +266,7 @@ await test("the result each probe records is the status of its row", async () =>
       const isPlaced = isInKnownHole === HOLE_STATUSES.has(row.status);
       return actual === expected && isPlaced
         ? []
-        : [`${row.construct}: ${row.status} in docs/coverage.md, ${actual} in ${fixture}`];
+        : [`${row.construct}: ${row.status} in docs/coverage, ${actual} in ${fixture}`];
     }),
   );
   assert.deepEqual(mismatches.flat(), []);

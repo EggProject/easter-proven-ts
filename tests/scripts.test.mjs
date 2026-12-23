@@ -93,6 +93,15 @@ await test("the workflow runs every test step and every check exactly once", asy
   );
 });
 
+await test("the setup command installs the Node.js version of package.json", async () => {
+  const setup = await readFile(path.join(root, "scripts", "setup.sh"), "utf8");
+  const manifest = /** @type {{ engines: { node: string } }} */ (
+    JSON.parse(await readFile(path.join(root, "package.json"), "utf8"))
+  );
+  const version = /^node_version=(?<version>\S+)$/mu.exec(setup)?.groups?.version;
+  assert.equal(`>=${version}`, manifest.engines.node);
+});
+
 await test("every test file of tests/ belongs to a step of npm test", async () => {
   const files = await readdir(path.join(root, "tests"));
   const steps = await testSteps();

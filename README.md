@@ -138,6 +138,17 @@ npm run lint:ts      # Oxlint 1.99.0, type-aware, every category and eslint-plug
 npm run format       # Oxfmt 0.84.0 formats the repository; npm run format:check only checks it
 ```
 
+`npm run container` runs `npm test` in a Linux container, so that nothing but Docker is needed on the computer; `npm run container -- <command>` runs another command, for example `npm run container -- npm run lint:go`. The container works on a copy of the checkout: it writes nothing into it. `npm run container:clean` removes the container, the images, the volume with the packages and caches, and the builder of this checkout, also after a failed or interrupted run. Without Docker, `scripts/setup.sh` installs the same tools into the checkout on Linux (x64 and arm64).
+
+```mermaid
+flowchart LR
+  A["npm run container"] --> B["Build the image, with a builder of this checkout"]
+  B --> C["Copy the checkout into the volume"]
+  C --> D["scripts/setup.sh: Node.js, npm packages, z3, golangci-lint"]
+  D --> E["Run the command"]
+  E --> F["npm run container:clean removes all of it"]
+```
+
 Both linters report zero findings, the format check reports no file to format, and the CI on GitHub Actions fails otherwise. Their configurations (`.golangci.yml`, `.oxlintrc.json`) enable everything; a rule is turned off only where it contradicts a project rule or another enabled rule, with the reason next to it.
 
-[docs/coverage.md](docs/coverage.md) lists every construct of TypeScript probed so far with its status (proven, CP200, checked at runtime only, or a known hole), a link to its probe and the planned approach; `npm test` fails when it disagrees with the probes. Fixtures live in `tests/fixtures/<name>` with an `expect.json` (diagnostic codes and lines, exit codes, runtime calls against the emitted JavaScript). Example projects (plain TypeScript CLI, vanilla Vite, React, Next.js with a backend route) live in [`examples/`](examples/README.md); bundlers run the plugin through `@ttsc/unplugin`. [AGENTS.md](AGENTS.md) has the rules for work on this repository.
+[docs/coverage.md](docs/coverage.md) leads to the lists, one per topic, of every construct of TypeScript probed so far with its status (proven, CP200, checked at runtime only, or a known hole), a link to its probe and the planned approach; `npm test` fails when they disagree with the probes. Fixtures live in `tests/fixtures/<name>` with an `expect.json` (diagnostic codes and lines, exit codes, runtime calls against the emitted JavaScript). Example projects (plain TypeScript CLI, vanilla Vite, React, Next.js with a backend route) live in [`examples/`](examples/README.md); bundlers run the plugin through `@ttsc/unplugin`. [AGENTS.md](AGENTS.md) has the rules for work on this repository.
