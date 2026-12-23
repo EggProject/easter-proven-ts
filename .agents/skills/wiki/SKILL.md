@@ -98,6 +98,7 @@ A szövegellenőrzőt a skill mappájából futtatod, a projekt wikimappájával
 ```bash
 node scripts/wiki-text-lint.mjs <projekt>/docs/wiki
 node --test scripts/test/     # ha a szkript vagy a szólista változott
+npx --yes @mermaid-lint/cli@0.53.1 --no-semantic <projekt>/docs/wiki/*.md     # az ábrák szintaxisa
 ```
 
-A projekt saját tesztje nézi a linkeket, az oldalsávot, a hibakódok teljességét, és hogy minden kódpélda és üzenet egy tesztben áll (`npm test -- scripts`), a formázást az `npm run format:check`. Minden Mermaid ábrát egy valódi Mermaid-értelmező is beolvas. A munka akkor kész, ha ezek tiszták, és a pull requestben ott áll mindkét elfogadó ítélet a végső commit hashével.
+A projekt saját tesztje nézi a linkeket, az oldalsávot, a hibakódok teljességét, és hogy minden kódpélda és üzenet egy tesztben áll (`npm test -- scripts`), a formázást az `npm run format:check`. A munka akkor kész, ha ezek tiszták, és a pull requestben ott áll mindkét elfogadó ítélet a végső commit hashével.
