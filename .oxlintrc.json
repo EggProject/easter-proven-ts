@@ -1,5 +1,5 @@
 {
-  // Oxlint 1.98.0 with oxlint-tsgolint 7.1.2000 (type-aware rules on TypeScript 7)
+  // Oxlint 1.99.0 with oxlint-tsgolint 7.1.2000 (type-aware rules on TypeScript 7)
   // and eslint-plugin-unicorn 81.0.2 as a JavaScript plugin, pinned in package.json.
   // Every category and every built-in plugin that applies to this repository is
   // enabled as an error. A rule is turned off only where it contradicts an owner

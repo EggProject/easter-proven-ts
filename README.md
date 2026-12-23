@@ -134,8 +134,8 @@ npm ci
 npm run solvers:build  # the z3 5.5.0 platform packages, built from the pinned wheels, SHA-256 verified
 npm test             # Go unit tests, script tests, fixture tests, renaming test, bundled solver test, example projects; npm test -- fixtures runs one kind
 npm run lint:go      # golangci-lint 2.16.0, every linter enabled
-npm run lint:ts      # Oxlint 1.98.0, type-aware, every category and eslint-plugin-unicorn
-npm run format       # Oxfmt 0.83.0 formats the repository; npm run format:check only checks it
+npm run lint:ts      # Oxlint 1.99.0, type-aware, every category and eslint-plugin-unicorn
+npm run format       # Oxfmt 0.84.0 formats the repository; npm run format:check only checks it
 ```
 
 Both linters report zero findings, the format check reports no file to format, and the CI on GitHub Actions fails otherwise. Their configurations (`.golangci.yml`, `.oxlintrc.json`) enable everything; a rule is turned off only where it contradicts a project rule or another enabled rule, with the reason next to it.

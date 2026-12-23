@@ -27,7 +27,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - name: Check the formatting with the pinned Oxfmt 0.83.0
+      - name: Check the formatting with the pinned Oxfmt 0.84.0
         run: npm run format:check
 
   lint-typescript:
@@ -39,7 +39,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - name: Lint JavaScript and TypeScript with the pinned Oxlint 1.98.0, type-aware
+      - name: Lint JavaScript and TypeScript with the pinned Oxlint 1.99.0, type-aware
         run: npm run lint:ts
 
   test-scripts:
