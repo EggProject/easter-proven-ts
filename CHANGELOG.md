@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/EggProject/easter-proven-ts/compare/v0.1.0...v0.1.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **plugin:** state Node.js 26.15.1, the version the plugin is tested with, as the lowest one ([ab65591](https://github.com/EggProject/easter-proven-ts/commit/ab65591c5118f6271986ee9eb768ab4909cdf838)), refs [#29](https://github.com/EggProject/easter-proven-ts/issues/29)
+
 ## 0.1.0 (2026-12-23)
 
 
