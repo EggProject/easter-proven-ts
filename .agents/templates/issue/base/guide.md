@@ -1,0 +1,24 @@
+# Kitöltési útmutató
+
+- A váz: [issue.md](issue.md); a helyőrzőket a feladat adataival töltsd ki.
+- A tartalom nélküli szakaszt hagyd ki; a szakaszok nevét és sorrendjét ne változtasd meg.
+- **Fejléc:** a sorok sorrendje App, Kiinduló Branch, Típus, Reprodukálhatóság, URL, Terület, Környezet; az értékek szabad szövegek, az ág neve sima szöveg (például main).
+- **Előfeltételek:** a feladat értelmezéséhez és végrehajtásához szükséges állapotot bekezdésben add meg.
+- **Lépések:** számozott listában írd le a vizsgálat vagy végrehajtás egymást követő műveleteit.
+- **Várt viselkedés:** bekezdésekben írd le az elvárt működést és feltételeit.
+- **Tényleges viselkedés:** bekezdésekben írd le a megfigyelt és a kódból azonosított működést, a kódhelyekhez változathoz kötött permalinket adj fájl:sor hivatkozásszöveggel, majd külön `Tény:` bekezdésben foglald össze az igazolt működést.
+- **Bizonyíték:** a `### Források` alatt `####` forráscsoportokat használj; a felsorolás elemei állítást, pontos idézetet, forráslinket, majd `megerősítés:` után megerősítő linkeket és idézeteket tartalmazzanak.
+- **Megfigyelés és feltételezés:** a `### Nyitott kérdések` alatt felsorolásban add meg a tisztázandó kérdéseket, forrásukat és ismert állapotukat.
+- **Javaslat (UX és feature javaslatnál):** bekezdésekben írd le a javasolt változtatást és hivatkozd az alapjául szolgáló forrásokat.
+- **Elfogadási kritériumok:** számozás nélküli `- [ ]` sorokban adj meg egy-egy ellenőrizhető állítást.
+- **Ellenőrzés:** két felsoroláselem legyen, `Ellenőrizve:` az áttekintett forrásokkal, eredménnyel és korlátokkal, majd `Prioritás:` a prioritással, döntési forrással és indokkal.
+- **Feladatbontás:** számozás nélküli `- [ ]` sorokban add meg az elvégzendő részfeladatokat.
+- **Kiegészítő blokkok:** a Feladatbontás után kizárólag ebben a sorrendben szerepeljenek: `## Határok`, `## Tesztelés`, `## Kapcsolódik`, `## Kutatás`; mindegyik csak tartalommal maradjon meg.
+- **Határok:** bekezdésben add meg a feladat terjedelmét és kizárásait.
+- **Tesztelés:** bekezdésben add meg az ellenőrzés módját és elvárt eredményét.
+- **Kapcsolódik:** felsorolásban hivatkozd a kapcsolódó elemeket, és nevezd meg a kapcsolatot.
+- **Kutatás:** bekezdésekben add meg a módszert és eszközöket, majd forráscsoportonként az eredményeket, hivatkozásokat és korlátokat; a nem igazolt állításokat külön `Nem igazolt:` bekezdésben jelezd.
+- Magyarul írj; a kódot, útvonalakat, parancsokat és műveletneveket tedd backtickbe, a felületi feliratokat pontosan idézd „…” között.
+- Minden állításnál nevezd meg a forrását.
+- Mentés előtt minden fájl:sor hivatkozást és idézett sort olvass újra az eredeti forrásban.
+- Ne maradjon gondolatjel (U+2014 vagy szóközök közötti U+2013) vagy kitöltetlen helyőrző; a kész szöveget a `node ~/projects/mi/.agents/skills/skill-authoring/scripts/text-lint.mjs --no-placeholders <fájl>` paranccsal ellenőrizd.
