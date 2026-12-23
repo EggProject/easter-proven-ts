@@ -42,13 +42,13 @@ flowchart LR
 
 ## MANDATORY: web research for everything
 
-**Every bug, every feature, every design decision, every answer and every technical claim is backed by a web search. Always, without exception. The order is the owner's; the numbered details are ours.**
+**Every bug, every feature, every design decision, every answer and every technical claim is backed by a web search. Always, without exception. The order is the owner's, and so are points 2 and 5; the rest is ours.**
 
 1. **Search first.** Before a bug is fixed, a feature is built, a question is answered or a statement such as "this is not possible" or "this cannot be proven" is made, search the web: has somebody met this problem, is there a method, a paper, a library or a recommendation?
-2. **Every source is confirmed by two further links. Always.** A claim about something outside this repository rests on one primary source (a specification, the official documentation, the source code or a paper) and on two more, independent of it and of each other. Pages that copy one another count as one. When two confirmations cannot be found after a real search, write down what was searched and call the claim unverified.
+2. **Every source is confirmed by two further links whenever they can be found.** A claim about something outside this repository rests on one primary source (a specification, the official documentation, the source code or a paper) and on two more, independent of it and of each other. Pages that copy one another count as one. When two confirmations cannot be found after a real search, write down what was searched and call the claim unverified.
 3. **The links are written down** where the work is: in the issue, in the pull request, and in the documentation or the coverage row the claim belongs to.
 4. **What the search did not confirm is called unverified,** in exactly that word. It is never presented as a fact and never decides anything.
-5. **"Nobody has solved it" is not an end.** When the search finds no method, design one, try it and prove it correct. The project will get the resources for new solutions. A construct stays `CP200` only when the search and our own attempt both failed, and both are written down: the sources, what was tried and where it failed.
+5. **"Nobody has solved it" is not an end.** When the search finds no method, design one, try it and prove it correct. A construct stays `CP200` only when the search and our own attempt both failed, and both are written down: the sources, what was tried and where it failed.
 6. **Research does not replace a run.** A claim about this code base is proven by the output of a command; the search shows what is known about the problem and its solution.
 7. **A pull request without its sources is not finished.** The independent review opens the links, checks that they say what is claimed, and rejects the pull request when they are missing or do not support it.
 
@@ -71,12 +71,16 @@ flowchart TD
 
 **Every change of code is measured, and in every change we look for a cheaper way to the same result. The order is the owner's; the numbered details are ours.** It covers processor time and memory, of the plugin, of the solver queries, of the emitted runtime checks and of our own tests.
 
-1. **Measure before and after** every change: time, peak memory, number and size of the solver queries. The numbers go into the pull request, and into `docs/performance.md` when they change noticeably.
+1. **Measure before and after** every change, on the owner's computer, always the same machine: time, peak memory, number and size of the solver queries. The numbers go into the pull request, and into `docs/performance.md` when they change noticeably.
 2. **Look for gains** in the code you touch and in what calls it: work done twice, work done one after the other that could run side by side, a cheaper algorithm, a smaller query, a value kept too long. Search the web for how others solved it.
 3. **A gain is proven twice:** the measurement shows that it is cheaper, and a test shows that the result is the same (identical diagnostics and output for every fixture and example).
 4. **Never trade correctness for speed.** A faster way that can lose a check, or that makes a result depend on the load of the machine, is rejected.
 5. **Write down what was tried and rejected,** with the numbers, so that nobody repeats it.
 6. **Before a milestone closes,** profile again and open a Draft issue for every promising gain, with its numbers.
+
+## MANDATORY: the work runs on the owner's computer
+
+**Coding, tests, measurements and benchmarks run on the owner's computer and use its resources.** The CI is separate: it runs on GitHub and only there, checks pull requests, and has no macOS machine. (The owner's decision, 2026-12-23.)
 
 ## MANDATORY: clean up after yourself on the owner's computer
 
@@ -88,6 +92,7 @@ flowchart TD
 4. **Clean up in the same command that creates,** in a step that also runs after an error (`docker run --rm`, `finally`, `trap`). A cache may stay between two runs of the same issue; it goes when the issue is finished.
 5. **Prove it.** List our containers, images, volumes, networks, builders and temporary folders afterwards. The list is empty.
 6. **Remains of an earlier, interrupted run of ours** are removed before a new run starts, unless another thread is still using them.
+7. **The folders that the skill `clean` names as examples are those of another workspace.** Here they are the clone, the worktrees in its `.claude/worktrees/`, and the temporary folders of point 2.
 
 ```mermaid
 flowchart TD
@@ -118,6 +123,7 @@ flowchart TD
 - Every change that alters what the plugin proves (a construct newly proven, a new CP200 or CP100, a hole fixed or found) updates `docs/coverage.md` in the same commit: the status of the row, its probe and its planned approach or evidence. `tests/coverage.test.mjs` fails when the document and the probes disagree, so the document never goes stale.
 - Performance of our own code matters, in time and in memory. The plugin's own work (loading and walking the program, the analysis, encoding the queries, emitting, and the runtime checks it generates) stays fast and lean: no repeated traversals or quadratic work where a single pass does, compute once what is needed more than once, keep every cache bounded, leak no memory, and keep the emitted runtime checks cheap. Solver time counts too: fewer, smaller and parallel queries are ours to choose. A change that makes our own time or peak memory noticeably worse, or that changes the solver or its budget, gets a row in `docs/performance.md` (the date, the change, where it was measured, the time and peak memory before and after, and the reason), not only a sentence in the commit message.
 - Never quote the project owner. His exact words appear in no GitHub issue, and in no pull request, comment, commit message, code comment or document either. Write down the decision and its date in your own words.
+- Nobody asks before a merge. When every check is green on the final head and the required reviews have accepted it, the agent merges, the version pull request too (the owner's decision, 2026-12-23). This is the permission that the skill `pull-requests` asks for. The agent merges the pull requests of Dependabot too. The pull request of a person outside the organization without write access is merged as `CONTRIBUTING.md` says.
 - The wiki is published from `docs/wiki` and is never edited by hand. A change of behaviour changes its page in the same pull request; how a page is written, reviewed and published stands in the skill `wiki`.
 - Flowcharts are mandatory. Every GitHub issue contains at least one Mermaid flowchart (the flow the issue changes, or the order of its work). Documentation (`README.md`, `docs/`, the documents of the examples) contains a Mermaid flowchart wherever a flow, a decision or an order of steps is described; a change of such a flow updates its flowchart in the same commit.
 - Always the newest external dependencies. Every external dependency (npm packages, ttsc and TypeScript, the Go toolchain and Go modules, z3 and any other solver, the linters) and every dependency of every example project is on its newest stable release. Before starting a task, check the registries (npm, PyPI, Go module proxy, the project's releases page) for newer releases and upgrade first; the example projects are built and tested on the newest releases of their frameworks. Versions stay pinned exactly, so a build is reproducible, but a pin is never a reason to stay on an old release. A changed version is changed in the same commit everywhere it is written: every package, every example, the scripts, the workflow files and the documentation. This needs no question to the owner.
@@ -159,7 +165,9 @@ The library types are plain aliases of `number` and `string` (`Contract<Base, Co
 
 ## Ownership
 
-The owner decided (2026-12-21): no marker type in the checked code, because the AI that writes that code can add a marker or leave it out and so influence the proof. Only the condition types of the library (such as `NonNegative`) exist. `Owned<T>` is therefore going to be removed, and the plugin infers ownership from the function bodies; where a body is not visible, the strictest rule applies, and what cannot be inferred fails the build with full information. Do not add another marker, and do not defend or extend `Owned`.
+The owner decided (2026-12-21): no marker type in the checked code, because the AI that writes that code can add a marker or leave it out and so influence the proof. Only the condition types of the library (such as `NonNegative`) exist. `Owned<T>` is therefore going to be removed. Do not add another marker, and do not defend or extend `Owned`.
+
+Derived by us: the plugin infers ownership from the function bodies; where a body is not visible, the strictest rule applies, and what cannot be inferred fails the build with full information.
 
 The principle stays: Rust-like, one mutable holder at a time; a parameter borrows by default; a use after a value was given away is an error; whatever is undecided fails the build with full information.
 
@@ -176,7 +184,7 @@ Until the removal lands, the code still works as the rest of this section descri
 
 ## Promises and async functions
 
-The owner decided the rules: a function returning `Promise<Type>` (async or not) is proven by the value it resolves to; `await` of a callee that declares `Promise<Type>` gives a value of `Type`; external and unanalysed promises settle to unanalysed values; ownership protects the state between awaits with the existing holder rules (the part after an `await` is a function that runs later); every resolved value of a project function is checked at runtime.
+The owner decided that asynchronous code is proven through the type of its `Promise`. The rules are derived by us: a function returning `Promise<Type>` (async or not) is proven by the value it resolves to; `await` of a callee that declares `Promise<Type>` gives a value of `Type`; external and unanalysed promises settle to unanalysed values; ownership protects the state between awaits with the existing holder rules (the part after an `await` is a function that runs later); every resolved value of a project function is checked at runtime.
 
 - `promisedType` (`analyze/promises.go`) recognises `Promise<Type>` of the standard library. Only the declared return type of a function uses it (`returnContracts`, `returnTypeContracts.resolves`); `Promise<Type>` anywhere else keeps `shapeUnsupported` and is `CP200` with a contract inside. An async function without `Promise<Type>` and a generator still ask nothing of their returns (`checkedReturns`).
 - `settled` is the value a promise expression resolves to: `await` (`awaitExpression`) and the returns of a function that resolves (`prover.returned`) use it. Modelled forms: a callee whose declared return type is `Promise<Type>` (`settledProjectCall`, through `declaredResult`, the same choice `callResult` makes for a declared return type), `Promise.resolve` and `Promise.all` over an array literal of the global `Promise` (`promiseMethod`, `isGlobalLibrary`), `then` of a `Promise` of the standard library with one callback written in place that declares its return type (`thenResult`), and a value whose TypeScript type is never thenable (`mayBeThenable`: primitives are fulfilled as they are, ECMAScript CreateResolvingFunctions, "If resolution is not an Object"). Everything else is `unanalysedSettled`. Never return a known value for another form.
@@ -195,7 +203,7 @@ The owner decided the rules: a function returning `Promise<Type>` (async or not)
 
 ## Why arrays are not SMT sequences or arrays
 
-The decided mapping of `map` was `seq.map`. With z3 4.13.4, `seq.map` over a Float64 lambda answers unknown (rlimit exhausted) even for `x / 2` of non-negative elements, while the same query over Int is proven at once. Any sequence, array, integer or datatype term in a query also raises the cost of a trivial Float64 proof from about 0.25 million to about 9 million rlimit. The prover therefore keeps arrays and objects in Go: an element is a constant with the facts of the element type, `map` relates each element of the result to the element of the source at the same position, and the quantifiers are instantiated at the elements the function reads. Every query stays quantifier-free Float64, string and boolean logic.
+The first plan mapped `map` to `seq.map`. With z3 4.13.4, `seq.map` over a Float64 lambda answers unknown (rlimit exhausted) even for `x / 2` of non-negative elements, while the same query over Int is proven at once. Any sequence, array, integer or datatype term in a query also raises the cost of a trivial Float64 proof from about 0.25 million to about 9 million rlimit. The prover therefore keeps arrays and objects in Go: an element is a constant with the facts of the element type, `map` relates each element of the result to the element of the source at the same position, and the quantifiers are instantiated at the elements the function reads. Every query stays quantifier-free Float64, string and boolean logic.
 
 ## Determinism
 
@@ -222,7 +230,7 @@ Both linters and the format check are jobs of the CI and report zero findings. A
 
 ## Continuous integration
 
-The CI runs on GitHub Actions and only there. Every job below is a check that `main` requires by its name, and a pull request is merged only when all of them are green on its final head.
+The CI runs on GitHub Actions and only there. Every job below is a check that `main` requires by its name, and a pull request is merged only when all of them are green on its final head. Until #28 is done, every job does all its work, also when only a document changed.
 
 ```mermaid
 flowchart LR
@@ -245,7 +253,7 @@ flowchart LR
 
 ## Tests
 
-- Before every `git push`, run the tests of the part you changed, and the linter and the format check of the files you changed. The rest runs in the CI ("Continuous integration").
+- While you work, run the tests of the part you change. The CI on GitHub runs the checks ("Continuous integration"); no local run is required before a push.
 - `npm test` runs every test (`scripts/test.mjs`): Go unit tests, the tests of the scripts, the fixtures, the renaming test, the bundled solver test and the examples; `npm test -- <name>` runs the steps of one name (`vet`, `go`, `scripts`, `fixtures`, `renaming`, `solver`, `examples`). It builds the z3 platform package of the running platform first. In CI (`CI` or `GITHUB_ACTIONS` set) a missing tool fails; locally it skips with a notice.
 - The scripts and tests are asynchronous Node.js modules; `scripts/child-process.mjs` runs every child process. Tests import scripts through the package import `#scripts/...`.
 - Go unit tests live next to the code; external tools come from `internal/testenvironment`. `TestEmittedHelperUsesOnlyFullWords` (`analyze/emitted_names_test.go`) fails when an identifier of the emitted runtime helper is not an allowed full word.
@@ -297,25 +305,30 @@ flowchart TD
   B -- no --> E["Repair the permissions or the installation of the application"]
   D --> F["Start the workflow once"]
   E --> F
-  F --> G["The run is green"]
+  F --> G["The run is green and the tag names the version commit"]
 ```
 
-The owner does this, in one shell, with a `gh` that has the scope `workflow` (`gh auth refresh --hostname github.com --scopes workflow` adds it). `<number>` is the merged pull request that still has the label `autorelease: pending`, `<version>` is the version in its title.
+An agent does this on the owner's computer, with a `gh` that has the scope `workflow`. Only the sign-in that adds the scope is the owner's: `gh auth refresh --hostname github.com --scopes workflow`. `<number>` is the merged pull request that still has the label `autorelease: pending`, `<version>` is the version in its title.
 
-1. Find the version commit. When the last command prints nothing, the application lacks a permission or its installation: repair that and go to step 4.
+1. Find the version commit: the second command prints its hash. Write this hash in place of `<commit>`, here and in every later step, and never put it into a shell variable, because Claude Code keeps none between two calls. When the last command prints nothing, the application lacks a permission or its installation: repair that and go to step 4.
 
    ```sh
    git fetch origin main
-   commit=$(gh pr view <number> --json mergeCommit --jq .mergeCommit.oid)
-   git diff --stat "$commit" origin/main -- .github/workflows
+   gh pr view <number> --json mergeCommit --jq .mergeCommit.oid
+   git diff --stat "<commit>" origin/main -- .github/workflows
    ```
 
-2. Create the release with the text of the changelog. It cannot be taken back, so compare the printed notes with the pull request before the last command. When that command says that the release exists already, go on with step 3.
+2. Create the release with the text of the changelog. It cannot be taken back, so first print the notes and compare them with the pull request.
 
    ```sh
-   notes=$(git show "$commit:CHANGELOG.md" | awk '/^## / { section++ } section == 1')
-   printf '%s\n' "$commit" "$notes"
-   gh release create "v<version>" --target "$commit" --title "v<version>" --notes "$notes"
+   git show "<commit>:CHANGELOG.md" | awk '/^## / { section++ } section == 1'
+   ```
+
+   Only when they agree, create the release in a call of its own. When it says that the release exists already, go on with step 3.
+
+   ```sh
+   git show "<commit>:CHANGELOG.md" | awk '/^## / { section++ } section == 1' |
+     gh release create "v<version>" --target "<commit>" --title "v<version>" --notes-file -
    ```
 
 3. Set the label. Otherwise the workflow tries to make the same release again.
@@ -330,11 +343,12 @@ The owner does this, in one shell, with a `gh` that has the scope `workflow` (`g
    gh workflow run release.yml --ref main
    ```
 
-5. See that it worked: the newest run is `completed` and `success`, and the release exists. If something was merged that needs a version, the next version pull request is open.
+5. See that it worked: the newest run is `completed` and `success`, the release exists, and the last command prints `<commit>` as the hash of the tag. If something was merged that needs a version, the next version pull request is open.
 
    ```sh
    gh run list --workflow release.yml --limit 1
    gh release view "v<version>"
+   git ls-remote origin "refs/tags/v<version>"
    ```
 
-Sources: [REST API of releases](https://docs.github.com/en/rest/releases/releases#create-a-release) and [the announcement](https://github.blog/changelog/2023-11-02-github-actions-enforcing-workflow-scope-when-creating-a-release) for the refusal and the scope, [GitHub CLI](https://github.com/cli/cli/issues/9514) and [FLUJO](https://github.com/mario-andreschak/FLUJO/issues/1683) for a token with the right to change workflows, [copier-pyproject](https://github.com/hasansezertasan/copier-pyproject/issues/332) for the refusal with release-please.
+Sources: [REST API of releases](https://docs.github.com/en/rest/releases/releases#create-a-release) and [the announcement](https://github.blog/changelog/2023-11-02-github-actions-enforcing-workflow-scope-when-creating-a-release) for the refusal and the scope, [GitHub CLI](https://github.com/cli/cli/issues/9514) and [FLUJO](https://github.com/mario-andreschak/FLUJO/issues/1683) for a token with the right to change workflows, [copier-pyproject](https://github.com/hasansezertasan/copier-pyproject/issues/332) for the refusal with release-please, [Claude Code](https://code.claude.com/docs/en/tools-reference#what-persists-between-commands) for the variables that are lost between two calls.
