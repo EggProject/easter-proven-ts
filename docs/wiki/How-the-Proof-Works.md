@@ -39,11 +39,11 @@ A TypeScript error alone also ends with exit code 2, but `build --emit` [writes 
 | Loops     | `for`, `while`, `do...while`, `for...of`, `forEach` with a callback without `return`                                                                                                                                          |
 | Promises  | `await` of a function that declares `Promise<Type>`, `Promise.resolve`, `Promise.all` over an array written in place, `then` with one callback written in place that declares its return type                                 |
 
-The callback of an array method is followed when it is written in the call, has at most one parameter, which is a plain name, is not `async`, and is one expression or one `return`. [The callback of `reduce` and `reduceRight`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/guarded-forms.ts) has two, the accumulator and the element. Otherwise:
+The callback of an array method is followed when it is written in the call, has at most one parameter, which is a plain name, is neither `async` nor a generator, and is one expression or one `return`. [The callback of `reduce` and `reduceRight`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/guarded-forms.ts) has two, the accumulator and the element. Otherwise:
 
 - One more parameter, [the index](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/index-callback.ts): the result of the method is unknown.
 - [More than one statement](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/fold-statements.ts): `map`, `reduce` and `reduceRight` know the declared return type of the callback, `filter` the conditions the elements had before, `every`, `some` and `find` nothing.
-- A destructured parameter or an `async` callback: the same as more than one statement, but the result of `reduce` and `reduceRight` is unknown.
+- A destructured parameter, an `async` callback or a generator: the same as more than one statement, but the result of `reduce` and `reduceRight` is unknown.
 - `flatMap` never follows its callback and knows only the declared return type.
 
 `sort` and `toSorted` keep the length and the conditions of the elements. Their comparator has two parameters and can have more than one statement. The order is not known.
@@ -60,7 +60,7 @@ Everything else is an unknown value of its TypeScript type, and a proof that nee
 | an inner function that assigns a `let`                                                                                                                    | the value of that `let`, at every read                                                                                                    |
 | a loop with `break`, `continue` or a label, a labelled statement, a `for...in` or `for await` loop, a `switch`, and a `try` for its `catch` and `finally` | the value of every variable assigned in it                                                                                                |
 
-A call of a method of `Math` or `Number` drops nothing, and neither does `includes` of an array with one argument. `includes` of a string drops facts like any other call.
+These calls drop nothing: a method of `Math` or `Number`, `includes` of an array with one argument, and the calls of `map`, `filter`, `flatMap`, `every`, `some`, `find`, `reduce` and `reduceRight` that [Inside the prover](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover#epochs) lists. `includes` of a string drops facts like any other call. What a call of a project function leaves known about its arguments is in [One owner at a time](https://github.com/EggProject/easter-proven-ts/wiki/One-Owner-at-a-Time#what-a-call-leaves-known).
 
 Do not change an object or an array in the callback of `map`, `filter`, `flatMap`, `every`, `some`, `find`, `reduce` or `reduceRight`: [the prover can miss the change](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass) and keep a fact that is no longer true. When it sees the change stands in [Inside the prover](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover#epochs).
 
