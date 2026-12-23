@@ -219,7 +219,7 @@
         "file": "src/own-condition.ts",
         "line": 3,
         "contains": [
-          "[CP020] Contract types can only be declared in @easter-proven-ts/types. Use one of its contracts (PositiveOrZeroNumber, PositiveInteger, NonEmptyString, Percent) or add a new contract to the library."
+          "[CP020] Contract types can only be declared in @easter-proven-ts/types. Use one of its contracts (PositiveInteger, PositiveOrZeroInteger, NegativeInteger, NegativeOrZeroInteger, PositiveNumber, PositiveOrZeroNumber, NegativeNumber, NegativeOrZeroNumber, NonEmptyString, Percent) or add a new contract to the library."
         ]
       },
       {
@@ -289,7 +289,7 @@
         "file": "src/running-total.ts",
         "line": 8,
         "contains": [
-          "[CP100] Contract violated: return value of totalOf can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0).\n  at:              src/running-total.ts:8\n  hypotheses:      prices.length: the length of an array; loop invariant of the for...of loop at src/running-total.ts:5: total is defined, total >= 0 (part of Percent)\n  counterexample:  after 2 iterations of the for...of loop at src/running-total.ts:5: prices.length = 2, element of prices in iteration 1 = 9.218624482398954e+300, total after iteration 1 = 9.218624482398954e+300, element of prices in iteration 2 = 1.797693042676071e+308, total after iteration 2 = Infinity => returns Infinity"
+          "[CP100] Contract violated: return value of totalOf can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0).\n  at:              src/running-total.ts:8\n  hypotheses:      prices.length: the length of an array; loop invariant of the for...of loop at src/running-total.ts:5: total is defined, total >= -9007199254740991 (part of NegativeInteger), total >= 0 (part of Percent)\n  counterexample:  after 2 iterations of the for...of loop at src/running-total.ts:5: prices.length = 2, element of prices in iteration 1 = 7.767178431799788e+307, total after iteration 1 = 7.767178431799788e+307, element of prices in iteration 2 = 1.1662164523425632e+308, total after iteration 2 = Infinity => returns Infinity"
         ]
       },
       {

@@ -142,6 +142,12 @@ func isThisParameter(parameter *shimast.Node) bool {
 	return name != nil && name.Kind == shimast.KindIdentifier && name.Text() == "this"
 }
 
+// libraryContractNames are the condition types an application can choose from,
+// in the order the library declares them. A program that uses only the internal
+// helper does not load their declarations, so the names cannot be read from it.
+const libraryContractNames = "PositiveInteger, PositiveOrZeroInteger, NegativeInteger, NegativeOrZeroInteger, " +
+	"PositiveNumber, PositiveOrZeroNumber, NegativeNumber, NegativeOrZeroNumber, NonEmptyString, Percent"
+
 // checkForeignContracts reports every use of the library's Contract helper
 // outside the library package (rule 2).
 func (analyzer *Analyzer) checkForeignContracts(file *shimast.SourceFile) {
@@ -154,10 +160,9 @@ func (analyzer *Analyzer) checkForeignContracts(file *shimast.SourceFile) {
 				node,
 				diagnostic.ForeignContract,
 				fmt.Sprintf(
-					"Contract types can only be declared in %s. Use one of its contracts "+
-						"(PositiveOrZeroNumber, PositiveInteger, NonEmptyString, Percent) or add a new contract "+
+					"Contract types can only be declared in %s. Use one of its contracts (%s) or add a new contract "+
 						"to the library.",
-					LibraryPackage,
+					LibraryPackage, libraryContractNames,
 				),
 			)
 		}

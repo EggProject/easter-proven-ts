@@ -3,6 +3,7 @@ import type {
   Owned,
   Percent,
   PositiveInteger,
+  PositiveOrZeroInteger,
   PositiveOrZeroNumber,
 } from "@easter-proven-ts/types";
 
@@ -123,8 +124,9 @@ const lookupPrice = async (answer: Readonly<Promise<number>>): Promise<PositiveO
  */
 const parseQuantity = (value: number): PositiveInteger => {
   const noItems = 0;
+  const largestSafeInteger = 9_007_199_254_740_991;
   // oxlint-disable-next-line unicorn-js/prefer-number-is-safe-integer -- the prover models Number.isInteger, not Number.isSafeInteger (docs/wiki/How-the-Proof-Works.md)
-  if (!Number.isInteger(value) || value <= noItems) {
+  if (!Number.isInteger(value) || value <= noItems || value > largestSafeInteger) {
     throw new RangeError(`invalid quantity: ${String(value)}`);
   }
   return value;
@@ -228,7 +230,7 @@ const firstLineTotal = (cart: Cart): PositiveOrZeroNumber => {
  * @param name - The name of the product.
  * @returns The quantity of its first line, or 0 when the cart has none.
  */
-const quantityOf = (cart: Cart, name: NonEmptyString): number => {
+const quantityOf = (cart: Cart, name: NonEmptyString): PositiveOrZeroInteger => {
   const found = cart.items.find((item: Item): boolean => item.name === name);
   const noItems = 0;
   return found ? found.quantity : noItems;

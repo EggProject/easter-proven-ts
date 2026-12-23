@@ -45,6 +45,11 @@
       "returns": 3
     },
     {
+      "module": "string-length.js",
+      "expression": "module.size('tea')",
+      "returns": 3
+    },
+    {
       "module": "json.js",
       "expression": "module.readItem('{\"name\":\"tea\",\"price\":2}')",
       "returns": {

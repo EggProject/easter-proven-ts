@@ -104,7 +104,7 @@ type Age = Contract<number, "value >= 0 && value <= 150">;
 ```
 
 ```text
-[CP020] Contract types can only be declared in @easter-proven-ts/types. Use one of its contracts (PositiveOrZeroNumber, PositiveInteger, NonEmptyString, Percent) or add a new contract to the library.
+[CP020] Contract types can only be declared in @easter-proven-ts/types. Use one of its contracts (PositiveInteger, PositiveOrZeroInteger, NegativeInteger, NegativeOrZeroInteger, PositiveNumber, PositiveOrZeroNumber, NegativeNumber, NegativeOrZeroNumber, NonEmptyString, Percent) or add a new contract to the library.
 ```
 
 Correct: take the nearest type of the library and test the rest.
@@ -261,7 +261,7 @@ export function totalOf(prices: readonly PositiveOrZeroNumber[]): PositiveOrZero
 ```
 
 ```text
-counterexample:  after 2 iterations of the for...of loop at src/running-total.ts:5: prices.length = 2, element of prices in iteration 1 = 9.218624482398954e+300, total after iteration 1 = 9.218624482398954e+300, element of prices in iteration 2 = 1.797693042676071e+308, total after iteration 2 = Infinity => returns Infinity
+counterexample:  after 2 iterations of the for...of loop at src/running-total.ts:5: prices.length = 2, element of prices in iteration 1 = 7.767178431799788e+307, total after iteration 1 = 7.767178431799788e+307, element of prices in iteration 2 = 1.1662164523425632e+308, total after iteration 2 = Infinity => returns Infinity
 ```
 
 Correct: test the next value before it becomes the total.

@@ -26,11 +26,11 @@ npx ttsc check -p tsconfig.broken.json   # CP100 with a counterexample
 The first version of `addQuantity` was `return quantity + more;`. The build failed:
 
 ```text
-src/cart.ts:29:10 - error TS100: [CP100] Contract violated: return value of addQuantity can break PositiveInteger (Number.isInteger(value) && value > 0).
-  counterexample:  quantity = 1.7915225375824925e+308, more = 6.170597279823379e+305 => returns Infinity
+src/cart.ts:79:10 - error TS100: [CP100] Contract violated: return value of addQuantity can break PositiveInteger (Number.isInteger(value) && value > 0 && value <= 9007199254740991).
+  counterexample:  quantity = 4503679840550656, more = 6946486234621031 => returns 11450166075171688
 ```
 
-Two finite quantities can overflow to `Infinity`, which is not an integer. The fixed version rejects sums above `Number.MAX_SAFE_INTEGER`.
+Two quantities of at most 2^53 - 1 (`Number.MAX_SAFE_INTEGER`, 9007199254740991) can add up to more than that, and above it a number cannot represent every integer. The fixed version throws for such a sum. `parseQuantity` has the same limit: a larger number from outside is an error, not a quantity.
 
 ## What the examples show
 

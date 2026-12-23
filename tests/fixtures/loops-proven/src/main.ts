@@ -76,3 +76,13 @@ export function lastValid(values: readonly number[]): PositiveOrZeroNumber {
   }
   return seen ? last : 0;
 }
+
+// index is at most 2^53 - 1, and adding it to the largest finite number rounds
+// back to that number: total never becomes Infinity.
+export function sumTo(limit: PositiveInteger): PositiveOrZeroNumber {
+  let total = 0;
+  for (let index = 1; index <= limit; index++) {
+    total = total + index;
+  }
+  return total;
+}
