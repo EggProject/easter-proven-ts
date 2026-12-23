@@ -108,7 +108,9 @@ export async function resolved(price: NonNegative): Promise<NonNegative> { retur
 		test.Fatalf("no capture of Array.isArray in the emitted module:\n%s", text)
 	}
 
-	withoutLiterals := stringLiteral.ReplaceAllString(capture+helpers, `""`)
+	// The marker goes back in front: without it the first name is only its hash and the
+	// rest, and a hash that starts with a letter is no number and no full word.
+	withoutLiterals := stringLiteral.ReplaceAllString(capture+helperMarker+helpers, `""`)
 	for _, token := range word.FindAllString(withoutLiterals, everyMatch) {
 		if !isNumber(token) && !isAllowedWord(token) {
 			test.Errorf("emitted helper identifier %q is not an allowed full word", token)
