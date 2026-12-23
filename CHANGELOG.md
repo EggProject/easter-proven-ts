@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.0](https://github.com/EggProject/easter-proven-ts/compare/v0.1.1...v0.2.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* **types:** the types with an abbreviated or a negated name are gone, without an alias, and a PositiveInteger is at most 9007199254740991.
+
+### Features
+
+* **types:** name eight number types without abbreviation ([#52](https://github.com/EggProject/easter-proven-ts/issues/52)) ([235da55](https://github.com/EggProject/easter-proven-ts/commit/235da55aef7b0b63714c1f8fa615ad3c73c65ee5))
+
 ## [0.1.1](https://github.com/EggProject/easter-proven-ts/compare/v0.1.0...v0.1.1) (2026-12-23)
 
 
