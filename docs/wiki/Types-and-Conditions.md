@@ -21,7 +21,7 @@ Which type to write on a parameter, a field, a variable or a return value, so th
 
 A value of a narrower type can be used where a wider one is declared: a `PositiveInteger` is a `PositiveOrZeroInteger`, a `PositiveNumber` and a `PositiveOrZeroNumber`. The other direction is `CP100` without a test of the value ([assignments.ts](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/number-types-wrong/src/assignments.ts)).
 
-The messages of the plugin call such a type a contract. A bare `number`, `string` or `boolean` has no condition beyond its `typeof`.
+The messages of the plugin call a type with a condition a contract. A bare `number`, `string` or `boolean` has no condition beyond its `typeof`.
 
 The library also exports `Owned<Value>`. It is not a condition: it marks a parameter that takes ownership, see [One owner at a time](https://github.com/EggProject/easter-proven-ts/wiki/One-Owner-at-a-Time).
 
@@ -98,7 +98,7 @@ export function addToCart(quantity: PositiveInteger): PositiveInteger {
 
 A helper that knows the limit, or that uses the literal because the program has none, can make the same tests itself and declare the integer type.
 
-A result that cannot leave the type needs a test only when the solver does not decide it. The larger integer minus the smaller one, written as `left > right ? left - right : right - left`, runs to the limit of steps and ends as `CP200`. [Store it in a `const` and test it](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-numbers-and-strings/src/integer-difference.ts).
+A result that cannot leave the type needs a test only when the solver does not decide it. The larger `PositiveOrZeroInteger` minus the smaller one, written as `left > right ? left - right : right - left` and returned as `PositiveOrZeroInteger`, runs to the limit of steps and ends as `CP200`. [Store it in a `const` and test it](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-numbers-and-strings/src/integer-difference.ts).
 
 ```mermaid
 flowchart TD
@@ -131,4 +131,4 @@ export function isAdult(age: PositiveOrZeroNumber): boolean {
 }
 ```
 
-Sources: [the types](https://github.com/EggProject/easter-proven-ts/blob/main/packages/types/index.d.ts), the values at the limits of the eight positive and negative number types, [allowed](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/number-types-proven/src/edges.ts) and [refused](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/number-types-wrong/src/edges.ts), [the wrong](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/number-types-wrong/src/cart.ts) and [the correct calculation](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/number-types-proven/src/cart.ts), [the example](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/product.ts) and [its runtime calls](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/expect.json), [the types that cannot be checked](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/analyze.go), [readonly and mutable fields](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/structures_test.go).
+Sources: [the types](https://github.com/EggProject/easter-proven-ts/blob/main/packages/types/index.d.ts), the values at the limits of the eight positive and negative number types, [allowed](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/number-types-proven/src/edges.ts) and [refused](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/number-types-wrong/src/edges.ts), [the wrong calculation](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/number-types-wrong/src/cart.ts) and [the correct one](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/number-types-proven/src/cart.ts), [the example](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/product.ts) and [its runtime calls](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/expect.json), [the types that cannot be checked](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/analyze.go), [readonly and mutable fields](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/structures_test.go).
