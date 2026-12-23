@@ -27,7 +27,7 @@ flowchart TD
     D -->|no| Z(["Done: nothing to release"])
     D -->|yes| N{"Does its branch contain the newest commit of main?"}
     N -->|no| U["gh pr update-branch, wait for the checks"]
-    U --> N
+    U --> C
     N -->|yes| E{"Version, entries and checks correct?"}
     E -->|no| F["Repair through a pull request of its own"]
     F --> A
@@ -61,7 +61,7 @@ flowchart TD
    gh run list --workflow release.yml --branch main --limit 1 --json headSha,status,conclusion
    ```
 
-4. **Review the version pull request,** `chore(main): release <version>`. The version is the same in every changed file, every changelog entry is true for the code on `main`, and all checks are green. Its title, description and labels stay as they are, because release-please reads them in the next run. Its branch and `CHANGELOG.md` are not edited, because the next run writes them again. One thing is done to the branch: when it does not contain the newest commit of `main`, GitHub refuses the merge, and `gh pr update-branch <number>` brings that commit in. This happens after a merge that changes nothing in the changelog, because release-please then leaves its pull request as it is ([its source](https://github.com/googleapis/release-please/blob/main/src/manifest.ts), `maybeUpdateExistingPullRequest`).
+4. **Review the version pull request,** `chore(main): release <version>`. The version is the same in every changed file, every changelog entry is true for the code on `main`, and all checks are green. Its title, description and labels stay as they are, because release-please reads them in the next run. Its branch and `CHANGELOG.md` are not edited, because the next run writes them again. One thing is done to the branch: when it does not contain the newest commit of `main`, GitHub refuses the merge, and `gh pr update-branch <number>` brings that commit in. This happens after a merge that changes nothing in the changelog, because release-please then leaves its pull request as it is ([its source](https://github.com/googleapis/release-please/blob/main/src/manifest.ts), `maybeUpdateExistingPullRequest`). After the update, wait for the checks on the new head and go back to step 3, because `main` can have moved in the meantime.
 5. **Squash it** as in step 2, with its own title and an empty body.
 6. **Merge nothing else until the workflow `release` has ended green on that commit,** except a repair of that run. This run makes the tag and the GitHub release.
 7. **Start a failed run again** when its cause was not in the repository, for example a permission or a setting: no merge repairs that, so no new run starts by itself. Repair the cause first. This step has not been used in earnest yet.
