@@ -5,7 +5,7 @@ Write one function per source. It takes the raw value, tests it, throws an `Erro
 ## Text or a number
 
 ```ts
-export function parsePrice(raw: string): NonNegative {
+export function parsePrice(raw: string): PositiveOrZeroNumber {
   const parsed = Number(raw);
   if (!Number.isFinite(parsed) || parsed < 0) throw new Error("bad price");
   return parsed;
@@ -13,9 +13,9 @@ export function parsePrice(raw: string): NonNegative {
 ```
 
 - Store the converted value in a `const` and test the `const`. `Number(raw)` written a second time is a new unknown value.
-- `parsed < 0` alone lets `NaN` through, and `parsed >= 0` alone lets `Infinity` through. `NonNegative` needs `Number.isFinite`.
+- `parsed < 0` alone lets `NaN` through, and `parsed >= 0` alone lets `Infinity` through. `PositiveOrZeroNumber` needs `Number.isFinite`.
 - `Number("")` is `0` in JavaScript, so an empty field passes this function as the price 0. If an empty field is an error, test `raw.length` first.
-- The same guard works after `Number.parseInt(text, 10)`.
+- The same guard works after `Number.parseInt(text, 10)`. An integer type needs `Number.isInteger` in place of `Number.isFinite`, and a test of its limit, see [Calculate with an integer](https://github.com/EggProject/easter-proven-ts/wiki/Types-and-Conditions#calculate-with-an-integer).
 - A default such as `0` in place of `throw` is proven too, and it hides bad input. Use a default only where the requirement names one.
 
 ## JSON
@@ -27,7 +27,7 @@ export function parsePrice(raw: string): NonNegative {
 `await` of a function that returns `Promise<number>` gives an unknown number. Test it after the `await`:
 
 ```ts
-export async function parsedPrice(read: () => Promise<number>): Promise<NonNegative> {
+export async function parsedPrice(read: () => Promise<number>): Promise<PositiveOrZeroNumber> {
   const value = await read();
   const lowestPrice = 0;
   if (!Number.isFinite(value) || value < lowestPrice) {
@@ -37,18 +37,18 @@ export async function parsedPrice(read: () => Promise<number>): Promise<NonNegat
 }
 ```
 
-If the parameter is declared as `() => Promise<NonNegative>`, the plugin believes the declaration at build time. A callback that breaks it is found only when the program runs, by the check of the return value.
+If the parameter is declared as `() => Promise<PositiveOrZeroNumber>`, the plugin believes the declaration at build time. A callback that breaks it is found only when the program runs, by the check of the return value.
 
 ## A package
 
-The plugin does not analyse code in `node_modules`. The declared return type of a package function is what the plugin knows about the result: a bare `number` needs a guard like the ones above. If the package declares `NonNegative`, the plugin believes it, also when the package is wrong.
+The plugin does not analyse code in `node_modules`. The declared return type of a package function is what the plugin knows about the result: a bare `number` needs a guard like the ones above. If the package declares `PositiveOrZeroNumber`, the plugin believes it, also when the package is wrong.
 
 ## Bad input at run time
 
 The emitted JavaScript checks every parameter on entry, so a caller in plain JavaScript is stopped as well. The error is a `RangeError` whose `name` is `ContractViolation`:
 
 ```text
-contract NonNegative (Number.isFinite(value) && value >= 0) violated at itemCount parameter cart.items[1].price (src/main.ts:38): got -1
+contract PositiveOrZeroNumber (Number.isFinite(value) && value >= 0) violated at itemCount parameter cart.items[1].price (src/main.ts:38): got -1
 ```
 
 A `catch` that answers every `RangeError` with "bad input" also hides these violations. Compare `error.name`, or throw another kind of `Error` from your own functions.

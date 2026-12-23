@@ -1,9 +1,9 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 type Item = { readonly price: number };
-type Priced = { readonly price: NonNegative };
+type Priced = { readonly price: PositiveOrZeroNumber };
 
-export function pricesOf(items: readonly Priced[]): readonly NonNegative[] {
+export function pricesOf(items: readonly Priced[]): readonly PositiveOrZeroNumber[] {
   return items.map(({ price }: Priced): number => price);
 }
 

@@ -1,4 +1,4 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 const lowestPrice = 10;
 
@@ -8,7 +8,7 @@ const lowestPrice = 10;
 // the obligation mentions only through the hypothesis of every. That is
 // CP200 listing lowestPrice, never CP100.
 
-export function firstPrice(prices: readonly number[]): NonNegative {
+export function firstPrice(prices: readonly number[]): PositiveOrZeroNumber {
   if (prices.length > 0 && prices.every((price: number): boolean => Number.isFinite(price) && price >= lowestPrice)) {
     return prices[0];
   }

@@ -1,4 +1,4 @@
-import type { NonNegative, PositiveInt } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber, PositiveInteger } from "@easter-proven-ts/types";
 
 type Item = { price: number };
 
@@ -45,7 +45,7 @@ export function changed(): readonly number[] {
     kept.pop();
     return [step];
   }, []);
-  const price: NonNegative = item.price;
-  const count: PositiveInt = kept.length;
+  const price: PositiveOrZeroNumber = item.price;
+  const count: PositiveInteger = kept.length;
   return [price, count];
 }

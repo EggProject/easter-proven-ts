@@ -1,6 +1,6 @@
 **Reader of this wiki: an AI agent that writes or repairs TypeScript code checked by `@easter-proven-ts/plugin`, or that works on the code of the plugin.** How the code of the plugin works, and why, stands in the four pages whose names begin with Inside. Every page answers one question on its own and links to the code or the test it was written from. The pages describe the `main` branch.
 
-The plugin runs inside [ttsc](https://github.com/samchon/ttsc), a compiler for TypeScript 7. At build time it asks the solver z3 whether any input can make a value break the condition of its declared type, for example `NonNegative`. If one can, the build fails and shows the values. The emitted JavaScript checks the parameters and the return values again when it runs.
+The plugin runs inside [ttsc](https://github.com/samchon/ttsc), a compiler for TypeScript 7. At build time it asks the solver z3 whether any input can make a value break the condition of its declared type, for example `PositiveOrZeroNumber`. If one can, the build fails and shows the values. The emitted JavaScript checks the parameters and the return values again when it runs.
 
 ## Where to start
 

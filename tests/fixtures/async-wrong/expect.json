@@ -7,8 +7,8 @@
         "file": "src/main.ts",
         "line": 13,
         "contains": [
-          "return value of discounted can break NonNegative",
-          "lookupPrice(...): NonNegative",
+          "return value of discounted can break PositiveOrZeroNumber",
+          "lookupPrice(...): PositiveOrZeroNumber",
           "counterexample:",
           "=> returns -"
         ]
@@ -18,7 +18,7 @@
         "file": "src/main.ts",
         "line": 17,
         "contains": [
-          "return value of resolvedLater can break NonNegative",
+          "return value of resolvedLater can break PositiveOrZeroNumber",
           "counterexample:",
           "=> returns -"
         ]
@@ -28,7 +28,7 @@
         "file": "src/main.ts",
         "line": 22,
         "contains": [
-          "return value of difference can break NonNegative",
+          "return value of difference can break PositiveOrZeroNumber",
           "counterexample:",
           "=> returns -"
         ]
@@ -38,7 +38,7 @@
         "file": "src/main.ts",
         "line": 27,
         "contains": [
-          "return value.price of priced can break NonNegative",
+          "return value.price of priced can break PositiveOrZeroNumber",
           "counterexample:",
           "=> returns.price -"
         ]

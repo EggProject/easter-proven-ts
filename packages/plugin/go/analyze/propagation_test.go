@@ -42,7 +42,7 @@ func analyzeResult(test *testing.T, source string) *analyze.Result {
 
 // libraryImport imports every contract of the library; the test sources use
 // them without importing them.
-const libraryImport = "import type { NonEmptyString, NonNegative, Owned, Percent, PositiveInt } " +
+const libraryImport = "import type { NonEmptyString, Owned, Percent, PositiveInteger, PositiveOrZeroNumber } " +
 	"from \"@easter-proven-ts/types\";\n"
 
 // analyzeWithSolver is analyzeResult with the given solver.
@@ -150,7 +150,7 @@ func TestExhaustedResourceLimitIsUnproven(test *testing.T) {
 
 	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: smallestLimit}
 	result := analyzeWithSolver(test, `
-export function applyDiscount(total: NonNegative, discount: NonNegative): NonNegative {
+export function applyDiscount(total: PositiveOrZeroNumber, discount: PositiveOrZeroNumber): PositiveOrZeroNumber {
   return discount >= total ? 0 : total - discount;
 }
 `, solver)
@@ -172,8 +172,8 @@ func TestGenericCallPropagatesTheArgument(test *testing.T) {
 
 	messages := analyzeSource(test, `
 function identity<Type>(value: Owned<Type>): Type { return value; }
-export function proven(amount: NonNegative): NonNegative { return identity(amount); }
-export function wrong(amount: NonNegative): NonNegative { return identity(amount) - 1; }
+export function proven(amount: PositiveOrZeroNumber): PositiveOrZeroNumber { return identity(amount); }
+export function wrong(amount: PositiveOrZeroNumber): PositiveOrZeroNumber { return identity(amount) - 1; }
 `)
 	expectMessages(test, messages, "[CP100] Contract violated: return value of wrong")
 }
@@ -185,7 +185,7 @@ func TestGenericCallWithCallbackIsNotPropagated(test *testing.T) {
 
 	messages := analyzeSource(test, `
 function apply<Type>(value: Type, change: (input: Type) => Type): Type { return change(value); }
-export function changed(amount: NonNegative): NonNegative {
+export function changed(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
   return apply(amount, (input: number): number => input - 5);
 }
 `)
@@ -198,10 +198,12 @@ func TestArrayLiteralElementsAreTheListedValues(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-export function inBounds(first: NonNegative, second: NonNegative): NonNegative {
+export function inBounds(first: PositiveOrZeroNumber, second: PositiveOrZeroNumber): PositiveOrZeroNumber {
   const amounts = [first, second]; return amounts[1];
 }
-export function outOfBounds(first: NonNegative): NonNegative { const amounts = [first]; return amounts[1]; }
+export function outOfBounds(first: PositiveOrZeroNumber): PositiveOrZeroNumber {
+  const amounts = [first]; return amounts[1];
+}
 `)
 	expectMessages(test, messages, "amounts[1] (index not proven in bounds)")
 }
@@ -215,14 +217,18 @@ func TestArrayFactsAreLostWhenTheArrayCanChange(test *testing.T) {
 
 	messages := analyzeSource(test, `
 function touch(): void {}
-export function pushed(amount: NonNegative): NonNegative {
+export function pushed(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
   const amounts = [amount]; amounts.push(-1); return amounts[0];
 }
-export function aliased(amount: NonNegative): NonNegative {
+export function aliased(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
   const amounts = [amount]; const alias = amounts; alias[0] = -1; return amounts[0];
 }
-export function changedLet(amount: NonNegative): NonNegative { let amounts = [amount]; touch(); return amounts[0]; }
-export function unchangedLet(amount: NonNegative): NonNegative { let amounts = [amount]; return amounts[0]; }
+export function changedLet(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
+  let amounts = [amount]; touch(); return amounts[0];
+}
+export function unchangedLet(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
+  let amounts = [amount]; return amounts[0];
+}
 `)
 	expectMessages(test, messages, "return value of pushed", "return value of aliased", "return value of changedLet")
 }
@@ -234,15 +240,15 @@ func TestMapCarriesTheCallbackContract(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-function half(value: NonNegative): NonNegative { return value / 2; }
-export function proven(amount: NonNegative): NonNegative {
+function half(value: PositiveOrZeroNumber): PositiveOrZeroNumber { return value / 2; }
+export function proven(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
   const amounts = [amount];
-  const halves = amounts.map((element: NonNegative): NonNegative => half(element));
+  const halves = amounts.map((element: PositiveOrZeroNumber): PositiveOrZeroNumber => half(element));
   return halves[0];
 }
-export function wrongArgument(amount: NonNegative): NonNegative {
+export function wrongArgument(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
   const amounts = [amount - 1];
-  const copies = amounts.map((element: NonNegative): NonNegative => element);
+  const copies = amounts.map((element: PositiveOrZeroNumber): PositiveOrZeroNumber => element);
   return amount;
 }
 `)
@@ -255,13 +261,17 @@ func TestLetLosesTheFactOnReassignment(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-export function merged(first: NonNegative, second: NonNegative, condition: boolean): NonNegative {
+export function merged(
+  first: PositiveOrZeroNumber,
+  second: PositiveOrZeroNumber,
+  condition: boolean,
+): PositiveOrZeroNumber {
   let result = first; if (condition) { result = second; } return result;
 }
-export function minus(amount: NonNegative, condition: boolean): NonNegative {
+export function minus(amount: PositiveOrZeroNumber, condition: boolean): PositiveOrZeroNumber {
   let result = amount; if (condition) { result = amount - 1; } return result;
 }
-export function loop(amount: NonNegative, limit: number): NonNegative {
+export function loop(amount: PositiveOrZeroNumber, limit: number): PositiveOrZeroNumber {
   let result = amount; while (result < limit) { result = result * 2; } return result;
 }
 `)
@@ -278,12 +288,12 @@ func TestCallArgumentsAreProven(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-function half(value: NonNegative): NonNegative { return value / 2; }
-export function guarded(text: string): NonNegative {
+function half(value: PositiveOrZeroNumber): PositiveOrZeroNumber { return value / 2; }
+export function guarded(text: string): PositiveOrZeroNumber {
   const parsed = Number(text); return parsed >= 0 && parsed < Infinity ? half(parsed) : 0;
 }
-export function unguarded(text: string): NonNegative { return half(Number(text)); }
-export function negative(): NonNegative { return half(-2); }
+export function unguarded(text: string): PositiveOrZeroNumber { return half(Number(text)); }
+export function negative(): PositiveOrZeroNumber { return half(-2); }
 `)
 	expectMessages(
 		test,
@@ -299,7 +309,7 @@ func TestScanScope(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-export function scanned(amount: NonNegative): NonNegative {
+export function scanned(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
   let stored = amount;
   const amounts = [amount];
   const others = [amount];

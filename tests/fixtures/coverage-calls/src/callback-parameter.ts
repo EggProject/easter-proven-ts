@@ -1,13 +1,13 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-function apply(change: (value: NonNegative) => NonNegative, value: NonNegative): NonNegative {
+function apply(change: (value: PositiveOrZeroNumber) => PositiveOrZeroNumber, value: PositiveOrZeroNumber): PositiveOrZeroNumber {
   return change(value);
 }
 
-export function doubled(value: NonNegative): NonNegative {
-  return apply((current: NonNegative): NonNegative => current / 2, value);
+export function doubled(value: PositiveOrZeroNumber): PositiveOrZeroNumber {
+  return apply((current: PositiveOrZeroNumber): PositiveOrZeroNumber => current / 2, value);
 }
 
-export function doubledWrong(value: NonNegative): NonNegative {
-  return apply((current: NonNegative): NonNegative => current - 1, value);
+export function doubledWrong(value: PositiveOrZeroNumber): PositiveOrZeroNumber {
+  return apply((current: PositiveOrZeroNumber): PositiveOrZeroNumber => current - 1, value);
 }

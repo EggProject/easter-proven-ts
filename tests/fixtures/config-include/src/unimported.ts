@@ -1,5 +1,5 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function unimported(paid: NonNegative): NonNegative {
+export function unimported(paid: PositiveOrZeroNumber): PositiveOrZeroNumber {
   return paid - 1;
 }

@@ -1,6 +1,6 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function spin(): NonNegative {
+export function spin(): PositiveOrZeroNumber {
   for (;;) {
     // never returns
   }

@@ -1,12 +1,12 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-function assertNonNegative(value: number): asserts value is NonNegative {
+function assertPositiveOrZeroNumber(value: number): asserts value is PositiveOrZeroNumber {
   if (!(Number.isFinite(value) && value >= 0)) {
     throw new RangeError("negative");
   }
 }
 
-export function asserted(value: number): NonNegative {
-  assertNonNegative(value);
+export function asserted(value: number): PositiveOrZeroNumber {
+  assertPositiveOrZeroNumber(value);
   return value;
 }

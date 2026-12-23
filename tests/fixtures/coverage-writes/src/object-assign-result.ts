@@ -1,7 +1,7 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 interface Item {
-  price: NonNegative;
+  price: PositiveOrZeroNumber;
 }
 
 export function merged(): Item {
@@ -10,7 +10,7 @@ export function merged(): Item {
   return item;
 }
 
-export function mergedPrice(): NonNegative {
+export function mergedPrice(): PositiveOrZeroNumber {
   const item: Item = { price: 1 };
   Object.assign(item, { price: -1 });
   return item.price;

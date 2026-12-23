@@ -1,4 +1,4 @@
-import type { NonNegative, Percent, PositiveInt } from "@easter-proven-ts/types";
+import type { Percent, PositiveInteger, PositiveOrZeroNumber } from "@easter-proven-ts/types";
 import {
   addItem,
   applyDiscount,
@@ -18,11 +18,11 @@ import type { JSX } from "react";
  * @returns The cart.
  */
 const Application = (): JSX.Element => {
-  const initialQuantity: PositiveInt = 2;
-  const teaPrice: NonNegative = 4.5;
-  const discount: NonNegative = 1;
+  const initialQuantity: PositiveInteger = 2;
+  const teaPrice: PositiveOrZeroNumber = 4.5;
+  const discount: PositiveOrZeroNumber = 1;
   const vipRate: Percent = 10;
-  const [teaQuantity, setTeaQuantity] = useState<PositiveInt>(initialQuantity);
+  const [teaQuantity, setTeaQuantity] = useState<PositiveInteger>(initialQuantity);
   const [problem, setProblem] = useState("");
 
   const updateQuantity = useCallback((quantity: number): void => {

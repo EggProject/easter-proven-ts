@@ -1,0 +1,1068 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "guards.js",
+      "expression": "module.negativeInteger(-9007199254740991)",
+      "returns": -9007199254740991
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeIntegerReceived(-9007199254740991)",
+      "returns": -9007199254740991
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeInteger(-9007199254740992)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeIntegerReceived(-9007199254740992)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeInteger(-2.5)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeIntegerReceived(-2.5)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeInteger(-1)",
+      "returns": -1
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeIntegerReceived(-1)",
+      "returns": -1
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeInteger(-0)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeIntegerReceived(-0)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeInteger(0)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeIntegerReceived(0)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeInteger(1)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeIntegerReceived(1)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeInteger(2.5)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeIntegerReceived(2.5)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeInteger(9007199254740991)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeIntegerReceived(9007199254740991)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeInteger(9007199254740992)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeIntegerReceived(9007199254740992)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeInteger(NaN)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeIntegerReceived(NaN)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeInteger(Infinity)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeIntegerReceived(Infinity)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeInteger(-Infinity)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeIntegerReceived(-Infinity)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeNumber(-9007199254740991)",
+      "returns": -9007199254740991
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeNumberReceived(-9007199254740991)",
+      "returns": -9007199254740991
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeNumber(-9007199254740992)",
+      "returns": -9007199254740992
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeNumberReceived(-9007199254740992)",
+      "returns": -9007199254740992
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeNumber(-2.5)",
+      "returns": -2.5
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeNumberReceived(-2.5)",
+      "returns": -2.5
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeNumber(-1)",
+      "returns": -1
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeNumberReceived(-1)",
+      "returns": -1
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeNumber(-0)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeNumberReceived(-0)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeNumber(0)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeNumberReceived(0)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeNumber(1)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeNumberReceived(1)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeNumber(2.5)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeNumberReceived(2.5)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeNumber(9007199254740991)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeNumberReceived(9007199254740991)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeNumber(9007199254740992)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeNumberReceived(9007199254740992)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeNumber(NaN)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeNumberReceived(NaN)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeNumber(Infinity)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeNumberReceived(Infinity)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeNumber(-Infinity)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeNumberReceived(-Infinity)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroInteger(-9007199254740991)",
+      "returns": -9007199254740991
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroIntegerReceived(-9007199254740991)",
+      "returns": -9007199254740991
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroInteger(-9007199254740992)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroIntegerReceived(-9007199254740992)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroInteger(-2.5)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroIntegerReceived(-2.5)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroInteger(-1)",
+      "returns": -1
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroIntegerReceived(-1)",
+      "returns": -1
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroInteger(-0)",
+      "returns": -0.0
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroIntegerReceived(-0)",
+      "returns": -0.0
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroInteger(0)",
+      "returns": 0
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroIntegerReceived(0)",
+      "returns": 0
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroInteger(1)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroIntegerReceived(1)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroInteger(2.5)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroIntegerReceived(2.5)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroInteger(9007199254740991)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroIntegerReceived(9007199254740991)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroInteger(9007199254740992)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroIntegerReceived(9007199254740992)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroInteger(NaN)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroIntegerReceived(NaN)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroInteger(Infinity)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroIntegerReceived(Infinity)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroInteger(-Infinity)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroIntegerReceived(-Infinity)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroNumber(-9007199254740991)",
+      "returns": -9007199254740991
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroNumberReceived(-9007199254740991)",
+      "returns": -9007199254740991
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroNumber(-9007199254740992)",
+      "returns": -9007199254740992
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroNumberReceived(-9007199254740992)",
+      "returns": -9007199254740992
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroNumber(-2.5)",
+      "returns": -2.5
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroNumberReceived(-2.5)",
+      "returns": -2.5
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroNumber(-1)",
+      "returns": -1
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroNumberReceived(-1)",
+      "returns": -1
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroNumber(-0)",
+      "returns": -0.0
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroNumberReceived(-0)",
+      "returns": -0.0
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroNumber(0)",
+      "returns": 0
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroNumberReceived(0)",
+      "returns": 0
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroNumber(1)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroNumberReceived(1)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroNumber(2.5)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroNumberReceived(2.5)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroNumber(9007199254740991)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroNumberReceived(9007199254740991)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroNumber(9007199254740992)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroNumberReceived(9007199254740992)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroNumber(NaN)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroNumberReceived(NaN)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroNumber(Infinity)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroNumberReceived(Infinity)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroNumber(-Infinity)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.negativeOrZeroNumberReceived(-Infinity)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveInteger(-9007199254740991)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveIntegerReceived(-9007199254740991)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveInteger(-9007199254740992)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveIntegerReceived(-9007199254740992)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveInteger(-2.5)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveIntegerReceived(-2.5)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveInteger(-1)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveIntegerReceived(-1)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveInteger(-0)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveIntegerReceived(-0)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveInteger(0)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveIntegerReceived(0)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveInteger(1)",
+      "returns": 1
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveIntegerReceived(1)",
+      "returns": 1
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveInteger(2.5)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveIntegerReceived(2.5)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveInteger(9007199254740991)",
+      "returns": 9007199254740991
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveIntegerReceived(9007199254740991)",
+      "returns": 9007199254740991
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveInteger(9007199254740992)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveIntegerReceived(9007199254740992)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveInteger(NaN)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveIntegerReceived(NaN)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveInteger(Infinity)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveIntegerReceived(Infinity)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveInteger(-Infinity)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveIntegerReceived(-Infinity)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveNumber(-9007199254740991)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveNumberReceived(-9007199254740991)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveNumber(-9007199254740992)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveNumberReceived(-9007199254740992)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveNumber(-2.5)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveNumberReceived(-2.5)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveNumber(-1)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveNumberReceived(-1)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveNumber(-0)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveNumberReceived(-0)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveNumber(0)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveNumberReceived(0)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveNumber(1)",
+      "returns": 1
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveNumberReceived(1)",
+      "returns": 1
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveNumber(2.5)",
+      "returns": 2.5
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveNumberReceived(2.5)",
+      "returns": 2.5
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveNumber(9007199254740991)",
+      "returns": 9007199254740991
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveNumberReceived(9007199254740991)",
+      "returns": 9007199254740991
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveNumber(9007199254740992)",
+      "returns": 9007199254740992
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveNumberReceived(9007199254740992)",
+      "returns": 9007199254740992
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveNumber(NaN)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveNumberReceived(NaN)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveNumber(Infinity)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveNumberReceived(Infinity)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveNumber(-Infinity)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveNumberReceived(-Infinity)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroInteger(-9007199254740991)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroIntegerReceived(-9007199254740991)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroInteger(-9007199254740992)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroIntegerReceived(-9007199254740992)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroInteger(-2.5)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroIntegerReceived(-2.5)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroInteger(-1)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroIntegerReceived(-1)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroInteger(-0)",
+      "returns": -0.0
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroIntegerReceived(-0)",
+      "returns": -0.0
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroInteger(0)",
+      "returns": 0
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroIntegerReceived(0)",
+      "returns": 0
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroInteger(1)",
+      "returns": 1
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroIntegerReceived(1)",
+      "returns": 1
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroInteger(2.5)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroIntegerReceived(2.5)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroInteger(9007199254740991)",
+      "returns": 9007199254740991
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroIntegerReceived(9007199254740991)",
+      "returns": 9007199254740991
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroInteger(9007199254740992)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroIntegerReceived(9007199254740992)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroInteger(NaN)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroIntegerReceived(NaN)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroInteger(Infinity)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroIntegerReceived(Infinity)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroInteger(-Infinity)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroIntegerReceived(-Infinity)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroNumber(-9007199254740991)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroNumberReceived(-9007199254740991)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroNumber(-9007199254740992)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroNumberReceived(-9007199254740992)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroNumber(-2.5)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroNumberReceived(-2.5)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroNumber(-1)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroNumberReceived(-1)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroNumber(-0)",
+      "returns": -0.0
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroNumberReceived(-0)",
+      "returns": -0.0
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroNumber(0)",
+      "returns": 0
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroNumberReceived(0)",
+      "returns": 0
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroNumber(1)",
+      "returns": 1
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroNumberReceived(1)",
+      "returns": 1
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroNumber(2.5)",
+      "returns": 2.5
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroNumberReceived(2.5)",
+      "returns": 2.5
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroNumber(9007199254740991)",
+      "returns": 9007199254740991
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroNumberReceived(9007199254740991)",
+      "returns": 9007199254740991
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroNumber(9007199254740992)",
+      "returns": 9007199254740992
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroNumberReceived(9007199254740992)",
+      "returns": 9007199254740992
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroNumber(NaN)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroNumberReceived(NaN)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroNumber(Infinity)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroNumberReceived(Infinity)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroNumber(-Infinity)",
+      "throws": "RangeError"
+    },
+    {
+      "module": "guards.js",
+      "expression": "module.positiveOrZeroNumberReceived(-Infinity)",
+      "throws": "ContractViolation"
+    },
+    {
+      "module": "cart.js",
+      "returns": 100,
+      "expression": "module.addToCart(99)"
+    },
+    {
+      "module": "cart.js",
+      "throws": "RangeError",
+      "message": "at most 100 items",
+      "expression": "module.addToCart(100)"
+    },
+    {
+      "module": "cart.js",
+      "throws": "ContractViolation",
+      "message": "addToCart parameter quantity",
+      "expression": "module.addToCart(9007199254740992)"
+    }
+  ]
+}

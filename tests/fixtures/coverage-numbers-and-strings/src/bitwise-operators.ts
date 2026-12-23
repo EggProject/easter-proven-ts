@@ -1,5 +1,5 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function lowByte(value: number): NonNegative {
+export function lowByte(value: number): PositiveOrZeroNumber {
   return value & 255;
 }

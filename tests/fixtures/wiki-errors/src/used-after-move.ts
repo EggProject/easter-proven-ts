@@ -1,6 +1,6 @@
-import type { NonNegative, Owned } from "@easter-proven-ts/types";
+import type { Owned, PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-type Item = { price: NonNegative };
+type Item = { price: PositiveOrZeroNumber };
 type Cart = { items: Item[] };
 
 function addItem(cart: Owned<Cart>, item: Owned<Item>): Cart {
@@ -8,7 +8,10 @@ function addItem(cart: Owned<Cart>, item: Owned<Item>): Cart {
   return cart;
 }
 
-export function priceAfterAdding(cart: Owned<Cart>, price: NonNegative): NonNegative {
+export function priceAfterAdding(
+  cart: Owned<Cart>,
+  price: PositiveOrZeroNumber,
+): PositiveOrZeroNumber {
   const item: Item = { price };
   addItem(cart, item);
   return item.price;

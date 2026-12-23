@@ -1,6 +1,6 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function isAdult(age: NonNegative): boolean {
+export function isAdult(age: PositiveOrZeroNumber): boolean {
   if (age > 150) {
     throw new RangeError("age above 150");
   }

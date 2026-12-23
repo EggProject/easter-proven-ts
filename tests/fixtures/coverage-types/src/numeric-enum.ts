@@ -1,11 +1,11 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 enum Tier {
   Basic = 1,
   Premium = 2,
 }
 
-export function tierValue(): NonNegative {
+export function tierValue(): PositiveOrZeroNumber {
   return Tier.Premium;
 }
 
@@ -13,6 +13,6 @@ enum Offset {
   Below = -1,
 }
 
-export function offsetValueWrong(): NonNegative {
+export function offsetValueWrong(): PositiveOrZeroNumber {
   return Offset.Below;
 }

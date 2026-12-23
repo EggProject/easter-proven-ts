@@ -8,7 +8,7 @@
         "line": 23,
         "contains": [
           "return value of priceMinusOne",
-          "item.price: NonNegative",
+          "item.price: PositiveOrZeroNumber",
           "counterexample:  item.price = 0"
         ]
       },

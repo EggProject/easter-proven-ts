@@ -1,6 +1,6 @@
-import type { NonNegative, Owned } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber, Owned } from "@easter-proven-ts/types";
 
-type Item = { price: NonNegative };
+type Item = { price: PositiveOrZeroNumber };
 type Cart = { items: Item[] };
 
 // The cart moves into the function setTimeout runs later, and nothing else
@@ -34,7 +34,7 @@ export function ownedCapture(cart: Owned<Cart>): void {
 
 // A readonly array cannot be changed, so two holders of it are allowed.
 
-export function readonlyCapture(prices: readonly NonNegative[]): number {
+export function readonlyCapture(prices: readonly PositiveOrZeroNumber[]): number {
   setTimeout((): void => {
     console.log(prices.length);
   }, 0);
@@ -43,6 +43,6 @@ export function readonlyCapture(prices: readonly NonNegative[]): number {
 
 // A callback of an array method runs during the call.
 
-export function countedDuringTheCall(cart: Cart, limit: NonNegative): number {
+export function countedDuringTheCall(cart: Cart, limit: PositiveOrZeroNumber): number {
   return cart.items.filter((item: Item): boolean => item.price < limit).length + cart.items.length;
 }

@@ -1,19 +1,19 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 class Lease implements Disposable {
-  constructor(readonly price: NonNegative) {}
+  constructor(readonly price: PositiveOrZeroNumber) {}
 
   [Symbol.dispose](): void {
     // released
   }
 }
 
-export function leasedPrice(price: NonNegative): NonNegative {
+export function leasedPrice(price: PositiveOrZeroNumber): PositiveOrZeroNumber {
   using lease = new Lease(price);
   return lease.price;
 }
 
-export function leasedPriceWrong(price: NonNegative): NonNegative {
+export function leasedPriceWrong(price: PositiveOrZeroNumber): PositiveOrZeroNumber {
   using lease = new Lease(price);
   return lease.price - 1;
 }

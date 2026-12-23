@@ -45,6 +45,11 @@
       "returns": 3
     },
     {
+      "module": "string-length.js",
+      "expression": "module.size('tea')",
+      "returns": 3
+    },
+    {
       "module": "json.js",
       "expression": "module.readItem('{\"name\":\"tea\",\"price\":2}')",
       "returns": {
@@ -73,7 +78,7 @@
       "module": "product.js",
       "expression": "module.priceOf({ name: 'tea', price: -1, stock: 1 })",
       "throws": "ContractViolation",
-      "message": "contract NonNegative (Number.isFinite(value) && value >= 0) violated at priceOf parameter product.price"
+      "message": "contract PositiveOrZeroNumber (Number.isFinite(value) && value >= 0) violated at priceOf parameter product.price"
     },
     {
       "module": "shared-cart.js",

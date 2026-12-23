@@ -20,10 +20,10 @@
       {
         "code": "CP200",
         "file": "src/main.ts",
-        "line": 16,
+        "line": 18,
         "contains": [
           "no loop invariant proves it",
-          "the for loop at src/main.ts:13 changes total, index",
+          "the for loop at src/main.ts:15 changes total, index",
           "Houdini kept",
           "Spacer over the boolean abstraction",
           "unrolling up to 3 iterations"

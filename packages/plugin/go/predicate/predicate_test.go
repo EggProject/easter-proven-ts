@@ -24,13 +24,28 @@ type libraryContract struct {
 }
 
 // library returns the conditions shipped in @easter-proven-ts/types.
-func library() []libraryContract {
-	return []libraryContract{
-		{name: "NonNegative", source: "Number.isFinite(value) && value >= 0", base: predicate.BaseNumber},
-		{name: "PositiveInt", source: "Number.isInteger(value) && value > 0", base: predicate.BaseNumber},
-		{name: "NonEmptyString", source: "value.length > 0", base: predicate.BaseString},
-		{name: "Percent", source: "value >= 0 && value <= 100", base: predicate.BaseNumber},
+func library(test *testing.T) []libraryContract {
+	test.Helper()
+
+	declared := testenvironment.LibraryContracts(test)
+	contracts := make([]libraryContract, len(declared))
+
+	for index, contract := range declared {
+		var base predicate.Base
+
+		switch contract.Base {
+		case predicate.BaseNumber.String():
+			base = predicate.BaseNumber
+		case predicate.BaseString.String():
+			base = predicate.BaseString
+		default:
+			test.Fatalf("%s has the unknown base %s", contract.Name, contract.Base)
+		}
+
+		contracts[index] = libraryContract{name: contract.Name, source: contract.Condition, base: base}
 	}
+
+	return contracts
 }
 
 func mustParse(test *testing.T, source string, base predicate.Base) *predicate.Predicate {
@@ -49,7 +64,7 @@ func mustParse(test *testing.T, source string, base predicate.Base) *predicate.P
 func TestParseAcceptsLibraryConditions(test *testing.T) {
 	test.Parallel()
 
-	for _, testCase := range library() {
+	for _, testCase := range library(test) {
 		parsed := mustParse(test, testCase.source, testCase.base)
 		if parsed.Root.Sort != predicate.SortBoolean {
 			test.Fatalf("%s: not boolean", testCase.name)
@@ -126,7 +141,7 @@ func TestJavaScriptUsesNoGlobals(test *testing.T) {
 	}
 	identifierPattern := regexp.MustCompile(`[A-Za-z_$][A-Za-z0-9_$]*`)
 
-	for _, testCase := range library() {
+	for _, testCase := range library(test) {
 		generated := mustParse(test, testCase.source, testCase.base).JavaScript(checkedName)
 		for _, identifier := range identifierPattern.FindAllString(generated, allMatches) {
 			if !allowed[identifier] {
@@ -143,10 +158,11 @@ func TestJavaScriptMatchesPredicateSemantics(test *testing.T) {
 
 	testenvironment.Node(test)
 
-	values := `[0, -0, 1, -1, 0.5, 1.5, 100, 100.5, 101, 2**53, NaN, Infinity, -Infinity, ` +
+	values := `[0, -0, 1, -1, 0.5, 1.5, -1.5, 100, 100.5, 101, 2**53 - 1, 2**53, -(2**53 - 1), -(2**53), ` +
+		`Number.MAX_VALUE, -Number.MAX_VALUE, Number.MIN_VALUE, -Number.MIN_VALUE, NaN, Infinity, -Infinity, ` +
 		`"", "a", "\u{1F600}", null, undefined, true, {}]`
 
-	for _, testCase := range library() {
+	for _, testCase := range library(test) {
 		for _, row := range evaluateInNode(test, testCase, values) {
 			if row.Generated != row.Reference {
 				test.Errorf(

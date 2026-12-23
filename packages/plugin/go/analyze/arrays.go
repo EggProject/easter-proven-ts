@@ -55,7 +55,7 @@ func (prover *prover) shapedSnapshot(handle *arrayHandle, elementShape *shape) *
 	}
 }
 
-// lengthFact is what every array length satisfies: a whole number from +0 to
+// lengthFact is what every array length satisfies: an integer from +0 to
 // 2^32 - 1.
 func lengthFact(length smt.Term) smt.Term {
 	return smt.And(
@@ -282,7 +282,7 @@ func (prover *prover) indexRead(handle *arrayHandle, index int, node *shimast.No
 }
 
 // symbolicIndexRead reads values[index] for an index that is not a literal:
-// when the index is a whole number from 0 to below the length, the element
+// when the index is an integer from 0 to below the length, the element
 // satisfies the facts of the elements; otherwise it is undefined.
 func (prover *prover) symbolicIndexRead(handle *arrayHandle, index value, node *shimast.Node) value {
 	prover.readByIndex = true

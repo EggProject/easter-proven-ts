@@ -1,6 +1,6 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function fiveOrZero(count: number): NonNegative {
+export function fiveOrZero(count: number): PositiveOrZeroNumber {
   switch (count) {
     case 5:
       return count;

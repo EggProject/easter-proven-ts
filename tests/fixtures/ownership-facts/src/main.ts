@@ -1,9 +1,9 @@
-import type { NonNegative, Owned } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber, Owned } from "@easter-proven-ts/types";
 
-type Item = { price: NonNegative };
+type Item = { price: PositiveOrZeroNumber };
 type Cart = { items: Item[] };
-type Priced = { readonly price: NonNegative };
-type Log = { entries: NonNegative[] };
+type Priced = { readonly price: PositiveOrZeroNumber };
+type Log = { entries: PositiveOrZeroNumber[] };
 
 // A correct transfer: the new item moves into the cart, and the caller reads
 // it back through the cart that addItem returns.
@@ -13,7 +13,7 @@ function addItem(cart: Owned<Cart>, item: Owned<Item>): Cart {
   return cart;
 }
 
-export function transfer(price: NonNegative): NonNegative {
+export function transfer(price: PositiveOrZeroNumber): PositiveOrZeroNumber {
   const cart: Cart = { items: [] };
   const filled = addItem(cart, { price });
   return filled.items.length > 0 ? filled.items[0].price : 0;
@@ -26,7 +26,7 @@ function record(log: Log, view: Priced): void {
   log.entries.push(view.price);
 }
 
-export function keptAcrossAReadonlyBorrow(log: Log): NonNegative {
+export function keptAcrossAReadonlyBorrow(log: Log): PositiveOrZeroNumber {
   const item = { price: 5 };
   record(log, item);
   return item.price - 5;
@@ -39,7 +39,7 @@ function discount(target: Item): void {
   target.price = target.price / 2;
 }
 
-export function recomputedAfterAMutableBorrow(item: { price: number }): NonNegative {
+export function recomputedAfterAMutableBorrow(item: { price: number }): PositiveOrZeroNumber {
   if (!Number.isFinite(item.price) || item.price < 0) {
     return 0;
   }
@@ -47,7 +47,7 @@ export function recomputedAfterAMutableBorrow(item: { price: number }): NonNegat
   return item.price;
 }
 
-export function forgottenAfterAMutableBorrow(item: Item): NonNegative {
+export function forgottenAfterAMutableBorrow(item: Item): PositiveOrZeroNumber {
   const before = item.price;
   discount(item);
   return before - item.price;

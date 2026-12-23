@@ -1,5 +1,5 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function last(prices: readonly NonNegative[]): NonNegative {
+export function last(prices: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber {
   return prices.at(-1) ?? 0;
 }

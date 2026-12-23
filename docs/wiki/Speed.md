@@ -3,8 +3,8 @@ Why a check takes long, and what you can change in the checked code.
 ## Where the time goes
 
 - Each query is at least one z3 process, and they run one after the other. Every return, argument and write to a type with a condition is a query; an object needs one per field with a condition.
-- A query the solver cannot decide runs to the limit of 70,000,000 steps. These are the slow ones, and they end as `CP200`. The fixture [cp200-unsupported](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/cp200-unsupported/src/main.ts), three functions in 17 lines, took 34.7 s for this reason ([docs/performance.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/performance.md)).
-- Products of two variables are expensive. `isBulk(quantity) ? price * quantity * 0.9 : price * quantity` in that fixture needs 65,107,966 steps ([solver.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/solver.go)).
+- A query the solver cannot decide runs to the limit of 70,000,000 steps. These are the slow ones, and they end as `CP200`. The fixture [cp200-unsupported](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/cp200-unsupported/src/main.ts), three functions in 19 lines, took 18.4 s and 19.6 s in two measurements for this reason ([docs/performance.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/performance.md)).
+- Products of two variables are expensive. `isBulk(quantity) ? price * quantity * 0.9 : price * quantity` in that fixture needs 38,693,147 steps ([docs/performance.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/performance.md)).
 - Each query carries every fact and every value of its function, so a long function makes all of its queries bigger.
 - The first run also compiles the plugin.
 
@@ -14,7 +14,10 @@ Why a check takes long, and what you can change in the checked code.
 2. Move a product or a quotient into a small function whose return type has a condition. The caller then uses the condition and not the arithmetic:
 
    ```ts
-   export function lineTotal(price: NonNegative, quantity: NonNegative): NonNegative {
+   export function lineTotal(
+     price: PositiveOrZeroNumber,
+     quantity: PositiveOrZeroNumber,
+   ): PositiveOrZeroNumber {
      const total = price * quantity;
      if (total === Infinity) {
        throw new RangeError("line total too large");

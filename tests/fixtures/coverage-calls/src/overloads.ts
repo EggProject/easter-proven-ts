@@ -1,11 +1,11 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-function size(value: string): NonNegative;
-function size(value: readonly number[]): NonNegative;
-function size(value: string | readonly number[]): NonNegative {
+function size(value: string): PositiveOrZeroNumber;
+function size(value: readonly number[]): PositiveOrZeroNumber;
+function size(value: string | readonly number[]): PositiveOrZeroNumber {
   return value.length;
 }
 
-export function sizeOfText(text: string): NonNegative {
+export function sizeOfText(text: string): PositiveOrZeroNumber {
   return size(text);
 }

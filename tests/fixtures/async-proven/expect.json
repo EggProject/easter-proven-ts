@@ -16,7 +16,7 @@
       "module": "main.js",
       "expression": "module.discounted(-1, 2)",
       "rejects": "ContractViolation",
-      "message": "contract NonNegative (Number.isFinite(value) && value >= 0) violated at discounted parameter price (src/main.ts:13): got -1"
+      "message": "contract PositiveOrZeroNumber (Number.isFinite(value) && value >= 0) violated at discounted parameter price (src/main.ts:13): got -1"
     },
     {
       "module": "main.js",
@@ -66,13 +66,13 @@
       "module": "main.js",
       "expression": "module.fromSource(async () => -1)",
       "rejects": "ContractViolation",
-      "message": "contract NonNegative (Number.isFinite(value) && value >= 0) violated at fromSource return value (src/main.ts:63): got -1"
+      "message": "contract PositiveOrZeroNumber (Number.isFinite(value) && value >= 0) violated at fromSource return value (src/main.ts:63): got -1"
     },
     {
       "module": "main.js",
       "expression": "module.itemFrom(async () => ({ name: \"tea\", price: -1 }))",
       "rejects": "ContractViolation",
-      "message": "contract NonNegative (Number.isFinite(value) && value >= 0) violated at itemFrom return value.price (src/main.ts:68): got -1"
+      "message": "contract PositiveOrZeroNumber (Number.isFinite(value) && value >= 0) violated at itemFrom return value.price (src/main.ts:68): got -1"
     }
   ]
 }

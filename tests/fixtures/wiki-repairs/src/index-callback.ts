@@ -1,7 +1,7 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function halves(prices: readonly NonNegative[]): readonly NonNegative[] {
-  const results: NonNegative[] = [];
+export function halves(prices: readonly PositiveOrZeroNumber[]): readonly PositiveOrZeroNumber[] {
+  const results: PositiveOrZeroNumber[] = [];
   for (let index = 0; index < prices.length; index++) {
     results.push(prices[index] / 2);
   }

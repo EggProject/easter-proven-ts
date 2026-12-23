@@ -1,5 +1,5 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function discountOf(discount: NonNegative | undefined): NonNegative {
+export function discountOf(discount: PositiveOrZeroNumber | undefined): PositiveOrZeroNumber {
   return discount === undefined ? 0 : discount;
 }

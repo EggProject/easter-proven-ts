@@ -24,9 +24,9 @@ const oneModule = 1
 // the hash of the file name and the name of the checked type, or of a shared
 // helper.
 var helperDefinition = regexp.MustCompile(
-	`^__easterProvenTs_[0-9a-f]{8}_(NonNegative|PositiveInt|NonEmptyString|Percent|number|_check|_failure|_describe|` +
-		`Item|ArrayOfItem|Tuple|MapOfNonEmptyStringToNonNegative|SetOfNonEmptyString|LiteralOrUndefined|Literal|` +
-		`Undefined|_isArray|_checkResolved)$`,
+	`^__easterProvenTs_[0-9a-f]{8}_(PositiveOrZeroNumber|PositiveInteger|NonEmptyString|Percent|number|` +
+		`_check|_failure|_describe|Item|ArrayOfItem|Tuple|MapOfNonEmptyStringToPositiveOrZeroNumber|` +
+		`SetOfNonEmptyString|LiteralOrUndefined|Literal|Undefined|_isArray|_checkResolved)$`,
 )
 
 // isArrayCapture matches the statement that captures Array.isArray when the
@@ -82,20 +82,25 @@ func TestEmittedHelperUsesOnlyFullWords(test *testing.T) {
 	test.Parallel()
 
 	text := emittedModule(test, `
-type Item = { readonly price: NonNegative; readonly note?: NonEmptyString };
-export function total(price: NonNegative, quantity: PositiveInt, label: NonEmptyString, share: Percent): NonNegative {
+type Item = { readonly price: PositiveOrZeroNumber; readonly note?: NonEmptyString };
+export function total(
+  price: PositiveOrZeroNumber,
+  quantity: PositiveInteger,
+  label: NonEmptyString,
+  share: Percent,
+): PositiveOrZeroNumber {
   return price * quantity + share + label.length;
 }
 export function count(
   items: readonly Item[],
-  pair: readonly [Percent, PositiveInt],
-  prices: ReadonlyMap<NonEmptyString, NonNegative>,
+  pair: readonly [Percent, PositiveInteger],
+  prices: ReadonlyMap<NonEmptyString, PositiveOrZeroNumber>,
   labels: ReadonlySet<NonEmptyString>,
   status: "open" | undefined,
 ): number {
   return items.length;
 }
-export async function resolved(price: NonNegative): Promise<NonNegative> { return price; }
+export async function resolved(price: PositiveOrZeroNumber): Promise<PositiveOrZeroNumber> { return price; }
 `)
 
 	_, helpers, found := strings.Cut(text, helperMarker)
@@ -125,14 +130,14 @@ func TestEmittedHelperNamesAreSpelledOut(test *testing.T) {
 	test.Parallel()
 
 	text := emittedModule(test, `
-export function double(amount: NonNegative): NonNegative { return amount > 1e300 ? 0 : amount * 2; }
+export function double(amount: PositiveOrZeroNumber): PositiveOrZeroNumber { return amount > 1e300 ? 0 : amount * 2; }
 `)
 
 	for _, want := range []string{
 		"__easterProvenTs_",
 		`"[easter-proven-ts] " + failure`,
 		`"contract " + label + " violated at "`,
-		`"NonNegative (Number.isFinite(value) && value >= 0)"`,
+		`"PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)"`,
 	} {
 		if !strings.Contains(text, want) {
 			test.Errorf("emitted module does not contain %q:\n%s", want, text)
@@ -148,7 +153,7 @@ func TestArrayCheckCapturesIsArrayAfterTheDirectives(test *testing.T) {
 	test.Parallel()
 
 	result := analyzeModule(test, "\"use client\";\n"+libraryImport+
-		"export function count(values: readonly NonNegative[]): number { return values.length; }\n",
+		"export function count(values: readonly PositiveOrZeroNumber[]): number { return values.length; }\n",
 		&smt.Solver{Path: testenvironment.Z3(test), Rlimit: smt.ResourceLimit})
 
 	text := ""

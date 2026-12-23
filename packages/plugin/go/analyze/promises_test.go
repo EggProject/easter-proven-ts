@@ -6,9 +6,9 @@ import (
 )
 
 // lookupSource declares a project function whose promise resolves to a
-// NonNegative, which the other test sources await.
+// PositiveOrZeroNumber, which the other test sources await.
 const lookupSource = `
-async function lookupPrice(price: NonNegative): Promise<NonNegative> { return price; }
+async function lookupPrice(price: PositiveOrZeroNumber): Promise<PositiveOrZeroNumber> { return price; }
 `
 
 // firstDiagnostic is the position of the first diagnostic of a test source.
@@ -22,18 +22,24 @@ func TestAwaitGivesTheResolvedTypeOfTheCallee(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, lookupSource+`
-export async function discounted(price: NonNegative, discount: NonNegative): Promise<NonNegative> {
+export async function discounted(
+  price: PositiveOrZeroNumber,
+  discount: PositiveOrZeroNumber,
+): Promise<PositiveOrZeroNumber> {
   const current = await lookupPrice(price);
   return discount >= current ? 0 : current - discount;
 }
-export async function wrong(price: NonNegative, discount: NonNegative): Promise<NonNegative> {
+export async function wrong(
+  price: PositiveOrZeroNumber,
+  discount: PositiveOrZeroNumber,
+): Promise<PositiveOrZeroNumber> {
   const current = await lookupPrice(price);
   return current - discount;
 }
 `)
 	expectMessages(test, messages, "[CP100] Contract violated: return value of wrong")
 
-	if !strings.Contains(messages[firstDiagnostic], "lookupPrice(...): NonNegative") {
+	if !strings.Contains(messages[firstDiagnostic], "lookupPrice(...): PositiveOrZeroNumber") {
 		test.Errorf("the hypotheses do not name the resolved type of lookupPrice:\n%s", messages[firstDiagnostic])
 	}
 }
@@ -46,18 +52,20 @@ func TestModelledPromiseFormsAreProven(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, lookupSource+`
-type Item = { readonly price: NonNegative };
-export function resolved(price: NonNegative): Promise<NonNegative> { return Promise.resolve(price); }
-export async function forwarded(price: NonNegative): Promise<NonNegative> { return lookupPrice(price); }
-export async function both(first: NonNegative, second: NonNegative): Promise<NonNegative> {
+type Item = { readonly price: PositiveOrZeroNumber };
+export function resolved(price: PositiveOrZeroNumber): Promise<PositiveOrZeroNumber> { return Promise.resolve(price); }
+export async function forwarded(price: PositiveOrZeroNumber): Promise<PositiveOrZeroNumber> {
+  return lookupPrice(price);
+}
+export async function both(first: PositiveOrZeroNumber, second: PositiveOrZeroNumber): Promise<PositiveOrZeroNumber> {
   const prices = await Promise.all([lookupPrice(first), lookupPrice(second)]);
   return prices[0] < prices[1] ? prices[0] : prices[1];
 }
-export async function halved(price: NonNegative): Promise<NonNegative> {
-  return await lookupPrice(price).then((value: NonNegative): NonNegative => value / 2);
+export async function halved(price: PositiveOrZeroNumber): Promise<PositiveOrZeroNumber> {
+  return await lookupPrice(price).then((value: PositiveOrZeroNumber): PositiveOrZeroNumber => value / 2);
 }
-export const item = async (price: NonNegative): Promise<Item> => ({ price: await lookupPrice(price) });
-export async function plain(value: number): Promise<NonNegative> {
+export const item = async (price: PositiveOrZeroNumber): Promise<Item> => ({ price: await lookupPrice(price) });
+export async function plain(value: number): Promise<PositiveOrZeroNumber> {
   const awaited = await value;
   return awaited >= 0 && awaited < Infinity ? awaited : 0;
 }
@@ -73,17 +81,19 @@ func TestUnmodelledPromiseFormsAreUnproven(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, lookupSource+`
-export async function recovered(price: NonNegative): Promise<NonNegative> {
-  return lookupPrice(price).catch((): NonNegative => 0);
+export async function recovered(price: PositiveOrZeroNumber): Promise<PositiveOrZeroNumber> {
+  return lookupPrice(price).catch((): PositiveOrZeroNumber => 0);
 }
-export function constructed(price: number): Promise<NonNegative> {
+export function constructed(price: number): Promise<PositiveOrZeroNumber> {
   return new Promise((resolve: (value: number) => void): void => { resolve(price); });
 }
-export async function listed(prices: readonly NonNegative[]): Promise<NonNegative> {
-  const all = await Promise.all(prices.map((price: NonNegative): Promise<NonNegative> => lookupPrice(price)));
+export async function listed(prices: readonly PositiveOrZeroNumber[]): Promise<PositiveOrZeroNumber> {
+  const all = await Promise.all(
+    prices.map((price: PositiveOrZeroNumber): Promise<PositiveOrZeroNumber> => lookupPrice(price)),
+  );
   return all.length > 0 ? all[0] : 0;
 }
-export async function unguarded(read: () => Promise<number>): Promise<NonNegative> { return read(); }
+export async function unguarded(read: () => Promise<number>): Promise<PositiveOrZeroNumber> { return read(); }
 `)
 	expectMessages(
 		test,
@@ -103,7 +113,7 @@ func TestReturnedPromiseIsCheckedWhenItResolves(test *testing.T) {
 	test.Parallel()
 
 	text := emittedModule(test, lookupSource+`
-export const forwarded = (price: NonNegative): Promise<NonNegative> => lookupPrice(price);
+export const forwarded = (price: PositiveOrZeroNumber): Promise<PositiveOrZeroNumber> => lookupPrice(price);
 `)
 
 	for _, want := range []string{
@@ -118,7 +128,9 @@ export const forwarded = (price: NonNegative): Promise<NonNegative> => lookupPri
 		}
 	}
 
-	plain := emittedModule(test, `export function half(value: NonNegative): NonNegative { return value / 2; }`)
+	plain := emittedModule(test, `
+export function half(value: PositiveOrZeroNumber): PositiveOrZeroNumber { return value / 2; }
+`)
 	if strings.Contains(plain, "_checkResolved") {
 		test.Errorf("a module without a Promise result has the checkResolved helper:\n%s", plain)
 	}
@@ -149,7 +161,7 @@ export class Basket {
 }
 export async function owned(cart: Owned<Cart>): Promise<Cart> { await pause(); cart.items.splice(0); return cart; }
 export async function local(): Promise<Cart> { const cart: Cart = { items: [] }; await pause(); return cart; }
-export async function frozen(cart: Priced): Promise<NonNegative> { await pause(); return cart.price; }
+export async function frozen(cart: Priced): Promise<PositiveOrZeroNumber> { await pause(); return cart.price; }
 export async function before(cart: Cart): Promise<number> {
   const count = cart.items.length; await pause(); return count;
 }
@@ -182,8 +194,8 @@ export function started(): number {
   void (async (): Promise<void> => { await pause(); cart.items.splice(0); })();
   return cart.items.length;
 }
-export function each(cart: Cart, prices: readonly NonNegative[]): void {
-  prices.forEach(async (price: NonNegative): Promise<void> => { await pause(); cart.items.push({ price }); });
+export function each(cart: Cart, prices: readonly PositiveOrZeroNumber[]): void {
+  prices.forEach(async (price: PositiveOrZeroNumber): Promise<void> => { await pause(); cart.items.push({ price }); });
 }
 export function withoutAwait(): number {
   const cart: Cart = { items: [] };

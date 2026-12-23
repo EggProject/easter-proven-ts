@@ -1,8 +1,8 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-let total: NonNegative = 0;
+let total: PositiveOrZeroNumber = 0;
 
-export function subtract(amount: NonNegative): void {
+export function subtract(amount: PositiveOrZeroNumber): void {
   total = total - amount - 1;
 }
 

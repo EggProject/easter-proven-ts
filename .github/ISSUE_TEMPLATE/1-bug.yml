@@ -45,9 +45,9 @@ body:
         If correct code is rejected, show that the condition holds for every input, not only for examples.
         If the plugin crashes, name the line that causes it and show that the crash is gone without it.
       placeholder: |
-        1. The function returns quantity - 1 and promises PositiveInt.
+        1. The function returns quantity - 1 and promises PositiveInteger.
         2. For quantity = 1 it returns 0.
-        3. 0 is not a PositiveInt, but the plugin reports nothing.
+        3. 0 is not a PositiveInteger, but the plugin reports nothing.
     validations:
       required: true
   - type: input

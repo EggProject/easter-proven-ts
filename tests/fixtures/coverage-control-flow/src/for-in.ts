@@ -1,6 +1,6 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function keyCount(record: { readonly first: number }): NonNegative {
+export function keyCount(record: { readonly first: number }): PositiveOrZeroNumber {
   let count = 0;
   for (const key in record) {
     if (key !== "") {

@@ -193,7 +193,7 @@ func (analyzer *Analyzer) isContractHelper(reference *shimast.Node) bool {
 }
 
 // contractOf resolves a type annotation to a library contract, following
-// user type aliases (type Price = NonNegative). It returns nil when the
+// user type aliases (type Price = PositiveOrZeroNumber). It returns nil when the
 // annotation is not a contract.
 func (analyzer *Analyzer) contractOf(typeNode *shimast.Node) *Contract {
 	return analyzer.contractThrough(typeNode, map[*shimast.Node]bool{})

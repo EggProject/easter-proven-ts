@@ -8,14 +8,14 @@ import {
   parsePrice,
   roundCents,
 } from "@/lib/cart";
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 /**
  * The total of the cart line a query describes. The query is borrowed, so it is read before the first await: the rest of the function runs after it returned its promise (CP402 otherwise).
  * @param query - The query of the request.
  * @returns The total, rounded to cents.
  */
-const totalOf = async (query: Readonly<URLSearchParams>): Promise<NonNegative> => {
+const totalOf = async (query: Readonly<URLSearchParams>): Promise<PositiveOrZeroNumber> => {
   const priceText = query.get("price");
   const quantityText = query.get("quantity");
   const discountText = query.get("discount") ?? "0";
