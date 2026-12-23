@@ -35,7 +35,8 @@ flowchart TD
     C -->|yes| R["resolve it"]
     C -->|no| P["push"]
     R --> P
-    P --> T["run the tests of the part the work touches"]
+    P -->|"the branch of a version pull request"| L
+    P -->|"every other branch"| T["run the tests of the part the work touches"]
     T --> E{"Do they pass?"}
     E -->|yes| L
     E -->|no| F["repair the break"]
@@ -48,7 +49,7 @@ A pull request is merged only when its branch contains the newest commit of the 
 - On 1, merge `origin/<base>` into the branch, resolve a conflict when there is one, and push. `gh pr update-branch <n>` does the same on GitHub for a pull request without a conflict whose branch is not checked out.
 - **Running work takes every new commit of the base branch at once,** the merge of a version (release) pull request included, and does not wait for its own end. Work is running from its first commit until its merge, also while its pull request waits for the review or the CI. Make the check after every commit, as soon as you learn that the base branch has moved, and right before the merge; commit what is not committed yet before the merge of the base branch, because Git refuses a merge that would overwrite uncommitted changes. After the push, run the tests of the part the work touches in the checkout, and repair a break before you go on, so that it shows during the work and not at its end.
 - The CI of a pull request that is ready for review starts again on every new head. Only the merge waits for it: merge when the check exits 0 and the conditions of "Merge" hold for that head.
-- Nobody works on the branch of a version pull request, and it has no checkout: the skill `release` says when it takes the base branch, and its CI runs the tests.
+- Nobody works on the branch of a version pull request: the skill `release` says when it takes the base branch, and its CI runs the tests.
 
 ### Start from the current base branch
 
