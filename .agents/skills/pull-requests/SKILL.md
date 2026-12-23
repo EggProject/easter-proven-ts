@@ -21,37 +21,40 @@ description: "Rules for branches, commits, pushes, pull requests, merges and tag
 - For a pull request that exists, it is that pull request's base, which GitHub gives: `gh pr view <n> --json baseRefName --jq .baseRefName`.
 - For work that has no pull request yet (new work, or an existing work branch), it is the starting branch that the task's brief or issue names. When neither names one, it is the repository's default branch, which GitHub gives: `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`.
 
-### The conflict check
+### The base branch check
 
 ```mermaid
 flowchart TD
-    A{"Does the branch have a pull request?"} -->|yes| B["gh pr view --json mergeable"]
-    A -->|no| C["git fetch origin, then git merge-tree --write-tree origin/base HEAD"]
-    B -->|UNKNOWN| B
-    B -->|MERGEABLE| K(["keep the branch as it is"])
-    B -->|CONFLICTING| M["merge origin/base, resolve, push, wait for the CI"]
-    C -->|"exit 0"| K
-    C -->|"exit 1"| M
+    A["git fetch origin"] --> B{"git merge-base --is-ancestor: is origin/base in the branch?"}
+    B -->|"exit 0"| K(["keep the branch as it is"])
+    B -->|"exit 1"| M["merge origin/base into the branch"]
+    M --> C{"Conflict?"}
+    C -->|yes| R["resolve it"]
+    C -->|no| P["push"]
+    R --> P
+    P --> Q{"Is there a pull request that is ready for review?"}
+    Q -->|no| U(["done: the branch is up to date"])
+    Q -->|yes| W["wait for the CI on the new head"]
+    W -->|"right before the merge"| A
 ```
 
-A work branch takes the base branch again only when it conflicts with it. A branch without a conflict is continued, pushed and merged as it is, even when the base branch has moved since.
+A pull request is merged only when its branch contains the newest commit of the base branch. Where the ruleset of the base branch demands it, GitHub refuses every other merge, also one without a conflict; this command then prints `true`: `gh api repos/<owner>/<repo>/rules/branches/<base> --jq '.[] | select(.type == "required_status_checks") | .parameters.strict_required_status_checks_policy'`.
 
-- For a pull request that exists, GitHub decides: `gh pr view <n> --json mergeable --jq .mergeable` reads `MERGEABLE` (no conflict) or `CONFLICTING`. `UNKNOWN` means GitHub is still calculating it: ask again until it reads one of the other two.
-- For a branch with no pull request yet, Git decides: after `git fetch origin`, `git merge-tree --write-tree origin/<base> HEAD` exits 0 when the merge is clean and 1 on a conflict.
-
-On a conflict, merge `origin/<base>` into the branch, resolve the conflict, and push; the CI checks the new head ("Checks").
+- After `git fetch origin`, `git merge-base --is-ancestor origin/<base> <head>` exits 0 when the branch contains the newest base branch, and 1 when it does not. `<head>` is `HEAD` in the checkout of the branch, or `origin/<branch>`. `gh pr view <n> --json mergeable` does not answer this: it reads `MERGEABLE` also for a branch that lacks the newest commit of the base branch.
+- On 1, merge `origin/<base>` into the branch, resolve a conflict when there is one, and push. `gh pr update-branch <n>` does the same on GitHub for a pull request without a conflict whose branch is not checked out.
+- After the push, a branch without a pull request that is ready for review is done: it is up to date, and no CI run is waited for. With such a pull request, wait for the CI on the new head ("Checks"), and check again right before the merge: the conditions of "Merge" hold for that head.
 
 ### Start from the current base branch
 
 - **Work only from the base branch, freshly fetched from GitHub, and update the local base branch first.** That way nothing starts from an old state; no cached or offline fallback stands in for the fetch. Every step is required.
   1. Before new work or branch creation, run `git fetch origin` against the repository on GitHub and require exit code 0.
   2. Fast-forward the local base branch checkout to the freshly fetched `origin/<base>`: `git pull --ff-only origin <base>`, or, while on the base branch, a successful `git fetch origin` followed by `git merge --ff-only origin/<base>`.
-  3. Verify that the local base branch equals the freshly fetched `origin/<base>`, and create the work branch from that commit. An existing work branch takes the freshly fetched base branch before implementation continues only when it conflicts with it ("The conflict check").
+  3. Verify that the local base branch equals the freshly fetched `origin/<base>`, and create the work branch from that commit. An existing work branch takes the freshly fetched base branch before implementation continues ("The base branch check").
   4. A worktree goes into the worktree folder that the task gives, never inside a repository: `git worktree add <worktree folder>/<name> -b <branch> origin/<base>`. A tool that puts its worktrees into the checkout by default is not used for it.
   5. Preserve uncommitted work: use a separate checkout of the base branch when needed; never stash, reset or discard it. A dirty or divergent base branch that cannot be updated is a blocker, not permission to start from an older commit.
   6. When the fetch fails, diagnose the actual error, retry the connection and, when available, check through the authenticated GitHub CLI; one failed attempt does not establish that GitHub is unavailable. A failed fetch gives no permission to proceed from the local base branch, a cached remote-tracking ref, or a local clone of an older checkout.
   7. If a fresh copy of the base branch still cannot be fetched, stop before branch creation or implementation and report the exact failed command, its error and the unresolved blocker. Do not substitute a cached commit, do not continue offline quietly, and do not claim that the remote or the local base branch is up to date without successful checks.
-  8. Before pushing or opening a pull request, fetch again, update the local base branch, and merge `origin/<base>` into the branch only when the branch conflicts with it ("The conflict check").
+  8. Before pushing or opening a pull request, fetch again, update the local base branch, and merge `origin/<base>` into the branch when the branch does not contain it ("The base branch check").
 
 ### Branches and pull requests
 
@@ -73,11 +76,11 @@ On a conflict, merge `origin/<base>` into the branch, resolve the conflict, and 
 ### Merge
 
 - **Merge without asking when every check is green on the final head and the required reviews have accepted it.** This holds for the version (release) pull request too. The one exception is the pull request of a person outside the organization: the maintainer merges it, as the repository's `CONTRIBUTING.md` says.
-- **Merge only a head that has no conflict with the current base branch and has green CI on it.** Right before `gh pr merge <n>`:
-  1. Require that GitHub reports no conflict: `gh pr view <n> --json mergeable --jq .mergeable` reads `MERGEABLE` ("The conflict check"). A head without a conflict is not updated with the base branch, even when the base branch has moved since its run.
+- **Merge only a head that contains the newest commit of the base branch and has green CI on it.** Right before `gh pr merge <n>`:
+  1. Require that the head contains the freshly fetched base branch: `git merge-base --is-ancestor origin/<base> origin/<branch>` exits 0 ("The base branch check").
   2. Require green CI on that head: every check of every CI run its files start, not only the ones a ruleset names.
 
-  On `CONFLICTING`, merge the current base branch into the branch, resolve the conflict, push, and wait for green CI on the new head.
+  When the base branch has moved since, also without a conflict, merge it into the branch, push, and wait for green CI on the new head.
 - After a pull request merges, check whether a version (release) pull request exists, and merge it too, under the same condition. Where release-please makes it, the skill `release` has the steps.
 - **Pull the base branch after every merge**, a release pull request's included, into the local checkout before starting new work.
 - **Clean up a pull request's branch and worktrees once it has merged**, right after pulling the base branch. First check that it merged (`gh pr view <n> --json state,headRefName` reads `MERGED`) and that its head is in the base branch (`git merge-base --is-ancestor <head> origin/<base>` exits 0). Then delete its branch on GitHub (`git push origin --delete <branch>`; while the repository's `delete_branch_on_merge` setting is off, GitHub keeps it), remove every worktree that has the branch checked out (`git worktree remove <path>`), delete the local branch (`git branch -d <branch>`), and drop the remote-tracking refs of deleted branches (`git fetch --prune origin`). `git branch -a` and `git worktree list` then name neither the branch nor its worktree. The cleanup touches only that merged pull request's own branch and worktrees, never a tag ("Tags"). It never forces: `git branch -D` and `git worktree remove --force` are not used, so a branch with commits outside the base branch, or a worktree with uncommitted or untracked files, is left in place and reported as a blocker, never discarded. A stale branch or worktree makes it unclear what is still in progress and invites new work on an old base.
@@ -95,12 +98,11 @@ On a conflict, merge `origin/<base>` into the branch, resolve the conflict, and 
 - **A test that is red only in CI:** its result depends on something the machines do not share. Two cases: a name that contained a hash of the checkout path passed or failed with the first character of the hash, and a tool chose another output format because `GITHUB_ACTIONS` was set. Run the test in another folder and with the variables of the CI to see it fail, then take the dependence out of the test, for example by naming the output format ("Checks").
 - **A CI job nobody requires:** the ruleset is a setting of the repository, so no file and no test shows that a new job is missing there, and a red job that no required check reads does not stop the merge. Compare the required checks with the jobs after the merge that adds one ("Checks").
 - **An own CodeQL workflow beside GitHub's default setup:** the two exclude each other. While the default setup is on, GitHub refuses the results of the workflow, and every one of its jobs ends red. Switch the default setup off in the settings of the repository before the first run of an own workflow ("Checks").
-- **Ütközés nélküli alapbranch-frissítés:** ha egy ütközésmentes, zöld CI-jű branchbe az elmozdult alapbranchet is bemergeled, új fej, új CI-futás és új review jön, és a merge órákat késik. Ezért az alapbranchet csak ütközésnél húzod be ("The conflict check").
 - **Takarítás erőltetve:** a `git branch -D` és a `git worktree remove --force` nem használható, mert elvinné a base-en kívüli commitokat vagy a nem commitolt fájlokat; az ilyen branch vagy worktree marad, és blokkolóként jelented ("Merge").
 - **Pull request link egy másnak szóló üzenetben:** ha egy üzenet (chat, issue-komment) arra mutat, amit egy pull request hoz létre (skill, dokumentum, szkript), az olvasónak a merge utáni, tartós helye kell: a fájl linkje a base branchen (`https://github.com/<owner>/<repo>/blob/<base>/<path>`). A pull request egyszeri változás, amely a merge után lezárul. Ha még nincs mergelve, előbb merge, vagy az üzenet megmondja, hogy a merge után hol lesz.
 
 ## Ellenőrzés
 
 - A helyi alapbranch egyezik a frissen fetch-elt `origin/<base>`-zel, mielőtt a munkabranchet létrehozod.
-- Merge előtt a `gh pr view <n> --json mergeable --jq .mergeable` értéke `MERGEABLE`, a fejen zöld a CI, és a szükséges review-k elfogadták.
+- Merge előtt a friss `git fetch origin` után a `git merge-base --is-ancestor origin/<base> origin/<branch>` 0-val lép ki, a fejen zöld a CI, és a szükséges review-k elfogadták.
 - Takarítás után a `git branch -a` és a `git worktree list` nem nevezi meg a merge-elt branchet és a worktree-jét.
