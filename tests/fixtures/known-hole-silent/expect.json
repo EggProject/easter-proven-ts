@@ -73,6 +73,31 @@
       "module": "unresolved-union.js",
       "expression": "module.priceOrDate()",
       "returns": -1
+    },
+    {
+      "module": "generic-type.js",
+      "expression": "module.boxed()",
+      "returns": {
+        "value": {
+          "price": -1
+        }
+      }
+    },
+    {
+      "module": "index-signature-of-objects.js",
+      "expression": "module.itemsByName()",
+      "returns": {
+        "tea": {
+          "price": -1
+        }
+      }
+    },
+    {
+      "module": "promise-field.js",
+      "expression": "module.ordered().item",
+      "resolves": {
+        "price": -1
+      }
     }
   ]
 }
