@@ -14,7 +14,7 @@ type shapeKind int
 // The kinds of shapes. shapeAnything has no check: any, unknown, type
 // parameters, and types declared outside the project. shapeUnsupported is a
 // type that mentions a library contract where the plugin cannot check it
-// (Promise<NonNegative>, a generic type of the project): the obligations of
+// (Promise<PositiveOrZeroNumber>, a generic type of the project): the obligations of
 // such a value are CP200.
 const (
 	shapeAnything shapeKind = iota
@@ -688,7 +688,7 @@ func (analyzer *Analyzer) memberShape(member *shimast.Node, name string) (*shape
 }
 
 // parameterPropertyFields returns the fields a constructor declares with
-// parameter properties (constructor(readonly price: NonNegative)).
+// parameter properties (constructor(readonly price: PositiveOrZeroNumber)).
 func (analyzer *Analyzer) parameterPropertyFields(constructor *shimast.Node) []*field {
 	var fields []*field
 

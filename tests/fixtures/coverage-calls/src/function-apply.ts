@@ -1,9 +1,9 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-function double(value: NonNegative): NonNegative {
+function double(value: PositiveOrZeroNumber): PositiveOrZeroNumber {
   return value / 2;
 }
 
-export function applied(values: readonly number[]): NonNegative {
+export function applied(values: readonly number[]): PositiveOrZeroNumber {
   return double.apply(undefined, [values[0] ?? 0]);
 }

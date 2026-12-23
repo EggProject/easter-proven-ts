@@ -3,17 +3,20 @@
 A [ttsc](https://github.com/samchon/ttsc) plugin for TypeScript 7 that **proves function contracts at compile time** with the z3 SMT solver and **emits the same checks at runtime**.
 
 ```ts
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function applyDiscount(total: NonNegative, discount: NonNegative): NonNegative {
+export function applyDiscount(
+  total: PositiveOrZeroNumber,
+  discount: PositiveOrZeroNumber,
+): PositiveOrZeroNumber {
   return total - discount;
 }
 ```
 
 ```text
-src/discount.ts:4:10 - error TS100: [CP100] Contract violated: return value of applyDiscount can break NonNegative (Number.isFinite(value) && value >= 0).
+src/discount.ts:4:10 - error TS100: [CP100] Contract violated: return value of applyDiscount can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0).
   at:              src/discount.ts:4
-  hypotheses:      total: NonNegative (Number.isFinite(value) && value >= 0); discount: NonNegative (Number.isFinite(value) && value >= 0)
+  hypotheses:      total: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0); discount: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)
   counterexample:  total = 0, discount = 22647.95542553156 => returns -22647.95542553156
 ```
 
@@ -23,34 +26,34 @@ The fixed version (`return discount >= total ? 0 : total - discount;`) builds, a
 function applyDiscount(total, discount) {
   __easterProvenTs_b208efa8__check(
     total,
-    __easterProvenTs_b208efa8_NonNegative,
+    __easterProvenTs_b208efa8_PositiveOrZeroNumber,
     "applyDiscount parameter total",
     "src/discount.ts:3",
   );
   __easterProvenTs_b208efa8__check(
     discount,
-    __easterProvenTs_b208efa8_NonNegative,
+    __easterProvenTs_b208efa8_PositiveOrZeroNumber,
     "applyDiscount parameter discount",
     "src/discount.ts:3",
   );
   return __easterProvenTs_b208efa8__check(
     discount >= total ? 0 : total - discount,
-    __easterProvenTs_b208efa8_NonNegative,
+    __easterProvenTs_b208efa8_PositiveOrZeroNumber,
     "applyDiscount return value",
     "src/discount.ts:4",
   );
 }
 ```
 
-`applyDiscount(-1, 0)` throws `ContractViolation: [easter-proven-ts] contract NonNegative (Number.isFinite(value) && value >= 0) violated at applyDiscount parameter total (src/discount.ts:3): got -1`.
+`applyDiscount(-1, 0)` throws `ContractViolation: [easter-proven-ts] contract PositiveOrZeroNumber (Number.isFinite(value) && value >= 0) violated at applyDiscount parameter total (src/discount.ts:3): got -1`.
 
 Objects and arrays are built from the library types, proven field by field and element by element, and checked the same way at runtime:
 
 ```ts
 type Item = {
   readonly sku: NonEmptyString;
-  readonly price: NonNegative;
-  readonly quantity: PositiveInt;
+  readonly price: PositiveOrZeroNumber;
+  readonly quantity: PositiveInteger;
 };
 
 interface Cart {
@@ -63,7 +66,7 @@ export function addItem(cart: Cart, item: Item): Cart {
 ```
 
 ```text
-src/cart.ts:10:10 - error TS100: [CP100] Contract violated: return value.items[].quantity of addItem can break PositiveInt (Number.isInteger(value) && value > 0).
+src/cart.ts:10:10 - error TS100: [CP100] Contract violated: return value.items[].quantity of addItem can break PositiveInteger (Number.isInteger(value) && value > 0).
   counterexample:  cart.items.length = 4261, item.sku = "A", item.price = 0, item.quantity = 1, cart.items[].sku = "B", cart.items[].price = 3.785781437288686e-270, cart.items[].quantity = 1.3926924899860397e+27 => returns.items[].quantity 0
 ```
 

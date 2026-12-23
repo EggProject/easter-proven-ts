@@ -1,6 +1,6 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function pairedCounts(values: readonly number[]): NonNegative {
+export function pairedCounts(values: readonly number[]): PositiveOrZeroNumber {
   let up = 0;
   let down = 0;
   for (const value of values) {

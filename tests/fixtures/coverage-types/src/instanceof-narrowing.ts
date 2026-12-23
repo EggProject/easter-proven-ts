@@ -1,9 +1,9 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 class Fixed {
-  constructor(readonly amount: NonNegative) {}
+  constructor(readonly amount: PositiveOrZeroNumber) {}
 }
 
-export function amountOf(value: Fixed | Date): NonNegative {
+export function amountOf(value: Fixed | Date): PositiveOrZeroNumber {
   return value instanceof Fixed ? value.amount : 0;
 }

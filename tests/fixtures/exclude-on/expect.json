@@ -7,7 +7,7 @@
         "file": "src/main.ts",
         "line": 12,
         "contains": [
-          "[CP200] Contract not proven for return value of unguarded.\n  at:          src/main.ts:12\n  function:    unguarded\n  obligation:  return value\n  condition:   NonNegative (Number.isFinite(value) && value >= 0)\n  hypotheses:  value: NonNegative (Number.isFinite(value) && value >= 0)\n  reason:      the proof depends on values the prover does not analyse: scale(...) from excluded package fake-math\n  candidate:   value = 0 => returns NaN\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+          "[CP200] Contract not proven for return value of unguarded.\n  at:          src/main.ts:12\n  function:    unguarded\n  obligation:  return value\n  condition:   PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  hypotheses:  value: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  reason:      the proof depends on values the prover does not analyse: scale(...) from excluded package fake-math\n  candidate:   value = 0 => returns NaN\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
         ]
       }
     ]

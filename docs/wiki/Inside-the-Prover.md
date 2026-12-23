@@ -19,7 +19,7 @@ How the prover in `packages/plugin/go/analyze` executes a function, what it keep
 `shapeOf` turns an annotation into a `shape`: a scalar (a condition type, `number`, `string` or `boolean`), a literal, `bigint` or `symbol`, an object with its fields, an array, a tuple, a union, an intersection, a `Map`, a `Set`, a function or `object`. The fields of a class include its parameter properties and methods, those of an interface what it extends.
 
 - The proof (`obligateShape`) and the runtime check ([checks.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/checks.go)) both follow the shape.
-- `shapeUnsupported` is a type the plugin cannot check that has a condition written in it: `Promise<NonNegative>` in a field, a generic type of the project, an index signature. It is `CP200`.
+- `shapeUnsupported` is a type the plugin cannot check that has a condition written in it: `Promise<PositiveOrZeroNumber>` in a field, a generic type of the project, an index signature. It is `CP200`.
 - `shapeAnything` asks for nothing: `any`, a type parameter, a type declared outside the project without a condition in it. An object type in a place the plugin cannot check, such as `Box<Item>`, ends here too and is [a known hole](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
 
 Tests: `TestRecursiveTypeEnds` and `TestFieldReadCarriesTheFieldCondition` in [structures_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/structures_test.go).

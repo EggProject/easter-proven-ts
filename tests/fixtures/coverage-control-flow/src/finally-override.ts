@@ -1,6 +1,6 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function settled(amount: NonNegative): NonNegative {
+export function settled(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
   try {
     return amount;
   } finally {
@@ -8,7 +8,7 @@ export function settled(amount: NonNegative): NonNegative {
   }
 }
 
-export function settledWrong(amount: NonNegative): NonNegative {
+export function settledWrong(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
   try {
     return amount;
   } finally {

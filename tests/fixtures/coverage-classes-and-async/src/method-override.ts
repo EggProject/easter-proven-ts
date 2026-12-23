@@ -1,19 +1,19 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 class Base {
-  price(): NonNegative {
+  price(): PositiveOrZeroNumber {
     return 1;
   }
 }
 
 export class Derived extends Base {
-  override price(): NonNegative {
+  override price(): PositiveOrZeroNumber {
     return 2;
   }
 }
 
 export class DerivedWrong extends Base {
-  override price(): NonNegative {
+  override price(): PositiveOrZeroNumber {
     return -2;
   }
 }

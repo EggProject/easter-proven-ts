@@ -1,5 +1,5 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function priceOrDate(): NonNegative | Date {
+export function priceOrDate(): PositiveOrZeroNumber | Date {
   return -1;
 }

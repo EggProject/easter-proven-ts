@@ -73,7 +73,7 @@
       "module": "product.js",
       "expression": "module.priceOf({ name: 'tea', price: -1, stock: 1 })",
       "throws": "ContractViolation",
-      "message": "contract NonNegative (Number.isFinite(value) && value >= 0) violated at priceOf parameter product.price"
+      "message": "contract PositiveOrZeroNumber (Number.isFinite(value) && value >= 0) violated at priceOf parameter product.price"
     },
     {
       "module": "shared-cart.js",

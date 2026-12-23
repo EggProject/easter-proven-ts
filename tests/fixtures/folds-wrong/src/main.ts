@@ -1,22 +1,22 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 // Each fold or sort breaks a contract; z3 finds a counterexample.
 
-type Item = { readonly price: NonNegative };
+type Item = { readonly price: PositiveOrZeroNumber };
 
 // Two prices of Number.MAX_VALUE add up to Infinity.
-export function unguardedSum(items: readonly Item[]): NonNegative {
+export function unguardedSum(items: readonly Item[]): PositiveOrZeroNumber {
   return items.reduce((total: number, item: Item): number => total + item.price, 0);
 }
 
-// The accumulator parameter is NonNegative, but a negative value makes the
+// The accumulator parameter is PositiveOrZeroNumber, but a negative value makes the
 // running total negative after one iteration.
 export function negativeTotal(values: readonly number[]): number {
-  return values.reduce((total: NonNegative, value: number): number => total + value, 0);
+  return values.reduce((total: PositiveOrZeroNumber, value: number): number => total + value, 0);
 }
 
-// The comparator takes NonNegative arguments, but the elements are any numbers.
+// The comparator takes PositiveOrZeroNumber arguments, but the elements are any numbers.
 export function sortedAny(values: readonly number[]): number {
-  const sorted = values.toSorted((left: NonNegative, right: NonNegative): number => left - right);
+  const sorted = values.toSorted((left: PositiveOrZeroNumber, right: PositiveOrZeroNumber): number => left - right);
   return sorted.length;
 }

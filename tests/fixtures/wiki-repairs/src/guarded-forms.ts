@@ -1,10 +1,10 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function fiveOrZero(count: number): NonNegative {
+export function fiveOrZero(count: number): PositiveOrZeroNumber {
   return count === 5 ? count : 0;
 }
 
-export function amountOrZero(amount: number): NonNegative {
+export function amountOrZero(amount: number): PositiveOrZeroNumber {
   try {
     if (!Number.isFinite(amount) || amount < 0) {
       throw new RangeError("invalid amount");
@@ -15,7 +15,7 @@ export function amountOrZero(amount: number): NonNegative {
   }
 }
 
-export function priceOf(item: { price: number }): NonNegative {
+export function priceOf(item: { price: number }): PositiveOrZeroNumber {
   const price = item.price;
   if (!Number.isFinite(price) || price < 0) {
     throw new RangeError("invalid price");
@@ -23,30 +23,30 @@ export function priceOf(item: { price: number }): NonNegative {
   return price;
 }
 
-export function halves(prices: readonly NonNegative[]): readonly NonNegative[] {
-  return prices.map((price: NonNegative): NonNegative => {
+export function halves(prices: readonly PositiveOrZeroNumber[]): readonly PositiveOrZeroNumber[] {
+  return prices.map((price: PositiveOrZeroNumber): PositiveOrZeroNumber => {
     const half = price / 2;
     return half;
   });
 }
 
-export function copied(prices: readonly NonNegative[]): readonly NonNegative[] {
-  return prices.flatMap((price: NonNegative): NonNegative[] => [price]);
+export function copied(prices: readonly PositiveOrZeroNumber[]): readonly PositiveOrZeroNumber[] {
+  return prices.flatMap((price: PositiveOrZeroNumber): PositiveOrZeroNumber[] => [price]);
 }
 
-export function lowest(prices: readonly NonNegative[]): NonNegative {
-  return prices.reduce((low: NonNegative, price: NonNegative): NonNegative => {
+export function lowest(prices: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber {
+  return prices.reduce((low: PositiveOrZeroNumber, price: PositiveOrZeroNumber): PositiveOrZeroNumber => {
     const lower = price < low ? price : low;
     return lower;
   }, 5);
 }
 
-export function lowestInOneExpression(prices: readonly NonNegative[]): NonNegative {
-  return prices.reduceRight((low: number, price: NonNegative): number => (price < low ? price : low), 5);
+export function lowestInOneExpression(prices: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber {
+  return prices.reduceRight((low: number, price: PositiveOrZeroNumber): number => (price < low ? price : low), 5);
 }
 
-export function halvesInALoop(prices: readonly NonNegative[]): readonly NonNegative[] {
-  const result: NonNegative[] = [];
+export function halvesInALoop(prices: readonly PositiveOrZeroNumber[]): readonly PositiveOrZeroNumber[] {
+  const result: PositiveOrZeroNumber[] = [];
   for (const price of prices) {
     const half = price / 2;
     result.push(half);
@@ -54,15 +54,15 @@ export function halvesInALoop(prices: readonly NonNegative[]): readonly NonNegat
   return result;
 }
 
-export function sorted(prices: readonly NonNegative[]): readonly NonNegative[] {
+export function sorted(prices: readonly PositiveOrZeroNumber[]): readonly PositiveOrZeroNumber[] {
   return [...prices].sort((left: number, right: number): number => {
     const difference = left - right;
     return difference;
   });
 }
 
-export function lowestFromTheEnd(prices: readonly NonNegative[]): NonNegative {
-  return prices.reduceRight((low: NonNegative, price: NonNegative): NonNegative => {
+export function lowestFromTheEnd(prices: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber {
+  return prices.reduceRight((low: PositiveOrZeroNumber, price: PositiveOrZeroNumber): PositiveOrZeroNumber => {
     const lower = price < low ? price : low;
     return lower;
   }, 5);

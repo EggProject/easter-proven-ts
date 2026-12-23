@@ -14,7 +14,10 @@ Why a check takes long, and what you can change in the checked code.
 2. Move a product or a quotient into a small function whose return type has a condition. The caller then uses the condition and not the arithmetic:
 
    ```ts
-   export function lineTotal(price: NonNegative, quantity: NonNegative): NonNegative {
+   export function lineTotal(
+     price: PositiveOrZeroNumber,
+     quantity: PositiveOrZeroNumber,
+   ): PositiveOrZeroNumber {
      const total = price * quantity;
      if (total === Infinity) {
        throw new RangeError("line total too large");

@@ -1,5 +1,5 @@
-import type { PositiveInt } from "@easter-proven-ts/types";
+import type { PositiveInteger } from "@easter-proven-ts/types";
 
-export function paddedLength(text: string): PositiveInt {
+export function paddedLength(text: string): PositiveInteger {
   return text.padStart(3, "0").length;
 }

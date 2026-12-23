@@ -1,9 +1,9 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-function shippingCost(weight: NonNegative): number {
+function shippingCost(weight: PositiveOrZeroNumber): number {
   return weight > 10 ? 20 : 5;
 }
 
-export function parcelPrice(weight: NonNegative): NonNegative {
+export function parcelPrice(weight: PositiveOrZeroNumber): PositiveOrZeroNumber {
   return shippingCost(weight);
 }

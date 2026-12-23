@@ -1,5 +1,5 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function firstDigitIndex(text: string): NonNegative {
+export function firstDigitIndex(text: string): PositiveOrZeroNumber {
   return text.search(/\d/u);
 }

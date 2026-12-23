@@ -1,13 +1,13 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-function* naturals(): Generator<NonNegative> {
+function* naturals(): Generator<PositiveOrZeroNumber> {
   yield 1;
 }
 
-export function firstNatural(): NonNegative {
+export function firstNatural(): PositiveOrZeroNumber {
   return naturals().next().value ?? 0;
 }
 
-export function* negativesWrong(): Generator<NonNegative> {
+export function* negativesWrong(): Generator<PositiveOrZeroNumber> {
   yield -1;
 }

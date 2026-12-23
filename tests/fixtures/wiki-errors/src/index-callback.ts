@@ -1,9 +1,9 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function halves(prices: readonly NonNegative[]): readonly NonNegative[] {
-  return prices.map((price: NonNegative, index: number): NonNegative => price / 2);
+export function halves(prices: readonly PositiveOrZeroNumber[]): readonly PositiveOrZeroNumber[] {
+  return prices.map((price: PositiveOrZeroNumber, index: number): PositiveOrZeroNumber => price / 2);
 }
 
-export function lowest(prices: readonly NonNegative[]): NonNegative {
-  return prices.reduce((low: number, price: NonNegative, index: number): number => (index > 0 && low < price ? low : price), 5);
+export function lowest(prices: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber {
+  return prices.reduce((low: number, price: PositiveOrZeroNumber, index: number): number => (index > 0 && low < price ? low : price), 5);
 }

@@ -4,7 +4,7 @@ import "testing"
 
 // itemType is the object type the tests of objects and arrays use.
 const itemType = `
-type Item = { readonly sku: NonEmptyString; readonly price: NonNegative; readonly quantity: PositiveInt };
+type Item = { readonly sku: NonEmptyString; readonly price: PositiveOrZeroNumber; readonly quantity: PositiveInteger };
 `
 
 // TestFieldReadCarriesTheFieldCondition verifies that a field of a checked
@@ -14,8 +14,8 @@ func TestFieldReadCarriesTheFieldCondition(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, itemType+`
-export function proven(item: Item): NonNegative { return item.price; }
-export function wrong(item: Item): NonNegative { return item.price - 1; }
+export function proven(item: Item): PositiveOrZeroNumber { return item.price; }
+export function wrong(item: Item): PositiveOrZeroNumber { return item.price - 1; }
 `)
 	expectMessages(
 		test,
@@ -31,15 +31,15 @@ func TestReadonlyFieldIsTheSameValue(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, itemType+`
-class Counter { count: PositiveInt; constructor(start: PositiveInt) { this.count = start; } }
+class Counter { count: PositiveInteger; constructor(start: PositiveInteger) { this.count = start; } }
 function touch(): void {}
-export function readonlyField(item: Item): NonNegative {
+export function readonlyField(item: Item): PositiveOrZeroNumber {
   if (item.price > 5) { touch(); return item.price - 5; } return 0;
 }
-export function mutableField(counter: Counter): PositiveInt {
+export function mutableField(counter: Counter): PositiveInteger {
   if (counter.count > 1) { return counter.count - 1; } return 1;
 }
-export function mutableFieldAfterCall(counter: Counter): PositiveInt {
+export function mutableFieldAfterCall(counter: Counter): PositiveInteger {
   if (counter.count > 1) { touch(); return counter.count - 1; } return 1;
 }
 `)
@@ -52,8 +52,10 @@ func TestObjectLiteralProvesEachField(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, itemType+`
-export function proven(sku: NonEmptyString, price: NonNegative): Item { return { sku, price, quantity: 1 }; }
-export function wrong(sku: NonEmptyString, price: NonNegative): Item { return { sku, price: price - 1, quantity: 1 }; }
+export function proven(sku: NonEmptyString, price: PositiveOrZeroNumber): Item { return { sku, price, quantity: 1 }; }
+export function wrong(sku: NonEmptyString, price: PositiveOrZeroNumber): Item {
+  return { sku, price: price - 1, quantity: 1 };
+}
 `)
 	expectMessages(test, messages, "return value.price of wrong")
 }
@@ -77,11 +79,11 @@ func TestFieldAndElementWritesAreObligations(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-class Counter { count: PositiveInt; constructor(start: PositiveInt) { this.count = start; } }
+class Counter { count: PositiveInteger; constructor(start: PositiveInteger) { this.count = start; } }
 export function field(counter: Counter): void { counter.count = 0; }
-export function element(prices: NonNegative[]): void { prices[0] = -1; }
-export function pushed(prices: NonNegative[]): void { prices.push(1, -1); }
-export function length(prices: NonNegative[]): void { prices.length = 3; }
+export function element(prices: PositiveOrZeroNumber[]): void { prices[0] = -1; }
+export function pushed(prices: PositiveOrZeroNumber[]): void { prices.push(1, -1); }
+export function length(prices: PositiveOrZeroNumber[]): void { prices.length = 3; }
 `)
 	expectMessages(
 		test,
@@ -112,8 +114,10 @@ func TestElementReadPastTheEndIsUndefined(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-export function proven(prices: readonly NonNegative[]): NonNegative { return prices.length > 1 ? prices[1] : 0; }
-export function wrong(prices: readonly NonNegative[]): NonNegative { return prices[1]; }
+export function proven(prices: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber {
+  return prices.length > 1 ? prices[1] : 0;
+}
+export function wrong(prices: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber { return prices[1]; }
 `)
 	expectMessages(test, messages, "=> returns undefined")
 }
@@ -142,8 +146,8 @@ func TestArrayLiteralProvesEachElement(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-export function listed(first: NonNegative): readonly NonNegative[] { return [first, first - 1]; }
-export function spread(prices: readonly number[]): readonly NonNegative[] { return [...prices, 1]; }
+export function listed(first: PositiveOrZeroNumber): readonly PositiveOrZeroNumber[] { return [first, first - 1]; }
+export function spread(prices: readonly number[]): readonly PositiveOrZeroNumber[] { return [...prices, 1]; }
 `)
 	expectMessages(test, messages, "return value[1] of listed", "return value[] of spread")
 }
@@ -154,7 +158,7 @@ func TestRestArgumentsAreElements(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-function count(...prices: NonNegative[]): number { return prices.length; }
+function count(...prices: PositiveOrZeroNumber[]): number { return prices.length; }
 export function wrong(): number { return count(1, -1); }
 `)
 	expectMessages(test, messages, "argument prices[1] of count in wrong")
@@ -166,13 +170,13 @@ func TestMapAppliesTheCallbackToEveryElement(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, itemType+`
-export function inlined(items: readonly Item[]): readonly NonNegative[] {
+export function inlined(items: readonly Item[]): readonly PositiveOrZeroNumber[] {
   return items.map((item: Item): number => item.price / 2);
 }
-export function declared(items: readonly Item[]): readonly NonNegative[] {
-  return items.map((item: Item): NonNegative => { const half = item.price / 2; return half; });
+export function declared(items: readonly Item[]): readonly PositiveOrZeroNumber[] {
+  return items.map((item: Item): PositiveOrZeroNumber => { const half = item.price / 2; return half; });
 }
-export function wrong(items: readonly Item[]): readonly NonNegative[] {
+export function wrong(items: readonly Item[]): readonly PositiveOrZeroNumber[] {
   return items.map((item: Item): number => item.price - 1);
 }
 `)
@@ -185,16 +189,16 @@ func TestEveryAppliesToEveryElementRead(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-export function after(values: readonly number[]): NonNegative {
+export function after(values: readonly number[]): PositiveOrZeroNumber {
   if (values.length > 0 && values.every((value: number): boolean => value >= 0 && value <= 1)) { return values[0]; }
   return 0;
 }
-export function before(values: readonly number[]): NonNegative {
+export function before(values: readonly number[]): PositiveOrZeroNumber {
   const first = values[0];
   if (values.length > 0 && values.every((value: number): boolean => value >= 0 && value <= 1)) { return first; }
   return 0;
 }
-export function wrong(values: readonly number[]): NonNegative {
+export function wrong(values: readonly number[]): PositiveOrZeroNumber {
   if (values.length > 0 && values.every((value: number): boolean => value <= 1)) { return values[0]; }
   return 0;
 }
@@ -209,7 +213,7 @@ func TestWitnessExistsOnlyInItsCase(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-export function both(values: readonly number[]): NonNegative {
+export function both(values: readonly number[]): PositiveOrZeroNumber {
   const positive = values.every((value: number): boolean => value > 0);
   const negative = values.every((value: number): boolean => value < 0);
   return positive && negative ? values.length - 1 : 0;
@@ -225,15 +229,15 @@ func TestSomeAndFindHaveAWitness(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, itemType+`
-export function some(values: readonly number[]): NonNegative {
+export function some(values: readonly number[]): PositiveOrZeroNumber {
   if (values.length > 0 && !values.some((value: number): boolean => !(value >= 0 && value <= 1))) { return values[0]; }
   return 0;
 }
-export function find(items: readonly Item[]): NonNegative {
+export function find(items: readonly Item[]): PositiveOrZeroNumber {
   const found = items.find((item: Item): boolean => item.price > 10);
   return found === undefined ? 0 : found.price - 10;
 }
-export function findWrong(items: readonly Item[]): NonNegative {
+export function findWrong(items: readonly Item[]): PositiveOrZeroNumber {
   const found = items.find((item: Item): boolean => item.price > 10);
   return found === undefined ? 0 : found.price - 11;
 }
@@ -247,10 +251,10 @@ func TestIncludesUsesSameValueZero(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-export function proven(value: number): NonNegative {
+export function proven(value: number): PositiveOrZeroNumber {
   return [NaN].includes(value) ? 0 : Number.isNaN(value) ? -1 : 0;
 }
-export function wrong(value: number): NonNegative { return [0, -1].includes(value) ? value : 0; }
+export function wrong(value: number): PositiveOrZeroNumber { return [0, -1].includes(value) ? value : 0; }
 `)
 	expectMessages(test, messages, "value = -1 => returns -1")
 }
@@ -262,13 +266,13 @@ func TestFilterAndFlatMapElements(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-export function filtered(values: readonly number[]): readonly NonNegative[] {
+export function filtered(values: readonly number[]): readonly PositiveOrZeroNumber[] {
   return values.filter((value: number): boolean => value >= 0 && value <= 1);
 }
-export function flattened(lists: readonly (readonly NonNegative[])[]): readonly NonNegative[] {
-  return lists.flatMap((list: readonly NonNegative[]): readonly NonNegative[] => [...list]);
+export function flattened(lists: readonly (readonly PositiveOrZeroNumber[])[]): readonly PositiveOrZeroNumber[] {
+  return lists.flatMap((list: readonly PositiveOrZeroNumber[]): readonly PositiveOrZeroNumber[] => [...list]);
 }
-export function flattenedWrong(lists: readonly (readonly number[])[]): readonly NonNegative[] {
+export function flattenedWrong(lists: readonly (readonly number[])[]): readonly PositiveOrZeroNumber[] {
   return lists.flatMap((list: readonly number[]): readonly number[] => [...list]);
 }
 `)
@@ -276,23 +280,23 @@ export function flattenedWrong(lists: readonly (readonly number[])[]): readonly 
 }
 
 // TestReduceIsALoopAndSortIsAPermutation verifies that reduce runs as a loop
-// (summing NonNegative values can reach Infinity, which unrolling two
+// (summing PositiveOrZeroNumber values can reach Infinity, which unrolling two
 // iterations shows) and that the elements of a sorted copy keep their facts.
 func TestReduceIsALoopAndSortIsAPermutation(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-export function total(values: readonly NonNegative[]): NonNegative {
+export function total(values: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber {
   return values.reduce((sum: number, value: number): number => sum + value, 0);
 }
-export function sorted(values: readonly NonNegative[]): readonly NonNegative[] {
+export function sorted(values: readonly PositiveOrZeroNumber[]): readonly PositiveOrZeroNumber[] {
   return [...values].sort((left: number, right: number): number => left - right);
 }
 `)
 	expectMessages(
 		test,
 		messages,
-		"[CP100] Contract violated: return value of total can break NonNegative",
+		"[CP100] Contract violated: return value of total can break PositiveOrZeroNumber",
 	)
 }
 
@@ -302,9 +306,9 @@ func TestRecursiveTypeEnds(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-type Tree = { readonly size: NonNegative; readonly children: readonly Tree[] };
-function size(tree: Tree): NonNegative { return tree.size; }
-export function passed(tree: Tree): NonNegative { return size(tree); }
+type Tree = { readonly size: PositiveOrZeroNumber; readonly children: readonly Tree[] };
+function size(tree: Tree): PositiveOrZeroNumber { return tree.size; }
+export function passed(tree: Tree): PositiveOrZeroNumber { return size(tree); }
 export function wrapped(tree: Owned<Tree>): Tree { return { size: tree.size, children: [tree] }; }
 export function wrong(tree: Tree): Tree { return { size: 1, children: [{ size: -1, children: [] }] }; }
 `)
@@ -318,13 +322,13 @@ func TestCallbackSeesTheBindingsOfItsCall(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-export function laterLimit(values: readonly number[]): NonNegative {
+export function laterLimit(values: readonly number[]): PositiveOrZeroNumber {
   let limit = 0;
   const kept = values.filter((value: number): boolean => value >= limit && value <= 1);
   limit = -5;
   return kept.length > 0 ? kept[0] - limit - 5 : 0;
 }
-export function wrong(values: readonly number[]): NonNegative {
+export function wrong(values: readonly number[]): PositiveOrZeroNumber {
   let limit = -1;
   const kept = values.filter((value: number): boolean => value >= limit && value <= 1);
   limit = 0;
@@ -346,7 +350,7 @@ func TestUndefinedIsAValueOfTheTypesThatAcceptIt(test *testing.T) {
 export function nothing(): void { return undefined; }
 export function anything(): unknown { return undefined; }
 export function either(flag: boolean): "open" | "closed" | undefined { return flag ? "open" : undefined; }
-type Priced = { readonly price: NonNegative };
+type Priced = { readonly price: PositiveOrZeroNumber };
 export function wrong(): Priced { return undefined as unknown as Priced; }
 `)
 	expectMessages(test, messages, "[CP100] Contract violated: return value of wrong")

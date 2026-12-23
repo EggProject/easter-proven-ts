@@ -1,6 +1,6 @@
-import type { NonNegative, Owned } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber, Owned } from "@easter-proven-ts/types";
 
-type Item = { price: NonNegative };
+type Item = { price: PositiveOrZeroNumber };
 type Cart = { items: Item[] };
 
 // CP403: the function setTimeout runs later holds the cart, and the cart is

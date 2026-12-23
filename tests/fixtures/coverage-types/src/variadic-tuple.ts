@@ -1,9 +1,9 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function head(values: readonly [NonNegative, ...string[]]): NonNegative {
+export function head(values: readonly [PositiveOrZeroNumber, ...string[]]): PositiveOrZeroNumber {
   return values[0];
 }
 
-export function headWrong(values: readonly [NonNegative, ...string[]]): NonNegative {
+export function headWrong(values: readonly [PositiveOrZeroNumber, ...string[]]): PositiveOrZeroNumber {
   return values[0] - 1;
 }

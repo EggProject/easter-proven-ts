@@ -26,8 +26,8 @@ type libraryContract struct {
 // library returns the conditions shipped in @easter-proven-ts/types.
 func library() []libraryContract {
 	return []libraryContract{
-		{name: "NonNegative", source: "Number.isFinite(value) && value >= 0", base: predicate.BaseNumber},
-		{name: "PositiveInt", source: "Number.isInteger(value) && value > 0", base: predicate.BaseNumber},
+		{name: "PositiveOrZeroNumber", source: "Number.isFinite(value) && value >= 0", base: predicate.BaseNumber},
+		{name: "PositiveInteger", source: "Number.isInteger(value) && value > 0", base: predicate.BaseNumber},
 		{name: "NonEmptyString", source: "value.length > 0", base: predicate.BaseString},
 		{name: "Percent", source: "value >= 0 && value <= 100", base: predicate.BaseNumber},
 	}

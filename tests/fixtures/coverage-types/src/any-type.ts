@@ -1,6 +1,6 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function fromAny(value: any): NonNegative {
+export function fromAny(value: any): PositiveOrZeroNumber {
   const amount: number = value;
   return amount;
 }

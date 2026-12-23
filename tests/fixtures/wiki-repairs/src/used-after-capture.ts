@@ -1,6 +1,6 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-type Item = { price: NonNegative };
+type Item = { price: PositiveOrZeroNumber };
 
 export function scheduled(): number {
   const item: Item = { price: 1 };

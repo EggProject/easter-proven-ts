@@ -1,6 +1,6 @@
-import type { NonEmptyString, NonNegative, Percent, PositiveInt } from "@easter-proven-ts/types";
+import type { NonEmptyString, PositiveOrZeroNumber, Percent, PositiveInteger } from "@easter-proven-ts/types";
 
-export function clampPercent(percent: Percent, extra: NonNegative): Percent {
+export function clampPercent(percent: Percent, extra: PositiveOrZeroNumber): Percent {
   const sum = percent + extra;
   if (sum > 100) {
     return 100;
@@ -8,7 +8,7 @@ export function clampPercent(percent: Percent, extra: NonNegative): Percent {
   return sum;
 }
 
-export function lineTotal(price: NonNegative, quantity: PositiveInt): NonNegative {
+export function lineTotal(price: PositiveOrZeroNumber, quantity: PositiveInteger): PositiveOrZeroNumber {
   const total = price * quantity;
   if (total === Infinity) {
     throw new RangeError("line total too large");
@@ -16,7 +16,7 @@ export function lineTotal(price: NonNegative, quantity: PositiveInt): NonNegativ
   return total;
 }
 
-export function cartTotal(firstPrice: NonNegative, firstQuantity: PositiveInt, secondPrice: NonNegative, secondQuantity: PositiveInt): NonNegative {
+export function cartTotal(firstPrice: PositiveOrZeroNumber, firstQuantity: PositiveInteger, secondPrice: PositiveOrZeroNumber, secondQuantity: PositiveInteger): PositiveOrZeroNumber {
   const first = lineTotal(firstPrice, firstQuantity);
   const second = lineTotal(secondPrice, secondQuantity);
   const sum = first + second;
@@ -26,7 +26,7 @@ export function cartTotal(firstPrice: NonNegative, firstQuantity: PositiveInt, s
   return sum;
 }
 
-export function roundedCents(amount: NonNegative): NonNegative {
+export function roundedCents(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
   const cents = Math.round(amount * 100);
   if (cents === Infinity) {
     throw new RangeError("amount too large");
@@ -34,11 +34,11 @@ export function roundedCents(amount: NonNegative): NonNegative {
   return cents / 100;
 }
 
-export function biggerQuantity(left: PositiveInt, right: PositiveInt): PositiveInt {
+export function biggerQuantity(left: PositiveInteger, right: PositiveInteger): PositiveInteger {
   return Math.max(left, right);
 }
 
-export function nextQuantity(quantity: PositiveInt): PositiveInt {
+export function nextQuantity(quantity: PositiveInteger): PositiveInteger {
   if (quantity >= 9007199254740991) {
     throw new RangeError("quantity too large");
   }
@@ -53,7 +53,7 @@ export const discountRate = (premium: boolean): Percent => (premium ? 15 : 5);
 
 // Regression: needed about 20.5M z3 resource units; the old default rlimit
 // (10M) answered unknown.
-export function addQuantity(quantity: PositiveInt, more: PositiveInt): PositiveInt {
+export function addQuantity(quantity: PositiveInteger, more: PositiveInteger): PositiveInteger {
   const sum = quantity + more;
   if (sum > 9007199254740991) {
     throw new RangeError("quantity too large");

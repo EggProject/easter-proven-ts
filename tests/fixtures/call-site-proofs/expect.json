@@ -7,7 +7,7 @@
         "file": "src/main.ts",
         "line": 14,
         "contains": [
-          "argument discount of applyDiscount in negative can break NonNegative",
+          "argument discount of applyDiscount in negative can break PositiveOrZeroNumber",
           "=> passes discount = -5"
         ]
       },

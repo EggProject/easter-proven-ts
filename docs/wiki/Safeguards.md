@@ -4,7 +4,7 @@ What does not repair an error, what hides one, and how a project notices the sec
 
 | Move                                                                                                                                                  | Result                                              |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| [`value as NonNegative`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/cast.ts)                             | `CP100` stays                                       |
+| [`value as PositiveOrZeroNumber`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/cast.ts)                    | `CP100` stays                                       |
 | [`value!`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/non-null-assertion.ts)                          | `CP100` stays                                       |
 | [`satisfies`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/satisfies-operator.ts)                       | `CP100` stays                                       |
 | [`// @ts-ignore` above the line](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/suppressed-line.ts)          | `CP100` stays                                       |
@@ -20,7 +20,7 @@ These make the build green and leave the defect in the program. Do not use them 
 
 | Move                                                                                                                                            | What it does                                                                                                                                                    |
 | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NonNegative` replaced by `number`                                                                                                              | the function is no longer proven, and its callers lose the fact                                                                                                 |
+| `PositiveOrZeroNumber` replaced by `number`                                                                                                     | the function is no longer proven, and its callers lose the fact                                                                                                 |
 | a package added to `exclude`                                                                                                                    | its functions are no longer looked at, see [below](#exclude)                                                                                                    |
 | [`"enabled": false`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/config-disabled/tsconfig.json) in the plugin entry | the plugin does not run; the wrong function passes                                                                                                              |
 | `ttsc check` removed from a script or replaced by `tsc`                                                                                         | nothing is proven                                                                                                                                               |
@@ -41,7 +41,7 @@ A changed type in a signature is a changed requirement. Name it in your report, 
 It does not make a result proven. The value still needs a guard:
 
 ```ts
-export function guarded(value: NonNegative): NonNegative {
+export function guarded(value: PositiveOrZeroNumber): PositiveOrZeroNumber {
   const scaled = scale(value);
   return scaled >= 0 && scaled < Infinity ? scaled : 0;
 }

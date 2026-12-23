@@ -1,6 +1,6 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function characterCount(text: string): NonNegative {
+export function characterCount(text: string): PositiveOrZeroNumber {
   const count = text.length;
   if (!Number.isFinite(count)) {
     throw new RangeError("length is not finite");

@@ -1,6 +1,6 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function half(amount: NonNegative): NonNegative {
+export function half(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
   return amount / 2;
 }
 

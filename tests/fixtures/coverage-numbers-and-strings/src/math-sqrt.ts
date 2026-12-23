@@ -1,5 +1,5 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function root(value: NonNegative): NonNegative {
+export function root(value: PositiveOrZeroNumber): PositiveOrZeroNumber {
   return Math.sqrt(value);
 }

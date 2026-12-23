@@ -155,7 +155,8 @@ func (analyzer *Analyzer) checkForeignContracts(file *shimast.SourceFile) {
 				diagnostic.ForeignContract,
 				fmt.Sprintf(
 					"Contract types can only be declared in %s. Use one of its contracts "+
-						"(NonNegative, PositiveInt, NonEmptyString, Percent) or add a new contract to the library.",
+						"(PositiveOrZeroNumber, PositiveInteger, NonEmptyString, Percent) or add a new contract "+
+						"to the library.",
 					LibraryPackage,
 				),
 			)

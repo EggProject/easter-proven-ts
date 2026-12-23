@@ -1,6 +1,6 @@
-import type { NonEmptyString, NonNegative } from "@easter-proven-ts/types";
+import type { NonEmptyString, PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-type Item = { readonly name: NonEmptyString; readonly price: NonNegative };
+type Item = { readonly name: NonEmptyString; readonly price: PositiveOrZeroNumber };
 type Cart = { readonly items: readonly Item[] };
 
 export function addItem(cart: Cart, item: Item): Cart {

@@ -1,4 +1,4 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 function logged<This, Arguments extends unknown[], Result>(
   method: (this: This, ...values: Arguments) => Result,
@@ -9,12 +9,12 @@ function logged<This, Arguments extends unknown[], Result>(
 
 export class Pricing {
   @logged
-  price(amount: NonNegative): NonNegative {
+  price(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
     return amount / 2;
   }
 
   @logged
-  priceWrong(amount: NonNegative): NonNegative {
+  priceWrong(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
     return amount - 1;
   }
 }

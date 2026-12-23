@@ -1,8 +1,8 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function doubled(prices: readonly NonNegative[]): NonNegative[] {
+export function doubled(prices: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber[] {
   return prices
     .values()
-    .map((price: NonNegative): NonNegative => price / 2)
+    .map((price: PositiveOrZeroNumber): PositiveOrZeroNumber => price / 2)
     .toArray();
 }

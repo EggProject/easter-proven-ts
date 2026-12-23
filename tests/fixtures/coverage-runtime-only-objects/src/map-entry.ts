@@ -1,5 +1,5 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function count(prices: ReadonlyMap<string, NonNegative>): number {
+export function count(prices: ReadonlyMap<string, PositiveOrZeroNumber>): number {
   return prices.size;
 }

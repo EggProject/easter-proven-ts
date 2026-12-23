@@ -1,16 +1,16 @@
-import type { NonEmptyString, NonNegative, PositiveInt } from "@easter-proven-ts/types";
+import type { NonEmptyString, PositiveOrZeroNumber, PositiveInteger } from "@easter-proven-ts/types";
 
 // Each function breaks a field condition; z3 finds a counterexample.
 
-type Item = { readonly sku: NonEmptyString; readonly price: NonNegative; readonly quantity: PositiveInt };
+type Item = { readonly sku: NonEmptyString; readonly price: PositiveOrZeroNumber; readonly quantity: PositiveInteger };
 
 interface Line {
   readonly item: Item;
 }
 
 export class Counter {
-  count: PositiveInt;
-  constructor(start: PositiveInt) {
+  count: PositiveInteger;
+  constructor(start: PositiveInteger) {
     this.count = start;
   }
 }
@@ -19,11 +19,11 @@ function reset(counter: Counter): void {
   counter.count = 1;
 }
 
-export function priceMinusOne(item: Item): NonNegative {
+export function priceMinusOne(item: Item): PositiveOrZeroNumber {
   return item.price - 1;
 }
 
-export function emptySku(price: NonNegative): Item {
+export function emptySku(price: PositiveOrZeroNumber): Item {
   return { sku: "", price, quantity: 1 };
 }
 
@@ -35,7 +35,7 @@ export function storeLess(counter: Counter): void {
   counter.count = counter.count - 1;
 }
 
-export function readAfterCall(counter: Counter): PositiveInt {
+export function readAfterCall(counter: Counter): PositiveInteger {
   if (counter.count > 1) {
     reset(counter);
     return counter.count - 1;

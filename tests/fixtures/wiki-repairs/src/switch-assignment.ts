@@ -1,6 +1,6 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function priceOf(kind: string): NonNegative {
+export function priceOf(kind: string): PositiveOrZeroNumber {
   switch (kind) {
     case "tea":
       return 2;

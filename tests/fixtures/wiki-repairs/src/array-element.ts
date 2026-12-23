@@ -1,6 +1,6 @@
-import type { NonEmptyString, NonNegative } from "@easter-proven-ts/types";
+import type { NonEmptyString, PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function firstOf(prices: NonNegative[]): NonNegative {
+export function firstOf(prices: PositiveOrZeroNumber[]): PositiveOrZeroNumber {
   const first = prices[0];
   if (first === undefined) {
     throw new RangeError("no prices");
@@ -8,8 +8,8 @@ export function firstOf(prices: NonNegative[]): NonNegative {
   return first;
 }
 
-export function pushed(): NonNegative {
-  const prices: NonNegative[] = [];
+export function pushed(): PositiveOrZeroNumber {
+  const prices: PositiveOrZeroNumber[] = [];
   prices.push(4);
   const first = prices[0];
   if (first === undefined) {
@@ -18,7 +18,7 @@ export function pushed(): NonNegative {
   return first;
 }
 
-export function firstPrice(prices: readonly number[]): NonNegative {
+export function firstPrice(prices: readonly number[]): PositiveOrZeroNumber {
   const price = prices[0];
   if (price === undefined || !Number.isFinite(price) || price < 0) {
     throw new RangeError("invalid price");

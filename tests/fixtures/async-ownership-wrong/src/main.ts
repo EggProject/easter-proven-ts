@@ -1,9 +1,9 @@
-import type { NonNegative, Owned } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber, Owned } from "@easter-proven-ts/types";
 
 // The part of an async function after an await runs after the function has
 // returned its promise to the caller, so it is a function that runs later.
 
-type Cart = { items: NonNegative[] };
+type Cart = { items: PositiveOrZeroNumber[] };
 
 async function pause(): Promise<void> {
   return undefined;
@@ -11,7 +11,7 @@ async function pause(): Promise<void> {
 
 // CP402: the cart is borrowed, and the part after the await uses it while
 // the caller can act on it again (see actsWhileWaiting).
-export async function addLater(cart: Cart, price: NonNegative): Promise<void> {
+export async function addLater(cart: Cart, price: PositiveOrZeroNumber): Promise<void> {
   await pause();
   cart.items.push(price);
 }
@@ -25,16 +25,16 @@ export function actsWhileWaiting(): number {
 
 // CP402: this is an implicit parameter without Owned.
 export class Basket {
-  items: NonNegative[] = [];
+  items: PositiveOrZeroNumber[] = [];
 
-  async addLater(price: NonNegative): Promise<void> {
+  async addLater(price: PositiveOrZeroNumber): Promise<void> {
     await pause();
     this.items.push(price);
   }
 }
 
 // CP402: an await in an earlier iteration of the loop.
-export async function addEach(cart: Cart, prices: readonly NonNegative[]): Promise<void> {
+export async function addEach(cart: Cart, prices: readonly PositiveOrZeroNumber[]): Promise<void> {
   for (const price of prices) {
     cart.items.push(price);
     await pause();
@@ -53,7 +53,7 @@ export function startedHere(): number {
 }
 
 // CP401: the cart moved into the async function.
-export async function addOwned(cart: Owned<Cart>, price: NonNegative): Promise<Cart> {
+export async function addOwned(cart: Owned<Cart>, price: PositiveOrZeroNumber): Promise<Cart> {
   await pause();
   cart.items.push(price);
   return cart;

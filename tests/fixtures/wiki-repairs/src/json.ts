@@ -1,6 +1,6 @@
-import type { NonEmptyString, NonNegative } from "@easter-proven-ts/types";
+import type { NonEmptyString, PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-type Item = { readonly name: NonEmptyString; readonly price: NonNegative };
+type Item = { readonly name: NonEmptyString; readonly price: PositiveOrZeroNumber };
 
 export function readItem(text: string): Item {
   const data = JSON.parse(text) as { readonly name: string; readonly price: number };

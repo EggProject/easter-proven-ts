@@ -1,11 +1,11 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 // Loops whose obligations the prover cannot decide: each is CP200 with the
 // loop, the obligation and what was tried, never a silent pass.
 
 // up and down are always equal, but no library condition or loop condition
 // relates them, so no invariant proves up - down >= 0.
-export function pairedCounts(values: readonly number[]): NonNegative {
+export function pairedCounts(values: readonly number[]): PositiveOrZeroNumber {
   let up = 0;
   let down = 0;
   for (const value of values) {
@@ -18,7 +18,7 @@ export function pairedCounts(values: readonly number[]): NonNegative {
 }
 
 // A loop with break is not analysed.
-export function firstNegativeIndex(values: readonly number[]): NonNegative {
+export function firstNegativeIndex(values: readonly number[]): PositiveOrZeroNumber {
   let found = 0;
   for (const value of values) {
     if (value < 0) {
@@ -29,10 +29,10 @@ export function firstNegativeIndex(values: readonly number[]): NonNegative {
   return found;
 }
 
-// The only element is NonNegative, so last is too, but no candidate says
+// The only element is PositiveOrZeroNumber, so last is too, but no candidate says
 // so at the start of an iteration. Unrolling reads the element of each
 // iteration at its position, values[0], and finds no counterexample.
-export function onlyElement(values: readonly number[]): NonNegative {
+export function onlyElement(values: readonly number[]): PositiveOrZeroNumber {
   if (values.length !== 1 || !(Number.isFinite(values[0]) && values[0] >= 0)) {
     return 0;
   }

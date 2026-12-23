@@ -1,6 +1,6 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function evaluated(source: string): NonNegative {
+export function evaluated(source: string): PositiveOrZeroNumber {
   const evaluate = eval;
   return evaluate(source) as number;
 }

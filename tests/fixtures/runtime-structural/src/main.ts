@@ -1,10 +1,10 @@
-import type { NonEmptyString, NonNegative, Owned, Percent, PositiveInt } from "@easter-proven-ts/types";
+import type { NonEmptyString, PositiveOrZeroNumber, Owned, Percent, PositiveInteger } from "@easter-proven-ts/types";
 
 // Every declared type is checked structurally on entry and on exit: each
 // field, element, union member and map entry gets the check of its own type,
 // and the message names the path of the value that breaks it.
 
-type Item = { readonly sku: NonEmptyString; readonly price: NonNegative; readonly quantity: PositiveInt };
+type Item = { readonly sku: NonEmptyString; readonly price: PositiveOrZeroNumber; readonly quantity: PositiveInteger };
 
 interface Named {
   readonly name: NonEmptyString;
@@ -22,14 +22,14 @@ interface Cart {
   readonly status: Status;
   readonly coupons: ReadonlyMap<NonEmptyString, Percent>;
   readonly labels: ReadonlySet<NonEmptyString>;
-  readonly position: readonly [NonNegative, NonNegative];
+  readonly position: readonly [PositiveOrZeroNumber, PositiveOrZeroNumber];
   readonly onChange: (cart: Cart) => void;
 }
 
 export class Line {
   readonly item: Item;
-  count: PositiveInt;
-  constructor(item: Owned<Item>, count: PositiveInt) {
+  count: PositiveInteger;
+  constructor(item: Owned<Item>, count: PositiveInteger) {
     this.item = item;
     this.count = count;
   }

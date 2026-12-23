@@ -1,4 +1,4 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 export function untracked(raw: string): number {
   return Number(raw);
@@ -6,13 +6,13 @@ export function untracked(raw: string): number {
 
 // Each function loses the fact it started with: never a false proof.
 
-export function reassignedUntracked(value: NonNegative, raw: string): NonNegative {
+export function reassignedUntracked(value: PositiveOrZeroNumber, raw: string): PositiveOrZeroNumber {
   let current = value;
   current = untracked(raw);
   return current;
 }
 
-export function assignedInLoop(value: NonNegative, count: number): NonNegative {
+export function assignedInLoop(value: PositiveOrZeroNumber, count: number): PositiveOrZeroNumber {
   let current = value;
   for (let index = 0; index < count; index++) {
     current = current - 1;
@@ -20,13 +20,13 @@ export function assignedInLoop(value: NonNegative, count: number): NonNegative {
   return current;
 }
 
-export function mutatedArray(value: NonNegative): NonNegative {
+export function mutatedArray(value: PositiveOrZeroNumber): PositiveOrZeroNumber {
   const values = [value];
   values.push(-1);
   return values[0];
 }
 
-export function assignedInNestedFunction(value: NonNegative): NonNegative {
+export function assignedInNestedFunction(value: PositiveOrZeroNumber): PositiveOrZeroNumber {
   let current = value;
   const reset = (): void => {
     current = -1;
@@ -35,7 +35,7 @@ export function assignedInNestedFunction(value: NonNegative): NonNegative {
   return current;
 }
 
-export function indexNotProven(value: NonNegative, index: number): NonNegative {
+export function indexNotProven(value: PositiveOrZeroNumber, index: number): PositiveOrZeroNumber {
   const values = [value];
   return values[index];
 }

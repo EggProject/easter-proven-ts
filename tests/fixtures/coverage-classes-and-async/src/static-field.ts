@@ -1,9 +1,9 @@
-import type { NonNegative } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 export class Limits {
-  static readonly lowest: NonNegative = 0;
+  static readonly lowest: PositiveOrZeroNumber = 0;
 }
 
 export class LimitsWrong {
-  static readonly lowest: NonNegative = -1;
+  static readonly lowest: PositiveOrZeroNumber = -1;
 }
