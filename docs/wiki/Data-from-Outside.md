@@ -15,7 +15,7 @@ export function parsePrice(raw: string): PositiveOrZeroNumber {
 - Store the converted value in a `const` and test the `const`. `Number(raw)` written a second time is a new unknown value.
 - `parsed < 0` alone lets `NaN` through, and `parsed >= 0` alone lets `Infinity` through. `PositiveOrZeroNumber` needs `Number.isFinite`.
 - `Number("")` is `0` in JavaScript, so an empty field passes this function as the price 0. If an empty field is an error, test `raw.length` first.
-- The same guard works after `Number.parseInt(text, 10)`.
+- The same guard works after `Number.parseInt(text, 10)`. An integer type needs a test of its limit too, see [Calculate with an integer](https://github.com/EggProject/easter-proven-ts/wiki/Types-and-Conditions#calculate-with-an-integer).
 - A default such as `0` in place of `throw` is proven too, and it hides bad input. Use a default only where the requirement names one.
 
 ## JSON

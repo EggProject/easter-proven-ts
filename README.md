@@ -72,11 +72,11 @@ export function addItem(cart: Cart, item: Item): Cart {
 ```
 
 ```text
-src/cart.ts:14:10 - error TS100: [CP100] Contract violated: return value.items[].quantity of addItem can break PositiveInteger (Number.isInteger(value) && value > 0 && value <= 9007199254740991).
+src/cart.ts:18:10 - error TS100: [CP100] Contract violated: return value.items[].quantity of addItem can break PositiveInteger (Number.isInteger(value) && value > 0 && value <= 9007199254740991).
   counterexample:  cart.items.length = 0, item.sku = "\U0002ffff", item.price = 0, item.quantity = 1, cart.items[].sku = "\U0002fffe", cart.items[].price = 5.304989477e-315, cart.items[].quantity = 335544320 => returns.items[].quantity 0
 ```
 
-With `{ items: [...cart.items, item] }` it builds, and `addItem({ items: [{ sku: "tea", price: -1, quantity: 1 }] }, item)` throws `... violated at addItem parameter cart.items[0].price (src/cart.ts:13): got -1`.
+With `{ items: [...cart.items, item] }` it builds, and `addItem({ items: [{ sku: "tea", price: -1, quantity: 1 }] }, item)` throws `... violated at addItem parameter cart.items[0].price (src/cart.ts:17): got -1`.
 
 Status: numbers, strings and booleans, objects, classes and arrays built from them, function contracts, call sites, annotated variables and field and element writes, with facts propagated through locals, fields, elements, calls, generics and the array methods `map`, `filter`, `flatMap`, `every`, `some`, `find` and `includes`, loops, `reduce` and sorting, and ownership (`Owned`): one mutable holder at a time, so a fact proven about an object cannot be broken by another holder. See [How the proof works](docs/wiki/How-the-Proof-Works.md) and [What is proven](docs/wiki/What-Is-Proven.md).
 

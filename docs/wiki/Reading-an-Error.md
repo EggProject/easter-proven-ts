@@ -130,7 +130,7 @@ Numbers are IEEE 754 binary64, as in JavaScript. Rounding, `NaN` and `Infinity` 
 
 If the values cannot occur, or the same field has two values in `counterexample`, look at [the false errors](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#correct-programs-that-fail) before you change the code.
 
-**Never** remove the condition from the type, never cast the value (`as PositiveOrZeroNumber` changes nothing, see below), and never return a default such as `0` for input that is an error: throw an `Error` there.
+**Never** remove the condition from the type, never cast the value (`as PositiveOrZeroNumber` changes nothing, see below), and never return a default such as `0` for input that is an error: throw an `Error` there. The one exception is a helper that calculates with an integer type, see [Calculate with an integer](https://github.com/EggProject/easter-proven-ts/wiki/Types-and-Conditions#calculate-with-an-integer).
 
 ### A result can be negative
 
@@ -244,7 +244,7 @@ export function firstPrice(prices: readonly PositiveOrZeroNumber[]): PositiveOrZ
 }
 ```
 
-An index in a variable must be proven to be a whole number from 0 to below the length. The index of `for (let index = 0; index < values.length; index++)` is.
+An index in a variable must be proven to be an integer from 0 to below the length. The index of `for (let index = 0; index < values.length; index++)` is.
 
 Source: [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/first-element.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/first-element.ts), [the loop](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loops-proven/src/main.ts).
 
@@ -459,7 +459,7 @@ export function firstAbove(
 
 ### The reason is `no loop invariant proves it`
 
-The plugin looks for a fact that holds before the loop and after every iteration. It tries only the conditions of the library, the condition of the loop and booleans; you cannot write one yourself. A relation between two numbers of the loop, such as `up` equals `down`, is not found.
+The plugin looks for a fact that holds before the loop and after every iteration. It tries only the conditions of the library, each part of such a condition (`(part of PositiveInteger)` in the message), that a variable is defined, the condition of the loop and booleans; you cannot write one yourself. A relation between two numbers of the loop, such as `up` equals `down`, is not found.
 
 Keep each number the loop changes inside a condition of the library after every iteration, as in [the total above](#a-total-in-a-loop-can-be-infinity), or store the result after the loop in a `const` and test it.
 

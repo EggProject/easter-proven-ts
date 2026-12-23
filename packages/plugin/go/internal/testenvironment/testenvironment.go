@@ -76,7 +76,7 @@ func LibraryContracts(test *testing.T) []LibraryContract {
 		test.Fatalf("the types of the library: %v", readError)
 	}
 
-	declaration := regexp.MustCompile(`type (\w+) = Contract<\s*(\w+),\s*"([^"]*)"\s*>;`)
+	declaration := regexp.MustCompile(`type (\w+)\s*=\s*Contract<\s*(\w+),\s*"([^"]*)"\s*>;`)
 	matches := declaration.FindAllStringSubmatch(string(source), everyMatch)
 
 	contracts := make([]LibraryContract, len(matches))
@@ -86,7 +86,7 @@ func LibraryContracts(test *testing.T) []LibraryContract {
 		}
 	}
 
-	if declared := strings.Count(string(source), "= Contract<"); declared == none || declared != len(contracts) {
+	if declared := strings.Count(string(source), "Contract<"); declared == none || declared != len(contracts) {
 		test.Fatalf("read %d of the %d condition types of the library", len(contracts), declared)
 	}
 

@@ -8,7 +8,8 @@ export function lineTotal(price: PositiveOrZeroNumber, quantity: PositiveInteger
   return isBulk(quantity) ? price * quantity * 0.9 : price * quantity;
 }
 
-// index has no upper bound, so total + index can become Infinity.
+// No condition of the library gives index an upper bound, so the prover cannot
+// show that total + index stays finite.
 export function sumTo(limit: PositiveNumber): PositiveOrZeroNumber {
   let total = 0;
   for (let index = 1; index <= limit; index++) {

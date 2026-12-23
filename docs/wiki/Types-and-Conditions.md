@@ -10,14 +10,14 @@ Which type to write on a parameter, a field, a variable or a return value, so th
 | `PositiveOrZeroInteger` | `number` | `Number.isInteger(value) && value >= 0 && value <= 9007199254740991`  | that the next integer has the type too     |
 | `NegativeInteger`       | `number` | `Number.isInteger(value) && value < 0 && value >= -9007199254740991`  | that the previous integer has the type too |
 | `NegativeOrZeroInteger` | `number` | `Number.isInteger(value) && value <= 0 && value >= -9007199254740991` | that the previous integer has the type too |
-| `PositiveNumber`        | `number` | `Number.isFinite(value) && value > 0`                                 | a whole number                             |
-| `PositiveOrZeroNumber`  | `number` | `Number.isFinite(value) && value >= 0`                                | a whole number                             |
-| `NegativeNumber`        | `number` | `Number.isFinite(value) && value < 0`                                 | a whole number                             |
-| `NegativeOrZeroNumber`  | `number` | `Number.isFinite(value) && value <= 0`                                | a whole number                             |
+| `PositiveNumber`        | `number` | `Number.isFinite(value) && value > 0`                                 | an integer                                 |
+| `PositiveOrZeroNumber`  | `number` | `Number.isFinite(value) && value >= 0`                                | an integer                                 |
+| `NegativeNumber`        | `number` | `Number.isFinite(value) && value < 0`                                 | an integer                                 |
+| `NegativeOrZeroNumber`  | `number` | `Number.isFinite(value) && value <= 0`                                | an integer                                 |
 | `NonEmptyString`        | `string` | `value.length > 0`                                                    | a visible character: `" "` is allowed      |
-| `Percent`               | `number` | `value >= 0 && value <= 100`                                          | a whole number                             |
+| `Percent`               | `number` | `value >= 0 && value <= 100`                                          | an integer                                 |
 
-`0` and `-0` have the four types with `OrZero` in their name and `Percent`, because `-0 === 0` in JavaScript, and none of the other number types. `NaN`, `Infinity` and `-Infinity` have none of the number types.
+`0` and `-0` have `Percent` and the four types with `OrZero` in their name, and none of the other number types: `-0 === 0` in JavaScript. `NaN`, `Infinity` and `-Infinity` have none of the number types.
 
 A value of a narrower type can be used where a wider one is declared: a `PositiveInteger` is a `PositiveOrZeroInteger`, a `PositiveNumber` and a `PositiveOrZeroNumber`. The other direction is `CP100` without a test of the value ([assignments.ts](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/number-types-wrong/src/assignments.ts)).
 
@@ -57,13 +57,13 @@ export function priceOf(product: Product): Price {
 - **An alias keeps the condition:** `Price` is proven like `PositiveOrZeroNumber`.
 - **Prefer `readonly` fields and `readonly` arrays.** A readonly field keeps its proven value across calls; a mutable one is read again after the next call or write and then has only the condition of its type.
 - **Write an optional field with `?` and an optional parameter as `Type | undefined`.** A parameter with `?` is [`CP200`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/optional-parameter.ts). The union with `null` is not analysed and gives `CP200`.
-- **Give a helper the condition as its return type.** A caller knows the declared return type of a function, not its body.
+- **Give a helper the condition as its return type.** A caller knows the declared return type of a function, not its body. The exception is a calculation whose result can leave the type, see [Calculate with an integer](#calculate-with-an-integer).
 
 TypeScript itself sees `number` or `string`. An editor and `tsc` show no error for a broken condition; only the plugin reports it.
 
 ## Calculate with an integer
 
-An integer type ends at 9007199254740991, which is `Number.MAX_SAFE_INTEGER` (2^53 - 1), and a negative one at its opposite. Above it a `number` cannot hold every integer: `9007199254740992 + 1` is `9007199254740992`. So a sum, a difference or a product of integers does not have an integer type by itself:
+The positive integer types end at 9007199254740991, which is `Number.MAX_SAFE_INTEGER` (2^53 - 1), the negative ones at -9007199254740991. Beyond these limits a `number` cannot hold every integer: `9007199254740992 + 1` is `9007199254740992`. So a sum, a difference or a product of integers does not have an integer type by itself:
 
 ```ts
 export function addOne(quantity: PositiveInteger): PositiveInteger {
@@ -78,7 +78,7 @@ export function addOne(quantity: PositiveInteger): PositiveInteger {
   counterexample:  quantity = 9007199254740991 => returns 9007199254740992
 ```
 
-Return a plain `number` from the calculation, and prove the condition where the limit of the value is known, with a test that throws. The limit comes from the task of the program, here 100 items:
+The result of this calculation can leave the type, so the helper cannot promise it. Such a helper takes and returns `number`, and every caller that needs the condition tests the result where the limit is known, and throws. The limit comes from the task of the program, here 100 items:
 
 ```ts
 export function addOne(quantity: number): number {
@@ -94,14 +94,14 @@ export function addToCart(quantity: PositiveInteger): PositiveInteger {
 }
 ```
 
-`addToCart` tests everything `PositiveInteger` promises, because the return type of `addOne` is `number` and a caller knows no more than that. When the program has no limit of its own, compare with the literal `9007199254740991`: the prover has no value for `Number.MAX_SAFE_INTEGER` and does not know `Number.isSafeInteger`, so both end as `CP200`.
+`addToCart` tests everything `PositiveInteger` promises, because the return type of `addOne` is `number` and a caller knows no more than that. When the program has no limit of its own, compare with the literal `9007199254740991`, for a negative type with `-9007199254740991`: the prover has no value for [`Number.MAX_SAFE_INTEGER`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-numbers-and-strings/src/number-max-safe-integer.ts) and does not know [`Number.isSafeInteger`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-numbers-and-strings/src/number-is-safe-integer.ts), so both end as `CP200`.
 
 ```mermaid
 flowchart TD
   A["A calculation with integers"] --> B["The helper returns number"]
   B --> C{"Does the caller need an integer type?"}
   C -- no --> D["Use the number"]
-  C -- yes --> E["Test Number.isInteger, the sign and the largest value, throw when a test fails"]
+  C -- yes --> E["Test Number.isInteger, the sign and the limit, throw when a test fails"]
   E --> F["The value has the integer type"]
 ```
 
@@ -126,4 +126,4 @@ export function isAdult(age: PositiveOrZeroNumber): boolean {
 }
 ```
 
-Sources: [the types](https://github.com/EggProject/easter-proven-ts/blob/main/packages/types/index.d.ts), [every type with the values at its limits](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/number-types-proven/src/edges.ts), [the wrong](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/number-types-wrong/src/cart.ts) and [the correct calculation](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/number-types-proven/src/cart.ts), [the example](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/product.ts) and [its runtime calls](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/expect.json), [the types that cannot be checked](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/analyze.go), [readonly and mutable fields](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/structures_test.go).
+Sources: [the types](https://github.com/EggProject/easter-proven-ts/blob/main/packages/types/index.d.ts), [the eight positive and negative number types with the allowed values at their limits](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/number-types-proven/src/edges.ts) and [with the refused ones](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/number-types-wrong/src/edges.ts), [the wrong](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/number-types-wrong/src/cart.ts) and [the correct calculation](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/number-types-proven/src/cart.ts), [the example](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/product.ts) and [its runtime calls](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/expect.json), [the types that cannot be checked](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/analyze.go), [readonly and mutable fields](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/structures_test.go).
