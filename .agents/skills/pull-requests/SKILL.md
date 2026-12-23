@@ -32,15 +32,17 @@ flowchart TD
     C -->|yes| R["resolve it"]
     C -->|no| P["push"]
     R --> P
-    P --> W["wait for the CI on the new head"]
+    P --> Q{"Is there a pull request that is ready for review?"}
+    Q -->|no| U(["done: the branch is up to date"])
+    Q -->|yes| W["wait for the CI on the new head"]
     W -->|"right before the merge"| A
 ```
 
 A pull request is merged only when its branch contains the newest commit of the base branch. Where the ruleset of the base branch demands it, GitHub refuses every other merge, also one without a conflict; this command then prints `true`: `gh api repos/<owner>/<repo>/rules/branches/<base> --jq '.[] | select(.type == "required_status_checks") | .parameters.strict_required_status_checks_policy'`.
 
-- After `git fetch origin`, `git merge-base --is-ancestor origin/<base> <head>` exits 0 when the branch contains the newest base branch, and 1 when it does not. `<head>` is `HEAD` in the checkout of the branch, or `origin/<branch>`.
+- After `git fetch origin`, `git merge-base --is-ancestor origin/<base> <head>` exits 0 when the branch contains the newest base branch, and 1 when it does not. `<head>` is `HEAD` in the checkout of the branch, or `origin/<branch>`. `gh pr view <n> --json mergeable` does not answer this: it reads `MERGEABLE` also for a branch that lacks the newest commit of the base branch.
 - On 1, merge `origin/<base>` into the branch, resolve a conflict when there is one, and push. `gh pr update-branch <n>` does the same on GitHub for a pull request without a conflict whose branch is not checked out.
-- The merge makes a new head: the CI checks it again ("Checks"), and the conditions of "Merge" hold for that head.
+- After the push, a branch without a pull request that is ready for review is done: it is up to date, and no CI run is waited for. With such a pull request, wait for the CI on the new head ("Checks"), and check again right before the merge: the conditions of "Merge" hold for that head.
 
 ### Start from the current base branch
 
@@ -96,7 +98,6 @@ A pull request is merged only when its branch contains the newest commit of the 
 - **A test that is red only in CI:** its result depends on something the machines do not share. Two cases: a name that contained a hash of the checkout path passed or failed with the first character of the hash, and a tool chose another output format because `GITHUB_ACTIONS` was set. Run the test in another folder and with the variables of the CI to see it fail, then take the dependence out of the test, for example by naming the output format ("Checks").
 - **A CI job nobody requires:** the ruleset is a setting of the repository, so no file and no test shows that a new job is missing there, and a red job that no required check reads does not stop the merge. Compare the required checks with the jobs after the merge that adds one ("Checks").
 - **An own CodeQL workflow beside GitHub's default setup:** the two exclude each other. While the default setup is on, GitHub refuses the results of the workflow, and every one of its jobs ends red. Switch the default setup off in the settings of the repository before the first run of an own workflow ("Checks").
-- **`MERGEABLE` read as permission to merge:** `gh pr view <n> --json mergeable` answers only whether there is a conflict. A branch that lacks the newest commit of the base branch reads `MERGEABLE` too, and GitHub still refuses it where the ruleset demands the newest base branch. Ask Git whether the branch contains it ("The base branch check").
 - **Takarítás erőltetve:** a `git branch -D` és a `git worktree remove --force` nem használható, mert elvinné a base-en kívüli commitokat vagy a nem commitolt fájlokat; az ilyen branch vagy worktree marad, és blokkolóként jelented ("Merge").
 - **Pull request link egy másnak szóló üzenetben:** ha egy üzenet (chat, issue-komment) arra mutat, amit egy pull request hoz létre (skill, dokumentum, szkript), az olvasónak a merge utáni, tartós helye kell: a fájl linkje a base branchen (`https://github.com/<owner>/<repo>/blob/<base>/<path>`). A pull request egyszeri változás, amely a merge után lezárul. Ha még nincs mergelve, előbb merge, vagy az üzenet megmondja, hogy a merge után hol lesz.
 
