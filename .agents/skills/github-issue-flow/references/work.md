@@ -1,0 +1,63 @@
+# A munka menete: indítástól a lezárásig
+
+## Tartalom
+
+- [Az issue előkészítése](#az-issue-előkészítése)
+- [Indítás és párhuzamosság](#indítás-és-párhuzamosság)
+- [Végrehajtás](#végrehajtás)
+- [Ha az ágens elakad](#ha-az-ágens-elakad)
+- [PR, review és merge](#pr-review-és-merge)
+- [Lezárás](#lezárás)
+- [Ha a user mást kér](#ha-a-user-mást-kér)
+
+Ez a fájl azt írja le, hogyan halad egy issue munkája. A parancsok részletei: [manage.md](manage.md), a szabályok (Draft, státusz, labelek): [rules.md](rules.md). Hogy melyik ágens vagy modell kódol, azt a skill nem szabja meg: ezt a munkaterület más szabályai és a user utasításai döntik el.
+
+## Az issue előkészítése
+
+1. Minden feladathoz előbb issue készül, valódi, feladatra szabott és objektíven ellenőrizhető elfogadási kritériumokkal. A munka csak ezután indul: az issue addig Draft, amíg a cél, a kész állapot és az ellenőrzés módja nincs benne ([rules.md](rules.md#draft-mikor-és-mire)).
+2. Egy levél-issue egy munkaegység: egy ág, egy PR, önmagában ellenőrizhető. A nagyobb munka ilyen issue-kra bomlik, és a szülő és a gyerek kapcsolata a GitHubon is be van állítva ([manage.md](manage.md#sub-issue-k)).
+3. A függőség él a GitHub-issue-k között (blocked by), nem csak a szövegben. A gráf körmentes, és két párhuzamosan futó issue nem írja ugyanazt a fájlt.
+4. **Kevés issue.** Ami összetartozik, egy issue-ba kerül. Új issue csak akkor nyílik, ha a változás nem mehet ugyanabba a PR-be; előtte átnézed a nyitott issue-kat (`list`), és leírod, miért nem.
+5. Ha a repónak van issue-sablonja, az issue szakaszai azt követik.
+
+## Indítás és párhuzamosság
+
+1. Egy issue csak akkor indul, ha minden blokkolója lezárult, és nincs nyitott sub-issue-ja. A `queue` és a `free` ezeket kihagyja, és kiírja, miért.
+2. **A cél a párhuzamos munka.** Amikor a user munkát kér, minden felvehető issue egyszerre indul, hacsak a user nem kéri egyesével ([rules.md](rules.md#párhuzamosan-vagy-egyesével)).
+3. Indításkor: `free`, branch, draft PR (`Closes #N`), majd `start`. A draft PR lépteti In progressre az issue-t; a `start` ezt visszaolvassa, és ha nem váltott, maga állítja át, a szülő issue-val együtt ([manage.md](manage.md#indítás-visszaolvasása-start)).
+4. In progress csak az, amin valóban folyik munka. Ha egy munka leáll, az issue visszakerül (`draft`, vagy a PR lezárásával a GitHub lépteti vissza).
+5. Ha a user a függőségi gráfot kéri, a [manage.md](manage.md#függőségi-hibák-problems) nyers lekérdezésének kimenetéből rajzolod ki mermaid ábrában (a Draft issue-k tartalma nélkül), és melléírod, mi indítható most, és mi van még hátra.
+6. Indítás után a `problems` jelzi, ha egy elindult issue-nak mégis van nyitott blokkolója, vagy egy szülő nem lépett In progressre.
+
+## Végrehajtás
+
+1. A munka az issue szövegét követi. Ha munka közben bármi eltér (döntés, terjedelem, bontás, blokkoló, halasztás), ugyanabban a lépésben javítod az issue-t: a kritériumokat és a bontást átírod, és kommentben leírod, mi változott, miért, és ki döntötte el.
+2. **Ami az issue munkája közben derül ki, abba az issue-ba tartozik.** Egy regresszió vagy hiba ugyanabban az issue-ban és PR-ben javul; új issue és kerülőút nincs.
+3. Az elfogadási kritériumot nem gyengíted és nem írod át azért, hogy egy részleges megvalósítás átmenjen.
+4. Egy futás jelentésének el nem végzett és nem ellenőrzött pontjai kommentként az issue-ba kerülnek.
+
+## Ha az ágens elakad
+
+1. **Előbb az advisor.** Ha a munkában van tanácsadó ágens (advisor), az dönt mindenben, ami a meglévő szabályokból, döntésekből és az issue szövegéből eldönthető. A tulajdonosnak feltett kérdés előtt az ágens a korábbi beszélgetésekben is megkeresi, nem válaszolt-e már rá.
+2. **Ami így sem dönthető el, vagy ha nincs advisor, rögtön az issue-ba kerül:** a számozott kérdések a PR-be, PR nélkül az issue-ba, utána `needs-human` ([rules.md](rules.md#ha-az-ágens-elakad)).
+3. Ha a user munka közben más módot kér (például minden kérdés rögtön hozzá menjen), azt követed, és a `settings` paranccsal az issue-ba írod (`stuck=issue`).
+
+## PR, review és merge
+
+1. A PR reviewra késznek jelölésével (`gh pr ready`) az issue In review lesz.
+2. Minden PR független reviewt kap: friss, csak olvasó futás, nem az, amelyik a kódot írta. A talált hibát egy új futás javítja ugyanabban a PR-ben, és az új fej új reviewt kap.
+3. **A merge-et az ágens végzi a független review után**, a repó saját merge-szabályai szerint, és nem vár a userre. Ha a user mást kér (például ő mergel), azt követed, és a `settings` paranccsal az issue-ba írod (`merge=user`); merge előtt a `settings` kiolvasásával nézed meg.
+4. Egy kész PR nem áll órákig: ha a merge a usertől függ, a `needs-human` jelzi.
+
+## Lezárás
+
+1. A merge lezárja az issue-t, a státusza Done.
+2. Előtte minden elfogadási kritériumot csak a bizonyítékával pipálsz be (parancs, teszt, képernyőkép), és kommentben rögzíted az elvégzett munkát, a teszteredményeket és a kritériumok teljesülését.
+3. Egy issue csak akkor zárható le, ha minden kritériuma teljesült. **A hátrasorolás nem lezárás:** a későbbre tett rész nyitott munka marad a saját issue-jában.
+4. A szülő akkor zárul, amikor minden sub-issue-ja lezárult, és a saját kritériumai teljesülnek; a `problems` jelzi a nyitva maradt szülőt.
+5. Lezáráskor az issue szövege és a dokumentáció azt mondja, amit a mergelt kód csinál.
+6. A lezárt issue-k helyi pid fájljait a `pid-delete --closed` törli.
+
+## Ha a user mást kér
+
+A user bármelyik lépésnél kérhet más szabályt egy issue-ra (például ő mergel, vagy elakadáskor rögtön kérdezzen az ágens). Az ágens ezt követi, és a `settings` paranccsal az issue megjelölt beállításkommentjébe írja, hogy egy másik session vagy gép is lássa ([manage.md](manage.md#issue-nkénti-beállítás-settings)). Az issue-ra vonatkozó beállítást minden lépés előtt a `settings` kiolvasásával nézed meg.

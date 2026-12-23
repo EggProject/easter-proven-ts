@@ -1,0 +1,7 @@
+---
+name: conditional-indicators
+dash: -flag
+question: ?x
+colon: :x
+---
+Use the skill.

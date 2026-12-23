@@ -1,0 +1,13 @@
+---
+name: conditional-indicators
+dash: - x
+question: ? x
+colon: : x
+bare-dash: -
+bare-question: ?
+bare-colon: :
+tab-dash: -	x
+tab-question: ?	x
+tab-colon: :	x
+---
+Use the skill.

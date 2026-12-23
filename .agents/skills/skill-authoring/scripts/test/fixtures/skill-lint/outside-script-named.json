@@ -1,0 +1,399 @@
+{
+  "16": [
+    "/static/app.js"
+  ],
+  "86": [
+    "/opt/a.sh"
+  ],
+  "213": [
+    "~/tools/home.sh"
+  ],
+  "219": [
+    "rész/../../outside.sh"
+  ],
+  "231": [
+    "~/tools/tick.sh"
+  ],
+  "239": [
+    "~/tools/a.sh",
+    "~/tools/b.sh"
+  ],
+  "252": [
+    "/opt/x.sh"
+  ],
+  "253": [
+    "/opt/y.sh"
+  ],
+  "262": [
+    "/opt/h/comment.sh"
+  ],
+  "265": [
+    "/opt/h/pre.sh"
+  ],
+  "269": [
+    "/opt/h/style.sh"
+  ],
+  "272": [
+    "/opt/tools/build.sh"
+  ],
+  "273": [
+    "/opt/a.sh",
+    "/opt/b.sh"
+  ],
+  "274": [
+    "/opt/a.sh",
+    "/opt/b.sh"
+  ],
+  "275": [
+    "/opt/a.sh",
+    "/opt/b.sh"
+  ],
+  "279": [
+    "/opt/tools/after-blank.js"
+  ],
+  "281": [
+    "/opt/tools/after-and.sh",
+    "/opt/tools/after-semi.sh",
+    "/opt/tools/after-comma.sh",
+    "/opt/tools/after-bar.sh"
+  ],
+  "283": [
+    "/opt/tools/after-var.sh",
+    "/opt/tools/after-proto.sh"
+  ],
+  "285": [
+    "/opt/tools/after-ext.sh"
+  ],
+  "287": [
+    "/opt/tools/first.sh",
+    "/opt/my tools/second.sh"
+  ],
+  "289": [
+    "/opt/my tools/punct.sh"
+  ],
+  "291": [
+    "/opt/my  tools/two.sh",
+    "/opt/my /x/b.sh"
+  ],
+  "293": [
+    ".agents/scripts/fixture-tool.sh",
+    ".claude/hooks/x.mjs"
+  ],
+  "295": [
+    "/opt/my tools/apostrophe.sh"
+  ],
+  "297": [
+    "/opt/tools/one.sh",
+    "/opt/tools/two2.sh",
+    "/opt/tools/three3.sh"
+  ],
+  "299": [
+    "/opt/tools/build2.sh",
+    "/opt/my tools/keep2.sh"
+  ],
+  "301": [
+    "~/my tools/outside-home.sh",
+    "./x/../../my tools/outside-dot.sh",
+    "../my tools/outside-up.sh"
+  ],
+  "303": [
+    "$HOME/my tools/home-space.sh"
+  ],
+  "305": [
+    ".agents/scripts/fixture-no-ext"
+  ],
+  "307": [
+    "/opt/tools/double-tick.sh"
+  ],
+  "317": [
+    "/opt/tools/code-tag.sh"
+  ],
+  "320": [
+    "/opt/tools/comment-attr.sh"
+  ],
+  "325": [
+    "/opt/tools/after-docker.sh"
+  ],
+  "332": [
+    "/opt/tools/after-fence-tag.sh"
+  ],
+  "338": [
+    "/opt/tools/after-indented-tag.sh"
+  ],
+  "340": [
+    "/opt/my tools/cmd.sh"
+  ],
+  "341": [
+    "/opt/my tools/note.sh"
+  ],
+  "342": [
+    "/opt/my tools/single.sh"
+  ],
+  "343": [
+    "/opt/my tools/tick.sh"
+  ],
+  "345": [
+    "/opt/tools/nospace.sh"
+  ],
+  "346": [
+    "/opt/my tools/inner.sh"
+  ],
+  "347": [
+    "/opt/my tools/url.sh"
+  ],
+  "349": [
+    "/opt/my tools/double-equals.sh"
+  ],
+  "350": [
+    "/opt/my tools/double-colon.sh"
+  ],
+  "351": [
+    "/opt/my tools/double-plus.sh"
+  ],
+  "352": [
+    "/opt/my tools/double-at.sh"
+  ],
+  "353": [
+    "/opt/my tools/double-paren.sh"
+  ],
+  "354": [
+    "/opt/my tools/double-bracket.sh"
+  ],
+  "355": [
+    "/opt/my tools/double-brace.sh"
+  ],
+  "356": [
+    "/opt/my tools/double-comma.sh"
+  ],
+  "357": [
+    "/opt/my tools/double-semi.sh"
+  ],
+  "358": [
+    "/opt/my tools/double-pipe.sh"
+  ],
+  "359": [
+    "/opt/my tools/double-and.sh"
+  ],
+  "360": [
+    "/opt/my tools/double-bang.sh"
+  ],
+  "361": [
+    "/opt/my tools/double-hash.sh"
+  ],
+  "362": [
+    "/opt/my tools/double-percent.sh"
+  ],
+  "363": [
+    "/opt/my tools/double-caret.sh"
+  ],
+  "364": [
+    "/opt/my tools/double-gt.sh"
+  ],
+  "365": [
+    "/opt/my tools/double-guillemet.sh"
+  ],
+  "366": [
+    "/opt/my tools/single-equals.sh"
+  ],
+  "367": [
+    "/opt/my tools/single-colon.sh"
+  ],
+  "368": [
+    "/opt/my tools/single-plus.sh"
+  ],
+  "369": [
+    "/opt/my tools/single-at.sh"
+  ],
+  "370": [
+    "/opt/my tools/single-paren.sh"
+  ],
+  "371": [
+    "/opt/my tools/single-bracket.sh"
+  ],
+  "372": [
+    "/opt/my tools/single-brace.sh"
+  ],
+  "373": [
+    "/opt/my tools/single-comma.sh"
+  ],
+  "374": [
+    "/opt/my tools/single-semi.sh"
+  ],
+  "375": [
+    "/opt/my tools/single-pipe.sh"
+  ],
+  "376": [
+    "/opt/my tools/single-and.sh"
+  ],
+  "377": [
+    "/opt/my tools/single-bang.sh"
+  ],
+  "378": [
+    "/opt/my tools/single-hash.sh"
+  ],
+  "379": [
+    "/opt/my tools/single-percent.sh"
+  ],
+  "380": [
+    "/opt/my tools/single-caret.sh"
+  ],
+  "381": [
+    "/opt/my tools/single-gt.sh"
+  ],
+  "382": [
+    "/opt/my tools/single-guillemet.sh"
+  ],
+  "383": [
+    "/opt/my tools/backtick-equals.sh"
+  ],
+  "384": [
+    "/opt/my tools/backtick-colon.sh"
+  ],
+  "385": [
+    "/opt/my tools/backtick-plus.sh"
+  ],
+  "386": [
+    "/opt/my tools/backtick-at.sh"
+  ],
+  "387": [
+    "/opt/my tools/backtick-paren.sh"
+  ],
+  "388": [
+    "/opt/my tools/backtick-bracket.sh"
+  ],
+  "389": [
+    "/opt/my tools/backtick-brace.sh"
+  ],
+  "390": [
+    "/opt/my tools/backtick-comma.sh"
+  ],
+  "391": [
+    "/opt/my tools/backtick-semi.sh"
+  ],
+  "392": [
+    "/opt/my tools/backtick-pipe.sh"
+  ],
+  "393": [
+    "/opt/my tools/backtick-and.sh"
+  ],
+  "394": [
+    "/opt/my tools/backtick-bang.sh"
+  ],
+  "395": [
+    "/opt/my tools/backtick-hash.sh"
+  ],
+  "396": [
+    "/opt/my tools/backtick-percent.sh"
+  ],
+  "397": [
+    "/opt/my tools/backtick-caret.sh"
+  ],
+  "398": [
+    "/opt/my tools/backtick-gt.sh"
+  ],
+  "399": [
+    "/opt/my tools/backtick-guillemet.sh"
+  ],
+  "411": [
+    "/opt/my `dir`/a.sh"
+  ],
+  "412": [
+    "/opt/b.sh"
+  ],
+  "413": [
+    "/opt/tools/colon-path.sh"
+  ],
+  "414": [
+    "/opt/tools/after-colon-nonscript.sh"
+  ],
+  "415": [
+    ".agents/scripts/fixture-no-ext"
+  ],
+  "416": [
+    ".agents/scripts/fixture-no-ext"
+  ],
+  "417": [
+    "/opt/my tools/after-url.sh"
+  ],
+  "418": [
+    "/opt/my tools/after-dslash.sh"
+  ],
+  "419": [
+    "/opt/my tools/em-in-quote.sh",
+    "/opt/my tools/em-wrap.sh"
+  ],
+  "422": [
+    "/opt/my dir/unclosed-dt.sh"
+  ],
+  "457": [
+    "/opt/tools/in-title-attr.sh"
+  ],
+  "458": [
+    "/opt/tools/in-data-attr.sh"
+  ],
+  "459": [
+    "/opt/tools/custom-cont.sh"
+  ],
+  "468": [
+    "/opt/tools/bq-cont.sh"
+  ],
+  "471": [
+    "/opt/my tools/after-word-apostrophe.sh"
+  ],
+  "472": [
+    "/opt/a's/medial-sq.sh"
+  ],
+  "473": [
+    "/opt/tools/after-closed-users.sh"
+  ],
+  "474": [
+    "/opt/my tools/inner-apos.sh"
+  ],
+  "475": [
+    "/opt/my tools/bq-apos.sh"
+  ],
+  "487": [
+    "/opt/tools/pre-plain.sh"
+  ],
+  "489": [
+    "/opt/tools/obs-center.sh",
+    "/opt/tools/obs-font.sh",
+    "/opt/tools/obs-tt.sh"
+  ],
+  "499": [
+    "${HOME}/my tools/brace-home-space.sh",
+    "a/../../my tools/mid-up-dq.sh",
+    "a/b/../../../my tools/mid-up-bq.sh"
+  ],
+  "502": [
+    ".agents/scripts/fixture-no-ext"
+  ],
+  "503": [
+    "/opt/tools/tab-dest.sh"
+  ],
+  "references/extra.md:1": [
+    "/opt/tools/f3-same.sh"
+  ],
+  "references/extra.md:44": [
+    ".agents/scripts/sub/tool"
+  ],
+  "references/extra.md:45": [
+    ".agents/scripts/sub/tool",
+    ".agents/scripts/sub/tool",
+    ".agents/scripts/sub/tool"
+  ],
+  "references/extra.md:46": [
+    ".agents/scripts/fixture-no-ext",
+    ".agents/scripts/fixture-no-ext",
+    ".agents/scripts/fixture-no-ext"
+  ],
+  "references/extra.md:48": [
+    "/opt/tools/fence-info.sh"
+  ],
+  "references/extra.md:49": [
+    "/opt/tools/fence-info-body.sh"
+  ],
+  "references/extra.md:52": [
+    "/opt/tools/tilde-info.sh"
+  ]
+}

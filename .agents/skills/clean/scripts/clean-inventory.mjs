@@ -1,0 +1,573 @@
+#!/usr/bin/env node
+// Read-only inventory of the leftovers an agent may have to clean up: linked
+// worktrees and local branches of the given repositories, the entries of the
+// given folders, and the Docker objects that are not in use. It never deletes
+// anything: the agent decides what is its own and removes it by exact name.
+// With --session or --transcript it also reads the agent's transcripts (Claude Code
+// JSONL, the subagents' too) and marks every listed object that a recorded tool call
+// created: that call is the record that the object is the agent's own.
+import { spawnSync } from 'node:child_process'
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
+import { basename, dirname, join, resolve } from 'node:path'
+
+const usage = `usage: node scripts/clean-inventory.mjs [options]
+  --repo <checkout>   list the linked worktrees and local branches of this repository, repeatable
+  --dir <folder>      list the entries of this folder (temp folder, scratchpad), repeatable
+  --docker            list Docker images, dangling ones marked, and containers that are not running
+  --before <file>     compare with an earlier --json output: print what is gone and what is new
+  --session <id>      read this Claude Code session's transcript and its subagents' to mark
+                      what the session created (own=yes); current means $CLAUDE_CODE_SESSION_ID; repeatable
+  --transcript <file> read this JSONL transcript (and its subagents folder) the same way, repeatable
+  --json              print structured output
+  --help              show this help
+A leading ~ in a path means the home directory. Exit codes: 0 listed, 1 a listing failed, 2 usage error.
+`
+
+const DAY_MS = 86_400_000
+
+function parseArgs(args) {
+  const opt = { repos: [], dirs: [], docker: false, json: false, help: false, sessions: [], transcripts: [] }
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]
+    if (a === '--help' || a === '-h') opt.help = true
+    else if (a === '--docker') opt.docker = true
+    else if (a === '--json') opt.json = true
+    else if (['--repo', '--dir', '--before', '--session', '--transcript'].includes(a)) {
+      const value = args[++i]
+      if (!value || value.startsWith('--')) throw new Error(`${a} requires a value`)
+      if (a === '--repo') opt.repos.push(expand(value))
+      else if (a === '--dir') opt.dirs.push(expand(value))
+      else if (a === '--session') opt.sessions.push(value)
+      else if (a === '--transcript') opt.transcripts.push(expand(value))
+      else opt.before = expand(value)
+    } else throw new Error(`unknown argument: ${a}`)
+  }
+  if (!opt.help && !opt.repos.length && !opt.dirs.length && !opt.docker) throw new Error('nothing to list: give --repo, --dir or --docker')
+  return opt
+}
+
+function expand(path) {
+  return path === '~' ? homedir() : path.startsWith('~/') ? join(homedir(), path.slice(2)) : path
+}
+
+function run(command, args) {
+  const result = spawnSync(command, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+  if (result.error) return { missing: result.error.code === 'ENOENT', status: null, stdout: '', stderr: String(result.error.message) }
+  return { missing: false, status: result.status, stdout: result.stdout, stderr: result.stderr }
+}
+
+function real(path) {
+  try { return realpathSync(path) } catch { return path }
+}
+
+// Working directories of every process the user can see; null when lsof is not available.
+function processDirectories() {
+  const out = run('lsof', ['-n', '-w', '-d', 'cwd', '-Fpn'])
+  if (out.missing || (!out.stdout && out.status !== 0)) return null
+  const dirs = []
+  let pid = null
+  for (const line of out.stdout.split('\n')) {
+    if (line.startsWith('p')) pid = Number(line.slice(1))
+    else if (line.startsWith('n') && pid !== null) dirs.push({ pid, dir: line.slice(1) })
+  }
+  return dirs
+}
+
+function usersOf(path, dirs) {
+  if (dirs === null) return null
+  const target = real(path)
+  return [...new Set(dirs.filter(d => d.dir === target || d.dir.startsWith(target + '/')).map(d => d.pid))].sort((x, y) => x - y)
+}
+
+function worktrees(repo, dirs) {
+  const out = run('git', ['-C', repo, 'worktree', 'list', '--porcelain', '-z'])
+  if (out.status !== 0) throw new Error(`git worktree list failed in ${repo}: ${out.stderr.trim()}`)
+  const records = []
+  let current = null
+  for (const field of out.stdout.split('\0')) {
+    if (field === '') { if (current) records.push(current); current = null; continue }
+    const space = field.indexOf(' ')
+    const label = space === -1 ? field : field.slice(0, space)
+    const value = space === -1 ? true : field.slice(space + 1)
+    if (label === 'worktree') current = { path: value, branch: null, head: null, detached: false, locked: false, prunable: false }
+    else if (!current) continue
+    else if (label === 'HEAD') current.head = value
+    else if (label === 'branch') current.branch = String(value).replace(/^refs\/heads\//, '')
+    else if (label === 'detached') current.detached = true
+    else if (label === 'locked') current.locked = value
+    else if (label === 'prunable') current.prunable = value
+    else if (label === 'bare') current.bare = true
+  }
+  if (current) records.push(current)
+  // The first record is the main worktree, which git worktree remove cannot remove.
+  return records.slice(1).map(w => ({ ...w, changes: w.prunable ? null : changes(w.path), inUse: usersOf(w.path, dirs) }))
+}
+
+function changes(path) {
+  // Without --no-optional-locks, status may take index.lock to refresh the index, which can
+  // make a git command of another session working in that worktree fail.
+  const out = run('git', ['--no-optional-locks', '-C', path, 'status', '--porcelain', '--untracked-files=all'])
+  return out.status === 0 ? out.stdout.split('\n').filter(Boolean).length : null
+}
+
+function branches(repo) {
+  const out = run('git', ['-C', repo, 'for-each-ref', '--format=%(refname:short)%00%(worktreepath)', 'refs/heads'])
+  if (out.status !== 0) throw new Error(`git for-each-ref failed in ${repo}: ${out.stderr.trim()}`)
+  return out.stdout.split('\n').filter(Boolean).map(line => {
+    const [name, worktree] = line.split('\0')
+    return { name, worktree: worktree || null }
+  })
+}
+
+// An entry that cannot be read, or that another session removes meanwhile, is listed with
+// its error instead of ending the listing.
+function entries(dir, dirs, now) {
+  let names
+  try { names = readdirSync(dir).sort() } catch (error) { return { dir, error: error.code === 'ENOENT' ? 'missing' : error.code, entries: [] } }
+  return {
+    dir,
+    entries: names.map(name => {
+      const path = join(dir, name)
+      let stat
+      try { stat = lstatSync(path) } catch (error) { return { path, error: error.code } }
+      const type = stat.isSymbolicLink() ? 'link' : stat.isDirectory() ? 'dir' : 'file'
+      return { path, type, created: stat.birthtime.toISOString(), modified: stat.mtime.toISOString(), ageDays: Math.floor((now - stat.mtimeMs) / DAY_MS), inUse: type === 'dir' ? usersOf(path, dirs) : null }
+    }),
+  }
+}
+
+function jsonLines(text) {
+  return text.split('\n').filter(Boolean).map(line => JSON.parse(line))
+}
+
+// docker image ls hides dangling images by default, and --all would add intermediate layers,
+// so the tagged and the dangling images are two listings.
+function docker() {
+  const tagged = run('docker', ['image', 'ls', '--no-trunc', '--format', 'json'])
+  if (tagged.missing || tagged.status !== 0) return { available: false, reason: tagged.stderr.trim(), images: [], containers: [] }
+  const dangling = run('docker', ['image', 'ls', '--filter', 'dangling=true', '--no-trunc', '--format', 'json'])
+  if (dangling.status !== 0) return { available: false, reason: dangling.stderr.trim(), images: [], containers: [] }
+  const containers = run('docker', ['container', 'ls', '--all', '--no-trunc', '--format', 'json'])
+  if (containers.status !== 0) return { available: false, reason: containers.stderr.trim(), images: [], containers: [] }
+  const image = isDangling => i => ({ id: i.ID, name: isDangling ? null : `${i.Repository}:${i.Tag}`, dangling: isDangling, created: i.CreatedAt, size: i.Size, containers: i.Containers })
+  return {
+    available: true,
+    images: [...jsonLines(tagged.stdout).map(image(false)), ...jsonLines(dangling.stdout).map(image(true))],
+    containers: jsonLines(containers.stdout).filter(c => c.State !== 'running').map(c => ({ id: c.ID, name: c.Names, state: c.State, created: c.CreatedAt, image: c.Image })),
+  }
+}
+
+// --- Ownership from transcripts ---------------------------------------------------------
+
+// A session id resolves to <config>/projects/<project>/<id>.jsonl (the config folder is
+// $CLAUDE_CONFIG_DIR, or ~/.claude); the subagents of a
+// transcript are the JSONL files in <transcript without .jsonl>/subagents.
+function sessionTranscripts(id) {
+  const session = id === 'current' ? process.env.CLAUDE_CODE_SESSION_ID : id
+  if (!session) throw new Error('--session current needs $CLAUDE_CODE_SESSION_ID')
+  if (!/^[\w-]+$/.test(session)) throw new Error(`not a session id: ${session}`)
+  const root = join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'), 'projects')
+  let projects = []
+  try { projects = readdirSync(root) } catch {}
+  const found = projects.map(p => join(root, p, `${session}.jsonl`)).filter(f => existsSync(f))
+  if (!found.length) throw new Error(`no transcript for session ${session} under ${root}`)
+  return found
+}
+
+function withSubagents(file) {
+  const dir = join(dirname(file), basename(file, '.jsonl'), 'subagents')
+  let subs = []
+  try { subs = readdirSync(dir).filter(f => f.endsWith('.jsonl')).sort().map(f => join(dir, f)) } catch {}
+  return [file, ...subs]
+}
+
+function resultText(content) {
+  if (typeof content === 'string') return content
+  if (Array.isArray(content)) return content.map(c => (typeof c === 'string' ? c : c?.text ?? '')).join('\n')
+  return ''
+}
+
+const SKEW_MS = 1000
+
+// Every tool call of a transcript as { file, kind, input, written, result, error, time, end, cwd }:
+// kind is write (the Write tool, written is its path), code (a REPL script) or shell (a command),
+// result is the text the call printed, time is when the call was made and end when its result
+// came. Claude Code also writes each shell command a REPL script runs as a shell call of its own,
+// with its output in toolUseResult.stdout, so a script's commands are read there.
+function toolCalls(file) {
+  const calls = new Map()
+  // A REPL script's shell rows are written after their command ran, so such a command ran after
+  // the latest script call before its row, and before the row itself.
+  let scriptStart = NaN
+  for (const line of readFileSync(file, 'utf8').split('\n')) {
+    if (!line.trim()) continue
+    let row
+    try { row = JSON.parse(line) } catch { continue }
+    const content = row?.message?.content
+    if (!Array.isArray(content)) continue
+    const time = Date.parse(row.timestamp ?? '')
+    for (const block of content) {
+      if (block?.type === 'tool_use') {
+        // The same call can be written again later without a timestamp; the first row counts.
+        if (calls.has(block.id)) continue
+        const i = block.input && typeof block.input === 'object' ? block.input : {}
+        const text = v => (typeof v === 'string' ? v : '')
+        const kind = block.name === 'Write' ? 'write' : text(i.code) ? 'code' : 'shell'
+        if (kind === 'code' && Number.isFinite(time)) scriptStart = time
+        const virtual = row.isVirtual === true
+        calls.set(block.id, { file, kind, input: kind === 'write' ? `write(${text(i.file_path)})` : text(i.code) || text(i.command) || text(i.cmd), written: kind === 'write' ? text(i.file_path) || null : null, result: '', done: false, error: false, time: virtual && Number.isFinite(scriptStart) ? Math.min(scriptStart, time) : time, end: time, cwd: typeof row.cwd === 'string' ? row.cwd : null })
+      } else if (block?.type === 'tool_result') {
+        const c = calls.get(block.tool_use_id)
+        if (!c) continue
+        const stdout = typeof row.toolUseResult?.stdout === 'string' ? row.toolUseResult.stdout : ''
+        c.result += resultText(block.content) + (stdout ? '\n' + stdout : '')
+        c.done = true
+        if (block.is_error === true) c.error = true
+        if (Number.isFinite(time)) c.end = Math.max(c.end, time)
+      }
+    }
+  }
+  return [...calls.values()]
+}
+
+// The segments of a call that surely ran when the call succeeded: none after a ||, which runs only
+// when its left side failed, and none after a && unless the && chain ends the call with no ; or ||
+// after it, so that a skip would have failed the call.
+function ran(input) {
+  const parts = input.split(/(&&|\|\||;|\n|\|)/)
+  const segs = []
+  let skipped = false
+  let chained = false
+  for (let i = 0; i < parts.length; i += 2) {
+    const op = parts[i - 1]
+    if (op === '||') skipped = true
+    if (op === '&&') chained = true
+    if (op === ';' || op === '\n') chained = false
+    const later = parts.slice(i + 1).filter((_, k) => k % 2 === 0)
+    const chainEnds = !later.some(o => o === ';' || o === '\n' || o === '||')
+    if (!skipped && (!chained || chainEnds)) segs.push(parts[i])
+  }
+  return segs
+}
+const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const snippet = s => s.replace(/\s+/g, ' ').trim().slice(0, 160)
+// The words of a shell segment, with quotes removed; a word can join quoted and bare parts ('/a b'/x).
+const words = seg => (seg.match(/(?:'[^']*'|"[^"]*"|[^\s'"])+/g) ?? []).map(w => w.replace(/'([^']*)'|"([^"]*)"/g, (_, a, b) => a ?? b))
+const norm = path => join(real(dirname(path)), basename(path))
+const absolute = (p, dir) => (typeof p !== 'string' || !p || p.includes('$') ? null : p.startsWith('~') ? expand(p) : p.startsWith('/') ? p : dir ? resolve(dir, p) : null)
+
+// The command a segment runs, with its arguments: the first word after variable assignments
+// and prefixes such as sudo or env. A word later in the segment (echo mkdir x) is no command.
+function command(seg) {
+  const w = words(seg.trim().replace(/^[({!]\s*/, ''))
+  let k = 0
+  while (k < w.length && (/^\w+=/.test(w[k]) || ['sudo', 'env', 'command', 'time', 'nohup', 'exec'].includes(w[k]))) k++
+  return { cmd: w[k] ?? '', args: w.slice(k + 1).filter(a => !/^\d?>/.test(a)) }
+}
+
+// Options whose next word is their value, per command, so the value is not read as a path.
+const VALUE_OPTIONS = {
+  mkdir: ['-m', '--mode'], touch: ['-t', '-d', '-r', '--date', '--reference'],
+  cp: ['-S', '--suffix'], mv: ['-S', '--suffix'], ln: ['-S', '--suffix'], install: ['-m', '-o', '-g', '--mode', '--owner', '--group'],
+}
+
+// The paths a shell segment creates: the targets of mkdir and touch, the destination of cp, mv,
+// ln and install (and the copy under it when it is a folder), the folder of git clone and git
+// worktree add, the output of curl, wget and unzip, and a > or >> redirection outside quotes.
+// Sources, read paths and deleted paths are not among them.
+function destinations(seg, dir) {
+  const found = []
+  for (const m of seg.replace(/'[^']*'|"[^"]*"/g, '').matchAll(/(?<![=>-])>>?\s*([^\s&|;<>()]+)/g)) found.push(absolute(m[1], dir))
+  const { cmd, args } = command(seg)
+  if (cmd === 'git') {
+    let base = dir
+    const rest = []
+    for (let i = 0; i < args.length; i++) {
+      if (args[i] === '-C') base = absolute(args[++i], dir)
+      else if (args[i] === '-c') i++
+      else rest.push(args[i])
+    }
+    if (rest[0] === 'clone') {
+      const pos = rest.slice(1).filter(a => !a.startsWith('-'))
+      if (pos.length >= 2) found.push(absolute(pos.at(-1), base))
+      else if (pos.length === 1) found.push(absolute(basename(pos[0]).replace(/\.git$/, ''), base))
+    } else if (rest[0] === 'worktree' && rest[1] === 'add') {
+      const a = rest.slice(2)
+      for (let i = 0; i < a.length; i++) {
+        if (['-b', '-B', '--reason'].includes(a[i])) { i++; continue }
+        if (a[i].startsWith('-')) continue
+        found.push(absolute(a[i], base))
+        break
+      }
+    }
+    return found.filter(Boolean)
+  }
+  const value = (...names) => { const i = args.findIndex(a => names.includes(a)); return i === -1 ? null : args[i + 1] }
+  if (cmd === 'curl') return [...found, absolute(value('-o', '--output'), dir)].filter(Boolean)
+  if (cmd === 'wget') return [...found, absolute(value('-O'), dir)].filter(Boolean)
+  if (cmd === 'unzip') return [...found, absolute(value('-d'), dir)].filter(Boolean)
+  if (!['mkdir', 'touch', 'cp', 'mv', 'ln', 'install'].includes(cmd)) return found.filter(Boolean)
+  const skip = VALUE_OPTIONS[cmd]
+  const pos = []
+  let target = null
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '-t' && cmd !== 'touch') { target = args[++i]; continue }
+    if (skip.includes(args[i])) { i++; continue }
+    if (!args[i].startsWith('-')) pos.push(args[i])
+  }
+  if (cmd === 'mkdir' || cmd === 'touch') found.push(...pos.map(p => absolute(p, dir)))
+  else if (target) found.push(...pos.map(p => absolute(join(target, basename(p)), dir)))
+  else if (pos.length >= 2) {
+    const d = pos.at(-1)
+    found.push(absolute(d, dir), ...pos.slice(0, -1).map(p => absolute(join(d, basename(p)), dir)))
+  }
+  return found.filter(Boolean)
+}
+
+// Each segment of a shell call with the folder it runs in: the transcript row's working folder,
+// changed by a cd in an earlier segment of the same call.
+function* located(c) {
+  let dir = c.cwd
+  for (const seg of ran(c.input)) {
+    const { cmd, args } = command(seg)
+    if (cmd === 'cd') { dir = absolute(args[0], dir); continue }
+    yield { seg, dir }
+  }
+}
+
+// A record counts only when the object was made while the call ran: not before the call was written
+// (a call row is written before its command runs), and at most a second after its result. A call that
+// failed, or whose result never came, counts for nothing.
+const inWindow = (c, born) => c.done && !c.error && Number.isFinite(born) && born > 0 && Number.isFinite(c.time) && born >= c.time && born <= c.end + SKEW_MS
+
+// A mktemp segment made a path when one line of the call's output is exactly that path and the
+// path fits the template (the Xs become random letters and digits) in the template's folder.
+function mktempMade(c, seg, dir, path) {
+  if (command(seg).cmd !== 'mktemp') return false
+  if (!c.result.split('\n').some(l => l.trim() === path)) return false
+  return command(seg).args.some(t => {
+    const m = /^(.*?)(X{3,})$/.exec(t)
+    if (!m) return false
+    const prefix = basename(m[1] + 'X').slice(0, -1)
+    if (!new RegExp(`^${escape(prefix)}[A-Za-z0-9]{${m[2].length}}$`).test(basename(path))) return false
+    const folder = absolute(dirname(m[1] + 'X'), dir)
+    return !m[1].includes('/') || (folder !== null && norm(folder) === norm(dirname(path)))
+  })
+}
+
+function pathRecord(calls, path, created) {
+  const target = norm(path)
+  const born = Date.parse(created ?? '')
+  for (const c of calls) {
+    if (c.error || !inWindow(c, born)) continue
+    if (c.kind === 'write') {
+      const p = absolute(c.written, c.cwd)
+      if (p && norm(p) === target) return { transcript: c.file, record: c.input }
+    } else if (c.kind === 'shell') {
+      for (const { seg, dir } of located(c)) {
+        if (mktempMade(c, seg, dir, path)) return { transcript: c.file, record: `${snippet(seg)} -> ${path}` }
+        if (destinations(seg, dir).some(d => norm(d) === target)) return { transcript: c.file, record: snippet(seg) }
+      }
+    }
+  }
+  return null
+}
+
+// The time a branch was made, from the oldest entry of its reflog; NaN when there is none.
+function branchCreated(repo, name) {
+  const out = run('git', ['-C', repo, 'reflog', 'show', '--date=unix', '--format=%gd', `refs/heads/${name}`, '--'])
+  if (out.status !== 0) return NaN
+  const ts = /@\{(\d+)\}$/.exec(out.stdout.trim().split('\n').at(-1) ?? '')?.[1]
+  return ts ? Number(ts) * 1000 : NaN
+}
+
+// A git command made a branch of this repository when it ran in the checkout or one of its
+// worktrees (by git -C, a cd or the row's working folder) and the branch was made meanwhile.
+function branchRecord(calls, name, folders, created) {
+  const inRepo = d => { if (!d) return false; const r = norm(d); return folders.some(f => r === f || r.startsWith(f + '/')) }
+  for (const c of calls) {
+    if (c.kind !== 'shell' || c.error || !inWindow(c, created)) continue
+    for (const { seg, dir } of located(c)) {
+      const { cmd, args } = command(seg)
+      if (cmd !== 'git') continue
+      let where = dir
+      const rest = []
+      for (let i = 0; i < args.length; i++) {
+        if (args[i] === '-C') where = absolute(args[++i], where)
+        else if (args[i] === '-c') i++
+        else rest.push(args[i])
+      }
+      const [verb, ...a] = rest
+      const made = (verb === 'worktree' && a[0] === 'add' && a.some((x, i) => ['-b', '-B'].includes(x) && a[i + 1] === name))
+        || (verb === 'switch' && a.some((x, i) => ['-c', '-C', '--create', '--force-create'].includes(x) && a[i + 1] === name))
+        || (verb === 'checkout' && a.some((x, i) => ['-b', '-B'].includes(x) && a[i + 1] === name))
+        || (verb === 'branch' && a[0] === name)
+      if (made && inRepo(where)) return { transcript: c.file, record: snippet(seg) }
+    }
+  }
+  return null
+}
+
+// The last line of a build's output that names the image it wrote.
+function lastImage(text) {
+  return text.split('\n').filter(l => /writing image sha256:|Successfully built /.test(l)).at(-1) ?? null
+}
+
+// docker prints CreatedAt as "2026-12-21 16:00:00 +0100 CET".
+function dockerTime(text) {
+  const m = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d) ([+-]\d\d)(\d\d)/.exec(text ?? '')
+  return m ? Date.parse(`${m[1]}T${m[2]}${m[3]}:${m[4]}`) : NaN
+}
+
+// A docker object a successful docker command of the given verbs made: one the command named
+// (--name, -t or --tag) and that was created while it ran, or, for an image, one whose full id the
+// command printed as the image it wrote (a cached build keeps an older creation time).
+function dockerRecord(calls, id, names, verbs, flags, created) {
+  const hex = id.replace(/^sha256:/, '')
+  const wrote = new RegExp(`(writing image sha256:${escape(hex)}|Successfully built ${escape(hex.slice(0, 12))}\\b)`)
+  for (const c of calls) {
+    if (c.kind !== 'shell' || c.error || /Error response from daemon/.test(c.result)) continue
+    for (const seg of ran(c.input)) {
+      const { cmd, args } = command(seg)
+      const sub = args[0] === 'image' || args[0] === 'container' || args[0] === 'buildx' ? args[1] : args[0]
+      if (cmd !== 'docker' || !verbs.includes(sub)) continue
+      const named = names.some(n => n && args.some((a, i) => (flags.includes(a) && args[i + 1] === n) || flags.some(f => a === `${f}=${n}`)))
+      if (named && inWindow(c, created)) return { transcript: c.file, record: snippet(seg) }
+      // Only a build prints the image it wrote; a tag is an alias, and other output (another command of
+      // the call, or a RUN step of the build) can name any image. So the call has to be the build alone,
+      // and its last image line names the image.
+      if (sub === 'build' && hex.length >= 12 && ran(c.input).length === 1 && lastImage(c.result) && wrote.test(lastImage(c.result))) return { transcript: c.file, record: `${snippet(seg)} -> ${hex.slice(0, 12)}` }
+    }
+  }
+  return null
+}
+
+// The Claude Code scratchpad of a session holds only what the session and its subagents made:
+// the harness makes it as <temp>/claude-<uid>/<project>/<session id>/scratchpad, in the system
+// temp folder (/tmp, or the one $TMPDIR names) and for this user.
+const TEMP_ROOTS = [...new Set(['/tmp', tmpdir()].map(p => real(p)))]
+function sessionFolder(sessions, path) {
+  const uid = typeof process.getuid === 'function' ? process.getuid() : null
+  const roots = TEMP_ROOTS.map(r => escape(`${r}/claude-${uid}/`)).join('|')
+  const id = uid !== null && sessions.find(s => new RegExp(`^(${roots})[^/]+/${escape(s)}/scratchpad/[^/]+$`).test(norm(path)))
+  return id ? { transcript: null, record: `a munkamenet saját mappája (${id}/scratchpad)` } : null
+}
+
+function birth(path) {
+  try { return lstatSync(path).birthtime.toISOString() } catch { return null }
+}
+
+function markOwnership(report, files, sessions) {
+  const calls = files.flatMap(toolCalls)
+  for (const r of report.repos) {
+    const folders = [r.repo, ...r.worktrees.map(w => w.path)].map(p => real(p))
+    for (const w of r.worktrees) w.own = sessionFolder(sessions, w.path) ?? pathRecord(calls, w.path, birth(w.path))
+    for (const b of r.branches) b.own = branchRecord(calls, b.name, folders, branchCreated(r.repo, b.name))
+  }
+  for (const d of report.dirs) for (const e of d.entries) if (!e.error) e.own = sessionFolder(sessions, e.path) ?? pathRecord(calls, e.path, e.created)
+  if (report.docker?.available) {
+    for (const i of report.docker.images) i.own = dockerRecord(calls, i.id, [i.name, i.name?.replace(/:latest$/, '')], ['build', 'tag', 'commit'], ['-t', '--tag'], dockerTime(i.created))
+    for (const c of report.docker.containers) c.own = dockerRecord(calls, c.id, [c.name], ['run', 'create'], ['--name'], dockerTime(c.created))
+  }
+  report.transcripts = files
+}
+
+// One key per listed object, so two inventories can be compared.
+function keys(report) {
+  const list = []
+  for (const r of report.repos) {
+    for (const w of r.worktrees) list.push(`worktree ${w.path}`)
+    for (const b of r.branches) list.push(`branch ${r.repo} ${b.name}`)
+  }
+  for (const d of report.dirs) for (const e of d.entries) list.push(`entry ${e.path}`)
+  if (report.docker) {
+    for (const i of report.docker.images) list.push(i.dangling ? `image ${i.id}` : `image ${i.id} ${i.name}`)
+    for (const c of report.docker.containers) list.push(`container ${c.id}`)
+  }
+  return list
+}
+
+function compare(before, after) {
+  const was = new Set(keys(before))
+  const now = new Set(keys(after))
+  return { gone: [...was].filter(k => !now.has(k)), added: [...now].filter(k => !was.has(k)) }
+}
+
+const own = o => (o.own === undefined ? '' : ` own=${o.own ? 'yes' : 'no'}`)
+
+function users(list) {
+  return list === null ? 'unknown' : list.length ? list.join(',') : 'no'
+}
+
+function text(report) {
+  const lines = []
+  for (const r of report.repos) {
+    lines.push(`worktrees of ${r.repo} (${r.worktrees.length})`)
+    for (const w of r.worktrees) lines.push(`  ${w.path}  branch=${w.branch ?? 'detached'} changes=${w.changes ?? 'unknown'} locked=${w.locked ? 'yes' : 'no'} prunable=${w.prunable ? 'yes' : 'no'} inUse=${users(w.inUse)}${own(w)}`)
+    lines.push(`branches of ${r.repo} (${r.branches.length})`)
+    for (const b of r.branches) lines.push(`  ${b.name}  worktree=${b.worktree ?? '-'}${own(b)}`)
+  }
+  for (const d of report.dirs) {
+    lines.push(`entries of ${d.dir} (${d.error ?? d.entries.length})`)
+    for (const e of d.entries) lines.push(e.error ? `  ${e.path}  error=${e.error}` : `  ${e.path}  type=${e.type} ageDays=${e.ageDays} inUse=${e.type === 'dir' ? users(e.inUse) : '-'}${own(e)}`)
+  }
+  if (report.docker) {
+    if (!report.docker.available) lines.push(`docker: unavailable (${report.docker.reason})`)
+    else {
+      lines.push(`docker images (${report.docker.images.length})`)
+      for (const i of report.docker.images) lines.push(`  ${i.id}  name=${i.name ?? '-'} dangling=${i.dangling ? 'yes' : 'no'} created=${i.created} size=${i.size} containers=${i.containers}${own(i)}`)
+      lines.push(`docker containers not running (${report.docker.containers.length})`)
+      for (const c of report.docker.containers) lines.push(`  ${c.id}  name=${c.name} state=${c.state} created=${c.created} image=${c.image}${own(c)}`)
+    }
+  }
+  if (report.transcripts) {
+    const owned = []
+    for (const r of report.repos) {
+      for (const w of r.worktrees) if (w.own) owned.push([`worktree ${w.path}`, w.own])
+      for (const b of r.branches) if (b.own) owned.push([`branch ${r.repo} ${b.name}`, b.own])
+    }
+    for (const d of report.dirs) for (const e of d.entries) if (e.own) owned.push([`entry ${e.path}`, e.own])
+    if (report.docker?.available) {
+      for (const c of report.docker.containers) if (c.own) owned.push([`container ${c.id}`, c.own])
+      for (const i of report.docker.images) if (i.own) owned.push([`image ${i.id}`, i.own])
+    }
+    lines.push(`transcripts read: ${report.transcripts.length} (the --json output lists them)`)
+    lines.push(`own by record (${owned.length})`, ...owned.map(([k, o]) => `  ${k}  record: ${o.record}`))
+  }
+  if (report.compare) {
+    lines.push(`gone since --before (${report.compare.gone.length})`, ...report.compare.gone.map(k => `  ${k}`))
+    lines.push(`new since --before (${report.compare.added.length})`, ...report.compare.added.map(k => `  ${k}`))
+  }
+  return lines.join('\n')
+}
+
+function main() {
+  let opt
+  try { opt = parseArgs(process.argv.slice(2)) } catch (error) {
+    process.stderr.write(`${error.message}\n${usage}`)
+    process.exit(2)
+  }
+  if (opt.help) { process.stdout.write(usage); return }
+  try { list(opt) } catch (error) {
+    process.stderr.write(`${error.message}\n`)
+    process.exit(1)
+  }
+}
+
+function list(opt) {
+  const before = opt.before ? JSON.parse(readFileSync(opt.before, 'utf8')) : null
+  const dirs = processDirectories()
+  const now = Date.now()
+  const report = {
+    repos: opt.repos.map(repo => ({ repo, worktrees: worktrees(repo, dirs), branches: branches(repo) })),
+    dirs: opt.dirs.map(dir => entries(dir, dirs, now)),
+    docker: opt.docker ? docker() : null,
+  }
+  const files = [...opt.sessions.flatMap(sessionTranscripts), ...opt.transcripts].flatMap(withSubagents)
+  if (files.length) markOwnership(report, [...new Set(files)], opt.sessions.map(s => (s === 'current' ? process.env.CLAUDE_CODE_SESSION_ID : s)))
+  if (before) report.compare = compare(before, report)
+  process.stdout.write((opt.json ? JSON.stringify(report, null, 2) : text(report)) + '\n')
+}
+
+main()

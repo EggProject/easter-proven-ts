@@ -1,0 +1,406 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { tmpdir } from 'node:os'
+import { basename, join } from 'node:path'
+
+const script = fileURLToPath(new URL('../clean-inventory.mjs', import.meta.url))
+const DAY_MS = 86_400_000
+
+const gitEnv = { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.invalid', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.invalid', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }
+
+function git(cwd, ...args) {
+  const out = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', env: { ...process.env, ...gitEnv } })
+  assert.equal(out.status, 0, out.stderr)
+  return out.stdout
+}
+
+function which(name) {
+  const out = spawnSync('/bin/sh', ['-c', 'command -v "$0"', name], { encoding: 'utf8' })
+  return out.stdout.trim()
+}
+
+// A sandbox with a repository, three linked worktrees, a folder of entries and fake lsof and docker programs.
+// docker's CreatedAt format, for a time given in milliseconds.
+const dockerAt = ms => new Date(ms).toISOString().replace('T', ' ').slice(0, 19) + ' +0000 UTC'
+
+function sandbox({ fakes = true } = {}) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'clean-inventory-test-')))
+  const repo = join(root, 'repo')
+  mkdirSync(repo)
+  git(repo, 'init', '-q', '-b', 'main')
+  writeFileSync(join(repo, 'a.txt'), 'a\n')
+  git(repo, 'add', 'a.txt')
+  git(repo, 'commit', '-q', '-m', 'init')
+  const wt = name => join(root, 'worktrees', name)
+  git(repo, 'worktree', 'add', '-q', '-b', 'clean-branch', wt('clean'))
+  git(repo, 'worktree', 'add', '-q', '-b', 'dirty-branch', wt('dirty'))
+  git(repo, 'worktree', 'add', '-q', '-b', 'locked-branch', wt('locked'))
+  git(repo, 'worktree', 'lock', '--reason', 'kept', wt('locked'))
+  git(repo, 'branch', 'loose-branch')
+  writeFileSync(join(wt('dirty'), 'a.txt'), 'changed\n')
+  mkdirSync(join(wt('dirty'), 'sub'))
+  writeFileSync(join(wt('dirty'), 'sub', 'new.txt'), 'new\n')
+
+  const temp = join(root, 'temp')
+  mkdirSync(join(temp, 'old-task.Ab12Cd'), { recursive: true })
+  mkdirSync(join(temp, 'busy-task.Ef34Gh'))
+  writeFileSync(join(temp, 'note.txt'), 'x\n')
+  const old = (Date.now() - 10.5 * DAY_MS) / 1000
+  utimesSync(join(temp, 'old-task.Ab12Cd'), old, old)
+
+  const bin = join(root, 'bin')
+  mkdirSync(bin)
+  const lsofOut = join(root, 'lsof.txt')
+  writeFileSync(lsofOut, ['p42', 'fcwd', 'n' + join(wt('dirty'), 'sub'), 'p7', 'fcwd', 'n' + join(temp, 'busy-task.Ef34Gh'), 'p8', 'fcwd', 'n' + wt('clean') + '-other', ''].join('\n'))
+  const images = [{ ID: 'sha256:img1', CreatedAt: '2026-01-01 10:00:00 +0100 CET', Size: '3.99GB', Containers: '1', Repository: '<none>', Tag: '<none>' }]
+  const tagged = [{ ID: 'sha256:img2', CreatedAt: dockerAt(Date.now()), Size: '120MB', Containers: '0', Repository: 'own-build', Tag: 'ci' }]
+  const containers = [
+    { ID: 'c-running', Names: 'up', State: 'running', CreatedAt: 'x', Image: 'img' },
+    { ID: 'c-created', Names: 'never', State: 'created', CreatedAt: dockerAt(Date.now()), Image: 'sha256:img1' },
+    { ID: 'c-exited', Names: 'done', State: 'exited', CreatedAt: 'z', Image: 'img' },
+  ]
+  const dockerImages = join(root, 'images.jsonl')
+  const dockerTagged = join(root, 'tagged.jsonl')
+  const dockerContainers = join(root, 'containers.jsonl')
+  writeFileSync(dockerTagged, tagged.map(i => JSON.stringify(i)).join('\n') + '\n')
+  writeFileSync(dockerImages, images.map(i => JSON.stringify(i)).join('\n') + '\n')
+  writeFileSync(dockerContainers, containers.map(c => JSON.stringify(c)).join('\n') + '\n')
+  const calls = join(root, 'calls.txt')
+  if (fakes) {
+    writeFileSync(join(bin, 'lsof'), '#!/bin/sh\necho "lsof $*" >> "$FAKE_CALLS"\n/bin/cat "$FAKE_LSOF"\n')
+    writeFileSync(join(bin, 'docker'), '#!/bin/sh\necho "docker $*" >> "$FAKE_CALLS"\ncase "$*" in *dangling=true*) /bin/cat "$FAKE_IMAGES" ;; image*) /bin/cat "$FAKE_TAGGED" ;; *) /bin/cat "$FAKE_CONTAINERS" ;; esac\n')
+    chmodSync(join(bin, 'lsof'), 0o755)
+    chmodSync(join(bin, 'docker'), 0o755)
+  }
+  symlinkSync(process.execPath, join(bin, 'node'))
+  // git runs for real in the throwaway repository, through a wrapper that records its arguments.
+  writeFileSync(join(bin, 'git'), `#!/bin/sh\necho "git $*" >> "$FAKE_CALLS"\nexec '${which('git')}' "$@"\n`)
+  chmodSync(join(bin, 'git'), 0o755)
+  const env = { ...process.env, ...gitEnv, PATH: bin, FAKE_LSOF: lsofOut, FAKE_IMAGES: dockerImages, FAKE_TAGGED: dockerTagged, FAKE_CONTAINERS: dockerContainers, FAKE_CALLS: calls }
+  const runInventory = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env })
+  return { root, repo, wt, temp, calls, runInventory, imageCreated: tagged[0].CreatedAt, cleanup: () => rmSync(root, { recursive: true, force: true }) }
+}
+
+test('help names every long option the script reads', () => {
+  const out = spawnSync(process.execPath, [script, '--help'], { encoding: 'utf8' })
+  assert.equal(out.status, 0)
+  const source = readFileSync(script, 'utf8')
+  const options = new Set([...source.matchAll(/'(--[a-z-]+)'/g)].map(m => m[1]).filter(o => !o.startsWith('--no-') && !['--all', '--filter', '--format', '--porcelain', '--untracked-files=all', '--mode', '--date', '--reference', '--suffix', '--owner', '--group', '--reason', '--output', '--name', '--create', '--force-create', '--tag'].includes(o)))
+  for (const option of options) assert.match(out.stdout, new RegExp('\\s' + option + '\\s'), option)
+})
+
+test('usage errors exit 2', () => {
+  for (const args of [[], ['--repo'], ['--dir', '--json'], ['--bogus'], ['extra']]) {
+    const out = spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' })
+    assert.equal(out.status, 2, args.join(' '))
+    assert.match(out.stderr, /usage:/)
+  }
+})
+
+test('lists linked worktrees with changes, lock and the processes working in them', t => {
+  const box = sandbox()
+  t.after(box.cleanup)
+  const out = box.runInventory('--repo', box.repo, '--json')
+  assert.equal(out.status, 0, out.stderr)
+  const [report] = JSON.parse(out.stdout).repos
+  const byPath = Object.fromEntries(report.worktrees.map(w => [w.path, w]))
+  assert.deepEqual(Object.keys(byPath).sort(), [box.wt('clean'), box.wt('dirty'), box.wt('locked')].sort())
+  assert.equal(byPath[box.wt('clean')].changes, 0)
+  assert.deepEqual(byPath[box.wt('clean')].inUse, [], 'a sibling path with the same prefix is not inside')
+  assert.equal(byPath[box.wt('dirty')].changes, 2)
+  assert.deepEqual(byPath[box.wt('dirty')].inUse, [42])
+  assert.equal(byPath[box.wt('dirty')].branch, 'dirty-branch')
+  assert.equal(byPath[box.wt('locked')].locked, 'kept')
+  const branches = Object.fromEntries(report.branches.map(b => [b.name, b.worktree]))
+  assert.deepEqual(branches, { 'clean-branch': box.wt('clean'), 'dirty-branch': box.wt('dirty'), 'locked-branch': box.wt('locked'), 'loose-branch': null, main: box.repo })
+})
+
+test('lists folder entries with age and use, and a missing folder', t => {
+  const box = sandbox()
+  t.after(box.cleanup)
+  const missing = join(box.root, 'nope')
+  const out = box.runInventory('--dir', box.temp, '--dir', missing, '--json')
+  assert.equal(out.status, 0, out.stderr)
+  const [temp, gone] = JSON.parse(out.stdout).dirs
+  const byName = Object.fromEntries(temp.entries.map(e => [e.path.slice(box.temp.length + 1), e]))
+  assert.equal(byName['old-task.Ab12Cd'].ageDays, 10)
+  assert.deepEqual(byName['old-task.Ab12Cd'].inUse, [])
+  assert.deepEqual(byName['busy-task.Ef34Gh'].inUse, [7])
+  assert.equal(byName['note.txt'].type, 'file')
+  assert.equal(byName['note.txt'].inUse, null)
+  assert.deepEqual(gone, { dir: missing, error: 'missing', entries: [] })
+})
+
+test('lists tagged and dangling images and only the containers that are not running', t => {
+  const box = sandbox()
+  t.after(box.cleanup)
+  const out = box.runInventory('--docker', '--json')
+  assert.equal(out.status, 0, out.stderr)
+  const { docker } = JSON.parse(out.stdout)
+  assert.equal(docker.available, true)
+  assert.deepEqual(docker.images, [
+    { id: 'sha256:img2', name: 'own-build:ci', dangling: false, created: box.imageCreated, size: '120MB', containers: '0' },
+    { id: 'sha256:img1', name: null, dangling: true, created: '2026-01-01 10:00:00 +0100 CET', size: '3.99GB', containers: '1' },
+  ])
+  assert.deepEqual(docker.containers.map(c => [c.id, c.state]), [['c-created', 'created'], ['c-exited', 'exited']])
+  const calls = readFileSync(box.calls, 'utf8')
+  assert.match(calls, /^docker image ls --no-trunc --format json$/m)
+  assert.match(calls, /docker image ls --filter dangling=true --no-trunc --format json/)
+  assert.match(calls, /docker container ls --all --no-trunc --format json/)
+  assert.doesNotMatch(calls, /\b(rm|prune)\b/)
+})
+
+test('without lsof and docker the use is unknown and docker is unavailable', t => {
+  const box = sandbox({ fakes: false })
+  t.after(box.cleanup)
+  const out = box.runInventory('--repo', box.repo, '--dir', box.temp, '--docker', '--json')
+  assert.equal(out.status, 0, out.stderr)
+  const report = JSON.parse(out.stdout)
+  assert.ok(report.repos[0].worktrees.every(w => w.inUse === null))
+  assert.equal(report.dirs[0].entries.find(e => e.type === 'dir').inUse, null)
+  assert.equal(report.docker.available, false)
+  const textOut = box.runInventory('--repo', box.repo, '--docker')
+  assert.match(textOut.stdout, /inUse=unknown/)
+  assert.match(textOut.stdout, /docker: unavailable/)
+})
+
+test('--before names what is gone and what is new, and the listing changes nothing', t => {
+  const box = sandbox()
+  t.after(box.cleanup)
+  const args = ['--repo', box.repo, '--dir', box.temp, '--docker']
+  const first = box.runInventory(...args, '--json')
+  assert.equal(first.status, 0, first.stderr)
+  assert.equal(box.runInventory(...args, '--json').stdout, first.stdout, 'a second listing sees the same objects')
+  const before = join(box.root, 'before.json')
+  writeFileSync(before, first.stdout)
+  git(box.repo, 'worktree', 'remove', box.wt('clean'))
+  git(box.repo, 'branch', '-d', 'clean-branch')
+  rmSync(join(box.temp, 'old-task.Ab12Cd'), { recursive: true })
+  mkdirSync(join(box.temp, 'fresh.Zz99Yy'))
+  const out = box.runInventory(...args, '--before', before)
+  assert.equal(out.status, 0, out.stderr)
+  const gone = out.stdout.split('gone since --before')[1].split('new since --before')[0]
+  const added = out.stdout.split('new since --before')[1]
+  assert.match(gone, /\(3\)/)
+  assert.ok(gone.includes('worktree ' + box.wt('clean')))
+  assert.ok(gone.includes('branch ' + box.repo + ' clean-branch'))
+  assert.ok(gone.includes('entry ' + join(box.temp, 'old-task.Ab12Cd')))
+  assert.match(added, /\(1\)/)
+  assert.ok(added.includes('entry ' + join(box.temp, 'fresh.Zz99Yy')))
+})
+
+test('git status runs without optional locks, so it never takes index.lock in a worktree another session uses', t => {
+  const box = sandbox()
+  t.after(box.cleanup)
+  const out = box.runInventory('--repo', box.repo, '--json')
+  assert.equal(out.status, 0, out.stderr)
+  const statusCalls = readFileSync(box.calls, 'utf8').split('\n').filter(line => / status /.test(line))
+  assert.equal(statusCalls.length, 3)
+  for (const call of statusCalls) assert.match(call, /^git --no-optional-locks -C /)
+})
+
+test('an entry or folder that cannot be read is listed with its error', t => {
+  const box = sandbox()
+  const shut = join(box.root, 'shut')
+  const sealed = join(box.root, 'sealed')
+  mkdirSync(join(shut, 'inner'), { recursive: true })
+  mkdirSync(sealed)
+  chmodSync(shut, 0o444)
+  chmodSync(sealed, 0o000)
+  t.after(() => { chmodSync(shut, 0o755); chmodSync(sealed, 0o755); box.cleanup() })
+  const out = box.runInventory('--dir', shut, '--dir', sealed, '--json')
+  assert.equal(out.status, 0, out.stderr)
+  const [a, b] = JSON.parse(out.stdout).dirs
+  assert.deepEqual(a, { dir: shut, entries: [{ path: join(shut, 'inner'), error: 'EACCES' }] })
+  assert.deepEqual(b, { dir: sealed, error: 'EACCES', entries: [] })
+  assert.match(box.runInventory('--dir', shut).stdout, /inner {2}error=EACCES/)
+})
+
+test('a listing that fails exits 1 with its message and no stack trace', t => {
+  const box = sandbox()
+  t.after(box.cleanup)
+  for (const args of [['--repo', join(box.root, 'no-repo')], ['--dir', box.temp, '--before', join(box.root, 'no-before.json')]]) {
+    const out = box.runInventory(...args)
+    assert.equal(out.status, 1, args.join(' '))
+    assert.doesNotMatch(out.stderr, /\n\s+at /)
+    assert.notEqual(out.stderr.trim(), '')
+  }
+})
+
+// A Claude Code transcript line pair: an assistant tool call and the user message with its result.
+// The tool calls of a test are written as made when the test file loaded, so every fixture object
+// a sandbox makes is born after them, as an object a call makes is.
+const TEST_START = new Date(Date.now() - 1000).toISOString()
+function toolLines(id, name, input, result = '', timestamp = TEST_START, isError = false) {
+  return [
+    JSON.stringify({ type: 'assistant', timestamp, message: { role: 'assistant', content: [{ type: 'tool_use', id, name, input }] } }),
+    // The result comes when the test writes the transcript, after the fixture objects were made.
+    JSON.stringify({ type: 'user', timestamp: timestamp === TEST_START ? new Date().toISOString() : timestamp, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: result, ...(isError ? { is_error: true } : {}) }] } }),
+  ]
+}
+
+
+test('a transcript marks what its tool calls created, and nothing it only read or deleted', () => {
+  const s = sandbox()
+  try {
+    const transcript = join(s.root, 'session.jsonl')
+    mkdirSync(join(s.temp, 'new-task.Zz11Yy'))
+    writeFileSync(transcript, [
+      ...toolLines('t1', 'Bash', { command: `mktemp -d ${s.temp}/new-task.XXXXXX && mktemp -d ${s.temp}/old-task.XXXXXX` }, `${s.temp}/new-task.Zz11Yy\n${s.temp}/old-task.Ab12Cd\n`),
+      ...toolLines('t2', 'Bash', { command: `ls -la ${s.temp}/busy-task.Ef34Gh && echo done` }, 'x'),
+      ...toolLines('t3', 'Bash', { command: `git -C ${s.repo} worktree add -b clean-branch ${s.wt('clean')}` }, ''),
+      ...toolLines('t4', 'Bash', { command: `git -C ${s.repo} branch -d loose-branch` }, ''),
+      ...toolLines('t5', 'Bash', { command: 'docker build -t own-build:ci . && docker run --name never sha256:img1' }, ''),
+      ...toolLines('t6', 'Bash', { command: `echo note > ${s.temp}/note.txt.bak` }, ''),
+      ...toolLines('t7', 'Bash', { command: `echo x > ${s.temp}/busy-task.Ef34Gh/inner.txt && mkdir -p ${s.temp}/busy-task.Ef34Gh/sub` }, ''),
+    ].join('\n') + '\n')
+    const sub = join(s.root, 'session', 'subagents')
+    mkdirSync(sub, { recursive: true })
+    writeFileSync(join(sub, 'agent-1.jsonl'), toolLines('u1', 'Write', { file_path: `${s.temp}/note.txt`, content: 'x' }).join('\n') + '\n')
+    const out = s.runInventory('--repo', s.repo, '--dir', s.temp, '--docker', '--transcript', transcript, '--json')
+    assert.equal(out.status, 0, out.stderr)
+    const report = JSON.parse(out.stdout)
+    const own = Object.fromEntries(report.dirs[0].entries.map(e => [e.path.split('/').pop(), Boolean(e.own)]))
+    // old-task was back-dated by the fixture (on macOS that moves its birth time too), so it predates the call.
+    assert.deepEqual(own, { 'busy-task.Ef34Gh': false, 'new-task.Zz11Yy': true, 'note.txt': true, 'old-task.Ab12Cd': false })
+    const wts = Object.fromEntries(report.repos[0].worktrees.map(w => [w.path.split('/').pop(), Boolean(w.own)]))
+    // The call was written before the fixture made the worktree and its result came after, which is
+    // how a call that made it looks.
+    assert.deepEqual(wts, { clean: true, dirty: false, locked: false })
+    const brs = Object.fromEntries(report.repos[0].branches.map(b => [b.name, Boolean(b.own)]))
+    assert.equal(brs['clean-branch'], true)
+    assert.equal(brs['loose-branch'], false, 'git branch -d is no record')
+    assert.equal(brs['dirty-branch'], false)
+    assert.equal(report.docker.images.find(i => i.name === 'own-build:ci').own !== null, true)
+    assert.equal(report.docker.images.find(i => i.dangling).own, null)
+    assert.equal(report.docker.containers.find(c => c.name === 'never').own !== null, true)
+    assert.equal(report.docker.containers.find(c => c.name === 'done').own, null)
+    assert.deepEqual(report.transcripts, [transcript, join(sub, 'agent-1.jsonl')])
+    const textOut = s.runInventory('--dir', s.temp, '--transcript', transcript)
+    assert.match(textOut.stdout, /new-task\.Zz11Yy {2}type=dir ageDays=0 inUse=no own=yes/)
+    assert.match(textOut.stdout, /^own by record \(2\)$/m)
+    assert.match(textOut.stdout, /record: mktemp -d .*new-task\.XXXXXX -> .*new-task\.Zz11Yy/)
+  } finally { s.cleanup() }
+})
+
+test('--session finds the transcript under ~/.claude/projects, and the session folder is own', () => {
+  const s = sandbox()
+  try {
+    const id = '1234abcd-0000-4000-8000-00000000abcd'
+    const home = join(s.root, 'home')
+    mkdirSync(join(home, '.claude', 'projects', 'proj'), { recursive: true })
+    writeFileSync(join(home, '.claude', 'projects', 'proj', `${id}.jsonl`), '')
+    // The harness scratchpad is in the system temp folder; a folder of the same shape elsewhere is not it.
+    const project = join(realpathSync(tmpdir()), `claude-${process.getuid()}`, basename(s.root))
+    const scratch = join(project, id, 'scratchpad')
+    mkdirSync(join(scratch, 'made-here'), { recursive: true })
+    const lookalike = join(s.root, `claude-${process.getuid()}`, 'proj', id, 'scratchpad')
+    mkdirSync(join(lookalike, 'not-mine'), { recursive: true })
+    const env = { ...process.env, PATH: process.env.PATH, HOME: home, CLAUDE_CODE_SESSION_ID: id }
+    const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env })
+    const out = run('--dir', scratch, '--dir', s.temp, '--dir', lookalike, '--session', 'current', '--json')
+    rmSync(project, { recursive: true, force: true })
+    assert.equal(out.status, 0, out.stderr)
+    const report = JSON.parse(out.stdout)
+    assert.equal(report.dirs[0].entries[0].own.record, `a munkamenet saját mappája (${id}/scratchpad)`)
+    assert.equal(report.dirs[2].entries[0].own, null, 'not in the system temp folder')
+    assert.ok(report.dirs[1].entries.every(e => e.own === null))
+    const missing = run('--dir', s.temp, '--session', 'no-such-session')
+    assert.equal(missing.status, 1)
+    assert.match(missing.stderr, /no transcript for session no-such-session/)
+    const plain = run('--dir', s.temp)
+    assert.doesNotMatch(plain.stdout, /own=/)
+    const config = join(s.root, 'config')
+    mkdirSync(join(config, 'projects', 'other'), { recursive: true })
+    writeFileSync(join(config, 'projects', 'other', 'cfg-session.jsonl'), '')
+    const relocated = spawnSync(process.execPath, [script, '--dir', s.temp, '--session', 'cfg-session', '--json'], { encoding: 'utf8', env: { ...env, CLAUDE_CONFIG_DIR: config } })
+    assert.equal(relocated.status, 0, relocated.stderr)
+    assert.deepEqual(JSON.parse(relocated.stdout).transcripts, [join(config, 'projects', 'other', 'cfg-session.jsonl')])
+  } finally { s.cleanup() }
+})
+
+test('a path that only starts like an entry is no record for it', () => {
+  const s = sandbox()
+  try {
+    const transcript = join(s.root, 't.jsonl')
+    writeFileSync(transcript, toolLines('t1', 'Bash', { command: `mkdir ${s.temp}/old-task.Ab12Cd2` }).join('\n') + '\n')
+    const out = s.runInventory('--dir', s.temp, '--transcript', transcript, '--json')
+    assert.equal(out.status, 0, out.stderr)
+    assert.ok(JSON.parse(out.stdout).dirs[0].entries.every(e => e.own === null))
+  } finally { s.cleanup() }
+})
+
+test('mktemp counts by an output line that is exactly the path, read from the shell row a REPL script made', () => {
+  const s = sandbox()
+  try {
+    for (const name of ['proof.Q1w2E3', 'proof.Z9y8X7', 'inner.V1v2V3', 'echoed.E1e2E3']) mkdirSync(join(s.temp, name))
+    const transcript = join(s.root, 't.jsonl')
+    const hourAgo = new Date(Date.now() - 3_600_000).toISOString()
+    const event = `<event kind="repl-eval" eval="1"><result>${s.temp}/proof.Q1w2E3</result></event>`
+    writeFileSync(transcript, [
+      // The script's own output names the path, but a script is no shell row.
+      ...toolLines('t1', 'REPL', { code: `const d = await $\`mktemp -d ${s.temp}/proof.XXXXXX\`.text()` }, '(dispatched #1)'),
+      ...toolLines('p1', 'Poll', {}, event),
+      // A shell call inside a REPL script: an empty result whose output is in toolUseResult.stdout, and
+      // the same call written again later without a timestamp.
+      JSON.stringify({ type: 'assistant', isVirtual: true, timestamp: new Date().toISOString(), message: { role: 'assistant', content: [{ type: 'tool_use', id: 'v1', name: 'Bash', input: { command: `mktemp -d '${s.temp}'/inner.XXXXXX` } }] } }),
+      JSON.stringify({ type: 'user', timestamp: new Date().toISOString(), toolUseResult: { stdout: `${s.temp}/inner.V1v2V3` }, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'v1', content: '', is_error: false }] } }),
+      JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 'v1', name: 'Bash', input: { command: `mktemp -d '${s.temp}'/inner.XXXXXX` } }] } }),
+      // Only a path under the folder is printed, so the folder is not shown to be the one made.
+      ...toolLines('t2', 'Bash', { command: `mktemp -d ${s.temp}/proof.XXXXXX && touch ${s.temp}/proof.Z9y8X7/child` }, `${s.temp}/proof.Z9y8X7/child`),
+      // Words after echo are no command.
+      ...toolLines('t3', 'Bash', { command: `echo mkdir ${s.temp}/echoed.E1e2E3` }, `mkdir ${s.temp}/echoed.E1e2E3`),
+      ...toolLines('t4', 'Bash', { command: `mktemp -d ${s.temp}/old-task.XXXXXX` }, `${s.temp}/old-task.Ab12Cd`, hourAgo),
+      // A malformed row is skipped.
+      ...toolLines('t5', 'Write', { file_path: 42 }),
+    ].join('\n') + '\n')
+    const out = s.runInventory('--dir', s.temp, '--transcript', transcript, '--json')
+    assert.equal(out.status, 0, out.stderr)
+    const own = Object.fromEntries(JSON.parse(out.stdout).dirs[0].entries.map(e => [e.path.split('/').pop(), Boolean(e.own)]))
+    assert.equal(own['inner.V1v2V3'], true, 'toolUseResult.stdout holds the output')
+    assert.equal(own['proof.Q1w2E3'], false, 'a REPL script is read for literal JavaScript writes only')
+    assert.equal(own['proof.Z9y8X7'], false, 'only a path under it was printed')
+    assert.equal(own['echoed.E1e2E3'], false, 'echo mkdir runs no mkdir')
+    assert.equal(own['old-task.Ab12Cd'], false, 'made before the call, so not by it')
+  } finally { s.cleanup() }
+})
+
+test('sources, failed calls, pre-existing paths, other repositories and other folders are no record', () => {
+  const s = sandbox()
+  try {
+    const transcript = join(s.root, 't.jsonl')
+    const later = new Date(Date.now() + 60_000).toISOString()
+    const other = join(s.root, 'other-repo')
+    writeFileSync(transcript, [
+      ...toolLines('t1', 'Bash', { command: `cp -r ${s.temp}/busy-task.Ef34Gh ${s.temp}/copy-of-busy` }),
+      ...toolLines('t2', 'Bash', { command: `mkdir ${s.temp}/old-task.Ab12Cd` }, 'mkdir: File exists', undefined, true),
+      ...toolLines('t3', 'Bash', { command: `touch ${s.temp}/note.txt` }, '', later),
+      ...toolLines('t4', 'Bash', { command: `git -C ${other} branch loose-branch` }),
+      ...toolLines('t5', 'Bash', { command: 'docker run --name never img' }, 'docker: Error response from daemon: Conflict. The container name "/never" is already in use.'),
+      ...toolLines('t6', 'Bash', { command: `cd ${s.repo} && git branch loose-branch` }, '', later),
+      // mkdir after || runs only when the left side failed, and the call succeeded.
+      ...toolLines('t7', 'Bash', { command: `true || mkdir ${s.temp}/busy-task.Ef34Gh` }),
+      ...toolLines('t8', 'Bash', { command: `test -d x && mkdir ${s.temp}/old-task.Ab12Cd; echo done` }),
+      ...toolLines('t10', 'Bash', { command: `false && mkdir ${s.temp}/busy-task.Ef34Gh || true` }),
+      // A build whose RUN step prints another image's id before the real last image line.
+      ...toolLines('t11', 'Bash', { command: 'docker build .' }, `#5 writing image sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n#6 writing image sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb`),
+      // A call whose result never came.
+      JSON.stringify({ type: 'assistant', timestamp: TEST_START, message: { role: 'assistant', content: [{ type: 'tool_use', id: 't9', name: 'Bash', input: { command: `touch ${s.temp}/note.txt` } }] } }),
+    ].join('\n') + '\n')
+    const sessionDir = join(s.root, 'shared', 'sess-1', 'scratchpad')
+    mkdirSync(join(sessionDir, 'x'), { recursive: true })
+    const out = s.runInventory('--repo', s.repo, '--dir', s.temp, '--dir', sessionDir, '--docker', '--transcript', transcript, '--session', 'sess-1', '--json')
+    assert.equal(out.status, 1, 'no transcript for sess-1 under the test home')
+    // Two images the build output names: only the last image line is the one the build wrote.
+    writeFileSync(join(s.root, 'tagged.jsonl'), [{ ID: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', Repository: 'spoof', Tag: 'x' }, { ID: 'sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', Repository: 'real', Tag: 'x' }].map(i => JSON.stringify({ CreatedAt: '2020-01-01 00:00:00 +0000 UTC', Size: '1MB', Containers: '0', ...i })).join('\n') + '\n')
+    const report = JSON.parse(s.runInventory('--repo', s.repo, '--dir', s.temp, '--dir', sessionDir, '--docker', '--transcript', transcript, '--json').stdout)
+    assert.equal(report.docker.images.find(i => i.name === 'spoof:x').own, null, 'named only by an earlier line of the build output')
+    assert.notEqual(report.docker.images.find(i => i.name === 'real:x').own, null, 'the last image line of a lone build')
+    assert.ok(report.dirs.every(d => d.entries.every(e => e.own === null)), JSON.stringify(report.dirs))
+    assert.equal(report.repos[0].branches.find(b => b.name === 'loose-branch').own, null)
+    assert.equal(report.docker.containers.find(c => c.name === 'never').own, null)
+  } finally { s.cleanup() }
+})
