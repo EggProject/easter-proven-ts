@@ -257,7 +257,7 @@ Every merge that changes something for a user is followed by a version: release-
 
 ```mermaid
 flowchart TD
-  A["Pull request: the checks test and title are green"] --> B["Squash into main; the title is the subject"]
+  A["Pull request: its checks are green"] --> B["Squash into main; the title is the subject"]
   B --> C["The workflow release runs on main"]
   C --> D{"Is a merged version pull request not published yet?"}
   D -- yes --> E["Tag and GitHub release"]
@@ -271,12 +271,65 @@ flowchart TD
 ```
 
 - **The title of a pull request decides the version and is the line in the changelog.** `feat` raises the minor version; `fix`, `perf` and `revert` raise the patch version; `!` marks a breaking change, which before 1.0.0 raises only the minor version. Other types release nothing. The workflow `title` checks the form, because release-please skips any other title without an error.
-- **Squash with the title as the subject and a fixed body:** `gh pr merge <number> --squash --match-head-commit <head> --subject "<title>" --body "Pull request #<number>"`. release-please also reads the body, and the default body is the messages of the commits, whose lines can become entries. `ignore-pull-request-overrides` keeps the description of a pull request out.
+- **Whoever merges gives the body of the squash:** `gh pr merge <number> --squash --match-head-commit <head> --subject "<title>" --body-file <file>`. GitHub fills in only the title and leaves the body empty. The body is the What, Why and How of `.agents/templates/git/commit.md`; the version pull request needs none. release-please reads the body too: a paragraph that begins like a title (`feat: ...`) becomes an entry of its own. `ignore-pull-request-overrides` keeps the description of a pull request out.
 - **Merge the version pull request (`chore(main): release <version>`) after every merge that opens or updates it,** and only when the workflow `release` has finished on the newest commit of `main`. A commit merged before that is part of the version, but in no changelog.
 - **Never edit by hand:** the branch `release-please--branches--main`, which the next run overwrites, `CHANGELOG.md`, and the labels `autorelease: pending` and `autorelease: tagged`. Without the first label a merged version is never published, and while it stays on a merged pull request, no new version is opened.
 - **Never move or delete a tag.** A wrong version is followed by a new one.
-- **When the workflow fails,** repair the cause and start it again on `main` (`workflow_dispatch`). It continues where it stopped: GitHub holds the whole state.
+- **After the merge of a version pull request, merge no change of `.github/workflows/`** until the workflow `release` has finished. Otherwise GitHub can refuse the release ("When GitHub refuses the release").
+- **When the workflow fails,** repair the cause and start it again: `gh workflow run release.yml --ref main`. It continues where it stopped, because GitHub holds the whole state, with two exceptions:
+  - The release exists, but its pull request still has the label `autorelease: pending`. The next run only repairs the labels and ends red (`Duplicate release tag` in its log, a `DuplicateReleaseError`). Start it once more; that run is green.
+  - GitHub refuses the release. No rerun helps; see "When GitHub refuses the release".
 - **A new place that states the version** (a package, a lock file of an example, a constant) goes into `release-please-config.json` in the same commit. Otherwise `tests/release.test.mjs` fails on the next version pull request.
-- **The token** comes from the release application (variable `RELEASE_APP_CLIENT_ID`, secret `RELEASE_APP_PRIVATE_KEY`). It is only for this repository, can only write contents and pull requests, and is revoked when the job ends. GitHub starts no checks for a pull request that `GITHUB_TOKEN` opens, so the required checks would stay missing.
+- **The token** comes from the release application (variable `RELEASE_APP_CLIENT_ID`, secret `RELEASE_APP_PRIVATE_KEY`). It is only for this repository, can only write contents and pull requests, and is revoked when the job ends. The checks of a pull request that `GITHUB_TOKEN` opens or updates wait until somebody with write access approves them; those of the application start at once.
+- **The private key belongs in the environment `release`,** which only `main` may use, because a workflow on any pushed branch can read a repository secret. Until the owner moves it there and deletes the repository secret, the job reads the repository secret.
 - Pinned by commit: `actions/create-github-app-token` 3.5.0 and `googleapis/release-please-action` 5.0.4 with release-please 17.13.1.
-- Sources: the README of [release-please](https://github.com/googleapis/release-please#readme), of [release-please-action](https://github.com/googleapis/release-please-action#readme) and of [create-github-app-token](https://github.com/actions/create-github-app-token#readme); for the permissions the REST API of [labels](https://docs.github.com/en/rest/issues/labels), [comments](https://docs.github.com/en/rest/issues/comments) and [releases](https://docs.github.com/en/rest/releases/releases), and two other release tools with the same two permissions, [releaser-pleaser](https://apricote.github.io/releaser-pleaser/guides/github-workflow-permissions.html) and [scriv-release](https://whitphx.github.io/scriv-release/token-setup/).
+- Sources: the README of [release-please](https://github.com/googleapis/release-please#readme), of [release-please-action](https://github.com/googleapis/release-please-action#readme) and of [create-github-app-token](https://github.com/actions/create-github-app-token#readme); for the permissions the REST API of [labels](https://docs.github.com/en/rest/issues/labels), [comments](https://docs.github.com/en/rest/issues/comments) and [releases](https://docs.github.com/en/rest/releases/releases), and two other release tools with the same two permissions, [releaser-pleaser](https://apricote.github.io/releaser-pleaser/guides/github-workflow-permissions.html) and [scriv-release](https://whitphx.github.io/scriv-release/token-setup/); for the approval of checks [GITHUB_TOKEN](https://docs.github.com/en/actions/concepts/security/github_token) and [its announcement](https://github.blog/changelog/2026-06-11-bot-created-pull-requests-can-run-workflows-if-approved/); for the secrets [the types](https://docs.github.com/en/code-security/reference/secret-security/secret-types), [their order](https://docs.github.com/en/actions/reference/security/secrets), [environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) and [env.dev](https://env.dev/guides/github-actions-secrets-env).
+
+### When GitHub refuses the release
+
+The workflow ends with `release-please failed: Not Found` or `release-please failed: Resource not accessible by integration`, every rerun ends the same way, and no new version pull request opens. GitHub makes a release of a commit whose files in `.github/workflows/` differ from those on `main` only for a token that may change workflows. The release application may not, and stays without that right: it would let a stolen token change every workflow.
+
+```mermaid
+flowchart TD
+  A["The workflow release is refused"] --> B{"Do the workflow files of the version commit differ from main?"}
+  B -- no --> C["Another cause: the permissions or the installation of the application"]
+  B -- yes --> D{"Is there a token that may change workflows?"}
+  D -- yes --> E["1. Make the release by hand"]
+  E --> F["Start the workflow: it repairs the labels and ends red"]
+  F --> G["Start it again: green"]
+  D -- no --> H["2. Pull request that restores the workflow files of the version commit"]
+  H --> I["Its merge starts the workflow: tag, release, green"]
+  I --> J["Pull request that reverts the restoring"]
+```
+
+First find the version commit, and see that the workflow files differ. `<number>` is the merged pull request that still has the label `autorelease: pending`, `<version>` is the version in its title:
+
+```sh
+git fetch origin main
+commit=$(gh pr view <number> --json mergeCommit --jq .mergeCommit.oid)
+git diff --stat "$commit" origin/main -- .github/workflows
+```
+
+1. **Make the release by hand,** exactly as release-please would. This needs `gh` with the scope `workflow` (`gh auth status` shows it, and the owner adds it with `gh auth refresh --hostname github.com --scopes workflow`). Neither the tag nor the release can be taken back, so compare the commit, the version and the notes with the pull request before the last command:
+
+   ```sh
+   git show "$commit:CHANGELOG.md" | awk '/^## / { section++ } section == 1'
+   git show "$commit:CHANGELOG.md" | awk '/^## / { section++ } section == 1' |
+     gh release create "v<version>" --target "$commit" --title "v<version>" --notes-file -
+   ```
+
+   Then start the workflow twice: the first run repairs the labels and ends red, the second is green.
+
+2. **Without such a token, bring the old workflow files back to `main` for one run.** Merge nothing else in between:
+
+   ```sh
+   git switch --create ci/restore-workflows origin/main
+   git restore --source "$commit" --staged --worktree .github/workflows
+   git commit --message "ci(release): restore the workflow files of v<version>"
+   ```
+
+   Merge it as a pull request. The push to `main` starts the workflow, which now makes the release. When it is green, a second pull request, also with a title of the type `ci`, brings the new files back: `git revert <squash commit of the first>`. This way is closed when the restored files lack the repair the release needs, or a check that `main` requires; then only the first one is left.
+
+Never push the tag alone and hope that the release follows: GitHub announced that an existing tag is enough, but a project reports a refusal all the same, so it is unverified.
+
+Sources: [REST API of releases](https://docs.github.com/en/rest/releases/releases#create-a-release) for the refusal and the scope, and [the announcement](https://github.blog/changelog/2023-11-02-github-actions-enforcing-workflow-scope-when-creating-a-release); [FLUJO](https://github.com/mario-andreschak/FLUJO/issues/1683) and [GitHub CLI](https://github.com/cli/cli/issues/9514) for a token with the right to change workflows; [copier-pyproject](https://github.com/hasansezertasan/copier-pyproject/issues/332) for restoring the files with release-please, and for the refusal in spite of a tag.

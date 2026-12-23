@@ -18,9 +18,11 @@ jobs:
     # Not in a fork, which has neither the variable nor the secret, and only for main when started by hand.
     if: github.repository == 'EggProject/easter-proven-ts' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    # For the private key: the settings limit the environment to main, a repository secret is open to every branch.
+    environment: release
     timeout-minutes: 10
     steps:
-      # The pull request of the token of an application starts the workflow ci, that of GITHUB_TOKEN would not. Without owner and repositories the token is only for this repository; the action revokes it when the job ends.
+      # The checks of a pull request of the token of an application start at once, those of GITHUB_TOKEN wait for an approval. Without owner and repositories the token is only for this repository; the action revokes it when the job ends.
       - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: app-token
         with:
@@ -37,3 +39,6 @@ jobs:
           target-branch: main
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+      - if: failure()
+        run: echo '::error::If release-please failed with "Not Found" or "Resource not accessible by integration", no rerun helps. Follow "When GitHub refuses the release" in AGENTS.md.'

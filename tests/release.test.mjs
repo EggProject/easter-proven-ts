@@ -63,10 +63,21 @@ await test("the release workflow never runs for a fork, and its token can only w
     workflow,
     /^ {4}if: github\.repository == 'EggProject\/easter-proven-ts' && github\.ref == 'refs\/heads\/main'$/mu,
   );
+  // A secret of this environment is out of reach of other branches, a repository secret is not.
+  assert.match(workflow, /^ {4}environment: release$/mu);
   assert.deepEqual(
     Array.from(workflow.matchAll(/^\s*(?<permission>permission.*)$/gmu), ([, line]) => line),
     ["permissions: {}", "permission-contents: write", "permission-pull-requests: write"],
   );
+});
+
+await test("a failed release points to a section of AGENTS.md that exists", async () => {
+  const workflow = await readFile(path.join(workflows, "release.yml"), "utf8");
+  const [, section = ""] =
+    /- if: failure\(\)\n {8}run: .*Follow "(?<section>[^"]+)" in AGENTS\.md/u.exec(workflow) ?? [];
+  assert.notEqual(section, "");
+  const instructions = await readFile(path.join(root, "AGENTS.md"), "utf8");
+  assert.ok(instructions.includes(`\n### ${section}\n`), section);
 });
 
 await test("the workflow title accepts exactly the titles release-please can read", async (context) => {
