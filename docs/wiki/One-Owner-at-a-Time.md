@@ -67,7 +67,7 @@ flowchart TD
    }
    ```
 
-   Use it last. The project has decided to remove the marker ([AGENTS.md, Ownership](https://github.com/EggProject/easter-proven-ts/blob/main/AGENTS.md#ownership)), and code that is repaired in one of the first three ways does not need it.
+   Use it last. [Issue 30](https://github.com/EggProject/easter-proven-ts/issues/30) removes the marker, and code that is repaired in one of the first three ways does not need it.
 
 5. **No way fits:** leave the build red. Report the code, the `file:line` and what you tried.
 

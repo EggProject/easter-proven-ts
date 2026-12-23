@@ -16,6 +16,7 @@ description: >-
 - Egy munka (issue, egység, review, mérés) végén, a jelentés előtt.
 - Koordinátorként, amikor az általad indított ágensek futása véget ért: az ő maradékuk is a tiéd.
 - Ha takarítást kérnek egy korábbi munkameneted maradékára, akár több napos maradékra is.
+- Before a new run starts, when an earlier run of yours was interrupted: its remains go first, by the same procedure. What another process still uses stays.
 
 Egy jellemző eset: egy issue párhuzamos egységei után sok worktree marad a worktree mappában, egy részükben nem commitolt változással, és a brancheik helyben megvannak. A temp mappában több projekt és munkamenet bejegyzései állnak, sok közülük régi. A Dockerben sok nagy dangling image és soha el nem indult (Created) konténer áll. Két worktree-ben még fut egy koordinátor és több háttérágens. A skill szerint a két futó worktree érintetlen marad, a tiszta saját worktree-k és a beolvadt saját branchek eltűnnek, a változást tartalmazó worktree-k blokkolóként maradnak egy kérdéssel, hogyan őrződjön meg a munka, a temp mappa és a Docker nem igazolható tételei pedig számmal és korral a jelentésbe kerülnek, törlés nélkül.
 
@@ -67,7 +68,7 @@ flowchart TD
     J --> K(["Jelentés"])
 ```
 
-1. **A mappák.** A worktree mappa, a temp mappa és a scratchpad útvonalát a munkaterület mappakonfigurációja adja (ebben a munkaterületben: worktree `~/projects/mi-working/worktrees-<repo>/<branch>`, temp `~/projects/mi-temp/<task>.XXXXXX`, scratchpad `~/projects/mi-scratchpad`). A worktree mappában a konfiguráció szerint review- és futásmappák is állnak (például egy futás jelentésmappája): ami ezekben nem worktree, azt a leltár `--dir` kapcsolóval listázza. A projekt checkoutja az a repository, amelyből a worktree-k készültek. A Claude Code munkamenet saját scratchpadje (a rendszerprompt „Scratchpad directory” sora, `…/<munkamenet-azonosító>/scratchpad`) is egy `--dir`.
+1. **A mappák.** A worktree mappa, a temp mappa és a scratchpad útvonalát a munkaterület mappakonfigurációja adja (in this repository: the worktrees in `.claude/worktrees/` of the clone, and the entries of the system's temp folder whose name starts with `easter-proven-ts-`). A worktree mappában a konfiguráció szerint review- és futásmappák is állnak (például egy futás jelentésmappája): ami ezekben nem worktree, azt a leltár `--dir` kapcsolóval listázza. A projekt checkoutja az a repository, amelyből a worktree-k készültek. A Claude Code munkamenet saját scratchpadje (a rendszerprompt „Scratchpad directory” sora, `…/<munkamenet-azonosító>/scratchpad`) is egy `--dir`.
 2. **Leltár előtte**, egy saját `mktemp -d` könyvtárba, a skill mappájából futtatva ([scripts/clean-inventory.mjs](scripts/clean-inventory.mjs), csak olvas):
 
    ```bash
@@ -107,4 +108,5 @@ flowchart TD
 ## Ellenőrzés
 
 - A 9. lépés `gone since --before` listája pontosan a saját listán törölt tételeket nevezi meg, és a megmaradt saját tételek mindegyikének oka van a jelentésben.
+- The clean-up is proven by an empty list, not by the commands that deleted: the inventory of step 9, run with `--session current` as well, shows no `own=yes` item except the blockers of the report. It lists no Docker volumes, networks and builders, so these are listed by the label or name they were created with, and nothing of yours is left there either: `docker volume ls --filter label=<label>`, `docker network ls --filter label=<label>`, `docker buildx ls`.
 - A szkript változtatása után a tesztjei a skill mappájából: `node --test scripts/test/` ([scripts/test/clean-inventory.test.mjs](scripts/test/clean-inventory.test.mjs)).

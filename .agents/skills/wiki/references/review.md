@@ -13,7 +13,7 @@ Két friss ágens kapja meg, külön, ugyanarra a commitra. Egyik sem írt az ol
 ## 2. Szöveg
 
 - A SKILL.md „A szöveg szabályai” táblázatának minden sorát ellenőrzöd minden mondaton, a szkript futtatásával együtt.
-- Az olvasó helyébe állsz: csak ezt az egy oldalt ismered, és egy elbukott buildet kell javítanod. Megírod, hol akadnál el, és mi hiányzik.
+- Az olvasó helyébe állsz: csak ezt az egy oldalt ismered, és egy elbukott buildet kell javítanod, vagy, ha az oldal az eszköz saját kódjáról szól, azt a kódot kell módosítanod. Megírod, hol akadnál el, és mi hiányzik.
 - Megnézed a felépítést („Az oldal felépítése”), és hogy ember is érti-e.
 - Kihúzandó mondatnál a mondatot idézed, javítandónál a javított mondatot is megadod.
 

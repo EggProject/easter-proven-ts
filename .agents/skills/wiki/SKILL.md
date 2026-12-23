@@ -1,29 +1,33 @@
 ---
 name: wiki
 description: >-
-  A projekt GitHub wikijének írása és karbantartása: mikor kell oldalt írni vagy módosítani, hol vannak az oldalak,
-  milyen a szövegük, hogyan zajlik a kötelező két független review, és hogyan kerül ki a wiki.
+  A projekt GitHub wikijének írása és karbantartása; a kódról szóló tudás kötelező helye a wiki: mikor kell oldalt írni
+  vagy módosítani, hol vannak az oldalak, milyen a szövegük, hogyan zajlik a kötelező két független review, és hogyan
+  kerül ki a wiki.
   Akkor töltődik be, ha egy változás a működést, egy hibakódot, egy hibaüzenetet, egy beállítást vagy egy ismert korlátot
-  érint, ha a `docs/wiki/` egy fájlja készül vagy változik, vagy ha a wikiről van szó („írd meg a wikit”, „frissítsd a
-  wikit”, „új wikioldal”, „nézd át a wikioldalt”, „hibás a wiki”, „update the wiki”).
+  érint, ha a kód belső működéséről kell leírni vagy megkeresni valamit, ha a `docs/wiki/` egy fájlja készül vagy
+  változik, vagy ha a wikiről van szó („írd meg a wikit”, „frissítsd a wikit”, „új wikioldal”, „nézd át a wikioldalt”,
+  „hibás a wiki”, „update the wiki”).
 ---
 # Wiki írása
 
 ## Mikor használd
 
 - Egy változás után mást csinál a kód, mint amit egy wikioldal állít: új vagy megszűnt hibakód, más hibaüzenet, más beállítás, bezárt vagy felfedezett korlát.
+- A kód belső működése változik ott, ahol egy oldal leírja, vagy olyan tény derül ki róla, amelyre a kódot módosító következő ágensnek szüksége van.
 - Új oldal kell, vagy egy oldal hibás, hiányos vagy érthetetlen.
 - Egy wikit érintő pull requestet kell átnézni ([references/review.md](references/review.md)).
 
-Nem kell oldalt írni, ha a változás kívülről nem látszik (átnevezés, belső átalakítás, teszt).
+Nem kell oldalt írni, ha a változás kívülről nem látszik, és egy oldal sem írja le, amit érint (átnevezés, belső átalakítás, teszt).
 
 ## Alapszabályok
 
-1. **Az olvasó egy AI ágens,** amely az ellenőrzött kódot írja vagy javítja. Hibakóddal vagy konkrét kérdéssel érkezik, és egyetlen oldalt olvas el. Ezért minden oldal önmagában érthető, és ember is el tudja olvasni.
-2. **Egy forrás van: a repository `docs/wiki/` mappája.** A GitHub wiki ennek a kiadott képe. A wikin kézzel senki nem szerkeszt: a következő kiadás felülírja.
-3. **Nincs másolat.** Amit a repository egy másik fájlja már leír, arra az oldal linkel. Ha egy meglévő szakaszból oldal lesz, ugyanabban a commitban a szakasz helyére link kerül.
-4. **A kóddal együtt változik.** Aki a működést megváltoztatja, ugyanabban a pull requestben írja át az oldalt. Az oldal azt írja le, ami ma igaz; a hiányt mai korlátként nevezi meg, ígéret nélkül.
-5. **Minden változás két független review után kerül ki,** kivétel nélkül (lásd Eljárás).
+1. **A wiki használata kötelező, és itt van a kódról szóló tudás:** hogyan működik a kód, miért így, és mi romlik el, ha megváltozik. Aki a kódot módosítja, előbb elolvassa a részről szóló oldalt, és amit megtud, oda írja.
+2. **Az olvasó egy AI ágens,** amely az ellenőrzött kódot írja vagy javítja, vagy magának az eszköznek a kódján dolgozik. Hibakóddal vagy konkrét kérdéssel érkezik, és egyetlen oldalt olvas el. Ezért minden oldal önmagában érthető, és ember is el tudja olvasni.
+3. **Egy forrás van: a repository `docs/wiki/` mappája.** A GitHub wiki ennek a kiadott képe. A wikin kézzel senki nem szerkeszt: a következő kiadás felülírja.
+4. **Nincs másolat.** Amit a repository egy másik fájlja már leír, arra az oldal linkel. Ha egy meglévő szakaszból oldal lesz, ugyanabban a commitban a szakasz helyére link kerül.
+5. **A kóddal együtt változik.** Aki a működést megváltoztatja, ugyanabban a pull requestben írja át az oldalt. Az oldal azt írja le, ami ma igaz; a hiányt mai korlátként nevezi meg, ígéret nélkül.
+6. **Minden változás két független review után kerül ki,** kivétel nélkül (lásd Eljárás).
 
 ## Eljárás
 
@@ -59,8 +63,9 @@ flowchart TD
 
 - Az első mondat megmondja, milyen kérdésre válaszol az oldal.
 - Egy hibakód szakasza ebben a sorrendben áll: a pontos kód és a jelentése, mikor jelenik meg, a legkisebb hibás kód, a valódi üzenet, a legkisebb helyes kód, mit nem szabad tenni az elhallgattatásához (típus gyengítése, kizárás, cast), a forrás linkje. Ahol az ok és a javítás egy-egy sor, ott elég egy táblázatsor a két teszt linkjével.
+- Egy oldal, amely az eszköz saját kódjáról szól, megnevezi a fájlt és a függvényt, az okot, és azt a tesztet, amely elbukik, ha a leírt viselkedés elromlik.
 - Minden oldal linkel arra a fájlra, amely a leírtakat megvalósítja vagy teszteli.
-- A kezdőlap teteje, az oldalsáv és a lábléc egy sorban megmondja, hogy az olvasó egy AI ágens. A kezdőlap minden oldalhoz megmondja, mikor kell megnyitni.
+- A kezdőlap teteje, az oldalsáv és a lábléc egy sorban megmondja, hogy az olvasó egy AI ágens, amely az ellenőrzött kódot írja vagy javítja, vagy az eszköz kódján dolgozik. A kezdőlap minden oldalhoz megmondja, mikor kell megnyitni.
 - Egy javítási út vége mindig megengedi a megállást: ha nincs javítás, a build piros marad, és az ágens jelenti, mit próbált.
 - Ahol folyamat, döntés vagy sorrend szerepel, ott Mermaid ábra is áll.
 

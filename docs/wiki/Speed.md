@@ -4,7 +4,7 @@ Why a check takes long, and what you can change in the checked code.
 
 - Each query is at least one z3 process, and they run one after the other. Every return, argument and write to a type with a condition is a query; an object needs one per field with a condition.
 - A query the solver cannot decide runs to the limit of 70,000,000 steps. These are the slow ones, and they end as `CP200`. The fixture [cp200-unsupported](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/cp200-unsupported/src/main.ts), three functions in 17 lines, took 34.7 s for this reason ([docs/performance.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/performance.md)).
-- Products of two variables are expensive. `isBulk(quantity) ? price * quantity * 0.9 : price * quantity` in that fixture needs 65,107,966 steps ([AGENTS.md](https://github.com/EggProject/easter-proven-ts/blob/main/AGENTS.md#pinned-versions)).
+- Products of two variables are expensive. `isBulk(quantity) ? price * quantity * 0.9 : price * quantity` in that fixture needs 65,107,966 steps ([solver.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/solver.go)).
 - Each query carries every fact and every value of its function, so a long function makes all of its queries bigger.
 - The first run also compiles the plugin.
 

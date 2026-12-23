@@ -140,6 +140,7 @@ await test("a page that is missing in the sidebar and on Home is found", () => {
 await test("Home, the sidebar and the footer say who the reader is", () => {
   for (const name of ["Home", "_Sidebar", "_Footer"]) {
     assert.match(pages[name], /AI agents? that writes? or repairs?/u, name);
+    assert.match(pages[name], /that works? on the code of the plugin/u, name);
   }
 });
 

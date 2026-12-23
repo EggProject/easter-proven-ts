@@ -85,7 +85,7 @@ Bare `number` and `string` are allowed in signatures: a value read from an input
 
 ## Install
 
-The packages are not published to npm yet. Each version is a [release on GitHub](https://github.com/EggProject/easter-proven-ts/releases) with its changelog; `AGENTS.md` ("Version and release") describes how it is made. Use the packages from this repository (the examples do this with `file:` dependencies):
+The packages are not published to npm yet. Each version is a [release on GitHub](https://github.com/EggProject/easter-proven-ts/releases) with its changelog; the skill [release](.agents/skills/release/SKILL.md) describes how it is made. Use the packages from this repository (the examples do this with `file:` dependencies):
 
 ```jsonc
 // package.json
@@ -107,21 +107,25 @@ From a checkout of this repository, `npm ci` and `npm run solvers:build` install
 
 ## Documentation
 
-The wiki is written for the AI agents that write or repair code checked by the plugin. Its pages are in [docs/wiki](docs/wiki/Home.md), and a merge that changes them publishes them to the [wiki of the repository](https://github.com/EggProject/easter-proven-ts/wiki).
+The wiki is where the knowledge about the code is stored. It is written for AI agents: those that write or repair code checked by the plugin, and those that work on the plugin itself. Its pages are in [docs/wiki](docs/wiki/Home.md), and a merge that changes them publishes them to the [wiki of the repository](https://github.com/EggProject/easter-proven-ts/wiki).
 
-| Page                                                          | Question                                                                                                                                      |
-| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Getting started](docs/wiki/Getting-Started.md)               | How is the plugin configured, and how do I see that it runs?                                                                                  |
-| [Types and conditions](docs/wiki/Types-and-Conditions.md)     | Which types does `@easter-proven-ts/types` export, and what do they promise?                                                                  |
-| [Reading an error](docs/wiki/Reading-an-Error.md)             | What does a code mean, and what repairs it? `CP001`, `CP002`, `CP020`, `CP100`, `CP200`, `CP300`, `CP401`, `CP402`, `CP403`, `CP404`, `CP900` |
-| [Data from outside](docs/wiki/Data-from-Outside.md)           | How does a value from a form, JSON or a service get a condition?                                                                              |
-| [Use it in your project](docs/wiki/Use-It-in-Your-Project.md) | How does it run with Node.js, Vite, React and Next.js?                                                                                        |
-| [What is proven](docs/wiki/What-Is-Proven.md)                 | Which wrong programs pass today, and which correct ones fail?                                                                                 |
-| [How the proof works](docs/wiki/How-the-Proof-Works.md)       | Which facts does the prover keep, and which does it drop?                                                                                     |
-| [One owner at a time](docs/wiki/One-Owner-at-a-Time.md)       | Who may change, keep or return an object?                                                                                                     |
-| [Safeguards](docs/wiki/Safeguards.md)                         | What does the option `exclude` do, and which moves only hide an error?                                                                        |
-| [Speed](docs/wiki/Speed.md)                                   | Why does a check take long?                                                                                                                   |
-| [Contributing](docs/wiki/Contributing.md)                     | What does a report about the plugin need?                                                                                                     |
+| Page                                                                  | Question                                                                                                                                      |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Getting started](docs/wiki/Getting-Started.md)                       | How is the plugin configured, and how do I see that it runs?                                                                                  |
+| [Types and conditions](docs/wiki/Types-and-Conditions.md)             | Which types does `@easter-proven-ts/types` export, and what do they promise?                                                                  |
+| [Reading an error](docs/wiki/Reading-an-Error.md)                     | What does a code mean, and what repairs it? `CP001`, `CP002`, `CP020`, `CP100`, `CP200`, `CP300`, `CP401`, `CP402`, `CP403`, `CP404`, `CP900` |
+| [Data from outside](docs/wiki/Data-from-Outside.md)                   | How does a value from a form, JSON or a service get a condition?                                                                              |
+| [Use it in your project](docs/wiki/Use-It-in-Your-Project.md)         | How does it run with Node.js, Vite, React and Next.js?                                                                                        |
+| [What is proven](docs/wiki/What-Is-Proven.md)                         | Which wrong programs pass today, and which correct ones fail?                                                                                 |
+| [How the proof works](docs/wiki/How-the-Proof-Works.md)               | Which facts does the prover keep, and which does it drop?                                                                                     |
+| [One owner at a time](docs/wiki/One-Owner-at-a-Time.md)               | Who may change, keep or return an object?                                                                                                     |
+| [Safeguards](docs/wiki/Safeguards.md)                                 | What does the option `exclude` do, and which moves only hide an error?                                                                        |
+| [Speed](docs/wiki/Speed.md)                                           | Why does a check take long?                                                                                                                   |
+| [Contributing](docs/wiki/Contributing.md)                             | What does a report about the plugin need?                                                                                                     |
+| [Inside the plugin](docs/wiki/Inside-the-Plugin.md)                   | Which part of the plugin does what, and in which order?                                                                                       |
+| [Inside the solver](docs/wiki/Inside-the-Solver.md)                   | How is z3 found, checked, run and asked?                                                                                                      |
+| [Inside the prover](docs/wiki/Inside-the-Prover.md)                   | How does the prover execute a function, and what does it keep?                                                                                |
+| [Inside the ownership rules](docs/wiki/Inside-the-Ownership-Rules.md) | How does the plugin find a second holder of an object?                                                                                        |
 
 ## Development
 
@@ -136,4 +140,4 @@ npm run format       # Oxfmt 0.83.0 formats the repository; npm run format:check
 
 Both linters report zero findings, the format check reports no file to format, and the CI on GitHub Actions fails otherwise. Their configurations (`.golangci.yml`, `.oxlintrc.json`) enable everything; a rule is turned off only where it contradicts a project rule or another enabled rule, with the reason next to it.
 
-[docs/coverage.md](docs/coverage.md) lists every construct of TypeScript probed so far with its status (proven, CP200, checked at runtime only, or a known hole), a link to its probe and the planned approach; `npm test` fails when it disagrees with the probes. Fixtures live in `tests/fixtures/<name>` with an `expect.json` (diagnostic codes and lines, exit codes, runtime calls against the emitted JavaScript). Example projects (plain TypeScript CLI, vanilla Vite, React, Next.js with a backend route) live in [`examples/`](examples/README.md); bundlers run the plugin through `@ttsc/unplugin`. See `AGENTS.md` for the conventions.
+[docs/coverage.md](docs/coverage.md) lists every construct of TypeScript probed so far with its status (proven, CP200, checked at runtime only, or a known hole), a link to its probe and the planned approach; `npm test` fails when it disagrees with the probes. Fixtures live in `tests/fixtures/<name>` with an `expect.json` (diagnostic codes and lines, exit codes, runtime calls against the emitted JavaScript). Example projects (plain TypeScript CLI, vanilla Vite, React, Next.js with a backend route) live in [`examples/`](examples/README.md); bundlers run the plugin through `@ttsc/unplugin`. [AGENTS.md](AGENTS.md) has the rules for work on this repository.
