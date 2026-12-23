@@ -130,7 +130,7 @@ Numbers are IEEE 754 binary64, as in JavaScript. Rounding, `NaN` and `Infinity` 
 
 If the values cannot occur, or the same field has two values in `counterexample`, look at [the false errors](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#correct-programs-that-fail) before you change the code.
 
-**Never** remove the condition from the type, never cast the value (`as PositiveOrZeroNumber` changes nothing, see below), and never return a default such as `0` for input that is an error: throw an `Error` there. The one exception is a helper that calculates with an integer type, see [Calculate with an integer](https://github.com/EggProject/easter-proven-ts/wiki/Types-and-Conditions#calculate-with-an-integer).
+**Never** remove the condition from the type, never cast the value (`as PositiveOrZeroNumber` changes nothing, see below), and never return a default such as `0` for input that is an error: throw an `Error` there. Only the first of these has an exception: a helper whose result can leave an integer type may return `number`, and its callers test the result, see [Calculate with an integer](https://github.com/EggProject/easter-proven-ts/wiki/Types-and-Conditions#calculate-with-an-integer).
 
 ### A result can be negative
 
@@ -343,7 +343,7 @@ The plugin could not decide. The code can be right or wrong, and the build fails
 
 `candidate` is no counterexample: it can rest on a value the plugin does not know. Do not repair for the values of `candidate`; make the named value known.
 
-**Never** cast the value and never change the type to `number`. No option gives the solver more work or time.
+**Never** cast the value, and never change the type to `number`, except in [a helper whose result can leave an integer type](https://github.com/EggProject/easter-proven-ts/wiki/Types-and-Conditions#calculate-with-an-integer). No option gives the solver more work or time.
 
 ### The reason names a value
 
@@ -390,7 +390,7 @@ export function parcelPrice(weight: PositiveOrZeroNumber): PositiveOrZeroNumber 
 }
 ```
 
-Correct: the helper declares the condition, and the plugin proves it there.
+Correct: the helper declares the condition, and the plugin proves it there. A helper that returns `number` because its result can leave an integer type stays as it is: store its result in a `const`, test it and return the `const`, see [Calculate with an integer](https://github.com/EggProject/easter-proven-ts/wiki/Types-and-Conditions#calculate-with-an-integer).
 
 ```ts
 function shippingCost(weight: PositiveOrZeroNumber): PositiveOrZeroNumber {

@@ -17,7 +17,7 @@ Which type to write on a parameter, a field, a variable or a return value, so th
 | `NonEmptyString`        | `string` | `value.length > 0`                                                    | a visible character: `" "` is allowed      |
 | `Percent`               | `number` | `value >= 0 && value <= 100`                                          | an integer                                 |
 
-`0` and `-0` have `Percent` and the four types with `OrZero` in their name, and none of the other number types: `-0 === 0` in JavaScript. `NaN`, `Infinity` and `-Infinity` have none of the number types.
+`0` and `-0` belong to `Percent` and to the four types with `OrZero` in their name, and to none of the other number types: `-0 === 0` in JavaScript. `NaN`, `Infinity` and `-Infinity` belong to none of the number types.
 
 A value of a narrower type can be used where a wider one is declared: a `PositiveInteger` is a `PositiveOrZeroInteger`, a `PositiveNumber` and a `PositiveOrZeroNumber`. The other direction is `CP100` without a test of the value ([assignments.ts](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/number-types-wrong/src/assignments.ts)).
 
@@ -57,13 +57,13 @@ export function priceOf(product: Product): Price {
 - **An alias keeps the condition:** `Price` is proven like `PositiveOrZeroNumber`.
 - **Prefer `readonly` fields and `readonly` arrays.** A readonly field keeps its proven value across calls; a mutable one is read again after the next call or write and then has only the condition of its type.
 - **Write an optional field with `?` and an optional parameter as `Type | undefined`.** A parameter with `?` is [`CP200`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/optional-parameter.ts). The union with `null` is not analysed and gives `CP200`.
-- **Give a helper the condition as its return type.** A caller knows the declared return type of a function, not its body. The exception is a calculation whose result can leave the type, see [Calculate with an integer](#calculate-with-an-integer).
+- **Give a helper the condition as its return type.** A caller knows the declared return type of a function, not its body. The one exception is a helper whose result can leave an integer type, see [Calculate with an integer](#calculate-with-an-integer).
 
 TypeScript itself sees `number` or `string`. An editor and `tsc` show no error for a broken condition; only the plugin reports it.
 
 ## Calculate with an integer
 
-The positive integer types end at 9007199254740991, which is `Number.MAX_SAFE_INTEGER` (2^53 - 1), the negative ones at -9007199254740991. Beyond these limits a `number` cannot hold every integer: `9007199254740992 + 1` is `9007199254740992`. So a sum, a difference or a product of integers does not have an integer type by itself:
+The positive integer types end at 9007199254740991, which is `Number.MAX_SAFE_INTEGER` (2^53 - 1), the negative ones at -9007199254740991. Beyond these limits a `number` cannot hold every integer: `9007199254740992 + 1` is `9007199254740992`. So a sum, a difference or a product of integers can leave its integer type:
 
 ```ts
 export function addOne(quantity: PositiveInteger): PositiveInteger {
@@ -78,7 +78,7 @@ export function addOne(quantity: PositiveInteger): PositiveInteger {
   counterexample:  quantity = 9007199254740991 => returns 9007199254740992
 ```
 
-The result of this calculation can leave the type, so the helper cannot promise it. Such a helper takes and returns `number`, and every caller that needs the condition tests the result where the limit is known, and throws. The limit comes from the task of the program, here 100 items:
+The result of this calculation can leave the type, so the helper cannot promise it without a test. A helper that does not know the limit takes and returns `number`, and every caller that needs the condition tests the result where the limit is known, and throws. The limit comes from the task of the program, here 100 items:
 
 ```ts
 export function addOne(quantity: number): number {
@@ -96,13 +96,16 @@ export function addToCart(quantity: PositiveInteger): PositiveInteger {
 
 `addToCart` tests everything `PositiveInteger` promises, because the return type of `addOne` is `number` and a caller knows no more than that. When the program has no limit of its own, compare with the literal `9007199254740991`, for a negative type with `-9007199254740991`: the prover has no value for [`Number.MAX_SAFE_INTEGER`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-numbers-and-strings/src/number-max-safe-integer.ts) and does not know [`Number.isSafeInteger`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-numbers-and-strings/src/number-is-safe-integer.ts), so both end as `CP200`.
 
+When the result depends on a comparison, such as the larger integer minus the smaller one, write [an `if` with two `return`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-numbers-and-strings/src/integer-difference.ts): the same calculation with `? :` runs to the limit of steps and ends as `CP200`.
+
 ```mermaid
 flowchart TD
-  A["A calculation with integers"] --> B["The helper returns number"]
-  B --> C{"Does the caller need an integer type?"}
-  C -- no --> D["Use the number"]
-  C -- yes --> E["Test Number.isInteger, the sign and the limit, throw when a test fails"]
-  E --> F["The value has the integer type"]
+  A["A helper calculates with integers"] --> B{"Can the result leave the integer type?"}
+  B -- no --> C["The helper declares the integer type"]
+  B -- yes --> D{"Does the helper know the limit?"}
+  D -- yes --> E["The helper tests the limit, throws, and declares the integer type"]
+  D -- no --> F["The helper returns number"]
+  F --> G["A caller that needs the type tests Number.isInteger, the sign and the limit, and throws"]
 ```
 
 ## Where a condition is not supported

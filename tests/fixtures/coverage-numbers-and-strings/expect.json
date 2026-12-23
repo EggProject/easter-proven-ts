@@ -16,6 +16,15 @@
       },
       {
         "code": "CP200",
+        "file": "src/integer-difference.ts",
+        "line": 4,
+        "contains": [
+          "Contract not proven for return value of distance",
+          "resource limit (rlimit) exhausted"
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/intl-number-format.ts",
         "line": 8,
         "contains": ["Contract not proven for return value of labelUnprefixed"]

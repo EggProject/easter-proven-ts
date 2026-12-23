@@ -32,7 +32,7 @@ export function largest(values: readonly PositiveOrZeroNumber[]): PositiveOrZero
   return best;
 }
 
-// while: halving keeps a PositiveOrZeroNumber number PositiveOrZeroNumber.
+// while: halving keeps a PositiveOrZeroNumber a PositiveOrZeroNumber.
 export function halveUntilSmall(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
   let current = amount;
   while (current > 1) {
