@@ -1,11 +1,13 @@
 package analyze
 
 import (
+	"path"
 	"slices"
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
+	shimtspath "github.com/microsoft/typescript-go/shim/tspath"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -18,7 +20,7 @@ func (analyzer *Analyzer) checkDeclaredImports(file *shimast.SourceFile) {
 	for _, specifier := range file.Imports() {
 		declaring := importedFile(analyzer.program, file, specifier)
 		if declaring == nil || !analyzer.ownDeclarations[declaring] || analyzer.isLibraryFile(declaring) ||
-			analyzer.importsOnlyTypes(file, specifier) || !analyzer.describesJavaScript(declaring) {
+			analyzer.importsOnlyTypes(file, specifier) || !analyzer.describesJavaScript(declaring, specifier.Text()) {
 			continue
 		}
 
@@ -47,7 +49,7 @@ func (analyzer *Analyzer) importsOnlyTypes(file *shimast.SourceFile, specifier *
 	case shimast.KindLiteralType, shimast.KindJSImportDeclaration:
 		return true
 	case shimast.KindExternalModuleReference:
-		return statement.Parent.IsTypeOnly()
+		return statement.Parent.IsTypeOnly() || analyzer.dropsNames(file, statement.Parent)
 	case shimast.KindExportDeclaration:
 		return statement.IsTypeOnly() || analyzer.dropsNames(file, statement.AsExportDeclaration().ExportClause)
 	case shimast.KindImportDeclaration:
@@ -95,8 +97,20 @@ func (analyzer *Analyzer) dropsNames(file *shimast.SourceFile, clause *shimast.N
 	}
 
 	return !slices.ContainsFunc(names, func(name *shimast.Node) bool {
-		return !name.IsTypeOnly() && analyzer.isValue(analyzer.withoutAlias(name.Symbol()))
+		return !name.IsTypeOnly() && analyzer.isKept(analyzer.withoutAlias(name.Symbol()))
 	})
+}
+
+// isKept reports whether an import of a symbol stays in the JavaScript.
+// TypeScript writes the value of a const enum in place of its name, so nothing
+// is loaded for one. With "isolatedModules" or "preserveConstEnums" it keeps
+// some or all of these imports.
+func (analyzer *Analyzer) isKept(symbol *shimast.Symbol) bool {
+	if symbol != nil && symbol.Flags()&shimast.SymbolFlagsValue == shimast.SymbolFlagsConstEnum {
+		return analyzer.program.TSProgram.Options().ShouldPreserveConstEnums()
+	}
+
+	return analyzer.isValue(symbol)
 }
 
 // withoutAlias returns what an imported or exported name stands for.
@@ -114,15 +128,16 @@ func (*Analyzer) isValue(symbol *shimast.Symbol) bool {
 	return symbol == nil || symbol.Flags()&shimast.SymbolFlagsValue != noFlags
 }
 
-// describesJavaScript reports whether a declaration file of the project
-// describes JavaScript whose behaviour the proofs would have to believe. A
-// file without a value describes none. A declaration file for another kind of
-// file, such as styles.d.css.ts, can describe data; but only its values show
-// it, because Node.js runs a file with an unknown extension as JavaScript.
-func (analyzer *Analyzer) describesJavaScript(file *shimast.SourceFile) bool {
+// describesJavaScript reports whether a declaration file of the project, which
+// a module specifier finds, describes JavaScript whose behaviour the proofs
+// would have to believe. A file without a value describes none. A declaration
+// file for another kind of file, such as styles.d.css.ts, can describe data;
+// but only its values show it, because Node.js runs a file with an unknown
+// extension as JavaScript.
+func (analyzer *Analyzer) describesJavaScript(file *shimast.SourceFile, specifier string) bool {
 	values := analyzer.exportedValues(file)
 
-	if isModuleDeclaration(string(file.FileName())) {
+	if isModuleDeclaration(string(file.FileName())) && !analyzer.standsBesideOtherFile(file, specifier) {
 		return len(values) > settings.EmptyLength
 	}
 
@@ -137,6 +152,20 @@ func isModuleDeclaration(fileName string) bool {
 	return slices.ContainsFunc([]string{".d.ts", ".d.mts", ".d.cts"}, func(extension string) bool {
 		return strings.HasSuffix(fileName, extension)
 	})
+}
+
+// standsBesideOtherFile reports whether a declaration file such as
+// styles.module.css.d.ts belongs to the file styles.module.css beside it,
+// which the specifier names and which is no JavaScript or TypeScript. Tools
+// that write the types of a stylesheet use this name. price.service.d.ts has no
+// file price.service beside it: it describes price.service.js.
+func (analyzer *Analyzer) standsBesideOtherFile(file *shimast.SourceFile, specifier string) bool {
+	described, declares := strings.CutSuffix(string(file.FileName()), ".d.ts")
+	extension := path.Ext(described)
+
+	return declares && extension != "" && path.Base(described) == path.Base(specifier) &&
+		!slices.Contains([]string{".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"}, extension) &&
+		analyzer.program.TSProgram.Host().FS().FileExists(shimtspath.RootedFilePathFromNormalized(described))
 }
 
 // exportEquals is the name TypeScript gives the symbol of "export = value".

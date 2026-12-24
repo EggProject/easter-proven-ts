@@ -149,6 +149,7 @@ func (analyzer *Analyzer) Run() *Result {
 
 	analyzer.checkCompilerOptions()
 	analyzer.checkLibrary()
+	analyzer.checkDeclaredContracts()
 
 	for _, file := range analyzer.program.SourceFiles() {
 		if !analyzer.isProjectFile(file) {

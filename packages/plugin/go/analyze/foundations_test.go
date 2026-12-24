@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -41,13 +42,23 @@ type temporaryProject struct {
 func analyzeProject(test *testing.T, project temporaryProject) []string {
 	test.Helper()
 
+	return analyzeWithArguments(test, project)
+}
+
+// analyzeWithArguments is analyzeProject with arguments for TypeScript on the
+// command line of ttsc.
+func analyzeWithArguments(test *testing.T, project temporaryProject, arguments ...string) []string {
+	test.Helper()
+
 	directory := writeProject(test, project)
 
 	var loadOptions driver.LoadProgramOptions
 
+	loadOptions.TsgoArgs = arguments
+
 	program, parseDiagnostics, loadError := driver.LoadProgram(
 		directory,
-		filepath.Join(directory, "tsconfig.json"),
+		filepath.Join(directory, configurationFile),
 		loadOptions,
 	)
 	if loadError != nil {
@@ -60,11 +71,10 @@ func analyzeProject(test *testing.T, project temporaryProject) []string {
 	}
 
 	options := configuration.Options{Exclude: project.exclude}
-	analyze.RevealErrors(program, options)
-
-	reported := program.Diagnostics()
 	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ResourceLimit}
-	reported = append(reported, analyze.New(program, directory, options, solver).Run().Diagnostics...)
+	analyzer := analyze.New(program, directory, options, solver)
+	reported := analyzer.TypeScriptDiagnostics()
+	reported = append(reported, analyzer.Run().Diagnostics...)
 
 	messages := make([]string, settings.EmptyLength, len(reported))
 	for _, one := range reported {
@@ -85,7 +95,7 @@ func writeProject(test *testing.T, project temporaryProject) string {
 		test.Fatal(resolveError)
 	}
 
-	writeFile(test, filepath.Join(directory, "tsconfig.json"), projectConfiguration(test, project))
+	writeFile(test, filepath.Join(directory, configurationFile), projectConfiguration(test, project))
 
 	for name, text := range project.files {
 		writeFile(test, filepath.Join(directory, filepath.FromSlash(name)), text)
@@ -142,10 +152,21 @@ func makeDirectory(test *testing.T, name string) {
 func projectConfiguration(test *testing.T, project temporaryProject) string {
 	test.Helper()
 
+	return projectConfigurationWith(test, project, nil)
+}
+
+// projectConfigurationWith is the tsconfig.json of a project with more keys
+// beside its options and files.
+func projectConfigurationWith(test *testing.T, project temporaryProject, more map[string]any) string {
+	test.Helper()
+
 	options := map[string]any{"strict": true, "target": "ES2022", "module": "commonjs", "rootDir": "."}
 	maps.Copy(options, project.options)
 
-	encoded, encodeError := json.Marshal(map[string]any{"compilerOptions": options, "files": project.roots})
+	configured := map[string]any{"compilerOptions": options, "files": project.roots}
+	maps.Copy(configured, more)
+
+	encoded, encodeError := json.Marshal(configured)
 	if encodeError != nil {
 		test.Fatal(encodeError)
 	}
@@ -169,10 +190,13 @@ func libraryFile(test *testing.T, name string) string {
 }
 
 const (
-	mainFile       = "src/main.ts"
-	shopFile       = "src/node_modules/shop/index.ts"
-	copiedIndex    = "copy/index.d.ts"
-	copiedInternal = "copy/internal.d.ts"
+	configurationFile = "tsconfig.json"
+	libraryIndex      = "index.d.ts"
+	libraryInternal   = "internal.d.ts"
+	mainFile          = "src/main.ts"
+	shopFile          = "src/node_modules/shop/index.ts"
+	copiedIndex       = "copy/index.d.ts"
+	copiedInternal    = "copy/internal.d.ts"
 
 	// deepestModule is how far TypeScript follows imports into the JavaScript of
 	// installed packages in these tests: into the package itself.
@@ -182,6 +206,9 @@ const (
 	wrongFunction = "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";\n" +
 		"export function lowest(): PositiveOrZeroNumber { return -1; }\n"
 	wrongFunctionReport = "Contract violated: return value of lowest"
+
+	// What the plugin says about a condition outside the library.
+	foreignContract = "Contract types can only be declared in @easter-proven-ts/types"
 )
 
 func TestSourceUnderNodeModulesIsAnalysed(test *testing.T) {
@@ -252,7 +279,7 @@ func TestJavaScriptUnderNodeModules(test *testing.T) {
 		"src/node_modules/shop/index.js": "exports.price = 1;\n",
 		mainFile:                         "import { price } from \"shop\";\nexport const total: number = price;\n",
 	}
-	options := map[string]any{"allowJs": true, "maxNodeModuleJsDepth": deepestModule, "outDir": "dist"}
+	options := map[string]any{"allowJs": true, "maxNodeModuleJsDepth": deepestModule, outputOption: "dist"}
 
 	// TypeScript reads the JavaScript of an installed package for its types
 	// and does not write it; a root file it writes.
@@ -268,8 +295,8 @@ func TestLibraryDigests(test *testing.T) {
 	test.Parallel()
 
 	for name, want := range map[string]string{
-		"index.d.ts":    settings.LibraryIndexDigest,
-		"internal.d.ts": settings.LibraryInternalDigest,
+		libraryIndex:    settings.LibraryIndexDigest,
+		libraryInternal: settings.LibraryInternalDigest,
 	} {
 		if got := analyze.LibraryDigest(libraryFile(test, name)); got != want {
 			test.Errorf("packages/types/%s changed: its digest in settings.go is %s and has to be %s", name, want, got)
@@ -280,7 +307,8 @@ func TestLibraryDigests(test *testing.T) {
 func TestLibraryIsKnownByItsContent(test *testing.T) {
 	test.Parallel()
 
-	index, internal := libraryFile(test, "index.d.ts"), libraryFile(test, "internal.d.ts")
+	index, internal := libraryFile(test, libraryIndex), libraryFile(test, libraryInternal)
+	conditions := strings.Count(index, "= Contract<")
 	paths := map[string]any{"paths": map[string]any{settings.LibraryPackage: []string{"./copy/index.d.ts"}}}
 
 	const notTheLibrary = "which is not the library of this plugin"
@@ -300,7 +328,10 @@ func TestLibraryIsKnownByItsContent(test *testing.T) {
 		},
 		"a copy with a weaker condition": {
 			files: map[string]string{copiedIndex: weaker, copiedInternal: internal},
-			want:  []string{"\"@easter-proven-ts/types\" is declared in copy/index.d.ts, " + notTheLibrary},
+			want: append(
+				[]string{"\"@easter-proven-ts/types\" is declared in copy/index.d.ts, " + notTheLibrary},
+				slices.Repeat([]string{foreignContract}, conditions)...,
+			),
 		},
 		"a copy with another internal file": {
 			files: map[string]string{copiedIndex: index, copiedInternal: internal + "\n"},
@@ -313,6 +344,60 @@ func TestLibraryIsKnownByItsContent(test *testing.T) {
 			one.files[mainFile] = wrongFunction
 			expectMessages(test, analyzeProject(test, temporaryProject{
 				files: one.files, links: nil, options: paths, roots: []string{mainFile}, exclude: nil,
+			}), one.want...)
+		})
+	}
+}
+
+func TestConditionInADeclarationFileOfTheProject(test *testing.T) {
+	test.Parallel()
+
+	const (
+		weakPrice = "import type { Contract } from \"./internal\";\n" +
+			"export type Price = Contract<number, \"value >= -9\">;\n"
+		lowestPrice = "import type { Price } from \"../copy/index\";\n" +
+			"export function lowest(): Price { return -1; }\n"
+	)
+
+	index, internal := libraryFile(test, libraryIndex), libraryFile(test, libraryInternal)
+
+	for name, one := range map[string]struct {
+		index    string
+		internal string
+		main     string
+		want     []string
+	}{
+		"an unchanged copy of the library": {
+			index: index, internal: internal,
+			main: strings.ReplaceAll(lowestPrice, "Price", "PositiveOrZeroNumber"), want: []string{wrongFunctionReport},
+		},
+		"another condition": {
+			index: weakPrice, internal: internal, main: lowestPrice, want: []string{foreignContract},
+		},
+		// The changed helper is no part of the library, so the plugin would see no condition at all.
+		"another condition and another helper": {
+			index: weakPrice, internal: internal + "\n", main: lowestPrice, want: []string{foreignContract},
+		},
+		"a helper of the same form in TypeScript": {
+			index: "export type Price = number;\n", internal: internal,
+			main: "type Contract<Base extends number, Text extends string> = Base;\n" +
+				"export function lowest(): Contract<number, \"value >= 0\"> { return -1; }\n",
+			want: []string{foreignContract},
+		},
+		"another type with the name Contract": {
+			index: "export type Contract<Party> = { readonly party: Party };\n" +
+				"export type Price = Contract<number>;\n",
+			internal: internal,
+			main:     "import type { Price } from \"../copy/index\";\nexport type Signed = Price;\n",
+			want:     nil,
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			expectMessages(test, analyzeProject(test, temporaryProject{
+				files: map[string]string{copiedIndex: one.index, copiedInternal: one.internal, mainFile: one.main},
+				links: nil, options: nil, roots: []string{mainFile}, exclude: nil,
 			}), one.want...)
 		})
 	}
@@ -359,4 +444,78 @@ func TestDeclarationOfAnotherKindOfFile(test *testing.T) {
 		roots:   []string{mainFile},
 		exclude: nil,
 	}), "Contract not proven for import of \"./styles.cjs\"")
+}
+
+func TestListFilesOnlyHidesNoError(test *testing.T) {
+	test.Parallel()
+
+	expectMessages(test, analyzeWithArguments(test, temporaryProject{
+		files:   map[string]string{mainFile: "export const count: number = \"\";\n"},
+		links:   nil,
+		options: nil,
+		roots:   []string{mainFile},
+		exclude: nil,
+	}, "--listFilesOnly"), "Type 'string' is not assignable to type 'number'")
+}
+
+// TestContentMapperHidesNoError runs a program that turns src/count.shop into
+// TypeScript and asks TypeScript to hide every error in it.
+func TestContentMapperHidesNoError(test *testing.T) {
+	test.Parallel()
+
+	const mapper = `
+let received = Buffer.alloc(0);
+const resultOf = (method, parameters) => {
+  if (method === "initialize") return { positionEncoding: "utf-16", diagnosticSource: "shop" };
+  if (method === "openProject") return { configIdentity: "" };
+  if (method !== "transform") return {};
+  const everything = [0, 0, 0, parameters.content.length, 0];
+  return {
+    text: parameters.content, extension: ".ts", mappings: [],
+    diagnosticDirectives: { unusedExpectDirectiveDiagnostics: [], directives: [everything] },
+  };
+};
+process.stdin.on("data", (chunk) => {
+  received = Buffer.concat([received, chunk]);
+  for (;;) {
+    const end = received.indexOf("\r\n\r\n");
+    if (end < 0) return;
+    const start = end + 4;
+    const length = Number(/Content-Length: (\d+)/i.exec(received.subarray(0, end).toString())[1]);
+    if (received.length < start + length) return;
+    const message = JSON.parse(received.subarray(start, start + length).toString());
+    received = received.subarray(start + length);
+    if (message.id === undefined) continue;
+    const result = resultOf(message.method, message.params);
+    const answer = JSON.stringify({ jsonrpc: "2.0", id: message.id, result });
+    process.stdout.write("Content-Length: " + Buffer.byteLength(answer) + "\r\n\r\n" + answer);
+  }
+});
+`
+
+	description, encodeError := json.Marshal(map[string]any{
+		"name": "mapper", "version": "1.0.0",
+		"typescript": map[string]any{"contentMapper": map[string]any{
+			"exec": []string{testenvironment.Node(test), "mapper.js"}, "extensions": []string{".shop"},
+		}},
+	})
+	if encodeError != nil {
+		test.Fatal(encodeError)
+	}
+
+	project := temporaryProject{
+		files: map[string]string{
+			"mapper/package.json": string(description),
+			"mapper/mapper.js":    mapper,
+			"src/count.shop":      "export const count: number = \"\";\n",
+			mainFile:              "import { count } from \"./count.shop\";\nexport const total: number = count;\n",
+		},
+		links: nil, options: nil, roots: []string{mainFile}, exclude: nil,
+	}
+	project.files[configurationFile] = projectConfigurationWith(test, project, map[string]any{
+		"contentMappers": []map[string]any{{"package": "./mapper", "extensions": []string{".shop"}}},
+	})
+
+	expectMessages(test, analyzeWithArguments(test, project, "--runExternalCode"),
+		"Type 'string' is not assignable to type 'number'")
 }

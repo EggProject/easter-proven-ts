@@ -9,7 +9,6 @@ import (
 	shimcore "github.com/microsoft/typescript-go/shim/core"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
 
-	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -19,19 +18,32 @@ import (
 // it describes. This file refuses a project that takes one of these
 // foundations away.
 
-// RevealErrors makes TypeScript report the errors a project can hide: those
-// under the comments @ts-ignore, @ts-expect-error and @ts-nocheck, in the files
-// the plugin analyses and in the declaration files of the project, and those
-// of its declaration files under "skipLibCheck". A hidden error makes a proof
-// false: a field that is proven to keep its value because it is readonly is
-// written after all. It has to run before the program is checked.
-func RevealErrors(program *driver.Program, options configuration.Options) {
-	own := ownDeclarations(program, options)
+// TypeScriptDiagnostics returns the errors of TypeScript, also those a project
+// can hide in the files the plugin analyses and in the declaration files of
+// the project: under the comments @ts-ignore, @ts-expect-error and
+// @ts-nocheck, under "skipLibCheck", with "listFilesOnly", and in the source
+// of a project under "references". A hidden error makes a proof false: a field
+// that is proven to keep its value because it is readonly is written after
+// all. It has to be called before Run.
+func (analyzer *Analyzer) TypeScriptDiagnostics() []driver.Diagnostic {
+	analyzer.revealErrors()
 
-	for _, file := range program.TSProgram.SourceFiles() {
-		if own[file] || isAnalysed(program, options, file) {
+	// TypeScript checks the whole program before anything else queries types: a
+	// type query first leaves the checker without the JSX namespace of .tsx
+	// files (tests/fixtures/jsx-diagnostics-order).
+	reported := analyzer.program.Diagnostics()
+
+	return append(reported, analyzer.referencedDiagnostics(reported)...)
+}
+
+// revealErrors takes the effect from the comments and options that hide errors.
+func (analyzer *Analyzer) revealErrors() {
+	program := analyzer.program.TSProgram
+
+	for _, file := range program.SourceFiles() {
+		if analyzer.ownDeclarations[file] || analyzer.isProjectFile(file) {
 			revealErrorsOf(file)
-		} else if file.IsDeclarationFile && program.TSProgram.SkipTypeChecking(file, true) {
+		} else if file.IsDeclarationFile && program.SkipTypeChecking(file, true) {
 			// The two options below hold for every declaration file at once. The
 			// others that TypeScript would leave out get what @ts-nocheck gives a
 			// file, so installed declarations cost no time and report nothing.
@@ -39,18 +51,36 @@ func RevealErrors(program *driver.Program, options configuration.Options) {
 		}
 	}
 
-	compilerOptions := program.TSProgram.Options()
+	compilerOptions := program.Options()
 	compilerOptions.SkipLibCheck = shimcore.TSFalse
 	compilerOptions.SkipDefaultLibCheck = shimcore.TSFalse
+	compilerOptions.ListFilesOnly = shimcore.TSFalse
 }
 
-// revealErrorsOf takes the effect from the comments of a file that hide errors.
+// revealErrorsOf takes the effect from the comments of a file that hide
+// errors, and from the ranges in which a content mapper hides them: an empty
+// range hides nothing.
 func revealErrorsOf(file *shimast.SourceFile) {
 	file.CommentDirectives = nil
+
+	clear(file.DiagnosticDirectives())
 
 	if file.CheckJsDirective != nil && !file.CheckJsDirective.Enabled {
 		file.CheckJsDirective = nil
 	}
+}
+
+// hasCheckedTypes reports whether TypeScript checks the types in a file: not
+// in JSON, and in JavaScript only when the project or the file asks for it.
+func (analyzer *Analyzer) hasCheckedTypes(file *shimast.SourceFile) bool {
+	if !isJavaScriptFile(file) {
+		return file.ScriptKind != shimcore.ScriptKindJSON
+	}
+
+	options := analyzer.program.TSProgram.Options()
+
+	return options.CheckJs.IsTrue() ||
+		file.CheckJsDirective != nil && file.CheckJsDirective.Enabled
 }
 
 // reportProgram reports a CP900 diagnostic that belongs to no file.
@@ -112,11 +142,7 @@ func (analyzer *Analyzer) checkCompilerOptions() {
 // checkJavaScript reports a JavaScript source TypeScript does not check: it
 // is compiled into the output, and its type errors stay hidden.
 func (analyzer *Analyzer) checkJavaScript(file *shimast.SourceFile) {
-	options := analyzer.program.TSProgram.Options()
-
-	checked := options.CheckJs.IsTrue() ||
-		file.CheckJsDirective != nil && file.CheckJsDirective.Enabled
-	if checked || !isJavaScriptFile(file) {
+	if !isJavaScriptFile(file) || analyzer.hasCheckedTypes(file) {
 		return
 	}
 

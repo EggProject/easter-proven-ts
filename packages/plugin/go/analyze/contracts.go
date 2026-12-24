@@ -185,6 +185,13 @@ func typeAliasDeclaration(symbol *shimast.Symbol) *shimast.Node {
 	return nil
 }
 
+// The helper of the library that ties a condition to a type:
+// type Contract<Base, Condition> = Base.
+const (
+	contractHelperName       = "Contract"
+	contractHelperParameters = 2
+)
+
 // isContractHelper reports whether a type reference names the library's
 // internal Contract helper.
 func (analyzer *Analyzer) isContractHelper(reference *shimast.Node) bool {
@@ -194,8 +201,26 @@ func (analyzer *Analyzer) isContractHelper(reference *shimast.Node) bool {
 
 	declaration := typeAliasDeclaration(resolveTypeSymbol(analyzer.checker, reference.AsTypeReferenceNode().TypeName))
 
-	return declaration != nil && declaration.Name() != nil && declaration.Name().Text() == "Contract" &&
+	return declaration != nil && declaration.Name() != nil && declaration.Name().Text() == contractHelperName &&
 		analyzer.isLibraryFile(sourceFileOf(declaration))
+}
+
+// isCopiedHelper reports whether a type reference names a copy of the Contract
+// helper: a type alias with its name that stands for its first type parameter
+// and does nothing with the text in the second. A changed copy of the library
+// can bring one, and the plugin knows no condition written with it.
+func (analyzer *Analyzer) isCopiedHelper(reference *shimast.Node) bool {
+	declaration := typeAliasDeclaration(resolveTypeSymbol(analyzer.checker, reference.AsTypeReferenceNode().TypeName))
+	if declaration == nil || declaration.Name().Text() != contractHelperName ||
+		len(declaration.TypeParameters()) != contractHelperParameters ||
+		declaration.Type().Kind != shimast.KindTypeReference {
+		return false
+	}
+
+	base := declaration.TypeParameters()[settings.FirstElement]
+	named := analyzer.checker.GetSymbolAtLocation(declaration.Type().AsTypeReferenceNode().TypeName)
+
+	return named != nil && named == base.Symbol()
 }
 
 // contractOf resolves a type annotation to a library contract, following

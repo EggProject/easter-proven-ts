@@ -97,7 +97,7 @@ Source: [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests
 
 ## CP020
 
-Application code declares a condition of its own with the internal helper `Contract` of the library.
+The project declares a condition of its own with the internal helper `Contract` of the library or with a copy of it. This holds for its declaration files too, such as a changed copy of the library.
 
 ```ts
 type Age = Contract<number, "value >= 0 && value <= 150">;
@@ -118,9 +118,9 @@ export function isAdult(age: PositiveOrZeroNumber): boolean {
 }
 ```
 
-**Never** declare a type named `Contract` in the project: the plugin does not read a condition from it.
+**Never** declare a type named `Contract` in the project: the plugin reads no condition from it, and `type Contract<Base, Condition> = Base` is `CP020` wherever it is used.
 
-Source: [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/own-condition.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/own-condition.ts), [how a condition type is found](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/contracts.go).
+Source: [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/own-condition.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/own-condition.ts), [in declaration files](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/foundations_test.go), [how a condition type is found](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/contracts.go).
 
 ## CP100
 
@@ -480,7 +480,7 @@ Source: [the suggestion in the message](https://github.com/EggProject/easter-pro
 
 ### The reason is `unsupported construct`
 
-The reason goes on with the construct. `a declaration file of the project describes JavaScript the prover does not read` means that the file imports a value from JavaScript, and that only a declaration file says what the JavaScript does. Write the module in TypeScript, or use `import type` when only its types are needed. [Data from outside](https://github.com/EggProject/easter-proven-ts/wiki/Data-from-Outside#a-package) says which declaration files belong to the project and which imports pass.
+The reason goes on with the construct. `a declaration file of the project describes JavaScript the prover does not read` means that the file imports a value from JavaScript, and that only a declaration file says what the JavaScript does. Write the module in TypeScript, or use `import type` when only its types are needed. [Data from outside](https://github.com/EggProject/easter-proven-ts/wiki/Data-from-Outside#a-declaration-file-of-the-project) says which declaration files belong to the project and which imports pass.
 
 In every other case a condition type is written inside a type the plugin cannot check: a `Promise` that is not the return type of a function, a generic type such as `Box<PositiveOrZeroNumber>`, an index signature, a call signature, `value is PositiveOrZeroNumber` or `asserts value is PositiveOrZeroNumber`. Write an object type, an array or a union with `undefined`. Replace a type guard by the comparison itself or by a function that returns the tested value.
 
@@ -496,7 +496,7 @@ Source: [the message](https://github.com/EggProject/easter-proven-ts/blob/main/p
 
 ## CP300
 
-`Contract <name> in @easter-proven-ts/types has an invalid condition: <error>`. Only a changed library produces it: a condition there is text in a small grammar with number literals, `true`, `false`, `value`, `value.length`, `+ - * /`, comparisons, `&& || !`, parentheses, `Number.isInteger(...)` and `Number.isFinite(...)`.
+`Contract <name> in @easter-proven-ts/types has an invalid condition: <error>`. A condition of the library is outside its grammar: number literals, `true`, `false`, `value`, `value.length`, `+ - * /`, comparisons, `&& || !`, parentheses, `Number.isInteger(...)` and `Number.isFinite(...)`.
 
 Only somebody who changes the library together with its digests in the plugin sees this code. An application with a changed library gets [CP900](#cp900) at the import: install the library again; **never** edit it in `node_modules`.
 
@@ -685,6 +685,6 @@ The configuration or a file of the project takes away something the proofs rely 
 | `z3 solver unavailable: ... cannot be read`                                                 | reinstall the package the message names                                                                                                                                                                        |
 | `z3 solver unavailable: ... is not the file the plugin was built with`                      | reinstall the package the message names                                                                                                                                                                        |
 
-**Never** put another z3 on `PATH` or into the package: the plugin compares the SHA-256 of its own files and runs nothing else. It compares the text of the library in the same way, so a copy with the same file names or a symbolic link of the library works, and a changed one does not.
+**Never** put another z3 on `PATH` or into the package: the plugin compares the SHA-256 of its own files and runs nothing else. It compares the text of the library in the same way, so a copy with the same file names or a symbolic link of the library works, and a changed one does not: `CP900` where the name of the library finds it, and [`CP020`](#cp020) at its conditions when it is a file of the project.
 
 Source: [the options](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/configuration/configuration.go), [the TypeScript settings and the library](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/foundations.go), [the package with a library of its own](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/declarations_test.go), [the solver messages](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/solvers/solvers.go), [the test with another z3](https://github.com/EggProject/easter-proven-ts/blob/main/tests/solver.test.mjs).

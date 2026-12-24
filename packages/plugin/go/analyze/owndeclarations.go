@@ -69,13 +69,13 @@ func (search *declarationSearch) add(file *shimast.SourceFile) {
 }
 
 // canBeOwn reports whether a file is a declaration file that no rule gives to
-// somebody else: to TypeScript, to an excluded package, whose functions return
-// unknown values, or to a referenced project, whose declarations TypeScript
-// writes from the source.
+// somebody else: to TypeScript, or to an excluded package, whose functions
+// return unknown values. The declarations of a project under "references" are
+// own ones: TypeScript takes the source in their place, and with
+// "disableSourceOfProjectReferenceRedirect" nothing compares the two.
 func (search *declarationSearch) canBeOwn(file *shimast.SourceFile) bool {
 	return file != nil && file.IsDeclarationFile && !isStandardLibraryFile(file) &&
-		!search.options.Excluded(search.packageResolver.dependencyPackage(string(file.FileName()))) &&
-		search.program.TSProgram.GetProjectReferenceFromOutputDts(file.PathKey()) == nil
+		!search.options.Excluded(search.packageResolver.dependencyPackage(string(file.FileName())))
 }
 
 // isInstalled reports whether the real path of a file is under a folder named

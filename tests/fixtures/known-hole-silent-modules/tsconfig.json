@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "nodenext",
+    "strict": true,
+    "resolveJsonModule": true,
+    "moduleSuffixes": [".fake", ""],
+    "customConditions": ["source"],
+    "paths": { "shop/paths": ["./modules/right.ts"] },
+    "rootDir": ".",
+    "outDir": "dist",
+    "plugins": [{ "transform": "@easter-proven-ts/plugin" }]
+  },
+  "include": ["src", "modules", "package.json"]
+}

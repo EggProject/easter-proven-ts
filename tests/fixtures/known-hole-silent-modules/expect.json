@@ -1,0 +1,36 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "src/custom-conditions.js",
+      "expression": "module.stored()",
+      "returns": -1
+    },
+    {
+      "module": "src/exports-types.js",
+      "expression": "module.stored()",
+      "returns": -1
+    },
+    {
+      "module": "src/imports-types.js",
+      "expression": "module.stored()",
+      "returns": -1
+    },
+    {
+      "module": "src/module-suffixes.js",
+      "expression": "module.stored()",
+      "returns": -1
+    },
+    {
+      "module": "src/paths.js",
+      "expression": "module.stored()",
+      "returns": -1
+    }
+  ]
+}

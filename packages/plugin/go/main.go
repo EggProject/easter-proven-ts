@@ -196,14 +196,11 @@ func execute(command string, arguments []string) int {
 		return exitErrors
 	}
 
-	program := loaded.program
-	analyze.RevealErrors(program, options)
-
-	// TypeScript checks the whole program before the analysis queries types:
-	// a type query first leaves the checker without the JSX namespace of .tsx
-	// files (tests/fixtures/jsx-diagnostics-order).
-	typeScriptDiagnostics := program.Diagnostics()
-	result, binary, analysisDiagnostics := analyzeProgram(program, options, commandFlags)
+	// The solver has no path until a verified copy exists, and then runs nothing.
+	solver := &smt.Solver{Path: "", Rlimit: settings.ResourceLimit}
+	analyzer := analyze.New(loaded.program, commandFlags.workingDirectory, options, solver)
+	typeScriptDiagnostics := analyzer.TypeScriptDiagnostics()
+	result, binary, analysisDiagnostics := analyzeProgram(analyzer, solver, commandFlags)
 	pluginDiagnostics = append(pluginDiagnostics, analysisDiagnostics...)
 	all := slices.Concat(typeScriptDiagnostics, pluginDiagnostics)
 
@@ -248,13 +245,10 @@ func parseOptions(pluginsJSON string) (configuration.Options, []driver.Diagnosti
 // the package, made while its bytes are hashed (solvers.Binary.Isolate), which
 // is removed when the analysis is done.
 func analyzeProgram(
-	program *driver.Program,
-	options configuration.Options,
+	analyzer *analyze.Analyzer,
+	solver *smt.Solver,
 	commandFlags flags,
 ) (*analyze.Result, *solvers.Binary, []driver.Diagnostic) {
-	// The solver has no path until a verified copy exists, and then runs nothing.
-	solver := &smt.Solver{Path: "", Rlimit: settings.ResourceLimit}
-
 	binary, locateError := solvers.Locate(solvers.Z3, filepath.Dir(commandFlags.configurationPath))
 	if locateError == nil {
 		isolated, isolateError := binary.Isolate()
@@ -267,7 +261,7 @@ func analyzeProgram(
 		locateError = isolateError
 	}
 
-	result := analyze.New(program, commandFlags.workingDirectory, options, solver).Run()
+	result := analyzer.Run()
 	if locateError == nil {
 		return result, binary, result.Diagnostics
 	}

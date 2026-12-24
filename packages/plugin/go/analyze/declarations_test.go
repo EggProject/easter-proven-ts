@@ -2,6 +2,7 @@ package analyze_test
 
 import (
 	"maps"
+	"strings"
 	"testing"
 )
 
@@ -17,6 +18,7 @@ const (
 	installedShop  = "node_modules/shop"
 	installedCell  = "node_modules/cell"
 	cellFile       = "/index.d.ts"
+	outputOption   = "outDir"
 	endOfImport    = "\";\n"
 
 	declaredLowest = "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";\n" +
@@ -228,6 +230,123 @@ func analyzeShopData(test *testing.T, declaration string) []string {
 	})
 }
 
+func TestDeclarationBesideAnotherKindOfFile(test *testing.T) {
+	test.Parallel()
+
+	const (
+		styles  = "declare const shop: { readonly title: string };\nexport { shop };\n"
+		command = "export function shop(): number;\n"
+		content = ".title { color: red }\n"
+
+		stylesheet         = "shop.module.css"
+		importedStylesheet = "./" + stylesheet
+	)
+
+	for name, one := range map[string]struct {
+		described   string
+		declaration string
+		specifier   string
+		want        []string
+	}{
+		"a stylesheet": {
+			described: stylesheet, declaration: styles, specifier: importedStylesheet, want: nil,
+		},
+		"a stylesheet of Sass": {
+			described: "shop.module.scss", declaration: styles, specifier: "./shop.module.scss", want: nil,
+		},
+		"a function in a stylesheet": {
+			described: stylesheet, declaration: command, specifier: importedStylesheet,
+			want: []string{notProvenImport(importedStylesheet)},
+		},
+		"JavaScript with a dot in its name": {
+			described: "shop.service.js", declaration: styles, specifier: "./shop.service",
+			want: []string{notProvenImport("./shop.service")},
+		},
+		// The import names the JavaScript, whatever stands beside it.
+		"JavaScript beside a file of the same name": {
+			described: "shop.data", declaration: styles, specifier: "./shop.data.js",
+			want: []string{notProvenImport("./shop.data.js")},
+		},
+		"a file without an extension": {
+			described: "shop", declaration: styles, specifier: "./shop", want: []string{notProvenImport("./shop")},
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			declared := strings.TrimSuffix(one.described, ".js") + ".d.ts"
+
+			expectMessages(test, analyzeProject(test, temporaryProject{
+				files: map[string]string{
+					"src/" + one.described: content,
+					"src/" + declared:      one.declaration,
+					mainFile: "import { shop } from \"" + one.specifier + endOfImport +
+						"export function use(): void { void shop; }\n",
+				},
+				links: nil, options: nil, roots: []string{mainFile}, exclude: nil,
+			}), one.want...)
+		})
+	}
+}
+
+func TestImportOfAConstantEnumeration(test *testing.T) {
+	test.Parallel()
+
+	const (
+		ambient = "Cannot access ambient const enums when"
+		named   = "import { Size } from \"./size\";\nexport function smallest(): number { return Size.Small; }\n"
+		again   = "export { Size } from \"./size\";\n"
+	)
+
+	kept := notProvenImport("./size")
+
+	for name, one := range map[string]struct {
+		options map[string]any
+		file    string
+		text    string
+		want    []string
+	}{
+		// TypeScript writes the number in place of the name and drops the import.
+		"imported": {file: mainFile, text: named, options: nil, want: nil},
+		"exported": {file: mainFile, text: again, options: nil, want: nil},
+		"with require": {
+			file: mainFile, options: nil, want: nil,
+			text: "import Size = require(\"./sizes\");\n" +
+				"export function smallest(): number { return Size.Small; }\n",
+		},
+		"with isolatedModules": {
+			file: mainFile, text: named,
+			options: map[string]any{"isolatedModules": true}, want: []string{ambient, kept},
+		},
+		"with verbatimModuleSyntax": {
+			file: mainFile, text: named,
+			options: verbatimModules(), want: []string{ambient, kept},
+		},
+		"exported with preserveConstEnums": {
+			file: mainFile, text: again,
+			options: map[string]any{"preserveConstEnums": true}, want: []string{kept},
+		},
+		"in JavaScript": {
+			file:    javaScriptFile,
+			text:    "import { Size } from \"./size\";\nexport const smallest = Size.Small;\n",
+			options: checkedJavaScript(), want: []string{kept},
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			expectMessages(test, analyzeProject(test, temporaryProject{
+				files: map[string]string{
+					"src/size.d.ts":  "export declare const enum Size { Small = 1 }\n",
+					"src/sizes.d.ts": "declare const enum Size { Small = 1 }\nexport = Size;\n",
+					one.file:         one.text,
+				},
+				links: nil, options: withOutput(one.options), roots: []string{one.file}, exclude: nil,
+			}), one.want...)
+		})
+	}
+}
+
 const (
 	importOfType = "import { type Price } from \"./types\";\n"
 	exportOfType = "export { type Price } from \"./types\";\n"
@@ -273,19 +392,15 @@ func TestImportsThatAreGoneAtRunTime(test *testing.T) {
 func TestImportsThatStayAtRunTime(test *testing.T) {
 	test.Parallel()
 
-	verbatim := map[string]any{
-		"module": "esnext", "moduleResolution": "bundler", "verbatimModuleSyntax": true,
-	}
-
 	for name, one := range map[string]struct {
 		options map[string]any
 		file    string
 		text    string
 	}{
 		"a type modifier with verbatimModuleSyntax": {
-			file: mainFile, text: importOfType + useOfPrice, options: verbatim,
+			file: mainFile, text: importOfType + useOfPrice, options: verbatimModules(),
 		},
-		"an exported type with verbatimModuleSyntax": {file: mainFile, text: exportOfType, options: verbatim},
+		"an exported type with verbatimModuleSyntax": {file: mainFile, text: exportOfType, options: verbatimModules()},
 		"a type and a value": {
 			file: mainFile, text: "import { type Price, lowest } from \"./types\";\n" + useOfPrice +
 				"export const least: number = lowest();\n",
@@ -315,6 +430,20 @@ func TestImportsThatStayAtRunTime(test *testing.T) {
 	}
 }
 
+// withOutput adds the output folder that a project with JavaScript needs.
+func withOutput(options map[string]any) map[string]any {
+	added := map[string]any{outputOption: "dist"}
+	maps.Copy(added, options)
+
+	return added
+}
+
+// verbatimModules are the options with which TypeScript keeps every import that
+// is not marked as a type.
+func verbatimModules() map[string]any {
+	return map[string]any{"module": "esnext", "moduleResolution": "bundler", "verbatimModuleSyntax": true}
+}
+
 // checkedJavaScript are the options with which TypeScript checks JavaScript.
 func checkedJavaScript() map[string]any { return map[string]any{"allowJs": true, "checkJs": true} }
 
@@ -323,16 +452,13 @@ func checkedJavaScript() map[string]any { return map[string]any{"allowJs": true,
 func analyzeTypesImport(test *testing.T, file, text string, options map[string]any) []string {
 	test.Helper()
 
-	withOutput := map[string]any{"outDir": "dist"}
-	maps.Copy(withOutput, options)
-
 	return analyzeProject(test, temporaryProject{
 		files: map[string]string{
 			"src/types.d.ts": "interface Price { readonly value: number }\n" +
 				"export type { Price };\nexport default Price;\nexport function lowest(): number;\n",
 			file: text,
 		},
-		links: nil, options: withOutput, roots: []string{file}, exclude: nil,
+		links: nil, options: withOutput(options), roots: []string{file}, exclude: nil,
 	})
 }
 

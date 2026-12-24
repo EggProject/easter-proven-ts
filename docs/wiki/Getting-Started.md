@@ -6,7 +6,7 @@ The packages are not on npm. A project uses them from a clone of the repository,
 
 ## Configure
 
-One entry in `compilerOptions.plugins` of `tsconfig.json` starts the plugin:
+ttsc starts the plugin by itself when the nearest `package.json` lists it. Write the entry in `compilerOptions.plugins` of `tsconfig.json` all the same: it holds the option `exclude`, and with it ttsc stops with an error when the plugin is not installed:
 
 ```json
 {
@@ -70,6 +70,6 @@ export function applyDiscount(
 }
 ```
 
-If the wrong function passes, one of these is the cause: neither an active entry in `tsconfig.json` nor `package.json` names the plugin, `ttsc` ran with `--no-plugins`, the file is not in the `include` of that `tsconfig.json`, or another command than `ttsc` ran. [When the plugin runs](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#when-the-plugin-runs) has every case.
+If the wrong function passes, look for one of these causes first: neither an active entry in `tsconfig.json` nor `package.json` names the plugin, `ttsc` ran with `--no-plugins`, the file is not in the `include` of that `tsconfig.json`, or another command than `ttsc` ran. [When the plugin runs](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#when-the-plugin-runs) has every case in which ttsc does not load the plugin.
 
 Sources: [the wrong function](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/steel-thread-buggy/src/discount.ts) with [its message](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/steel-thread-buggy/expect.json), [the repaired one](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/steel-thread-fixed/src/discount.ts), [the exit codes](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/main.go).

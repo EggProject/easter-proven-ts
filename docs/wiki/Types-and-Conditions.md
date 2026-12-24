@@ -118,7 +118,7 @@ These give no error and no check: an object type with a condition in a generic t
 
 ## A condition the library does not have
 
-Application code cannot declare a condition of its own; that is `CP020`. Take the nearest type of the library and test the rest where the value is used:
+Application code cannot declare a condition of its own; that is `CP020`, also in a declaration file of the project. Take the nearest type of the library and test the rest where the value is used:
 
 ```ts
 import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";

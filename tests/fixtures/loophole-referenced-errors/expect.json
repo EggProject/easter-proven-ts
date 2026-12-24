@@ -1,0 +1,28 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "TS2540",
+        "file": "shop/src/read.ts",
+        "line": 13,
+        "contains": ["Cannot assign to 'value' because it is a read-only property"]
+      },
+      {
+        "code": "TS2540",
+        "file": "src/own.ts",
+        "line": 11,
+        "contains": ["Cannot assign to 'value' because it is a read-only property"]
+      },
+      {
+        "code": "TS2322",
+        "file": "src/own.ts",
+        "line": 16,
+        "contains": ["Type 'null' is not assignable to type 'string'"]
+      }
+    ]
+  },
+  "build": {
+    "exit": 2
+  }
+}
