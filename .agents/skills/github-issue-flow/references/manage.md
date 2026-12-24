@@ -105,7 +105,7 @@ Minden issue létrehozásánál és minden módosításánál kötelező, munka 
 
    A keresés csak azt az issue-t találja meg, amelynek a leírása megnevezi a fájlt. A többiről, amelynek közös az `area/` labelje, a szövege alapján döntesz (`list`, majd `read`).
 2. **Ami egymásra épül.** Megnézed, melyik nyitott issue eredményére vár ez az issue, és melyik vár az övére.
-3. **Az élek.** Mindkét irányt beállítod, és ami már nem igaz, leveszed (`--remove-blocked-by`, `--remove-blocking`). Ha két issue ugyanazt a fájlt írja, az vár, amelyik később indul. Utána visszaolvasod:
+3. **Az élek.** Mindkét irányt beállítod, és ami már nem igaz, leveszed (`--remove-blocked-by`, `--remove-blocking`). Ha két issue ugyanazt a fájlt írja, az vár, amelyik később indul. A repó ágensszabályait vagy skilljeit módosító issue kivétel: a PR-je semmire nem vár, ezért ott a másik issue vár. Utána visszaolvasod:
 
    ```bash
    gh issue edit N --repo OWNER/REPO --add-blocked-by 4,9 --add-blocking 12
