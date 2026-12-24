@@ -201,7 +201,7 @@ test("a worktree with a changed or an untracked file, or a locked one, stops eve
     change(place);
     const result = place.clean();
     assert.equal(result.status, 1, name);
-    assert.match(result.stderr, /stays here and on GitHub[^]*fatal: /u, name);
+    assert.match(result.stderr, /stays here, and nothing was deleted on GitHub[^]*fatal: /u, name);
     assert.deepEqual(place.state(), EVERYTHING, name);
   }
 });
@@ -228,6 +228,15 @@ test("a branch that the main worktree has checked out stays, with the way out", 
   assert.equal(result.status, 1);
   assert.match(result.stderr, /the main worktree [^]* Switch it to another branch/u);
   assert.deepEqual(state(), { ...EVERYTHING, worktree: false });
+});
+
+test("when origin does not fetch every branch, nothing is removed and no ref is left", (context) => {
+  const { checkout, clean, git, state } = sandbox(context);
+  git(checkout, "config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main");
+  const result = clean();
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Nothing was removed[^]*Does origin fetch every branch\?/u);
+  assert.deepEqual(state(), { ...EVERYTHING, tracking: false });
 });
 
 test("a tag and a branch named like the remote-tracking ref do not disturb it", (context) => {
@@ -260,6 +269,7 @@ test("every blocker is named when GitHub cannot be reached at the end", (context
   const { clean, state } = sandbox(context);
   for (const [offline, reasons] of [
     ["push --prune", [/stays on GitHub: Git could not delete it/u, /remote-tracking refs may be out of date/u]],
+    ["refs/heads/claude/work --prune", [/still there is not known/u, /remote-tracking refs may be out of date/u]],
     ["--prune", [/remote-tracking refs may be out of date/u]],
   ]) {
     const result = clean(undefined, { FAKE_OFFLINE: offline });

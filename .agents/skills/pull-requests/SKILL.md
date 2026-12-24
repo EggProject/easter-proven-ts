@@ -105,7 +105,7 @@ A pull request is merged only when its branch contains the newest commit of the 
       C -->|yes| D{"Is it the merged commit, if needed after a fast-forward?"}
       D -->|no| X
       D -->|yes| W{"Does Git remove every worktree of the branch?"}
-      W -->|no| K(["Exit code 1: the branch stays here and on GitHub"])
+      W -->|no| K(["Exit code 1: the branch stays here, nothing is deleted on GitHub"])
       W -->|yes| L["Delete the local branch"]
       L --> R{"Does the branch on GitHub still stand at the merged commit?"}
       R -->|"yes, or it is already gone"| P["Delete it, drop the refs of deleted branches"]

@@ -1,12 +1,12 @@
 import { RECORDING, SOLVER_FILE, differentQueries, report, withoutRunScript } from "../count-solver-steps.mjs";
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { once } from "node:events";
 import path from "node:path";
 import assert from "node:assert/strict";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { tmpdir } from "node:os";
 
@@ -344,10 +344,10 @@ process.exitCode = status;
   assert.match(call().stderr, /no answer with steps to the query c of broken/u);
 });
 
-test("the recording asks for the steps, keeps the answer and gives the plugin the rest", async (context) => {
+test("the recording asks for the steps, keeps the answer and gives the plugin the rest", (context) => {
   // The Go toolchain that npm ci installs with ttsc, or the one of the computer.
-  const { bundledGo } = await import(pathToFileURL(path.join(root, "scripts", "go-environment.mjs")).href);
-  const go = await bundledGo().catch(() => "go");
+  const bundled = path.join(root, "node_modules", "@ttsc", `${process.platform}-${process.arch}`, "bin", "go", "bin", "go");
+  const go = existsSync(bundled) ? bundled : "go";
   if (spawnSync(go, ["version"]).status !== 0) {
     assert.ok(!process.env.CI, "Go is missing in the CI");
     context.skip("Go is not installed");

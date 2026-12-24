@@ -9,7 +9,7 @@ const USAGE = `usage: node scripts/clean-merged.mjs --repo <owner>/<repository> 
   <number>  the merged pull request whose branch and worktrees are removed
   --repo    the repository of the pull request on GitHub
   --help    show this help
-Run it in a checkout of that repository, outside of the worktree that is to be removed. The remote is origin.
+Run it in a checkout of that repository, outside of the worktree that is to be removed. The remote is origin, and it fetches every branch, as after git clone.
 Exit codes: 0 everything is removed, 1 something was left in place and the output says why, 2 usage error.`;
 
 const STOPPED = 1;
@@ -178,8 +178,15 @@ const removeLocal = (checkout, merged) => {
   // git branch -d compares a branch with the ref it follows, and after a squash merge only the own remote-tracking ref holds its commits. The ref can be stale or gone, so it is set to the merged commit. The full name is not ambiguous when a tag or a branch is called origin/<branch>.
   const tracking = `refs/remotes/origin/${branch}`;
   required("git", ["-C", checkout, "update-ref", tracking, merged.head], "Nothing was removed");
-  required("git", ["-C", checkout, "branch", `--set-upstream-to=${tracking}`, branch], "Nothing was removed");
-  const kept = `The branch ${branch} stays here and on GitHub`;
+  const following = run("git", ["-C", checkout, "branch", `--set-upstream-to=${tracking}`, branch]);
+  if (following.status !== 0) {
+    // In a clone that does not fetch every branch, git fetch --prune would leave the ref behind.
+    run("git", ["-C", checkout, "update-ref", "-d", tracking]);
+    throw new BlockerError(
+      `Nothing was removed: the branch ${branch} cannot follow ${tracking}. Does origin fetch every branch? Git answered:\n${following.message}`,
+    );
+  }
+  const kept = `The branch ${branch} stays here, and nothing was deleted on GitHub`;
   for (const worktree of worktrees) {
     // With status.showUntrackedFiles=no in a configuration of Git, it would not see an untracked file and delete it.
     const showUntracked = ["-c", "status.showUntrackedFiles=normal"];
@@ -198,8 +205,8 @@ const removeLocal = (checkout, merged) => {
  */
 const removeRemote = (checkout, { branch, head }) => {
   const reference = `refs/heads/${branch}`;
-  const kept = `The branch ${branch} stays on GitHub`;
-  if (required("git", ["-C", checkout, "ls-remote", "origin", reference], kept) === "") {
+  const unknown = `Nothing was deleted on GitHub, and whether the branch ${branch} is still there is not known`;
+  if (required("git", ["-C", checkout, "ls-remote", "origin", reference], unknown) === "") {
     console.log(`the branch ${branch} is already gone on GitHub`);
     return "";
   }
@@ -213,7 +220,7 @@ const removeRemote = (checkout, { branch, head }) => {
   const reason = deletion.message.includes("stale info")
     ? `it no longer stands at the merged commit ${head}, so it holds other work`
     : "Git could not delete it";
-  return `${kept}: ${reason}. Git answered:\n${deletion.message}`;
+  return `The branch ${branch} stays on GitHub: ${reason}. Git answered:\n${deletion.message}`;
 };
 
 const main = () => {
