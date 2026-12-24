@@ -20,7 +20,7 @@ const (
 	LibraryPackage = NpmScope + "/types"
 	// PluginVersion is the version that "plugin version" prints. release-please
 	// writes it, together with the version of every package.json.
-	PluginVersion = "0.2.0" // x-release-please-version
+	PluginVersion = "0.2.1" // x-release-please-version
 )
 
 // The limits of the proofs. They are deterministic: none of them depends on
