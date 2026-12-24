@@ -501,7 +501,7 @@ The file is saved in another encoding than UTF-8, for example Latin-1, or it hol
   suggestion:  save the file as UTF-8, and write a lone surrogate (half of a surrogate pair) as its escape, such as \ud800
 ```
 
-Convert the file from the encoding it was written in to UTF-8, for example `iconv -f ISO-8859-1 -t UTF-8 old.ts > new.ts`, and put the new file in place of the old one. Where the bytes are a lone surrogate, write its escape in their place, such as `\ud800`. When you do not know the encoding, leave the build red and report the file and the byte.
+When the bytes are a lone surrogate (`ED A0 80` to `ED BF BF`) in a file that is otherwise UTF-8, do not convert the file: replace only these bytes by the escape, such as `\ud800` for `ED A0 80`. Otherwise convert the file from the encoding it was written in to UTF-8, for example from Latin-1 with `iconv -f ISO-8859-1 -t UTF-8 old.ts > new.ts`, and put the new file in place of the old one. When you do not know the encoding, leave the build red and report the file and the byte.
 
 **Never** open the file as UTF-8 and save it: U+FFFD then stands in place of the bytes, the error is gone and the text is lost.
 
@@ -534,7 +534,7 @@ The error stands at every place with the split name that the plugin compares (se
   suggestion:  write the name without a line break between the two halves of a character
 ```
 
-Write the character itself or its escape, here `\u{1F600}`, at each of these places, and also where the split name stands in a constant key or a type argument: the plugin does not report it there. When an object type or an object literal then has the name twice, as here, TypeScript reports it: decide which of the two types the field has, and keep one. When the code does not show which type is right, leave the build red and report both types. Correct, when that is `PositiveOrZeroNumber`:
+Write the character itself or its escape, here `\u{1F600}`, at each of these places, and also at every other place where the split name stands: the plugin does not report it there. Examples of such places are a constant key, a type argument, the key of a mapped type (`{ [Key in "<split name>"]: number }`), a type alias (`type Name = "<split name>"`) and the literal type of a parameter (`key: "<split name>"`). When an object type or an object literal then has the name twice, as here, TypeScript reports it: decide which of the two types the field has, and keep one. When the code does not show which type is right, leave the build red and report both types. Correct, when that is `PositiveOrZeroNumber`:
 
 ```ts
 interface Named {
