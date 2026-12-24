@@ -1,4 +1,4 @@
-// Every arrow function here has an expression as its body and stands at the end of what a function returns, so the closing texts of their emitted checks belong at the same place.
+// What each function here returns ends with an arrow function that has an expression as its body, so the closing texts of the two emitted checks belong at the same place.
 type Change = (price: number) => number;
 
 export function inAReturn(): Change {

@@ -135,8 +135,20 @@
     },
     {
       "module": "same-end.js",
+      "expression": "module.till.change('tea')",
+      "throws": "ContractViolation",
+      "message": "violated at (anonymous function) parameter price (src/same-end.ts:34): got \"tea\""
+    },
+    {
+      "module": "same-end.js",
       "expression": "module.till.changeOf()(1)",
       "returns": 1
+    },
+    {
+      "module": "same-end.js",
+      "expression": "module.till.changeOf()('tea')",
+      "throws": "ContractViolation",
+      "message": "violated at (anonymous function) parameter price (src/same-end.ts:37): got \"tea\""
     },
     {
       "module": "wrong-values.js",

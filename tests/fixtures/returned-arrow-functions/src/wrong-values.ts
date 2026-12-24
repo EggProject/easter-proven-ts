@@ -1,4 +1,4 @@
-// The values come from outside, so only the emitted checks stop a wrong one. Each arrow function ends where what the function around it returns ends.
+// The values come from outside, so only the emitted checks stop a wrong one. What the outermost function returns ends with an arrow function, so two closing texts belong at the same place.
 type Change = (price: number) => number;
 
 export function wrongResult(text: string): Change {
