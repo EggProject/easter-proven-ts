@@ -26,7 +26,7 @@ Ez a fájl azt írja le, hogyan halad egy issue munkája. A parancsok részletei
 2. **A cél a párhuzamos munka.** Amikor a user munkát kér, minden felvehető issue egyszerre indul, hacsak a user nem kéri egyesével ([rules.md](rules.md#párhuzamosan-vagy-egyesével)).
 3. Indításkor: `free`, branch, draft PR (`Closes #N`), majd `start`. A draft PR lépteti In progressre az issue-t; a `start` ezt visszaolvassa, és ha nem váltott, maga állítja át, a szülő issue-val együtt ([manage.md](manage.md#indítás-visszaolvasása-start)).
 4. In progress csak az, amin valóban folyik munka. Ha egy munka leáll, az issue visszakerül (`draft`, vagy a PR lezárásával a GitHub lépteti vissza).
-5. Ha a user a függőségi gráfot kéri, a [manage.md](manage.md#függőségi-hibák-problems) nyers lekérdezésének kimenetéből rajzolod ki mermaid ábrában (a Draft issue-k tartalma nélkül), és melléírod, mi indítható most, és mi van még hátra.
+5. Ha a user a függőségi gráfot kéri, a [manage.md](manage.md#függőségi-hibák-problems) nyers lekérdezésének kimenetéből rajzolod ki mermaid ábrában (a Draft issue-k tartalma nélkül), és melléírod, mi indítható most, és mi van még hátra. Ha HTML-ben kéri, vagy több issue-t terveztek, a gráfot a `graph-json` és a `graph-html` készíti el ([manage.md](manage.md#végrehajtási-gráf-graph-json-graph-html)).
 6. Indítás után a `problems` jelzi, ha egy elindult issue-nak mégis van nyitott blokkolója, vagy egy szülő nem lépett In progressre.
 
 ## Végrehajtás
