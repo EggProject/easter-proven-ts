@@ -453,7 +453,7 @@ A JSON alakja, egy meglévő és egy tervezett issue-val:
 }
 ```
 
-- `label`: a doboz felirata, legfeljebb 3 sor, soronként 19 karakter. A teljes `title` a doboz fölé állva olvasható.
+- `label`: a doboz felirata, legfeljebb 3 sor, soronként 19 karakter. A teljes `title` a doboz fölé állva olvasható. The user has to understand the label without the title: name the problem or the result in plain words. The name of a workflow, or a term that only the issue explains, says nothing in a box.
 - `repo`: a böngészőfül címébe kerül, elhagyható.
 - `milestones`: a nyitott milestone-ok neve az oszlopok sorrendjében, a szín is ebből jön. A `graph-json` a lezárt issue-kkal együtt számolja, így egy elkészült issue nem változtatja meg az oszlopok sorrendjét és színét. Amelyik milestone-ban nincs megjeleníthető issue, annak nincs oszlopa. Tervnél elhagyható, akkor a szkript a tervezett issue-kból számolja.
 - `blockedBy`: csak a blokkolók `id`-je. A köröket, a színeket és a más úton is következő (csak kiemeléskor látszó) nyilakat a szkript számolja.
