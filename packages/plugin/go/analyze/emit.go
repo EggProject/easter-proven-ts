@@ -17,7 +17,8 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
-// edit inserts text at position.
+// edit inserts text at position. Of two edits at the same position, the text of
+// the one with the smaller sequence stands first.
 type edit struct {
 	text     string
 	position int
@@ -56,6 +57,15 @@ func newFileEdits(file *shimast.SourceFile) *fileEdits {
 
 func (edits *fileEdits) insert(position int, text string) {
 	edits.edits = append(edits.edits, edit{position: position, text: text, sequence: len(edits.edits)})
+}
+
+// insertClosing inserts the text that closes a check, before every closing text
+// inserted earlier at the same position. Two checked expressions that end at the
+// same position lie one inside the other, and visit reaches the function around
+// the other one first, so the later text belongs to the inner check, which has to
+// be closed first.
+func (edits *fileEdits) insertClosing(position int, text string) {
+	edits.edits = append(edits.edits, edit{position: position, text: text, sequence: -len(edits.edits)})
 }
 
 // javaScriptString renders text as a JavaScript string literal. TypeScript keeps
@@ -254,14 +264,14 @@ func (analyzer *Analyzer) instrumentExpressionBody(
 	if checker := edits.checkerName(returns.shape); checker != "" {
 		edits.insert(start, prefix.String()+edits.exitHelper(returns)+"((")
 		location := analyzer.location(edits.file, body)
-		edits.insert(body.End(), "), "+edits.returnCheckArguments(checker, name, location)+"))")
+		edits.insertClosing(body.End(), "), "+edits.returnCheckArguments(checker, name, location)+"))")
 
 		return
 	}
 
 	if len(entry) > settings.EmptyLength {
 		edits.insert(start, prefix.String()+settings.OpenParenthesis)
-		edits.insert(body.End(), "))")
+		edits.insertClosing(body.End(), "))")
 	}
 }
 
@@ -317,7 +327,7 @@ func (analyzer *Analyzer) wrapReturn(
 	start := skipTrivia(edits.file.Text(), expression.Pos())
 	checker := edits.checkerName(returns.shape)
 	edits.insert(start, edits.exitHelper(returns)+"((")
-	edits.insert(
+	edits.insertClosing(
 		expression.End(),
 		"), "+edits.returnCheckArguments(
 			checker,
@@ -356,19 +366,28 @@ func (edits *fileEdits) render() string {
 		edits.insert(edits.firstStatementPosition(), "const "+edits.prefix+isArrayHelper+" = Array.isArray; ")
 	}
 
-	text := edits.file.Text()
-	ordered := slices.Clone(edits.edits)
-	// From the end of the text backwards, so that every position is still
-	// valid when its text is inserted.
-	slices.SortStableFunc(ordered, func(first, second edit) int {
-		return cmp.Or(cmp.Compare(second.position, first.position), cmp.Compare(second.sequence, first.sequence))
+	slices.SortFunc(edits.edits, func(first, second edit) int {
+		return cmp.Or(cmp.Compare(first.position, second.position), cmp.Compare(first.sequence, second.sequence))
 	})
 
-	for _, change := range ordered {
-		text = text[:change.position] + change.text + text[change.position:]
+	text := edits.file.Text()
+
+	var (
+		rendered strings.Builder
+		written  int
+	)
+
+	for _, change := range edits.edits {
+		rendered.WriteString(text[written:change.position])
+		rendered.WriteString(change.text)
+
+		written = change.position
 	}
 
-	return text + helpers.String()
+	rendered.WriteString(text[written:])
+	rendered.WriteString(helpers.String())
+
+	return rendered.String()
 }
 
 // firstStatementPosition is where the first statement after the directive
