@@ -1,7 +1,7 @@
 // Fixture-based integration tests: every directory under tests/fixtures with an expect.json is checked with `ttsc check`, optionally built with `ttsc build --emit`, and the emitted JavaScript is executed with node.
 //
-// The expect.json of a fixture has check (exit, diagnostics: code, file, line, contains, and crashes, a text the output of a check that crashes contains), the exact multiset of (code, file, line); build (exit, and notWritten, the emitted files a failed build must not write), optional; runtime (module, expression, and returns, throws and message, resolves, or rejects and message), optional, where module is the emitted module. resolves and rejects require a promise: an async function rejects instead of throwing.
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+// The expect.json of a fixture has check (exit, diagnostics: code, file, line, contains, and crashes, a text the output of a check that crashes contains), the exact multiset of (code, file, line); build (exit, and notWritten, the emitted files a failed build must not write), optional; runtime (module, expression, and returns, throws and message, resolves, or rejects and message), optional, where module is the emitted module; hasByteMarkers, optional, true when a marker such as {{ED A0 80}} in a file stands for bytes that are not valid UTF-8, which the test writes into a copy of the fixture. resolves and rejects require a promise: an async function rejects instead of throwing.
+import { cp, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { parseDiagnostics, runTtsc } from "#scripts/ttsc-diagnostics.mjs";
 import { suite, test } from "node:test";
 import assert from "node:assert/strict";
@@ -22,6 +22,8 @@ const fixturesDirectory = path.join(root, "tests", "fixtures");
 const NO_LINE = 0;
 const NOT_FOUND = -1;
 const SINGLE_ELEMENT = 1;
+// Bytes as two hexadecimal digits each, for example {{E9}} or {{ED A0 80}}. No file of the repository holds bytes that are not valid UTF-8: an editor replaces them, and tools that read every file, such as CodeQL, can fail on them.
+const BYTE_MARKER = /\{\{(?<bytes>[\dA-F]{2}(?: [\dA-F]{2})*)\}\}/gu;
 
 /**
  * Orders text by UTF-16 code units, like the default sort of an array.
@@ -181,15 +183,41 @@ const fixtures = entries
   .toSorted(compareText);
 
 /**
- * Checks one fixture: its diagnostics and, when expect.json asks for it, its build and runtime calls.
+ * Writes the bytes the markers of a file name in place of the markers. Latin-1 has one character for each byte, so every other byte stays as it is.
+ * @param {string} file - The file.
+ */
+const writeMarkedBytes = async (file) => {
+  const text = await readFile(file, "latin1");
+  const written = text.replaceAll(BYTE_MARKER, (_marker, /** @type {string} */ bytes) =>
+    String.fromCodePoint(...Uint8Array.fromHex(bytes.replaceAll(" ", ""))),
+  );
+  await writeFile(file, written, "latin1");
+};
+
+/**
+ * Copies a fixture and writes the bytes its markers name into the copy.
+ * @param {string} directory - The fixture directory.
+ * @param {string} copy - The directory of the copy.
+ */
+const writeCopyWithBytes = async (directory, copy) => {
+  await cp(directory, copy, { recursive: true });
+  const copied = await readdir(copy, { recursive: true, withFileTypes: true });
+  await Promise.all(
+    copied
+      .filter((entry) => entry.isFile())
+      .map(async (entry) => writeMarkedBytes(path.join(entry.parentPath, entry.name))),
+  );
+  await symlink(path.join(root, "node_modules"), path.join(copy, "node_modules"), "dir");
+};
+
+/**
+ * Checks a fixture in a directory: its diagnostics and, when expect.json asks for it, its build and runtime calls.
+ * @param {Expectation} expectation - The expect.json of the fixture.
  * @param {string} name - The fixture.
+ * @param {string} directory - The fixture directory or its copy.
  * @returns {Promise<void>} When every check passed.
  */
-const checkFixture = async (name) => {
-  const directory = path.join(fixturesDirectory, name);
-  const expectation = /** @type {Expectation} */ (
-    JSON.parse(await readFile(path.join(directory, "expect.json"), "utf8"))
-  );
+const checkDirectory = async (expectation, name, directory) => {
   const check = await runTtsc(["check", "--cwd", directory], directory);
   assertDiagnostics(parseDiagnostics(check.output), expectation.check.diagnostics, check.output);
   assert.equal(check.status, expectation.check.exit, `ttsc check exit code\n${check.output}`);
@@ -199,6 +227,29 @@ const checkFixture = async (name) => {
   );
   if ("build" in expectation) {
     await checkBuild(expectation, name, directory);
+  }
+};
+
+/**
+ * Checks one fixture, in a copy when its files have markers for bytes.
+ * @param {string} name - The fixture.
+ * @returns {Promise<void>} When every check passed.
+ */
+const checkFixture = async (name) => {
+  const directory = path.join(fixturesDirectory, name);
+  const expectation = /** @type {Expectation} */ (
+    JSON.parse(await readFile(path.join(directory, "expect.json"), "utf8"))
+  );
+  if (!(expectation.hasByteMarkers ?? false)) {
+    await checkDirectory(expectation, name, directory);
+    return;
+  }
+  const copy = await mkdtemp(path.join(os.tmpdir(), `easter-proven-ts-${name}-bytes-`));
+  try {
+    await writeCopyWithBytes(directory, copy);
+    await checkDirectory(expectation, name, copy);
+  } finally {
+    await rm(copy, { force: true, recursive: true });
   }
 };
 

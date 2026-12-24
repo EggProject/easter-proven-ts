@@ -488,7 +488,7 @@ Source: [a type guard](https://github.com/EggProject/easter-proven-ts/blob/main/
 
 ### The reason is `the byte ... is not valid UTF-8`
 
-The file is not saved as UTF-8, for example as Latin-1. The plugin would prove another text than the one that runs, because Node.js reads U+FFFD in place of the byte. A message:
+The file is saved in another encoding than UTF-8, for example Latin-1. The plugin would prove another text than the one that runs, because Node.js reads U+FFFD in place of the byte. Each file has one error, at its first such byte. In the file of this message that is the last letter of the word `café` in a comment, which Latin-1 saves as the byte `E9`:
 
 ```text
 [CP200] Contract not proven for source text in module top level.
@@ -501,9 +501,13 @@ The file is not saved as UTF-8, for example as Latin-1. The plugin would prove a
   suggestion:  save the file as UTF-8, and write half of a surrogate pair as an escape such as \ud800
 ```
 
-Open the file in the encoding it was written in and save it as UTF-8. The error names the first such byte; a file of the project fails for a byte in a comment too. In a declaration file and in a package only a string literal counts. When a package has such a literal, report it to its author; [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude) makes what the package returns an unknown value.
+Open the file in the encoding it was written in and save it as UTF-8. Where the bytes are half of a surrogate pair (`ED A0 80` to `ED BF BF`), write the escape in their place, such as `\ud800`. When you do not know the encoding, leave the build red and report the file and the byte.
 
-Source: [the files](https://github.com/EggProject/easter-proven-ts/tree/main/tests/fixtures/invalid-utf-8), [the check](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/sourcefiles.go).
+Never open the file as UTF-8 and save it: U+FFFD then stands in place of the bytes, the error is gone and the text is lost.
+
+A file of the project fails for a byte in a comment too. The TypeScript source of a workspace package outside `node_modules` is a file of the project, also when `exclude` names the package. In a declaration file and in a file under `node_modules` only a string literal counts. When a package has such a literal, leave the build red and report it to the author of the package. Do not add the package to [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude): that hides the error.
+
+Source: [the files](https://github.com/EggProject/easter-proven-ts/tree/main/tests/fixtures/invalid-utf-8), in which a marker such as `{{E9}}` names the bytes the test writes, [the check](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/sourcefiles.go).
 
 ### The reason is `the solver failed`
 

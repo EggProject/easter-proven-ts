@@ -1,1 +1,1 @@
-export declare function readExcluded(mark?: "ÿ"): number;
+export declare function readExcluded(mark?: "{{FF}}"): number;

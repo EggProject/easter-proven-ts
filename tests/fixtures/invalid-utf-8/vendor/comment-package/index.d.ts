@@ -1,4 +1,4 @@
 import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-// café
+// caf{{E9}}
 export declare function readComment(): { readonly price: PositiveOrZeroNumber };
