@@ -7,15 +7,13 @@ import (
 	"testing"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
 // helperMarker starts the generated check helpers, which the plugin appends
 // after the rewritten source on lines of their own.
 const helperMarker = "\nfunction __easterProvenTs_"
-
-// everyMatch asks regexp for every match, not a limited number of them.
-const everyMatch = -1
 
 // oneModule is the number of rewritten modules of a test source.
 const oneModule = 1
@@ -116,7 +114,7 @@ export async function resolved(price: PositiveOrZeroNumber): Promise<PositiveOrZ
 	// The marker goes back in front: without it the first name is only its hash and the
 	// rest, and a hash that starts with a letter is no number and no full word.
 	withoutLiterals := stringLiteral.ReplaceAllString(capture+helperMarker+helpers, `""`)
-	for _, token := range word.FindAllString(withoutLiterals, everyMatch) {
+	for _, token := range word.FindAllString(withoutLiterals, settings.EveryMatch) {
 		if !isNumber(token) && !isAllowedWord(token) {
 			test.Errorf("emitted helper identifier %q is not an allowed full word", token)
 		}
@@ -154,7 +152,7 @@ func TestArrayCheckCapturesIsArrayAfterTheDirectives(test *testing.T) {
 
 	result := analyzeModule(test, "\"use client\";\n"+libraryImport+
 		"export function count(values: readonly PositiveOrZeroNumber[]): number { return values.length; }\n",
-		&smt.Solver{Path: testenvironment.Z3(test), Rlimit: smt.ResourceLimit})
+		&smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ResourceLimit})
 
 	text := ""
 	for _, rewritten := range result.Rewritten {

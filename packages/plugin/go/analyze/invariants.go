@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
@@ -17,7 +18,7 @@ const constantPrefix = "variable"
 func constantIndex(symbol string) (int, bool) {
 	digits, found := strings.CutPrefix(symbol, constantPrefix)
 	if !found {
-		return emptyLength, false
+		return settings.EmptyLength, false
 	}
 
 	index, parseError := strconv.Atoi(digits)
@@ -44,7 +45,7 @@ func mentionsOnly(current smt.Term, end int) bool {
 // part of the loop condition, also with < and > relaxed to <= and >=. Only
 // predicates over the state and the values from before the loop are kept.
 func (prover *prover) loopCandidates(current *loop) []candidate {
-	candidates := make([]candidate, emptyLength, len(current.bindings))
+	candidates := make([]candidate, settings.EmptyLength, len(current.bindings))
 	for _, binding := range current.bindings {
 		candidates = append(candidates, prover.bindingCandidates(current, binding)...)
 	}
@@ -52,7 +53,7 @@ func (prover *prover) loopCandidates(current *loop) []candidate {
 	candidates = append(candidates, guardCandidates(current)...)
 
 	seen := map[string]bool{}
-	kept := make([]candidate, emptyLength, len(candidates))
+	kept := make([]candidate, settings.EmptyLength, len(candidates))
 
 	for index := range candidates {
 		found := &candidates[index]
@@ -67,7 +68,7 @@ func (prover *prover) loopCandidates(current *loop) []candidate {
 
 // isTrivial reports whether a candidate is true by its text alone.
 func isTrivial(current smt.Term) bool {
-	return current.Text == trueText || current.Text == "(not false)"
+	return current.Text == settings.TrueText || current.Text == "(not false)"
 }
 
 // binderPattern matches the binder of a contract condition.
@@ -166,7 +167,7 @@ func (prover *prover) inferInvariant(current *loop) {
 
 	current.kept, current.dropped = alive, without(current.candidates, alive)
 
-	if len(alive) > emptyLength {
+	if len(alive) > settings.EmptyLength {
 		prover.assume(candidateTerms(alive), "loop invariant of the "+current.kind+" at "+current.location+": "+
 			candidateTexts(alive))
 	}
@@ -212,13 +213,13 @@ func (prover *prover) holding(
 	replacements map[string]smt.Term,
 ) []candidate {
 	remaining := candidates
-	for len(remaining) > emptyLength {
+	for len(remaining) > settings.EmptyLength {
 		falsified, decided := prover.falsified(hypotheses, remaining, replacements)
 		if !decided {
 			return prover.eachHolding(hypotheses, remaining, replacements)
 		}
 
-		if len(falsified) == emptyLength {
+		if len(falsified) == settings.EmptyLength {
 			return remaining
 		}
 
@@ -236,8 +237,8 @@ func (prover *prover) falsified(
 	candidates []candidate,
 	replacements map[string]smt.Term,
 ) ([]candidate, bool) {
-	goals := make([]smt.Term, emptyLength, len(candidates))
-	observed := make([]smt.Observed, emptyLength, len(candidates))
+	goals := make([]smt.Term, settings.EmptyLength, len(candidates))
+	observed := make([]smt.Observed, settings.EmptyLength, len(candidates))
 
 	for index := range candidates {
 		goal := smt.Substitute(candidates[index].term, replacements)
@@ -254,7 +255,7 @@ func (prover *prover) falsified(
 
 	dropped := falseIn(result.Model, candidates)
 
-	return dropped, result.Status == smt.Proved || len(dropped) > emptyLength
+	return dropped, result.Status == smt.Proved || len(dropped) > settings.EmptyLength
 }
 
 // falseIn are the candidates a counterexample shows false: the observed
@@ -264,7 +265,7 @@ func falseIn(model []smt.Value, candidates []candidate) []candidate {
 
 	for _, shown := range model {
 		index, parseError := strconv.Atoi(shown.Label)
-		if parseError == nil && shown.Text == falseText {
+		if parseError == nil && shown.Text == settings.FalseText {
 			dropped = append(dropped, candidates[index])
 		}
 	}
@@ -310,7 +311,7 @@ func (prover *prover) proves(hypotheses []smt.Term, goal smt.Term) bool {
 }
 
 func candidateTerms(candidates []candidate) []smt.Term {
-	terms := make([]smt.Term, emptyLength, len(candidates))
+	terms := make([]smt.Term, settings.EmptyLength, len(candidates))
 	for index := range candidates {
 		terms = append(terms, candidates[index].term)
 	}
@@ -319,7 +320,7 @@ func candidateTerms(candidates []candidate) []smt.Term {
 }
 
 func candidateTexts(candidates []candidate) string {
-	texts := make([]string, emptyLength, len(candidates))
+	texts := make([]string, settings.EmptyLength, len(candidates))
 	for index := range candidates {
 		texts = append(texts, candidates[index].text)
 	}

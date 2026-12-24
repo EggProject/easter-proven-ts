@@ -6,6 +6,7 @@ import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
@@ -170,7 +171,7 @@ func (analyzer *Analyzer) sortOfType(node *shimast.Node) (smt.Sort, bool) {
 
 func sortOfPrimitive(primitive string) smt.Sort {
 	switch primitive {
-	case primitiveString:
+	case settings.StringName:
 		return smt.String
 	case primitiveBoolean:
 		return smt.Boolean
@@ -203,7 +204,7 @@ func (analyzer *Analyzer) proveFunction(file *shimast.SourceFile, function *shim
 		prover.obligateBorrowedAtExit(body)
 	} else if statements := body.AsBlock().Statements.Nodes; !prover.executeStatements(statements) {
 		end := body
-		if count := len(statements); count > emptyLength {
+		if count := len(statements); count > settings.EmptyLength {
 			end = statements[count-singleArgument]
 		}
 

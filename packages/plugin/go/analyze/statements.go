@@ -5,6 +5,7 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
@@ -192,11 +193,12 @@ func loopVariable(initializer *shimast.Node) *shimast.Node {
 	}
 
 	declarations := initializer.AsVariableDeclarationList().Declarations.Nodes
-	if len(declarations) != singleDeclaration || declarations[firstElement].Name().Kind != shimast.KindIdentifier {
+	if len(declarations) != singleDeclaration ||
+		declarations[settings.FirstElement].Name().Kind != shimast.KindIdentifier {
 		return nil
 	}
 
-	return declarations[firstElement].Name()
+	return declarations[settings.FirstElement].Name()
 }
 
 // iteratedElement is an arbitrary element of an array, with the facts it

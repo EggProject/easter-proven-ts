@@ -33,9 +33,9 @@ z3 is a program on stdin and no Go library, because its [Go binding](https://git
 | `sat`        | `Disproved` | `CP100` with the values, or `CP200` when an unknown value is involved; for a loop, [the next step](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover#loops) |
 | `unknown`    | `Unknown`   | `CP200` with the reason; for a loop, [the next step](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover#loops)                                               |
 
-The limit is `ResourceLimit` in [solver.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/solver.go), a count of solver steps (`rlimit`) and no time, so the load of the machine does not change the answer. It is a constant, because a project must not choose it. A changed limit or solver version can change proofs and counterexamples; [docs/performance.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/performance.md) has the measurements of each change.
+The limit is `ResourceLimit` in [settings.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/settings/settings.go), a count of solver steps (`rlimit`) and no time, so the load of the machine does not change the answer. It is a constant, because a project must not choose it. A changed limit or solver version can change proofs and counterexamples; [docs/performance.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/performance.md) has the measurements of each change.
 
-A query that declares a string constant is decided by `(then simplify fpa2bv smt)` in place of the default: beside floating-point terms the string solver of the pinned z3 otherwise answers `unknown` (`TestStringAndFloatingPointQueryIsDecided` in [smt_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/smt_test.go)).
+A query that declares a string constant is decided by `StringTactic` in `settings.go`, `(then simplify fpa2bv smt)`, in place of the default: beside floating-point terms the string solver of the pinned z3 otherwise answers `unknown` (`TestStringAndFloatingPointQueryIsDecided` in [smt_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/smt_test.go)).
 
 ## How a value is written
 

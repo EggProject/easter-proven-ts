@@ -1,0 +1,191 @@
+// Package settings holds the settings of the plugin and of its Go tests, and
+// the constants that more than one of their packages needs. A project that uses
+// the plugin can change none of them. The settings of the scripts stand in
+// scripts/settings.mjs. tests/settings.test.mjs finds a repeated name or text;
+// a repeated number under a new name is found only by the review.
+package settings
+
+// The names and the version of the packages.
+const (
+	// ProjectName is the name of the repository: the npm scope, the temporary
+	// files and the messages of the emitted checks start with it.
+	ProjectName = "easter-proven-ts"
+	// NpmScope is the npm scope of every package of the repository.
+	NpmScope = "@" + ProjectName
+	// PluginPackage is the package of the plugin. plugin.cjs, which cannot
+	// read this file, reports the same name to ttsc.
+	PluginPackage = NpmScope + "/plugin"
+	// LibraryPackage is the package of the library: only a contract declared
+	// in it is accepted.
+	LibraryPackage = NpmScope + "/types"
+	// PluginVersion is the version that "plugin version" prints. release-please
+	// writes it, together with the version of every package.json.
+	PluginVersion = "0.2.1" // x-release-please-version
+)
+
+// The limits of the proofs. They are deterministic: none of them depends on
+// the time or on the load of the machine.
+const (
+	// ResourceLimit is z3's deterministic resource limit (rlimit) per query, a
+	// constant of the plugin source: no option of a project changes it. Of the
+	// queries of tests/fixtures z3 5.5.0 decides, the one of Spacer for
+	// assignedInLoop in propagation-lost needs the most, 58,401,838
+	// (docs/performance.md).
+	ResourceLimit = 70_000_000
+	// MaximumUnrolledIterations is how many iterations bounded unrolling
+	// follows a loop for a counterexample. The fixtures with loops and folds
+	// need two: with one, three of their disproofs are lost, and three to six
+	// find no more than two. Each further iteration adds a query for every
+	// obligation that no iteration breaks.
+	MaximumUnrolledIterations = 3
+	// OwnershipLoopPasses is how often the ownership rules walk a loop body:
+	// the second pass sees what the first moved, as the next iteration would.
+	OwnershipLoopPasses = 2
+)
+
+// The options of z3.
+const (
+	// RandomSeedOptions pins the seeds of the SMT core (smt.random_seed) and of
+	// the SAT solver the floating-point theory is bit-blasted into
+	// (sat.random_seed). Both default to 0 (z3 parameter reference,
+	// https://microsoft.github.io/z3guide/programming/Parameters, and z3 -pm:smt,
+	// z3 -pm:sat of the pinned binary); the script states them so that the answer
+	// never depends on a default.
+	RandomSeedOptions = "(set-option :smt.random_seed 0)\n(set-option :sat.random_seed 0)\n"
+	// HornOptions selects Spacer, the CHC engine of z3 (the engine parameter of
+	// the fp module, z3 -pm:fp of the pinned binary), and pins its seed
+	// (fp.spacer.random_seed, default 0) next to the seeds of the SMT core and
+	// the SAT solver it uses.
+	HornOptions = "(set-option :fp.engine spacer)\n(set-option :fp.spacer.random_seed 0)\n"
+	// StringTactic decides a query that declares a string constant: the
+	// floating-point terms are bit-blasted first (fpa2bv), then the SMT core solves
+	// the bit-vector and string constraints. z3 5.5.0 made theory_nseq its only
+	// string solver (its RELEASE_NOTES.md, "Version 5.5.0"), and its default tactic,
+	// which leaves floating point to theory_fpa beside theory_nseq, answered
+	// unknown ("incomplete (theory nseq)") on goals z3 4.13.4 decided
+	// (TestStringAndFloatingPointQueryIsDecided). A query without a string keeps
+	// the default tactic.
+	StringTactic = "(then simplify fpa2bv smt)"
+)
+
+// The private copy of the solver: only the user who runs the plugin can open
+// the directory and the files, and only the executable can be run.
+const (
+	PrivateDirectoryMode  = 0o700
+	PrivateFileMode       = 0o600
+	PrivateExecutableMode = 0o700
+	// PrivateDirectoryPrefix starts the name of the private directory in the
+	// temporary directory of the system.
+	PrivateDirectoryPrefix = ProjectName + "-solver-"
+)
+
+// The names in the emitted JavaScript.
+const (
+	// GeneratedNamePrefix starts the name of every generated function, so that
+	// it meets no name of the checked code.
+	GeneratedNamePrefix = "__easterProvenTs_"
+	// GeneratedNameHashBytes is how many bytes of the hash of the file name
+	// follow the prefix, so that two files that a bundler joins get different
+	// names. Four bytes have 4,294,967,296 values: two of 1,000 files share one
+	// with a probability of about 1 in 8,600.
+	GeneratedNameHashBytes = 4
+	// ViolationPrefix starts the message of a violated contract, so that the
+	// reader sees where it comes from.
+	ViolationPrefix = "[" + ProjectName + "] "
+)
+
+// The settings of the Go tests.
+const (
+	// TestResourceLimit is the limit of the queries of the smt tests: the limit
+	// the plugin had when they were written. z3 5.5.0 decides each of them
+	// within 3,718,220 steps, so a wrong encoding that it cannot decide fails
+	// sooner than with ResourceLimit.
+	TestResourceLimit = 10_000_000
+	// HornTestResourceLimit is the limit of a system of clauses whose relation
+	// holds no floating-point number, in the tests: the limit the plugin had
+	// when they were written. Spacer of z3 5.5.0 needs at most 9,343 steps.
+	HornTestResourceLimit = 50_000_000
+	// FloatingHornTestResourceLimit is the limit of a system of clauses whose
+	// relation holds a floating-point number, in the test that expects no
+	// answer. z3 5.5.0 uses all of it, and with 70,000,000 it gives no answer
+	// either and takes at least ten times as long.
+	FloatingHornTestResourceLimit = 5_000_000
+	// ExhaustedResourceLimit is a limit that no query keeps, for the tests of
+	// an undecided query.
+	ExhaustedResourceLimit = 1
+	// DeterminismRuns is how often the determinism test analyses a module again.
+	// Go randomizes the order of a map on every range statement. Measured with
+	// 200,000 maps of each size, five more runs all kept the order of the first
+	// one for 45 percent of the maps with two entries, for 1.6 percent of those
+	// with five and for about 0.003 percent of those with eight. Each run costs a
+	// whole analysis.
+	DeterminismRuns = 5
+	// TestDirectoryMode is the permission of the directories the tests make. npm
+	// gives a directory 0755, but the linter gosec (G301) allows at most 0750,
+	// which is enough for the user who runs the tests.
+	TestDirectoryMode = 0o750
+	// TestFileMode and TestExecutableMode are the permissions that npm gives the
+	// files of a package under the usual umask of 022
+	// (https://docs.npmjs.com/cli/using-npm/config#umask).
+	TestFileMode       = 0o644
+	TestExecutableMode = 0o755
+)
+
+// Shared constants: no settings, but constants that more than one package of the
+// plugin or of its tests needs. A constant that only one package needs stands in
+// that package, and one that belongs to a package, such as an error code of
+// package diagnostic, stands there also when other packages read it.
+const (
+	// EmptyLength is the length of an empty text or list.
+	EmptyLength = 0
+	// StartOfText and FirstElement are the first positions in a text and in a list.
+	StartOfText  = 0
+	FirstElement = 0
+	// FirstArgument and SecondArgument are positions in a list of arguments.
+	FirstArgument  = 0
+	SecondArgument = 1
+	// EveryMatch asks package regexp for every match, not a limited number of them.
+	EveryMatch = -1
+	// PositiveSign and NegativeSign select an infinity in math.IsInf and
+	// math.Inf, or the sign of math.Copysign; EitherSign accepts both
+	// infinities in math.IsInf.
+	PositiveSign = 1
+	NegativeSign = -1
+	EitherSign   = 0
+	// Zero is the number 0.
+	Zero = 0
+	// NoNumber stands where a number is asked for and there is none.
+	NoNumber = 0
+	// DoubleBits is the size of a JavaScript number in bits.
+	DoubleBits = 64
+	// BinaryBase, DecimalBase and HexadecimalBase are the bases numbers are
+	// read and printed in.
+	BinaryBase      = 2
+	DecimalBase     = 10
+	HexadecimalBase = 16
+	// OpenParenthesis, CloseParenthesis and Space are the same in JavaScript, in
+	// SMT-LIB2 and in the messages.
+	OpenParenthesis  = "("
+	CloseParenthesis = ")"
+	Space            = " "
+	// QuotationMark starts and ends a text in JavaScript and in SMT-LIB2.
+	QuotationMark = "\""
+	// Subtraction, LessThan, LessOrEqual, GreaterThan and GreaterOrEqual are the
+	// JavaScript operators, as the smt package spells them too.
+	Subtraction    = "-"
+	LessThan       = "<"
+	LessOrEqual    = "<="
+	GreaterThan    = ">"
+	GreaterOrEqual = ">="
+	// TrueText and FalseText are the JavaScript texts of true and false,
+	// NumberName and StringName the TypeScript names of the base types of the
+	// conditions.
+	TrueText   = "true"
+	FalseText  = "false"
+	NumberName = "number"
+	StringName = "string"
+	// NodeModules is the directory npm installs packages in, and PackageFile the
+	// file that describes a package.
+	NodeModules = "node_modules"
+	PackageFile = "package.json"
+)

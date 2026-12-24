@@ -1,38 +1,17 @@
-// Downloads the pinned golangci-lint release for this platform (linux-x64 or linux-arm64), verifies the archive against its pinned SHA-256 digest (published by the release in golangci-lint-2.16.0-checksums.txt) and writes the binary to .tools/golangci-lint/golangci-lint.
+// Downloads the pinned golangci-lint release for this platform (linux-x64 or linux-arm64), verifies the archive against its pinned SHA-256 digest (published by the release in golangci-lint-<version>-checksums.txt) and writes the binary to .tools/golangci-lint/golangci-lint.
+import {
+  EXECUTABLE_MODE,
+  GOLANGCI_LINT_ADDRESS,
+  GOLANGCI_LINT_ARCHIVES,
+  GOLANGCI_LINT_PATH,
+  GOLANGCI_LINT_STAMP_PATH,
+  GOLANGCI_LINT_VERSION,
+} from "./settings.mjs";
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { gunzip } from "node:zlib";
 import path from "node:path";
 import { promisify } from "node:util";
-
-const GOLANGCI_LINT_VERSION = "2.16.0";
-const RELEASE_URL = `https://github.com/golangci/golangci-lint/releases/download/v${GOLANGCI_LINT_VERSION}`;
-// The archive of each platform, keyed by the npm name of the platform: its name for the platform and its SHA-256 digest.
-const ARCHIVES = new Map([
-  [
-    "linux-arm64",
-    {
-      platform: "linux-arm64",
-      sha256: "528fd13315d32c624407cbd1f8e0193cbb469c3911ff5c998fbc5a40091e1066",
-    },
-  ],
-  [
-    "linux-x64",
-    {
-      platform: "linux-amd64",
-      sha256: "9bb2f6f4a1d527a30f4dbf185efcb6435e86578f3bef62eb0a476467ca15e758",
-    },
-  ],
-]);
-const GOLANGCI_LINT_PATH = path.join(
-  import.meta.dirname,
-  "..",
-  ".tools",
-  "golangci-lint",
-  "golangci-lint",
-);
-const STAMP_PATH = `${GOLANGCI_LINT_PATH}.sha256`;
-const EXECUTABLE_MODE = 0o755;
 
 /**
  * A pinned archive: its name for the platform and its SHA-256 digest.
@@ -120,7 +99,7 @@ const isInstalled = async (pinned) => {
   try {
     const [binary, stamp] = await Promise.all([
       readFile(GOLANGCI_LINT_PATH),
-      readFile(STAMP_PATH, "utf8"),
+      readFile(GOLANGCI_LINT_STAMP_PATH, "utf8"),
     ]);
     return stamp === stampOf(pinned, binary);
   } catch {
@@ -135,9 +114,9 @@ const isInstalled = async (pinned) => {
  */
 const pinnedArchive = () => {
   const platform = `${process.platform}-${process.arch}`;
-  const pinned = ARCHIVES.get(platform);
+  const pinned = GOLANGCI_LINT_ARCHIVES.get(platform);
   if (!pinned) {
-    const known = ARCHIVES.keys().toArray().join(" and ");
+    const known = GOLANGCI_LINT_ARCHIVES.keys().toArray().join(" and ");
     throw new Error(`install-golangci-lint: only ${known} are pinned (got ${platform})`);
   }
   return pinned;
@@ -151,7 +130,9 @@ const pinnedArchive = () => {
  */
 const downloadBinary = async (pinned) => {
   const directory = `golangci-lint-${GOLANGCI_LINT_VERSION}-${pinned.platform}`;
-  const response = await fetch(`${RELEASE_URL}/${directory}.tar.gz`);
+  const response = await fetch(
+    `${GOLANGCI_LINT_ADDRESS}/v${GOLANGCI_LINT_VERSION}/${directory}.tar.gz`,
+  );
   if (!response.ok) {
     throw new Error(`install-golangci-lint: download failed with HTTP ${response.status}`);
   }
@@ -179,14 +160,13 @@ const installGolangciLint = async () => {
   await mkdir(path.dirname(GOLANGCI_LINT_PATH), { recursive: true });
   await writeFile(GOLANGCI_LINT_PATH, binary);
   await chmod(GOLANGCI_LINT_PATH, EXECUTABLE_MODE);
-  await writeFile(STAMP_PATH, stampOf(pinned, binary));
+  await writeFile(GOLANGCI_LINT_STAMP_PATH, stampOf(pinned, binary));
   return GOLANGCI_LINT_PATH;
 };
 
-const [, script] = process.argv;
-if (script === import.meta.filename) {
+if (import.meta.main) {
   const installed = await installGolangciLint();
   console.log(`golangci-lint ${GOLANGCI_LINT_VERSION} installed and verified at ${installed}`);
 }
 
-export { GOLANGCI_LINT_PATH, GOLANGCI_LINT_VERSION, installGolangciLint };
+export { installGolangciLint };

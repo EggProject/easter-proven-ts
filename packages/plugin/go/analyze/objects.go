@@ -6,6 +6,7 @@ import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimstringutil "github.com/microsoft/typescript-go/shim/stringutil"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
@@ -15,6 +16,10 @@ const (
 	shortestLength = 0
 	longestLength  = 4294967295
 )
+
+// notFound is the position that a search in a text or a list returns when
+// nothing matches.
+const notFound = -1
 
 // freshValue is a new value that satisfies a declared shape: a parameter, a
 // field of a checked object, an element of a checked array, or the result of
@@ -27,7 +32,7 @@ func (prover *prover) freshValue(declared *shape, label string, node *shimast.No
 		fresh, facts := prover.freshValue(inner, label, node)
 		absent := prover.freshVariable(smt.Boolean)
 
-		guarded := make([]smt.Term, emptyLength, len(facts))
+		guarded := make([]smt.Term, settings.EmptyLength, len(facts))
 		for _, fact := range facts {
 			guarded = append(guarded, smt.Or(absent, fact))
 		}
@@ -70,7 +75,7 @@ func (prover *prover) observeValue(label string, observed value) {
 
 // assume adds facts as hypotheses, described by text.
 func (prover *prover) assume(facts []smt.Term, text string) {
-	if len(facts) == emptyLength {
+	if len(facts) == settings.EmptyLength {
 		return
 	}
 
@@ -228,15 +233,12 @@ func (prover *prover) shapedField(
 // or undefined for a field it does not have.
 func literalField(object *objectValue, name string) value {
 	index := slices.IndexFunc(object.literal, func(candidate objectField) bool { return candidate.name == name })
-	if index == notFoundIndex {
+	if index == notFound {
 		return absentValue()
 	}
 
 	return object.literal[index].value
 }
-
-// notFoundIndex is what slices.IndexFunc returns when nothing matches.
-const notFoundIndex = -1
 
 // objectLiteral evaluates { name: value, shorthand, ...spread }. A computed
 // name, or a spread of an object whose fields are not known, makes the fields
@@ -306,7 +308,7 @@ func (prover *prover) stored(current value) value {
 // setField adds a field, replacing an earlier field of the same name.
 func setField(fields []objectField, next *objectField) []objectField {
 	index := slices.IndexFunc(fields, func(candidate objectField) bool { return candidate.name == next.name })
-	if index == notFoundIndex {
+	if index == notFound {
 		return append(fields, *next)
 	}
 
@@ -332,7 +334,7 @@ func (prover *prover) spreadFields(spread value) ([]objectField, bool) {
 		return nil, false
 	}
 
-	fields := make([]objectField, emptyLength, len(object.shape.fields))
+	fields := make([]objectField, settings.EmptyLength, len(object.shape.fields))
 	for _, declared := range object.shape.fields {
 		fields = append(fields, objectField{name: declared.name, value: prover.readField(object, declared.name, nil)})
 	}

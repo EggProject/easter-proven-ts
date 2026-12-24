@@ -10,27 +10,15 @@ import (
 	"testing"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/solvers"
 )
 
-// The permissions of the files a test writes.
+// The name of a package and the content of a file that describes one.
 const (
-	directoryMode  = 0o750
-	fileMode       = 0o644
-	executableMode = 0o755
-)
-
-// The names of the layout of an npm project.
-const (
-	packageFile   = "package.json"
-	nodeModules   = "node_modules"
-	scope         = "@easter-proven-ts"
 	pluginName    = "plugin"
 	emptyManifest = "{}"
 )
-
-// emptyLength is the length of an empty directory listing.
-const emptyLength = 0
 
 // expectProblem fails the test unless locateError is a BinaryError with the
 // problem.
@@ -51,7 +39,7 @@ const fakeSolver = "#!/bin/sh\necho unsat\n"
 func writeFile(test *testing.T, path, content string, mode os.FileMode) {
 	test.Helper()
 
-	makeError := os.MkdirAll(filepath.Dir(path), directoryMode)
+	makeError := os.MkdirAll(filepath.Dir(path), settings.TestDirectoryMode)
 	if makeError != nil {
 		test.Fatal(makeError)
 	}
@@ -86,8 +74,13 @@ func project(test *testing.T) layout {
 	test.Helper()
 
 	directory := test.TempDir()
-	scopeDirectory := filepath.Join(directory, nodeModules, scope)
-	writeFile(test, filepath.Join(scopeDirectory, pluginName, packageFile), emptyManifest, fileMode)
+	scopeDirectory := filepath.Join(directory, settings.NodeModules, settings.NpmScope)
+	writeFile(
+		test,
+		filepath.Join(scopeDirectory, pluginName, settings.PackageFile),
+		emptyManifest,
+		settings.TestFileMode,
+	)
 
 	return layout{project: directory, solverPackage: filepath.Join(scopeDirectory, "z3-"+platformName(test))}
 }
@@ -126,11 +119,11 @@ func TestLocateRejectsASwappedBinary(test *testing.T) {
 	installed := project(test)
 	platform := pinnedPlatform(test)
 
-	writeFile(test, filepath.Join(installed.solverPackage, packageFile), emptyManifest, fileMode)
+	writeFile(test, filepath.Join(installed.solverPackage, settings.PackageFile), emptyManifest, settings.TestFileMode)
 
 	for _, file := range platform.Files {
 		path := filepath.Join(installed.solverPackage, filepath.FromSlash(file.Path))
-		writeFile(test, path, fakeSolver, executableMode)
+		writeFile(test, path, fakeSolver, settings.TestExecutableMode)
 	}
 
 	_, locateError := solvers.Locate(solvers.Z3, installed.project)
@@ -143,7 +136,7 @@ func TestLocateRejectsAMissingBinary(test *testing.T) {
 	test.Parallel()
 
 	installed := project(test)
-	writeFile(test, filepath.Join(installed.solverPackage, packageFile), emptyManifest, fileMode)
+	writeFile(test, filepath.Join(installed.solverPackage, settings.PackageFile), emptyManifest, settings.TestFileMode)
 
 	_, locateError := solvers.Locate(solvers.Z3, installed.project)
 	expectProblem(test, locateError, solvers.FileUnreadable)
@@ -157,7 +150,7 @@ func TestLocateNeverUsesPathOrTheEnvironment(test *testing.T) {
 	installed := project(test)
 	fakeDirectory := test.TempDir()
 	fake := filepath.Join(fakeDirectory, "z3")
-	writeFile(test, fake, fakeSolver, executableMode)
+	writeFile(test, fake, fakeSolver, settings.TestExecutableMode)
 
 	test.Setenv("PATH", fakeDirectory+string(os.PathListSeparator)+os.Getenv("PATH"))
 	test.Setenv("EASTER_PROVEN_TS_Z3", fake)
@@ -177,13 +170,18 @@ func TestLocateResolvesLikeNode(test *testing.T) {
 	test.Parallel()
 
 	root := test.TempDir()
-	store := filepath.Join(root, nodeModules, ".pnpm", pluginName, nodeModules, scope)
-	writeFile(test, filepath.Join(store, pluginName, packageFile), emptyManifest, fileMode)
-	writeFile(test, filepath.Join(store, "z3-"+platformName(test), packageFile), emptyManifest, fileMode)
+	store := filepath.Join(root, settings.NodeModules, ".pnpm", pluginName, settings.NodeModules, settings.NpmScope)
+	writeFile(test, filepath.Join(store, pluginName, settings.PackageFile), emptyManifest, settings.TestFileMode)
+	writeFile(
+		test,
+		filepath.Join(store, "z3-"+platformName(test), settings.PackageFile),
+		emptyManifest,
+		settings.TestFileMode,
+	)
 
-	scopeDirectory := filepath.Join(root, nodeModules, scope)
+	scopeDirectory := filepath.Join(root, settings.NodeModules, settings.NpmScope)
 
-	makeError := os.MkdirAll(scopeDirectory, directoryMode)
+	makeError := os.MkdirAll(scopeDirectory, settings.TestDirectoryMode)
 	if makeError != nil {
 		test.Fatal(makeError)
 	}
@@ -207,7 +205,7 @@ func installPinned(test *testing.T) layout {
 	built := filepath.Dir(filepath.Dir(testenvironment.Z3(test)))
 	platform := pinnedPlatform(test)
 
-	writeFile(test, filepath.Join(installed.solverPackage, packageFile), emptyManifest, fileMode)
+	writeFile(test, filepath.Join(installed.solverPackage, settings.PackageFile), emptyManifest, settings.TestFileMode)
 
 	for _, file := range platform.Files {
 		//nolint:gosec // the path is a file of the pinned package the repository built, from binaries.json
@@ -217,7 +215,7 @@ func installPinned(test *testing.T) layout {
 		}
 
 		target := filepath.Join(installed.solverPackage, filepath.FromSlash(file.Path))
-		writeFile(test, target, string(content), executableMode)
+		writeFile(test, target, string(content), settings.TestExecutableMode)
 	}
 
 	return installed
@@ -269,7 +267,7 @@ func TestIsolatedCopyIsNotAffectedByASwap(test *testing.T) {
 		test.Fatal(isolateError)
 	}
 
-	writeFile(test, binary.Executable, fakeSolver, executableMode)
+	writeFile(test, binary.Executable, fakeSolver, settings.TestExecutableMode)
 
 	if answer(test, binary.Executable) != "unsat" {
 		test.Fatal("the fake solver is not in place")
@@ -298,7 +296,7 @@ func TestIsolateRejectsASwapAfterLocate(test *testing.T) {
 	test.Setenv("TMPDIR", temporary)
 
 	binary := locatePinned(test)
-	writeFile(test, binary.Executable, fakeSolver, executableMode)
+	writeFile(test, binary.Executable, fakeSolver, settings.TestExecutableMode)
 
 	isolated, isolateError := binary.Isolate()
 	if isolated != nil {
@@ -312,7 +310,7 @@ func TestIsolateRejectsASwapAfterLocate(test *testing.T) {
 		test.Fatal(listError)
 	}
 
-	if len(left) != emptyLength {
+	if len(left) != settings.EmptyLength {
 		test.Fatalf("the failed copy left %v", left)
 	}
 }

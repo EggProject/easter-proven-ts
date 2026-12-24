@@ -1,6 +1,13 @@
 // Fixture-based integration tests: every directory under tests/fixtures with an expect.json is checked with `ttsc check`, optionally built with `ttsc build --emit`, and the emitted JavaScript is executed with node.
 //
 // The expect.json of a fixture has check (exit, diagnostics: code, file, line, contains, and crashes, a text the output of a check that crashes contains), the exact multiset of (code, file, line); build (exit, and notWritten, the emitted files a failed build must not write), optional; runtime (module, expression, and returns, throws and message, resolves, or rejects and message), optional, where module is the emitted module; hasByteMarkers, optional, true when a marker such as {{ED A0 80}} in a file stands for bytes that are not valid UTF-8, which the test writes into a copy of the fixture. resolves and rejects require a promise: an async function rejects instead of throwing.
+import {
+  FIXTURES_PATH,
+  NODE_MODULES_PATH,
+  NOT_FOUND,
+  NO_LINE,
+  PROJECT_NAME,
+} from "#scripts/settings.mjs";
 import { cp, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { parseDiagnostics, runTtsc } from "#scripts/ttsc-diagnostics.mjs";
 import { suite, test } from "node:test";
@@ -17,10 +24,6 @@ import vm from "node:vm";
  * @typedef {import("#scripts/ttsc-diagnostics.mjs").PrintedDiagnostic} PrintedDiagnostic
  */
 
-const root = path.resolve(import.meta.dirname, "..");
-const fixturesDirectory = path.join(root, "tests", "fixtures");
-const NO_LINE = 0;
-const NOT_FOUND = -1;
 const SINGLE_ELEMENT = 1;
 // Bytes as two hexadecimal digits each, for example {{E9}} or {{ED A0 80}}. No file of the repository holds bytes that are not valid UTF-8: an editor replaces them, and tools that read every file, such as CodeQL, can fail on them.
 const BYTE_MARKER = /\{\{(?<bytes>[\dA-F]{2}(?: [\dA-F]{2})*)\}\}/gu;
@@ -168,7 +171,7 @@ const buildAndRun = async (expectation, directory, outputDirectory) => {
  * @param {string} directory - Its directory.
  */
 const checkBuild = async (expectation, name, directory) => {
-  const outputDirectory = await mkdtemp(path.join(os.tmpdir(), `easter-proven-ts-${name}-`));
+  const outputDirectory = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-${name}-`));
   try {
     await buildAndRun(expectation, directory, outputDirectory);
   } finally {
@@ -176,7 +179,7 @@ const checkBuild = async (expectation, name, directory) => {
   }
 };
 
-const entries = await readdir(fixturesDirectory, { withFileTypes: true });
+const entries = await readdir(FIXTURES_PATH, { withFileTypes: true });
 const fixtures = entries
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name)
@@ -207,7 +210,7 @@ const writeCopyWithBytes = async (directory, copy) => {
       .filter((entry) => entry.isFile())
       .map(async (entry) => writeMarkedBytes(path.join(entry.parentPath, entry.name))),
   );
-  await symlink(path.join(root, "node_modules"), path.join(copy, "node_modules"), "dir");
+  await symlink(NODE_MODULES_PATH, path.join(copy, "node_modules"), "dir");
 };
 
 /**
@@ -236,7 +239,7 @@ const checkDirectory = async (expectation, name, directory) => {
  * @returns {Promise<void>} When every check passed.
  */
 const checkFixture = async (name) => {
-  const directory = path.join(fixturesDirectory, name);
+  const directory = path.join(FIXTURES_PATH, name);
   const expectation = /** @type {Expectation} */ (
     JSON.parse(await readFile(path.join(directory, "expect.json"), "utf8"))
   );
@@ -244,7 +247,7 @@ const checkFixture = async (name) => {
     await checkDirectory(expectation, name, directory);
     return;
   }
-  const copy = await mkdtemp(path.join(os.tmpdir(), `easter-proven-ts-${name}-bytes-`));
+  const copy = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-${name}-bytes-`));
   try {
     await writeCopyWithBytes(directory, copy);
     await checkDirectory(expectation, name, copy);

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // TestRealsWouldWronglyProveAddSub documents why numbers are not encoded as
@@ -55,7 +56,7 @@ func TestRenderValueParsesModels(test *testing.T) {
 			test.Fatal(parseError)
 		}
 
-		rendered := renderValue(expressions[firstElement])
+		rendered := renderValue(expressions[settings.FirstElement])
 		if rendered != want {
 			test.Errorf("%s: got %s, want %s", input, rendered, want)
 		}
@@ -78,7 +79,7 @@ func TestSolverRunsWithAnEmptyEnvironment(test *testing.T) {
 	writeError := os.WriteFile(
 		probe,
 		[]byte("#!/bin/sh\nprintf '%s%s' \"$EASTER_PROVEN_TS_ENVIRONMENT_PROBE\" \"$HOME\"\n"),
-		probeMode,
+		settings.PrivateExecutableMode,
 	)
 	if writeError != nil {
 		test.Fatal(writeError)
@@ -93,6 +94,3 @@ func TestSolverRunsWithAnEmptyEnvironment(test *testing.T) {
 		test.Fatalf("the solver saw the environment: %q", output)
 	}
 }
-
-// probeMode lets the owner run the probe script.
-const probeMode = 0o700

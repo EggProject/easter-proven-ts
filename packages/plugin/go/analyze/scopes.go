@@ -2,6 +2,8 @@ package analyze
 
 import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 func isStatement(node *shimast.Node) bool {
@@ -199,7 +201,7 @@ func isArrayPropertyRead(access *shimast.Node) bool {
 		return false
 	}
 
-	return name == includesMethod || isCallback(skipOuter(call.Arguments()[firstElement]))
+	return name == includesMethod || isCallback(skipOuter(call.Arguments()[settings.FirstElement]))
 }
 
 // isWriteTarget reports whether node is the target of an assignment,

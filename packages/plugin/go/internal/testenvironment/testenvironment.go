@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/solvers"
 )
 
@@ -69,7 +70,7 @@ type LibraryContract struct {
 func LibraryContracts(test *testing.T) []LibraryContract {
 	test.Helper()
 
-	const nameGroup, baseGroup, conditionGroup, everyMatch, none = 1, 2, 3, -1, 0
+	const nameGroup, baseGroup, conditionGroup, none = 1, 2, 3, 0
 
 	source, readError := os.ReadFile(filepath.Join(RepositoryRoot(), "packages", "types", "index.d.ts"))
 	if readError != nil {
@@ -77,7 +78,7 @@ func LibraryContracts(test *testing.T) []LibraryContract {
 	}
 
 	declaration := regexp.MustCompile(`type (\w+)\s*=\s*Contract<\s*(\w+),\s*"([^"]*)"\s*>;`)
-	matches := declaration.FindAllStringSubmatch(string(source), everyMatch)
+	matches := declaration.FindAllStringSubmatch(string(source), settings.EveryMatch)
 
 	contracts := make([]LibraryContract, len(matches))
 	for index, match := range matches {

@@ -5,14 +5,8 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
-)
-
-// The comparisons the array encoding builds.
-const (
-	lessThanOperator       = "<"
-	greaterOrEqualOperator = ">="
-	lessOrEqualOperator    = "<="
 )
 
 // firstLength is the length of an array with one element.
@@ -63,8 +57,8 @@ func lengthFact(length smt.Term) smt.Term {
 		// A length is ToUint32 of a mathematical value, never -0
 		// (TestArrayLengthIsNeverNegativeZero).
 		smt.Not(smt.IsNegative(length)),
-		smt.Compare(greaterOrEqualOperator, length, smt.Number(shortestLength)),
-		smt.Compare(lessOrEqualOperator, length, smt.Number(longestLength)),
+		smt.Compare(settings.GreaterOrEqual, length, smt.Number(shortestLength)),
+		smt.Compare(settings.LessOrEqual, length, smt.Number(longestLength)),
 	)
 }
 
@@ -146,7 +140,7 @@ func (prover *prover) elementWhen(
 	}
 
 	element, facts := elementOf(node, label, exists)
-	facts = append(facts, smt.Compare(greaterOrEqualOperator, snapshot.length, smt.Number(firstLength)))
+	facts = append(facts, smt.Compare(settings.GreaterOrEqual, snapshot.length, smt.Number(firstLength)))
 	facts = append(facts, quantifiedFacts(snapshot, element, exists)...)
 	snapshot.read = append(snapshot.read, readElement{value: element, inBounds: exists})
 
@@ -156,7 +150,7 @@ func (prover *prover) elementWhen(
 // quantifiedFacts instantiates the quantified facts of an array for one
 // element that is in bounds when inBounds holds.
 func quantifiedFacts(snapshot *arraySnapshot, element value, inBounds smt.Term) []smt.Term {
-	facts := make([]smt.Term, emptyLength, len(snapshot.quantified))
+	facts := make([]smt.Term, settings.EmptyLength, len(snapshot.quantified))
 
 	for _, quantified := range snapshot.quantified {
 		if holds, known := quantified.holds(element); known {
@@ -195,7 +189,7 @@ func (prover *prover) literalElement(
 	label string,
 	exists smt.Term,
 ) (value, []smt.Term) {
-	candidates := make([]value, emptyLength, len(snapshot.parts))
+	candidates := make([]value, settings.EmptyLength, len(snapshot.parts))
 
 	var facts []smt.Term
 
@@ -220,15 +214,15 @@ func (prover *prover) literalElement(
 // booleans a new constant equal to one of them, for objects the candidates
 // chosen by new conditions.
 func (prover *prover) oneOf(candidates []value, node *shimast.Node, label string) (value, []smt.Term) {
-	if len(candidates) == emptyLength {
+	if len(candidates) == settings.EmptyLength {
 		return prover.opaqueOf(node, label+" (an element of an empty array)"), nil
 	}
 
-	if terms, scalar := scalarTerms(candidates, candidates[firstElement].term.Sort); scalar &&
+	if terms, scalar := scalarTerms(candidates, candidates[settings.FirstElement].term.Sort); scalar &&
 		!anyMayBeAbsent(candidates) {
-		element := prover.freshVariable(terms[firstElement].Sort)
+		element := prover.freshVariable(terms[settings.FirstElement].Sort)
 
-		options := make([]smt.Term, emptyLength, len(terms))
+		options := make([]smt.Term, settings.EmptyLength, len(terms))
 		for _, term := range terms {
 			options = append(options, smt.Equal(element, term))
 		}
@@ -236,7 +230,7 @@ func (prover *prover) oneOf(candidates []value, node *shimast.Node, label string
 		return scalarValue(element), []smt.Term{smt.Or(options...)}
 	}
 
-	chosen := candidates[firstElement]
+	chosen := candidates[settings.FirstElement]
 	for _, candidate := range candidates[singleArgument:] {
 		chosen = mergeValue(prover.freshVariable(smt.Boolean), candidate, chosen)
 	}
@@ -269,7 +263,7 @@ func (prover *prover) indexRead(handle *arrayHandle, index int, node *shimast.No
 	}
 
 	label := handle.label + "[" + strconv.Itoa(index) + "]"
-	inBounds := smt.Compare(lessThanOperator, smt.Number(float64(index)), snapshot.length)
+	inBounds := smt.Compare(settings.LessThan, smt.Number(float64(index)), snapshot.length)
 	element, facts := snapshot.element(node, label, inBounds)
 	prover.assume([]smt.Term{implies(inBounds, smt.And(facts...))}, label+": an element when the index is in bounds")
 	prover.assume(quantifiedFacts(snapshot, element, inBounds), label+": the facts of every element")
@@ -291,8 +285,8 @@ func (prover *prover) symbolicIndexRead(handle *arrayHandle, index value, node *
 	inBounds := smt.And(
 		smt.Not(absentTerm(index)),
 		smt.IsInteger(index.term),
-		smt.Compare(greaterOrEqualOperator, index.term, smt.Number(shortestLength)),
-		smt.Compare(lessThanOperator, index.term, snapshot.length),
+		smt.Compare(settings.GreaterOrEqual, index.term, smt.Number(shortestLength)),
+		smt.Compare(settings.LessThan, index.term, snapshot.length),
 	)
 
 	elementOf := snapshot.element
@@ -331,8 +325,8 @@ func (prover *prover) literalIndexRead(snapshot *arraySnapshot, index int, node 
 // that is not a known array makes the elements unknown.
 func (prover *prover) arrayLiteral(node *shimast.Node) value {
 	elements := node.AsArrayLiteralExpression().Elements.Nodes
-	parts := make([]arrayPart, emptyLength, len(elements))
-	length := smt.Number(float64(emptyLength))
+	parts := make([]arrayPart, settings.EmptyLength, len(elements))
+	length := smt.Number(float64(settings.EmptyLength))
 	known := true
 
 	for _, element := range elements {

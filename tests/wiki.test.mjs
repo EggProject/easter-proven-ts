@@ -1,7 +1,16 @@
 // Tests of docs/wiki, the source of the wiki, without the network: every link leads to a page, a heading or a file that exists, the sidebar and Home name every page, the error page has a heading for every code the plugin emits, every code example is part of a tested file, every message is one a fixture expects, the CI step of Safeguards finds a changed plugin entry, and the text has none of the marks the skill wiki forbids. After each check a test puts the fault in and expects the finding.
 import {
-  REPOSITORY,
-  WIKI,
+  EXAMPLES_PATH,
+  FIXTURES_PATH,
+  PLUGIN_GO_PATH,
+  PROJECT_NAME,
+  REPOSITORY_ADDRESS,
+  REPOSITORY_ROOT,
+  SUCCESS,
+  WIKI_ADDRESS,
+  WIKI_PATH,
+} from "#scripts/settings.mjs";
+import {
   brokenLinks,
   undocumentedCodes,
   unknownBlocks,
@@ -14,11 +23,7 @@ import path from "node:path";
 import { runCaptured } from "#scripts/child-process.mjs";
 import { test } from "node:test";
 
-const root = path.resolve(import.meta.dirname, "..");
-const wikiDirectory = path.join(root, "docs", "wiki");
-const fixtures = path.join(root, "tests", "fixtures");
 const CODE_LENGTH = 3;
-const SUCCESS = 0;
 const CODE_LANGUAGES = ["js", "ts", "tsx"];
 const MESSAGE_LANGUAGES = ["text"];
 
@@ -42,10 +47,10 @@ const textsUnder = async (directory, ending) => {
  * @returns {Promise<Record<string, string>>} The text of each page, by its name.
  */
 const readPages = async () => {
-  const files = await readdir(wikiDirectory);
+  const files = await readdir(WIKI_PATH);
   const pages = await Promise.all(
     files.map(async (file) => {
-      const text = await readFile(path.join(wikiDirectory, file), "utf8");
+      const text = await readFile(path.join(WIKI_PATH, file), "utf8");
       return [path.basename(file, ".md"), text];
     }),
   );
@@ -78,7 +83,7 @@ const entryStep =
  * @returns {Promise<number>} The exit status.
  */
 const entryStepStatus = async (entry, reviewed) => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "easter-proven-ts-entry-"));
+  const directory = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-entry-`));
   try {
     await mkdir(path.join(directory, "ci"));
     await writeFile(path.join(directory, "ci", "plugin-entry.json"), reviewed);
@@ -91,19 +96,16 @@ const entryStepStatus = async (entry, reviewed) => {
     await rm(directory, { force: true, recursive: true });
   }
 };
-const registry = await readFile(
-  path.join(root, "packages", "plugin", "go", "diagnostic", "diagnostic.go"),
-  "utf8",
-);
+const registry = await readFile(path.join(PLUGIN_GO_PATH, "diagnostic", "diagnostic.go"), "utf8");
 const numbers = registry.matchAll(/^\s\w+\s+Code = (?<number>\d+)$/gmu);
 const emittedCodes = numbers
   .map((match) => `CP${(match.groups?.number ?? "").padStart(CODE_LENGTH, "0")}`)
   .toArray();
 const sources = [
-  ...(await textsUnder(fixtures, String.raw`/src/.+\.tsx?`)),
-  ...(await textsUnder(path.join(root, "examples"), String.raw`\.(?:mjs|tsx?)`)),
+  ...(await textsUnder(FIXTURES_PATH, String.raw`/src/.+\.tsx?`)),
+  ...(await textsUnder(EXAMPLES_PATH, String.raw`\.(?:mjs|tsx?)`)),
 ];
-const expectations = await textsUnder(fixtures, String.raw`expect\.json`);
+const expectations = await textsUnder(FIXTURES_PATH, String.raw`expect\.json`);
 const messages = expectations.flatMap((text) => stringsIn(JSON.parse(text)));
 
 await test("every link leads to a page, a heading or a file that exists", async () => {
@@ -114,10 +116,10 @@ await test("a link that leads nowhere is found", async () => {
   const faults = {
     "#missing": "no such heading",
     "Speed.md": "not a full https address",
-    [`${REPOSITORY}/blob/main/README.md#missing`]: "no such heading",
-    [`${REPOSITORY}/blob/main/missing.md`]: "no such file",
-    [`${WIKI}Missing`]: "no such page",
-    [`${WIKI}Speed#missing`]: "no such heading",
+    [`${REPOSITORY_ADDRESS}/blob/main/README.md#missing`]: "no such heading",
+    [`${REPOSITORY_ADDRESS}/blob/main/missing.md`]: "no such file",
+    [`${WIKI_ADDRESS}Missing`]: "no such page",
+    [`${WIKI_ADDRESS}Speed#missing`]: "no such heading",
   };
   const links = Object.keys(faults).map((link) => `[link](${link})`);
   assert.deepEqual(
@@ -178,9 +180,16 @@ await test("the CI step of Safeguards accepts the entry on one line and rejects 
 
 // The linter has tests of its own in the skill, which show that it finds each fault.
 await test("the text has none of the marks the skill wiki forbids", async () => {
-  const linter = path.join(root, ".agents", "skills", "wiki", "scripts", "wiki-text-lint.mjs");
-  const result = await runCaptured(process.execPath, [linter, wikiDirectory], {
-    directory: root,
+  const linter = path.join(
+    REPOSITORY_ROOT,
+    ".agents",
+    "skills",
+    "wiki",
+    "scripts",
+    "wiki-text-lint.mjs",
+  );
+  const result = await runCaptured(process.execPath, [linter, WIKI_PATH], {
+    directory: REPOSITORY_ROOT,
     environment: process.env,
   });
   assert.equal(result.status, SUCCESS, result.output);

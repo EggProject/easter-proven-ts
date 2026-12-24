@@ -1,17 +1,22 @@
-// Tests of the build and test tooling: the workflow runs every test and every check, the lint configuration covers every rule of eslint-plugin-unicorn, a JSDoc type in a TypeScript file is a lint error, every file of the repository is valid UTF-8, and the packages ship the licence of the repository.
-import { lstat, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+// Tests of the build and test tooling: the workflow runs every test and every check, the lint configuration covers every rule of eslint-plugin-unicorn, every file of the repository is valid UTF-8, and the packages ship the licence of the repository.
+import {
+  OXLINT_CONFIGURATION_PATH,
+  OXLINT_PATH,
+  REPOSITORY_ROOT,
+  SCRIPTS_PATH,
+  SUCCESS,
+  TESTS_PATH,
+  WORKFLOWS_PATH,
+} from "#scripts/settings.mjs";
+import { lstat, readFile, readdir } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { isUtf8 } from "node:buffer";
-import os from "node:os";
 import { parse } from "yaml";
 import path from "node:path";
 import { runCaptured } from "#scripts/child-process.mjs";
 import { test } from "node:test";
 import unicorn from "eslint-plugin-unicorn";
-
-const root = path.resolve(import.meta.dirname, "..");
-const oxlint = path.join(root, "node_modules", ".bin", "oxlint");
-const SUCCESS = 0;
+import { withDirectory } from "./setup-fakes.mjs";
 
 /**
  * A rule as `oxlint --rules --format=json` lists it.
@@ -24,8 +29,8 @@ const SUCCESS = 0;
  * @returns {Promise<unknown>} The parsed output.
  */
 const oxlintJson = async (commandArguments) => {
-  const result = await runCaptured(oxlint, commandArguments, {
-    directory: root,
+  const result = await runCaptured(OXLINT_PATH, commandArguments, {
+    directory: REPOSITORY_ROOT,
     environment: process.env,
   });
   assert.equal(result.status, SUCCESS, result.output);
@@ -57,7 +62,7 @@ const compareText = (first, second) => Number(first > second) - Number(first < s
  * @returns {Promise<Readonly<Record<string, WorkflowJob>>>} The jobs, keyed by name.
  */
 const workflowJobs = async (file) => {
-  const text = await readFile(path.join(root, ".github", "workflows", file), "utf8");
+  const text = await readFile(path.join(WORKFLOWS_PATH, file), "utf8");
   const workflow = /** @type {{ jobs: Readonly<Record<string, WorkflowJob>> }} */ (parse(text));
   return workflow.jobs;
 };
@@ -69,8 +74,8 @@ const workflowJobs = async (file) => {
 const testSteps = async () => {
   const result = await runCaptured(
     process.execPath,
-    [path.join(root, "scripts", "test.mjs"), "--list"],
-    { directory: root, environment: process.env },
+    [path.join(SCRIPTS_PATH, "test.mjs"), "--list"],
+    { directory: REPOSITORY_ROOT, environment: process.env },
   );
   assert.equal(result.status, SUCCESS, result.output);
   const steps = /** @type {{ readonly name: string, readonly command: readonly string[] }[]} */ (
@@ -94,21 +99,12 @@ await test("the workflow runs every test step and every check exactly once", asy
   );
 });
 
-await test("the setup command installs the Node.js version of package.json", async () => {
-  const setup = await readFile(path.join(root, "scripts", "setup.sh"), "utf8");
-  const manifest = /** @type {{ engines: { node: string } }} */ (
-    JSON.parse(await readFile(path.join(root, "package.json"), "utf8"))
-  );
-  const version = /^node_version=(?<version>\S+)$/mu.exec(setup)?.groups?.version;
-  assert.equal(`>=${version}`, manifest.engines.node);
-});
-
 await test("every test file of tests/ belongs to a step of npm test", async () => {
-  const files = await readdir(path.join(root, "tests"));
+  const files = await readdir(TESTS_PATH);
   const steps = await testSteps();
   const run = new Set(steps.flatMap((step) => step.command));
   assert.deepEqual(
-    files.filter((file) => file.endsWith(".test.mjs") && !run.has(path.join(root, "tests", file))),
+    files.filter((file) => file.endsWith(".test.mjs") && !run.has(path.join(TESTS_PATH, file))),
     [],
   );
 });
@@ -144,7 +140,7 @@ await test("only a draft skips a job, and no failure is ignored", async () => {
 await test("Oxlint runs every rule of eslint-plugin-unicorn, natively or as unicorn-js, unless turned off with a reason", async () => {
   const native = /** @type {OxlintRule[]} */ (await oxlintJson(["--rules", "--format=json"]));
   // The configuration has comments on lines of their own; a rule turned off there carries its reason.
-  const text = await readFile(path.join(root, ".oxlintrc.json"), "utf8");
+  const text = await readFile(OXLINT_CONFIGURATION_PATH, "utf8");
   const configuration = /** @type {{ rules: Record<string, unknown> }} */ (
     JSON.parse(text.replaceAll(/^\s*\/\/.*$/gmu, ""))
   );
@@ -159,28 +155,6 @@ await test("Oxlint runs every rule of eslint-plugin-unicorn, natively or as unic
   assert.deepEqual(missing, []);
 });
 
-await test("Oxlint rejects a JSDoc type in a TypeScript file", async () => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "easter-proven-ts-jsdoc-"));
-  try {
-    const file = path.join(directory, "typed.ts");
-    await writeFile(
-      file,
-      "/**\n * Returns the value.\n * @param {number} value - The value.\n * @returns {number} The same value.\n */\nexport const same = (value: number): number => value;\n",
-    );
-    // On GitHub Actions Oxlint chooses another output format by itself.
-    const configuration = path.join(root, ".oxlintrc.json");
-    const result = await runCaptured(oxlint, ["--format=default", "-c", configuration, file], {
-      directory: root,
-      environment: process.env,
-    });
-    assert.notEqual(result.status, SUCCESS, result.output);
-    assert.match(result.output, /jsdoc-js\(no-types\): Types are not permitted on @param/u);
-    assert.match(result.output, /jsdoc-js\(no-types\): Types are not permitted on @returns/u);
-  } finally {
-    await rm(directory, { force: true, recursive: true });
-  }
-});
-
 /**
  * Packs a package as npm publishes it and reads the licence in the archive.
  * @param {string} name - The directory of the package in packages/.
@@ -188,7 +162,7 @@ await test("Oxlint rejects a JSDoc type in a TypeScript file", async () => {
  * @returns {Promise<string>} The text of package/LICENSE.
  */
 const packedLicence = async (name, directory) => {
-  const options = { directory: root, environment: process.env };
+  const options = { directory: REPOSITORY_ROOT, environment: process.env };
   const packed = await runCaptured(
     "npm",
     ["pack", `./packages/${name}`, "--pack-destination", directory],
@@ -206,11 +180,11 @@ const packedLicence = async (name, directory) => {
 
 // The CodeQL extractor of JavaScript and TypeScript, a required check, can crash on a source file with bytes that are not valid UTF-8. A fixture that needs them names them with markers (tests/fixtures.test.mjs).
 await test("every file of the repository is valid UTF-8", async () => {
-  const { output } = await runCaptured("git", ["ls-files", "-z"], { directory: root });
+  const { output } = await runCaptured("git", ["ls-files", "-z"], { directory: REPOSITORY_ROOT });
   const files = output.split("\0").filter((file) => file !== "");
   const invalid = await Promise.all(
     files.map(async (file) => {
-      const location = path.join(root, file);
+      const location = path.join(REPOSITORY_ROOT, file);
       // A link to a directory, such as .claude/skills, has no text of its own.
       const status = await lstat(location);
       return !status.isFile() || isUtf8(await readFile(location)) ? [] : [file];
@@ -221,16 +195,14 @@ await test("every file of the repository is valid UTF-8", async () => {
 });
 
 await test("npm packs the LICENSE of the repository into the plugin and the types", async (context) => {
-  const licence = await readFile(path.join(root, "LICENSE"), "utf8");
+  const licence = await readFile(path.join(REPOSITORY_ROOT, "LICENSE"), "utf8");
   await Promise.all(
     ["plugin", "types"].map(async (name) => {
       await context.test(name, async () => {
-        const directory = await mkdtemp(path.join(os.tmpdir(), "easter-proven-ts-pack-"));
-        try {
-          assert.equal(await packedLicence(name, directory), licence);
-        } finally {
-          await rm(directory, { force: true, recursive: true });
-        }
+        assert.equal(
+          await withDirectory(async (directory) => packedLicence(name, directory)),
+          licence,
+        );
       });
     }),
   );

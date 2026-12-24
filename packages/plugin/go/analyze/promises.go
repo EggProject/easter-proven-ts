@@ -7,6 +7,7 @@ import (
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
@@ -30,12 +31,12 @@ func (analyzer *Analyzer) promisedType(typeNode *shimast.Node) *shimast.Node {
 
 	symbol := resolveTypeSymbol(analyzer.checker, typeNode.AsTypeReferenceNode().TypeName)
 	if symbol == nil || symbol.Name() != promiseTypeName || len(arguments) != singleMember ||
-		len(symbol.Declarations()) == emptyLength ||
-		!isStandardLibraryFile(sourceFileOf(symbol.Declarations()[firstElement])) {
+		len(symbol.Declarations()) == settings.EmptyLength ||
+		!isStandardLibraryFile(sourceFileOf(symbol.Declarations()[settings.FirstElement])) {
 		return nil
 	}
 
-	return arguments[firstElement]
+	return arguments[settings.FirstElement]
 }
 
 // mayBeThenable reports whether a value of the TypeScript type of node can be
@@ -150,10 +151,10 @@ func (prover *prover) settledCall(call, typed *shimast.Node) (value, bool) {
 // undefined without an argument. A spread argument is not modelled.
 func (prover *prover) settledResolve(arguments []*shimast.Node) (value, bool) {
 	switch {
-	case len(arguments) == emptyLength:
+	case len(arguments) == settings.EmptyLength:
 		return absentValue(), true
-	case len(arguments) == singleArgument && arguments[firstElement].Kind != shimast.KindSpreadElement:
-		return prover.settled(arguments[firstElement], nil), true
+	case len(arguments) == singleArgument && arguments[settings.FirstElement].Kind != shimast.KindSpreadElement:
+		return prover.settled(arguments[settings.FirstElement], nil), true
 	default:
 		return unknownValue(), false
 	}
@@ -184,13 +185,13 @@ func (prover *prover) settledAll(arguments []*shimast.Node) (value, bool) {
 		return unknownValue(), false
 	}
 
-	literal := skipOuter(arguments[firstElement])
+	literal := skipOuter(arguments[settings.FirstElement])
 	if literal.Kind != shimast.KindArrayLiteralExpression {
 		return unknownValue(), false
 	}
 
 	elements := literal.AsArrayLiteralExpression().Elements.Nodes
-	parts := make([]value, emptyLength, len(elements))
+	parts := make([]value, settings.EmptyLength, len(elements))
 
 	for _, element := range elements {
 		if element.Kind == shimast.KindSpreadElement || element.Kind == shimast.KindOmittedExpression {
@@ -238,7 +239,7 @@ func (prover *prover) thenCallback(call *shimast.Node) *shimast.Node {
 		return nil
 	}
 
-	callback := skipOuter(call.Arguments()[firstElement])
+	callback := skipOuter(call.Arguments()[settings.FirstElement])
 	if callback.Kind != shimast.KindArrowFunction && callback.Kind != shimast.KindFunctionExpression ||
 		callback.Type() == nil {
 		return nil
@@ -296,7 +297,7 @@ func (prover *prover) declaredResult(declared *shape, label string, node *shimas
 
 // listedArray is a new array literal of values, in order.
 func (prover *prover) listedArray(values []value, label string) *arrayHandle {
-	parts := make([]arrayPart, emptyLength, len(values))
+	parts := make([]arrayPart, settings.EmptyLength, len(values))
 	for _, listed := range values {
 		parts = append(parts, arrayPart{spread: nil, value: prover.stored(listed)})
 	}

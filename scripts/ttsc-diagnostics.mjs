@@ -1,5 +1,5 @@
 // Runs ttsc on a fixture and parses the diagnostics it prints. tests/fixtures.test.mjs uses it to compare a fixture with its expect.json, and tests/coverage.test.mjs reads the same expect.json types.
-import path from "node:path";
+import { EMPTY_LENGTH, NO_LINE, TTSC_PATH } from "./settings.mjs";
 import { runCaptured } from "./child-process.mjs";
 
 /**
@@ -22,11 +22,6 @@ import { runCaptured } from "./child-process.mjs";
  * @typedef {{ readonly code: string, readonly file: string, readonly line: number, readonly text: string }} PrintedDiagnostic
  */
 
-const root = path.resolve(import.meta.dirname, "..");
-const ttsc = path.join(root, "node_modules", "ttsc", "lib", "launcher", "ttsc.js");
-const NO_LINE = 0;
-const EMPTY_LENGTH = 0;
-
 // The three forms ttsc prints a diagnostic in: "src/a.ts:4:10 - error TS100: [CP100] ...", "  - error TS900: [CP900] ..." and "src/a.ts(4,10): error TS100: ...".
 const headerPatterns = [
   /^(?<file>\S+?):(?<line>\d+):\d+ - error TS(?<code>\d+): (?<text>.*)$/u,
@@ -41,7 +36,7 @@ const headerPatterns = [
  * @returns {Promise<{ status: number, output: string }>} The exit status and the output without terminal colors.
  */
 const runTtsc = async (commandArguments, directory) => {
-  const result = await runCaptured(process.execPath, [ttsc, ...commandArguments], {
+  const result = await runCaptured(process.execPath, [TTSC_PATH, ...commandArguments], {
     directory,
     environment: process.env,
   });

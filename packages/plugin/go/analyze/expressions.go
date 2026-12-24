@@ -8,6 +8,7 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
@@ -205,7 +206,7 @@ func (prover *prover) globalNumber(identifier *shimast.Node) (value, bool) {
 		return unknownValue(), false
 	}
 
-	globals := map[string]float64{"NaN": math.NaN(), "Infinity": math.Inf(positiveSign)}
+	globals := map[string]float64{"NaN": math.NaN(), "Infinity": math.Inf(settings.PositiveSign)}
 
 	number, found := globals[identifier.Text()]
 	if !found {
@@ -267,8 +268,8 @@ func (prover *prover) propertyAccess(node *shimast.Node) value {
 // literal (written in place or held by a constant), or false.
 func literalIndex(index value) (int, bool) {
 	position, found := index.term.NumberLiteral()
-	if !found || position != math.Trunc(position) || position < firstElement || position > longestLength {
-		return firstElement, false
+	if !found || position != math.Trunc(position) || position < settings.FirstElement || position > longestLength {
+		return settings.FirstElement, false
 	}
 
 	return int(position), true
@@ -313,7 +314,7 @@ func (prover *prover) elementAt(handle *arrayHandle, index value, node *shimast.
 // engine does (decimal, exponent, hex, octal, binary, separators).
 func parseNumericLiteral(text string) (float64, error) {
 	// The bases of the prefixed literals, and the size of the numbers read.
-	const hexadecimal, octal, binary, integerBits, doubleBits, noNumber = 16, 8, 2, 64, 64, 0
+	const octal, integerBits = 8, 64
 
 	digits := strings.ReplaceAll(text, "_", "")
 
@@ -321,20 +322,20 @@ func parseNumericLiteral(text string) (float64, error) {
 	for _, prefix := range []struct {
 		text string
 		base int
-	}{{"0x", hexadecimal}, {"0o", octal}, {"0b", binary}} {
+	}{{"0x", settings.HexadecimalBase}, {"0o", octal}, {"0b", settings.BinaryBase}} {
 		if strings.HasPrefix(lower, prefix.text) {
 			parsed, parseError := strconv.ParseUint(digits[len(prefix.text):], prefix.base, integerBits)
 			if parseError != nil {
-				return noNumber, fmt.Errorf("numeric literal %q: %w", text, parseError)
+				return settings.NoNumber, fmt.Errorf("numeric literal %q: %w", text, parseError)
 			}
 
 			return float64(parsed), nil
 		}
 	}
 
-	parsed, parseError := strconv.ParseFloat(digits, doubleBits)
+	parsed, parseError := strconv.ParseFloat(digits, settings.DoubleBits)
 	if parseError != nil {
-		return noNumber, fmt.Errorf("numeric literal %q: %w", text, parseError)
+		return settings.NoNumber, fmt.Errorf("numeric literal %q: %w", text, parseError)
 	}
 
 	return parsed, nil

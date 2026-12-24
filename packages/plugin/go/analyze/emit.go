@@ -13,6 +13,8 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimstringutil "github.com/microsoft/typescript-go/shim/stringutil"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // edit inserts text at position.
@@ -38,13 +40,11 @@ type fileEdits struct {
 }
 
 func newFileEdits(file *shimast.SourceFile) *fileEdits {
-	const prefixBytes = 4
-
 	sum := sha256.Sum256([]byte(file.FileName()))
 
 	return &fileEdits{
 		file:    file,
-		prefix:  "__easterProvenTs_" + hex.EncodeToString(sum[:prefixBytes]) + "_",
+		prefix:  settings.GeneratedNamePrefix + hex.EncodeToString(sum[:settings.GeneratedNameHashBytes]) + "_",
 		helpers: map[string]*shape{},
 		names:   map[*shape]string{},
 		edits:   nil,
@@ -67,7 +67,7 @@ func javaScriptString(text string) string {
 
 	var written int
 
-	builder.WriteString(quotationMark)
+	builder.WriteString(settings.QuotationMark)
 
 	for position, character := range text {
 		if character != utf8.RuneError {
@@ -84,7 +84,7 @@ func javaScriptString(text string) string {
 	}
 
 	builder.WriteString(jsonEscaped(text[written:]))
-	builder.WriteString(quotationMark)
+	builder.WriteString(settings.QuotationMark)
 
 	return builder.String()
 }
@@ -103,7 +103,9 @@ func jsonEscaped(text string) string {
 		panic(encodeError)
 	}
 
-	return strings.TrimSuffix(strings.TrimPrefix(builder.String(), quotationMark), quotationMark+newline)
+	quoted := strings.TrimSuffix(builder.String(), newline)
+
+	return strings.TrimSuffix(strings.TrimPrefix(quoted, settings.QuotationMark), settings.QuotationMark)
 }
 
 // checkCall renders a call of the generated check of a shape for the value
@@ -114,8 +116,9 @@ func (edits *fileEdits) checkCall(current *shape, text, path, location string) s
 		return ""
 	}
 
-	return edits.prefix + checkHelper + openParenthesis + text + argumentSeparator + edits.prefix + name +
-		argumentSeparator + javaScriptString(path) + argumentSeparator + javaScriptString(location) + closeParenthesis
+	return edits.prefix + checkHelper + settings.OpenParenthesis + text + argumentSeparator + edits.prefix + name +
+		argumentSeparator + javaScriptString(path) + argumentSeparator + javaScriptString(location) +
+		settings.CloseParenthesis
 }
 
 // instrument adds entry checks for every parameter and exit checks for every
@@ -196,7 +199,7 @@ func (analyzer *Analyzer) entryCheck(edits *fileEdits, parameter *shimast.Node, 
 	}
 
 	if parameterDeclaration.QuestionToken != nil {
-		return openParenthesis + parameterName + " === undefined || " + call + closeParenthesis, true
+		return settings.OpenParenthesis + parameterName + " === undefined || " + call + settings.CloseParenthesis, true
 	}
 
 	return call, true
@@ -217,12 +220,12 @@ func (analyzer *Analyzer) instrumentBlock(
 	if functionNode.Kind == shimast.KindConstructor {
 		// Keep a leading super(...) call first.
 		statements := body.AsBlock().Statements.Nodes
-		if len(statements) > emptyLength && isSuperCall(statements[firstElement]) {
-			position = statements[firstElement].End()
+		if len(statements) > settings.EmptyLength && isSuperCall(statements[settings.FirstElement]) {
+			position = statements[settings.FirstElement].End()
 		}
 	}
 
-	if len(entry) > emptyLength {
+	if len(entry) > settings.EmptyLength {
 		edits.insert(position, " "+strings.Join(entry, "; ")+";")
 	}
 
@@ -242,7 +245,7 @@ func (analyzer *Analyzer) instrumentExpressionBody(
 
 	var prefix strings.Builder
 
-	prefix.WriteString(openParenthesis)
+	prefix.WriteString(settings.OpenParenthesis)
 
 	for _, check := range entry {
 		prefix.WriteString(check + ", ")
@@ -256,8 +259,8 @@ func (analyzer *Analyzer) instrumentExpressionBody(
 		return
 	}
 
-	if len(entry) > emptyLength {
-		edits.insert(start, prefix.String()+openParenthesis)
+	if len(entry) > settings.EmptyLength {
+		edits.insert(start, prefix.String()+settings.OpenParenthesis)
 		edits.insert(body.End(), "))")
 	}
 }
@@ -316,7 +319,11 @@ func (analyzer *Analyzer) wrapReturn(
 	edits.insert(start, edits.exitHelper(returns)+"((")
 	edits.insert(
 		expression.End(),
-		"), "+edits.returnCheckArguments(checker, name, analyzer.location(edits.file, expression))+closeParenthesis,
+		"), "+edits.returnCheckArguments(
+			checker,
+			name,
+			analyzer.location(edits.file, expression),
+		)+settings.CloseParenthesis,
 	)
 }
 
@@ -334,7 +341,7 @@ func (edits *fileEdits) render() string {
 	names := slices.Sorted(maps.Keys(edits.helpers))
 
 	var helpers strings.Builder
-	if len(names) > emptyLength {
+	if len(names) > settings.EmptyLength {
 		helpers.WriteString(newline)
 		helpers.WriteString(edits.sharedHelpersSource())
 
