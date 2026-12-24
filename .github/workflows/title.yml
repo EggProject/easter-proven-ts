@@ -29,6 +29,15 @@ jobs:
         with:
           node-version: 26.15.1
 
+      # Reads the current texts, for the reason given at the last step.
+      - name: Check the title and the description for the path of a home folder
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq '.title, .body' > "$RUNNER_TEMP/pull-request.txt"
+          node scripts/home-folder-check.mjs text "$RUNNER_TEMP/pull-request.txt"
+
       - name: Install the release tools
         run: npm ci --ignore-scripts --prefix scripts/release
 

@@ -9,11 +9,11 @@ import {
   WORKFLOWS_PATH,
 } from "#scripts/settings.mjs";
 import { lstat, readFile, readdir } from "node:fs/promises";
+import { runCaptured, runCapturedBytes } from "#scripts/child-process.mjs";
 import assert from "node:assert/strict";
 import { isUtf8 } from "node:buffer";
 import { parse } from "yaml";
 import path from "node:path";
-import { runCaptured } from "#scripts/child-process.mjs";
 import { test } from "node:test";
 import unicorn from "eslint-plugin-unicorn";
 import { withDirectory } from "./setup-fakes.mjs";
@@ -93,6 +93,15 @@ await test("the captured output keeps a character of several bytes that arrives 
   assert.equal(status, SUCCESS);
   // Not assert.equal, which would print both texts.
   assert.ok(output === `a${"é".repeat(SEVERAL_PIECES)}`, "the output differs");
+});
+
+await test("the captured bytes and the input have one character for each byte", async () => {
+  // A letter outside ASCII is one byte in ISO-8859-1 and two bytes in UTF-8. The errors show the bytes that arrived, the output sends them back.
+  const text = "élö";
+  const program =
+    'process.stdin.on("data", (bytes) => { process.stderr.write(bytes.toString("hex")); process.stdout.write(bytes); });';
+  const result = await runCapturedBytes(process.execPath, ["--eval", program], { input: text });
+  assert.deepEqual(result, { errors: "e96cf6", output: text, status: SUCCESS });
 });
 
 await test("the workflow runs every test step and every check exactly once", async () => {

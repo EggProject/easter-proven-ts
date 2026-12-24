@@ -1,0 +1,12 @@
+# The checks of a commit before it exists. npm ci installs the hook, but not in the CI and not with --ignore-scripts. The hooks of Git belong to the repository, so one npm ci sets them for every worktree of it. docs/wiki/Inside-the-Plugin.md, Paths of home folders, says what is checked where, and which commits run no hook.
+
+# Without it, a commit passes unchecked when the program lefthook is missing.
+assert_lefthook_installed: true
+
+# Not pre-commit: lefthook runs no job of that hook when the only staged change replaces a file by a symbolic link. This hook also runs for a merge commit.
+commit-msg:
+  jobs:
+    - name: no path of a home folder in the staged files
+      run: node scripts/home-folder-check.mjs staged
+    - name: no path of a home folder in the commit message
+      run: node scripts/home-folder-check.mjs message {1}
