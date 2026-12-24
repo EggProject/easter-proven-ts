@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.2](https://github.com/EggProject/easter-proven-ts/compare/v0.2.1...v0.2.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **smt:** prove and check text as JavaScript reads it ([#70](https://github.com/EggProject/easter-proven-ts/issues/70)) ([b177b0a](https://github.com/EggProject/easter-proven-ts/commit/b177b0a95d61f33818e5ad23f4234a3a45f432ef))
+
 ## [0.2.1](https://github.com/EggProject/easter-proven-ts/compare/v0.2.0...v0.2.1) (2026-12-24)
 
 

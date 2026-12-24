@@ -56,7 +56,7 @@ jobs:
           solvers: "true"
       - name: Build or verify the z3 5.5.0 platform packages of every platform (SHA-256)
         run: npm run solvers:build
-      - name: Test the scripts, the skills and the coverage document
+      - name: Test the scripts, those of the skills too, the wiki and the coverage document
         run: npm test -- scripts
 
   build-plugin:

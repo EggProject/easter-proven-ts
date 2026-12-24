@@ -20,7 +20,7 @@ const (
 	LibraryPackage = NpmScope + "/types"
 	// PluginVersion is the version that "plugin version" prints. release-please
 	// writes it, together with the version of every package.json.
-	PluginVersion = "0.2.1" // x-release-please-version
+	PluginVersion = "0.2.2" // x-release-please-version
 )
 
 // The SHA-256 digests of the files of the library. The plugin knows the library
