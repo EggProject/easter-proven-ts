@@ -103,15 +103,16 @@ A pull request is merged only when its branch contains the newest commit of the 
      ```bash
      gh api --paginate "repos/<owner>/<repo>/commits/<commit>/check-runs?per_page=100" --jq '.check_runs[] | select(.conclusion | IN("success", "neutral", "skipped") | not) | "\(.conclusion) \(.name) \(.html_url)"'
      gh api --paginate "repos/<owner>/<repo>/actions/runs?head_sha=<commit>&per_page=100" --jq '.workflow_runs[] | select(.conclusion | IN("success", "neutral", "skipped") | not) | "\(.conclusion) \(.name) \(.html_url)"'
+     gh api --paginate "repos/<owner>/<repo>/commits/<commit>/status?per_page=100" --jq '.statuses[] | select(.state != "success") | "\(.state) \(.context) \(.target_url)"'
      ```
 
-     Both outputs count, except the line of a cancelled run that a newer run of the same workflow for the same event replaced: the newer run counts. The first lists the check runs, also those of other programs. The second lists the workflow runs, also one that ended before it had a job (`startup_failure`, `action_required`) and therefore has no check run.
+     All three outputs count, except the line of a cancelled run that a newer run of the same workflow for the same event replaced: the newer run counts. The first lists the check runs, also those of other programs. The second lists the workflow runs, also one that ended before it had a job (`startup_failure`, `action_required`) and therefore has no check run. The third lists the [commit statuses](https://docs.github.com/en/rest/commits/statuses), which some other programs write in place of a check run.
 
      ```mermaid
      flowchart TD
-         A["Run both commands for the head"] --> B{"What do the lines that count say?"}
+         A["Run the three commands for the head"] --> B{"What do the lines that count say?"}
          B -->|"nothing, and every required check has ended"| Z(["The CI is green"])
-         B -->|"null, or nothing while a required check has not ended"| C["Wait until the run has ended"]
+         B -->|"null, pending, or nothing while a required check has not ended"| C["Wait until the run has ended"]
          C --> A
          B -->|"action_required"| P["Ask the user: a person has to approve the run"]
          P -->|"approved"| C
@@ -123,7 +124,7 @@ A pull request is merged only when its branch contains the newest commit of the 
          H --> A
          E --> A
          I -->|"started"| C
-         I -->|"GitHub refuses"| E
+         I -->|"GitHub refuses, or the line is a commit status, which has no run"| E
      ```
 
      `gh run rerun <run id>` starts a run again; the run id stands in the address after `/actions/runs/`. The new result replaces the old one in the lists. For a repaired review or comment this does not help, because the run reads the old text again.
@@ -168,7 +169,7 @@ A pull request is merged only when its branch contains the newest commit of the 
 - **Skip-jelölő a végső fejen:** az utolsó commit, amelyet egy nyitott pull requestre küldesz, nem hordoz GitHub Actions skip-jelölőt, mert a köztes munkára kért kihagyás nem terjed ki a végső ellenőrzésre ("Checks").
 - **A test that is red only in CI:** its result depends on something the machines do not share. Four cases: a name that contained a hash of the checkout path passed or failed with the first character of the hash; a tool chose another output format because `GITHUB_ACTIONS` was set; a test set a file back in time, which moves its birth time on macOS and not on Linux; and a test compared two short durations on a clock on the wall, which also counts the work of other processes. Run the test in another folder, with the variables of the CI, in a Linux container and in several copies side by side to see it fail, then take the dependence out of the test, for example by naming the output format, or by comparing processor time (`process.cpuUsage()`) and the smallest of several rounds ("Checks").
 - **A CI job nobody requires:** the ruleset is a setting of the repository, so no file and no test shows that a new job is missing there, and a red job that no required check reads does not stop the merge. Compare the required checks with the jobs after the merge that adds one ("Checks").
-- **A green summary of the checks:** `gh pr checks` and the field `statusCheckRollup` leave out the runs of some events altogether, and `gh pr checks` keeps [only the newest run](https://github.com/cli/cli/blob/v2.107.0/pkg/cmd/pr/checks/aggregate.go) for each name, workflow and event. Nothing says that a red run is missing. A run that ended before it had a job stands only in the list of the workflow runs. So read the list of the check runs and the list of the workflow runs ("Merge").
+- **A green summary of the checks:** `gh pr checks` and the field `statusCheckRollup` leave out the runs of some events altogether, and `gh pr checks` keeps [only the newest run](https://github.com/cli/cli/blob/402901daf95f1035868ff9b3ca73ed4e5a9c9e5c/pkg/cmd/pr/checks/aggregate.go) for each name, workflow and event. Nothing says that a red run is missing. A run that ended before it had a job stands only in the list of the workflow runs. So read all three lists: the check runs, the workflow runs and the commit statuses ("Merge").
 - **The title or the description edited right before the merge:** where a required check runs on the event `edited`, the edit starts that check again on the same head. Until it ends, the merge is blocked, although every check was green before, and `gh pr merge` stops with "the base branch policy prohibits the merge". Edit first, then wait for the checks, then merge ("Merge").
 - **An own CodeQL workflow beside GitHub's default setup:** the two exclude each other. While the default setup is on, GitHub refuses the results of the workflow, and every one of its jobs ends red. Switch the default setup off in the settings of the repository before the first run of an own workflow ("Checks").
 - **Takarítás erőltetve:** a `git branch -D` és a `git worktree remove --force` nem használható, mert elvinné a pull requesten kívüli commitokat vagy a nem commitolt fájlokat; az ilyen branch vagy worktree marad, és blokkolóként jelented ("Merge").
