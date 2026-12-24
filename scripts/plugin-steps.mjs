@@ -1,0 +1,164 @@
+// The steps that run the plugin: one for each fixture, for each case of the renaming test and for each example, and the test of the bundled solver, each with what it reads.
+import { NODE_TEST, TEST_ENDING, join, moduleInputs, readText } from "./step-inputs.mjs";
+import { REPOSITORY_ROOT, TESTS_PATH } from "./settings.mjs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+/**
+ * What a step reads.
+ * @typedef {import("./step-inputs.mjs").Inputs} Inputs
+ */
+
+/**
+ * A step without its surroundings.
+ * @typedef {import("./step-inputs.mjs").BareStep} BareStep
+ */
+
+/**
+ * What these steps are made from: the files of the repository, what the plugin is built from, and the npm packages that the root depends on.
+ * @typedef {{ readonly files: readonly string[], readonly plugin: Inputs, readonly dependencies: readonly string[] }} Sources
+ */
+
+/**
+ * One test of a test file: the name and the item of its step, its title, and what it reads besides the plugin and the test file.
+ * @typedef {{ readonly name: string, readonly item: string, readonly title: string, readonly inputs: Partial<Inputs> }} OneTest
+ */
+
+const FIXTURES = "tests/fixtures/";
+const EXAMPLES = "examples/";
+const SOLVER = "solver";
+// The test reads the description of every example before it runs the one that it was asked for.
+const DESCRIPTIONS = /^examples\/[^/]+\/example\.json$/u;
+// Where Vite looks for the settings of TypeScript and of PostCSS above the folder of a project.
+const ABOVE_VITE = ["tsconfig.json", /^(?:examples\/)?(?:\.postcssrc|postcss\.config)(?:\.|$)/u];
+
+/**
+ * What an example reads besides its own folder and the plugin.
+ * @type {Readonly<Record<string, Inputs["files"]>>}
+ */
+const EXAMPLE_DATA = { "react-vite": ABOVE_VITE, "vanilla-vite": ABOVE_VITE };
+// What the renaming test copies of a fixture.
+const RENAMED_FILES = ["src/main.ts", "tsconfig.json"];
+
+/**
+ * The step that runs one test of a test file.
+ * @param {OneTest} selected - The test.
+ * @param {Inputs} plugin - What the plugin is built from.
+ * @returns {Promise<BareStep>} The step.
+ */
+const oneTest = async ({ inputs, item, name, title }, plugin) => {
+  const file = `tests/${name}${TEST_ENDING}`;
+  return {
+    command: [...NODE_TEST, `--test-name-pattern=^${title}$`, file],
+    directory: REPOSITORY_ROOT,
+    inputs: join([plugin, await moduleInputs([file]), inputs]),
+    isParallel: name === "fixtures",
+    item,
+    name,
+    needsZ3: true,
+  };
+};
+
+/**
+ * The names of the folders in a folder, by the files of the repository.
+ * @param {readonly string[]} files - The files.
+ * @param {string} folder - The folder, with a slash at its end.
+ * @returns {string[]} The names, each once.
+ */
+const foldersIn = (files, folder) => {
+  const inside = files.filter((file) => file.startsWith(folder));
+  const paths = inside.map((file) => file.slice(folder.length));
+  const folders = paths.flatMap((file) => /^[^/]+(?=\/)/u.exec(file)?.slice() ?? []);
+  return [...new Set(folders)];
+};
+
+/**
+ * The packages of the root that the sources of a fixture import. Of one whose types are a package of their own the plugin reads only these.
+ * @param {readonly string[]} files - The files of the fixture.
+ * @param {readonly string[]} dependencies - The packages that the root depends on.
+ * @returns {Promise<string[]>} Their names.
+ */
+const packagesImportedIn = async (files, dependencies) => {
+  const texts = await Promise.all(files.map(async (file) => readText(file)));
+  const imported = dependencies.filter((name) =>
+    texts.some((text) => text.includes(`from "${name}"`) || text.includes(`from "${name}/`)),
+  );
+  return imported.map((name) => dependencies.find((types) => types === `@types/${name}`) ?? name);
+};
+
+/**
+ * The step of a fixture.
+ * @param {string} item - The name of the fixture.
+ * @param {Sources} sources - What the steps are made from.
+ * @returns {Promise<BareStep>} The step.
+ */
+const fixtureStep = async (item, { dependencies, files, plugin }) => {
+  const folder = `${FIXTURES}${item}/`;
+  const own = files.filter((file) => file.startsWith(folder));
+  const packages = await packagesImportedIn(own, dependencies);
+  const inputs = { files: [folder], packages };
+  return oneTest({ inputs, item, name: "fixtures", title: `fixture ${item}` }, plugin);
+};
+
+/**
+ * The fixtures of the renaming test. Its cases are data of that test alone, so they are read here without an import that would make them a part of the runner.
+ * @returns {Promise<string[]>} Their names.
+ */
+const renamedFixtures = async () => {
+  const location = pathToFileURL(path.join(TESTS_PATH, "renaming-cases.mjs")).href;
+  const { renamingCases } = /** @type {typeof import("../tests/renaming-cases.mjs")} */ (
+    await import(location)
+  );
+  return renamingCases.map(({ fixture }) => fixture);
+};
+
+/**
+ * The step of a case of the renaming test.
+ * @param {string} item - The name of the fixture that the case renames.
+ * @param {Sources} sources - What the steps are made from.
+ * @returns {Promise<BareStep>} The step.
+ */
+const renamingStep = async (item, { plugin }) => {
+  const inputs = { files: RENAMED_FILES.map((file) => `${FIXTURES}${item}/${file}`) };
+  return oneTest({ inputs, item, name: "renaming", title: `${item} .*` }, plugin);
+};
+
+/**
+ * The step of an example.
+ * @param {string} item - The name of the example.
+ * @param {Sources} sources - What the steps are made from.
+ * @returns {Promise<BareStep>} The step.
+ */
+const exampleStep = async (item, { plugin }) => {
+  const files = [`${EXAMPLES}${item}/`, DESCRIPTIONS, ...(EXAMPLE_DATA[item] ?? [])];
+  const inputs = { files };
+  return oneTest({ inputs, item, name: "examples", title: `example ${item}` }, plugin);
+};
+
+/**
+ * The step that runs the whole test of the bundled solver.
+ * @param {Sources} sources - What the steps are made from.
+ * @returns {Promise<BareStep>} The step.
+ */
+const solverStep = async ({ plugin }) => {
+  const inputs = { files: [`${FIXTURES}steel-thread-buggy/`] };
+  return oneTest({ inputs, item: "", name: SOLVER, title: ".*" }, plugin);
+};
+
+/**
+ * The steps that run the plugin.
+ * @param {Sources} sources - What the steps are made from.
+ * @returns {Promise<BareStep[]>} The steps.
+ */
+const pluginSteps = async (sources) => {
+  const { files } = sources;
+  const renamed = await renamedFixtures();
+  return Promise.all([
+    ...foldersIn(files, FIXTURES).map(async (name) => fixtureStep(name, sources)),
+    ...renamed.map(async (name) => renamingStep(name, sources)),
+    solverStep(sources),
+    ...foldersIn(files, EXAMPLES).map(async (name) => exampleStep(name, sources)),
+  ]);
+};
+
+export { pluginSteps };

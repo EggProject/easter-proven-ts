@@ -7,7 +7,7 @@ import { ARGUMENTS_START, EMPTY_LENGTH } from "./settings.mjs";
 import { findChanges, repositoryFiles } from "./changes.mjs";
 import { allSteps } from "./steps.mjs";
 import { appendFile } from "node:fs/promises";
-import { parseArgs } from "node:util";
+import util from "node:util";
 
 /**
  * A step.
@@ -20,8 +20,8 @@ import { parseArgs } from "node:util";
  */
 
 /**
- * What a run asks for: the names of steps, whether every step runs, the commit to compare with, and what the programs that select do themselves.
- * @typedef {{ readonly names: readonly string[], readonly isEverything: boolean, readonly base?: string, readonly isList: boolean, readonly isTraced: boolean }} Request
+ * What a run asks for: the names of steps, whether every step runs, the commit to compare with (empty for the one where the branch left main), and what the programs that select do themselves.
+ * @typedef {{ readonly names: readonly string[], readonly isEverything: boolean, readonly base: string, readonly isList: boolean, readonly isTraced: boolean }} Request
  */
 
 /**
@@ -40,6 +40,8 @@ const UNTESTED_FILES = [
   /^\.github\/(?:ISSUE_TEMPLATE\/|[^/]+$)/u,
   /^\.claude\/skills$/u,
   /^\.idea\//u,
+  // Programs that a person runs to record what the linter for texts is compared with.
+  /^\.agents\/skills\/skill-authoring\/scripts\/test\/support\/record-/u,
   // The image of the container for local runs, and the configuration of the formatter, whose check reads every file.
   /^(?:Dockerfile|\.oxfmtrc\.json)$/u,
   /^(?:LICENSE|\.gitattributes|\.gitignore|\.editorconfig)$/u,
@@ -51,7 +53,7 @@ const UNTESTED_FILES = [
  * @param {string} file - The file.
  * @returns {boolean} True when it does.
  */
-const reads = (input, file) => {
+const doesRead = (input, file) => {
   if (typeof input !== "string") {
     return input.test(file);
   }
@@ -78,27 +80,25 @@ const isKnown = (steps, file) =>
   JUDGED_FILES.has(file) ||
   UNTESTED_FILES.some((pattern) => pattern.test(file)) ||
   steps.some(
-    (step) => !(step.isGeneral ?? false) && needsOf(step).files.some((input) => reads(input, file)),
+    (step) =>
+      !(step.isGeneral ?? false) && needsOf(step).files.some((input) => doesRead(input, file)),
   );
 
 /**
  * Why every step has to run.
  * @param {readonly Step[]} steps - Every step.
  * @param {Changes} changes - What changed.
- * @returns {string | undefined} The reason; none when the change can be judged.
+ * @returns {string[]} The reasons; none when the change can be judged.
  */
-const reasonForEverything = (steps, { everything, files, packages }) => {
-  if (everything !== undefined) {
-    return everything;
-  }
-  const unknown = files.find((file) => !isKnown(steps, file));
-  if (unknown !== undefined) {
-    return `no step states that it reads ${unknown}`;
-  }
-  const unused = packages.find(
-    (name) => !steps.some((step) => needsOf(step).packages.includes(name)),
-  );
-  return unused === undefined ? undefined : `no step states that it uses the npm package ${unused}`;
+const reasonsForEverything = (steps, { everything, files, packages }) => {
+  const used = new Set(steps.flatMap((step) => needsOf(step).packages));
+  const unknown = files.filter((file) => !isKnown(steps, file));
+  const unused = packages.filter((name) => !used.has(name));
+  return [
+    ...(everything === "" ? [] : [everything]),
+    ...unknown.map((file) => `no step states that it reads ${file}`),
+    ...unused.map((name) => `no step states that it uses the npm package ${name}`),
+  ];
 };
 
 /**
@@ -108,15 +108,15 @@ const reasonForEverything = (steps, { everything, files, packages }) => {
  * @returns {Selected[]} The steps, each with the first thing that affects it.
  */
 const selectAffected = (steps, changes) => {
-  const everything = reasonForEverything(steps, changes);
-  if (everything !== undefined) {
-    return steps.map((step) => ({ reason: everything, step }));
-  }
+  const everything = reasonsForEverything(steps, changes);
   return steps.flatMap((step) => {
     const { files, packages } = needsOf(step);
-    const file = changes.files.find((name) => files.some((input) => reads(input, name)));
-    const reason = file ?? changes.packages.find((name) => packages.includes(name));
-    return reason === undefined ? [] : [{ reason, step }];
+    const reasons = [
+      ...everything,
+      ...changes.files.filter((file) => files.some((input) => doesRead(input, file))),
+      ...changes.packages.filter((name) => packages.includes(name)),
+    ];
+    return reasons.slice(0, 1).map((reason) => ({ reason, step }));
   });
 };
 
@@ -127,12 +127,12 @@ const selectAffected = (steps, changes) => {
  */
 const readRequest = (commandArguments) => {
   const event = process.env.GITHUB_EVENT_NAME ?? PULL_REQUEST;
-  const { positionals, values } = parseArgs({
+  const { positionals, values } = util.parseArgs({
     allowPositionals: true,
     args: [...commandArguments],
     options: {
       all: { default: false, type: "boolean" },
-      base: { type: "string" },
+      base: { default: "", type: "string" },
       list: { default: false, type: "boolean" },
       trace: { default: false, type: "boolean" },
     },
@@ -188,9 +188,10 @@ if (import.meta.main) {
   const { selected } = await select(readRequest(process.argv.slice(ARGUMENTS_START)));
   const isAffected = selected.length > EMPTY_LENGTH;
   console.log(isAffected ? describe(selected) : "Nothing here is affected by the change.");
-  if (process.env.GITHUB_OUTPUT !== undefined) {
-    await appendFile(process.env.GITHUB_OUTPUT, `affected=${String(isAffected)}\n`);
+  const { GITHUB_OUTPUT = "" } = process.env;
+  if (GITHUB_OUTPUT !== "") {
+    await appendFile(GITHUB_OUTPUT, `affected=${String(isAffected)}\n`);
   }
 }
 
-export { describe, isKnown, labelOf, needsOf, readRequest, reads, select, selectAffected };
+export { describe, doesRead, isKnown, labelOf, needsOf, readRequest, select, selectAffected };

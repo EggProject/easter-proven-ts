@@ -1,6 +1,6 @@
 // Runs a step under strace and compares the files of the repository and the npm packages that it read with what scripts/steps.mjs states. A file that it reads and does not state would let a change pass without its test; one that it states and does not read would run the test for nothing. Both fail the step. Linux only: strace writes every system call with a path, also those of the processes that the step starts.
 import { EMPTY_LENGTH, PROJECT_NAME, REPOSITORY_ROOT, SUCCESS } from "./settings.mjs";
-import { isKnown, labelOf, needsOf, reads } from "./affected.mjs";
+import { doesRead, isKnown, labelOf, needsOf } from "./affected.mjs";
 import { installedFor, lockedPackages, repositoryFiles } from "./changes.mjs";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { createInterface } from "node:readline";
@@ -43,9 +43,11 @@ const OCTAL = 8;
 const NOTHING_THERE = new Set(["ENOENT", "ENOTDIR"]);
 // A path of the repository that no change can touch: what npm, Git and our own builds put there.
 const NOT_IN_A_CHANGE =
-  /^(?:\.git|\.cache|\.tools|go\.work(?:\.sum)?)(?:\/|$)|(?:^|\/)node_modules(?:\/|$)/u;
+  /^(?:\.cache|\.tools|go\.work(?:\.sum)?)(?:\/|$)|(?:^|\/)(?:\.git|node_modules)(?:\/|$)/u;
 // A file that nobody has. A step that lists a folder and reads some of its files would also read a new one that is named like those.
 const NEW_FILE = "a-new-file";
+// Of a file with one of these endings every program here asks by its full name.
+const NAMED_FILES = new Set([".cjs", ".json", ".mod"]);
 // The part of a path that names a package: node_modules/name or node_modules/@scope/name, the last one in it.
 const PACKAGE_PATH = /^(?<location>(?:.*\/)?node_modules\/(?:@[^/]+\/)?[^/]+)\/(?<file>.+)$/u;
 const MANIFEST = "package.json";
@@ -64,6 +66,28 @@ const READ_WITHOUT_EFFECT = [
     file: /^packages\/plugin\/go\/.*_test\.go$/u,
     reason:
       "Go and ttsc list the test files of every package, and compile only those of the tested one",
+  },
+];
+
+/**
+ * What selects a step that does not read it.
+ * @type {readonly { readonly step: RegExp, readonly file: RegExp, readonly reason: string }[]}
+ */
+const STATED_WITHOUT_USE = [
+  {
+    file: /^packages\/(?:plugin|z3-[^/]+)\//u,
+    reason: "it proves that the plugin does not run, so no file of it is read while it passes",
+    step: /^fixtures config-disabled$/u,
+  },
+  {
+    file: /^packages\/types\//u,
+    reason: "a few fixtures use no type of the library, and all of them are stated alike",
+    step: /^fixtures /u,
+  },
+  {
+    file: /^tests\/fixtures\/[^/]+\/vendor\/.+\.js$/u,
+    reason: "it belongs to a package of the fixture, of which only the declarations are read",
+    step: /^fixtures /u,
   },
 ];
 
@@ -139,8 +163,8 @@ const readTrace = async (directory, started) => {
 };
 
 /**
- * What a step used of the repository: files and folders by their path from its root, and the folders of npm packages.
- * @typedef {{ readonly files: ReadonlySet<string>, readonly folders: ReadonlySet<string>, readonly missing: ReadonlySet<string>, readonly packages: ReadonlySet<string> }} Used
+ * What a step used of the repository: files and folders by their path from its root, and the folders of npm packages, each with a file of it that was read.
+ * @typedef {{ readonly files: ReadonlySet<string>, readonly folders: ReadonlySet<string>, readonly missing: ReadonlySet<string>, readonly packages: ReadonlyMap<string, string> }} Used
  */
 
 /**
@@ -191,7 +215,9 @@ const usedBy = ({ found, listed, missing }, locked, repository) => {
   // TypeScript looks into the package.json of every dependency of the root, whether a program imports it or not. So that file alone is no use of a package.
   const packages = [...found].flatMap((location) => {
     const groups = PACKAGE_PATH.exec(path.relative(REPOSITORY_ROOT, location))?.groups;
-    return groups === undefined || groups.file === MANIFEST ? [] : [groups.location];
+    return groups === undefined || groups.file === MANIFEST
+      ? []
+      : [/** @type {const} */ ([groups.location, groups.file])];
   });
   return {
     files: new Set(inRepository(found).filter((file) => known.has(file))),
@@ -202,7 +228,12 @@ const usedBy = ({ found, listed, missing }, locked, repository) => {
         (file) => !folders.has(file) && !ancestorsOf(file).some((above) => known.has(above)),
       ),
     ),
-    packages: new Set(packages.filter((location) => location in locked)),
+    // A package that is a link to our own source counts by the files of that source.
+    packages: new Map(
+      packages.filter(
+        ([location]) => Object.hasOwn(locked, location) && !(locked[location].link ?? false),
+      ),
+    ),
   };
 };
 
@@ -216,6 +247,7 @@ const usedBy = ({ found, listed, missing }, locked, repository) => {
 const notStated = (step, used, { locked, steps }) => {
   const needs = needsOf(step);
   const newFiles = Array.from(used.files)
+    .filter((file) => !NAMED_FILES.has(path.extname(file)))
     .filter((file) => used.folders.has(path.dirname(file).replace(/^\.$/u, "")))
     .map((file) => path.join(path.dirname(file), `${NEW_FILE}${path.extname(file)}`));
   const files = new Set([...used.files, ...used.missing, ...newFiles]);
@@ -226,9 +258,11 @@ const notStated = (step, used, { locked, steps }) => {
         !READ_WITHOUT_EFFECT.some((exception) => exception.file.test(file)) &&
         // A file that no step knows selects every step.
         isKnown(steps, file) &&
-        !needs.files.some((input) => reads(input, file)),
+        !needs.files.some((input) => doesRead(input, file)),
     ),
-    ...[...used.packages].filter((location) => !installed.has(location)),
+    ...[...used.packages]
+      .filter(([location]) => !installed.has(location))
+      .map(([location, file]) => `${location}/${file}`),
   ];
 };
 
@@ -239,15 +273,18 @@ const notStated = (step, used, { locked, steps }) => {
  * @param {{ readonly locked: import("./changes.mjs").LockedPackages, readonly files: readonly string[] }} repository - The entries of the lock file and the files.
  * @returns {string[]} The files and the packages.
  */
-const notRead = ({ inputs }, used, { files, locked }) => [
+const notRead = (step, used, { files, locked }) => [
   ...files.filter(
     (file) =>
-      inputs.files.some((input) => reads(input, file)) &&
+      step.inputs.files.some((input) => doesRead(input, file)) &&
       !used.files.has(file) &&
+      !STATED_WITHOUT_USE.some(
+        (exception) => exception.step.test(labelOf(step)) && exception.file.test(file),
+      ) &&
       !used.folders.has(path.dirname(file)),
   ),
-  ...inputs.packages.filter(
-    (name) => !used.packages.values().some((location) => installedFor(locked, name).has(location)),
+  ...step.inputs.packages.filter(
+    (name) => !used.packages.keys().some((location) => installedFor(locked, name).has(location)),
   ),
 ];
 

@@ -3,6 +3,7 @@ import { EMPTY_LENGTH, MAIN_BRANCH, REPOSITORY_ROOT, SUCCESS } from "./settings.
 import { decode } from "./git-objects.mjs";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
+import { reachable } from "./reachable.mjs";
 import { runCapturedBytes } from "./child-process.mjs";
 
 /**
@@ -16,16 +17,18 @@ import { runCapturedBytes } from "./child-process.mjs";
  */
 
 /**
- * What changed: the files, the packages of the lock file of the root, and why everything has to run, when it has to.
- * @typedef {{ readonly files: readonly string[], readonly packages: readonly string[], readonly everything?: string }} Changes
+ * What changed: the files, the packages of the lock file of the root, and why everything has to run; the reason is empty when it has not to.
+ * @typedef {{ readonly files: readonly string[], readonly packages: readonly string[], readonly everything: string }} Changes
  */
 
 // How a lock file begins the folder of each package.
 const PACKAGE_FOLDER = "node_modules/";
+// The last package that the folder of an installed one names, with the slash before it.
+const LAST_PACKAGE = /(?:^|\/)node_modules\/(?:@[^/]+\/)?[^/]+$/u;
 const LOCK_FILE = "package-lock.json";
 const MANIFEST = "package.json";
 // The fields of package.json that the lock file repeats: a change of them is judged there, package by package.
-const DEPENDENCY_FIELDS = ["dependencies", "devDependencies", "optionalDependencies"];
+const DEPENDENCY_FIELDS = new Set(["dependencies", "devDependencies", "optionalDependencies"]);
 
 /**
  * Runs Git in the repository.
@@ -59,8 +62,7 @@ const repositoryFiles = async () => {
     git(["ls-files", "--cached", "--others", "--exclude-standard", "-z"]),
     git(["ls-files", "--deleted", "-z"]),
   ]);
-  const missing = new Set(entriesOf(deleted));
-  return [...new Set(entriesOf(listed))].filter((file) => !missing.has(file));
+  return [...new Set(entriesOf(listed)).difference(new Set(entriesOf(deleted)))];
 };
 
 /**
@@ -89,14 +91,13 @@ const lockedPackages = async () =>
  */
 const resolveDependency = (packages, location, dependency) => {
   const own = `${location === "" ? "" : `${location}/`}${PACKAGE_FOLDER}${dependency}`;
-  if (own in packages) {
+  if (Object.hasOwn(packages, own)) {
     return [own];
   }
   if (location === "") {
     return [];
   }
-  // The folder above: the part before the last node_modules, without the slash.
-  const above = location.slice(0, location.lastIndexOf(PACKAGE_FOLDER)).replace(/\/$/u, "");
+  const above = location.replace(LAST_PACKAGE, "");
   return resolveDependency(packages, above, dependency);
 };
 
@@ -104,22 +105,14 @@ const resolveDependency = (packages, location, dependency) => {
  * Everything that is installed for a package: itself, its dependencies and theirs.
  * @param {LockedPackages} packages - The entries.
  * @param {string} name - A dependency of the root.
- * @returns {Set<string>} The folders.
+ * @returns {ReadonlySet<string>} The folders.
  */
-const installedFor = (packages, name) => {
-  const found = new Set(resolveDependency(packages, "", name));
-  // A set also visits what is added while it is read.
-  for (const location of found) {
+const installedFor = (packages, name) =>
+  reachable(new Set(resolveDependency(packages, "", name)), (location) => {
     const { dependencies, optionalDependencies, peerDependencies } = packages[location];
     const names = Object.keys({ ...dependencies, ...optionalDependencies, ...peerDependencies });
-    for (const resolved of names.flatMap((dependency) =>
-      resolveDependency(packages, location, dependency),
-    )) {
-      found.add(resolved);
-    }
-  }
-  return found;
-};
+    return names.flatMap((dependency) => resolveDependency(packages, location, dependency));
+  });
 
 /**
  * The dependencies of the root in a lock file.
@@ -138,26 +131,22 @@ const rootDependencies = (packages) => {
  * @returns {Pick<Changes, "packages" | "everything">} The dependencies of the root for which something else is installed, and the entries that belong to none of them as the reason to run everything.
  */
 const comparePackages = (before, after) => {
-  const changed = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(
+  const locations = new Set(Object.keys(before)).union(new Set(Object.keys(after)));
+  const changed = [...locations].filter(
     (location) =>
       location.includes(PACKAGE_FOLDER) &&
       JSON.stringify(before[location]) !== JSON.stringify(after[location]),
   );
   const installed = [before, after].flatMap((packages) =>
-    rootDependencies(packages).map((name) => ({ locations: installedFor(packages, name), name })),
+    rootDependencies(packages).map((name) => ({ folders: installedFor(packages, name), name })),
   );
-  const packages = installed
-    .filter(({ locations }) => changed.some((location) => locations.has(location)))
-    .map(({ name }) => name);
-  const unowned = changed.filter(
-    (location) => !installed.some(({ locations }) => locations.has(location)),
-  );
-  return {
-    ...(unowned.length > EMPTY_LENGTH && {
-      everything: `${LOCK_FILE} changes ${unowned.join(", ")}, which no dependency of the root needs`,
-    }),
-    packages: [...new Set(packages)],
-  };
+  const users = installed.filter(({ folders }) => changed.some((folder) => folders.has(folder)));
+  const unused = changed.filter((folder) => installed.every(({ folders }) => !folders.has(folder)));
+  const everything =
+    unused.length === EMPTY_LENGTH
+      ? ""
+      : `${LOCK_FILE} changes ${unused.join(", ")}, which no dependency of the root needs`;
+  return { everything, packages: [...new Set(users.map(({ name }) => name))] };
 };
 
 /**
@@ -168,59 +157,70 @@ const comparePackages = (before, after) => {
 const otherFields = (text) => {
   const manifest = /** @type {Record<string, unknown>} */ (JSON.parse(text));
   return JSON.stringify(
-    Object.entries(manifest).filter(([field]) => !DEPENDENCY_FIELDS.includes(field)),
+    Object.entries(manifest).filter(([field]) => !DEPENDENCY_FIELDS.has(field)),
   );
 };
+
+/**
+ * Reads a file before and after the change.
+ * @param {string} base - The commit to compare with.
+ * @param {string} file - The file.
+ * @returns {Promise<string[]>} The two texts.
+ */
+const bothTexts = async (base, file) =>
+  Promise.all([
+    git(["show", `${base}:${file}`]),
+    readFile(path.join(REPOSITORY_ROOT, file), "utf8"),
+  ]);
 
 /**
  * Judges the change of package.json and of the lock file of the root, which every step reads, by what changed in them.
  * @param {string} base - The commit to compare with.
  * @param {readonly string[]} files - The changed files.
- * @returns {Promise<Changes>} The changes.
+ * @returns {Promise<Pick<Changes, "packages" | "everything">>} The packages, and the reason to run everything.
  */
 const judgeRootFiles = async (base, files) => {
-  /**
-   * Reads a file before and after the change.
-   * @param {string} file - The file.
-   * @returns {Promise<string[]>} The two texts.
-   */
-  const texts = async (file) =>
-    Promise.all([
-      git(["show", `${base}:${file}`]),
-      readFile(path.join(REPOSITORY_ROOT, file), "utf8"),
-    ]);
   if (files.includes(MANIFEST)) {
-    const [before, after] = (await texts(MANIFEST)).map((text) => otherFields(text));
-    if (before !== after) {
-      const everything = `${MANIFEST} changes more than its dependencies`;
-      return { everything, files, packages: [] };
+    const texts = await bothTexts(base, MANIFEST);
+    const others = new Set(texts.map((text) => otherFields(text)));
+    if (others.size > 1) {
+      return { everything: `${MANIFEST} changes more than its dependencies`, packages: [] };
     }
   }
-  if (!files.includes(LOCK_FILE)) {
-    return { files, packages: [] };
+  if (files.includes(LOCK_FILE)) {
+    const [before, after] = await bothTexts(base, LOCK_FILE);
+    return comparePackages(parseLockFile(before), parseLockFile(after));
   }
-  const [before, after] = (await texts(LOCK_FILE)).map((text) => parseLockFile(text));
-  return { files, ...comparePackages(before, after) };
+  return { everything: "", packages: [] };
 };
 
 /**
- * Finds what changed since a commit, by default since the one where the branch left main.
- * @param {string} [since] - The commit.
- * @returns {Promise<Changes>} The changes. When Git cannot tell them, the reason to run everything.
+ * Finds what changed since a commit.
+ * @param {string} since - The commit; when it is empty, the one where the branch left main.
+ * @returns {Promise<Changes>} The changes.
+ */
+const changesSince = async (since) => {
+  const base = since === "" ? await git(["merge-base", MAIN_BRANCH, "HEAD"]) : since;
+  const [changed, untracked] = await Promise.all([
+    git(["diff", "--name-only", "--no-renames", "-z", base.trim(), "--"]),
+    git(["ls-files", "--others", "--exclude-standard", "-z"]),
+  ]);
+  const files = entriesOf(`${changed}${untracked}`);
+  return { files, ...(await judgeRootFiles(base.trim(), files)) };
+};
+
+/**
+ * Finds what changed since a commit, also when Git cannot tell it.
+ * @param {string} since - The commit; when it is empty, the one where the branch left main.
+ * @returns {Promise<Changes>} The changes, or the reason to run everything.
  */
 const findChanges = async (since) => {
   try {
-    const base = since ?? (await git(["merge-base", MAIN_BRANCH, "HEAD"])).trim();
-    const [changed, untracked] = await Promise.all([
-      git(["diff", "--name-only", "--no-renames", "-z", base, "--"]),
-      git(["ls-files", "--others", "--exclude-standard", "-z"]),
-    ]);
-    const files = [...new Set([...entriesOf(changed), ...entriesOf(untracked)])];
-    return await judgeRootFiles(base, files);
+    return await changesSince(since);
   } catch (error) {
-    const everything = `the change is unknown: ${Error.isError(error) ? error.message : String(error)}`;
-    return { everything, files: [], packages: [] };
+    const reason = Error.isError(error) ? error.message : String(error);
+    return { everything: `the change is unknown: ${reason}`, files: [], packages: [] };
   }
 };
 
-export { comparePackages, findChanges, installedFor, lockedPackages, repositoryFiles };
+export { findChanges, installedFor, lockedPackages, repositoryFiles };

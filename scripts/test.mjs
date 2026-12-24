@@ -5,7 +5,7 @@ import { ARGUMENTS_START, EMPTY_LENGTH, MILLISECONDS_IN_SECOND, SUCCESS } from "
 import { buildSolverPackages, currentPlatform } from "./build-solver-packages.mjs";
 import { bundledGo, writeGoWork } from "./go-environment.mjs";
 import { describe, labelOf, readRequest, select } from "./affected.mjs";
-import { GO } from "./steps.mjs";
+import { GO } from "./go-steps.mjs";
 import os from "node:os";
 import { runCaptured } from "./child-process.mjs";
 import { runTraced } from "./trace.mjs";
@@ -115,7 +115,8 @@ const request = readRequest(process.argv.slice(ARGUMENTS_START));
 const { selected, steps } = await select(request);
 const chosen = selected.map(({ step }) => step);
 // A linter and the check of the format run only when their name is given.
-const isRun = ({ isCheck = false, name }) => !isCheck || request.names.includes(name);
+const isRun = (/** @type {Step} */ { isCheck = false, name }) =>
+  !isCheck || request.names.includes(name);
 const runs = chosen.filter((step) => isRun(step));
 const checks = chosen.filter((step) => !isRun(step));
 if (request.isList) {
