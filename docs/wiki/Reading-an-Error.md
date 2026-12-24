@@ -501,12 +501,12 @@ The file is saved in another encoding than UTF-8, for example Latin-1, or a UTF-
   suggestion:  save the file as UTF-8, and write a lone surrogate (half of a surrogate pair) as its escape, such as \ud800
 ```
 
-A repair is right when the program has the text that is meant and every character of the file is the right one where it stands. The bytes alone do not show this text: `E8` is `è` in Latin-1 and `č` in Windows-1250, and `ED B3 BF` is a lone surrogate or, in Windows-1251, `нії`. When the code does not show which text is meant, or none of these repairs fits, leave the build red and report the file and the byte:
+A repair is right when the program has the text that is meant and every character of the file is the right one where it stands. The bytes alone do not show this text: `E8` is `è` in Latin-1 and `č` in Windows-1250, and `ED B3 BF` is a lone surrogate or, in Windows-1251, `нії`. When the code does not show which text is meant, or none of the repairs below fits, leave the build red and report the file and the byte. The repairs:
 
 - **Bytes of another encoding in a UTF-8 file,** whose other characters above U+007F are the right ones. Replace only these bytes by the UTF-8 form of the character they stand for, such as `C3 A9` for `E9` when it is an `é`, or `F0 9F 98 80` (😀) for `ED A0 BD ED B8 80`, its two halves as raw bytes.
 - **A whole file in another encoding.** Convert the file from that encoding to UTF-8. Some of its bytes can be valid UTF-8 by accident: in Windows-1251 `Рі` is `D0 B3`, which is `г` in UTF-8.
 - **A lone surrogate,** only when the code shows that one is meant, for example in a test of broken text. Replace only its three bytes, here `ED A0 80`:
-  - In a string literal, a template without a tag or a comment, write `\ud800`. Delete a backslash directly before the bytes, unless it is the second one of a `\\`.
+  - In a comment, a string literal or a template without a tag, write `\ud800`. In a string literal or a template, delete a backslash directly before the bytes, unless it is the second one of a `\\`.
   - In JSX text and in a quoted JSX attribute, write `&#xD800;`.
   - In `String.raw`, write `${"\ud800"}` and move the backslashes directly before the bytes into this string, each as `\\`: `C:\` and the bytes become `C:${"\\\ud800"}`.
   - Elsewhere, such as in a regular expression or a template with another tag, leave the build red.
