@@ -11,6 +11,72 @@
       "module": "thrown-value.js",
       "expression": "(() => { try { module.failing(101); return \"returned\"; } catch (thrown) { return thrown; } })()",
       "returns": 7
+    },
+    {
+      "module": "endless-recursion.js",
+      "expression": "module.endless(1)",
+      "throws": "RangeError",
+      "message": "Maximum call stack size exceeded"
+    },
+    {
+      "module": "thrown-text.js",
+      "expression": "(() => { try { return module.failing(101); } catch (thrown) { return thrown; } })()",
+      "returns": "too large"
+    },
+    {
+      "module": "catch-variable.js",
+      "expression": "((item) => { module.write(item); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "loop-condition-write.js",
+      "expression": "((item) => { module.decremented(item); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "loop-condition-write.js",
+      "expression": "((item) => { module.inAFor(item); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "loop-condition-write.js",
+      "expression": "((item) => { module.assigned(item); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "loop-condition-write.js",
+      "expression": "((item) => { module.besideAnotherTest(item); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "loop-target.js",
+      "expression": "((item) => { module.field(item); return item.price; })({ name: \"tea\", price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "loop-target.js",
+      "expression": "((item) => { module.fieldInAForIn(item); return item.name; })({ name: \"tea\", price: 1 })",
+      "returns": ""
+    },
+    {
+      "module": "loop-target.js",
+      "expression": "((item) => { module.fieldInAPattern(item); return item.price; })({ name: \"tea\", price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "loop-target.js",
+      "expression": "((prices) => { module.element(prices); return prices[0]; })([1])",
+      "returns": -1
+    },
+    {
+      "module": "loop-target.js",
+      "expression": "module.variable()",
+      "returns": -1
+    },
+    {
+      "module": "loop-target.js",
+      "expression": "((till) => { till.close(); return till.last; })(new module.Till())",
+      "returns": -1
     }
   ]
 }

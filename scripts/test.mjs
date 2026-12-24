@@ -60,30 +60,32 @@ const nodeTest = (file, description) => {
 };
 
 /**
+ * A test step that runs the Go toolchain on the plugin.
+ * @param {string} goBinary - The program go.
+ * @param {readonly string[]} commandArguments - The arguments of go.
+ * @param {{ readonly label: string, readonly name: string }} description - The label of the step and the name that selects it.
+ * @returns {TestStep} The step.
+ */
+const goStep = (goBinary, commandArguments, description) => {
+  return {
+    command: goBinary,
+    commandArguments,
+    directory: PLUGIN_GO_PATH,
+    label: description.label,
+    name: description.name,
+    needsZ3: false,
+  };
+};
+
+/**
  * The test steps, in the order they run.
  * @returns {Promise<TestStep[]>} The steps.
  */
 const testSteps = async () => {
   const goBinary = await bundledGo();
-  /**
-   * A step that runs the Go toolchain on the plugin.
-   * @param {readonly string[]} commandArguments - The arguments of go.
-   * @param {{ readonly label: string, readonly name: string }} description - The label of the step and the name that selects it.
-   * @returns {TestStep} The step.
-   */
-  const goStep = (commandArguments, description) => {
-    return {
-      command: goBinary,
-      commandArguments,
-      directory: PLUGIN_GO_PATH,
-      label: description.label,
-      name: description.name,
-      needsZ3: false,
-    };
-  };
   return [
-    goStep(["vet", "./..."], { label: "go vet", name: "vet" }),
-    goStep(["test", "-count=1", "-v", "./..."], { label: "go test", name: "go" }),
+    goStep(goBinary, ["vet", "./..."], { label: "go vet", name: "vet" }),
+    goStep(goBinary, ["test", "-count=1", "-v", "./..."], { label: "go test", name: "go" }),
     nodeTest("scripts.test.mjs", { label: "script tests", name: "scripts", needsZ3: false }),
     nodeTest("linters.test.mjs", { label: "linter tests", name: "scripts", needsZ3: false }),
     nodeTest("settings.test.mjs", { label: "settings tests", name: "scripts", needsZ3: false }),
@@ -107,6 +109,7 @@ const testSteps = async () => {
     }),
     nodeTest("wiki.test.mjs", { label: "wiki test", name: "scripts", needsZ3: false }),
     nodeTest("coverage.test.mjs", { label: "coverage test", name: "scripts", needsZ3: false }),
+    nodeTest("elements.test.mjs", { label: "elements test", name: "scripts", needsZ3: false }),
     nodeTest("fixtures.test.mjs", { label: "fixture tests", name: "fixtures", needsZ3: true }),
     nodeTest("renaming.test.mjs", { label: "renaming test", name: "renaming", needsZ3: true }),
     nodeTest("solver.test.mjs", { label: "bundled solver test", name: "solver", needsZ3: true }),

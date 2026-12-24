@@ -1,0 +1,47 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "curried-arrow-function.js",
+      "expression": "module.added()",
+      "throws": "ContractViolation",
+      "message": "violated at (anonymous function) return value (src/curried-arrow-function.ts:1): got function"
+    },
+    {
+      "module": "returned-arrow-function.js",
+      "expression": "module.added()",
+      "throws": "TypeError",
+      "message": "check is not a function"
+    },
+    {
+      "module": "returned-arrow-function.js",
+      "expression": "module.chosen(false)(1)",
+      "throws": "TypeError",
+      "message": "check is not a function"
+    },
+    {
+      "module": "returned-arrow-function.js",
+      "expression": "module.addedByAGetter()",
+      "throws": "TypeError",
+      "message": "check is not a function"
+    },
+    {
+      "module": "returned-arrow-function.js",
+      "expression": "module.addedByAMethod()",
+      "throws": "TypeError",
+      "message": "check is not a function"
+    },
+    {
+      "module": "returned-arrow-function.js",
+      "expression": "module.addedLater()",
+      "rejects": "TypeError",
+      "message": "check is not a function"
+    }
+  ]
+}

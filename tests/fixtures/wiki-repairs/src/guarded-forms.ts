@@ -67,3 +67,27 @@ export function lowestFromTheEnd(prices: readonly PositiveOrZeroNumber[]): Posit
     return lower;
   }, 5);
 }
+
+export function absolute(value: number): PositiveOrZeroNumber {
+  if (!Number.isFinite(value)) {
+    return 0;
+  }
+  if (value < 0) {
+    return -value;
+  }
+  return value;
+}
+
+export function keptOrZero(amount: number): PositiveOrZeroNumber {
+  if (Number.isFinite(amount) && amount >= 0) {
+    return amount;
+  }
+  return 0;
+}
+
+export function aboveZero(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
+  if (amount === 0) {
+    return 0;
+  }
+  return amount > 0 ? amount : -1;
+}

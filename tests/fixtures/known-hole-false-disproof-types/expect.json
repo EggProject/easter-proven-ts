@@ -3,16 +3,58 @@
     "exit": 2,
     "diagnostics": [
       {
-        "code": "CP200",
-        "file": "src/assertion-function.ts",
-        "line": 3,
-        "contains": ["Contract not proven for return value of assertPositiveOrZeroNumber"]
-      },
-      {
         "code": "CP100",
         "file": "src/assertion-function.ts",
         "line": 11,
         "contains": ["Contract violated: return value of asserted"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/never-return.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of amount"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/never-return.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of amountOrStopped"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/never-return.ts",
+        "line": 25,
+        "contains": ["Contract violated: return value of amountOrEndless"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/readonly-mutation.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value.price of item"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/readonly-mutation.ts",
+        "line": 16,
+        "contains": ["Contract violated: return value.price of itemWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/readonly-mutation.ts",
+        "line": 21,
+        "contains": ["Contract violated: initial value of variable kept.price in itemWrittenBefore"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/readonly-mutation.ts",
+        "line": 22,
+        "contains": ["Contract violated: return value.price of itemWrittenBefore"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/assertion-function.ts",
+        "line": 3,
+        "contains": ["Contract not proven for return value of assertPositiveOrZeroNumber"]
       }
     ]
   }

@@ -30,7 +30,7 @@ flowchart TD
   G2 -->|no| I["5. Leave the build red and report"]
 ```
 
-1. **`readonly` all the way down.** Each field and each array has to be `readonly`, also inside. Nobody can change such a value, so it may have many holders:
+1. **`readonly` all the way down.** Each field and each array has to be `readonly`, also inside. Nobody can change such a value through that name, so it may have many holders ([a mutable name of the same object](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass) can still change it):
 
    ```ts
    export function readonlyNames(names: readonly string[]): readonly string[] {

@@ -1,0 +1,35 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "joined-surrogates.js",
+      "expression": "module.joined()",
+      "throws": "ContractViolation",
+      "message": "violated at joined return value (src/joined-surrogates.ts:5): got -1"
+    },
+    {
+      "module": "joined-surrogates.js",
+      "expression": "module.differentHalves()",
+      "throws": "ContractViolation",
+      "message": "violated at differentHalves return value (src/joined-surrogates.ts:11): got -1"
+    },
+    {
+      "module": "utf-16-length.js",
+      "expression": "module.remaining()",
+      "throws": "ContractViolation",
+      "message": "violated at remaining return value (src/utf-16-length.ts:5): got 0"
+    },
+    {
+      "module": "utf-16-length.js",
+      "expression": "module.compared()",
+      "throws": "ContractViolation",
+      "message": "violated at compared return value (src/utf-16-length.ts:9): got -1"
+    }
+  ]
+}
