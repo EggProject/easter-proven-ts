@@ -41,7 +41,7 @@ flowchart TD
 3. **The change.** What the prover does not model stays an unknown value of its TypeScript type, so that what depends on it is `CP200`. A contract type stays a plain alias, never a brand (`number & { __brand: ... }`): two brands with the same key and different values combine to `never`. TypeScript drops the alias of a primitive type, so the plugin reads the contract from the type annotation in the source.
 4. **The tests:** `npm test -- go fixtures renaming`.
 5. **The coverage.** The probe of the construct stands in the fixture of its result and topic: `coverage-<topic>`, `coverage-runtime-only-<topic>`, or `known-hole-*` for a wrong result that is not repaired yet. `docs/coverage.md` lists the topics and says what a row that starts with `Evidence:` has to name. A probe in `known-hole-*` needs an open issue with the proof: when there is none, write it in the same work. When the status changes, the probe, every `expect.json` it touches and the row in `docs/coverage/<topic>.md` change in the same commit; `node --test tests/coverage.test.mjs` names what does not agree.
-6. **The cost.** When the change alters the number, the content or the order of the queries, count their steps before and after it: [references/solver-steps.md](references/solver-steps.md).
+6. **The cost.** When the change alters the number, the content or the order of the queries, count their steps before and after it with [scripts/count-solver-steps.mjs](scripts/count-solver-steps.mjs): [references/solver-steps.md](references/solver-steps.md).
 
 ## Ownership
 
@@ -58,9 +58,9 @@ The code is not built this way yet: it still reads the marker `Owned`, which is 
 - **A solver or a limit that a project can choose:** a program that always answers `unsat`, put on `PATH` in place of z3, proved every contract. No option, environment variable or `PATH` entry selects the solver or its limit; `tests/solver.test.mjs` and the fixture `config-removed-options` hold this.
 - **A wrong emitted check tested with correct values only:** the defect was reported as "a correct program throws", but in one form of the same construct two checks had swapped their conditions, and a wrong value passed without an error. The forms of one defect fail in different ways, and a call with a correct value never shows a check that lets a wrong one through. The fixture of a wrong emitted check calls every form with a correct value and with a wrong one, as `returned-arrow-functions` does.
 - **A probe that was never checked:** when its file is empty or not part of the project, a wrong program ends with exit code 0 like a hole, and a correct one like a finished repair. Put a function that has to be `CP100` into the same file, for example one that returns -1 as `PositiveOrZeroNumber`, and use the result only when its diagnostic is printed.
-- **The recording edit of the step count left in a checkout:** it can get into a commit, and Git refuses to remove the worktree. Undo it in both checkouts as step 5 of [references/solver-steps.md](references/solver-steps.md) says.
 
 ## Checks
 
 - The new fixture fails without the change and passes with it.
 - `npm test -- go fixtures renaming scripts` is green, and no input of an existing test was changed to get there.
+- After a change of a script of this skill its tests pass, from the folder of the skill: `node --test scripts/test/` ([scripts/test/count-solver-steps.test.mjs](scripts/test/count-solver-steps.test.mjs)).
