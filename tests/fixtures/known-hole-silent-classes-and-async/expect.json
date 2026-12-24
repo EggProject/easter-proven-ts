@@ -53,6 +53,16 @@
       "module": "method-decorator-replacement.js",
       "expression": "new module.Item().price()",
       "returns": -1
+    },
+    {
+      "module": "constructor-return.js",
+      "expression": "module.madePrice()",
+      "returns": -1
+    },
+    {
+      "module": "constructor-return.js",
+      "expression": "module.madePriceFrom(-1)",
+      "returns": -1
     }
   ]
 }

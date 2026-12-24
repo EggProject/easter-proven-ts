@@ -30,3 +30,21 @@ export class Basket {
     Basket.sold.push(-1);
   }
 }
+export function sellOutside(): void {
+  Basket.sold.push(-1);
+}
+export function ofANewObject(): readonly number[] {
+  const basket = new Basket();
+  basket.prices.push(-1);
+  return basket.prices;
+}
+export function ofAnObjectLiteral(): readonly number[] {
+  const basket = {
+    prices: [1] as PositiveOrZeroNumber[],
+    push(): void {
+      this.prices.push(-1);
+    },
+  };
+  basket.push();
+  return basket.prices;
+}

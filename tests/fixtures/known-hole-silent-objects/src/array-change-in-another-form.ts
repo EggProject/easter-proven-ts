@@ -3,11 +3,55 @@ import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 export function byAQuotedName(prices: PositiveOrZeroNumber[]): void {
   prices["push"](-1);
 }
-export function byAnOptionalCall(prices?: PositiveOrZeroNumber[]): void {
+interface Basket {
+  readonly prices: PositiveOrZeroNumber[];
+}
+export function ofAnOptionalParameter(prices?: PositiveOrZeroNumber[]): void {
   prices?.push(-1);
 }
-export function afterANonNullAssertion(prices?: PositiveOrZeroNumber[]): void {
-  prices!.push(-1);
+export function ofAnOptionalParameterAfterATest(prices?: PositiveOrZeroNumber[]): void {
+  if (prices !== undefined) {
+    prices.push(-1);
+  }
+}
+export function elementOfAnOptionalParameter(prices?: PositiveOrZeroNumber[]): void {
+  if (prices !== undefined) {
+    prices[0] = -1;
+  }
+}
+export function ofANullableArray(prices: PositiveOrZeroNumber[] | null): void {
+  if (prices !== null) {
+    prices.push(-1);
+  }
+}
+export function ofANullableField(basket: { readonly prices: PositiveOrZeroNumber[] | null }): void {
+  if (basket.prices !== null) {
+    basket.prices.push(-1);
+  }
+}
+export function ofAnArrayOrAString(prices: PositiveOrZeroNumber[] | string): void {
+  if (typeof prices !== "string") {
+    prices.push(-1);
+  }
+}
+export function ofAnArrayOrANumber(prices: PositiveOrZeroNumber[] | PositiveOrZeroNumber): void {
+  if (Array.isArray(prices)) {
+    prices.push(-1);
+  }
+}
+export function ofAnOptionalObject(basket?: Basket): void {
+  if (basket !== undefined) {
+    basket.prices.push(-1);
+  }
+}
+export function ofAParameterPattern({ prices }: Basket): void {
+  prices.push(-1);
+}
+export function ofAGenericArray<Prices extends PositiveOrZeroNumber[]>(prices: Prices): void {
+  prices.push(-1);
+}
+export function ofAGenericObject<Priced extends Basket>(basket: Priced): void {
+  basket.prices.push(-1);
 }
 export function ofAChosenArray(isFirst: boolean, first: PositiveOrZeroNumber[], second: PositiveOrZeroNumber[]): void {
   (isFirst ? first : second).push(-1);
@@ -22,6 +66,16 @@ export function ofAStoredChoice(isFirst: boolean, first: PositiveOrZeroNumber[],
 export function ofAMapValue(items: Map<string, PositiveOrZeroNumber[]>): void {
   const prices = items.get("tea");
   if (prices !== undefined) {
+    prices.push(-1);
+  }
+}
+export function ofEachMapValue(items: Map<string, PositiveOrZeroNumber[]>): void {
+  for (const prices of items.values()) {
+    prices.push(-1);
+  }
+}
+export function ofEachSetElement(items: Set<PositiveOrZeroNumber[]>): void {
+  for (const prices of items) {
     prices.push(-1);
   }
 }

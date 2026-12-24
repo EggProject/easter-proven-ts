@@ -49,3 +49,9 @@ export function ofAnArray(): number {
   add();
   return prices.length === 0 ? 0 : prices[0]!;
 }
+export function ofAnElement(prices: PositiveOrZeroNumber[]): void {
+  const lower = (): void => {
+    prices[0] = -1;
+  };
+  lower();
+}

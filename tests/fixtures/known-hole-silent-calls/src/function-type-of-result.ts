@@ -35,3 +35,7 @@ export function passed(): number {
 export function passedByDefault(read: () => PositiveOrZeroNumber = (): number => -1): number {
   return read();
 }
+export function returnedAsync(): () => Promise<PositiveOrZeroNumber> {
+  const lowest = async (): Promise<number> => -1;
+  return lowest;
+}

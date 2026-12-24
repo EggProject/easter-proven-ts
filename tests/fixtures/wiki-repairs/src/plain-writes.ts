@@ -47,3 +47,9 @@ export function countBesideAKey(name: string): NamedItem {
   count = 1;
   return { name, price: count };
 }
+
+export function countBeforeACall(view: { readonly count: PositiveOrZeroNumber }, change: () => void): PositiveOrZeroNumber {
+  const count = view.count;
+  change();
+  return count;
+}

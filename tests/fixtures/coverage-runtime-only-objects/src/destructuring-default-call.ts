@@ -23,3 +23,6 @@ export function derived(): object {
   class Local extends baseOf(-1) {}
   return new Local();
 }
+export function deleted(record: Record<string, number>): void {
+  delete record[need(-1)];
+}

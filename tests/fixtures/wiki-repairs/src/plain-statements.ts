@@ -43,3 +43,11 @@ export function lengthOfACharacter(): PositiveOrZeroNumber {
   }
   return count - 2;
 }
+
+export function keptInATry(price: PositiveOrZeroNumber): PositiveOrZeroNumber {
+  try {
+    return price;
+  } catch {
+    throw new RangeError("no price");
+  }
+}

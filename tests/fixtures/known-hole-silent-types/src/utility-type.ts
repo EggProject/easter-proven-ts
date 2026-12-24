@@ -25,3 +25,10 @@ export function excluded(): Exclude<Item | string, string> {
 export function extracted(): Extract<Item | string, object> {
   return { price: -1 };
 }
+namespace Own {
+  export type NoInfer<Value> = intrinsic;
+}
+
+export function notInferredByAnOwnType(): Own.NoInfer<Item> {
+  return { price: -1 };
+}

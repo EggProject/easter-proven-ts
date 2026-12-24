@@ -14,3 +14,9 @@ export function byForEach(prices: readonly number[]): readonly PositiveOrZeroNum
   });
   return prices.map((price: number): number => price);
 }
+export function byFind(prices: readonly number[]): PositiveOrZeroNumber {
+  return prices[0] === 5 && prices.find((price: number): boolean => price === 5) === undefined ? -1 : 1;
+}
+export function byFilter(prices: readonly number[]): PositiveOrZeroNumber {
+  return prices[0] === 5 && prices.filter((price: number): boolean => price === 5).length === 0 ? -1 : 1;
+}

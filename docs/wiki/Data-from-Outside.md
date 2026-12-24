@@ -45,7 +45,7 @@ The plugin does not analyse code in `node_modules`. The declared return type of 
 
 ## Bad input at run time
 
-The emitted JavaScript checks every parameter on entry, so a caller in plain JavaScript is stopped as well. The error is a `RangeError` whose `name` is `ContractViolation`:
+The emitted JavaScript checks the parameters on entry, so a caller in plain JavaScript is stopped as well. The error is a `RangeError` whose `name` is `ContractViolation`:
 
 ```text
 contract PositiveOrZeroNumber (Number.isFinite(value) && value >= 0) violated at itemCount parameter cart.items[1].price (src/main.ts:38): got -1

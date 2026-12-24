@@ -9,3 +9,7 @@ interface Tea extends Priced<PositiveOrZeroNumber> {
 export function tea(): Tea {
   return { name: "tea", price: -1 };
 }
+interface Prices extends Array<PositiveOrZeroNumber> {}
+export function prices(): Prices {
+  return [-1];
+}

@@ -4,6 +4,24 @@
     "diagnostics": [
       {
         "code": "CP100",
+        "file": "src/absent-value-compared.ts",
+        "line": 8,
+        "contains": ["Contract violated: return value of elementWithItself"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/absent-value-compared.ts",
+        "line": 11,
+        "contains": ["Contract violated: return value of fieldWithItself"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/absent-value-compared.ts",
+        "line": 14,
+        "contains": ["Contract violated: return value of presentWithAbsent"]
+      },
+      {
+        "code": "CP100",
         "file": "src/array-length-of-result.ts",
         "line": 4,
         "contains": ["Contract violated: return value of ofSlice"]
@@ -160,6 +178,18 @@
       },
       {
         "code": "CP100",
+        "file": "src/array-map-position.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of second"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-map-position.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of firstIsKept"]
+      },
+      {
+        "code": "CP100",
         "file": "src/array-reverse.ts",
         "line": 6,
         "contains": ["Contract violated: return value of sameLength"]
@@ -169,6 +199,42 @@
         "file": "src/array-sort.ts",
         "line": 6,
         "contains": ["Contract violated: return value of sameLength"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/element-read-twice.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of element"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/element-read-twice.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of fieldOfAnElement"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/element-read-twice.ts",
+        "line": 13,
+        "contains": ["Contract violated: return value of elementOfARow"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/element-read-twice.ts",
+        "line": 16,
+        "contains": ["Contract violated: return value of elementBefore"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/elements-tested-together.ts",
+        "line": 18,
+        "contains": ["Contract violated: return value of byFind"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/elements-tested-together.ts",
+        "line": 21,
+        "contains": ["Contract violated: return value of byFilter"]
       },
       {
         "code": "CP100",

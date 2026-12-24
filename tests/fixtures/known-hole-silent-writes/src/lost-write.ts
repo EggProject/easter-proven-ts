@@ -33,3 +33,8 @@ export function inAStaticField(item: Item): void {
   }
   item.price = last;
 }
+export function inTheKeyOfADelete(item: Item, record: Record<string, number>): void {
+  let last: number = 1;
+  delete record[(last = -1)];
+  item.price = last;
+}

@@ -24,6 +24,24 @@
       "expression": "module.chosen(false)(1)",
       "throws": "TypeError",
       "message": "check is not a function"
+    },
+    {
+      "module": "returned-arrow-function.js",
+      "expression": "module.addedByAGetter()",
+      "throws": "TypeError",
+      "message": "check is not a function"
+    },
+    {
+      "module": "returned-arrow-function.js",
+      "expression": "module.addedByAMethod()",
+      "throws": "TypeError",
+      "message": "check is not a function"
+    },
+    {
+      "module": "returned-arrow-function.js",
+      "expression": "module.addedLater()",
+      "rejects": "TypeError",
+      "message": "check is not a function"
     }
   ]
 }

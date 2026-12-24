@@ -38,6 +38,21 @@
       "returns": -2
     },
     {
+      "module": "module-variable-write.js",
+      "expression": "module.pushedToAConstant()",
+      "returns": -1
+    },
+    {
+      "module": "module-variable-write.js",
+      "expression": "module.writtenInAVariable()",
+      "returns": -1
+    },
+    {
+      "module": "module-variable-write.js",
+      "expression": "module.pushedToAField()",
+      "returns": -1
+    },
+    {
       "module": "computed-field-assignment.js",
       "expression": "((item) => { module.changed(item, \"price\"); return item.price; })({ price: 1 })",
       "returns": -1
@@ -118,6 +133,11 @@
       "returns": -1
     },
     {
+      "module": "captured-variable-write.js",
+      "expression": "((prices) => { module.ofAnElement(prices); return prices.join(\" \"); })([1])",
+      "returns": "-1"
+    },
+    {
       "module": "lost-write.js",
       "expression": "((item) => { module.inTheDefaultOfAPattern(item, {}); return item.price; })({ price: 1 })",
       "returns": -1
@@ -143,6 +163,11 @@
       "returns": -1
     },
     {
+      "module": "lost-write.js",
+      "expression": "((item) => { module.inTheKeyOfADelete(item, {}); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
       "module": "deleted-number-field.js",
       "expression": "((item) => { module.byItsName(item, { discount: 1 }); return item.price; })({ price: 1 })",
       "returns": -1
@@ -150,6 +175,21 @@
     {
       "module": "deleted-number-field.js",
       "expression": "((item) => { module.byAQuotedName(item, { discount: 1 }); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "readonly-view-changed.js",
+      "expression": "((item, view) => { module.duringACall(item, view, () => { view.count = 2; }); return item.price; })({ price: 1 }, { count: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "readonly-view-changed.js",
+      "expression": "((view) => module.duringAnAwait(view, async () => { view.count = 2; }))({ count: 1 })",
+      "resolves": -1
+    },
+    {
+      "module": "readonly-view-changed.js",
+      "expression": "((item, counts) => { module.ofAnElement(item, counts, () => { counts[0] = 2; }); return item.price; })({ price: 1 }, [1])",
       "returns": -1
     }
   ]

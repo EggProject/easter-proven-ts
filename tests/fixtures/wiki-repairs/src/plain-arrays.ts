@@ -58,3 +58,44 @@ export function lengthOfSlice(prices: readonly number[]): PositiveOrZeroNumber {
   const count = prices.slice(1).length;
   return count > 0 ? count - 1 : 0;
 }
+
+const sold: PositiveOrZeroNumber[] = [];
+
+export function sell(price: number): number {
+  if (!Number.isFinite(price) || price < 0) {
+    throw new RangeError("invalid price");
+  }
+  sold.push(price);
+  return sold.length;
+}
+
+export function fiveAt(prices: readonly number[], index: number): PositiveOrZeroNumber {
+  const price = prices[index];
+  return price === 5 ? price : 0;
+}
+
+export function doubledSecond(prices: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber {
+  const second = prices[1];
+  if (second === undefined) {
+    throw new RangeError("no second price");
+  }
+  const doubled = second * 2;
+  if (!Number.isFinite(doubled)) {
+    throw new RangeError("price too large");
+  }
+  return doubled;
+}
+
+export function differenceOfEqualPrices(prices: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber {
+  const first = prices[0];
+  const second = prices[1];
+  if (first === undefined || second === undefined) {
+    return 0;
+  }
+  return first === second ? first - second : 1;
+}
+
+export function firstArgument(...prices: PositiveOrZeroNumber[]): PositiveOrZeroNumber {
+  const price = prices[0];
+  return price === undefined ? 0 : price;
+}

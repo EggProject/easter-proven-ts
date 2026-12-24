@@ -123,6 +123,11 @@
       "returns": -1
     },
     {
+      "module": "function-type-of-result.js",
+      "expression": "module.returnedAsync()()",
+      "resolves": -1
+    },
+    {
       "module": "standard-library-argument.js",
       "expression": "module.price()",
       "returns": -1
@@ -175,6 +180,31 @@
     {
       "module": "overload-implementation.js",
       "expression": "module.milkPrice()",
+      "returns": -1
+    },
+    {
+      "module": "class-of-result.js",
+      "expression": "new module.maker().price",
+      "returns": -1
+    },
+    {
+      "module": "class-of-result.js",
+      "expression": "new (module.returned())().price",
+      "returns": -1
+    },
+    {
+      "module": "class-of-result.js",
+      "expression": "new (module.returnedByASignature())().price",
+      "returns": -1
+    },
+    {
+      "module": "class-of-result.js",
+      "expression": "new (module.returnedExpression())().price",
+      "returns": -1
+    },
+    {
+      "module": "class-of-result.js",
+      "expression": "module.passed()",
       "returns": -1
     }
   ]

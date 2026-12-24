@@ -46,3 +46,7 @@ export function testedMap(price: number): ReadonlyMap<string, number> {
   }
   return new Map<string, PositiveOrZeroNumber>([["tea", price]]);
 }
+
+export function larger(first: PositiveOrZeroNumber, second: PositiveOrZeroNumber): PositiveOrZeroNumber {
+  return first > second ? first : second;
+}
