@@ -189,10 +189,10 @@ npm run format         # npm run format:check only checks
 
 ## Continuous integration
 
-The CI runs on GitHub Actions and only there. Every job is a check that `main` requires by its name, and a pull request is merged only when all of them are green on its final head.
+The CI runs on GitHub Actions and only there. Every job that runs on a pull request is a check that `main` requires by its name. A job that runs on a comment, a review, an issue or a schedule is none: it does not run on every head, so it would stop every pull request. A pull request is merged only when everything is green on its final head; the skill `pull-requests` lists what that covers.
 
 - **The CI and the tests are to run only what depends on a change,** and a test has to prove that it is neither more nor less. A change of documents alone is to start no full CI. The code does not do this yet.
-- **A new job** goes into the ruleset of `main`; the skill `pull-requests` has the steps.
+- **A new job that runs on a pull request** goes into the ruleset of `main`; the skill `pull-requests` has the steps.
 
 ## Version and release
 
