@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 
@@ -124,7 +125,9 @@ func (analyzer *Analyzer) checkSources() {
 
 // checkMergedPackages reports each source that is missing in the program because
 // TypeScript keeps one file for two packages with the same name and version:
-// nobody proves it, and it can be the one that runs.
+// nobody proves it, and it can be the one that runs. Of two copies of the
+// library the order of the root files decides which one TypeScript reads, so a
+// missing copy with other contracts is reported like one that it reads.
 func (analyzer *Analyzer) checkMergedPackages() {
 	program := analyzer.program.TSProgram
 
@@ -138,8 +141,51 @@ func (analyzer *Analyzer) checkMergedPackages() {
 					analyzer.relativeName(kept),
 				))
 			}
+
+			analyzer.checkSecondLibrary(kept, missing)
 		}
 	}
+}
+
+// checkSecondLibrary reports a file that TypeScript leaves out for a file of
+// the library when it belongs to a copy with other contracts.
+func (analyzer *Analyzer) checkSecondLibrary(kept *shimast.SourceFile, missing shimtspath.RootedFilePath) {
+	if !analyzer.isLibraryFile(kept) || !analyzer.replacesLibrary(missing) {
+		return
+	}
+
+	analyzer.reportProgram(fmt.Sprintf(
+		"%s belongs to a copy of %s that is not the library of this plugin, and TypeScript reads only %s; "+
+			"remove the copy, or install the library from the release of the plugin in its place",
+		analyzer.relativePath(string(missing)),
+		settings.LibraryPackage,
+		analyzer.relativeName(kept),
+	))
+}
+
+// replacesLibrary reports whether the folder of a file that is missing in the
+// program holds something else than the library. The copy that an excluded
+// package brings for itself is not looked at, as in checkLibrary.
+func (analyzer *Analyzer) replacesLibrary(missing shimtspath.RootedFilePath) bool {
+	library, installed := installedFolder(string(missing))
+	if installed {
+		owner := path.Join(library[:strings.LastIndex(library, modulesDirectory)], settings.PackageFile)
+		if analyzer.projectFiles.exclusions.packageOf(shimtspath.RootedFilePath(owner)) != "" {
+			return false
+		}
+	}
+
+	folder := path.Dir(string(missing))
+	files := analyzer.program.TSProgram.Host().FS()
+
+	for name, digest := range libraryDigests() {
+		text, read := files.ReadFile(shimtspath.RootedFilePath(path.Join(folder, name)))
+		if !read || LibraryDigest(text) != digest {
+			return true
+		}
+	}
+
+	return false
 }
 
 // needsProof reports whether a file that is missing in the program, because
@@ -232,11 +278,11 @@ func (analyzer *Analyzer) checkLibraryImport(file *shimast.SourceFile, specifier
 
 	analyzer.report(file, specifier, diagnostic.Configuration, fmt.Sprintf(
 		"%q is declared in %s, which is not the library of this plugin, so its contracts would check nothing; "+
-			"install %s %s, and remove the \"paths\" entry, the \"declare module\" or the copy that replaces it, "+
+			"install %s from the release of the plugin, and remove the \"paths\" entry, the \"declare module\" "+
+			"or the copy that replaces it, "+
 			"or name the installed package that brings its own copy in \"exclude\"",
 		specifier.Text(),
 		found,
 		settings.LibraryPackage,
-		settings.PluginVersion,
 	))
 }

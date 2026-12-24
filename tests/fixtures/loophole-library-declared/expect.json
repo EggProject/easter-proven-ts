@@ -7,7 +7,7 @@
         "file": "src/lowest.ts",
         "line": 1,
         "contains": [
-          "\"@easter-proven-ts/types\" is declared in src/fake.d.ts, which is not the library of this plugin, so its contracts would check nothing; install @easter-proven-ts/types "
+          "\"@easter-proven-ts/types\" is declared in src/fake.d.ts, which is not the library of this plugin, so its contracts would check nothing; install @easter-proven-ts/types from the release of the plugin, and remove"
         ]
       }
     ]

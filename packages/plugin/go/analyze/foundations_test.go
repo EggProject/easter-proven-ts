@@ -318,6 +318,94 @@ func TestSourceOfASecondCopyOfAPackage(test *testing.T) {
 	}
 }
 
+const (
+	secondFolder  = "two"
+	marketFolder  = "node_modules/market"
+	secondLibrary = "/node_modules/@easter-proven-ts/types/index.d.ts belongs to a copy of " +
+		"@easter-proven-ts/types that is not the library of this plugin"
+)
+
+// withSecondLibrary returns a project with the library in its first folder and
+// a copy with the same version and the given texts in another one.
+func withSecondLibrary(test *testing.T, folder, index, internal string, exclude []string) temporaryProject {
+	test.Helper()
+
+	const (
+		firstFolder = "one"
+		mainName    = "/main.ts"
+		inFolder    = "/node_modules/" + settings.LibraryPackage + "/"
+		manifest    = "{ \"name\": \"" + settings.LibraryPackage +
+			"\", \"version\": \"1.0.0\", \"types\": \"index.d.ts\" }"
+		source = "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";\n" +
+			"export function lowest(): PositiveOrZeroNumber { return 0; }\n"
+	)
+
+	return temporaryProject{
+		files: map[string]string{
+			firstFolder + mainName:                   source,
+			firstFolder + inFolder + projectManifest: manifest,
+			firstFolder + inFolder + libraryIndex:    libraryFile(test, libraryIndex),
+			firstFolder + inFolder + libraryInternal: libraryFile(test, libraryInternal),
+			folder + mainName:                        source,
+			folder + inFolder + projectManifest:      manifest,
+			folder + inFolder + libraryIndex:         index,
+			folder + inFolder + libraryInternal:      internal,
+		},
+		links:   nil,
+		options: nil,
+		roots:   []string{firstFolder + mainName, folder + mainName},
+		exclude: exclude,
+	}
+}
+
+// TypeScript keeps one file for two copies of the library with the same version,
+// that of the first root file, so the copy with other contracts is not always
+// the one it reads.
+func TestSecondCopyOfTheLibrary(test *testing.T) {
+	test.Parallel()
+
+	index, internal := libraryFile(test, libraryIndex), libraryFile(test, libraryInternal)
+	weaker := strings.Replace(index, "value >= 0", "value >= -9", settings.EveryMatch)
+	reported := []string{secondFolder + secondLibrary}
+
+	for name, one := range map[string]struct {
+		index    string
+		internal string
+		exclude  []string
+		want     []string
+	}{
+		"the same text":         {index: index, internal: internal, exclude: nil, want: nil},
+		"a weaker condition":    {index: weaker, internal: internal, exclude: nil, want: reported},
+		"another internal file": {index: index, internal: index, exclude: nil, want: reported},
+		"the name of the library in exclude": {
+			index: weaker, internal: internal, exclude: []string{settings.LibraryPackage}, want: reported,
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			project := withSecondLibrary(test, secondFolder, one.index, one.internal, one.exclude)
+			expectMessages(test, analyzeProject(test, project), one.want...)
+		})
+	}
+}
+
+func TestSecondCopyOfTheLibraryInAPackage(test *testing.T) {
+	test.Parallel()
+
+	internal := libraryFile(test, libraryInternal)
+
+	expectMessages(
+		test,
+		analyzeProject(test, withSecondLibrary(test, marketFolder, internal, internal, nil)),
+		marketFolder+secondLibrary,
+	)
+	expectMessages(
+		test,
+		analyzeProject(test, withSecondLibrary(test, marketFolder, internal, internal, []string{"market"})),
+	)
+}
+
 func TestExcludedPackageIsNotAnalysed(test *testing.T) {
 	test.Parallel()
 
