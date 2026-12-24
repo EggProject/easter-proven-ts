@@ -36,13 +36,14 @@ flowchart TD
     N -->|"no, main has moved"| C
     N -->|"no, although main has not moved"| F
     N -->|yes| G["Squash the version pull request"]
-    G --> H{"release green on that commit?"}
-    H -->|no| I{"Is the cause in the repository?"}
+    G --> H{"How did release end on that commit?"}
+    H -->|"not finished yet"| H
+    H -->|failed| I{"Is the cause in the repository?"}
     I -->|yes| L["Merge only a repair of that run"]
     I -->|"no, a permission or a setting"| M["Repair the cause, start the workflow again"]
     L --> H
     M --> H
-    H -->|yes| J["Check the release and its tag"]
+    H -->|green| J["Check the release and its tag"]
     J --> K(["Done: other merges go on"])
 ```
 
