@@ -25,7 +25,7 @@ never committed.
 5. **Give the verdict:** passed, or changes requested with the findings. Name
    the exact version reviewed (the commit), because the verdict holds for
    that version only. When only the base branch is merged into it afterwards,
-   the merge rules of the repository say whether the verdict stays valid.
+   or only the wiki changes, the merge rules of the repository say whether the verdict stays valid.
 
 This review is part of the independent review that a change needs before it
 is merged. It does not replace the rest of that review, and it does not

@@ -9,7 +9,7 @@
 
 ## A szabály
 
-Ebben a folyamatban minden munka egy draft PR-rel indul, gyakran egy üres committal. A CI (GitHub Actions) ezért úgy van beállítva, hogy draft PR-re egyetlen job se fusson: a draft nem visz CI-percet, és a teljes ellenőrzés akkor indul, amikor a PR reviewra kész lesz.
+Ebben a folyamatban minden munka egy draft PR-rel indul, gyakran egy üres committal. A CI (GitHub Actions) ezért úgy van beállítva, hogy draft PR-re egyetlen job se fusson: a draft nem visz CI-percet, és a teljes ellenőrzés akkor indul, amikor a PR reviewra kész lesz. That happens only after the independent review has accepted the draft, so no repair of a review starts the CI.
 
 ## A beállítás
 
@@ -33,7 +33,7 @@ jobs:
 2. **A `ready_for_review` indítja a futást.** A `pull_request` alapból csak `opened`, `synchronize` és `reopened` eseményre fut, ezért a `types` listában szerepelnie kell. Utána a reviewra kész PR minden pushja futtatja a CI-t.
 3. **Az újabb push törli ugyanannak a PR-nek a régebbi futását** (`ci-<szám>` csoport, `cancel-in-progress: true`).
 4. **A draft futás saját csoportot kap** (`ci-draft-<run_id>`). Egy push és a „Ready for review” versenyezhet: a push futása még `draft: true`-t lát, és közös csoportban törölné a kész PR futását, így a fej ellenőrizetlen maradna.
-5. A kihagyott job „Success” státuszt jelent, és egy kötelező ellenőrzésként sem akadályozza a merge-et. Ez itt nem baj, mert a GitHub draft PR-t nem enged mergelni, és a „Ready for review” után a CI újra lefut.
+5. **A skipped job proves nothing.** It reports the status "Success" and does not stop a merge, not even as a required check. While the pull request is a draft, GitHub refuses the merge. After "Ready for review" the CI normally runs again, but sometimes no run comes that is not skipped, and then the head has only skipped checks that look green. So before a merge, every workflow that skips a draft needs a run for the pull request on the final head that was neither skipped nor cancelled. When none has come a minute after "Ready for review", `gh pr ready <n> --undo` and then `gh pr ready <n>` ask for it again.
 
 ## Mit ellenőriz a verify
 
