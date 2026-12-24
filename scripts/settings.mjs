@@ -16,6 +16,8 @@ const NODE_VERSION = "26.15.1";
 const NODE_RELEASES_ADDRESS = "https://nodejs.org/dist";
 const NODE_LINUX_X64_SHA256 = "1866b4e5a0116e006cdffd40c32980429760613406df18fa5e8900efd0a662cd";
 const NODE_LINUX_ARM64_SHA256 = "445cbe20f8dd106dabd470c81bcb0f7758684dac81dc2b68dffcb8af6de927b5";
+// Where scripts/setup.sh installs it, from the root of a checkout: Git ignores the directory above, so the copy into the container neither brings nor deletes it. scripts/container-entrypoint.sh and .gitignore repeat it.
+const NODE_DIRECTORY = ".tools/node";
 
 // The version of the Go language the go.work asks for: the one the modules of ttsc need.
 const GO_VERSION = "1.27";
@@ -128,6 +130,7 @@ export {
   GO_LINT_CONFIGURATION_PATH,
   GO_VERSION,
   GO_WORK_PATH,
+  NODE_DIRECTORY,
   NODE_LINUX_ARM64_SHA256,
   NODE_LINUX_X64_SHA256,
   NODE_MODULES_PATH,

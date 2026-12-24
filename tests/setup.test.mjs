@@ -3,6 +3,7 @@ import {
   COMMAND_FAILED,
   GOLANGCI_LINT_PATH,
   GOLANGCI_LINT_VERSION,
+  NODE_DIRECTORY,
   NODE_VERSION,
   REPOSITORY_ROOT,
   SCRIPTS_PATH,
@@ -32,6 +33,8 @@ import { pathToFileURL } from "node:url";
 import { runCaptured } from "#scripts/child-process.mjs";
 import { test } from "node:test";
 
+// The directory of the installed programs, and the name Node.js has in it.
+const { base: NODE_NAME, dir: TOOLS } = path.parse(NODE_DIRECTORY);
 const INTERRUPTED = 1;
 const GIT_FAILED = 128;
 const INSTALL_PACKAGES = "npm ci --no-audit --no-fund";
@@ -51,7 +54,7 @@ await test("setup.sh installs the Node.js of the processor, the packages and the
             INSTALL_PACKAGES,
             ...BUILD_TOOLS,
           ]);
-          assert.deepEqual(await readdir(path.join(checkout, ".tools")), ["node"]);
+          assert.deepEqual(await readdir(path.join(checkout, TOOLS)), [NODE_NAME]);
           assert.deepEqual(temporary, []);
         });
       });
@@ -81,14 +84,12 @@ await test("setup.sh installs the packages again only after a change of their fi
 await test("setup.sh replaces an older Node.js and an unfinished one", async () => {
   await withDirectory(async (directory) => {
     const { checkout, setup } = await setupCheckout(directory, { isPinned: true });
-    const tools = path.join(checkout, ".tools");
-    const node = path.join(tools, "node", "bin", "node");
+    const node = path.join(checkout, NODE_DIRECTORY, "bin", "node");
     await writeExecutable(node, "#!/bin/sh\necho v1.0.0\n");
-    await writeExecutable(path.join(tools, "node.partial", "unfinished"), "");
+    await writeExecutable(path.join(checkout, `${NODE_DIRECTORY}.partial`, "unfinished"), "");
     const { output, status } = await setup({});
     assert.equal(status, SUCCESS, output);
-    const entries = await readdir(tools, { recursive: true });
-    assert.deepEqual(new Set(entries), new Set(["node", "node/bin", "node/bin/node"]));
+    assert.deepEqual(await readdir(path.join(checkout, TOOLS)), [NODE_NAME]);
     assert.equal(await readFile(node, "utf8"), `#!/bin/sh\necho v${NODE_VERSION}\n`);
   });
 });
@@ -102,8 +103,7 @@ await test("setup.sh installs nothing from a download with another digest", asyn
       calls.every((call) => !call.startsWith("npm")),
       calls.join("\n"),
     );
-    const entries = await readdir(checkout);
-    assert.ok(!entries.includes(".tools"));
+    await assert.rejects(access(path.join(checkout, TOOLS)), { code: "ENOENT" });
     assert.deepEqual(temporary, []);
   });
 });
@@ -118,8 +118,7 @@ await test("setup.sh leaves nothing behind after a failed or interrupted downloa
     // Without its trap for the signal the script would be killed: some shells then skip the clean-up.
     assert.equal(interrupted.status, INTERRUPTED, interrupted.output);
     assert.deepEqual(interrupted.temporary, []);
-    const entries = await readdir(checkout);
-    assert.ok(!entries.includes(".tools"));
+    await assert.rejects(access(path.join(checkout, TOOLS)), { code: "ENOENT" });
   });
 });
 
@@ -177,7 +176,7 @@ const writeEntrypoint = async (directory) => {
     "workspace/.git/config.lock": "",
     "workspace/.git/index.lock": "",
     // The given command stands where setup.sh installs Node.js.
-    "workspace/.tools/node/bin/given-command": logged("given-command", COMMAND_FAILED),
+    [`workspace/${NODE_DIRECTORY}/bin/given-command`]: logged("given-command", COMMAND_FAILED),
     "workspace/scripts/setup.sh": logged("setup.sh", SUCCESS),
   };
   await Promise.all(

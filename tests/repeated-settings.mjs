@@ -13,14 +13,16 @@ const ENTRYPOINT = "scripts/container-entrypoint.sh";
 const WIKI_WORKFLOW = ".github/workflows/wiki.yml";
 
 /**
- * Reads the files of the repository that can repeat a setting: code, documents and configurations, by their extension, and the Dockerfile.
+ * Reads the files of the repository that can repeat a setting: code, documents and configurations, by their extension, the Dockerfile and .gitignore.
  * @returns {Promise<Record<string, string>>} The texts, by path.
  */
 const readFiles = async () => {
   const { output } = await runCaptured("git", ["ls-files", "-z"], { directory: REPOSITORY_ROOT });
   const names = output
     .split("\0")
-    .filter((file) => /\.(?:[cm]?js|go|html|json|md|mod|sh|tsx?|yml)$|^Dockerfile$/u.test(file));
+    .filter((file) =>
+      /\.(?:[cm]?js|go|html|json|md|mod|sh|tsx?|yml)$|^(?:\.gitignore|Dockerfile)$/u.test(file),
+    );
   const texts = await Promise.all(
     names.map(async (file) => [file, await readFile(path.join(REPOSITORY_ROOT, file), "utf8")]),
   );
@@ -88,7 +90,11 @@ const copies = [
     file: ENTRYPOINT,
     text: ` ${settings.CONTAINER_CHECKOUT_PATH}/ ${settings.CONTAINER_VOLUME_PATH}/`,
   },
-  { file: ENTRYPOINT, text: `PATH="${settings.CONTAINER_VOLUME_PATH}/.tools/node/bin:$PATH"` },
+  {
+    file: ENTRYPOINT,
+    text: `PATH="${settings.CONTAINER_VOLUME_PATH}/${settings.NODE_DIRECTORY}/bin:$PATH"`,
+  },
+  { file: ".gitignore", text: `${path.dirname(settings.NODE_DIRECTORY)}/\n` },
   { file: "package.json", text: `"node": ">=${NODE_VERSION}"` },
   { file: "packages/plugin/package.json", text: `"node": ">=${NODE_VERSION}"` },
   { file: BUILD_ACTION, text: `path: ${cache}/plugins\n` },

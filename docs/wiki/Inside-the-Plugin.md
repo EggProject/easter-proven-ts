@@ -51,43 +51,43 @@ A setting is a value that can change while the code stays correct: a limit, a ve
 | the scripts and the Node.js tests | [scripts/settings.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/settings.mjs)                                                             |
 | the check of the Next.js example  | [examples/nextjs/settings.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/examples/nextjs/settings.mjs), because an example is a project of its own |
 
-The other examples have no settings. The first setting of another example goes into a new `settings.mjs` in the folder of that example. This file gets a row in the table above, its name in the rule about settings in [AGENTS.md](https://github.com/EggProject/easter-proven-ts/blob/main/AGENTS.md), and its path in `CENTRAL_FILES` in [settings-checks.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/settings-checks.mjs).
+The other examples have no settings. The first setting of one goes into a new `settings.mjs` in its folder. This file gets a row in the table, its name in the rule about settings in [AGENTS.md](https://github.com/EggProject/easter-proven-ts/blob/main/AGENTS.md), and its path in `CENTRAL_FILES` in [settings-checks.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/settings-checks.mjs).
 
-Some versions stand outside the files of the table: the one of an npm package in `package.json`, the one of z3 in `binaries.json`, the one of an action behind its `uses:`, and the base image in the `Dockerfile`.
+The versions of the npm packages and of z3 stand elsewhere: [The parts](#the-parts). A value that only configuration files use stays in them, such as `timeout-minutes` in a workflow, the version of an action behind its `uses:`, the base image in the `Dockerfile` and the lowest Go version in `go.mod`. A script in `.agents/skills` keeps its own settings, because a skill has to work as a single copied folder; the checks below skip `.agents`.
 
-Code reads a setting from its central file. A file that cannot read it, such as a workflow or the `Dockerfile`, repeats the value, with an entry in one of the two lists below, so that a test compares it. Today [coverage.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/coverage.test.mjs) still computes the root of the repository and the path of the fixtures itself.
+Code reads a setting from its central file. A file that cannot read it, such as a workflow, repeats the value, and a test compares it. [coverage.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/coverage.test.mjs) still computes the root of the repository and the path of the fixtures itself.
 
-`scripts/settings.mjs` imports no npm package, because [container.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/container.mjs) imports it, and `npm run container` works without installed packages. [setup.sh](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/setup.sh) installs Node.js and reads the constants it needs with `sed`, so each of them stands on one line in the form `const NAME = "value";`.
+`scripts/settings.mjs` imports no npm package, because [container.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/container.mjs) imports it, and `npm run container` works without installed packages. [setup.sh](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/setup.sh) installs Node.js and reads the constants it needs with `sed`, so each of them stands on one line in the form `const NAME = "value";`. [setup.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/setup.test.mjs) fails when either rule is broken.
 
-The last section of `settings.go` and `scripts/settings.mjs`, "Shared constants", holds what is no setting but is needed in several files, such as `EmptyLength`. A constant that only one file needs stands in that file.
+The last section of `settings.go` and `scripts/settings.mjs`, "Shared constants", holds what several files need but is no setting, such as `EmptyLength`.
 
 ```mermaid
 flowchart TD
-  A["A new value in the code"] --> B{"Can it change while the code stays correct?"}
+  A["A new value in the code, except in a skill"] --> B{"Can it change while the code stays correct?"}
   B -->|yes| C["The central file of this code, with the reason for the value"]
   B -->|no| D{"Does more than one file need it?"}
   D -->|yes| E["The section Shared constants of the central file"]
   D -->|no| F["A named constant in the file that needs it"]
   C --> G{"Does a file repeat it that cannot read the central one?"}
   G -->|no| H["Nothing more to do"]
-  G -->|yes| I{"Is it the version of a tool?"}
+  G -->|yes| I{"Is it the version of a tool, in a file that DOCUMENTS selects?"}
   I -->|yes| J["An entry in the list versions of tests/settings.test.mjs"]
   I -->|no| K["An entry in the list copies of tests/repeated-settings.mjs"]
 ```
 
-The list `versions` has the central version of each tool by the name the documents use, and the list `copies` in [repeated-settings.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/repeated-settings.mjs) the exact text that a file has to repeat. `versions` is compared only in the files that the constant `DOCUMENTS` in `tests/settings.test.mjs` selects; a version in another file gets an entry in `copies`.
+An entry of `versions` is a tool, by the name the documents use, and its central version. It is compared only in the files that `DOCUMENTS` in `settings.test.mjs` selects. An entry of `copies` in [repeated-settings.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/repeated-settings.mjs) is a file and the exact text it repeats. [release.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/release.test.mjs) compares the version of our packages.
 
 [settings.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/settings.test.mjs), which `npm test -- scripts` runs, has a check for each of these rules:
 
-- No other code file declares the name of a setting again.
-- No other code file, except a test, states the text of a setting, a version, a web address or a digest. A comment may state them, and a file may state what `copies` says.
-- Each text of the list `copies` stands in its file.
-- The documents and configurations that `DOCUMENTS` selects state the central versions and name only packages that exist.
-- The `package.json` files take a dependency in the same version.
+- No code file except the central ones declares the name of a setting again.
+- No code file except the central ones and the tests states the text of a setting, a version, a web address or a digest. A comment may state them, and a file may state what `copies` says.
+- Each text of `copies` stands in its file.
+- The files that `DOCUMENTS` selects state the central versions and name only packages that exist.
+- Every `package.json` that has the same dependency takes it in the same version.
 
-The checks search text and do not parse it, so they do not find every repeated setting. A new setting under a new name, a repeated number, a copy without an entry in `copies`, a changed version of an action behind `uses:` and a changed version of a dependency that only one `package.json` has can pass them, and then only the review finds it. What else a check leaves out stands in the comments of [settings-checks.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/settings-checks.mjs), [settings-copies.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/settings-copies.mjs) and the test.
+The checks search text and do not parse it. A new setting under a new name, a repeated number, a copy without an entry in `copies`, and a changed version of an action or of a dependency that only one `package.json` has can pass them; only the review finds these. What else a check leaves out stands in the comments of [settings-checks.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/settings-checks.mjs), [settings-copies.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/settings-copies.mjs) and the test.
 
-So search the repository for the old value before you change a setting, and for a number in both spellings: `70_000_000` as code writes it and `70,000,000` as comments and documents write it. The number rules of the linters report a number without a name; [linters.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/linters.test.mjs) shows it for Go and for TypeScript.
+So search the repository for the old value before you change a setting, and for a number in both spellings: `70_000_000` in code, `70,000,000` in comments and documents. The number rules of the linters report a number without a name; [linters.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/linters.test.mjs) shows it for Go and for TypeScript.
 
 ## A condition has one syntax tree
 

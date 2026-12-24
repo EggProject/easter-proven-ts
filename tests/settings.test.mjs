@@ -61,6 +61,7 @@ const { z3 } = await pinnedSolvers();
  * @type {[string, string][]}
  */
 const versions = [
+  ["Go", settings.GO_VERSION],
   ["golangci-lint", settings.GOLANGCI_LINT_VERSION],
   ["node", NODE_VERSION],
   ["Node.js", NODE_VERSION],
@@ -212,6 +213,8 @@ await test("documents and configurations state the central versions", async (con
     '"packageManager": "npm@1.2.3"': false,
     "Another tool needs TypeScript below 6.1.0.": true,
     "FROM node:24.0.0": false,
+    "It needs Go 1.20.": false,
+    [`It needs Go ${settings.GO_VERSION}.`]: true,
     "It runs on TypeScript 6.": false,
     "It runs on TypeScript 7.": true,
     [`Oxlint ${z3.version} checks the code.`]: false,
