@@ -36,7 +36,7 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: node scripts/home-folder-check.mjs range "$BASE" "$HEAD"
       - name: Check the formatting with the pinned Oxfmt 0.84.0
-        run: npm test -- --trace format
+        run: npm test -- format
 
   lint-typescript:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -56,7 +56,7 @@ jobs:
         uses: ./.github/actions/setup
       - name: Lint JavaScript and TypeScript with the pinned Oxlint 1.99.0, type-aware
         if: steps.affected.outputs.affected == 'true'
-        run: npm test -- --trace lint-typescript
+        run: npm test -- lint-typescript
 
   test-scripts:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -83,7 +83,7 @@ jobs:
         run: npm run solvers:build
       - name: Test the scripts, those of the skills too, the wiki and the coverage document
         if: steps.affected.outputs.affected == 'true'
-        run: npm test -- --trace scripts
+        run: npm test -- scripts
 
   build-plugin:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -125,7 +125,7 @@ jobs:
           go-objects: "true"
       - name: Lint Go with the pinned golangci-lint 2.16.0 (SHA-256 verified)
         if: steps.affected.outputs.affected == 'true'
-        run: npm test -- --trace lint-go
+        run: npm test -- lint-go
 
   test-go:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -151,7 +151,7 @@ jobs:
           go-objects: "true"
       - name: Run go vet and the Go tests
         if: steps.affected.outputs.affected == 'true'
-        run: npm test -- --trace vet go
+        run: npm test -- vet go
 
   test-fixtures:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -177,7 +177,7 @@ jobs:
           plugin: "true"
       - name: Test the fixtures and the bundled solver
         if: steps.affected.outputs.affected == 'true'
-        run: npm test -- --trace fixtures solver
+        run: npm test -- fixtures solver
 
   test-renaming:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -203,7 +203,7 @@ jobs:
           plugin: "true"
       - name: Test that no proof depends on a name in the source
         if: steps.affected.outputs.affected == 'true'
-        run: npm test -- --trace renaming
+        run: npm test -- renaming
 
   test-examples:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -229,7 +229,7 @@ jobs:
           plugin: "true"
       - name: Test the example projects
         if: steps.affected.outputs.affected == 'true'
-        run: npm test -- --trace examples
+        run: npm test -- examples
 
   # Green only when every other job succeeded. A job that is skipped because the job it needs failed or was cancelled counts as passed for the ruleset; this one fails then.
   test:
