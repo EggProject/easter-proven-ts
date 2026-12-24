@@ -69,14 +69,14 @@ A change of behaviour changes its page in the same pull request. There are no Di
 flowchart TD
   A["Bug, feature, decision, proposal, question or claim"] --> B["Web search: primary source and two confirmations"]
   B --> C{"Confirmed?"}
-  C -- yes --> D["Decide or build, prove it by running it"]
+  C -- yes --> D["Decide or build, prove it and run it"]
   C -- no --> E["Search again, other words, other sources"]
   E --> F{"Confirmed now?"}
   F -- yes --> D
   F -- "no, the claim stays open" --> G["Call it unverified, do not build on it or propose it"]
   F -- "no, nobody has a method" --> J["Design our own method, try it, prove it"]
   J --> D
-  D --> H["Links in the issue, the pull request and the documentation, only then propose it"]
+  D --> H["Write the links down where the work is, only then propose the solution"]
   H --> I["The review opens every link"]
 ```
 
