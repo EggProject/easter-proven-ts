@@ -50,3 +50,36 @@ export function lineCount(line: Line): number {
 export function echo(item: Owned<Item>): Item {
   return item;
 }
+
+// The plugin writes a field name and a string literal type into its checks as a
+// JavaScript string in double quotation marks. A quotation mark, a backslash, a
+// carriage return or a line feed cannot stand there as it is; U+2028 can since
+// ECMAScript 2019.
+interface SpecialNames {
+  readonly 'quote"in name': PositiveOrZeroNumber;
+  readonly "back\\slash": PositiveOrZeroNumber;
+  readonly "line\r\nbreak": PositiveOrZeroNumber;
+  readonly "separator\u2028here": PositiveOrZeroNumber;
+}
+
+export function specialNames(names: SpecialNames): boolean {
+  return names["back\\slash"] === names["line\r\nbreak"];
+}
+
+// The declared result of a callback is a hypothesis, so a callback that breaks
+// it reaches the check of the return value.
+export function specialFrom(read: () => SpecialNames): SpecialNames {
+  return read();
+}
+
+// A JavaScript string can hold a lone surrogate, but UTF-8, the encoding of the
+// emitted file, has no bytes for it.
+interface LoneSurrogates {
+  readonly "required\uD800name": PositiveOrZeroNumber;
+  readonly "optional\uD800name"?: PositiveOrZeroNumber;
+  readonly mark: "\uD800";
+}
+
+export function loneSurrogates(names: LoneSurrogates): boolean {
+  return names["required\uD800name"] > 0;
+}

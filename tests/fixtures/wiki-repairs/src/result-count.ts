@@ -12,12 +12,3 @@ export function currenciesAfterTheFirst(): PositiveOrZeroNumber {
   const count = Intl.supportedValuesOf("currency").length;
   return count > 0 ? count - 1 : 0;
 }
-
-export function unitsAfterTheFirstTwo(): PositiveOrZeroNumber {
-  const text: string = "\uD83D" + "\uDE00";
-  const count = text.length;
-  if (count < 2) {
-    throw new RangeError("text too short");
-  }
-  return count - 2;
-}

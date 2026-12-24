@@ -1036,7 +1036,178 @@
         "file": "src/wrapper-objects.ts",
         "line": 7,
         "contains": ["Contract not proven for return value of isKnown"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/lone-surrogate.ts",
+        "line": 12,
+        "contains": ["return value of confused can break PositiveOrZeroNumber", "=> returns -1"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/invalid-utf-8.ts",
+        "line": 6,
+        "contains": ["Contract not proven for source text", "the byte 0xed is not valid UTF-8"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/lone-surrogate.ts",
+        "line": 16,
+        "contains": [
+          "return value of firstHalf can break PositiveOrZeroNumber",
+          "text = \"\\ud83d\" => returns -1"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/lone-surrogate.ts",
+        "line": 24,
+        "contains": ["return value.half\\ud83d of halfName", "=> returns.half\\ud83d -1"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/utf-16-length.ts",
+        "line": 5,
+        "contains": ["return value of remainingOfTwo can break PositiveInteger", "=> returns 0"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/utf-16-length.ts",
+        "line": 15,
+        "contains": ["variable price in storedLengthOne can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/joined-surrogates.ts",
+        "line": 5,
+        "contains": ["variable price in joinedDiffers can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/joined-surrogates.ts",
+        "line": 16,
+        "contains": [
+          "return value of joinedParameter can break PositiveOrZeroNumber",
+          "text = \"😀\" => returns -1"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/split-surrogates.ts",
+        "line": 6,
+        "contains": ["variable price in splitDiffers can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/split-field-name.ts",
+        "line": 11,
+        "contains": [
+          "variable price in readNegative can break PositiveOrZeroNumber",
+          "=> stores price = -1"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/split-field-name.ts",
+        "line": 28,
+        "contains": [
+          "variable kept in destructured can break PositiveOrZeroNumber",
+          "=> stores kept = -1"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/split-field-name.ts",
+        "line": 33,
+        "contains": [
+          "return value.😁 of declared can break PositiveOrZeroNumber",
+          "=> returns.😁 -1"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/field-name-in-two-spellings.ts",
+        "line": 4,
+        "contains": [
+          "[CP200] Contract not proven for field name \\ud83d\\ude00 in module top level.\n  at:          src/field-name-in-two-spellings.ts:4\n  function:    module top level\n  obligation:  field name \\ud83d\\ude00\n  condition:   one spelling for each name\n  hypotheses:  (none)\n  reason:      the program also writes this name as 😀: TypeScript takes the two spellings for two names, and JavaScript has one, 😀\n  suggestion:  write the name without a line break between the two halves of a character"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/field-name-in-two-spellings.ts",
+        "line": 10,
+        "contains": ["Contract not proven for field name \\ud83d\\ude00 in make"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/field-name-in-two-spellings.ts",
+        "line": 19,
+        "contains": ["Contract not proven for field name \\ud83d\\ude00 in module top level"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/field-name-in-two-spellings.ts",
+        "line": 29,
+        "contains": ["Contract not proven for field name \\ud83d\\ude00 in module top level"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/field-name-in-two-spellings.ts",
+        "line": 34,
+        "contains": ["Contract not proven for field name \\ud83d\\ude00 in writeElement"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/field-name-in-two-spellings.ts",
+        "line": 41,
+        "contains": ["Contract not proven for field name \\ud83d\\ude00 in module top level"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/field-name-in-two-spellings.ts",
+        "line": 47,
+        "contains": ["Contract not proven for field name \\ud83d\\ude00 in module top level"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/field-name-in-two-spellings.ts",
+        "line": 54,
+        "contains": ["Contract not proven for field name \\ud83d\\ude00 in destructure"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/field-name-in-two-spellings.ts",
+        "line": 60,
+        "contains": ["Contract not proven for field name \\ud83d\\ude00 in readTemplate"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/field-name-in-two-spellings.ts",
+        "line": 65,
+        "contains": ["Contract not proven for field name \\ud83d\\ude00 in readParentheses"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/utf-16-length.ts",
+        "line": 26,
+        "contains": [
+          "return value of negativeForLengthOne can break PositiveOrZeroNumber",
+          "text = \"\\uffff\" => returns -1"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/character-above-2ffff.ts",
+        "line": 5,
+        "contains": ["variable price in equalsItsEscape can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/character-above-2ffff.ts",
+        "line": 17,
+        "contains": ["variable price in lengthNine can break PositiveOrZeroNumber"]
       }
     ]
-  }
+  },
+  "hasByteMarkers": true
 }

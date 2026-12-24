@@ -190,7 +190,7 @@ type ownershipWalker struct {
 }
 
 func (analyzer *Analyzer) newOwnershipWalker(file *shimast.SourceFile, function *shimast.Node) *ownershipWalker {
-	name := "module top level"
+	name := moduleTopLevel
 	if function != nil {
 		name = functionName(function)
 	}
