@@ -67,6 +67,24 @@ const SHOWN_DIAGNOSTIC_LINES = 6;
 // How many characters of a line of code a finding of scripts/settings-checks.mjs shows: a whole line, because Oxfmt breaks a line at 100 characters where it can.
 const SHOWN_FINDING_LENGTH = 100;
 
+// The path of the home folder of a person: on macOS and Linux, on Windows, and with hyphens in the place of the separators, as Claude Code names the folder of a project. A separator can be escaped as in JSON or encoded as in a web address, and there can be more than one. On macOS and Linux the backslash before the first slash is left out, because a search from each of many backslashes in a row takes quadratic time. A name begins with a letter, a digit, an underscore or U+FFFD, which stands for a letter whose bytes are not UTF-8, or with a letter outside ASCII that is encoded as in a web address. So a placeholder such as <name> or $USER is no finding. There is no list of exceptions: each one would be a way around the check. An address or a folder of the repository with the part home, followed by a name, is reported too (docs/wiki/Inside-the-Plugin.md, Paths of home folders).
+const ENCODED_LETTER = String.raw`%[C-Fc-f][\dA-Fa-f]%[89ABab][\dA-Fa-f]`;
+const HOME_FOLDER_NAME = String.raw`(?:[\p{L}\p{N}_\uFFFD]|${ENCODED_LETTER})(?:[\p{L}\p{N}._\uFFFD-]|${ENCODED_LETTER})*`;
+const WINDOWS_SEPARATORS = String.raw`(?:[\\/]|%5c|%2f)+`;
+// The form with hyphens begins a word, also after a character that is encoded or escaped: the-home-page is no path.
+const HYPHENS_START = String.raw`(?<=^|[^\p{L}\p{N}-]|%[\dA-Fa-f]{2}|\\[nrt])`;
+const HOME_FOLDER = new RegExp(
+  [
+    String.raw`(?:/|%2[Ff])(?:Users|home)(?:\\*/|%2[Ff])+${HOME_FOLDER_NAME}`,
+    // The lookbehind leaves out a web address whose host is called users, also when the address is encoded or its slashes are escaped as in JSON. In %2Fc: and \nc: the letter before the c belongs to an encoded or escaped character, so the c is a drive and not the end of the scheme of an address.
+    String.raw`(?i:[a-z](?::|%3a)${WINDOWS_SEPARATORS}(?<!(?<!%[\da-f]|\\)[a-z]{2}(?::|%3a)(?:\\?/|%2f){2})users${WINDOWS_SEPARATORS})${HOME_FOLDER_NAME}`,
+    String.raw`${HYPHENS_START}-(?:Users|home)-${HOME_FOLDER_NAME}`,
+    // C:\Users, and the same folder in the Windows Subsystem for Linux.
+    String.raw`${HYPHENS_START}(?:[A-Za-z]-|-mnt-[a-z])-Users-${HOME_FOLDER_NAME}`,
+  ].join("|"),
+  "u",
+);
+
 // The paths of the repository.
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, "..");
 const PACKAGES_PATH = path.join(REPOSITORY_ROOT, "packages");
@@ -134,6 +152,7 @@ export {
   GO_LINT_CONFIGURATION_PATH,
   GO_VERSION,
   GO_WORK_PATH,
+  HOME_FOLDER,
   KNOWN_HOLE_PREFIX,
   NODE_DIRECTORY,
   NODE_LINUX_ARM64_SHA256,
