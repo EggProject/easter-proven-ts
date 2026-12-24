@@ -1,0 +1,25 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/object-define-properties.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of defined"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/reflect-define-property.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of changed"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/reflect-define-property.ts",
+        "line": 14,
+        "contains": ["Contract violated: return value of changedWrong"]
+      }
+    ]
+  }
+}

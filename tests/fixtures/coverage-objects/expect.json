@@ -4,9 +4,135 @@
     "diagnostics": [
       {
         "code": "CP100",
+        "file": "src/array-copy-within.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of copiedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-every.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of firstWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-fill.ts",
+        "line": 7,
+        "contains": ["Contract violated: argument items[0] of prices.fill in filledWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-filter.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value[] of validWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-find.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of largeWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-for-each.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of lastWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-includes.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of countedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-index.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of secondWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-length.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of countedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-literal.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value[1] of pricesWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-map.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value[] of loweredWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-push.ts",
+        "line": 7,
+        "contains": ["Contract violated: argument items[0] of prices.push in addedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-reduce.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of largestWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-reverse.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of reversedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-some.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of countedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-sort.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of sortedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-splice.ts",
+        "line": 7,
+        "contains": ["Contract violated: argument items[0] of prices.splice in addedWrong"]
+      },
+      {
+        "code": "CP100",
         "file": "src/array-spread.ts",
         "line": 8,
         "contains": ["Contract violated: return value[] of withZeroWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-unshift.ts",
+        "line": 7,
+        "contains": ["Contract violated: argument items[0] of prices.unshift in addedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/nested-object.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of priceWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/object-accessors.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value of price"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/object-destructuring.ts",
+        "line": 12,
+        "contains": ["Contract violated: return value of priceOfWrong"]
       },
       {
         "code": "CP100",
@@ -16,9 +142,39 @@
       },
       {
         "code": "CP100",
+        "file": "src/object-literal.ts",
+        "line": 11,
+        "contains": ["Contract violated: return value.price of itemWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/object-method.ts",
+        "line": 16,
+        "contains": ["Contract violated: return value of read"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/object-names.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of countedWrong"]
+      },
+      {
+        "code": "CP100",
         "file": "src/object-spread.ts",
         "line": 13,
         "contains": ["Contract violated: return value.price of discountedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/reflect-delete-property.ts",
+        "line": 14,
+        "contains": ["Contract violated: return value of changedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/shorthand-property.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value.price of itemWrong"]
       },
       {
         "code": "CP200",
@@ -28,15 +184,429 @@
       },
       {
         "code": "CP200",
+        "file": "src/array-buffer.ts",
+        "line": 6,
+        "contains": ["Contract not proven for return value of sized"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-buffer.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of transferred"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-concat.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value[] of joined"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-concat.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value[] of joinedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-constructors.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value[] of made"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-constructors.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of empty"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-constructors.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of tested"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-copies.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value[] of reversed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-copies.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value[] of spliced"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-destructuring.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of first"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-destructuring.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of firstWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-find-last.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of large"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-flat.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value[] of flattened"]
+      },
+      {
+        "code": "CP200",
         "file": "src/array-from.ts",
         "line": 4,
         "contains": ["Contract not proven for return value[] of copied"]
       },
       {
         "code": "CP200",
+        "file": "src/array-iterator-method.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of first"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-iterators.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of lastIndex"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-iterators.ts",
+        "line": 15,
+        "contains": ["Contract not proven for return value of lastValue"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-iterators.ts",
+        "line": 22,
+        "contains": ["Contract not proven for return value of lastEntry"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-literal-hole.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value[] of prices"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-map-index.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value[] of mapped"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-pop.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of last"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-pop.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of lastWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-positions.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of position"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-positions.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of lastPosition"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-positions.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of found"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-positions.ts",
+        "line": 13,
+        "contains": ["Contract not proven for return value of foundLast"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-reduce-right.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of largestWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-rest.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of counted"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-shift.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of first"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-shift.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of firstWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-slice.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value[] of part"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-slice.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value[] of partWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-text.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of joined"]
+      },
+      {
+        "code": "CP200",
         "file": "src/array-with.ts",
         "line": 4,
         "contains": ["Contract not proven for return value of replacedFirst"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/atomics-changes.ts",
+        "line": 12,
+        "contains": ["Contract not proven for return value of changed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/atomics-changes.ts",
+        "line": 19,
+        "contains": ["Contract not proven for return value of waited"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/computed-property-name.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value.price of item"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/computed-property-name.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value.price of itemWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/data-view.ts",
+        "line": 11,
+        "contains": ["Contract not proven for return value of integers"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/data-view.ts",
+        "line": 18,
+        "contains": ["Contract not proven for return value of floats"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/data-view.ts",
+        "line": 24,
+        "contains": ["Contract not proven for return value of large"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/destructuring-default.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of priceOf"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/error-kind-members.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of describedEvalError"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/error-kind-members.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of describedRangeError"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/error-kind-members.ts",
+        "line": 13,
+        "contains": ["Contract not proven for return value of describedReferenceError"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/error-kind-members.ts",
+        "line": 17,
+        "contains": ["Contract not proven for return value of describedSyntaxError"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/error-kind-members.ts",
+        "line": 21,
+        "contains": ["Contract not proven for return value of describedTypeError"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/error-kind-members.ts",
+        "line": 25,
+        "contains": ["Contract not proven for return value of describedURIError"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/error-kind-members.ts",
+        "line": 29,
+        "contains": ["Contract not proven for return value of describedAggregateError"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/error-kind-members.ts",
+        "line": 33,
+        "contains": ["Contract not proven for return value of describedSuppressedError"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/error-kinds.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of counted"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/error-members.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of reason"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/error-members.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of tested"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/finalization-registry.ts",
+        "line": 6,
+        "contains": ["Contract not proven for return value of registered"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/global-this.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of known"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/index-of-unknown-key.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of priceOf"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/index-signature-in-loop.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of counted"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/json-parse.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of parsed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/json-parse.ts",
+        "line": 12,
+        "contains": ["Contract not proven for return value of parsedGuarded"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/json-raw-value.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of printed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/json-stringify.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of printed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-clear.ts",
+        "line": 6,
+        "contains": ["Contract not proven for return value of cleared"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-default-values.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of known"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-group-by.ts",
+        "line": 6,
+        "contains": ["Contract not proven for return value of counted"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-iteration.ts",
+        "line": 5,
+        "contains": ["Contract not proven for argument price of the forEach callback in last"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-iteration.ts",
+        "line": 11,
+        "contains": ["Contract not proven for return value of lists"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-iterator-method.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of counted"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-members.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of kept"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-members.ts",
+        "line": 11,
+        "contains": ["Contract not proven for return value of counted"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-accessors.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value.price of item"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-accessors.ts",
+        "line": 15,
+        "contains": ["Contract not proven for return value.price of itemWrong"]
       },
       {
         "code": "CP200",
@@ -55,6 +625,18 @@
         "file": "src/object-define-property.ts",
         "line": 9,
         "contains": ["Contract not proven for return value of defined"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-descriptors.ts",
+        "line": 6,
+        "contains": ["Contract not proven for return value of described"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-descriptors.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of all"]
       },
       {
         "code": "CP200",
@@ -82,9 +664,57 @@
       },
       {
         "code": "CP200",
+        "file": "src/object-integrity.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of sealed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-prototype.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of prototype"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-rest.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of priceOf"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-tests.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of same"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-tests.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of owned"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-to-text.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of printed"]
+      },
+      {
+        "code": "CP200",
         "file": "src/object-values.ts",
         "line": 5,
         "contains": ["Contract not proven for return value of firstValue"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/prototype-in-literal.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value.price of item"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/proxy-revocable.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of read"]
       },
       {
         "code": "CP200",
@@ -100,9 +730,561 @@
       },
       {
         "code": "CP200",
+        "file": "src/reflect-calls.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of applied"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-changes.ts",
+        "line": 13,
+        "contains": ["Contract not proven for return value of changedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-reads.ts",
+        "line": 12,
+        "contains": ["Contract not proven for return value of tested"]
+      },
+      {
+        "code": "CP200",
         "file": "src/set-contents.ts",
         "line": 5,
         "contains": ["Contract not proven for return value of anyPrice"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-iteration.ts",
+        "line": 5,
+        "contains": ["Contract not proven for argument price of the forEach callback in last"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-iteration.ts",
+        "line": 11,
+        "contains": ["Contract not proven for return value of lists"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-members.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of counted"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-members.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of kept"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-operations.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of counted"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-operations.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of tested"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shared-array-buffer.ts",
+        "line": 6,
+        "contains": ["Contract not proven for return value of sized"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/sorted-array-order.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of spread"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-conversion-methods.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of same"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-conversion-methods.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of tested"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-conversion-methods.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of hidden"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-has-instance.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of priceOf"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-hooks.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of named"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-hooks.ts",
+        "line": 13,
+        "contains": ["Contract not proven for return value of hooked"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-iterator.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of (anonymous function)"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-iterator.ts",
+        "line": 11,
+        "contains": ["Contract not proven for value assigned to found in last"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-iterator.ts",
+        "line": 13,
+        "contains": ["Contract not proven for return value of last"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-members.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of registered"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-species.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of speciesArray"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-species.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of speciesMap"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-species.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of speciesSet"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-species.ts",
+        "line": 13,
+        "contains": ["Contract not proven for return value of speciesPromise"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-species.ts",
+        "line": 16,
+        "contains": ["Contract not proven for return value of speciesRegExp"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-species.ts",
+        "line": 19,
+        "contains": ["Contract not proven for return value of speciesArrayBuffer"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-to-primitive.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of converted"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-to-string-tag.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of symbolTag"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-to-string-tag.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of promiseTag"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-to-string-tag.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of jsonTag"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-to-string-tag.ts",
+        "line": 13,
+        "contains": ["Contract not proven for return value of mathTag"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-to-string-tag.ts",
+        "line": 16,
+        "contains": ["Contract not proven for return value of bufferTag"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-to-string-tag.ts",
+        "line": 19,
+        "contains": ["Contract not proven for return value of sharedBufferTag"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-to-string-tag.ts",
+        "line": 22,
+        "contains": ["Contract not proven for return value of atomicsTag"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-to-string-tag.ts",
+        "line": 25,
+        "contains": ["Contract not proven for return value of viewTag"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-to-string-tag.ts",
+        "line": 28,
+        "contains": ["Contract not proven for return value of mapTag"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-to-string-tag.ts",
+        "line": 31,
+        "contains": ["Contract not proven for return value of setTag"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-to-string-tag.ts",
+        "line": 34,
+        "contains": ["Contract not proven for return value of weakMapTag"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-to-string-tag.ts",
+        "line": 37,
+        "contains": ["Contract not proven for return value of weakSetTag"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-to-string-tag.ts",
+        "line": 40,
+        "contains": ["Contract not proven for return value of weakReferenceTag"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-to-string-tag.ts",
+        "line": 43,
+        "contains": ["Contract not proven for return value of registryTag"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-to-string-tag.ts",
+        "line": 46,
+        "contains": ["Contract not proven for return value of bigIntegerTag"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-to-string-tag.ts",
+        "line": 49,
+        "contains": ["Contract not proven for return value of typedArrayTag"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-to-string-tag.ts",
+        "line": 52,
+        "contains": ["Contract not proven for return value of stackTag"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-to-string-tag.ts",
+        "line": 55,
+        "contains": ["Contract not proven for return value of asyncStackTag"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/symbol-to-string-tag.ts",
+        "line": 58,
+        "contains": ["Contract not proven for return value of iteratorTag"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/temporal.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of hours"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/temporal.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of now"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/temporal.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of instant"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/temporal.ts",
+        "line": 13,
+        "contains": ["Contract not proven for return value of day"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/temporal.ts",
+        "line": 16,
+        "contains": ["Contract not proven for return value of hour"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/temporal.ts",
+        "line": 19,
+        "contains": ["Contract not proven for return value of month"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/temporal.ts",
+        "line": 22,
+        "contains": ["Contract not proven for return value of zoned"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/temporal.ts",
+        "line": 25,
+        "contains": ["Contract not proven for return value of yearMonth"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/temporal.ts",
+        "line": 28,
+        "contains": ["Contract not proven for return value of monthDay"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-changes.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of filled"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-changes.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of moved"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-changes.ts",
+        "line": 11,
+        "contains": ["Contract not proven for return value of reversed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-changes.ts",
+        "line": 14,
+        "contains": ["Contract not proven for return value of sorted"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-copies.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of mapped"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-copies.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of filtered"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-copies.ts",
+        "line": 11,
+        "contains": ["Contract not proven for return value of part"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-copies.ts",
+        "line": 14,
+        "contains": ["Contract not proven for return value of reversed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-copies.ts",
+        "line": 17,
+        "contains": ["Contract not proven for return value of sorted"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-copies.ts",
+        "line": 20,
+        "contains": ["Contract not proven for return value of replaced"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-element-size.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of sizes"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-element-size.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of instanceSizes"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-element-write.ts",
+        "line": 6,
+        "contains": ["Contract not proven for return value of written"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-iteration.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of last"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-iteration.ts",
+        "line": 12,
+        "contains": ["Contract not proven for return value of counted"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-kinds.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of kinds"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-kinds.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of large"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-members.ts",
+        "line": 6,
+        "contains": ["Contract not proven for return value of copied"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-reads.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of atFirst"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-reads.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of found"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-reads.ts",
+        "line": 11,
+        "contains": ["Contract not proven for return value of foundLast"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-reads.ts",
+        "line": 14,
+        "contains": ["Contract not proven for return value of position"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-reads.ts",
+        "line": 17,
+        "contains": ["Contract not proven for return value of lastPosition"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-reads.ts",
+        "line": 20,
+        "contains": ["Contract not proven for return value of index"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-reads.ts",
+        "line": 23,
+        "contains": ["Contract not proven for return value of lastIndex"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-reads.ts",
+        "line": 26,
+        "contains": ["Contract not proven for return value of total"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-reads.ts",
+        "line": 29,
+        "contains": ["Contract not proven for return value of totalRight"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-reads.ts",
+        "line": 32,
+        "contains": ["Contract not proven for return value of all"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-reads.ts",
+        "line": 35,
+        "contains": ["Contract not proven for return value of any"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-reads.ts",
+        "line": 38,
+        "contains": ["Contract not proven for return value of has"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-reads.ts",
+        "line": 41,
+        "contains": ["Contract not proven for return value of joined"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-reads.ts",
+        "line": 44,
+        "contains": ["Contract not proven for return value of printed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-reads.ts",
+        "line": 47,
+        "contains": ["Contract not proven for return value of localized"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-reads.ts",
+        "line": 50,
+        "contains": ["Contract not proven for return value of size"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-text.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of printed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typed-array-text.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of parsed"]
       },
       {
         "code": "CP200",
@@ -112,15 +1294,27 @@
       },
       {
         "code": "CP200",
-        "file": "src/json-parse.ts",
-        "line": 4,
-        "contains": ["Contract not proven for return value of parsed"]
+        "file": "src/weak-map-contents.ts",
+        "line": 3,
+        "contains": ["Contract not proven for parameter prices in kept"]
       },
       {
         "code": "CP200",
-        "file": "src/json-parse.ts",
-        "line": 12,
-        "contains": ["Contract not proven for return value of parsedGuarded"]
+        "file": "src/weak-map-contents.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of kept"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weak-map-contents.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of known"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weak-set.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of counted"]
       }
     ]
   }

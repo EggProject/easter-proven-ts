@@ -11,6 +11,11 @@
       "module": "module-variable-write.js",
       "expression": "(module.subtract(1), module.current())",
       "returns": -2
+    },
+    {
+      "module": "computed-field-assignment.js",
+      "expression": "((item) => { module.changed(item, \"price\"); return item.price; })({ price: 1 })",
+      "returns": -1
     }
   ]
 }

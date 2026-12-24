@@ -16,6 +16,51 @@
       "module": "input-getter.js",
       "expression": "(() => { let reads = 0; return module.label({ get price() { reads += 1; return reads === 1 ? 1 : -1; } }); })()",
       "returns": "impossible"
+    },
+    {
+      "module": "finalization-registry-value.js",
+      "expression": "module.registered({}) === undefined",
+      "returns": true
+    },
+    {
+      "module": "map-local-wrong-value.js",
+      "expression": "module.stored().get(\"tea\")",
+      "returns": -1
+    },
+    {
+      "module": "object-define-borrowed.js",
+      "expression": "((item) => { module.spoiled(item); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "object-define-borrowed.js",
+      "expression": "((item) => { module.spoiledAll(item); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "object-set-prototype.js",
+      "expression": "module.discountOf({})",
+      "returns": -1
+    },
+    {
+      "module": "reflect-define-borrowed.js",
+      "expression": "((item) => { module.spoiled(item); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "set-add.js",
+      "expression": "((prices) => { module.spoiled(prices); return prices.has(-1); })(new Set([1]))",
+      "returns": true
+    },
+    {
+      "module": "weak-map-set.js",
+      "expression": "module.stored({})",
+      "returns": -1
+    },
+    {
+      "module": "weak-reference-target.js",
+      "expression": "module.referenced().deref().price",
+      "returns": -1
     }
   ]
 }

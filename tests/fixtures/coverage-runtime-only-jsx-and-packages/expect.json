@@ -1,0 +1,29 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "jsx-attribute.js",
+      "expression": "((element) => element.type(element.props))(module.page())",
+      "throws": "ContractViolation",
+      "message": "violated at Price parameter properties.price (src/jsx-attribute.tsx:4): got -1"
+    },
+    {
+      "module": "jsx-children.js",
+      "expression": "((element) => element.type(element.props))(module.page())",
+      "throws": "ContractViolation",
+      "message": "violated at List parameter properties.children (src/jsx-children.tsx:4): got -1"
+    },
+    {
+      "module": "jsx-spread-attribute.js",
+      "expression": "((element) => element.type(element.props))(module.page())",
+      "throws": "ContractViolation",
+      "message": "violated at Price parameter properties.price (src/jsx-spread-attribute.tsx:4): got -1"
+    }
+  ]
+}

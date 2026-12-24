@@ -51,6 +51,151 @@
           "price": -1
         }
       }
+    },
+    {
+      "module": "accessor-signature.js",
+      "expression": "module.item().price",
+      "returns": -1
+    },
+    {
+      "module": "bigint-literal-type.js",
+      "expression": "module.described(6n)",
+      "returns": "impossible"
+    },
+    {
+      "module": "constructor-parameters-type.js",
+      "expression": "module.values()[0]",
+      "returns": -1
+    },
+    {
+      "module": "contextual-this-type.js",
+      "expression": "module.methods.lowered.call({ price: -1 })",
+      "returns": -1
+    },
+    {
+      "module": "date-type.js",
+      "expression": "module.year({})",
+      "returns": "impossible"
+    },
+    {
+      "module": "function-type-name.js",
+      "expression": "module.described(5)",
+      "returns": "impossible"
+    },
+    {
+      "module": "generic-constraint-parameter.js",
+      "expression": "module.count(-1)",
+      "returns": "impossible"
+    },
+    {
+      "module": "generic-interface-extension.js",
+      "expression": "module.tea().price",
+      "returns": -1
+    },
+    {
+      "module": "generic-parameter-default.js",
+      "expression": "module.boxed().value",
+      "returns": -1
+    },
+    {
+      "module": "import-type.js",
+      "expression": "module.price()",
+      "returns": -1
+    },
+    {
+      "module": "indexed-access-type.js",
+      "expression": "module.price()",
+      "returns": -1
+    },
+    {
+      "module": "instance-type.js",
+      "expression": "module.item().price",
+      "returns": -1
+    },
+    {
+      "module": "key-remapping.js",
+      "expression": "module.item().itemPrice",
+      "returns": -1
+    },
+    {
+      "module": "keyof-type.js",
+      "expression": "module.field(\"other\")",
+      "returns": "impossible"
+    },
+    {
+      "module": "mapping-modifiers.js",
+      "expression": "module.item().price",
+      "returns": -1
+    },
+    {
+      "module": "omit-type.js",
+      "expression": "module.item().price",
+      "returns": -1
+    },
+    {
+      "module": "parameters-type.js",
+      "expression": "module.values()[0]",
+      "returns": -1
+    },
+    {
+      "module": "partial-type.js",
+      "expression": "module.item().price",
+      "returns": -1
+    },
+    {
+      "module": "pick-type.js",
+      "expression": "module.item().price",
+      "returns": -1
+    },
+    {
+      "module": "record-of-objects.js",
+      "expression": "module.items().tea.price",
+      "returns": -1
+    },
+    {
+      "module": "regexp-type.js",
+      "expression": "module.described({})",
+      "returns": "impossible"
+    },
+    {
+      "module": "required-type.js",
+      "expression": "module.item().price",
+      "returns": -1
+    },
+    {
+      "module": "return-type.js",
+      "expression": "module.price()",
+      "returns": -1
+    },
+    {
+      "module": "string-enum.js",
+      "expression": "module.label(\"other\")",
+      "returns": "impossible"
+    },
+    {
+      "module": "string-manipulation-types.js",
+      "expression": "module.label(\"other\")",
+      "returns": "impossible"
+    },
+    {
+      "module": "template-literal-type.js",
+      "expression": "module.label(\"other\")",
+      "returns": "impossible"
+    },
+    {
+      "module": "this-parameter-types.js",
+      "expression": "module.item().price",
+      "returns": -1
+    },
+    {
+      "module": "typeof-type.js",
+      "expression": "module.lowest()",
+      "returns": -1
+    },
+    {
+      "module": "unique-symbol.js",
+      "expression": "((item) => item[Object.getOwnPropertySymbols(item)[0]])(module.item())",
+      "returns": -1
     }
   ]
 }

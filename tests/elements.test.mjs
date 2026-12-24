@@ -1,0 +1,233 @@
+// This test compares docs/coverage-elements.md with the installed programs. The document names a probe, or the reason for none, for every kind of node the installed TypeScript parses and for every built-in function and value of the installed Node.js. The test fails when one of them is missing there, when its probe does not contain it, and when a kind without a probe stands in a probe after all. tests/coverage.test.mjs compares the status of each probe with its result.
+import { SyntaxKind, getChildren } from "typescript/ast";
+import { allProbes, cellsOf, compareText } from "./coverage-probes.mjs";
+import { API } from "typescript/sync";
+import assert from "node:assert/strict";
+import path from "node:path";
+import { readFile } from "node:fs/promises";
+import { runInNewContext } from "node:vm";
+import { test } from "node:test";
+
+/**
+ * What a probe contains: the kinds of its nodes and tokens, and the names and texts written in it.
+ * @typedef {{ readonly kinds: ReadonlySet<string>, readonly names: ReadonlySet<string> }} ProbeContent
+ */
+
+/**
+ * A row of docs/coverage-elements.md: the names of the elements in its first and second cell, and the first probe it links, as an absolute path (an empty text for none).
+ * @typedef {{ readonly first: readonly string[], readonly second: readonly string[], readonly probe: string }} ElementRow
+ */
+
+const elementsPath = path.join(import.meta.dirname, "..", "docs", "coverage-elements.md");
+const elementsDocument = await readFile(elementsPath, "utf8");
+const TABLE_HEAD_LENGTH = 2;
+const EMPTY_LENGTH = 0;
+
+/**
+ * The absolute paths of the probes a text links.
+ * @param {string} text - The text.
+ * @returns {string[]} The probes, in their order.
+ */
+const linkedProbes = (text) => {
+  return text
+    .matchAll(/\]\((?<target>\.\.\/tests\/[^)]+)\)/gu)
+    .map((match) => path.resolve(path.dirname(elementsPath), match.groups?.target ?? ""))
+    .toArray();
+};
+
+/**
+ * The names a cell holds as code.
+ * @param {string} cell - The cell.
+ * @returns {string[]} The names; one that contains a backtick is written between double ones.
+ */
+const namesOf = (cell) => {
+  return cell
+    .matchAll(/`` (?<quoted>.+?) ``|`(?<plain>[^`]+)`/gu)
+    .map((match) => match.groups?.quoted ?? match.groups?.plain ?? "")
+    .toArray();
+};
+
+/**
+ * The rows of the table below a heading of docs/coverage-elements.md.
+ * @param {string} heading - The text of the heading.
+ * @returns {ElementRow[]} The rows.
+ */
+const elementRows = (heading) => {
+  const start = elementsDocument.search(new RegExp(`^#+ ${heading}$`, "mu"));
+  const [, section = ""] = elementsDocument.slice(start).split(/^#+ /mu, TABLE_HEAD_LENGTH);
+  const lines = section.split("\n").filter((line) => line.startsWith("|"));
+  return lines.slice(TABLE_HEAD_LENGTH).map((line) => {
+    const [first = "", second = ""] = cellsOf(line);
+    const [probe = ""] = linkedProbes(line);
+    return { first: namesOf(first), probe, second: namesOf(second) };
+  });
+};
+
+/**
+ * The names of the kinds of nodes and tokens of the installed TypeScript, by their number. A number with several names, such as the first and the last of a range, has its first one.
+ * @returns {Map<number, string>} The names.
+ */
+const syntaxKindNames = () => {
+  const names = /** @type {Map<number, string>} */ (new Map());
+  for (const [name, kind] of Object.entries(SyntaxKind)) {
+    if (typeof kind === "number" && !names.has(kind)) {
+      names.set(kind, name);
+    }
+  }
+  return names;
+};
+
+const kindNames = syntaxKindNames();
+
+/**
+ * The names of every built-in object and of its members, read from a fresh global object of the installed Node.js: `Name`, `Name.member` and `Name.prototype.member`. A member whose key is a well-known symbol is written as `[Symbol.name]`.
+ * @returns {string[]} The names.
+ */
+const builtInNames = () => {
+  const names = /** @type {unknown} */ (
+    runInNewContext(`
+      const text = (key) => typeof key === "symbol" ? "[" + key.description + "]" : key;
+      const constructorOf = (value) => Object.getPrototypeOf(value).constructor;
+      const generator = function* () {};
+      const asyncGenerator = async function* () {};
+      const objects = {
+        ...Object.fromEntries(Reflect.ownKeys(globalThis).map((key) => [text(key), globalThis[key]])),
+        TypedArray: Object.getPrototypeOf(Int8Array),
+        GeneratorFunction: constructorOf(generator),
+        AsyncGeneratorFunction: constructorOf(asyncGenerator),
+        AsyncFunction: constructorOf(async () => {}),
+        Generator: { prototype: Object.getPrototypeOf(generator).prototype },
+        AsyncGenerator: { prototype: Object.getPrototypeOf(asyncGenerator).prototype },
+      };
+      const membersOf = (name, value, skipped) =>
+        value === globalThis || Object(value) !== value
+          ? []
+          : Reflect.ownKeys(value).filter((key) => !skipped.includes(key)).map((key) => name + "." + text(key));
+      Object.entries(objects).flatMap(([name, value]) => [
+        name,
+        ...membersOf(name, value, ["length", "name", "prototype"]),
+        ...membersOf(name + ".prototype", value?.prototype, ["constructor"]),
+      ]);
+    `)
+  );
+  assert.ok(Array.isArray(names));
+  // The array belongs to the fresh global object, whose arrays are never deeply equal to ours.
+  return Array.from(names, String);
+};
+
+/**
+ * Parses every probe with the installed TypeScript.
+ * @param {readonly string[]} probes - The probes, as absolute paths.
+ * @returns {Promise<Map<string, ProbeContent>>} What each one contains.
+ */
+const contentsOf = async (probes) => {
+  const texts = await Promise.all(
+    probes.map(async (probe) => {
+      const text = await readFile(probe, "utf8");
+      return { probe, text };
+    }),
+  );
+  using compiler = new API();
+  return new Map(
+    texts.map(({ probe, text }) => {
+      const { sourceFile } = compiler.createSourceFile(probe, text);
+      const kinds = new Set();
+      /**
+       * The nodes of one level of the tree, from the file downwards.
+       * @type {readonly import("typescript/ast").Node[]}
+       */
+      let nodes = [sourceFile];
+      while (nodes.length > EMPTY_LENGTH) {
+        for (const node of nodes) {
+          kinds.add(kindNames.get(node.kind) ?? String(node.kind));
+        }
+        nodes = nodes.flatMap((node) => getChildren(node, sourceFile));
+      }
+      return [probe, { kinds, names: new Set(text.match(/\$[&+'`]|[$\w]+/gu)) }];
+    }),
+  );
+};
+
+const probePaths = await allProbes();
+const contents = await contentsOf(probePaths);
+
+await test("every syntax kind of the installed TypeScript has a probe that contains it, or a reason why no probe does", () => {
+  const listed = elementRows("Syntax kinds");
+  const omitted = elementRows("Syntax kinds without a probe").flatMap((row) => row.first);
+  assert.deepEqual(
+    [...listed.flatMap((row) => row.first), ...omitted].toSorted(compareText),
+    kindNames.values().toArray().toSorted(compareText),
+    "docs/coverage-elements.md names every syntax kind once",
+  );
+  const missing = listed.filter((row) => {
+    const kinds = contents.get(row.probe)?.kinds ?? new Set();
+    return row.first.some((name) => !kinds.has(name));
+  });
+  assert.deepEqual(missing, [], "the linked probe contains the syntax kind");
+  const written = new Set(contents.values().flatMap((content) => content.kinds));
+  assert.deepEqual(
+    omitted.filter((name) => written.has(name)),
+    [],
+    "a syntax kind that stands in a probe needs a row with it",
+  );
+});
+
+const memberRows = elementRows("Built-in functions and values");
+const omittedMembers = elementRows("Built-in functions and values without a probe").flatMap(
+  (row) => row.first,
+);
+const objectNames = memberRows.flatMap((row) =>
+  row.first.map((object) => object.replace(/\.prototype$/u, "")),
+);
+
+await test("every built-in function and value has a probe or a reason why it has none", () => {
+  const objects = memberRows.flatMap((row) => row.first);
+  const members = memberRows.flatMap((row) =>
+    row.first.flatMap((object) => row.second.map((member) => `${object}.${member}`)),
+  );
+  const listed = new Set(Iterator.concat(objects, objectNames, members, omittedMembers));
+  const names = builtInNames();
+  assert.deepEqual(
+    names.filter((name) => {
+      const [object = ""] = name.split(".", TABLE_HEAD_LENGTH);
+      return !listed.has(name) && !omittedMembers.includes(object);
+    }),
+    [],
+    "docs/coverage-elements.md names every built-in function and value",
+  );
+  const parents = names.map((name) => name.replace(/\.[^.]+$/u, ""));
+  const existing = new Set(Iterator.concat(names, parents));
+  assert.deepEqual(
+    listed
+      .values()
+      .filter((name) => !existing.has(name))
+      .toArray(),
+    [],
+    "every name in docs/coverage-elements.md exists",
+  );
+});
+
+await test("a built-in object without a probe has no member with one", () => {
+  const known = new Set(objectNames);
+  assert.deepEqual(
+    omittedMembers.filter((name) => known.has(name)),
+    [],
+  );
+});
+
+await test("the probe of a built-in function or value names it", () => {
+  const missing = memberRows.filter((row) => {
+    const names = contents.get(row.probe)?.names ?? new Set();
+    const expected = row.second.length === EMPTY_LENGTH ? row.first : row.second;
+    return expected.some((name) => !names.has(name));
+  });
+  assert.deepEqual(missing, []);
+});
+
+await test("every probe docs/coverage-elements.md links exists", () => {
+  const probes = new Set(probePaths);
+  assert.deepEqual(
+    linkedProbes(elementsDocument).filter((probe) => !probes.has(probe)),
+    [],
+  );
+});

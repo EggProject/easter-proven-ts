@@ -4,6 +4,12 @@
     "diagnostics": [
       {
         "code": "CP100",
+        "file": "src/else-if-chain.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of absolute"]
+      },
+      {
+        "code": "CP100",
         "file": "src/guard-in-try.ts",
         "line": 11,
         "contains": ["Contract violated: return value of amountOrZero"]
@@ -13,6 +19,18 @@
         "file": "src/switch-case-value.ts",
         "line": 6,
         "contains": ["Contract violated: return value of fiveOrZero"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/switch-default-value.ts",
+        "line": 8,
+        "contains": ["Contract violated: return value of kept"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/switch-true.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of kept"]
       }
     ]
   }

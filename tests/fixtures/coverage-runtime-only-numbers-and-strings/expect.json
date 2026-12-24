@@ -1,0 +1,17 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "utf-16-length.js",
+      "expression": "module.remaining()",
+      "throws": "ContractViolation",
+      "message": "violated at remaining return value (src/utf-16-length.ts:5): got 0"
+    }
+  ]
+}

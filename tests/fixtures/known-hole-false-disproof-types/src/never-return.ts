@@ -1,0 +1,11 @@
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
+
+function stopped(): never {
+  throw new RangeError("stopped");
+}
+export function amount(price: number): PositiveOrZeroNumber {
+  if (!Number.isFinite(price) || price < 0) {
+    stopped();
+  }
+  return price;
+}

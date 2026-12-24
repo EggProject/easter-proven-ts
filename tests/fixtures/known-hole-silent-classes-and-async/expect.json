@@ -13,6 +13,46 @@
       "resolves": {
         "price": -1
       }
+    },
+    {
+      "module": "promise-with-resolvers-value.js",
+      "expression": "module.read()",
+      "resolves": -1
+    },
+    {
+      "module": "unawaited-rejection.js",
+      "expression": "module.started(() => { const lost = Promise.reject(new Error(\"lost\")); lost.catch(() => 0); return lost; })",
+      "returns": 1
+    },
+    {
+      "module": "accessor-decorator.js",
+      "expression": "new module.Item().price",
+      "returns": -1
+    },
+    {
+      "module": "class-decorator.js",
+      "expression": "new module.Item().price",
+      "returns": -1
+    },
+    {
+      "module": "class-extending-array.js",
+      "expression": "((prices) => { prices.added(); return prices[0]; })(new module.Prices())",
+      "returns": -1
+    },
+    {
+      "module": "field-decorator.js",
+      "expression": "new module.Item().price",
+      "returns": -1
+    },
+    {
+      "module": "getter-decorator.js",
+      "expression": "new module.Item().price",
+      "returns": -1
+    },
+    {
+      "module": "method-decorator-replacement.js",
+      "expression": "new module.Item().price()",
+      "returns": -1
     }
   ]
 }

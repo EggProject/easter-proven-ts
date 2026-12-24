@@ -1,4 +1,11 @@
 // The tables of docs/coverage list every construct of TypeScript with its status and a link to the probe that shows it, one file per topic. This test fails when docs/coverage.md does not link every one of them, when the last cell of a row is empty or cut off in the middle of a sentence, when a row that starts with Evidence: lacks its sources or its attempt, when a linked probe is missing, when a probe of a coverage or known-hole fixture is not linked by exactly one row, or when the result the expect.json of its fixture records for the probe does not match the status of its row. tests/fixtures.test.mjs fails when an expect.json is not what the plugin does, so the two together compare every status with the actual result.
+import {
+  KNOWN_HOLE_PREFIX,
+  allProbes,
+  cellsOf,
+  compareText,
+  fixturesDirectory,
+} from "./coverage-probes.mjs";
 import { access, readFile, readdir } from "node:fs/promises";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -16,13 +23,11 @@ import { test } from "node:test";
 const root = path.resolve(import.meta.dirname, "..");
 const indexPath = path.join(root, "docs", "coverage.md");
 const listsDirectory = path.join(root, "docs", "coverage");
-const fixturesDirectory = path.join(root, "tests", "fixtures");
 const COLUMN_COUNT = 4;
 const HEADER = ["Construct", "Status", "Probe", "Planned approach or evidence"].join("|");
 const NOT_PROBED = "NOT PROBED";
-// A fixture of known holes asserts today's wrong behaviour, so it fails once the hole is fixed (docs/wiki/Inside-the-Plugin.md).
-const KNOWN_HOLE_PREFIX = "known-hole-";
-const COVERAGE_PREFIX = "coverage-";
+// The emitted code of a correct program throws, so its call looks like one a check stops.
+const FALSE_VIOLATION_PREFIX = `${KNOWN_HOLE_PREFIX}false-violation-`;
 const HOLE_STATUSES = new Set(["BUG", "SILENT"]);
 const STATUSES = new Set([
   "PROVEN",
@@ -39,26 +44,6 @@ const EVIDENCE = "Evidence:";
 // A primary source and two confirmations; a claim without them is called unverified and still names one source (AGENTS.md, web research).
 const CONFIRMED_LINK_COUNT = 3;
 const UNVERIFIED_LINK_COUNT = 1;
-
-/**
- * Orders text by UTF-16 code units, like the default sort of an array.
- * @param {string} first - A text.
- * @param {string} second - Another text.
- * @returns {number} Negative, zero or positive.
- */
-const compareText = (first, second) => Number(first > second) - Number(first < second);
-
-/**
- * Splits a row of a Markdown table into its cells.
- * @param {string} line - The row.
- * @returns {string[]} Its cells, trimmed.
- */
-const cellsOf = (line) => {
-  return line
-    .slice(line.indexOf("|") + "|".length, line.lastIndexOf("|"))
-    .split("|")
-    .map((cell) => cell.trim());
-};
 
 /**
  * Whether a line of a Markdown table is its header or the line below the header.
@@ -138,7 +123,7 @@ const runtimeResult = (expectation, file) => {
 };
 
 /**
- * The result the expect.json of a fixture records for one probe of it: BUG when the check crashes or a known-hole fixture records a disproof (a false CP100), CP200 or PROVEN by the diagnostics of the probe's file, and otherwise the result of its runtime calls.
+ * The result the expect.json of a fixture records for one probe of it: BUG when the check crashes or a known-hole fixture records a disproof (a false CP100) or a false violation, CP200 or PROVEN by the diagnostics of the probe's file, and otherwise the result of its runtime calls.
  * @param {Expectation} expectation - The expect.json of the fixture.
  * @param {string} fixture - The name of the fixture.
  * @param {string} file - The probe, relative to the fixture.
@@ -151,33 +136,17 @@ const recordedResult = (expectation, fixture, file) => {
       .map((diagnostic) => diagnostic.code),
   );
   const isKnownHole = fixture.startsWith(KNOWN_HOLE_PREFIX);
-  if ("crashes" in expectation.check || (isKnownHole && codes.has("CP100"))) {
+  if (
+    "crashes" in expectation.check ||
+    fixture.startsWith(FALSE_VIOLATION_PREFIX) ||
+    (isKnownHole && codes.has("CP100"))
+  ) {
     return "BUG";
   }
   if (codes.has("CP200")) {
     return "CP200";
   }
   return codes.has("CP100") ? "PROVEN" : runtimeResult(expectation, file);
-};
-
-/**
- * Every probe of the coverage and known-hole fixtures, as absolute paths.
- * @returns {Promise<string[]>} The probes.
- */
-const allProbes = async () => {
-  const entries = await readdir(fixturesDirectory, { withFileTypes: true });
-  const fixtures = entries
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .filter((name) => name.startsWith(COVERAGE_PREFIX) || name.startsWith(KNOWN_HOLE_PREFIX));
-  const probesOfFixtures = await Promise.all(
-    fixtures.map(async (fixture) => {
-      const sources = path.join(fixturesDirectory, fixture, "src");
-      const files = await readdir(sources);
-      return files.map((file) => path.join(sources, file));
-    }),
-  );
-  return probesOfFixtures.flat();
 };
 
 /**

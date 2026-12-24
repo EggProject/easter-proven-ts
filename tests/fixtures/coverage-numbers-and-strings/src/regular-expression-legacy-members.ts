@@ -1,0 +1,8 @@
+import type { NonEmptyString } from "@easter-proven-ts/types";
+
+export function matched(): NonEmptyString {
+  return RegExp.input + RegExp.$_ + RegExp.lastMatch + RegExp["$&"] + RegExp.lastParen + RegExp["$+"] + RegExp.leftContext + RegExp["$`"] + RegExp.rightContext + RegExp["$'"] + RegExp.$1 + RegExp.$2 + RegExp.$3 + RegExp.$4 + RegExp.$5 + RegExp.$6 + RegExp.$7 + RegExp.$8 + RegExp.$9;
+}
+export function compiled(): NonEmptyString {
+  return /a/u.compile("b").source;
+}

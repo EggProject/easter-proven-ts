@@ -1,0 +1,17 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "for-of-assigned-target.js",
+      "expression": "module.capped([200])",
+      "throws": "ContractViolation",
+      "message": "violated at capped return value (src/for-of-assigned-target.ts:7): got -100"
+    }
+  ]
+}

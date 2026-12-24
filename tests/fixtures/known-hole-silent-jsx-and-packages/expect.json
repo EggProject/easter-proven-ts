@@ -1,0 +1,41 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "jsx-callback-attribute.js",
+      "expression": "((element) => element.type(element.props))(module.page()).props.children",
+      "returns": -1
+    },
+    {
+      "module": "jsx-class-component.js",
+      "expression": "module.page().props.price",
+      "returns": -1
+    },
+    {
+      "module": "jsx-component-as-value.js",
+      "expression": "((element) => element.type(element.props))(module.page((properties) => properties.price))",
+      "returns": -1
+    },
+    {
+      "module": "jsx-intrinsic-element.js",
+      "expression": "module.page().props.amount",
+      "returns": -1
+    },
+    {
+      "module": "jsx-namespaced-name.js",
+      "expression": "module.page().props[\"price:amount\"]",
+      "returns": -1
+    },
+    {
+      "module": "react-context-value.js",
+      "expression": "module.Page().props.value",
+      "returns": -1
+    }
+  ]
+}

@@ -12,6 +12,24 @@
       "expression": "module.count(new Map([[\"tea\", -1]]))",
       "throws": "ContractViolation",
       "message": "violated at count parameter prices.get(\"tea\") (src/map-entry.ts:3): got -1"
+    },
+    {
+      "module": "destructuring-default-call.js",
+      "expression": "module.offered({})",
+      "throws": "ContractViolation",
+      "message": "violated at need parameter price (src/destructuring-default-call.ts:6): got -1"
+    },
+    {
+      "module": "reflect-apply-argument.js",
+      "expression": "module.applied()",
+      "throws": "ContractViolation",
+      "message": "violated at kept parameter price (src/reflect-apply-argument.ts:3): got -1"
+    },
+    {
+      "module": "reflect-construct-argument.js",
+      "expression": "module.made()",
+      "throws": "ContractViolation",
+      "message": "violated at Item.constructor parameter price (src/reflect-construct-argument.ts:5): got -1"
     }
   ]
 }

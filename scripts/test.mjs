@@ -100,6 +100,7 @@ const testSteps = async () => {
     }),
     nodeTest("wiki.test.mjs", { label: "wiki test", name: "scripts", needsZ3: false }),
     nodeTest("coverage.test.mjs", { label: "coverage test", name: "scripts", needsZ3: false }),
+    nodeTest("elements.test.mjs", { label: "elements test", name: "scripts", needsZ3: false }),
     nodeTest("fixtures.test.mjs", { label: "fixture tests", name: "fixtures", needsZ3: true }),
     nodeTest("renaming.test.mjs", { label: "renaming test", name: "renaming", needsZ3: true }),
     nodeTest("solver.test.mjs", { label: "bundled solver test", name: "solver", needsZ3: true }),

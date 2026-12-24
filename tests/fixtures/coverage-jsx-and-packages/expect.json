@@ -1,0 +1,79 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/effect-map.ts",
+        "line": 11,
+        "contains": ["Contract violated: argument price of need in (anonymous function)"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/jsx-fragment.tsx",
+        "line": 11,
+        "contains": ["Contract violated: argument price of need in pageWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/effect-declared-value.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of price"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/effect-declared-value.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of price"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/effect-generator.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of price"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/effect-generator.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of (anonymous function)"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/effect-generator.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of price"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/effect-succeed.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of price"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/package-function.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of element"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/react-context.tsx",
+        "line": 7,
+        "contains": ["Contract not proven for initial value of variable price in Price"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/react-use-ref.tsx",
+        "line": 6,
+        "contains": ["Contract not proven for initial value of variable last in Price"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/react-use-ref.tsx",
+        "line": 11,
+        "contains": ["Contract not proven for initial value of variable last in PriceWrong"]
+      }
+    ]
+  }
+}
