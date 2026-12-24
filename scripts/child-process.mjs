@@ -17,6 +17,11 @@ import { spawn } from "node:child_process";
  */
 
 /**
+ * The exit status, the standard output and the standard error of a finished child process. The output has one character for each byte.
+ * @typedef {{ readonly status: number, readonly output: string, readonly errors: string }} CapturedBytes
+ */
+
+/**
  * Where a child process runs, and whether it writes to the streams of this process or to pipes.
  * @typedef {{ readonly directory?: string, readonly environment?: Readonly<Record<string, string | undefined>>, readonly streams: "inherit" | "pipe" }} StartOptions
  */
@@ -99,4 +104,35 @@ const runCaptured = async (command, commandArguments, options) => {
   return { output: chunks.join(""), status };
 };
 
-export { runCaptured, runInherited };
+/**
+ * Runs a command and captures the bytes of its standard output, apart from its standard error. Its input has one character for each byte too.
+ * @param {string} command - The program.
+ * @param {readonly string[]} commandArguments - Its arguments.
+ * @param {CaptureOptions} options - Where and how it runs, and its input.
+ * @returns {Promise<CapturedBytes>} The exit status, the output and the errors.
+ */
+const runCapturedBytes = async (command, commandArguments, options) => {
+  const { child, exited } = start(command, commandArguments, { ...options, streams: "pipe" });
+  /**
+   * The output and the errors, each in the order it arrived.
+   * @type {{ readonly errors: string[], readonly output: string[] }}
+   */
+  const chunks = { errors: [], output: [] };
+  child.stdout?.setEncoding("latin1");
+  child.stderr?.setEncoding("utf8");
+  child.stdout?.on("data", (chunk) => {
+    chunks.output.push(String(chunk));
+  });
+  child.stderr?.on("data", (chunk) => {
+    chunks.errors.push(String(chunk));
+  });
+  // As in runCaptured.
+  child.stdin?.on("error", (error) => {
+    chunks.errors.push(String(error));
+  });
+  child.stdin?.end(options.input ?? "", "latin1");
+  const status = await exited;
+  return { errors: chunks.errors.join(""), output: chunks.output.join(""), status };
+};
+
+export { runCaptured, runCapturedBytes, runInherited };

@@ -76,6 +76,21 @@ A pull request is merged only when its branch contains the newest commit of the 
 
 - **The CI runs only on GitHub Actions, and a push waits for no local run.** While working, the coder runs the tests of the part the change touches, with the project's own test commands; a changed workflow file gets `actionlint` (`https://github.com/rhysd/actionlint`, a static checker for workflow files). That run counts only by the harness's own record of it. A test whose tool is missing on the author's machine may be skipped there; in CI a missing tool fails the test. The cause of a red CI run is found and fixed before the next push; a test that fails only in CI is fixed at its cause, never skipped there.
 - **A new CI job is required only after two changes:** its name stands in the `needs` of the job that reads the results of all others, where the workflow has one, and among the required checks in the ruleset of the base branch. After the merge, this command has to print the name: `gh api repos/<owner>/<repo>/rules/branches/<base> --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context'`.
+- **A path of a home folder in a commit is removed from the history, not by a further commit,** because every pushed commit stays readable. When the CI step "Check every commit for the path of a home folder" is red, or `node scripts/home-folder-check.mjs range origin/<base> HEAD` ends with 3, in a repository that has this script:
+  1. Correct the files the finding names: a folder is named by its role.
+  2. Put all commits of the branch into one, whose message does not contain the path either:
+
+     ```bash
+     git fetch origin
+     git reset --soft "$(git merge-base origin/<base> HEAD)"
+     git add --all
+     git commit
+     ```
+
+  3. Run the command above again. When it ends with 0, push: `git push --force-with-lease --force-if-includes`. The second option is needed because the `git fetch` of step 2 renews the lease, so the first one alone overwrites a commit that somebody else pushed ([git push](https://git-scm.com/docs/git-push)). When Git refuses the push, the branch on GitHub has a commit that was never in this branch: run `git merge origin/<branch>`. When the merge stops, at a conflict or because the hook finds the path that it brings back, correct the files and finish it with `git add --all` and `git commit`, because Git refuses the `git reset --soft` of step 2 in the middle of a merge. Then begin again with step 1. This is the one case in which the history of a pushed branch is rewritten; only the person who works on the branch does it.
+  4. Report to the user which commit contained the path: GitHub can still show a rewritten commit under its hash ([GitHub Docs](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)).
+
+  When the title or the description of the pull request contains it, edit it and delete the earlier version of the description, as the skill `github-issue-flow` says.
 - **CI runs on the final head of a pull request.** The last commit sent to an open pull request carries no GitHub Actions skip marker and no skip-checks trailer in its message. A skip explicitly requested for intermediate work does not extend to the final verification, and a restriction on local CLI or model execution is no permission to skip CI. Keep the repository's normal CI enabled on the final head and report its actual results for that commit.
 
 ### Merge

@@ -60,6 +60,14 @@ A részletes szabályok (a Draft mikor és mire, ki mit állít, mi nem label, m
 node scripts/github-issue-flow.mjs read --repo OWNER/REPO N
 ```
 
+**Check every text before you send it.** An issue, a comment, a review or a description of a pull request is public the moment it is sent, and an edit leaves the old version readable. Write the text with its title into a file, and in a repository that has the script `home-folder-check.mjs` in its `scripts` folder, run this from the root of the repository; send the text only when it ends with 0:
+
+```bash
+node scripts/home-folder-check.mjs text <file>
+```
+
+It finds the path of the home folder of a person. What to do when a text with one was sent, and the label `path-leak`: [references/rules.md](references/rules.md#a-path-that-was-sent-path-leak).
+
 ## Eljárás
 
 Minden szkriptparancsot a projekt mappájából futtatsz (a repó helyi másolatának gyökeréből vagy egy almappájából), a szkriptet a skill mappájában lévő útvonalán hívva: `node <skill-mappa>/scripts/github-issue-flow.mjs` ([scripts/github-issue-flow.mjs](scripts/github-issue-flow.mjs)); a példákban a `node scripts/github-issue-flow.mjs` ezt jelenti. A pid fájlok ugyanis a projekt `.github-issue-flow/` mappájába kerülnek, amelyet a szkript az első íráskor a projekt `.gitignore`-jába is felvesz; a skill mappájából vagy git repón kívülről a pid parancsok 2-vel kilépnek. Az író parancsok `--apply` nélkül csak kiírják a `gh` parancsot (`terv:` sor). A napi parancsok részletei, kimenetei és nyers `gh` megfelelői: [references/manage.md](references/manage.md).
