@@ -36,7 +36,12 @@ const ABOVE_VITE = ["tsconfig.json", /^(?:examples\/)?(?:\.postcssrc|postcss\.co
  * What an example reads besides its own folder and the plugin.
  * @type {Readonly<Record<string, Inputs["files"]>>}
  */
-const EXAMPLE_DATA = { "react-vite": ABOVE_VITE, "vanilla-vite": ABOVE_VITE };
+const EXAMPLE_DATA = {
+  // Next.js also looks for the settings of Browserslist in the folders above.
+  nextjs: [/^examples\/\.?browserslist(?:rc)?$/u],
+  "react-vite": ABOVE_VITE,
+  "vanilla-vite": ABOVE_VITE,
+};
 // What the renaming test copies of a fixture.
 const RENAMED_FILES = ["src/main.ts", "tsconfig.json"];
 

@@ -63,7 +63,7 @@ npm test -- format          # a check runs only by its name: format, lint-typesc
 - **A merge** tests nothing again. The ruleset of `main` lets only a pull request in that contains the newest commit of `main`, so its checks ran on exactly the files that the merge puts there. [main.yml](../.github/workflows/main.yml) only checks the message of the merge and saves the caches, which every later pull request can read.
 - **CodeQL always runs.** The ruleset waits for a result of every language, and GitHub has no documented way to say that a language was left out, so a pull request without a result cannot be merged.
 - **Every job still starts,** because `main` requires each one by its name, and a job that never starts would block the merge for ever. A job in which nothing is affected ends green within seconds.
-- **The job `test` is the one that a skipped run cannot replace.** GitHub counts a skipped job as successful. The name of the job is an expression that GitHub does not evaluate for a skipped job, so the run of a draft leaves no check with the name `test`, and the merge waits for the real one.
+- **A skipped run cannot replace the jobs `test` and `title`.** GitHub counts a skipped job as successful. The name of these two is an expression that GitHub does not evaluate for a skipped job, so the run of a draft leaves no check with the name `test` or `title`, and the merge waits for the real ones. `test` needs every other job of the CI, so it stands for all of them.
 
 ## When a step fails because of what it read
 

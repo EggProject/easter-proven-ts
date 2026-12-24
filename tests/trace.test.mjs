@@ -54,6 +54,7 @@ const stepWith = (inputs) => {
 const files = ["docs/a.md", "docs/b.md", "scripts/a.mjs", "tests/a.test.mjs"];
 const locked = {
   "": {},
+  "node_modules/ms": {},
   "node_modules/own": { link: true, resolved: "packages/own" },
   "node_modules/used": { dependencies: { helper: "1.0.0" } },
   "node_modules/used/node_modules/helper": {},
@@ -188,6 +189,16 @@ await test("a step has to state every file that it reads, looks for or would fin
   for (const [paths, expected] of cases) {
     assert.deepEqual(notStated(step, used(paths), { locked, steps }), expected);
   }
+});
+
+await test("an exception covers only the steps that it names", () => {
+  const read = used({ opened: ["node_modules/ms/index.js"] });
+  const step = { ...stepWith({}), item: "react-vite", name: "examples" };
+  assert.deepEqual(notStated(step, read, { locked, steps: [step] }), []);
+  const other = { ...step, item: "node-cli" };
+  assert.deepEqual(notStated(other, read, { locked, steps: [other] }), [
+    "node_modules/ms/index.js",
+  ]);
 });
 
 await test("a step states nothing that it does not read", () => {

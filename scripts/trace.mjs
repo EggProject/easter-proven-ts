@@ -137,6 +137,12 @@ const notStated = (step, used, { locked, steps }) => {
   const needs = needsOf(step);
   const label = labelOf(step);
   const exceptions = READ_WITHOUT_EFFECT.filter((one) => one.step?.test(label) ?? true);
+  /**
+   * Whether a change of a file can change the result of the step.
+   * @param {string} file - The file.
+   * @returns {boolean} False when an exception says so.
+   */
+  const hasEffect = (file) => exceptions.every((exception) => !exception.file.test(file));
   const possible = [...used.files]
     .filter((file) => !NAMED_FILES.has(path.extname(file)) && isListed(file, used.folders))
     .map((file) => path.join(path.dirname(file), `${ADDED_FILE}${path.extname(file)}`));
@@ -144,13 +150,13 @@ const notStated = (step, used, { locked, steps }) => {
   const installed = new Set(needs.packages.flatMap((name) => [...installedFor(locked, name)]));
   return [
     ...[...files].filter((file) => {
-      const hasEffect = exceptions.every((exception) => !exception.file.test(file));
       const isStated = needs.files.some((input) => doesRead(input, file));
-      return hasEffect && !isStated && isKnown(steps, file);
+      return hasEffect(file) && !isStated && isKnown(steps, file);
     }),
     ...[...used.packages]
       .filter(([location]) => !installed.has(location))
-      .map(([location, file]) => `${location}/${file}`),
+      .map(([location, file]) => `${location}/${file}`)
+      .filter((file) => hasEffect(file)),
   ];
 };
 

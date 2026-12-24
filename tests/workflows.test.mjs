@@ -27,10 +27,15 @@ import { test } from "node:test";
 const NOT_A_DRAFT = "github.event_name != 'pull_request' || !github.event.pull_request.draft";
 // The job that is green only when every other job succeeded.
 const FINAL_JOB = "test";
-// GitHub does not evaluate the name of a skipped job, so the skipped one of a draft does not count as the check that main requires.
-const FINAL_NAME = ["$", "{{ github.event.pull_request.draft && 'test-draft' || 'test' }}"].join(
-  "",
-);
+/**
+ * The name of a job whose skipped run in a draft must not count as the check that main requires: GitHub does not evaluate the name of a skipped job.
+ * @param {string} name - The name of the check.
+ * @returns {string} The expression.
+ */
+const nameOutsideOfDrafts = (name) =>
+  ["$", `{{ github.event.pull_request.draft && '${name}-draft' || '${name}' }}`].join("");
+
+const FINAL_NAME = nameOutsideOfDrafts(FINAL_JOB);
 // The job that runs without the selection: it also checks every commit of the pull request.
 const UNSELECTED_JOB = "format";
 const SHARED_JOB = "build-plugin";
@@ -118,6 +123,14 @@ await test("the last job needs every other one and runs also when one of them fa
   assert.equal(final.if, `always() && (${NOT_A_DRAFT})`);
   assert.equal(final.name, FINAL_NAME);
   assert.deepEqual(final.needs, others);
+});
+
+await test("a skipped run of a draft does not count as the check title", async () => {
+  const { jobs: titleJobs } = await readWorkflow("title.yml");
+  assert.deepEqual(
+    Object.entries(titleJobs).map(([name, job]) => [name, job.name]),
+    [["title", nameOutsideOfDrafts("title")]],
+  );
 });
 
 await test("only a draft skips a job, and no failure is ignored", async () => {

@@ -2,7 +2,7 @@
 import { FIXTURES, PLUGIN_GO } from "./step-inputs.mjs";
 
 /**
- * What a step reads although a change of it cannot change its result: every step, or those that the entry names.
+ * What a step reads, of the repository or of an npm package, although a change of it cannot change its result: every step, or those that the entry names.
  * @type {readonly { readonly file: RegExp, readonly reason: string, readonly step?: RegExp }[]}
  */
 const READ_WITHOUT_EFFECT = [
@@ -19,6 +19,12 @@ const READ_WITHOUT_EFFECT = [
     file: /^(?:scripts|tests)\/[^/]+\.mjs$/u,
     reason: "Oxlint looks into the folders for settings of its own before it names its rules",
     step: /^scripts scripts$/u,
+  },
+  {
+    file: /^node_modules\/ms\//u,
+    reason:
+      "Vite looks for ms in every folder above and uses its own function when there is none; it only writes the times in the output for DEBUG",
+    step: /^examples .*vite$/u,
   },
 ];
 
