@@ -39,7 +39,12 @@ jobs:
           AUTHOR: ${{ github.event.comment.user.login || github.event.review.user.login || github.event.issue.user.login }}
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          ASSOCIATION: ${{ github.event.comment.author_association || github.event.review.author_association || github.event.issue.author_association }}
         run: |
+          echo "association in the event: $ASSOCIATION"
+          for address in "repos/$GITHUB_REPOSITORY/collaborators/$AUTHOR" "repos/$GITHUB_REPOSITORY/collaborators/$AUTHOR/permission" "orgs/$GITHUB_REPOSITORY_OWNER/members/$AUTHOR" "orgs/$GITHUB_REPOSITORY_OWNER/public_members/$AUTHOR"; do
+            echo "$address: $(gh api "$address" --include 2>&1 | grep -E "^HTTP|role_name" | grep -oE "^HTTP.*|\"(permission|role_name)\":\"[a-z]+\"" | tr '\n' ' ')"
+          done
           if ! answer="$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$AUTHOR" 2>&1)"; then
             if [[ "$answer" == *"HTTP 404"* ]]; then
               echo "The author is no member of the organization: the text is not checked."
