@@ -7,5 +7,5 @@ export function used(): PositiveOrZeroNumber {
   return counted([1, 2]);
 }
 export function usedWrong(): PositiveOrZeroNumber {
-  return counted([1, 2]) - 1;
+  return counted([1, 2]) - 3;
 }

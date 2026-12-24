@@ -1,9 +1,12 @@
+/// <reference lib="esnext" />
+/// <reference path="../referenced/prices.d.ts" />
 import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-/// <reference lib="esnext" />
 export function read(): PositiveOrZeroNumber {
-  return 1;
+  const lowest: ReferencedPrice = 1;
+  return lowest;
 }
 export function readWrong(): PositiveOrZeroNumber {
-  return -1;
+  const lowest: ReferencedPrice = -1;
+  return lowest;
 }

@@ -1,8 +1,11 @@
-import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
+import type { PositiveNumber } from "@easter-proven-ts/types";
 
-export function between(value: number): PositiveOrZeroNumber {
-  return value > 0 && value <= 10 ? value : 0;
+export function kept(value: number): PositiveNumber {
+  return value > 0 && value < Infinity ? value : 1;
 }
-export function betweenWrong(value: number): PositiveOrZeroNumber {
-  return value >= -1 && value < 10 ? value : 0;
+export function keptWrong(value: number): PositiveNumber {
+  return value >= 0 && value < Infinity ? value : 1;
+}
+export function limitedWrong(value: number): PositiveNumber {
+  return value > 0 && value <= Infinity ? value : 1;
 }

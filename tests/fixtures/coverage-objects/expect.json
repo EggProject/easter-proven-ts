@@ -4,12 +4,6 @@
     "diagnostics": [
       {
         "code": "CP100",
-        "file": "src/array-copy-within.ts",
-        "line": 9,
-        "contains": ["Contract violated: return value of copiedWrong"]
-      },
-      {
-        "code": "CP100",
         "file": "src/array-every.ts",
         "line": 9,
         "contains": ["Contract violated: return value of firstWrong"]
@@ -82,21 +76,9 @@
       },
       {
         "code": "CP100",
-        "file": "src/array-reverse.ts",
-        "line": 9,
-        "contains": ["Contract violated: return value of reversedWrong"]
-      },
-      {
-        "code": "CP100",
         "file": "src/array-some.ts",
         "line": 7,
         "contains": ["Contract violated: return value of countedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/array-sort.ts",
-        "line": 9,
-        "contains": ["Contract violated: return value of sortedWrong"]
       },
       {
         "code": "CP100",
@@ -154,21 +136,9 @@
       },
       {
         "code": "CP100",
-        "file": "src/object-names.ts",
-        "line": 7,
-        "contains": ["Contract violated: return value of countedWrong"]
-      },
-      {
-        "code": "CP100",
         "file": "src/object-spread.ts",
         "line": 13,
         "contains": ["Contract violated: return value.price of discountedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/reflect-delete-property.ts",
-        "line": 14,
-        "contains": ["Contract violated: return value of changedWrong"]
       },
       {
         "code": "CP100",

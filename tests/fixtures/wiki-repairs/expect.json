@@ -265,6 +265,94 @@
       "expression": "module.label('coffee')",
       "throws": "ContractViolation",
       "message": "violated at label parameter name"
+    },
+    {
+      "module": "array-element.js",
+      "expression": "module.countAfterReverse([1, 2])",
+      "returns": 2
+    },
+    {
+      "module": "array-element.js",
+      "expression": "module.filled()",
+      "returns": 1
+    },
+    {
+      "module": "result-count.js",
+      "expression": "module.remaining([1, 2])",
+      "returns": 0
+    },
+    {
+      "module": "result-count.js",
+      "expression": "module.currenciesAfterTheFirst() > 0",
+      "returns": true
+    },
+    {
+      "module": "result-count.js",
+      "expression": "module.unitsAfterTheFirstTwo()",
+      "returns": 0
+    },
+    {
+      "module": "direct-types.js",
+      "expression": "module.tier(3)",
+      "throws": "ContractViolation",
+      "message": "violated at tier parameter level"
+    },
+    {
+      "module": "direct-types.js",
+      "expression": "module.itemLabel('item-tea')",
+      "returns": "item"
+    },
+    {
+      "module": "direct-types.js",
+      "expression": "module.itemLabel('tea')",
+      "throws": "RangeError",
+      "message": "invalid name"
+    },
+    {
+      "module": "direct-types.js",
+      "expression": "module.storeArguments()",
+      "returns": {
+        "fee": 2,
+        "price": 1
+      }
+    },
+    {
+      "module": "assigned-value.js",
+      "expression": "module.assigned({ price: 3 })",
+      "returns": 3
+    },
+    {
+      "module": "assigned-value.js",
+      "expression": "((item) => { module.repriced(item, 4); return item.price; })({ price: 1 })",
+      "returns": 4
+    },
+    {
+      "module": "assigned-value.js",
+      "expression": "module.withoutDiscount({ price: 2, discount: 1 })",
+      "returns": {
+        "price": 2
+      }
+    },
+    {
+      "module": "guarded-forms.js",
+      "expression": "module.aboveZero(0)",
+      "returns": 0
+    },
+    {
+      "module": "returned-arrow-function.js",
+      "expression": "module.withBlock()(1)",
+      "returns": 1
+    },
+    {
+      "module": "returned-arrow-function.js",
+      "expression": "module.inParentheses()(1)",
+      "returns": 1
+    },
+    {
+      "module": "direct-types.js",
+      "expression": "module.five(6n)",
+      "throws": "RangeError",
+      "message": "invalid count"
     }
   ]
 }

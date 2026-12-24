@@ -24,9 +24,6 @@ export function locale(): NonEmptyString {
 export function canonical(): NonEmptyString {
   return Intl.getCanonicalLocales("en")[0] ?? "none";
 }
-export function supported(): PositiveOrZeroNumber {
-  return Intl.supportedValuesOf("currency").length > 0 ? 1 : -1;
-}
 export function segmented(): PositiveOrZeroNumber {
   return [...new Intl.Segmenter("en").segment("tea")].length > 0 ? 1 : -1;
 }

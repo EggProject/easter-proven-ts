@@ -1,18 +1,18 @@
 import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function changed(value: PositiveOrZeroNumber): PositiveOrZeroNumber {
-  let count: number = Math.min(value, 10);
-  count += 6;
+export function changed(): PositiveOrZeroNumber {
+  let count: number = 1;
+  count += 3;
   count -= 2;
-  count *= 3;
-  count /= 2;
-  return count;
+  count *= 6;
+  count /= 3;
+  return count === 4 ? 1 : -1;
 }
-export function changedWrong(value: PositiveOrZeroNumber): PositiveOrZeroNumber {
-  let count: number = Math.min(value, 10);
-  count += 1;
+export function changedWrong(): PositiveOrZeroNumber {
+  let count: number = 1;
+  count += 3;
   count -= 2;
-  count *= 3;
-  count /= 2;
-  return count;
+  count *= 6;
+  count /= 3;
+  return count === 4 ? -1 : 1;
 }

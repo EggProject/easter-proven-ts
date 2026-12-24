@@ -7,5 +7,5 @@ export function halved(): Promise<PositiveOrZeroNumber> {
   return price().then((value: PositiveOrZeroNumber): PositiveOrZeroNumber => value / 2);
 }
 export function halvedWrong(): Promise<PositiveOrZeroNumber> {
-  return price().then((value: PositiveOrZeroNumber): PositiveOrZeroNumber => value - 1);
+  return price().then((value: PositiveOrZeroNumber): PositiveOrZeroNumber => value - 2);
 }

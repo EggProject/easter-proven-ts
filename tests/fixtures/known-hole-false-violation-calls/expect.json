@@ -18,6 +18,12 @@
       "expression": "module.added()",
       "throws": "TypeError",
       "message": "check is not a function"
+    },
+    {
+      "module": "returned-arrow-function.js",
+      "expression": "module.chosen(false)(1)",
+      "throws": "TypeError",
+      "message": "check is not a function"
     }
   ]
 }

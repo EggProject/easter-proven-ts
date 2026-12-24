@@ -40,6 +40,12 @@
       },
       {
         "code": "CP100",
+        "file": "src/field-compound-assignment.ts",
+        "line": 13,
+        "contains": ["Contract violated: value assigned to item.price in multipliedWrong"]
+      },
+      {
+        "code": "CP100",
         "file": "src/field-increment.ts",
         "line": 10,
         "contains": ["Contract violated: value assigned to item.price in changedWrong"]

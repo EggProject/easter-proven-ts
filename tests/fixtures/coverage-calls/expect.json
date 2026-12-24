@@ -95,8 +95,8 @@
       {
         "code": "CP100",
         "file": "src/void-callback.ts",
-        "line": 15,
-        "contains": ["Contract violated: return value of visitedWrong"]
+        "line": 10,
+        "contains": ["Contract violated: argument items[0] of copies.push in copiedWrong"]
       },
       {
         "code": "CP200",

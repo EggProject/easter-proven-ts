@@ -89,7 +89,7 @@
       {
         "code": "CP100",
         "file": "src/logical-operators.ts",
-        "line": 7,
+        "line": 10,
         "contains": ["Contract violated: return value of eitherWrong"]
       },
       {
@@ -101,7 +101,7 @@
       {
         "code": "CP100",
         "file": "src/rethrown-error.ts",
-        "line": 12,
+        "line": 17,
         "contains": ["Contract violated: return value of rethrownWrong"]
       },
       {

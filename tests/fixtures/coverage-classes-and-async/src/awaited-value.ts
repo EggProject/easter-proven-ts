@@ -7,5 +7,5 @@ export async function read(): Promise<PositiveOrZeroNumber> {
   return await price();
 }
 export async function readWrong(): Promise<PositiveOrZeroNumber> {
-  return (await price()) - 1;
+  return (await price()) - 2;
 }

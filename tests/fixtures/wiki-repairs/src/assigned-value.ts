@@ -17,3 +17,22 @@ export function raised(item: Item): Item {
   }
   return { price };
 }
+
+export function assigned(item: Item): PositiveOrZeroNumber {
+  let price: PositiveOrZeroNumber = 1;
+  price = item.price;
+  return price;
+}
+
+export function repriced(item: { price: PositiveOrZeroNumber }, value: PositiveOrZeroNumber): void {
+  item.price = value;
+}
+
+interface Offer {
+  readonly price: PositiveOrZeroNumber;
+  readonly discount?: PositiveOrZeroNumber;
+}
+
+export function withoutDiscount(offer: Offer): Offer {
+  return { price: offer.price };
+}

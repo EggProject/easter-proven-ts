@@ -188,13 +188,13 @@
       "returns": -1
     },
     {
-      "module": "typeof-type.js",
-      "expression": "module.lowest()",
+      "module": "this-parameter-types.js",
+      "expression": "module.reader()(1)",
       "returns": -1
     },
     {
-      "module": "unique-symbol.js",
-      "expression": "((item) => item[Object.getOwnPropertySymbols(item)[0]])(module.item())",
+      "module": "typeof-type.js",
+      "expression": "module.lowest()",
       "returns": -1
     },
     {

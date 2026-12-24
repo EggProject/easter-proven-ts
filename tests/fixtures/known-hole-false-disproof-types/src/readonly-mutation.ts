@@ -15,3 +15,9 @@ export function itemWrong(): Item {
   result.price = -1;
   return kept;
 }
+export function itemWrittenBefore(): Item {
+  const result: { price: number } = { price: 1 };
+  result.price = 2;
+  const kept: Item = result;
+  return kept;
+}

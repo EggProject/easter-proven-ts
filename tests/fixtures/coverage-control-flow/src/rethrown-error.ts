@@ -1,16 +1,21 @@
 import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 export function rethrown(run: () => PositiveOrZeroNumber): PositiveOrZeroNumber {
+  let found = -1;
   try {
-    return run();
+    found = run();
   } catch (error: unknown) {
     throw error;
   }
+  return found;
 }
-export function rethrownWrong(run: () => PositiveOrZeroNumber): PositiveOrZeroNumber {
+export function rethrownWrong(run: () => PositiveOrZeroNumber, isKnown: boolean): PositiveOrZeroNumber {
   try {
-    return run() - 1;
+    return run();
   } catch (error: unknown) {
+    if (isKnown) {
+      return -1;
+    }
     throw error;
   }
 }

@@ -84,3 +84,10 @@ export function keptOrZero(amount: number): PositiveOrZeroNumber {
   }
   return 0;
 }
+
+export function aboveZero(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
+  if (amount === 0) {
+    return 0;
+  }
+  return amount > 0 ? amount : -1;
+}

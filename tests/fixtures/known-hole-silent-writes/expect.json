@@ -16,6 +16,26 @@
       "module": "computed-field-assignment.js",
       "expression": "((item) => { module.changed(item, \"price\"); return item.price; })({ price: 1 })",
       "returns": -1
+    },
+    {
+      "module": "pattern-write.js",
+      "expression": "module.changed()",
+      "returns": -1
+    },
+    {
+      "module": "weaker-second-name.js",
+      "expression": "module.changed()",
+      "returns": -1
+    },
+    {
+      "module": "weaker-second-name.js",
+      "expression": "module.changedElement()",
+      "returns": -1
+    },
+    {
+      "module": "weaker-second-name.js",
+      "expression": "module.changedByACall()",
+      "returns": -1
     }
   ]
 }

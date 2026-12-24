@@ -18,6 +18,12 @@
       "expression": "module.remaining()",
       "throws": "ContractViolation",
       "message": "violated at remaining return value (src/utf-16-length.ts:5): got 0"
+    },
+    {
+      "module": "utf-16-length.js",
+      "expression": "module.compared()",
+      "throws": "ContractViolation",
+      "message": "violated at compared return value (src/utf-16-length.ts:9): got -1"
     }
   ]
 }

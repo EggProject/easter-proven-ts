@@ -9,3 +9,6 @@ export function changed(item: Item): void {
 export function changedWrong(item: Item): void {
   item.price -= 1;
 }
+export function multipliedWrong(item: Item): void {
+  item.price *= -1;
+}

@@ -6,10 +6,5 @@ interface Offer {
 export function changed(): PositiveOrZeroNumber {
   const offer: Offer = { discount: 1 };
   Reflect.deleteProperty(offer, "discount");
-  return offer.discount === undefined ? 0 : 1;
-}
-export function changedWrong(): PositiveOrZeroNumber {
-  const offer: Offer = { discount: 1 };
-  Reflect.deleteProperty(offer, "discount");
-  return offer.discount === undefined ? -1 : 1;
+  return offer.discount === undefined ? 1 : -1;
 }
