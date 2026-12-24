@@ -1,6 +1,6 @@
 {
   "name": "@easter-proven-ts/types",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "The contract type library for @easter-proven-ts/plugin. Contracts are declared only here.",
   "license": "MIT",
   "files": [
