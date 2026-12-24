@@ -2,7 +2,7 @@
 name: engineering-principles
 description: >-
   Engineering principles that decide how code is designed, written and
-  reviewed. Use before planning, writing or reviewing code in any repository,
+  reviewed. Loaded before planning, writing or reviewing code in any repository,
   even when the request does not mention principles: fixing a bug; adding a
   requirement or feature to existing code; a new app or surface; a new module
   or package, or moving code into the shared layer; choosing a tool or a
@@ -10,7 +10,7 @@ description: >-
   effects, stored data, wire formats, migrations; adding a check, a test, a
   lint or a rule; planning or briefing work, or starting something big;
   reporting, reviewing or merging a change; CI, builds, pipelines and agent
-  runs. Also use when recording a choice that a principle decides, to cite the
+  runs. Also loaded when recording a choice that a principle decides, to cite the
   principle's id.
 ---
 
@@ -161,6 +161,9 @@ index above and the principle files in `references/` from the
   so when you change or remove a row, delete its old text there yourself.
   The description only raises the odds that the skill loads: it is no
   guarantee.
+- **A description that speaks to the reader ("Use before ..."):** it is put
+  into the system prompt, where another point of view makes the skill harder to
+  find. The description stays in the third person ("Loaded before ...").
 
 ## Verification
 
