@@ -116,6 +116,8 @@ These places are `CP200` when a condition type is written in them, such as `Box<
 
 These give no error and no check: an object type with a condition in a generic type (`Box<Item>`), in an index signature or in a `Promise` field, `Readonly<Item>`, and the other forms listed in [What is proven](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
 
+`value as PositiveOrZeroNumber` and `satisfies` prove nothing and change nothing. The value under them is proven only [where it is returned or passed as a type with a condition, or stored in a variable with such a declared type](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/type-assertion.ts): `const price = amount as PositiveOrZeroNumber` gives no error for a plain `number`, `const price: PositiveOrZeroNumber = amount` does.
+
 ## A condition the library does not have
 
 Application code cannot declare a condition of its own; that is `CP020`. Take the nearest type of the library and test the rest where the value is used:
