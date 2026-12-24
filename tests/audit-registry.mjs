@@ -61,6 +61,17 @@ const advisoryOf = (severity) => {
 const addressOf = (name, version) =>
   `https://registry.npmjs.org/${name}/-/${path.posix.basename(name)}-${version}.tgz`;
 
+/**
+ * The digest of the archive of a package.
+ * @param {string} name - The name of the package.
+ * @param {string} version - Its version.
+ * @returns {string} The digest.
+ */
+const digestOf = (name, version) => {
+  const bytes = new TextEncoder();
+  return `sha512-${bytes.encode(`${name} ${version}`).toBase64()}`;
+};
+
 // The packages that bring others with them, and how the registry says so.
 const CONTAINERS = {
   "all-dependencies": { bundleDependencies: true },
@@ -82,7 +93,8 @@ const manifestOf = (asked, askedVersion) => {
     return { body: {}, status: UNKNOWN };
   }
   const containers = new Map(Object.entries(CONTAINERS));
-  const published = { [PUBLISHED]: { tarball: addressOf(name, version) }, name, version };
+  const archive = { integrity: digestOf(name, version), tarball: addressOf(name, version) };
+  const published = { [PUBLISHED]: archive, name, version };
   return { body: { ...published, ...containers.get(name) }, status: OK };
 };
 
@@ -146,6 +158,7 @@ const lockFileWith = (tool, changes, others) => {
     [`node_modules/${MEMBER}`]: { link: true, resolved: MEMBER },
     [`node_modules/${tool}`]: {
       [DEVELOPMENT]: true,
+      integrity: digestOf(tool, VERSION),
       resolved: addressOf(tool, VERSION),
       version: VERSION,
       ...changes,
@@ -208,6 +221,7 @@ export {
   VULNERABLE,
   addressOf,
   advisoryOf,
+  digestOf,
   lockFileWith,
   startRegistry,
   withCheckout,

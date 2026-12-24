@@ -8,6 +8,7 @@ import {
   VULNERABLE,
   addressOf,
   advisoryOf,
+  digestOf,
   lockFileWith,
   startRegistry,
   withCheckout,
@@ -32,6 +33,7 @@ import { test } from "node:test";
 const [LOCK_FILE, SHRINKWRAP] = LOCK_FILES;
 const FIRST = 0;
 const LAST = -1;
+const PACKAGE_FOLDER = "node_modules/";
 
 await test("a development tool with a known vulnerability of a high severity fails", async () => {
   using registry = await startRegistry("high");
@@ -119,7 +121,8 @@ await test("a severity that npm does not know fails beside a tolerated one", asy
 await test("the package that is asked about each time is found in a lock file too", async () => {
   using registry = await startRegistry("high");
   const { name, version } = VULNERABLE_PACKAGE;
-  const changes = { resolved: addressOf(name, version), version };
+  const integrity = digestOf(name, version);
+  const changes = { integrity, resolved: addressOf(name, version), version };
   await withCheckout({ [LOCK_FILE]: lockFileWith(name, changes) }, async (root) => {
     const { status } = await audit(root, registry.address);
     assert.equal(status, FOUND);
@@ -225,13 +228,42 @@ await test("a lock file that cannot be read does not hide a finding", async () =
   });
 });
 
+/**
+ * The content of a lock file, as far as it is read here.
+ * @typedef {{ readonly packages: Readonly<Record<string, { readonly link?: boolean, readonly version: string }>> }} LockFile
+ */
+
+/**
+ * The external packages of a lock file as the fake registry knows them.
+ * @param {string} text - The lock file.
+ * @returns {string} The lock file without our own packages, and with the digests of the fake registry.
+ */
+const withFakeDigests = (text) => {
+  const lockFile = /** @type {LockFile} */ (JSON.parse(text));
+  const external = Object.entries(lockFile.packages)
+    .filter(([location, { link }]) => location.startsWith(PACKAGE_FOLDER) && link !== true)
+    .map(([location, locked]) => {
+      const name = location.split(PACKAGE_FOLDER).at(LAST) ?? "";
+      const integrity = digestOf(name, locked.version);
+      return /** @type {const} */ ([location, { ...locked, integrity }]);
+    });
+  return JSON.stringify({ ...lockFile, packages: { "": {}, ...Object.fromEntries(external) } });
+};
+
 await test("the registry is asked about the development tools of this repository", async () => {
   using registry = await startRegistry("high");
-  const { lines, status } = await audit(REPOSITORY_ROOT, registry.address);
-  assert.equal(status, SUCCESS, lines.join("\n"));
+  const [project, lockFile] = await Promise.all(
+    ["package.json", LOCK_FILE].map(async (file) =>
+      readFile(path.join(REPOSITORY_ROOT, file), "utf8"),
+    ),
+  );
+  await withCheckout({ [LOCK_FILE]: withFakeDigests(lockFile) }, async (root) => {
+    const { lines, status } = await audit(root, registry.address);
+    assert.equal(status, SUCCESS, lines.join("\n"));
+  });
   const { devDependencies } =
     /** @type {{ readonly devDependencies: Readonly<Record<string, string>> }} */ (
-      JSON.parse(await readFile(path.join(REPOSITORY_ROOT, "package.json"), "utf8"))
+      JSON.parse(project)
     );
   const asked = new Set(registry.asked);
   const missing = Object.keys(devDependencies).filter((name) => !asked.has(name));

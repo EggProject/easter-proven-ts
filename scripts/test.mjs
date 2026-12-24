@@ -87,6 +87,14 @@ const homeFolderSteps = ["check", "submodules", "hooks", "places"].map((part) =>
 });
 
 /**
+ * The test steps of the check for packages with a known vulnerability.
+ * @type {readonly TestStep[]}
+ */
+const auditSteps = ["audit", "audit-program", "lock-files", "package-sources"].map((part) =>
+  nodeTest(`${part}.test.mjs`, { label: `audit tests: ${part}`, name: "scripts", needsZ3: false }),
+);
+
+/**
  * The test steps, in the order they run.
  * @returns {Promise<TestStep[]>} The steps.
  */
@@ -111,17 +119,7 @@ const testSteps = async () => {
       needsZ3: false,
     }),
     ...homeFolderSteps,
-    nodeTest("audit.test.mjs", { label: "audit tests", name: "scripts", needsZ3: false }),
-    nodeTest("lock-files.test.mjs", {
-      label: "tests of the lock files",
-      name: "scripts",
-      needsZ3: false,
-    }),
-    nodeTest("audit-program.test.mjs", {
-      label: "tests of the audit program",
-      name: "scripts",
-      needsZ3: false,
-    }),
+    ...auditSteps,
     nodeTest("release.test.mjs", { label: "release tests", name: "scripts", needsZ3: false }),
     nodeTest("release-runs.test.mjs", {
       label: "tests of the title and release workflows",

@@ -14,7 +14,7 @@ import { runCapturedBytes } from "./child-process.mjs";
 
 /**
  * An entry of a lock file: a package, or a link to a folder. npm accepts every value that JavaScript takes for true as the value of link and of both spellings of hasShrinkwrap.
- * @typedef {Dependent & { readonly _hasShrinkwrap?: unknown, readonly hasShrinkwrap?: unknown, readonly link?: boolean, readonly name?: string, readonly resolved?: string, readonly version?: string }} LockedPackage
+ * @typedef {Dependent & { readonly _hasShrinkwrap?: unknown, readonly hasShrinkwrap?: unknown, readonly integrity?: string, readonly link?: boolean, readonly name?: string, readonly resolved?: string, readonly version?: string }} LockedPackage
  */
 
 /**
@@ -29,7 +29,7 @@ import { runCapturedBytes } from "./child-process.mjs";
 
 /**
  * What the registry says about a version of a package. The registry sends the packages that it contains in one of two spellings, as its author wrote it.
- * @typedef {{ readonly _hasShrinkwrap?: unknown, readonly bundleDependencies?: unknown, readonly bundledDependencies?: unknown, readonly dist: { readonly tarball: string }, readonly name: string, readonly version: string }} Manifest
+ * @typedef {{ readonly _hasShrinkwrap?: unknown, readonly bundleDependencies?: unknown, readonly bundledDependencies?: unknown, readonly dist: { readonly integrity?: string, readonly tarball: string }, readonly name: string, readonly version: string }} Manifest
  */
 
 /**
@@ -118,7 +118,28 @@ const hasPackages = (locked, manifest) => {
 };
 
 /**
- * Finds out why npm audit cannot judge the entry of an external package. It asks about the name and the version that the entry states, while the installation takes the package from the address in the field resolved. So the entry has to state what the registry states.
+ * Compares the entry of a package with what the registry says about it.
+ * @param {string} name - The name that the entry states.
+ * @param {LockedPackage} locked - The entry.
+ * @param {Manifest} manifest - What the registry says.
+ * @returns {string[]} The first difference that lets npm install something else than npm audit asks about; none when there is no such difference.
+ */
+const differencesOf = (name, locked, manifest) => {
+  const { integrity, tarball } = manifest.dist;
+  if (manifest.name !== name || manifest.version !== locked.version) {
+    return [`the registry calls it ${manifest.name} ${manifest.version}`];
+  }
+  if (tarball !== locked.resolved) {
+    return [`the registry has it at ${tarball}`];
+  }
+  if (integrity !== locked.integrity) {
+    return [`the registry states the digest ${integrity}`];
+  }
+  return hasPackages(locked, manifest) ? ["it brings other packages with it"] : [];
+};
+
+/**
+ * Finds out why npm audit cannot judge the entry of an external package. It asks about the name and the version that the entry states, while the installation takes the package from the cache by the digest in the field integrity, or else from the address in the field resolved. So the entry has to state what the registry states.
  * @param {string} location - The key of the entry: the folder it is installed in.
  * @param {LockedPackage} locked - The entry.
  * @param {string} registry - The address of the registry.
@@ -127,16 +148,10 @@ const hasPackages = (locked, manifest) => {
 const objectionsTo = async (location, locked, registry) => {
   const name = locked.name ?? location.split(PACKAGE_FOLDER).at(LAST) ?? "";
   const { manifest, status } = await askRegistry(name, String(locked.version), registry);
-  if (!manifest) {
-    return [`  ${location}: the registry answers ${status} for this name and version`];
-  }
-  if (manifest.name !== name || manifest.version !== locked.version) {
-    return [`  ${location}: the registry calls it ${manifest.name} ${manifest.version}`];
-  }
-  if (manifest.dist.tarball !== locked.resolved) {
-    return [`  ${location}: the registry has it at ${manifest.dist.tarball}`];
-  }
-  return hasPackages(locked, manifest) ? [`  ${location}: it brings other packages with it`] : [];
+  const reasons = manifest
+    ? differencesOf(name, locked, manifest)
+    : [`the registry answers ${status} for this name and version`];
+  return reasons.map((reason) => `  ${location}: ${reason}`);
 };
 
 /**
@@ -149,10 +164,8 @@ const sortEntries = (packages) => {
   const links = all.flatMap(([, { link, resolved = "" }]) => ((link ?? false) ? [resolved] : []));
   const entries = all.filter(([, { link }]) => !(link ?? false));
   const external = entries.filter(([location]) => location.includes(PACKAGE_FOLDER));
-  const locations = entries.map(([location]) => location);
-  const own = new Set(
-    ["", ...links, ...locations].filter((folder) => !folder.includes(PACKAGE_FOLDER)),
-  );
+  // The program npm reads the package.json of each folder that a link leads to, whatever the path of the folder is.
+  const own = new Set(["", ...links]);
   const prepared = entries.map(([location, locked]) => {
     const isExternal = location.includes(PACKAGE_FOLDER);
     return /** @type {const} */ ([location, isExternal ? locked : { ...locked, version: "" }]);

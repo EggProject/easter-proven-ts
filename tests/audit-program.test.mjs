@@ -11,6 +11,7 @@ import { test } from "node:test";
 // The workflow and the skill pull-requests tell the results apart by these numbers.
 const NOT_CHECKED = 1;
 const FOUND = 3;
+const ONE_LOCK_FILE = 1;
 
 // Keeps its arguments, one per line.
 const SILENT_NPM = `#!/bin/sh
@@ -18,16 +19,16 @@ printf '%s\\n' "$@" >"$(dirname "$0")/$$.arguments"
 `;
 
 /**
- * A fake npm that reports two packages: the one that is asked about each time, found by its version, and another one.
+ * A fake npm that reports two packages: the one that is asked about each time, found by its version, and another one, whose range shows the key of the first one in the lock file.
  * @param {object} fields - The fields of the other one that matter to the test.
  * @returns {string} The text of the program.
  */
 const fakeNpm = (fields) => {
-  const other = { fixAvailable: true, name: "other", nodes: ["other"], range: "*", via: [] };
+  const other = { fixAvailable: true, name: "other", nodes: ["other"], via: [] };
   const program = `
   const { packages } = JSON.parse(require("node:fs").readFileSync("package-lock.json", "utf8"));
   const control = Object.keys(packages).filter((key) => packages[key].version === "0.1.1");
-  const other = ${JSON.stringify({ ...other, severity: "low", ...fields })};
+  const other = { ...${JSON.stringify({ ...other, severity: "low", ...fields })}, range: control.join() };
   console.log(JSON.stringify({ vulnerabilities: { control: { nodes: control }, other } }));`;
   return `${SILENT_NPM}exec "${process.execPath}" --eval '${program}'\n`;
 };
@@ -48,9 +49,9 @@ const files = execFileSync("git", ["ls-files", "*package-lock.json"], { encoding
 const manifests = {};
 for (const file of files.split("\\n")) {
   const { packages } = JSON.parse(readFileSync(file, "utf8"));
-  for (const [location, { resolved, version }] of Object.entries(packages)) {
+  for (const [location, { integrity, resolved, version }] of Object.entries(packages)) {
     const name = location.split("node_modules/").at(-1);
-    manifests[\`\${name} \${version}\`] = { dist: { tarball: resolved }, name, version };
+    manifests[\`\${name} \${version}\`] = { dist: { integrity, tarball: resolved }, name, version };
   }
 }
 globalThis.fetch = async (address, { signal }) => {
@@ -129,6 +130,14 @@ await test("the exit status tells a finding, no finding and no check apart", asy
       });
     }),
   );
+});
+
+await test("no lock file can know the key of the package that is asked about each time", async () => {
+  const { output } = await runWith({ npm: fakeNpm({}) });
+  const keys = output.match(/(?<=other node_modules\/)\S+/gu) ?? [];
+  assert.ok(keys.length > ONE_LOCK_FILE, output);
+  const different = new Set(keys);
+  assert.equal(different.size, keys.length, output);
 });
 
 await test("npm reads no configuration and asks the registry of npm", async () => {

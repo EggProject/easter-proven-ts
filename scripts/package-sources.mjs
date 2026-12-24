@@ -16,9 +16,24 @@ import path from "node:path";
  * @typedef {{ readonly dependent: Dependent, readonly folder: string, readonly statedBy: string }} Statement
  */
 
-// A web address, a repository, a folder or an archive, and neither a version nor another name of a package (npm:).
-const OUTSIDE_THE_REGISTRY = /^(?!npm:)[^]*[/:]|\.(?:tar|tar\.gz|tgz)\s*$/iu;
-const FILE_PREFIX = /^file:/iu;
+const ARCHIVE = /\.(?:tar|tar\.gz|tgz)\s*$/iu;
+// A web address, a repository or a folder, and neither a version nor another name of a package (npm:).
+const ADDRESS = /^(?!npm:)(?:\s*\.|[^]*[/:])/iu;
+// A path that npm always takes for a folder. It takes owner/tool for a repository on GitHub, also when a folder has this path.
+const FOLDER = /^(?:file:|(?=[./]))/iu;
+
+/**
+ * Tells whether npm takes a dependency from a folder that a link of the lock file leads to.
+ * @param {string} source - The place that npm takes it from.
+ * @param {string} folder - The folder that a path in it starts from.
+ * @param {readonly string[]} linkedFolders - The absolute paths of the folders that the links lead to.
+ * @returns {boolean} Whether it does.
+ */
+const isLinked = (source, folder, linkedFolders) => {
+  const target = path.resolve(folder, source.replace(FOLDER, ""));
+  return FOLDER.test(source) && !ARCHIVE.test(source) && linkedFolders.includes(target);
+};
+
 /**
  * Lists the dependencies of a group.
  * @param {Sources} group - The group.
@@ -45,11 +60,8 @@ const foreignSourcesIn = ({ dependent, folder, statedBy }, linkedFolders) => {
     dependent;
   return [dependencies, devDependencies, optionalDependencies, overrides, peerDependencies]
     .flatMap((group) => sourcesIn(group ?? {}))
-    .filter(([, source]) => OUTSIDE_THE_REGISTRY.test(source))
-    .filter(([, source]) => {
-      const target = path.resolve(folder, source.replace(FILE_PREFIX, ""));
-      return !linkedFolders.includes(target);
-    })
+    .filter(([, source]) => ARCHIVE.test(source) || ADDRESS.test(source))
+    .filter(([, source]) => !isLinked(source, folder, linkedFolders))
     .map(([name, source]) => `  ${name}: ${statedBy} takes it from ${source}`);
 };
 
