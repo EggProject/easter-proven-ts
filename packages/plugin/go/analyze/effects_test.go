@@ -10,6 +10,7 @@ const (
 	storedAtLineNine   = "which stores it at src/main.ts:9"
 	storedInvisibly    = "which can store it, because its body is not visible"
 	priceNotKeptByCall = "[CP200] Contract not proven for parameter item.price of use when it returns"
+	useCanBreak        = "[CP100] Contract violated: return value of use"
 )
 
 // effectCase is a program and the diagnostics it has to get, in order.
@@ -374,7 +375,7 @@ export function use(label: Label): PositiveOrZeroNumber {
   if (!Number.isFinite(label.price) || label.price < 0) { return 0; }
   const product: Product = label; product.price = -1; return label.price;
 }
-`, want: []string{"[CP100] Contract violated: return value of use"}},
+`, want: []string{useCanBreak}},
 		{name: "a container broken by the callee", source: `
 interface Product { price: number }
 function breakBox(box: { item: Product }): void { box.item.price = -1; }
@@ -425,7 +426,22 @@ class Sale extends Shelf { override change(item: Item): void { item.price = 1; }
 export function use(shelf: Shelf): PositiveOrZeroNumber {
   const item: Item = { price: 5 }; shelf.change(item); return item.price - 5;
 }
-`, want: []string{"[CP100] Contract violated: return value of use"}},
+`, want: []string{useCanBreak}},
+		{name: "a static method of a class with a private name", source: `
+class Shelf { static #count: number = 0; static change(item: Item): void { this.#count = item.price; } }
+class Sale extends Shelf { static override change(item: Item): void { item.price = 1; } }
+export function make(): typeof Shelf { return Sale; }
+export function use(shelf: typeof Shelf): PositiveOrZeroNumber {
+  const item: Item = { price: 5 }; shelf.change(item); return item.price - 5;
+}
+`, want: []string{useCanBreak}},
+		{name: "a method written into a value of type any", source: `
+class Shelf { change(item: Item): void { } }
+export function replace(shelf: any): void { shelf.change = (item: Item): void => { item.price = 1; }; }
+export function use(shelf: Shelf): PositiveOrZeroNumber {
+  const item: Item = { price: 5 }; shelf.change(item); return item.price - 5;
+}
+`, want: []string{useCanBreak}},
 		{name: "a readonly parameter of a variable the callee changes", source: `
 interface Product { price: number }
 const shared: Product = { price: 1 };

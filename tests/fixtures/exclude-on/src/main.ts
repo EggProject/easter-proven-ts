@@ -19,3 +19,10 @@ type Item = { price: PositiveOrZeroNumber };
 export function returnedFromExcluded(item: Item): unknown {
   return keep(item);
 }
+
+// The excluded package can store the object, so it is given away.
+export function usedAfterwards(): number {
+  const item: { price: number } = { price: 5 };
+  keep(item);
+  return item.price;
+}

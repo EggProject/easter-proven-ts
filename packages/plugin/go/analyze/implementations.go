@@ -130,12 +130,36 @@ func (analyzer *Analyzer) standingFor(name string, kind memberKind, expected *sh
 
 		actual := analyzer.containerType(member)
 		if expected == nil || actual == nil || isGenericContainer(member.container) || holdsTypeParameters(expected) ||
-			analyzer.checker.IsTypeAssignableTo(actual, expected) {
+			!analyzer.lacksProperty(actual, expected) && analyzer.checker.IsTypeAssignableTo(actual, expected) {
 			found = append(found, member)
 		}
 	}
 
 	return found
+}
+
+// lacksProperty reports whether an object type has no property that the
+// object type expected requires, so that it is not assignable to it.
+// TypeScript asks the same first, but keeps the answer for every pair of types
+// it compared, which is most of the memory of a project with many classes that
+// share a name. Like TypeScript, it leaves out private names: a class does not
+// have the static ones of the class it extends.
+func (analyzer *Analyzer) lacksProperty(actual, expected *shimchecker.Type) bool {
+	if actual.Flags()&expected.Flags()&shimchecker.TypeFlagsObject == noFlags {
+		return false
+	}
+
+	return slices.ContainsFunc(shimchecker.Checker_getPropertiesOfType(analyzer.checker, expected),
+		func(property *shimast.Symbol) bool {
+			return property.Flags()&shimast.SymbolFlagsOptional == noFlags && !hasPrivateName(property) &&
+				analyzer.checker.GetPropertyOfType(actual, property.Name()) == nil
+		})
+}
+
+func hasPrivateName(property *shimast.Symbol) bool {
+	declaration := property.ValueDeclaration()
+
+	return declaration != nil && declaration.Name() != nil && declaration.Name().Kind == shimast.KindPrivateIdentifier
 }
 
 // holdsTypeParameters reports whether a type has type arguments: the
