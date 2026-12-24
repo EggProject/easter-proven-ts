@@ -1,5 +1,12 @@
-// This test compares docs/coverage-elements.md with the installed programs. The document names a probe, or the reason for none, for every kind of node the installed TypeScript parses and for every built-in function and value of the installed Node.js. The test fails when one of them is missing there, when its probe does not contain it, and when a kind without a probe stands in a probe after all. tests/coverage.test.mjs compares the status of each probe with its result.
-import { SyntaxKind, getChildren } from "typescript/ast";
+// This test compares docs/coverage-elements.md with the installed programs. The document names a probe, or the reason for none, for every kind of node the installed TypeScript parses and for every built-in function and value of the installed Node.js. The test fails when one of them is missing there, when its probe does not contain it, and when a kind without a probe stands in a probe after all. For a member it compares only the name in the code of the probe, not the type of the object the member is read from: `slice` of a text also counts as `slice` of an array, so whoever writes a row checks the object. tests/coverage.test.mjs compares the status of each probe with its result.
+import {
+  SyntaxKind,
+  getChildren,
+  isElementAccessExpression,
+  isIdentifier,
+  isPropertyAccessExpression,
+  isStringLiteral,
+} from "typescript/ast";
 import { allProbes, cellsOf, compareText } from "./coverage-probes.mjs";
 import { API } from "typescript/sync";
 import assert from "node:assert/strict";
@@ -9,8 +16,8 @@ import { runInNewContext } from "node:vm";
 import { test } from "node:test";
 
 /**
- * What a probe contains: the kinds of its nodes and tokens, and the names and texts written in it.
- * @typedef {{ readonly kinds: ReadonlySet<string>, readonly names: ReadonlySet<string> }} ProbeContent
+ * What a probe contains: the kinds of its nodes and tokens, the names in its code, and the members it reads, as `object.member` or `object["member"]`. A comment gives none of them.
+ * @typedef {{ readonly kinds: ReadonlySet<string>, readonly names: ReadonlySet<string>, readonly members: ReadonlySet<string> }} ProbeContent
  */
 
 /**
@@ -80,7 +87,7 @@ const syntaxKindNames = () => {
 const kindNames = syntaxKindNames();
 
 /**
- * The names of every built-in object and of its members, read from a fresh global object of the installed Node.js: `Name`, `Name.member` and `Name.prototype.member`. A member whose key is a well-known symbol is written as `[Symbol.name]`.
+ * The names of every built-in object and of its members, read from a fresh global object of the installed Node.js: `Name`, `Name.member` and `Name.prototype.member`. A member that is a constructor or an object of functions, such as `Intl.Collator` and `Temporal.Now`, is a built-in object too, so its members follow it. A member whose key is a well-known symbol is written as `[Symbol.name]`.
  * @returns {string[]} The names.
  */
 const builtInNames = () => {
@@ -98,12 +105,22 @@ const builtInNames = () => {
         AsyncFunction: constructorOf(async () => {}),
         Generator: { prototype: Object.getPrototypeOf(generator).prototype },
         AsyncGenerator: { prototype: Object.getPrototypeOf(asyncGenerator).prototype },
+        Segments: { prototype: Object.getPrototypeOf(new Intl.Segmenter().segment("")) },
       };
+      const isObject = (value) => value !== globalThis && Object(value) === value;
+      const withNested = ([name, value]) => [
+        [name, value],
+        ...(isObject(value) ? Reflect.ownKeys(value) : [])
+          .filter((key) => key !== "prototype" && key !== "constructor")
+          .map((key) => [name + "." + text(key), Object.getOwnPropertyDescriptor(value, key).value])
+          .filter(([, member]) => isObject(member) && (typeof member === "object" || Object.hasOwn(member, "prototype")))
+          .flatMap(withNested),
+      ];
       const membersOf = (name, value, skipped) =>
-        value === globalThis || Object(value) !== value
-          ? []
-          : Reflect.ownKeys(value).filter((key) => !skipped.includes(key)).map((key) => name + "." + text(key));
-      Object.entries(objects).flatMap(([name, value]) => [
+        isObject(value)
+          ? Reflect.ownKeys(value).filter((key) => !skipped.includes(key)).map((key) => name + "." + text(key))
+          : [];
+      Object.entries(objects).flatMap(withNested).flatMap(([name, value]) => [
         name,
         ...membersOf(name, value, ["length", "name", "prototype"]),
         ...membersOf(name + ".prototype", value?.prototype, ["constructor"]),
@@ -131,19 +148,33 @@ const contentsOf = async (probes) => {
   return new Map(
     texts.map(({ probe, text }) => {
       const { sourceFile } = compiler.createSourceFile(probe, text);
-      const kinds = new Set();
       /**
-       * The nodes of one level of the tree, from the file downwards.
+       * The nodes of the tree, from the file downwards.
+       * @type {import("typescript/ast").Node[]}
+       */
+      const nodes = [];
+      /**
+       * The nodes of the level of the tree that is read next.
        * @type {readonly import("typescript/ast").Node[]}
        */
-      let nodes = [sourceFile];
-      while (nodes.length > EMPTY_LENGTH) {
-        for (const node of nodes) {
-          kinds.add(kindNames.get(node.kind) ?? String(node.kind));
-        }
-        nodes = nodes.flatMap((node) => getChildren(node, sourceFile));
+      let level = [sourceFile];
+      while (level.length > EMPTY_LENGTH) {
+        nodes.push(...level);
+        level = level.flatMap((node) => getChildren(node, sourceFile));
       }
-      return [probe, { kinds, names: new Set(text.match(/\$[&+'`]|[$\w]+/gu)) }];
+      const properties = nodes.filter((node) => isPropertyAccessExpression(node));
+      const keys = nodes
+        .filter((node) => isElementAccessExpression(node))
+        .map((node) => node.argumentExpression)
+        .filter((key) => isStringLiteral(key));
+      const content = {
+        kinds: new Set(nodes.map((node) => kindNames.get(node.kind) ?? String(node.kind))),
+        members: new Set(
+          [...properties.map((node) => node.name), ...keys].map((name) => name.text),
+        ),
+        names: new Set(nodes.filter((node) => isIdentifier(node)).map((node) => node.text)),
+      };
+      return [probe, content];
     }),
   );
 };
@@ -215,11 +246,12 @@ await test("a built-in object without a probe has no member with one", () => {
   );
 });
 
-await test("the probe of a built-in function or value names it", () => {
+await test("the code of the probe of a built-in function or value names it", () => {
   const missing = memberRows.filter((row) => {
-    const names = contents.get(row.probe)?.names ?? new Set();
-    const expected = row.second.length === EMPTY_LENGTH ? row.first : row.second;
-    return expected.some((name) => !names.has(name));
+    const { members = new Set(), names = new Set() } = contents.get(row.probe) ?? {};
+    return row.second.length === EMPTY_LENGTH
+      ? row.first.some((name) => !names.has(name))
+      : row.second.some((name) => !members.has(name));
   });
   assert.deepEqual(missing, []);
 });
