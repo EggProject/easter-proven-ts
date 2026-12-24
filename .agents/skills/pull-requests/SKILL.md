@@ -231,7 +231,7 @@ flowchart TD
   git log --first-parent --no-merges --format= --name-only <commit>..HEAD -- . ':(exclude)docs/wiki'
   git log --first-parent --merges --format= --remerge-diff <commit>..HEAD
   ```
-- **After a pull request merges, wait until the workflow that releases has ended green,** where the repository has one. The skill `release` has the steps, also for a failed run.
+- **After a pull request merges, wait until every workflow run that the merge started has ended, and report the work as done only when all of them are green.** What runs only after a merge, such as the release or the publication of a wiki, does not show in the checks of the pull request, and an unstable test can end red although the same files were green before the merge. The commands of step 2 show what has not ended and what is not green, with the commit that `gh pr view <n> --json mergeCommit --jq .mergeCommit.oid` prints. A run for an issue or a comment (event `issues` or `issue_comment`) can stand on the same commit, but the merge did not start it. A red run is handled as "Checks" says. For a workflow that releases, the skill `release` has the steps, also for a failed run.
 - **Pull the base branch after every merge** into the local checkout before starting new work.
 - **Clean up a pull request's branch and worktrees once it has merged**, right after pulling the base branch, with [scripts/clean-merged.mjs](scripts/clean-merged.mjs). Run it in a checkout of the repository, outside of the worktree that goes:
 
