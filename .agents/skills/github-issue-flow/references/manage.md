@@ -40,11 +40,11 @@
 | `waiting --repo OWNER/REPO` | listázza, mi vár emberre | ágens, vagy ember |
 | `start --repo OWNER/REPO N [--branch NÉV]` | a draft PR után visszaolvassa az In progresst, ha kell, beállítja, a szülőét is | az ágens, a draft PR után |
 | `problems --repo OWNER/REPO` | jelzi a függőségi hibákat (blokkolt, de elindult issue, szülő állapota) | ágens, vagy ember |
-| `settings --repo OWNER/REPO N [--set K=V] [--unset K]` | az issue-nkénti beállítás olvasása és írása | az ágens, amikor a user más szabályt kér |
+| `settings --repo OWNER/REPO N [--set K=V] [--unset K]` | az issue-nkénti beállítás olvasása és írása | az ágens, amikor a user más szabályt kér, vagy az issue-nak nincs függősége |
 | `pid`, `pid-delete` | a helyi pid fájlok listázása, keresése és törlése | ágens, vagy ember |
 | `add-existing --repo OWNER/REPO --project-owner OWNER --project N` | a repó nyitott issue-it a Projectbe teszi, ami már bent van, azt kihagyja | ágens a user kérésére, vagy ember |
 
-Az író parancsok (`ready`, `draft`, `needs-human`, `answered`, `add-existing`, `start`, a `settings` `--set` és `--unset` mellett, `pid-delete`) `--apply` nélkül csak kiírják a `gh` parancsot (`terv:` sor), és 0-val lépnek ki. A `ready` és a `draft` előtte kiolvassa az issue státuszát. Az olvasó parancsok (`queue`, `free`, `list`, `read`, `waiting`, `problems`, `pid`) csak olvasnak; a `settings` kapcsoló nélkül csak a helyi pid fájlt frissíti. Ha egy lista eléri a korlátját (`--limit 100`, GraphQL `first:`), a szkript `figyelmeztetés:` sort ír, mert a lista lehet, hogy nem teljes. Minden parancsnak saját súgója van: `node scripts/github-issue-flow.mjs <parancs> --help`. Kilépési kód: 0 rendben, 1 egy ellenőrzés elbukott, a gh hibát adott vagy váratlan hiba történt, 2 használati hiba.
+Az író parancsok (`ready`, `draft`, `needs-human`, `answered`, `add-existing`, `start`, a `settings` `--set` és `--unset` mellett, `pid-delete`) `--apply` nélkül csak kiírják a `gh` parancsot (`terv:` sor), és 0-val lépnek ki. A `ready` és a `draft` előtte kiolvassa az issue státuszát, a `ready` a függőségi éleit is, és ha nincs éle, a beállításkommentjét, próbafutásban is. Az olvasó parancsok (`queue`, `free`, `list`, `read`, `waiting`, `problems`, `pid`) csak olvasnak; a `settings` kapcsoló nélkül csak a helyi pid fájlt frissíti. Ha egy lista eléri a korlátját (`--limit 100`, GraphQL `first:`), a szkript `figyelmeztetés:` sort ír, mert a lista lehet, hogy nem teljes. Minden parancsnak saját súgója van: `node scripts/github-issue-flow.mjs <parancs> --help`. Kilépési kód: 0 rendben, 1 egy ellenőrzés elbukott, a gh hibát adott vagy váratlan hiba történt, 2 használati hiba.
 
 A státuszt (Todo, In progress, In review, Done) a GitHub az ember hozzárendelésével és a kapcsolódó PR-rel magától lépteti. Az ágens senkit nem rendel az issue-hoz, mert ugyanazzal a GitHub-fiókkal dolgozik, mint a user; nála a draft PR lépteti In progressre:
 
@@ -99,7 +99,7 @@ Minden issue létrehozásánál és minden módosításánál kötelező, munka 
    ```bash
    gh issue list --repo OWNER/REPO --state open --limit 100 --search '"FÁJLNÉV" in:body' --json number --jq '.[].number'
    for pr in $(gh pr list --repo OWNER/REPO --state open --limit 100 --json number --jq '.[].number'); do
-     gh api --paginate "repos/OWNER/REPO/pulls/$pr/files?per_page=100" --jq ".[] | select(.filename == \"ÚTVONAL\") | \"#$pr\""
+     gh api --paginate "repos/OWNER/REPO/pulls/$pr/files?per_page=100" --jq ".[] | select(.filename == \"ÚTVONAL\" or .previous_filename == \"ÚTVONAL\") | \"#$pr\""
    done
    ```
 
@@ -130,7 +130,7 @@ A sub-issue is issue: rá is a Draft kapu vonatkozik. Ágens magától csak olya
 
 ## Issue átadása ágensnek: ready
 
-A Draft issue-t Backlogra állítja; onnantól ágens felveheti. Ha az issue nem Draft, semmit nem ír, és 1-gyel kilép (`hiba: a #N státusza Todo, nem Draft: semmi nem íródott`). Ugyanígy kilép, ha a függősége nincs megvizsgálva: nincs blocked by vagy blocking éle, és a beállításkommentjében sincs `dependencies` sor. Írás után visszaolvassa a státuszt.
+A Draft issue-t Backlogra állítja; onnantól ágens felveheti. Ha az issue nem Draft, semmit nem ír, és 1-gyel kilép (`hiba: a #N státusza Todo, nem Draft: semmi nem íródott`). Ugyanígy kilép, ha a GitHub nem adja vissza a függőségi éleit, vagy ha a függősége nincs megvizsgálva: nincs blocked by vagy blocking éle, és a beállításkommentjében sincs `dependencies` sor. Írás után visszaolvassa a státuszt.
 
 ```bash
 node scripts/github-issue-flow.mjs ready --repo OWNER/REPO N --apply
@@ -374,7 +374,7 @@ gh api graphql --paginate --slurp -f owner=OWNER -f name=REPO -f query='query($o
 
 ## Issue-nkénti beállítás: settings
 
-Ha a user egy issue-ra más szabályt kér, az ágens azt követi, és a `settings` paranccsal az issue egy megjelölt kommentjébe írja, hogy egy másik session vagy gép is lássa. A komment első sora `<!-- github-issue-flow:settings -->`; ezt csak a szkript írja. Ismert kulcsok:
+Ha a user egy issue-ra más szabályt kér, az ágens azt követi, és a `settings` paranccsal az issue egy megjelölt kommentjébe írja, hogy egy másik session vagy gép is lássa. Magától akkor írja, ha az issue-nak nincs függősége (`dependencies`). A komment első sora `<!-- github-issue-flow:settings -->`; ezt csak a szkript írja. Ismert kulcsok:
 
 | Kulcs | Értékek | Jelentése |
 |---|---|---|

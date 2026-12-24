@@ -350,11 +350,12 @@ function projectInfo(id) {
 }
 const labelList = repo => warnIfFull('a labelek listája', ghJson(['label', 'list', '--repo', repo, '--json', 'name,color,description', '--limit', String(LIMIT.labels)]), LIMIT.labels);
 const milestoneList = (repo, state) => ghPages([`repos/${repo}/milestones?state=${state}&per_page=100`]);
-// gh --jq prints nothing for a null value, so an issue without a status reads as empty output.
-const issueStatus = (repo, number) => {
-  const out = gh(['api', `repos/${repo}/issues/${number}`, '--jq', '.status']).trim();
+// gh --jq prints nothing for a null value, so an issue without the field reads as empty output.
+const issueField = (repo, number, field) => {
+  const out = gh(['api', `repos/${repo}/issues/${number}`, '--jq', `.${field}`]).trim();
   return out ? JSON.parse(out) : null;
 };
+const issueStatus = (repo, number) => issueField(repo, number, 'status');
 const isExtraView = view => !VIEWS.some(v => v.name === view.name);
 
 function findProject(owner, title) {
@@ -657,7 +658,8 @@ function setStatus(o, issue, target, from, refusal, check = () => {}) {
 
 // The queue sees only the edges set on GitHub, so an issue whose dependencies nobody examined would look free to start.
 function requireDependencies(repo, number) {
-  const edges = ghJson(['api', `repos/${repo}/issues/${number}`, '--jq', '.issue_dependencies_summary']);
+  const edges = issueField(repo, number, 'issue_dependencies_summary');
+  if (!edges) throw new CheckError(`a #${number} függőségeit nem lehet kiolvasni, mert a GitHub nem adta vissza az issue_dependencies_summary mezőt: semmi nem íródott`);
   if (edges.total_blocked_by || edges.total_blocking || readSettingsComment(repo, number)?.settings.dependencies) return;
   throw new CheckError(`a #${number} függősége nincs megvizsgálva: nincs blocked by vagy blocking éle, és a beállításkommentjében sincs dependencies sor (settings --set 'dependencies=nincs, mert ...'): semmi nem íródott`);
 }

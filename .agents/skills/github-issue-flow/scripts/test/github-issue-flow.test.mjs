@@ -582,6 +582,17 @@ test('ready lets an issue pass only with a dependency edge, or with a settings c
   }
 });
 
+test('ready refuses an issue whose dependencies GitHub does not return, also with a settings comment that says it has none', () => {
+  // gh --jq prints nothing for a missing field.
+  const unread = ['--jq .issue_dependencies_summary', ''];
+  const comment = settingsComment(77, ['- dependencies: nincs, mert egyetlen nyitott issue sem írja a fájljait']);
+  const { code, stderr, records } = run(['ready', '--repo', 'o/r', '12', '--apply'], [unread, ['issues/12/comments', [[comment]]], ...statusRules('Draft', 'Backlog')]);
+  assert.equal(code, 1);
+  assert.match(stderr, /^hiba: a #12 függőségeit nem lehet kiolvasni, .*: semmi nem íródott$/m);
+  assert.doesNotMatch(stderr, /váratlan hiba/);
+  assert.deepEqual(writes(records), []);
+});
+
 test('the status gate matches by category, so a renamed status works, and Draft is matched by its id 0', () => {
   const ready = { id: 22, name: 'Ready', category: 'backlog' };
   const doing = { id: 24, name: 'Doing', category: 'started' };
