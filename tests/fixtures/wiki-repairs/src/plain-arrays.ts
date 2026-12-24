@@ -111,3 +111,14 @@ export class Till {
     return this.prices.length;
   }
 }
+
+export function halvesWhenPresent(prices: readonly PositiveOrZeroNumber[] | undefined): readonly PositiveOrZeroNumber[] {
+  if (prices === undefined) {
+    throw new RangeError("no prices");
+  }
+  const halves: PositiveOrZeroNumber[] = [];
+  for (const price of prices) {
+    halves.push(price / 2);
+  }
+  return halves;
+}

@@ -533,6 +533,17 @@
       "message": "invalid price"
     },
     {
+      "module": "plain-arrays.js",
+      "expression": "module.halvesWhenPresent([4, 1])",
+      "returns": [2, 0.5]
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "module.halvesWhenPresent(undefined)",
+      "throws": "RangeError",
+      "message": "no prices"
+    },
+    {
       "module": "absent-values.js",
       "expression": "module.teaPrice({ tea: 2 })",
       "returns": 2
