@@ -41,8 +41,8 @@
 | `waiting --repo OWNER/REPO` | listázza, mi vár emberre | ágens, vagy ember |
 | `start --repo OWNER/REPO N [--branch NÉV]` | a draft PR után visszaolvassa az In progresst, ha kell, beállítja, a szülőét is | az ágens, a draft PR után |
 | `problems --repo OWNER/REPO` | jelzi a függőségi hibákat (blokkolt, de elindult issue, szülő állapota) | ágens, vagy ember |
-| `graph-json --repo OWNER/REPO [--draft]` | a nyitott issue-kat és a blokkolóikat egy ideiglenes JSON fájlba tölti le | az ágens, amikor HTML gráf kell |
-| `graph-html --json FÁJL.json` | a JSON-ból elkészíti a végrehajtási gráf HTML oldalát | az ágens, amikor HTML gráf kell |
+| `graph-json --repo OWNER/REPO [--draft]` | a nyitott issue-kat és a blokkolóikat egy ideiglenes JSON fájlba tölti le | az ágens, amikor HTML gráf kell, és egy függőségi él minden változása után |
+| `graph-html --json FÁJL.json` | a JSON-ból elkészíti a végrehajtási gráf HTML oldalát | az ágens, amikor HTML gráf kell, és egy függőségi él minden változása után |
 | `settings --repo OWNER/REPO N [--set K=V] [--unset K]` | az issue-nkénti beállítás olvasása és írása | az ágens, amikor a user más szabályt kér, vagy az issue-nak nincs függősége |
 | `pid`, `pid-delete` | a helyi pid fájlok listázása, keresése és törlése | ágens, vagy ember |
 | `add-existing --repo OWNER/REPO --project-owner OWNER --project N` | a repó nyitott issue-it a Projectbe teszi, ami már bent van, azt kihagyja | ágens a user kérésére, vagy ember |
@@ -129,7 +129,7 @@ flowchart TD
    gh issue view N --repo OWNER/REPO --json blockedBy,blocking --jq '{blockedBy: [.blockedBy.nodes[].number], blocking: [.blocking.nodes[].number]}'
    ```
 
-4. **No cycle.** Each edge can be right by itself while the issues wait for each other in a circle, for example because another session has set an edge at the same time. Then none of them can start. The edges of `N` alone do not show it, and `problems` does not look for it: it prints `ok`. So after every change of an edge, build the graph with the Draft issues in it:
+4. **No cycle.** Each edge can be right by itself while the issues wait for each other in a circle, for example because another session has set an edge at the same time. Then none of them can start. The edges of `N` alone show only a circle of two issues (the same number on both sides), not one of three or more, and `problems` looks for neither: it prints `ok`. So after every change of an edge, build the graph with the Draft issues in it:
 
    ```bash
    node scripts/github-issue-flow.mjs graph-json --repo OWNER/REPO --draft
