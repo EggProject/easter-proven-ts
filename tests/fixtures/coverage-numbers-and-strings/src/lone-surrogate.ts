@@ -23,3 +23,7 @@ interface Halves {
 export function halfName(): Halves {
   return { "half\uD83D": -1 };
 }
+
+export function halfLength(): PositiveOrZeroNumber {
+  return "\uD83D".length === 1 ? 1 : -1;
+}

@@ -15,3 +15,8 @@ export function joinedEquals(): number {
 export function joinedParameter(text: string): PositiveOrZeroNumber {
   return text === "\uD83D" + "\uDE00" ? -1 : 1;
 }
+
+export function joinedLength(): PositiveOrZeroNumber {
+  const text: string = "\uD83D" + "\uDE00";
+  return text.length === 2 ? 1 : -1;
+}

@@ -1,8 +1,217 @@
 {
-  "hasByteMarkers": true,
   "check": {
     "exit": 2,
     "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/addition-operator.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of totalWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/comparison-operators.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of keptWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/comparison-operators.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of limitedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/division-operator.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of sharedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/global-number-values.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of keptWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/global-number-values.ts",
+        "line": 14,
+        "contains": ["Contract violated: return value of knownWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/math-absolute.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of absoluteWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/math-extremes.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of betweenWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/math-nearest.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of roundedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/math-nearest.ts",
+        "line": 13,
+        "contains": ["Contract violated: return value of truncatedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/math-rounding.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of flooredWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/math-rounding.ts",
+        "line": 13,
+        "contains": ["Contract violated: return value of raisedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/multiplication-operator.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of doubledWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/negative-zero.ts",
+        "line": 8,
+        "contains": ["Contract violated: return value of inverseWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/not-a-number.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of keptWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/number-tests.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of knownWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/number-tests.ts",
+        "line": 13,
+        "contains": ["Contract violated: return value of finiteWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/number-tests.ts",
+        "line": 19,
+        "contains": ["Contract violated: return value of wholeWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/numeric-literals.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of literalsWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/rounding-of-large-numbers.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of grownWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/string-comparison.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of labelWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/string-concatenation.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of labelWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/string-length-comparison.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of labelWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/string-literal.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of labelWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/subtraction-operator.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of restWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/unary-minus-operator.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of negatedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/unary-plus-operator.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of keptWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bigint-conversion.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of fromBigInt"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bigint-members.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of wrapped"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bigint-members.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of signed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bigint-members.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of made"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bigint-operators.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of total"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bitwise-operators-or.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of either"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bitwise-operators-or.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of different"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bitwise-operators-or.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of inverted"]
+      },
       {
         "code": "CP200",
         "file": "src/bitwise-operators.ts",
@@ -11,9 +220,99 @@
       },
       {
         "code": "CP200",
+        "file": "src/boolean-to-string.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of printed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/date-changes.ts",
+        "line": 19,
+        "contains": ["Contract not proven for return value of changed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/date-conversion.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of converted"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/date-conversion.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of instant"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/date-parts.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of year"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/date-time.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of time"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/date-time.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of epoch"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/date-time.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of years"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/date-to-text.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of printed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/date-to-text.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of localized"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/date-universal-parts.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of parts"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/date-value.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of now"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/escape-functions.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of escaped"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/escape-functions.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of unescaped"]
+      },
+      {
+        "code": "CP200",
         "file": "src/exponent-operator.ts",
         "line": 4,
         "contains": ["Contract not proven for return value of squared"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/global-number-tests.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of kept"]
       },
       {
         "code": "CP200",
@@ -26,9 +325,111 @@
       },
       {
         "code": "CP200",
+        "file": "src/intl-formatters.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of dated"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/intl-formatters.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of listed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/intl-formatters.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of plural"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/intl-formatters.ts",
+        "line": 13,
+        "contains": ["Contract not proven for return value of relative"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/intl-formatters.ts",
+        "line": 16,
+        "contains": ["Contract not proven for return value of named"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/intl-formatters.ts",
+        "line": 19,
+        "contains": ["Contract not proven for return value of lasting"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/intl-formatters.ts",
+        "line": 22,
+        "contains": ["Contract not proven for return value of locale"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/intl-formatters.ts",
+        "line": 25,
+        "contains": ["Contract not proven for return value of canonical"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/intl-formatters.ts",
+        "line": 28,
+        "contains": ["Contract not proven for return value of segmented"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/intl-formatters.ts",
+        "line": 31,
+        "contains": ["Contract not proven for return value of compared"]
+      },
+      {
+        "code": "CP200",
         "file": "src/intl-number-format.ts",
         "line": 8,
         "contains": ["Contract not proven for return value of labelUnprefixed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/loose-equality-operators.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of same"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/loose-equality-operators.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of sameWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/math-constants.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of constants"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/math-extremes-of-spread.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of largest"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/math-hyperbolic.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of hyperbolic"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/math-integers.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of zeros"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/math-integers.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of product"]
       },
       {
         "code": "CP200",
@@ -38,9 +439,51 @@
       },
       {
         "code": "CP200",
+        "file": "src/math-narrow-floats.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of narrowed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/math-other-logarithms.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of logarithms"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/math-precise-sum.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of total"]
+      },
+      {
+        "code": "CP200",
         "file": "src/math-random.ts",
         "line": 4,
         "contains": ["Contract not proven for return value of chance"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/math-roots-and-powers.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of rooted"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/math-roots-and-powers.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of length"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/math-roots-and-powers.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of powered"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/math-sign.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of sign"]
       },
       {
         "code": "CP200",
@@ -50,51 +493,57 @@
       },
       {
         "code": "CP200",
-        "file": "src/remainder-operator.ts",
+        "file": "src/math-trigonometry.ts",
         "line": 4,
-        "contains": ["Contract not proven for return value of remainder"]
+        "contains": ["Contract not proven for return value of bounded"]
       },
       {
         "code": "CP200",
-        "file": "src/shift-operators.ts",
-        "line": 4,
-        "contains": ["Contract not proven for return value of unsigned"]
+        "file": "src/math-trigonometry.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of tangents"]
       },
       {
         "code": "CP200",
-        "file": "src/string-length-of-result.ts",
+        "file": "src/number-constants.ts",
         "line": 4,
-        "contains": ["Contract not proven for return value of paddedLength"]
+        "contains": ["Contract not proven for return value of largest"]
       },
       {
         "code": "CP200",
-        "file": "src/string-slice.ts",
-        "line": 4,
-        "contains": ["Contract not proven for return value of initial"]
+        "file": "src/number-constants.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of smallest"]
       },
       {
         "code": "CP200",
-        "file": "src/string-trim.ts",
-        "line": 9,
-        "contains": ["Contract not proven for return value of trimmedUnchecked"]
+        "file": "src/number-constants.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of precision"]
       },
       {
         "code": "CP200",
-        "file": "src/tagged-template.ts",
-        "line": 4,
-        "contains": ["Contract not proven for return value of raw"]
+        "file": "src/number-constants.ts",
+        "line": 13,
+        "contains": ["Contract not proven for return value of lowestInteger"]
       },
       {
         "code": "CP200",
-        "file": "src/template-literal.ts",
-        "line": 4,
-        "contains": ["Contract not proven for return value of greeting"]
+        "file": "src/number-constants.ts",
+        "line": 16,
+        "contains": ["Contract not proven for return value of infinite"]
       },
       {
         "code": "CP200",
-        "file": "src/bigint-conversion.ts",
+        "file": "src/number-conversion.ts",
         "line": 4,
-        "contains": ["Contract not proven for return value of fromBigInt"]
+        "contains": ["Contract not proven for return value of converted"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/number-conversion.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of unwrapped"]
       },
       {
         "code": "CP200",
@@ -110,9 +559,39 @@
       },
       {
         "code": "CP200",
-        "file": "src/date-value.ts",
+        "file": "src/number-parsing.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of parsedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/number-to-text.ts",
         "line": 4,
-        "contains": ["Contract not proven for return value of now"]
+        "contains": ["Contract not proven for return value of fixed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/number-to-text.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of exponential"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/number-to-text.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of precise"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/number-to-text.ts",
+        "line": 13,
+        "contains": ["Contract not proven for return value of printed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/number-to-text.ts",
+        "line": 16,
+        "contains": ["Contract not proven for return value of localized"]
       },
       {
         "code": "CP200",
@@ -122,9 +601,441 @@
       },
       {
         "code": "CP200",
+        "file": "src/regular-expression-hooks.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of matched"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/regular-expression-hooks.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of matchedAll"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/regular-expression-hooks.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of replaced"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/regular-expression-hooks.ts",
+        "line": 13,
+        "contains": ["Contract not proven for return value of found"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/regular-expression-legacy-members.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of matched"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/regular-expression-legacy-members.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of compiled"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/regular-expression-literal.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of matched"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/regular-expression-matches.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of executed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/regular-expression-matches.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of matched"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/regular-expression-matches.ts",
+        "line": 12,
+        "contains": ["Contract not proven for return value of matchedAll"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/regular-expression-members.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of flagged"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/regular-expression-members.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of described"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/regular-expression-members.ts",
+        "line": 11,
+        "contains": ["Contract not proven for return value of started"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/regular-expression-members.ts",
+        "line": 14,
+        "contains": ["Contract not proven for return value of escaped"]
+      },
+      {
+        "code": "CP200",
         "file": "src/regular-expression.ts",
         "line": 4,
         "contains": ["Contract not proven for return value of firstDigitIndex"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/remainder-operator.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of remainder"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shift-operators-signed.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of shifted"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shift-operators-signed.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of shiftedBack"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shift-operators.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of unsigned"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-building.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of joined"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-building.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of repeated"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-building.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of padded"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-case.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of lower"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-case.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of upper"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-characters.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of character"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-characters.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of code"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-characters.ts",
+        "line": 11,
+        "contains": ["Contract not proven for return value of point"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-conversion.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of text"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-from-codes.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of made"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-index.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of firstOf"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-iterator-method.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of first"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-iterator.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of letters"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of anchorText"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of bigText"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of blinkText"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
+        "line": 13,
+        "contains": ["Contract not proven for return value of boldText"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
+        "line": 16,
+        "contains": ["Contract not proven for return value of fontcolorText"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
+        "line": 19,
+        "contains": ["Contract not proven for return value of fontsizeText"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
+        "line": 22,
+        "contains": ["Contract not proven for return value of fixedText"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
+        "line": 25,
+        "contains": ["Contract not proven for return value of italicsText"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
+        "line": 28,
+        "contains": ["Contract not proven for return value of linkText"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
+        "line": 31,
+        "contains": ["Contract not proven for return value of smallText"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
+        "line": 34,
+        "contains": ["Contract not proven for return value of strikeText"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
+        "line": 37,
+        "contains": ["Contract not proven for return value of subText"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
+        "line": 40,
+        "contains": ["Contract not proven for return value of supText"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
+        "line": 43,
+        "contains": ["Contract not proven for return value of substrText"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
+        "line": 46,
+        "contains": ["Contract not proven for return value of trimLeftText"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-legacy-methods.ts",
+        "line": 49,
+        "contains": ["Contract not proven for return value of trimRightText"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-length-of-result.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of paddedLength"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-number-concatenation.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of label"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-order.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of label"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-parts.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of part"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-parts.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of trimmedStart"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-parts.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of trimmedEnd"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-positions.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of position"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-positions.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of lastPosition"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-replacement.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of replaced"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-replacement.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of replacedAll"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-slice.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of initial"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-tests.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of included"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-tests.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of started"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-tests.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of ended"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-trim.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of trimmedUnchecked"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-unicode.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of normalized"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-unicode.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of formed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-unicode.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of compared"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/tagged-template.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of raw"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/template-literal-parts.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of label"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/template-literal.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of greeting"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/uri-functions.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of encoded"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/uri-functions.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of decoded"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wrapper-objects.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of unwrapped"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/wrapper-objects.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of isKnown"]
       },
       {
         "code": "CP100",
@@ -297,5 +1208,6 @@
         "contains": ["variable price in lengthNine can break PositiveOrZeroNumber"]
       }
     ]
-  }
+  },
+  "hasByteMarkers": true
 }

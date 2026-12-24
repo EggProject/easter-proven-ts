@@ -55,8 +55,8 @@ export function priceOf(product: Product): Price {
 
 - **Every function has explicit types** for its parameters and its return value, inline callbacks too. A missing one is `CP001` or `CP002`.
 - **An alias keeps the condition:** `Price` is proven like `PositiveOrZeroNumber`.
-- **Prefer `readonly` fields and `readonly` arrays.** A readonly field keeps its proven value across calls; a mutable one is read again after the next call or write and then has only the condition of its type.
-- **Write an optional field with `?` and an optional parameter as `Type | undefined`.** A parameter with `?` is [`CP200`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/optional-parameter.ts). The union with `null` is not analysed and gives `CP200`.
+- **Prefer `readonly` fields and `readonly` arrays.** A readonly field keeps its proven value across calls, [also when another name of the object changes it](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass); a mutable one is read again after the next call or write and then has only the condition of its type.
+- **Write an optional field with `?` and an optional parameter as `Type | undefined`.** A parameter with `?` is [`CP200`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/optional-parameter.ts) where its value needs a condition, and so is a union with `null`, which is not analysed. A wrong value added to an array of such a type [gets no error](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
 - **Give a helper the condition as its return type.** A caller knows the declared return type of a function, not its body. The one exception is a helper whose result can leave an integer type, see [Calculate with an integer](#calculate-with-an-integer).
 
 TypeScript itself sees `number` or `string`. An editor and `tsc` show no error for a broken condition; only the plugin reports it.
@@ -98,7 +98,7 @@ export function addToCart(quantity: PositiveInteger): PositiveInteger {
 
 A helper that knows the limit, or that uses the literal because the program has none, can make the same tests itself and declare the integer type.
 
-A result that cannot leave the type needs a test only when the solver does not decide it. The larger `PositiveOrZeroInteger` minus the smaller one, written as `left > right ? left - right : right - left` and returned as `PositiveOrZeroInteger`, runs to the limit of steps and ends as `CP200`. [Store it in a `const` and test it](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-numbers-and-strings/src/integer-difference.ts). The length of a `string`, or a calculation with it, can need a test too, because [the plugin knows no upper limit for the length](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#correct-programs-that-fail).
+A result that cannot leave the type needs a test only when the solver does not decide it, or in one of the forms where [the plugin is wrong](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#correct-programs-that-fail). The larger `PositiveOrZeroInteger` minus the smaller one, written as `left > right ? left - right : right - left` and returned as `PositiveOrZeroInteger`, runs to the limit of steps and ends as `CP200`. [Store it in a `const` and test it](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-numbers-and-strings/src/integer-difference.ts). The length of a `string`, or a calculation with it, can need a test too, because [the plugin knows no upper limit for the length](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#correct-programs-that-fail).
 
 ```mermaid
 flowchart TD
@@ -115,6 +115,8 @@ flowchart TD
 These places are `CP200` when a condition type is written in them, such as `Box<PositiveOrZeroNumber>`: `Promise<Type>` anywhere but the declared return type of a function, an index signature, a call signature, a generic type of the project, a type predicate (`value is PositiveOrZeroNumber`) and an assertion signature (`asserts value is PositiveOrZeroNumber`).
 
 These give no error and no check: an object type with a condition in a generic type (`Box<Item>`), in an index signature or in a `Promise` field, `Readonly<Item>`, and other forms listed in [What is proven](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
+
+`value as PositiveOrZeroNumber` and `satisfies` prove nothing and change nothing. The value under them is proven only [where it is returned or passed as a type with a condition, or stored in a variable, a field or an element with such a declared type](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/type-assertion.ts): `const price = amount as PositiveOrZeroNumber` gives no error for a plain `number`, `const price: PositiveOrZeroNumber = amount` does.
 
 ## A condition the library does not have
 

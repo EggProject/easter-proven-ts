@@ -24,3 +24,17 @@ export function afterACall(item: { price: PositiveOrZeroNumber }, other: Priced)
   doubled(other);
   return before - item.price;
 }
+
+export function afterAWriteToANewObject(): PositiveOrZeroNumber {
+  const item: Item = { price: -1 };
+  item.price = 1;
+  return item.price;
+}
+
+export function afterATemplate(item: Item): PositiveOrZeroNumber {
+  if (!Number.isFinite(item.price) || item.price < 0) {
+    return 0;
+  }
+  console.log(`${1}`);
+  return item.price;
+}

@@ -534,7 +534,7 @@ The error stands at every place with the split name that the plugin compares (se
   suggestion:  write the name without a line break between the two halves of a character
 ```
 
-Write the character itself or its escape, here `\u{1F600}`, at each of these places. When an object type or an object literal then has the name twice, as here, TypeScript reports it: decide which of the two types the field has, and keep one. Correct, when that is `PositiveOrZeroNumber`:
+Write the character itself or its escape, here `\u{1F600}`, at each of these places. When an object type or an object literal then has the name twice, as here, TypeScript reports it: decide which of the two types the field has, and keep one. When the code does not show which type is right, leave the build red and report both types. Correct, when that is `PositiveOrZeroNumber`:
 
 ```ts
 interface Named {
@@ -546,7 +546,7 @@ Never rename one of the two fields only to end the error: the program then reads
 
 The other spelling can also be the name of a variable, a parameter, a function or another declaration. [A correct program](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/field-name-spellings/src/variable.ts) with the variable `𝒴` and a split field name `𝒴` gets this error too. The repair is the same.
 
-The plugin compares a name that stands where a field is declared, read or written, or that is the name of another declaration. When one of the two spellings stands only in another place, such as a constant key or a type argument, there is no error and [a wrong value can pass](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
+The plugin compares a name that stands where a field is declared, read or written, or that is the name of another declaration. When one of the two spellings stands only in another place, such as a constant key, `item[key]` with `const key = "price"`, or a type argument, there is no error and [a wrong value can pass](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
 
 When the split name stands in a package you cannot change, leave the build red and report it to the author of the package. Do not add the package to [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude): that hides the error in its declaration files and in its files under `node_modules`. The TypeScript source of a workspace package outside `node_modules` is a file of the project and keeps the error.
 

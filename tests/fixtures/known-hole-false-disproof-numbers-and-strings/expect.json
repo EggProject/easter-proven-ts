@@ -14,41 +14,14 @@
       {
         "code": "CP100",
         "file": "src/string-length.ts",
-        "line": 4,
+        "line": 9,
         "contains": ["Contract violated: return value of characterCount", "=> returns Infinity"]
       },
       {
         "code": "CP100",
         "file": "src/string-length.ts",
-        "line": 8,
+        "line": 13,
         "contains": ["Contract violated: return value of size", "=> returns Infinity"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/string-length.ts",
-        "line": 12,
-        "contains": ["Contract violated: return value of nextPosition", "=> returns Infinity"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/string-length.ts",
-        "line": 17,
-        "contains": [
-          "Contract not proven for return value of shortSize",
-          "z3 answered unknown: resource limit (rlimit) exhausted"
-        ]
-      },
-      {
-        "code": "CP100",
-        "file": "src/string-length.ts",
-        "line": 21,
-        "contains": ["Contract violated: return value of nameLength", "=> returns Infinity"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/string-length.ts",
-        "line": 26,
-        "contains": ["Contract violated: return value of firstLength", "=> returns Infinity"]
       },
       {
         "code": "CP100",
@@ -57,6 +30,63 @@
         "contains": [
           "Contract violated: return value of wordCount",
           "text = \"\", text.split(...).length = 0 => returns -1"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/intl-supported-values.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of supported"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/regular-expression-split.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of split"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/string-length.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value of nextPosition", "=> returns Infinity"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-length.ts",
+        "line": 22,
+        "contains": [
+          "Contract not proven for return value of shortSize",
+          "z3 answered unknown: resource limit (rlimit) exhausted"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/string-length.ts",
+        "line": 26,
+        "contains": ["Contract violated: return value of nameLength", "=> returns Infinity"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/string-length.ts",
+        "line": 31,
+        "contains": ["Contract violated: return value of firstLength", "=> returns Infinity"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/string-length.ts",
+        "line": 35,
+        "contains": [
+          "return value of labelLength can break PositiveOrZeroNumber",
+          "=> returns Infinity"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/string-length.ts",
+        "line": 39,
+        "contains": [
+          "return value of joinedLength can break PositiveOrZeroNumber",
+          "=> returns Infinity"
         ]
       }
     ]

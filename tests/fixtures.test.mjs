@@ -157,6 +157,8 @@ const buildAndRun = async (expectation, directory, outputDirectory) => {
       "ttsc build should not write these files",
     );
   }
+  // The emitted JavaScript finds the packages it imports the way the fixture does.
+  await symlink(NODE_MODULES_PATH, path.join(outputDirectory, "node_modules"));
   const calls = expectation.runtime ?? [];
   for (const call of calls) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- the calls of a fixture run in the order expect.json lists them

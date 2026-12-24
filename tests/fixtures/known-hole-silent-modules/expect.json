@@ -1,0 +1,26 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "global-augmentation.js",
+      "expression": "((prices) => { prices.firstPrice = () => -1; return module.read(prices); })([1])",
+      "returns": -1
+    },
+    {
+      "module": "module-global-variable.js",
+      "expression": "module.changed()",
+      "returns": -1
+    },
+    {
+      "module": "namespace-variable.js",
+      "expression": "module.read()",
+      "returns": -1
+    }
+  ]
+}

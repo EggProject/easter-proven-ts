@@ -25,3 +25,7 @@ export function storedLengthTwo(): number {
 export function negativeForLengthOne(text: string): PositiveOrZeroNumber {
   return text.length === 1 ? -1 : 1;
 }
+
+export function lengthLessTwo(): PositiveOrZeroNumber {
+  return "\u{1F600}".length - 2;
+}

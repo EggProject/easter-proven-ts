@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "strict": true,
+    "rootDir": "src",
+    "outDir": "dist",
+    "plugins": [
+      {
+        "transform": "@easter-proven-ts/plugin"
+      }
+    ],
+    "lib": ["ESNext", "DOM"]
+  },
+  "include": ["src", "declared"]
+}
