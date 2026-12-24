@@ -47,12 +47,13 @@ const GOLANGCI_LINT_ARCHIVES = new Map([
   ],
 ]);
 
-// The check for known vulnerabilities (scripts/audit.mjs): the registry that npm asks, how many milliseconds one answer of it may take, the names a lock file of npm has, the name of the settings of npm in a project, the severities that do not fail the check, and a package that the registry has to report each time. This version contains malware, so nobody repairs or withdraws its advisory; it is only asked about, never installed.
+// The check for known vulnerabilities (scripts/audit.mjs): the registry that npm asks, how many milliseconds one answer of it may take, the names a lock file of npm has, the name of the settings of npm in a project, the severities that do not fail the check, the oldest npm that can be told to fetch nothing from outside of the registry, and a package that the registry has to report each time. This version contains malware, so nobody repairs or withdraws its advisory; it is only asked about, never installed.
 const REGISTRY_ADDRESS = "https://registry.npmjs.org/";
 const REGISTRY_TIMEOUT = 30_000;
 const LOCK_FILES = ["package-lock.json", "npm-shrinkwrap.json"];
 const NPM_SETTINGS_FILE = ".npmrc";
 const TOLERATED_SEVERITIES = /^(?:info|low|moderate)$/u;
+const OLDEST_NPM = "11.17.0";
 const VULNERABLE_PACKAGE = { name: "flatmap-stream", version: "0.1.1" };
 
 // The container of the Dockerfile. The label marks what belongs to a checkout, and the digits of a digest tell the checkouts apart: 12, as many as Docker shows of an identifier.
@@ -172,6 +173,7 @@ export {
   NOT_FOUND,
   NPM_SETTINGS_FILE,
   NO_LINE,
+  OLDEST_NPM,
   OXLINT_CONFIGURATION_PATH,
   OXLINT_PATH,
   PACKAGES_PATH,

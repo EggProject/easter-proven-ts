@@ -1,5 +1,5 @@
 // Compares every package that a lock file of the repository names with the published vulnerabilities: npm audit asks the registry about them. It ends with 3 when a package has one whose severity is not in TOLERATED_SEVERITIES, and with 1 when a lock file could not be checked. The workflow audit runs it.
-import { PACKAGE_FOLDER, readLockFile, trackedLockFiles } from "./lock-files.mjs";
+import { PACKAGE_FOLDER, connectTo, readLockFile, trackedLockFiles } from "./lock-files.mjs";
 import {
   REGISTRY_ADDRESS,
   REPOSITORY_ROOT,
@@ -140,12 +140,12 @@ const findVulnerabilities = async (lockFile, registry) => {
  * Checks a lock file.
  * @param {string} root - The checkout.
  * @param {string} file - The lock file, relative to the checkout.
- * @param {string} registry - The address of the registry.
+ * @param {import("./lock-files.mjs").Registry} registry - The registry.
  * @returns {Promise<Audit>} The result.
  */
 const auditLockFile = async (root, file, registry) => {
   const { length, lockFile } = await readLockFile(path.join(root, file), registry);
-  const vulnerable = await findVulnerabilities(lockFile, registry);
+  const vulnerable = await findVulnerabilities(lockFile, registry.address);
   const isTolerated = vulnerable
     .flatMap((found) => severitiesOf(found))
     .every((severity) => TOLERATED_SEVERITIES.test(severity));
@@ -162,7 +162,7 @@ const auditLockFile = async (root, file, registry) => {
  * Checks a lock file, and turns every failure into a result, so that it does not hide the results of the other lock files.
  * @param {string} root - The checkout.
  * @param {string} file - The lock file, relative to the checkout.
- * @param {string} registry - The address of the registry.
+ * @param {import("./lock-files.mjs").Registry} registry - The registry.
  * @returns {Promise<Audit>} The result.
  */
 const tryLockFile = async (root, file, registry) => {
@@ -193,10 +193,11 @@ const conclude = (statuses) => {
 /**
  * Checks every lock file that Git tracks, side by side.
  * @param {string} root - The checkout.
- * @param {string} registry - The address of the registry.
+ * @param {string} address - The address of the registry.
  * @returns {Promise<Audit>} The result.
  */
-const audit = async (root, registry) => {
+const audit = async (root, address) => {
+  const registry = connectTo(address);
   const files = await trackedLockFiles(root);
   const audits = await Promise.all(files.map(async (file) => tryLockFile(root, file, registry)));
   const { lines, status } = conclude(audits.map((result) => result.status));

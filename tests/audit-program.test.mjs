@@ -1,5 +1,11 @@
 // Tests of the program scripts/audit.mjs as the workflow audit runs it: its exit status and what it asks npm to do. Fakes stand in for npm and for the registry. tests/audit.test.mjs holds what npm answers.
-import { REGISTRY_TIMEOUT, REPOSITORY_ROOT, SUCCESS, WORKFLOWS_PATH } from "#scripts/settings.mjs";
+import {
+  OLDEST_NPM,
+  REGISTRY_TIMEOUT,
+  REPOSITORY_ROOT,
+  SUCCESS,
+  WORKFLOWS_PATH,
+} from "#scripts/settings.mjs";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { withDirectory, writeExecutable } from "./setup-fakes.mjs";
 import assert from "node:assert/strict";
@@ -35,6 +41,8 @@ const NPM_FILES = {
     }
   };`,
   "global/npm/node_modules/npm-package-arg/index.js": "",
+  "global/npm/node_modules/npm-pick-manifest/index.js": "",
+  "global/npm/package.json": JSON.stringify({ version: OLDEST_NPM }),
 };
 
 /**
@@ -239,6 +247,15 @@ await test("an npm that does not say where it is installed fails, with what it p
   const { output, status } = await runWith({ npm });
   assert.equal(status, NOT_CHECKED, output);
   assert.ok(output.includes("where it is installed. It printed:\nbroken\n"), output);
+});
+
+await test("an npm that would run the scripts of a repository is not used", async () => {
+  const version = "11.9.0";
+  const fakes = { "global/npm/package.json": JSON.stringify({ version }), npm: fakeNpm({}) };
+  const { options, output, status } = await runWith(fakes);
+  assert.equal(status, NOT_CHECKED, output);
+  assert.ok(output.includes(`npm ${version} can fetch a repository`), output);
+  assert.deepEqual(options, []);
 });
 
 await test("a list of lock files from a Git that fails is not used", async () => {

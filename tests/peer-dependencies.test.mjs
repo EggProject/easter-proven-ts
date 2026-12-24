@@ -61,12 +61,16 @@ await test("a peer dependency that npm cannot get fails, although npm goes on", 
   await assertDoubted("tool", VULNERABLE_ADDRESS);
   await assertDoubted(WITHOUT_LIST, VERSION);
   await assertDoubted("tool", `npm:${WITHOUT_LIST}@${VERSION}`);
+  // No version of the registry fits, but one can be published.
+  await assertDoubted("tool", "^9.0.0");
 });
 
-await test("an address fails also when the registry has told npm about a package of this name", async () => {
+await test("an answer of the registry about another package does not count", async () => {
   const conflict = conflictOf({ peerDependencies: { [PEER]: `npm:tool@${REPAIRED}` } });
   const others = { ...conflict, [`node_modules/${PEER}`]: entryOf(PEER) };
   await assertDoubted("tool", VULNERABLE_ADDRESS, others);
+  await assertDoubted("tool", "github:example/tool", others);
+  await assertDoubted(WITHOUT_LIST, VERSION, others);
 });
 
 // The package eslint-plugin-jsdoc is such a case in this repository: it asks for any TypeScript, and a package below it for an older one.

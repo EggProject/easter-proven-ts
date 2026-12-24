@@ -273,3 +273,15 @@ await test("an answer that the version is none says that npm audit cannot judge 
     close();
   }
 });
+
+await test("the registry is asked once about a package that two lock files have", async () => {
+  using registry = await startRegistry("high");
+  const files = { [LOCK_FILE]: lockFileWith("tool"), [`other/${LOCK_FILE}`]: lockFileWith("tool") };
+  await withCheckout(files, async (root) => {
+    const { lines, status } = await audit(root, registry.address);
+    assert.equal(status, SUCCESS, lines.join("\n"));
+  });
+  // The program npm asks other questions by itself.
+  const calls = registry.calls.filter((call) => call.includes("/tool"));
+  assert.deepEqual(calls, [`GET /tool/${VERSION}`]);
+});

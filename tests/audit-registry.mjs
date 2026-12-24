@@ -4,8 +4,8 @@ import path from "node:path";
 import { startServer } from "./fake-server.mjs";
 
 /**
- * A running registry: its address, the names of the packages it was asked about, and how it ends.
- * @typedef {{ readonly address: string, readonly asked: readonly string[], readonly [Symbol.dispose]: () => void }} Registry
+ * A running registry: its address, the names of the packages whose vulnerabilities it was asked about, the other questions, and how it ends.
+ * @typedef {{ readonly address: string, readonly asked: readonly string[], readonly calls: readonly string[], readonly [Symbol.dispose]: () => void }} Registry
  */
 
 const OK = 200;
@@ -137,8 +137,14 @@ const startRegistry = async (severity, failure) => {
    * @type {string[]}
    */
   const asked = [];
+  /**
+   * The other questions.
+   * @type {string[]}
+   */
+  const calls = [];
   const { address, close } = await startServer((call, body) => {
     if (call !== QUESTION) {
+      calls.push(call);
       return packageAt(call);
     }
     const names = Object.keys(/** @type {Record<string, unknown>} */ (JSON.parse(body)));
@@ -149,7 +155,7 @@ const startRegistry = async (severity, failure) => {
     };
     return failure ?? { body: known, status: OK };
   });
-  return { [Symbol.dispose]: close, address: `${address}/`, asked };
+  return { [Symbol.dispose]: close, address: `${address}/`, asked, calls };
 };
 
 export {

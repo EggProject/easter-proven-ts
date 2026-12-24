@@ -38,6 +38,11 @@ import { runCapturedBytes } from "./child-process.mjs";
  * @typedef {{ readonly manifest?: Manifest, readonly status: number }} Answer
  */
 
+/**
+ * The registry: its address, and the question about one version of a package.
+ * @typedef {{ readonly address: string, readonly ask: (name: string, version: string) => Promise<Answer> }} Registry
+ */
+
 // The folder that npm installs packages into, also inside a package.
 const PACKAGE_FOLDER = "node_modules/";
 const FIRST = 0;
@@ -137,6 +142,26 @@ const askRegistry = async (name, version, registry) => {
 };
 
 /**
+ * Prepares the questions to the registry. Several lock files have the same packages, and each question is asked once.
+ * @param {string} address - The address of the registry.
+ * @returns {Registry} The registry.
+ */
+const connectTo = (address) => {
+  /**
+   * The answers, by the question.
+   * @type {Map<string, Promise<Answer>>}
+   */
+  const answers = new Map();
+  return {
+    address,
+    ask: async (name, version) => {
+      const question = JSON.stringify([name, version]);
+      return answers.getOrInsertComputed(question, async () => askRegistry(name, version, address));
+    },
+  };
+};
+
+/**
  * Says whether a package brings other packages with it. They are installed whatever the lock file of the project says about them.
  * @param {LockedPackage} locked - The entry of the package in the lock file.
  * @param {Manifest} manifest - What the registry says about the package.
@@ -175,12 +200,12 @@ const differencesOf = (name, locked, manifest) => {
  * Finds out why npm audit cannot judge the entry of an external package. It asks about the name and the version that the entry states, while the installation takes the package from the cache by the digest in the field integrity, or else from the address in the field resolved. So the entry has to state what the registry states.
  * @param {string} location - The key of the entry: the folder it is installed in.
  * @param {LockedPackage} locked - The entry.
- * @param {string} registry - The address of the registry.
+ * @param {Registry} registry - The registry.
  * @returns {Promise<string[]>} The reason; none when npm audit can judge the entry.
  */
 const objectionsTo = async (location, locked, registry) => {
   const name = locked.name ?? location.split(PACKAGE_FOLDER).at(LAST) ?? "";
-  const { manifest, status } = await askRegistry(name, String(locked.version), registry);
+  const { manifest, status } = await registry.ask(name, String(locked.version));
   const reasons = manifest
     ? differencesOf(name, locked, manifest)
     : [`the registry answers ${status} for this name and version`];
@@ -229,7 +254,7 @@ const readOwnPackages = async (directory, { own }) => {
 /**
  * Finds out why npm audit cannot judge the external packages.
  * @param {Entries} entries - The entries of the lock file.
- * @param {string} registry - The address of the registry.
+ * @param {Registry} registry - The registry.
  * @returns {Promise<string[]>} The reasons; none when npm audit can judge them.
  * @throws {Error} When the registry gives no usable answer.
  */
@@ -243,7 +268,7 @@ const findObjections = async ({ external }, registry) => {
 /**
  * Reads a lock file and makes sure that npm audit can judge it.
  * @param {string} file - The path of the lock file. The package.json of its project is in the same folder.
- * @param {string} registry - The address of the registry.
+ * @param {Registry} registry - The registry.
  * @returns {Promise<{ readonly length: number, readonly lockFile: LockFile }>} The number of the external packages, and the content for npm audit.
  * @throws {Error} When a file cannot be read, the registry gives no usable answer, or npm audit cannot judge a package.
  */
@@ -259,11 +284,11 @@ const readLockFile = async (file, registry) => {
   const lines =
     objections.length > EMPTY_LENGTH
       ? objections
-      : await findReplacedPackages(path.dirname(file), lockFile.packages, registry);
+      : await findReplacedPackages(path.dirname(file), lockFile.packages, registry.address);
   if (lines.length > EMPTY_LENGTH) {
     throw new Error(`npm audit cannot judge these packages:\n${lines.join("\n")}`);
   }
   return { length: entries.external.length, lockFile: { ...lockFile, packages: entries.packages } };
 };
 
-export { PACKAGE_FOLDER, readLockFile, trackedLockFiles };
+export { PACKAGE_FOLDER, connectTo, readLockFile, trackedLockFiles };
