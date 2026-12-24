@@ -28,7 +28,17 @@
       "returns": -1
     },
     {
+      "module": "src/package-types.js",
+      "expression": "module.stored()",
+      "returns": -1
+    },
+    {
       "module": "src/paths.js",
+      "expression": "module.stored()",
+      "returns": -1
+    },
+    {
+      "module": "src/types-versions.js",
       "expression": "module.stored()",
       "returns": -1
     }

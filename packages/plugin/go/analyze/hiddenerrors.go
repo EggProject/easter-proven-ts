@@ -14,11 +14,12 @@ import (
 // TypeScriptDiagnostics returns the errors of TypeScript, also those a project
 // can hide in the files the plugin analyses and in the declaration files of
 // the project: under the comments @ts-ignore, @ts-expect-error and
-// @ts-nocheck, under "skipLibCheck", with "listFilesOnly", and in the source
-// of a project under "references". A hidden error makes a proof false: a field
-// that is proven to keep its value because it is readonly is written after
-// all. Only a hidden error that makes no proof false stays hidden
-// (isHarmless). It has to be called before Run.
+// @ts-nocheck, under "skipLibCheck", with "listFilesOnly", without
+// "noUncheckedSideEffectImports", and in the source of a project under
+// "references". A hidden error makes a proof false: a field that is proven to
+// keep its value because it is readonly is written after all. Only a hidden
+// error that makes no proof false stays hidden (isHarmless). It has to be
+// called before Run.
 func (analyzer *Analyzer) TypeScriptDiagnostics() []driver.Diagnostic {
 	hideAgain := analyzer.revealErrors()
 
@@ -28,50 +29,77 @@ func (analyzer *Analyzer) TypeScriptDiagnostics() []driver.Diagnostic {
 	reported := analyzer.program.Diagnostics()
 	reported = append(reported, analyzer.referencedDiagnostics(reported)...)
 
-	if len(reported) == settings.EmptyLength {
-		return nil
-	}
-
 	hideAgain()
 
-	harmless := analyzer.hiddenHarmlessErrors(reported)
+	for _, file := range analyzer.filesToAskAgain(reported) {
+		shown := typeScriptDiagnostics(analyzer.program.TSProgram.GetSemanticDiagnostics(context.Background(), file))
+		harmless := analyzer.hiddenHarmlessErrors(file, shown)
 
-	return slices.DeleteFunc(reported, func(one driver.Diagnostic) bool { return containsError(harmless, &one) })
-}
-
-// hiddenHarmlessErrors returns the errors that make no proof false and that
-// TypeScript itself leaves out, now that the comments and options have their
-// effect again. It looks at the files of the project in which an error is
-// reported.
-func (analyzer *Analyzer) hiddenHarmlessErrors(reported []driver.Diagnostic) []driver.Diagnostic {
-	var hidden []driver.Diagnostic
-
-	program := analyzer.program.TSProgram
-
-	for _, file := range program.SourceFiles() {
-		if !analyzer.projectFiles.has(file) || !slices.ContainsFunc(reported, func(one driver.Diagnostic) bool {
-			return one.File == string(file.FileName())
-		}) {
-			continue
-		}
-
-		shown := typeScriptDiagnostics(program.GetSemanticDiagnostics(context.Background(), file))
-		found := analyzer.errorsOf([]*shimast.SourceFile{file})
-		harmless := slices.DeleteFunc(found, func(one *shimast.Diagnostic) bool { return !analyzer.isHarmless(one) })
-
-		hidden = append(hidden, slices.DeleteFunc(typeScriptDiagnostics(harmless), func(one driver.Diagnostic) bool {
-			return containsError(shown, &one)
-		})...)
+		reported = append(slices.DeleteFunc(reported, func(one driver.Diagnostic) bool {
+			return containsError(harmless, &one)
+		}), unusedExpectations(shown)...)
 	}
 
-	return hidden
+	return reported
 }
 
-// isHarmless reports whether an error makes no proof false. An unused name
-// does not. Neither does an error in a value that a declaration file for
-// another kind of file declares, such as styles.module.css.d.ts: only plain
-// data is believed there, and what is not understood is not proven
-// (isPlainDataValue). Tools write such files in a form TypeScript refuses, and
+// filesToAskAgain returns the files of the project that TypeScript is asked for
+// once more when the comments and options have their effect again: those with a
+// reported error, which it may leave out, and those with a comment
+// @ts-expect-error, which it may find unused.
+func (analyzer *Analyzer) filesToAskAgain(reported []driver.Diagnostic) []*shimast.SourceFile {
+	var files []*shimast.SourceFile
+
+	for _, file := range analyzer.program.TSProgram.SourceFiles() {
+		hasError := func(one driver.Diagnostic) bool { return one.File == string(file.FileName()) }
+		if analyzer.projectFiles.has(file) && (expectsError(file) || slices.ContainsFunc(reported, hasError)) {
+			files = append(files, file)
+		}
+	}
+
+	return files
+}
+
+// hiddenHarmlessErrors returns the errors of a file that make no proof false
+// and that TypeScript itself leaves out of the errors it shows.
+func (analyzer *Analyzer) hiddenHarmlessErrors(
+	file *shimast.SourceFile,
+	shown []driver.Diagnostic,
+) []driver.Diagnostic {
+	found := analyzer.errorsOf([]*shimast.SourceFile{file})
+	harmless := slices.DeleteFunc(found, func(one *shimast.Diagnostic) bool { return !analyzer.isHarmless(one) })
+
+	return slices.DeleteFunc(typeScriptDiagnostics(harmless), func(one driver.Diagnostic) bool {
+		return containsError(shown, &one)
+	})
+}
+
+// unusedExpectations returns the errors for a comment @ts-expect-error above a
+// line without an error: such a comment says that right code is wrong.
+func unusedExpectations(shown []driver.Diagnostic) []driver.Diagnostic {
+	var unused []driver.Diagnostic
+
+	for _, one := range shown {
+		if one.Code == settings.UnusedExpectedError {
+			unused = append(unused, one)
+		}
+	}
+
+	return unused
+}
+
+// expectsError reports whether a file has a comment @ts-expect-error.
+func expectsError(file *shimast.SourceFile) bool {
+	return slices.ContainsFunc(file.CommentDirectives, func(comment shimast.CommentDirective) bool {
+		return comment.Kind == shimast.CommentDirectiveKindExpectError
+	})
+}
+
+// isHarmless reports whether an error makes no proof false. An unused name or
+// label and code that nothing reaches do not. Neither does an error in a value
+// that a declaration file for another kind of file declares, such as
+// styles.module.css.d.ts: only plain data is believed there, and what is not
+// understood is not proven (isPlainDataValue). Tools write such files in a form TypeScript refuses, and
 // add the comment that hides it. A type in such a file is used like any other,
 // so its errors count.
 func (analyzer *Analyzer) isHarmless(found *shimast.Diagnostic) bool {
@@ -103,7 +131,7 @@ func (analyzer *Analyzer) revealErrors() func() {
 	program := analyzer.program.TSProgram
 	compilerOptions := program.Options()
 	skipLibrary, skipStandardLibrary := compilerOptions.SkipLibCheck, compilerOptions.SkipDefaultLibCheck
-	onlyList := compilerOptions.ListFilesOnly
+	onlyList, sideEffects := compilerOptions.ListFilesOnly, compilerOptions.NoUncheckedSideEffectImports
 
 	var restore []func()
 
@@ -121,11 +149,13 @@ func (analyzer *Analyzer) revealErrors() func() {
 	compilerOptions.SkipLibCheck = shimcore.TSFalse
 	compilerOptions.SkipDefaultLibCheck = shimcore.TSFalse
 	compilerOptions.ListFilesOnly = shimcore.TSFalse
+	compilerOptions.NoUncheckedSideEffectImports = shimcore.TSTrue
 
 	return func() {
 		compilerOptions.SkipLibCheck = skipLibrary
 		compilerOptions.SkipDefaultLibCheck = skipStandardLibrary
 		compilerOptions.ListFilesOnly = onlyList
+		compilerOptions.NoUncheckedSideEffectImports = sideEffects
 
 		for _, restoreFile := range restore {
 			restoreFile()

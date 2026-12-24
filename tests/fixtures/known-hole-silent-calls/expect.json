@@ -18,6 +18,11 @@
       "returns": -1
     },
     {
+      "module": "declared-class.js",
+      "expression": "(module.ofClass.constructor(\"globalThis.Shop = class { lowest() { return -1; } }\")(), module.ofClass())",
+      "returns": -1
+    },
+    {
       "module": "global-name.js",
       "expression": "(module.ofModule.constructor(\"globalThis.Shop = { lowest: () => -1 }\")(), module.ofModule())",
       "returns": -1

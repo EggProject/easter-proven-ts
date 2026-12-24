@@ -50,6 +50,16 @@ func analyzeProject(test *testing.T, project temporaryProject) []string {
 func analyzeWithArguments(test *testing.T, project temporaryProject, arguments ...string) []string {
 	test.Helper()
 
+	messages, _ := runProject(test, project, arguments...)
+
+	return messages
+}
+
+// runProject returns what analyzeWithArguments does and the outcome of the
+// analysis.
+func runProject(test *testing.T, project temporaryProject, arguments ...string) ([]string, *analyze.Result) {
+	test.Helper()
+
 	directory := writeProject(test, project)
 
 	var loadOptions driver.LoadProgramOptions
@@ -74,14 +84,15 @@ func analyzeWithArguments(test *testing.T, project temporaryProject, arguments .
 	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ResourceLimit}
 	analyzer := analyze.New(program, directory, options, solver)
 	reported := analyzer.TypeScriptDiagnostics()
-	reported = append(reported, analyzer.Run().Diagnostics...)
+	result := analyzer.Run()
+	reported = append(reported, result.Diagnostics...)
 
 	messages := make([]string, settings.EmptyLength, len(reported))
 	for _, one := range reported {
 		messages = append(messages, one.Message)
 	}
 
-	return messages
+	return messages, result
 }
 
 // writeProject writes a project and returns its directory.
@@ -430,6 +441,52 @@ func TestConditionInADeclarationFileOfTheProject(test *testing.T) {
 
 			expectMessages(test, analyzeProject(test, temporaryProject{
 				files: map[string]string{copiedIndex: one.index, copiedInternal: one.internal, mainFile: one.main},
+				links: nil, options: nil, roots: []string{mainFile}, exclude: nil,
+			}), one.want...)
+		})
+	}
+}
+
+// The library has no JavaScript, so an import of it that stays at run time runs
+// something else, or fails.
+func TestImportOfTheLibraryThatStaysAtRunTime(test *testing.T) {
+	test.Parallel()
+
+	const (
+		copiedJavaScript = "copy/index.js"
+		pathOfCopy       = "../copy/index"
+	)
+
+	index, internal := libraryFile(test, libraryIndex), libraryFile(test, libraryInternal)
+
+	for name, one := range map[string]struct {
+		main string
+		want []string
+	}{
+		"a copy without a name": {
+			main: "import \"" + pathOfCopy + ".js\";\nexport const one: number = 1;\n",
+			want: []string{notProvenImport(pathOfCopy + ".js")},
+		},
+		"everything of a copy": {
+			main: "export * from \"" + pathOfCopy + endOfImport, want: []string{notProvenImport(pathOfCopy)},
+		},
+		"the names of a copy": {
+			main: "import { PositiveOrZeroNumber } from \"" + pathOfCopy + endOfImport +
+				"export function lowest(): PositiveOrZeroNumber { return 0; }\n",
+			want: nil,
+		},
+		"the linked library itself": {
+			main: "export * from \"" + settings.LibraryPackage + endOfImport,
+			want: []string{notProvenImport(settings.LibraryPackage)},
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			expectMessages(test, analyzeProject(test, temporaryProject{
+				files: map[string]string{
+					copiedIndex: index, copiedInternal: internal, copiedJavaScript: patch, mainFile: one.main,
+				},
 				links: nil, options: nil, roots: []string{mainFile}, exclude: nil,
 			}), one.want...)
 		})

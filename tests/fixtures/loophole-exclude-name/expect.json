@@ -14,11 +14,17 @@
       {
         "code": "CP200",
         "file": "src/main.ts",
-        "line": 12,
+        "line": 11,
         "contains": [
           "depends on values the prover does not analyse: scale(value) (its declared type has no contract)",
           "candidate:"
         ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/main.ts",
+        "line": 17,
+        "contains": ["keep(item) is returned: item is a parameter without Owned"]
       }
     ]
   }

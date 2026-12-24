@@ -24,8 +24,11 @@ const (
 	endOfImport    = "\";\n"
 	unprovenPrice  = "Contract not proven for return value of price"
 	hiddenErrors   = "// @ts-nocheck\n"
+	anyModule      = "export const one: number = 1;\n"
+	emptyModule    = "export {};\n"
 
 	arbitraryExtensionsOption = "allowArbitraryExtensions"
+	allowJavaScriptOption     = "allowJs"
 	checkJavaScriptOption     = "checkJs"
 	skipLibraryOption         = "skipLibCheck"
 
@@ -182,6 +185,43 @@ func TestErrorsOfARootDeclarationFile(test *testing.T) {
 	}), brokenCellReport)
 }
 
+// A path in "types" names a file. An entry of "paths" gives it another name:
+// projects lead to the declarations of installed packages this way.
+func TestErrorsOfADeclarationFileInTheConfiguration(test *testing.T) {
+	test.Parallel()
+
+	const relativeCell = "./" + installedCell
+
+	for name, one := range map[string]struct {
+		options map[string]any
+		use     string
+		want    []string
+	}{
+		"by a path in types": {
+			options: map[string]any{"types": []string{relativeCell}}, use: anyModule, want: []string{brokenCellReport},
+		},
+		"by a name in types": {
+			options: map[string]any{"types": []string{cellPackage}, "typeRoots": []string{"./node_modules"}},
+			use:     anyModule, want: nil,
+		},
+		"by an entry of paths": {
+			options: map[string]any{"paths": map[string]any{"#cell": []string{relativeCell}}},
+			use:     importOf("#cell"), want: nil,
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			one.options[skipLibraryOption] = true
+
+			expectMessages(test, analyzeProject(test, temporaryProject{
+				files: map[string]string{installedCell + cellFile: brokenCell, mainFile: one.use},
+				links: nil, options: one.options, roots: []string{mainFile}, exclude: nil,
+			}), one.want...)
+		})
+	}
+}
+
 // importOf is a file that uses the type Cell of a module.
 func importOf(specifier string) string {
 	return "import type { Cell } from \"" + specifier + endOfImport +
@@ -318,6 +358,35 @@ func TestDeclarationBesideAnotherKindOfFile(test *testing.T) {
 				},
 				links: nil, options: nil, roots: []string{mainFile}, exclude: nil,
 			}), one.want...)
+		})
+	}
+}
+
+// The suggestion has to repair what the import names.
+func TestSuggestionForARefusedImport(test *testing.T) {
+	test.Parallel()
+
+	const (
+		described  = "src/shop.data"
+		javaScript = ".js"
+	)
+
+	for extension, want := range map[string]string{
+		"":         "suggestion:  declare only values of plain data in it",
+		javaScript: "suggestion:  write the module in TypeScript, or use import type",
+	} {
+		test.Run("shop.data"+extension, func(test *testing.T) {
+			test.Parallel()
+
+			expectMessages(test, analyzeProject(test, temporaryProject{
+				files: map[string]string{
+					described: "", described + javaScript: patch,
+					described + ".d.ts": "export function shop(): number;\n",
+					mainFile: "import { shop } from \"./shop.data" + extension + endOfImport +
+						"export function use(): void { void shop; }\n",
+				},
+				links: nil, options: nil, roots: []string{mainFile}, exclude: nil,
+			}), want)
 		})
 	}
 }
@@ -567,7 +636,7 @@ func verbatimModules() map[string]any {
 
 // checkedJavaScript are the options with which TypeScript checks JavaScript.
 func checkedJavaScript() map[string]any {
-	return map[string]any{"allowJs": true, checkJavaScriptOption: true}
+	return map[string]any{allowJavaScriptOption: true, checkJavaScriptOption: true}
 }
 
 // analyzeTypesImport analyses a file that imports or exports names of a

@@ -38,7 +38,7 @@ func (analyzer *Analyzer) checkImport(file *shimast.SourceFile, specifier *shima
 	}
 
 	if !unread {
-		analyzer.reportDeclaredImport(file, specifier, place, found.file)
+		analyzer.reportDeclaredImport(file, specifier, place, found)
 
 		return
 	}
@@ -56,10 +56,10 @@ func (analyzer *Analyzer) checkImport(file *shimast.SourceFile, specifier *shima
 func (analyzer *Analyzer) reportDeclaredImport(
 	file *shimast.SourceFile,
 	specifier, place *shimast.Node,
-	declaring *shimast.SourceFile,
+	found foundModule,
 ) {
 	suggestion := "write the module in TypeScript"
-	if analyzer.isOfAnotherKind(declaring) {
+	if analyzer.importsAnotherKind(found) {
 		suggestion = "declare only values of plain data in it, each with its type, such as string"
 	}
 
@@ -71,7 +71,7 @@ func (analyzer *Analyzer) reportDeclaredImport(
 		Location:   analyzer.location(file, place),
 		Function:   moduleTopLevel,
 		Obligation: "import of \"" + specifier.Text() + "\"",
-		Condition:  "the JavaScript does what " + analyzer.relativeName(declaring) + " declares",
+		Condition:  "the JavaScript does what " + analyzer.relativeName(found.file) + " declares",
 		Reason: "unsupported construct: a declaration file of the project describes JavaScript " +
 			"the prover does not read",
 		Suggestion: suggestion,
@@ -178,29 +178,34 @@ func (*Analyzer) isValue(symbol *shimast.Symbol) bool {
 
 // describesJavaScript reports whether an import finds a declaration file of the
 // project that describes JavaScript whose behaviour the proofs would have to
-// believe. The import runs that JavaScript, whatever the file exports. A
-// declaration file for another kind of file, such as styles.d.css.ts, can
-// describe data; but only its values show it, because Node.js runs a file with
-// an unknown extension as JavaScript.
+// believe. The import runs that JavaScript, whatever the file exports; the
+// library is no exception, because it has no JavaScript. A declaration file for
+// another kind of file, such as styles.d.css.ts, can describe data; but only
+// its values show it, because Node.js runs a file with an unknown extension as
+// JavaScript.
 func (analyzer *Analyzer) describesJavaScript(found foundModule) bool {
-	if !analyzer.projectFiles.declarations[found.file] || analyzer.isLibraryFile(found.file) {
+	if !analyzer.projectFiles.declarations[found.file] {
 		return false
 	}
 
-	if !analyzer.isOfAnotherKind(found.file) {
-		return true
-	}
-
-	// The import shop.data.js names JavaScript, also when shop.data.d.ts stands
-	// beside a file shop.data.
-	described, exists := analyzer.describedFile(found.file)
-	if exists && path.Base(described) != path.Base(found.specifier) {
+	if !analyzer.importsAnotherKind(found) {
 		return true
 	}
 
 	return slices.ContainsFunc(analyzer.exportedValues(found.file), func(exported *shimast.Symbol) bool {
 		return !analyzer.isPlainDataValue(exported)
 	})
+}
+
+// importsAnotherKind reports whether an import that finds a declaration file
+// names a file that is neither JavaScript nor TypeScript. The import
+// shop.data.js names JavaScript, also when shop.data.d.ts stands beside a file
+// shop.data.
+func (analyzer *Analyzer) importsAnotherKind(found foundModule) bool {
+	described, exists := analyzer.describedFile(found.file)
+
+	return analyzer.isOfAnotherKind(found.file) &&
+		(!exists || path.Base(described) == path.Base(found.specifier))
 }
 
 // isOfAnotherKind reports whether a declaration file belongs to a file that is

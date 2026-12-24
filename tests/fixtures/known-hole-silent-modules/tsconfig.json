@@ -11,5 +11,5 @@
     "outDir": "dist",
     "plugins": [{ "transform": "@easter-proven-ts/plugin" }]
   },
-  "include": ["src", "modules", "package.json"]
+  "include": ["src", "modules", "modules/**/package.json", "package.json"]
 }

@@ -2,6 +2,7 @@ package analyze_test
 
 import (
 	"maps"
+	"strings"
 	"testing"
 )
 
@@ -13,6 +14,9 @@ const (
 	shopSource       = "shop/src/lowest.ts"
 	shopDeclarations = "shop/out/lowest.d.ts"
 	importedShop     = "../shop/out/lowest"
+
+	unusedNamesOption = "noUnusedLocals"
+	jsonOption        = "resolveJsonModule"
 )
 
 // referencingProject is a project with src/main.ts that lists the project
@@ -86,8 +90,8 @@ func TestErrorsOfAReferencedSource(test *testing.T) {
 	test.Parallel()
 
 	const (
-		imported   = "import { count } from \"../shop/out/count\";\nexport const total: number = count;\n"
-		wrongCount = "Type 'string' is not assignable to type 'number'"
+		imported  = "import { count } from \"../shop/out/count\";\nexport const total: number = count;\n"
+		wrongType = "Type 'string' is not assignable to type 'number'"
 	)
 
 	for name, one := range map[string]struct {
@@ -99,11 +103,16 @@ func TestErrorsOfAReferencedSource(test *testing.T) {
 	}{
 		"in TypeScript": {
 			file: "count.ts", text: "// @ts-nocheck\nexport const count: number = \"\";\n",
-			main: imported, options: nil, want: []string{wrongCount},
+			main: imported, options: nil, want: []string{wrongType},
 		},
 		"in JavaScript": {
 			file: "count.js", text: "/** @type {number} */\nexport const count = \"\";\n",
-			main: imported, options: checkedJavaScript(), want: []string{wrongCount},
+			main: imported, options: checkedJavaScript(), want: []string{wrongType},
+		},
+		// TypeScript finds no types in it, so what it says of them would be noise.
+		"in JavaScript that is not checked": {
+			file: "count.js", text: wrongCount, main: imported,
+			options: map[string]any{allowJavaScriptOption: true}, want: []string{uncheckedJavaScript},
 		},
 		"in a declaration file": {
 			file: "cell.d.ts", text: brokenCell, main: importOf("../shop/src/cell"),
@@ -112,12 +121,12 @@ func TestErrorsOfAReferencedSource(test *testing.T) {
 		// Not an error of the types: the project that owns the file decides.
 		"an unused name": {
 			file: "count.ts", text: "const unused: number = 1;\nexport const count: number = 1;\n",
-			main: imported, options: map[string]any{"noUnusedLocals": true}, want: nil,
+			main: imported, options: map[string]any{unusedNamesOption: true}, want: nil,
 		},
 		"in JSON": {
 			file: "count.json", text: "{ \"count\": 1 }\n",
 			main:    "import { count } from \"../shop/src/count.json\";\nexport const total: number = count;\n",
-			options: map[string]any{"resolveJsonModule": true}, want: nil,
+			options: map[string]any{jsonOption: true}, want: nil,
 		},
 	} {
 		test.Run(name, func(test *testing.T) {
@@ -131,25 +140,71 @@ func TestErrorsOfAReferencedSource(test *testing.T) {
 	}
 }
 
-// An unused name makes no proof false, so what the project hides of it stays
-// hidden. Next.js writes such a comment into .next/types/validator.ts.
-func TestUnusedNames(test *testing.T) {
+// TypeScript reports @ts-expect-error above a line without an error. Such a
+// comment says that the code is wrong where it is right.
+func TestCommentThatExpectsAnError(test *testing.T) {
 	test.Parallel()
 
 	const (
-		unused = "type Unused = number;\n"
-		report = "'Unused' is declared but never used"
+		expected  = "// @ts-expect-error\n"
+		right     = expected + "export const right: number = 1;\n"
+		wrong     = "export const wrong: number = \"\";\n"
+		unused    = "Unused '@ts-expect-error' directive"
+		wrongType = "Type 'string' is not assignable to type 'number'"
 	)
 
 	for name, one := range map[string]struct {
 		text string
 		want []string
 	}{
-		"hidden by a comment":      {text: "// @ts-ignore\n" + unused, want: nil},
-		"hidden in the whole file": {text: hiddenErrors + unused, want: nil},
-		"not hidden":               {text: unused, want: []string{report}},
-		"beside a hidden error": {
-			text: "// @ts-ignore\n" + unused + "// @ts-ignore\nexport const count: number = \"\";\n",
+		"above a right line":          {text: right, want: []string{unused}},
+		"above a right line and more": {text: right + wrong, want: []string{wrongType, unused}},
+		"above a wrong line":          {text: expected + wrong, want: []string{wrongType}},
+		"above an unused name": {
+			text: expected + "type Unused = number;\nexport const one: number = 1;\n", want: nil,
+		},
+		"in a file that hides its errors": {text: hiddenErrors + right, want: nil},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			expectMessages(test, analyzeProject(test, temporaryProject{
+				files: map[string]string{mainFile: one.text}, links: nil,
+				options: map[string]any{unusedNamesOption: true}, roots: []string{mainFile}, exclude: nil,
+			}), one.want...)
+		})
+	}
+}
+
+// An unused name or label and code that nothing reaches make no proof false, so
+// what the project hides of them stays hidden. Next.js writes such a comment
+// into .next/types/validator.ts.
+func TestUnnecessaryCode(test *testing.T) {
+	test.Parallel()
+
+	const (
+		ignored = "// @ts-ignore\n"
+		unused  = "type Unused = number;\n"
+		// The comment holds for the line below it.
+		label       = "export function labelled(): void {\n" + ignored + "  unused: void 0;\n}\n"
+		unreachable = "export function ended(): void {\n  return;\n" + ignored + "  void 0;\n}\n"
+	)
+
+	for name, one := range map[string]struct {
+		text string
+		want []string
+	}{
+		"a name":                  {text: unused, want: []string{"'Unused' is declared but never used"}},
+		"a name under a comment":  {text: ignored + unused, want: nil},
+		"a name in a hidden file": {text: hiddenErrors + unused, want: nil},
+		"a label":                 {text: strings.ReplaceAll(label, ignored, ""), want: []string{"Unused label"}},
+		"a label under a comment": {text: label, want: nil},
+		"unreachable code": {
+			text: strings.ReplaceAll(unreachable, ignored, ""), want: []string{"Unreachable code"},
+		},
+		"unreachable under a comment": {text: unreachable, want: nil},
+		"a name beside a hidden error": {
+			text: ignored + unused + ignored + "export const count: number = \"\";\n",
 			want: []string{"Type 'string' is not assignable to type 'number'"},
 		},
 	} {
@@ -157,8 +212,11 @@ func TestUnusedNames(test *testing.T) {
 			test.Parallel()
 
 			expectMessages(test, analyzeProject(test, temporaryProject{
-				files: map[string]string{mainFile: one.text + "export const one: number = 1;\n"},
-				links: nil, options: map[string]any{"noUnusedLocals": true}, roots: []string{mainFile}, exclude: nil,
+				files: map[string]string{mainFile: one.text + anyModule}, links: nil,
+				options: map[string]any{
+					unusedNamesOption: true, "allowUnusedLabels": false, "allowUnreachableCode": false,
+				},
+				roots: []string{mainFile}, exclude: nil,
 			}), one.want...)
 		})
 	}

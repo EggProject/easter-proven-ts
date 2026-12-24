@@ -18,6 +18,7 @@ const (
 	uncheckedJavaScript = "TypeScript does not check the types of this JavaScript file"
 	shopInModules       = "src/node_modules/shop/index.js"
 	shopInFolder        = "shop/index.js"
+	manifestInFolder    = "shop/package.json"
 	pathOfInstalledShop = "./node_modules/shop/index.js"
 	unreadShop          = shopInModules + " is JavaScript that this import runs"
 
@@ -34,7 +35,7 @@ const (
 // readJavaScript are the options with which TypeScript reads the JavaScript of
 // packages, with more options.
 func readJavaScript(more map[string]any) map[string]any {
-	options := map[string]any{"allowJs": true, moduleDepthOption: deepestModule, outputOption: "dist"}
+	options := map[string]any{allowJavaScriptOption: true, moduleDepthOption: deepestModule, outputOption: "dist"}
 	maps.Copy(options, more)
 
 	return options
@@ -93,7 +94,7 @@ func TestJavaScriptUnderNodeModules(test *testing.T) {
 
 			expectMessages(test, analyzeProject(test, temporaryProject{
 				files: map[string]string{
-					one.file: one.text, mainFile: one.main, "shop/package.json": shopManifest,
+					one.file: one.text, mainFile: one.main, manifestInFolder: shopManifest,
 				},
 				links: one.links, options: readJavaScript(one.options), roots: []string{mainFile}, exclude: one.exclude,
 			}), one.want...)
@@ -147,7 +148,7 @@ func TestImportOfUnreadJavaScript(test *testing.T) {
 			main: "/// <reference path=\"./modules.d.ts\" />\nimport { count } from \"./evil.js\";\n" + useOfCount,
 		},
 		"in a linked package": {
-			files: map[string]string{"shop/package.json": shopManifest},
+			files: map[string]string{manifestInFolder: shopManifest},
 			links: map[string]string{installedShop: shopPackage}, main: importOfShop,
 			want: []string{shopInFolder + " is JavaScript that this import runs"},
 		},
@@ -179,7 +180,7 @@ func TestImportOfDescribedJavaScriptWithoutAValue(test *testing.T) {
 		main string
 		want []string
 	}{
-		"without a name": {file: declaration, text: "export {};\n", main: importOfEvil, want: evil},
+		"without a name": {file: declaration, text: emptyModule, main: importOfEvil, want: evil},
 		"only global names": {
 			file: declaration, text: "declare const least: number;\n", main: importOfEvil, want: evil,
 		},

@@ -19,16 +19,12 @@ import (
 // it describes. This file refuses a project that takes one of these
 // foundations away.
 
-// hasCheckedTypes reports whether TypeScript checks the types in a file: not
-// in JSON, and in JavaScript only when the project or the file asks for it.
+// hasCheckedTypes reports whether TypeScript checks the types in a file of the
+// project: in JavaScript only when the project or the file asks for it.
 func (analyzer *Analyzer) hasCheckedTypes(file *shimast.SourceFile) bool {
-	if !isJavaScriptFile(file) {
-		return file.ScriptKind != shimcore.ScriptKindJSON
-	}
-
 	options := analyzer.program.TSProgram.Options()
 
-	return options.CheckJs.IsTrue() ||
+	return !isJavaScriptFile(file) || options.CheckJs.IsTrue() ||
 		file.CheckJsDirective != nil && file.CheckJsDirective.Enabled
 }
 
@@ -96,7 +92,7 @@ func (analyzer *Analyzer) checkMergedPackages() {
 
 	for _, kept := range program.SourceFiles() {
 		for _, missing := range program.GetRedirectTargets(kept.PathKey()) {
-			if analyzer.needsProof(kept, string(missing)) {
+			if analyzer.needsProof(kept, missing) {
 				analyzer.reportProgram(fmt.Sprintf(
 					"%s is the source of a second copy of a package, and TypeScript reads only %s, so it is not "+
 						"proven; remove one of the copies or set \"deduplicatePackages\": false",
@@ -110,15 +106,20 @@ func (analyzer *Analyzer) checkMergedPackages() {
 
 // needsProof reports whether a file that is missing in the program, because
 // TypeScript reads the kept one in its place, would be checked if it were
-// there. The declaration files and the JavaScript of an installed package, and
-// an excluded package, are not proven in either copy. When a file of the
-// project names the JavaScript by a path, the kept file is a source of the
-// project, and the path can be that of the missing one.
-func (analyzer *Analyzer) needsProof(kept *shimast.SourceFile, missing string) bool {
-	packageName, installed := installedPackage(missing)
+// there. The declaration files and the JavaScript of an installed package are
+// not proven in either copy. When a file of the project names the JavaScript by
+// a path, the kept file is a source of the project, and the path can be that of
+// the missing one. Of an excluded package only the TypeScript source outside
+// node_modules is proven, and JSON has nothing to prove.
+func (analyzer *Analyzer) needsProof(kept *shimast.SourceFile, missing shimtspath.RootedFilePath) bool {
+	_, installed := installedPackage(string(missing))
+	inTypeScript := shimtspath.HasImplementationTSFileExtension(string(missing))
 
-	return !installed || !analyzer.options.Excluded(packageName) &&
-		(shimtspath.HasImplementationTSFileExtension(missing) || analyzer.isProjectFile(kept))
+	if analyzer.projectFiles.exclusions.packageOf(missing) != "" {
+		return !installed && inTypeScript
+	}
+
+	return kept.ScriptKind != shimcore.ScriptKindJSON && (!installed || inTypeScript || analyzer.isProjectFile(kept))
 }
 
 // checkJavaScript reports a JavaScript source TypeScript does not check: it
@@ -141,10 +142,12 @@ func (analyzer *Analyzer) checkJavaScript(file *shimast.SourceFile) {
 // program, that finds something else: another version, a copy with other
 // conditions, a file that "paths" names or a "declare module" of the project.
 // The contracts of such a library check nothing. The files of the library are
-// held to the same: the library is only whole with its own internal file.
+// held to the same: the library is only whole with its own internal file. Only
+// the files of an excluded package that nobody analyses may bring another one.
 func (analyzer *Analyzer) checkLibrary() {
 	for _, file := range analyzer.program.TSProgram.SourceFiles() {
-		if isStandardLibraryFile(file) || analyzer.isExcludedFile(file) {
+		if isStandardLibraryFile(file) ||
+			!analyzer.isProjectFile(file) && analyzer.projectFiles.exclusions.packageOf(file.FileName()) != "" {
 			continue
 		}
 
@@ -161,13 +164,6 @@ func (analyzer *Analyzer) checkLibraryImports(file *shimast.SourceFile) {
 			analyzer.checkLibraryImport(file, specifier)
 		}
 	}
-}
-
-// isExcludedFile reports whether file belongs to an excluded package.
-func (analyzer *Analyzer) isExcludedFile(file *shimast.SourceFile) bool {
-	packageName, installed := installedPackage(string(file.FileName()))
-
-	return installed && analyzer.options.Excluded(packageName)
 }
 
 // namesLibrary reports whether a module specifier names the library or a file

@@ -2,6 +2,7 @@ package analyze
 
 import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimcore "github.com/microsoft/typescript-go/shim/core"
 	shimtspath "github.com/microsoft/typescript-go/shim/tspath"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
 
@@ -16,12 +17,15 @@ import (
 // TypeScript sources always belong to it, also in a folder named node_modules,
 // because a project can have such a folder of its own. JavaScript and
 // declaration files belong to it, unless their real path is under a folder
-// named node_modules and no file of the project, tsconfig.json included, names
-// them by a path: then they look like files of an installed package. The real
-// path counts, because npm links the package of a workspace into node_modules.
+// named node_modules and no file of the project names them by a path: then they
+// look like files of an installed package. In tsconfig.json, "files", "include"
+// and a path in "types" name a file. An entry of "paths" and a folder of
+// "typeRoots" do not: projects lead to the declarations of installed packages
+// with them. The real path counts, because npm links the package of a workspace
+// into node_modules. JSON belongs to nobody: it has no code to prove.
 type projectFiles struct {
-	program         *driver.Program
-	packageResolver *packages
+	program    *driver.Program
+	exclusions *exclusions
 	// installed remembers for each directory under a node_modules whether its
 	// real path is under one too.
 	installed map[shimtspath.RootedDirectoryPath]bool
@@ -31,20 +35,18 @@ type projectFiles struct {
 	declarations map[*shimast.SourceFile]bool
 	// found are all of them in the order they are found; their imports are
 	// followed.
-	found   []*shimast.SourceFile
-	options configuration.Options
+	found []*shimast.SourceFile
 }
 
 // findProjectFiles looks for the files of the project in a program.
 func findProjectFiles(program *driver.Program, options configuration.Options) *projectFiles {
 	files := &projectFiles{
-		program:         program,
-		options:         options,
-		packageResolver: newPackages(),
-		installed:       map[shimtspath.RootedDirectoryPath]bool{},
-		sources:         map[*shimast.SourceFile]bool{},
-		declarations:    map[*shimast.SourceFile]bool{},
-		found:           nil,
+		program:      program,
+		exclusions:   newExclusions(program, options),
+		installed:    map[shimtspath.RootedDirectoryPath]bool{},
+		sources:      map[*shimast.SourceFile]bool{},
+		declarations: map[*shimast.SourceFile]bool{},
+		found:        nil,
 	}
 
 	for _, file := range program.TSProgram.SourceFiles() {
@@ -56,6 +58,8 @@ func findProjectFiles(program *driver.Program, options configuration.Options) *p
 	for _, name := range program.TSProgram.CommandLine().FileNames() {
 		files.add(program.TSProgram.GetSourceFile(name))
 	}
+
+	files.addTypes()
 
 	for next := settings.FirstElement; next < len(files.found); next++ {
 		files.addImported(files.found[next])
@@ -71,22 +75,18 @@ func findProjectFiles(program *driver.Program, options configuration.Options) *p
 // their place, and with "disableSourceOfProjectReferenceRedirect" nothing
 // compares the two.
 func (files *projectFiles) add(file *shimast.SourceFile) {
-	if file == nil || files.sources[file] || files.declarations[file] || isStandardLibraryFile(file) {
+	if file == nil || files.has(file) || isStandardLibraryFile(file) || file.ScriptKind == shimcore.ScriptKindJSON {
 		return
 	}
 
-	name := string(file.FileName())
-
-	switch packageName, installed := installedPackage(name); {
-	case file.IsDeclarationFile:
-		if files.options.Excluded(files.packageResolver.dependencyPackage(name)) {
-			return
-		}
-
-		files.declarations[file] = true
-	case installed && files.options.Excluded(packageName):
+	_, installed := installedPackage(string(file.FileName()))
+	if (installed || file.IsDeclarationFile) && files.exclusions.packageOf(file.FileName()) != "" {
 		return
-	default:
+	}
+
+	if file.IsDeclarationFile {
+		files.declarations[file] = true
+	} else {
 		files.sources[file] = true
 	}
 
@@ -110,6 +110,21 @@ func (files *projectFiles) isInstalled(name shimtspath.RootedFilePath) bool {
 	_, files.installed[directory] = installedPackage(realPath.AsString())
 
 	return files.installed[directory]
+}
+
+// addTypes adds the files that "types" of tsconfig.json names by their paths.
+// TypeScript resolves the entries as if a file in the folder of tsconfig.json
+// named them.
+func (files *projectFiles) addTypes() {
+	program := files.program.TSProgram
+	naming := program.CommandLine().BaseDirectory().ResolveFile(settings.FileNamingTypes).AsPath()
+	entries := program.GetResolvedTypeReferenceDirectives()[program.CaseSensitivity().PathKey(naming)]
+
+	for entry, resolved := range entries {
+		if namesPath(entry.Name) && resolved.IsResolved() {
+			files.add(program.GetSourceFile(resolved.ResolvedFileName))
+		}
+	}
 }
 
 // addImported adds the files that a file imports by their paths, with a
@@ -145,7 +160,7 @@ func (files *projectFiles) addReferenced(file *shimast.SourceFile) {
 func (files *projectFiles) isUnreadJavaScript(found foundModule) bool {
 	return found.file == nil && found.name.HasJSFileExtension() &&
 		(namesPath(found.specifier) || !files.isInstalled(found.name)) &&
-		!files.options.Excluded(files.packageResolver.dependencyPackage(string(found.name)))
+		files.exclusions.packageOf(found.name) == ""
 }
 
 // has reports whether a file belongs to the project.

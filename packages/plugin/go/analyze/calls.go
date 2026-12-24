@@ -162,16 +162,11 @@ func (prover *prover) excludedPackage(declaration *shimast.Node) string {
 // excludedPackage returns the excluded package that declares a callee, or "".
 func (analyzer *Analyzer) excludedPackage(declaration *shimast.Node) string {
 	file := sourceFileOf(declaration)
-	if file == nil {
+	if file == nil || isStandardLibraryFile(file) {
 		return ""
 	}
 
-	packageName := analyzer.packageResolver.dependencyPackage(string(file.FileName()))
-	if packageName == "" || !analyzer.options.Excluded(packageName) {
-		return ""
-	}
-
-	return packageName
+	return analyzer.projectFiles.exclusions.packageOf(file.FileName())
 }
 
 // obligateArguments records the obligations of every argument passed to a

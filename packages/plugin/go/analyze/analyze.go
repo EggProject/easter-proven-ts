@@ -76,10 +76,9 @@ type Result struct {
 
 // Analyzer holds per-run state.
 type Analyzer struct {
-	program         *driver.Program
-	checker         *shimchecker.Checker
-	solver          *smt.Solver
-	packageResolver *packages
+	program *driver.Program
+	checker *shimchecker.Checker
+	solver  *smt.Solver
 	// libraryFiles remembers for each file with the name of a library file
 	// whether it is one (isLibraryFile).
 	libraryFiles map[*shimast.SourceFile]bool
@@ -117,7 +116,6 @@ func New(
 		workingDirectory: workingDirectory,
 		options:          options,
 		solver:           solver,
-		packageResolver:  newPackages(),
 		libraryFiles:     map[*shimast.SourceFile]bool{},
 		projectFiles:     findProjectFiles(program, options),
 		contracts:        map[*shimast.Node]*Contract{},
