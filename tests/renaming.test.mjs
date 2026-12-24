@@ -1,5 +1,5 @@
 // A proof must not depend on the names in the source: z3 can answer differently for the same formula under other symbol names, so the plugin never puts a source name in a query. Each fixture below is checked with one identifier renamed (a parameter, a field of an object type), and every diagnostic (code, file, line, condition, reason, counterexample) must be the same, apart from the name itself.
-import { FIXTURES_PATH, NODE_MODULES_PATH, TTSC_PATH } from "#scripts/settings.mjs";
+import { FIXTURES_PATH, NODE_MODULES_PATH, PROJECT_NAME, TTSC_PATH } from "#scripts/settings.mjs";
 import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import os from "node:os";
@@ -89,7 +89,7 @@ const writeRenamedCopy = async (renaming, name, copy) => {
  * @returns {Promise<{ status: number, diagnostics: string[] }>} The exit status and the lines of the diagnostics without terminal colors, with the name written back as the original identifier.
  */
 const checkRenamed = async (renaming, name) => {
-  const copy = await mkdtemp(path.join(os.tmpdir(), `easter-proven-ts-rename-${name}-`));
+  const copy = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-rename-${name}-`));
   try {
     await writeRenamedCopy(renaming, name, copy);
     const result = await runCaptured(process.execPath, [TTSC_PATH, "check", "--cwd", copy], {

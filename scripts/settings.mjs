@@ -1,4 +1,4 @@
-// Every setting of the scripts, of the tests and of the container: versions, addresses, digests, limits, permissions, names and paths. A setting is a value that can change while the code stays correct. A new one is added only here, with a comment that says why it has its value; those of the plugin stand in packages/plugin/go/settings/settings.go and those of the Next.js example in examples/nextjs/settings.mjs. tests/settings.test.mjs fails when a setting stands anywhere else, or when a file that has to repeat one, such as a package.json or a workflow, states another value.
+// Every setting of the scripts, of the tests and of the container: versions, addresses, digests, limits, permissions, names and paths. A setting is a value that can change while the code stays correct. A new one is added only here, with a comment that says why it has its value; those of the plugin stand in packages/plugin/go/settings/settings.go and those of the Next.js example in examples/nextjs/settings.mjs. tests/settings.test.mjs finds a repeated name or text; a repeated number and a new setting under a new name in another file are found only by the review (docs/wiki/Inside-the-Plugin.md, Settings).
 //
 // It imports only what Node.js brings, because scripts/container.mjs imports it, and "npm run container" works without the installed packages (README.md, Development). scripts/setup.sh runs before Node.js exists and reads the constants it needs from the lines of this file: such a constant stands on one line, as const NAME = "value";.
 import path from "node:path";
@@ -87,9 +87,9 @@ const TTSC_PATH = path.join(TTSC_PACKAGE_PATH, "lib", "launcher", "ttsc.js");
 const OXLINT_PATH = path.join(NODE_MODULES_PATH, ".bin", "oxlint");
 const GOLANGCI_LINT_PATH = path.join(REPOSITORY_ROOT, ".tools", "golangci-lint", "golangci-lint");
 const GOLANGCI_LINT_STAMP_PATH = `${GOLANGCI_LINT_PATH}.sha256`;
-// Where ttsc keeps the built plugin. The examples and the tests share it, so that it is built once.
-const PLUGIN_CACHE_PATH =
-  process.env.TTSC_CACHE_DIR ?? path.join(NODE_MODULES_PATH, ".cache", "ttsc");
+// Where ttsc keeps the built plugin. The examples and the tests share it, so that it is built once. In the container the Dockerfile sets TTSC_CACHE_DIR to another place.
+const DEFAULT_PLUGIN_CACHE_PATH = path.join(NODE_MODULES_PATH, ".cache", "ttsc");
+const PLUGIN_CACHE_PATH = process.env.TTSC_CACHE_DIR ?? DEFAULT_PLUGIN_CACHE_PATH;
 
 // Shared constants: no settings, but constants that more than one file compares with.
 const SUCCESS = 0;
@@ -112,6 +112,7 @@ export {
   CONTAINER_DIGEST_LENGTH,
   CONTAINER_LABEL,
   CONTAINER_VOLUME_PATH,
+  DEFAULT_PLUGIN_CACHE_PATH,
   DIRECTORIES_ADDRESS,
   EMPTY_LENGTH,
   EXAMPLES_PATH,

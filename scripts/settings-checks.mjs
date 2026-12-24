@@ -1,5 +1,12 @@
 // The checks that no code repeats a setting of a central file: neither its name nor its value. Each is a function of the texts of the files that returns its findings, so that tests/settings.test.mjs can put a fault in and expect the finding. The files that have to repeat a setting are checked by scripts/settings-copies.mjs.
-import { NOT_FOUND, SHOWN_FINDING_LENGTH } from "./settings.mjs";
+import {
+  FIXTURES_PATH,
+  NOT_FOUND,
+  PLUGIN_GO_PATH,
+  REPOSITORY_ROOT,
+  SHOWN_FINDING_LENGTH,
+} from "./settings.mjs";
+import path from "node:path";
 
 /**
  * The text of each file, by its path in the repository.
@@ -11,7 +18,9 @@ import { NOT_FOUND, SHOWN_FINDING_LENGTH } from "./settings.mjs";
  * @typedef {{ readonly file: string, readonly text: string }} Copy
  */
 
-const SETTINGS_OF_THE_PLUGIN = "packages/plugin/go/settings/settings.go";
+const PLUGIN_DIRECTORY = path.relative(REPOSITORY_ROOT, PLUGIN_GO_PATH);
+const FIXTURES_DIRECTORY = path.relative(REPOSITORY_ROOT, FIXTURES_PATH);
+const SETTINGS_OF_THE_PLUGIN = `${PLUGIN_DIRECTORY}/settings/settings.go`;
 const CENTRAL_FILES = new Set([
   SETTINGS_OF_THE_PLUGIN,
   "examples/nextjs/settings.mjs",
@@ -19,12 +28,15 @@ const CENTRAL_FILES = new Set([
 ]);
 const CODE_FILE = /\.(?:[cm]?js|go|sh|tsx?)$/u;
 // The fixtures are the input of the plugin, and the skills have tests of their own.
-const NOT_OUR_CODE = /^(?:\.agents|tests\/fixtures)\//u;
-const TEST_FILE = /^tests\/|_test\.go$|^packages\/plugin\/go\/internal\/testenvironment\//u;
+const NOT_OUR_CODE = new RegExp(String.raw`^(?:\.agents|${FIXTURES_DIRECTORY})/`, "u");
+const TEST_FILE = new RegExp(
+  String.raw`^tests/|_test\.go$|^${PLUGIN_DIRECTORY}/internal/testenvironment/`,
+  "u",
+);
 const SHARED_CONSTANTS = "// Shared constants";
 // Where the shared constants of a central file are shared: an example is a project of its own, and the two languages count differently.
 const SHARING_FILES = new Map([
-  [SETTINGS_OF_THE_PLUGIN, /^packages\/plugin\/go\//u],
+  [SETTINGS_OF_THE_PLUGIN, new RegExp(`^${PLUGIN_DIRECTORY}/`, "u")],
   ["scripts/settings.mjs", /^(?:scripts|tests)\//u],
 ]);
 const EVERY_FILE = /^/u;
@@ -254,17 +266,20 @@ const searchedLines = (file, text, copies) => {
 /**
  * The values in our code, without the tests, that belong into a central file: the text of a setting, a version, a web address and a SHA-256 digest.
  * @param {Files} files - The files.
- * @param {readonly string[]} texts - The text values of the settings.
+ * @param {readonly string[]} texts - The text values of the settings. Of one with line breaks each line is searched, because the code is searched line by line.
  * @param {readonly Copy[]} copies - What the files have to repeat; it is no finding there.
  * @returns {string[]} One finding per value.
  */
 const strayValues = (files, texts, copies) => {
   const searched = otherCode(files).filter(([file]) => !TEST_FILE.test(file));
+  const searchedTexts = texts
+    .flatMap((text) => text.split("\n"))
+    .filter((text) => text.trim() !== "");
   return searched.flatMap(([file, text]) => {
     return searchedLines(file, text, copies).flatMap((line, index) => {
       const place = `${file}:${index + FIRST_LINE}`;
       const shown = line.trim().slice(START, SHOWN_FINDING_LENGTH);
-      return settingsIn(line, texts).map((what) => `${place}: ${what}: ${shown}`);
+      return settingsIn(line, searchedTexts).map((what) => `${place}: ${what}: ${shown}`);
     });
   });
 };

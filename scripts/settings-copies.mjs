@@ -5,12 +5,11 @@
  * @typedef {import("./settings-checks.mjs").Copy} Copy
  */
 
-const START = 0;
-// A version is not the one the repository uses when these words stand before it.
-const ANOTHER_VERSION = /(?:\b(?:before|below|since|until)|deprecated in) v?$/iu;
 // The comment after the digest of an action names the version of the action.
 const ACTION = /^\s*(?:- )?uses: .*$/gmu;
-const FULL_VERSION = /(?<![\w.])v?(?<version>\d+\.\d+\.\d+(?:\.\d+)?)(?!\.?\w)/gu;
+// A version is not the one the repository uses when one of these words stands before it.
+const FULL_VERSION =
+  /(?<!\b(?:before|below|since|until|deprecated in) )(?<![\w.])v?(?<version>\d+\.\d+\.\d+(?:\.\d+)?)(?!\.?\w)/giu;
 const PACKAGE_NAME = /(?<![\w.])@[a-z][\w-]*\/[\w-]+/gu;
 
 /**
@@ -60,12 +59,9 @@ const differingTools = (prose, versions) => {
  * @returns {string[]} One finding per version.
  */
 const unknownVersions = (prose, known) => {
-  const stated = prose.matchAll(FULL_VERSION).toArray();
-  const unknown = stated.filter(({ groups, index }) => {
-    const isAnother = ANOTHER_VERSION.test(prose.slice(START, index));
-    return !isAnother && !known.includes(groups?.version ?? "");
-  });
-  return unknown.map(({ groups }) => `no setting has the version ${groups?.version}`);
+  const stated = Array.from(prose.matchAll(FULL_VERSION), ({ groups }) => groups?.version ?? "");
+  const unknown = stated.filter((version) => !known.includes(version));
+  return unknown.map((version) => `no setting has the version ${version}`);
 };
 
 /**

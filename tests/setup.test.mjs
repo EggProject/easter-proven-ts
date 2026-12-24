@@ -1,8 +1,10 @@
 // Tests of what prepares a checkout: scripts/setup.sh, scripts/container-entrypoint.sh and scripts/install-golangci-lint.mjs. Each runs as a copy in a directory of its own, with the fakes of tests/setup-fakes.mjs, on every system and without the network.
 import {
   COMMAND_FAILED,
+  GOLANGCI_LINT_PATH,
   GOLANGCI_LINT_VERSION,
   NODE_VERSION,
+  REPOSITORY_ROOT,
   SCRIPTS_PATH,
   SUCCESS,
 } from "#scripts/settings.mjs";
@@ -197,7 +199,7 @@ await test("container-entrypoint.sh copies the checkout, prepares it and runs th
 });
 
 const LINTER_MEMBER = `golangci-lint-${GOLANGCI_LINT_VERSION}-linux-amd64/golangci-lint`;
-const LINTER = path.join(".tools", "golangci-lint", "golangci-lint");
+const LINTER = path.relative(REPOSITORY_ROOT, GOLANGCI_LINT_PATH);
 
 // Makes Node.js report Linux on x64 and answers a download with FAKE_ARCHIVE, or with the status 404 when none is set.
 const FAKE_RELEASE = `import { readFile } from "node:fs/promises";

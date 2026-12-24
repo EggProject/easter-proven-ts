@@ -95,7 +95,7 @@ const builderName = (calls) =>
 const first = await runContainer(["run", "npm", "run", "lint:go"], {});
 const name = builderName(first.calls);
 assert.notEqual(name, "", "the builder has a name of its own");
-const label = `easter-proven-ts=${name}`;
+const label = `${PROJECT_NAME}=${name}`;
 
 await test("run creates everything with the label and the name of the checkout and returns the status of the command", () => {
   assert.equal(first.status, COMMAND_FAILED);

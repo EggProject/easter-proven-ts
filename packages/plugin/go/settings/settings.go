@@ -1,8 +1,8 @@
 // Package settings holds every setting of the plugin and of its Go tests, and
 // the constants that more than one package uses. The settings of the scripts
 // stand in scripts/settings.mjs. A project that uses the plugin can change
-// none of them. tests/settings.test.mjs fails when one of them is written in
-// another file.
+// none of them. tests/settings.test.mjs finds a name or a text of them that
+// other code repeats; a repeated number is found only by the review.
 package settings
 
 // The names and the version of the packages.
@@ -117,7 +117,8 @@ const (
 	// Go randomizes the order of a map on every range statement. Measured with
 	// 200,000 maps of each size, five more runs all kept the order of the first
 	// one for 45 percent of the maps with two entries, for 1.6 percent of those
-	// with five and for none with eight. Each run costs a whole analysis.
+	// with five and for about 0.003 percent of those with eight. Each run costs a
+	// whole analysis.
 	DeterminismRuns = 5
 	// TestDirectoryMode is the permission of the directories the tests make. npm
 	// gives a directory 0755, but the linter gosec (G301) allows at most 0750,

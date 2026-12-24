@@ -82,7 +82,7 @@ const check = async (directory, environment) => {
  * @returns {Promise<string>} The project directory.
  */
 const projectWithSwappedSolver = async (directory, marker) => {
-  const scope = path.join(directory, "node_modules", "@easter-proven-ts");
+  const scope = path.join(directory, "node_modules", `@${PROJECT_NAME}`);
   const solverPackage = path.join(scope, `z3-${currentPlatform()}`);
   const { z3 } = await pinnedSolvers();
   const { files } = z3.platforms[currentPlatform()];

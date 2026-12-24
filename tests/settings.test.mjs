@@ -1,4 +1,5 @@
-// Tests that every setting stands in one central file (packages/plugin/go/settings/settings.go, scripts/settings.mjs, examples/nextjs/settings.mjs): no other file declares its name or states its value, and a file that has to repeat a value states the same. After each check a test puts the fault in and expects the finding.
+// Tests that no other file repeats a setting of a central file (packages/plugin/go/settings/settings.go, scripts/settings.mjs, examples/nextjs/settings.mjs), neither its name nor a text, a version, a web address or a digest, and that a file that has to repeat one states the same. A new setting under a new name and a repeated number are not found. After each check a test puts the fault in and expects the finding.
+import { copies, files, inRepository, matching, names } from "./repeated-settings.mjs";
 import {
   dependenciesOf,
   differingDependencies,
@@ -6,13 +7,10 @@ import {
   missingCopies,
   unknownPackages,
 } from "#scripts/settings-copies.mjs";
-import { namesDeclaredAgain, pluginTexts, strayValues } from "#scripts/settings-checks.mjs";
+import { namesDeclaredAgain, strayValues } from "#scripts/settings-checks.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import path from "node:path";
 import { pinnedSolvers } from "#scripts/build-solver-packages.mjs";
-import { readFile } from "node:fs/promises";
-import { runCaptured } from "#scripts/child-process.mjs";
 import { test } from "node:test";
 
 /**
@@ -23,39 +21,10 @@ const settings = await import("#scripts/settings.mjs");
 const { EMPTY_LENGTH, NODE_VERSION, PROJECT_NAME, REPOSITORY_ROOT } = settings;
 const ONE_FINDING = 1;
 const LAST = -1;
-const SETUP_ACTION = ".github/actions/setup/action.yml";
-const ENTRYPOINT = "scripts/container-entrypoint.sh";
 const DOCUMENTS = String.raw`^(?:AGENTS|README)\.md$|^Dockerfile$|^docs/wiki/|^\.github/(?:actions|workflows)/|^\.(?:golangci\.yml|oxlintrc\.json)$|^(?!tests/).*package\.json$`;
 const OUR_MANIFESTS = String.raw`^(?!tests/).*package\.json$`;
 const OUR_LOCKS = String.raw`^(?!tests/).*package-lock\.json$`;
 const DEPENDENCIES = /"\w*ependencies": \{[^}]*\}/gu;
-
-/**
- * Reads every text file of the repository.
- * @returns {Promise<Record<string, string>>} The texts, by path.
- */
-const readFiles = async () => {
-  const { output } = await runCaptured("git", ["ls-files", "-z"], { directory: REPOSITORY_ROOT });
-  const names = output
-    .split("\0")
-    .filter((file) => /\.(?:[cm]?js|go|json|md|sh|tsx?|yml)$|^Dockerfile$/u.test(file));
-  const texts = await Promise.all(
-    names.map(async (file) => [file, await readFile(path.join(REPOSITORY_ROOT, file), "utf8")]),
-  );
-  return /** @type {Record<string, string>} */ (Object.fromEntries(texts));
-};
-
-const files = await readFiles();
-
-/**
- * The files whose path matches a pattern.
- * @param {string} pattern - The source of the regular expression.
- * @returns {Record<string, string>} The files that match.
- */
-const matching = (pattern) => {
-  const expression = new RegExp(pattern, "u");
-  return Object.fromEntries(Object.entries(files).filter(([file]) => expression.test(file)));
-};
 
 const documents = matching(DOCUMENTS);
 // The versions of the dependencies are compared by differingDependencies.
@@ -65,11 +34,16 @@ const versioned = Object.fromEntries(
     return [file, isManifest ? text.replaceAll(DEPENDENCIES, "") : text];
   }),
 );
-const names = pluginTexts(files);
 const { LibraryPackage: libraryPackage, NpmScope: scope, PluginPackage: pluginPackage } = names;
+const constants = Object.values(settings).filter((value) => typeof value === "string");
 const texts = [
   ...Object.values(names),
-  ...Object.values(settings).filter((value) => typeof value === "string"),
+  ...constants,
+  // A script can also name a path from the root of the repository. One of a single part, such as "scripts", is an ordinary word too.
+  ...constants
+    .filter((value) => value.startsWith(`${REPOSITORY_ROOT}/`))
+    .map((value) => inRepository(value))
+    .filter((value) => value.includes("/")),
 ];
 const manifests = Object.fromEntries(
   Object.entries(matching(OUR_MANIFESTS)).map(([file, text]) => {
@@ -95,28 +69,6 @@ const versions = [
   ["z3-solver", `${z3.version}.0`],
   // The packages of the repository are taken from their directories and have no version there.
   ...[...installed].filter(([, version]) => !version.startsWith("file:")),
-];
-// What a file has to repeat because it cannot read the central file.
-const copies = [
-  { file: "packages/plugin/plugin.cjs", text: `name: "${pluginPackage}",` },
-  { file: "packages/plugin/package.json", text: `"name": "${pluginPackage}",` },
-  { file: "packages/types/package.json", text: `"name": "${libraryPackage}",` },
-  { file: "package.json", text: `"name": "${PROJECT_NAME}",` },
-  { file: "README.md", text: `"${pluginPackage}": "file:` },
-  { file: "README.md", text: `from "${libraryPackage}"` },
-  { file: "examples/nextjs/app/layout.tsx", text: `title: "${PROJECT_NAME} Next.js cart"` },
-  { file: SETUP_ACTION, text: `node-version: ${NODE_VERSION}\n` },
-  { file: "Dockerfile", text: `WORKDIR ${settings.CONTAINER_VOLUME_PATH}\n` },
-  { file: "Dockerfile", text: `HOME=${settings.CONTAINER_VOLUME_PATH}/.cache/home ` },
-  { file: "Dockerfile", text: `TTSC_CACHE_DIR=${settings.CONTAINER_VOLUME_PATH}/.cache/ttsc\n` },
-  { file: "Dockerfile", text: `ENTRYPOINT ["${settings.CONTAINER_CHECKOUT_PATH}/scripts/` },
-  {
-    file: ENTRYPOINT,
-    text: ` ${settings.CONTAINER_CHECKOUT_PATH}/ ${settings.CONTAINER_VOLUME_PATH}/`,
-  },
-  { file: ENTRYPOINT, text: `PATH="${settings.CONTAINER_VOLUME_PATH}/.tools/node/bin:$PATH"` },
-  { file: "package.json", text: `"node": ">=${NODE_VERSION}"` },
-  { file: "packages/plugin/package.json", text: `"node": ">=${NODE_VERSION}"` },
 ];
 // The lock files name every package that npm installs, those of the repository too. A package.json is no source of the names, because a wrong one in it has to be found.
 const packages = Object.values(matching(OUR_LOCKS)).flatMap((text) => {
@@ -170,6 +122,12 @@ await test("no other file states the value of a setting", async (context) => {
   const samples = {
     "a digest": { [file]: `const digest = "${digest}";\n` },
     "a package name in Go": { "packages/plugin/go/new.go": `const name = "${pluginPackage}"\n` },
+    "a path from the root of the repository": {
+      [file]: `const pages = "${inRepository(settings.WIKI_PATH)}";\n`,
+    },
+    "a setting with a line break in a quoted text": {
+      "packages/plugin/go/new.go": `const options = ${JSON.stringify(names.HornOptions)}\n`,
+    },
     "a text of a setting": { [file]: `const prefix = "${PROJECT_NAME}-new-";\n` },
     "a version": { [file]: 'const version = "1.2.3";\n' },
     "a version after a number sign in a shell word": { "scripts/new.sh": "page=other#1.2.3\n" },
@@ -188,6 +146,13 @@ await test("no other file states the value of a setting", async (context) => {
       });
     }),
   );
+  await context.test("every line of a setting with a line break in a raw text", () => {
+    const sample = { "packages/plugin/go/new.go": `const options = \`${names.HornOptions}\`\n` };
+    const [first, second, ...others] = strayValues({ ...files, ...sample }, texts, copies);
+    assert.match(first, /new\.go:1: the setting /u);
+    assert.match(second, /new\.go:2: the setting /u);
+    assert.deepEqual(others, []);
+  });
 });
 
 await test("a comment, an import and a test may state the value of a setting", () => {

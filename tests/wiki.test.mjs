@@ -3,6 +3,7 @@ import {
   EXAMPLES_PATH,
   FIXTURES_PATH,
   PLUGIN_GO_PATH,
+  PROJECT_NAME,
   REPOSITORY_ADDRESS,
   REPOSITORY_ROOT,
   SUCCESS,
@@ -82,7 +83,7 @@ const entryStep =
  * @returns {Promise<number>} The exit status.
  */
 const entryStepStatus = async (entry, reviewed) => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "easter-proven-ts-entry-"));
+  const directory = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-entry-`));
   try {
     await mkdir(path.join(directory, "ci"));
     await writeFile(path.join(directory, "ci", "plugin-entry.json"), reviewed);
