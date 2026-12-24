@@ -42,16 +42,44 @@ jobs:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - working-directory: packages/plugin/go
         run: echo "probe, nothing is analysed"
+      - env:
+          CATEGORY: /language:go
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          analysis="$(gh api "repos/$GITHUB_REPOSITORY/code-scanning/analyses?ref=refs/heads/main&tool_name=CodeQL&per_page=100" --jq "map(select(.category == \"$CATEGORY\"))[0].id")"
+          gh api --header "Accept: application/sarif+json" "repos/$GITHUB_REPOSITORY/code-scanning/analyses/$analysis" > "$RUNNER_TEMP/analysis.sarif"
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:go
+          sarif_file: ${{ runner.temp }}/analysis.sarif
 
   codeql-javascript-typescript:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
     steps:
-      - run: echo "probe, nothing is analysed"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          CATEGORY: /language:javascript-typescript
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          analysis="$(gh api "repos/$GITHUB_REPOSITORY/code-scanning/analyses?ref=refs/heads/main&tool_name=CodeQL&per_page=100" --jq "map(select(.category == \"$CATEGORY\"))[0].id")"
+          gh api --header "Accept: application/sarif+json" "repos/$GITHUB_REPOSITORY/code-scanning/analyses/$analysis" > "$RUNNER_TEMP/analysis.sarif"
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:javascript-typescript
+          sarif_file: ${{ runner.temp }}/analysis.sarif
