@@ -87,7 +87,8 @@ A function that calls code the plugin does not analyse, for example `console.log
 - A callback with an `Owned` parameter that an array method calls with the elements of a borrowed array gives no error.
 - A getter or a setter that runs code is not seen when the plugin decides what a called function changes.
 - JSX attributes are not looked at: a borrowed object passed as a property gives no error.
-- Calls into a package of `exclude` and into the standard library need no `Owned`.
+- What a call into the standard library or into a package does with an object is not looked at: `held.set("tea", cart)` on a `Map` and `register(cart)` of a package give no error for a borrowed `cart`, although both can keep it. `push`, `unshift`, `splice` and `fill` of an array are looked at: they store the object, which is `CP403`.
+- The result of such a call can be the object that it got, so `return Object.freeze(cart)` and `return keep(cart)` are `CP403`. When the package is in [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude) and brings its own types, `return keep(cart)` gives no error; [when its types come from `@types`](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/exclusions_test.go), it is `CP403`.
 
 ## Correct code that fails
 

@@ -77,11 +77,10 @@ func (analyzer *Analyzer) isProjectFile(file *shimast.SourceFile) bool {
 
 // mayRead reports whether checkEncodings and checkFieldNames look into a file.
 // exclude is the way out for a package about which the plugin is wrong, so it
-// hides their errors too, in the declaration files and in the files under
-// node_modules of the package. The conditions declared there still apply to a
-// write to one of its fields. The TypeScript source of a workspace package
-// outside node_modules is a file of the project, also when exclude names the
-// package.
+// hides their errors too, in every file of the package that is not analysed. The
+// conditions declared there still apply to a write to one of its fields. The
+// TypeScript source of a linked package outside node_modules is a file of the
+// project, also when exclude names the package.
 func (analyzer *Analyzer) mayRead(file *shimast.SourceFile) bool {
 	return analyzer.isProjectFile(file) || !analyzer.isExcludedFile(file)
 }
