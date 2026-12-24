@@ -88,7 +88,14 @@ const describe = ({ fixAvailable, name, nodes, range, severity, via }) => {
 const runAudit = async (text, registry) => {
   const answer = await withEmptyDirectory(async (directory) => {
     await writeFile(path.join(directory, "package-lock.json"), text);
-    return runNpm(directory, ["audit", `--registry=${registry}`]);
+    return runNpm(directory, [
+      "audit",
+      "--json",
+      "--package-lock-only",
+      `--registry=${registry}`,
+      // Without it npm looks for the project in the directories above.
+      `--prefix=${directory}`,
+    ]);
   });
   return answer;
 };

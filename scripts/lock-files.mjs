@@ -7,7 +7,7 @@ import {
   SUCCESS,
 } from "./settings.mjs";
 import { decode } from "./git-objects.mjs";
-import { findReplacedPackages } from "./replaced-packages.mjs";
+import { findReplacedPackages } from "./installed-packages.mjs";
 import { inspect } from "node:util";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
@@ -214,7 +214,7 @@ const sortEntries = (packages) => {
 const readJson = async (file) => JSON.parse(await readFile(file, "utf8"));
 
 /**
- * Makes sure that the package.json of each of our own packages can be read. For a missing one npm ls takes what the lock file states, and says nothing.
+ * Makes sure that the package.json of each of our own packages can be read. For a missing one npm takes what the lock file states, and says nothing.
  * @param {string} directory - The folder of the lock file.
  * @param {Entries} entries - Its entries.
  * @returns {Promise<void>} When it is sure.
@@ -227,19 +227,16 @@ const readOwnPackages = async (directory, { own }) => {
 };
 
 /**
- * Finds out why npm audit cannot judge a lock file.
- * @param {string} directory - The folder of the lock file.
- * @param {Entries} entries - Its entries.
+ * Finds out why npm audit cannot judge the external packages.
+ * @param {Entries} entries - The entries of the lock file.
  * @param {string} registry - The address of the registry.
- * @returns {Promise<string[]>} The reasons; none when npm audit can judge it.
- * @throws {Error} When a package.json cannot be read, or the registry gives no usable answer.
+ * @returns {Promise<string[]>} The reasons; none when npm audit can judge them.
+ * @throws {Error} When the registry gives no usable answer.
  */
-const findObjections = async (directory, entries, registry) => {
-  await readOwnPackages(directory, entries);
-  const objections = await Promise.all([
-    findReplacedPackages(directory),
-    ...entries.external.map(async ([location, locked]) => objectionsTo(location, locked, registry)),
-  ]);
+const findObjections = async ({ external }, registry) => {
+  const objections = await Promise.all(
+    external.map(async ([location, locked]) => objectionsTo(location, locked, registry)),
+  );
   return objections.flat();
 };
 
@@ -256,7 +253,13 @@ const readLockFile = async (file, registry) => {
     throw new Error("The lock file has no field packages. npm 7 and newer write it.");
   }
   const entries = sortEntries(lockFile.packages);
-  const lines = await findObjections(path.dirname(file), entries, registry);
+  await readOwnPackages(path.dirname(file), entries);
+  const objections = await findObjections(entries, registry);
+  // The program npm gives up at an entry that makes no sense, and does not name it.
+  const lines =
+    objections.length > EMPTY_LENGTH
+      ? objections
+      : await findReplacedPackages(path.dirname(file), lockFile.packages, registry);
   if (lines.length > EMPTY_LENGTH) {
     throw new Error(`npm audit cannot judge these packages:\n${lines.join("\n")}`);
   }

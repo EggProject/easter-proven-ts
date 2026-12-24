@@ -98,10 +98,11 @@ A pull request is merged only when its branch contains the newest commit of the 
       A["The check audit is red"] --> B{"Does the report say NOT CHECKED, or is there none?"}
       B -->|yes| C{"What is the reason?"}
       C -->|"the registry gave no usable answer, npm audit did not report the vulnerable package, a step before the script failed, or the job was stopped"| K["Run the job again"]
-      C -->|"npm audit cannot judge these packages"| N{"Which of these is the first that a line about the package says?"}
-      N -->|"1. it brings other packages with it"| F
-      N -->|"2. it is not what is asked for, from the root project or from a folder without node_modules/ in its path"| P["State a version of the registry in the package.json there, and let npm write the lock file again"]
-      N -->|"3. anything else"| L["Delete the entry at the path that the line names, and let npm write it again"]
+      C -->|"npm audit cannot judge these packages"| N{"Does a line say about the package that it brings other packages with it?"}
+      N -->|yes| F
+      N -->|no| O{"Does a package.json of our own, also in its field overrides, ask for the package with an address, a repository, an archive or a tag?"}
+      O -->|yes| P["State a version of the registry there, delete the entry of the package, and let npm write it again"]
+      O -->|no| L["Delete the entry that the line is about, and let npm write it again"]
       L --> Y{"Is the line gone?"}
       Y -->|yes| G
       Y -->|no| F
@@ -113,7 +114,9 @@ A pull request is merged only when its branch contains the newest commit of the 
       B -->|no| D{"Does a new version repair it?"}
       D -->|yes| E["Raise it"]
       D -->|no| F["Replace the package that brings it in, or do without it"]
-      E --> G{"Is the whole CI green?"}
+      E --> Z{"Is the vulnerability gone from the report?"}
+      Z -->|yes| G{"Is the whole CI green?"}
+      Z -->|no| F
       F --> G
       G -->|yes| H(["Merge"])
       G -->|"no, audit is red for a new reason"| B
@@ -123,9 +126,17 @@ A pull request is merged only when its branch contains the newest commit of the 
       F -->|"not possible"| J(["Report it to the owner, who alone allows an exception"])
   ```
 
-  Of the vulnerabilities, only one of the severity high or critical, or of a severity that npm does not know, makes the check red; the report lists the others too. It can say both, `NOT CHECKED` for one lock file and a vulnerability in another: repair both.
+  A vulnerability makes the check red only when its severity is high, critical or a word that npm does not know; the report lists the others too. It can say both, `NOT CHECKED` for one lock file and a vulnerability in another: repair both.
 
-  One cause can give several lines. Begin with a package that brings others with it: npm writes the entries of the packages inside its folder without an address, so their lines go away only together with it. In the line `it is not what is asked for: "<source>" from <place>` the place is the package that asks; the source can also stand in the field `overrides` of the `package.json`, which replaces what that package asks for. The entry `""` of the lock file, and the entry of a folder of our own, repeat what the `package.json` there states: never delete them, npm writes them again from the `package.json`.
+  One cause can give several lines, and lines about what npm installs appear only after every entry is right. Begin with a package that brings others with it: npm writes the entries of the packages inside its folder without an address, so their lines go away only together with it. The other lines:
+
+  - `<location>: the registry ...`: the entry with this key does not state what the registry states. When a `package.json` of our own asks for an address or a repository, npm wrote it that way.
+  - `<location>: the lock file has ..., and npm installs ...`: when the line ends with `because of "<source>" from <place>`, the place is the package that asks for the source; otherwise the lock file does not fit the `package.json`, and npm writes what is missing or removes what is too much.
+  - `npm installs without "<source>" from <place>`: npm could not fetch an optional dependency, or another package stands in the place of a peer dependency.
+
+  A place with `node_modules/` is an entry of the lock file: the source stands in this entry, so delete this one, or in the field `overrides` of our `package.json`, which replaces what that package asks for. Every other place is a `package.json` of our own. The entry `""` of the lock file, and the entry of a folder of our own, repeat what the `package.json` there states: never delete them, npm writes them again from the `package.json`.
+
+  When npm itself refuses the project, for example with `could not resolve`, `npm install --package-lock-only --ignore-scripts` in the folder of the lock file prints what does not fit together.
 
   An entry that npm audit cannot judge is never edited, and none is deleted to make the check green: `npm install` would install the package all the same, and `npm ci` would refuse. Delete the entry only to have it written again, with `npm install --package-lock-only --ignore-scripts` in the folder of the lock file; without the deletion npm keeps most wrong entries.
 

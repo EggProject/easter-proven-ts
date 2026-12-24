@@ -3,7 +3,7 @@ import { createGunzip } from "node:zlib";
 import { createServer } from "node:http";
 
 /**
- * What the server answers: a text as it stands, everything else as JSON.
+ * What the server answers: a text and bytes as they stand, everything else as JSON.
  * @typedef {{ readonly body: unknown, readonly status: number }} Answer
  */
 
@@ -32,9 +32,10 @@ const startServer = async (answerTo) => {
     });
     content.on("end", () => {
       const { body, status } = answerTo(`${method} ${url}`, chunks.join(""));
+      const isWritten = typeof body === "string" || body instanceof Uint8Array;
       response
         .writeHead(status, { "content-type": "application/json" })
-        .end(typeof body === "string" ? body : JSON.stringify(body));
+        .end(isWritten ? body : JSON.stringify(body));
     });
   });
   /**

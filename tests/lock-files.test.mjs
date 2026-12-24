@@ -7,12 +7,11 @@ import {
   VULNERABLE,
   addressOf,
   digestOf,
-  lockFileWith,
   startRegistry,
-  withCheckout,
 } from "./audit-registry.mjs";
 import { FOUND, NOT_CHECKED, audit } from "#scripts/audit.mjs";
 import { LOCK_FILES, SUCCESS } from "#scripts/settings.mjs";
+import { lockFileWith, withCheckout } from "./audit-checkout.mjs";
 import assert from "node:assert/strict";
 import { runCaptured } from "#scripts/child-process.mjs";
 import { startServer } from "./fake-server.mjs";
@@ -164,22 +163,57 @@ await test("two paths that differ only in the case of letters fail", async () =>
   });
 });
 
-const LINKS = {
-  "a link in the folder of the packages": "node_modules/other",
-  "a link outside of it": "documents",
+const LINK = { link: true, resolved: `node_modules/${VULNERABLE}` };
+
+await test("a link does not hide the package that it leads to", async () => {
+  using registry = await startRegistry("high");
+  const files = {
+    [LOCK_FILE]: lockFileWith(VULNERABLE, {}, { "node_modules/other": LINK }),
+    [`node_modules/${VULNERABLE}/package.json`]: "{}",
+  };
+  await withCheckout(files, async (root) => {
+    const { lines, status } = await audit(root, registry.address);
+    assert.equal(status, FOUND, lines.join("\n"));
+  });
+});
+
+await test("a folder of our own is not taken for the package of the registry with its name", async () => {
+  using registry = await startRegistry("high");
+  const others = {
+    [VULNERABLE]: { version: VERSION },
+    [`node_modules/${VULNERABLE}`]: { link: true, resolved: VULNERABLE },
+  };
+  const files = {
+    [LOCK_FILE]: lockFileWith("tool", {}, others),
+    [`${VULNERABLE}/package.json`]: "{}",
+  };
+  await withCheckout(files, async (root) => {
+    const { lines, status } = await audit(root, registry.address);
+    assert.equal(status, SUCCESS, lines.join("\n"));
+  });
+});
+
+// About a missing package.json of a linked folder npm says nothing, and about one that it cannot read neither.
+const BROKEN_FOLDERS = {
+  "folder/node_modules/own": "ENOENT",
+  own: "SyntaxError",
 };
 
-await test("a link does not hide the package that it leads to", async (context) => {
+await test("a linked folder without a usable package.json fails", async (context) => {
   using registry = await startRegistry("high");
   await Promise.all(
-    Object.entries(LINKS).map(async ([name, location]) => {
-      await context.test(name, async () => {
-        const link = { link: 1, resolved: `node_modules/${VULNERABLE}` };
-        const text = lockFileWith(VULNERABLE, {}, { [location]: link });
-        const files = { [LOCK_FILE]: text, [`node_modules/${VULNERABLE}/package.json`]: "{}" };
+    Object.entries(BROKEN_FOLDERS).map(async ([folder, reason]) => {
+      await context.test(reason, async () => {
+        const link = { link: true, resolved: folder };
+        const others = { [folder]: { version: VERSION }, "node_modules/own": link };
+        const files = {
+          [LOCK_FILE]: lockFileWith("tool", {}, others),
+          "own/package.json": "{",
+        };
         await withCheckout(files, async (root) => {
           const { lines, status } = await audit(root, registry.address);
-          assert.equal(status, FOUND, lines.join("\n"));
+          assert.equal(status, NOT_CHECKED, lines.join("\n"));
+          assert.ok(lines.join("\n").includes(reason), lines.join("\n"));
         });
       });
     }),

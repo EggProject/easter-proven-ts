@@ -9,9 +9,7 @@ import {
   addressOf,
   advisoryOf,
   digestOf,
-  lockFileWith,
   startRegistry,
-  withCheckout,
 } from "./audit-registry.mjs";
 import { FOUND, NOT_CHECKED, audit } from "#scripts/audit.mjs";
 import {
@@ -20,11 +18,10 @@ import {
   SCRIPTS_PATH,
   SUCCESS,
   VULNERABLE_PACKAGE,
-  WORKFLOWS_PATH,
 } from "#scripts/settings.mjs";
+import { lockFileWith, withCheckout } from "./audit-checkout.mjs";
 import { readFile, rm } from "node:fs/promises";
 import assert from "node:assert/strict";
-import { parse } from "yaml";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { runCaptured } from "#scripts/child-process.mjs";
@@ -208,7 +205,7 @@ await test("a lock file that cannot be read does not hide a finding", async () =
 
 /**
  * The content of a lock file, as far as it is read here.
- * @typedef {{ readonly packages: Readonly<Record<string, { readonly link?: boolean, readonly version: string }>> }} LockFile
+ * @typedef {{ readonly packages: Readonly<Record<string, { readonly devDependencies?: unknown, readonly link?: boolean, readonly version: string }>> }} LockFile
  */
 
 /**
@@ -225,7 +222,9 @@ const withFakeDigests = (text) => {
       const integrity = digestOf(name, locked.version);
       return /** @type {const} */ ([location, { ...locked, integrity }]);
     });
-  return JSON.stringify({ ...lockFile, packages: { "": {}, ...Object.fromEntries(external) } });
+  const project = { devDependencies: lockFile.packages[""].devDependencies };
+  const packages = { "": project, ...Object.fromEntries(external) };
+  return JSON.stringify({ ...lockFile, packages });
 };
 
 await test("the registry is asked about the development tools of this repository", async () => {
@@ -246,22 +245,4 @@ await test("the registry is asked about the development tools of this repository
   const asked = new Set(registry.asked);
   const missing = Object.keys(devDependencies).filter((name) => !asked.has(name));
   assert.deepEqual(missing, []);
-});
-
-await test("the workflow checks every pull request, and main every day", async () => {
-  const source = await readFile(path.join(WORKFLOWS_PATH, "audit.yml"), "utf8");
-  const { jobs, on: events } =
-    /** @type {{ readonly jobs: { readonly audit: { readonly permissions: unknown, readonly steps: readonly { readonly run?: string }[] } }, readonly on: Readonly<Record<string, unknown>> }} */ (
-      parse(source)
-    );
-  // Without paths and branches: a required check that does not start blocks the merge for ever.
-  assert.deepEqual(events.pull_request, {
-    types: ["opened", "synchronize", "reopened", "ready_for_review"],
-  });
-  assert.deepEqual(events.schedule, [{ cron: "41 3 * * *" }]);
-  assert.deepEqual(jobs.audit.permissions, { contents: "read" });
-  assert.deepEqual(
-    jobs.audit.steps.flatMap(({ run }) => run ?? []),
-    ["node scripts/audit.mjs"],
-  );
 });

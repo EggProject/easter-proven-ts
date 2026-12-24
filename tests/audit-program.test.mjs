@@ -1,8 +1,9 @@
 // Tests of the program scripts/audit.mjs as the workflow audit runs it: its exit status and what it asks npm to do. Fakes stand in for npm and for the registry. tests/audit.test.mjs holds what npm answers.
-import { REGISTRY_TIMEOUT, REPOSITORY_ROOT, SUCCESS } from "#scripts/settings.mjs";
+import { REGISTRY_TIMEOUT, REPOSITORY_ROOT, SUCCESS, WORKFLOWS_PATH } from "#scripts/settings.mjs";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { withDirectory, writeExecutable } from "./setup-fakes.mjs";
 import assert from "node:assert/strict";
+import { parse } from "yaml";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { runCaptured } from "#scripts/child-process.mjs";
@@ -13,10 +14,28 @@ const NOT_CHECKED = 1;
 const FOUND = 3;
 const ONE_LOCK_FILE = 1;
 
-// Keeps its arguments, one per line.
+// Keeps its arguments, one per line, and says where its files are.
 const SILENT_NPM = `#!/bin/sh
 printf '%s\\n' "$@" >"$(dirname "$0")/$$.arguments"
+[ "$1" = root ] && echo "$(dirname "$0")/global" && exit
 `;
+
+// The files of the fake npm. It installs what the lock file states, and keeps the options that it gets.
+const NPM_FILES = {
+  "global/npm/node_modules/@npmcli/arborist/index.js": `
+  const { readFileSync, writeFileSync } = require("node:fs");
+  module.exports = class {
+    constructor(options) {
+      const programs = __dirname.replace(/global.npm.*$/u, "");
+      writeFileSync(programs + crypto.randomUUID() + ".options", JSON.stringify(options));
+      this.data = JSON.parse(readFileSync(options.path + "/package-lock.json", "utf8"));
+    }
+    async buildIdealTree() {
+      return { inventory: new Map(), meta: { commit: () => {}, data: this.data } };
+    }
+  };`,
+  "global/npm/node_modules/npm-package-arg/index.js": "",
+};
 
 /**
  * A fake npm that reports two packages: the one that is asked about each time, found by its version, and another one, whose range shows the key of the first one in the lock file.
@@ -79,9 +98,25 @@ const callsIn = async (programs) => {
 };
 
 /**
+ * The options of each installation that the fake npm worked out.
+ * @param {string} programs - The folder of the fake.
+ * @returns {Promise<Readonly<Record<string, unknown>>[]>} The options.
+ */
+const optionsIn = async (programs) => {
+  const files = await readdir(programs);
+  const logs = files.filter((file) => file.endsWith(".options"));
+  return Promise.all(
+    logs.map(async (file) => {
+      const text = await readFile(path.join(programs, file), "utf8");
+      return /** @type {Readonly<Record<string, unknown>>} */ (JSON.parse(text));
+    }),
+  );
+};
+
+/**
  * Runs the program with fakes.
  * @param {Readonly<Record<string, string>>} fakes - The text of each fake, by the name of the program.
- * @returns {Promise<{ readonly calls: readonly (readonly string[])[], readonly left: readonly string[], readonly output: string, readonly status: number }>} The exit status, the output, the arguments of each call of npm, and what is left in the folder for temporary files.
+ * @returns {Promise<{ readonly calls: readonly (readonly string[])[], readonly left: readonly string[], readonly options: readonly Readonly<Record<string, unknown>>[], readonly output: string, readonly status: number }>} The exit status, the output, the arguments of each call of npm, the options of each installation that it works out, and what is left in the folder for temporary files.
  */
 const runWith = async (fakes) => {
   const result = await withDirectory(async (directory) => {
@@ -91,7 +126,7 @@ const runWith = async (fakes) => {
     await mkdir(temporary);
     await writeFile(preload, REGISTRY);
     await Promise.all(
-      Object.entries(fakes).map(async ([name, text]) => {
+      Object.entries({ ...NPM_FILES, ...fakes }).map(async ([name, text]) => {
         await writeExecutable(path.join(programs, name), text);
       }),
     );
@@ -107,7 +142,8 @@ const runWith = async (fakes) => {
         },
       },
     );
-    return { calls: await callsIn(programs), left: await readdir(temporary), output, status };
+    const [calls, options] = await Promise.all([callsIn(programs), optionsIn(programs)]);
+    return { calls, left: await readdir(temporary), options, output, status };
   });
   return result;
 };
@@ -144,15 +180,31 @@ await test("npm reads no configuration and asks the registry of npm", async () =
   const { calls } = await runWith({ npm: fakeNpm({}) });
   assert.notDeepEqual(calls, []);
   for (const call of calls) {
-    assert.ok(call.includes("--package-lock-only"));
-    assert.ok(call.includes("ls") || call.includes("--registry=https://registry.npmjs.org/"));
+    const isAudit = call.includes("audit");
+    assert.equal(call.includes("--package-lock-only"), isAudit);
+    assert.equal(call.includes("--registry=https://registry.npmjs.org/"), isAudit);
     assert.ok(call.includes(`--fetch-timeout=${REGISTRY_TIMEOUT}`));
     const inside = call.flatMap(
       (argument) => /^--(?<option>[a-z]+)=.*\/temporary\//u.exec(argument)?.groups?.option ?? [],
     );
     const expected = ["userconfig", "globalconfig", "cache"];
-    // For npm ls it is the folder of the lock file.
-    assert.deepEqual(inside, call.includes("ls") ? expected : ["prefix", ...expected]);
+    assert.deepEqual(inside, isAudit ? ["prefix", ...expected] : expected);
+  }
+});
+
+await test("npm works out the installation with the settings of the check, and changes no file", async () => {
+  const { options } = await runWith({ npm: fakeNpm({}) });
+  assert.notDeepEqual(options, []);
+  for (const { cache, path: project, ...others } of options) {
+    assert.match(String(cache), /\/temporary\//u);
+    assert.ok(String(project).startsWith(REPOSITORY_ROOT));
+    assert.deepEqual(others, {
+      packageLock: true,
+      registry: "https://registry.npmjs.org/",
+      retry: { retries: 0 },
+      save: false,
+      timeout: REGISTRY_TIMEOUT,
+    });
   }
 });
 
@@ -178,9 +230,34 @@ await test("the report says what npm proposes, and which package brings the vuln
   );
 });
 
+await test("an npm that does not say where it is installed fails, with what it printed", async () => {
+  const npm = "#!/bin/sh\necho broken >&2\n";
+  const { output, status } = await runWith({ npm });
+  assert.equal(status, NOT_CHECKED, output);
+  assert.ok(output.includes("where it is installed. It printed:\nbroken\n"), output);
+});
+
 await test("a list of lock files from a Git that fails is not used", async () => {
   const { calls, output, status } = await runWith({ git: BROKEN_GIT, npm: fakeNpm({}) });
   assert.equal(status, NOT_CHECKED, output);
   assert.ok(output.includes("Git names no lock file"), output);
   assert.deepEqual(calls, []);
+});
+
+await test("the workflow checks every pull request, and main every day", async () => {
+  const source = await readFile(path.join(WORKFLOWS_PATH, "audit.yml"), "utf8");
+  const { jobs, on: events } =
+    /** @type {{ readonly jobs: { readonly audit: { readonly permissions: unknown, readonly steps: readonly { readonly run?: string }[] } }, readonly on: Readonly<Record<string, unknown>> }} */ (
+      parse(source)
+    );
+  // Without paths and branches: a required check that does not start blocks the merge for ever.
+  assert.deepEqual(events.pull_request, {
+    types: ["opened", "synchronize", "reopened", "ready_for_review"],
+  });
+  assert.deepEqual(events.schedule, [{ cron: "41 3 * * *" }]);
+  assert.deepEqual(jobs.audit.permissions, { contents: "read" });
+  assert.deepEqual(
+    jobs.audit.steps.flatMap(({ run }) => run ?? []),
+    ["node scripts/audit.mjs"],
+  );
 });
