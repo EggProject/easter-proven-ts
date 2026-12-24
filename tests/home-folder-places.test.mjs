@@ -8,7 +8,7 @@ import {
   commit,
   withRepository,
 } from "./home-folder-repository.mjs";
-import { expression, readTextWorkflow, runWithGitHub } from "./home-folder-workflows.mjs";
+import { expression, readWorkflow, runWithGitHub } from "./home-folder-workflows.mjs";
 import { readFile, symlink } from "node:fs/promises";
 import { runStep, stepsOf } from "./release-history.mjs";
 import assert from "node:assert/strict";
@@ -98,28 +98,20 @@ await test("the workflow title starts for every new and edited pull request", as
  * @returns {Promise<CapturedRun & { readonly calls: string }>} What it prints, its exit status, and what it asked GitHub.
  */
 const runText = async (event) => {
-  const { env } = await readTextWorkflow();
-  const variables = { ...env, ADDRESS: "https://example.invalid/comment", NUMBER: "5" };
+  const variables = { ADDRESS: "https://example.invalid/comment", NUMBER: "5" };
   const result = await runWithGitHub("text", TEXT_STEP, { event, variables });
   return result;
 };
 
-await test("the workflow text starts for every new and edited text, once a day and by hand", async () => {
-  const workflow = await readTextWorkflow();
-  const { workflow_dispatch: byHand, ...events } = workflow.on;
-  // A run by hand has no input.
-  assert.equal(JSON.stringify(byHand), "null");
-  assert.deepEqual(events, {
+await test("the workflow text starts for every new and edited text, runs the script of the default branch, and reads each value from every kind of event", async () => {
+  const workflow = await readWorkflow("text");
+  // No schedule: GitHub can switch off a workflow that has one, and then this check too (docs/wiki/Inside-the-Plugin.md, Paths of home folders).
+  assert.deepEqual(workflow.on, {
     issue_comment: { types: ["created", "edited"] },
     issues: { types: ["opened", "edited"] },
     pull_request_review: { types: ["submitted", "edited"] },
     pull_request_review_comment: { types: ["created", "edited"] },
-    schedule: [{ cron: "23 3 * * *" }],
   });
-});
-
-await test("the workflow text runs the script of the default branch, and reads each value from every kind of event", async () => {
-  const workflow = await readTextWorkflow();
   assert.deepEqual(workflow.permissions, {});
   assert.deepEqual(workflow.jobs.text.permissions, {
     contents: "read",
@@ -135,7 +127,6 @@ await test("the workflow text runs the script of the default branch, and reads e
   // Neither if nor continue-on-error: the step always runs, and its failure is the failure of the run. tests/scripts.test.mjs tests this for ci.yml and title.yml.
   assert.deepEqual(Object.keys(step), ["name", "env", "run"]);
   assert.deepEqual(Object.keys(workflow.jobs.text), [
-    "if",
     "runs-on",
     "timeout-minutes",
     "permissions",
@@ -176,10 +167,7 @@ await test("the workflow text marks the issue of a text with the path, whoever w
         const { calls, output, status } = await runText(event);
         assert.equal(status, FOUND, output);
         assert.match(calls, /issues\/5\/labels .*path-leak/u);
-        assert.match(
-          calls,
-          /issues\/5\/comments .*https:\/\/example\.invalid\/comment .*Whoever wrote the text/u,
-        );
+        assert.match(calls, /issues\/5\/comments .*https:\/\/example\.invalid\/comment/u);
       });
     }),
   );

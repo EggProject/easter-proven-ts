@@ -1,4 +1,4 @@
-// What the tests of the workflows that look for the path of a home folder share: a fake of the program gh, the run of a step that asks GitHub, and the workflow text.
+// What the tests of the workflows that look for the path of a home folder share: a fake of the program gh, the run of a step that asks GitHub, and the reading of a workflow.
 import { ENVIRONMENT, PERSON } from "./home-folder-repository.mjs";
 import { EXECUTABLE_MODE, REPOSITORY_ROOT, WORKFLOWS_PATH } from "#scripts/settings.mjs";
 import { readFile, writeFile } from "node:fs/promises";
@@ -14,8 +14,8 @@ import { withDirectory } from "./setup-fakes.mjs";
  */
 
 /**
- * The workflow text, as far as the tests read it.
- * @typedef {{ readonly on: Readonly<Record<string, unknown>>, readonly permissions: unknown, readonly env: Readonly<Record<string, string>>, readonly jobs: Readonly<Record<"reviews" | "text", { readonly if: string, readonly permissions: unknown, readonly steps: readonly import("./release-history.mjs").WorkflowStep[] }>> }} TextWorkflow
+ * A workflow with one job, which is named after it, as far as the tests read it.
+ * @typedef {{ readonly on: Readonly<Record<string, unknown>>, readonly permissions: unknown, readonly jobs: Readonly<Record<string, { readonly permissions: unknown, readonly steps: readonly import("./release-history.mjs").WorkflowStep[] }>> }} Workflow
  */
 
 // Answers as GitHub does: what the call asks for of the title and the description of the pull request 17, the reviews and the review comments when the call asks for every page, and the labels of an issue. It logs every call, and the call that has the text FAKE_OUTAGE fails.
@@ -42,10 +42,10 @@ esac
  * Runs a step that asks GitHub.
  * @param {string} workflow - The workflow.
  * @param {string} name - The step.
- * @param {{ readonly event?: unknown, readonly job?: string, readonly variables: Readonly<Record<string, string>> }} input - The event, the job when it is not named after the workflow, and the variables of the step.
+ * @param {{ readonly event?: unknown, readonly variables: Readonly<Record<string, string>> }} input - The event and the variables of the step.
  * @returns {Promise<CapturedRun & { readonly calls: string }>} What it prints, its exit status, and what it asked GitHub.
  */
-const runWithGitHub = async (workflow, name, { event, job, variables }) => {
+const runWithGitHub = async (workflow, name, { event, variables }) => {
   const result = await withDirectory(async (directory) => {
     const calls = path.join(directory, "calls");
     const eventFile = path.join(directory, "event.json");
@@ -64,7 +64,6 @@ const runWithGitHub = async (workflow, name, { event, job, variables }) => {
         RUNNER_TEMP: directory,
         ...variables,
       },
-      job,
     });
     return { calls: await readFile(calls, "utf8"), output, status };
   });
@@ -80,12 +79,13 @@ const runWithGitHub = async (workflow, name, { event, job, variables }) => {
 const expression = (text) => ["$", "{{ ", text, " }}"].join("");
 
 /**
- * Reads the workflow text.
- * @returns {Promise<TextWorkflow>} The workflow.
+ * Reads a workflow.
+ * @param {string} name - The workflow, which its file is named after.
+ * @returns {Promise<Workflow>} The workflow.
  */
-const readTextWorkflow = async () => {
-  const source = await readFile(path.join(WORKFLOWS_PATH, "text.yml"), "utf8");
-  return /** @type {TextWorkflow} */ (parse(source));
+const readWorkflow = async (name) => {
+  const source = await readFile(path.join(WORKFLOWS_PATH, `${name}.yml`), "utf8");
+  return /** @type {Workflow} */ (parse(source));
 };
 
-export { expression, readTextWorkflow, runWithGitHub };
+export { expression, readWorkflow, runWithGitHub };

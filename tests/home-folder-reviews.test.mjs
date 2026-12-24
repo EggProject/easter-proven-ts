@@ -1,9 +1,9 @@
-// Tests of the job reviews of the workflow text, which looks once a day at the reviews and the review comments of the last days. Its step runs here as on GitHub, with a fake of the program gh.
+// Tests of the workflow reviews, which looks once a day at the reviews and the review comments of the last days. Its step runs here as on GitHub, with a fake of the program gh.
 // Node.js has Temporal, but the library of ES2026 in tsconfig.json does not name it.
 /// <reference lib="esnext.temporal" />
 import { EMPTY_LENGTH, SUCCESS } from "#scripts/settings.mjs";
 import { FOUND, NOT_CHECKED, SECRET } from "./home-folder-repository.mjs";
-import { expression, readTextWorkflow, runWithGitHub } from "./home-folder-workflows.mjs";
+import { expression, readWorkflow, runWithGitHub } from "./home-folder-workflows.mjs";
 import { access } from "node:fs/promises";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -28,6 +28,7 @@ import { withDirectory } from "./setup-fakes.mjs";
 const REVIEWS_STEP = "Check the reviews of the last seven days for the path of a home folder";
 // The checkout and Node.js.
 const USED_ACTIONS = 2;
+const LINE_SEPARATOR = "\u{2028}";
 const NONE_MISSING = 0;
 const ONE_MISSING = 1;
 
@@ -85,16 +86,14 @@ const answerComments = ({ comments = {} }) => {
  * @returns {Promise<CapturedRun & { readonly calls: string }>} What it prints, its exit status, and what it asked GitHub.
  */
 const runReviews = async (gitHub) => {
-  const { env } = await readTextWorkflow();
   const labels = (gitHub.labels ?? []).map((name) => ({ name }));
   const variables = {
-    ...env,
     FAKE_COMMENTS: answerComments(gitHub),
     FAKE_LABELS: JSON.stringify(labels),
     FAKE_OUTAGE: gitHub.outage ?? "",
     FAKE_REVIEWS: answerReviews(gitHub),
   };
-  const result = await runWithGitHub("text", REVIEWS_STEP, { job: "reviews", variables });
+  const result = await runWithGitHub("reviews", REVIEWS_STEP, { variables });
   return result;
 };
 
@@ -106,17 +105,28 @@ const runReviews = async (gitHub) => {
 const writesOf = (calls) => calls.split("\n").filter((call) => call.includes("--silent"));
 
 /**
+ * What the workflow text tells whoever wrote a text with the path. The daily look has to say the same.
+ * @returns {Promise<string>} The sentences.
+ */
+const readRepair = async () => {
+  const { jobs } = await readWorkflow("text");
+  const [repair] = /Whoever wrote the text.*?\.md\)\./u.exec(JSON.stringify(jobs.text)) ?? [""];
+  assert.notEqual(repair, "", "the workflow text does not say what to do");
+  return repair;
+};
+
+/**
  * The calls that mark a pull request.
  * @param {string} number - The pull request.
  * @param {readonly string[]} addresses - The addresses of its texts with the path.
  * @returns {Promise<string[]>} One call for the label and one for the comment.
  */
 const marksOf = async (number, addresses) => {
-  const { env } = await readTextWorkflow();
+  const repair = await readRepair();
   const issue = `api repos/owner/repository/issues/${number}`;
   return [
     `${issue}/labels --raw-field labels[]=path-leak --silent`,
-    `${issue}/comments --silent --raw-field body=The path of a home folder stands in ${addresses.join(" ")}. ${env.REPAIR}`,
+    `${issue}/comments --silent --raw-field body=The path of a home folder stands in ${addresses.join(" ")}. ${repair}`,
   ];
 };
 
@@ -129,31 +139,29 @@ const sevenDaysAgo = () => {
   return time.toString({ roundingMode: "floor", smallestUnit: "second" });
 };
 
-await test("each job of the workflow text runs only for its own events", async () => {
-  const { jobs } = await readTextWorkflow();
+await test("the daily look starts once a day and by hand, and for no other event", async () => {
+  const { on: events } = await readWorkflow("reviews");
+  // A run by hand has no input.
   assert.equal(
-    jobs.text.if,
-    "github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'",
-  );
-  assert.equal(
-    jobs.reviews.if,
-    "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'",
+    JSON.stringify(events),
+    '{"schedule":[{"cron":"23 3 * * *"}],"workflow_dispatch":null}',
   );
 });
 
 await test("the daily look has the rights of the check of one text, and runs the script of the default branch", async () => {
-  const { jobs } = await readTextWorkflow();
-  const [checkout, setup] = jobs.reviews.steps;
-  const [checkoutOfText] = jobs.text.steps;
-  assert.deepEqual(jobs.reviews.permissions, jobs.text.permissions);
+  const [reviews, text] = await Promise.all([readWorkflow("reviews"), readWorkflow("text")]);
+  const [checkout, setup] = reviews.jobs.reviews.steps;
+  const [checkoutOfText] = text.jobs.text.steps;
+  assert.deepEqual(reviews.permissions, {});
+  assert.deepEqual(reviews.jobs.reviews.permissions, text.jobs.text.permissions);
   assert.deepEqual(checkout, checkoutOfText);
-  assert.deepEqual(Object.keys(setup.with ?? {}), ["node-version", "package-manager-cache"]);
   assert.equal(setup.with?.["package-manager-cache"], false);
 });
 
 await test("the daily look ignores no failure, and no expression stands in its commands", async () => {
-  const { jobs } = await readTextWorkflow();
-  assert.deepEqual(Object.keys(jobs.reviews), Object.keys(jobs.text));
+  const [{ jobs }, text] = await Promise.all([readWorkflow("reviews"), readWorkflow("text")]);
+  assert.deepEqual(Object.keys(jobs), ["reviews"]);
+  assert.deepEqual(Object.keys(jobs.reviews), Object.keys(text.jobs.text));
   const [step, ...others] = jobs.reviews.steps.slice(USED_ACTIONS);
   assert.deepEqual(others, []);
   assert.equal(step.name, REVIEWS_STEP);
@@ -177,6 +185,25 @@ await test("the daily look marks every pull request that has the path in an earl
   const writes = writesOf(calls);
   assert.deepEqual(new Set(writes), new Set(marks.flat()));
   assert.equal(writes.length, marks.flat().length, calls);
+});
+
+await test("the daily look finds the address of a text, whatever character breaks its lines", async () => {
+  const [first, second, third] = ["\r", "\r\n", LINE_SEPARATOR].map((lineBreak) => {
+    const clean = ["clean", "clean", ""].join(lineBreak);
+    const found = `${clean}${SECRET}${lineBreak}clean`;
+    return [found, clean, found];
+  });
+  const { calls, output, status } = await runReviews({
+    comments: { 8: third },
+    reviews: { 6: first, 7: second },
+  });
+  assert.equal(status, FOUND, output);
+  const marks = await Promise.all([
+    marksOf("6", [addressOf("6", "review-0"), addressOf("6", "review-2")]),
+    marksOf("7", [addressOf("7", "review-0"), addressOf("7", "review-2")]),
+    marksOf("8", [addressOf("8", "comment-0"), addressOf("8", "comment-2")]),
+  ]);
+  assert.deepEqual(new Set(writesOf(calls)), new Set(marks.flat()));
 });
 
 await test("the daily look asks for the reviews and the review comments of the last seven days", async () => {

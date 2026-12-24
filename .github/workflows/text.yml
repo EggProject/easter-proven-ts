@@ -10,18 +10,11 @@ on:
     types: [submitted, edited]
   pull_request_review_comment:
     types: [created, edited]
-  schedule:
-    - cron: "23 3 * * *"
-  workflow_dispatch:
 
 permissions: {}
 
-env:
-  REPAIR: Whoever wrote the text removes the path and the earlier versions of the text that contain it. After that, a member of the organization removes the label path-leak (.agents/skills/github-issue-flow/SKILL.md).
-
 jobs:
   text:
-    if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -51,74 +44,6 @@ jobs:
           # 3: the path of a home folder was found.
           if [ "$status" = 3 ]; then
             gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/labels" --raw-field "labels[]=path-leak" --silent
-            gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" --silent --raw-field "body=$ADDRESS contains the path of a home folder. $REPAIR"
-          fi
-          exit "$status"
-
-  # A review and a review comment start no run while their pull request has a conflict, start one with a token that only reads on a pull request from a fork, and run the workflow file of their pull request when that changes it. This job reads them later, from the default branch.
-  reviews:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      issues: write
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: ${{ github.event.repository.default_branch }}
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26.15.1
-          package-manager-cache: false
-
-      # Seven days, because GitHub can delay or drop a scheduled run. No request stands in a pipe or in a condition, where its failure would pass unnoticed.
-      - name: Check the reviews of the last seven days for the path of a home folder
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cd "$RUNNER_TEMP"
-          since="$(jq --null-input --raw-output 'now - 7 * 24 * 60 * 60 | todate')"
-          # shellcheck disable=SC2016 # The variables of the query are those of GraphQL.
-          gh api graphql --paginate --raw-field "search=repo:$GITHUB_REPOSITORY is:pr updated:>=$since" --raw-field 'query=query($search: String!, $endCursor: String) {
-            search(query: $search, type: ISSUE, first: 100, after: $endCursor) {
-              issueCount
-              pageInfo { hasNextPage endCursor }
-              nodes { ... on PullRequest { number reviews(last: 100) { totalCount nodes { url body } } } }
-            }
-          }' > reviews
-          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/comments?since=$since&per_page=100" > comments
-
-          # Each line of a text gets the number of its pull request and its address, so that one start of the script checks every text and the number of a line leads back to its text.
-          jq --raw-output '.data.search.nodes[] | .number as $number | .reviews.nodes[] | "\($number) \(.url) \(.body | split("\n")[])"' reviews > texts
-          jq --raw-output '.[] | "\(.pull_request_url | split("/") | last) \(.html_url) \(.body | split("\n")[])"' comments >> texts
-          echo "$(wc -l < texts) lines of reviews and review comments since $since"
-          status=0
-          node "$GITHUB_WORKSPACE/scripts/home-folder-check.mjs" text texts 2> findings || status=$?
-          cat findings
-
-          # One line for each pull request with a finding: its number and the addresses of the texts.
-          awk 'NR == FNR { if (sub(/^home folder in text 1, line /, "")) found[$0]; next }
-            FNR in found && !seen[$2]++ { addresses[$1] = addresses[$1] " " $2 }
-            END { for (number in addresses) print number addresses[number] }' findings texts > marks
-          cat marks
-          while read -r number addresses; do
-            marked="$(gh api "repos/$GITHUB_REPOSITORY/issues/$number/labels?per_page=100" --jq 'any(.[]; .name == "path-leak")')"
-            if [ "$marked" = false ]; then
-              gh api "repos/$GITHUB_REPOSITORY/issues/$number/labels" --raw-field "labels[]=path-leak" --silent
-              gh api "repos/$GITHUB_REPOSITORY/issues/$number/comments" --silent --raw-field "body=The path of a home folder stands in $addresses. $REPAIR"
-            fi
-          done < marks
-
-          # Last, so that a pull request with too many reviews does not stop the check of the others.
-          jq --raw-output --slurp 'map(.data.search) | (map(.nodes[]) | length) as $read
-            | (.[0] | select(.issueCount > $read) | "Not checked: GitHub returned \($read) of \(.issueCount) pull requests."),
-              (.[].nodes[] | select(.reviews.totalCount > (.reviews.nodes | length)) | "Not checked: of pull request \(.number): \(.reviews.nodes | length) of \(.reviews.totalCount) reviews.")' reviews > unread
-          cat unread
-          if [ "$status" = 0 ] && [ -s unread ]; then
-            status=1
+            gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" --silent --raw-field "body=$ADDRESS contains the path of a home folder. Whoever wrote the text removes the path and the earlier versions of the text that contain it. After that, a member of the organization removes the label path-leak (.agents/skills/github-issue-flow/SKILL.md)."
           fi
           exit "$status"
