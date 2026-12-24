@@ -118,7 +118,7 @@ await test("the job format reads every commit of a pull request with its whole h
   assert.equal(checkout.with?.["fetch-depth"], EMPTY_LENGTH);
   // Not the commit that GitHub makes of the pull request and main, whose parents the range would name in another order.
   assert.deepEqual(step?.env, {
-    BASE: expression("github.event_name == 'push' && github.event.before || 'origin/main'"),
+    BASE: "origin/main",
     HEAD: expression("github.event.pull_request.head.sha || github.sha"),
   });
   await withRepository(async (directory) => {
@@ -130,6 +130,21 @@ await test("the job format reads every commit of a pull request with its whole h
     ]);
     assert.equal(found.status, FOUND, found.output);
     assert.equal(clean.status, SUCCESS, clean.output);
+  });
+});
+
+await test("after a merge the same step reads the commits that the push brought", async () => {
+  const [checked, merged] = await Promise.all([
+    stepsOf("ci", "format"),
+    stepsOf("main", "commits"),
+  ]);
+  const [checkout] = merged;
+  const step = merged.find(({ name }) => name === RANGE_STEP);
+  assert.equal(checkout.with?.["fetch-depth"], EMPTY_LENGTH);
+  assert.equal(step?.run, checked.find(({ name }) => name === RANGE_STEP)?.run);
+  assert.deepEqual(step?.env, {
+    BASE: expression("github.event.before"),
+    HEAD: expression("github.sha"),
   });
 });
 

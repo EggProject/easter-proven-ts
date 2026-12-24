@@ -1,5 +1,5 @@
 // What a step reads, and how it is found for a JavaScript file: its imports and the imports of those. The text of the files is read, because this runs before "npm ci".
-import { EMPTY_LENGTH, REPOSITORY_ROOT } from "./settings.mjs";
+import { EMPTY_LENGTH, FIXTURES_PATH, PLUGIN_GO_PATH, REPOSITORY_ROOT } from "./settings.mjs";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
 
@@ -31,6 +31,17 @@ const PACKAGE = /^(?<name>(?:@[^/]+\/)?[^./#@][^/]*)/u;
 // How a test file runs. The tests of one file run in a process of their own.
 const NODE_TEST = [process.execPath, "--test", "--test-reporter=spec"];
 const TEST_ENDING = ".test.mjs";
+
+/**
+ * The path of a file or a folder from the root of the repository, as Git names it.
+ * @param {string} location - The absolute path.
+ * @returns {string} The relative one, without a slash at its end.
+ */
+const inRepository = (location) => path.relative(REPOSITORY_ROOT, location);
+
+// Folders that several steps name, each with the slash at its end that makes it stand for all of its files.
+const FIXTURES = `${inRepository(FIXTURES_PATH)}/`;
+const PLUGIN_GO = `${inRepository(PLUGIN_GO_PATH)}/`;
 
 /**
  * Reads a file of the repository.
@@ -97,4 +108,4 @@ const moduleInputs = async (files, known = new Set()) => {
   return { files: rest.files, packages: [...packages, ...rest.packages] };
 };
 
-export { NODE_TEST, TEST_ENDING, join, moduleInputs, readText };
+export { FIXTURES, NODE_TEST, PLUGIN_GO, TEST_ENDING, inRepository, join, moduleInputs, readText };

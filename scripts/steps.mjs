@@ -1,9 +1,9 @@
 // Every step that checks the repository, with what it reads: the steps of "npm test", the linters and the check of the format. scripts/test.mjs runs them, and scripts/affected.mjs selects those that read something a change touches. The trace of a step proves what stands here (scripts/trace.mjs): in the CI a step fails when it reads a file that is not stated, and when one is stated that it does not read.
 //
 // It uses only what Node.js brings, because in the CI it runs before "npm ci".
+import { FIXTURES, PLUGIN_GO, inRepository, join, moduleInputs, readText } from "./step-inputs.mjs";
 import { GO, GO_MODULE_FILES, goPackages, goSteps } from "./go-steps.mjs";
-import { join, moduleInputs, readText } from "./step-inputs.mjs";
-import { REPOSITORY_ROOT } from "./settings.mjs";
+import { REPOSITORY_ROOT, WORKFLOWS_PATH } from "./settings.mjs";
 import { currentPlatform } from "./build-solver-packages.mjs";
 import { pluginSteps } from "./plugin-steps.mjs";
 import { scriptSteps } from "./script-steps.mjs";
@@ -32,7 +32,7 @@ import { scriptSteps } from "./script-steps.mjs";
 const GO_ENVIRONMENT = "scripts/go-environment.mjs";
 const SOLVER_PACKAGES = "scripts/build-solver-packages.mjs";
 // How the CI runs the steps. No step reads these files, but a change of them can break the run of each one.
-const RUN_BY = [".github/workflows/ci.yml", ".github/actions/"];
+const RUN_BY = [`${inRepository(WORKFLOWS_PATH)}/ci.yml`, ".github/actions/"];
 // What ttsc builds the plugin from. It reads the whole folder to tell whether it has to build again.
 const PLUGIN = /^packages\/plugin\/(?!.*_test\.go$)/u;
 const Z3_PACKAGE = `packages/z3-${currentPlatform()}/package.json`;
@@ -43,15 +43,28 @@ const LIBRARY = [
 ];
 // What Oxfmt formats. .oxfmtrc.json leaves out the rest.
 const FORMATTED =
-  /^(?!\.agents\/|\.idea\/|CHANGELOG\.md$|package-lock\.json$).*\.(?:[cm]?js|json|md|tsx?|yml)$/u;
+  /^(?!\.agents\/|\.idea\/|CHANGELOG\.md$|package-lock\.json$).*\.(?:[cm]?js|html|json|md|tsx?|yml)$/u;
 // The files that Oxlint lints. .oxlintrc.json leaves out the rest.
-const LINTED =
-  /^(?!tests\/fixtures\/|examples\/node-cli\/broken\/|\.agents\/).*\.(?:[cm]?js|tsx?)$/u;
-// Oxfmt looks for its settings in each folder.
-const FORMAT_SETTINGS = /(?:^|\/)(?:\.oxfmtrc\.jsonc?|oxfmt\.config\.[cm]?[jt]s)$/u;
-// What the type-aware rules read of an example, and what installs its packages.
-const EXAMPLE_SETTINGS =
-  /^examples\/[^/]+\/(?:.+\/)?(?:example|package|package-lock|tsconfig(?:\.[a-z]+)?)\.json$/u;
+const NOT_LINTED = String.raw`(?!${FIXTURES}|examples/node-cli/broken/|\.agents/)`;
+const LINTED = new RegExp(String.raw`^${NOT_LINTED}.*\.[cm]?[jt]sx?$`, "u");
+// Oxfmt and Oxlint look for their settings in each folder.
+const FORMAT_SETTINGS =
+  /(?:^|\/)(?:\.oxfmtrc\.jsonc?|oxfmt\.config\.[cm]?[jt]s|\.editorconfig|\.gitignore)$/u;
+const LINT_SETTINGS = [
+  new RegExp(
+    String.raw`^${NOT_LINTED}(?:.*/)?(?:\.oxlintrc\.jsonc?|oxlint\.config\.[cm]?[jt]s|[jt]sconfig\.json|\.?browsers?list(?:rc)?|\.gitignore)$`,
+    "u",
+  ),
+  // Oxlint sees this link and leaves out what it leads to.
+  ".claude/skills",
+];
+// What the type-aware rules read besides: how the packages of an example are installed, the package that a module belongs to, and a module by a name without an ending, which is how an example imports it.
+const LINT_CONTEXT = [
+  /^examples\/[^/]+\/(?:.+\/)?(?:example\.json|\.npmrc|npm-shrinkwrap\.json|package(?:-lock)?\.json|yarn\.lock)$/u,
+  /^(?:examples\/[^/]+|packages\/(?:plugin|types))\/(?:.+\/)?binding\.gyp$/u,
+  /^(?:packages\/plugin|scripts|tests)\/package\.json$/u,
+  /^(?:examples|packages\/types)\/(?:.+\/)?[^./]+$/u,
+];
 
 /**
  * The checks beside the tests.
@@ -63,7 +76,7 @@ const checkSteps = async () => {
     moduleInputs(["scripts/lint-go.mjs"]),
   ]);
   const step = { directory: REPOSITORY_ROOT, isCheck: true, item: "" };
-  const typescriptFiles = [LINTED, EXAMPLE_SETTINGS, ".oxlintrc.json", "tsconfig.json", ...LIBRARY];
+  const typescriptFiles = [LINTED, ...LINT_SETTINGS, ...LINT_CONTEXT, ...LIBRARY];
   const typescriptPackages = [
     "@types/node",
     "eslint",
@@ -71,10 +84,11 @@ const checkSteps = async () => {
     "eslint-plugin-unicorn",
     "oxlint",
     "oxlint-tsgolint",
+    "ttsc",
     "typescript",
     "yaml",
   ];
-  const goFiles = ["packages/plugin/go/", GO_MODULE_FILES, ".golangci.yml"];
+  const goFiles = [PLUGIN_GO, GO_MODULE_FILES, ".golangci.yml"];
   return [
     {
       ...step,

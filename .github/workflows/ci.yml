@@ -1,6 +1,6 @@
 name: ci
 
-# A draft starts no job. Ready for review starts the run, and each later push replaces the run before it. A merge starts no run on main: caches.yml says why.
+# A draft starts no job. Ready for review starts the run, and each later push replaces the run before it. A merge starts no run on main: main.yml says why.
 #
 # A job first looks whether the change affects anything that it runs, and leaves out its other steps when nothing is (docs/ci.md). The job itself always runs, so a job that is skipped is never taken for one that has nothing to do. A run that somebody starts by hand runs everything.
 on:
@@ -32,8 +32,9 @@ jobs:
       # The message and the changed files of each commit, also of a merge commit and of one whose change a later commit takes back: the history of a branch is public.
       - name: Check every commit for the path of a home folder
         env:
+          BASE: origin/main
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: node scripts/home-folder-check.mjs range origin/main "$HEAD"
+        run: node scripts/home-folder-check.mjs range "$BASE" "$HEAD"
       - name: Check the formatting with the pinned Oxfmt 0.84.0
         run: npm test -- --trace format
 

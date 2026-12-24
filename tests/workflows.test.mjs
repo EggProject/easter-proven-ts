@@ -1,0 +1,153 @@
+// Tests of the workflows: the CI runs every test and every check exactly once, a job leaves its steps out only when the change affects nothing that it runs, and no failure is ignored.
+import { REPOSITORY_ROOT, TESTS_PATH, WORKFLOWS_PATH } from "#scripts/settings.mjs";
+import { readFile, readdir } from "node:fs/promises";
+import { allSteps } from "#scripts/steps.mjs";
+import assert from "node:assert/strict";
+import { parse } from "yaml";
+import path from "node:path";
+import { repositoryFiles } from "#scripts/changes.mjs";
+import { test } from "node:test";
+
+/**
+ * A step of a job, as far as the tests below read it.
+ * @typedef {{ readonly id?: string, readonly uses?: string, readonly run?: string, readonly if?: string, readonly with?: Readonly<Record<string, string | number | boolean>>, readonly "continue-on-error"?: unknown }} JobStep
+ */
+
+/**
+ * A job of a workflow, as far as the tests below read it.
+ * @typedef {{ readonly name?: string, readonly if?: string, readonly needs?: readonly string[], readonly "timeout-minutes"?: number, readonly "continue-on-error"?: unknown, readonly steps: readonly JobStep[] }} WorkflowJob
+ */
+
+/**
+ * A workflow, as far as the tests below read it.
+ * @typedef {{ readonly on: Readonly<Record<string, unknown>>, readonly jobs: Readonly<Record<string, WorkflowJob>> }} Workflow
+ */
+
+// The condition of every job: only a draft starts none.
+const NOT_A_DRAFT = "github.event_name != 'pull_request' || !github.event.pull_request.draft";
+// The job that is green only when every other job succeeded.
+const FINAL_JOB = "test";
+// GitHub does not evaluate the name of a skipped job, so the skipped one of a draft does not count as the check that main requires.
+const FINAL_NAME = ["$", "{{ github.event.pull_request.draft && 'test-draft' || 'test' }}"].join(
+  "",
+);
+// The job that runs without the selection: it also checks every commit of the pull request.
+const UNSELECTED_JOB = "format";
+const SHARED_JOB = "build-plugin";
+const SELECTION = "./.github/actions/affected";
+const WHEN_AFFECTED = "steps.affected.outputs.affected == 'true'";
+const CHECKOUT = "actions/checkout";
+const WHOLE_HISTORY = 0;
+
+/**
+ * Reads a workflow.
+ * @param {string} file - The file in .github/workflows.
+ * @returns {Promise<Workflow>} The workflow.
+ */
+const readWorkflow = async (file) => {
+  const text = await readFile(path.join(WORKFLOWS_PATH, file), "utf8");
+  return /** @type {Workflow} */ (parse(text));
+};
+
+/**
+ * The steps of the repository that the commands of a job run.
+ * @param {WorkflowJob} job - The job.
+ * @returns {string[]} Their names.
+ */
+const namesRunBy = ({ steps }) => {
+  const commands = steps.map(({ run = "" }) => run).filter((run) => run.startsWith("npm test"));
+  return commands.flatMap((command) => command.replace(/^npm test -- --trace /u, "").split(" "));
+};
+
+const { jobs, on } = await readWorkflow("ci.yml");
+const repositorySteps = await allSteps(await repositoryFiles());
+
+await test("the CI runs every step of the repository exactly once, each under the trace", () => {
+  const names = new Set(repositorySteps.map(({ name }) => name));
+  assert.deepEqual(
+    Object.values(jobs)
+      .flatMap((job) => namesRunBy(job))
+      .toSorted((first, second) => first.localeCompare(second, "en")),
+    [...names].toSorted((first, second) => first.localeCompare(second, "en")),
+  );
+});
+
+await test("every test file of tests/ belongs to a step", async () => {
+  const files = await readdir(TESTS_PATH);
+  const run = new Set(repositorySteps.flatMap(({ command }) => command));
+  const folder = path.relative(REPOSITORY_ROOT, TESTS_PATH);
+  assert.deepEqual(
+    files.filter((file) => file.endsWith(".test.mjs") && !run.has(path.join(folder, file))),
+    [],
+  );
+});
+
+await test("a job asks whether what it runs is affected before it does anything else", () => {
+  const selected = Object.entries(jobs).filter(
+    ([name]) => name !== FINAL_JOB && name !== UNSELECTED_JOB,
+  );
+  for (const [name, job] of selected) {
+    const [checkout, selection, ...rest] = job.steps;
+    assert.ok(checkout.uses?.startsWith(CHECKOUT) ?? false, `${name} begins with the checkout`);
+    assert.equal(checkout.with?.["fetch-depth"], WHOLE_HISTORY, `${name} has the whole history`);
+    assert.equal(selection.uses, SELECTION, name);
+    assert.equal(selection.id, "affected", name);
+    assert.ok(
+      rest.every((step) => step.if === WHEN_AFFECTED),
+      `every other step of ${name} runs exactly when something is affected`,
+    );
+  }
+});
+
+await test("a job asks for the steps that it runs, and the shared one for those of every job that needs it", () => {
+  const dependent = Object.values(jobs).filter(
+    ({ name, needs = [] }) => needs.includes(SHARED_JOB) && name !== FINAL_NAME,
+  );
+  for (const [name, job] of Object.entries(jobs)) {
+    const { steps = "" } = job.steps.find(({ uses }) => uses === SELECTION)?.with ?? {};
+    const expected =
+      name === SHARED_JOB ? dependent.flatMap((one) => namesRunBy(one)) : namesRunBy(job);
+    const isSelected = name !== FINAL_JOB && name !== UNSELECTED_JOB;
+    assert.equal(steps, isSelected ? expected.join(" ") : "", name);
+  }
+});
+
+await test("the last job needs every other one and runs also when one of them failed", () => {
+  const final = jobs[FINAL_JOB];
+  const others = Object.keys(jobs).filter((name) => name !== FINAL_JOB);
+  assert.equal(final.if, `always() && (${NOT_A_DRAFT})`);
+  assert.equal(final.name, FINAL_NAME);
+  assert.deepEqual(final.needs, others);
+});
+
+await test("only a draft skips a job, and no failure is ignored", async () => {
+  const files = ["ci.yml", "codeql.yml", "title.yml"];
+  const workflows = await Promise.all(files.map(async (file) => readWorkflow(file)));
+  const entries = workflows.flatMap((workflow) => Object.entries(workflow.jobs));
+  for (const [name, job] of entries) {
+    assert.ok(name === FINAL_JOB || job.if === NOT_A_DRAFT, `the condition of ${name}`);
+    assert.ok("timeout-minutes" in job, `${name} has a time limit`);
+    assert.ok(!("continue-on-error" in job), `${name} ignores no failure`);
+    assert.ok(
+      job.steps.every((step) => !("continue-on-error" in step)),
+      `no step of ${name} ignores a failure`,
+    );
+    assert.ok(
+      job.steps.every((step) => (step.if ?? WHEN_AFFECTED) === WHEN_AFFECTED),
+      `${name} skips a step only when nothing is affected`,
+    );
+  }
+});
+
+await test("a merge tests nothing again, and saves the caches for the next pull requests", async () => {
+  const merged = await readWorkflow("main.yml");
+  assert.deepEqual(Object.keys(on), ["pull_request", "workflow_dispatch"]);
+  assert.deepEqual(merged.on.push, { branches: ["main"] });
+  const steps = Object.values(merged.jobs).flatMap((job) => job.steps);
+  assert.ok(steps.some(({ uses }) => uses === "./.github/actions/build-plugin"));
+  // A run on main with the name of a required check would stand for that check.
+  assert.deepEqual(
+    Object.keys(merged.jobs).filter((name) => Object.hasOwn(jobs, name)),
+    [],
+  );
+});

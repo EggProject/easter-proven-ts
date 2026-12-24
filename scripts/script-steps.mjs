@@ -1,6 +1,22 @@
 // The steps that run the test files of tests/, except those of the plugin (scripts/plugin-steps.mjs), and the tests of the scripts of the skills, each with what it reads.
-import { FILES_ADDRESS, REPOSITORY_ROOT, WIKI_PATH } from "./settings.mjs";
-import { NODE_TEST, TEST_ENDING, join, moduleInputs, readText } from "./step-inputs.mjs";
+import {
+  BINARIES_PATH,
+  FILES_ADDRESS,
+  RELEASE_TOOLS_PATH,
+  REPOSITORY_ROOT,
+  WIKI_PATH,
+  WORKFLOWS_PATH,
+} from "./settings.mjs";
+import {
+  FIXTURES,
+  NODE_TEST,
+  PLUGIN_GO,
+  TEST_ENDING,
+  inRepository,
+  join,
+  moduleInputs,
+  readText,
+} from "./step-inputs.mjs";
 import { GO_MODULE_FILES } from "./go-steps.mjs";
 import path from "node:path";
 
@@ -18,8 +34,13 @@ const SKILLS = ".agents/skills/";
 const SKILL_TEST = /^\.agents\/skills\/(?<skill>[^/]+)\/scripts\/test\/[^/]+\.test\.mjs$/u;
 const TESTS = "tests/";
 const LINKED_FILE = new RegExp(String.raw`${RegExp.escape(FILES_ADDRESS)}(?<file>[^)#>\s]+)`, "gu");
-const PROBES = /^tests\/fixtures\/(?:coverage|known-hole)-[^/]+\/src\//u;
-const PROBE_RESULTS = /^tests\/fixtures\/(?:coverage|known-hole)-[^/]+\/expect\.json$/u;
+const WORKFLOWS = `${inRepository(WORKFLOWS_PATH)}/`;
+const WIKI = `${inRepository(WIKI_PATH)}/`;
+const PROBES = new RegExp(`^${FIXTURES}(?:coverage|known-hole)-[^/]+/src/`, "u");
+const PROBE_RESULTS = new RegExp(
+  String.raw`^${FIXTURES}(?:coverage|known-hole)-[^/]+/expect\.json$`,
+  "u",
+);
 const TEXT_FILES = /\.(?:[cm]?js|go|html|json|md|mod|sh|tsx?|yml)$|^(?:\.gitignore|Dockerfile)$/u;
 const VERSIONED_FILES = /\.(?:json|md|mjs|cjs|go|yml)$/u;
 const EVERY_FILE = /^/u;
@@ -41,9 +62,10 @@ const TEST_DATA = {
   "home-folder-places.test.mjs": {
     files: [
       "scripts/home-folder-check.mjs",
-      ".github/workflows/ci.yml",
-      ".github/workflows/text.yml",
-      ".github/workflows/title.yml",
+      `${WORKFLOWS}ci.yml`,
+      `${WORKFLOWS}main.yml`,
+      `${WORKFLOWS}text.yml`,
+      `${WORKFLOWS}title.yml`,
     ],
   },
   "home-folder-submodules.test.mjs": { files: ["scripts/home-folder-check.mjs"] },
@@ -53,25 +75,18 @@ const TEST_DATA = {
   },
   "release-runs.test.mjs": {
     files: [
-      ".github/workflows/release.yml",
-      ".github/workflows/title.yml",
+      `${WORKFLOWS}release.yml`,
+      `${WORKFLOWS}title.yml`,
       ".releaserc.json",
       // Where semantic-release looks for its settings too.
       ".config/",
       "scripts/publish-missing-release.mjs",
-      "scripts/release/",
+      `${inRepository(RELEASE_TOOLS_PATH)}/`,
     ],
   },
   "release.test.mjs": { files: [VERSIONED_FILES, ".releaserc.json"], isGeneral: true },
   "scripts.test.mjs": {
-    files: [
-      ".github/workflows/",
-      ".oxlintrc.json",
-      "LICENSE",
-      "packages/plugin/",
-      "packages/types/",
-      "scripts/test.mjs",
-    ],
+    files: [".oxlintrc.json", "LICENSE", "packages/plugin/", "packages/types/"],
     packages: ["eslint-plugin-jsdoc", "oxlint"],
   },
   "settings.test.mjs": { files: [TEXT_FILES], isGeneral: true },
@@ -83,24 +98,21 @@ const TEST_DATA = {
     ],
   },
   "solver-packages.test.mjs": {
-    files: [
-      "packages/plugin/go/solvers/binaries.json",
-      "packages/plugin/package.json",
-      /^packages\/z3-/u,
-    ],
+    files: [inRepository(BINARIES_PATH), "packages/plugin/package.json", /^packages\/z3-/u],
   },
   "text-files.test.mjs": { files: [EVERY_FILE], isGeneral: true },
   "wiki.test.mjs": {
     files: [
       ".agents/skills/wiki/scripts/wiki-text-lint.mjs",
-      "docs/wiki/",
-      "packages/plugin/go/diagnostic/diagnostic.go",
+      WIKI,
+      `${PLUGIN_GO}diagnostic/diagnostic.go`,
       /^examples\/.*\.(?:mjs|tsx?)$/u,
       // The target of a link in a page that the test makes up.
       "missing.md",
-      /^tests\/fixtures\/.*(?:\/src\/.+\.tsx?|expect\.json)$/u,
+      new RegExp(String.raw`^${FIXTURES}.*(?:/src/.+\.tsx?|expect\.json)$`, "u"),
     ],
   },
+  "workflows.test.mjs": { files: [WORKFLOWS] },
 };
 
 const WIKI_TEST = "wiki.test.mjs";
@@ -117,7 +129,7 @@ const SKILL_DATA = {
     files: [
       `${SKILLS}prover/scripts/`,
       GO_MODULE_FILES,
-      /^packages\/plugin\/go\/(?!.*_test\.go$)/u,
+      new RegExp(String.raw`^${PLUGIN_GO}(?!.*_test\.go$)`, "u"),
     ],
     modules: ["scripts/container.mjs", "scripts/ttsc-diagnostics.mjs"],
     packages: ["ttsc"],
@@ -143,8 +155,7 @@ const PLUGIN_TESTS = new Set([
  * @returns {Promise<string[]>} Their paths.
  */
 const filesLinkedInWiki = async (files) => {
-  const folder = `${path.relative(REPOSITORY_ROOT, WIKI_PATH)}/`;
-  const pages = files.filter((file) => file.startsWith(folder));
+  const pages = files.filter((file) => file.startsWith(WIKI));
   const texts = await Promise.all(pages.map(async (file) => readText(file)));
   return texts.flatMap((text) =>
     Array.from(text.matchAll(LINKED_FILE), ({ groups }) => groups?.file ?? ""),

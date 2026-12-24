@@ -75,7 +75,9 @@ const ancestorsOf = (file) => {
  */
 const packagesIn = (opened, locked) => {
   const files = [...opened].map((location) => path.relative(REPOSITORY_ROOT, location));
-  const uses = files.map((file) => PACKAGE_PATH.exec(file)?.groups ?? {});
+  const uses = files
+    .filter((file) => PACKAGE_PATH.test(file))
+    .map((file) => PACKAGE_PATH.exec(file)?.groups ?? {});
   return new Map(
     uses
       .filter(({ file, location = "" }) => {

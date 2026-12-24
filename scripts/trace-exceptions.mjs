@@ -1,4 +1,5 @@
 // Where a traced step may differ from what scripts/steps.mjs states, each with the reason. scripts/trace.mjs applies them.
+import { FIXTURES, PLUGIN_GO } from "./step-inputs.mjs";
 
 /**
  * What a step reads although a change of it cannot change its result.
@@ -10,7 +11,7 @@ const READ_WITHOUT_EFFECT = [
     reason: "scripts/changes.mjs judges them by what changed in them",
   },
   {
-    file: /^packages\/plugin\/go\/.*_test\.go$/u,
+    file: new RegExp(String.raw`^${PLUGIN_GO}.*_test\.go$`, "u"),
     reason:
       "Go and ttsc list the test files of every package, and compile only those of the tested one",
   },
@@ -21,6 +22,12 @@ const READ_WITHOUT_EFFECT = [
  * @type {readonly { readonly step: RegExp, readonly used: RegExp, readonly reason: string }[]}
  */
 const STATED_WITHOUT_USE = [
+  {
+    reason:
+      "ttsc reads the version in its package.json, and runs it only when the plugin has found no fault",
+    step: /^(?:fixtures|renaming|solver)/u,
+    used: /^typescript$/u,
+  },
   {
     reason: "it proves that the plugin does not run, so no file of it is read while it passes",
     step: /^fixtures config-disabled$/u,
@@ -34,7 +41,7 @@ const STATED_WITHOUT_USE = [
   {
     reason: "it belongs to a package of the fixture, of which only the declarations are read",
     step: /^fixtures /u,
-    used: /^tests\/fixtures\/[^/]+\/vendor\/.+\.js$/u,
+    used: new RegExp(String.raw`^${FIXTURES}[^/]+/vendor/.+\.js$`, "u"),
   },
   {
     reason:

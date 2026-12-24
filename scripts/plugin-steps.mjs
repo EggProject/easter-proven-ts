@@ -1,5 +1,5 @@
 // The steps that run the plugin: one for each fixture, for each case of the renaming test and for each example, and the test of the bundled solver, each with what it reads.
-import { NODE_TEST, TEST_ENDING, join, moduleInputs, readText } from "./step-inputs.mjs";
+import { FIXTURES, NODE_TEST, TEST_ENDING, join, moduleInputs, readText } from "./step-inputs.mjs";
 import { REPOSITORY_ROOT, TESTS_PATH } from "./settings.mjs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -24,7 +24,6 @@ import { pathToFileURL } from "node:url";
  * @typedef {{ readonly name: string, readonly item: string, readonly title: string, readonly inputs: Partial<Inputs> }} OneTest
  */
 
-const FIXTURES = "tests/fixtures/";
 const EXAMPLES = "examples/";
 const LIBRARY_FOLDER = "packages/types/";
 const SOLVER = "solver";
