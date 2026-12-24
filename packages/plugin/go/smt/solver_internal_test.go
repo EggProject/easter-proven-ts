@@ -31,7 +31,8 @@ func TestRealsWouldWronglyProveAddSub(test *testing.T) {
 
 // TestRenderValueParsesModels verifies model values become JavaScript text. A
 // surrogate pair becomes its one character. A lone surrogate stays an escape, and
-// U+FFFD, which UTF-8 would hold in its place, is another text.
+// U+FFFD, which UTF-8 would hold in its place, is another text. A character that
+// is not printable has an escape of JavaScript, not \a or \U000e0001 of Go.
 func TestRenderValueParsesModels(test *testing.T) {
 	test.Parallel()
 
@@ -45,6 +46,8 @@ func TestRenderValueParsesModels(test *testing.T) {
 		`"a\u{d800}b\u{fffd}"`:                   `"a\ud800b` + "\ufffd\"",
 		`"\u{de00}\u{d83d}"`:                     `"\ude00\ud83d"`,
 		`"\u{d83d}\u{d83d}\u{de00}"`:             `"\ud83d` + "\U0001F600\"",
+		`"\u{7}\u{0}\u{a}\u{5c}a"`:               `"\u0007\x00\n\\a"`,
+		`"\u{db40}\u{dc01}"`:                     `"\udb40\udc01"`,
 	}
 	for input, want := range cases {
 		expressions, parseError := parseSymbolicExpressions(input)

@@ -429,8 +429,10 @@ func bitsOf(literal string) (uint64, bool) {
 	return bits, parseError == nil
 }
 
-// quoteText renders text in quotation marks, a lone surrogate as its escape,
-// because UTF-8, the encoding of the message, has no bytes for it.
+// quoteText renders text in quotation marks, as a string literal of JavaScript.
+// strconv.Quote writes two escapes JavaScript reads as another text, \a and the
+// eight digits of \U000e0001, and UTF-8 has no bytes for a lone surrogate. Such a
+// character is written as its UTF-16 code units.
 func quoteText(text string) string {
 	var builder strings.Builder
 
@@ -440,14 +442,16 @@ func quoteText(text string) string {
 		character, size := shimstringutil.DecodeJSStringRune(rest)
 		rest = rest[size:]
 
-		if shimstringutil.IsSurrogate(character) {
+		switch {
+		case character == '\a', shimstringutil.IsSurrogate(character):
 			fmt.Fprintf(&builder, `\u%04x`, character)
-
-			continue
+		case character > largestUnit && !strconv.IsPrint(character):
+			high, low := shimstringutil.CodePointToSurrogatePair(character)
+			fmt.Fprintf(&builder, `\u%04x\u%04x`, high, low)
+		default:
+			quoted := strconv.Quote(string(character))
+			builder.WriteString(strings.TrimSuffix(strings.TrimPrefix(quoted, quote), quote))
 		}
-
-		quoted := strconv.Quote(string(character))
-		builder.WriteString(strings.TrimSuffix(strings.TrimPrefix(quoted, quote), quote))
 	}
 
 	builder.WriteString(quote)
