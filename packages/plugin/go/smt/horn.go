@@ -210,7 +210,7 @@ func symbolEnd(text string, start int) int {
 	return end
 }
 
-// isDelimiter reports whether a character ends a symbol: a settings.QuotationMark, a
+// isDelimiter reports whether a character ends a symbol: a quotation mark, a
 // parenthesis or white space.
 func isDelimiter(character byte) bool {
 	return character == '"' || character == '(' || character == ')' || isSeparator(character)
