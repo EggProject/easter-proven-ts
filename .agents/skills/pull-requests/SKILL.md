@@ -117,13 +117,13 @@ flowchart TD
     S -->|yes| T["/security-review, once"]
     S -->|no| F
     T --> F["Verify each finding, repair the true ones with a failing test"]
-    F --> G{"Did a repair change code, and was /code-review not repeated yet?"}
+    F --> G{"Has /code-review run exactly once, and did a repair change code since?"}
     G -->|yes| R["/code-review once more, at the same level"]
     R --> F
     G -->|no| Z(["Independent review"])
 ```
 
-- **The author of a change of code runs the skill `code-review` of Claude Code before the independent review.** It takes no review away: the independent review and the reviews of the wiki stay. The number of changed lines decides the level, and nothing else does: more than 100 is `medium`, 1 to 100 is `low`, and with 0 it does not run. This command counts the added and the deleted lines without documents, tests and lock files:
+- **The author of a change of code runs the skill `code-review` of Claude Code before the independent review.** It takes no review away: the independent review and the reviews of the wiki stay. The number of changed lines decides the level, and nothing else does: more than 100 is `medium`, 1 to 100 is `low`, and with 0 it does not run. This command, run in the root of the repository, counts the added and the deleted lines without documents, tests and lock files:
 
   ```bash
   git diff --numstat origin/<base>...HEAD -- . ':(exclude)*.md' ':(exclude)*package-lock.json' ':(exclude)*go.sum' ':(exclude,glob)**/test/**' ':(exclude,glob)**/tests/**' ':(exclude,glob)**/testdata/**' ':(exclude)*_test.go' ':(exclude)*.test.*' | awk '{ lines += $1 + $2 } END { print lines + 0 }'
@@ -137,30 +137,32 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    S{"Does the change outside the wiki still need its review?"} -->|yes| A["The pull request is a draft: bring in the base branch, then review everything outside the wiki"]
-    S -->|no| W{"Does the wiki change still need its two reviews?"}
+    P["The pull request is a draft: bring in the base branch, and resolve a conflict"] --> S{"Does the change outside the wiki need a review?"}
+    S -->|yes| A["Review everything outside the wiki"]
     A --> B{"Accepted?"}
-    B -->|yes| W
+    B -->|yes| P
     B -->|no| C{"Is this at least the third round, and does it find the same class of defect again?"}
     C -->|no| D["A new run repairs the findings"]
     C -->|yes| E["Stop the repairs, find the common cause in the findings of all rounds, and solve it in all places at once"]
-    D --> S
-    E --> S
-    W -->|yes| X["Bring in the base branch, then the two reviews of the wiki"]
+    D --> P
+    E --> P
+    S -->|no| W{"Does the change of the wiki need its two reviews?"}
+    W -->|yes| X["The two reviews of the wiki"]
     X --> Y{"Did both accept?"}
     Y -->|no| C
-    Y -->|yes| M
-    W -->|no| M["Bring in the base branch"]
-    M --> K{"Did it bring a conflict?"}
-    K -->|yes| S
-    K -->|no| G["gh pr ready"]
-    G --> N{"How does the flowchart of Merge end?"}
-    N -->|"the CI is green"| Z(["Merge"])
+    Y -->|yes| P
+    W -->|no| G["gh pr ready"]
+    G --> N{"What comes out of the steps of Merge?"}
+    N -->|"the CI is green, and the head contains the newest base branch"| Z(["Merge"])
     N -->|"a file has to change"| U["gh pr ready --undo"]
     U --> D
+    N -->|"the base branch moved and brings a conflict"| V["gh pr ready --undo"]
+    V --> P
+    N -->|"the base branch moved without a conflict"| T["Bring it in, and wait for the CI"]
+    T --> N
 ```
 
-- **A change needs no review when an accepted one is still valid for it;** "Merge" says when that is so. A pull request that changes only the wiki begins with the reviews of the wiki.
+- **A change needs no review when an accepted one is still valid for it;** "Merge" says when that is so. After a resolved conflict none is valid any more. A pull request that changes only the wiki begins with the reviews of the wiki.
 - **The same class of defect in a third round of review stops the repairs.** This holds for every review, also for those of the wiki. Findings are of one class when they come from the same cause, also in another file or sentence. The next step is then no further repair of the single finding: read the findings of all rounds together, name the cause they share, and remove it at once in every place that has it. Then the next review starts.
 - **The reviews of the wiki start only after the review of everything else has accepted it,** because the review of a page is wasted when the code it describes is rejected.
 - **From the second round on, a review of the text reads only what changed since the last round.** An old sentence stops the work only when it is false or misleading. The review of the truth stays complete in every round. A text that changes an instruction of a skill is reviewed as a whole too, because an agent acts on it.
@@ -221,9 +223,9 @@ flowchart TD
 
      The label is needed beside the lists of step 2, because these show only the runs of this head: the run for a comment in the conversation of the pull request stands on the default branch, and the run for an earlier review can stand on an earlier head. When the command prints the label, first follow the section "A path that was sent" in `references/rules.md` of the skill `github-issue-flow`. Then begin again with step 1, because the edit of a review starts a new run on this head.
 
-  When the base branch has moved since, also without a conflict, bring it in as "The base branch check" says, and wait for green CI on the new head.
+  When the base branch has moved since, also without a conflict, bring it in as "The base branch check" says, and wait for green CI on the new head. When it brings a conflict, run `gh pr ready <n> --undo` first, because the resolved conflict needs a new review.
 - **An accepted review stays valid when only the base branch came into the branch after it, without a conflict.** Green CI on the new head is enough then, because it runs on both changes together. This is a deliberate exception from the principle `evidence-bound-to-the-exact-version` of the skill `engineering-principles`, and it covers only the review: the CI has to be green on exactly the head that is merged. After a resolved conflict, or any other change, the new head needs a new review.
-- **An accepted review of the code also stays valid when only the wiki changed after it.** Then only the reviews of the wiki run again. The proof is that this command prints nothing; `<commit>` is the commit whose code was accepted. It lists the files of the own commits since then, and leaves out the merges of the base branch, for which the rule above holds:
+- **An accepted review of the code also stays valid when only the wiki changed after it.** Then only the reviews of the wiki run again. The proof is that no merge of the base branch since then had a conflict, and that this command, run in the root of the repository, prints nothing; `<commit>` is the commit whose code was accepted. It lists the files of the own commits since then, and says nothing about the merges:
 
   ```bash
   git log --first-parent --no-merges --format= --name-only <commit>..HEAD -- . ':(exclude)docs/wiki'

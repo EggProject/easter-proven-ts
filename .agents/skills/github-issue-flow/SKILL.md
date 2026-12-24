@@ -99,7 +99,7 @@ flowchart TD
     J --> K["list vagy waiting: ember ugyanott válaszol, answered"]
     K --> H
     I -->|nem| M{"Független review a draft PR-en: elfogadva?"}
-    M -->|nem, változás kell| Y["A new run repairs it in the same pull request"]
+    M -->|nem, változás kell| Y["A new run repairs it in the same pull request, or solves the common cause after the third round with the same class of defect"]
     Y --> I
     M -->|igen| L["gh pr ready: In review, the CI starts"]
     L --> Z{"What does the CI say?"}
