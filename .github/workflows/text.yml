@@ -32,26 +32,21 @@ jobs:
         with:
           node-version: 26.15.1
 
-      # Asks for the collaborators, which include every member of the organization: author_association says CONTRIBUTOR for a member whose membership is private. The text stays in the file of the event, so that the shell never reads it.
+      # A member is who the event calls one, and who can write to the repository: the event calls a member whose membership is private a contributor, and the token of a workflow cannot read the members. The text stays in the file of the event, so that the shell never reads it.
       - name: Check the text of a member for the path of a home folder
         env:
           ADDRESS: ${{ github.event.comment.html_url || github.event.review.html_url || github.event.issue.html_url }}
+          ASSOCIATION: ${{ github.event.comment.author_association || github.event.review.author_association || github.event.issue.author_association }}
           AUTHOR: ${{ github.event.comment.user.login || github.event.review.user.login || github.event.issue.user.login }}
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
-          ASSOCIATION: ${{ github.event.comment.author_association || github.event.review.author_association || github.event.issue.author_association }}
         run: |
-          echo "association in the event: $ASSOCIATION"
-          for address in "repos/$GITHUB_REPOSITORY/collaborators/$AUTHOR" "repos/$GITHUB_REPOSITORY/collaborators/$AUTHOR/permission" "orgs/$GITHUB_REPOSITORY_OWNER/members/$AUTHOR" "orgs/$GITHUB_REPOSITORY_OWNER/public_members/$AUTHOR"; do
-            echo "$address: $(gh api "$address" --include 2>&1 | grep -E "^HTTP|role_name" | grep -oE "^HTTP.*|\"(permission|role_name)\":\"[a-z]+\"" | tr '\n' ' ')"
-          done
-          if ! answer="$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$AUTHOR" 2>&1)"; then
-            if [[ "$answer" == *"HTTP 404"* ]]; then
-              echo "The author is no member of the organization: the text is not checked."
+          if [ "$ASSOCIATION" != OWNER ] && [ "$ASSOCIATION" != MEMBER ]; then
+            permission="$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$AUTHOR/permission" --jq .permission)"
+            if [ "$permission" != admin ] && [ "$permission" != write ]; then
+              echo "The author is not known as a member: the text is not checked."
               exit 0
             fi
-            echo "$answer"
-            exit 1
           fi
           status=0
           node scripts/home-folder-check.mjs event "$GITHUB_EVENT_PATH" || status=$?

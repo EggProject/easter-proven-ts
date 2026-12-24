@@ -31,14 +31,14 @@ import { withDirectory } from "./setup-fakes.mjs";
  * @typedef {import("#scripts/child-process.mjs").CapturedRun} CapturedRun
  */
 
-// Answers as GitHub does: the title and the description of the pull request 17, and "member" as the only collaborator. It logs every call.
+// Answers as GitHub does: the title and the description of the pull request 17, and what the person "writer" and every other one may do. It logs every call.
 const FAKE_GH = `#!/bin/sh
 echo "$*" >>"$FAKE_CALLS"
 case "$*" in
   *pulls/17*) printf '%s\\n' "$FAKE_TEXT" ;;
-  *collaborators/member) ;;
-  *collaborators/unanswered) echo "gh: Server Error (HTTP 503)" >&2; exit 1 ;;
-  *collaborators/*) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+  *collaborators/writer/permission*) echo admin ;;
+  *collaborators/unanswered/*) echo "gh: Server Error (HTTP 503)" >&2; exit 1 ;;
+  *collaborators/*) echo read ;;
 esac
 `;
 
@@ -139,14 +139,19 @@ await test("the job title refuses the path in the title or in the description", 
 
 /**
  * Runs the workflow for a text.
- * @param {string} author - Who wrote it.
+ * @param {{ readonly association?: string, readonly author: string }} person - Who wrote it, and what the event calls this person.
  * @param {unknown} event - The event.
  * @returns {Promise<CapturedRun & { readonly calls: string }>} What it prints, its exit status, and what it asked GitHub.
  */
-const runText = async (author, event) => {
+const runText = async ({ association = "CONTRIBUTOR", author }, event) => {
   const result = await runWithGitHub("text", TEXT_STEP, {
     event,
-    variables: { ADDRESS: "https://example.invalid/comment", AUTHOR: author, NUMBER: "5" },
+    variables: {
+      ADDRESS: "https://example.invalid/comment",
+      ASSOCIATION: association,
+      AUTHOR: author,
+      NUMBER: "5",
+    },
   });
   return result;
 };
@@ -161,7 +166,7 @@ await test("the workflow text marks the issue of a member's text with the path",
   await Promise.all(
     Object.entries(events).map(async ([name, event]) => {
       await context.test(name, async () => {
-        const { calls, output, status } = await runText("member", event);
+        const { calls, output, status } = await runText({ author: "writer" }, event);
         assert.equal(status, FOUND, output);
         assert.match(calls, /issues\/5\/labels .*path-leak/u);
         assert.match(calls, /issues\/5\/comments .*https:\/\/example\.invalid\/comment/u);
@@ -170,11 +175,24 @@ await test("the workflow text marks the issue of a member's text with the path",
   );
 });
 
+await test("the workflow text checks a member who can only read", async () => {
+  const event = { comment: { body: SECRET } };
+  const runs = await Promise.all(
+    ["MEMBER", "OWNER"].map(async (association) =>
+      runText({ association, author: "stranger" }, event),
+    ),
+  );
+  assert.deepEqual(
+    runs.map(({ status }) => status),
+    [FOUND, FOUND],
+  );
+});
+
 await test("the workflow text writes nothing about a clean text, a stranger's text and an older text", async () => {
   const older = { comment: { body: "clean" }, issue: { body: SECRET, title: SECRET } };
   const runs = await Promise.all([
-    runText("member", older),
-    runText("stranger", { comment: { body: SECRET } }),
+    runText({ author: "writer" }, older),
+    runText({ author: "stranger" }, { comment: { body: SECRET } }),
   ]);
   for (const { calls, output, status } of runs) {
     assert.equal(status, SUCCESS, output);
@@ -184,8 +202,8 @@ await test("the workflow text writes nothing about a clean text, a stranger's te
 
 await test("the workflow text fails without a mark when it cannot check", async () => {
   const runs = await Promise.all([
-    runText("unanswered", { comment: { body: "clean" } }),
-    runText("member", {}),
+    runText({ author: "unanswered" }, { comment: { body: "clean" } }),
+    runText({ author: "writer" }, {}),
   ]);
   for (const { calls, output, status } of runs) {
     assert.equal(status, NOT_CHECKED, output);
