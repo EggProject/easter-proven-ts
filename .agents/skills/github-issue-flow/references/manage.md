@@ -99,7 +99,7 @@ Mandatory whenever an issue is created and whenever it is changed, also during t
 
 ```mermaid
 flowchart TD
-    A["1. and 2. Look for issues that share a file or build on each other"] --> B{"Is there one?"}
+    A["1. and 2. Look for issues that share a file or build on each other"] --> B{"Does one write the same function, make the same decision, or build on the other?"}
     B -->|no| C(["5. The reason stands in the settings comment"])
     B -->|yes| D["3. Set the edges and read them back"]
     D --> E{"4. Does graph-html name a cycle?"}
@@ -111,7 +111,7 @@ flowchart TD
     I --> D
 ```
 
-1. **The same file.** For every file the issue is going to write, check which open issue names it and which open pull request writes it. `FILE_NAME` is the name of the file, `FILE_PATH` is its full path in the repository:
+1. **The same function or the same decision.** A shared file is only the sign that shows where to look. For every file the issue is going to write, check which open issue names it and which open pull request writes it. `FILE_NAME` is the name of the file, `FILE_PATH` is its full path in the repository:
 
    ```bash
    gh issue list --repo OWNER/REPO --state open --limit 100 --search '"FILE_NAME" in:body' --json number --jq '.[].number'
@@ -121,8 +121,14 @@ flowchart TD
    ```
 
    The search finds only an issue whose description names the file. For the other issues with the same `area/` label, decide from their text (`list`, then `read`).
+
+   For every hit, read in the texts, in the code and in the changes of the open pull request what each of the two writes there. In a file without functions, the unit is the section, the table or the setting. Two issues make the same decision when both settle how the same thing behaves, also in two different files.
 2. **Work that builds on other work.** Check which open issue's result this issue waits for, and which open issue waits for the result of this one.
-3. **The edges.** Set both directions, and remove every edge that is no longer true (`--remove-blocked-by`, `--remove-blocking`). When two issues write the same file, the one that starts later waits. The exception is a pull request that changes nothing but the agent rules of the repository, meaning its agent instruction files and everything under `.agents/`: it waits for nothing, and a shared file gives no edge in either direction; after its merge, the other work merges the default branch into its own branch. Then read the edges back:
+3. **The edges.** Set both directions, and remove every edge that is no longer true (`--remove-blocked-by`, `--remove-blocking`). When two issues write the same function or make the same decision, the one that starts later waits. A shared file alone gives no edge: the two run at the same time, and only their merges come one after the other. Whichever is ready first is merged first; the other one then merges the default branch into its own branch, resolves a conflict when there is one, and goes on only when its tests pass on the result, because Git reports a conflict only where both changed the same lines, not where the two together behave wrongly.
+
+   The exception is a pull request that changes nothing but the agent rules of the repository, meaning its agent instruction files and everything under `.agents/`: it waits for nothing, and what it shares with other work gives no edge in either direction; after its merge, the other work merges the default branch into its own branch.
+
+   Then read the edges back:
 
    ```bash
    gh issue edit N --repo OWNER/REPO --add-blocked-by 4,9 --add-blocking 12
@@ -140,7 +146,7 @@ flowchart TD
 5. **When the issue has no dependency,** write that, with the reason, into its settings comment ([settings](#issue-nkénti-beállítás-settings)). When it gets an edge later, remove the line (`--unset dependencies`):
 
    ```bash
-   node scripts/github-issue-flow.mjs settings --repo OWNER/REPO N --set 'dependencies=none, because no open issue or pull request writes its files, and none builds on it' --apply
+   node scripts/github-issue-flow.mjs settings --repo OWNER/REPO N --set 'dependencies=none, because no open issue or pull request writes the same function or makes the same decision, and none builds on it' --apply
    ```
 
 ## Sub-issue-k
