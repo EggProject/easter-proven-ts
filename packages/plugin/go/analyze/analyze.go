@@ -150,6 +150,7 @@ func (analyzer *Analyzer) Run() *Result {
 	analyzer.checkCompilerOptions()
 	analyzer.checkLibrary()
 	analyzer.checkDeclaredContracts()
+	analyzer.checkMergedPackages()
 
 	for _, file := range analyzer.program.SourceFiles() {
 		if !analyzer.isProjectFile(file) {
@@ -258,8 +259,11 @@ func (analyzer *Analyzer) location(file *shimast.SourceFile, node *shimast.Node)
 // the site string ends up in bundles, which must not carry absolute paths of
 // the build machine.
 func (analyzer *Analyzer) relativeName(file *shimast.SourceFile) string {
-	name := string(file.FileName())
+	return analyzer.relativePath(string(file.FileName()))
+}
 
+// relativePath is relativeName for a file that is not in the program.
+func (analyzer *Analyzer) relativePath(name string) string {
 	relative, relativeError := filepath.Rel(analyzer.workingDirectory, name)
 	if relativeError == nil {
 		return filepath.ToSlash(relative)

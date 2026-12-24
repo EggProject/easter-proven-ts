@@ -255,6 +255,58 @@ func TestSourceUnderNodeModulesIsAnalysed(test *testing.T) {
 	}
 }
 
+// TypeScript keeps one file for two packages with the same name and version.
+func TestSourceOfASecondCopyOfAPackage(test *testing.T) {
+	test.Parallel()
+
+	const (
+		firstVersion  = "1.0.0"
+		otherVersion  = "1.0.1"
+		rightFunction = "export function lowest(): number { return 1; }\n"
+		installedFile = "node_modules/shop/index.ts"
+		firstFile     = "first.ts"
+		firstImport   = "import { lowest } from \"shop\";\nexport const price: number = lowest();\n"
+		leftOut       = "src/node_modules/shop/index.ts is the source of a second copy of a package"
+	)
+
+	manifest := func(version string) string {
+		return "{ \"name\": \"shop\", \"version\": \"" + version + "\", \"types\": \"index.ts\" }"
+	}
+
+	for name, one := range map[string]struct {
+		options map[string]any
+		version string
+		exclude []string
+		want    []string
+	}{
+		"the same version": {options: nil, version: firstVersion, exclude: nil, want: []string{leftOut}},
+		"another version":  {options: nil, version: otherVersion, exclude: nil, want: []string{wrongFunctionReport}},
+		"without merging": {
+			options: map[string]any{"deduplicatePackages": false},
+			version: firstVersion, exclude: nil, want: []string{wrongFunctionReport},
+		},
+		"the same version of an excluded package": {
+			options: nil, version: firstVersion, exclude: []string{"shop"}, want: nil,
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			expectMessages(test, analyzeProject(test, temporaryProject{
+				files: map[string]string{
+					"node_modules/shop/package.json":     manifest(firstVersion),
+					"src/node_modules/shop/package.json": manifest(one.version),
+					installedFile:                        rightFunction,
+					shopFile:                             wrongFunction,
+					firstFile:                            firstImport,
+					mainFile:                             firstImport,
+				},
+				links: nil, options: one.options, roots: []string{firstFile, mainFile}, exclude: one.exclude,
+			}), one.want...)
+		})
+	}
+}
+
 func TestExcludedPackageIsNotAnalysed(test *testing.T) {
 	test.Parallel()
 

@@ -137,6 +137,8 @@ The proofs also rely on TypeScript: that a `string` is not `null`, that nothing 
 
 `ownDeclarations` in [owndeclarations.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/owndeclarations.go) finds the declaration files of the project, by their real path and by the imports that name a path. [declaredmodules.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/declaredmodules.go) reports the import of a value from one, and [plaindata.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/plaindata.go) lists the types it accepts in a declaration file for another kind of file.
 
+TypeScript keeps one file for two packages with the same name and version. `checkMergedPackages` in foundations.go asks the program which files it left out (`GetRedirectTargets`) and reports each source among them, because nothing analyses it.
+
 The fixtures `loophole-*`, [foundations_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/foundations_test.go) and [declarations_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/declarations_test.go) hold a wrong project for each way to take a foundation away that the plugin refuses, and [references_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/references_test.go) those with `references`.
 
 A model that returns a known value without a proof, an assumption or a runtime check behind it is a hole. The known ones are in [What is proven](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).

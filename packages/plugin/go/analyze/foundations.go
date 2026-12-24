@@ -7,6 +7,7 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimcore "github.com/microsoft/typescript-go/shim/core"
+	shimtspath "github.com/microsoft/typescript-go/shim/tspath"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
@@ -137,6 +138,36 @@ func (analyzer *Analyzer) checkCompilerOptions() {
 				"the proofs rely on its checks, so remove the option",
 		)
 	}
+}
+
+// checkMergedPackages reports each source that is missing in the program because
+// TypeScript keeps one file for two packages with the same name and version:
+// nobody proves it, and it can be the one that runs.
+func (analyzer *Analyzer) checkMergedPackages() {
+	program := analyzer.program.TSProgram
+
+	for _, kept := range program.SourceFiles() {
+		for _, missing := range program.GetRedirectTargets(kept.PathKey()) {
+			if analyzer.needsProof(string(missing)) {
+				analyzer.reportProgram(fmt.Sprintf(
+					"%s is the source of a second copy of a package, and TypeScript reads only %s, so it is not "+
+						"proven; remove one of the copies or set \"deduplicatePackages\": false",
+					analyzer.relativePath(string(missing)),
+					analyzer.relativeName(kept),
+				))
+			}
+		}
+	}
+}
+
+// needsProof reports whether a file that is missing in the program would be
+// checked if it were there. The declaration files and the JavaScript of an
+// installed package, and an excluded package, are not proven in either copy.
+func (analyzer *Analyzer) needsProof(fileName string) bool {
+	packageName, installed := installedPackage(fileName)
+
+	return !installed ||
+		!analyzer.options.Excluded(packageName) && shimtspath.HasImplementationTSFileExtension(fileName)
 }
 
 // checkJavaScript reports a JavaScript source TypeScript does not check: it
