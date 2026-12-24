@@ -1,9 +1,10 @@
-// Tests of the program scripts/audit.mjs as the workflow audit runs it: its exit status and what it asks npm to do. A fake stands in for npm. tests/audit.test.mjs holds what npm answers.
+// Tests of the program scripts/audit.mjs as the workflow audit runs it: its exit status and what it asks npm to do. Fakes stand in for npm and for the registry. tests/audit.test.mjs holds what npm answers.
 import { REPOSITORY_ROOT, SUCCESS } from "#scripts/settings.mjs";
-import { mkdir, readFile, readdir } from "node:fs/promises";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { withDirectory, writeExecutable } from "./setup-fakes.mjs";
 import assert from "node:assert/strict";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { runCaptured } from "#scripts/child-process.mjs";
 import { test } from "node:test";
 
@@ -30,6 +31,41 @@ const fakeNpm = (severity) => {
   return `${SILENT_NPM}exec "${process.execPath}" --eval '${program}'\n`;
 };
 
+// Answers for the registry with the entries of the lock files of this repository.
+const REGISTRY = `
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+const files = execFileSync("git", ["ls-files", "*package-lock.json"], { encoding: "utf8" }).trim();
+const manifests = {};
+for (const file of files.split("\\n")) {
+  const { packages } = JSON.parse(readFileSync(file, "utf8"));
+  for (const [location, { resolved, version }] of Object.entries(packages)) {
+    const name = location.split("node_modules/").at(-1);
+    manifests[\`\${name} \${version}\`] = { dist: { tarball: resolved }, name, version };
+  }
+}
+globalThis.fetch = async (address) => {
+  const [name, version] = address.href.replace("https://registry.npmjs.org/", "").split("/");
+  return Response.json(manifests[\`\${decodeURIComponent(name)} \${version}\`]);
+};
+`;
+
+/**
+ * The arguments of each call of the fake npm.
+ * @param {string} programs - The folder of the fake.
+ * @returns {Promise<string[][]>} The arguments.
+ */
+const callsIn = async (programs) => {
+  const files = await readdir(programs);
+  const logs = files.filter((file) => file.endsWith(".arguments"));
+  return Promise.all(
+    logs.map(async (file) => {
+      const text = await readFile(path.join(programs, file), "utf8");
+      return text.trim().split("\n");
+    }),
+  );
+};
+
 /**
  * Runs the program with a fake npm.
  * @param {string} npm - The text of the fake.
@@ -39,23 +75,23 @@ const runWith = async (npm) => {
   const result = await withDirectory(async (directory) => {
     const programs = path.join(directory, "programs");
     const temporary = path.join(directory, "temporary");
+    const preload = path.join(directory, "registry.mjs");
     await mkdir(temporary);
+    await writeFile(preload, REGISTRY);
     await writeExecutable(path.join(programs, "npm"), npm);
-    const { output, status } = await runCaptured(process.execPath, ["scripts/audit.mjs"], {
-      directory: REPOSITORY_ROOT,
-      environment: {
-        ...process.env,
-        PATH: `${programs}${path.delimiter}${process.env.PATH}`,
-        TMPDIR: temporary,
+    const { output, status } = await runCaptured(
+      process.execPath,
+      ["--import", pathToFileURL(preload).href, "scripts/audit.mjs"],
+      {
+        directory: REPOSITORY_ROOT,
+        environment: {
+          ...process.env,
+          PATH: `${programs}${path.delimiter}${process.env.PATH}`,
+          TMPDIR: temporary,
+        },
       },
-    });
-    const files = await readdir(programs);
-    const logs = files.filter((file) => file.endsWith(".arguments"));
-    const texts = await Promise.all(
-      logs.map(async (file) => readFile(path.join(programs, file), "utf8")),
     );
-    const calls = texts.map((text) => text.trim().split("\n"));
-    return { calls, left: await readdir(temporary), output, status };
+    return { calls: await callsIn(programs), left: await readdir(temporary), output, status };
   });
   return result;
 };

@@ -5,9 +5,9 @@ import {
   OK,
   REPAIRED,
   TITLE,
-  VERSION,
   VULNERABLE,
   addressOf,
+  advisoryOf,
   lockFileWith,
   startRegistry,
   withCheckout,
@@ -104,49 +104,21 @@ await test("a severity that npm does not know fails", async () => {
   });
 });
 
-const VULNERABLE_ADDRESS = addressOf(VULNERABLE, VERSION);
-// A field with this value is not written.
-const { MISSING } = /** @type {Readonly<Record<string, undefined>>} */ ({});
-// A plain npm audit reports nothing for each of them.
-const UNJUDGED_LOCK_FILES = {
-  "a link to an installed package": lockFileWith("tool", {
-    link: true,
-    resolved: `node_modules/${VULNERABLE}`,
-  }),
-  "a lock file that is no JSON": "{",
-  "a lock file without a package": "{}",
-  "an address of another package": lockFileWith("tool", { resolved: VULNERABLE_ADDRESS }),
-  "an address of another registry": lockFileWith("tool", {
-    resolved: `https://registry.example/tool/-/tool-${VERSION}.tgz`,
-  }),
-  "an address of another version": lockFileWith(VULNERABLE, {
-    resolved: VULNERABLE_ADDRESS,
-    version: REPAIRED,
-  }),
-  "no address": lockFileWith(VULNERABLE, { resolved: MISSING, version: `=${VERSION}` }),
-  "no version": lockFileWith(VULNERABLE, { version: MISSING }),
-};
-
-await test("a lock file that npm audit cannot judge fails, and not as a finding", async (context) => {
-  using registry = await startRegistry("high");
-  await Promise.all(
-    Object.entries(UNJUDGED_LOCK_FILES).map(async ([name, text]) => {
-      await context.test(name, async () => {
-        await withCheckout({ [LOCK_FILE]: text }, async (root) => {
-          const { lines, status } = await audit(root, registry.address);
-          assert.equal(status, NOT_CHECKED);
-          assert.equal(lines.at(FIRST), `${LOCK_FILE}: NOT CHECKED`);
-        });
-      });
-    }),
-  );
-  assert.deepEqual(registry.asked, []);
+await test("a severity that npm does not know fails beside a tolerated one", async () => {
+  const advisories = [advisoryOf("moderate"), { ...advisoryOf("severe"), id: 2 }];
+  const body = { [VULNERABLE]: advisories, [VULNERABLE_PACKAGE.name]: [advisoryOf("critical")] };
+  using registry = await startRegistry("moderate", { body, status: OK });
+  await withCheckout({ [LOCK_FILE]: lockFileWith(VULNERABLE) }, async (root) => {
+    const { lines, status } = await audit(root, registry.address);
+    assert.equal(status, FOUND, lines.join("\n"));
+  });
 });
 
-await test("a package under another name is found by its own name", async () => {
+await test("the package that is asked about each time is found in a lock file too", async () => {
   using registry = await startRegistry("high");
-  const changes = { name: VULNERABLE, resolved: VULNERABLE_ADDRESS };
-  await withCheckout({ [LOCK_FILE]: lockFileWith("tool", changes) }, async (root) => {
+  const { name, version } = VULNERABLE_PACKAGE;
+  const changes = { resolved: addressOf(name, version), version };
+  await withCheckout({ [LOCK_FILE]: lockFileWith(name, changes) }, async (root) => {
     const { status } = await audit(root, registry.address);
     assert.equal(status, FOUND);
   });
@@ -154,6 +126,7 @@ await test("a package under another name is found by its own name", async () => 
 
 // Each of them alone makes a plain "npm audit" pass over a vulnerable development tool.
 const HARMFUL_SETTINGS = [
+  "audit-level=none",
   "offline=true",
   "omit=dev",
   "only=prod",

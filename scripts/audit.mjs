@@ -54,6 +54,16 @@ const repairOf = (fix) => {
 };
 
 /**
+ * The severities of a vulnerable package. npm states the highest one that it knows, so one that it does not know stands only in the advisory.
+ * @param {Vulnerability} vulnerability - The package.
+ * @returns {string[]} The severity that npm states and the one of each advisory.
+ */
+const severitiesOf = ({ severity, via }) => {
+  const stated = via.flatMap((cause) => (typeof cause === "object" ? cause.severity : []));
+  return [severity, ...stated];
+};
+
+/**
  * Describes a vulnerable package.
  * @param {Vulnerability} vulnerability - The package.
  * @returns {string[]} The lines.
@@ -151,9 +161,11 @@ const findVulnerabilities = async (lockFile, registry) => {
 const auditLockFile = async (root, file, registry) => {
   const text = await readFile(path.join(root, file), "utf8");
   const lockFile = /** @type {import("./lock-files.mjs").LockFile} */ (JSON.parse(text));
-  const { length } = externalPackages(lockFile);
+  const { length } = await externalPackages(lockFile, registry);
   const vulnerable = await findVulnerabilities(lockFile, registry);
-  const isTolerated = vulnerable.every(({ severity }) => TOLERATED_SEVERITIES.test(severity));
+  const isTolerated = vulnerable
+    .flatMap((found) => severitiesOf(found))
+    .every((severity) => TOLERATED_SEVERITIES.test(severity));
   return {
     lines: [
       `${file}: ${length} packages, ${vulnerable.length} with a known vulnerability`,

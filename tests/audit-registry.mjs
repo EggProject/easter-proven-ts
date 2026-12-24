@@ -23,6 +23,15 @@ const ADVISORY = "https://github.com/advisories/GHSA-0000-0000-0000";
 const LOCKFILE_VERSION = 3;
 // The form of a lock file calls a development tool so.
 const DEVELOPMENT = "dev";
+// The registry calls the published files of a package so.
+const PUBLISHED = "dist";
+const CONTAINER = "container-package";
+// The registry of npm answers with an error for every other name and version.
+const PLAIN_NAME = /^(?:@[\w.-]+\/)?\w[\w.-]*$/u;
+const PLAIN_VERSION = /^\d+\.\d+\.\d+(?:-[\w.-]+)?$/u;
+const UNKNOWN = 404;
+const LATEST = "latest";
+const ONE_VERSION = 1;
 
 /**
  * An advisory about every version before REPAIRED.
@@ -40,6 +49,51 @@ const advisoryOf = (severity) => {
     url: ADVISORY,
     vulnerable_versions: range,
   };
+};
+
+/**
+ * The address of a package in the registry of npm.
+ * @param {string} name - The name of the package.
+ * @param {string} version - Its version.
+ * @returns {string} The address.
+ */
+const addressOf = (name, version) =>
+  `https://registry.npmjs.org/${name}/-/${path.posix.basename(name)}-${version}.tgz`;
+
+/**
+ * What the registry answers to the question about one version of a package.
+ * @param {string} name - The name of the package.
+ * @param {string} asked - The version, or the tag LATEST.
+ * @returns {import("./fake-server.mjs").Answer} The answer.
+ */
+const manifestOf = (name, asked) => {
+  const version = asked === LATEST ? REPAIRED : asked;
+  if (!PLAIN_NAME.test(name) || !PLAIN_VERSION.test(version)) {
+    return { body: {}, status: UNKNOWN };
+  }
+  const bundleDependencies = name === CONTAINER ? [VULNERABLE] : [];
+  const body = {
+    [PUBLISHED]: { tarball: addressOf(name, version) },
+    bundleDependencies,
+    name,
+    version,
+  };
+  return { body, status: OK };
+};
+
+/**
+ * What the registry answers to the question about all versions of a package.
+ * @param {string} name - The name of the package.
+ * @returns {import("./fake-server.mjs").Answer} The answer.
+ */
+const packageOf = (name) => {
+  const versions = Object.fromEntries(
+    [VERSION, REPAIRED, VULNERABLE_PACKAGE.version].map((version) => {
+      const manifest = { name, version };
+      return [version, manifest];
+    }),
+  );
+  return { body: { "dist-tags": { [LATEST]: REPAIRED }, name, versions }, status: OK };
 };
 
 /**
@@ -64,33 +118,23 @@ const startRegistry = async (severity, failure) => {
       };
       return failure ?? { body: known, status: OK };
     }
-    const name = call.replace("GET /", "");
-    const versions = Object.fromEntries(
-      [VERSION, REPAIRED, VULNERABLE_PACKAGE.version].map((version) => {
-        const manifest = { name, version };
-        return [version, manifest];
-      }),
-    );
-    return { body: { "dist-tags": { latest: REPAIRED }, name, versions }, status: OK };
+    const [name = "", ...versionParts] = call.replace("GET /", "").split("/");
+    if (versionParts.length === ONE_VERSION) {
+      return manifestOf(decodeURIComponent(name), decodeURIComponent(versionParts.join("")));
+    }
+    return packageOf(decodeURIComponent(name));
   });
   return { [Symbol.dispose]: close, address, asked };
 };
 
 /**
- * The address of a package in the registry of npm.
- * @param {string} name - The name of the package.
- * @param {string} version - Its version.
- * @returns {string} The address.
- */
-const addressOf = (name, version) => `https://registry.npmjs.org/${name}/-/${name}-${version}.tgz`;
-
-/**
  * The lock file of a project with a workspace and one development tool.
  * @param {string} tool - The name of the tool.
  * @param {Readonly<Record<string, unknown>>} [changes] - The fields of its entry that differ from what npm writes.
+ * @param {Readonly<Record<string, unknown>>} [others] - Further entries.
  * @returns {string} The text.
  */
-const lockFileWith = (tool, changes) => {
+const lockFileWith = (tool, changes, others) => {
   const packages = {
     "": { devDependencies: { [tool]: VERSION }, name: "project", workspaces: ["member"] },
     member: { version: VERSION },
@@ -101,6 +145,7 @@ const lockFileWith = (tool, changes) => {
       version: VERSION,
       ...changes,
     },
+    ...others,
   };
   return JSON.stringify({
     lockfileVersion: LOCKFILE_VERSION,
@@ -139,12 +184,15 @@ const withCheckout = async (files, action) => {
 export {
   ADVISORY,
   BROKEN,
+  CONTAINER,
+  LATEST,
   OK,
   REPAIRED,
   TITLE,
   VERSION,
   VULNERABLE,
   addressOf,
+  advisoryOf,
   lockFileWith,
   startRegistry,
   withCheckout,
