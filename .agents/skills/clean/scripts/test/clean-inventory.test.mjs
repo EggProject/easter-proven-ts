@@ -79,7 +79,7 @@ function sandbox({ fakes = true } = {}) {
   // git runs for real in the throwaway repository, through a wrapper that records its arguments.
   writeFileSync(join(bin, 'git'), `#!/bin/sh\necho "git $*" >> "$FAKE_CALLS"\nexec '${which('git')}' "$@"\n`)
   chmodSync(join(bin, 'git'), 0o755)
-  const env = { ...process.env, ...gitEnv, PATH: bin, FAKE_LSOF: lsofOut, FAKE_IMAGES: dockerImages, FAKE_TAGGED: dockerTagged, FAKE_CONTAINERS: dockerContainers, FAKE_CALLS: calls }
+  const env = { ...process.env, ...gitEnv, HOME: root, PATH: bin, FAKE_LSOF: lsofOut, FAKE_IMAGES: dockerImages, FAKE_TAGGED: dockerTagged, FAKE_CONTAINERS: dockerContainers, FAKE_CALLS: calls }
   const runInventory = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env })
   return { root, repo, wt, temp, calls, runInventory, imageCreated: tagged[0].CreatedAt, cleanup: () => rmSync(root, { recursive: true, force: true }) }
 }
@@ -490,6 +490,11 @@ test('a name beside the slash of a division is a place that can set the variable
       // Bash 3.2, the /bin/bash of macOS, takes the n of a/n/=2 as the target of the assignment.
       divided: '((a/n/=2))', dividedText: 'let "a/n/=2"', dividedQuoted: 'let a/n/"=2"', dividedSingle: "let a/n/'=2'", dividedEscaped: "let a/n/$'=2'",
       dividedBackslash: 'let a/n/\\=2', dividedOperator: "o='=2'; let a/n/$o", dividedOutput: 'let a/n/$(echo =2)', dividedBacktick: 'let a/n/`echo =2`', dividedBraces: 'let a/n/{=2,1}', dividedJoined: '((a/n/\\\n=2))',
+      // The word behind a << goes on over a joined line.
+      shift: '((a/n<<=2\\\n/x))', shiftAssigned: '((x=a/n<<=2\\\n/x))', shiftName: '((a/n<<=x\\\n/x))', shiftTwice: '((x/n\\\n<<=x\\\n/x))', shiftIndex: 'echo ${m[a/n<<=2\\\n/x]}',
+      shiftElement: 'm[x/n<<=2\\\n/2/x]=1', shiftBracket: 'echo $[x/n<<=2\\\n/x<<=2]', shiftLoop: 'for ((;a/n<<=2\\\n/x<<=2;)); do break; done',
+      // The assigned name is xn, and the ++ on the next line changes n.
+      longerName: '((xn=a/n\n++))',
     }
     // These only read n.
     const reads = { division: '((b = a/n/2))', name: 'let b=a/n/a' }
@@ -499,6 +504,121 @@ test('a name beside the slash of a division is a place that can set the variable
       // The value of a list is no text, also when its first line ends like a folder with the name.
       [`n=(1/n\n++); mkdir ${s.temp}/$n/../../list`],
     ]), Object.keys(reads).map(name => `${name}1`).sort())
+  } finally { s.cleanup() }
+})
+
+// Marks the folders of the given calls, one call for each name, and expects exactly the names of own.
+function assertOwn(s, own, others) {
+  const all = { ...own, ...others }
+  assert.deepEqual(marked(s, Object.keys(all), Object.entries(all).map(([name, command]) => [command(name)])), Object.keys(own).sort())
+}
+
+test('a name in the text that the shell evaluates counts, also where the script leaves the text out', () => {
+  const s = sandbox()
+  try {
+    const call = command => name => `n=1; ${command}\nmkdir ${s.temp}/${name.slice(0, -1)}$n`
+    const calls = commands => Object.fromEntries(Object.entries(commands).map(([name, command]) => [`${name}1`, call(command)]))
+    // Each of them changes n in bash or in zsh, or can hold a change of it.
+    const changes = {
+      comment: '((m = #a, n++))', 'comment-sum': 'echo $((m = #a, n++))', 'comment-bracket': 'echo $[ #a, n++ ]', 'comment-element': 'm[ #a, n++ ]=1', 'comment-nested': '(( (1+(2)) + #a, n++ ))',
+      word: '((m=1<<"2 + n++"))', 'word-bracket': 'echo $[1<<"2 + n++"]', lines: '((m=1<<2))\nn=7\n2', eval: '((m=1<<2))\neval "$x"\n2',
+      body: 'cat <<E\n$[n++]\nE', 'body-sum': 'cat <<-E\n\t$((n++))\n\tE', 'body-index': 'cat <<E\n${m[n++]}\nE', 'body-name': 'cat <<E\n$m[n++]\nE', 'body-offset': 'cat <<E\n${HOME:n++:1}\nE',
+      'body-default': 'cat <<E\n${n:=7}\nE', 'body-joined': 'cat <<E\\\nF\n$[n++]\nEF', 'body-line': 'cat <<E\n$[\\\nn++]\nE', element: ': ${n[0]:=7}',
+    }
+    // No shell evaluates the name in these.
+    const reads = {
+      note: '# n and n++, eval', 'note-group': '( true # n++\n)', 'note-nested': '( (true # n++\n) )', 'note-after': 'echo $((1+2)) ${m[1]} # n++', 'note-test': '[ -d x ] # n++', plain: 'cat <<E\nn=7 $n $(true)\nE',
+      single: "cat <<'E'\n$((n++)) ${n:=7} source\nE", double: 'cat <<"E"\n$[n++]\nE', backslash: 'cat <<\\E\n${m[n++]}\nE', before: 'cat <<E\nn ${x}\nE',
+    }
+    // The name of the variable goes over two lines.
+    const split = name => `xy=1; cat <<E\n$[x\\\ny++]\nE\nmkdir ${s.temp}/${name.slice(0, -1)}$xy`
+    assertOwn(s, calls(reads), { ...calls(changes), split1: split })
+  } finally { s.cleanup() }
+})
+
+test('the value of a variable that the shell sets by itself is unknown', () => {
+  const s = sandbox()
+  try {
+    // From the manuals of bash and zsh and from the lists of both shells.
+    const shell = `_ 1 2x BASH BASHOPTS BASHPID BASH_ARGC BASH_ARGV0 BASH_COMMAND BASH_REMATCH BASH_SUBSHELL COLUMNS COMPREPLY COMP_CWORD COPROC COPROC_PID WORKER_PID DIRSTACK EPOCHREALTIME EPOCHSECONDS EUID FUNCNAME
+      GLOBSORT GROUPS HISTCMD HISTFILE HISTSIZE HOME HOSTNAME HOSTTYPE IFS LINENO LINES MACHTYPE MAILCHECK MAPFILE OLDPWD OPTARG OPTERR OPTIND OSTYPE PATH PIPESTATUS PPID PROMPT_COMMAND PS1 PS4 PWD RANDOM
+      READLINE_LINE REPLY SECONDS SHELL SHELLOPTS SHLVL SRANDOM TERM TMOUT UID
+      ARGC BAUD CDPATH CPUTYPE DIRSTACKSIZE EGID ERRNO FIGNORE FPATH FUNCNEST GID HISTCHARS HOST KEYBOARD_HACK KEYTIMEOUT LISTMAX LOGCHECK LOGNAME MAILPATH MANPATH MATCH MBEGIN MEND MODULE_PATH NULLCMD
+      PROMPT PROMPT2 PSVAR READNULLCMD RPROMPT RPS1 SAVEHIST SPROMPT TIMEFMT TMPPREFIX TRY_BLOCK_ERROR TRY_BLOCK_INTERRUPT TTY TTYIDLE USERNAME VENDOR WATCH WATCHFMT WORDCHARS ZLE_LINE_ABORTED ZPCRE_OP
+      ZSH_ARGZERO ZSH_NAME ZSH_SUBSHELL aliases argv builtins cdpath commands dirstack dis_aliases epochtime errnos fignore fpath funcfiletrace funcsourcetrace funcstack functions functions_source functrace
+      galiases histchars history historywords jobdirs jobstates jobtexts keymaps langinfo mailpath manpath mapfile match mbegin mend module_path modules nameddirs options parameters patchars path pipestatus
+      prompt psvar reply reswords saliases signals status sysparams termcap terminfo userdirs usergroups watch widgets zcurses_colors zle_bracketed_paste zsh_eval_context zsh_scheduled_events`.split(/\s+/)
+    const free = ['T', 'W', 'D', 'S', 'R', 'n', 'x1', 'd_1', 'dir', 'worktree', 'folder', 'WT', 'OUT', 'BASE', 'REPO', 'TMP', 'TMPDIR', 'SCRATCH', 'PATHS', 'my_path', 'SHELL_DIR', 'state', 'replies']
+    // Some of the names differ only in upper and lower case, so the folders are numbered.
+    const calls = (kind, names) => Object.fromEntries(names.map((name, i) => [`${kind}-${i}`, folder => `${name}=${s.temp}; mkdir "\${${name}}/${folder}"`]))
+    assertOwn(s, calls('free', free), {
+      ...calls('shell', shell),
+      run5: () => `OPTIND=5; getopts a v; mkdir ${s.temp}/run$OPTIND`,
+      read: n => `REPLY=${n}; read < file; mkdir -p "${s.temp}/$REPLY"`,
+      cd: n => `OLDPWD=${s.temp}; cd /elsewhere; cd /; mkdir $OLDPWD/${n}`,
+    })
+  } finally { s.cleanup() }
+})
+
+test('a ~ is the home folder only where a shell expands it', () => {
+  const s = sandbox()
+  try {
+    // The home folder of the sandbox is its root, so ~/temp is the listed folder.
+    assertOwn(s, {
+      bare: n => `mkdir ~/temp/${n}`, assigned: n => `W=~/temp/${n}; mkdir $W`, 'assigned-quoted': n => `W=~/temp; mkdir "$W/${n}"`, folder: n => `cd ~/temp && mkdir ${n}`,
+      home: n => `cd ~; mkdir temp/${n}`, redirected: n => `echo >~/temp/${n}`, part: n => `mkdir ~/"temp/${n}"`, second: n => `mkdir /elsewhere ~/temp/${n}`,
+    }, {
+      double: n => `mkdir "~/temp/${n}"`, single: n => `mkdir '~/temp/${n}'`, value: n => `W="~/temp/${n}"; mkdir $W`, 'value-single': n => `W='~/temp'; mkdir $W/${n}`, command: n => `D=$(mkdir "~/temp/${n}")`,
+      escaped: n => `mkdir \\~/temp/${n}`, half: n => `mkdir ~"/temp/${n}"`, 'cd-quoted': n => `cd "~/temp"; mkdir ${n}`, other: n => `mkdir ~other/../temp/${n}`, inner: n => `D="$(mkdir " ~/temp/${n} ")"`,
+      // The call can set the home folder itself.
+      moved: n => `HOME=/elsewhere; mkdir ~/temp/${n}`, exported: n => `export HOME=/elsewhere; mkdir ~/temp/${n}`, sourced: n => `. ./settings; mkdir ~/temp/${n}`,
+    })
+  } finally { s.cleanup() }
+})
+
+test('a variable is replaced only by a plain text, and only where every shell reads that variable', () => {
+  const s = sandbox()
+  try {
+    assertOwn(s, {
+      signs: n => `T=${s.temp}/../temp; mkdir $T/${n}`, prefix: n => `T=${s.temp}; IFS= read -r x < file; mkdir $T/${n}`, loop: n => `T=${s.temp}; while IFS=: read x; do true; done; mkdir $T/${n}`,
+      quoted: n => `T=${s.temp}; mkdir "$T/${n}" 'other'`, braces: n => `T=${s.root}/te; mkdir \${T}mp/${n}`, text: n => `T=${s.temp}; cat <<E\nIFS=/\nE\nmkdir $T/${n}`,
+    }, {
+      // Bash splits an unquoted value at a space, and with an IFS at each of its characters.
+      space: n => `T="${s.temp}/${n} b"; mkdir $T`, ifs: n => `IFS=-; T=${s.temp}/${n}; mkdir $T`, 'ifs-export': n => `export IFS=/; T=${s.temp}/${n}; mkdir $T`, 'ifs-both': n => `IFS=/ X=1; T=${s.temp}/${n}; mkdir $T`,
+      redirection: n => `T='>${s.temp}/${n}'; echo $T`, quote: n => `T='"'; mkdir "${s.temp}/$T${n}"`, command: n => `T= ${s.temp}; mkdir $T/${n}`,
+      // The $T is text in single quotes, although a ' in double quotes stands before it.
+      apostrophe: n => `T=${s.temp}; mkdir "/it's" '$T/${n}'`, substitution: n => `T=${s.temp}; D="$(mkdir '$T/${n}')"`,
+      // For zsh a subscript, a modifier and a longer name.
+      subscript: n => `T=${s.temp}; mkdir $T[1]/../temp/${n}`, modifier: n => `T=${s.temp}; mkdir $T:h/../temp/${n}`, longer: n => `T=${s.temp}; mkdir $T\u00e9/../temp/${n}`,
+    })
+  } finally { s.cleanup() }
+})
+
+test('the words of a $( ) or ` `, and a word that a shell reads otherwise, are no paths', () => {
+  const s = sandbox()
+  try {
+    assertOwn(s, {
+      behind: n => `mkdir $(true a b) ${s.temp}/${n}`, 'behind-backtick': n => `mkdir \`true a b\` ${s.temp}/${n}`, 'joined-body': n => `cat <<E\\\nF\nE\nEF\nmkdir ${s.temp}/${n}`,
+    }, {
+      output: n => `touch $(basename ${s.temp}/${n} .txt)`, backtick: n => `touch \`basename ${s.temp}/${n} .txt\``, nested: n => `touch $(basename $(basename x y) ${s.temp}/${n} .txt)`,
+      // The word of the here-document goes on over the joined line.
+      document: n => `mkdir ${s.temp}<<E\\\n/${n}\nE/${n}`, 'escaped-end': n => `mkdir ${s.temp}/${n}\\ `, 'escaped-value': n => `T=${s.temp}/${n}\\ ; mkdir $T`, 'last-backslash': n => `mkdir ${s.temp}/${n}\\`,
+      // A shell makes the folders ab, a and b of these, not the listed ones.
+      'a\\b': n => `mkdir ${s.temp}/${n}`, '{a,b}': n => `mkdir ${s.temp}/${n}`,
+    })
+  } finally { s.cleanup() }
+})
+
+test('the folder is unknown after a cd that can go elsewhere than its text says', () => {
+  const s = sandbox()
+  try {
+    assertOwn(s, {
+      builtin: n => `cd /; builtin cd ${s.temp}; mkdir ${n}`, 'after-eval': n => `eval "cd /"; cd ${s.temp}; mkdir ${n}`, relative: n => `cd ${s.root}; cd temp; mkdir ${n}`, whole: n => `CDPATH=/elsewhere; cd ${s.temp}; mkdir ${n}`,
+    }, {
+      back: n => `cd ${s.temp}; cd -; cd ..; mkdir ${n}`, option: n => `cd ${s.temp}; cd -P /; cd ..; mkdir ${n}`, 'builtin-away': n => `cd ${s.temp}; builtin cd /; mkdir ${n}`, escaped: n => `cd ${s.temp}; \\cd /; mkdir ${n}`,
+      'zsh-name': n => `cd ${s.temp}; chdir /; mkdir ${n}`, eval: n => `cd ${s.temp}; eval "cd /"; mkdir ${n}`, sourced: n => `cd ${s.temp}; source ./settings; mkdir ${n}`, dot: n => `cd ${s.temp}; if true; then . ./settings; fi; mkdir ${n}`,
+      searched: n => `cd ${s.root}; CDPATH=/elsewhere; cd temp; mkdir ${n}`, 'searched-list': n => `cd ${s.root}; cdpath=(/elsewhere); cd temp; mkdir ${n}`,
+    })
   } finally { s.cleanup() }
 })
 
