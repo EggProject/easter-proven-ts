@@ -48,8 +48,10 @@ export function reassigned(): number {
 	expectMessages(
 		test,
 		messages,
-		"[CP401] item is used after it was moved into parameter item of consume at src/main.ts:12, which stores it at src/main.ts:9",
-		"[CP401] item is used after it was moved into parameter item of consume at src/main.ts:15, which stores it at src/main.ts:9",
+		"[CP401] item is used after it was moved into parameter item of consume at src/main.ts:12, "+
+			storedAtLineNine,
+		"[CP401] item is used after it was moved into parameter item of consume at src/main.ts:15, "+
+			storedAtLineNine,
 		"[CP401] item is used after it was moved into parameter item of consume at src/main.ts:19 "+
 			"in an earlier iteration of the loop, which stores it at src/main.ts:9",
 	)
@@ -82,7 +84,7 @@ export function caller(): number { const item: Item = { price: 1 }; givenAway(it
 		"[CP402] item cannot be moved into parameter item of consume, which stores it at src/main.ts:9: "+
 			"item is captured by the function at src/main.ts:18",
 		"[CP401] item is used after it was moved into parameter item of givenAway at src/main.ts:20, "+
-			"which stores it at src/main.ts:9",
+			storedAtLineNine,
 	)
 }
 
@@ -353,8 +355,9 @@ export function returnedFunction(): () => number {
 // after the call (setTimeout, then, an event handler, a returned function)
 // holds the mutable values it captures: a value the function owns moves into
 // it, and using, returning or storing the value afterwards is a second holder
-// (CP403). A parameter moves into it for the caller (givenAway). A value not used afterwards, a readonly value and a value captured by a
-// function that runs only during the call are not reported.
+// (CP403). A parameter moves into it for the caller (givenAway). A value not
+// used afterwards, a readonly value and a value captured by a function that
+// runs only during the call are not reported.
 func TestLaterFunctionHoldsWhatItCaptures(test *testing.T) {
 	test.Parallel()
 
@@ -479,7 +482,7 @@ export function closed(counter: Counter): number { counter.close(); return count
 		"[CP401] counter is used after it was moved into parameter this of counter.remember at src/main.ts:23, "+
 			"which stores it at src/main.ts:14",
 		"[CP401] counter is used after it was moved into parameter this of counter.give at src/main.ts:24, "+
-			"which stores it at src/main.ts:9",
+			storedAtLineNine,
 		"[CP401] counter is used after it was moved into parameter this of counter.later at src/main.ts:25, "+
 			"which stores it at src/main.ts:16",
 		"[CP401] counter is used after it was moved into parameter this of counter.close at src/main.ts:26, "+

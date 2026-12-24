@@ -27,13 +27,9 @@ func (walker *ownershipWalker) accessed(node *shimast.Node, kind memberKind, sto
 		return
 	}
 
-	object := node.Expression()
-
 	name, known := accessedName(node)
 	if !known {
-		if !walker.analyzer.isArrayLikeNode(object) && walker.analyzer.hasAccessors() {
-			walker.unanalysedCall()
-		}
+		walker.unnamedAccess(node.Expression())
 
 		return
 	}
@@ -42,12 +38,27 @@ func (walker *ownershipWalker) accessed(node *shimast.Node, kind memberKind, sto
 		return
 	}
 
-	effects := walker.analyzer.accessorEffects(name, kind, walker.analyzer.checker.GetTypeAtLocation(object))
-	if effects == nil {
-		return
-	}
+	object := node.Expression()
 
+	effects := walker.analyzer.accessorEffects(name, kind, walker.analyzer.checker.GetTypeAtLocation(object))
+	if effects != nil {
+		walker.accessorRuns(node, effects, stored)
+	}
+}
+
+// unnamedAccess handles a member whose name is not written there: every
+// accessor of the project can be behind it.
+func (walker *ownershipWalker) unnamedAccess(object *shimast.Node) {
+	if !walker.analyzer.isArrayLikeNode(object) && walker.analyzer.hasAccessors() {
+		walker.unanalysedCall()
+	}
+}
+
+// accessorRuns applies what the accessors behind a member do.
+func (walker *ownershipWalker) accessorRuns(node *shimast.Node, effects *functionEffects, stored *shimast.Node) {
 	walker.runs(effects)
+
+	object := node.Expression()
 
 	if effects.receiver.changed {
 		walker.writtenThrough(object)
@@ -274,9 +285,7 @@ func (analyzer *Analyzer) implicitEffects(node *shimast.Node) (*functionEffects,
 	case shimast.KindCallExpression, shimast.KindNewExpression:
 		return nil, slices.ContainsFunc(node.Arguments(), analyzer.spreadRuns)
 	case shimast.KindObjectLiteralExpression:
-		return nil, slices.ContainsFunc(node.Properties(), func(property *shimast.Node) bool {
-			return property.Kind == shimast.KindSpreadAssignment && analyzer.fieldsRun(property.Expression())
-		})
+		return nil, slices.ContainsFunc(node.Properties(), analyzer.spreadFieldsRun)
 	default:
 		return nil, false
 	}
@@ -284,6 +293,10 @@ func (analyzer *Analyzer) implicitEffects(node *shimast.Node) (*functionEffects,
 
 func (analyzer *Analyzer) spreadRuns(element *shimast.Node) bool {
 	return element.Kind == shimast.KindSpreadElement && analyzer.iterationRuns(element.Expression())
+}
+
+func (analyzer *Analyzer) spreadFieldsRun(property *shimast.Node) bool {
+	return property.Kind == shimast.KindSpreadAssignment && analyzer.fieldsRun(property.Expression())
 }
 
 // getterEffects is what reading a member runs, and false when no getter of
@@ -306,47 +319,46 @@ func (analyzer *Analyzer) getterEffects(node *shimast.Node) (*functionEffects, b
 // taggedCall applies what the function of a tagged template does with the
 // values between its texts.
 func (walker *ownershipWalker) taggedCall(node *shimast.Node) {
+	var values []*shimast.Node
+
+	if template := node.AsTaggedTemplateExpression().Template; template.Kind == shimast.KindTemplateExpression {
+		values = templateValues(template)
+	}
+
 	declaration := walker.projectCallee(node)
 	if declaration == nil {
-		walker.unanalysedCall()
-	}
-
-	template := node.AsTaggedTemplateExpression().Template
-	if template.Kind != shimast.KindTemplateExpression {
-		if declaration != nil {
-			walker.runs(walker.analyzer.calledEffects(node, declaration))
-		}
-
-		return
-	}
-
-	values := templateValues(template)
-	lent := make([]lentArgument, settings.EmptyLength, len(values))
-
-	if declaration == nil {
-		for _, value := range values {
-			lent = append(lent, walker.lentOutside(value, nodeText(walker.file, value)))
-		}
-
-		for index := range lent {
-			walker.applyEffect(node, &lent[index])
-		}
+		walker.outsideTag(node, values)
 
 		return
 	}
 
 	effects := walker.analyzer.calledEffects(node, declaration)
 	parameters := argumentParameters(declaration)
+	lent := make([]lentArgument, settings.EmptyLength, len(values))
 
 	for index, value := range values {
 		// The first parameter gets the texts.
 		if parameter := parameterAt(parameters, index+singleArgument); parameter != nil {
-			current := walker.lentTemplateValue(value, parameter, effects.at(index+singleArgument))
-			lent = append(lent, current)
+			lent = append(lent, walker.lentTemplateValue(value, parameter, effects.at(index+singleArgument)))
 		}
 	}
 
 	walker.applyCall(node, effects, lent)
+}
+
+// outsideTag gives the values of a tagged template to a function outside the
+// project.
+func (walker *ownershipWalker) outsideTag(node *shimast.Node, values []*shimast.Node) {
+	walker.unanalysedCall()
+
+	lent := make([]lentArgument, settings.EmptyLength, len(values))
+	for _, value := range values {
+		lent = append(lent, walker.lentOutside(value, nodeText(walker.file, value)))
+	}
+
+	for index := range lent {
+		walker.applyEffect(node, &lent[index])
+	}
 }
 
 func (walker *ownershipWalker) lentTemplateValue(

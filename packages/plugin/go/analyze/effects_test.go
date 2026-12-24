@@ -4,6 +4,14 @@ import (
 	"testing"
 )
 
+// The messages several programs get.
+const (
+	storedAtLineEight  = "which stores it at src/main.ts:8"
+	storedAtLineNine   = "which stores it at src/main.ts:9"
+	storedInvisibly    = "which can store it, because its body is not visible"
+	priceNotKeptByCall = "[CP200] Contract not proven for parameter item.price of use when it returns"
+)
+
 // effectCase is a program and the diagnostics it has to get, in order.
 type effectCase struct {
 	name   string
@@ -26,8 +34,8 @@ func expectCases(test *testing.T, cases []effectCase) {
 // TestEffectOfABodyDecidesWhatTheCallerMayDo verifies that what a function
 // does with a parameter is read from its body: a parameter it only reads or
 // changes is borrowed, one it stores where it outlives the call is given
-// away, also through a second and a third function, through functions that
-// call each other, and through a function that runs later.
+// away, also through a second and a third function and through functions that
+// call each other.
 func TestEffectOfABodyDecidesWhatTheCallerMayDo(test *testing.T) {
 	test.Parallel()
 
@@ -47,7 +55,7 @@ function first(item: Item): void { second(item); }
 export function use(): number { const item: Item = { price: 1 }; first(item); return item.price; }
 `, want: []string{
 			"[CP401] item is used after it was moved into parameter item of first at src/main.ts:12, " +
-				"which stores it at src/main.ts:9",
+				storedAtLineNine,
 		}},
 		{name: "mutual recursion", source: `
 let last: Item | undefined = undefined;
@@ -68,14 +76,23 @@ function add(cart: Cart, item: Item): void { cart.items.push(item); }
 export function use(cart: Cart): number { const item: Item = { price: 1 }; add(cart, item); return item.price; }
 `, want: []string{
 			"[CP401] item is used after it was moved into parameter item of add at src/main.ts:9, " +
-				"which stores it at src/main.ts:8",
+				storedAtLineEight,
 		}},
+	})
+}
+
+// TestValueHeldAfterTheCallIsGivenAway verifies the same for a value that a
+// function, or an object made by the call, holds when the call has returned.
+func TestValueHeldAfterTheCallIsGivenAway(test *testing.T) {
+	test.Parallel()
+
+	expectCases(test, []effectCase{
 		{name: "captured by a function that runs later", source: `
 function later(item: Item): void { setTimeout((): void => { item.price = 0; }, 0); }
 export function use(): number { const item: Item = { price: 1 }; later(item); return item.price; }
 `, want: []string{
 			"[CP401] item is used after it was moved into parameter item of later at src/main.ts:9, " +
-				"which stores it at src/main.ts:8",
+				storedAtLineEight,
 		}},
 		{name: "a returned function captures a parameter", source: `
 function reader(item: Item): () => number { return (): number => item.price; }
@@ -84,7 +101,7 @@ export function use(): number {
 }
 `, want: []string{
 			"[CP401] item is used after it was moved into parameter item of reader at src/main.ts:10, " +
-				"which stores it at src/main.ts:8",
+				storedAtLineEight,
 		}},
 		{name: "stored in a field by a constructor", source: `
 class Line { item: Item; constructor(item: Item) { this.item = item; } }
@@ -92,7 +109,7 @@ export function use(): number { const item: Item = { price: 1 }; const line = ne
   return item.price + line.item.price; }
 `, want: []string{
 			"[CP401] item is used after it was moved into parameter item of Line at src/main.ts:9, " +
-				"which stores it at src/main.ts:8",
+				storedAtLineEight,
 		}},
 	})
 }
@@ -129,7 +146,7 @@ export function use(): Item { return same(shared); }
 function widen(item: Item): { price: number } { return item; }
 export function use(item: Item): void { const wide = widen(item); wide.price = -1; }
 `, want: []string{
-			"[CP200] Contract not proven for parameter item.price of use when it returns",
+			priceNotKeptByCall,
 		}},
 	})
 }
@@ -211,7 +228,7 @@ interface Sink { take(item: Item): void }
 export function use(sink: Sink): number { const item: Item = { price: 1 }; sink.take(item); return item.price; }
 `, want: []string{
 			"[CP401] item is used after it was moved into parameter item of sink.take at src/main.ts:9, " +
-				"which can store it, because its body is not visible",
+				storedInvisibly,
 		}},
 		{name: "interface method with a readonly parameter", want: nil, source: `
 interface Sink { look(item: Priced): void }
@@ -225,7 +242,7 @@ export function use(take: (item: Item) => void): number {
 }
 `, want: []string{
 			"[CP401] item is used after it was moved into parameter item of take at src/main.ts:9, " +
-				"which can store it, because its body is not visible",
+				storedInvisibly,
 		}},
 	})
 }
@@ -270,16 +287,18 @@ function addItem(cart: Cart, item: Item): void { cart.items.push(item); }
 export function use(): number { const item: Item = { price: 1 }; addItem(shared, item); return item.price; }
 export function fresh(price: PositiveOrZeroNumber): void { addItem(shared, { price }); }
 `, want: []string{"[CP401] item is used after it was moved into parameter item of addItem at src/main.ts:10, " +
-			"which stores it at src/main.ts:9"}},
+			storedAtLineNine}},
 		{name: "a setter that stores", source: `
 let last: Item | undefined = undefined;
 class Box { set item(value: Item) { last = value; } }
 export function use(box: Box): number { const item: Item = { price: 1 }; box.item = item; return item.price; }
 `, want: []string{"[CP401] item is used after it was moved into the setter box.item at src/main.ts:10, " +
-			"which stores it at src/main.ts:9"}},
+			storedAtLineNine}},
 		{name: "a part twice", source: `
 type Pair = { first: Item; second: Item };
-function exchange(first: Item, second: Item): void { const price = first.price; first.price = second.price; second.price = price; }
+function exchange(first: Item, second: Item): void {
+  const price = first.price; first.price = second.price; second.price = price;
+}
 export function use(pair: Pair): void { exchange(pair.first, pair.first); }
 `, want: []string{"[CP403] pair.first and pair.first are passed to exchange together"}},
 		{name: "a finalization registry holds only the held value", source: `
@@ -311,7 +330,7 @@ export function use(product: Product): PositiveOrZeroNumber {
 interface Product { price: number }
 function same<Type>(value: Type): Type { return value; }
 export function use(item: Item): void { const product = same<Product>(item); product.price = -1; }
-`, want: []string{"[CP200] Contract not proven for parameter item.price of use when it returns"}},
+`, want: []string{priceNotKeptByCall}},
 		{name: "a generic function gives the same type", want: nil, source: `
 function same<Type>(value: Type): Type { return value; }
 export function use(item: Item): PositiveOrZeroNumber { const other = same(item); other.price = 2; return item.price; }
@@ -342,9 +361,8 @@ export function priced<Base extends Constructor>(base: Base): Constructor {
 
 // TestWriteThroughAnotherReferenceIsSeen verifies that a fact ends where
 // another reference can have broken it: the caller of a function that throws
-// or yields sees its argument as that function left it, a changed container
-// changes what it holds, and a function that is chosen at run time counts
-// with every body it can have.
+// or yields sees its argument as that function left it, and a changed
+// container changes what it holds.
 func TestWriteThroughAnotherReferenceIsSeen(test *testing.T) {
 	test.Parallel()
 
@@ -361,7 +379,7 @@ export function use(label: Label): PositiveOrZeroNumber {
 interface Product { price: number }
 function breakBox(box: { item: Product }): void { box.item.price = -1; }
 export function use(item: Item): void { const box: { item: Item } = { item }; breakBox(box); }
-`, want: []string{"[CP200] Contract not proven for parameter item.price of use when it returns"}},
+`, want: []string{priceNotKeptByCall}},
 		{name: "a function that throws", source: `
 interface Product { price: number }
 export function use(item: Item): void { const product: Product = item; product.price = -1; throw new Error("x"); }
@@ -373,8 +391,18 @@ export function* use(item: Item): Generator<number> {
 }
 `, want: []string{
 			"[CP200] Contract not proven for parameter item.price of use when it yields",
-			"[CP200] Contract not proven for parameter item.price of use when it returns",
+			priceNotKeptByCall,
 		}},
+	})
+}
+
+// TestCalleeThatIsChosenAtRunTime verifies the same for the result of a call,
+// and for a function that is chosen at run time: it counts with every body it
+// can have.
+func TestCalleeThatIsChosenAtRunTime(test *testing.T) {
+	test.Parallel()
+
+	expectCases(test, []effectCase{
 		{name: "the result of a call holds the argument", source: `
 interface Product { price: number }
 interface Shelf { readonly item: { readonly price: PositiveOrZeroNumber } }
@@ -389,7 +417,7 @@ export function replace(other: (item: Item) => void): void { handler = other; }
 export function use(): number { const item: Item = { price: 5 }; handler(item); return item.price; }
 `, want: []string{
 			"[CP401] item is used after it was moved into parameter item of handler at src/main.ts:10, " +
-				"which can store it, because its body is not visible",
+				storedInvisibly,
 		}},
 		{name: "a method another class overrides", source: `
 class Shelf { change(item: Item): void { } }

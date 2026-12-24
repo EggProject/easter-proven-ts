@@ -39,11 +39,11 @@ type parameterEffect struct {
 type functionEffects struct {
 	// written are the variables declared outside the function that it can
 	// change.
-	written map[*shimast.Symbol]bool
+	written  map[*shimast.Symbol]bool
+	receiver parameterEffect
 	// parameters are the effects on the arguments, in the order of
 	// argumentParameters.
 	parameters []parameterEffect
-	receiver   parameterEffect
 	// unknown is set when the function runs code the analysis does not see, or
 	// changes an object of which it does not know whose it is.
 	unknown bool

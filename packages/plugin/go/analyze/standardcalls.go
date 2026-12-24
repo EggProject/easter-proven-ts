@@ -108,9 +108,9 @@ func (walker *ownershipWalker) standardCall(node, callee *shimast.Node) {
 
 // writesFirstArgument handles Object.assign and the functions like it.
 func (walker *ownershipWalker) writesFirstArgument(node *shimast.Node) {
-	arguments := node.Arguments()
 	walker.unanalysedCall()
 
+	arguments := node.Arguments()
 	if len(arguments) == settings.EmptyLength || arguments[settings.FirstElement].Kind == shimast.KindSpreadElement {
 		return
 	}
@@ -193,10 +193,25 @@ func (walker *ownershipWalker) settledTogether(node *shimast.Node) {
 		return
 	}
 
-	var (
-		callees []string
-		lent    [][]lentArgument
-	)
+	calls := walker.startedCalls(literal)
+	together := nodeText(walker.file, calleeOf(node))
+
+	for first := range calls {
+		for _, second := range calls[first+singleArgument:] {
+			walker.startedPair(together, calls[first], second)
+		}
+	}
+}
+
+// startedCall is a call of a function of the project whose promise is an
+// element of an array.
+type startedCall struct {
+	calleeName string
+	lent       []lentArgument
+}
+
+func (walker *ownershipWalker) startedCalls(literal *shimast.Node) []startedCall {
+	var calls []startedCall
 
 	for _, element := range literal.Elements() {
 		call := skipOuter(element)
@@ -205,25 +220,27 @@ func (walker *ownershipWalker) settledTogether(node *shimast.Node) {
 		}
 
 		if declaration := walker.projectCallee(call); declaration != nil {
-			callees = append(callees, nodeText(walker.file, calleeOf(call)))
-			lent = append(lent, walker.lentTo(call, declaration, walker.analyzer.calledEffects(call, declaration)))
+			calls = append(calls, startedCall{
+				calleeName: nodeText(walker.file, calleeOf(call)),
+				lent:       walker.lentTo(call, declaration, walker.analyzer.calledEffects(call, declaration)),
+			})
 		}
 	}
 
-	together := nodeText(walker.file, calleeOf(node))
+	return calls
+}
 
-	for first := range lent {
-		for second := first + singleArgument; second < len(lent); second++ {
-			for left := range lent[first] {
-				for right := range lent[second] {
-					changer := callees[first]
-					if !lent[first][left].changes() {
-						changer = callees[second]
-					}
+// startedPair reports the arguments of two calls that share a holder when one
+// of the calls can change it.
+func (walker *ownershipWalker) startedPair(together string, first, second startedCall) {
+	for left := range first.lent {
+		calleeName := first.calleeName
+		if !first.lent[left].changes() {
+			calleeName = second.calleeName
+		}
 
-					walker.lentPair(together, changer, &lent[first][left], &lent[second][right])
-				}
-			}
+		for right := range second.lent {
+			walker.lentPair(together, calleeName, &first.lent[left], &second.lent[right])
 		}
 	}
 }

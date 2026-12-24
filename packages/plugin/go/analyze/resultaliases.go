@@ -75,13 +75,18 @@ func (prover *prover) aliasResult(alias *resultAlias) {
 		return
 	}
 
-	if alias.sameType && !alias.asserted {
-		prover.loosenValue(alias.result)
-		prover.loosenValue(alias.argument)
-
-		return
+	if !alias.sameType || alias.asserted {
+		prover.exposeAlias(alias, own)
 	}
 
+	prover.loosenValue(alias.result)
+	prover.loosenValue(alias.argument)
+}
+
+// exposeAlias exposes the argument when the type of the result allows a write
+// that breaks a condition of it, and the result the other way round. A type
+// assertion in the function can hide such a type from both.
+func (prover *prover) exposeAlias(alias *resultAlias, own *shape) {
 	if alias.asserted && prover.analyzer.hasConditions(own) || prover.analyzer.canBreak(alias.declared, own) {
 		prover.exposeValue(alias.argument)
 	}
@@ -90,35 +95,27 @@ func (prover *prover) aliasResult(alias *resultAlias) {
 		prover.analyzer.canBreak(own, alias.declared) {
 		prover.exposeValue(alias.result)
 	}
-
-	prover.loosenValue(alias.result)
-	prover.loosenValue(alias.argument)
 }
 
 // aliasLiteral handles an argument without a declared type: the objects
 // inside a literal have one, any other value is not known, and the result is
 // known only as long as nothing is written.
 func (prover *prover) aliasLiteral(alias *resultAlias) {
-	switch {
-	case alias.argument.object != nil && alias.argument.object.merged != nil:
-		merged := alias.argument.object.merged
-		for _, member := range []*objectValue{merged.whenTrue, merged.whenFalse} {
-			prover.aliasResult(&resultAlias{
-				result: alias.result, declared: alias.declared, argument: objectOf(member),
-				asserted: alias.asserted, sameType: alias.sameType,
-			})
-		}
-	case alias.argument.object != nil:
-		for _, literalField := range alias.argument.object.literal {
+	switch argument := alias.argument; {
+	case argument.object != nil && argument.object.merged != nil:
+		whenTrue, whenFalse := *alias, *alias
+		whenTrue.argument = objectOf(argument.object.merged.whenTrue)
+		whenFalse.argument = objectOf(argument.object.merged.whenFalse)
+
+		prover.aliasResult(&whenTrue)
+		prover.aliasResult(&whenFalse)
+	case argument.object != nil:
+		for _, literalField := range argument.object.literal {
 			prover.aliasPart(alias, literalField.value)
 		}
-	case alias.argument.array != nil:
-		for _, part := range alias.argument.array.snapshot.parts {
-			if part.spread != nil {
-				prover.aliasPart(alias, arrayOf(part.spread))
-			} else {
-				prover.aliasPart(alias, part.value)
-			}
+	case argument.array != nil:
+		for index := range argument.array.snapshot.parts {
+			prover.aliasPart(alias, argument.array.snapshot.parts[index].held())
 		}
 	default:
 	}
@@ -151,7 +148,7 @@ func (analyzer *Analyzer) canBreak(held, relied *shape) bool {
 		}
 
 		return slices.ContainsFunc(sources, func(source *shape) bool {
-			return canBeSame(target, source) && !analyzer.preserves(target, source)
+			return analyzer.weakerName(target, source)
 		})
 	})
 }
@@ -159,39 +156,42 @@ func (analyzer *Analyzer) canBreak(held, relied *shape) bool {
 // objectsIn are the types of the objects a value of a type can hold, itself
 // first, and of every value whose type does not show what it holds.
 func objectsIn(declared *shape) []*shape {
-	var found []*shape
+	return objectsInside(declared, map[*shape]bool{})
+}
 
-	seen := map[*shape]bool{}
-
-	var visit func(current *shape)
-
-	visit = func(current *shape) {
-		if seen[current] {
-			return
-		}
-
-		seen[current] = true
-
-		switch current.kind {
-		case shapeScalar, shapeLiteral, shapeTypeof:
-			return
-		case shapeUnion, shapeIntersection:
-		default:
-			found = append(found, current)
-		}
-
-		for _, member := range current.members {
-			visit(member)
-		}
-
-		for _, inner := range current.fields {
-			visit(inner.shape)
-		}
+func objectsInside(declared *shape, seen map[*shape]bool) []*shape {
+	if seen[declared] || holdsNoObject(declared) {
+		return nil
 	}
 
-	visit(declared)
+	seen[declared] = true
+
+	var found []*shape
+	if declared.kind != shapeUnion && declared.kind != shapeIntersection {
+		found = append(found, declared)
+	}
+
+	for _, inner := range partsOfShape(declared) {
+		found = append(found, objectsInside(inner, seen)...)
+	}
 
 	return found
+}
+
+// holdsNoObject reports whether a value of the type is never an object.
+func holdsNoObject(declared *shape) bool {
+	return declared.kind == shapeScalar || declared.kind == shapeLiteral || declared.kind == shapeTypeof
+}
+
+// partsOfShape are the types of the members, the elements and the fields of
+// a type.
+func partsOfShape(declared *shape) []*shape {
+	parts := slices.Clone(declared.members)
+	for _, inner := range declared.fields {
+		parts = append(parts, inner.shape)
+	}
+
+	return parts
 }
 
 // canBeSame reports whether an object can have both types: arrays with
@@ -293,26 +293,28 @@ func loosens(target, source *shape, seen map[shapePair]bool) bool {
 	targetInner, _ := optionalInner(target)
 	sourceInner, _ := optionalInner(source)
 
-	if targetInner.kind != sourceInner.kind {
+	switch {
+	case targetInner.kind != sourceInner.kind:
 		return fixesFields(sourceInner, map[*shape]bool{})
-	}
-
-	switch sourceInner.kind {
-	case shapeObject:
+	case sourceInner.kind == shapeObject:
 		return slices.ContainsFunc(sourceInner.fields, func(sourceField *field) bool {
-			targetField, found := targetInner.field(sourceField.name)
-			if !found {
-				return sourceField.readonly || fixesFields(sourceField.shape, map[*shape]bool{})
-			}
-
-			return sourceField.readonly && !targetField.readonly || loosens(targetField.shape, sourceField.shape, seen)
+			return loosensField(targetInner, sourceField, seen)
 		})
-	case shapeArray:
+	case sourceInner.kind == shapeArray:
 		return sourceInner.readonly && !targetInner.readonly ||
 			loosens(targetInner.element(), sourceInner.element(), seen)
 	default:
 		return false
 	}
+}
+
+func loosensField(target *shape, sourceField *field, seen map[shapePair]bool) bool {
+	targetField, found := target.field(sourceField.name)
+	if !found {
+		return sourceField.readonly || fixesFields(sourceField.shape, map[*shape]bool{})
+	}
+
+	return sourceField.readonly && !targetField.readonly || loosens(targetField.shape, sourceField.shape, seen)
 }
 
 // heldByWeaker handles a value stored in a field or an element of container

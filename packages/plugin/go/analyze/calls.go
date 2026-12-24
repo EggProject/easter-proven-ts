@@ -22,11 +22,7 @@ func (prover *prover) call(node *shimast.Node) value {
 		return result
 	}
 
-	receiver := unknownValue()
-	if callee.Kind == shimast.KindPropertyAccessExpression || callee.Kind == shimast.KindElementAccessExpression {
-		receiver = prover.value(callee.Expression())
-	}
-
+	receiver := prover.receiverOf(callee)
 	if result, found := prover.modelledArrayCall(node, callee, receiver); found {
 		return result
 	}
@@ -55,11 +51,7 @@ func (prover *prover) call(node *shimast.Node) value {
 	prover.obligateArrayChange(node, callee, receiver, arguments)
 	prover.libraryWrites(node, callee, declaration, receiver, arguments)
 
-	if effects == nil || !effects.changesNothing() {
-		prover.exposeLentParts(lent)
-		prover.epoch++
-		prover.lend(lent)
-	}
+	prover.changedByCall(effects, lent)
 
 	result, found := prover.callResult(node, declaration, calleeName, arguments)
 	if !found {
@@ -71,6 +63,27 @@ func (prover *prover) call(node *shimast.Node) value {
 	}
 
 	return result
+}
+
+// receiverOf is the value a method is called on, or an unknown value for any
+// other callee.
+func (prover *prover) receiverOf(callee *shimast.Node) value {
+	if callee.Kind == shimast.KindPropertyAccessExpression || callee.Kind == shimast.KindElementAccessExpression {
+		return prover.value(callee.Expression())
+	}
+
+	return unknownValue()
+}
+
+// changedByCall starts a new epoch after a call that can change something.
+func (prover *prover) changedByCall(effects *functionEffects, lent lending) {
+	if effects != nil && effects.changesNothing() {
+		return
+	}
+
+	prover.exposeLentParts(lent)
+	prover.epoch++
+	prover.lend(lent)
 }
 
 // isErrorConstructor reports whether a declaration makes an error of the
@@ -106,13 +119,17 @@ func (prover *prover) libraryWrites(
 		prover.exposeValue(arguments[settings.FirstElement])
 	}
 
-	if receiver.array == nil || callee.Kind != shimast.KindPropertyAccessExpression {
-		return
+	if receiver.array != nil && callee.Kind == shimast.KindPropertyAccessExpression {
+		prover.elementsGiven(node, receiver.array)
 	}
+}
 
+// elementsGiven exposes the elements of an array that a method of it gives to
+// the functions among its arguments.
+func (prover *prover) elementsGiven(node *shimast.Node, handle *arrayHandle) {
 	for _, argument := range node.Arguments() {
 		for _, parameter := range prover.analyzer.callbackParameters(argument) {
-			prover.exposeElements(parameter, receiver.array)
+			prover.exposeElements(parameter, handle)
 		}
 	}
 }
@@ -156,12 +173,20 @@ func (prover *prover) exposeElements(parameter *shimast.Node, handle *arrayHandl
 		declared = prover.analyzer.shapeOf(parameter.Type())
 	}
 
-	if element, _ := optionalInner(handle.element); element.kind == shapeObject || element.kind == shapeArray {
-		if canBeSame(declared, element) && !prover.analyzer.preserves(declared, element) ||
-			declared.kind == shapeAnything {
-			prover.exposeValue(arrayOf(handle))
-		}
+	element, _ := optionalInner(handle.element)
+	if element.kind != shapeObject && element.kind != shapeArray {
+		return
 	}
+
+	if declared.kind == shapeAnything || prover.analyzer.weakerName(declared, element) {
+		prover.exposeValue(arrayOf(handle))
+	}
+}
+
+// weakerName reports whether one object can have both types and the first
+// allows a write that breaks a condition of the second.
+func (analyzer *Analyzer) weakerName(name, relied *shape) bool {
+	return canBeSame(name, relied) && !analyzer.preserves(name, relied)
 }
 
 // obligateLent records the obligations of the arguments of an analysed

@@ -193,6 +193,15 @@ type arrayPart struct {
 	value  value
 }
 
+// held is the element of a part, or the array it spreads.
+func (part *arrayPart) held() value {
+	if part.spread != nil {
+		return arrayOf(part.spread)
+	}
+
+	return part.value
+}
+
 // readElement is an element read from an array and the condition under which
 // it is an element (its index is in bounds).
 type readElement struct {

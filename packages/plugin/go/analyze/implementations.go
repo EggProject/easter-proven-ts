@@ -1,6 +1,8 @@
 package analyze
 
 import (
+	"slices"
+
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
@@ -126,7 +128,7 @@ func (analyzer *Analyzer) standingFor(name string, kind memberKind, expected *sh
 			continue
 		}
 
-		actual := analyzer.containerType(member.container, member.static)
+		actual := analyzer.containerType(member)
 		if expected == nil || actual == nil || isGenericContainer(member.container) || holdsTypeParameters(expected) ||
 			analyzer.checker.IsTypeAssignableTo(actual, expected) {
 			found = append(found, member)
@@ -144,19 +146,13 @@ func holdsTypeParameters(current *shimchecker.Type) bool {
 		return false
 	}
 
-	for _, declaration := range symbol.Declarations() {
-		if isGenericContainer(declaration) {
-			return true
-		}
-	}
-
-	return false
+	return slices.ContainsFunc(symbol.Declarations(), isGenericContainer)
 }
 
 func isGenericContainer(container *shimast.Node) bool {
 	switch container.Kind {
 	case shimast.KindClassDeclaration, shimast.KindClassExpression, shimast.KindInterfaceDeclaration:
-		return len(container.TypeParameters()) > 0
+		return len(container.TypeParameters()) > settings.EmptyLength
 	default:
 		return false
 	}
@@ -164,7 +160,9 @@ func isGenericContainer(container *shimast.Node) bool {
 
 // containerType is the type of the values a member belongs to: the instances
 // of a class, or the class itself for a static member.
-func (analyzer *Analyzer) containerType(container *shimast.Node, static bool) *shimchecker.Type {
+func (analyzer *Analyzer) containerType(member memberFunction) *shimchecker.Type {
+	container := member.container
+
 	switch container.Kind {
 	case shimast.KindClassDeclaration, shimast.KindClassExpression, shimast.KindInterfaceDeclaration:
 		symbol := container.Symbol()
@@ -172,7 +170,7 @@ func (analyzer *Analyzer) containerType(container *shimast.Node, static bool) *s
 			return nil
 		}
 
-		if static {
+		if member.static {
 			return shimchecker.Checker_getTypeOfSymbol(analyzer.checker, symbol)
 		}
 
@@ -265,16 +263,18 @@ func (analyzer *Analyzer) collectAssignedMembers(node *shimast.Node) {
 	target := node.Arguments()[settings.FirstElement]
 
 	for _, source := range node.Arguments()[singleArgument:] {
-		current := analyzer.checker.GetTypeAtLocation(source)
+		analyzer.collectAssignedFrom(target, source)
+	}
+}
 
-		for _, property := range shimchecker.Checker_getPropertiesOfType(analyzer.checker, current) {
-			held := shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property)
-			if len(shimchecker.Checker_getSignaturesOfType(
-				analyzer.checker, held, shimchecker.SignatureKindCall)) > settings.EmptyLength {
-				analyzer.addMember(property.Name(), memberFunction{
-					container: target, declaration: nil, kind: calledMember, static: false,
-				})
-			}
+func (analyzer *Analyzer) collectAssignedFrom(target, source *shimast.Node) {
+	current := analyzer.checker.GetTypeAtLocation(source)
+
+	for _, property := range shimchecker.Checker_getPropertiesOfType(analyzer.checker, current) {
+		if analyzer.isCallableType(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property)) {
+			analyzer.addMember(property.Name(), memberFunction{
+				container: target, declaration: nil, kind: calledMember, static: false,
+			})
 		}
 	}
 }
@@ -371,29 +371,42 @@ func (analyzer *Analyzer) functionOfSymbol(symbol *shimast.Symbol) *shimast.Node
 		return nil
 	}
 
-	declaration := symbol.ValueDeclaration()
-
-	switch {
-	case declaration.Kind == shimast.KindFunctionDeclaration:
-		// The declaration with the body comes after its overloads.
-		for _, implementation := range symbol.Declarations() {
-			if implementation.Kind == shimast.KindFunctionDeclaration && analyzer.visibleBody(implementation) {
-				return implementation
-			}
-		}
-
-		return nil
-	case declaration.Kind == shimast.KindVariableDeclaration && isConstantDeclaration(declaration) &&
-		declaration.Initializer() != nil && analyzer.isProjectFile(sourceFileOf(declaration)):
-		function := skipOuter(declaration.Initializer())
-		if function.Kind == shimast.KindArrowFunction || function.Kind == shimast.KindFunctionExpression {
-			return function
-		}
-
-		return nil
+	switch symbol.ValueDeclaration().Kind {
+	case shimast.KindFunctionDeclaration:
+		return analyzer.implementationOf(symbol)
+	case shimast.KindVariableDeclaration:
+		return analyzer.functionInConstant(symbol.ValueDeclaration())
 	default:
 		return nil
 	}
+}
+
+// implementationOf is the declaration of a function that has the body: it
+// comes after its overloads.
+func (analyzer *Analyzer) implementationOf(symbol *shimast.Symbol) *shimast.Node {
+	for _, implementation := range symbol.Declarations() {
+		if implementation.Kind == shimast.KindFunctionDeclaration && analyzer.visibleBody(implementation) {
+			return implementation
+		}
+	}
+
+	return nil
+}
+
+// functionInConstant is the function written into a constant of the project,
+// or nil.
+func (analyzer *Analyzer) functionInConstant(declaration *shimast.Node) *shimast.Node {
+	if !isConstantDeclaration(declaration) || declaration.Initializer() == nil ||
+		!analyzer.isProjectFile(sourceFileOf(declaration)) {
+		return nil
+	}
+
+	function := skipOuter(declaration.Initializer())
+	if function.Kind == shimast.KindArrowFunction || function.Kind == shimast.KindFunctionExpression {
+		return function
+	}
+
+	return nil
 }
 
 // withoutAlias is the symbol an import names.

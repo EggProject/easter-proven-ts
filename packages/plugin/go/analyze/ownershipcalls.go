@@ -192,27 +192,33 @@ func (walker *ownershipWalker) callbacks(node *shimast.Node, elements []*holder)
 			continue
 		}
 
-		effect := parameterEffect{
-			kept: &keptPlace{file: nil, node: nil}, awaited: nil, asserted: false, changed: true, returned: true,
-		}
-
-		if function == nil {
-			walker.unanalysedCall()
-		} else {
-			effects := walker.analyzer.effectsOf(function)
-			effect = effects.onAnyArgument()
-			walker.runs(effects)
-		}
-
-		if effect.kept == nil && effect.awaited != nil {
-			effect.kept = &keptPlace{file: sourceFileOf(function), node: effect.awaited}
-		}
-
 		walker.applyEffect(node, &lentArgument{
-			node: argument, declared: nil, parameter: "the elements", holders: elements, effect: effect,
-			callback: false, callbackChanges: false, readonly: false,
+			node: argument, declared: nil, parameter: "the elements", holders: elements,
+			effect: walker.callbackEffect(function), callback: false, callbackChanges: false, readonly: false,
 		})
 	}
+}
+
+// callbackEffect is what a function that runs during the call does with the
+// elements it gets; nil is a function whose body is not known.
+func (walker *ownershipWalker) callbackEffect(function *shimast.Node) parameterEffect {
+	if function == nil {
+		walker.unanalysedCall()
+
+		return parameterEffect{
+			kept: &keptPlace{file: nil, node: nil}, awaited: nil, asserted: false, changed: true, returned: true,
+		}
+	}
+
+	effects := walker.analyzer.effectsOf(function)
+	walker.runs(effects)
+
+	effect := effects.onAnyArgument()
+	if effect.kept == nil && effect.awaited != nil {
+		effect.kept = &keptPlace{file: sourceFileOf(function), node: effect.awaited}
+	}
+
+	return effect
 }
 
 // onAnyArgument is what a function does with any of its arguments.
@@ -227,8 +233,10 @@ func (effects *functionEffects) onAnyArgument() parameterEffect {
 
 // isCallable reports whether the value of an expression can be called.
 func (analyzer *Analyzer) isCallable(node *shimast.Node) bool {
-	current := analyzer.checker.GetTypeAtLocation(node)
+	return analyzer.isCallableType(analyzer.checker.GetTypeAtLocation(node))
+}
 
+func (analyzer *Analyzer) isCallableType(current *shimchecker.Type) bool {
 	return current != nil && len(shimchecker.Checker_getSignaturesOfType(
 		analyzer.checker, current, shimchecker.SignatureKindCall)) > settings.EmptyLength
 }
@@ -561,13 +569,20 @@ func (walker *ownershipWalker) callbackResultHolders(node, callee *shimast.Node)
 			continue
 		}
 
-		if function := walker.analyzer.functionValue(argument); function == nil ||
-			walker.analyzer.effectsOf(function).onAnyArgument().returned {
+		if walker.analyzer.returnsArgument(argument) {
 			holders = unionOfHolders(holders, walker.containerHolders(callee.Expression()))
 		}
 	}
 
 	return holders
+}
+
+// returnsArgument reports whether the function a value stands for can return
+// one of its arguments.
+func (analyzer *Analyzer) returnsArgument(argument *shimast.Node) bool {
+	function := analyzer.functionValue(argument)
+
+	return function == nil || analyzer.effectsOf(function).onAnyArgument().returned
 }
 
 // argumentHolders are the holders of the receiver and the arguments of a

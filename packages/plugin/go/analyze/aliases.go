@@ -235,12 +235,8 @@ func (prover *prover) exposeArrayParts(handle *arrayHandle) {
 		prover.exposeNested(read.value)
 	}
 
-	for _, part := range handle.snapshot.parts {
-		if part.spread != nil {
-			prover.exposeNested(arrayOf(part.spread))
-		} else {
-			prover.exposeNested(part.value)
-		}
+	for index := range handle.snapshot.parts {
+		prover.exposeNested(handle.snapshot.parts[index].held())
 	}
 }
 

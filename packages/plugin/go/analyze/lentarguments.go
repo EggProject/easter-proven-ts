@@ -17,10 +17,10 @@ type lentArgument struct {
 	// declared is the declared type of the parameter, or nil when it is not
 	// known.
 	declared *shape
+	effect   parameterEffect
 	// parameter names the parameter in messages.
 	parameter string
 	holders   []*holder
-	effect    parameterEffect
 	// callback marks a function written as the argument: its holders are what
 	// it captures.
 	callback bool
@@ -63,10 +63,8 @@ func (walker *ownershipWalker) applyEffect(node *shimast.Node, lent *lentArgumen
 		return
 	}
 
-	for _, current := range lent.holders {
-		if effect := walker.effectOn(current); effect != nil && lent.effect.asserted {
-			effect.asserted = true
-		}
+	if lent.effect.asserted {
+		walker.assertedHolders(lent.holders)
 	}
 
 	if lent.effect.changed && walker.summary != nil && len(lent.holders) > settings.EmptyLength {
@@ -91,6 +89,16 @@ func (walker *ownershipWalker) applyEffect(node *shimast.Node, lent *lentArgumen
 	}
 }
 
+// assertedHolders records in a summary that a type assertion gives the value
+// of these holders another type.
+func (walker *ownershipWalker) assertedHolders(holders []*holder) {
+	for _, current := range holders {
+		if effect := walker.effectOn(current); effect != nil {
+			effect.asserted = true
+		}
+	}
+}
+
 // storesAt says where a callee stores what it gets.
 func (walker *ownershipWalker) storesAt(place *keptPlace) string {
 	if place.node == nil {
@@ -108,7 +116,7 @@ func (walker *ownershipWalker) givenAway(lent *lentArgument) []*holder {
 	var given []*holder
 
 	for _, current := range lent.holders {
-		if current.mutable && !(lent.readonly && walker.keepsType(current, lent)) {
+		if current.mutable && (!lent.readonly || !walker.keepsType(current, lent)) {
 			given = append(given, current)
 		}
 	}
@@ -236,23 +244,36 @@ func (walker *ownershipWalker) changedMeanwhile(node *shimast.Node, effects *fun
 	}
 
 	for index := range lent {
-		argument := &lent[index]
-		if argument.callback || argument.declared == nil || !fixesFields(argument.declared, map[*shape]bool{}) {
-			continue
-		}
+		walker.argumentMeanwhile(node, effects, &lent[index])
+	}
+}
 
-		for _, current := range argument.holders {
-			if current.kind == holderOuter && current.mutable &&
-				(effects.written[current.symbol] || effects.callsBack && effects.unknown || argument.effect.awaited != nil) {
-				calleeName := nodeText(walker.file, calleeOf(node))
-				walker.report(argument.node, diagnostic.SecondHolder,
-					nodeText(walker.file, argument.node)+" is passed to "+calleeName+", which runs code that can change "+
-						current.name+", and "+parameterOf(argument.parameter, calleeName)+
-						" has a readonly field"+reasonSeparator+current.reason(),
-					"pass a new object with the same fields")
-			}
+func (walker *ownershipWalker) argumentMeanwhile(
+	node *shimast.Node, effects *functionEffects, argument *lentArgument,
+) {
+	if argument.callback || argument.declared == nil || !fixesFields(argument.declared, map[*shape]bool{}) {
+		return
+	}
+
+	calleeName := nodeText(walker.file, calleeOf(node))
+
+	for _, current := range argument.holders {
+		if canChangeDuring(effects, argument, current) {
+			walker.report(argument.node, diagnostic.SecondHolder,
+				nodeText(walker.file, argument.node)+" is passed to "+calleeName+", which runs code that can change "+
+					current.name+", and "+parameterOf(argument.parameter, calleeName)+
+					" has a readonly field"+reasonSeparator+current.reason(),
+				"pass a new object with the same fields")
 		}
 	}
+}
+
+// canChangeDuring reports whether code that writes the variable an argument
+// comes from can run during the call.
+func canChangeDuring(effects *functionEffects, argument *lentArgument, current *holder) bool {
+	runs := effects.written[current.symbol] || effects.callsBack && effects.unknown || argument.effect.awaited != nil
+
+	return runs && current.kind == holderOuter && current.mutable
 }
 
 // fixesFields reports whether a type has a readonly field or readonly

@@ -85,7 +85,7 @@ func (prover *prover) snapshotOf(handle *arrayHandle) *arraySnapshot {
 		return snapshot
 	}
 
-	if handle.epoch == prover.epoch || !handle.mutable && prover.keepsReadonly(handle.identity, handle.epoch) {
+	if prover.snapshotHolds(handle) {
 		return handle.snapshot
 	}
 
@@ -97,6 +97,12 @@ func (prover *prover) snapshotOf(handle *arrayHandle) *arraySnapshot {
 	}
 
 	return handle.snapshot
+}
+
+// snapshotHolds reports whether nothing can have changed an array since its
+// snapshot was made.
+func (prover *prover) snapshotHolds(handle *arrayHandle) bool {
+	return handle.epoch == prover.epoch || !handle.mutable && prover.keepsReadonly(handle.identity, handle.epoch)
 }
 
 // contractSnapshot is a new snapshot of an array whose facts the type of the

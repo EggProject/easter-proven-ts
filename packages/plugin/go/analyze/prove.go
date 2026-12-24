@@ -60,15 +60,15 @@ type prover struct {
 	// unrolledPosition is the iteration bounded unrolling executes, or
 	// notUnrolling.
 	unrolledPosition int
+	// resumed is the epoch in which the code that runs through a generator
+	// last ran.
+	resumed int
 	// readByIndex is set when an element is read at an index that is not a
 	// literal.
 	readByIndex bool
 	// exposingUnanalysed is set while values are exposed to code the prover
 	// does not analyse.
 	exposingUnanalysed bool
-	// resumed is the epoch in which the code that runs through a generator
-	// last ran.
-	resumed int
 	// resolves marks a function whose declared return type is Promise<Type>:
 	// returnShape is Type, and a returned expression is proven by the value
 	// it resolves to.

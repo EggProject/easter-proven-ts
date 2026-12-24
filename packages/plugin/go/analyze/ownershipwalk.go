@@ -351,11 +351,7 @@ func (walker *ownershipWalker) awaits(node *shimast.Node) {
 // expression walks an expression in evaluation order.
 func (walker *ownershipWalker) expression(node *shimast.Node) {
 	if walker.summary != nil && assertedType(node) != nil {
-		for _, current := range walker.holdersOf(node.Expression()) {
-			if effect := walker.effectOn(current); effect != nil {
-				effect.asserted = true
-			}
-		}
+		walker.assertedHolders(walker.holdersOf(node.Expression()))
 	}
 
 	if walk, found := walker.expressionKinds[node.Kind]; found {
@@ -639,20 +635,8 @@ func (walker *ownershipWalker) changedHolders(holders []*holder) {
 func (walker *ownershipWalker) storedIn(value, container *shimast.Node, place string) {
 	containers := walker.containerHolders(container)
 	added := walker.holdersOf(value)
-	notHeld := func(current *holder) bool {
-		return !current.owned() && current.kind != holderCaptured && current.kind != holderConstructed
-	}
-	captured := func(current *holder) bool { return current.kind == holderCaptured }
-	heldByCaller := func(current *holder) bool {
-		return current.kind == holderParameter || current.kind == holderConstructed
-	}
-	foreign := func(current *holder) bool {
-		return !current.owned() && current.mutable && !slices.Contains(containers, current)
-	}
 
-	if len(containers) == settings.EmptyLength || slices.ContainsFunc(containers, notHeld) ||
-		slices.ContainsFunc(containers, captured) && slices.ContainsFunc(added, notHeld) ||
-		slices.ContainsFunc(containers, heldByCaller) && slices.ContainsFunc(added, foreign) {
+	if !mayHold(containers, added) {
 		walker.storedOutside(value, place)
 
 		return
@@ -669,6 +653,33 @@ func (walker *ownershipWalker) storedIn(value, container *shimast.Node, place st
 			walker.state.holders[symbol] = unionOfHolders(holders, added)
 		}
 	}
+}
+
+// mayHold reports whether a container with these holders may also hold a
+// value with the holders added.
+func mayHold(containers, added []*holder) bool {
+	if len(containers) == settings.EmptyLength || slices.ContainsFunc(containers, (*holder).heldElsewhere) {
+		return false
+	}
+
+	captured := slices.ContainsFunc(containers, func(current *holder) bool { return current.kind == holderCaptured })
+	if captured && slices.ContainsFunc(added, (*holder).heldElsewhere) {
+		return false
+	}
+
+	heldByCaller := slices.ContainsFunc(containers, func(current *holder) bool {
+		return current.kind == holderParameter || current.kind == holderConstructed
+	})
+
+	return !heldByCaller || !slices.ContainsFunc(added, func(current *holder) bool {
+		return !current.owned() && current.mutable && !slices.Contains(containers, current)
+	})
+}
+
+// heldElsewhere reports whether something other than the function, the
+// function around it or the object a constructor makes holds the value.
+func (current *holder) heldElsewhere() bool {
+	return !current.owned() && current.kind != holderCaptured && current.kind != holderConstructed
 }
 
 // nested walks a nested function or class: what it captures is used at this

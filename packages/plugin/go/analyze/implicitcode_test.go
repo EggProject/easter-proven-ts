@@ -62,7 +62,8 @@ func TestCodeThatRunsWithoutACallEndsTheFacts(test *testing.T) {
 	cases := make([]effectCase, settings.EmptyLength, len(statements))
 	for name, statement := range statements {
 		cases = append(cases, effectCase{
-			name: name, source: guarded("  " + statement), want: []string{"Contract not proven for return value of use"},
+			name: name, source: guarded("  " + statement),
+			want: []string{"Contract not proven for return value of use"},
 		})
 	}
 

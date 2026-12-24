@@ -194,11 +194,11 @@ type ownershipWalker struct {
 	expressionKinds   map[shimast.Kind]func(expression *shimast.Node)
 	holderKinds       map[shimast.Kind]func(expression *shimast.Node) []*holder
 	name              string
-	// receiverTyped is set once whether the value of this can change is known.
-	receiverTyped bool
 	// nesting is how many nested functions around the code walked belong to
 	// the function summarized.
 	nesting int
+	// receiverTyped is set once whether the value of this can change is known.
+	receiverTyped bool
 	// silent is set when only the state at the end of the walk is wanted.
 	silent bool
 }
@@ -341,7 +341,7 @@ func (walker *ownershipWalker) holderOf(symbol *shimast.Symbol) *holder {
 
 func (walker *ownershipWalker) parameterHolder(symbol *shimast.Symbol, declaration *shimast.Node) *holder {
 	created := walker.newHolder(symbol, declaration)
-	created.kind, created.position = walker.parameterKind(declaration)
+	walker.placeParameter(created, declaration)
 
 	return created
 }
@@ -359,22 +359,23 @@ func (walker *ownershipWalker) newHolder(symbol *shimast.Symbol, declaration *sh
 	return created
 }
 
-// parameterKind is who holds the value of a parameter, and which argument it
-// is: the function walked when it is a parameter of it or was captured by a
+// placeParameter records who holds the value of a parameter, and which
+// argument it is: the function walked when it is a parameter of it or was captured by a
 // move, nobody the analysis knows for a parameter of a nested function, the
 // code around the function otherwise.
-func (walker *ownershipWalker) parameterKind(declaration *shimast.Node) (holderKind, int) {
+func (walker *ownershipWalker) placeParameter(created *holder, declaration *shimast.Node) {
 	owner := enclosingFunction(declaration)
 
 	switch {
 	case walker.function != nil && owner == walker.function:
-		return holderParameter, slices.Index(argumentParameters(owner), declaration)
+		created.kind = holderParameter
+		created.position = slices.Index(argumentParameters(owner), declaration)
 	case walker.function == nil || inside(declaration, walker.function):
-		return holderUnknown, receiverPosition
+		created.kind = holderUnknown
 	case walker.capturedByMove(owner):
-		return holderCaptured, receiverPosition
+		created.kind = holderCaptured
 	default:
-		return holderOuter, receiverPosition
+		created.kind = holderOuter
 	}
 }
 
@@ -398,7 +399,7 @@ func (walker *ownershipWalker) variableHolder(symbol *shimast.Symbol, declaratio
 	created := walker.newHolder(symbol, declaration)
 
 	if parameter := parameterAround(declaration); parameter != nil {
-		created.kind, created.position = walker.parameterKind(parameter)
+		walker.placeParameter(created, parameter)
 
 		return created
 	}
@@ -696,7 +697,7 @@ func (walker *ownershipWalker) reportUseAfterMove(identifier *shimast.Node, reco
 			", or capture a new object with the same fields"
 	}
 
-	if record.at.Pos() >= identifier.Pos() {
+	if moved := record.at; moved.Pos() >= identifier.Pos() {
 		if record.later {
 			headline += ","
 		}
@@ -729,7 +730,8 @@ func (walker *ownershipWalker) storedOutside(value *shimast.Node, place string) 
 	for _, current := range holders {
 		if current.owned() && current.mutable {
 			walker.state.moved[current] = moveRecord{
-				at: value, into: place, location: walker.analyzer.location(walker.file, value), stores: "", later: false,
+				at: value, into: place, location: walker.analyzer.location(walker.file, value),
+				stores: "", later: false,
 			}
 		}
 	}

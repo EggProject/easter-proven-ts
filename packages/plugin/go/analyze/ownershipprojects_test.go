@@ -2,6 +2,7 @@ package analyze_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
@@ -15,8 +16,10 @@ func projectMessages(test *testing.T, modules []moduleFile) []string {
 
 	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ResourceLimit}
 
-	var messages []string
-	for _, reported := range analyzeProject(test, modules, solver).Diagnostics {
+	diagnostics := analyzeProject(test, modules, solver).Diagnostics
+	messages := make([]string, settings.EmptyLength, len(diagnostics))
+
+	for _, reported := range diagnostics {
 		messages = append(messages, reported.Message)
 	}
 
@@ -43,7 +46,9 @@ export function first(item: Item, count: number): void { second(item, count); }
 import type { Item } from "./main";
 import { first } from "./first";
 import { keep } from "./shared";
-export function second(item: Item, count: number): void { if (count > 0) { first(item, count - 1); } else { keep(item); } }
+export function second(item: Item, count: number): void {
+  if (count > 0) { first(item, count - 1); } else { keep(item); }
+}
 `},
 		{name: "shared.ts", text: `
 import type { Item } from "./main";
@@ -97,20 +102,15 @@ func TestEffectsDoNotDependOnTheOrderOfDeclarations(test *testing.T) {
 		"export function use(): number { const own: Item = { price: 1 }; first(own, 3); return own.price; }",
 		"function first(item: Item, count: number): void { second(item, count); }",
 		"function second(item: Item, count: number): void { if (count > 0) { third(item, count); } }",
-		"function third(item: Item, count: number): void { if (count > 1) { first(item, count - 1); } else { last = item; } }",
+		"function third(item: Item, count: number): void { " +
+			"if (count > 1) { first(item, count - 1); } else { last = item; } }",
 	}
 
 	for offset := range declarations {
 		ordered := append(slices.Clone(declarations[offset:]), declarations[:offset]...)
 
 		for _, source := range [][]string{ordered, reversedLines(ordered)} {
-			text := ownershipTypes
-
-			for _, declaration := range source {
-				text += declaration + "\n"
-			}
-
-			expectMessages(test, analyzeSource(test, text),
+			expectMessages(test, analyzeSource(test, ownershipTypes+strings.Join(source, "\n")),
 				"[CP401] own is used after it was moved into parameter item of first at src/main.ts:")
 		}
 	}

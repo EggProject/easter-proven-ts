@@ -160,9 +160,7 @@ func (prover *prover) parameterContract(parameter *shimast.Node, argument value)
 	own := ownShapeOf(argument)
 	weaker := own != nil && !prover.analyzer.preserves(declared, own)
 
-	if own != nil && loosens(declared, own, map[shapePair]bool{}) {
-		prover.loosenValue(argument)
-	}
+	prover.loosenTo(declared, argument)
 
 	if weaker && (current.parentObject != nil || current.parentArray != nil) {
 		// The container it was read from would read it again with its own
@@ -346,8 +344,8 @@ func (prover *prover) obligateBorrowedAtExit(node *shimast.Node) {
 // the function returns or throws, at an await or a yield (when, the end of
 // the obligation's text, says which).
 func (prover *prover) obligateBorrowedAt(node *shimast.Node, when string) {
-	for _, borrowed := range prover.borrowed {
-		prover.obligateBorrowed(borrowed, node, when)
+	for index := range prover.borrowed {
+		prover.obligateBorrowed(&prover.borrowed[index], node, when)
 	}
 }
 
@@ -364,22 +362,25 @@ func (prover *prover) obligateBorrowedDuring(node *shimast.Node, called string, 
 		return
 	}
 
-	for _, borrowed := range prover.borrowed {
+	for index := range prover.borrowed {
+		borrowed := &prover.borrowed[index]
 		if isOuter(borrowed.value) || effects == nil || effects.throws || effects.unknown {
 			prover.obligateBorrowed(borrowed, node, diagnostic.WhenItCalls(called))
 		}
 	}
 }
 
-func (prover *prover) obligateBorrowed(borrowed borrowedValue, node *shimast.Node, when string) {
+func (prover *prover) obligateBorrowed(borrowed *borrowedValue, node *shimast.Node, when string) {
 	current := identityOf(borrowed.value)
 	if current == nil || !current.changedThroughAlias(prover.epoch) {
 		return
 	}
 
+	_, name, _ := strings.Cut(borrowed.name, " ")
+
 	prover.obligateShape(borrowed.declared, borrowed.value, place{
 		node:      node,
-		target:    target(borrowed.name, when, "leaves "+borrowed.name[strings.Index(borrowed.name, " ")+singleArgument:], equalsText),
+		target:    target(borrowed.name, when, "leaves "+name, equalsText),
 		path:      "",
 		condition: nil,
 		optional:  false,
@@ -447,13 +448,7 @@ func (analyzer *Analyzer) findTrusted(file *shimast.SourceFile) {
 	walker.silent = true
 	walker.statements(file.Statements.Nodes)
 
-	held := map[*holder]int{}
-
-	for _, holders := range walker.state.holders {
-		for _, current := range holders {
-			held[current]++
-		}
-	}
+	held := walker.state.timesHeld()
 
 	for symbol, holders := range walker.state.holders {
 		declaration := symbol.ValueDeclaration()
@@ -464,9 +459,28 @@ func (analyzer *Analyzer) findTrusted(file *shimast.SourceFile) {
 		declared, _ := optionalInner(analyzer.shapeOf(declaration.Type()))
 		analyzer.trusted[symbol] = (declared.kind == shapeObject || declared.kind == shapeArray) &&
 			!slices.ContainsFunc(holders, func(current *holder) bool {
-				_, moved := walker.state.moved[current]
-
-				return moved || held[current] > singleArgument || current.kind != holderLocal
+				return held[current] > singleArgument || walker.state.leaves(current)
 			})
 	}
+}
+
+// timesHeld counts the variables that hold the value of each holder.
+func (state *ownershipState) timesHeld() map[*holder]int {
+	held := map[*holder]int{}
+
+	for _, holders := range state.holders {
+		for _, current := range holders {
+			held[current]++
+		}
+	}
+
+	return held
+}
+
+// leaves reports whether code outside the module can hold the value of a
+// holder of it.
+func (state *ownershipState) leaves(current *holder) bool {
+	_, moved := state.moved[current]
+
+	return moved || current.kind != holderLocal
 }
