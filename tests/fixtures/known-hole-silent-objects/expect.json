@@ -16,6 +16,28 @@
       "module": "input-getter.js",
       "expression": "(() => { let reads = 0; return module.label({ get price() { reads += 1; return reads === 1 ? 1 : -1; } }); })()",
       "returns": "impossible"
+    },
+    {
+      "module": "computed-field-name.js",
+      "expression": "module.item()",
+      "returns": {
+        "price": -1
+      }
+    },
+    {
+      "module": "computed-field-name.js",
+      "expression": "module.priceOf({ price: -1 })",
+      "returns": -1
+    },
+    {
+      "module": "computed-field-name.js",
+      "expression": "module.passed()",
+      "returns": -1
+    },
+    {
+      "module": "computed-field-name.js",
+      "expression": "module.stored()",
+      "returns": -1
     }
   ]
 }

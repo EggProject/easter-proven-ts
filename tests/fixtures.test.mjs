@@ -25,7 +25,7 @@ import vm from "node:vm";
  */
 
 const SINGLE_ELEMENT = 1;
-// Bytes as two hexadecimal digits each, for example {{E9}} or {{ED A0 80}}. No file of the repository holds bytes that are not valid UTF-8: an editor replaces them, and tools that read every file, such as CodeQL, can fail on them.
+// Bytes as two hexadecimal digits each, for example {{E9}} or {{ED A0 80}}. No file of the repository holds bytes that are not valid UTF-8: an editor can replace them, and the CodeQL extractor, a required check, crashed on a file with such bytes.
 const BYTE_MARKER = /\{\{(?<bytes>[\dA-F]{2}(?: [\dA-F]{2})*)\}\}/gu;
 
 /**

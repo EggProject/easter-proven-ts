@@ -16,3 +16,12 @@ export function shortSize(text: string): PositiveOrZeroInteger {
   const count = text.length;
   return count < 10 ? count : 0;
 }
+
+export function nameLength(item: { readonly name: string }): PositiveOrZeroNumber {
+  return item.name.length;
+}
+
+export function firstLength(names: readonly string[]): PositiveOrZeroNumber {
+  const first = names[0];
+  return first === undefined ? 0 : first.length;
+}

@@ -62,7 +62,9 @@ const (
 // newline is the line break of the generated code and of messages.
 const newline = "\n"
 
-// moduleTopLevel names the code outside every function in messages.
+// moduleTopLevel stands in a message in place of a function: for the code
+// outside every function, and for a byte that checkEncodings finds, because that
+// check is about a file and not about a function.
 const moduleTopLevel = "module top level"
 
 // Result is the outcome of analysing a Program.

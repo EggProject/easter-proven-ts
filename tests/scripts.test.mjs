@@ -178,7 +178,7 @@ const packedLicence = async (name, directory) => {
   return output;
 };
 
-// The CodeQL extractor of JavaScript and TypeScript, a required check, can crash on a source file with bytes that are not valid UTF-8. A fixture that needs them names them with markers (tests/fixtures.test.mjs).
+// The CodeQL extractor of JavaScript and TypeScript, a required check, crashed on a file with bytes that are not valid UTF-8. A fixture that needs them names them with markers (tests/fixtures.test.mjs).
 await test("every file of the repository is valid UTF-8", async () => {
   const { output } = await runCaptured("git", ["ls-files", "-z"], { directory: REPOSITORY_ROOT });
   const files = output.split("\0").filter((file) => file !== "");

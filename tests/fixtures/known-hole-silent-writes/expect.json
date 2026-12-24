@@ -11,6 +11,41 @@
       "module": "module-variable-write.js",
       "expression": "(module.subtract(1), module.current())",
       "returns": -2
+    },
+    {
+      "module": "constant-key-write.js",
+      "expression": "module.constantKey({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "constant-key-write.js",
+      "expression": "module.parameterKey({ price: 1 }, \"price\")",
+      "returns": -1
+    },
+    {
+      "module": "constant-key-write.js",
+      "expression": "module.textInParentheses({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "constant-key-write.js",
+      "expression": "(() => { try { return module.returnedWithItsCondition({ price: 1 }); } catch (error) { return error.name; } })()",
+      "returns": "ContractViolation"
+    },
+    {
+      "module": "intersection-field-write.js",
+      "expression": "module.lowered({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "split-name-constant-key.js",
+      "expression": "module.lowered({ \"\\u{1F600}\": 1 })",
+      "returns": -1
+    },
+    {
+      "module": "split-name-constant-key.js",
+      "expression": "(() => { try { return module.returnedWithItsCondition({ \"\\u{1F600}\": 1 }); } catch (error) { return error.name; } })()",
+      "returns": "ContractViolation"
     }
   ]
 }

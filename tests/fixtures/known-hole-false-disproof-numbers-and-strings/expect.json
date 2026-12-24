@@ -40,6 +40,18 @@
       },
       {
         "code": "CP100",
+        "file": "src/string-length.ts",
+        "line": 21,
+        "contains": ["Contract violated: return value of nameLength", "=> returns Infinity"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/string-length.ts",
+        "line": 26,
+        "contains": ["Contract violated: return value of firstLength", "=> returns Infinity"]
+      },
+      {
+        "code": "CP100",
         "file": "src/string-split.ts",
         "line": 4,
         "contains": [

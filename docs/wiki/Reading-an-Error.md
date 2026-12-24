@@ -42,7 +42,7 @@ flowchart TD
 - The part that breaks is named by its path: `return value.items[].quantity of addItem` is the field `quantity` of any element, `argument prices[1] of count in countNegative` is the second listed element.
 - `hypotheses` lists what the plugin knows about the inputs. A fact you expect and do not find there is the fact to add, as a type or as a guard.
 - After `CP001` or `CP002` is repaired, new `CP100` and `CP200` errors can appear: a function is proven only when its types are complete.
-- The same code gives the same answer on every run. Running again, or renaming a variable, changes nothing.
+- The same code gives the same answer on every run. Running again changes nothing. Renaming a variable changes nothing either, except when its name is the other spelling in [the program also writes this name as ...](#the-reason-is-the-program-also-writes-this-name-as-).
 - No idea left: leave the build red. Report the code, the `file:line` and what you tried.
 
 Each example leaves out its `import type` line.
@@ -488,7 +488,7 @@ Source: [a type guard](https://github.com/EggProject/easter-proven-ts/blob/main/
 
 ### The reason is `the byte ... is not valid UTF-8`
 
-The file is saved in another encoding than UTF-8, for example Latin-1, or it holds a lone surrogate (half of a surrogate pair without the other half) as raw bytes (`ED A0 80` to `ED BF BF`). The plugin would prove another text than the one that runs, because Node.js reads U+FFFD in place of the byte. Each file of the project has one error, at its first such byte; a declaration file and a file under `node_modules` have it at the first one in a string literal. In the file of this message that is the last letter of the word `café` in a comment, which Latin-1 saves as the byte `E9`:
+The file is saved in another encoding than UTF-8, for example Latin-1, or it holds a lone surrogate (half of a surrogate pair without the other half) as raw bytes (`ED A0 80` to `ED BF BF`). The plugin would prove another text than the one that runs, because Node.js reads U+FFFD in place of the byte. Each file of the project has one error, at its first such byte; a declaration file and a file under `node_modules` have it at the first one in a string literal. In the file of this message the first such byte is the last letter of the word `café` in a comment, which Latin-1 saves as the byte `E9`. The message always names `module top level`, also for a byte in a function:
 
 ```text
 [CP200] Contract not proven for source text in module top level.
@@ -521,7 +521,7 @@ interface Named {
 }
 ```
 
-The error stands at every place with the split name, and the message prints that name as its two halves, here `\ud83d\ude00`:
+The error stands at every place with the split name that the plugin compares (see below), and the message prints that name as its two halves, here `\ud83d\ude00`:
 
 ```text
 [CP200] Contract not proven for field name \ud83d\ude00 in module top level.
@@ -546,7 +546,7 @@ Never rename one of the two fields only to end the error: the program then reads
 
 The other spelling can also be the name of a variable, a parameter, a function or another declaration. [A correct program](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/field-name-spellings/src/variable.ts) with the variable `𝒴` and a split field name `𝒴` gets this error too. The repair is the same.
 
-The plugin compares a name where it declares, reads or writes a field, or names a declaration. It does not compare a name in any other place, for example the value of a constant key (`both[key]` with `const key = "\u{1F600}"`) or a type argument (`Record<"\u{1F600}", number>`). A program in which one of the two spellings stands only there gets no error, although the two are one field. Write the name itself in the brackets, and as a field of an object type. Without a split name the plugin loses a write with a constant key too ([issue 34, point 12](https://github.com/EggProject/easter-proven-ts/issues/34)), and it does not check a field that an interface declares with a computed name ([issue 33, point 15](https://github.com/EggProject/easter-proven-ts/issues/33)).
+The plugin compares a name where it declares, reads or writes a field, or names a declaration; when one of the two spellings stands only in another place, such as a constant key or a type argument, there is no error and [a wrong value can pass](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
 
 When the split name stands in a package you cannot change, leave the build red and report it to the author of the package. Do not add the package to [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude): that hides the error in its declaration files and in its files under `node_modules`. The TypeScript source of a workspace package outside `node_modules` is a file of the project and keeps the error.
 
