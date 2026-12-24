@@ -77,6 +77,7 @@ flowchart TD
 6. Patch: csak a megváltozott részt cseréled (régi szöveg → új szöveg), nem írod újra az egészet.
    - A „Buktatók” szakaszba két esetben kerül bejegyzés: ha a patch egy hibából jön, amelyet recovery, majd siker követett, és ha a felülvizsgálati mód javította a skillt. Minden más patch, például egy user-korrekció, bejegyzés nélkül változtatja a skillt, mert ha minden patch bejegyzést kap, a skill gyorsan felduzzad.
    - A „Buktatók” szakaszba csak időtlen tanulság kerül: feltétel, teendő és ok, dátum, időpont, issue-kulcs és „ki mondta” nélkül.
+   - What a patch adds is written in English, also in a skill that is written in another language. The text that already stands there keeps its language: a patch does not translate it.
 7. Írás vagy javítás után lefuttatod a lintert az érintett skillen (lásd Ellenőrzés).
 
 ## Buktatók
