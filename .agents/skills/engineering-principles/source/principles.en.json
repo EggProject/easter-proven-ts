@@ -29,8 +29,8 @@
   "scope_notes": [
     {
       "key": "korlat-comment-scope",
-      "text": "🧭 **Scope of the comment rule:** the ban on explanatory code comments, including the “A new explanatory comment in the code” item in the “Violated when” list, applies only to the agent-native repo for now, not to the other repos, so that deleting comments in Porta does not cause conflicts when upstream changes are pulled in.",
-      "source_hash": "43dabbe1d48594759d1cb5179628e4b8827e927f943d6019208187caaa833c3d"
+      "text": "🧭 **Scope of the comment rule:** the ban on explanatory code comments, including the “A new explanatory comment in the code” item in the “Violated when” list, applies only to a single private repo for now, not to the other repos, so that deleting comments in a repo that follows an upstream does not cause conflicts when upstream changes are pulled in.",
+      "source_hash": "c5ce3809e82bae3adabcb616f14e7b783a362cb4d8460b88498358426cd26b61"
     }
   ],
   "principles": [

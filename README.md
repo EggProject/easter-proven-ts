@@ -73,7 +73,7 @@ export function addItem(cart: Cart, item: Item): Cart {
 
 ```text
 src/cart.ts:18:10 - error TS100: [CP100] Contract violated: return value.items[].quantity of addItem can break PositiveInteger (Number.isInteger(value) && value > 0 && value <= 9007199254740991).
-  counterexample:  cart.items.length = 0, item.sku = "\U0002ffff", item.price = 0, item.quantity = 1, cart.items[].sku = "\U0002fffe", cart.items[].price = 5.304989477e-315, cart.items[].quantity = 335544320 => returns.items[].quantity 0
+  counterexample:  cart.items.length = 0, item.sku = "\uffff", item.price = 0, item.quantity = 1, cart.items[].sku = "\ufffe", cart.items[].price = 5.304989477e-315, cart.items[].quantity = 335544320 => returns.items[].quantity 0
 ```
 
 With `{ items: [...cart.items, item] }` it builds, and `addItem({ items: [{ sku: "tea", price: -1, quantity: 1 }] }, item)` throws `... violated at addItem parameter cart.items[0].price (src/cart.ts:17): got -1`.

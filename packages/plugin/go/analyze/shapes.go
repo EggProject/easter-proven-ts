@@ -721,10 +721,5 @@ func fieldName(member *shimast.Node) (string, bool) {
 		return "", false
 	}
 
-	switch name.Kind {
-	case shimast.KindIdentifier, shimast.KindStringLiteral, shimast.KindNumericLiteral:
-		return name.Text(), true
-	default:
-		return "", false
-	}
+	return literalPropertyName(name)
 }

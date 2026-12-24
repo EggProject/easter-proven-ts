@@ -396,6 +396,28 @@
       "module": "replaced-built-in.js",
       "expression": "((item) => { module.byItsAnswer(item, Infinity); return String(item.price); })({ price: 1 })",
       "returns": "Infinity"
+    },
+    {
+      "module": "computed-field-name.js",
+      "expression": "module.item()",
+      "returns": {
+        "price": -1
+      }
+    },
+    {
+      "module": "computed-field-name.js",
+      "expression": "module.priceOf({ price: -1 })",
+      "returns": -1
+    },
+    {
+      "module": "computed-field-name.js",
+      "expression": "module.passed()",
+      "returns": -1
+    },
+    {
+      "module": "computed-field-name.js",
+      "expression": "module.stored()",
+      "returns": -1
     }
   ]
 }

@@ -167,6 +167,87 @@
       "expression": "(() => { const MainArray = module.itemCount.constructor(\"return Array\")(); const original = MainArray.isArray; MainArray.isArray = () => true; try { return module.itemCount({customer: {name: \"Ann\", discount: 10}, items: {length: 0}, status: \"open\", coupons: new Map([[\"WINTER\", 15]]), labels: new Set([\"gift\"]), position: [1, 2], onChange: () => {}}); } finally { MainArray.isArray = original; } })()",
       "throws": "ContractViolation",
       "message": "violated at itemCount parameter cart.items (src/main.ts:38): got object"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.specialNames({'quote\"in name': 1, \"back\\\\slash\": 1, \"line\\r\\nbreak\": 1, \"separator\\u2028here\": 1})",
+      "returns": true
+    },
+    {
+      "module": "main.js",
+      "expression": "module.specialNames({'quote\"in name': -1, \"back\\\\slash\": 1, \"line\\r\\nbreak\": 1, \"separator\\u2028here\": 1})",
+      "throws": "ContractViolation",
+      "message": "violated at specialNames parameter names.quote\"in name (src/main.ts:65): got -1"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.specialNames({'quote\"in name': 1, \"back\\\\slash\": -1, \"line\\r\\nbreak\": 1, \"separator\\u2028here\": 1})",
+      "throws": "ContractViolation",
+      "message": "violated at specialNames parameter names.back\\slash (src/main.ts:65): got -1"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.specialNames({'quote\"in name': 1, \"back\\\\slash\": 1, \"line\\r\\nbreak\": -1, \"separator\\u2028here\": 1})",
+      "throws": "ContractViolation",
+      "message": "violated at specialNames parameter names.line\r\nbreak (src/main.ts:65): got -1"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.specialNames({'quote\"in name': 1, \"back\\\\slash\": 1, \"line\\r\\nbreak\": 1, \"separator\\u2028here\": -1})",
+      "throws": "ContractViolation",
+      "message": "violated at specialNames parameter names.separator\u2028here (src/main.ts:65): got -1"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.specialFrom(() => ({'quote\"in name': 1, \"back\\\\slash\": 1, \"line\\r\\nbreak\": 1, \"separator\\u2028here\": 1}))[\"line\\r\\nbreak\"]",
+      "returns": 1
+    },
+    {
+      "module": "main.js",
+      "expression": "module.specialFrom(() => ({'quote\"in name': -1, \"back\\\\slash\": 1, \"line\\r\\nbreak\": 1, \"separator\\u2028here\": 1}))",
+      "throws": "ContractViolation",
+      "message": "violated at specialFrom return value.quote\"in name (src/main.ts:72): got -1"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.specialFrom(() => ({'quote\"in name': 1, \"back\\\\slash\": -1, \"line\\r\\nbreak\": 1, \"separator\\u2028here\": 1}))",
+      "throws": "ContractViolation",
+      "message": "violated at specialFrom return value.back\\slash (src/main.ts:72): got -1"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.specialFrom(() => ({'quote\"in name': 1, \"back\\\\slash\": 1, \"line\\r\\nbreak\": -1, \"separator\\u2028here\": 1}))",
+      "throws": "ContractViolation",
+      "message": "violated at specialFrom return value.line\r\nbreak (src/main.ts:72): got -1"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.specialFrom(() => ({'quote\"in name': 1, \"back\\\\slash\": 1, \"line\\r\\nbreak\": 1, \"separator\\u2028here\": -1}))",
+      "throws": "ContractViolation",
+      "message": "violated at specialFrom return value.separator\u2028here (src/main.ts:72): got -1"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.loneSurrogates({\"required\\uD800name\": 1, \"optional\\uD800name\": 1, mark: \"\\uD800\"})",
+      "returns": true
+    },
+    {
+      "module": "main.js",
+      "expression": "module.loneSurrogates({\"required\\uD800name\": -1, \"optional\\uD800name\": 1, mark: \"\\uD800\"})",
+      "throws": "ContractViolation",
+      "message": "violated at loneSurrogates parameter names.required\ud800name (src/main.ts:83): got -1"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.loneSurrogates({\"required\\uD800name\": 1, \"optional\\uD800name\": -1, mark: \"\\uD800\"})",
+      "throws": "ContractViolation",
+      "message": "violated at loneSurrogates parameter names.optional\ud800name (src/main.ts:83): got -1"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.loneSurrogates({\"required\\uD800name\": 1, \"optional\\uD800name\": 1, mark: \"\\uFFFD\"})",
+      "throws": "ContractViolation",
+      "message": "violated at loneSurrogates parameter names.mark (src/main.ts:83): got \"\ufffd\""
     }
   ]
 }
