@@ -1,4 +1,4 @@
-// Downloads the pinned golangci-lint release for this platform (linux-x64 or linux-arm64), verifies the archive against its pinned SHA-256 digest (published by the release in golangci-lint-2.16.0-checksums.txt) and writes the binary to .tools/golangci-lint/golangci-lint.
+// Downloads the pinned golangci-lint release for this platform (linux-x64 or linux-arm64), verifies the archive against its pinned SHA-256 digest (published by the release in golangci-lint-<version>-checksums.txt) and writes the binary to .tools/golangci-lint/golangci-lint.
 import {
   EXECUTABLE_MODE,
   GOLANGCI_LINT_ADDRESS,
@@ -164,8 +164,7 @@ const installGolangciLint = async () => {
   return GOLANGCI_LINT_PATH;
 };
 
-const [, script] = process.argv;
-if (script === import.meta.filename) {
+if (import.meta.main) {
   const installed = await installGolangciLint();
   console.log(`golangci-lint ${GOLANGCI_LINT_VERSION} installed and verified at ${installed}`);
 }

@@ -21,13 +21,15 @@ const settings = await import("#scripts/settings.mjs");
 const { EMPTY_LENGTH, NODE_VERSION, PROJECT_NAME, REPOSITORY_ROOT } = settings;
 const ONE_FINDING = 1;
 const LAST = -1;
-const DOCUMENTS = String.raw`^(?:AGENTS|README)\.md$|^Dockerfile$|^docs/wiki/|^\.github/(?:actions|workflows)/|^\.(?:golangci\.yml|oxlintrc\.json)$|^(?!tests/).*package\.json$`;
+// The documents and configurations whose versions and package names are compared. docs/performance.md and CHANGELOG.md are not among them, because they state versions of the past.
+const DOCUMENTS = String.raw`^(?:AGENTS|README)\.md$|^Dockerfile$|^docs/wiki/|^\.github/(?:actions|workflows)/|^\.(?:golangci\.yml|oxlintrc\.json)$|^packages/plugin/plugin\.cjs$|^(?!tests/).*package\.json$`;
+// The package.json files of the fixtures are the input of the plugin.
 const OUR_MANIFESTS = String.raw`^(?!tests/).*package\.json$`;
 const OUR_LOCKS = String.raw`^(?!tests/).*package-lock\.json$`;
+// The lists of dependencies in a package.json. They are taken out of its text before the versions are compared with the central ones, because a dependency of one example alone has no central version; differingDependencies compares them with each other.
 const DEPENDENCIES = /"\w*ependencies": \{[^}]*\}/gu;
 
 const documents = matching(DOCUMENTS);
-// The versions of the dependencies are compared by differingDependencies.
 const versioned = Object.fromEntries(
   Object.entries(documents).map(([file, text]) => {
     const isManifest = file.endsWith("package.json");
@@ -36,6 +38,7 @@ const versioned = Object.fromEntries(
 );
 const { LibraryPackage: libraryPackage, NpmScope: scope, PluginPackage: pluginPackage } = names;
 const constants = Object.values(settings).filter((value) => typeof value === "string");
+// The texts that no other code states. A text in a list or in a map and those of examples/nextjs/settings.mjs are not among them.
 const texts = [
   ...Object.values(names),
   ...constants,
@@ -232,6 +235,18 @@ await test("documents and configurations name only packages that exist", () => {
   assert.deepEqual(unknownPackages(sample, packages), [
     `README.md: no package is named ${scope}/plugins`,
     "README.md: no package is named @easter/plugin",
+  ]);
+});
+
+await test("a wrong name and a wrong version in the comment of plugin.cjs are found", () => {
+  const file = "packages/plugin/plugin.cjs";
+  const renamed = documents[file].replace(pluginPackage, () => `${scope}/plugins`);
+  assert.deepEqual(unknownPackages({ [file]: renamed }, packages), [
+    `${file}: no package is named ${scope}/plugins`,
+  ]);
+  const old = versioned[file].replace(pluginPackage, () => `${pluginPackage} 0.0.1`);
+  assert.deepEqual(differingVersions({ [file]: old }, versions), [
+    `${file}: no setting has the version 0.0.1`,
   ]);
 });
 

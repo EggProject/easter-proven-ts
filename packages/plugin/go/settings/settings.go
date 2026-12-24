@@ -108,7 +108,7 @@ const (
 	// FloatingHornTestResourceLimit is the limit of a system of clauses whose
 	// relation holds a floating-point number, in the test that expects no
 	// answer. z3 5.5.0 uses all of it, and with 70,000,000 it gives no answer
-	// either and takes ten times as long.
+	// either and takes at least ten times as long.
 	FloatingHornTestResourceLimit = 5_000_000
 	// ExhaustedResourceLimit is a limit that no query keeps, for the tests of
 	// an undecided query.

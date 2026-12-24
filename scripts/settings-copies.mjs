@@ -5,15 +5,16 @@
  * @typedef {import("./settings-checks.mjs").Copy} Copy
  */
 
-// The comment after the digest of an action names the version of the action.
+// The line that takes an action is not compared: the comment after the digest names the version of the action, which stands in no central file.
 const ACTION = /^\s*(?:- )?uses: .*$/gmu;
 // A version is not the one the repository uses when one of these words stands before it.
 const FULL_VERSION =
   /(?<!\b(?:before|below|since|until|deprecated in) )(?<![\w.])v?(?<version>\d+\.\d+\.\d+(?:\.\d+)?)(?!\.?\w)/giu;
+// Only a name with a scope is searched: one without a scope looks like an ordinary word.
 const PACKAGE_NAME = /(?<![\w.])@[a-z][\w-]*\/[\w-]+/gu;
 
 /**
- * The copies that a file does not state as the central file does.
+ * The copies that a file does not state as the central file does. One place with the text is enough: a second one with another value is not found.
  * @param {Files} files - The files.
  * @param {readonly Copy[]} copies - What the files have to state.
  * @returns {string[]} One finding per missing copy.
@@ -115,7 +116,7 @@ const dependenciesOf = (manifest) => {
 };
 
 /**
- * The dependencies that two package.json files take in different versions. A package of this repository is taken from its directory or in its own version, which tests/release.test.mjs compares.
+ * The dependencies that two package.json files take in different versions. A package of this repository is taken from its directory or in its own version, which tests/release.test.mjs compares. The version of a dependency that only one file has is compared with nothing.
  * @param {Readonly<Record<string, Manifest>>} manifests - The package.json files, by their path.
  * @param {string} scope - The scope of the packages of this repository.
  * @returns {string[]} One finding per version that differs from the first one.

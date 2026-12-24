@@ -13,7 +13,7 @@ const ENTRYPOINT = "scripts/container-entrypoint.sh";
 const WIKI_WORKFLOW = ".github/workflows/wiki.yml";
 
 /**
- * Reads every text file of the repository.
+ * Reads the files of the repository that can repeat a setting: code, documents and configurations, by their extension, and the Dockerfile.
  * @returns {Promise<Record<string, string>>} The texts, by path.
  */
 const readFiles = async () => {

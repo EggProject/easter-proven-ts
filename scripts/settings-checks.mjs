@@ -26,9 +26,11 @@ const CENTRAL_FILES = new Set([
   "examples/nextjs/settings.mjs",
   "scripts/settings.mjs",
 ]);
+// The languages that are searched. A document or a configuration is checked by scripts/settings-copies.mjs.
 const CODE_FILE = /\.(?:[cm]?js|go|sh|tsx?)$/u;
 // The fixtures are the input of the plugin, and the skills have tests of their own.
 const NOT_OUR_CODE = new RegExp(String.raw`^(?:\.agents|${FIXTURES_DIRECTORY})/`, "u");
+// A test may state the value of a setting, because it compares with it, but not declare its name again.
 const TEST_FILE = new RegExp(
   String.raw`^tests/|_test\.go$|^${PLUGIN_DIRECTORY}/internal/testenvironment/`,
   "u",
@@ -53,6 +55,7 @@ const COMMENT = /^\/[*/]/u;
 // What a module imports is a name fixed by another file.
 const IMPORTS = /^import \([^)]*\)|^import .*$|(?<=\bfrom )"[^"\n]*"|(?<=\bimport\()"[^"\n]*"/gmu;
 
+// What declares a name. The name of a parameter, of a function of Go or of a part of a destructuring in JavaScript is none for these patterns.
 const GO_DECLARATIONS = [
   String.raw`^\t*(?:const|var)[ \t]+(?<names>\w+(?:, \w+)*)`,
   String.raw`^\t*(?:(?:if|for|switch) )?(?<names>\w+(?:, \w+)*) :=`,
@@ -66,7 +69,7 @@ const SHELL_DECLARATIONS = [
   String.raw`^\s*(?:(?:export|local|readonly) )?(?<names>\w+)=(?!\$\(setting )`,
 ];
 
-// The kinds of values that are always settings.
+// The kinds of values that are always settings: a version has three numbers or stands after the word go. A number is not among them, because the text does not show whether it is a setting; one without a name is reported by the linters.
 const SETTING_VALUES = [
   { kind: "a version", pattern: /(?<![\w.])v?\d+\.\d+\.\d+(?!\w)|\bgo \d+\.\d+/u },
   { kind: "a web address", pattern: /https?:\/\/[\w$[]/u },
@@ -211,7 +214,7 @@ const textValue = (expression, known) => {
 };
 
 /**
- * The texts among the settings of the plugin, without the shared constants, which are no settings.
+ * The texts among the settings of the plugin, without the shared constants, which are no settings. A text in a list or in a map is not among them.
  * @param {Files} files - The files, with the central file of the plugin.
  * @returns {Readonly<Record<string, string>>} The texts, by the name of the setting.
  */
@@ -264,7 +267,7 @@ const searchedLines = (file, text, copies) => {
 };
 
 /**
- * The values in our code, without the tests, that belong into a central file: the text of a setting, a version, a web address and a SHA-256 digest.
+ * The values in our code, without the tests, that belong into a central file: the text of a setting, a version, a web address and a SHA-256 digest. A text that the code joins from parts, such as a path, is not searched for.
  * @param {Files} files - The files.
  * @param {readonly string[]} texts - The text values of the settings. Of one with line breaks each line is searched, because the code is searched line by line.
  * @param {readonly Copy[]} copies - What the files have to repeat; it is no finding there.

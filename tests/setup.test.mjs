@@ -8,7 +8,16 @@ import {
   SCRIPTS_PATH,
   SUCCESS,
 } from "#scripts/settings.mjs";
-import { access, constants, copyFile, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import {
+  access,
+  constants,
+  copyFile,
+  mkdir,
+  readFile,
+  readdir,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import {
   packProgram,
   pathWith,
@@ -263,6 +272,16 @@ await test("install-golangci-lint.mjs keeps the pinned release and replaces anot
       [installed.text, kept.text, replaced.text],
       ["old release", "old release", "current release"],
     );
+  });
+});
+
+await test("install-golangci-lint.mjs runs when its path contains a link", async () => {
+  await withDirectory(async (directory) => {
+    const link = path.join(directory, "link");
+    await symlink(directory, link);
+    const { archive, digest } = await packProgram(directory, LINTER_MEMBER, "pinned release");
+    const { output, text } = await installLinter(link, digest, archive);
+    assert.equal(text, "pinned release", output);
   });
 });
 

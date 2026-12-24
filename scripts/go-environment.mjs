@@ -84,8 +84,7 @@ const writeGoWork = async () => {
   return GO_WORK_PATH;
 };
 
-const [, script] = process.argv;
-if (script === import.meta.filename) {
+if (import.meta.main) {
   console.log(await writeGoWork());
 }
 

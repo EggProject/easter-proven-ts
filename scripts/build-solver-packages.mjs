@@ -195,8 +195,7 @@ const plannedBuilds = (pinned, platforms) => {
 const buildSolverPackages = async (platforms) =>
   buildInOrder(plannedBuilds(await pinnedSolvers(), platforms));
 
-const [, script] = process.argv;
-if (script === import.meta.filename) {
+if (import.meta.main) {
   const built = await buildSolverPackages(process.argv.slice(ARGUMENTS_START));
   for (const directory of built) {
     console.log(`built and verified ${directory}`);
