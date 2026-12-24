@@ -57,7 +57,8 @@ const oneTest = async ({ inputs, item, name, title }, plugin) => {
     command: [...NODE_TEST, `--test-name-pattern=^${title}$`, file],
     directory: REPOSITORY_ROOT,
     inputs: join([plugin, await moduleInputs([file]), inputs]),
-    isParallel: name === "fixtures",
+    // A case of the renaming test compiles several copies side by side itself.
+    isParallel: name !== "renaming" && name !== SOLVER,
     item,
     name,
     needsZ3: true,
