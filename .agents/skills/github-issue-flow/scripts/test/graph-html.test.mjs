@@ -141,6 +141,12 @@ test('the address of an issue, the name of the repository and the title of the g
   assert.match(html, /<h1>&#60;\/h1&#62;&#60;em&#62;<\/h1>/);
 });
 
+test('identifiers and the title are escaped in the attributes of the drawing', () => {
+  const html = graphHtml({ ...graph(issue('a"b'), issue('c"d', ['a"b'])), title: 'x"y' });
+  assert.match(html, / data-b="a&#34;b" data-n="c&#34;d" d="/);
+  assert.match(html, / aria-label="x&#34;y">/);
+});
+
 test('every mistake in the JSON is named in one run', () => {
   const fails = (data, ...patterns) => assert.throws(() => graphHtml(data), error => {
     assert.ok(error instanceof GraphError, String(error));
