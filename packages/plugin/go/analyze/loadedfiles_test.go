@@ -134,6 +134,12 @@ func TestImportOfDataItself(test *testing.T) {
 			files:   map[string]string{dataFile: "", declaredData: typesOfData},
 			options: pathsToData("./other/*", placesInSource), specifier: nameInPaths,
 		},
+		// TypeScript puts the folder of the tsconfig.json in place of the variable, so
+		// that the path is absolute.
+		"by an absolute path in paths": {
+			files:   map[string]string{dataFile: "", declaredData: typesOfData},
+			options: pathsToData("${configDir}/src/*"), specifier: nameInPaths,
+		},
 	})
 }
 

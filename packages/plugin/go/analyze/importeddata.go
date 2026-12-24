@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimtspath "github.com/microsoft/typescript-go/shim/tspath"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -196,7 +197,7 @@ func (analyzer *Analyzer) placesInPaths(importing *shimast.SourceFile, specifier
 
 	var places []string
 	for _, target := range options.Paths.GetOrZero(match.key) {
-		places = append(places, newImportedModule(base, "./"+strings.ReplaceAll(target, anyText, match.text)).path)
+		places = append(places, shimtspath.ResolvePath(base, strings.ReplaceAll(target, anyText, match.text)))
 	}
 
 	return places

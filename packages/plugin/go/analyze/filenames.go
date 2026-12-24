@@ -58,7 +58,9 @@ func isSpecial(character rune) bool {
 }
 
 // hasScheme reports whether a name is a web address, such as node:fs or npm:shop,
-// so that it names no file and no package in a folder.
+// so that no runner searches a folder for it. A file: address names a file all the
+// same, and a data: address holds code: neither is read, which is a known hole
+// (https://github.com/EggProject/easter-proven-ts/issues/154).
 func hasScheme(name string) bool {
 	address, parseError := url.Parse(name)
 
