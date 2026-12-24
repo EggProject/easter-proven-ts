@@ -131,7 +131,7 @@ node scripts/github-issue-flow.mjs graph-html --json /a/kiírt/útvonal/graph.js
    gh issue edit N --repo OWNER/REPO --type Feature --milestone v0.2 --add-label area/evals
    ```
 
-   Then examine its dependencies: which open issue or pull request writes the same file, what the issue waits for, and what waits for it. Set what you find as edges on GitHub, or write down that the issue has no dependency, and why. **This is mandatory at every creation and at every change of an issue, also during the work.** The steps and the commands: [references/manage.md](references/manage.md#dependencies-what-an-issue-waits-for-and-what-waits-for-it).
+   Then examine its dependencies: which open issue or pull request writes the same function or makes the same decision (a shared file alone is no dependency), what the issue waits for, and what waits for it. Set what you find as edges on GitHub, or write down that the issue has no dependency, and why. **This is mandatory at every creation and at every change of an issue, also during the work.** The steps and the commands: [references/manage.md](references/manage.md#dependencies-what-an-issue-waits-for-and-what-waits-for-it).
 
 3. **A kapu: Draftból Backlogra.** Amikor a cél, a kész állapot és az ellenőrzés módja is benne van, és a függősége meg van vizsgálva, ember Backlogra állítja, vagy az ágens a user kérésére. A szkript csak olyan Draft issue-t állít át, amelynek van függőségi éle, vagy le van írva, hogy nincs, és írás után visszaolvassa:
 
