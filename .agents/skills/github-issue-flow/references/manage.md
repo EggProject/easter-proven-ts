@@ -18,6 +18,7 @@
 - [Mi vár emberre: waiting](#mi-vár-emberre-waiting)
 - [Indítás visszaolvasása: start](#indítás-visszaolvasása-start)
 - [Függőségi hibák: problems](#függőségi-hibák-problems)
+- [Végrehajtási gráf: graph-json, graph-html](#végrehajtási-gráf-graph-json-graph-html)
 - [Issue-nkénti beállítás: settings](#issue-nkénti-beállítás-settings)
 - [Helyi pid fájlok: pid, pid-delete](#helyi-pid-fájlok-pid-pid-delete)
 - [Meglévő issue-k a Projectbe: add-existing](#meglévő-issue-k-a-projectbe-add-existing)
@@ -40,11 +41,13 @@
 | `waiting --repo OWNER/REPO` | listázza, mi vár emberre | ágens, vagy ember |
 | `start --repo OWNER/REPO N [--branch NÉV]` | a draft PR után visszaolvassa az In progresst, ha kell, beállítja, a szülőét is | az ágens, a draft PR után |
 | `problems --repo OWNER/REPO` | jelzi a függőségi hibákat (blokkolt, de elindult issue, szülő állapota) | ágens, vagy ember |
+| `graph-json --repo OWNER/REPO [--draft]` | a nyitott issue-kat és a blokkolóikat egy ideiglenes JSON fájlba tölti le | az ágens, amikor HTML gráf kell |
+| `graph-html --json FÁJL.json` | a JSON-ból elkészíti a végrehajtási gráf HTML oldalát | az ágens, amikor HTML gráf kell |
 | `settings --repo OWNER/REPO N [--set K=V] [--unset K]` | az issue-nkénti beállítás olvasása és írása | az ágens, amikor a user más szabályt kér, vagy az issue-nak nincs függősége |
 | `pid`, `pid-delete` | a helyi pid fájlok listázása, keresése és törlése | ágens, vagy ember |
 | `add-existing --repo OWNER/REPO --project-owner OWNER --project N` | a repó nyitott issue-it a Projectbe teszi, ami már bent van, azt kihagyja | ágens a user kérésére, vagy ember |
 
-Az író parancsok (`ready`, `draft`, `needs-human`, `answered`, `add-existing`, `start`, a `settings` `--set` és `--unset` mellett, `pid-delete`) `--apply` nélkül csak kiírják a `gh` parancsot (`terv:` sor), és 0-val lépnek ki. A `ready` és a `draft` előtte kiolvassa az issue státuszát, a `ready` a függőségi éleit is, és ha nincs éle, a beállításkommentjét, próbafutásban is. Az olvasó parancsok (`queue`, `free`, `list`, `read`, `waiting`, `problems`, `pid`) csak olvasnak; a `settings` kapcsoló nélkül csak a helyi pid fájlt frissíti. Ha egy lista eléri a korlátját (`--limit 100`, GraphQL `first:`), a szkript `figyelmeztetés:` sort ír, mert a lista lehet, hogy nem teljes. Minden parancsnak saját súgója van: `node scripts/github-issue-flow.mjs <parancs> --help`. Kilépési kód: 0 rendben, 1 egy ellenőrzés elbukott, a gh hibát adott vagy váratlan hiba történt, 2 használati hiba.
+Az író parancsok (`ready`, `draft`, `needs-human`, `answered`, `add-existing`, `start`, a `settings` `--set` és `--unset` mellett, `pid-delete`) `--apply` nélkül csak kiírják a `gh` parancsot (`terv:` sor), és 0-val lépnek ki. A `ready` és a `draft` előtte kiolvassa az issue státuszát, a `ready` a függőségi éleit is, és ha nincs éle, a beállításkommentjét, próbafutásban is. Az olvasó parancsok (`queue`, `free`, `list`, `read`, `waiting`, `problems`, `pid`) csak olvasnak; a `graph-json` és a `graph-html` a GitHubra nem ír, csak a saját helyi fájlját készíti el; a `settings` kapcsoló nélkül csak a helyi pid fájlt frissíti. Ha egy lista eléri a korlátját (`--limit 100`, GraphQL `first:`), a szkript `figyelmeztetés:` sort ír, mert a lista lehet, hogy nem teljes. Minden parancsnak saját súgója van: `node scripts/github-issue-flow.mjs <parancs> --help`. Kilépési kód: 0 rendben, 1 egy ellenőrzés elbukott, a gh hibát adott vagy váratlan hiba történt, 2 használati hiba.
 
 A státuszt (Todo, In progress, In review, Done) a GitHub az ember hozzárendelésével és a kapcsolódó PR-rel magától lépteti. Az ágens senkit nem rendel az issue-hoz, mert ugyanazzal a GitHub-fiókkal dolgozik, mint a user; nála a draft PR lépteti In progressre:
 
@@ -371,6 +374,69 @@ Nyers parancs: a nyitott issue-k a blokkolóikkal és sub-issue-ikkal, minden ol
 ```bash
 gh api graphql --paginate --slurp -f owner=OWNER -f name=REPO -f query='query($owner: String!, $name: String!, $endCursor: String) { repository(owner: $owner, name: $name) { issues(states: OPEN, first: 100, after: $endCursor) { pageInfo { hasNextPage endCursor } nodes { number author { login __typename } authorAssociation labels(first: 100) { nodes { name } } status { name category { key } } parent { number } blockedBy(first: 50) { totalCount nodes { number state } } subIssues(first: 50) { totalCount nodes { number state status { category { key } } } } } } } }'
 ```
+
+## Végrehajtási gráf: graph-json, graph-html
+
+Egy HTML oldal, amelyen fentről lefelé halad a munka: soronként egy kör, oszloponként egy milestone, és nyíl megy minden blokkolóból az issue-ba, amely rá vár. Az egy körben álló issue-k egyszerre futhatnak. Egy dobozra állva a teljes út kiemelődik, visszafelé (mire vár) és előre (mi vár rá) is, kattintásra megnyílik az issue.
+
+- **Mikor:** több issue vagy egy milestone tervezésekor mindig, a létrehozás előtt és után is. Máskor akkor, ha a user HTML-ben kéri a gráfot; ha nem mondja, mermaid ábrát kap ([work.md](work.md#indítás-és-párhuzamosság)).
+- **Adat:** a meglévő issue-k adatait a `graph-json` tölti le, az ágens nem emlékezetből írja. Csak a létrehozás előtti gráf JSON-ját írja az ágens, a leírt tervből.
+- **Külsős issue-ja:** a cím és a felirat helyett `(külsős írta, a címét a read mutatja)` áll, mint a listákban ([outsiders.md](outsiders.md)); az issue a dobozra kattintva olvasható.
+- **Hely:** a JSON és a HTML az operációs rendszer ideiglenes mappájában marad, a repóba nem kerül.
+
+```mermaid
+flowchart TD
+    A{"Az issue-k már a GitHubon vannak?"} -->|nem| B["Az ágens a tervből megírja a JSON-t egy ideiglenes mappába"]
+    A -->|igen| C["graph-json, tervezéskor --draft kapcsolóval"]
+    C --> D["Az ágens megírja a pótolandó rövid feliratokat"]
+    B --> E["graph-html"]
+    D --> E
+    E --> F{"Hibát ír ki?"}
+    F -->|igen, a letöltött adatban körkörös függőség| L["A user dönt, melyik függőség törlődik a GitHubon"]
+    L --> C
+    F -->|igen, más hiba| G["A megnevezett hibák javítása a JSON-ban"]
+    G --> E
+    F -->|nem| H["A user megnyitja a HTML-t"]
+    H --> I{"Terv, amelyet a user jóváhagyott?"}
+    I -->|igen| J["Draft issue-k létrehozása a blokkolóikkal"]
+    J --> C
+    I -->|nem, a terven változtat| B
+    I -->|nem terv, kész gráf| K(["Kész"])
+```
+
+1. **A létrehozás előtt.** Az ágens a `mktemp -d` mappájába írja a `graph.json` fájlt, és lefuttatja a `graph-html` parancsot, amely a HTML-t egy másik ideiglenes mappába írja, és kiírja az útvonalát. A még nem létező issue `id`-je egy rövid szöveg, `url`-je nincs, ezért a doboza nem kattintható.
+2. **A létrehozás után.** A `graph-json --draft` letölti az issue-kat (az új issue-k még Draftok), és kiírja a JSON útvonalát. Ahol a cím nem fér el a dobozban, a `label` üres, és egy `pótolandó:` sor jelzi: a feliratot a terv JSON-jából veszed át, vagy megírod. Utána `graph-html`.
+3. **Kész repóról.** Ugyanez `--draft` nélkül: a Draft issue-k kimaradnak. Ha egy issue-t egy kimaradt Draft vagy egy másik repó issue-ja blokkol, `figyelmeztetés:` sor jelzi, mert ez a nyíl nem látszik: ezt a sort a HTML-lel együtt megmutatod a usernek, mert az issue a gráfon korábbi körben áll, mint ahogy indulhat.
+
+```bash
+node scripts/github-issue-flow.mjs graph-json --repo OWNER/REPO --draft
+node scripts/github-issue-flow.mjs graph-html --json /a/kiírt/útvonal/graph.json
+```
+
+A JSON alakja, egy meglévő és egy tervezett issue-val:
+
+```json
+{
+  "repo": "REPO",
+  "title": "Végrehajtási gráf",
+  "date": "2026-12-23",
+  "milestones": ["Bejelentkezés"],
+  "issues": [
+    { "id": 12, "title": "A bejelentkező űrlap elkészítése", "label": "Bejelentkező űrlap", "url": "https://github.com/OWNER/REPO/issues/12", "milestone": "Bejelentkezés", "blockedBy": [] },
+    { "id": "jelszocsere", "title": "Elfelejtett jelszó cseréje e-mailben", "label": "Jelszócsere", "milestone": "Bejelentkezés", "blockedBy": [12] }
+  ]
+}
+```
+
+- `label`: a doboz felirata, legfeljebb 3 sor, soronként 19 karakter. A teljes `title` a doboz fölé állva olvasható.
+- `repo`: a böngészőfül címébe kerül, elhagyható.
+- `milestones`: a nyitott milestone-ok neve az oszlopok sorrendjében, a szín is ebből jön. A `graph-json` a lezárt issue-kkal együtt számolja, így egy elkészült issue nem változtatja meg az oszlopok sorrendjét és színét. Amelyik milestone-ban nincs megjeleníthető issue, annak nincs oszlopa. Tervnél elhagyható, akkor a szkript a tervezett issue-kból számolja.
+- `blockedBy`: csak a blokkolók `id`-je. A köröket, a színeket és a más úton is következő (csak kiemeléskor látszó) nyilakat a szkript számolja.
+- `milestone`: `null`, ha nincs. Az ilyen issue-k az utolsó, „Nincs milestone” oszlopba kerülnek.
+
+Hibás JSON-nál a `graph-html` minden hibát egyszerre kiír (például körkörös függőség: `#2 vár rá: #4 vár rá: #2`), HTML-t nem ír, és 1-gyel lép ki. A `graph-json` által letöltött körkörös függőség a GitHubon is megvan, és egyik érintett issue sem indulhat el: ezt nem a JSON-ban javítod, mert a gráf akkor eltérne a GitHubtól. A user dönti el, melyik függőség törlődik a GitHubon, utána újra `graph-json` és `graph-html`.
+
+**Példa.** A user egy „Bejelentkezés” milestone-t kér 12 issue-val. Az ágens megírja a tervet és a JSON-t, a user a HTML-en látja, hogy az 1. körben három issue futhat egyszerre, és jóváhagyja. Létrejön a 12 Draft issue a blokkolóival, a `graph-json --draft` letölti őket, és a user a második HTML-ről már az issue-kra kattint.
 
 ## Issue-nkénti beállítás: settings
 
