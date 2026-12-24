@@ -720,7 +720,7 @@ test('the words of a $( ) or ` `, and a word that a shell reads otherwise, are n
       'word-escaped': n => `cat <<"a\\$"'\\E'\nx\na$\\E\nmkdir ${s.temp}/${n}`,
       // The word ends the here-document only as a shell reads it.
       'word-joined': n => `cat <<'\\\nE'\nE\nmkdir ${s.temp}/${n}`, 'word-single': n => `cat <<'\\E'\nE\nmkdir ${s.temp}/${n}`, 'word-double': n => `cat <<"\\E"\nE\nmkdir ${s.temp}/${n}`, 'word-lines': n => `cat <<'a\nE'\na\nE\nmkdir ${s.temp}/${n}`,
-      'output-quoted': n => `touch "$(basename " a ${s.temp}/${n} "b")"`, 'body-joined': n => `cat <<E\\\nF\na\\\nEF\nmkdir ${s.temp}/${n}\nEF`,
+      'output-quoted': n => `touch "$(basename " a ${s.temp}/${n} "b")"`, 'output-joined': n => `mkdir "$(printf '' "a ${s.temp}/${n} ")q"`, 'body-joined': n => `cat <<E\\\nF\na\\\nEF\nmkdir ${s.temp}/${n}\nEF`,
       // The word of the here-document goes on over the joined line.
       document: n => `mkdir ${s.temp}<<E\\\n/${n}\nE/${n}`, 'escaped-end': n => `mkdir ${s.temp}/${n}\\ `, 'escaped-value': n => `T=${s.temp}/${n}\\ ; mkdir $T`, 'last-backslash': n => `mkdir ${s.temp}/${n}\\`,
       // A shell makes the folders ab, a and b of these, not the listed ones.
