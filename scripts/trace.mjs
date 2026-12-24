@@ -224,6 +224,10 @@ const runTraced = async (command, options, { step, steps }) => {
   try {
     const run = await runUnderStrace(command, options, directory);
     const accesses = await readTrace(directory, options.directory);
+    const { execFileSync } = await import("node:child_process");
+    if (step.name === "examples") {
+      console.log("DEBUG", labelOf(step), execFileSync("bash", ["-c", `cd ${directory}; for f in $(grep -lE 'node_modules/(ms|punycode)/' *); do echo "== $f"; grep -m1 execve $f | cut -c1-400; grep -m6 -B6 -E 'node_modules/(ms|punycode)/' $f | cut -c1-300; done | head -60`]).toString());
+    }
     return await judge(run, accesses, { step, steps });
   } finally {
     await rm(directory, { force: true, recursive: true });
