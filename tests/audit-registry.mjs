@@ -17,6 +17,8 @@ const BROKEN = 500;
 const QUESTION = "POST /-/npm/v1/security/advisories/bulk";
 const VULNERABLE = "vulnerable-package";
 const VERSION = "1.0.0";
+// The folder of our second package.
+const MEMBER = "member";
 const REPAIRED = "1.0.1";
 const TITLE = "Runs any command";
 const ADVISORY = "https://github.com/advisories/GHSA-0000-0000-0000";
@@ -139,9 +141,9 @@ const startRegistry = async (severity, failure) => {
  */
 const lockFileWith = (tool, changes, others) => {
   const packages = {
-    "": { devDependencies: { [tool]: VERSION }, name: "project", workspaces: ["member"] },
-    member: { version: VERSION },
-    "node_modules/member": { link: true, resolved: "member" },
+    "": { devDependencies: { [tool]: VERSION }, name: "project", workspaces: [MEMBER] },
+    [MEMBER]: { version: VERSION },
+    [`node_modules/${MEMBER}`]: { link: true, resolved: MEMBER },
     [`node_modules/${tool}`]: {
       [DEVELOPMENT]: true,
       resolved: addressOf(tool, VERSION),
@@ -159,7 +161,7 @@ const lockFileWith = (tool, changes, others) => {
 };
 
 /**
- * Runs an action in a checkout with the given files, which Git tracks. The folder of each file also gets a package.json, when it has none.
+ * Runs an action in a checkout with the given files, which Git tracks. The folder of each file and its folder MEMBER also get a package.json, when they have none.
  * @param {Readonly<Record<string, string>>} files - The text of each file, keyed by its path.
  * @param {(root: string) => Promise<void>} action - The action.
  * @returns {Promise<void>} When the checkout is deleted.
@@ -170,8 +172,15 @@ const withCheckout = async (files, action) => {
       Object.entries(files).map(async ([file, text]) => {
         await mkdir(path.dirname(path.join(root, file)), { recursive: true });
         await writeFile(path.join(root, file), text);
-        const project = path.join(path.dirname(file), "package.json");
-        await writeFile(path.join(root, project), files[project] ?? "{}");
+        const projects = ["", MEMBER].map((folder) =>
+          path.join(path.dirname(file), folder, "package.json"),
+        );
+        await mkdir(path.join(root, path.dirname(file), MEMBER), { recursive: true });
+        await Promise.all(
+          projects.map(async (project) => {
+            await writeFile(path.join(root, project), files[project] ?? "{}");
+          }),
+        );
       }),
     );
     const { output, status } = await runCaptured(
@@ -191,6 +200,7 @@ export {
   BROKEN,
   CONTAINERS,
   LATEST,
+  MEMBER,
   OK,
   REPAIRED,
   TITLE,

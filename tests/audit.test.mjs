@@ -31,6 +31,7 @@ import { test } from "node:test";
 
 const [LOCK_FILE, SHRINKWRAP] = LOCK_FILES;
 const FIRST = 0;
+const LAST = -1;
 
 await test("a development tool with a known vulnerability of a high severity fails", async () => {
   using registry = await startRegistry("high");
@@ -44,6 +45,7 @@ await test("a development tool with a known vulnerability of a high severity fai
       `    repair: install ${VULNERABLE} ${REPAIRED}`,
     ];
     assert.deepEqual(lines.slice(FIRST, report.length), report);
+    assert.match(lines.at(LAST) ?? "", /pull-requests\/SKILL\.md/u);
   });
 });
 

@@ -47,9 +47,9 @@ const GOLANGCI_LINT_ARCHIVES = new Map([
   ],
 ]);
 
-// The check for known vulnerabilities (scripts/audit.mjs): the registry that npm asks, how many milliseconds an answer about one package may take, the names a lock file of npm has, the severities that do not fail the check, and a package that the registry has to report each time. This version contains malware, so nobody repairs or withdraws its advisory; it is only asked about, never installed.
+// The check for known vulnerabilities (scripts/audit.mjs): the registry that npm asks, how many milliseconds one answer of it may take, the names a lock file of npm has, the severities that do not fail the check, and a package that the registry has to report each time. This version contains malware, so nobody repairs or withdraws its advisory; it is only asked about, never installed.
 const REGISTRY_ADDRESS = "https://registry.npmjs.org/";
-const REGISTRY_TIMEOUT = 60_000;
+const REGISTRY_TIMEOUT = 30_000;
 const LOCK_FILES = ["package-lock.json", "npm-shrinkwrap.json"];
 const TOLERATED_SEVERITIES = /^(?:info|low|moderate)$/u;
 const VULNERABLE_PACKAGE = { name: "flatmap-stream", version: "0.1.1" };

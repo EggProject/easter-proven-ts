@@ -95,13 +95,13 @@ A pull request is merged only when its branch contains the newest commit of the 
 
   ```mermaid
   flowchart TD
-      A["The check audit is red"] --> B{"Is a lock file NOT CHECKED?"}
-      B -->|yes| C{"What is the reason below it?"}
-      C -->|"the registry gave no usable answer, or answers 429 or a number from 500 on, or npm audit did not report the vulnerable package"| K["Run the job again"]
-      C -->|"npm audit cannot judge these packages"| N{"Does the package bring other packages with it, or does the package.json take it from an address or a repository?"}
+      A["The check audit is red"] --> B{"Does the report say NOT CHECKED, or is there none?"}
+      B -->|yes| C{"What is the reason?"}
+      C -->|"the registry gave no usable answer, npm audit did not report the vulnerable package, or the job reached its time limit"| K["Run the job again"]
+      C -->|"npm audit cannot judge these packages"| N{"Does the package bring other packages with it, or come from an address, a repository, an archive or a folder?"}
       N -->|no| L["Delete the whole entry, and let npm write it again"]
       N -->|yes| F
-      C -->|"another one"| M["Repair the lock file that it names"]
+      C -->|"another one"| M["Repair the file that the reason is about: the lock file or a package.json"]
       K --> G
       L --> G
       M --> G
@@ -111,25 +111,27 @@ A pull request is merged only when its branch contains the newest commit of the 
       E --> G{"Is the whole CI green?"}
       F --> G
       G -->|yes| H(["Merge"])
-      G -->|no| I["Adapt our code to the new version"]
+      G -->|"no, audit is red for a new reason"| B
+      G -->|"no, audit is red for the same reason"| J
+      G -->|"no, another check is red"| I["Adapt our code to the change"]
       I --> G
-      F -->|"not possible"| J(["The owner decides about an exception"])
+      F -->|"not possible"| J(["Report it to the owner, who alone allows an exception"])
   ```
 
   Only a vulnerability of the severity high or critical, or of a severity that npm does not know, makes the check red; the report lists the others too. It can say both, `NOT CHECKED` for one lock file and a vulnerability in another: repair both.
 
-  An entry that npm audit cannot judge is never edited, and none is deleted to make the check green: npm would install the package all the same. Delete the entry only to have it written again, with `npm install --package-lock-only --ignore-scripts` in the folder of the lock file; without the deletion npm keeps the wrong entry.
+  An entry that npm audit cannot judge is never edited, and none is deleted to make the check green: `npm install` would install the package all the same, and `npm ci` would refuse. Delete the entry only to have it written again, with `npm install --package-lock-only --ignore-scripts` in the folder of the lock file; without the deletion npm keeps the wrong entry.
 
   For a vulnerability:
 
-  1. **Is it real?** Read the advisory that the report links. Also when our code does not reach the vulnerable part, the repair comes first, because it costs less than an exception.
+  1. **Read the advisory** that the report links. Also when our code does not reach the vulnerable part, the repair comes first, because it costs less than an exception.
   2. **Does a new version repair it?** The marked package is often a dependency of a dependency. The line `repair` of the report says what npm proposes; run its command in the folder of the lock file, with `--ignore-scripts`:
      - `npm audit fix --package-lock-only`: only the lock file changes.
      - `install <package> <version>`: raise this dependency in the `package.json`, then run `npm install --package-lock-only --ignore-scripts`. Compare the version with the installed one first: npm also proposes an older major version, and that is no repair.
      - `none is known to npm`, or an older version: raise the marked package with `overrides` in the `package.json` of that folder, then run the same command. This does not reach a package that is bundled into another one. Then replace the package that brings it in, or do without it.
   3. **Does it break our code?** The repair goes in a pull request of its own, with the whole CI green. When the finding came with your own pull request, repair it there.
 
-  When none of this helps, report the finding, what was tried and why it failed to the owner: only the owner allows an exception, and until then the check stays red.
+  When none of this helps, for a vulnerability or for a lock file that stays `NOT CHECKED`, report the finding, what was tried and why it failed to the owner: only the owner allows an exception, and until then the check stays red.
 - **CI runs on the final head of a pull request.** The last commit sent to an open pull request carries no GitHub Actions skip marker and no skip-checks trailer in its message. A skip explicitly requested for intermediate work does not extend to the final verification, and a restriction on local CLI or model execution is no permission to skip CI. Keep the repository's normal CI enabled on the final head and report its actual results for that commit.
 
 ### Merge

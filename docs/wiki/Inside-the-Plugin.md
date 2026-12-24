@@ -159,7 +159,7 @@ Tests: [home-folder-check.test.mjs](https://github.com/EggProject/easter-proven-
 
 ## Packages with a known vulnerability
 
-The required check `audit` ([audit.yml](https://github.com/EggProject/easter-proven-ts/blob/main/.github/workflows/audit.yml)) runs [audit.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/audit.mjs) on every pull request that is ready for review, and once a day on `main`, because a vulnerability can be published for a package that is already in a lock file. The script runs `npm audit` for every `package-lock.json` and `npm-shrinkwrap.json` that Git tracks, so the lock file of a new example is checked without a change of the script. It covers the development tools too: every external package of the root is one.
+The required check `audit` ([audit.yml](https://github.com/EggProject/easter-proven-ts/blob/main/.github/workflows/audit.yml)) runs [audit.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/audit.mjs) on every pull request that is ready for review, and once a day on `main`, because a vulnerability can be published for a package that is already in a lock file. The script runs `npm audit` for every `package-lock.json` and `npm-shrinkwrap.json` that Git tracks, in capital letters too, so the lock file of a new example is checked without a change of the script. It covers the development tools too; the root has no other external packages.
 
 | Result                                                                                                                                     | Exit status | Check |
 | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------- | ----- |
@@ -171,7 +171,7 @@ The required check `audit` ([audit.yml](https://github.com/EggProject/easter-pro
 flowchart TD
   A["Every lock file that Git tracks, side by side"] --> B{"Can npm audit judge every external package?"}
   B -->|no| N["NOT CHECKED, with the reason"]
-  B -->|yes| C["npm audit over the lock file alone, with VULNERABLE_PACKAGE added"]
+  B -->|yes| C["npm audit over the lock file alone, with a package added that is known to be vulnerable: VULNERABLE_PACKAGE"]
   C --> D{"Does the report name VULNERABLE_PACKAGE?"}
   D -->|no| N
   D -->|yes| E["List the vulnerable packages of the lock file"]
@@ -185,17 +185,28 @@ flowchart TD
 
 A lock file that could not be checked does not hide the others: the report still lists their vulnerabilities. There is no list of exceptions. What to do when the check is red stands in the skill [pull-requests](https://github.com/EggProject/easter-proven-ts/blob/main/.agents/skills/pull-requests/SKILL.md), section Checks. The severities, the names of the lock files and the address of the registry stand in [scripts/settings.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/settings.mjs).
 
-The script does not use the exit status of npm, because a plain `npm audit` can end with 0 over a vulnerable package. These cases were run, and a test holds the protection against each: [audit.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/audit.test.mjs), for the lock file and the `package.json` [lock-files.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/lock-files.test.mjs), and for the arguments of npm [audit-program.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/audit-program.test.mjs).
+The script does not use the exit status of npm, because a plain `npm audit` can end with 0 over a vulnerable package. These cases were run, and a test holds the protection against each: [audit.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/audit.test.mjs) for the settings and the answer without content, [lock-files.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/lock-files.test.mjs) for the lock file and the `package.json`, and [audit-program.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/audit-program.test.mjs) for the arguments of npm.
 
-- **A setting takes packages out, or moves the limit.** This happened with each of `audit-level=none`, `offline=true`, `omit=dev`, `only=prod`, `production=true`, `workspace=<name>` and `workspaces=true` in an `.npmrc`, and with `NODE_ENV=production` or `npm_config_omit=dev` in the environment. Options on the command line take back only the settings that somebody thought of. So `runAudit` writes the lock file alone into an empty folder and starts npm there. Of the environment npm gets only `PATH`. The paths of the `.npmrc` of the user, of the `.npmrc` of the computer and of the cache lead into that folder; the cache too, because it keeps an advisory after its severity has changed.
-- **A link hides the package that it leads to.** `npm audit` asks about no such package, for example after `"other": "file:node_modules/lodash"` in the `package.json`. `withoutLinks` in [lock-files.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/lock-files.mjs) therefore takes every link out of the copy of the lock file. The folders of our own packages lose their version there, so that npm does not take one of them for a public package of the same name.
+- **A setting takes packages out, or moves the limit.** This happened with each of `audit-level=none`, `offline=true`, `omit=dev`, `only=prod`, `production=true`, `workspace=<name>` and `workspaces=true` in an `.npmrc`, and with `NODE_ENV=production` or `npm_config_omit=dev` in the environment. An option on the command line overrides one setting, and a setting that nobody thought of still applies. So `runAudit` writes the lock file alone into an empty folder and starts npm there. Of the environment npm gets only `PATH`. The paths of the `.npmrc` of the user, of the `.npmrc` of the computer and of the cache lead into that folder; the cache too, because it keeps an advisory after its severity has changed.
+- **A link hides the package that it leads to.** `npm audit` asks about no such package, for example after `"other": "file:node_modules/lodash"` in the `package.json`. `sortEntries` in [lock-files.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/lock-files.mjs) therefore takes every link out of the copy of the lock file. The folders of our own packages lose their version there, so that npm does not take one of them for a public package of the same name.
 - **An entry of the lock file does not say what is installed.** `npm audit` asks about the name and the version of an entry, while `npm ci` installs the package from the address in `resolved`, together with the packages that it contains. `objectionsTo` therefore asks the registry about each entry in a `node_modules` folder, and accepts it only when the registry knows this name and version, has it at this address, and names no package that it brings with it (`bundleDependencies`, `bundledDependencies` or a lock file of its own, `hasShrinkwrap`). Comparing the address with the pattern `<registry>/<name>/-/<name>-<version>.tgz` is not enough: the name `./lodash` fits it, and npm installs `lodash`.
-- **The `package.json` states another source than the lock file.** `npm ci` then installs from the address or the repository in the `package.json`, as long as the version is the same. `remoteDependencies` therefore refuses every dependency from a web address or a repository. A version, a tag, another name (`npm:`) and a path pass.
-- **The registry answers without saying anything,** for example with `{}` or `null`. `findVulnerabilities` therefore adds `VULNERABLE_PACKAGE`, a version of `flatmap-stream` with malware, to each question, and the lock file is `NOT CHECKED` when the report does not name it. The package is not installed. A registry that cannot be reached, or needs more than `REGISTRY_TIMEOUT` for one answer, gives `NOT CHECKED` too.
+- **A dependency names another source than the entry of the package.** `npm ci` then installs from the address, the repository or the archive that the dependency names, when the versions are the same. This happened with a dependency in the `package.json` next to the lock file, in the one of a workspace, in the field `overrides`, and in an entry of the lock file. `foreignSourcesIn` in [package-sources.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/package-sources.mjs) therefore reads the entries, and the `package.json` of each of our own packages that the lock file names. It refuses every dependency on a web address, a repository, an archive or a folder, except a folder that a link of the lock file leads to.
+- **The registry answers without saying anything,** for example with `{}` or `null`. `findVulnerabilities` therefore adds `VULNERABLE_PACKAGE`, a version of `flatmap-stream` with malware, to each question, and the lock file is `NOT CHECKED` when the report does not name it. The package is not installed. A registry that cannot be reached, or is too slow, gives `NOT CHECKED` too: `REGISTRY_TIMEOUT` limits each answer, also those that `npm audit` waits for.
 
-So a package from Git, from a tarball or from another registry makes the lock file `NOT CHECKED`, and so does one that brings other packages with it, for example one that the build tools of Tailwind CSS 4 depend on. A lock file of npm 6 is `NOT CHECKED` because it has no field `packages`. A project without a dependency is checked, and has 0 packages.
+So these make a lock file `NOT CHECKED`, with or without a vulnerability:
 
-The check does not find a package that is copied into the repository, also as a tarball, one that an `.npmrc` makes npm fetch from another registry than the lock file states, or a vulnerability that nobody has published yet.
+- a package from Git, from a tarball or from another registry;
+- a package that brings other packages with it, for example the [WebAssembly build of the engine](https://www.npmjs.com/package/%40tailwindcss/oxide-wasm32-wasi) that the build tools of Tailwind CSS 4 depend on;
+- a lock file of npm 6, because it has no field `packages`.
+
+A project without a dependency is checked, and has 0 packages.
+
+The check does not find:
+
+- a package whose folder is copied into the repository;
+- a package that an `.npmrc` makes npm fetch from another registry than the lock file states;
+- a package that the `package.json` names and the lock file does not: `npm ci` refuses to install then;
+- a vulnerability that nobody has published yet.
 
 ## A condition has one syntax tree
 

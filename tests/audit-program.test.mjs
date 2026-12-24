@@ -1,5 +1,5 @@
 // Tests of the program scripts/audit.mjs as the workflow audit runs it: its exit status and what it asks npm to do. Fakes stand in for npm and for the registry. tests/audit.test.mjs holds what npm answers.
-import { REPOSITORY_ROOT, SUCCESS } from "#scripts/settings.mjs";
+import { REGISTRY_TIMEOUT, REPOSITORY_ROOT, SUCCESS } from "#scripts/settings.mjs";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { withDirectory, writeExecutable } from "./setup-fakes.mjs";
 import assert from "node:assert/strict";
@@ -19,17 +19,26 @@ printf '%s\\n' "$@" >"$(dirname "$0")/$$.arguments"
 
 /**
  * A fake npm that reports two packages: the one that is asked about each time, found by its version, and another one.
- * @param {string} severity - The severity of the other one.
+ * @param {object} fields - The fields of the other one that matter to the test.
  * @returns {string} The text of the program.
  */
-const fakeNpm = (severity) => {
+const fakeNpm = (fields) => {
+  const other = { fixAvailable: true, name: "other", nodes: ["other"], range: "*", via: [] };
   const program = `
   const { packages } = JSON.parse(require("node:fs").readFileSync("package-lock.json", "utf8"));
   const control = Object.keys(packages).filter((key) => packages[key].version === "0.1.1");
-  const other = { fixAvailable: true, name: "other", nodes: ["other"], range: "*", severity: "${severity}", via: [] };
+  const other = ${JSON.stringify({ ...other, severity: "low", ...fields })};
   console.log(JSON.stringify({ vulnerabilities: { control: { nodes: control }, other } }));`;
   return `${SILENT_NPM}exec "${process.execPath}" --eval '${program}'\n`;
 };
+
+// A fake Git that names a lock file to each caller, and then fails for the program, which alone asks with -z.
+const BROKEN_GIT = `#!/bin/sh
+case "$*" in
+  *-z*) printf 'package-lock.json\\0'; exit 1 ;;
+  *) echo package-lock.json ;;
+esac
+`;
 
 // Answers for the registry with the entries of the lock files of this repository.
 const REGISTRY = `
@@ -69,18 +78,22 @@ const callsIn = async (programs) => {
 };
 
 /**
- * Runs the program with a fake npm.
- * @param {string} npm - The text of the fake.
+ * Runs the program with fakes.
+ * @param {Readonly<Record<string, string>>} fakes - The text of each fake, by the name of the program.
  * @returns {Promise<{ readonly calls: readonly (readonly string[])[], readonly left: readonly string[], readonly output: string, readonly status: number }>} The exit status, the output, the arguments of each call of npm, and what is left in the folder for temporary files.
  */
-const runWith = async (npm) => {
+const runWith = async (fakes) => {
   const result = await withDirectory(async (directory) => {
     const programs = path.join(directory, "programs");
     const temporary = path.join(directory, "temporary");
     const preload = path.join(directory, "registry.mjs");
     await mkdir(temporary);
     await writeFile(preload, REGISTRY);
-    await writeExecutable(path.join(programs, "npm"), npm);
+    await Promise.all(
+      Object.entries(fakes).map(async ([name, text]) => {
+        await writeExecutable(path.join(programs, name), text);
+      }),
+    );
     const { output, status } = await runCaptured(
       process.execPath,
       ["--import", pathToFileURL(preload).href, "scripts/audit.mjs"],
@@ -100,15 +113,17 @@ const runWith = async (npm) => {
 
 await test("the exit status tells a finding, no finding and no check apart", async (context) => {
   const cases = [
-    { npm: fakeNpm("high"), status: FOUND },
-    { npm: fakeNpm("critical"), status: FOUND },
-    { npm: fakeNpm("moderate"), status: SUCCESS },
+    { npm: fakeNpm({ severity: "high" }), status: FOUND },
+    { npm: fakeNpm({ severity: "critical" }), status: FOUND },
+    { npm: fakeNpm({ severity: "lowest" }), status: FOUND },
+    { npm: fakeNpm({ severity: "not low" }), status: FOUND },
+    { npm: fakeNpm({ severity: "moderate" }), status: SUCCESS },
     { npm: SILENT_NPM, status: NOT_CHECKED },
   ];
   await Promise.all(
     cases.map(async ({ npm, status: expected }, index) => {
       await context.test(`case ${index}, status ${expected}`, async () => {
-        const { left, output, status } = await runWith(npm);
+        const { left, output, status } = await runWith({ npm });
         assert.equal(status, expected, output);
         assert.deepEqual(left, []);
       });
@@ -117,14 +132,44 @@ await test("the exit status tells a finding, no finding and no check apart", asy
 });
 
 await test("npm reads no configuration and asks the registry of npm", async () => {
-  const { calls } = await runWith(fakeNpm("low"));
+  const { calls } = await runWith({ npm: fakeNpm({}) });
   assert.notDeepEqual(calls, []);
   for (const call of calls) {
     assert.ok(call.includes("--package-lock-only"));
     assert.ok(call.includes("--registry=https://registry.npmjs.org/"));
+    assert.ok(call.includes(`--fetch-timeout=${REGISTRY_TIMEOUT}`));
     const inside = call.flatMap(
       (argument) => /^--(?<option>[a-z]+)=.*\/temporary\//u.exec(argument)?.groups?.option ?? [],
     );
     assert.deepEqual(inside, ["prefix", "userconfig", "globalconfig", "cache"]);
   }
+});
+
+// The report of npm calls it so.
+const ANOTHER_MAJOR = "isSemVerMajor";
+const REPAIRS = [
+  { fixAvailable: true, line: "    repair: npm audit fix --package-lock-only" },
+  { fixAvailable: false, line: "    repair: none is known to npm" },
+  {
+    fixAvailable: { [ANOTHER_MAJOR]: true, name: "own", version: "2.0.0" },
+    line: "    repair: install own 2.0.0, which is another major version",
+  },
+];
+
+await test("the report says what npm proposes, and which package brings the vulnerability", async (context) => {
+  await Promise.all(
+    REPAIRS.map(async ({ fixAvailable, line }) => {
+      await context.test(line.trim(), async () => {
+        const { output } = await runWith({ npm: fakeNpm({ fixAvailable, via: ["inner"] }) });
+        assert.ok(output.includes(`    through inner\n${line}\n`), output);
+      });
+    }),
+  );
+});
+
+await test("a list of lock files from a Git that fails is not used", async () => {
+  const { calls, output, status } = await runWith({ git: BROKEN_GIT, npm: fakeNpm({}) });
+  assert.equal(status, NOT_CHECKED, output);
+  assert.ok(output.includes("Git names no lock file"), output);
+  assert.deepEqual(calls, []);
 });

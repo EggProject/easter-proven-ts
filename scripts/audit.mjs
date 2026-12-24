@@ -3,6 +3,7 @@ import { PACKAGE_FOLDER, readLockFile, trackedLockFiles } from "./lock-files.mjs
 import {
   PROJECT_NAME,
   REGISTRY_ADDRESS,
+  REGISTRY_TIMEOUT,
   REPOSITORY_ROOT,
   SUCCESS,
   TOLERATED_SEVERITIES,
@@ -99,6 +100,7 @@ const runAudit = async (text, registry) => {
         "--package-lock-only",
         "--json",
         `--registry=${registry}`,
+        `--fetch-timeout=${REGISTRY_TIMEOUT}`,
         // Without it npm looks for the project in the directories above.
         `--prefix=${directory}`,
         // Two files that do not exist, in the place of those of the user and of the computer.

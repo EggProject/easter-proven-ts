@@ -2,7 +2,7 @@
 import {
   CONTAINERS,
   LATEST,
-  OK,
+  MEMBER,
   REPAIRED,
   VERSION,
   VULNERABLE,
@@ -17,7 +17,7 @@ import assert from "node:assert/strict";
 import { startServer } from "./fake-server.mjs";
 import { test } from "node:test";
 
-const [LOCK_FILE] = LOCK_FILES;
+const [LOCK_FILE, SHRINKWRAP] = LOCK_FILES;
 const FIRST = 0;
 const VULNERABLE_ADDRESS = addressOf(VULNERABLE, VERSION);
 // A field with this value is not written.
@@ -110,46 +110,105 @@ await test("a package under another name is found by its own name", async () => 
 });
 
 // The installation takes the package from there, whatever address the lock file states.
-const REMOTE_SOURCES = [
+const OTHER_SOURCES = [
   VULNERABLE_ADDRESS,
   "github:owner/tool#1.0.0",
   "owner/tool",
   "git+ssh://git@example.org/tool.git",
+  // The address is read without the line break.
+  "\nhttps://example.org/tool.git",
+  "git\n+https://example.org/tool.git",
+  "file:tool.tgz",
+  "tool.TAR",
+  "tool.tar.gz",
+  "file:folder",
+  "./folder",
 ];
-const FIELDS = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"];
+const FIELDS = [
+  "dependencies",
+  "devDependencies",
+  "optionalDependencies",
+  "overrides",
+  "peerDependencies",
+];
 
-await test("a dependency from a web address or a repository fails", async (context) => {
+/**
+ * Checks a project that takes the dependency tool from elsewhere than its entry in the lock file states.
+ * @param {Readonly<Record<string, string>>} files - The files that differ.
+ * @param {string} reason - The reason in the report.
+ */
+const assertOtherSource = async (files, reason) => {
   using registry = await startRegistry("high");
-  const cases = REMOTE_SOURCES.flatMap((source) => FIELDS.map((field) => [field, source]));
+  await withCheckout({ [LOCK_FILE]: lockFileWith("tool"), ...files }, async (root) => {
+    const { lines, status } = await audit(root, registry.address);
+    assert.equal(status, NOT_CHECKED);
+    assert.ok(lines.join("\n").includes(`  tool: ${reason}`), lines.join("\n"));
+  });
+};
+
+await test("a dependency that does not come from the registry fails", async (context) => {
   await Promise.all(
-    cases.map(async ([field = "", source]) => {
-      await context.test(`${field}: ${source}`, async () => {
-        const project = JSON.stringify({ [field]: { tool: source } });
-        const files = { [LOCK_FILE]: lockFileWith("tool"), "package.json": project };
-        await withCheckout(files, async (root) => {
-          const { lines, status } = await audit(root, registry.address);
-          assert.equal(status, NOT_CHECKED);
-          const reason = `  tool: the package.json takes it from ${source}`;
-          assert.ok(lines.join("\n").includes(reason), lines.join("\n"));
-        });
+    OTHER_SOURCES.map(async (source) => {
+      await context.test(source, async () => {
+        const project = JSON.stringify({ dependencies: { tool: source } });
+        await assertOtherSource(
+          { "package.json": project },
+          `package.json takes it from ${source}`,
+        );
       });
     }),
   );
 });
 
-await test("versions, other names and paths in a package.json are no web address", async () => {
+await test("each field of each package.json of ours and of each entry is read", async (context) => {
+  await Promise.all(
+    FIELDS.map(async (field) => {
+      await context.test(field, async () => {
+        const project = { [field]: { tool: VULNERABLE_ADDRESS } };
+        const text = JSON.stringify(project);
+        const own = `${MEMBER}/package.json`;
+        const reason = `takes it from ${VULNERABLE_ADDRESS}`;
+        const entry = { ...project, resolved: addressOf("other", VERSION), version: VERSION };
+        const lockFile = lockFileWith("tool", {}, { "node_modules/other": entry });
+        const entryReason = `the entry "node_modules/other" of the lock file ${reason}`;
+        await assertOtherSource({ "package.json": text }, `package.json ${reason}`);
+        await assertOtherSource({ [own]: text }, `${own} ${reason}`);
+        await assertOtherSource({ [LOCK_FILE]: lockFile }, entryReason);
+      });
+    }),
+  );
+  await context.test("a group inside of overrides", async () => {
+    const project = JSON.stringify({ overrides: { other: { tool: VULNERABLE_ADDRESS } } });
+    const reason = `package.json takes it from ${VULNERABLE_ADDRESS}`;
+    await assertOtherSource({ "package.json": project }, reason);
+  });
+});
+
+await test("a lock file whose name has other letters is checked too", async () => {
+  using registry = await startRegistry("high");
+  const files = { [LOCK_FILE]: lockFileWith("tool") };
+  const name = `folder/${SHRINKWRAP.toUpperCase()}`;
+  await withCheckout({ ...files, [name]: lockFileWith(VULNERABLE) }, async (root) => {
+    const { lines, status } = await audit(root, registry.address);
+    assert.equal(status, FOUND, lines.join("\n"));
+  });
+});
+
+await test("versions, other names and linked folders pass", async () => {
   using registry = await startRegistry("high");
   const dependencies = {
     alias: "npm:@scope/tool@1.0.0",
-    file: "file:../file",
-    folder: "./folder",
-    home: "~/home",
+    file: `file:${MEMBER}`,
+    folder: `./${MEMBER}/`,
     range: ">=1.0.0 <2 || ^3.0.0",
-    root: "/root",
     tag: "latest",
   };
-  const project = JSON.stringify({ dependencies });
-  const files = { [LOCK_FILE]: lockFileWith("tool"), "package.json": project };
+  const overrides = { tool: "$tool" };
+  const files = {
+    [LOCK_FILE]: lockFileWith("tool"),
+    [`${MEMBER}/package.json`]: JSON.stringify({ dependencies: { itself: `file:../${MEMBER}` } }),
+    "package.json": JSON.stringify({ dependencies, overrides }),
+  };
   await withCheckout(files, async (root) => {
     const { lines, status } = await audit(root, registry.address);
     assert.equal(status, SUCCESS, lines.join("\n"));
@@ -186,18 +245,29 @@ await test("a project without a dependency passes", async () => {
   });
 });
 
-const UNREADABLE = { body: "<html>", status: OK };
+// The answers of the registry that say nothing about the package.
+const UNUSABLE = {
+  "a text that is no JSON": { body: "<html>", status: 200 },
+  "an error of the registry": { body: {}, status: 503 },
+  "too many questions": { body: {}, status: 429 },
+};
 
-await test("an answer about a package that cannot be read says that the check can run again", async () => {
-  const { address, close } = await startServer(() => UNREADABLE);
-  try {
-    await withCheckout({ [LOCK_FILE]: lockFileWith("tool") }, async (root) => {
-      const { lines, status } = await audit(root, `${address}/`);
-      assert.equal(status, NOT_CHECKED);
-      const reason = `The registry gave no usable answer about tool ${VERSION}. Run the check again.`;
-      assert.ok(lines.join("\n").includes(reason), lines.join("\n"));
-    });
-  } finally {
-    close();
-  }
+await test("an unusable answer about a package says that the check can run again", async (context) => {
+  await Promise.all(
+    Object.entries(UNUSABLE).map(async ([name, answer]) => {
+      await context.test(name, async () => {
+        const { address, close } = await startServer(() => answer);
+        try {
+          await withCheckout({ [LOCK_FILE]: lockFileWith("tool") }, async (root) => {
+            const { lines, status } = await audit(root, `${address}/`);
+            assert.equal(status, NOT_CHECKED);
+            const reason = `The registry gave no usable answer about tool ${VERSION}. Run the check again.`;
+            assert.ok(lines.join("\n").includes(reason), lines.join("\n"));
+          });
+        } finally {
+          close();
+        }
+      });
+    }),
+  );
 });
