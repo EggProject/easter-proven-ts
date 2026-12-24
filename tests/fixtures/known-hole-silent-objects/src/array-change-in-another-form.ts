@@ -94,3 +94,34 @@ export function byReflect(prices: PositiveOrZeroNumber[]): void {
 export function byObjectAssign(prices: PositiveOrZeroNumber[]): void {
   Object.assign(prices, [-1]);
 }
+export function ofAVariableAssignedInABranch(isFirst: boolean, first: PositiveOrZeroNumber[], second: PositiveOrZeroNumber[]): void {
+  let chosen = first;
+  if (!isFirst) {
+    chosen = second;
+  }
+  chosen.push(-1);
+}
+export function ofAParameterAssignedInABranch(isFirst: boolean, first: PositiveOrZeroNumber[], second: PositiveOrZeroNumber[]): void {
+  if (!isFirst) {
+    first = second;
+  }
+  first.push(-1);
+}
+export function ofAVariableAssignedInALoop(first: PositiveOrZeroNumber[], rows: readonly PositiveOrZeroNumber[][]): void {
+  let chosen = first;
+  for (const row of rows) {
+    chosen = row;
+  }
+  chosen.push(-1);
+}
+export function ofAnArrayPattern(rows: readonly PositiveOrZeroNumber[][]): void {
+  const [prices] = rows;
+  if (prices !== undefined) {
+    prices.push(-1);
+  }
+}
+export function ofAPatternInALoop(baskets: readonly Basket[]): void {
+  for (const { prices } of baskets) {
+    prices.push(-1);
+  }
+}

@@ -15,3 +15,10 @@ export function byAQuotedName(item: Item, offer: { discount?: number }): void {
     item.price = -1;
   }
 }
+export function ofALocalObject(item: Item): void {
+  const offer: { discount?: PositiveOrZeroNumber } = { discount: 1 };
+  delete offer.discount;
+  if (offer.discount === undefined) {
+    item.price = -1;
+  }
+}

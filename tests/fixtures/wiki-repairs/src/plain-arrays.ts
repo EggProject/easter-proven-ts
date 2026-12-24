@@ -99,3 +99,15 @@ export function firstArgument(...prices: PositiveOrZeroNumber[]): PositiveOrZero
   const price = prices[0];
   return price === undefined ? 0 : price;
 }
+
+export class Till {
+  readonly prices: PositiveOrZeroNumber[] = [];
+
+  add(price: number): number {
+    if (!Number.isFinite(price) || price < 0) {
+      throw new RangeError("invalid price");
+    }
+    this.prices.push(price);
+    return this.prices.length;
+  }
+}

@@ -62,3 +62,8 @@ export function pushedToAField(): number {
   store.prices.push(-1);
   return store.prices[1]!;
 }
+
+export function filledInAConstant(): number {
+  kept.fill(-1);
+  return kept[0]!;
+}

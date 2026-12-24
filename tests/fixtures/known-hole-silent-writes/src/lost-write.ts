@@ -38,3 +38,13 @@ export function inTheKeyOfADelete(item: Item, record: Record<string, number>): v
   delete record[(last = -1)];
   item.price = last;
 }
+function baseOf(price: number): new () => object {
+  return class {
+    readonly price = price;
+  };
+}
+export function inExtends(item: Item): void {
+  let last: number = 1;
+  class Local extends baseOf((last = -1)) {}
+  item.price = last;
+}

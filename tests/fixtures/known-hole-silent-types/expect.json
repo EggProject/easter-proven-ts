@@ -133,6 +133,16 @@
       "returns": "impossible"
     },
     {
+      "module": "generic-constraint-parameter.js",
+      "expression": "module.priceOf({ price: -1 })",
+      "returns": -1
+    },
+    {
+      "module": "generic-constraint-parameter.js",
+      "expression": "module.firstOf([-1])",
+      "returns": -1
+    },
+    {
       "module": "generic-interface-extension.js",
       "expression": "module.tea().price",
       "returns": -1

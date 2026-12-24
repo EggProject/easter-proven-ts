@@ -35,7 +35,12 @@ const elementsTexts = await Promise.all(
   }),
 );
 const elementsDocument = elementsTexts.join("\n");
+// The lines of a table above its first row: the names of the columns and the line below them.
 const TABLE_HEAD_LENGTH = 2;
+// A text that starts with a heading, split at its headings: the empty part before the first one, and its section. The rest is left out.
+const PARTS_UP_TO_SECTION = 2;
+// The name of a member split at its first point: its object and the member.
+const PARTS_OF_MEMBER_NAME = 2;
 
 /**
  * The absolute paths of the probes a text links.
@@ -68,7 +73,7 @@ const namesOf = (cell) => {
  */
 const elementRows = (heading) => {
   const start = elementsDocument.search(new RegExp(`^#+ ${heading}$`, "mu"));
-  const [, section = ""] = elementsDocument.slice(start).split(/^#+ /mu, TABLE_HEAD_LENGTH);
+  const [, section = ""] = elementsDocument.slice(start).split(/^#+ /mu, PARTS_UP_TO_SECTION);
   const lines = section.split("\n").filter((line) => line.startsWith("|"));
   return lines.slice(TABLE_HEAD_LENGTH).map((line) => {
     const [first = "", second = ""] = cellsOf(line);
@@ -227,7 +232,7 @@ await test("every built-in function and value has a probe or a reason why it has
   const names = builtInNames();
   assert.deepEqual(
     names.filter((name) => {
-      const [object = ""] = name.split(".", TABLE_HEAD_LENGTH);
+      const [object = ""] = name.split(".", PARTS_OF_MEMBER_NAME);
       return !listed.has(name) && !omittedMembers.includes(object);
     }),
     [],

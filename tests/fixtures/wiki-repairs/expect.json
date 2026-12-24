@@ -395,6 +395,11 @@
       "returns": 1
     },
     {
+      "module": "plain-writes.js",
+      "expression": "module.lastPrice([4, 2])",
+      "returns": 2
+    },
+    {
       "module": "plain-arrays.js",
       "expression": "((basket) => { module.addTo(basket, 2); return basket.prices.join(\" \"); })({ prices: [1] })",
       "returns": "1 2"
@@ -515,6 +520,17 @@
       "expression": "module.firstArgument(-1)",
       "throws": "ContractViolation",
       "message": "got -1"
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "new module.Till().add(2)",
+      "returns": 1
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "new module.Till().add(-1)",
+      "throws": "RangeError",
+      "message": "invalid price"
     },
     {
       "module": "absent-values.js",

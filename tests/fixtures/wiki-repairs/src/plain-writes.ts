@@ -53,3 +53,11 @@ export function countBeforeACall(view: { readonly count: PositiveOrZeroNumber },
   change();
   return count;
 }
+
+export function lastPrice(prices: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber {
+  let last: PositiveOrZeroNumber = 0;
+  for (const price of prices) {
+    last = price;
+  }
+  return last;
+}

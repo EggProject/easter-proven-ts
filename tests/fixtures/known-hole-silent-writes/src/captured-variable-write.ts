@@ -55,3 +55,27 @@ export function ofAnElement(prices: PositiveOrZeroNumber[]): void {
   };
   lower();
 }
+export function byAnIndexedForEach(prices: readonly number[]): number {
+  let last: PositiveOrZeroNumber = 1;
+  prices.forEach((price: number, index: number): void => {
+    last = -1;
+  });
+  return last;
+}
+export function byAForEachWithAReturn(prices: readonly number[]): number {
+  let last: PositiveOrZeroNumber = 1;
+  prices.forEach((price: number): void => {
+    if (price === 0) {
+      return;
+    }
+    last = -1;
+  });
+  return last;
+}
+export function byAFunctionCalledInPlace(): number {
+  let last: PositiveOrZeroNumber = 1;
+  ((): void => {
+    last = -1;
+  })();
+  return last;
+}
