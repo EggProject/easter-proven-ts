@@ -60,7 +60,7 @@ const LINT_SETTINGS = [
 const LINT_CONTEXT = [
   /^examples\/[^/]+\/(?:.+\/)?(?:example\.json|\.npmrc|npm-shrinkwrap\.json|package(?:-lock)?\.json|yarn\.lock)$/u,
   /^(?:examples\/[^/]+|packages\/(?:plugin|types))\/(?:.+\/)?binding\.gyp$/u,
-  /^(?:examples\/[^/]+|packages\/(?:plugin|types)|scripts)\/(?:.+\/)?(?:[jt]sconfig\.json|\.?browsers?list(?:rc)?)$/u,
+  /^(?:examples|packages\/(?:plugin|types)|scripts)\/(?:.+\/)?(?:[jt]sconfig\.json|\.?browsers?list(?:rc)?)$/u,
   /^(?:packages\/plugin|scripts)\/package\.json$/u,
   /^(?:examples|packages\/types)\/(?:.+\/)?[^./]+$/u,
 ];
