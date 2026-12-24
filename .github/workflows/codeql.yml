@@ -31,7 +31,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - run: echo "probe, nothing is analysed"
+      - working-directory: packages/plugin/go
+        run: echo "probe, nothing is analysed"
 
   codeql-javascript-typescript:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
