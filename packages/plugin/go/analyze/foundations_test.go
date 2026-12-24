@@ -171,7 +171,7 @@ func projectConfiguration(test *testing.T, project temporaryProject) string {
 func projectConfigurationWith(test *testing.T, project temporaryProject, more map[string]any) string {
 	test.Helper()
 
-	options := map[string]any{"strict": true, "target": "ES2022", moduleOption: "commonjs", "rootDir": "."}
+	options := map[string]any{"strict": true, targetOption: "ES2022", moduleOption: "commonjs", "rootDir": "."}
 	maps.Copy(options, project.options)
 
 	configured := map[string]any{"compilerOptions": options, "files": project.roots}
@@ -442,7 +442,7 @@ func TestLibraryIsKnownByItsContent(test *testing.T) {
 
 	index, internal := libraryFile(test, libraryIndex), libraryFile(test, libraryInternal)
 	conditions := strings.Count(index, "= Contract<")
-	paths := map[string]any{"paths": map[string]any{settings.LibraryPackage: []string{"./copy/index.d.ts"}}}
+	paths := map[string]any{pathsOption: map[string]any{settings.LibraryPackage: []string{"./copy/index.d.ts"}}}
 
 	const notTheLibrary = "which is not the library of this plugin"
 
@@ -607,7 +607,7 @@ func TestDeclarationOfAnotherKindOfFile(test *testing.T) {
 	main := "import styles = require(\"./styles.css\");\nexport const title: string = styles.title;\n"
 
 	expectMessages(test, analyzeProject(test, temporaryProject{
-		files:   map[string]string{"src/styles.d.css.ts": declaration, mainFile: main},
+		files:   map[string]string{"src/styles.css": "", "src/styles.d.css.ts": declaration, mainFile: main},
 		links:   nil,
 		options: map[string]any{arbitraryExtensionsOption: true},
 		roots:   []string{mainFile},

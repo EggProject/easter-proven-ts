@@ -3,7 +3,7 @@ package analyze
 import (
 	"cmp"
 	"path"
-	"strings"
+	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimtspath "github.com/microsoft/typescript-go/shim/tspath"
@@ -14,34 +14,55 @@ import (
 
 // TypeScript looks for types first, in every folder node_modules above a file,
 // and for a package without any it takes those of another one: of @types, or of
-// a package with the same name further up. Node.js runs the nearest folder
-// node_modules/<name> (https://nodejs.org/api/esm.html, PACKAGE_RESOLVE). This
-// file finds that folder.
-
-// typesScope is the start of the name of a package that has only the types of
-// another one. The types of @market/shop are in @types/market__shop.
-const (
-	typesScope     = "@types/"
-	scopeSeparator = "__"
-)
+// a package with the same name further up. Node.js looks for the package itself:
+// "import" stops at the nearest folder node_modules/<name>, and "require" goes on
+// to the next one when that folder does not hold the file
+// (https://nodejs.org/api/esm.html, PACKAGE_RESOLVE, and
+// https://nodejs.org/api/modules.html, LOAD_NODE_MODULES). This file finds the
+// folders that one of the two can run.
 
 // unreadPackage returns the real folder of a package of the project that an
-// import runs while TypeScript reads a file of another package in its place, or
-// "". Nobody reads the JavaScript in it.
+// import can run while TypeScript reads a file of another package in its place,
+// or "". Nobody reads the JavaScript in it.
 func (files *projectFiles) unreadPackage(importing *shimast.SourceFile, found foundModule) string {
 	read, inPackage := installedFolder(string(found.path))
 	if !inPackage || namesPath(found.specifier) {
 		return ""
 	}
 
-	for _, loaded := range loadedFolders(files.program, importing, packageOfImport(found.specifier, found.path)) {
-		folder := realPath(files.program, loaded)
-		if folder != realPath(files.program, read) && files.isOwnFolder(folder) {
-			return folder
+	for _, module := range importedModules(files.program, importing, found.specifier) {
+		if own := files.ownPackage(module, realPath(files.program, read)); own != "" {
+			return own
 		}
 	}
 
 	return ""
+}
+
+// ownPackage returns the real folder of the first package of the project that an
+// import can run, other than the one that TypeScript reads, or "". A nearer
+// folder hides it only when it holds what the import names.
+func (files *projectFiles) ownPackage(module importedModule, read string) string {
+	folders := packageFolders(files.program, module)
+
+	first := slices.IndexFunc(folders, func(folder string) bool {
+		found := realPath(files.program, folder)
+
+		return found != read && files.isOwnFolder(found)
+	})
+	if first == notFound || slices.ContainsFunc(folders[:first], func(nearer string) bool {
+		return holds(files.program, nearer, module.inPackage)
+	}) {
+		return ""
+	}
+
+	return realPath(files.program, folders[first])
+}
+
+// holds reports whether "require" ends its search in a folder of a package: it
+// has the file, or its package.json has "exports", which decides alone.
+func holds(program *driver.Program, folder, inPackage string) bool {
+	return hasExports(packageFields(program, folder)) || loadedFile(program, path.Join(folder, inPackage)) != ""
 }
 
 // isOwnFolder reports whether a real folder belongs to the project: it is under
@@ -53,57 +74,43 @@ func (files *projectFiles) isOwnFolder(folder string) bool {
 	return !installed && files.exclusions.packageAt(inside) == ""
 }
 
-// loadedFolders returns the folder that Node.js loads for a package in a file.
-// It starts from the real path of the file, and with --preserve-symlinks from
-// the name that TypeScript gives the file with "preserveSymlinks", so there can
-// be two.
-func loadedFolders(program *driver.Program, importing *shimast.SourceFile, name string) []string {
-	fileName := string(importing.FileName())
+// packageFolders returns the folders in which a runner looks for the package of a
+// module, the nearest first: node_modules/<name> in each folder above, or only
+// the package around it when that has this name itself and "exports".
+func packageFolders(program *driver.Program, module importedModule) []string {
+	if module.packageName == "" {
+		return nil
+	}
 
-	var folders []string
+	if around := nearestManifest(program, module.folder); nameOfPackage(program, around) == module.packageName &&
+		hasExports(packageFields(program, around)) {
+		return []string{around}
+	}
 
-	for _, start := range []string{fileName, realPath(program, fileName)} {
-		if folder := nearestPackage(program, start, name); folder != "" {
-			folders = append(folders, folder)
+	var found []string
+
+	for folder, below := module.folder, ""; folder != below; folder, below = path.Dir(folder), folder {
+		if one := path.Join(folder, settings.NodeModules, module.packageName); folderExists(program, one) {
+			found = append(found, one)
 		}
 	}
 
-	return folders
+	return found
 }
 
-// nearestPackage returns the first folder node_modules/<name> above a file, or
-// "".
-func nearestPackage(program *driver.Program, fileName, name string) string {
-	files := program.TSProgram.Host().FS()
-
-	for folder, below := path.Dir(fileName), fileName; folder != below; folder, below = path.Dir(folder), folder {
-		found := path.Join(folder, settings.NodeModules, name)
-		if files.DirectoryExists(shimtspath.RootedDirectoryPath(found)) {
-			return found
-		}
+// nameOfPackage returns the name in the package.json of a folder, or "".
+// TypeScript remembers the files it has read.
+func nameOfPackage(program *driver.Program, folder string) string {
+	manifest := program.TSProgram.GetPackageJsonInfo(
+		shimtspath.RootedFilePathFromNormalized(path.Join(folder, settings.PackageFile)),
+	)
+	if manifest == nil {
+		return ""
 	}
 
-	return ""
-}
+	name, _ := manifest.Contents.Name.GetValue()
 
-// packageOfImport returns the name of the package that a module specifier
-// names. The specifier #shop is an entry of "imports" in a package.json, which
-// can lead to a package: to the one that the types TypeScript found belong to.
-func packageOfImport(specifier string, found shimtspath.RootedFilePath) string {
-	if !strings.HasPrefix(specifier, "#") {
-		name, _ := installedPackage(modulesDirectory + specifier)
-
-		return name
-	}
-
-	name, _ := installedPackage(string(found))
-
-	typed, onlyTypes := strings.CutPrefix(name, typesScope)
-	if scope, inScope, scoped := strings.Cut(typed, scopeSeparator); onlyTypes && scoped {
-		return "@" + scope + "/" + inScope
-	}
-
-	return typed
+	return name
 }
 
 // foundPath is the path on which TypeScript found a file, before it followed a

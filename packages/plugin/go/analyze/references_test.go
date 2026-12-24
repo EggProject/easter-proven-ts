@@ -245,6 +245,7 @@ func TestUnnecessaryCode(test *testing.T) {
 	const (
 		ignored = "// @ts-ignore\n"
 		unused  = "type Unused = number;\n"
+		comma   = "export const a: number = (1, 2);\n"
 		// The comment holds for the line below it.
 		label       = "export function labelled(): void {\n" + ignored + "  unused: void 0;\n}\n"
 		unreachable = "export function ended(): void {\n  return;\n" + ignored + "  void 0;\n}\n"
@@ -263,6 +264,10 @@ func TestUnnecessaryCode(test *testing.T) {
 			text: strings.ReplaceAll(unreachable, ignored, ""), want: []string{"Unreachable code"},
 		},
 		"unreachable under a comment": {text: unreachable, want: nil},
+		"the left side of a comma operator": {
+			text: comma, want: []string{"Left side of comma operator is unused"},
+		},
+		"the left side of a comma operator under a comment": {text: ignored + comma, want: nil},
 		"a name beside a hidden error": {
 			text: ignored + unused + ignored + "export const count: number = \"\";\n",
 			want: []string{"Type 'string' is not assignable to type 'number'"},

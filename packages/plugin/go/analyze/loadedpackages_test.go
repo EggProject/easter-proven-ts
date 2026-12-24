@@ -26,7 +26,9 @@ const (
 	// and "imports" of a package.json.
 	modulesOfNode = "nodenext"
 	packageOfC    = "packages/c"
-	nestedC       = "packages/a/node_modules/c"
+	// wholeProject is the folder of the project itself.
+	wholeProject = "."
+	nestedC      = "packages/a/node_modules/c"
 )
 
 // runsInstead is what the plugin says about the import of a package of the
@@ -132,6 +134,13 @@ func TestTypesOfAnotherPackage(test *testing.T) {
 			files: map[string]string{typesOfShop: countOfShop, projectManifest: importsOfShop},
 			main:  importOfEntry, want: runsInstead(ownShop, typesOfShop),
 		},
+		"the package around the file": {
+			files: map[string]string{
+				typesOfShop:     countOfShop,
+				projectManifest: "{ \"name\": \"shop\", \"exports\": \"./run.data\" }", "run.data": patch,
+			},
+			main: importCount, want: runsInstead(wholeProject, typesOfShop),
+		},
 		"types that its package.json takes from another package": {
 			files: map[string]string{
 				ownManifest: "{ \"name\": \"shop\", \"main\": \"index.js\", " +
@@ -157,7 +166,7 @@ func TestTypesOfAnotherPackage(test *testing.T) {
 	}
 }
 
-// The package that runs is the nearest one above the file, also in a scope and
+// The nearest package that holds the file runs, also in a scope and
 // when TypeScript reads JavaScript.
 func TestPackageThatRuns(test *testing.T) {
 	test.Parallel()
@@ -191,6 +200,127 @@ func TestPackageThatRuns(test *testing.T) {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 			withAndWithoutLinkNames(test, one.project, runsInstead(ownShop, one.types))
+		})
+	}
+}
+
+// importExtra imports the file extra of the package shop in another package of the workspace.
+const (
+	importExtra  = "import { count } from \"shop/extra\";\n" + useOfCount
+	insideFile   = "packages/app/src/main.ts"
+	shopInside   = "packages/app/node_modules/shop"
+	typesOfExtra = "node_modules/@types/shop/extra.d.ts"
+	extraFile    = "/extra.js"
+	extraTypes   = "/extra.d.ts"
+	extraSource  = "/extra.ts"
+)
+
+// Node.js looks for the file that "require" names in each folder node_modules in
+// turn (LOAD_NODE_MODULES). A nearer folder ends the search only when it holds
+// the file, or when its package.json has "exports".
+func TestNearerFolderOfThePackage(test *testing.T) {
+	test.Parallel()
+
+	const (
+		exportsIndex = "{ \"exports\": \"./index.js\" }"
+		rightSource  = "export const count: number = 1;\n"
+	)
+
+	runs := []string{runsInstead(ownShop, typesOfExtra)}
+
+	for name, one := range map[string]struct {
+		files map[string]string
+		want  []string
+	}{
+		"without a module":            {files: map[string]string{"/README.md": ""}, want: runs},
+		"another version":             {files: map[string]string{indexInJavaScript: rightCount}, want: runs},
+		"a folder without a module":   {files: map[string]string{"/extra/README.md": ""}, want: runs},
+		"exports that Node.js skips":  {files: map[string]string{manifestFile: "{ \"exports\": false }"}, want: runs},
+		"exports without the file":    {files: map[string]string{manifestFile: exportsIndex}, want: nil},
+		"the file":                    {files: map[string]string{extraFile: rightCount}, want: nil},
+		"a folder with an index file": {files: map[string]string{"/extra/index.js": rightCount}, want: nil},
+		"a folder with a main file": {
+			files: map[string]string{"/extra/package.json": "{ \"main\": \"lib\" }", "/extra/lib.js": rightCount},
+			want:  nil,
+		},
+		"only declarations": {
+			files: map[string]string{extraTypes: countOfShop},
+			want:  []string{runsInstead(ownShop, shopInside+extraTypes)},
+		},
+		// A build of that package has not written its JavaScript yet.
+		"only the source": {
+			files: map[string]string{extraSource: rightSource},
+			want:  []string{runsInstead(ownShop, shopInside+extraSource)},
+		},
+		"the source with its JavaScript": {
+			files: map[string]string{extraSource: rightSource, extraFile: rightCount}, want: nil,
+		},
+		"the file with its declarations": {
+			files: map[string]string{extraTypes: countOfShop, extraFile: rightCount}, want: nil,
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			project := projectOfShop(map[string]string{
+				typesOfExtra: countOfShop, ownShop + extraFile: patch, insideFile: importExtra,
+			}, anyModule)
+			project.roots = []string{insideFile}
+
+			for file, text := range one.files {
+				project.files[shopInside+file] = text
+			}
+
+			withAndWithoutLinkNames(test, project, one.want...)
+		})
+	}
+}
+
+// A program starts from the JavaScript that TypeScript writes, so the package of
+// that folder runs.
+func TestPackageBesideTheOutput(test *testing.T) {
+	test.Parallel()
+
+	const (
+		written     = "packages/server/dist"
+		linkedInOut = "packages/server/node_modules/shop"
+	)
+
+	runs := []string{runsInstead(ownShop, typesOfShop)}
+
+	for name, one := range map[string]struct {
+		links     map[string]string
+		options   map[string]any
+		arguments []string
+		want      []string
+	}{
+		"in another package": {
+			links: map[string]string{linkedInOut: ownShop}, options: map[string]any{outputOption: written},
+			arguments: nil, want: runs,
+		},
+		"behind a link": {
+			links:   map[string]string{linkedInOut: ownShop, outputFolder: "packages/server"},
+			options: map[string]any{outputOption: "dist/dist"}, arguments: nil, want: runs,
+		},
+		"named on the command line": {
+			links: map[string]string{linkedInOut: ownShop}, options: nil,
+			arguments: []string{"--outDir", written}, want: runs,
+		},
+		"beside the source": {
+			links: map[string]string{linkedInOut: ownShop}, options: map[string]any{outputOption: outputFolder},
+			arguments: nil, want: nil,
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			project := projectOfShop(map[string]string{
+				typesOfShop: countOfShop, installedShop + indexInJavaScript: rightCount,
+				"packages/server/package.json": "{ \"name\": \"server\" }",
+			}, importCount)
+			project.links, project.options = one.links, one.options
+
+			expectMessages(test, analyzeWithArguments(test, project, one.arguments...), one.want...)
 		})
 	}
 }
@@ -240,13 +370,13 @@ func TestExcludeDoesNotReachTheProject(test *testing.T) {
 	another.exclude = []string{"other"}
 
 	itself := projectOfShop(map[string]string{typesOfShop: countOfShop, "index.js": patch}, importCount)
-	itself.links = map[string]string{installedShop: "."}
+	itself.links = map[string]string{installedShop: wholeProject}
 	itself.exclude = []string{shopPackage}
 
 	withAndWithoutLinkNames(test, another, runsInstead(ownShop, typesOfShop))
 	test.Run("itself", func(test *testing.T) {
 		test.Parallel()
-		withAndWithoutLinkNames(test, itself, runsInstead(".", typesOfShop))
+		withAndWithoutLinkNames(test, itself, runsInstead(wholeProject, typesOfShop))
 	})
 }
 

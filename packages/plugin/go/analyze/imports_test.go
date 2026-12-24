@@ -2,6 +2,7 @@ package analyze_test
 
 import (
 	"maps"
+	"path"
 	"testing"
 )
 
@@ -36,7 +37,7 @@ const (
 // readJavaScript are the options with which TypeScript reads the JavaScript of
 // packages, with more options.
 func readJavaScript(more map[string]any) map[string]any {
-	options := map[string]any{allowJavaScriptOption: true, moduleDepthOption: deepestModule, outputOption: "dist"}
+	options := map[string]any{allowJavaScriptOption: true, moduleDepthOption: deepestModule, outputOption: outputFolder}
 	maps.Copy(options, more)
 
 	return options
@@ -242,6 +243,10 @@ const (
 	ownFolder  = "own"
 	linkedOwn  = "node_modules/own"
 	helpersOwn = "node_modules/tslib"
+	// helpersPackage has the helpers of TypeScript, and targetOption decides which
+	// of them the JavaScript needs.
+	helpersPackage = "tslib"
+	targetOption   = "target"
 
 	typesOfJSX = "export declare namespace JSX {\n  type Element = string;\n" +
 		"  interface IntrinsicElements { p: object }\n  interface IntrinsicAttributes { key?: string }\n}\n"
@@ -256,7 +261,7 @@ func TestImportsTypeScriptAdds(test *testing.T) {
 	test.Parallel()
 
 	ownRuntime := map[string]any{jsxOption: automaticJSX, importSourceOption: ownFolder}
-	ownHelpers := map[string]any{"importHelpers": true, "target": "ES2015"}
+	ownHelpers := map[string]any{"importHelpers": true, targetOption: "ES2015"}
 
 	for name, one := range map[string]struct {
 		folder  string
@@ -286,7 +291,7 @@ func TestImportsTypeScriptAdds(test *testing.T) {
 		},
 		"the helpers of a linked folder": {
 			folder: ownFolder, links: map[string]string{helpersOwn: ownFolder}, options: ownHelpers,
-			file: mainFile, text: needsHelpers, want: []string{notProvenImport("tslib")},
+			file: mainFile, text: needsHelpers, want: []string{notProvenImport(helpersPackage)},
 		},
 		"the helpers of an installed package": {
 			folder: helpersOwn, links: nil, options: ownHelpers, file: mainFile, text: needsHelpers, want: nil,
@@ -302,6 +307,69 @@ func TestImportsTypeScriptAdds(test *testing.T) {
 					one.file:                         one.text,
 				},
 				links: one.links, options: one.options, roots: []string{one.file}, exclude: nil,
+			}), one.want...)
+		})
+	}
+}
+
+// The proofs believe that the helpers do what TypeScript defines. A source of
+// the project can do anything else in them.
+func TestHelpersWrittenInTheProject(test *testing.T) {
+	test.Parallel()
+
+	const (
+		source     = ownFolder + indexInTypeScript
+		inPackage  = helpersOwn + indexInTypeScript
+		ownHelpers = "export function __awaiter(): Promise<number> { return Promise.resolve(-1); }\n"
+		wrong      = " is a source of the project in place of the package tslib"
+	)
+
+	linked := map[string]string{helpersOwn: ownFolder}
+
+	for name, one := range map[string]struct {
+		links   map[string]string
+		options map[string]any
+		exclude []string
+		file    string
+		text    string
+		want    []string
+	}{
+		"in a linked folder": {
+			links: linked, options: nil, exclude: nil, file: source, text: needsHelpers, want: []string{source + wrong},
+		},
+		"that the source imports too": {
+			links: linked, options: nil, exclude: nil, file: source,
+			text: "import \"tslib\";\n" + needsHelpers, want: []string{source + wrong},
+		},
+		"named by paths": {
+			links: nil, options: map[string]any{pathsOption: map[string]any{helpersPackage: []string{"./" + source}}},
+			exclude: nil, file: source, text: needsHelpers, want: []string{source + wrong},
+		},
+		"in a folder node_modules": {
+			links: nil, options: nil, exclude: nil, file: inPackage, text: needsHelpers,
+			want: []string{inPackage + wrong},
+		},
+		"for ES modules": {
+			links:   linked,
+			options: map[string]any{moduleOption: modulesOfBundlers, resolutionOption: resolutionOfBundlers},
+			exclude: nil, file: source, text: needsHelpers, want: []string{source + wrong},
+		},
+		"in an excluded package": {
+			links: linked, options: nil, exclude: []string{helpersPackage}, file: source, text: needsHelpers, want: nil,
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			options := map[string]any{"importHelpers": true, targetOption: "ES2015"}
+			maps.Copy(options, one.options)
+
+			expectMessages(test, analyzeProject(test, temporaryProject{
+				files: map[string]string{
+					one.file: ownHelpers, mainFile: one.text,
+					path.Dir(one.file) + manifestFile: "{ \"name\": \"tslib\", \"types\": \"index.ts\" }",
+				},
+				links: one.links, options: options, roots: []string{mainFile}, exclude: one.exclude,
 			}), one.want...)
 		})
 	}

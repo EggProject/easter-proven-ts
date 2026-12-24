@@ -42,7 +42,7 @@ func newExclusions(program *driver.Program, options configuration.Options) *excl
 		for key, resolved := range resolutions {
 			found := foundPath(resolved.OriginalPath, resolved.ResolvedFileName)
 			excluded.addLink(string(found))
-			excluded.addLoaded(program.TSProgram.GetSourceFileByPath(importing), packageOfImport(key.Name, found))
+			excluded.addLoaded(program.TSProgram.GetSourceFileByPath(importing), key.Name)
 		}
 	}
 
@@ -58,15 +58,21 @@ func newExclusions(program *driver.Program, options configuration.Options) *excl
 	return excluded
 }
 
-// addLoaded adds the folder that Node.js loads for an excluded package, which
+// addLoaded adds the folders that Node.js can load for an excluded package, which
 // TypeScript does not find when it takes the types from another package.
-func (excluded *exclusions) addLoaded(importing *shimast.SourceFile, name string) {
-	if importing == nil || !excluded.options.Excluded(name) {
+func (excluded *exclusions) addLoaded(importing *shimast.SourceFile, specifier string) {
+	if importing == nil {
 		return
 	}
 
-	for _, folder := range loadedFolders(excluded.program, importing, name) {
-		excluded.addLink(folder)
+	for _, module := range importedModules(excluded.program, importing, specifier) {
+		if !excluded.options.Excluded(module.packageName) {
+			continue
+		}
+
+		for _, folder := range packageFolders(excluded.program, module) {
+			excluded.addLink(folder)
+		}
 	}
 }
 

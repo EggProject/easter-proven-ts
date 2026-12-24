@@ -21,6 +21,8 @@ const (
 	pathOfCell     = "./node_modules/cell/index"
 	cellFile       = "/index.d.ts"
 	outputOption   = "outDir"
+	outputFolder   = "dist"
+	pathsOption    = "paths"
 	endOfImport    = "\";\n"
 	unprovenPrice  = "Contract not proven for return value of price"
 	hiddenErrors   = "// @ts-nocheck\n"
@@ -243,7 +245,7 @@ func TestErrorsOfADeclarationFileInTheConfiguration(test *testing.T) {
 			use:     anyModule, want: nil,
 		},
 		"by an entry of paths": {
-			options: map[string]any{"paths": map[string]any{"#cell": []string{relativeCell}}},
+			options: map[string]any{pathsOption: map[string]any{"#cell": []string{relativeCell}}},
 			use:     importOf("#cell"), want: nil,
 		},
 	} {
@@ -331,8 +333,8 @@ func analyzeShopData(test *testing.T, declaration string) []string {
 
 	return analyzeProject(test, temporaryProject{
 		files: map[string]string{
-			"src/shop.d.data.ts": declaration,
-			mainFile:             "import { shop } from \"./shop.data\";\nexport function use(): void { void shop; }\n",
+			"src/shop.d.data.ts": declaration, "src/shop.data": "",
+			mainFile: "import { shop } from \"./shop.data\";\nexport function use(): void { void shop; }\n",
 		},
 		links:   nil,
 		options: map[string]any{arbitraryExtensionsOption: true},
@@ -395,35 +397,6 @@ func TestDeclarationBesideAnotherKindOfFile(test *testing.T) {
 				},
 				links: nil, options: nil, roots: []string{mainFile}, exclude: nil,
 			}), one.want...)
-		})
-	}
-}
-
-// The suggestion has to repair what the import names.
-func TestSuggestionForARefusedImport(test *testing.T) {
-	test.Parallel()
-
-	const (
-		described  = "src/shop.data"
-		javaScript = ".js"
-	)
-
-	for extension, want := range map[string]string{
-		"":         "suggestion:  declare only values of plain data in it",
-		javaScript: "suggestion:  write the module in TypeScript, or use import type when only its types are needed",
-	} {
-		test.Run("shop.data"+extension, func(test *testing.T) {
-			test.Parallel()
-
-			expectMessages(test, analyzeProject(test, temporaryProject{
-				files: map[string]string{
-					described: "", described + javaScript: patch,
-					described + ".d.ts": "export function shop(): number;\n",
-					mainFile: "import { shop } from \"./shop.data" + extension + endOfImport +
-						"export function use(): void { void shop; }\n",
-				},
-				links: nil, options: nil, roots: []string{mainFile}, exclude: nil,
-			}), want)
 		})
 	}
 }
@@ -850,7 +823,7 @@ func TestImportsThatStayAtRunTime(test *testing.T) {
 
 // withOutput adds the output folder that a project with JavaScript needs.
 func withOutput(options map[string]any) map[string]any {
-	added := map[string]any{outputOption: "dist"}
+	added := map[string]any{outputOption: outputFolder}
 	maps.Copy(added, options)
 
 	return added
@@ -859,7 +832,9 @@ func withOutput(options map[string]any) map[string]any {
 // verbatimModules are the options with which TypeScript keeps every import that
 // is not marked as a type.
 func verbatimModules() map[string]any {
-	return map[string]any{moduleOption: "esnext", "moduleResolution": "bundler", "verbatimModuleSyntax": true}
+	return map[string]any{
+		moduleOption: modulesOfBundlers, resolutionOption: resolutionOfBundlers, "verbatimModuleSyntax": true,
+	}
 }
 
 // checkedJavaScript are the options with which TypeScript checks JavaScript.

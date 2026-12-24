@@ -213,9 +213,9 @@ func TestLinkToTheProjectExcludesNothing(test *testing.T) {
 
 	expectMessages(test, analyzeProject(test, temporaryProject{
 		files: map[string]string{
-			"index.d.ts":   emptyModule,
-			"src/patch.js": patch,
-			mainFile:       "import \"lodash\";\nimport \"./patch\";\n",
+			"index.d.ts": emptyModule,
+			patchFile:    patch,
+			mainFile:     "import \"lodash\";\nimport \"./patch\";\n",
 		},
 		links: map[string]string{excludedLink: "."}, options: nil, roots: []string{mainFile},
 		exclude: []string{excludedPackage},

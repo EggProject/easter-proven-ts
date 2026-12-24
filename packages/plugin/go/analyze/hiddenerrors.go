@@ -106,7 +106,7 @@ func (analyzer *Analyzer) isHarmless(found *shimast.Diagnostic) bool {
 	file := found.File()
 
 	return file != nil && file.IsDeclarationFile &&
-		(givesNothing(found) || analyzer.isOfAnotherKind(file) && isInValue(found))
+		(givesNothing(found) || analyzer.describedFile(file) != "" && isInValue(found))
 }
 
 // givesNothing reports whether an error of a declaration file gives its author
