@@ -259,8 +259,9 @@ const absolute = (p, dir) => (typeof p !== 'string' || !p || p.includes('$') ? n
 
 // The command a segment runs, with its arguments: the first word after variable assignments
 // and prefixes such as sudo or env. A word later in the segment (echo mkdir x) is no command.
+// A segment that only stores an output, name=$(command), runs that command and ends with its status.
 function command(seg) {
-  const w = words(seg.trim().replace(/^[({!]\s*/, ''))
+  const w = words(seg.trim().replace(/^[({!]\s*/, '').replace(/^\w+=("?)\$\((.*)\)\1$/s, '$2'))
   let k = 0
   while (k < w.length && (/^\w+=/.test(w[k]) || ['sudo', 'env', 'command', 'time', 'nohup', 'exec'].includes(w[k]))) k++
   return { cmd: w[k] ?? '', args: w.slice(k + 1).filter(a => !/^\d?>/.test(a)) }
@@ -326,14 +327,30 @@ function destinations(seg, dir) {
 }
 
 // Each segment of a shell call with the folder it runs in: the transcript row's working folder,
-// changed by a cd in an earlier segment of the same call.
+// changed by a cd in an earlier segment of the same call (a cd inside $( ) changes nothing outside).
+// A variable is replaced by its value when the call sets it once, earlier and to a literal text;
+// any other variable stays in the segment, and a path that contains it is no record.
 function* located(c) {
   let dir = c.cwd
-  for (const seg of ran(c.input)) {
+  const variables = new Map()
+  for (const raw of ran(c.input)) {
+    const seg = raw.replace(/\$(?:(\w+)|\{(\w+)\})/g, (text, bare, braced) => variables.get(bare ?? braced) ?? text)
+    const [, name, value] = /^\s*(\w+)=(.*)$/s.exec(seg) ?? []
+    if (name && setOnce(c.input, name)) {
+      const parts = words(value.trim())
+      if (parts.length === 1 && !/[$`]/.test(value)) variables.set(name, parts[0])
+    }
     const { cmd, args } = command(seg)
-    if (cmd === 'cd') { dir = absolute(args[0], dir); continue }
+    if (cmd === 'cd') { if (!/^\s*\w+="?\$\(/.test(seg)) dir = absolute(args[0], dir); continue }
     yield { seg, dir }
   }
+}
+
+// Whether a command gives a variable a value in one place only, so that the value does not depend
+// on which of its segments ran.
+function setOnce(input, name) {
+  const places = input.match(new RegExp(`(?<![\\w$])${name}\\+?=|\\b(?:for|read|unset)\\b[^;\\n]*\\b${name}\\b`, 'g')) ?? []
+  return places.length === 1
 }
 
 // A record counts only when the object was made while the call ran: not before the call was written

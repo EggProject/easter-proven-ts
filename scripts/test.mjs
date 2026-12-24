@@ -20,6 +20,15 @@ import { runInherited } from "./child-process.mjs";
 const isContinuousIntegration =
   (process.env.CI ?? "") !== "" || (process.env.GITHUB_ACTIONS ?? "") !== "";
 const LIST = "--list";
+const SKILL_TESTS = [
+  "clean/scripts/test/clean-inventory.test.mjs",
+  "engineering-principles/scripts/test/sync-principles.test.mjs",
+  "github-issue-flow/scripts/test/github-issue-flow.test.mjs",
+  "skill-authoring/scripts/test/mermaid-lint.test.mjs",
+  "skill-authoring/scripts/test/skill-lint.test.mjs",
+  "skill-authoring/scripts/test/text-lint.test.mjs",
+  "wiki/scripts/test/wiki-text-lint.test.mjs",
+];
 const selected = process.argv.slice(ARGUMENTS_START);
 
 /**
@@ -94,17 +103,11 @@ const testSteps = async () => {
       name: "scripts",
       needsZ3: false,
     }),
-    nodeTest("../.agents/skills/github-issue-flow/scripts/test/github-issue-flow.test.mjs", {
-      label: "issue flow skill tests",
-      name: "scripts",
-      needsZ3: false,
+    ...SKILL_TESTS.map((file) => {
+      const description = { label: `skill test ${file}`, name: "scripts", needsZ3: false };
+      return nodeTest(path.join("..", ".agents", "skills", file), description);
     }),
     nodeTest("release.test.mjs", { label: "release tests", name: "scripts", needsZ3: false }),
-    nodeTest("../.agents/skills/wiki/scripts/test/wiki-text-lint.test.mjs", {
-      label: "wiki skill tests",
-      name: "scripts",
-      needsZ3: false,
-    }),
     nodeTest("wiki.test.mjs", { label: "wiki test", name: "scripts", needsZ3: false }),
     nodeTest("coverage.test.mjs", { label: "coverage test", name: "scripts", needsZ3: false }),
     nodeTest("fixtures.test.mjs", { label: "fixture tests", name: "fixtures", needsZ3: true }),
