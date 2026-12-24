@@ -41,7 +41,7 @@ If the parameter is declared as `() => Promise<PositiveOrZeroNumber>`, the plugi
 
 ## A package
 
-The plugin does not analyse code in `node_modules`. The declared return type of a package function is what the plugin knows about the result: a bare `number` needs a guard like the ones above. If the package declares `PositiveOrZeroNumber`, the plugin believes it, also when the package is wrong.
+The plugin does not analyse the functions in `node_modules`. In the files there it reports [a byte that is not valid UTF-8](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#the-reason-is-the-byte--is-not-valid-utf-8) and [a field name in two spellings](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#the-reason-is-the-program-also-writes-this-name-as-). The declared return type of a package function is what the plugin knows about the result: a bare `number` needs a guard like the ones above. If the package declares `PositiveOrZeroNumber`, the plugin believes it, also when the package is wrong.
 
 ## Bad input at run time
 

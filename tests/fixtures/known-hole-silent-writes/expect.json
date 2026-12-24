@@ -68,6 +68,21 @@
       "returns": -1
     },
     {
+      "module": "computed-field-assignment.js",
+      "expression": "((item) => { module.changedByAKey(item, \"price\"); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "computed-field-assignment.js",
+      "expression": "((item) => { module.changedInParentheses(item); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "computed-field-assignment.js",
+      "expression": "(() => { try { return module.returnedWithItsCondition({ price: 1 }); } catch (error) { return error.name; } })()",
+      "returns": "ContractViolation"
+    },
+    {
       "module": "pattern-write.js",
       "expression": "module.changed()",
       "returns": -1
@@ -221,6 +236,21 @@
       "module": "readonly-view-changed.js",
       "expression": "((item, counts) => { module.ofAnElement(item, counts, () => { counts[0] = 2; }); return item.price; })({ price: 1 }, [1])",
       "returns": -1
+    },
+    {
+      "module": "intersection-field-write.js",
+      "expression": "module.lowered({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "split-name-constant-key.js",
+      "expression": "module.lowered({ \"\\u{1F600}\": 1 })",
+      "returns": -1
+    },
+    {
+      "module": "split-name-constant-key.js",
+      "expression": "(() => { try { return module.returnedWithItsCondition({ \"\\u{1F600}\": 1 }); } catch (error) { return error.name; } })()",
+      "returns": "ContractViolation"
     }
   ]
 }

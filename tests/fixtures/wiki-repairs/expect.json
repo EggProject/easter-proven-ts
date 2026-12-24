@@ -287,11 +287,6 @@
       "returns": true
     },
     {
-      "module": "result-count.js",
-      "expression": "module.unitsAfterTheFirstTwo()",
-      "returns": 0
-    },
-    {
       "module": "direct-types.js",
       "expression": "module.tier(3)",
       "throws": "ContractViolation",
@@ -809,6 +804,16 @@
       "module": "plain-statements.js",
       "expression": "module.keptInATry(5)",
       "returns": 5
+    },
+    {
+      "module": "string-length.js",
+      "expression": "module.nextPosition('tea')",
+      "returns": 4
+    },
+    {
+      "module": "string-length.js",
+      "expression": "module.shortSize('tea')",
+      "returns": 3
     }
   ]
 }

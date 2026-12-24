@@ -12,6 +12,8 @@ import (
 	"strings"
 	"unicode"
 
+	shimstringutil "github.com/microsoft/typescript-go/shim/stringutil"
+
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/predicate"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -41,11 +43,8 @@ const (
 // unknownAnswer is the answer of z3 when it decides nothing.
 const unknownAnswer = "unknown"
 
-// The quotes of an SMT-LIB2 string literal, in which "" is an escaped quote.
-const (
-	quote        = `"`
-	escapedQuote = `""`
-)
+// escapedQuote is a quotation mark inside an SMT-LIB2 string literal.
+const escapedQuote = `""`
 
 // The sizes of the numbers read from the output of z3.
 const (
@@ -98,6 +97,7 @@ func checkCommand(query *Query) string {
 func (solver *Solver) Script(query *Query) string {
 	var builder strings.Builder
 	builder.WriteString("(set-option :produce-models true)\n")
+	builder.WriteString(settings.StringEncodingOption)
 	fmt.Fprintf(&builder, "(set-option :rlimit %d)\n", solver.Rlimit)
 	builder.WriteString(settings.RandomSeedOptions)
 
@@ -174,7 +174,7 @@ func parseOutput(output string, query *Query) (Result, error) {
 
 	reason := ""
 	if len(expressions) > reasonAnswer && len(expressions[reasonAnswer].list) == pairLength {
-		reason = strings.Trim(expressions[reasonAnswer].list[pairValue].atom, quote)
+		reason = strings.Trim(expressions[reasonAnswer].list[pairValue].atom, settings.QuotationMark)
 	}
 
 	switch head {
@@ -311,7 +311,7 @@ func parseList(text string, index int) (symbolicExpression, int, error) {
 // parseStringAtom parses a string literal that starts at index; "" inside it
 // is an escaped quote.
 func parseStringAtom(text string, index int) (symbolicExpression, int, error) {
-	end := index + len(quote)
+	end := index + len(settings.QuotationMark)
 	for end < len(text) {
 		rest := text[end:]
 		if strings.HasPrefix(rest, escapedQuote) {
@@ -320,8 +320,8 @@ func parseStringAtom(text string, index int) (symbolicExpression, int, error) {
 			continue
 		}
 
-		if strings.HasPrefix(rest, quote) {
-			closing := end + len(quote)
+		if strings.HasPrefix(rest, settings.QuotationMark) {
+			closing := end + len(settings.QuotationMark)
 
 			return atom(text[index:closing]), closing, nil
 		}
@@ -335,8 +335,8 @@ func parseStringAtom(text string, index int) (symbolicExpression, int, error) {
 // renderValue renders a model value as JavaScript source text.
 func renderValue(parsed symbolicExpression) string {
 	if !parsed.isList {
-		if strings.HasPrefix(parsed.atom, quote) {
-			return strconv.Quote(decodeSMTString(parsed.atom))
+		if strings.HasPrefix(parsed.atom, settings.QuotationMark) {
+			return quoteText(decodeSMTString(parsed.atom))
 		}
 
 		return parsed.atom
@@ -403,8 +403,46 @@ func bitsOf(literal string) (uint64, bool) {
 	return bits, parseError == nil
 }
 
+// quoteText renders text in quotation marks, as a string literal of JavaScript.
+// strconv.Quote writes two escapes JavaScript reads as another text, \a and the
+// eight digits of \U000e0001, and UTF-8 has no bytes for a lone surrogate. Such a
+// character is written as its UTF-16 code units.
+func quoteText(text string) string {
+	var builder strings.Builder
+
+	builder.WriteString(settings.QuotationMark)
+
+	for rest := text; rest != ""; {
+		character, size := shimstringutil.DecodeJSStringRune(rest)
+		rest = rest[size:]
+
+		switch {
+		case character == '\a', shimstringutil.IsSurrogate(character):
+			fmt.Fprintf(&builder, `\u%04x`, character)
+		case character > largestUnit && !strconv.IsPrint(character):
+			high, low := shimstringutil.CodePointToSurrogatePair(character)
+			fmt.Fprintf(&builder, `\u%04x\u%04x`, high, low)
+		default:
+			quoted := strconv.Quote(string(character))
+			builder.WriteString(unquoted(quoted))
+		}
+	}
+
+	builder.WriteString(settings.QuotationMark)
+
+	return builder.String()
+}
+
+// unquoted is a quoted text without the quotation marks around it.
+func unquoted(quoted string) string {
+	return strings.TrimSuffix(strings.TrimPrefix(quoted, settings.QuotationMark), settings.QuotationMark)
+}
+
+// decodeSMTString is the text of a string literal of z3, in the form TypeScript
+// keeps a text in: a surrogate pair is its one character, and a lone surrogate
+// three bytes that are not valid UTF-8.
 func decodeSMTString(literal string) string {
-	rest := strings.ReplaceAll(strings.TrimSuffix(strings.TrimPrefix(literal, quote), quote), escapedQuote, quote)
+	rest := strings.ReplaceAll(unquoted(literal), escapedQuote, settings.QuotationMark)
 
 	var builder strings.Builder
 
@@ -413,7 +451,7 @@ func decodeSMTString(literal string) string {
 		builder.WriteString(before)
 
 		if !found {
-			return builder.String()
+			return shimstringutil.CombineSurrogatePairs(builder.String())
 		}
 
 		rest = decodeEscape(&builder, after)
@@ -439,7 +477,7 @@ func decodeEscape(builder *strings.Builder, text string) string {
 	if codePoint > unicode.MaxRune {
 		builder.WriteRune(unicode.ReplacementChar)
 	} else {
-		builder.WriteRune(rune(codePoint))
+		builder.WriteString(shimstringutil.EncodeJSStringRune(rune(codePoint)))
 	}
 
 	return after
