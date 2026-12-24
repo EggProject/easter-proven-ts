@@ -64,6 +64,48 @@
       },
       {
         "code": "CP100",
+        "file": "src/mutable-array-read-again.ts",
+        "line": 48,
+        "contains": ["Contract violated: return value of elementAfterItsWrite"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/mutable-array-read-again.ts",
+        "line": 53,
+        "contains": ["Contract violated: return value of lengthAfterAWrite"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/mutable-array-read-again.ts",
+        "line": 59,
+        "contains": ["Contract violated: return value of lengthAfterAPop"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/mutable-array-read-again.ts",
+        "line": 65,
+        "contains": ["Contract violated: return value of lengthAfterAShift"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/mutable-array-read-again.ts",
+        "line": 71,
+        "contains": ["Contract violated: return value of lengthAfterAWriteToAnotherObject"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/mutable-array-read-again.ts",
+        "line": 79,
+        "contains": ["Contract violated: return value of lengthAfterAForEach"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/mutable-array-read-again.ts",
+        "line": 85,
+        "contains": ["Contract violated: return value of lengthAfterAJoin"]
+      },
+      {
+        "code": "CP100",
         "file": "src/mutable-field-read-again.ts",
         "line": 8,
         "contains": ["Contract violated: return value of afterAWrite"]
@@ -79,6 +121,18 @@
         "file": "src/mutable-field-read-again.ts",
         "line": 25,
         "contains": ["Contract violated: return value of afterACall"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/mutable-field-read-again.ts",
+        "line": 31,
+        "contains": ["Contract violated: return value of afterAWriteToANewObject"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/mutable-field-read-again.ts",
+        "line": 39,
+        "contains": ["Contract violated: return value of afterATemplate"]
       },
       {
         "code": "CP100",

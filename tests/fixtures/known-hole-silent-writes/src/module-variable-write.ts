@@ -9,3 +9,38 @@ export function subtract(amount: PositiveOrZeroNumber): void {
 export function current(): number {
   return total;
 }
+
+let count: PositiveOrZeroNumber = 0;
+let last: PositiveOrZeroNumber = 0;
+export let shared: PositiveOrZeroNumber = 0;
+
+export function countDown(): number {
+  count--;
+  return count;
+}
+
+export function assignedByAPattern(): number {
+  [last] = [-1];
+  return last;
+}
+
+export function lowerShared(): void {
+  shared = -1;
+}
+
+namespace Prices {
+  export let lowest: PositiveOrZeroNumber = 0;
+  export function lower(): void {
+    lowest = -1;
+  }
+}
+
+export function lowestAfterAWrite(): number {
+  Prices.lower();
+  return Prices.lowest;
+}
+
+export function lowestWrittenOutside(): number {
+  Prices.lowest = -2;
+  return Prices.lowest;
+}

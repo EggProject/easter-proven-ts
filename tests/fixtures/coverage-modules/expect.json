@@ -11,7 +11,7 @@
       {
         "code": "CP100",
         "file": "src/directive-prologue.ts",
-        "line": 10,
+        "line": 11,
         "contains": ["Contract violated: return value of readWrong"]
       },
       {
@@ -37,6 +37,12 @@
         "file": "src/exported-default-expression.ts",
         "line": 8,
         "contains": ["Contract violated: argument price of need in module top level"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/namespace-blocks.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value of readWrong"]
       },
       {
         "code": "CP200",

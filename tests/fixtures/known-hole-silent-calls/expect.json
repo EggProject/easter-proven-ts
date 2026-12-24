@@ -13,6 +13,16 @@
       "returns": -1
     },
     {
+      "module": "destructured-parameter.js",
+      "expression": "module.priceOrDefault()",
+      "returns": -1
+    },
+    {
+      "module": "destructured-parameter.js",
+      "expression": "module.priceWithDefault({})",
+      "returns": -1
+    },
+    {
       "module": "destructured-rest-parameter.js",
       "expression": "module.first(-1)",
       "returns": -1
@@ -28,8 +38,53 @@
       "returns": "impossible"
     },
     {
+      "module": "external-type.js",
+      "expression": "module.cellCount({})",
+      "returns": "impossible"
+    },
+    {
+      "module": "external-type.js",
+      "expression": "module.settled({})",
+      "returns": "impossible"
+    },
+    {
+      "module": "external-type.js",
+      "expression": "module.failure({})",
+      "returns": "impossible"
+    },
+    {
+      "module": "external-type.js",
+      "expression": "module.page({})",
+      "returns": "impossible"
+    },
+    {
+      "module": "external-type.js",
+      "expression": "module.size({})",
+      "returns": "impossible"
+    },
+    {
       "module": "function-type-in-field.js",
       "expression": "module.reader().read()",
+      "returns": -1
+    },
+    {
+      "module": "function-type-in-field.js",
+      "expression": "module.readers()[0]()",
+      "returns": -1
+    },
+    {
+      "module": "function-type-in-field.js",
+      "expression": "module.readersByName().get(\"tea\")()",
+      "returns": -1
+    },
+    {
+      "module": "function-type-in-field.js",
+      "expression": "((store) => { module.written(store); return store.read(); })({ read: () => 1 })",
+      "returns": -1
+    },
+    {
+      "module": "function-type-in-field.js",
+      "expression": "new module.Till().read()",
       "returns": -1
     },
     {
@@ -38,13 +93,88 @@
       "returns": -1
     },
     {
+      "module": "function-type-of-result.js",
+      "expression": "module.returned()()",
+      "returns": -1
+    },
+    {
+      "module": "function-type-of-result.js",
+      "expression": "module.returnedDeclaration()()",
+      "returns": -1
+    },
+    {
+      "module": "function-type-of-result.js",
+      "expression": "module.returnedBuiltIn()(\"-1\")",
+      "returns": -1
+    },
+    {
+      "module": "function-type-of-result.js",
+      "expression": "module.assignedLater()",
+      "returns": -1
+    },
+    {
+      "module": "function-type-of-result.js",
+      "expression": "module.passed()",
+      "returns": -1
+    },
+    {
+      "module": "function-type-of-result.js",
+      "expression": "module.passedByDefault()",
+      "returns": -1
+    },
+    {
       "module": "standard-library-argument.js",
       "expression": "module.price()",
       "returns": -1
     },
     {
+      "module": "standard-library-argument.js",
+      "expression": "module.settled()",
+      "resolves": -1
+    },
+    {
+      "module": "standard-library-argument.js",
+      "expression": "module.arrayOf()[0]",
+      "returns": -1
+    },
+    {
+      "module": "standard-library-argument.js",
+      "expression": "module.arrayFrom()[0]",
+      "returns": -1
+    },
+    {
+      "module": "standard-library-argument.js",
+      "expression": "module.newArray()[0]",
+      "returns": -1
+    },
+    {
       "module": "this-argument.js",
       "expression": "module.price()",
+      "returns": -1
+    },
+    {
+      "module": "optional-call-wrong-argument.js",
+      "expression": "module.ofAFunction((price) => price)",
+      "returns": -1
+    },
+    {
+      "module": "optional-call-wrong-argument.js",
+      "expression": "module.ofAField({ keep: (price) => price })",
+      "returns": -1
+    },
+    {
+      "module": "function-from-outside.js",
+      "expression": "module.ofAFunction(() => -1)",
+      "returns": -1
+    },
+    {
+      "module": "function-from-outside.js",
+      "expression": "module.ofAMethod({ read: () => -1 })",
+      "returns": -1
+    },
+    {
+      "module": "overload-implementation.js",
+      "expression": "module.milkPrice()",
       "returns": -1
     }
   ]

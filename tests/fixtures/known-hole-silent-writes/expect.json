@@ -13,13 +13,63 @@
       "returns": -2
     },
     {
+      "module": "module-variable-write.js",
+      "expression": "module.countDown()",
+      "returns": -1
+    },
+    {
+      "module": "module-variable-write.js",
+      "expression": "module.assignedByAPattern()",
+      "returns": -1
+    },
+    {
+      "module": "module-variable-write.js",
+      "expression": "(module.lowerShared(), module.shared)",
+      "returns": -1
+    },
+    {
+      "module": "module-variable-write.js",
+      "expression": "module.lowestAfterAWrite()",
+      "returns": -1
+    },
+    {
+      "module": "module-variable-write.js",
+      "expression": "module.lowestWrittenOutside()",
+      "returns": -2
+    },
+    {
       "module": "computed-field-assignment.js",
       "expression": "((item) => { module.changed(item, \"price\"); return item.price; })({ price: 1 })",
       "returns": -1
     },
     {
+      "module": "computed-field-assignment.js",
+      "expression": "((item) => { module.changedByAConstant(item); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
       "module": "pattern-write.js",
       "expression": "module.changed()",
+      "returns": -1
+    },
+    {
+      "module": "pattern-write.js",
+      "expression": "module.declaredWithAType()",
+      "returns": -1
+    },
+    {
+      "module": "pattern-write.js",
+      "expression": "module.declaredElement()",
+      "returns": -1
+    },
+    {
+      "module": "pattern-write.js",
+      "expression": "module.declaredDefault({})",
+      "returns": -1
+    },
+    {
+      "module": "pattern-write.js",
+      "expression": "module.declaredInALoop()",
       "returns": -1
     },
     {
@@ -35,6 +85,71 @@
     {
       "module": "weaker-second-name.js",
       "expression": "module.changedByACall()",
+      "returns": -1
+    },
+    {
+      "module": "captured-variable-write.js",
+      "expression": "module.byAnArrowFunction()",
+      "returns": -1
+    },
+    {
+      "module": "captured-variable-write.js",
+      "expression": "module.byADeclaredFunction()",
+      "returns": -1
+    },
+    {
+      "module": "captured-variable-write.js",
+      "expression": "module.byAMethod()",
+      "returns": -1
+    },
+    {
+      "module": "captured-variable-write.js",
+      "expression": "module.byACallback([1])",
+      "returns": -1
+    },
+    {
+      "module": "captured-variable-write.js",
+      "expression": "module.ofAParameter(1)",
+      "returns": -1
+    },
+    {
+      "module": "captured-variable-write.js",
+      "expression": "module.ofAnArray()",
+      "returns": -1
+    },
+    {
+      "module": "lost-write.js",
+      "expression": "((item) => { module.inTheDefaultOfAPattern(item, {}); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "lost-write.js",
+      "expression": "((item) => { module.inTheDefaultOfAnElement(item, []); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "lost-write.js",
+      "expression": "((item) => { module.inAComputedKey(item); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "lost-write.js",
+      "expression": "((item) => { module.inAField(item); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "lost-write.js",
+      "expression": "((item) => { module.inAStaticField(item); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "deleted-number-field.js",
+      "expression": "((item) => { module.byItsName(item, { discount: 1 }); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "deleted-number-field.js",
+      "expression": "((item) => { module.byAQuotedName(item, { discount: 1 }); return item.price; })({ price: 1 })",
       "returns": -1
     }
   ]

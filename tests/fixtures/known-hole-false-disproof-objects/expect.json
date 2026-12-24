@@ -4,6 +4,144 @@
     "diagnostics": [
       {
         "code": "CP100",
+        "file": "src/array-length-of-result.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of ofSlice"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-length-of-result.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of ofConcat"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-length-of-result.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of ofFlat"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-length-of-result.ts",
+        "line": 13,
+        "contains": ["Contract violated: return value of ofFlatMap"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-length-of-result.ts",
+        "line": 16,
+        "contains": ["Contract violated: return value of ofFilter"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-length-of-result.ts",
+        "line": 19,
+        "contains": ["Contract violated: return value of ofToReversed"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-length-of-result.ts",
+        "line": 22,
+        "contains": ["Contract violated: return value of ofToSpliced"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-length-of-result.ts",
+        "line": 25,
+        "contains": ["Contract violated: return value of ofWith"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-length-of-result.ts",
+        "line": 28,
+        "contains": ["Contract violated: return value of ofArrayOf"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-length-of-result.ts",
+        "line": 31,
+        "contains": ["Contract violated: return value of ofArrayCall"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-length-of-result.ts",
+        "line": 34,
+        "contains": ["Contract violated: return value of ofArrayFrom"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-length-of-result.ts",
+        "line": 37,
+        "contains": ["Contract violated: return value of ofObjectKeys"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-length-of-result.ts",
+        "line": 40,
+        "contains": ["Contract violated: return value of ofObjectValues"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-length-of-result.ts",
+        "line": 43,
+        "contains": ["Contract violated: return value of ofObjectEntries"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-length-of-result.ts",
+        "line": 46,
+        "contains": ["Contract violated: return value of ofReflectOwnKeys"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-length-of-result.ts",
+        "line": 49,
+        "contains": ["Contract violated: return value of ofToArray"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-length-of-result.ts",
+        "line": 52,
+        "contains": ["Contract violated: return value of ofSplice"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-length-of-result.ts",
+        "line": 55,
+        "contains": ["Contract violated: return value of ofFormatToParts"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-length-of-result.ts",
+        "line": 58,
+        "contains": ["Contract violated: return value of ofCanonicalLocales"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/elements-tested-together.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of byIncludes"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/elements-tested-together.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of bySome"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/elements-tested-together.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value[] of byALoop"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/elements-tested-together.ts",
+        "line": 23,
+        "contains": ["Contract violated: return value[] of byForEach"]
+      },
+      {
+        "code": "CP100",
         "file": "src/object-define-properties.ts",
         "line": 6,
         "contains": ["Contract violated: return value of defined"]

@@ -18,6 +18,16 @@
       "returns": -1
     },
     {
+      "module": "conditional-type.js",
+      "expression": "module.distributed().price",
+      "returns": -1
+    },
+    {
+      "module": "conditional-type.js",
+      "expression": "module.inferred().price",
+      "returns": -1
+    },
+    {
       "module": "enum-parameter.js",
       "expression": "module.label(7)",
       "returns": "impossible"
@@ -30,8 +40,38 @@
       }
     },
     {
+      "module": "utility-type.js",
+      "expression": "module.present().price",
+      "returns": -1
+    },
+    {
+      "module": "utility-type.js",
+      "expression": "module.notInferred().price",
+      "returns": -1
+    },
+    {
+      "module": "utility-type.js",
+      "expression": "module.awaited().price",
+      "returns": -1
+    },
+    {
+      "module": "utility-type.js",
+      "expression": "module.excluded().price",
+      "returns": -1
+    },
+    {
+      "module": "utility-type.js",
+      "expression": "module.extracted().price",
+      "returns": -1
+    },
+    {
       "module": "unresolved-union.js",
       "expression": "module.priceOrDate()",
+      "returns": -1
+    },
+    {
+      "module": "unresolved-union.js",
+      "expression": "module.itemOrDate().price",
       "returns": -1
     },
     {
@@ -128,6 +168,16 @@
       "returns": -1
     },
     {
+      "module": "mapping-modifiers.js",
+      "expression": "module.sameItem().price",
+      "returns": -1
+    },
+    {
+      "module": "mapping-modifiers.js",
+      "expression": "module.itemByName().tea.price",
+      "returns": -1
+    },
+    {
       "module": "omit-type.js",
       "expression": "module.item().price",
       "returns": -1
@@ -201,6 +251,76 @@
       "module": "explicit-type-argument-wrong-value.js",
       "expression": "module.price()",
       "returns": -1
+    },
+    {
+      "module": "tuple-element-write.js",
+      "expression": "((pair) => { module.ofAParameter(pair); return pair[0]; })([1, 1])",
+      "returns": -1
+    },
+    {
+      "module": "tuple-element-write.js",
+      "expression": "((box) => { module.ofAField(box); return box.pair[1]; })({ pair: [1, 1] })",
+      "returns": -1
+    },
+    {
+      "module": "tuple-element-write.js",
+      "expression": "((rows) => { module.ofAnElement(rows); return rows[0][0]; })([[1]])",
+      "returns": -1
+    },
+    {
+      "module": "assertion-wrong-value.js",
+      "expression": "module.ofANumber(-1)",
+      "returns": -1
+    },
+    {
+      "module": "assertion-wrong-value.js",
+      "expression": "module.ofParsedData(\"-1\")",
+      "returns": -1
+    },
+    {
+      "module": "assertion-wrong-value.js",
+      "expression": "module.ofAnObject()",
+      "returns": -1
+    },
+    {
+      "module": "assertion-wrong-value.js",
+      "expression": "module.bySatisfies()",
+      "returns": -1
+    },
+    {
+      "module": "assertion-wrong-value.js",
+      "expression": "module.writtenAfterIt(1)",
+      "returns": -1
+    },
+    {
+      "module": "generic-standard-type.js",
+      "expression": "[...module.iterated()][0].price",
+      "returns": -1
+    },
+    {
+      "module": "generic-standard-type.js",
+      "expression": "module.generated().next().value.price",
+      "returns": -1
+    },
+    {
+      "module": "generic-standard-type.js",
+      "expression": "module.priceOfPromise(Promise.resolve({ price: -1 }))",
+      "resolves": -1
+    },
+    {
+      "module": "generic-standard-type.js",
+      "expression": "module.settled().then((item) => item.price)",
+      "resolves": -1
+    },
+    {
+      "module": "generic-standard-type.js",
+      "expression": "module.priceOfReference(new WeakRef({ price: -1 }))",
+      "returns": -1
+    },
+    {
+      "module": "never-parameter.js",
+      "expression": "module.described(5)",
+      "returns": "impossible"
     }
   ]
 }

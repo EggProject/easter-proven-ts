@@ -9,3 +9,9 @@ export function capped(prices: readonly PositiveOrZeroNumber[]): PositiveOrZeroN
   }
   return found;
 }
+
+export function lastInAPattern(): PositiveOrZeroNumber {
+  let last: number = 1;
+  for ([last] of [[-1]]) {}
+  return last;
+}

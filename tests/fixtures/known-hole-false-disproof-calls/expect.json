@@ -55,6 +55,30 @@
         "file": "src/destructured-callback.ts",
         "line": 29,
         "contains": ["Contract violated: return value[].price of noneUnknown"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/helper-object-result.ts",
+        "line": 19,
+        "contains": ["Contract violated: return value of ofAField"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/helper-object-result.ts",
+        "line": 22,
+        "contains": ["Contract violated: return value of ofAnAbsentField"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/helper-object-result.ts",
+        "line": 26,
+        "contains": ["Contract violated: return value of ofAnElement"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/helper-object-result.ts",
+        "line": 29,
+        "contains": ["Contract violated: return value of ofTheLength"]
       }
     ]
   }

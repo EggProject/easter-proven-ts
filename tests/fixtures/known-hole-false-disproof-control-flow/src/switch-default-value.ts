@@ -8,3 +8,24 @@ export function kept(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
       return amount > 0 ? amount : -1;
   }
 }
+
+export function onlyFive(count: number): PositiveOrZeroNumber {
+  switch (count) {
+    case 5:
+      break;
+    default:
+      throw new RangeError("not five");
+  }
+  return count;
+}
+
+export function ofBothKinds(isFree: boolean): PositiveOrZeroNumber {
+  switch (isFree) {
+    case true:
+      return 0;
+    case false:
+      return 1;
+    default:
+      return -1;
+  }
+}

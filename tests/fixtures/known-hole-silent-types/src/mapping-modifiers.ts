@@ -7,3 +7,13 @@ type Complete<Type> = { -readonly [Key in keyof Type]-?: Type[Key] };
 export function item(): Complete<Item> {
   return { price: -1 };
 }
+
+type Same<Type> = { [Key in keyof Type]: Type[Key] };
+
+export function sameItem(): Same<Item> {
+  return { price: -1 };
+}
+
+export function itemByName(): { readonly [Key in "tea"]: Item } {
+  return { tea: { price: -1 } };
+}

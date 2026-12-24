@@ -262,6 +262,18 @@
       },
       {
         "code": "CP200",
+        "file": "src/classes-of-one-structure.ts",
+        "line": 13,
+        "contains": ["Contract not proven for return value of made"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/classes-of-one-structure.ts",
+        "line": 16,
+        "contains": ["Contract not proven for argument tea of priceOf in passed"]
+      },
+      {
+        "code": "CP200",
         "file": "src/disposable-stack.ts",
         "line": 9,
         "contains": ["Contract not proven for return value of disposed"]

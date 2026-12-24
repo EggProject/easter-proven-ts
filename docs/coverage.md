@@ -17,6 +17,7 @@ flowchart TD
   B -->|"a crash, or CP100 for a correct program"| J["BUG"]
   B -->|"the correct program passes"| K{"Does an emitted check stop it?"}
   K -->|yes| J
+  K -->|no| L["The result of the wrong program decides"]
 ```
 
 ## Lists
@@ -39,7 +40,7 @@ flowchart TD
 - PROVEN: a wrong program is CP100 and the correct one passes. The probe has a function of each kind.
 - CP200: the build fails with CP200 on a correct program, or gives CP200 instead of CP100 for a wrong one; the construct is not proven yet. The checker of typescript-go already provides narrowing, conditional type resolution, overload resolution and the control-flow graph, which most planned approaches use.
 - CP200-BY-DESIGN: the value comes from outside the analysed program and needs a guard (`if (!(Number.isFinite(value) && value >= 0)) throw ...`). The build fails with CP200 until the guard is there.
-- RUNTIME-ONLY: the build passes and the emitted runtime check stops the wrong value.
+- RUNTIME-ONLY: the build passes and the emitted runtime check stops the wrong value of the probe where it is returned or passed as a type with a condition. The same wrong value that does not reach such a place passes, also at run time.
 - SILENT: a wrong program passes the build and runs without a contract violation.
 - BUG: the plugin crashes, a correct program is disproved, or the emitted code of a correct program throws.
 - NOT PROBED: no probe yet.

@@ -9,5 +9,5 @@ export function read(item: Item): PositiveOrZeroNumber {
 }
 export function tested(): PositiveOrZeroNumber {
   const item = { price: 1 };
-  return Reflect.has(item, "price") && Reflect.isExtensible(item) && Reflect.ownKeys(item).length === 1 && Reflect.getOwnPropertyDescriptor(item, "price") !== undefined && Reflect.getPrototypeOf(item) === Object.prototype ? 1 : -1;
+  return Reflect.has(item, "price") && Reflect.isExtensible(item) && Reflect.ownKeys(item).includes("price") && Reflect.getOwnPropertyDescriptor(item, "price") !== undefined && Reflect.getPrototypeOf(item) === Object.prototype ? 1 : -1;
 }

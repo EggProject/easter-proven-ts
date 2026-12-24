@@ -49,6 +49,18 @@
         "file": "src/surrogate-pair-length.ts",
         "line": 5,
         "contains": ["Contract violated: return value of joinedLength"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/surrogate-pair-length.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of characterLength"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/surrogate-pair-length.ts",
+        "line": 13,
+        "contains": ["Contract violated: return value of halfLength"]
       }
     ]
   }
