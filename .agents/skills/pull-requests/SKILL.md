@@ -98,30 +98,35 @@ A pull request is merged only when its branch contains the newest commit of the 
 - **Merge without asking when every check is green on the final head and the required reviews have accepted it.** The one exception is the pull request of a person outside the organization: the maintainer merges it, as the repository's `CONTRIBUTING.md` says.
 - **Merge only a head that contains the newest commit of the base branch and has green CI on it.** Right before `gh pr merge <n>`:
   1. Require that the head contains the freshly fetched base branch: `git merge-base --is-ancestor origin/<base> origin/<branch>` exits 0 ("The base branch check").
-  2. Require green CI on that head: every check of every CI run its files start, not only the ones a ruleset names. `gh pr checks` can hide a red run behind a green one of the same name, so list every check run of the head that is not green, with its result, name and address:
+  2. Require green CI on that head: every check of every CI run its files start, not only the ones a ruleset names. `gh pr checks` does not show all of them, because GitHub evaluates for a pull request only [the checks of some events](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks). So list what is not green on the head, with its result, name and address. `<commit>` is the full hash that `gh pr view <n> --json headRefOid --jq .headRefOid` prints, never `HEAD`, which the API reads as the newest commit of the default branch:
 
      ```bash
-     gh api --paginate "repos/<owner>/<repo>/commits/<head>/check-runs?per_page=100" --jq '.check_runs[] | select(.conclusion | IN("success", "neutral", "skipped") | not) | "\(.conclusion) \(.name) \(.html_url)"'
+     gh api --paginate "repos/<owner>/<repo>/commits/<commit>/check-runs?per_page=100" --jq '.check_runs[] | select(.conclusion | IN("success", "neutral", "skipped") | not) | "\(.conclusion) \(.name) \(.html_url)"'
+     gh api --paginate "repos/<owner>/<repo>/actions/runs?head_sha=<commit>&per_page=100" --jq '.workflow_runs[] | select(.conclusion | IN("success", "neutral", "skipped") | not) | "\(.conclusion) \(.name) \(.html_url)"'
      ```
+
+     Both outputs count, except the line of a cancelled run that a newer run of the same workflow for the same event replaced: the newer run counts. The first lists the check runs, also those of other programs. The second lists the workflow runs, also one that ended before it had a job (`startup_failure`, `action_required`) and therefore has no check run.
 
      ```mermaid
      flowchart TD
-         A["List the check runs of the head"] --> B{"What does the output say?"}
+         A["Run both commands for the head"] --> B{"What do the lines that count say?"}
          B -->|"nothing, and every required check has ended"| Z(["The CI is green"])
          B -->|"null, or nothing while a required check has not ended"| C["Wait until the run has ended"]
          C --> A
-         B -->|"cancelled"| D{"Did a newer run of the same workflow for the same event replace it?"}
-         D -->|yes| E(["The newer run counts, not this line"])
-         D -->|no| F
-         B -->|"another result"| F["Read the log and repair the cause"]
-         F --> G{"Did the repair change a file, or a text that came with the event of the run (a review, a comment)?"}
-         G -->|yes| H["Push the next commit: it has its own list"]
-         G -->|no| I["Start the run again"]
+         B -->|"action_required"| P["Ask the user: a person has to approve the run"]
+         P -->|"approved"| C
+         B -->|"another result"| F["Open the address and repair the cause"]
+         F --> G{"What did the repair change?"}
+         G -->|"a file"| H["Push the next commit: it has its own lists"]
+         G -->|"a text that came with the event of the run (a review, a comment)"| E["Push an empty commit: git commit --allow-empty"]
+         G -->|"neither"| I["Start the run again"]
          H --> A
-         I --> C
+         E --> A
+         I -->|"started"| C
+         I -->|"GitHub refuses"| E
      ```
 
-     `gh run rerun <run id>` starts a run again; the run id stands in the address after `/actions/runs/`. The new result replaces the old one in the list. For a repaired review or comment this does not help, because the run reads the old text again.
+     `gh run rerun <run id>` starts a run again; the run id stands in the address after `/actions/runs/`. The new result replaces the old one in the lists. For a repaired review or comment this does not help, because the run reads the old text again.
 
   When the base branch has moved since, also without a conflict, bring it in as "The base branch check" says, and wait for green CI on the new head.
 - **An accepted review stays valid when only the base branch came into the branch after it, without a conflict.** Green CI on the new head is enough then, because it runs on both changes together. This is a deliberate exception from the principle `evidence-bound-to-the-exact-version` of the skill `engineering-principles`, and it covers only the review: the CI has to be green on exactly the head that is merged. After a resolved conflict, or any other change, the new head needs a new review.
@@ -163,7 +168,7 @@ A pull request is merged only when its branch contains the newest commit of the 
 - **Skip-jelölő a végső fejen:** az utolsó commit, amelyet egy nyitott pull requestre küldesz, nem hordoz GitHub Actions skip-jelölőt, mert a köztes munkára kért kihagyás nem terjed ki a végső ellenőrzésre ("Checks").
 - **A test that is red only in CI:** its result depends on something the machines do not share. Four cases: a name that contained a hash of the checkout path passed or failed with the first character of the hash; a tool chose another output format because `GITHUB_ACTIONS` was set; a test set a file back in time, which moves its birth time on macOS and not on Linux; and a test compared two short durations on a clock on the wall, which also counts the work of other processes. Run the test in another folder, with the variables of the CI, in a Linux container and in several copies side by side to see it fail, then take the dependence out of the test, for example by naming the output format, or by comparing processor time (`process.cpuUsage()`) and the smallest of several rounds ("Checks").
 - **A CI job nobody requires:** the ruleset is a setting of the repository, so no file and no test shows that a new job is missing there, and a red job that no required check reads does not stop the merge. Compare the required checks with the jobs after the merge that adds one ("Checks").
-- **A green summary of the checks:** `gh pr checks` and the field `statusCheckRollup` can contain only one of several runs with the same check name, and nothing says that a red one is missing. Only the list of the check runs shows all of them ("Merge").
+- **A green summary of the checks:** `gh pr checks` and the field `statusCheckRollup` leave out the runs of some events altogether, and `gh pr checks` keeps [only the newest run](https://github.com/cli/cli/blob/v2.107.0/pkg/cmd/pr/checks/aggregate.go) for each name, workflow and event. Nothing says that a red run is missing. A run that ended before it had a job stands only in the list of the workflow runs. So read the list of the check runs and the list of the workflow runs ("Merge").
 - **The title or the description edited right before the merge:** where a required check runs on the event `edited`, the edit starts that check again on the same head. Until it ends, the merge is blocked, although every check was green before, and `gh pr merge` stops with "the base branch policy prohibits the merge". Edit first, then wait for the checks, then merge ("Merge").
 - **An own CodeQL workflow beside GitHub's default setup:** the two exclude each other. While the default setup is on, GitHub refuses the results of the workflow, and every one of its jobs ends red. Switch the default setup off in the settings of the repository before the first run of an own workflow ("Checks").
 - **Takarítás erőltetve:** a `git branch -D` és a `git worktree remove --force` nem használható, mert elvinné a pull requesten kívüli commitokat vagy a nem commitolt fájlokat; az ilyen branch vagy worktree marad, és blokkolóként jelented ("Merge").
