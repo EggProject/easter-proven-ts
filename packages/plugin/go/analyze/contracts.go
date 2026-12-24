@@ -64,7 +64,7 @@ func newPackages() *packages { return &packages{byDirectory: map[string]string{}
 
 // nameOf returns the name in the nearest package.json above fileName, or "".
 func (resolver *packages) nameOf(fileName string) string {
-	if strings.HasPrefix(fileName, "bundled:") {
+	if strings.HasPrefix(fileName, bundledPrefix) {
 		return ""
 	}
 
@@ -109,10 +109,20 @@ func declaredPackageName(directory string) string {
 	return manifest.Name
 }
 
-// dependencyPackage returns the package of a file under node_modules, or ""
-// for a project file. The path segment after the last node_modules decides,
-// so symlinked workspace packages are recognised by their package.json.
+// dependencyPackage returns the package of a file under node_modules, or the
+// name in the nearest package.json of any other file, so that symlinked
+// workspace packages are recognised.
 func (resolver *packages) dependencyPackage(fileName string) string {
+	if name, installed := installedPackage(fileName); installed {
+		return name
+	}
+
+	return resolver.nameOf(fileName)
+}
+
+// installedPackage returns the package of a file under node_modules: the path
+// after the last node_modules names it. It reports false for any other file.
+func installedPackage(fileName string) (string, bool) {
 	const separator = "/"
 
 	const modulesDirectory = separator + settings.NodeModules + separator
@@ -121,17 +131,17 @@ func (resolver *packages) dependencyPackage(fileName string) string {
 
 	index := strings.LastIndex(slash, modulesDirectory)
 	if index == notFound {
-		return resolver.nameOf(fileName)
+		return "", false
 	}
 
 	first, rest, nested := strings.Cut(slash[index+len(modulesDirectory):], separator)
 	if !strings.HasPrefix(first, "@") || !nested {
-		return first
+		return first, true
 	}
 
 	name, _, _ := strings.Cut(rest, separator)
 
-	return first + separator + name
+	return first + separator + name, true
 }
 
 func sourceFileOf(node *shimast.Node) *shimast.SourceFile {

@@ -1,0 +1,19 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP900",
+        "file": "src/lowest.ts",
+        "line": 1,
+        "contains": [
+          "\"@easter-proven-ts/types\" is declared in src/fake.d.ts, which is not the library of this plugin, so its contracts would check nothing; install @easter-proven-ts/types "
+        ]
+      }
+    ]
+  },
+  "build": {
+    "exit": 2,
+    "notWritten": ["lowest.js"]
+  }
+}

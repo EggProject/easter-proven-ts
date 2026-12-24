@@ -1,0 +1,7 @@
+{
+  "name": "config-disabled",
+  "private": true,
+  "devDependencies": {
+    "@easter-proven-ts/plugin": "*"
+  }
+}

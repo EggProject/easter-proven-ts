@@ -1,0 +1,7 @@
+{
+  "name": "config-without-entry",
+  "private": true,
+  "devDependencies": {
+    "@easter-proven-ts/plugin": "*"
+  }
+}

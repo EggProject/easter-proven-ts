@@ -1,0 +1,28 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "TS2540",
+        "file": "src/expected.ts",
+        "line": 10,
+        "contains": ["Cannot assign to 'value' because it is a read-only property"]
+      },
+      {
+        "code": "TS2540",
+        "file": "src/ignored.ts",
+        "line": 10,
+        "contains": ["Cannot assign to 'value' because it is a read-only property"]
+      },
+      {
+        "code": "TS2540",
+        "file": "src/unchecked.ts",
+        "line": 10,
+        "contains": ["Cannot assign to 'value' because it is a read-only property"]
+      }
+    ]
+  },
+  "build": {
+    "exit": 2
+  }
+}

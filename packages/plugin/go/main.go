@@ -18,7 +18,6 @@ import (
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/analyze"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
-	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/solvers"
@@ -139,16 +138,6 @@ func parseFlags(arguments []string) (flags, error) {
 	return commandFlags, nil
 }
 
-func configurationDiagnostic(message string) driver.Diagnostic {
-	var reported driver.Diagnostic
-
-	reported.Code = int32(diagnostic.Configuration)
-	reported.Message = diagnostic.Message(diagnostic.Configuration, message)
-	reported.Severity = driver.SeverityError
-
-	return reported
-}
-
 // loadedProgram is a TypeScript program loaded for a command.
 type loadedProgram struct {
 	program          *driver.Program
@@ -208,6 +197,7 @@ func execute(command string, arguments []string) int {
 	}
 
 	program := loaded.program
+	analyze.RevealErrors(program, options)
 
 	// TypeScript checks the whole program before the analysis queries types:
 	// a type query first leaves the checker without the JSX namespace of .tsx
@@ -226,7 +216,7 @@ func execute(command string, arguments []string) int {
 		return exitErrors
 	}
 
-	code := write(command, commandFlags, program, result, binary)
+	code := write(command, commandFlags, result, binary)
 	if code != exitSuccess {
 		return code
 	}
@@ -244,7 +234,7 @@ func execute(command string, arguments []string) int {
 func parseOptions(pluginsJSON string) (configuration.Options, []driver.Diagnostic) {
 	options, optionsError := configuration.Parse(pluginsJSON)
 	if optionsError != nil {
-		return configuration.Defaults(), []driver.Diagnostic{configurationDiagnostic(optionsError.Error())}
+		return configuration.Defaults(), []driver.Diagnostic{analyze.ConfigurationDiagnostic(optionsError.Error())}
 	}
 
 	return options, nil
@@ -283,7 +273,7 @@ func analyzeProgram(
 	}
 
 	return result, nil, append(
-		[]driver.Diagnostic{configurationDiagnostic("z3 solver unavailable: " + locateError.Error())},
+		[]driver.Diagnostic{analyze.ConfigurationDiagnostic("z3 solver unavailable: " + locateError.Error())},
 		withoutSolverFailures(result.Diagnostics)...,
 	)
 }
@@ -301,7 +291,6 @@ func removeIsolated(isolated *solvers.Binary) {
 func write(
 	command string,
 	commandFlags flags,
-	program *driver.Program,
 	result *analyze.Result,
 	binary *solvers.Binary,
 ) int {
@@ -309,7 +298,7 @@ func write(
 	case "build":
 		return emit(commandFlags, result)
 	case "transform":
-		return transform(commandFlags, program, result, binary)
+		return transform(commandFlags, result, binary)
 	}
 
 	return exitSuccess
@@ -368,7 +357,7 @@ func emit(commandFlags flags, result *analyze.Result) int {
 // and real paths, the proof ttsc asks of a host input, so a bundler that keeps
 // transform results runs the plugin again, and checks the binary again, when
 // one of them changes.
-func transform(commandFlags flags, program *driver.Program, result *analyze.Result, binary *solvers.Binary) int {
+func transform(commandFlags flags, result *analyze.Result, binary *solvers.Binary) int {
 	envelope := struct {
 		TypeScript         map[string]string `json:"typescript"`
 		HostInputHashes    map[string]string `json:"hostInputHashes"`
@@ -380,14 +369,11 @@ func transform(commandFlags flags, program *driver.Program, result *analyze.Resu
 		HostInputRealpaths: binary.RealPaths,
 		HostInputs:         slices.Sorted(maps.Keys(binary.Digests)),
 	}
-	// Every program source is listed, unchanged ones with their own text:
+	// Every analysed file is listed, unchanged ones with their own text:
 	// bundler adapters treat a missing entry as a file outside the program
 	// and leave it untransformed with a warning.
-	for _, file := range program.SourceFiles() {
+	for _, file := range result.Files {
 		name := string(file.FileName())
-		if file.IsDeclarationFile || strings.Contains(filepath.ToSlash(name), "/node_modules/") {
-			continue
-		}
 
 		text, found := result.Rewritten[name]
 		if !found {

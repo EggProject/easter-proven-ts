@@ -1,0 +1,17 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP900",
+        "contains": [
+          "the TypeScript configuration sets \"noCheck\": true, so TypeScript reports no type error; the proofs rely on its checks, so remove the option"
+        ]
+      }
+    ]
+  },
+  "build": {
+    "exit": 2,
+    "notWritten": ["nothing.js"]
+  }
+}

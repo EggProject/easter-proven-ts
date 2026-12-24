@@ -47,6 +47,10 @@ const (
 	division       = "/"
 )
 
+// moduleTopLevel is the name of the statements outside every function in
+// messages.
+const moduleTopLevel = "module top level"
+
 // undefinedText is the JavaScript text of undefined.
 const undefinedText = "undefined"
 
@@ -63,7 +67,9 @@ const newline = "\n"
 
 // Result is the outcome of analysing a Program.
 type Result struct {
-	Rewritten   map[string]string
+	Rewritten map[string]string
+	// Files are the analysed files.
+	Files       []*shimast.SourceFile
 	Diagnostics []driver.Diagnostic
 	Proved      int
 }
@@ -74,12 +80,15 @@ type Analyzer struct {
 	checker         *shimchecker.Checker
 	solver          *smt.Solver
 	packageResolver *packages
-	contracts       map[*shimast.Node]*Contract
-	shapes          map[*shimast.Node]*shape
-	declaredShapes  map[*shimast.Node]*shape
-	scalarShapes    map[string]*shape
-	conditions      map[*shape]bool
-	reported        map[string]bool
+	// libraryFiles remembers for each file with the name of a library file
+	// whether it is one (isLibraryFile).
+	libraryFiles   map[*shimast.SourceFile]bool
+	contracts      map[*shimast.Node]*Contract
+	shapes         map[*shimast.Node]*shape
+	declaredShapes map[*shimast.Node]*shape
+	scalarShapes   map[string]*shape
+	conditions     map[*shape]bool
+	reported       map[string]bool
 	// summaries remembers for each function whether a call of it can change
 	// only its arguments for mutable parameters (changesOnlyItsParameters).
 	summaries map[*shimast.Node]bool
@@ -107,6 +116,7 @@ func New(
 		options:          options,
 		solver:           solver,
 		packageResolver:  newPackages(),
+		libraryFiles:     map[*shimast.SourceFile]bool{},
 		contracts:        map[*shimast.Node]*Contract{},
 		shapes:           map[*shimast.Node]*shape{},
 		declaredShapes:   map[*shimast.Node]*shape{},
@@ -132,18 +142,26 @@ func (analyzer *Analyzer) WithoutOwnership() *Analyzer {
 
 // Run analyses every project file.
 func (analyzer *Analyzer) Run() *Result {
-	result := &Result{Rewritten: map[string]string{}, Diagnostics: nil, Proved: noneProved}
+	result := &Result{Rewritten: map[string]string{}, Files: nil, Diagnostics: nil, Proved: noneProved}
+
+	analyzer.checkCompilerOptions()
+	analyzer.checkLibrary()
 
 	for _, file := range analyzer.program.SourceFiles() {
 		if !analyzer.isProjectFile(file) {
 			continue
 		}
 
+		result.Files = append(result.Files, file)
+
+		analyzer.checkJavaScript(file)
+		analyzer.checkDeclaredImports(file)
+
 		edits := newFileEdits(file)
 		analyzer.checkForeignContracts(file)
 		analyzer.checkOwnedPlacement(file)
 		analyzer.checkModuleOwnership(file)
-		analyzer.proveStatements(file, "module top level", file.AsNode(), file.Statements.Nodes)
+		analyzer.proveStatements(file, moduleTopLevel, file.AsNode(), file.Statements.Nodes)
 		analyzer.visit(edits, file, file.AsNode())
 
 		if len(edits.edits) > settings.EmptyLength {
@@ -228,16 +246,22 @@ func (analyzer *Analyzer) reportInvalidDefinition(file *shimast.SourceFile, node
 
 func (analyzer *Analyzer) location(file *shimast.SourceFile, node *shimast.Node) string {
 	line, _ := shimscanner.GetECMALineAndByteOffsetOfPosition(file, skipTrivia(file.Text(), node.Pos()))
-	// Always relative to the project directory: the site string ends up in
-	// bundles, which must not carry absolute paths of the build machine.
+
+	return fmt.Sprintf("%s:%d", analyzer.relativeName(file), line+firstLineNumber)
+}
+
+// relativeName is the name of a file relative to the project directory, always:
+// the site string ends up in bundles, which must not carry absolute paths of
+// the build machine.
+func (analyzer *Analyzer) relativeName(file *shimast.SourceFile) string {
 	name := string(file.FileName())
 
 	relative, relativeError := filepath.Rel(analyzer.workingDirectory, name)
 	if relativeError == nil {
-		name = filepath.ToSlash(relative)
+		return filepath.ToSlash(relative)
 	}
 
-	return fmt.Sprintf("%s:%d", name, line+firstLineNumber)
+	return name
 }
 
 // isGlobalLibrary reports whether an identifier resolves to the TypeScript
@@ -249,13 +273,7 @@ func (analyzer *Analyzer) isGlobalLibrary(identifier *shimast.Node) bool {
 	}
 
 	for _, declaration := range symbol.Declarations() {
-		file := sourceFileOf(declaration)
-		if file == nil || !file.IsDeclarationFile {
-			return false
-		}
-
-		base := filepath.Base(string(file.FileName()))
-		if !strings.HasPrefix(base, "lib.") {
+		if !isStandardLibraryFile(sourceFileOf(declaration)) {
 			return false
 		}
 	}

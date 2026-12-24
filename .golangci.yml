@@ -73,8 +73,8 @@ linters:
   exclusions:
     rules:
       - linters: [forbidigo]
-        # names fixed by external APIs: the Go standard library (os.TempDir, testing.T.TempDir, os.MkdirTemp, os.ReadDir) and the ttsc driver (LoadProgramOptions.OutDir)
-        text: "use of `(filepath.IsAbs|[a-zA-Z]+\\.TempDir|os\\.MkdirTemp|os\\.ReadDir|[a-zA-Z]+\\.OutDir)` forbidden"
+        # names fixed by external APIs: the Go standard library (os.TempDir, testing.T.TempDir, os.MkdirTemp, os.ReadDir), the ttsc driver (LoadProgramOptions.OutDir) and TypeScript (CompilerOptions.CheckJs, SourceFile.CheckJsDirective)
+        text: "use of `(filepath.IsAbs|[a-zA-Z]+\\.TempDir|os\\.MkdirTemp|os\\.ReadDir|[a-zA-Z]+\\.OutDir|options\\.CheckJs(\\.IsTrue)?|file\\.CheckJsDirective(\\.Enabled)?)` forbidden"
 
 issues:
   max-issues-per-linter: 0

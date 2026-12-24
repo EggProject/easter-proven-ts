@@ -23,6 +23,15 @@ const (
 	PluginVersion = "0.2.1" // x-release-please-version
 )
 
+// The SHA-256 digests of the files of the library. The plugin knows the library
+// by its content, because a project can write a file with any name and any
+// package.json beside it. A change of packages/types changes them too;
+// TestLibraryDigests in package analyze prints the new ones.
+const (
+	LibraryIndexDigest    = "bc8cf09f315c161f4c6fa88280c92603dd0aba50787426afa47e44f297fd8833"
+	LibraryInternalDigest = "0cd8e7fdb1c1412bc27647410d046fcdd824abc1397d216bdc8a4cd47c537e21"
+)
+
 // The limits of the proofs. They are deterministic: none of them depends on
 // the time or on the load of the machine.
 const (
