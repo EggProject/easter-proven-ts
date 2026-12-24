@@ -6,7 +6,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { once } from "node:events";
 import path from "node:path";
 import assert from "node:assert/strict";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { tmpdir } from "node:os";
 
@@ -298,7 +298,7 @@ const fixture = process.argv.at(-1);
 const { answers, output, status } = JSON.parse(readFileSync(fixture + "/fake.json", "utf8"));
 for (const [digest, answer] of Object.entries(answers)) writeFileSync(process.env.SOLVER_STEPS_DIRECTORY + "/" + digest, answer);
 console.log(output);
-if (fixture.endsWith("markers")) console.log(readFileSync(fixture + "/source.ts").toString("hex"));
+if (fixture.endsWith("markers")) console.log(readFileSync(fixture + "/marked.txt").toString("hex"));
 process.exitCode = status;
 `,
   );
@@ -314,7 +314,7 @@ process.exitCode = status;
   fixture("proven", { a: 'unsat\n(:reason-unknown "")\n(error "no model")\n(:rlimit 12)\n' });
   fixture("wrong", answers, { check: wrong, output: reported.replace("error", "\u{1B}[31merror\u{1B}[0m") });
   fixture("crashing", {}, { check: { crashes: "panic: nil", exit: 2 }, output: "panic: nil" });
-  write("tests/fixtures/markers/source.ts", "a{{ED A0 80}}b");
+  write("tests/fixtures/markers/marked.txt", "a{{ED A0 80}}b");
   fixture("markers", {}, { check: { crashes: "61eda08062", exit: 0 }, hasByteMarkers: true });
   const done = call();
   assert.equal(done.status, 0, done.stderr);
@@ -346,7 +346,7 @@ process.exitCode = status;
 
 test("the recording asks for the steps, keeps the answer and gives the plugin the rest", async (context) => {
   // The Go toolchain that npm ci installs with ttsc, or the one of the computer.
-  const { bundledGo } = await import("../../../../../scripts/go-environment.mjs");
+  const { bundledGo } = await import(pathToFileURL(path.join(root, "scripts", "go-environment.mjs")).href);
   const go = await bundledGo().catch(() => "go");
   if (spawnSync(go, ["version"]).status !== 0) {
     assert.ok(!process.env.CI, "Go is missing in the CI");
