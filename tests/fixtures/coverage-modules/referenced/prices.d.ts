@@ -1,0 +1,1 @@
+type ReferencedPrice = number;

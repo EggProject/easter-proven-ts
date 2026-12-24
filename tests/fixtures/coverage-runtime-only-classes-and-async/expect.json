@@ -12,6 +12,36 @@
       "expression": "new module.Item(-1)",
       "throws": "ContractViolation",
       "message": "violated at Item.constructor parameter price (src/constructor-entry.ts:4): got -1"
+    },
+    {
+      "module": "class-setter.js",
+      "expression": "module.changed()",
+      "throws": "ContractViolation",
+      "message": "violated at Item.price parameter value (src/class-setter.ts:5): got -1"
+    },
+    {
+      "module": "decorator-argument.js",
+      "expression": "module.price()",
+      "throws": "ContractViolation",
+      "message": "violated at limited parameter _limit (src/decorator-argument.ts:3): got -1"
+    },
+    {
+      "module": "implemented-interface.js",
+      "expression": "module.read()",
+      "throws": "ContractViolation",
+      "message": "violated at read return value (src/implemented-interface.ts:13): got -1"
+    },
+    {
+      "module": "overriding-method-parameter.js",
+      "expression": "module.kept()",
+      "throws": "ContractViolation",
+      "message": "violated at StrictStore.keep parameter price (src/overriding-method-parameter.ts:9): got -1"
+    },
+    {
+      "module": "overriding-method-result.js",
+      "expression": "module.lowest()",
+      "throws": "ContractViolation",
+      "message": "violated at lowest return value (src/overriding-method-result.ts:15): got -1"
     }
   ]
 }

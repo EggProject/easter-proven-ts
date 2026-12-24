@@ -16,6 +16,386 @@
       "module": "input-getter.js",
       "expression": "(() => { let reads = 0; return module.label({ get price() { reads += 1; return reads === 1 ? 1 : -1; } }); })()",
       "returns": "impossible"
+    },
+    {
+      "module": "finalization-registry-value.js",
+      "expression": "module.registered({}) === undefined",
+      "returns": true
+    },
+    {
+      "module": "map-local-wrong-value.js",
+      "expression": "module.stored().get(\"tea\")",
+      "returns": -1
+    },
+    {
+      "module": "map-local-wrong-value.js",
+      "expression": "module.storedAtFirst().get(\"tea\")",
+      "returns": -1
+    },
+    {
+      "module": "map-local-wrong-value.js",
+      "expression": "module.storedWhenAbsent()",
+      "returns": -1
+    },
+    {
+      "module": "object-define-borrowed.js",
+      "expression": "((item) => { module.spoiled(item); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "object-define-borrowed.js",
+      "expression": "((item) => { module.spoiledAll(item); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "object-set-prototype.js",
+      "expression": "module.discountOf({})",
+      "returns": -1
+    },
+    {
+      "module": "reflect-define-borrowed.js",
+      "expression": "((item) => { module.spoiled(item); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "set-add.js",
+      "expression": "((prices) => { module.spoiled(prices); return prices.has(-1); })(new Set([1]))",
+      "returns": true
+    },
+    {
+      "module": "set-add.js",
+      "expression": "module.spoiledAtFirst().has(-1)",
+      "returns": true
+    },
+    {
+      "module": "weak-map-set.js",
+      "expression": "module.stored({})",
+      "returns": -1
+    },
+    {
+      "module": "weak-map-set.js",
+      "expression": "module.storedAtFirst({})",
+      "returns": -1
+    },
+    {
+      "module": "weak-reference-target.js",
+      "expression": "module.referenced().deref().price",
+      "returns": -1
+    },
+    {
+      "module": "array-in-class-field.js",
+      "expression": "((basket) => { basket.pushed(); return basket.prices.join(\" \"); })(new module.Basket())",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-in-class-field.js",
+      "expression": "((basket) => { basket.written(); return basket.prices.join(\" \"); })(new module.Basket())",
+      "returns": "-1"
+    },
+    {
+      "module": "array-in-class-field.js",
+      "expression": "((basket) => { basket.filled(); return basket.prices.join(\" \"); })(new module.Basket())",
+      "returns": "-1"
+    },
+    {
+      "module": "array-in-class-field.js",
+      "expression": "((basket) => { basket.unshifted(); return basket.prices.join(\" \"); })(new module.Basket())",
+      "returns": "-1 1"
+    },
+    {
+      "module": "array-in-class-field.js",
+      "expression": "((basket) => { basket.spliced(); return basket.prices.join(\" \"); })(new module.Basket())",
+      "returns": "-1"
+    },
+    {
+      "module": "array-in-class-field.js",
+      "expression": "((basket) => { basket.throughAName(); return basket.prices.join(\" \"); })(new module.Basket())",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-in-class-field.js",
+      "expression": "((basket) => { basket.throughAPattern(); return basket.prices.join(\" \"); })(new module.Basket())",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-in-class-field.js",
+      "expression": "(module.Basket.sell(), module.Basket.sold.join(\" \"))",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-in-class-field.js",
+      "expression": "(module.Basket.sold.splice(0, 9, 1), module.sellOutside(), module.Basket.sold.join(\" \"))",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-in-class-field.js",
+      "expression": "module.ofANewObject().join(\" \")",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-in-class-field.js",
+      "expression": "module.ofAnObjectLiteral().join(\" \")",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.byAQuotedName(prices); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.ofAChosenArray(true, prices, []); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.elementOfAChosenArray(true, prices, []); return prices.join(\" \"); })([1])",
+      "returns": "-1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.ofAStoredChoice(true, prices, []); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.ofAnArrayOrAnother(prices, []); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.ofAMapValue(new Map([[\"tea\", prices]])); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.byCall(prices); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.byApply(prices); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.byThePrototype(prices); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.byReflect(prices); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.byObjectAssign(prices); return prices.join(\" \"); })([1])",
+      "returns": "-1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.ofAnOptionalParameter(prices); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.ofAnOptionalParameterAfterATest(prices); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.elementOfAnOptionalParameter(prices); return prices.join(\" \"); })([1])",
+      "returns": "-1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.ofANullableArray(prices); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.ofANullableField({ prices }); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.ofAnArrayOrAString(prices); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.ofAnArrayOrANumber(prices); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.ofAnOptionalObject({ prices }); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.ofAFieldBehindAQuestionMark({ prices }); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.ofAParameterPattern({ prices }); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.ofAGenericArray(prices); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.ofAGenericObject({ prices }); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.ofEachMapValue(new Map([[\"tea\", prices]])); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.ofEachSetElement(new Set([prices])); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.ofAVariableAssignedInABranch(true, prices, []); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.ofAParameterAssignedInABranch(true, prices, []); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.ofAVariableAssignedInALoop([], [prices]); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.ofAnArrayPattern([prices]); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.ofAPatternInALoop([{ prices }]); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "absent-value.js",
+      "expression": "((item) => { module.ofARecord(item, {}); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "absent-value.js",
+      "expression": "((item) => { module.ofAnIndexSignature(item, {}); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "absent-value.js",
+      "expression": "((item) => { module.ofText(item, \"tea\"); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "absent-value.js",
+      "expression": "((item) => { module.ofATypedArray(item, new Uint8Array(1)); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "absent-value.js",
+      "expression": "((item) => { module.ofAnArrayPattern(item, []); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "absent-value.js",
+      "expression": "((item) => { module.ofAMatch(item, \"b\"); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "absent-value.js",
+      "expression": "((item) => { module.ofALiteral(item); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "absent-value.js",
+      "expression": "((item) => { module.ofACopy(item, []); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "absent-value.js",
+      "expression": "((item) => { module.ofANewArray(item); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "absent-value.js",
+      "expression": "((item) => { module.ofObjectFromEntries(item); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "absent-value.js",
+      "expression": "((item) => { module.ofAnOptionalRow(item, [[]]); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "absent-value.js",
+      "expression": "((item) => { module.ofAModuleArray(item); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "absent-value.js",
+      "expression": "((item) => { module.ofAnOptionalParameter(item, []); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "local-object-change.js",
+      "expression": "module.byAssign()",
+      "returns": -1
+    },
+    {
+      "module": "local-object-change.js",
+      "expression": "module.bySet()",
+      "returns": -1
+    },
+    {
+      "module": "local-object-change.js",
+      "expression": "module.byDefineProperty()",
+      "returns": -1
+    },
+    {
+      "module": "local-object-change.js",
+      "expression": "module.byDefineProperties()",
+      "returns": -1
+    },
+    {
+      "module": "local-object-change.js",
+      "expression": "module.byReflectDefineProperty()",
+      "returns": -1
+    },
+    {
+      "module": "local-object-change.js",
+      "expression": "module.byAPrototype()",
+      "returns": -1
+    },
+    {
+      "module": "local-object-change.js",
+      "expression": "((basket) => { basket.lower(); return basket.item.price; })(new module.Basket())",
+      "returns": -1
+    },
+    {
+      "module": "replaced-built-in.js",
+      "expression": "((item) => { module.byItsResult(item, 1, 2); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "replaced-built-in.js",
+      "expression": "((item) => { module.byItsAnswer(item, Infinity); return String(item.price); })({ price: 1 })",
+      "returns": "Infinity"
     }
   ]
 }

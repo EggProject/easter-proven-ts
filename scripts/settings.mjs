@@ -103,6 +103,8 @@ const EMPTY_LENGTH = 0;
 const NOT_FOUND = -1;
 // The line of a diagnostic that names no file.
 const NO_LINE = 0;
+// How the name of a fixture begins that asserts today's wrong behaviour, so it fails once the hole is fixed (docs/wiki/Inside-the-Plugin.md).
+const KNOWN_HOLE_PREFIX = "known-hole-";
 
 export {
   ARGUMENTS_START,
@@ -130,6 +132,7 @@ export {
   GO_LINT_CONFIGURATION_PATH,
   GO_VERSION,
   GO_WORK_PATH,
+  KNOWN_HOLE_PREFIX,
   NODE_DIRECTORY,
   NODE_LINUX_ARM64_SHA256,
   NODE_LINUX_X64_SHA256,
