@@ -42,13 +42,16 @@ flowchart TD
     D --> E{"Does it report an error?"}
     E -->|yes| C
     E -->|no| F["Commit and pull request"]
-    F --> R{"Does the pull request change code?"}
+    F --> R{"Does a change outside docs/wiki still need its review?"}
     R -->|no| G
-    R -->|yes| S["Review of the code, repaired until it is accepted"]
+    R -->|yes| S["Review of everything outside docs/wiki, repaired until it is accepted"]
     S --> G["Two independent reviewers on the same commit: truth and text"]
     G --> H{"Did both accept?"}
-    H -->|no| I["Repair with evidence, new commit"]
+    H -->|no| N{"Is this at least the third round, with the same class of defect again?"}
+    N -->|no| I["Repair with evidence, new commit"]
+    N -->|yes| P["Find the common cause and solve it in all places at once, new commit"]
     I --> D
+    P --> D
     H -->|yes| J["Both verdicts with the hash of the commit in the pull request"]
     J --> K{"Did anything change since the verdict, other than by a merge of the base branch without a conflict?"}
     K -->|yes| D
@@ -61,8 +64,8 @@ flowchart TD
 3. **Writing** follows "The structure of a page" and "The rules of the text". The name of the page is the name of the file, with a hyphen in place of a space. A new page also goes into the sidebar (`_Sidebar.md`).
 4. **Links.** A complete URL points to another page and to a file of the repository (`https://github.com/<owner>/<repo>/wiki/<Page>`, `https://github.com/<owner>/<repo>/blob/<base branch>/<file>`), because this is the form GitHub documents, and it also works when the page is read in the repository.
 5. **Check by machine:** see Checks.
-6. **Two reviews.** They start only after the review of the code has accepted it, because a page about code that is then rejected has to be reviewed again; a pull request without a change of code has them at once. Two fresh agents start, who wrote nothing of the page and do not see each other's verdict. One examines the truth, the other the text, with the assignment in [references/review.md](references/review.md).
-7. **The verdicts** go into the pull request before the merge, with the complete hash of the commit. From the second round on, the review of the text reads only what changed since the last round, and the review of the truth stays complete ([references/review.md](references/review.md)). A verdict is only about that commit: when anything changes in the pull request afterwards, also outside the folder `docs/wiki/`, both reviews are needed again, with fresh reviewers, because a change of the code can make a page false. A merge of the base branch without a conflict is no such change.
+6. **Two reviews.** They start only after the review of everything outside `docs/wiki/` has accepted it, because a page about code that is then rejected has to be reviewed again; a pull request that changes only the wiki has them at once. Two fresh agents start, who wrote nothing of the page and do not see each other's verdict. One examines the truth, the other the text, with the assignment in [references/review.md](references/review.md).
+7. **The verdicts** go into the pull request before the merge, with the complete hash of the commit. A verdict is only about that commit: when anything changes in the pull request afterwards, also outside the folder `docs/wiki/`, both reviews are needed again, with fresh reviewers, because a change of the code can make a page false. A merge of the base branch without a conflict is no such change. The other way round, a change of the wiki alone does not touch the accepted review of the code: only the two reviews of the wiki run again. The skill `pull-requests` has the command that proves it.
 8. **Publication.** After the merge, the workflow that publishes the wiki replaces the whole content of the wiki with the content of the folder.
 
 ## The structure of a page

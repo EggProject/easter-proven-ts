@@ -126,9 +126,9 @@
       "id": "the-end-is-declared-before-the-start",
       "group": "elvek-korlat",
       "name": "A vég előre ki van mondva",
-      "statement": "Minden munka indulása előtt ki van mondva, mi zárja le: eldönthető készfeltétel, a javítási körök és az egyszerre futó munka korlátja az egész flottára számolva, a próba időkerete; a határ embert hív, nem jóváhagy.",
-      "why": "A formális próba előre rögzített időkeretet és leállítási feltételt kap; a homályos készfeltétel látszólagos teljesítést ad, a korlát nélküli kör és a csak saját feladatait számoló kiosztó pedig gépidőt éget és közös gépet dönt ki.",
-      "violated_when": "Javítási kör felső határ nélkül; feladat „legyen jobb” készfeltétellel; kiosztó, amely a máshonnan indított és befejezetlen munkát nem számolja; feltárás, amely akkor is fut, ha sem hibát nem talál, sem ki nem zár."
+      "statement": "Minden munka indulása előtt ki van mondva, mi zárja le: eldönthető készfeltétel, a javítási körök korlátja, a próba időkerete; a határ embert hív, nem jóváhagy.",
+      "why": "A formális próba előre rögzített időkeretet és leállítási feltételt kap; a homályos készfeltétel látszólagos teljesítést ad, a korlát nélküli kör pedig gépidőt éget.",
+      "violated_when": "Javítási kör felső határ nélkül; feladat „legyen jobb” készfeltétellel; feltárás, amely akkor is fut, ha sem hibát nem talál, sem ki nem zár."
     },
     {
       "id": "proof-gives-authority-not-role",

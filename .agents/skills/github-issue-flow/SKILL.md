@@ -99,12 +99,15 @@ flowchart TD
     J --> K["list vagy waiting: ember ugyanott válaszol, answered"]
     K --> H
     I -->|nem| M{"Független review a draft PR-en: elfogadva?"}
-    M -->|nem, változás kell| I
-    M -->|igen| L["gh pr ready: In review, elindul a CI"]
-    L --> V{"Zöld a CI?"}
-    V -->|nem| X["gh pr ready --undo, javítás"]
-    X --> M
-    V -->|igen| N["Az ágens mergel (vagy a user, ha kéri): Done, kritériumok bizonyítékkal"]
+    M -->|nem, változás kell| Y["A new run repairs it in the same pull request"]
+    Y --> I
+    M -->|igen| L["gh pr ready: In review, the CI starts"]
+    L --> Z{"What does the CI say?"}
+    Z -->|"red, and a file has to change"| AA["gh pr ready --undo: In progress"]
+    AA --> Y
+    Z -->|"red for another reason"| AB["Remove the cause and start the run again"]
+    AB --> Z
+    Z -->|green| N["Az ágens mergel (vagy a user, ha kéri): Done, kritériumok bizonyítékkal"]
     N --> O{"Van még nyitott issue a milestone-ban?"}
     O -->|igen| G
     O -->|nem| P(["Milestone lezárása"])
@@ -194,7 +197,7 @@ node scripts/github-issue-flow.mjs graph-html --json /a/kiírt/útvonal/graph.js
    gh pr review PR --repo OWNER/REPO --approve
    ```
 
-8. **Ready, CI and merge.** After the accepted review the agent marks the pull request ready; GitHub moves the issue to In review, and the CI starts. When the CI is red, the pull request goes back to a draft (`gh pr ready PR --undo`), is repaired and reviewed again. When it is green, the agent merges by the merge rules of the repository and does not wait for the user; when the user asked for it (`merge=user` in `settings`), the user merges. The merge closes the issue, and its status is Done. Before that, check each acceptance criterion only with its evidence, and write the result into a comment; to postpone a part is not to close it ([references/work.md](references/work.md#lezárás)).
+8. **Ready, CI and merge.** After the accepted review the agent marks the pull request ready; GitHub moves the issue to In review, and the CI starts. When the CI is red and a file has to change, the pull request goes back to a draft (`gh pr ready PR --undo`), is repaired and reviewed again; when no file has to change, only the run is started again. When it is green, the agent merges by the merge rules of the repository and does not wait for the user; when the user asked for it (`merge=user` in `settings`), the user merges. The merge closes the issue, and its status is Done. Before that, check each acceptance criterion only with its evidence, and write the result into a comment; to postpone a part is not to close it ([references/work.md](references/work.md#lezárás)).
 
    ```bash
    gh pr ready PR --repo OWNER/REPO

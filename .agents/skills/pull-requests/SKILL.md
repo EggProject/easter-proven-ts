@@ -48,7 +48,7 @@ A pull request is merged only when its branch contains the newest commit of the 
 
 - After `git fetch origin`, `git merge-base --is-ancestor origin/<base> <head>` exits 0 when the branch contains the newest base branch, and 1 when it does not. `<head>` is `HEAD` in the checkout of the branch, or `origin/<branch>`. `gh pr view <n> --json mergeable` does not answer this: it reads `MERGEABLE` also for a branch that lacks the newest commit of the base branch.
 - On 1, at one of the three occasions below, merge `origin/<base>` into the branch, resolve a conflict when there is one, and push. `gh pr update-branch <n>` does the same on GitHub for a pull request without a conflict whose branch is not checked out.
-- **Running work takes the base branch on three occasions, and on no other,** because every merge of it starts the CI of a pull request that is ready again:
+- **Running work takes the base branch on three occasions, and on no other,** because every merge of it needs a push and the tests of the part again, and starts the CI of a pull request that is ready once more:
   1. right before a review starts, so that the review reads the state that is going to be merged;
   2. right before `gh pr ready`, and right before the merge when the base branch has moved again;
   3. as soon as you learn that the base branch changed the part the work touches: the same file, or something the work builds on, such as a function it calls or a rule it follows. After `git fetch origin`, this command lists the files that both sides changed; for the rest read `git diff --stat HEAD...origin/<base>`:
@@ -104,31 +104,65 @@ A pull request is merged only when its branch contains the newest commit of the 
   When the title or the description of the pull request contains it, edit it and delete the earlier version of the description, as the skill `github-issue-flow` says.
 - **CI runs on the final head of a pull request.** The last commit sent to an open pull request carries no GitHub Actions skip marker and no skip-checks trailer in its message. A skip explicitly requested for intermediate work does not extend to the final verification, and a restriction on local CLI or model execution is no permission to skip CI. Keep the repository's normal CI enabled on the final head and report its actual results for that commit.
 
+### The author's own review
+
+```mermaid
+flowchart TD
+    A["The own tests pass"] --> B{"How many lines of code changed?"}
+    B -->|"0"| Z(["Independent review"])
+    B -->|"1 to 100"| L["/code-review low"]
+    B -->|"more than 100"| M["/code-review medium"]
+    L --> S{"Does the change touch a part from the list of the security review?"}
+    M --> S
+    S -->|yes| T["/security-review, once"]
+    S -->|no| F
+    T --> F["Verify each finding, repair the true ones with a failing test"]
+    F --> G{"Did a repair change code, and was /code-review not repeated yet?"}
+    G -->|yes| R["/code-review once more, at the same level"]
+    R --> F
+    G -->|no| Z
+```
+
+- **The author of a change of code runs the skill `code-review` of Claude Code before the independent review.** It takes no review away: the independent review and the reviews of the wiki stay. The number of changed lines decides the level, and nothing else does: more than 100 is `medium`, 1 to 100 is `low`, and with 0, when only texts or tests changed, neither `code-review` nor `security-review` runs. This command counts the added and the deleted lines without documents, tests and lock files:
+
+  ```bash
+  git diff --numstat origin/<base>...HEAD -- . ':(exclude)*.md' ':(exclude)*package-lock.json' ':(exclude)*go.sum' ':(exclude,glob)**/test/**' ':(exclude,glob)**/tests/**' ':(exclude,glob)**/testdata/**' ':(exclude)*_test.go' ':(exclude)*.test.*' | awk '{ lines += $1 + $2 } END { print lines + 0 }'
+  ```
+
+  The call names the level and the target: `/code-review medium origin/<base>...HEAD`. When a repair of its findings changed code, it runs once more at the same level, and never a third time.
+- **The author repairs the findings, without the option `--fix`,** because a repair by `--fix` can open a new hole while every test stays green. The author verifies each finding, writes a test that fails, and then repairs it. A finding that is not true changes nothing; write down why.
+- **The skill `security-review` runs once, in the same place, when the change touches one of these parts, and otherwise not at all:** a workflow, a permission or a secret; the reading of text from outside (an issue, a comment, an event, a package); the start of an external program or a shell; a download, a new dependency or an install script; a script that deletes, pushes or publishes.
+
 ### Review rounds
 
 ```mermaid
 flowchart TD
-    A["The pull request is a draft: bring in the base branch, then review the code"] --> B{"Accepted?"}
+    S{"Does the change outside the wiki still need its review?"} -->|yes| A["The pull request is a draft: bring in the base branch, then review everything outside the wiki"]
+    S -->|no| W{"Does the wiki change still need its two reviews?"}
+    A --> B{"Accepted?"}
+    B -->|yes| W
     B -->|no| C{"Is this at least the third round, and does it find the same class of defect again?"}
     C -->|no| D["A new run repairs the findings"]
-    D --> A
-    C -->|yes| E["Stop the repairs and find the common cause in the findings of all rounds"]
-    E --> F["Solve the cause in all places at once"]
-    F --> A
-    B -->|yes| W{"Does the pull request change the wiki?"}
-    W -->|yes| X["The two reviews of the wiki"]
+    C -->|yes| E["Stop the repairs, find the common cause in the findings of all rounds, and solve it in all places at once"]
+    D --> S
+    E --> S
+    W -->|yes| X["Bring in the base branch, then the two reviews of the wiki"]
     X --> Y{"Did both accept?"}
-    Y -->|no| D
-    Y -->|yes| M["Bring in the base branch, then gh pr ready"]
-    W -->|no| M
-    M --> N{"Is the CI green?"}
-    N -->|yes| Z(["Merge"])
-    N -->|no| U["gh pr ready --undo"]
+    Y -->|no| C
+    Y -->|yes| M
+    W -->|no| M["Bring in the base branch"]
+    M --> K{"Did it bring a conflict?"}
+    K -->|yes| S
+    K -->|no| G["gh pr ready"]
+    G --> N{"How does the flowchart of Merge end?"}
+    N -->|"the CI is green"| Z(["Merge"])
+    N -->|"a file has to change"| U["gh pr ready --undo"]
     U --> D
 ```
 
-- **The same class of defect in a third round of review stops the repairs.** Findings are of one class when they come from the same cause, also in another file or sentence. The next step is then no further repair of the single finding: read the findings of all rounds together, name the cause they share, and remove it at once in every place that has it. Then the next review starts.
-- **The reviews of the wiki start only after the review of the code has accepted it,** because the review of a page is wasted when the code it describes is rejected. A pull request that changes no code has them at once.
+- **A change needs no review when an accepted one is still valid for it;** "Merge" says when that is so. A pull request that changes only the wiki begins with the reviews of the wiki.
+- **The same class of defect in a third round of review stops the repairs.** This holds for every review, also for those of the wiki. Findings are of one class when they come from the same cause, also in another file or sentence. The next step is then no further repair of the single finding: read the findings of all rounds together, name the cause they share, and remove it at once in every place that has it. Then the next review starts.
+- **The reviews of the wiki start only after the review of everything else has accepted it,** because the review of a page is wasted when the code it describes is rejected.
 - **From the second round on, a review of the text reads only what changed since the last round.** An old sentence stops the work only when it is false or misleading. The review of the truth stays complete in every round. A text that changes an instruction of a skill is reviewed as a whole too, because an agent acts on it.
 
 ### Merge
@@ -139,22 +173,22 @@ flowchart TD
   2. Require green CI on that head: every check of every CI run its files start, not only the ones a ruleset names. `gh pr checks` does not show all of them, because GitHub evaluates for a pull request only [the checks of some events](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks). So list what is not green on the head, with its result, name and address. `<commit>` is the full hash that `gh pr view <n> --json headRefOid --jq .headRefOid` prints, never `HEAD`, which the API reads as the newest commit of the default branch:
 
      ```bash
-     gh api --paginate "repos/<owner>/<repo>/commits/<commit>/check-runs?per_page=100" --jq '.check_runs[] | select(.conclusion | IN("success", "neutral", "skipped") | not) | "\(.conclusion) \(.name) \(.html_url)"'
-     gh api --paginate "repos/<owner>/<repo>/actions/runs?head_sha=<commit>&per_page=100" --jq '.workflow_runs | group_by([.workflow_id, .event])[] | map(select(.conclusion != "skipped")) as $ran | .[] | . as $run | select(any($ran[]; .id != $run.id and (($run.conclusion == "skipped" and (.created_at | fromdate) + 60 >= ($run.created_at | fromdate)) or ($run.conclusion == "cancelled" and .created_at > $run.created_at))) | not) | select(.conclusion | IN("success", "neutral") | not) | "\(.conclusion) \(.name) \(.event) \(.html_url)"'
+     gh api --paginate "repos/<owner>/<repo>/commits/<commit>/check-runs?per_page=100" --jq '.check_runs[] | select(.app.slug != "github-actions") | select(.conclusion | IN("success", "neutral", "skipped") | not) | "\(.conclusion) \(.name) \(.html_url)"'
+     gh api --paginate "repos/<owner>/<repo>/actions/runs?head_sha=<commit>&per_page=100" --jq '.workflow_runs | group_by([.workflow_id, .event])[] | map(select(.conclusion | IN("skipped", "cancelled") | not)) as $ran | .[] | . as $run | ({"skipped": 60, "cancelled": 0}[$run.conclusion // ""]) as $window | select($window == null or (any($ran[]; (.created_at | fromdate) + $window >= ($run.created_at | fromdate)) | not)) | select(.conclusion | IN("success", "neutral") | not) | "\(.conclusion) \(.name) \(.event) \(.html_url)"'
      gh api --paginate "repos/<owner>/<repo>/commits/<commit>/status?per_page=100" --jq '.statuses[] | select(.state != "success") | "\(.state) \(.context) \(.target_url)"'
      ```
 
-     Every line of the three outputs counts, with one exception: a `skipped` line of a workflow in which no job has a condition about the draft. The second command itself leaves out what another run of the same workflow for the same event replaced: a cancelled run when a newer one is not `skipped`, and a `skipped` run when one that is not `skipped` was created after it or at most 60 seconds before it. GitHub creates the runs of one moment in any order, and a run from long before a draft was edited has not checked the edited title.
+     Every line of the three outputs counts, without an exception, and each output lists what the other two do not. The first lists the check runs of programs other than GitHub Actions. The second lists the workflow runs of GitHub Actions, each with the result of all its jobs, also a run that ended before it had a job (`startup_failure`, `action_required`). The third lists the [commit statuses](https://docs.github.com/en/rest/commits/statuses), which some programs write in place of a check run.
 
-     A `skipped` line that counts means that the workflow has checked nothing on this head, although GitHub counts [a skipped job as successful](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions), also for a required check. The real run comes some seconds after `gh pr ready <n>`, and sometimes it does not come. The flowchart below shows what to do then.
+     The second command leaves out a `cancelled` or `skipped` run that another run of the same workflow for the same event replaced. That other run is neither cancelled nor skipped, and it was created at the same time or later; for a `skipped` run, also at most 60 seconds earlier. GitHub creates the runs of one moment in any order, and a run from long before a draft was edited has not checked the edited title.
 
-     Of the three commands, the first lists the check runs, also those of other programs. The second lists the workflow runs, also one that ended before it had a job (`startup_failure`, `action_required`) and therefore has no check run. The third lists the [commit statuses](https://docs.github.com/en/rest/commits/statuses), which some other programs write in place of a check run.
+     A `skipped` line means that the workflow has checked nothing on this head, although GitHub counts [a skipped job as successful](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions), also for a required check. The real run comes some seconds after `gh pr ready <n>`, and sometimes it does not come. The flowchart below shows what to do then.
 
      Empty output also comes from a head on which nothing has started yet: `gh api --paginate "repos/<owner>/<repo>/actions/runs?head_sha=<commit>&per_page=100" --jq '.workflow_runs[] | "\(.conclusion) \(.name)"'` lists every workflow run of the head, with `null` for a run that has not ended.
 
      ```mermaid
      flowchart TD
-         A["Run the three commands for the head"] --> B{"What do the lines that count say?"}
+         A["Run the three commands for the head"] --> B{"What do the lines say?"}
          B -->|"nothing, and every check that the workflow files start on this head has ended"| Z(["The CI is green"])
          B -->|"null, pending, or nothing while such a check has not started or not ended"| C["Wait until the runs have ended"]
          C --> A
@@ -189,6 +223,11 @@ flowchart TD
 
   When the base branch has moved since, also without a conflict, bring it in as "The base branch check" says, and wait for green CI on the new head.
 - **An accepted review stays valid when only the base branch came into the branch after it, without a conflict.** Green CI on the new head is enough then, because it runs on both changes together. This is a deliberate exception from the principle `evidence-bound-to-the-exact-version` of the skill `engineering-principles`, and it covers only the review: the CI has to be green on exactly the head that is merged. After a resolved conflict, or any other change, the new head needs a new review.
+- **An accepted review of the code also stays valid when only the wiki changed after it.** Then only the reviews of the wiki run again. The proof is that this command prints nothing; `<commit>` is the commit whose code was accepted. It lists the files of the own commits since then, and leaves out the merges of the base branch, for which the rule above holds:
+
+  ```bash
+  git log --first-parent --no-merges --format= --name-only <commit>..HEAD -- . ':(exclude)docs/wiki'
+  ```
 - **After a pull request merges, wait until the workflow that releases has ended green,** where the repository has one. The skill `release` has the steps, also for a failed run.
 - **Pull the base branch after every merge** into the local checkout before starting new work.
 - **Clean up a pull request's branch and worktrees once it has merged**, right after pulling the base branch, with [scripts/clean-merged.mjs](scripts/clean-merged.mjs). Run it in a checkout of the repository, outside of the worktree that goes:
