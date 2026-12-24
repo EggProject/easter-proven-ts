@@ -59,7 +59,7 @@ flowchart TD
 4. **Links.** A complete URL points to another page and to a file of the repository (`https://github.com/<owner>/<repo>/wiki/<Page>`, `https://github.com/<owner>/<repo>/blob/<base branch>/<file>`), because this is the form GitHub documents, and it also works when the page is read in the repository.
 5. **Check by machine:** see Checks.
 6. **Two reviews.** Two fresh agents start, who wrote nothing of the page and do not see each other's verdict. One examines the truth, the other the text, with the assignment in [references/review.md](references/review.md).
-7. **The verdicts** go into the pull request before the merge, with the complete hash of the commit. A verdict is only about that commit: when anything changes in the folder `docs/wiki/` afterwards, both reviews are needed again, with fresh reviewers. A merge of the base branch without a conflict is no such change.
+7. **The verdicts** go into the pull request before the merge, with the complete hash of the commit. A verdict is only about that commit: when anything changes in the pull request afterwards, also outside the folder `docs/wiki/`, both reviews are needed again, with fresh reviewers, because a change of the code can make a page false. A merge of the base branch without a conflict is no such change.
 8. **Publication.** After the merge, the workflow that publishes the wiki replaces the whole content of the wiki with the content of the folder.
 
 ## The structure of a page
@@ -97,6 +97,7 @@ The list of the forbidden words stands in one place: [scripts/wiki-text-lint.mjs
 - **A clean script, a bad text:** the script knows only words. An empty sentence is empty without a forbidden word too, so the review of the text is never left out.
 - **Replacing a forbidden word by a synonym** is no repair: when the sentence says nothing without the word, the sentence is to be deleted.
 - **Output from another version:** the counterexample the solver gives can differ from version to version. The output always comes from a run of the commit the page goes into.
+- **A new rule or exception on one page only:** the other pages keep the old rule, and the reader stands between two instructions. Before the review, search all pages for every rule the new text limits, and for every table and diagram that lists its cases, and change them in the same commit. Then run a program for each instruction of the new text and for each branch of its diagram: a general sentence is easily false for one of the cases it names.
 - **The page describes the future:** when a planned behaviour gets onto the page, the agent writes code that fails today. The plan stays in the issue.
 
 ## Checks
