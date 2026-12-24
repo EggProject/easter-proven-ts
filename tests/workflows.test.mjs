@@ -1,5 +1,5 @@
 // Tests of the workflows: the CI runs every test and every check exactly once, a job leaves its steps out only when the change affects nothing that it runs, and no failure is ignored.
-import { REPOSITORY_ROOT, TESTS_PATH, WORKFLOWS_PATH } from "#scripts/settings.mjs";
+import { EMPTY_LENGTH, REPOSITORY_ROOT, TESTS_PATH, WORKFLOWS_PATH } from "#scripts/settings.mjs";
 import { readFile, readdir } from "node:fs/promises";
 import { allSteps } from "#scripts/steps.mjs";
 import assert from "node:assert/strict";
@@ -150,6 +150,23 @@ await test("only a draft skips a job, and no failure is ignored", async () => {
       `${name} skips a step only when nothing is affected`,
     );
   }
+});
+
+// GitHub switches a workflow with a schedule off after 60 days without activity in a public repository, for every event. Then a check that main requires never starts, and nothing can be merged.
+await test("no workflow that checks a pull request has a schedule", async () => {
+  const files = await readdir(WORKFLOWS_PATH);
+  const workflows = await Promise.all(
+    files.map(async (file) => {
+      const workflow = await readWorkflow(file);
+      return { events: Object.keys(workflow.on), file };
+    }),
+  );
+  const checks = workflows.filter(({ events }) => events.includes("pull_request"));
+  assert.notEqual(checks.length, EMPTY_LENGTH);
+  assert.deepEqual(
+    checks.filter(({ events }) => events.includes("schedule")).map(({ file }) => file),
+    [],
+  );
 });
 
 await test("a merge tests nothing again, and saves the caches for the next pull requests", async () => {
