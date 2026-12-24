@@ -16,7 +16,14 @@ Ez a fájl azt írja le, hogyan halad egy issue munkája. A parancsok részletei
 
 1. Minden feladathoz előbb issue készül, valódi, feladatra szabott és objektíven ellenőrizhető elfogadási kritériumokkal. A munka csak ezután indul: az issue addig Draft, amíg a cél, a kész állapot és az ellenőrzés módja nincs benne ([rules.md](rules.md#draft-mikor-és-mire)).
 2. Egy levél-issue egy munkaegység: egy ág, egy PR, önmagában ellenőrizhető. A nagyobb munka ilyen issue-kra bomlik, és a szülő és a gyerek kapcsolata a GitHubon is be van állítva ([manage.md](manage.md#sub-issue-k)).
-3. A függőség él a GitHub-issue-k között (blocked by), nem csak a szövegben. A gráf körmentes. Two issues that run at the same time do not write the same function and do not make the same decision, with one exception; they may write the same file, and then only their merges come one after the other. A vizsgálat lépései és a kivétel: [manage.md](manage.md#dependencies-what-an-issue-waits-for-and-what-waits-for-it).
+   **Exception: small issues that belong together share one branch and one pull request,** because every pull request has its own review, its own CI run and its own merge. An issue of larger development never joins such a group.
+   - Issues belong together when they touch the same part of the code, and none of them waits for another open issue. Between two members there is no blocked-by edge, because one pull request delivers both ([manage.md](manage.md#dependencies-what-an-issue-waits-for-and-what-waits-for-it), step 3).
+   - Each issue has its own commit, with its key and with its own test that fails without the repair.
+   - The description of the pull request has a line of its own for each issue, `Closes #N`: GitHub closes only the issues that have the keyword in front, and links [at most ten](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue). A commit message, also that of the squash, says `Refs: #N` and never `Closes`, because it would close an issue that left the group.
+   - The title of the pull request carries the keys of all its issues, `(#12, #13)`; when they do not fit, it carries none, and the `Closes` lines name them.
+   - `free` runs for each issue before the pull request is opened, because it refuses an issue that already has a linked one; `start` runs for each issue after it. Each keeps its own acceptance criteria and evidence.
+   - An issue that gets stuck leaves the group, so that it does not hold up the others: take its commit out with `git revert`, delete its `Closes` line and its key in the title, examine its dependencies again, and give it a pull request of its own.
+3. A függőség él a GitHub-issue-k között (blocked by), nem csak a szövegben. A gráf körmentes. Two issues that run at the same time do not write the same function and do not make the same decision, with two exceptions; they may write the same file, and then only their merges come one after the other. The steps of the examination and the exceptions: [manage.md](manage.md#dependencies-what-an-issue-waits-for-and-what-waits-for-it).
 4. **Kevés issue.** Ami összetartozik, egy issue-ba kerül. Új issue csak akkor nyílik, ha a változás nem mehet ugyanabba a PR-be; előtte átnézed a nyitott issue-kat (`list`), és leírod, miért nem.
 5. Ha a repónak van issue-sablonja, az issue szakaszai azt követik.
 
@@ -44,9 +51,9 @@ Ez a fájl azt írja le, hogyan halad egy issue munkája. A parancsok részletei
 
 ## PR, review és merge
 
-1. A PR reviewra késznek jelölésével (`gh pr ready`) az issue In review lesz.
-2. Minden PR független reviewt kap: friss, csak olvasó futás, nem az, amelyik a kódot írta. A talált hibát egy új futás javítja ugyanabban a PR-ben, és az új fej új reviewt kap.
-3. **A merge-et az ágens végzi a független review után**, a repó saját merge-szabályai szerint, és nem vár a userre. Ha a user mást kér (például ő mergel), azt követed, és a `settings` paranccsal az issue-ba írod (`merge=user`); merge előtt a `settings` kiolvasásával nézed meg.
+1. **Every pull request gets an independent review while it is a draft:** a fresh, read-only run, not the one that wrote the code. The defect it finds is repaired by a new run in the same pull request, and the new head gets a new review. Step 7 of [SKILL.md](../SKILL.md) says when the repairs stop.
+2. After the accepted review, `gh pr ready` starts the CI, and the issue becomes In review. When the CI is red and a file has to change, `gh pr ready --undo` takes the pull request back to a draft, and the issue back to In progress, until it is repaired and reviewed.
+3. **A merge-et az ágens végzi a független review és a zöld CI után**, a repó saját merge-szabályai szerint, és nem vár a userre. Ha a user mást kér (például ő mergel), azt követed, és a `settings` paranccsal az issue-ba írod (`merge=user`); merge előtt a `settings` kiolvasásával nézed meg.
 4. Egy kész PR nem áll órákig: ha a merge a usertől függ, a `needs-human` jelzi.
 
 ## Lezárás

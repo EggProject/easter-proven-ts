@@ -98,10 +98,16 @@ flowchart TD
     R -->|nem, vagy nincs advisor| J["Számozott kérdések a PR-ben, PR nélkül az issue-ban, utána needs-human"]
     J --> K["list vagy waiting: ember ugyanott válaszol, answered"]
     K --> H
-    I -->|nem| L["gh pr ready: In review"]
-    L --> M{"Független review: elfogadva?"}
-    M -->|nem, változás kell| H
-    M -->|igen| N["Az ágens mergel (vagy a user, ha kéri): Done, kritériumok bizonyítékkal"]
+    I -->|nem| M{"Független review a draft PR-en: elfogadva?"}
+    M -->|nem, változás kell| Y["A new run repairs it in the same pull request, or solves the common cause after the third round with the same class of defect"]
+    Y --> I
+    M -->|igen| L["gh pr ready: In review, the CI starts"]
+    L --> Z{"What does the CI say?"}
+    Z -->|"red, and a file has to change"| AA["gh pr ready --undo: In progress"]
+    AA --> Y
+    Z -->|"red for another reason"| AB["Remove the cause and start the run again"]
+    AB --> Z
+    Z -->|green| N["Az ágens mergel (vagy a user, ha kéri): Done, kritériumok bizonyítékkal"]
     N --> O{"Van még nyitott issue a milestone-ban?"}
     O -->|igen| G
     O -->|nem| P(["Milestone lezárása"])
@@ -156,7 +162,7 @@ node scripts/github-issue-flow.mjs graph-html --json /a/kiírt/útvonal/graph.js
    node scripts/github-issue-flow.mjs free --repo OWNER/REPO N
    ```
 
-   Ha szabad, azonnal nyitja a draft PR-t, és ha még nincs mit commitolni, egy üres committal: az issue csak a draft PR-rel lép In progressre, és kerül ki a `queue` köréből, addig egy másik session is felveheti. A PR leírásában `Closes #N` áll, és a `--base` a repóból kiolvasott alapértelmezett branch: `--base` nélkül a `gh pr create` a branch `gh-merge-base` beállítását használja, ha van, és az más branch is lehet. Más branchre menő PR-nél a GitHub a `Closes #N`-t figyelmen kívül hagyja: nincs kapcsolat, státuszváltás és lezárás.
+   Ha szabad, azonnal nyitja a draft PR-t, és ha még nincs mit commitolni, egy üres committal: az issue csak a draft PR-rel lép In progressre, és kerül ki a `queue` köréből, addig egy másik session is felveheti. A PR leírásában `Closes #N` áll (small issues that belong together share one pull request, each with its own line: [references/work.md](references/work.md#az-issue-előkészítése)), és a `--base` a repóból kiolvasott alapértelmezett branch: `--base` nélkül a `gh pr create` a branch `gh-merge-base` beállítását használja, ha van, és az más branch is lehet. Más branchre menő PR-nél a GitHub a `Closes #N`-t figyelmen kívül hagyja: nincs kapcsolat, státuszváltás és lezárás.
 
    ```bash
    gh repo view OWNER/REPO --json defaultBranchRef --jq .defaultBranchRef.name
@@ -184,17 +190,17 @@ node scripts/github-issue-flow.mjs graph-html --json /a/kiírt/útvonal/graph.js
    node scripts/github-issue-flow.mjs answered --repo OWNER/REPO N --apply
    ```
 
-7. **Reviewra kész.** Az ágens reviewra késznek jelöli a PR-t; a GitHub In review státuszra lépteti az issue-t.
-
-   ```bash
-   gh pr ready PR --repo OWNER/REPO
-   ```
-
-8. **Független review és merge.** Minden PR friss, csak olvasó reviewt kap, nem attól a futástól, amelyik a kódot írta. Ha változás kell, egy új futás ugyanabban a PR-ben javít, és az új fej új reviewt kap. Utána az ágens mergel a repó saját merge-szabályai szerint, nem vár a userre; ha a user mást kért (`merge=user` a `settings` szerint), a user mergel. A merge lezárja az issue-t, a státusza Done. Előtte minden elfogadási kritériumot csak a bizonyítékával pipálsz be, és kommentben rögzíted az eredményt; a hátrasorolás nem lezárás ([references/work.md](references/work.md#lezárás)).
+7. **Independent review, on the draft.** Every pull request gets a fresh, read-only review, not from the run that wrote the code. It stays a draft for the whole review, so that no repair starts the whole CI, and the issue stays In progress. When a change is needed, a new run repairs it in the same pull request, and the new head gets a new review. When the third round finds the same class of defect again, the repairs stop: the common cause is found and solved at once.
 
    ```bash
    gh pr review PR --repo OWNER/REPO --request-changes --body-file review.md
    gh pr review PR --repo OWNER/REPO --approve
+   ```
+
+8. **Ready, CI and merge.** After the accepted review the agent marks the pull request ready; GitHub moves the issue to In review, and the CI starts. When the CI is red and a file has to change, the pull request goes back to a draft (`gh pr ready PR --undo`), is repaired and reviewed again; when no file has to change, only the run is started again. When it is green, the agent merges by the merge rules of the repository and does not wait for the user; when the user asked for it (`merge=user` in `settings`), the user merges. The merge closes the issue, and its status is Done. Before that, check each acceptance criterion only with its evidence, and write the result into a comment; to postpone a part is not to close it ([references/work.md](references/work.md#lezárás)).
+
+   ```bash
+   gh pr ready PR --repo OWNER/REPO
    gh pr merge PR --repo OWNER/REPO --squash
    ```
 
