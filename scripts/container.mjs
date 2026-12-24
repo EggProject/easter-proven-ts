@@ -33,18 +33,22 @@ const docker = async (commandArguments) => {
 };
 
 /**
- * Whether the builder of this checkout exists.
- * @returns {Promise<boolean>} True when it exists.
- * @throws {Error} When Docker cannot list the builders.
+ * Whether the builder of this checkout exists. It asks for this one only, because "docker buildx ls" contacts every builder and context of the computer, remote ones too.
+ * @returns {Promise<boolean>} True when it exists, also when it is stopped or cannot be reached.
+ * @throws {Error} When Docker cannot tell whether it exists.
  */
 const hasBuilder = async () => {
-  const listed = await runCaptured("docker", ["buildx", "ls", "--format", "{{.Name}}"], {
+  const inspected = await runCaptured("docker", ["buildx", "inspect", name], {
     environment: process.env,
   });
-  if (listed.status !== SUCCESS) {
-    throw new Error(`docker cannot list the builders:\n${listed.output}`);
+  if (inspected.status === SUCCESS) {
+    return true;
   }
-  return listed.output.split("\n").some((line) => line.trim() === name);
+  // Every failure of buildx has the same exit status, so only the message tells that the builder is missing.
+  if (inspected.output.includes(`no builder "${name}" found`)) {
+    return false;
+  }
+  throw new Error(`docker cannot inspect the builder ${name}:\n${inspected.output}`);
 };
 
 /**
