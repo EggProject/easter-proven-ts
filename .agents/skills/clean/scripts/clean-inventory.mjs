@@ -480,7 +480,7 @@ function* located(c) {
 // with the name right behind it, such as -vname. Any other use that begins with $name or ${name does not count, and
 // neither do two forms of a folder with that name. One is /name/ right before a letter, a digit, an _ or a dot: in a
 // path it is text, and in arithmetic the division behind the name only reads it. What else can follow, such as a
-// quote, a backslash, a $ or a {, can become the = of a/name/=2, which bash before 4.3, the version of macOS too,
+// quote, a backslash, a $ or a {, can become the = of a/name/=2, which bash 3.2, the /bin/bash of macOS,
 // takes as an assignment to the name. The other is the last folder of the name's own assignment, name=/a/name, also
 // in quotes, when no $, no ` and no ( stands before it: the text ends there, and it is a literal one. Every other
 // name behind a slash counts, because a/name++ changes it. The segments leave out the body of a here-document and

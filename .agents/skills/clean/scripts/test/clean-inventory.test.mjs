@@ -487,7 +487,7 @@ test('a name beside the slash of a division is a place that can set the variable
       increment: '((a/n++))', let: 'let a/n++', letText: 'let "a/n++"', quoted: 'let a/n"++"', backslash: 'let a/n\\+\\+', operator: 'o=++; let a/n$o',
       spaced: '((a/n ++))', line: '((a/n\n++))', lineAssigned: '((b=a/n\n++))', element: '((a/n[0]++))', compared: '[[ a/n++ -eq 0 ]]',
       index: 'echo ${m[a/n++]}', offset: 'echo ${HOME:a/n++}', bracket: 'echo $[a/n++]', sum: 'echo $((a/n++))', before: '((++n/2))', beforeText: 'let "--n/a"',
-      // Bash before 4.3, the version of macOS too, takes the n of a/n/=2 as the target of the assignment.
+      // Bash 3.2, the /bin/bash of macOS, takes the n of a/n/=2 as the target of the assignment.
       divided: '((a/n/=2))', dividedText: 'let "a/n/=2"', dividedQuoted: 'let a/n/"=2"', dividedSingle: "let a/n/'=2'", dividedEscaped: "let a/n/$'=2'",
       dividedBackslash: 'let a/n/\\=2', dividedOperator: "o='=2'; let a/n/$o", dividedOutput: 'let a/n/$(echo =2)', dividedBacktick: 'let a/n/`echo =2`', dividedBraces: 'let a/n/{=2,1}', dividedJoined: '((a/n/\\\n=2))',
     }
