@@ -202,7 +202,7 @@ await test("the workflow text starts for every new and edited text, runs the scr
     ["ref", expression("github.event.repository.default_branch")],
   ]);
   assert.equal(step.name, TEXT_STEP);
-  // Neither if nor continue-on-error: the step always runs, and its failure is the failure of the run. tests/scripts.test.mjs tests this for ci.yml and title.yml.
+  // Neither if nor continue-on-error: the step always runs, and its failure is the failure of the run. tests/workflows.test.mjs tests this for ci.yml and title.yml.
   assert.deepEqual(Object.keys(step), ["name", "env", "run"]);
   assert.deepEqual(Object.keys(workflow.jobs.text), [
     "runs-on",
