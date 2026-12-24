@@ -91,6 +91,9 @@ type Analyzer struct {
 	// summaries remembers for each function whether a call of it can change
 	// only its arguments for mutable parameters (changesOnlyItsParameters).
 	summaries map[*shimast.Node]bool
+	// unchanged remembers for each constant whether nothing in its module can
+	// change its object (isUnchanged).
+	unchanged map[*shimast.Symbol]bool
 	// library is every contract of the library, ordered by name, once read.
 	library          []*Contract
 	workingDirectory string
@@ -122,6 +125,7 @@ func New(
 		conditions:       map[*shape]bool{},
 		reported:         map[string]bool{},
 		summaries:        map[*shimast.Node]bool{},
+		unchanged:        map[*shimast.Symbol]bool{},
 		ownership:        true,
 		library:          nil,
 		diagnostics:      nil,

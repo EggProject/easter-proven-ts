@@ -196,8 +196,7 @@ func (prover *prover) bindBigInteger(
 	symbol *shimast.Symbol,
 	name string,
 ) {
-	if symbol != nil && declaration.Type.Kind == shimast.KindBigIntKeyword && !prover.volatile[name] &&
-		!prover.assigned[name] {
+	if symbol != nil && declaration.Type.Kind == shimast.KindBigIntKeyword && !prover.assigned[name] {
 		prover.bigIntegers[symbol] = name
 	}
 }
@@ -241,6 +240,12 @@ func (prover *prover) fromBigIntegerParameter(node *shimast.Node, name string) v
 	return result
 }
 
+// The class Intl.NumberFormat and its method that gives the text of a number.
+const (
+	numberFormatName = "NumberFormat"
+	formatMethod     = "format"
+)
+
 // numberFormat evaluates format of an Intl.NumberFormat: the text of a finite
 // number is never empty, because every pattern contains the number, which has
 // at least one digit (ECMA-402, PartitionNumberPattern). Which text it is, the
@@ -277,7 +282,23 @@ func (analyzer *Analyzer) isNumberFormat(callee *shimast.Node) bool {
 
 	name := callee.AsPropertyAccessExpression().Name()
 
-	return name.Text() == "format" && analyzer.isNumberFormatMember(name)
+	return name.Text() == formatMethod && analyzer.isNumberFormatMember(name) &&
+		analyzer.isNewNumberFormat(callee.Expression())
+}
+
+// isNewNumberFormat reports whether an object is made by new Intl.NumberFormat,
+// in place or as the initial value of a constant that nothing changes. Any other
+// value of that type can be an object with a method format of its own.
+func (analyzer *Analyzer) isNewNumberFormat(object *shimast.Node) bool {
+	made := analyzer.builtInObject(object)
+	if made.Kind != shimast.KindNewExpression ||
+		skipOuter(made.Expression()).Kind != shimast.KindPropertyAccessExpression {
+		return false
+	}
+
+	name := skipOuter(made.Expression()).AsPropertyAccessExpression().Name()
+
+	return name.Text() == numberFormatName && analyzer.isGlobalLibrary(name)
 }
 
 // isNumberFormatMember reports whether a name is a member of the interface
@@ -289,7 +310,7 @@ func (analyzer *Analyzer) isNumberFormatMember(name *shimast.Node) bool {
 
 	for _, declaration := range analyzer.checker.GetSymbolAtLocation(name).Declarations() {
 		parent := declaration.Parent
-		if parent == nil || parent.Name() == nil || parent.Name().Text() != "NumberFormat" {
+		if parent == nil || parent.Name() == nil || parent.Name().Text() != numberFormatName {
 			return false
 		}
 	}

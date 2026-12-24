@@ -14,11 +14,13 @@ import (
 // facts of every length, tied to the text at the thresholds the function
 // compares it with, and exactly by a definition. z3 needs far more steps for
 // the definition, which mixes integers and doubles, so it is used only where
-// the facts do not prove the obligation.
+// the facts do not prove the goal.
 type textLength struct {
 	thresholds map[float64]bool
-	text       smt.Term
-	number     smt.Term
+	// facts are the positions of the hypotheses about the length.
+	facts  []int
+	text   smt.Term
+	number smt.Term
 }
 
 // nonEmptyLength is the length of the shortest text that is not empty.
@@ -82,11 +84,15 @@ func (prover *prover) lengthOfText(text smt.Term, label string) smt.Term {
 		}
 	}
 
-	length := &textLength{text: text, number: prover.freshVariable(smt.Float), thresholds: map[float64]bool{}}
+	length := &textLength{
+		text: text, number: prover.freshVariable(smt.Float), thresholds: map[float64]bool{}, facts: nil,
+	}
 	prover.lengths = append(prover.lengths, length)
+	first := len(prover.hypotheses)
 	prover.assume([]smt.Term{textLengthFact(length.number)}, label+": the length of a text")
 	prover.define(smt.LengthAtMost(text, smt.LongestText))
 	prover.define(smt.Equal(length.number, smt.Length(text)))
+	length.addFacts(first, len(prover.hypotheses))
 	prover.addThreshold(length, nonEmptyLength)
 
 	return length.number
@@ -101,23 +107,10 @@ func textLengthFact(length smt.Term) smt.Term {
 	)
 }
 
-// define adds a fact that costs z3 many steps: solve leaves it out first.
+// define adds a fact that costs z3 many steps: decide leaves it out first.
 func (prover *prover) define(definition smt.Term) {
 	prover.definitions[len(prover.hypotheses)] = true
 	prover.hypotheses = append(prover.hypotheses, definition)
-}
-
-// withoutDefinitions are the hypotheses without the definitions.
-func (prover *prover) withoutDefinitions() []smt.Term {
-	kept := make([]smt.Term, settings.EmptyLength, len(prover.hypotheses))
-
-	for index, hypothesis := range prover.hypotheses {
-		if !prover.definitions[index] {
-			kept = append(kept, hypothesis)
-		}
-	}
-
-	return kept
 }
 
 // addThreshold ties the length of a text to a number it is compared with.
@@ -127,7 +120,23 @@ func (prover *prover) addThreshold(length *textLength, threshold float64) {
 	}
 
 	length.thresholds[threshold] = true
+	first := len(prover.hypotheses)
 	prover.hypotheses = append(prover.hypotheses, smt.LengthThreshold(length.text, length.number, threshold)...)
+	length.addFacts(first, len(prover.hypotheses))
+}
+
+// addFacts records the hypotheses from first to before end as facts about the
+// length.
+func (length *textLength) addFacts(first, end int) {
+	for position := first; position < end; position++ {
+		length.facts = append(length.facts, position)
+	}
+}
+
+// isOlderThan reports whether a length is that of a text the program had before
+// a loop, so that it is the same in every iteration.
+func (length *textLength) isOlderThan(current *loop) bool {
+	return mentionsOnly(length.text, current.stateStart)
 }
 
 // compareLengths ties the length of a text to a literal it is compared with.

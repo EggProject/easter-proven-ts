@@ -142,29 +142,15 @@ func (prover *prover) plainArgument(argument *shimast.Node) value {
 }
 
 // regularExpression is the regular expression literal an expression is, in place
-// or as the initial value of a constant, or nil. A value of the type RegExp can
-// be an object of a subclass with methods of its own.
+// or as the initial value of a constant that nothing changes, or nil. Any other
+// value of the type RegExp can be an object with methods of its own.
 func (analyzer *Analyzer) regularExpression(node *shimast.Node) *shimast.Node {
-	node = skipOuter(node)
-	if node.Kind == shimast.KindRegularExpressionLiteral {
-		return node
-	}
-
-	if node.Kind != shimast.KindIdentifier {
+	object := analyzer.builtInObject(node)
+	if object.Kind != shimast.KindRegularExpressionLiteral {
 		return nil
 	}
 
-	symbol := analyzer.checker.GetSymbolAtLocation(node)
-	if symbol == nil || !isConstant(symbol) {
-		return nil
-	}
-
-	initializer := symbol.ValueDeclaration().Initializer()
-	if initializer == nil || skipOuter(initializer).Kind != shimast.KindRegularExpressionLiteral {
-		return nil
-	}
-
-	return skipOuter(initializer)
+	return object
 }
 
 // argument is the argument at a position, or false without one that is a known

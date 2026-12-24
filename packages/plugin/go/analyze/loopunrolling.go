@@ -66,33 +66,30 @@ func (prover *prover) counterexampleAfter(current *loop, obligation *obligation,
 		replacements[current.slots[index].state.Text] = state[index]
 	}
 
-	substituted := func(terms []smt.Term) []smt.Term {
-		result := make([]smt.Term, settings.EmptyLength, len(terms))
-		for _, term := range terms {
-			result = append(result, smt.Substitute(term, replacements))
-		}
-
-		return result
+	assumed := slices.Clone(path)
+	for _, condition := range obligation.path {
+		assumed = append(assumed, smt.Substitute(condition, replacements))
 	}
 
+	assumed = append(assumed, prover.iterationFacts(current, obligation, iterations)...)
 	goal := smt.Substitute(obligation.goal, replacements)
-	obligationPath := substituted(obligation.path)
-	hypotheses := slices.Concat(substituted(prover.hypotheses), path, obligationPath,
-		prover.iterationFacts(current, obligation, iterations))
 
 	shown := obligation.term
 	if !obligation.hidden {
 		shown = smt.Substitute(obligation.term, replacements)
 	}
 
-	result, solveError := prover.analyzer.solver.Check(&smt.Query{
-		Declarations: prover.declarations, Hypotheses: hypotheses, Goal: goal,
-		Observe: prover.unrolledObservations(current, obligation, iterations, shown, replacements),
-	})
+	asked := &question{
+		replacements: replacements, known: prover.allPositions(), path: assumed, goal: goal, shown: shown,
+		observe: prover.unrolledObservations(current, obligation, iterations, shown, replacements),
+	}
+
+	result, solveError := prover.decide(asked)
 	if solveError != nil || result.Status != smt.Disproved {
 		return ""
 	}
 
+	hypotheses := slices.Concat(prover.hypothesesAt(asked.known, replacements), assumed)
 	if len(prover.opaqueConnected([]smt.Term{goal, shown}, hypotheses)) > settings.EmptyLength {
 		return ""
 	}

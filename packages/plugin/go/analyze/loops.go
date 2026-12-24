@@ -81,6 +81,8 @@ type loop struct {
 	unrolled   []unrolledIteration
 	// hypothesesBefore is the number of hypotheses when the loop starts.
 	hypothesesBefore int
+	// stateStart is the number of declarations before the state constants.
+	stateStart int
 	// stateEnd is the number of declarations after the state constants: the
 	// constants a candidate may mention.
 	stateEnd int
@@ -160,6 +162,7 @@ func (prover *prover) startLoop(specification *loopSpecification) *loop {
 		endPath:          nil,
 		unrolled:         nil,
 		hypothesesBefore: len(prover.hypotheses),
+		stateStart:       len(prover.declarations),
 		stateEnd:         settings.EmptyLength,
 		bodyEnd:          settings.EmptyLength,
 		bodyHypotheses:   settings.EmptyLength,

@@ -1,7 +1,6 @@
 package analyze
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
@@ -33,7 +32,7 @@ func (analyzer *Analyzer) decide(prover *prover, current *obligation) {
 		})
 	}
 
-	result, solveError := analyzer.solveInSteps(prover, current)
+	result, solveError := prover.decide(prover.questionOf(current, nil))
 	if solveError != nil {
 		unproven(
 			"the solver failed: "+solveError.Error(),
@@ -56,7 +55,7 @@ func (analyzer *Analyzer) decide(prover *prover, current *obligation) {
 	case smt.Disproved:
 		unknown := prover.opaqueMentions(current)
 
-		confirmed, model := analyzer.confirmed(prover, current, unknown, result.Model)
+		confirmed, model := prover.confirmed(current, unknown, result.Model)
 		if !confirmed {
 			unproven(
 				"the proof depends on values the prover does not analyse: "+strings.Join(descriptions(unknown), ", "),
@@ -85,23 +84,11 @@ func (analyzer *Analyzer) reportDisproved(prover *prover, current *obligation, m
 	analyzer.report(prover.file, current.node, diagnostic.Disproved, report.Format())
 }
 
-// solveInSteps asks z3 without the definitions first, which cost it many
-// steps. Only a counterexample that a definition can exclude needs them.
-func (analyzer *Analyzer) solveInSteps(prover *prover, current *obligation) (smt.Result, error) {
-	result, solveError := analyzer.solve(prover, current, prover.withoutDefinitions())
-	if solveError != nil || result.Status != smt.Disproved || !prover.dependsOnLengths(current) {
-		return result, solveError
-	}
-
-	return analyzer.solve(prover, current, prover.hypotheses)
-}
-
 // confirmed reports whether the counterexample of an obligation is real, and
 // gives its model: always when the obligation depends on no value the prover
 // does not analyse, and otherwise when every such value has a witness and z3
 // finds a counterexample that satisfies all of them.
-func (analyzer *Analyzer) confirmed(
-	prover *prover,
+func (prover *prover) confirmed(
 	current *obligation,
 	unknown []opaqueValue,
 	model []smt.Value,
@@ -110,17 +97,18 @@ func (analyzer *Analyzer) confirmed(
 		return true, model
 	}
 
-	hypotheses := slices.Clone(prover.hypotheses)
+	witnesses := make([]smt.Term, settings.EmptyLength, len(unknown))
 
 	for _, opaque := range unknown {
 		if opaque.witness == nil {
 			return false, nil
 		}
 
-		hypotheses = append(hypotheses, *opaque.witness)
+		witnesses = append(witnesses, *opaque.witness)
 	}
 
-	result, solveError := analyzer.solve(prover, current, hypotheses)
+	asked := prover.questionOf(current, witnesses)
+	result, solveError := prover.check(asked, asked.known)
 
 	return solveError == nil && result.Status == smt.Disproved, result.Model
 }
@@ -135,23 +123,17 @@ func descriptions(unknown []opaqueValue) []string {
 	return texts
 }
 
-// solve asks z3 whether the hypotheses and the path prove an obligation.
-func (analyzer *Analyzer) solve(
-	prover *prover,
-	current *obligation,
-	hypotheses []smt.Term,
-) (smt.Result, error) {
-	result, solveError := analyzer.solver.Check(&smt.Query{
-		Declarations: prover.declarations,
-		Hypotheses:   slices.Concat(hypotheses, current.path),
-		Goal:         current.goal,
-		Observe:      observedFor(prover.observe, current),
-	})
-	if solveError != nil {
-		return result, fmt.Errorf("deciding %s: %w", current.what, solveError)
+// questionOf asks whether all hypotheses, further assumptions and the path prove
+// an obligation.
+func (prover *prover) questionOf(current *obligation, assumed []smt.Term) *question {
+	return &question{
+		replacements: nil,
+		known:        prover.allPositions(),
+		path:         slices.Concat(assumed, current.path),
+		observe:      observedFor(prover.observe, current),
+		goal:         current.goal,
+		shown:        current.term,
 	}
-
-	return result, nil
 }
 
 // decidedAfterLoops decides an obligation the first query does not prove
@@ -193,18 +175,6 @@ func (prover *prover) opaqueMentions(current *obligation) []opaqueValue {
 // terms are the goal, the value and the path of an obligation.
 func (current *obligation) terms() []smt.Term {
 	return append([]smt.Term{current.goal, current.term}, current.path...)
-}
-
-// dependsOnLengths reports whether an obligation depends on the length of a
-// text that has a definition.
-func (prover *prover) dependsOnLengths(current *obligation) bool {
-	if len(prover.lengths) == settings.EmptyLength {
-		return false
-	}
-
-	connected := connectedConstants(current.terms(), prover.hypotheses)
-
-	return slices.ContainsFunc(prover.lengths, func(length *textLength) bool { return connected[length.number.Text] })
 }
 
 // opaqueConnected describes the unanalysed values the terms mention directly

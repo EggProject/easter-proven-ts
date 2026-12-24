@@ -202,7 +202,7 @@ type abstraction struct {
 // clause assumes them.
 func (prover *prover) abstractionOf(current *loop, goal smt.Term) abstraction {
 	predicates := candidateTerms(current.dropped)
-	if mentionsOnly(goal, current.stateEnd) {
+	if prover.isAboutState(goal, current) {
 		predicates = append(predicates, goal)
 	}
 
@@ -274,8 +274,9 @@ func (prover *prover) hornQuery(current *loop, obligation *obligation) *smt.Horn
 		sorts[index] = smt.Boolean
 	}
 
-	start := slices.Concat(prover.hypotheses[:current.hypothesesBefore], current.entryPath)
-	step := slices.Concat(prover.hypotheses[:current.bodyHypotheses], candidateTerms(current.kept), current.endPath,
+	start := slices.Concat(prover.cheapHypotheses(prover.knownAtStart(current)), current.entryPath)
+	step := slices.Concat(prover.cheapHypotheses(positionsBefore(current.bodyHypotheses)),
+		candidateTerms(current.kept), current.endPath,
 		abstracted.definitions(current, ""), abstracted.definitions(current, nextSuffix))
 
 	for index := range current.slots {
@@ -285,8 +286,8 @@ func (prover *prover) hornQuery(current *loop, obligation *obligation) *smt.Horn
 	}
 
 	now, next := abstracted.application(current, ""), abstracted.application(current, nextSuffix)
-	query := slices.Concat(prover.hypotheses, obligation.path, abstracted.definitions(current, ""),
-		[]smt.Term{smt.Not(obligation.goal)})
+	query := slices.Concat(prover.cheapHypotheses(prover.allPositions()), obligation.path,
+		abstracted.definitions(current, ""), []smt.Term{smt.Not(obligation.goal)})
 
 	return &smt.HornQuery{
 		Declarations: abstracted.declarations,

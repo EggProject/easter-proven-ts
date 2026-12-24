@@ -1,4 +1,4 @@
-import type { NonEmptyString } from "@easter-proven-ts/types";
+import type { NonEmptyString, PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 export function groupWrong(text: string): string {
   const parts = ("a" + text).split(/(x)?b/u);
@@ -9,4 +9,15 @@ export function groupWrong(text: string): string {
 export function secondWordWrong(text: string): NonEmptyString {
   const second = text.split(/,/u)[1];
   return second === undefined ? "none" : second;
+}
+
+export function separators(text: string): PositiveOrZeroNumber {
+  const comma = /,/u;
+  return comma.test(text) ? ("a" + text).split(comma).length - 1 : 0;
+}
+
+export function replacedMethodWrong(text: string): PositiveOrZeroNumber {
+  const comma = /,/u;
+  comma[Symbol.split] = (): string[] => [];
+  return ("a" + text).split(comma).length - 1;
 }

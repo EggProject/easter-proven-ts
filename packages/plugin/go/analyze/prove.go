@@ -57,7 +57,7 @@ type prover struct {
 	// results are the results of operations read so far, by operation and
 	// operands: the same operation on the same operands has one result.
 	results map[string]value
-	// assigned are the names the scope assigns outside nested functions.
+	// assigned are the names of the variables the scope assigns anywhere.
 	assigned map[string]bool
 	// bigIntegers are the parameters of the type bigint that nothing assigns.
 	bigIntegers  map[*shimast.Symbol]string
@@ -111,7 +111,7 @@ func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope
 		definitions:    map[int]bool{},
 		lengths:        nil,
 		results:        map[string]value{},
-		assigned:       assignedNames(scope),
+		assigned:       namesAssignedAnywhere(scope),
 		bigIntegers:    map[*shimast.Symbol]string{},
 		path:           nil,
 		fresh:          noVariables,
