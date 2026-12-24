@@ -32,22 +32,13 @@ jobs:
         with:
           node-version: 26.15.1
 
-      # A member is who the event calls one, and who can write to the repository: the event calls a member whose membership is private a contributor, and the token of a workflow cannot read the members. The text stays in the file of the event, so that the shell never reads it.
-      - name: Check the text of a member for the path of a home folder
+      # The text of everybody, because the token of a workflow cannot tell a member whose membership is private and who can only read from a stranger. The text stays in the file of the event, so that the shell never reads it.
+      - name: Check the text for the path of a home folder
         env:
           ADDRESS: ${{ github.event.comment.html_url || github.event.review.html_url || github.event.issue.html_url }}
-          ASSOCIATION: ${{ github.event.comment.author_association || github.event.review.author_association || github.event.issue.author_association }}
-          AUTHOR: ${{ github.event.comment.user.login || github.event.review.user.login || github.event.issue.user.login }}
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
         run: |
-          if [ "$ASSOCIATION" != OWNER ] && [ "$ASSOCIATION" != MEMBER ]; then
-            permission="$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$AUTHOR/permission" --jq .permission)"
-            if [ "$permission" != admin ] && [ "$permission" != write ]; then
-              echo "The author is not known as a member: the text is not checked."
-              exit 0
-            fi
-          fi
           status=0
           node scripts/home-folder-check.mjs event "$GITHUB_EVENT_PATH" || status=$?
           # 3: the path of a home folder was found.
