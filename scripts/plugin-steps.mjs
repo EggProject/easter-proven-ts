@@ -30,7 +30,11 @@ const SOLVER = "solver";
 // The test reads the description of every example before it runs the one that it was asked for.
 const DESCRIPTIONS = /^examples\/[^/]+\/example\.json$/u;
 // Where Vite looks for the settings of TypeScript and of PostCSS above the folder of a project.
-const ABOVE_VITE = ["tsconfig.json", /^(?:examples\/)?(?:\.postcssrc|postcss\.config)(?:\.|$)/u];
+const ABOVE_VITE = [
+  "tsconfig.json",
+  /^examples\/[jt]sconfig\.json$/u,
+  /^(?:examples\/)?(?:\.postcssrc|postcss\.config)(?:\.|$)/u,
+];
 
 /**
  * What an example reads besides its own folder and the plugin.

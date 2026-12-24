@@ -34,6 +34,11 @@ const READ_WITHOUT_EFFECT = [
  */
 const STATED_WITHOUT_USE = [
   {
+    reason: "it runs for every change, because Oxfmt decides itself which files it formats",
+    step: /^format$/u,
+    used: /^(?!oxfmt$)/u,
+  },
+  {
     reason:
       "ttsc reads the version in its package.json, and starts its program only for some builds",
     step: /^(?:fixtures|renaming|solver)/u,

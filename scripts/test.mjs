@@ -101,8 +101,13 @@ const prepare = async (steps) => {
   if (steps.some(({ command }) => command.includes(GO))) {
     await writeGoWork();
   }
-  const others = steps.filter(({ needsZ3 = false }) => !needsZ3);
-  return others.length === steps.length || (await solverAvailable()) ? [...steps] : others;
+  const isAsked = steps.some(({ needsZ3 = false, usesZ3 = false }) => needsZ3 || usesZ3);
+  if (!isAsked || (await solverAvailable())) {
+    return [...steps];
+  }
+  const skipped = steps.filter(({ needsZ3 = false }) => needsZ3);
+  console.warn(`Skipped without z3: ${skipped.map((step) => labelOf(step)).join(", ")}.`);
+  return steps.filter((step) => !skipped.includes(step));
 };
 
 /**

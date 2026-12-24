@@ -15,7 +15,7 @@ import { readFile } from "node:fs/promises";
 
 /**
  * One step: the name that selects it together with others, what tells it apart from those, its command, the folder it runs in, and what it reads. Its surroundings are what it does not read itself: the program that runs it, and how the CI does that. A general step reads files of every kind, so it does not count as the one that knows a file. The parallel steps run side by side. A check is no test: "npm test" runs it only by its name.
- * @typedef {{ readonly name: string, readonly item: string, readonly command: readonly string[], readonly directory: string, readonly inputs: Inputs, readonly surroundings: Inputs, readonly isCheck?: boolean, readonly isGeneral?: boolean, readonly isParallel?: boolean, readonly needsZ3?: boolean }} Step
+ * @typedef {{ readonly name: string, readonly item: string, readonly command: readonly string[], readonly directory: string, readonly inputs: Inputs, readonly surroundings: Inputs, readonly isCheck?: boolean, readonly isGeneral?: boolean, readonly isParallel?: boolean, readonly needsZ3?: boolean, readonly usesZ3?: boolean }} Step
  */
 
 /**

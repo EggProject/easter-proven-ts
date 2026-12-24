@@ -16,6 +16,12 @@ await test("every file of the repository is known to a step or listed with the r
   );
 });
 
+await test("without z3 the tests of Go still run, because those that ask it skip themselves", () => {
+  const tests = steps.filter(({ name }) => name === "go");
+  assert.ok(tests.some(({ usesZ3 = false }) => usesZ3));
+  assert.ok(tests.every(({ needsZ3 = false }) => !needsZ3));
+});
+
 await test("every Go step names its package, because without one Go would test the folder it runs in", () => {
   const commands = steps.filter(({ name }) => ["go", "vet"].includes(name));
   assert.ok(commands.length > EMPTY_LENGTH);

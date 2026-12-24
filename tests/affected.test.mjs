@@ -120,6 +120,11 @@ await suite("the change of a branch", async () => {
     assertSelected(await selection(), [...PLUGIN, "go analyze", "go predicate", "lint-typescript"]);
   });
 
+  await test("the check of the format runs for every kind of file, because Oxfmt formats more of them than the ones here", async () => {
+    await write("examples/node-cli/src/added.css");
+    assertSelected(await selection(), ["examples node-cli", "format"]);
+  });
+
   await test("a deleted file selects what read it", async () => {
     await rm(path.join(directory, FIXTURE_SOURCE));
     assertSelected(await selection(), ["fixtures config-disabled"]);

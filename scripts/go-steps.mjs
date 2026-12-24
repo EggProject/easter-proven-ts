@@ -37,7 +37,7 @@ const Z3_PLACE = ["packages/plugin/package.json", Z3_PACKAGE];
 
 /**
  * What the Go tests of a package read besides the Go files.
- * @type {Readonly<Record<string, readonly string[]>>}
+ * @type {Readonly<Partial<Record<string, readonly string[]>>>}
  */
 const TEST_DATA = {
   // The folder tests/go-virtual-project/ is that of a project that the test makes up; it has no files, but the program looks for them.
@@ -136,15 +136,17 @@ const goInputs = (packages, name) => {
 const goSteps = (packages) => {
   return Array.from(packages, ([item, { hasTests }]) => {
     const inputs = { files: goInputs(packages, item), packages: ["ttsc"] };
+    const data = TEST_DATA[item] ?? [];
     const step = { directory: PLUGIN_GO_PATH, isParallel: true, item };
     const vet = { ...step, command: [GO, "vet", `./${item}`], inputs, name: "vet" };
     // Without -count=1 Go answers from its cache of test results. It does not see the files of z3 there, which stand outside of the Go module, so it kept the old result when another z3 stood in their place.
     const run = {
       ...step,
       command: [GO, "test", "-count=1", "-v", `./${item}`],
-      inputs: join([inputs, { files: TEST_DATA[item] }]),
+      inputs: join([inputs, { files: data }]),
       name: "go",
-      needsZ3: true,
+      // A test that asks z3 skips itself when there is none, and the others run.
+      usesZ3: data.includes(Z3_PACKAGE),
     };
     return hasTests ? [vet, run] : [vet];
   }).flat();

@@ -39,15 +39,12 @@ const LIBRARY = [
   /^packages\/types\/(?:index|internal)\.(?:d\.)?tsx?$/u,
   "packages/types/package.json",
 ];
-// What Oxfmt formats. .oxfmtrc.json leaves out the rest.
-const FORMATTED =
-  /^(?!\.agents\/|\.idea\/|CHANGELOG\.md$|package-lock\.json$).*\.(?:[cm]?js|html|json|md|tsx?|yml)$/u;
+// Oxfmt knows many kinds of files, and which ones changes with its version. The check takes a moment, so it runs for every change.
+const FORMATTED = /^/u;
 // The files that Oxlint lints. .oxlintrc.json leaves out the rest.
 const NOT_LINTED = String.raw`(?!${FIXTURES}|examples/node-cli/broken/|\.agents/)`;
 const LINTED = new RegExp(String.raw`^${NOT_LINTED}.*\.[cm]?[jt]sx?$`, "u");
-// Oxfmt and Oxlint look for their settings in each folder.
-const FORMAT_SETTINGS =
-  /^(?!\.idea\/)(?:.*\/)?(?:\.oxfmtrc\.jsonc?|oxfmt\.config\.[cm]?[jt]s|\.editorconfig|\.gitignore)$/u;
+// Oxlint looks for its settings in each folder.
 const LINT_SETTINGS = [
   // Also in the folders that it does not lint.
   /(?:^|\/)(?:\.oxlintrc\.jsonc?|oxlint\.config\.[cm]?[jt]s)$/u,
@@ -92,7 +89,7 @@ const checkSteps = async () => {
     {
       ...step,
       command: ["npm", "run", "format:check"],
-      inputs: { files: [FORMATTED, FORMAT_SETTINGS], packages: ["oxfmt"] },
+      inputs: { files: [FORMATTED], packages: ["oxfmt"] },
       isGeneral: true,
       name: "format",
     },
@@ -134,7 +131,7 @@ const runnerInputs = async () => {
 const withSurroundings = (step, runner) => {
   const [program] = step.command;
   const go = program === GO ? [runner.go] : [];
-  const z3 = (step.needsZ3 ?? false) ? [runner.z3] : [];
+  const z3 = (step.needsZ3 ?? step.usesZ3 ?? false) ? [runner.z3] : [];
   return { ...step, surroundings: join([runner.every, ...go, ...z3]) };
 };
 

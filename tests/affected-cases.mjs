@@ -12,8 +12,14 @@ import { git } from "./home-folder-repository.mjs";
  * @typedef {{ readonly title: string, readonly make: () => Promise<void>, readonly base?: string }} Unjudged
  */
 
-// These read files of every kind, so every change selects them. The check of the format reads every file that Oxfmt can format.
-const ALWAYS = ["scripts workflows", "scripts settings", "scripts steps", "scripts text-files"];
+// These read files of every kind, so every change selects them. The check of the format knows itself which files it formats.
+const ALWAYS = [
+  "format",
+  "scripts workflows",
+  "scripts settings",
+  "scripts steps",
+  "scripts text-files",
+];
 // This one reads every file that can state our version.
 const VERSIONED = "scripts release";
 const PLUGIN = ["examples", "fixtures", "renaming", "solver"];
@@ -28,35 +34,29 @@ const FIXTURE_SOURCE = "tests/fixtures/config-disabled/src/discount.ts";
  * @type {readonly Case[]}
  */
 const cases = [
-  { file: "docs/performance.md", selects: ["format", VERSIONED, "scripts wiki"] },
-  { file: "docs/coverage.md", selects: ["format", VERSIONED, "scripts coverage"] },
-  { file: "README.md", selects: ["format", VERSIONED, "go diagnostic"] },
-  { file: "docs/wiki/Home.md", selects: ["format", VERSIONED, "scripts wiki"] },
+  { file: "docs/performance.md", selects: [VERSIONED, "scripts wiki"] },
+  { file: "docs/coverage.md", selects: [VERSIONED, "scripts coverage"] },
+  { file: "README.md", selects: [VERSIONED, "go diagnostic"] },
+  { file: "docs/wiki/Home.md", selects: [VERSIONED, "scripts wiki"] },
   {
     file: FIXTURE_SOURCE,
-    selects: ["format", "fixtures config-disabled", "scripts wiki"],
+    selects: ["fixtures config-disabled", "scripts wiki"],
   },
   {
     file: "tests/fixtures/steel-thread-buggy/src/discount.ts",
-    selects: ["format", "fixtures steel-thread-buggy", "scripts wiki", "solver"],
+    selects: ["fixtures steel-thread-buggy", "scripts wiki", "solver"],
   },
   {
     file: "tests/fixtures/coverage-calls/src/recursion.ts",
-    selects: [
-      "format",
-      "fixtures coverage-calls",
-      "scripts coverage",
-      "scripts elements",
-      "scripts wiki",
-    ],
+    selects: ["fixtures coverage-calls", "scripts coverage", "scripts elements", "scripts wiki"],
   },
   {
     file: EXAMPLE_SOURCE,
-    selects: ["format", "examples node-cli", "lint-typescript", "scripts wiki"],
+    selects: ["examples node-cli", "lint-typescript", "scripts wiki"],
   },
   {
     file: "examples/node-cli/package-lock.json",
-    selects: ["format", VERSIONED, "examples node-cli", "lint-typescript"],
+    selects: [VERSIONED, "examples node-cli", "lint-typescript"],
   },
   {
     file: "packages/plugin/go/analyze/new_test.go",
@@ -64,14 +64,14 @@ const cases = [
   },
   {
     file: "tests/setup.test.mjs",
-    selects: ["format", VERSIONED, "lint-typescript", "scripts affected", "scripts setup"],
+    selects: [VERSIONED, "lint-typescript", "scripts affected", "scripts setup"],
   },
-  { file: ".golangci.yml", selects: ["format", VERSIONED, "lint-go", "scripts linters"] },
+  { file: ".golangci.yml", selects: [VERSIONED, "lint-go", "scripts linters"] },
   {
     file: ".oxlintrc.json",
-    selects: ["format", VERSIONED, "lint-typescript", "scripts linters", "scripts scripts"],
+    selects: [VERSIONED, "lint-typescript", "scripts linters", "scripts scripts"],
   },
-  { file: ".oxfmtrc.json", selects: ["format", VERSIONED] },
+  { file: ".oxfmtrc.json", selects: [VERSIONED] },
   { file: "scripts/setup.sh", selects: ["scripts container", "scripts setup"] },
   {
     file: ".agents/skills/clean/scripts/clean-inventory.mjs",
@@ -82,7 +82,7 @@ const cases = [
     file: ".agents/skills/engineering-principles/SKILL.md",
     selects: [VERSIONED, "scripts skill engineering-principles"],
   },
-  { file: ".github/workflows/codeql.yml", selects: ["format", VERSIONED] },
+  { file: ".github/workflows/codeql.yml", selects: [VERSIONED] },
 ];
 
 /**
