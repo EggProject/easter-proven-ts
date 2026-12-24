@@ -78,6 +78,15 @@ const goStep = (goBinary, commandArguments, description) => {
 };
 
 /**
+ * The test steps of the check for the path of a home folder.
+ * @type {readonly TestStep[]}
+ */
+const homeFolderSteps = ["check", "submodules", "hooks", "places"].map((part) => {
+  const label = `home folder tests: ${part}`;
+  return nodeTest(`home-folder-${part}.test.mjs`, { label, name: "scripts", needsZ3: false });
+});
+
+/**
  * The test steps, in the order they run.
  * @returns {Promise<TestStep[]>} The steps.
  */
@@ -101,21 +110,7 @@ const testSteps = async () => {
       name: "scripts",
       needsZ3: false,
     }),
-    nodeTest("home-folder-check.test.mjs", {
-      label: "home folder tests",
-      name: "scripts",
-      needsZ3: false,
-    }),
-    nodeTest("home-folder-hooks.test.mjs", {
-      label: "home folder hook tests",
-      name: "scripts",
-      needsZ3: false,
-    }),
-    nodeTest("home-folder-places.test.mjs", {
-      label: "home folder workflow tests",
-      name: "scripts",
-      needsZ3: false,
-    }),
+    ...homeFolderSteps,
     nodeTest("release.test.mjs", { label: "release tests", name: "scripts", needsZ3: false }),
     nodeTest("release-runs.test.mjs", {
       label: "tests of the title and release workflows",

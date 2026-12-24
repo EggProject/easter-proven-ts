@@ -1,9 +1,15 @@
 // Tests of the hooks of lefthook.yml, which run scripts/home-folder-check.mjs before a commit exists.
-import { ENVIRONMENT, SECRET, git, stage, withRepository } from "./home-folder-repository.mjs";
+import {
+  ENVIRONMENT,
+  PERSON,
+  SECRET,
+  git,
+  stage,
+  withRepository,
+} from "./home-folder-repository.mjs";
 import { REPOSITORY_ROOT, SCRIPTS_PATH, SUCCESS } from "#scripts/settings.mjs";
-import { copyFile, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
-import { parse } from "yaml";
 import path from "node:path";
 import { runCaptured } from "#scripts/child-process.mjs";
 import { test } from "node:test";
@@ -13,20 +19,46 @@ import { test } from "node:test";
  * @typedef {(commandArguments: readonly string[]) => Promise<import("#scripts/child-process.mjs").CapturedRun>} RunGit
  */
 
+/**
+ * What a commit with an editor shows below its message: the options of the commit, the files of the commit before it, and a file that nobody staged.
+ * @typedef {{ readonly before?: Files, readonly options: readonly string[], readonly untracked?: string }} Shown
+ */
+
+/**
+ * The files of a commit, by their name.
+ * @typedef {import("./home-folder-repository.mjs").Files} Files
+ */
+
 const CONFIGURATION = path.join(REPOSITORY_ROOT, "lefthook.yml");
+const PLATFORM = `${process.platform}-${process.arch}`;
+const LEFTHOOK = path.join(REPOSITORY_ROOT, `node_modules/lefthook-${PLATFORM}/bin/lefthook`);
+// Has Git and no lefthook.
+const SHORT_PATH = "/usr/bin:/bin";
 // How many dashes Git writes on each side of the line below which it cuts off a message.
 const DASHES = 24;
+const SCISSORS = `# ${"-".repeat(DASHES)} >8 ${"-".repeat(DASHES)}`;
 const FOUND_IN_KEPT = 'home folder in "kept.txt"';
 
 /**
- * Installs the hooks of lefthook.yml in a repository and commits the configuration.
+ * The options of Git with an editor that writes a text above what the file of the message has.
+ * @param {string} text - The text.
+ * @returns {string[]} The options.
+ */
+const editorThatWrites = (text) => {
+  const editor = String.raw`printf '%s\n%s\n' '${text}' "$(cat "$1")" >"$1"; true`;
+  return ["-c", `core.editor=${editor}`];
+};
+
+/**
+ * Installs the hooks of lefthook.yml in a repository.
  * @param {string} directory - The repository.
+ * @param {string} program - The lefthook program that installs them.
+ * @param {Readonly<Record<string, string>>} variables - The variables by which the hooks find a lefthook program.
  * @returns {Promise<RunGit>} Runs Git with the hooks.
  */
-const installHooks = async (directory) => {
-  const program = path.join(REPOSITORY_ROOT, "node_modules", ".bin", "lefthook");
+const installHooks = async (directory, program, variables) => {
   const home = path.join(directory, ".git");
-  const options = { directory, environment: { ...ENVIRONMENT, HOME: home, LEFTHOOK_BIN: program } };
+  const options = { directory, environment: { ...ENVIRONMENT, HOME: home, ...variables } };
   // The link leads to the folder of the repository, which can be in a home folder.
   await writeFile(path.join(home, "info", "exclude"), "scripts\n");
   await symlink(SCRIPTS_PATH, path.join(directory, "scripts"));
@@ -57,7 +89,7 @@ const expectCommit = async (run, commandArguments) => {
  */
 const withHooks = async (action) => {
   await withRepository(async (directory) => {
-    const run = await installHooks(directory);
+    const run = await installHooks(directory, LEFTHOOK, { LEFTHOOK_BIN: LEFTHOOK });
     await stage(directory, {});
     await expectCommit(run, ["commit", "--message", "add the hooks"]);
     await git(directory, ["tag", "--force", "base"]);
@@ -119,23 +151,78 @@ await test("the hooks check the files that a commit names itself, and no others"
   });
 });
 
-await test("the hooks let a commit pass whose shown diff removes the path", async () => {
+await test("the hooks do not check what Git shows below a message and cuts off", async (context) => {
+  const named = ["saved", "home", PERSON].join("/");
+  const removed = { "kept.txt": SECRET };
+  /**
+   * The cases, by their name.
+   * @type {Readonly<Record<string, Shown>>}
+   */
+  const cases = {
+    "another character for a comment": {
+      before: removed,
+      options: ["-c", "core.commentChar=;", "commit", "--verbose"],
+    },
+    "the diff of --verbose": { before: removed, options: ["commit", "--verbose"] },
+    "the diff of a second --verbose": {
+      before: removed,
+      options: ["commit", "--verbose", "--verbose"],
+    },
+    "the name of a file that is not staged": {
+      options: ["commit", "--allow-empty", "--untracked-files=all"],
+      untracked: named,
+    },
+    "the old name of a renamed file": { before: { [named]: "renamed\n" }, options: ["commit"] },
+  };
+  await Promise.all(
+    Object.entries(cases).map(async ([name, { before = {}, options, untracked = "" }]) => {
+      await context.test(name, async () => {
+        await withHooks(async (directory, run) => {
+          await stage(directory, before);
+          await expectCommit(run, [
+            "commit",
+            "--allow-empty",
+            "--no-verify",
+            "--message",
+            "with the path",
+          ]);
+          await rm(path.join(directory, "saved"), { force: true, recursive: true });
+          await stage(directory, { "kept.txt": "clean\n", "new.txt": "renamed\n" });
+          if (untracked !== "") {
+            await mkdir(path.dirname(path.join(directory, untracked)), { recursive: true });
+            await writeFile(path.join(directory, untracked), "");
+          }
+          await expectCommit(run, [...editorThatWrites("clean"), ...options]);
+          assert.equal(await git(directory, ["log", "-1", "--format=%B"]), "clean");
+        });
+      });
+    }),
+  );
+});
+
+await test("the hooks check what an editor wrote and Git keeps", async () => {
   await withHooks(async (directory, run) => {
-    await stage(directory, { "kept.txt": SECRET });
-    await expectCommit(run, ["commit", "--no-verify", "--message", "with the path"]);
-    await stage(directory, { "kept.txt": "clean\n" });
-    const editor = ["-c", String.raw`core.editor=printf 'remove it\n%s' "$(cat "$1")" >"$1"; true`];
-    await expectCommit(run, [...editor, "commit", "--verbose"]);
-    assert.equal(await git(directory, ["log", "-1", "--format=%s"]), "remove it");
+    const commit = ["commit", "--allow-empty"];
+    await expectStop(
+      run,
+      [...editorThatWrites(SECRET), ...commit],
+      "home folder in text 1, line 1",
+    );
+    const comment = ["-c", "core.commentChar=;", ...editorThatWrites(`# ${SECRET}`), ...commit];
+    await expectStop(run, comment, "home folder in text 1, line 1");
+    await expectCount(directory, "0");
   });
 });
 
-await test("the hooks check a message below a line that only looks like the end of it", async () => {
+await test("the hooks check the whole message when Git opens no editor", async () => {
   await withHooks(async (directory, run) => {
-    const dashes = "-".repeat(DASHES);
-    const message = `clean\n\n# ${dashes} >8 ${dashes}\n${SECRET}`;
-    const finding = "home folder in text 1, line 4";
-    await expectStop(run, ["commit", "--allow-empty", "--message", message], finding);
+    const line = "home folder in text 1, line 4";
+    const message = `clean\n\n${SCISSORS}\n${SECRET}`;
+    await expectStop(run, ["commit", "--allow-empty", "--message", message], line);
+    const file = path.join(directory, ".git", "message");
+    await writeFile(file, `clean\n\n${SCISSORS}\n# ${SECRET}\ndiff --git a/file b/file\n`);
+    await expectStop(run, ["commit", "--allow-empty", "--file", file], line);
+    await expectCount(directory, "0");
   });
 });
 
@@ -162,9 +249,21 @@ await test("the hooks check the merge commit that Git makes without a conflict",
   });
 });
 
+await test("npm ci may run the install script of lefthook, which installs the hooks", async () => {
+  const text = await readFile(path.join(REPOSITORY_ROOT, "package.json"), "utf8");
+  const { allowScripts } =
+    /** @type {{ readonly allowScripts: Readonly<Record<string, boolean>> }} */ (JSON.parse(text));
+  assert.equal(allowScripts.lefthook, true);
+});
+
 await test("a missing lefthook stops the commit", async () => {
-  const configuration = /** @type {Readonly<Record<string, unknown>>} */ (
-    parse(await readFile(CONFIGURATION, "utf8"))
-  );
-  assert.equal(configuration.assert_lefthook_installed, true);
+  await withRepository(async (directory) => {
+    const program = path.join(directory, ".git", "lefthook");
+    await copyFile(LEFTHOOK, program);
+    const run = await installHooks(directory, program, { PATH: SHORT_PATH });
+    await rm(program);
+    const missing = "Can't find lefthook in PATH";
+    await expectStop(run, ["commit", "--allow-empty", "--message", "clean"], missing);
+    await expectCount(directory, "0");
+  });
 });

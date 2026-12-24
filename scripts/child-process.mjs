@@ -105,7 +105,7 @@ const runCaptured = async (command, commandArguments, options) => {
 };
 
 /**
- * Runs a command and captures the bytes of its standard output, apart from its standard error.
+ * Runs a command and captures the bytes of its standard output, apart from its standard error. Its input has one character for each byte too.
  * @param {string} command - The program.
  * @param {readonly string[]} commandArguments - Its arguments.
  * @param {CaptureOptions} options - Where and how it runs, and its input.
@@ -130,7 +130,7 @@ const runCapturedBytes = async (command, commandArguments, options) => {
   child.stdin?.on("error", (error) => {
     chunks.errors.push(String(error));
   });
-  child.stdin?.end(options.input);
+  child.stdin?.end(options.input ?? "", "latin1");
   const status = await exited;
   return { errors: chunks.errors.join(""), output: chunks.output.join(""), status };
 };

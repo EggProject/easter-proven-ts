@@ -67,12 +67,12 @@ const SHOWN_DIAGNOSTIC_LINES = 6;
 // How many characters of a line of code a finding of scripts/settings-checks.mjs shows: a whole line, because Oxfmt breaks a line at 100 characters where it can.
 const SHOWN_FINDING_LENGTH = 100;
 
-// The path of the home folder of a person: on macOS and Linux, on Windows with every way to write its separator, and with hyphens in the place of the separators, as Claude Code names the folder of a project. A slash can be encoded as in a web address, and the second one escaped as in JSON; the backslash before the first one is left out, because a search from each of many backslashes in a row takes quadratic time. A name begins with a letter, a digit, an underscore or U+FFFD, which stands for a letter whose bytes are not UTF-8. So a placeholder such as <name> or $USER is no finding. There is no list of exceptions: each one would be a way around the check. An address or a folder of the repository with the part home, followed by a name, is reported too (docs/wiki/Inside-the-Plugin.md, Paths of home folders).
+// The path of the home folder of a person: on macOS and Linux, on Windows with every way to write its separator, and with hyphens in the place of the separators, as Claude Code names the folder of a project. More than one separator can stand before the name. A slash can be encoded as in a web address, and the second one escaped as in JSON; the backslash before the first one is left out, because a search from each of many backslashes in a row takes quadratic time. A name begins with a letter, a digit, an underscore or U+FFFD, which stands for a letter whose bytes are not UTF-8. So a placeholder such as <name> or $USER is no finding. There is no list of exceptions: each one would be a way around the check. An address or a folder of the repository with the part home, followed by a name, is reported too (docs/wiki/Inside-the-Plugin.md, Paths of home folders).
 const HOME_FOLDER_NAME = String.raw`[\p{L}\p{N}_\uFFFD][\p{L}\p{N}._\uFFFD-]*`;
 const HOME_FOLDER = new RegExp(
   [
-    String.raw`(?:/|%2[Ff])(?:Users|home)(?:\\*/|%2[Ff])${HOME_FOLDER_NAME}`,
-    String.raw`(?i:[a-z]:(?:\\+|/)users(?:\\+|/))${HOME_FOLDER_NAME}`,
+    String.raw`(?:/|%2[Ff])(?:Users|home)(?:\\*/|%2[Ff])+${HOME_FOLDER_NAME}`,
+    String.raw`(?i:[a-z]:(?:\\+|/)users[\\/]+)${HOME_FOLDER_NAME}`,
     String.raw`-Users-${HOME_FOLDER_NAME}`,
     String.raw`(?<![\p{L}\p{N}-])-home-${HOME_FOLDER_NAME}`,
   ].join("|"),

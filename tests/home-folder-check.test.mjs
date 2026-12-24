@@ -1,4 +1,5 @@
-// Tests of scripts/home-folder-check.mjs on real repositories. tests/home-folder-places.test.mjs tests the workflows and the hooks that run it.
+// Tests of scripts/home-folder-check.mjs on real repositories; tests/home-folder-submodules.test.mjs has those with a submodule. tests/home-folder-places.test.mjs tests the workflows that run it, and tests/home-folder-hooks.test.mjs the hooks.
+import { EMPTY_LENGTH, HOME_FOLDER, SUCCESS } from "#scripts/settings.mjs";
 import {
   FOUND,
   NOT_CHECKED,
@@ -6,11 +7,11 @@ import {
   SECRET,
   check,
   commit,
+  expectFinding,
   git,
   stage,
   withRepository,
 } from "./home-folder-repository.mjs";
-import { HOME_FOLDER, SUCCESS } from "#scripts/settings.mjs";
 import { rm, symlink, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -18,23 +19,10 @@ import { test } from "node:test";
 import { withDirectory } from "./setup-fakes.mjs";
 
 const BYTE_ORDER_MARK_CODE = 0xfe_ff;
-const OBJECT_NAME_LENGTH = 40;
-const SUBMODULE_COMMIT = "1".repeat(OBJECT_NAME_LENGTH);
+// Git keeps an object in a folder with the first two characters of its name.
+const OBJECT_FOLDER_LENGTH = 2;
 const BYTE_ORDER_MARK = String.fromCodePoint(BYTE_ORDER_MARK_CODE);
 const PLACEHOLDER = "<home folder>";
-
-/**
- * Checks the commits after base and expects one finding.
- * @param {string} directory - The repository.
- * @param {string} place - The finding, without the words before it.
- * @returns {Promise<void>} When it is compared.
- */
-const expectFinding = async (directory, place) => {
-  const { output, status } = await check(directory, ["range", "base", "HEAD"]);
-  assert.equal(status, FOUND, output);
-  const findings = output.split("\n").filter((line) => line.startsWith("home folder in "));
-  assert.deepEqual(findings, [`home folder in ${place}`]);
-};
 
 await test("the pattern finds every form of the path of a home folder and no placeholder", () => {
   const found = [
@@ -49,6 +37,10 @@ await test("the pattern finds every form of the path of a home folder and no pla
     SECRET.replaceAll("/", "-"),
     ["~/.claude/projects/", "home", "person", "project"].join("-"),
     SECRET.replaceAll("/", String.raw`\/`),
+    ["", "Users", "", PERSON].join("/"),
+    ["", "home", "", "", PERSON].join(String.raw`\/`),
+    ["C:", "Users"].join("\\") + ["", "", PERSON].join("/"),
+    encodeURIComponent(["", "home", "", PERSON].join("/")),
     encodeURIComponent(SECRET),
     encodeURIComponent(SECRET).replaceAll("%2F", "%2f"),
   ];
@@ -150,6 +142,14 @@ await test("range finds the path in content that a diff hides", async (context) 
   );
 });
 
+await test("range finds the path in a commit without a parent", async () => {
+  await withRepository(async (directory) => {
+    await git(directory, ["switch", "--quiet", "--orphan", "other"]);
+    const name = await commit(directory, "root", { "notes.md": SECRET });
+    await expectFinding(directory, `${name} "notes.md"`);
+  });
+});
+
 await test("range finds the path in the target of a symbolic link", async () => {
   await withRepository(async (directory) => {
     await symlink(SECRET, path.join(directory, "link"));
@@ -184,39 +184,6 @@ await test("range finds the path in a name that begins at the root of the reposi
   });
 });
 
-/**
- * Stages a submodule, without the repository it leads to.
- * @param {string} directory - The repository.
- * @param {string} name - The name of the submodule.
- * @returns {Promise<void>} When it is staged.
- */
-const stageSubmodule = async (directory, name) => {
-  const entry = `160000,${SUBMODULE_COMMIT},${name}`;
-  await git(directory, ["update-index", "--add", "--cacheinfo", entry]);
-};
-
-await test("range and staged find the path in the name of a submodule", async () => {
-  await withRepository(async (directory) => {
-    await stageSubmodule(directory, `Users/${PERSON}`);
-    const place = `the name of the file with the object ${SUBMODULE_COMMIT}`;
-    const { output, status } = await check(directory, ["staged"]);
-    assert.equal(status, FOUND, output);
-    assert.ok(output.startsWith(`home folder in ${place}\n`), output);
-    await git(directory, ["commit", "--quiet", "--message", "submodule"]);
-    await expectFinding(directory, `${await git(directory, ["rev-parse", "HEAD"])} ${place}`);
-  });
-});
-
-await test("range does not read the commit of a submodule, which stands in another repository", async () => {
-  await withRepository(async (directory) => {
-    await stageSubmodule(directory, "module");
-    await git(directory, ["commit", "--quiet", "--message", "submodule"]);
-    const { output, status } = await check(directory, ["range", "base", "HEAD"]);
-    assert.equal(status, SUCCESS, output);
-    assert.match(output, /1 commits and 1 changed files/u);
-  });
-});
-
 await test("range does not pass an incomplete history", async () => {
   await withRepository(async (directory) => {
     await commit(directory, "second");
@@ -227,6 +194,19 @@ await test("range does not pass an incomplete history", async () => {
     assert.match(shallow.output, /history is shallow/u);
     const missing = await check(directory, ["range", "missing", "HEAD"]);
     assert.equal(missing.status, NOT_CHECKED, missing.output);
+  });
+});
+
+await test("range does not pass when the content of a file is missing", async () => {
+  await withRepository(async (directory) => {
+    await commit(directory, "add", { "notes.md": SECRET });
+    const object = await git(directory, ["rev-parse", "HEAD:notes.md"]);
+    const folder = object.slice(EMPTY_LENGTH, OBJECT_FOLDER_LENGTH);
+    const file = object.slice(OBJECT_FOLDER_LENGTH);
+    await rm(path.join(directory, ".git", "objects", folder, file));
+    const { output, status } = await check(directory, ["range", "base", "HEAD"]);
+    assert.equal(status, NOT_CHECKED, output);
+    assert.ok(output.includes(`the object ${object} is missing`), output);
   });
 });
 

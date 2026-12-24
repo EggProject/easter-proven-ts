@@ -1,12 +1,14 @@
-// Reads the changed files and the objects of the Git repository in the working directory. Git writes bytes, so a text of this file has one character for each byte (latin1) until decode turns it into the text it stands for.
+// Reads the changed files and the objects of the Git repository in the working directory, and a commit message as Git keeps it. Git writes bytes, so a text of this file has one character for each byte (latin1) until decode turns it into the text it stands for.
 import { EMPTY_LENGTH, NOT_FOUND, SUCCESS } from "./settings.mjs";
 import { runCapturedBytes } from "./child-process.mjs";
 
-// The arguments of Git that list changed files with the names of their objects, one file per record.
-const RAW_CHANGES = ["--raw", "--no-renames", "--no-abbrev", "-z"];
+// The arguments of Git that list changed files with the names of their objects, one file per record. Without the last one, the configuration and the file .gitmodules can hide a submodule.
+const RAW_CHANGES = ["--raw", "--no-renames", "--no-abbrev", "-z", "--ignore-submodules=none"];
 // The mode of a submodule, whose object stands in another repository.
 const SUBMODULE = "160000";
 const NO_OBJECT = /^0+$/u;
+// The line that Git writes below a message in the editor when it shows a diff. The character for a comment before it can be configured.
+const BELOW_SCISSORS = /^\S+ -{24} >8 -{24}\n[^]*/mu;
 const RECORD_START = /^(?<parents>:+)/u;
 const OBJECT_HEADER = /^[\da-f]+ [a-z]+ (?<size>\d+)$/u;
 const NUL = "\0";
@@ -152,4 +154,14 @@ const findObjects = async (objects, isWanted) => {
   return names.filter((object) => isWanted(next(object)));
 };
 
-export { changesOf, commitsOf, decode, findObjects, stagedChanges };
+/**
+ * What Git keeps of a commit message that was written in an editor: nothing from the line with the scissors on, and no comment. The settings that make Git keep more, such as commit.cleanup, are not read.
+ * @param {string} message - The message, one character for each byte.
+ * @returns {Promise<string>} What it keeps.
+ */
+const keptMessage = async (message) => {
+  const kept = await git(["stripspace", "--strip-comments"], message.replace(BELOW_SCISSORS, ""));
+  return kept;
+};
+
+export { changesOf, commitsOf, decode, findObjects, keptMessage, stagedChanges };

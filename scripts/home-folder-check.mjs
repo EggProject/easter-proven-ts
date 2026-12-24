@@ -1,6 +1,13 @@
 // Finds the path of the home folder of a person (HOME_FOLDER in scripts/settings.mjs) in what is about to be published or already is: in every commit of a pull request, in the staged files, in a text and in the event of a workflow. It reads the objects of Git and not the lines of a diff, because a diff hides a merge commit, a file with the attribute -diff and a file with a NUL byte. A finding names the place and never the path.
 import { ARGUMENTS_START, EMPTY_LENGTH, HOME_FOLDER, SUCCESS } from "./settings.mjs";
-import { changesOf, commitsOf, decode, findObjects, stagedChanges } from "./git-objects.mjs";
+import {
+  changesOf,
+  commitsOf,
+  decode,
+  findObjects,
+  keptMessage,
+  stagedChanges,
+} from "./git-objects.mjs";
 import { readFile } from "node:fs/promises";
 
 const USAGE = `Usage: node scripts/home-folder-check.mjs <command>
@@ -19,8 +26,8 @@ const FIRST_PLACE = 1;
 // Stands in an error for each path, because the message of an error can name a file.
 const PLACEHOLDER = "<home folder>";
 const EVERY_HOME_FOLDER = new RegExp(HOME_FOLDER, "gu");
-// What a commit with --verbose has below the message and Git cuts off: a line with scissors, comments and a diff, which also shows the removed lines. The character for a comment can be configured. A line with scissors and no diff after it stays, because Git may keep the text below it.
-const DIFF_BELOW_MESSAGE = /^(?<comment>\S+) -+ >8 -+\n(?:\k<comment> .*\n)+diff --git [^]*/mu;
+// What the variable GIT_EDITOR has in a hook when Git opens no editor (https://git-scm.com/docs/githooks).
+const NO_EDITOR = ":";
 const NUL = "\0";
 const LINE_FEED = "\n";
 
@@ -150,14 +157,14 @@ const findingsInText = (name, text) => {
 /**
  * Checks the text of files.
  * @param {readonly string[]} files - The files.
- * @param {(bytes: string) => string} [select] - Selects the part of a text that is checked; without it that is the whole text.
+ * @param {(bytes: string) => Promise<string> | string} [select] - Selects the part of a text that is checked; without it that is the whole text.
  * @returns {Promise<number>} The exit status.
  */
 const checkText = async (files, select = (bytes) => bytes) => {
   const findings = await Promise.all(
     files.map(async (file, index) => {
       const bytes = await readFile(file, "latin1");
-      const texts = textsOf(select(bytes));
+      const texts = textsOf(await select(bytes));
       return texts.flatMap((text) => findingsInText(`text ${index + FIRST_PLACE}`, text));
     }),
   );
@@ -166,6 +173,14 @@ const checkText = async (files, select = (bytes) => bytes) => {
     repair: "Name the folder by its role and check the text again before it is sent.",
   });
 };
+
+/**
+ * Checks the message of a commit that Git is about to make. Below a message in an editor Git shows the changed files and, with --verbose, a diff, and cuts them off after the hook; without an editor it keeps the whole text. A setting that makes it keep comments, and a line with scissors that somebody wrote in the editor without --verbose, are left to the CI, which reads the finished commit.
+ * @param {string} file - The file with the message.
+ * @returns {Promise<number>} The exit status.
+ */
+const checkMessage = async (file) =>
+  process.env.GIT_EDITOR === NO_EDITOR ? checkText([file]) : checkText([file], keptMessage);
 
 /**
  * What the event of a workflow has of an issue, a review or a comment.
@@ -211,7 +226,7 @@ const run = async ([command, ...values]) => {
       return checkEvent(first);
     }
     case "message 1": {
-      return checkText([first], (bytes) => bytes.replace(DIFF_BELOW_MESSAGE, ""));
+      return checkMessage(first);
     }
     case "range 2": {
       return checkRange(first, second);

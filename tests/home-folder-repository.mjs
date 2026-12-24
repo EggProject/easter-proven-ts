@@ -91,6 +91,19 @@ const commit = async (directory, message, files = {}) => {
 };
 
 /**
+ * Checks the commits after base and expects one finding.
+ * @param {string} directory - The repository.
+ * @param {string} place - The finding, without the words before it.
+ * @returns {Promise<void>} When it is compared.
+ */
+const expectFinding = async (directory, place) => {
+  const { output, status } = await check(directory, ["range", "base", "HEAD"]);
+  assert.equal(status, FOUND, output);
+  const findings = output.split("\n").filter((line) => line.startsWith("home folder in "));
+  assert.deepEqual(findings, [`home folder in ${place}`]);
+};
+
+/**
  * Runs an action on a new repository with one commit, whose tag is base, and deletes the repository.
  * @param {(directory: string) => Promise<void>} action - The action.
  * @returns {Promise<void>} When it is deleted.
@@ -112,6 +125,7 @@ export {
   SECRET,
   check,
   commit,
+  expectFinding,
   git,
   stage,
   withRepository,

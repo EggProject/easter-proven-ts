@@ -34,12 +34,15 @@ import { withDirectory } from "./setup-fakes.mjs";
  * @typedef {{ readonly on: unknown, readonly permissions: unknown, readonly jobs: { readonly text: { readonly permissions: unknown, readonly steps: readonly import("./release-history.mjs").WorkflowStep[] } } }} TextWorkflow
  */
 
-// Answers as GitHub does: the title and the description of the pull request 17, and what the person "writer" and every other one may do. It logs every call.
+// Answers as GitHub does: what the call asks for of the title and the description of the pull request 17, and what a person may do. It logs every call.
 const FAKE_GH = `#!/bin/sh
 echo "$*" >>"$FAKE_CALLS"
 case "$*" in
-  *pulls/17*) printf '%s\\n' "$FAKE_TEXT" ;;
-  *collaborators/writer/permission*) echo admin ;;
+  *"pulls/17 --jq .title, .body") printf '%s\\n' "$FAKE_TITLE" "$FAKE_DESCRIPTION" ;;
+  *"pulls/17 --jq .title") printf '%s\\n' "$FAKE_TITLE" ;;
+  *"pulls/17 --jq .body") printf '%s\\n' "$FAKE_DESCRIPTION" ;;
+  *collaborators/administrator/permission*) echo admin ;;
+  *collaborators/writer/permission*) echo write ;;
   *collaborators/unanswered/*) echo "gh: Server Error (HTTP 503)" >&2; exit 1 ;;
   *collaborators/*) echo read ;;
 esac
@@ -112,11 +115,12 @@ const runRange = async (directory, head) => {
 
 /**
  * Runs the step of the workflow title.
- * @param {string} text - The title and the description.
+ * @param {string} title - The title.
+ * @param {string} description - The description.
  * @returns {Promise<CapturedRun>} What it prints and its exit status.
  */
-const runTitle = async (text) => {
-  const variables = { FAKE_TEXT: text, NUMBER: "17" };
+const runTitle = async (title, description) => {
+  const variables = { FAKE_DESCRIPTION: description, FAKE_TITLE: title, NUMBER: "17" };
   const result = await runWithGitHub("title", TITLE_STEP, { variables });
   return result;
 };
@@ -144,9 +148,24 @@ await test("the job format reads every commit of a pull request with its whole h
 });
 
 await test("the job title refuses the path in the title or in the description", async () => {
-  const [found, clean] = await Promise.all([runTitle(`title\n${SECRET}`), runTitle("title\ntext")]);
-  assert.equal(found.status, FOUND, found.output);
-  assert.equal(clean.status, SUCCESS, clean.output);
+  const runs = await Promise.all([
+    runTitle(SECRET, "text"),
+    runTitle("title", SECRET),
+    runTitle("title", "text"),
+  ]);
+  assert.deepEqual(
+    runs.map(({ status }) => status),
+    [FOUND, FOUND, SUCCESS],
+  );
+});
+
+await test("the workflow title starts for every new and edited pull request", async () => {
+  const workflow = /** @type {{ readonly on: unknown }} */ (
+    parse(await readFile(path.join(WORKFLOWS_PATH, "title.yml"), "utf8"))
+  );
+  assert.deepEqual(workflow.on, {
+    pull_request: { types: ["opened", "edited", "synchronize", "reopened", "ready_for_review"] },
+  });
 });
 
 /**
@@ -218,16 +237,17 @@ await test("the workflow text marks the issue of a member's text with the path",
   );
 });
 
-await test("the workflow text checks a member who can only read", async () => {
+await test("the workflow text checks a member who can only read, and whoever can write", async () => {
   const event = { comment: { body: SECRET } };
-  const runs = await Promise.all(
-    ["MEMBER", "OWNER"].map(async (association) =>
-      runText({ association, author: "stranger" }, event),
-    ),
-  );
+  const runs = await Promise.all([
+    runText({ association: "MEMBER", author: "stranger" }, event),
+    runText({ association: "OWNER", author: "stranger" }, event),
+    runText({ author: "administrator" }, event),
+    runText({ author: "writer" }, event),
+  ]);
   assert.deepEqual(
     runs.map(({ status }) => status),
-    [FOUND, FOUND],
+    [FOUND, FOUND, FOUND, FOUND],
   );
 });
 
