@@ -1,10 +1,10 @@
 // The registry of the tests of scripts/audit.mjs, which knows one vulnerability, and the checkouts they check.
+import { SUCCESS, VULNERABLE_PACKAGE } from "#scripts/settings.mjs";
 import { mkdir, writeFile } from "node:fs/promises";
-import { SUCCESS } from "#scripts/settings.mjs";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { runCaptured } from "#scripts/child-process.mjs";
-import { startServer } from "./fake-github.mjs";
+import { startServer } from "./fake-server.mjs";
 import { withDirectory } from "./setup-fakes.mjs";
 
 /**
@@ -13,7 +13,6 @@ import { withDirectory } from "./setup-fakes.mjs";
  */
 
 const OK = 200;
-const UNKNOWN_ADDRESS = 404;
 const BROKEN = 500;
 const QUESTION = "POST /-/npm/v1/security/advisories/bulk";
 const VULNERABLE = "vulnerable-package";
@@ -26,9 +25,27 @@ const LOCKFILE_VERSION = 3;
 const DEVELOPMENT = "dev";
 
 /**
- * Starts a registry that knows one vulnerability.
+ * An advisory about every version before REPAIRED.
  * @param {string} severity - Its severity.
- * @param {import("./fake-github.mjs").Answer} [failure] - What it answers instead to the question about vulnerabilities.
+ * @returns {object} The advisory as the registry sends it.
+ */
+const advisoryOf = (severity) => {
+  const range = `<${REPAIRED}`;
+  return {
+    cvss: { score: 0 },
+    cwe: [],
+    id: 1,
+    severity,
+    title: TITLE,
+    url: ADVISORY,
+    vulnerable_versions: range,
+  };
+};
+
+/**
+ * Starts a registry that knows a vulnerability of the package VULNERABLE, and the one of the package that it is asked about each time.
+ * @param {string} severity - Its severity.
+ * @param {import("./fake-server.mjs").Answer} [failure] - What it answers instead to the question about vulnerabilities.
  * @returns {Promise<Registry>} The registry.
  */
 const startRegistry = async (severity, failure) => {
@@ -37,45 +54,53 @@ const startRegistry = async (severity, failure) => {
    * @type {string[]}
    */
   const asked = [];
-  const advisory = {
-    cvss: { score: 0 },
-    cwe: [],
-    id: 1,
-    severity,
-    title: TITLE,
-    url: ADVISORY,
-    vulnerable_versions: `<${REPAIRED}`,
-  };
   const { address, close } = await startServer((call, body) => {
     if (call === QUESTION) {
       const names = Object.keys(/** @type {Record<string, unknown>} */ (JSON.parse(body)));
       asked.push(...names);
-      const known = names.includes(VULNERABLE) ? { [VULNERABLE]: [advisory] } : {};
+      const known = {
+        [VULNERABLE]: [advisoryOf(severity)],
+        [VULNERABLE_PACKAGE.name]: [advisoryOf("critical")],
+      };
       return failure ?? { body: known, status: OK };
     }
-    if (call === `GET /${VULNERABLE}`) {
-      const versions = Object.fromEntries(
-        [VERSION, REPAIRED].map((version) => [version, { name: VULNERABLE, version }]),
-      );
-      const document = { "dist-tags": { latest: REPAIRED }, name: VULNERABLE, versions };
-      return { body: document, status: OK };
-    }
-    return { body: {}, status: UNKNOWN_ADDRESS };
+    const name = call.replace("GET /", "");
+    const versions = Object.fromEntries(
+      [VERSION, REPAIRED, VULNERABLE_PACKAGE.version].map((version) => {
+        const manifest = { name, version };
+        return [version, manifest];
+      }),
+    );
+    return { body: { "dist-tags": { latest: REPAIRED }, name, versions }, status: OK };
   });
   return { [Symbol.dispose]: close, address, asked };
 };
 
 /**
+ * The address of a package in the registry of npm.
+ * @param {string} name - The name of the package.
+ * @param {string} version - Its version.
+ * @returns {string} The address.
+ */
+const addressOf = (name, version) => `https://registry.npmjs.org/${name}/-/${name}-${version}.tgz`;
+
+/**
  * The lock file of a project with a workspace and one development tool.
  * @param {string} tool - The name of the tool.
+ * @param {Readonly<Record<string, unknown>>} [changes] - The fields of its entry that differ from what npm writes.
  * @returns {string} The text.
  */
-const lockFileWith = (tool) => {
+const lockFileWith = (tool, changes) => {
   const packages = {
     "": { devDependencies: { [tool]: VERSION }, name: "project", workspaces: ["member"] },
     member: { version: VERSION },
     "node_modules/member": { link: true, resolved: "member" },
-    [`node_modules/${tool}`]: { [DEVELOPMENT]: true, version: VERSION },
+    [`node_modules/${tool}`]: {
+      [DEVELOPMENT]: true,
+      resolved: addressOf(tool, VERSION),
+      version: VERSION,
+      ...changes,
+    },
   };
   return JSON.stringify({
     lockfileVersion: LOCKFILE_VERSION,
@@ -119,6 +144,7 @@ export {
   TITLE,
   VERSION,
   VULNERABLE,
+  addressOf,
   lockFileWith,
   startRegistry,
   withCheckout,

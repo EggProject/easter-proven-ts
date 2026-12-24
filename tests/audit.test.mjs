@@ -7,6 +7,7 @@ import {
   TITLE,
   VERSION,
   VULNERABLE,
+  addressOf,
   lockFileWith,
   startRegistry,
   withCheckout,
@@ -17,13 +18,14 @@ import {
   REPOSITORY_ROOT,
   SCRIPTS_PATH,
   SUCCESS,
+  VULNERABLE_PACKAGE,
   WORKFLOWS_PATH,
 } from "#scripts/settings.mjs";
+import { readFile, rm } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { parse } from "yaml";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { readFile } from "node:fs/promises";
 import { runCaptured } from "#scripts/child-process.mjs";
 import { test } from "node:test";
 
@@ -36,8 +38,8 @@ await test("a development tool with a known vulnerability of a high severity fai
     const { lines, status } = await audit(root, registry.address);
     assert.equal(status, FOUND);
     const report = [
-      `${LOCK_FILE}: 3 entries, 1 packages with a known vulnerability`,
-      `  high: ${VULNERABLE} ${VERSION} (node_modules/${VULNERABLE})`,
+      `${LOCK_FILE}: 1 packages, 1 with a known vulnerability`,
+      `  high: ${VULNERABLE} <${REPAIRED} (node_modules/${VULNERABLE})`,
       `    high: ${TITLE}, ${ADVISORY}`,
       `    repair: install ${VULNERABLE} ${REPAIRED}`,
     ];
@@ -58,13 +60,15 @@ await test("packages without a known vulnerability pass", async () => {
   using registry = await startRegistry("critical");
   await withCheckout({ [LOCK_FILE]: lockFileWith("tool") }, async (root) => {
     const result = await audit(root, registry.address);
-    const lines = [`${LOCK_FILE}: 3 entries, 0 packages with a known vulnerability`];
+    const lines = [`${LOCK_FILE}: 1 packages, 0 with a known vulnerability`];
     assert.deepEqual(result, { lines, status: SUCCESS });
   });
 });
 
 const FAILURES = {
   "an answer that is no JSON": { body: "<html>", status: OK },
+  "an answer that names no vulnerability": { body: {}, status: OK },
+  "an answer that says nothing": { body: "null", status: OK },
   "an internal error": { body: {}, status: BROKEN },
 };
 
@@ -92,18 +96,60 @@ await test("a registry that cannot be reached fails, and not as a finding", asyn
   });
 });
 
-await test("a lock file that npm cannot read, or that names no package, fails", async (context) => {
+await test("a severity that npm does not know fails", async () => {
+  using registry = await startRegistry("severe");
+  await withCheckout({ [LOCK_FILE]: lockFileWith(VULNERABLE) }, async (root) => {
+    const { status } = await audit(root, registry.address);
+    assert.equal(status, FOUND);
+  });
+});
+
+const VULNERABLE_ADDRESS = addressOf(VULNERABLE, VERSION);
+// A field with this value is not written.
+const { MISSING } = /** @type {Readonly<Record<string, undefined>>} */ ({});
+// A plain npm audit reports nothing for each of them.
+const UNJUDGED_LOCK_FILES = {
+  "a link to an installed package": lockFileWith("tool", {
+    link: true,
+    resolved: `node_modules/${VULNERABLE}`,
+  }),
+  "a lock file that is no JSON": "{",
+  "a lock file without a package": "{}",
+  "an address of another package": lockFileWith("tool", { resolved: VULNERABLE_ADDRESS }),
+  "an address of another registry": lockFileWith("tool", {
+    resolved: `https://registry.example/tool/-/tool-${VERSION}.tgz`,
+  }),
+  "an address of another version": lockFileWith(VULNERABLE, {
+    resolved: VULNERABLE_ADDRESS,
+    version: REPAIRED,
+  }),
+  "no address": lockFileWith(VULNERABLE, { resolved: MISSING, version: `=${VERSION}` }),
+  "no version": lockFileWith(VULNERABLE, { version: MISSING }),
+};
+
+await test("a lock file that npm audit cannot judge fails, and not as a finding", async (context) => {
   using registry = await startRegistry("high");
   await Promise.all(
-    ["{", "{}"].map(async (text) => {
-      await context.test(text, async () => {
+    Object.entries(UNJUDGED_LOCK_FILES).map(async ([name, text]) => {
+      await context.test(name, async () => {
         await withCheckout({ [LOCK_FILE]: text }, async (root) => {
-          const { status } = await audit(root, registry.address);
+          const { lines, status } = await audit(root, registry.address);
           assert.equal(status, NOT_CHECKED);
+          assert.equal(lines.at(FIRST), `${LOCK_FILE}: NOT CHECKED`);
         });
       });
     }),
   );
+  assert.deepEqual(registry.asked, []);
+});
+
+await test("a package under another name is found by its own name", async () => {
+  using registry = await startRegistry("high");
+  const changes = { name: VULNERABLE, resolved: VULNERABLE_ADDRESS };
+  await withCheckout({ [LOCK_FILE]: lockFileWith("tool", changes) }, async (root) => {
+    const { status } = await audit(root, registry.address);
+    assert.equal(status, FOUND);
+  });
 });
 
 // Each of them alone makes a plain "npm audit" pass over a vulnerable development tool.
@@ -135,16 +181,15 @@ await test(
   },
 );
 
-await test("neither the environment nor the .npmrc of the user takes a package out", async (context) => {
+await test("no variable of the environment takes a package out", async (context) => {
   using registry = await startRegistry("high");
-  const files = { [LOCK_FILE]: lockFileWith(VULNERABLE), "home/.npmrc": "omit=dev\n" };
+  const files = { [LOCK_FILE]: lockFileWith(VULNERABLE) };
   await withCheckout(files, async (root) => {
     const program = `
       import { audit } from ${JSON.stringify(pathToFileURL(path.join(SCRIPTS_PATH, "audit.mjs")))};
       const { status } = await audit(${JSON.stringify(root)}, ${JSON.stringify(registry.address)});
       process.exitCode = status;`;
     const harmful = [
-      ["HOME", path.join(root, "home")],
       ["NODE_ENV", "production"],
       ["npm_config_omit", "dev"],
     ];
@@ -176,10 +221,13 @@ await test("every tracked lock file is checked, and no other one", async () => {
     const { lines, status } = await audit(root, registry.address);
     assert.equal(status, FOUND);
     assert.deepEqual(
-      lines.flatMap((line) => /^(?<file>\S+): \d+ entries/u.exec(line)?.groups?.file ?? []),
+      lines.flatMap((line) => /^(?<file>\S+): \d+ packages/u.exec(line)?.groups?.file ?? []),
       [`examples/new/${LOCK_FILE}`, `older/${SHRINKWRAP}`, LOCK_FILE],
     );
-    assert.deepEqual(new Set(registry.asked), new Set(["older-tool", "tool", VULNERABLE]));
+    assert.deepEqual(
+      new Set(registry.asked),
+      new Set(["older-tool", "tool", VULNERABLE, VULNERABLE_PACKAGE.name]),
+    );
   });
 });
 
@@ -190,12 +238,14 @@ await test("a checkout without a lock file fails", async () => {
   });
 });
 
-await test("a finding does not hide a lock file that could not be checked", async () => {
+await test("a lock file that cannot be read does not hide a finding", async () => {
   using registry = await startRegistry("high");
-  const files = { [LOCK_FILE]: lockFileWith(VULNERABLE), [`broken/${LOCK_FILE}`]: "{" };
+  const files = { [LOCK_FILE]: lockFileWith(VULNERABLE), [`gone/${LOCK_FILE}`]: "{}" };
   await withCheckout(files, async (root) => {
+    await rm(path.join(root, "gone", LOCK_FILE));
     const { lines, status } = await audit(root, registry.address);
     assert.equal(status, NOT_CHECKED);
+    assert.ok(lines.includes(`gone/${LOCK_FILE}: NOT CHECKED`), lines.join("\n"));
     assert.ok(lines.includes(`    high: ${TITLE}, ${ADVISORY}`), lines.join("\n"));
   });
 });

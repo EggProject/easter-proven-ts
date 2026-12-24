@@ -1,14 +1,14 @@
-// Compares every package that a lock file of the repository names with the published vulnerabilities: npm audit asks the registry about them. It ends with 3 when a package has one that is severe enough for AUDIT_LEVEL, and with 1 when a lock file could not be checked. The workflow audit runs it.
+// Compares every package that a lock file of the repository names with the published vulnerabilities: npm audit asks the registry about them. It ends with 3 when a package has one whose severity is not in TOLERATED_SEVERITIES, and with 1 when a lock file could not be checked. The workflow audit runs it.
+import { PACKAGE_FOLDER, externalPackages, trackedLockFiles } from "./lock-files.mjs";
 import {
-  AUDIT_LEVEL,
-  EMPTY_LENGTH,
-  LOCK_FILES,
   PROJECT_NAME,
   REGISTRY_ADDRESS,
   REPOSITORY_ROOT,
   SUCCESS,
+  TOLERATED_SEVERITIES,
+  VULNERABLE_PACKAGE,
 } from "./settings.mjs";
-import { copyFile, mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { decode } from "./git-objects.mjs";
 import os from "node:os";
 import path from "node:path";
@@ -25,8 +25,8 @@ import { runCapturedBytes } from "./child-process.mjs";
  */
 
 /**
- * What npm audit prints. Without an answer of the registry it prints another object, which has no metadata.
- * @typedef {{ readonly vulnerabilities: Readonly<Record<string, Vulnerability>>, readonly metadata: { readonly dependencies: { readonly total: number } } }} AuditReport
+ * What npm audit prints. Without an answer of the registry it prints another object.
+ * @typedef {{ readonly vulnerabilities: Readonly<Record<string, Vulnerability>> }} AuditReport
  */
 
 /**
@@ -37,42 +37,8 @@ import { runCapturedBytes } from "./child-process.mjs";
 // Node.js itself ends with 1 when it cannot run a script, so a finding has a status of its own.
 const NOT_CHECKED = 1;
 const FOUND = 3;
-const REPAIR =
-  "What to do about a finding stands in .agents/skills/pull-requests/SKILL.md, section Checks.";
-
-/**
- * Runs a program.
- * @param {string} command - The program.
- * @param {readonly string[]} commandArguments - Its arguments.
- * @param {import("./child-process.mjs").RunOptions} options - Where and how it runs.
- * @returns {Promise<{ readonly errors: string, readonly output: string, readonly status: number }>} The exit status and what it prints.
- */
-const runProgram = async (command, commandArguments, options) => {
-  const { errors, output, status } = await runCapturedBytes(command, commandArguments, options);
-  return { errors, output: decode(output), status };
-};
-
-/**
- * The lock files that Git tracks.
- * @param {string} root - The checkout.
- * @returns {Promise<string[]>} Their paths, relative to the checkout.
- * @throws {Error} When there is none, or Git fails.
- */
-const trackedLockFiles = async (root) => {
-  const patterns = LOCK_FILES.map((name) => `:(top,glob)**/${name}`);
-  const { errors, output, status } = await runProgram(
-    "git",
-    ["ls-files", "-z", "--", ...patterns],
-    {
-      directory: root,
-    },
-  );
-  const files = output.split("\0").filter((file) => file !== "");
-  if (status !== SUCCESS || files.length === EMPTY_LENGTH) {
-    throw new Error(`Git names no lock file: ${errors}`);
-  }
-  return files;
-};
+const CONTROL_BYTES = 8;
+const REPAIR = "What to do stands in .agents/skills/pull-requests/SKILL.md, section Checks.";
 
 /**
  * What npm says about the repair of a vulnerability.
@@ -107,22 +73,21 @@ const describe = ({ fixAvailable, name, nodes, range, severity, via }) => {
 };
 
 /**
- * Asks the registry about a copy of a lock file. The copy stands alone in a directory, and npm gets no variable that configures it: a setting such as workspaces, omit or offline, in an .npmrc or in the environment, would leave packages out without an error.
- * @param {string} lockFile - The lock file.
+ * Runs npm audit over a lock file. The file stands alone in a directory, and npm gets no variable that configures it: a setting such as workspaces, omit or offline, in an .npmrc or in the environment, would leave packages out without an error.
+ * @param {string} text - The content of the lock file.
  * @param {string} registry - The address of the registry.
- * @returns {Promise<{ readonly errors: string, readonly output: string, readonly status: number }>} The exit status and what npm prints.
+ * @returns {Promise<{ readonly errors: string, readonly output: string }>} What npm prints.
  */
-const runAudit = async (lockFile, registry) => {
+const runAudit = async (text, registry) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-audit-`));
   try {
-    await copyFile(lockFile, path.join(directory, path.basename(lockFile)));
-    return await runProgram(
+    await writeFile(path.join(directory, "package-lock.json"), text);
+    const { errors, output } = await runCapturedBytes(
       "npm",
       [
         "audit",
         "--package-lock-only",
         "--json",
-        AUDIT_LEVEL,
         `--registry=${registry}`,
         // Without it npm looks for the project in the directories above.
         `--prefix=${directory}`,
@@ -134,35 +99,46 @@ const runAudit = async (lockFile, registry) => {
       ],
       { directory, environment: { PATH: process.env.PATH } },
     );
+    return { errors, output: decode(output) };
   } finally {
     await rm(directory, { force: true, recursive: true });
   }
 };
 
-// Stands for an output that is no report.
-const NO_REPORT = { metadata: { dependencies: { total: EMPTY_LENGTH } }, vulnerabilities: {} };
-
 /**
- * Reads the object that npm printed.
+ * Reads the vulnerabilities that npm audit printed.
  * @param {string} output - The output of npm.
- * @returns {AuditReport | object} The object, or a report about no package when the output is no JSON.
+ * @returns {Vulnerability[]} The vulnerable packages; none when the output is no report.
  */
-const parseOutput = (output) => {
+const readVulnerabilities = (output) => {
   try {
-    return /** @type {AuditReport | object} */ (JSON.parse(output));
+    const { vulnerabilities } = /** @type {AuditReport} */ (JSON.parse(output));
+    return Object.values(vulnerabilities);
   } catch {
-    return NO_REPORT;
+    return [];
   }
 };
 
 /**
- * Reads the report of npm audit.
- * @param {string} output - The output of npm.
- * @returns {AuditReport} The report, or one about no package when npm printed none.
+ * Asks the registry about the packages of a lock file, and about one more that is known to be vulnerable: without it, an answer that says nothing would look like one without a vulnerability.
+ * @param {import("./lock-files.mjs").LockFile} lockFile - The content of the lock file.
+ * @param {string} registry - The address of the registry.
+ * @returns {Promise<Vulnerability[]>} The vulnerable packages of the lock file.
+ * @throws {Error} When npm does not report the package that is known to be vulnerable.
  */
-const readReport = (output) => {
-  const report = parseOutput(output);
-  return "metadata" in report ? report : NO_REPORT;
+const findVulnerabilities = async (lockFile, registry) => {
+  // No entry of the lock file has this name. In a UUID npm replaces the digits by asterisks.
+  const control = `${PACKAGE_FOLDER}${crypto.getRandomValues(new Uint8Array(CONTROL_BYTES)).toHex()}`;
+  const packages = { ...lockFile.packages, [control]: VULNERABLE_PACKAGE };
+  const { errors, output } = await runAudit(JSON.stringify({ ...lockFile, packages }), registry);
+  const found = readVulnerabilities(output);
+  if (found.every(({ nodes }) => !nodes.includes(control))) {
+    const { name, version } = VULNERABLE_PACKAGE;
+    throw new Error(
+      `npm audit did not report the vulnerable package ${name} ${version}, about which it is asked each time. When the registry does not answer, run the check again. npm printed:\n${output}${errors}`,
+    );
+  }
+  return found.filter(({ nodes }) => nodes.some((node) => node !== control));
 };
 
 /**
@@ -173,21 +149,33 @@ const readReport = (output) => {
  * @returns {Promise<Audit>} The result.
  */
 const auditLockFile = async (root, file, registry) => {
-  const { errors, output, status } = await runAudit(path.join(root, file), registry);
-  const { metadata, vulnerabilities } = readReport(output);
-  const { total } = metadata.dependencies;
-  // A lock file that names no package has not been checked either.
-  if (total === EMPTY_LENGTH) {
-    return { lines: [`${file}: NOT CHECKED`, output, errors], status: NOT_CHECKED };
-  }
-  const vulnerable = Object.values(vulnerabilities);
+  const text = await readFile(path.join(root, file), "utf8");
+  const lockFile = /** @type {import("./lock-files.mjs").LockFile} */ (JSON.parse(text));
+  const { length } = externalPackages(lockFile);
+  const vulnerable = await findVulnerabilities(lockFile, registry);
+  const isTolerated = vulnerable.every(({ severity }) => TOLERATED_SEVERITIES.test(severity));
   return {
     lines: [
-      `${file}: ${total} entries, ${vulnerable.length} packages with a known vulnerability`,
+      `${file}: ${length} packages, ${vulnerable.length} with a known vulnerability`,
       ...vulnerable.flatMap((vulnerability) => describe(vulnerability)),
     ],
-    status: status === SUCCESS ? SUCCESS : FOUND,
+    status: isTolerated ? SUCCESS : FOUND,
   };
+};
+
+/**
+ * Checks a lock file, and turns every failure into a result, so that it does not hide the results of the other lock files.
+ * @param {string} root - The checkout.
+ * @param {string} file - The lock file, relative to the checkout.
+ * @param {string} registry - The address of the registry.
+ * @returns {Promise<Audit>} The result.
+ */
+const tryLockFile = async (root, file, registry) => {
+  try {
+    return await auditLockFile(root, file, registry);
+  } catch (auditError) {
+    return { lines: [`${file}: NOT CHECKED`, String(auditError)], status: NOT_CHECKED };
+  }
 };
 
 /**
@@ -197,11 +185,11 @@ const auditLockFile = async (root, file, registry) => {
  */
 const conclude = (statuses) => {
   if (statuses.includes(NOT_CHECKED)) {
-    const reason = "FAILED: npm gave no report. When the registry does not answer, run it again.";
-    return { lines: [reason], status: NOT_CHECKED };
+    const reason = "FAILED: a lock file could not be checked. The reason stands above.";
+    return { lines: [reason, REPAIR], status: NOT_CHECKED };
   }
   if (statuses.includes(FOUND)) {
-    const reason = `FAILED: a package has a known vulnerability that npm audit ${AUDIT_LEVEL} rejects.`;
+    const reason = "FAILED: a package has a known vulnerability of the severity high or critical.";
     return { lines: [reason, REPAIR], status: FOUND };
   }
   return { lines: [], status: SUCCESS };
@@ -215,7 +203,7 @@ const conclude = (statuses) => {
  */
 const audit = async (root, registry) => {
   const files = await trackedLockFiles(root);
-  const audits = await Promise.all(files.map(async (file) => auditLockFile(root, file, registry)));
+  const audits = await Promise.all(files.map(async (file) => tryLockFile(root, file, registry)));
   const { lines, status } = conclude(audits.map((result) => result.status));
   return { lines: [...audits.flatMap((result) => result.lines), ...lines], status };
 };

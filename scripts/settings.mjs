@@ -47,10 +47,11 @@ const GOLANGCI_LINT_ARCHIVES = new Map([
   ],
 ]);
 
-// The check for known vulnerabilities (scripts/audit.mjs): the registry that npm asks, the argument that names the severity from which a vulnerability fails the check, and the names a lock file of npm has. npm prefers npm-shrinkwrap.json where both stand side by side.
+// The check for known vulnerabilities (scripts/audit.mjs): the registry that npm asks, the names a lock file of npm has, the severities that do not fail the check, and a package that the registry has to report each time. This version contains malware, so nobody repairs or withdraws its advisory; it is only asked about, never installed.
 const REGISTRY_ADDRESS = "https://registry.npmjs.org/";
-const AUDIT_LEVEL = "--audit-level=high";
 const LOCK_FILES = ["package-lock.json", "npm-shrinkwrap.json"];
+const TOLERATED_SEVERITIES = /^(?:info|low|moderate)$/u;
+const VULNERABLE_PACKAGE = { name: "flatmap-stream", version: "0.1.1" };
 
 // The container of the Dockerfile. The label marks what belongs to a checkout, and the digits of a digest tell the checkouts apart: 12, as many as Docker shows of an identifier.
 const CONTAINER_LABEL = PROJECT_NAME;
@@ -133,7 +134,6 @@ const KNOWN_HOLE_PREFIX = "known-hole-";
 
 export {
   ARGUMENTS_START,
-  AUDIT_LEVEL,
   BINARIES_PATH,
   BUNDLED_MODULE_VERSION,
   COMMAND_FAILED,
@@ -185,9 +185,11 @@ export {
   SHOWN_LINES,
   SUCCESS,
   TESTS_PATH,
+  TOLERATED_SEVERITIES,
   TTSC_MODULE,
   TTSC_PACKAGE_PATH,
   TTSC_PATH,
+  VULNERABLE_PACKAGE,
   WIKI_ADDRESS,
   WIKI_PATH,
   WORKFLOWS_PATH,

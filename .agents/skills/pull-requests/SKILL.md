@@ -96,7 +96,11 @@ A pull request is merged only when its branch contains the newest commit of the 
   ```mermaid
   flowchart TD
       A["The check audit is red"] --> B{"Does the report say NOT CHECKED?"}
-      B -->|yes| C["Read the error of npm: run the job again when the registry did not answer, repair the lock file when npm cannot read it"]
+      B -->|yes| C{"What is the reason below it?"}
+      C -->|"npm audit did not report the vulnerable package"| K["The registry gave no usable answer: run the job again"]
+      C -->|"npm audit cannot judge these entries"| L["Install these packages from the registry of npm, and let npm write the lock file"]
+      C -->|"another one"| M["Repair the lock file that it names"]
+      L -->|"not possible"| F
       B -->|no| D{"Does a new version repair it?"}
       D -->|yes| E["Raise it"]
       D -->|no| F["Replace the package that brings it in, or do without it"]
@@ -108,11 +112,15 @@ A pull request is merged only when its branch contains the newest commit of the 
       F -->|"not possible"| J(["The owner decides about an exception"])
   ```
 
+  An entry that npm audit cannot judge is not corrected by hand in the lock file: change the dependency in the `package.json`, and run `npm install --package-lock-only --ignore-scripts` in the folder of the lock file, which writes it again. The report can say both, `NOT CHECKED` for one lock file and a vulnerability in another: repair both.
+
+  For a vulnerability:
+
   1. **Is it real?** Read the advisory that the report links. Also when our code does not reach the vulnerable part, the repair comes first, because it costs less than an exception.
   2. **Does a new version repair it?** The marked package is often a dependency of a dependency. The line `repair` of the report says what npm proposes; run its command in the folder of the lock file, with `--ignore-scripts`:
      - `npm audit fix --package-lock-only`: only the lock file changes.
-     - `install <package> <version>`: raise this dependency in the `package.json`. Compare the version with the installed one first: npm also proposes an older major version, and that is no repair.
-     - `none is known to npm`, or an older version: raise the marked package with `overrides` in the `package.json` of that folder. This does not reach a package that is bundled into another one. Then replace the package that brings it in, or do without it.
+     - `install <package> <version>`: raise this dependency in the `package.json`, then run `npm install --package-lock-only --ignore-scripts`. Compare the version with the installed one first: npm also proposes an older major version, and that is no repair.
+     - `none is known to npm`, or an older version: raise the marked package with `overrides` in the `package.json` of that folder, then run the same command. This does not reach a package that is bundled into another one. Then replace the package that brings it in, or do without it.
   3. **Does it break our code?** The repair goes in a pull request of its own, with the whole CI green. When the finding came with your own pull request, repair it there.
 
   When none of this helps, report the finding, what was tried and why it failed to the owner: only the owner allows an exception, and until then the check stays red.
