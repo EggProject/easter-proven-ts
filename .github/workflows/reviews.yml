@@ -43,6 +43,11 @@ jobs:
             }
           }' > reviews
           gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/comments?since=$since&per_page=100" > comments
+          # The search returns only the newest 100 reviews of a pull request.
+          jq --raw-output '.data.search.nodes[] | select(.reviews.totalCount > (.reviews.nodes | length)) | .number' reviews > unfinished
+          while read -r number; do
+            gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$number/reviews?per_page=100" >> comments
+          done < unfinished
 
           # Each line of a text gets the number of its pull request and its address, so that one start of the script checks every text and the number of a line leads back to its text.
           jq --raw-output '.data.search.nodes[] | .number as $number | .reviews.nodes[] | "\($number) \(.url) \(.body | split("\n")[])"' reviews > texts
@@ -73,10 +78,9 @@ jobs:
             mark "repos/$GITHUB_REPOSITORY/issues/$number" "$addresses" || status=1
           done < marks
 
-          # Last, so that a pull request with too many reviews does not stop the check of the others.
+          # Last, so that the pull requests that GitHub does not return do not stop the check of the others.
           jq --raw-output --slurp 'map(.data.search) | (map(.nodes[]) | length) as $read
-            | (.[0] | select(.issueCount > $read) | "Not checked: GitHub returned \($read) of \(.issueCount) pull requests."),
-              (.[].nodes[] | select(.reviews.totalCount > (.reviews.nodes | length)) | "Not checked: of pull request \(.number): \(.reviews.nodes | length) of \(.reviews.totalCount) reviews.")' reviews > unread
+            | .[0] | select(.issueCount > $read) | "Not checked: GitHub returned \($read) of \(.issueCount) pull requests."' reviews > unread
           cat unread
           if [ "$status" = 0 ] && [ -s unread ]; then
             status=1

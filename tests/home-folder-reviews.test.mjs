@@ -148,7 +148,7 @@ await test("the daily look marks the other pull requests when a request for one 
   await Promise.all(
     outages.map(async (outage) => {
       const result = await runReviews({
-        missingReviews: ONE_MISSING,
+        missingPullRequests: ONE_MISSING,
         outage,
         reviews: { 6: [SECRET], 7: [SECRET], 8: [SECRET] },
       });
@@ -161,19 +161,20 @@ await test("the daily look marks the other pull requests when a request for one 
       );
       const others = writesOf(result.calls).filter((call) => !call.includes("issues/7/"));
       assert.deepEqual(new Set(others), new Set(marks.flat()));
-      assert.match(result.output, /Not checked: of pull request 8/u);
+      assert.match(result.output, /Not checked: GitHub returned 3 of 4 pull requests/u);
     }),
   );
 });
 
-await test("the daily look is red and says why when a pull request has more reviews than GitHub returns", async () => {
+await test("the daily look reads all reviews of a pull request that has more than GitHub returns at once", async () => {
   const { calls, output, status } = await runReviews({
-    missingReviews: ONE_MISSING,
-    reviews: { 7: ["clean"] },
+    reviewLimit: 1,
+    reviews: { 6: ["clean"], 7: [SECRET, SECRET] },
   });
-  assert.equal(status, NOT_CHECKED, output);
-  assert.match(output, /Not checked: of pull request 7: 1 of 2 reviews/u);
-  assert.deepEqual(writesOf(calls), []);
+  assert.equal(status, FOUND, output);
+  const marks = await marksOf("7", [addressOf("7", "review-1"), addressOf("7", "review-0")]);
+  assert.deepEqual(writesOf(calls), marks);
+  assert.doesNotMatch(calls, /pulls\/6\/reviews/u);
 });
 
 await test("the daily look is red and says why when GitHub does not return every pull request", async () => {
@@ -185,13 +186,13 @@ await test("the daily look is red and says why when GitHub does not return every
   assert.match(output, /Not checked: GitHub returned 1 of 2 pull requests/u);
 });
 
-await test("the daily look marks a finding also when GitHub does not return every review", async () => {
+await test("the daily look marks a finding also when GitHub does not return every pull request", async () => {
   const { calls, output, status } = await runReviews({
-    missingReviews: ONE_MISSING,
-    reviews: { 7: ["clean"], 8: [SECRET] },
+    missingPullRequests: ONE_MISSING,
+    reviews: { 8: [SECRET] },
   });
   assert.equal(status, FOUND, output);
-  assert.match(output, /Not checked: of pull request 7/u);
+  assert.match(output, /Not checked: GitHub returned 1 of 2 pull requests/u);
   assert.deepEqual(writesOf(calls), await marksOf("8", [addressOf("8", "review-0")]));
 });
 
@@ -222,11 +223,22 @@ await test("the daily look is green and writes nothing about clean texts", async
 });
 
 await test("the daily look is red when a request fails", async (context) => {
-  const outages = ["graphql", "pulls/comments", "labels[]=", "/comments?per_page", "body="];
+  const outages = [
+    "graphql",
+    "pulls/comments",
+    "pulls/7/reviews",
+    "labels[]=",
+    "/comments?per_page",
+    "body=",
+  ];
   await Promise.all(
     outages.map(async (outage) => {
       await context.test(outage, async () => {
-        const { calls, output, status } = await runReviews({ outage, reviews: { 7: [SECRET] } });
+        const { calls, output, status } = await runReviews({
+          outage,
+          reviewLimit: 1,
+          reviews: { 7: [SECRET, SECRET] },
+        });
         assert.equal(status, NOT_CHECKED, output);
         assert.match(output, /HTTP 503/u);
         assert.ok(calls.includes(outage), calls);

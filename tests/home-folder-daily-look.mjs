@@ -19,12 +19,14 @@ import assert from "node:assert/strict";
  */
 
 /**
- * What GitHub has: the texts of the reviews and of the review comments, the reviews and the pull requests that it does not return, the comments in the conversation of every pull request, and the text of the call that fails.
- * @typedef {{ readonly reviews?: Texts, readonly comments?: Texts, readonly missingReviews?: number, readonly missingPullRequests?: number, readonly conversation?: readonly Comment[], readonly outage?: string }} GitHub
+ * What GitHub has: the texts of the reviews and of the review comments, how many reviews of a pull request it returns at once, how many pull requests it does not return, the comments in the conversation of every pull request, and the text of the call that fails.
+ * @typedef {{ readonly reviews?: Texts, readonly comments?: Texts, readonly reviewLimit?: number, readonly missingPullRequests?: number, readonly conversation?: readonly Comment[], readonly outage?: string }} GitHub
  */
 
 const REVIEWS_STEP = "Check the reviews of the last seven days for the path of a home folder";
 const NONE_MISSING = 0;
+// So many reviews of a pull request the step asks for at once.
+const REVIEW_LIMIT = 100;
 
 /**
  * The address of a text.
@@ -41,7 +43,7 @@ const addressOf = (number, text) => `https://example.invalid/pull/${number}#${te
  */
 const answerReviews = ({
   missingPullRequests = NONE_MISSING,
-  missingReviews = NONE_MISSING,
+  reviewLimit = REVIEW_LIMIT,
   reviews = {},
 }) => {
   const nodes = Object.entries(reviews).map(([number, texts]) => {
@@ -49,7 +51,8 @@ const answerReviews = ({
       const url = addressOf(number, `review-${index}`);
       return { body, url };
     });
-    return { number, reviews: { nodes: answers, totalCount: texts.length + missingReviews } };
+    const newest = answers.slice(-reviewLimit);
+    return { number, reviews: { nodes: newest, totalCount: texts.length } };
   });
   const pages = nodes.length === EMPTY_LENGTH ? [[]] : nodes.map((node) => [node]);
   const issueCount = nodes.length + missingPullRequests;
@@ -59,15 +62,16 @@ const answerReviews = ({
 };
 
 /**
- * The review comments as GitHub answers.
- * @param {GitHub} gitHub - What GitHub has.
+ * Texts as the REST interface of GitHub answers.
+ * @param {string} kind - What the texts are, as their addresses name it.
+ * @param {Texts} texts - The texts.
  * @returns {string} The answer.
  */
-const answerComments = ({ comments = {} }) => {
-  const answers = Object.entries(comments).flatMap(([number, texts]) => {
+const answerTexts = (kind, texts) => {
+  const answers = Object.entries(texts).flatMap(([number, bodies]) => {
     const pullRequest = `https://example.invalid/repos/owner/repository/pulls/${number}`;
-    return texts.map((body, index) => {
-      const address = addressOf(number, `comment-${index}`);
+    return bodies.map((body, index) => {
+      const address = addressOf(number, `${kind}-${index}`);
       return { body, html_url: address, pull_request_url: pullRequest };
     });
   });
@@ -85,7 +89,8 @@ const runReviews = async (gitHub) => {
     return { body, user };
   });
   const variables = {
-    FAKE_COMMENTS: answerComments(gitHub),
+    FAKE_ALL_REVIEWS: answerTexts("review", gitHub.reviews ?? {}),
+    FAKE_COMMENTS: answerTexts("comment", gitHub.comments ?? {}),
     FAKE_CONVERSATION: JSON.stringify(conversation),
     FAKE_OUTAGE: gitHub.outage ?? "",
     FAKE_REVIEWS: answerReviews(gitHub),
