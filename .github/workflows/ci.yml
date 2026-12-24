@@ -19,7 +19,7 @@ concurrency:
 # The ruleset of main requires every job by its name: a new job is added there and to the needs of the job test. tests/scripts.test.mjs checks that no test and no job is forgotten here.
 jobs:
   format:
-    if: false
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -39,7 +39,7 @@ jobs:
         run: npm run format:check
 
   lint-typescript:
-    if: false
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -51,7 +51,7 @@ jobs:
         run: npm run lint:ts
 
   test-scripts:
-    if: false
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -68,7 +68,7 @@ jobs:
         run: npm test -- scripts
 
   build-plugin:
-    if: false
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -78,7 +78,7 @@ jobs:
       - uses: ./.github/actions/build-plugin
 
   lint-go:
-    if: false
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: [build-plugin]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -94,7 +94,7 @@ jobs:
         run: npm run lint:go
 
   test-go:
-    if: false
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: [build-plugin]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -111,7 +111,7 @@ jobs:
         run: npm test -- vet go
 
   test-fixtures:
-    if: false
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: [build-plugin]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -128,7 +128,7 @@ jobs:
         run: npm test -- fixtures solver
 
   test-renaming:
-    if: false
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: [build-plugin]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -145,7 +145,7 @@ jobs:
         run: npm test -- renaming
 
   test-examples:
-    if: false
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: [build-plugin]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -164,7 +164,7 @@ jobs:
   # Green only when every other job succeeded. A job that is skipped because the job it needs failed or was cancelled counts as passed for the ruleset; this one fails then.
   test:
     name: ${{ github.event.pull_request.draft && 'test-draft' || 'test' }}
-    if: false
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     needs:
       - format
       - lint-typescript

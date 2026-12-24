@@ -49,18 +49,25 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - working-directory: packages/plugin/go
-        run: echo "probe, nothing is analysed"
-      - env:
-          CATEGORY: /language:go
-          GH_TOKEN: ${{ github.token }}
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/caches
+        with:
+          go-objects: "true"
+      # CodeQL watches the go it finds on PATH, so the toolchain ttsc builds the plugin with has to be there before it starts.
+      - name: Put the Go toolchain of ttsc on PATH and write go.work
         run: |
-          analysis="$(gh api "repos/$GITHUB_REPOSITORY/code-scanning/analyses?ref=refs/heads/main&tool_name=CodeQL&per_page=100" --jq "map(select(.category == \"$CATEGORY\"))[0].id")"
-          gh api --header "Accept: application/sarif+json" "repos/$GITHUB_REPOSITORY/code-scanning/analyses/$analysis" > "$RUNNER_TEMP/analysis.sarif"
-      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+          echo "$GITHUB_WORKSPACE/node_modules/@ttsc/linux-x64/bin/go/bin" >> "$GITHUB_PATH"
+          node scripts/go-environment.mjs
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: go
+          build-mode: manual
+      - name: Build the Go code of the plugin
+        working-directory: packages/plugin/go
+        run: go build ./...
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:go
-          sarif_file: ${{ runner.temp }}/analysis.sarif
 
   codeql-javascript-typescript:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -73,13 +80,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - env:
-          CATEGORY: /language:javascript-typescript
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          analysis="$(gh api "repos/$GITHUB_REPOSITORY/code-scanning/analyses?ref=refs/heads/main&tool_name=CodeQL&per_page=100" --jq "map(select(.category == \"$CATEGORY\"))[0].id")"
-          gh api --header "Accept: application/sarif+json" "repos/$GITHUB_REPOSITORY/code-scanning/analyses/$analysis" > "$RUNNER_TEMP/analysis.sarif"
-      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: javascript-typescript
+          build-mode: none
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:javascript-typescript
-          sarif_file: ${{ runner.temp }}/analysis.sarif
