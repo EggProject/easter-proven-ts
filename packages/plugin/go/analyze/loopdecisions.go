@@ -203,7 +203,6 @@ type abstraction struct {
 func (prover *prover) abstractionOf(current *loop, goal smt.Term) abstraction {
 	predicates := candidateTerms(current.dropped)
 
-	goal = prover.overState(goal, current)
 	if prover.isAboutState(goal, current) {
 		predicates = append(predicates, goal)
 	}
