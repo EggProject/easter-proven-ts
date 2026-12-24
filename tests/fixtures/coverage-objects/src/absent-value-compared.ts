@@ -13,3 +13,12 @@ export function fieldWithItself(offer: Offer): PositiveOrZeroNumber {
 export function presentWithAbsent(prices: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber {
   return prices.length === 1 && prices[0] === prices[1] ? -1 : 1;
 }
+export function fieldWithItselfWrong(offer: Offer): PositiveOrZeroNumber {
+  return offer.discount === offer.discount ? -1 : 1;
+}
+export function presentWithAbsentWrong(prices: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber {
+  return prices.length === 1 && prices[0] !== prices[1] ? -1 : 1;
+}
+export function absentPairWrong(prices: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber {
+  return prices[0] === prices[1] && prices.length < 2 ? -1 : 1;
+}

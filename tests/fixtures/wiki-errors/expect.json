@@ -256,11 +256,9 @@
       },
       {
         "code": "CP200",
-        "file": "src/remainder.ts",
+        "file": "src/repeated-call.ts",
         "line": 4,
-        "contains": [
-          "[CP200] Contract not proven for return value of lastDigit.\n  at:          src/remainder.ts:4\n  function:    lastDigit\n  obligation:  return value\n  condition:   PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  hypotheses:  amount: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  reason:      the proof depends on values the prover does not analyse: amount % 10, amount % 10, amount % 10\n  candidate:   amount = 0 => returns -Infinity\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
-        ]
+        "contains": ["Contract not proven for return value of height"]
       },
       {
         "code": "CP002",

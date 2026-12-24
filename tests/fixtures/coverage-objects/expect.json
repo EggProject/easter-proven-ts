@@ -3,6 +3,54 @@
     "exit": 2,
     "diagnostics": [
       {
+        "code": "CP200",
+        "file": "src/absent-element-property.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of lengthOfSecond"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/absent-element-property.ts",
+        "line": 13,
+        "contains": ["Contract violated: return value of lengthOfSecondWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/absent-value-calculated.ts",
+        "line": 23,
+        "contains": ["Contract violated: return value of notNaNWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/absent-value-calculated.ts",
+        "line": 26,
+        "contains": ["Contract violated: return value of largestWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/absent-value-calculated.ts",
+        "line": 29,
+        "contains": ["Contract violated: return value of notNegativeWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/absent-value-compared.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value of fieldWithItselfWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/absent-value-compared.ts",
+        "line": 20,
+        "contains": ["Contract violated: return value of presentWithAbsentWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/absent-value-compared.ts",
+        "line": 23,
+        "contains": ["Contract violated: return value of absentPairWrong"]
+      },
+      {
         "code": "CP100",
         "file": "src/array-every.ts",
         "line": 9,
@@ -403,6 +451,24 @@
         "file": "src/destructuring-default.ts",
         "line": 8,
         "contains": ["Contract not proven for return value of priceOf"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/element-searched.ts",
+        "line": 13,
+        "contains": ["Contract violated: return value of byIncludesWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/element-searched.ts",
+        "line": 16,
+        "contains": ["Contract violated: return value of bySomeWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/element-searched.ts",
+        "line": 19,
+        "contains": ["Contract violated: return value of byFindWrong"]
       },
       {
         "code": "CP200",

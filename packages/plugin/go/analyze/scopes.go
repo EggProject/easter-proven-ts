@@ -20,9 +20,13 @@ func isAssignmentOperator(kind shimast.Kind) bool {
 }
 
 // assignedNames returns the names of every identifier assigned in node
-// (=, compound assignments, ++ and --), outside nested functions.
+// (=, compound assignments, ++ and --), outside nested functions, and none for
+// nil.
 func assignedNames(node *shimast.Node) map[string]bool {
 	names := map[string]bool{}
+	if node == nil {
+		return names
+	}
 
 	var visit func(current *shimast.Node, nested bool)
 

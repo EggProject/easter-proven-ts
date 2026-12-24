@@ -40,6 +40,13 @@ const (
 	// find no more than two. Each further iteration adds a query for every
 	// obligation that no iteration breaks.
 	MaximumUnrolledIterations = 3
+	// LongestPadding is the length from which on the result of padStart is
+	// described by its length instead of its text: the filler is written out in the
+	// query as often as the length says.
+	LongestPadding = 128
+	// LongestSplit is the number of parts of a split text whose content is known:
+	// each one adds a text to the query.
+	LongestSplit = 4
 	// OwnershipLoopPasses is how often the ownership rules walk a loop body:
 	// the second pass sees what the first moved, as the next iteration would.
 	OwnershipLoopPasses = 2

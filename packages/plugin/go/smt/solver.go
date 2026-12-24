@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"math/big"
 	"os"
 	"os/exec"
 	"strconv"
@@ -218,10 +219,19 @@ func counterexample(expressions []symbolicExpression, query *Query) []Value {
 			break
 		}
 
-		model = append(model, Value{Label: observed.Label, Text: renderValue(pairs[index].list[pairValue])})
+		model = append(model, Value{Label: observed.Label, Text: observed.render(pairs[index].list[pairValue])})
 	}
 
 	return model
+}
+
+// render is the value of an observed term as JavaScript writes it.
+func (observed *Observed) render(value symbolicExpression) string {
+	if observed.Term.madeFrom().bigInteger {
+		return bigIntegerText(value)
+	}
+
+	return renderValue(value)
 }
 
 // symbolicExpression is a parsed S-expression.
@@ -346,7 +356,58 @@ func renderValue(parsed symbolicExpression) string {
 		return predicate.FormatNumber(number)
 	}
 
-	return "?"
+	return longText(parsed)
+}
+
+// The operations by which z3 gives a text that is too long to write out.
+const (
+	joinedText      = "str.++"
+	repeatedText    = "str.power"
+	repeatedPart    = 1
+	repeatedCount   = 2
+	repeatedLength  = 3
+	operationOfText = 0
+)
+
+// longText renders a text z3 gives as parts and repetitions as the JavaScript
+// expression that makes it, such as "a".repeat(9007199254740991).
+func longText(parsed symbolicExpression) string {
+	items := parsed.list
+
+	switch {
+	case len(items) == repeatedLength && items[operationOfText].atom == repeatedText:
+		return renderValue(items[repeatedPart]) + ".repeat(" + items[repeatedCount].atom + ")"
+	case len(items) > singleTerm && items[operationOfText].atom == joinedText:
+		parts := make([]string, settings.EmptyLength, len(items))
+		for _, item := range items[repeatedPart:] {
+			parts = append(parts, renderValue(item))
+		}
+
+		return strings.Join(parts, " + ")
+	default:
+		return "?"
+	}
+}
+
+// bigIntegerText renders a value of the type bigint that Number converts to a
+// number of the model: the number itself, or for an infinite one 2n ** 1024n or
+// its negative.
+func bigIntegerText(parsed symbolicExpression) string {
+	number, found := floatingPointValue(parsed)
+
+	switch {
+	case !found:
+		return "?"
+	case math.IsInf(number, settings.PositiveSign):
+		return "2n ** 1024n"
+	case math.IsInf(number, settings.NegativeSign):
+		return "-(2n ** 1024n)"
+	default:
+	}
+
+	integer, _ := big.NewFloat(number).Int(nil)
+
+	return integer.String() + "n"
 }
 
 // specialFloatingPointValues are the z3 spellings of the binary64 values

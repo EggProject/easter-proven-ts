@@ -14,8 +14,12 @@ import (
 // without a contract, a property read, a variable assigned in a loop. A
 // disproof that depends on one is CP200, not CP100.
 type opaqueValue struct {
-	name string
-	what string
+	// witness is a condition under which the constant is the value JavaScript
+	// gives, or nil when none is known: a counterexample that satisfies the
+	// witness of every such value it depends on is real.
+	witness *smt.Term
+	name    string
+	what    string
 }
 
 // prover symbolically executes one function body (or the top level of a
@@ -45,9 +49,21 @@ type prover struct {
 	observe        []smt.Observed
 	hypothesisText []string
 	hypotheses     []smt.Term
-	path           []smt.Term
-	obligations    []obligation
-	declarations   []smt.Declaration
+	// definitions are the positions of the hypotheses that cost z3 many steps
+	// (textLength).
+	definitions map[int]bool
+	// lengths are the lengths of texts read so far, in order.
+	lengths []*textLength
+	// results are the results of operations read so far, by operation and
+	// operands: the same operation on the same operands has one result.
+	results map[string]value
+	// assigned are the names the scope assigns outside nested functions.
+	assigned map[string]bool
+	// bigIntegers are the parameters of the type bigint that nothing assigns.
+	bigIntegers  map[*shimast.Symbol]string
+	path         []smt.Term
+	obligations  []obligation
+	declarations []smt.Declaration
 	// loops are the loops executed so far, in order.
 	loops []*loop
 	// borrowed are the parameters the function borrows, which must have their
@@ -92,6 +108,11 @@ func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope
 		observe:        nil,
 		hypothesisText: nil,
 		hypotheses:     nil,
+		definitions:    map[int]bool{},
+		lengths:        nil,
+		results:        map[string]value{},
+		assigned:       assignedNames(scope),
+		bigIntegers:    map[*shimast.Symbol]string{},
 		path:           nil,
 		fresh:          noVariables,
 		epoch:          firstEpoch,
@@ -139,7 +160,7 @@ func (prover *prover) opaqueOf(node *shimast.Node, what string) value {
 
 func (prover *prover) opaqueValue(sort smt.Sort, what string) value {
 	term := prover.freshVariable(sort)
-	prover.opaque = append(prover.opaque, opaqueValue{name: term.Text, what: what})
+	prover.opaque = append(prover.opaque, opaqueValue{name: term.Text, what: what, witness: nil})
 
 	return scalarValue(term)
 }
@@ -255,6 +276,7 @@ func (prover *prover) bindParameter(parameter *shimast.Node) {
 	}
 
 	symbol := prover.symbolOf(name)
+	prover.bindBigInteger(declaration, symbol, name.Text())
 
 	declared := prover.analyzer.shapeOf(declaration.Type)
 	if symbol == nil || declared.kind == shapeAnything ||

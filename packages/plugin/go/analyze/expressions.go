@@ -114,6 +114,8 @@ func (prover *prover) expressionEvaluators() map[shimast.Kind]func(node *shimast
 		shimast.KindObjectLiteralExpression:  prover.objectLiteral,
 		shimast.KindDeleteExpression:         prover.deleteExpression,
 		shimast.KindAwaitExpression:          prover.awaitExpression,
+		shimast.KindTemplateExpression:       prover.template,
+		shimast.KindTaggedTemplateExpression: prover.taggedTemplate,
 		shimast.KindArrowFunction:            ownFunction,
 		shimast.KindFunctionExpression:       ownFunction,
 		shimast.KindClassExpression:          ownFunction,
@@ -254,7 +256,9 @@ func (prover *prover) propertyAccess(node *shimast.Node) value {
 
 	switch {
 	case name == lengthProperty && object.isScalar() && object.term.Sort == smt.String:
-		return scalarValue(smt.Length(object.term))
+		length := prover.lengthOfText(object.term, nodeText(prover.file, node))
+
+		return scalarValue(prover.whenPresent(node, absentTerm(object), length))
 	case name == lengthProperty && object.array != nil:
 		return scalarValue(prover.snapshotOf(object.array).length)
 	case object.object != nil:

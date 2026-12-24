@@ -33,7 +33,7 @@ func (analyzer *Analyzer) decide(prover *prover, current *obligation) {
 		})
 	}
 
-	result, solveError := analyzer.solve(prover, current)
+	result, solveError := analyzer.solveInSteps(prover, current)
 	if solveError != nil {
 		unproven(
 			"the solver failed: "+solveError.Error(),
@@ -54,37 +54,96 @@ func (analyzer *Analyzer) decide(prover *prover, current *obligation) {
 	case smt.Unknown:
 		unproven("z3 answered unknown: "+result.Reason, "", suggestionForUnknown(result.Reason))
 	case smt.Disproved:
-		counterexample := renderModel(result.Model, current.shows)
-
 		unknown := prover.opaqueMentions(current)
-		if len(unknown) > settings.EmptyLength {
+
+		confirmed, model := analyzer.confirmed(prover, current, unknown, result.Model)
+		if !confirmed {
 			unproven(
-				"the proof depends on values the prover does not analyse: "+strings.Join(unknown, ", "),
-				counterexample,
+				"the proof depends on values the prover does not analyse: "+strings.Join(descriptions(unknown), ", "),
+				renderModel(result.Model, current.shows),
 				"guard the value before using it, for example with a comparison that throws or falls back",
 			)
 
 			return
 		}
 
-		report := diagnostic.DisprovedReport{
-			Location:       location,
-			Function:       prover.name,
-			Obligation:     current.what,
-			Condition:      condition,
-			Hypotheses:     prover.hypothesisText,
-			Counterexample: counterexample,
-		}
-		analyzer.report(prover.file, current.node, diagnostic.Disproved, report.Format())
+		analyzer.reportDisproved(prover, current, model)
 	default:
 	}
 }
 
+// reportDisproved reports an obligation with its counterexample.
+func (analyzer *Analyzer) reportDisproved(prover *prover, current *obligation, model []smt.Value) {
+	report := diagnostic.DisprovedReport{
+		Location:       analyzer.location(prover.file, current.node),
+		Function:       prover.name,
+		Obligation:     current.what,
+		Condition:      current.condition,
+		Hypotheses:     prover.hypothesisText,
+		Counterexample: renderModel(model, current.shows),
+	}
+	analyzer.report(prover.file, current.node, diagnostic.Disproved, report.Format())
+}
+
+// solveInSteps asks z3 without the definitions first, which cost it many
+// steps. Only a counterexample that a definition can exclude needs them.
+func (analyzer *Analyzer) solveInSteps(prover *prover, current *obligation) (smt.Result, error) {
+	result, solveError := analyzer.solve(prover, current, prover.withoutDefinitions())
+	if solveError != nil || result.Status != smt.Disproved || !prover.dependsOnLengths(current) {
+		return result, solveError
+	}
+
+	return analyzer.solve(prover, current, prover.hypotheses)
+}
+
+// confirmed reports whether the counterexample of an obligation is real, and
+// gives its model: always when the obligation depends on no value the prover
+// does not analyse, and otherwise when every such value has a witness and z3
+// finds a counterexample that satisfies all of them.
+func (analyzer *Analyzer) confirmed(
+	prover *prover,
+	current *obligation,
+	unknown []opaqueValue,
+	model []smt.Value,
+) (bool, []smt.Value) {
+	if len(unknown) == settings.EmptyLength {
+		return true, model
+	}
+
+	hypotheses := slices.Clone(prover.hypotheses)
+
+	for _, opaque := range unknown {
+		if opaque.witness == nil {
+			return false, nil
+		}
+
+		hypotheses = append(hypotheses, *opaque.witness)
+	}
+
+	result, solveError := analyzer.solve(prover, current, hypotheses)
+
+	return solveError == nil && result.Status == smt.Disproved, result.Model
+}
+
+// descriptions are the texts that messages show for unanalysed values.
+func descriptions(unknown []opaqueValue) []string {
+	texts := make([]string, settings.EmptyLength, len(unknown))
+	for _, opaque := range unknown {
+		texts = append(texts, opaque.what)
+	}
+
+	return texts
+}
+
 // solve asks z3 whether the hypotheses and the path prove an obligation.
-func (analyzer *Analyzer) solve(prover *prover, current *obligation) (smt.Result, error) {
+func (analyzer *Analyzer) solve(
+	prover *prover,
+	current *obligation,
+	hypotheses []smt.Term,
+) (smt.Result, error) {
 	result, solveError := analyzer.solver.Check(&smt.Query{
 		Declarations: prover.declarations,
-		Hypotheses:   slices.Concat(prover.hypotheses, current.path),
+		Hypotheses:   slices.Concat(hypotheses, current.path),
 		Goal:         current.goal,
 		Observe:      observedFor(prover.observe, current),
 	})
@@ -127,20 +186,37 @@ func allowedState(result smt.Result, shows string) string {
 // those its goal, value or path mentions, and those a hypothesis relates to
 // a constant it depends on, repeated until nothing is added. A disproof can
 // rely on any of them.
-func (prover *prover) opaqueMentions(current *obligation) []string {
-	return prover.opaqueConnected(append([]smt.Term{current.goal, current.term}, current.path...), prover.hypotheses)
+func (prover *prover) opaqueMentions(current *obligation) []opaqueValue {
+	return prover.opaqueConnected(current.terms(), prover.hypotheses)
+}
+
+// terms are the goal, the value and the path of an obligation.
+func (current *obligation) terms() []smt.Term {
+	return append([]smt.Term{current.goal, current.term}, current.path...)
+}
+
+// dependsOnLengths reports whether an obligation depends on the length of a
+// text that has a definition.
+func (prover *prover) dependsOnLengths(current *obligation) bool {
+	if len(prover.lengths) == settings.EmptyLength {
+		return false
+	}
+
+	connected := connectedConstants(current.terms(), prover.hypotheses)
+
+	return slices.ContainsFunc(prover.lengths, func(length *textLength) bool { return connected[length.number.Text] })
 }
 
 // opaqueConnected describes the unanalysed values the terms mention directly
 // or through the hypotheses.
-func (prover *prover) opaqueConnected(terms, hypotheses []smt.Term) []string {
+func (prover *prover) opaqueConnected(terms, hypotheses []smt.Term) []opaqueValue {
 	connected := connectedConstants(terms, hypotheses)
 
-	var unknown []string
+	var unknown []opaqueValue
 
 	for _, opaque := range prover.opaque {
 		if connected[opaque.name] {
-			unknown = append(unknown, opaque.what)
+			unknown = append(unknown, opaque)
 		}
 	}
 
@@ -148,7 +224,8 @@ func (prover *prover) opaqueConnected(terms, hypotheses []smt.Term) []string {
 }
 
 // absentLabel labels whether the value of an obligation is undefined in
-// the observed values; it is not a name of the program.
+// the observed values, and before the label of another observed value whether
+// that one is undefined; it is not a name of the program.
 const absentLabel = "\x00undefined"
 
 // observedFor is what the counterexample of an obligation shows: the
@@ -171,20 +248,27 @@ func observedFor(observe []smt.Observed, current *obligation) []smt.Observed {
 func renderModel(values []smt.Value, shows string) string {
 	parts := make([]string, settings.EmptyLength, len(values))
 	result := ""
-	undefined := false
+	undefined := map[string]bool{}
 
 	for _, observed := range values {
-		switch observed.Label {
-		case shows:
+		if label, found := strings.CutPrefix(observed.Label, absentLabel); found {
+			undefined[label] = observed.Text == settings.TrueText
+		}
+	}
+
+	for _, observed := range values {
+		switch {
+		case observed.Label == shows:
 			result = " => " + shows + " " + observed.Text
-		case absentLabel:
-			undefined = observed.Text == settings.TrueText
+		case strings.HasPrefix(observed.Label, absentLabel):
+		case undefined[observed.Label]:
+			parts = append(parts, observed.Label+" = "+undefinedText)
 		default:
 			parts = append(parts, observed.Label+" = "+observed.Text)
 		}
 	}
 
-	if undefined {
+	if undefined[""] {
 		result = " => " + shows + " undefined"
 	}
 

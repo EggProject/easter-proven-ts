@@ -208,7 +208,7 @@ func (prover *prover) permutation(node, callee *shimast.Node, receiver value) (v
 			element: func(node *shimast.Node, elementLabel string, exists smt.Term) (value, []smt.Term) {
 				return prover.permutedElement(source, node, elementLabel, exists)
 			},
-			indexed: map[int]value{}, parts: nil, quantified: nil, read: nil, literal: false,
+			indexed: map[int]value{}, parts: nil, quantified: nil, read: nil, at: nil, literal: false,
 		},
 	}
 

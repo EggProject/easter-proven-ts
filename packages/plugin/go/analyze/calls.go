@@ -24,7 +24,7 @@ func (prover *prover) call(node *shimast.Node) value {
 		receiver = prover.value(callee.Expression())
 	}
 
-	if result, found := prover.modelledArrayCall(node, callee, receiver); found {
+	if result, found := prover.modelledCall(node, callee, receiver); found {
 		return result
 	}
 
@@ -77,16 +77,16 @@ func (prover *prover) obligateLent(
 	prover.lending = nil
 }
 
-// modelledArrayCall evaluates a call of an array method the prover models:
-// forEach, reduce and reduceRight as loops, sort and toSorted as
-// permutations, and the methods of arrayOperations.
-func (prover *prover) modelledArrayCall(node, callee *shimast.Node, receiver value) (value, bool) {
+// modelledCall evaluates a call of a method the prover models: forEach, reduce
+// and reduceRight as loops, sort and toSorted as permutations, the methods of
+// arrayOperations and of textMethods, and format of Intl.NumberFormat.
+func (prover *prover) modelledCall(node, callee *shimast.Node, receiver value) (value, bool) {
 	if prover.analyzer.isInlinedForEach(node) {
 		return prover.forEachLoop(node, callee, receiver), true
 	}
 
 	for _, model := range []func(node, callee *shimast.Node, receiver value) (value, bool){
-		prover.fold, prover.permutation, prover.arrayOperation,
+		prover.fold, prover.permutation, prover.arrayOperation, prover.textCall, prover.numberFormat,
 	} {
 		if result, found := model(node, callee, receiver); found {
 			return result, true

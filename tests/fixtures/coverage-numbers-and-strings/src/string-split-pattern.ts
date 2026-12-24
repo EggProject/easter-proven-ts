@@ -1,0 +1,12 @@
+import type { NonEmptyString } from "@easter-proven-ts/types";
+
+export function groupWrong(text: string): string {
+  const parts = ("a" + text).split(/(x)?b/u);
+  const group = parts[1];
+  return parts.length > 1 ? group : "";
+}
+
+export function secondWordWrong(text: string): NonEmptyString {
+  const second = text.split(/,/u)[1];
+  return second === undefined ? "none" : second;
+}

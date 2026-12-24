@@ -46,6 +46,8 @@ const (
 	addition       = "+"
 	multiplication = "*"
 	division       = "/"
+	remainder      = "%"
+	power          = "**"
 )
 
 // undefinedText is the JavaScript text of undefined.

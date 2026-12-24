@@ -45,7 +45,7 @@ func (prover *prover) shapedSnapshot(handle *arrayHandle, elementShape *shape) *
 
 			return element, facts
 		},
-		indexed: map[int]value{}, parts: nil, quantified: nil, read: nil, literal: false,
+		indexed: map[int]value{}, parts: nil, quantified: nil, read: nil, at: nil, literal: false,
 	}
 }
 
@@ -77,6 +77,8 @@ func (prover *prover) snapshotOf(handle *arrayHandle) *arraySnapshot {
 		// From now on the array is an array the prover knows nothing about.
 		handle.element, handle.mutable, handle.epoch = nil, true, prover.epoch
 		handle.snapshot = prover.unknownSnapshotBecause(handle.label, exposedReason, exposedReason)
+		// Whoever changed it, it is still an array.
+		prover.assume([]smt.Term{lengthFact(handle.snapshot.length)}, handle.label+".length: the length of an array")
 
 		return handle.snapshot
 	}
@@ -264,7 +266,7 @@ func (prover *prover) indexRead(handle *arrayHandle, index int, node *shimast.No
 
 	label := handle.label + "[" + strconv.Itoa(index) + "]"
 	inBounds := smt.Compare(settings.LessThan, smt.Number(float64(index)), snapshot.length)
-	element, facts := snapshot.element(node, label, inBounds)
+	element, facts := snapshot.elementAt(index, node, label, inBounds)
 	prover.assume([]smt.Term{implies(inBounds, smt.And(facts...))}, label+": an element when the index is in bounds")
 	prover.assume(quantifiedFacts(snapshot, element, inBounds), label+": the facts of every element")
 
@@ -273,6 +275,23 @@ func (prover *prover) indexRead(handle *arrayHandle, index int, node *shimast.No
 	snapshot.indexed[index] = element
 
 	return element
+}
+
+// elementAt is the element at a literal index: the one the array knows for the
+// position, or an arbitrary one.
+func (snapshot *arraySnapshot) elementAt(
+	position int,
+	node *shimast.Node,
+	label string,
+	exists smt.Term,
+) (value, []smt.Term) {
+	if snapshot.at != nil {
+		if element, facts, found := snapshot.at(position); found {
+			return element, facts
+		}
+	}
+
+	return snapshot.element(node, label, exists)
 }
 
 // symbolicIndexRead reads values[index] for an index that is not a literal:
@@ -350,7 +369,7 @@ func (prover *prover) arrayLiteral(node *shimast.Node) value {
 		element: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true, identity: newIdentity(),
 		snapshot: &arraySnapshot{
 			literal: true, parts: parts, length: length, element: nil, indexed: map[int]value{},
-			quantified: nil, read: nil,
+			quantified: nil, read: nil, at: nil,
 		},
 	})
 }

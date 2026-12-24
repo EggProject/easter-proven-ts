@@ -70,6 +70,10 @@ func (prover *prover) observeValue(label string, observed value) {
 	if observed.isScalar() {
 		prover.observe = append(prover.observe, smt.Observed{Label: label, Term: observed.term})
 	}
+
+	if observed.mayBeAbsent() {
+		prover.observe = append(prover.observe, smt.Observed{Label: absentLabel + label, Term: *observed.absent})
+	}
 }
 
 // assume adds facts as hypotheses, described by text.

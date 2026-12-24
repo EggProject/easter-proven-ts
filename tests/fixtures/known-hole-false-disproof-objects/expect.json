@@ -4,24 +4,6 @@
     "diagnostics": [
       {
         "code": "CP100",
-        "file": "src/absent-value-compared.ts",
-        "line": 8,
-        "contains": ["Contract violated: return value of elementWithItself"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/absent-value-compared.ts",
-        "line": 11,
-        "contains": ["Contract violated: return value of fieldWithItself"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/absent-value-compared.ts",
-        "line": 14,
-        "contains": ["Contract violated: return value of presentWithAbsent"]
-      },
-      {
-        "code": "CP100",
         "file": "src/array-length-of-result.ts",
         "line": 4,
         "contains": ["Contract violated: return value of ofSlice"]
@@ -136,24 +118,6 @@
       },
       {
         "code": "CP100",
-        "file": "src/elements-tested-together.ts",
-        "line": 4,
-        "contains": ["Contract violated: return value of byIncludes"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/elements-tested-together.ts",
-        "line": 7,
-        "contains": ["Contract violated: return value of bySome"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/elements-tested-together.ts",
-        "line": 15,
-        "contains": ["Contract violated: return value[] of byForEach"]
-      },
-      {
-        "code": "CP100",
         "file": "src/object-define-properties.ts",
         "line": 6,
         "contains": ["Contract violated: return value of defined"]
@@ -227,13 +191,13 @@
       {
         "code": "CP100",
         "file": "src/elements-tested-together.ts",
-        "line": 18,
-        "contains": ["Contract violated: return value of byFind"]
+        "line": 9,
+        "contains": ["Contract violated: return value[] of byForEach"]
       },
       {
         "code": "CP100",
         "file": "src/elements-tested-together.ts",
-        "line": 21,
+        "line": 12,
         "contains": ["Contract violated: return value of byFilter"]
       },
       {

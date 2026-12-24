@@ -37,6 +37,7 @@ const (
 	floatEqual          = "fp.eq"
 	floatGreaterThan    = "fp.gt"
 	floatLessThan       = "fp.lt"
+	floatLessOrEqual    = "fp.leq"
 	floatGreaterOrEqual = "fp.geq"
 	floatIsNegative     = "fp.isNegative"
 )
@@ -54,6 +55,9 @@ const (
 	// double.
 	exactIntegerBound = 1 << 53
 )
+
+// LargestSafeInteger is Number.MAX_SAFE_INTEGER, 2^53 - 1.
+const LargestSafeInteger = exactIntegerBound - 1
 
 // The JavaScript strict equality operators.
 const (
@@ -85,15 +89,25 @@ func (sort Sort) SMT() string {
 
 // Term is an SMT-LIB2 expression with its sort.
 type Term struct {
-	literal  *float64
-	Text     string
-	lengthOf string
-	Sort     Sort
+	origin *origin
+	Text   string
+	Sort   Sort
 }
 
-func term(text string, sort Sort) Term {
-	return Term{Text: text, Sort: sort, literal: nil, lengthOf: ""}
+// origin is what a number was made from, for the operations that have a
+// cheaper encoding for it.
+type origin struct {
+	literal *float64
+	// lengthOf is the text whose length the number is, or empty.
+	lengthOf string
+	// bits is the bit vector whose double the number is, the result of a bitwise
+	// operator, or empty.
+	bits string
+	// bigInteger marks a number that a counterexample shows as a bigint.
+	bigInteger bool
 }
+
+func term(text string, sort Sort) Term { return Term{Text: text, Sort: sort, origin: nil} }
 
 // Number encodes a float64 by its exact bit pattern, so the term denotes the
 // very double JavaScript produces for the literal.
@@ -115,21 +129,30 @@ func Number(number float64) Term {
 	literal := number
 
 	return Term{
-		Text:     fmt.Sprintf("(fp #b%01b #b%011b #b%052b)", sign, exponent, mantissa),
-		Sort:     Float,
-		literal:  &literal,
-		lengthOf: "",
+		Text:   fmt.Sprintf("(fp #b%01b #b%011b #b%052b)", sign, exponent, mantissa),
+		Sort:   Float,
+		origin: &origin{literal: &literal, lengthOf: "", bits: "", bigInteger: false},
 	}
 }
 
 // NumberLiteral returns the number a term made by Number denotes, or false
 // for any other term.
 func (term *Term) NumberLiteral() (float64, bool) {
-	if term.literal == nil {
+	literal := term.madeFrom().literal
+	if literal == nil {
 		return settings.Zero, false
 	}
 
-	return *term.literal, true
+	return *literal, true
+}
+
+// madeFrom is what the term was made from, empty when that is not known.
+func (term *Term) madeFrom() origin {
+	if term.origin == nil {
+		return origin{literal: nil, lengthOf: "", bits: "", bigInteger: false}
+	}
+
+	return *term.origin
 }
 
 // StringLiteral encodes a string literal as its UTF-16 code units, one
@@ -207,7 +230,7 @@ func Compare(operator string, left, right Term) Term {
 	case settings.LessThan:
 		return apply(Boolean, floatLessThan, left, right)
 	case settings.LessOrEqual:
-		return apply(Boolean, "fp.leq", left, right)
+		return apply(Boolean, floatLessOrEqual, left, right)
 	case settings.GreaterThan:
 		return apply(Boolean, floatGreaterThan, left, right)
 	case settings.GreaterOrEqual:
@@ -266,10 +289,9 @@ func Concatenate(left, right Term) Term { return apply(String, "str.++", left, r
 // of z3, which are the UTF-16 code units JavaScript counts (StringLiteral).
 func Length(operand Term) Term {
 	return Term{
-		Text:     "((_ to_fp 11 53) RNE (to_real (str.len " + operand.Text + ")))",
-		Sort:     Float,
-		literal:  nil,
-		lengthOf: operand.Text,
+		Text:   "((_ to_fp 11 53) RNE (to_real (str.len " + operand.Text + ")))",
+		Sort:   Float,
+		origin: &origin{literal: nil, lengthOf: operand.Text, bits: "", bigInteger: false},
 	}
 }
 
@@ -289,20 +311,23 @@ func compareLength(operator string, left, right Term) (Term, bool) {
 		strictEqual:             strictEqual,
 		strictNotEqual:          strictNotEqual,
 	}
-	if left.lengthOf == "" && right.lengthOf != "" {
+	if left.madeFrom().lengthOf == "" && right.madeFrom().lengthOf != "" {
 		left, right, operator = right, left, flipped[operator]
 	}
 
-	if left.lengthOf == "" || right.literal == nil {
+	text := left.madeFrom().lengthOf
+
+	number, isLiteral := right.NumberLiteral()
+	if text == "" || !isLiteral {
 		return none, false
 	}
 
-	integer, found := integerLiteral(*right.literal)
+	integer, found := integerLiteral(number)
 	if !found {
 		return none, false
 	}
 
-	length := "(str.len " + left.lengthOf + settings.CloseParenthesis
+	length := "(str.len " + text + settings.CloseParenthesis
 
 	switch operator {
 	case strictEqual:
@@ -335,7 +360,7 @@ func integerLiteral(number float64) (string, bool) {
 
 // IsFinite is Number.isFinite for a double.
 func IsFinite(operand Term) Term {
-	return Not(Or(apply(Boolean, "fp.isInfinite", operand), apply(Boolean, "fp.isNaN", operand)))
+	return Not(Or(isInfinite(operand), apply(Boolean, "fp.isNaN", operand)))
 }
 
 // IsInteger is Number.isInteger for a double.
@@ -360,10 +385,12 @@ func mathFunctions() map[string]func(arguments []Term) Term {
 	}
 
 	return map[string]func(arguments []Term) Term{
-		"abs":   func(arguments []Term) Term { return apply(Float, "fp.abs", arguments[settings.FirstArgument]) },
+		"abs":   func(arguments []Term) Term { return absolute(arguments[settings.FirstArgument]) },
 		"floor": rounding("RTN"),
 		"ceil":  rounding("RTP"),
 		"trunc": rounding("RTZ"),
+		// ECMAScript asks for the square root rounded once, as IEEE 754 does.
+		"sqrt":  func(arguments []Term) Term { return apply(Float, "fp.sqrt RNE", arguments[settings.FirstArgument]) },
 		"round": func(arguments []Term) Term { return mathRound(arguments[settings.FirstArgument]) },
 		"min": func(arguments []Term) Term {
 			return mathMinimum(arguments[settings.FirstArgument], arguments[settings.SecondArgument])
@@ -379,7 +406,8 @@ func mathArity() map[string]int {
 	const unary, binary = 1, 2
 
 	return map[string]int{
-		"abs": unary, "floor": unary, "ceil": unary, "trunc": unary, "round": unary, "min": binary, "max": binary,
+		"abs": unary, "floor": unary, "ceil": unary, "trunc": unary, "round": unary,
+		"sqrt": unary, "min": binary, "max": binary,
 	}
 }
 

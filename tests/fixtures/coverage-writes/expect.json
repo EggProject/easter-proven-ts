@@ -105,10 +105,10 @@
         "contains": ["Contract not proven for value assigned to prices.length in extended"]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/bitwise-assignment.ts",
-        "line": 8,
-        "contains": ["Contract not proven for return value of changed"]
+        "line": 14,
+        "contains": ["Contract violated: return value of changedWrong"]
       },
       {
         "code": "CP200",
@@ -209,10 +209,10 @@
         "contains": ["Contract not proven for return value.price of reset"]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/remainder-assignment.ts",
-        "line": 6,
-        "contains": ["Contract not proven for return value of changed"]
+        "line": 12,
+        "contains": ["Contract violated: return value of changedWrong"]
       },
       {
         "code": "CP200",
@@ -221,10 +221,10 @@
         "contains": ["Contract not proven for return value of changed"]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/shift-assignment.ts",
-        "line": 8,
-        "contains": ["Contract not proven for return value of changed"]
+        "line": 14,
+        "contains": ["Contract violated: return value of changedWrong"]
       },
       {
         "code": "CP200",

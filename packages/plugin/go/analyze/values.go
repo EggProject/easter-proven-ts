@@ -174,7 +174,12 @@ type arraySnapshot struct {
 	element func(node *shimast.Node, label string, exists smt.Term) (value, []smt.Term)
 	// indexed keeps the elements read at a literal index.
 	indexed map[int]value
-	length  smt.Term
+	// at returns the element at a literal index, and the facts it satisfies when
+	// the index is in bounds, for an array whose elements are known by their
+	// position; it is nil for any other array, and false for a position it does
+	// not know.
+	at     func(position int) (value, []smt.Term, bool)
+	length smt.Term
 	// parts are the listed elements and spread arrays of an array literal.
 	parts []arrayPart
 	// quantified are the facts every element satisfies when their guard holds
@@ -222,7 +227,7 @@ func (prover *prover) unknownSnapshotBecause(label, lengthReason, elementReason 
 		element: func(node *shimast.Node, elementLabel string, _ smt.Term) (value, []smt.Term) {
 			return prover.opaqueOf(node, elementLabel+elementReason), nil
 		},
-		indexed: map[int]value{}, parts: nil, quantified: nil, read: nil, literal: false,
+		indexed: map[int]value{}, parts: nil, quantified: nil, read: nil, at: nil, literal: false,
 	}
 }
 

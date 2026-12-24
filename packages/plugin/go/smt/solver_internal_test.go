@@ -49,6 +49,8 @@ func TestRenderValueParsesModels(test *testing.T) {
 		`"\u{d83d}\u{d83d}\u{de00}"`:             `"\ud83d` + "\U0001F600\"",
 		`"\u{7}\u{0}\u{a}\u{5c}a"`:               `"\u0007\x00\n\\a"`,
 		`"\u{db40}\u{dc01}"`:                     `"\udb40\udc01"`,
+		`(str.++ "b" (str.power "a" 90071992))`:  `"b" + "a".repeat(90071992)`,
+		`(seq.unknown "b")`:                      "?",
 	}
 	for input, want := range cases {
 		expressions, parseError := parseSymbolicExpressions(input)

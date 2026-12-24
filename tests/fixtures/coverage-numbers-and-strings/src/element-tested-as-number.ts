@@ -7,3 +7,11 @@ export function firstPrice(prices: readonly number[]): PositiveOrZeroNumber {
   }
   return price;
 }
+
+export function firstPriceWrong(prices: readonly number[]): PositiveOrZeroNumber {
+  const price = prices[0];
+  if (!Number.isFinite(price)) {
+    throw new RangeError("invalid price");
+  }
+  return price;
+}
