@@ -19,8 +19,8 @@ import path from "node:path";
  */
 
 /**
- * What a step used of the repository: files and folders by their path from its root, paths where it looked for a file and found none, and the folders of npm packages, each with a file of it that was read.
- * @typedef {{ readonly files: ReadonlySet<string>, readonly folders: ReadonlySet<string>, readonly missing: ReadonlySet<string>, readonly packages: ReadonlyMap<string, string> }} Used
+ * What a step used of the repository: files by their path from its root, the folders that it listed, those that it listed or asked for, paths where it looked for a file and found none, and the folders of npm packages, each with a file of it that was read.
+ * @typedef {{ readonly files: ReadonlySet<string>, readonly folders: ReadonlySet<string>, readonly reached: ReadonlySet<string>, readonly missing: ReadonlySet<string>, readonly packages: ReadonlyMap<string, string> }} Used
  */
 
 /**
@@ -110,11 +110,14 @@ const usedBy = ({ found, listed, missing, opened }, { files, locked }) => {
   const possible = inRepository(missing).filter(
     (file) => !folders.has(file) && ancestorsOf(file).every((above) => !known.has(above)),
   );
+  const asked = inRepository(found);
+  const listedFolders = new Set(inRepository(listed).filter((folder) => folders.has(folder)));
   return {
-    files: new Set(inRepository(found).filter((file) => known.has(file))),
-    folders: new Set(inRepository(listed).filter((folder) => folders.has(folder))),
+    files: new Set(asked.filter((file) => known.has(file))),
+    folders: listedFolders,
     missing: new Set(possible),
     packages: packagesIn(opened, locked),
+    reached: listedFolders.union(new Set(asked.filter((folder) => folders.has(folder)))),
   };
 };
 
@@ -127,13 +130,28 @@ const usedBy = ({ found, listed, missing, opened }, { files, locked }) => {
 const isListed = (file, folders) => folders.has(path.dirname(`/${file}`).slice("/".length));
 
 /**
+ * The folders that a step reached although it states no file in them. When such a folder goes, the step can fail, as for a link to it, and nothing selects the step.
+ * @param {ReadonlySet<string>} reached - The folders that it listed or asked for; the root, which cannot go, is empty.
+ * @param {readonly string[]} files - The files of the repository.
+ * @param {(file: string) => boolean} isUnnoticed - Whether the step does not run when a file goes, although that can change its result.
+ * @returns {string[]} The folders, each with a slash at its end.
+ */
+const foldersNotStated = (reached, files, isUnnoticed) => {
+  const folders = Array.from(reached, (folder) => (folder === "" ? folder : `${folder}/`));
+  return folders.filter((folder) => {
+    const inside = files.filter((file) => file.startsWith(folder));
+    return folder !== "" && inside.every((file) => isUnnoticed(file));
+  });
+};
+
+/**
  * What a step read although a change of it would not select the step. A file that no step knows selects every one, so it is none of these.
  * @param {Step} step - The step.
  * @param {Used} used - What it used.
- * @param {Pick<Repository, "locked" | "steps">} repository - The entries of the lock file and every step.
- * @returns {string[]} The files and the packages.
+ * @param {Repository} repository - What it is compared with.
+ * @returns {string[]} The files, the folders and the packages.
  */
-const notStated = (step, used, { locked, steps }) => {
+const notStated = (step, used, { files: known, locked, steps }) => {
   const needs = needsOf(step);
   const label = labelOf(step);
   const exceptions = READ_WITHOUT_EFFECT.filter((one) => one.step?.test(label) ?? true);
@@ -147,12 +165,19 @@ const notStated = (step, used, { locked, steps }) => {
     .filter((file) => !NAMED_FILES.has(path.extname(file)) && isListed(file, used.folders))
     .map((file) => path.join(path.dirname(file), `${ADDED_FILE}${path.extname(file)}`));
   const files = used.files.union(used.missing).union(new Set(possible));
-  const installed = new Set(needs.packages.flatMap((name) => [...installedFor(locked, name)]));
+  /**
+   * Whether the step does not run for a change of a file that can change its result.
+   * @param {string} file - The file.
+   * @returns {boolean} True when nothing selects it.
+   */
+  const isUnnoticed = (file) => {
+    const isStated = needs.files.some((input) => doesRead(input, file));
+    return hasEffect(file) && !isStated && isKnown(steps, file);
+  };
+  const installed = new Set(needs.packages.values().flatMap((name) => installedFor(locked, name)));
   return [
-    ...[...files].filter((file) => {
-      const isStated = needs.files.some((input) => doesRead(input, file));
-      return hasEffect(file) && !isStated && isKnown(steps, file);
-    }),
+    ...[...files].filter((file) => isUnnoticed(file)),
+    ...foldersNotStated(used.reached, known, isUnnoticed),
     ...[...used.packages]
       .filter(([location]) => !installed.has(location))
       .map(([location, file]) => `${location}/${file}`)

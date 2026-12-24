@@ -19,6 +19,7 @@ const ALWAYS = [
   "scripts settings",
   "scripts steps",
   "scripts text-files",
+  "scripts wiki",
 ];
 // This one reads every file that can state our version.
 const VERSIONED = "scripts release";
@@ -34,25 +35,25 @@ const FIXTURE_SOURCE = "tests/fixtures/config-disabled/src/discount.ts";
  * @type {readonly Case[]}
  */
 const cases = [
-  { file: "docs/performance.md", selects: [VERSIONED, "scripts wiki"] },
+  { file: "docs/performance.md", selects: [VERSIONED] },
   { file: "docs/coverage.md", selects: [VERSIONED, "scripts coverage"] },
   { file: "README.md", selects: [VERSIONED, "go diagnostic"] },
-  { file: "docs/wiki/Home.md", selects: [VERSIONED, "scripts wiki"] },
+  { file: "docs/wiki/Home.md", selects: [VERSIONED] },
   {
     file: FIXTURE_SOURCE,
-    selects: ["fixtures config-disabled", "scripts wiki"],
+    selects: ["fixtures config-disabled"],
   },
   {
     file: "tests/fixtures/steel-thread-buggy/src/discount.ts",
-    selects: ["fixtures steel-thread-buggy", "scripts wiki", "solver"],
+    selects: ["fixtures steel-thread-buggy", "solver"],
   },
   {
     file: "tests/fixtures/coverage-calls/src/recursion.ts",
-    selects: ["fixtures coverage-calls", "scripts coverage", "scripts elements", "scripts wiki"],
+    selects: ["fixtures coverage-calls", "scripts coverage", "scripts elements"],
   },
   {
     file: EXAMPLE_SOURCE,
-    selects: ["examples node-cli", "lint-typescript", "scripts wiki"],
+    selects: ["examples node-cli", "lint-typescript"],
   },
   {
     file: "examples/node-cli/package-lock.json",
@@ -105,6 +106,16 @@ const unjudged = [
   {
     make: async () => changeJson("package.json", (content) => ({ ...content, type: "module" })),
     title: "a field of package.json that is no dependency",
+  },
+  {
+    make: async () => {
+      await changeJson("package.json", ({ devDependencies, optionalDependencies, ...content }) => {
+        const groups = /** @type {readonly object[]} */ ([devDependencies, optionalDependencies]);
+        const together = Object.fromEntries(groups.flatMap((group) => Object.entries(group)));
+        return { ...content, devDependencies: together };
+      });
+    },
+    title: "the solver packages in another field of package.json",
   },
   { make: async () => upgrade("nobody-needs-this"), title: "a package that nothing needs" },
   {

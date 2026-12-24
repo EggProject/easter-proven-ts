@@ -183,20 +183,25 @@ await test("a step has to state every file that it reads, looks for or would fin
     // Every step runs for a file that none knows.
     [{ missing: ["unknown.file"] }, []],
     [{ found: ["docs/a.md"], listed: ["docs"] }, ["docs/a-new-file.md"]],
+    // A folder that goes takes the result with it, as the target of a link does.
+    [{ found: ["docs"] }, []],
+    [{ found: ["scripts"] }, ["scripts/"]],
+    [{ listed: ["scripts"] }, ["scripts/"]],
+    [{ found: ["tests"] }, []],
     [{ opened: ["node_modules/used/node_modules/helper/index.js"] }, []],
     [{ opened: ["node_modules/yaml/index.js"] }, ["node_modules/yaml/index.js"]],
   ];
   for (const [paths, expected] of cases) {
-    assert.deepEqual(notStated(step, used(paths), { locked, steps }), expected);
+    assert.deepEqual(notStated(step, used(paths), { files, locked, steps }), expected);
   }
 });
 
 await test("an exception covers only the steps that it names", () => {
   const read = used({ opened: ["node_modules/ms/index.js"] });
   const step = { ...stepWith({}), item: "react-vite", name: "examples" };
-  assert.deepEqual(notStated(step, read, { locked, steps: [step] }), []);
+  assert.deepEqual(notStated(step, read, { files, locked, steps: [step] }), []);
   const other = { ...step, item: "node-cli" };
-  assert.deepEqual(notStated(other, read, { locked, steps: [other] }), [
+  assert.deepEqual(notStated(other, read, { files, locked, steps: [other] }), [
     "node_modules/ms/index.js",
   ]);
 });

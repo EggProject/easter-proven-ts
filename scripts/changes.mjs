@@ -27,8 +27,13 @@ const PACKAGE_FOLDER = "node_modules/";
 const LAST_PACKAGE = /(?:^|\/)node_modules\/(?:@[^/]+\/)?[^/]+$/u;
 const LOCK_FILE = "package-lock.json";
 const MANIFEST = "package.json";
-// The fields of package.json that the lock file repeats: a change of them is judged there, package by package.
+// The fields of package.json that name packages: a change of them is judged package by package.
 const DEPENDENCY_FIELDS = new Set(["dependencies", "devDependencies", "optionalDependencies"]);
+/**
+ * What an unchanged file affects.
+ * @type {Pick<Changes, "packages" | "everything">}
+ */
+const NOTHING = { everything: "", packages: [] };
 
 /**
  * Runs Git in the repository.
@@ -159,15 +164,36 @@ const comparePackages = (before, after) => {
 };
 
 /**
- * A package.json without the fields that the lock file repeats.
+ * Splits a package.json into the packages that it names and the rest.
  * @param {string} text - The text of the file.
- * @returns {string} The other fields.
+ * @returns {{ readonly others: string, readonly packages: ReadonlyMap<string, string> }} The other fields, and for each package the field that names it with the version it asks for.
  */
-const otherFields = (text) => {
+const parseManifest = (text) => {
   const manifest = /** @type {Record<string, unknown>} */ (JSON.parse(text));
-  return JSON.stringify(
-    Object.entries(manifest).filter(([field]) => !DEPENDENCY_FIELDS.has(field)),
+  const [named = [], others = []] = [true, false].map((isNamed) =>
+    Object.entries(manifest).filter(([field]) => DEPENDENCY_FIELDS.has(field) === isNamed),
   );
+  const packages = named.flatMap(([field, versions]) => {
+    const asked = Object.entries(/** @type {Record<string, string>} */ (versions));
+    return asked.map(([name, version]) => /** @type {const} */ ([name, `${field} ${version}`]));
+  });
+  return { others: JSON.stringify(others), packages: new Map(packages) };
+};
+
+/**
+ * Compares two package.json.
+ * @param {string} before - The text before the change.
+ * @param {string} after - The text after it.
+ * @returns {Pick<Changes, "packages" | "everything">} The packages that are named otherwise, also when the lock file installs the same for them, and the reason to run everything.
+ */
+const compareManifests = (before, after) => {
+  const [first, second] = [parseManifest(before), parseManifest(after)];
+  const names = new Set(Iterator.concat(first.packages.keys(), second.packages.keys()));
+  return {
+    everything:
+      first.others === second.others ? "" : `${MANIFEST} changes more than its dependencies`,
+    packages: [...names].filter((name) => first.packages.get(name) !== second.packages.get(name)),
+  };
 };
 
 /**
@@ -190,18 +216,21 @@ const bothTexts = async (base, file) => {
  * @returns {Promise<Pick<Changes, "packages" | "everything">>} The packages, and the reason to run everything.
  */
 const judgeRootFiles = async (base, files) => {
-  if (files.includes(MANIFEST)) {
-    const texts = await bothTexts(base, MANIFEST);
-    const [before, after] = texts.map((text) => otherFields(text));
-    if (before !== after) {
-      return { everything: `${MANIFEST} changes more than its dependencies`, packages: [] };
-    }
-  }
-  if (files.includes(LOCK_FILE)) {
-    const [before, after] = await bothTexts(base, LOCK_FILE);
-    return comparePackages(parseLockFile(before), parseLockFile(after));
-  }
-  return { everything: "", packages: [] };
+  const [manifests, locks] = await Promise.all(
+    [MANIFEST, LOCK_FILE].map(async (file) => (files.includes(file) ? bothTexts(base, file) : [])),
+  );
+  const [manifestBefore, manifestAfter] = manifests;
+  const [lockBefore, lockAfter] = locks;
+  const named =
+    manifests.length === EMPTY_LENGTH ? NOTHING : compareManifests(manifestBefore, manifestAfter);
+  const installed =
+    locks.length === EMPTY_LENGTH
+      ? NOTHING
+      : comparePackages(parseLockFile(lockBefore), parseLockFile(lockAfter));
+  return {
+    everything: named.everything === "" ? installed.everything : named.everything,
+    packages: [...new Set(Iterator.concat(named.packages, installed.packages))],
+  };
 };
 
 /**

@@ -34,6 +34,11 @@ const READ_WITHOUT_EFFECT = [
  */
 const STATED_WITHOUT_USE = [
   {
+    reason: "it runs for every change, because a page can link to every file and every folder",
+    step: /^scripts wiki$/u,
+    used: /^/u,
+  },
+  {
     reason: "it runs for every change, because Oxfmt decides itself which files it formats",
     step: /^format$/u,
     used: /^(?!oxfmt$)/u,

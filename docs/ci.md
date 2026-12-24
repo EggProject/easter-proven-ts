@@ -7,7 +7,7 @@
 | File                                                               | What it does                                                                                                                                                                                                                                                     |
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [scripts/steps.mjs](../scripts/steps.mjs)                          | every step that checks the repository, with what it reads: files of the repository and npm packages that the root depends on. A step is one command, for example the test of one fixture, of one Go package or of one example, a linter, the check of the format |
-| [scripts/changes.mjs](../scripts/changes.mjs)                      | what changed: the files, and the npm packages by a comparison of the two lock files                                                                                                                                                                              |
+| [scripts/changes.mjs](../scripts/changes.mjs)                      | what changed: the files, and the npm packages by a comparison of the lock file and of `package.json` before and after                                                                                                                                            |
 | [scripts/affected.mjs](../scripts/affected.mjs)                    | selects the steps that read something of what changed                                                                                                                                                                                                            |
 | [scripts/test.mjs](../scripts/test.mjs)                            | `npm test`: runs the selected steps                                                                                                                                                                                                                              |
 | [scripts/trace.mjs](../scripts/trace.mjs)                          | runs a step under strace and compares what it really read with what `scripts/steps.mjs` states                                                                                                                                                                   |
@@ -67,7 +67,7 @@ npm test -- format          # a check runs only by its name: format, lint-typesc
 
 ## When a step fails because of what it read
 
-The message names the step and the file or the package:
+The message names the step and the file, the folder or the package:
 
 ```text
 ✖ examples react-vite reads examples/shared.json, but scripts/steps.mjs does not state it
@@ -78,4 +78,4 @@ The message names the step and the file or the package:
 2. Otherwise state the file where the step is made: `scripts/go-steps.mjs`, `scripts/plugin-steps.mjs`, `scripts/script-steps.mjs` or `scripts/steps.mjs`. The imports of a JavaScript file are found without a statement.
 3. An entry in [scripts/trace-exceptions.mjs](../scripts/trace-exceptions.mjs) is right only when a change of the file cannot change the result of the step. It has the reason with it.
 
-The name `a-new-file` in a message stands for a file that does not exist: the step lists the folder and reads the files of this kind in it, so a new one would change what it does.
+The name `a-new-file` in a message stands for a file that does not exist: the step lists the folder and reads the files of this kind in it, so a new one would change what it does. A name with a slash at its end is a folder that the step lists or asks for, although it states no file in it: when the folder is renamed, the step can fail.

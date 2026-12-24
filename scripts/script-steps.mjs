@@ -1,12 +1,5 @@
 // The steps that run the test files of tests/, except those of the plugin (scripts/plugin-steps.mjs), and the tests of the scripts of the skills, each with what it reads.
-import {
-  BINARIES_PATH,
-  FILES_ADDRESS,
-  RELEASE_TOOLS_PATH,
-  REPOSITORY_ROOT,
-  WIKI_PATH,
-  WORKFLOWS_PATH,
-} from "./settings.mjs";
+import { BINARIES_PATH, RELEASE_TOOLS_PATH, REPOSITORY_ROOT, WORKFLOWS_PATH } from "./settings.mjs";
 import {
   FIXTURES,
   NODE_TEST,
@@ -15,7 +8,6 @@ import {
   inRepository,
   join,
   moduleInputs,
-  readText,
 } from "./step-inputs.mjs";
 import { GO_MODULE_FILES } from "./go-steps.mjs";
 import path from "node:path";
@@ -33,9 +25,7 @@ import path from "node:path";
 const SKILLS = ".agents/skills/";
 const SKILL_TEST = /^\.agents\/skills\/(?<skill>[^/]+)\/scripts\/test\/[^/]+\.test\.mjs$/u;
 const TESTS = "tests/";
-const LINKED_FILE = new RegExp(String.raw`${RegExp.escape(FILES_ADDRESS)}(?<file>[^)#>\s]+)`, "gu");
 const WORKFLOWS = `${inRepository(WORKFLOWS_PATH)}/`;
-const WIKI = `${inRepository(WIKI_PATH)}/`;
 const PROBES = new RegExp(`^${FIXTURES}(?:coverage|known-hole)-[^/]+/src/`, "u");
 const PROBE_RESULTS = new RegExp(
   String.raw`^${FIXTURES}(?:coverage|known-hole)-[^/]+/expect\.json$`,
@@ -51,7 +41,9 @@ const EVERY_FILE = /^/u;
  */
 const TEST_DATA = {
   // It copies these modules into a repository of its own.
-  "affected.test.mjs": { files: [/^(?:scripts|tests)\/[^/]+\.mjs$/u] },
+  "affected.test.mjs": {
+    files: [/^(?:scripts|tests)\/[^/]+\.mjs$/u, "package.json", "package-lock.json"],
+  },
   "container.test.mjs": { files: ["scripts/"] },
   "coverage.test.mjs": { files: ["docs/coverage.md", "docs/coverage/", PROBES, PROBE_RESULTS] },
   "elements.test.mjs": { files: ["docs/coverage-elements/", PROBES] },
@@ -107,25 +99,19 @@ const TEST_DATA = {
     ],
   },
   "solver-packages.test.mjs": {
-    files: [inRepository(BINARIES_PATH), "packages/plugin/package.json", /^packages\/z3-/u],
+    files: [
+      inRepository(BINARIES_PATH),
+      "package.json",
+      "packages/plugin/package.json",
+      /^packages\/z3-/u,
+    ],
   },
   "steps.test.mjs": { files: [EVERY_FILE], isGeneral: true },
   "text-files.test.mjs": { files: [EVERY_FILE], isGeneral: true },
-  "wiki.test.mjs": {
-    files: [
-      ".agents/skills/wiki/scripts/wiki-text-lint.mjs",
-      WIKI,
-      `${PLUGIN_GO}diagnostic/diagnostic.go`,
-      /^examples\/.*\.(?:mjs|tsx?)$/u,
-      // The target of a link in a page that the test makes up.
-      "missing.md",
-      new RegExp(String.raw`^${FIXTURES}.*(?:/src/.+\.tsx?|expect\.json)$`, "u"),
-    ],
-  },
+  // A page can link to every file and every folder.
+  "wiki.test.mjs": { files: [EVERY_FILE], isGeneral: true },
   "workflows.test.mjs": { files: [EVERY_FILE], isGeneral: true },
 };
-
-const WIKI_TEST = "wiki.test.mjs";
 
 /**
  * What the tests of a skill read, where it is something else than the scripts of the skill.
@@ -160,32 +146,17 @@ const PLUGIN_TESTS = new Set([
 ]);
 
 /**
- * The files that the pages of the wiki link to: tests/wiki.test.mjs looks whether they exist.
- * @param {readonly string[]} files - The files of the repository.
- * @returns {Promise<string[]>} Their paths.
- */
-const filesLinkedInWiki = async (files) => {
-  const pages = files.filter((file) => file.startsWith(WIKI));
-  const texts = await Promise.all(pages.map(async (file) => readText(file)));
-  return texts.flatMap((text) =>
-    Array.from(text.matchAll(LINKED_FILE), ({ groups }) => groups?.file ?? ""),
-  );
-};
-
-/**
  * The step that runs a test file of tests/.
  * @param {string} name - The name of the file.
- * @param {readonly string[]} files - The files of the repository.
  * @returns {Promise<BareStep>} The step.
  */
-const testStep = async (name, files) => {
+const testStep = async (name) => {
   const file = `${TESTS}${name}`;
   const { isGeneral = false, ...data } = TEST_DATA[name] ?? {};
-  const linked = name === WIKI_TEST ? await filesLinkedInWiki(files) : [];
   return {
     command: [...NODE_TEST, file],
     directory: REPOSITORY_ROOT,
-    inputs: join([await moduleInputs([file]), data, { files: linked }]),
+    inputs: join([await moduleInputs([file]), data]),
     isGeneral,
     isParallel: true,
     item: name.replace(TEST_ENDING, ""),
@@ -221,7 +192,7 @@ const scriptSteps = async (files) => {
     .filter((file) => path.dirname(file) === path.dirname(`${TESTS}file`))
     .map((file) => path.basename(file))
     .filter((name) => name.endsWith(TEST_ENDING) && !PLUGIN_TESTS.has(name));
-  const tests = await Promise.all(names.map(async (name) => testStep(name, files)));
+  const tests = await Promise.all(names.map(async (name) => testStep(name)));
   const skills = Map.groupBy(
     files.filter((file) => SKILL_TEST.test(file)),
     (file) => SKILL_TEST.exec(file)?.groups?.skill ?? "",
