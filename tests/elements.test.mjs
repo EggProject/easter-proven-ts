@@ -39,7 +39,7 @@ const elementsDocument = elementsTexts.join("\n");
 const TABLE_HEAD_LENGTH = 2;
 // A text that starts with a heading, split at its headings: the empty part before the first one, and its section. The rest is left out.
 const PARTS_UP_TO_SECTION = 2;
-// The name of a member split at its first point: its object and the member.
+// How many parts of a name are kept when it is split at its points. Only the first one, the object, is read.
 const PARTS_OF_MEMBER_NAME = 2;
 
 /**

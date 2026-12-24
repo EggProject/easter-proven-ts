@@ -44,6 +44,9 @@ export function ofAnOptionalObject(basket?: Basket): void {
     basket.prices.push(-1);
   }
 }
+export function ofAFieldBehindAQuestionMark(basket: Basket | undefined): void {
+  basket?.prices.push(-1);
+}
 export function ofAParameterPattern({ prices }: Basket): void {
   prices.push(-1);
 }
@@ -62,6 +65,9 @@ export function elementOfAChosenArray(isFirst: boolean, first: PositiveOrZeroNum
 export function ofAStoredChoice(isFirst: boolean, first: PositiveOrZeroNumber[], second: PositiveOrZeroNumber[]): void {
   const chosen = isFirst ? first : second;
   chosen.push(-1);
+}
+export function ofAnArrayOrAnother(prices: PositiveOrZeroNumber[] | undefined, other: PositiveOrZeroNumber[]): void {
+  (prices ?? other).push(-1);
 }
 export function ofAMapValue(items: Map<string, PositiveOrZeroNumber[]>): void {
   const prices = items.get("tea");

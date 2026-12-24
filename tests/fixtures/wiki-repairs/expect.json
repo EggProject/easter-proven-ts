@@ -396,7 +396,7 @@
     },
     {
       "module": "plain-writes.js",
-      "expression": "module.lastPrice([4, 2])",
+      "expression": "module.lastPrice([4, 2, 0])",
       "returns": 2
     },
     {

@@ -159,6 +159,11 @@
     },
     {
       "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.ofAnArrayOrAnother(prices, []); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
       "expression": "((prices) => { module.ofAMapValue(new Map([[\"tea\", prices]])); return prices.join(\" \"); })([1])",
       "returns": "1 -1"
     },
@@ -225,6 +230,11 @@
     {
       "module": "array-change-in-another-form.js",
       "expression": "((prices) => { module.ofAnOptionalObject({ prices }); return prices.join(\" \"); })([1])",
+      "returns": "1 -1"
+    },
+    {
+      "module": "array-change-in-another-form.js",
+      "expression": "((prices) => { module.ofAFieldBehindAQuestionMark({ prices }); return prices.join(\" \"); })([1])",
       "returns": "1 -1"
     },
     {
@@ -335,6 +345,11 @@
     {
       "module": "absent-value.js",
       "expression": "((item) => { module.ofAModuleArray(item); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "absent-value.js",
+      "expression": "((item) => { module.ofAnOptionalParameter(item, []); return item.price; })({ price: 1 })",
       "returns": -1
     },
     {

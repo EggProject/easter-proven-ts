@@ -68,3 +68,8 @@ export function ofAModuleArray(item: Item): void {
     item.price = -1;
   }
 }
+export function ofAnOptionalParameter(item: Item, prices?: readonly number[]): void {
+  if (prices !== undefined && prices[5] === undefined) {
+    item.price = -1;
+  }
+}
