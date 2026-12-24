@@ -235,7 +235,7 @@ function toolCalls(file) {
 // is one token, every other character is one of its own. Inside double quotes only a few of them count.
 const TOKEN = new RegExp([
   /(?<quoted>\\[\s\S]|\$'(?:\\[\s\S]|[^\\'])*'|'[^']*')/, /(?<comment>(?<![^\s;&|()`])#[^\n]*)/,
-  /<<<|<<(?<tabs>-?)[ \t]*(?<document>(?:\\[\s\S]|'[^']*'|"[^"]*"|[^\s;&|<>()'"\\])+)/, /&&|\|\||>&/,
+  /<<<|<<(?<tabs>-?)(?:[ \t]|\\\n)*(?<document>(?:\\[\s\S]|'[^']*'|"[^"]*"|[^\s;&|<>()'"\\])+)/, /&&|\|\||>&/,
   /\$\{[^}"'`\\]*\}|\$\(|\(\s*\)/, /[^\s;&|()<>"'`\\$#{}!][^\s;&|()<>"'`\\${}]*/, /[\s\S]/,
 ].map(r => r.source).join('|'), 'y')
 const QUOTED_TOKEN = /\\[\s\S]|\$\(|[^"\\$`]+|[\s\S]/y
@@ -252,20 +252,37 @@ const ENDS_SHELL = /(?:^|[("{])\s*(?:(?:exit|return)\b|exec(?:\s+\d*[<>&]+(?![<>
 // the call's own shell: in no block but a condition or a loop, and in no process of its own.
 const failsCall = s => /^(?:exit|return)\s+[1-9]\d?\s*$/.test(s.seg) && !s.apart && s.open.every(b => !b.apart && (!b.end || ['fi', 'esac', 'done'].includes(b.end)))
 
+// Text that can open an arithmetic, a subscript or an expansion, in which a # and a << are operators, or a ` `, which
+// ends a comment; and a part of the text that is closed again: from its bracket or quote to the next one, which has
+// to be its end. A bracket that no CLOSED takes stays open, also when a shell reads it as text.
+const OPEN = /\(\(|\[|`|\$\{/
+const CLOSED = new RegExp(['"X"', "'X'", '\\[X\\]', '\\$\\{X\\}', '\\(\\(X\\)\\)'].join('|').replaceAll('X', '[^\'"`\\\\()[\\]{}]*'), 'g')
+// The text of a here-document from the first $(( )), ${ } or subscript on. A ${name} only reads the variable.
+const EXPRESSION = /\$(?:\(\(|\{(?!\w+\})|[^\s(]*\[)[^]*/
+
 // The commands (segments) of a call's shell text, read once from left to right. Comments, here-documents, the
 // backslash and newline that join two lines, and the words that open, divide or close a block are left out. A
 // here-document without an end takes the rest of the text, and a segment << stands for it, because the << of
 // arithmetic is read as such a document and hides commands that ran. The property evaluated of the list of segments
-// is the part of the text left out that a shell evaluates, which places() needs: a comment or a here-document in
-// (( )) or behind an open [ or {, where a # and a << are operators, and the body of a here-document from the first
-// arithmetic, subscript or ${ on, when no part of its word is quoted. Each segment has
-// seg, its text; bare, the same without its quoted text; open, the blocks and quotes it stands in;
+// is the part of the text left out that a shell may evaluate, which places() needs. All of it counts, except where
+// it is certain that no shell evaluates it:
+// - a comment behind a blank or an operator, when nothing before it is OPEN;
+// - the body of a here-document, when nothing before its << is OPEN and it stands in no $( ), whose output can be
+//   evaluated and whose ) can end it. When no part of its word is quoted, its text still counts from the first
+//   expression in it on.
+// Each segment has seg, its text; bare, the same without its quoted text; open, the blocks and quotes it stands in;
 // apart, whether a pipe or an & runs it in a process of its own; and sure, whether it ran when the call
 // succeeded: not after a ||, which runs only when its left side failed, not after a segment that ends its
 // shell, not after a !, not inside a condition, a loop or a function body, and after a && only
 // when a skip would have failed the call.
 function segments(input) {
   const segs = Object.assign([], { evaluated: '' })
+  let kept = '' // the text read so far, without what is left out and with an _ for each part that is CLOSED
+  const count = text => { segs.evaluated += text.replaceAll('\\\n', '') + '\n' }
+  const inExpression = () => {
+    for (let before; before !== kept;) kept = (before = kept).replace(CLOSED, '_')
+    return OPEN.test(kept)
+  }
   const open = [{ list: 0 }] // list: the index of the first segment of the current list of && and ||
   const documents = []
   let seg = null
@@ -273,7 +290,6 @@ function segments(input) {
   let skipped = false
   let negated = false
   let body = false // whether the next { or ( opens a function body
-  let at = 0
   const top = () => open.at(-1)
   const maybe = () => skipped || negated || Boolean(top().maybe)
   const add = (text, bare = text) => {
@@ -281,7 +297,7 @@ function segments(input) {
     seg.seg += text
     if (top().end !== '"') seg.bare += bare
   }
-  const enter = (end, block = {}) => open.push({ end, at, substitution: block.substitution, apart: op.token === '|', maybe: block.maybe || maybe() || top().chained, list: segs.length })
+  const enter = (end, block = {}) => open.push({ end, substitution: block.substitution, apart: op.token === '|', maybe: block.maybe || maybe() || top().chained, list: segs.length })
   const separate = token => {
     // Right after a && or a |, a newline only continues the line.
     if (token === '\n' && !seg && ['&&', '|'].includes(op.token)) return
@@ -296,17 +312,17 @@ function segments(input) {
     negated = false
     op = { token, depth: open.length }
   }
-  // Two brackets side by side open an arithmetic. A quoted [ or { is not in the bare text.
-  const inArithmetic = () => open.some((b, i) => b.end === ')' && open[i + 1]?.end === ')' && open[i + 1].at === b.at + 1)
-    || segs.reduce((n, s) => n + s.bare.replace(/[^[{]/g, '').length - s.bare.replace(/[^\]}]/g, '').length, 0) > 0
-  while (at < input.length) {
+  for (let at = 0; at < input.length;) {
     const inQuote = top().end === '"'
     const tokens = inQuote ? QUOTED_TOKEN : TOKEN
     tokens.lastIndex = at
     const { 0: token, groups = {} } = tokens.exec(input)
     at = tokens.lastIndex
-    if (groups.comment && inArithmetic()) segs.evaluated += token + '\n'
+    // In an expression a \ at the end of the comment joins the next line to it.
+    if (groups.comment && (!/(?:^|[\s;&|])$/.test(kept) || inExpression())) count(/(?:\\\n|[^\n])*/.exec(input.slice(at - token.length))[0])
     if (token === '\\\n' || groups.comment) continue
+    const counts = groups.document && (inExpression() || open.some(b => b.substitution))
+    kept += token
     if (token === '"' || token === '`') {
       const closes = top().end === token
       if (closes) open.pop()
@@ -315,18 +331,18 @@ function segments(input) {
     } else if (token === '$(') { add(token); enter(')', { substitution: true }) }
     else if (inQuote) add(token)
     else if (groups.quoted) add(token, QUOTE)
+    else if (token === "'") enter(token, { substitution: true })
     else if (groups.document) {
-      groups.evaluated = inArithmetic()
-      if (groups.evaluated) segs.evaluated += token + '\n'
-      documents.push(groups)
+      count(token)
+      documents.push({ ...groups, counts })
     }
     else if (token === '\n') {
       for (const d of documents.splice(0)) {
         const start = at
         at = documentEnd(input, at, d)
         const body = input.slice(start, at === -1 ? undefined : at)
-        if (d.evaluated) segs.evaluated += body
-        else if (!/[\\'"]/.test(d.document.replaceAll('\\\n', ''))) segs.evaluated += /\$(?:\(\(|\{|\w*\[)[^]*|$/.exec(body)[0]
+        if (d.counts) count(body)
+        else if (!QUOTED.test(joined(d.document))) count(EXPRESSION.exec(body.replaceAll('\\\n', ''))?.[0] ?? '')
         if (at !== -1) continue
         seg = null
         op = { token }
@@ -353,16 +369,23 @@ function segments(input) {
     } else if (token === '!' && !seg) negated = true
     else if (seg || !/^(?:\s|then$|do$|else$|elif$)/.test(token)) add(token)
   }
+  // A shell reports an error for a call that ends in a quote or a bracket. When it succeeded, it was read wrongly here.
+  if (open.some(b => b.end === '"' || b.substitution)) for (const s of segs) s.maybe = true
   return judged(segs)
 }
 
-// Where the last line of a here-document's body ends, or -1 when it has none. When no part of the
-// document's word is quoted, a backslash joins two lines of the body too.
+// The word of a here-document without the joined lines, which a shell keeps in single quotes.
+const joined = document => document.replace(/('[^']*')|\\\n/g, '$1')
+const QUOTED = /[\\'"]/
+
+// Where the last line of a here-document's body ends, or -1 when it has none, as when its word has two lines. When
+// no part of the document's word is quoted, a backslash joins two lines of the body too.
 function documentEnd(input, at, { tabs, document }) {
-  const whole = document.replaceAll('\\\n', '')
-  const word = whole.replace(/\\(.)|['"]/g, '$1')
-  const joined = word === whole ? '(?<!(?<!\\\\)(?:\\\\\\\\)*\\\\\\n)' : ''
-  const end = new RegExp(`(?<=\\n)${joined}${tabs ? '\\t*' : ''}${escape(word)}(?=\\n|$)`, 'g')
+  const whole = joined(document)
+  const word = whole.replace(/'([^']*)'|"([^"]*)"|\\(.)/g, (_, single, double, escaped) => single ?? double?.replace(/\\([$`"\\])/g, '$1') ?? escaped)
+  if (word.includes('\n')) return -1
+  const unjoined = QUOTED.test(whole) ? '' : '(?<!(?<!\\\\)(?:\\\\\\\\)*\\\\\\n)'
+  const end = new RegExp(`(?<=\\n)${unjoined}${tabs ? '\\t*' : ''}${escape(word)}(?=\\n|$)`, 'g')
   end.lastIndex = at
   return end.test(input) ? end.lastIndex : -1
 }
@@ -407,6 +430,8 @@ const norm = path => join(real(dirname(path)), basename(path))
 // a shell reads, and one that begins with a ~, because locate() has already replaced each ~ that a shell expands.
 const absolute = (p, dir) => (typeof p !== 'string' || !p || /^~|[$`\\{]/.test(p) ? null : p.startsWith('/') ? p : dir ? resolve(dir, p) : null)
 
+const PREFIXES = ['sudo', 'env', 'command', 'time', 'nohup', 'exec']
+
 // The command a segment runs, with its arguments: the first word after variable assignments
 // and prefixes such as sudo or env. A word later in the segment (echo mkdir x) is no command.
 // A segment that only stores an output, name=$(command), runs that command, and storedIn is the name.
@@ -414,7 +439,7 @@ function command(seg) {
   const [, storedIn = null, , inner] = /^\s*(\w+)=("?)\$\(([^()]*)\)\2\s*$/.exec(seg) ?? []
   const w = words(inner ?? seg)
   let k = 0
-  while (k < w.length && (/^\w+=(?!.*(?:\$\(|`))/.test(w[k]) || ['sudo', 'env', 'command', 'builtin', 'noglob', 'nocorrect', 'time', 'nohup', 'exec'].includes(w[k]))) k++
+  while (k < w.length && (/^\w+=(?!.*(?:\$\(|`))/.test(w[k]) || PREFIXES.includes(w[k]))) k++
   return { cmd: w[k] ?? '', args: w.slice(k + 1).filter(a => !/^\d?>/.test(a)), storedIn }
 }
 
@@ -480,24 +505,58 @@ function destinations({ seg, bare, dir }) {
 // A text that every shell reads as itself, also without quotes around it.
 const PLAIN = /^[\p{L}\p{M}\p{N}_/.,:@%+-]*$/u
 
+// The commands that read further commands, which can set any variable and hold a cd, and those that change the folder.
+// A cd right behind a $( or ` changes only the folder in there. TEXT_LOADS finds the first ones, and a . that a word
+// follows, in a text of which it is not known where a command starts.
+const LOADS = /(?<![\w./:@%+,-])(?:eval|source)(?![\w./:=@%+,-])/g
+const MOVES = /(?<![\w./:@%+,-]|[(`]\s*)(?:cd|chdir|pushd|popd)(?![\w./:=@%+,-])/g
+const TEXT_LOADS = new RegExp(`${LOADS.source}|(?<![^\\s;&|('"])\\.\\s+["'$~./\\w]`)
+
+// The name of the command that a text starts with, behind assignments, options, numbers and the commands that run
+// one of their words in the same shell or as a program; empty when there is none.
+const RUNNERS = [...PREFIXES, 'builtin', 'nocorrect', 'noglob', 'repeat']
+const started = text => words(text).find(w => !/^(?:\w+=|-|\d+$)/.test(w) && !RUNNERS.includes(w)) ?? ''
+const isPlainName = name => /^\\?(?:\[\[?|[\w./:+-]+)$/.test(name)
+// The commands that keep or run a text of commands in the same shell.
+const takesCommands = name => /^\\?(?:alias|emulate|mapfile|readarray|trap)$/.test(name)
+
+// A segment, and what stands in it behind each $( and `, where another command starts.
+const starts = seg => [seg, ...seg.split(/\$\(|`/).slice(1)]
+
+// Whether a command of LOADS or MOVES can run in a segment. Each of these words counts, except where it is certain
+// that it is only an argument: a command with a plain name stands before it, with no bracket between them, that takes
+// no commands, and the call has no command that can run a word given to it: no function and no name of a command that
+// is not plain, such as $x or "$@".
+function canRun(c, seg, names) {
+  c.indirect ??= parsed(c).some(s => /\(\s*\)|^\s*function\b/.test(s.bare) || starts(s.seg).map(started).some(name => name && !isPlainName(name)))
+  return [...seg.matchAll(names)].some(({ index }) => {
+    const before = seg.slice(0, index).split(/\$\(|`/).at(-1)
+    return c.indirect || !isPlainName(started(before)) || takesCommands(started(before)) || /[(){}\]]/.test(before)
+  })
+}
+
+// Whether a segment can read further commands. A . counts only as the name of a command, because it is mostly a folder.
+const loads = (c, seg) => canRun(c, seg, LOADS) || starts(seg).some(text => /^\\?\.$/.test(started(text)) || (takesCommands(started(text)) && TEXT_LOADS.test(text)))
+
 // The text of a segment with its variables replaced by their values, and home in the place of each ~ that a shell
 // expands: one at the start of a word or of an assigned value, right before a / or the end of the word. What stands
-// behind a backslash stays. So does a $name with a ' on both sides, because it can stand in quotes, and one right
-// before a [ or a : (a subscript or a modifier for zsh) or a letter outside ASCII (a part of the name for zsh). What
-// stays is unknown.
+// behind a backslash stays. So do a $name with a ' on both sides and a ~ with a ' or a " on both sides, because they
+// can stand in quotes, and a $name right before a [ or a : (a subscript or a modifier for zsh) or a letter outside
+// ASCII (a part of the name for zsh). What stays is unknown.
 function fill(text, variables, home) {
   return text.replace(/\\[\s\S]|(?<=^(?:\w+=)?|[\s<>])~(?=[/\s]|$)|\$(?:(\w+)(?![\w[:\u0080-\uffff])|\{(\w+)\})/g, (whole, name, braced, at) => {
-    if (whole === '~') return home
-    const quotable = text.slice(0, at).includes("'") && text.slice(at).includes("'")
-    return quotable ? whole : variables.get(name ?? braced) ?? whole
+    const quote = whole === '~' ? /['"]/ : /'/
+    if (quote.test(text.slice(0, at)) && quote.test(text.slice(at))) return whole
+    return whole === '~' ? home : variables.get(name ?? braced) ?? whole
   })
 }
 
 // Each segment of a shell call that surely ran, with the folder it runs in: the transcript row's working
 // folder, changed by a cd in an earlier segment of the same call. The folder is unknown after a cd that may
-// not have run, after a cd with an option or with a part of a path in a call that names CDPATH, after an eval or a
-// sourced file, which can hold a cd, after the end of a block or a pipe with one of these in it, and inside $( ),
-// where a cd can stand right behind the bracket.
+// not have run, after one that is not the first word of its segment (a builtin before it aside) or is a chdir, because
+// not every shell runs it, after a cd with an option or with a part of a path in a call that names CDPATH, after a
+// segment that can read further commands, after the end of a block or a pipe with one of these in it, and inside
+// $( ), where a cd can stand right behind the bracket.
 // A variable is replaced by its value when an earlier segment that surely ran sets it, at the top level of the
 // call and to a plain text, and setOnce() finds no second place that can set it; any other variable stays in
 // the segment, and a path that contains it is no record. The same holds for a ~ in a call that can set HOME.
@@ -505,7 +564,7 @@ function* locate(c) {
   let dir = c.cwd
   let cdBlock = null
   const variables = new Map()
-  const home = PLAIN.test(homedir()) && !places(c, 'HOME') ? homedir() : '~'
+  const home = c.input.includes('~') && PLAIN.test(homedir()) && !places(c, 'HOME') ? homedir() : '~'
   for (const s of parsed(c)) {
     if (cdBlock && !s.open.includes(cdBlock)) dir = null
     const seg = fill(s.seg, variables, home)
@@ -514,9 +573,9 @@ function* locate(c) {
       const parts = words(value)
       if (parts.length === 1 && PLAIN.test(parts[0])) variables.set(name, parts[0])
     }
-    const { cmd, args, storedIn } = command(seg)
-    if (/^\\?(?:cd|chdir|pushd|popd|eval|source|\.)$/.test(cmd) && !storedIn) {
-      const [to = ''] = /^\\?(?:cd|chdir|pushd)$/.test(cmd) ? args : []
+    if (canRun(c, seg, MOVES) || loads(c, seg)) {
+      const [, rest = ''] = /^\s*(?:builtin\s+)?\\?(?:cd|pushd)\s(.*)$/s.exec(seg) ?? []
+      const to = words(rest).find(word => !/^\d?>/.test(word)) ?? ''
       const known = s.sure && !s.apart && (to.startsWith('/') || (!/^[-+]/.test(to) && !/\bcdpath\b/i.test(c.input)))
       dir = known ? absolute(to, dir) : null
       cdBlock = s.open.at(-1)
@@ -543,11 +602,20 @@ const SHELL_VARIABLE = new RegExp(`^(?:${[
 // is an assignment, and whether it ran, is for the caller to decide.
 const setOnce = (c, name) => !SHELL_VARIABLE.test(name) && places(c, name) === 1
 
-// The number of places in a call that can set a variable. They are looked for in the segments and in the part of the
-// text left out that a shell evaluates.
+// The number of places in a call that can set a variable. A segment that can read further commands can set any
+// variable, and a changed IFS can split any value: with one of them there is no limit. Not seen are a name of a
+// variable or of a command that the call puts together while it runs.
+function places(c, name) {
+  c.unlimited ??= parsed(c).some(s => loads(c, s.seg)) || TEXT_LOADS.test(parsed(c).evaluated) || occurrences(c, 'IFS') > 0
+  return c.unlimited ? Infinity : occurrences(c, name)
+}
+
+// How often a call can set a variable by its name. The name is looked for in the segments and in the part of the text
+// left out that a shell may evaluate.
 // Every place where the name stands as a word of its own counts, whatever the command around it is. So do
 // ${name=text} and ${name:=text}, also with a subscript, and an option with the name right behind it, such as
 // -vname. Any other use that begins with $name or ${name does not count.
+// An IFS= in front of one command holds for that command alone and does not count.
 // Two forms of a folder with that name do not count either:
 // - /name/ right before a letter, a digit, an _ or a dot. In a path it is text, and in arithmetic the division
 //   behind the name only reads it. These characters stand in the call exactly so: between them the segments leave
@@ -555,18 +623,14 @@ const setOnce = (c, name) => !SHELL_VARIABLE.test(name) && places(c, name) === 1
 //   comment, the word behind a << or a word that opens a block. What else can follow, such as a quote, a
 //   backslash, a $ or a {, can become the = of a/name/=2, which bash 3.2, the /bin/bash of macOS, takes as an
 //   assignment to the name.
-// - The last folder of the name's own assignment, name=/a/name, when no $, no ` and no ( stands before it: there it
-//   is literal text, and the name= before it counts. The assignment has to begin with the name, because in
-//   ((xname=a/name a ++ on the next line still changes it.
+// - The last folder of the name's own assignment, name=/a/name: the name= before it counts, and only a plain text is
+//   taken as the value. The assignment has to begin with the name, because in ((xname=a/name a ++ on the next line
+//   still changes it.
 // Every other name behind a slash counts, because a/name++ changes it.
-// An eval or a sourced file can set any variable, and an IFS can split any value, unless it is set for one command
-// alone: with one of them there is no limit. Not seen is a name that the call puts together while it runs.
-function places(c, name) {
-  const segs = parsed(c)
-  if (segs.some(s => /^\\?\.$/.test(command(s.seg).cmd))) return Infinity
-  const lastFolder = new RegExp(`^(${name}=[^$\`(]*/)${name}`)
-  const text = [...segs.map(s => s.seg.replace(lastFolder, '$1.')), segs.evaluated.replaceAll('\\\n', '')].join('\n')
-  if (/\b(?:eval|source)\b|\bIFS=(?![^\s;&|]*[ \t]+\w+(?![\w=]))/.test(text)) return Infinity
+function occurrences(c, name) {
+  const lastFolder = new RegExp(`^(${name}=.*/)${name}`, 's')
+  const forOneCommand = seg => /^\s*IFS=/.test(seg) && isPlainName(words(seg)[1] ?? '')
+  const text = [...parsed(c).map(({ seg }) => (name === 'IFS' && forOneCommand(seg) ? seg.replace(name, '') : seg.replace(lastFolder, '$1.'))), parsed(c).evaluated].join('\n')
   const word = `(?<![\\w$]|\\$\\{)(?!(?<=/)${name}/[\\w.])${name}\\b`
   return text.match(new RegExp(`${word}|(?<=\\s-\\w+)${name}\\b|\\$\\{${name}(?:\\[[^\\]]*\\])?:*=`, 'g'))?.length ?? 0
 }
