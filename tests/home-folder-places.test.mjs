@@ -118,7 +118,7 @@ await test("the job format reads every commit of a pull request with its whole h
   assert.equal(checkout.with?.["fetch-depth"], EMPTY_LENGTH);
   // Not the commit that GitHub makes of the pull request and main, whose parents the range would name in another order.
   assert.deepEqual(step?.env, {
-    BASE: "origin/main",
+    BASE: "refs/remotes/origin/main",
     HEAD: expression("github.event.pull_request.head.sha || github.sha"),
   });
   await withRepository(async (directory) => {

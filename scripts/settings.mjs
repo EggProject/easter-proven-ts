@@ -126,8 +126,8 @@ const NOT_FOUND = -1;
 const NO_LINE = 0;
 // How the name of a fixture begins that asserts today's wrong behaviour, so it fails once the hole is fixed (docs/wiki/Inside-the-Plugin.md).
 const KNOWN_HOLE_PREFIX = "known-hole-";
-// The branch that every pull request goes to, as the last fetch left it. What a change affects is measured from where its branch left this one.
-const MAIN_BRANCH = "origin/main";
+// The branch that every pull request goes to, as the last fetch left it. What a change affects is measured from where its branch left this one. The full name: Git would take a tag with the name origin/main first, and a pull request compared with its own commit would affect nothing.
+const MAIN_BRANCH = "refs/remotes/origin/main";
 
 export {
   ARGUMENTS_START,

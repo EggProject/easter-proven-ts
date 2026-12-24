@@ -130,6 +130,18 @@ await suite("the change of a branch", async () => {
     assertSelected(await selection(), ["fixtures config-disabled"]);
   });
 
+  await test("a tag with the name of the branch of main does not take its place", async () => {
+    await write(EXAMPLE_SOURCE);
+    const expected = await selection();
+    await git(directory, ["commit", "--all", "--quiet", "--message", "change"]);
+    await git(directory, ["tag", "origin/main"]);
+    try {
+      assert.deepEqual(await selection(), expected);
+    } finally {
+      await git(directory, ["tag", "--delete", "origin/main"]);
+    }
+  });
+
   await test("a change that is not committed and a new file count like a commit", async () => {
     await write(EXAMPLE_SOURCE);
     const unstaged = await selection();

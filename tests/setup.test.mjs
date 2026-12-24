@@ -152,10 +152,8 @@ await test("setup.sh stops on a system without a pinned Node.js", async () => {
  */
 const logged = (name, status) => `#!/bin/sh\necho "${name} $*" >>"$FAKE_LOG"\nexit ${status}\n`;
 
-// What runs that were killed have left.
+// The locks that killed runs have left. The fake stops at each, as Git does at its own and ttsc at that of the build.
 const LOCKS = [".cache/ttsc/plugins/key.lock.v3/owner", ".git/config.lock", ".git/index.lock"];
-
-// Logs its arguments and stops at a lock, as the real one does at those of Git and ttsc at that of the build.
 const FAKE_GIT = `#!/bin/sh
 echo "git $*" >>"$FAKE_LOG"
 for lock in ${LOCKS.join(" ")}; do if [ -e "$lock" ]; then exit ${GIT_FAILED}; fi; done
@@ -192,9 +190,10 @@ await test("container-entrypoint.sh copies the checkout, prepares it and runs th
   await withDirectory(async (directory) => {
     const entrypoint = await writeEntrypoint(directory);
     const log = path.join(directory, "log");
+    const variables = { FAKE_LOG: log, TTSC_CACHE_DIR: ".cache/ttsc" };
     const { output, status } = await runCaptured(entrypoint, ["given-command", "an argument"], {
       directory: path.join(directory, "workspace"),
-      environment: { FAKE_LOG: log, PATH: pathWith(path.join(directory, "fakes")) },
+      environment: { ...variables, PATH: pathWith(path.join(directory, "fakes")) },
     });
     assert.equal(status, COMMAND_FAILED, output);
     assert.deepEqual(await takeCalls(log), [

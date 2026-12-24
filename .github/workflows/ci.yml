@@ -32,7 +32,8 @@ jobs:
       # The message and the changed files of each commit, also of a merge commit and of one whose change a later commit takes back: the history of a branch is public.
       - name: Check every commit for the path of a home folder
         env:
-          BASE: origin/main
+          # The full name: Git would take a tag with the name origin/main first.
+          BASE: refs/remotes/origin/main
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: node scripts/home-folder-check.mjs range "$BASE" "$HEAD"
       - name: Check the formatting with the pinned Oxfmt 0.84.0
