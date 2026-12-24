@@ -3,11 +3,11 @@
 // Arguments: the names of steps (none means all of them), --all to select without looking at the change, and --base <commit> to compare with another commit than the one where the branch left main. In GitHub Actions only a pull request has a change to look at, so every other event (GITHUB_EVENT_NAME) selects all. It prints the selected steps with the reasons, and it writes the output "affected" there (GITHUB_OUTPUT).
 //
 // It uses only what Node.js brings, because in the CI it runs before "npm ci".
-import { ARGUMENTS_START, EMPTY_LENGTH } from "./settings.mjs";
 import { findChanges, repositoryFiles } from "./changes.mjs";
+import { EMPTY_LENGTH } from "./settings.mjs";
 import { allSteps } from "./steps.mjs";
 import { appendFile } from "node:fs/promises";
-import util from "node:util";
+import { parseArgs as parseArguments } from "node:util";
 
 /**
  * A step.
@@ -49,7 +49,7 @@ const UNTESTED_FILES = [
 
 /**
  * Whether a step reads a file, by what it states: a path, a folder with a slash at its end, or an expression.
- * @param {string | RegExp} input - What the step states.
+ * @param {string | import("./step-inputs.mjs").FilePattern} input - What the step states.
  * @param {string} file - The file.
  * @returns {boolean} True when it does.
  */
@@ -65,10 +65,12 @@ const doesRead = (input, file) => {
  * @param {Step} step - The step.
  * @returns {import("./step-inputs.mjs").Inputs} The files and the packages.
  */
-const needsOf = ({ inputs, surroundings }) => ({
-  files: [...inputs.files, ...surroundings.files],
-  packages: [...inputs.packages, ...surroundings.packages],
-});
+const needsOf = ({ inputs, surroundings }) => {
+  return {
+    files: [...inputs.files, ...surroundings.files],
+    packages: [...inputs.packages, ...surroundings.packages],
+  };
+};
 
 /**
  * Whether the selection knows what a file affects: a step that is not general reads it, or it is known that none does.
@@ -76,13 +78,16 @@ const needsOf = ({ inputs, surroundings }) => ({
  * @param {string} file - The file.
  * @returns {boolean} True when it does.
  */
-const isKnown = (steps, file) =>
-  JUDGED_FILES.has(file) ||
-  UNTESTED_FILES.some((pattern) => pattern.test(file)) ||
-  steps.some(
-    (step) =>
-      !(step.isGeneral ?? false) && needsOf(step).files.some((input) => doesRead(input, file)),
+const isKnown = (steps, file) => {
+  return (
+    JUDGED_FILES.has(file) ||
+    UNTESTED_FILES.some((pattern) => pattern.test(file)) ||
+    steps.some(
+      (step) =>
+        !(step.isGeneral ?? false) && needsOf(step).files.some((input) => doesRead(input, file)),
+    )
   );
+};
 
 /**
  * Why every step has to run.
@@ -109,27 +114,26 @@ const reasonsForEverything = (steps, { everything, files, packages }) => {
  */
 const selectAffected = (steps, changes) => {
   const everything = reasonsForEverything(steps, changes);
-  return steps.flatMap((step) => {
+  const selections = steps.map((step) => {
     const { files, packages } = needsOf(step);
-    const reasons = [
+    const [reason = ""] = [
       ...everything,
       ...changes.files.filter((file) => files.some((input) => doesRead(input, file))),
       ...changes.packages.filter((name) => packages.includes(name)),
     ];
-    return reasons.slice(0, 1).map((reason) => ({ reason, step }));
+    return { reason, step };
   });
+  return selections.filter(({ reason }) => reason !== "");
 };
 
 /**
  * Reads the arguments that this program and "npm test" share.
- * @param {readonly string[]} commandArguments - The arguments.
  * @returns {Request} What they ask for.
  */
-const readRequest = (commandArguments) => {
+const readRequest = () => {
   const event = process.env.GITHUB_EVENT_NAME ?? PULL_REQUEST;
-  const { positionals, values } = util.parseArgs({
+  const { positionals, values } = parseArguments({
     allowPositionals: true,
-    args: [...commandArguments],
     options: {
       all: { default: false, type: "boolean" },
       base: { default: "", type: "string" },
@@ -178,14 +182,15 @@ const labelOf = ({ item, name }) => (item === "" ? name : `${name} ${item}`);
  * @param {readonly Selected[]} selected - The selected steps.
  * @returns {string} The lines.
  */
-const describe = (selected) =>
-  Array.from(
+const describe = (selected) => {
+  return Array.from(
     Map.groupBy(selected, ({ reason }) => reason),
     ([reason, group]) => `${reason}: ${group.map(({ step }) => labelOf(step)).join(", ")}`,
   ).join("\n");
+};
 
 if (import.meta.main) {
-  const { selected } = await select(readRequest(process.argv.slice(ARGUMENTS_START)));
+  const { selected } = await select(readRequest());
   const isAffected = selected.length > EMPTY_LENGTH;
   console.log(isAffected ? describe(selected) : "Nothing here is affected by the change.");
   const { GITHUB_OUTPUT = "" } = process.env;

@@ -5,6 +5,11 @@ import path from "node:path";
 import { reachable } from "./reachable.mjs";
 
 /**
+ * What a step reads.
+ * @typedef {import("./step-inputs.mjs").Inputs} Inputs
+ */
+
+/**
  * A step without its surroundings.
  * @typedef {import("./step-inputs.mjs").BareStep} BareStep
  */
@@ -17,9 +22,9 @@ import { reachable } from "./reachable.mjs";
 // The program of these steps: scripts/test.mjs puts the path of the one that npm installs in its place.
 const GO = "go";
 const GO_SOURCES = path.relative(REPOSITORY_ROOT, PLUGIN_GO_PATH);
-const GO_IMPORT = new RegExp(String.raw`"[^"\s]+/${GO_SOURCES}/(?<name>[^"\s]+)"`, "gu");
-const GO_EMBEDDED = /^\/\/go:embed (?<patterns>.+)$/gmu;
-const GO_TEST_FILE = /_test\.go$/u;
+const GO_IMPORT = String.raw`"[^"\s]+/${GO_SOURCES}/(?<name>[^"\s]+)"`;
+const GO_EMBEDDED = String.raw`^//go:embed (?<patterns>.+)$`;
+const GO_TEST_ENDING = "_test.go";
 // The files that tell Go where a module begins and what it needs, and the profile it would build the program with. Go looks for them in every folder up to the root, so a new one counts too.
 const GO_MODULE_FILES =
   /^(?:packages\/(?:plugin\/(?:go\/(?:.+\/)?)?)?)?(?:go\.(?:mod|sum|work|work\.sum)|default\.pgo)$/u;
@@ -40,14 +45,16 @@ const TEST_DATA = {
 /**
  * The names that an expression finds in the texts of Go files.
  * @param {readonly string[]} files - The files.
- * @param {RegExp} pattern - The expression, with one named group.
+ * @param {string} pattern - The expression, with one named group.
  * @returns {Promise<string[]>} What the group holds, for each match.
  */
 const namesIn = async (files, pattern) => {
   const texts = await Promise.all(files.map(async (file) => readText(file)));
-  return texts.flatMap((text) =>
-    Array.from(text.matchAll(pattern), ({ groups }) => Object.values(groups ?? {}).join("")),
-  );
+  return texts.flatMap((text) => {
+    return Array.from(text.matchAll(new RegExp(pattern, "gmu")), ({ groups }) =>
+      Object.values(groups ?? {}).join(""),
+    );
+  });
 };
 
 /**
@@ -57,8 +64,8 @@ const namesIn = async (files, pattern) => {
  * @returns {Promise<readonly [string, GoPackage]>} Its name, which is its folder in the Go sources, and what it needs.
  */
 const readPackage = async (folder, files) => {
-  const own = files.filter((file) => !GO_TEST_FILE.test(file));
-  const testFiles = files.filter((file) => GO_TEST_FILE.test(file));
+  const own = files.filter((file) => !file.endsWith(GO_TEST_ENDING));
+  const testFiles = files.filter((file) => file.endsWith(GO_TEST_ENDING));
   const [imports, testImports, patterns] = await Promise.all([
     namesIn(own, GO_IMPORT),
     namesIn(testFiles, GO_IMPORT),
@@ -100,7 +107,7 @@ const goFilesOf = (name, ending) =>
  * What a Go package and its tests are compiled from: its own files and those of the packages it needs, without the tests of these.
  * @param {ReadonlyMap<string, GoPackage>} packages - The packages.
  * @param {string} name - The package.
- * @returns {(string | RegExp)[]} The files.
+ * @returns {Inputs["files"]} The files.
  */
 const goInputs = (packages, name) => {
   const testImports = packages.get(name)?.testImports ?? [];
@@ -120,8 +127,8 @@ const goInputs = (packages, name) => {
  * @param {ReadonlyMap<string, GoPackage>} packages - The packages.
  * @returns {BareStep[]} The steps: go vet for each one, and go test for those that have tests.
  */
-const goSteps = (packages) =>
-  Array.from(packages, ([item, { hasTests }]) => {
+const goSteps = (packages) => {
+  return Array.from(packages, ([item, { hasTests }]) => {
     const inputs = { files: goInputs(packages, item), packages: ["ttsc"] };
     const step = { directory: PLUGIN_GO_PATH, isParallel: true, item };
     const vet = { ...step, command: [GO, "vet", `./${item}`], inputs, name: "vet" };
@@ -134,5 +141,6 @@ const goSteps = (packages) =>
     };
     return hasTests ? [vet, run] : [vet];
   }).flat();
+};
 
 export { GO, GO_MODULE_FILES, goPackages, goSteps };

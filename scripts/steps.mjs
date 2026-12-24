@@ -2,11 +2,11 @@
 //
 // It uses only what Node.js brings, because in the CI it runs before "npm ci".
 import { GO, GO_MODULE_FILES, goPackages, goSteps } from "./go-steps.mjs";
-import { scriptSteps } from "./script-steps.mjs";
 import { join, moduleInputs, readText } from "./step-inputs.mjs";
 import { REPOSITORY_ROOT } from "./settings.mjs";
 import { currentPlatform } from "./build-solver-packages.mjs";
 import { pluginSteps } from "./plugin-steps.mjs";
+import { scriptSteps } from "./script-steps.mjs";
 
 /**
  * What a step reads.
@@ -28,6 +28,9 @@ import { pluginSteps } from "./plugin-steps.mjs";
  * @typedef {Readonly<Record<"every" | "go" | "z3", Inputs>>} Runner
  */
 
+// What the runner uses only for a step with the Go toolchain, and only for one that needs z3.
+const GO_ENVIRONMENT = "scripts/go-environment.mjs";
+const SOLVER_PACKAGES = "scripts/build-solver-packages.mjs";
 // How the CI runs the steps. No step reads these files, but a change of them can break the run of each one.
 const RUN_BY = [".github/workflows/ci.yml", ".github/actions/"];
 // What ttsc builds the plugin from. It reads the whole folder to tell whether it has to build again.
@@ -44,6 +47,8 @@ const FORMATTED =
 // The files that Oxlint lints. .oxlintrc.json leaves out the rest.
 const LINTED =
   /^(?!tests\/fixtures\/|examples\/node-cli\/broken\/|\.agents\/).*\.(?:[cm]?js|tsx?)$/u;
+// Oxfmt looks for its settings in each folder.
+const FORMAT_SETTINGS = /(?:^|\/)(?:\.oxfmtrc\.jsonc?|oxfmt\.config\.[cm]?[jt]s)$/u;
 // What the type-aware rules read of an example, and what installs its packages.
 const EXAMPLE_SETTINGS =
   /^examples\/[^/]+\/(?:.+\/)?(?:example|package|package-lock|tsconfig(?:\.[a-z]+)?)\.json$/u;
@@ -74,7 +79,7 @@ const checkSteps = async () => {
     {
       ...step,
       command: ["npm", "run", "format:check"],
-      inputs: { files: [FORMATTED, ".oxfmtrc.json"], packages: ["oxfmt"] },
+      inputs: { files: [FORMATTED, FORMAT_SETTINGS], packages: ["oxfmt"] },
       isGeneral: true,
       name: "format",
     },
@@ -99,12 +104,11 @@ const checkSteps = async () => {
  */
 const runnerInputs = async () => {
   const [runner, go, z3] = await Promise.all([
-    moduleInputs(["scripts/test.mjs"]),
-    moduleInputs(["scripts/go-environment.mjs"]),
-    moduleInputs(["scripts/build-solver-packages.mjs"]),
+    moduleInputs(["scripts/test.mjs"], new Set([GO_ENVIRONMENT, SOLVER_PACKAGES])),
+    moduleInputs([GO_ENVIRONMENT]),
+    moduleInputs([SOLVER_PACKAGES]),
   ]);
-  const special = new Set([...go.files, ...z3.files]);
-  const own = runner.files.filter((file) => !special.has(file));
+  const own = runner.files.filter((file) => file !== GO_ENVIRONMENT && file !== SOLVER_PACKAGES);
   return { every: { files: [...RUN_BY, ...own], packages: [] }, go, z3 };
 };
 
@@ -145,12 +149,11 @@ const allSteps = async (files) => {
   };
   const [runner, dependencies] = await Promise.all([runnerInputs(), rootDependencies()]);
   const steps = await Promise.all([
-    goSteps(packages),
     scriptSteps(files),
     pluginSteps({ dependencies, files, plugin }),
     checkSteps(),
   ]);
-  return steps.flat().map((step) => withSurroundings(step, runner));
+  return [...goSteps(packages), ...steps.flat()].map((step) => withSurroundings(step, runner));
 };
 
 export { allSteps };

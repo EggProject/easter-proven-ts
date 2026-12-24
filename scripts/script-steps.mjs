@@ -114,7 +114,11 @@ const SKILL_DATA = {
   "engineering-principles": { files: [`${SKILLS}engineering-principles/`] },
   // One test builds the package that asks z3, with a file of the script beside it.
   prover: {
-    files: [`${SKILLS}prover/scripts/`, GO_MODULE_FILES, "packages/plugin/go/"],
+    files: [
+      `${SKILLS}prover/scripts/`,
+      GO_MODULE_FILES,
+      /^packages\/plugin\/go\/(?!.*_test\.go$)/u,
+    ],
     modules: ["scripts/container.mjs", "scripts/ttsc-diagnostics.mjs"],
     packages: ["ttsc"],
   },
@@ -125,7 +129,7 @@ const SKILL_DATA = {
     ],
   },
 };
-// scripts/plugin-steps.mjs has the steps of these.
+// The steps of these stand in scripts/plugin-steps.mjs.
 const PLUGIN_TESTS = new Set([
   "examples.test.mjs",
   "fixtures.test.mjs",

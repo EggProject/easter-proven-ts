@@ -1,0 +1,52 @@
+// Where a traced step may differ from what scripts/steps.mjs states, each with the reason. scripts/trace.mjs applies them.
+
+/**
+ * What a step reads although a change of it cannot change its result.
+ * @type {readonly { readonly file: RegExp, readonly reason: string }[]}
+ */
+const READ_WITHOUT_EFFECT = [
+  {
+    file: /^package(?:-lock)?\.json$/u,
+    reason: "scripts/changes.mjs judges them by what changed in them",
+  },
+  {
+    file: /^packages\/plugin\/go\/.*_test\.go$/u,
+    reason:
+      "Go and ttsc list the test files of every package, and compile only those of the tested one",
+  },
+];
+
+/**
+ * Files and npm packages that select a step although it does not read them.
+ * @type {readonly { readonly step: RegExp, readonly used: RegExp, readonly reason: string }[]}
+ */
+const STATED_WITHOUT_USE = [
+  {
+    reason: "it proves that the plugin does not run, so no file of it is read while it passes",
+    step: /^fixtures config-disabled$/u,
+    used: /^packages\/(?:plugin|z3-[^/]+)\//u,
+  },
+  {
+    reason: "a few fixtures use no type of the library, and all of them are stated alike",
+    step: /^fixtures /u,
+    used: /^packages\/types\//u,
+  },
+  {
+    reason: "it belongs to a package of the fixture, of which only the declarations are read",
+    step: /^fixtures /u,
+    used: /^tests\/fixtures\/[^/]+\/vendor\/.+\.js$/u,
+  },
+  {
+    reason:
+      "it imports the package.json, and the trace cannot tell that from the look of TypeScript into the one of every package",
+    step: /^fixtures coverage-ecmascript-modules$/u,
+    used: /^effect$/u,
+  },
+  {
+    reason: "it is compiled and does not run, so only the types of the package are read",
+    step: /^fixtures coverage-jsx-and-packages$/u,
+    used: /^react$/u,
+  },
+];
+
+export { READ_WITHOUT_EFFECT, STATED_WITHOUT_USE };

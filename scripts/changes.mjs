@@ -2,8 +2,8 @@
 import { EMPTY_LENGTH, MAIN_BRANCH, REPOSITORY_ROOT, SUCCESS } from "./settings.mjs";
 import { decode } from "./git-objects.mjs";
 import path from "node:path";
-import { readFile } from "node:fs/promises";
 import { reachable } from "./reachable.mjs";
+import { readFile } from "node:fs/promises";
 import { runCapturedBytes } from "./child-process.mjs";
 
 /**
@@ -62,7 +62,8 @@ const repositoryFiles = async () => {
     git(["ls-files", "--cached", "--others", "--exclude-standard", "-z"]),
     git(["ls-files", "--deleted", "-z"]),
   ]);
-  return [...new Set(entriesOf(listed)).difference(new Set(entriesOf(deleted)))];
+  const files = new Set(entriesOf(listed));
+  return [...files.difference(new Set(entriesOf(deleted)))];
 };
 
 /**
@@ -107,12 +108,13 @@ const resolveDependency = (packages, location, dependency) => {
  * @param {string} name - A dependency of the root.
  * @returns {ReadonlySet<string>} The folders.
  */
-const installedFor = (packages, name) =>
-  reachable(new Set(resolveDependency(packages, "", name)), (location) => {
+const installedFor = (packages, name) => {
+  return reachable(new Set(resolveDependency(packages, "", name)), (location) => {
     const { dependencies, optionalDependencies, peerDependencies } = packages[location];
     const names = Object.keys({ ...dependencies, ...optionalDependencies, ...peerDependencies });
     return names.flatMap((dependency) => resolveDependency(packages, location, dependency));
   });
+};
 
 /**
  * The dependencies of the root in a lock file.
@@ -131,12 +133,13 @@ const rootDependencies = (packages) => {
  * @returns {Pick<Changes, "packages" | "everything">} The dependencies of the root for which something else is installed, and the entries that belong to none of them as the reason to run everything.
  */
 const comparePackages = (before, after) => {
-  const locations = new Set(Object.keys(before)).union(new Set(Object.keys(after)));
-  const changed = [...locations].filter(
-    (location) =>
+  const locations = new Set([before, after].flatMap((packages) => Object.keys(packages)));
+  const changed = [...locations].filter((location) => {
+    return (
       location.includes(PACKAGE_FOLDER) &&
-      JSON.stringify(before[location]) !== JSON.stringify(after[location]),
-  );
+      JSON.stringify(before[location]) !== JSON.stringify(after[location])
+    );
+  });
   const installed = [before, after].flatMap((packages) =>
     rootDependencies(packages).map((name) => ({ folders: installedFor(packages, name), name })),
   );
@@ -167,11 +170,12 @@ const otherFields = (text) => {
  * @param {string} file - The file.
  * @returns {Promise<string[]>} The two texts.
  */
-const bothTexts = async (base, file) =>
-  Promise.all([
+const bothTexts = async (base, file) => {
+  return Promise.all([
     git(["show", `${base}:${file}`]),
     readFile(path.join(REPOSITORY_ROOT, file), "utf8"),
   ]);
+};
 
 /**
  * Judges the change of package.json and of the lock file of the root, which every step reads, by what changed in them.
@@ -182,8 +186,8 @@ const bothTexts = async (base, file) =>
 const judgeRootFiles = async (base, files) => {
   if (files.includes(MANIFEST)) {
     const texts = await bothTexts(base, MANIFEST);
-    const others = new Set(texts.map((text) => otherFields(text)));
-    if (others.size > 1) {
+    const [before, after] = texts.map((text) => otherFields(text));
+    if (before !== after) {
       return { everything: `${MANIFEST} changes more than its dependencies`, packages: [] };
     }
   }

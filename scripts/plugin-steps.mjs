@@ -26,6 +26,7 @@ import { pathToFileURL } from "node:url";
 
 const FIXTURES = "tests/fixtures/";
 const EXAMPLES = "examples/";
+const LIBRARY_FOLDER = "packages/types/";
 const SOLVER = "solver";
 // The test reads the description of every example before it runs the one that it was asked for.
 const DESCRIPTIONS = /^examples\/[^/]+\/example\.json$/u;
@@ -68,12 +69,12 @@ const oneTest = async ({ inputs, item, name, title }, plugin) => {
 const foldersIn = (files, folder) => {
   const inside = files.filter((file) => file.startsWith(folder));
   const paths = inside.map((file) => file.slice(folder.length));
-  const folders = paths.flatMap((file) => /^[^/]+(?=\/)/u.exec(file)?.slice() ?? []);
-  return [...new Set(folders)];
+  const nested = paths.filter((file) => file.includes("/"));
+  return [...new Set(nested.map((file) => file.replace(/\/.*$/u, "")))];
 };
 
 /**
- * The packages of the root that the sources of a fixture import. Of one whose types are a package of their own the plugin reads only these.
+ * The packages of the root that the sources of a fixture import, with the packages that hold their types.
  * @param {readonly string[]} files - The files of the fixture.
  * @param {readonly string[]} dependencies - The packages that the root depends on.
  * @returns {Promise<string[]>} Their names.
@@ -83,7 +84,8 @@ const packagesImportedIn = async (files, dependencies) => {
   const imported = dependencies.filter((name) =>
     texts.some((text) => text.includes(`from "${name}"`) || text.includes(`from "${name}/`)),
   );
-  return imported.map((name) => dependencies.find((types) => types === `@types/${name}`) ?? name);
+  const types = imported.map((name) => `@types/${name}`);
+  return [...imported, ...types.filter((name) => dependencies.includes(name))];
 };
 
 /**
@@ -130,9 +132,17 @@ const renamingStep = async (item, { plugin }) => {
  * @returns {Promise<BareStep>} The step.
  */
 const exampleStep = async (item, { plugin }) => {
-  const files = [`${EXAMPLES}${item}/`, DESCRIPTIONS, ...(EXAMPLE_DATA[item] ?? [])];
+  const files = [
+    `${EXAMPLES}${item}/`,
+    DESCRIPTIONS,
+    // The program npm installs the library as a link to its folder.
+    LIBRARY_FOLDER,
+    ...(EXAMPLE_DATA[item] ?? []),
+  ];
   const inputs = { files };
-  return oneTest({ inputs, item, name: "examples", title: `example ${item}` }, plugin);
+  // An example has a ttsc and a TypeScript of its own, by its lock file.
+  const built = { files: plugin.files, packages: [] };
+  return oneTest({ inputs, item, name: "examples", title: `example ${item}` }, built);
 };
 
 /**

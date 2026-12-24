@@ -4,8 +4,13 @@ import path from "node:path";
 import { readFile } from "node:fs/promises";
 
 /**
+ * An expression that a path matches or not: a regular expression, by the only part of it that is used.
+ * @typedef {{ readonly test: (file: string) => boolean }} FilePattern
+ */
+
+/**
  * What a step reads: files, each by its path, by a folder with a slash at its end or by an expression, and npm packages that the root depends on.
- * @typedef {{ readonly files: readonly (string | RegExp)[], readonly packages: readonly string[] }} Inputs
+ * @typedef {{ readonly files: readonly (string | FilePattern)[], readonly packages: readonly string[] }} Inputs
  */
 
 /**
@@ -22,7 +27,7 @@ const MODULE =
   /^(?:import|\}|export) (?:.*from )?"(?<fixed>[^"]+)";$|\bawait import\("(?<dynamic>[^"]+)"\)/gmu;
 const OWN_SCRIPTS = "#scripts/";
 // The name of a package is the first part of what is imported, or the first two when it begins with a scope.
-const PACKAGE = /^(?:@[^/]+\/)?[^./#][^/]*/u;
+const PACKAGE = /^(?<name>(?:@[^/]+\/)?[^./#@][^/]*)/u;
 // How a test file runs. The tests of one file run in a process of their own.
 const NODE_TEST = [process.execPath, "--test", "--test-reporter=spec"];
 const TEST_ENDING = ".test.mjs";
@@ -45,10 +50,12 @@ const readText = async (file) => {
  * @param {readonly Partial<Inputs>[]} parts - The parts.
  * @returns {Inputs} Their files and packages.
  */
-const join = (parts) => ({
-  files: parts.flatMap(({ files = [] }) => files),
-  packages: parts.flatMap(({ packages = [] }) => packages),
-});
+const join = (parts) => {
+  return {
+    files: parts.flatMap(({ files = [] }) => files),
+    packages: parts.flatMap(({ packages = [] }) => packages),
+  };
+};
 
 /**
  * What a JavaScript file imports.
@@ -62,25 +69,27 @@ const importsOf = async (file) => {
     ({ groups }) => groups?.fixed ?? groups?.dynamic ?? "",
   ).filter((name) => !name.startsWith("node:"));
   const own = modules.filter((name) => /^[.#]/u.test(name));
-  const files = own.map((name) =>
-    name.startsWith(OWN_SCRIPTS)
+  const files = own.map((name) => {
+    return name.startsWith(OWN_SCRIPTS)
       ? name.replace(OWN_SCRIPTS, "scripts/")
-      : path.join(path.dirname(file), name),
-  );
-  return { files, packages: modules.flatMap((name) => PACKAGE.exec(name)?.slice() ?? []) };
+      : path.join(path.dirname(file), name);
+  });
+  const others = modules.filter((name) => PACKAGE.test(name));
+  return { files, packages: others.map((name) => PACKAGE.exec(name)?.groups?.name ?? "") };
 };
 
 /**
  * What JavaScript files read by their imports, and by the imports of those.
  * @param {readonly string[]} files - The files.
- * @param {ReadonlySet<string>} [known] - Those that are already read.
+ * @param {ReadonlySet<string>} [known] - Those that are already read, so their imports are not followed.
  * @returns {Promise<{ readonly files: string[], readonly packages: string[] }>} Every file, the given ones too, and the npm packages.
  */
 const moduleInputs = async (files, known = new Set()) => {
   const imports = await Promise.all(files.map(async (file) => importsOf(file)));
   const read = known.union(new Set(files));
-  const added = new Set(imports.flatMap((imported) => imported.files)).difference(read);
-  const packages = imports.flatMap((imported) => imported.packages);
+  const imported = new Set(imports.flatMap((one) => one.files));
+  const added = imported.difference(read);
+  const packages = imports.flatMap((one) => one.packages);
   if (added.size === EMPTY_LENGTH) {
     return { files: [...read], packages };
   }
