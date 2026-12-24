@@ -1,0 +1,198 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "same-end.js",
+      "expression": "module.inAReturn()(1)",
+      "returns": 1
+    },
+    {
+      "module": "same-end.js",
+      "expression": "module.inAReturn()('tea')",
+      "throws": "ContractViolation",
+      "message": "violated at (anonymous function) parameter price (src/same-end.ts:5): got \"tea\""
+    },
+    {
+      "module": "same-end.js",
+      "expression": "module.inAnArrowFunction()(1)",
+      "returns": 1
+    },
+    {
+      "module": "same-end.js",
+      "expression": "module.inAnArrowFunction()('tea')",
+      "throws": "ContractViolation",
+      "message": "violated at (anonymous function) parameter price (src/same-end.ts:8): got \"tea\""
+    },
+    {
+      "module": "same-end.js",
+      "expression": "module.threeLevels(1)(2)(3)",
+      "returns": 123
+    },
+    {
+      "module": "same-end.js",
+      "expression": "module.threeLevels('tea')",
+      "throws": "ContractViolation",
+      "message": "violated at threeLevels parameter first (src/same-end.ts:11): got \"tea\""
+    },
+    {
+      "module": "same-end.js",
+      "expression": "module.threeLevels(1)('tea')",
+      "throws": "ContractViolation",
+      "message": "violated at (anonymous function) parameter second (src/same-end.ts:12): got \"tea\""
+    },
+    {
+      "module": "same-end.js",
+      "expression": "module.threeLevels(1)(2)('tea')",
+      "throws": "ContractViolation",
+      "message": "violated at (anonymous function) parameter third (src/same-end.ts:13): got \"tea\""
+    },
+    {
+      "module": "same-end.js",
+      "expression": "module.inBothBranches(true)(2)",
+      "returns": 4
+    },
+    {
+      "module": "same-end.js",
+      "expression": "module.inBothBranches(false)(2)",
+      "returns": 2
+    },
+    {
+      "module": "same-end.js",
+      "expression": "module.inBothBranches(false)('tea')",
+      "throws": "ContractViolation",
+      "message": "violated at (anonymous function) parameter price (src/same-end.ts:16): got \"tea\""
+    },
+    {
+      "module": "same-end.js",
+      "expression": "module.afterACondition(true)(2)",
+      "returns": 4
+    },
+    {
+      "module": "same-end.js",
+      "expression": "module.afterACondition(false)(2)",
+      "returns": 2
+    },
+    {
+      "module": "same-end.js",
+      "expression": "module.afterACondition(false)('tea')",
+      "throws": "ContractViolation",
+      "message": "violated at (anonymous function) parameter price (src/same-end.ts:20): got \"tea\""
+    },
+    {
+      "module": "same-end.js",
+      "expression": "module.laterInAReturn().then((change) => change(1))",
+      "resolves": 1
+    },
+    {
+      "module": "same-end.js",
+      "expression": "module.laterInAReturn().then((change) => change('tea'))",
+      "rejects": "ContractViolation",
+      "message": "violated at (anonymous function) parameter price (src/same-end.ts:23): got \"tea\""
+    },
+    {
+      "module": "same-end.js",
+      "expression": "module.later().then((change) => change(1))",
+      "resolves": 1
+    },
+    {
+      "module": "same-end.js",
+      "expression": "module.later().then((change) => change('tea'))",
+      "rejects": "ContractViolation",
+      "message": "violated at (anonymous function) parameter price (src/same-end.ts:26): got \"tea\""
+    },
+    {
+      "module": "same-end.js",
+      "expression": "module.ofAPromise()(1)",
+      "resolves": 1
+    },
+    {
+      "module": "same-end.js",
+      "expression": "module.ofAPromise()('tea')",
+      "rejects": "ContractViolation",
+      "message": "violated at (anonymous function) parameter price (src/same-end.ts:28): got \"tea\""
+    },
+    {
+      "module": "same-end.js",
+      "expression": "module.withoutAResultToCheck()(1)",
+      "returns": 1
+    },
+    {
+      "module": "same-end.js",
+      "expression": "module.withoutAResultToCheck()('tea')",
+      "throws": "ContractViolation",
+      "message": "violated at (anonymous function) parameter price (src/same-end.ts:30): got \"tea\""
+    },
+    {
+      "module": "same-end.js",
+      "expression": "module.till.change(1)",
+      "returns": 1
+    },
+    {
+      "module": "same-end.js",
+      "expression": "module.till.changeOf()(1)",
+      "returns": 1
+    },
+    {
+      "module": "wrong-values.js",
+      "expression": "module.wrongResult('\"tea\"')(1)",
+      "throws": "ContractViolation",
+      "message": "violated at (anonymous function) return value (src/wrong-values.ts:5): got \"tea\""
+    },
+    {
+      "module": "wrong-values.js",
+      "expression": "module.wrongResultOfThree('\"tea\"')(1)(2)",
+      "throws": "ContractViolation",
+      "message": "violated at (anonymous function) return value (src/wrong-values.ts:11): got \"tea\""
+    },
+    {
+      "module": "wrong-values.js",
+      "expression": "module.wrongMiddle('1')(1)",
+      "throws": "ContractViolation",
+      "message": "violated at (anonymous function) return value (src/wrong-values.ts:16): got 1"
+    },
+    {
+      "module": "wrong-values.js",
+      "expression": "module.wrongFunction('1')",
+      "throws": "ContractViolation",
+      "message": "violated at wrongFunction return value (src/wrong-values.ts:19): got 1"
+    },
+    {
+      "module": "wrong-values.js",
+      "expression": "module.wrongFunction('')(1)",
+      "returns": 1
+    },
+    {
+      "module": "wrong-values.js",
+      "expression": "module.wrongFunctionLater('1')",
+      "rejects": "ContractViolation",
+      "message": "violated at wrongFunctionLater return value (src/wrong-values.ts:23): got 1"
+    },
+    {
+      "module": "wrong-values.js",
+      "expression": "module.wrongPromise('\"tea\"')(1)",
+      "rejects": "ContractViolation",
+      "message": "violated at (anonymous function) return value (src/wrong-values.ts:27): got \"tea\""
+    },
+    {
+      "module": "separate-ends.js",
+      "expression": "module.added()",
+      "returns": 1
+    },
+    {
+      "module": "separate-ends.js",
+      "expression": "module.withBlock()(1)",
+      "returns": 1
+    },
+    {
+      "module": "separate-ends.js",
+      "expression": "module.inParentheses()(1)",
+      "returns": 1
+    }
+  ]
+}
