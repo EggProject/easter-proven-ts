@@ -19,58 +19,6 @@ import (
 // it describes. This file refuses a project that takes one of these
 // foundations away.
 
-// TypeScriptDiagnostics returns the errors of TypeScript, also those a project
-// can hide in the files the plugin analyses and in the declaration files of
-// the project: under the comments @ts-ignore, @ts-expect-error and
-// @ts-nocheck, under "skipLibCheck", with "listFilesOnly", and in the source
-// of a project under "references". A hidden error makes a proof false: a field
-// that is proven to keep its value because it is readonly is written after
-// all. It has to be called before Run.
-func (analyzer *Analyzer) TypeScriptDiagnostics() []driver.Diagnostic {
-	analyzer.revealErrors()
-
-	// TypeScript checks the whole program before anything else queries types: a
-	// type query first leaves the checker without the JSX namespace of .tsx
-	// files (tests/fixtures/jsx-diagnostics-order).
-	reported := analyzer.program.Diagnostics()
-
-	return append(reported, analyzer.referencedDiagnostics(reported)...)
-}
-
-// revealErrors takes the effect from the comments and options that hide errors.
-func (analyzer *Analyzer) revealErrors() {
-	program := analyzer.program.TSProgram
-
-	for _, file := range program.SourceFiles() {
-		if analyzer.ownDeclarations[file] || analyzer.isProjectFile(file) {
-			revealErrorsOf(file)
-		} else if file.IsDeclarationFile && program.SkipTypeChecking(file, true) {
-			// The two options below hold for every declaration file at once. The
-			// others that TypeScript would leave out get what @ts-nocheck gives a
-			// file, so installed declarations cost no time and report nothing.
-			file.CheckJsDirective = new(shimast.CheckJsDirective)
-		}
-	}
-
-	compilerOptions := program.Options()
-	compilerOptions.SkipLibCheck = shimcore.TSFalse
-	compilerOptions.SkipDefaultLibCheck = shimcore.TSFalse
-	compilerOptions.ListFilesOnly = shimcore.TSFalse
-}
-
-// revealErrorsOf takes the effect from the comments of a file that hide
-// errors, and from the ranges in which a content mapper hides them: an empty
-// range hides nothing.
-func revealErrorsOf(file *shimast.SourceFile) {
-	file.CommentDirectives = nil
-
-	clear(file.DiagnosticDirectives())
-
-	if file.CheckJsDirective != nil && !file.CheckJsDirective.Enabled {
-		file.CheckJsDirective = nil
-	}
-}
-
 // hasCheckedTypes reports whether TypeScript checks the types in a file: not
 // in JSON, and in JavaScript only when the project or the file asks for it.
 func (analyzer *Analyzer) hasCheckedTypes(file *shimast.SourceFile) bool {
@@ -148,7 +96,7 @@ func (analyzer *Analyzer) checkMergedPackages() {
 
 	for _, kept := range program.SourceFiles() {
 		for _, missing := range program.GetRedirectTargets(kept.PathKey()) {
-			if analyzer.needsProof(string(missing)) {
+			if analyzer.needsProof(kept, string(missing)) {
 				analyzer.reportProgram(fmt.Sprintf(
 					"%s is the source of a second copy of a package, and TypeScript reads only %s, so it is not "+
 						"proven; remove one of the copies or set \"deduplicatePackages\": false",
@@ -160,14 +108,17 @@ func (analyzer *Analyzer) checkMergedPackages() {
 	}
 }
 
-// needsProof reports whether a file that is missing in the program would be
-// checked if it were there. The declaration files and the JavaScript of an
-// installed package, and an excluded package, are not proven in either copy.
-func (analyzer *Analyzer) needsProof(fileName string) bool {
-	packageName, installed := installedPackage(fileName)
+// needsProof reports whether a file that is missing in the program, because
+// TypeScript reads the kept one in its place, would be checked if it were
+// there. The declaration files and the JavaScript of an installed package, and
+// an excluded package, are not proven in either copy. When a file of the
+// project names the JavaScript by a path, the kept file is a source of the
+// project, and the path can be that of the missing one.
+func (analyzer *Analyzer) needsProof(kept *shimast.SourceFile, missing string) bool {
+	packageName, installed := installedPackage(missing)
 
-	return !installed ||
-		!analyzer.options.Excluded(packageName) && shimtspath.HasImplementationTSFileExtension(fileName)
+	return !installed || !analyzer.options.Excluded(packageName) &&
+		(shimtspath.HasImplementationTSFileExtension(missing) || analyzer.isProjectFile(kept))
 }
 
 // checkJavaScript reports a JavaScript source TypeScript does not check: it
@@ -177,14 +128,9 @@ func (analyzer *Analyzer) checkJavaScript(file *shimast.SourceFile) {
 		return
 	}
 
-	reported := file.AsNode()
-	if len(file.Statements.Nodes) > settings.EmptyLength {
-		reported = file.Statements.Nodes[settings.FirstElement]
-	}
-
 	analyzer.report(
 		file,
-		reported,
+		firstStatement(file),
 		diagnostic.Configuration,
 		"TypeScript does not check the types of this JavaScript file; the proofs rely on its checks, "+
 			"so set \"checkJs\": true or write the file in TypeScript",

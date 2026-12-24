@@ -1,4 +1,4 @@
-How a value from a form, a request, JSON, a service or a package gets a condition that is proven.
+How a value from a form, a request, JSON, a service or a package gets a condition that is proven, and which imports from a declaration file pass.
 
 Write one function per source. It takes the raw value, tests it, throws an `Error` for bad input and returns the type with the condition. After that call no other test is needed, because every function that takes the result has the condition in its parameter type.
 
@@ -64,36 +64,45 @@ import { lowest } from "./lowest";
 
 ```mermaid
 flowchart TD
-  A["An import finds a declaration file"] --> B{"Is the file in exclude or of the library?"}
+  A["An import finds a declaration file"] --> B{"Does the file belong to a package in exclude, or to the library?"}
   B -->|yes| P["The import passes"]
-  B -->|no| C{"Is its real path outside every node_modules, or is it named by its path?"}
+  B -->|no| C{"Is its real path outside every node_modules, or does the project name it by its path?"}
   C -->|no| P
-  C -->|yes| D{"Is the import gone at run time?"}
+  C -->|yes| D{"Is it an import type, or is every name in it a type or a const enum that TypeScript drops?"}
   D -->|yes| P
-  D -->|no| E{"Does the file declare only types, or plain data of a file that is no JavaScript?"}
+  D -->|no| E{"Does it describe a file that is no JavaScript, and is every value it exports plain data?"}
   E -->|yes| P
   E -->|no| X["CP200: write the module in TypeScript"]
 ```
 
-`declare module "shop"`, `declare function`, `declare global` and `export as namespace Shop` give a name without such an import. The plugin believes them, also when they stand in a declaration file of the project, see [What is proven](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
+`declare module "shop"`, `declare function`, `declare global` and `export as namespace Shop` give a name without such an import. The plugin believes them, also when they stand in a declaration file of the project ([#36](https://github.com/EggProject/easter-proven-ts/issues/36)), see [What is proven](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
 
-**Which declaration files belong to the project.** Those whose real path is under no folder named `node_modules`, and those that a file of the project names by their path, such as `./node_modules/shop/index`. A real folder `node_modules/shop` that is imported as `shop` looks like an installed package, so its declarations are believed, also when somebody wrote it into the project.
+**Which declaration files belong to the project.** Those whose real path is under no folder named `node_modules`, and those that a file of the project names by their path, such as `./node_modules/shop/index`; `tsconfig.json` counts as such a file. A real folder `node_modules/shop` that is imported as `shop` looks like an installed package, so its declarations are believed, also when somebody wrote it into the project.
 
-**A package of the same workspace** belongs to the project, because npm [links its folder](https://docs.npmjs.com/cli/v11/using-npm/workspaces) into `node_modules`. The import of a value from its declarations is `CP200`, also when TypeScript generated them ([#36](https://github.com/EggProject/easter-proven-ts/issues/36)). Three ways lead out:
+**A package of the same workspace** belongs to the project, because npm [links its folder](https://docs.npmjs.com/cli/v11/using-npm/workspaces) into `node_modules`. The import of a value from its declarations is `CP200`, also when TypeScript generated them ([#36](https://github.com/EggProject/easter-proven-ts/issues/36)). Two ways lead out:
 
 - Import its TypeScript source, for example with `"types": "./src/index.ts"` in the `exports` of its `package.json`. The source is analysed like the code of the project.
 - List its `tsconfig.json` under `references`. TypeScript then takes the source in place of the declarations, and the source is analysed and its TypeScript errors are reported, both with the options of the project that is built. With [`disableSourceOfProjectReferenceRedirect`](https://www.typescriptlang.org/tsconfig/disableSourceOfProjectReferenceRedirect.html) TypeScript takes the declarations, and the import is `CP200`.
-- Name it in `exclude`. What its functions return is an unknown value.
 
-With the first two ways, build the JavaScript of the package from that source before the program runs. ttsc does not write it for a project under `references`, and nothing compares the two. `types` in `exports` or `imports`, `customConditions`, `paths` and `moduleSuffixes` can all lead TypeScript to another module than the one that runs, see [Another module runs](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#another-module-runs).
+With both ways, build the JavaScript of the package from that source before the program runs. ttsc does not write it for a project under `references`, and nothing compares the two. `types` in `exports` or `imports`, `customConditions`, `paths` and `moduleSuffixes` can all lead TypeScript to another module than the one that runs, see [Another module runs](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#another-module-runs).
 
-**These imports pass,** because no JavaScript is loaded: `import type`, the JSDoc tag `@import`, and an import whose every name is a type, such as `import { type Price } from "./types"`. With [`verbatimModuleSyntax`](https://www.typescriptlang.org/tsconfig/verbatimModuleSyntax.html) TypeScript keeps the last form as `import {} from "./types"`. That import, and one without a name such as `import "./lowest"`, is `CP200` when the declaration file also declares a value; write `import type`.
+**These imports pass,** because no JavaScript is loaded: `import type`, the JSDoc tag `@import`, and an import whose every name is a type, such as `import { type Price } from "./types"`. A class counts as a value, also when it is used only as a type: its import is `CP200` until it is written as `import type`. With [`verbatimModuleSyntax`](https://www.typescriptlang.org/tsconfig/verbatimModuleSyntax.html) TypeScript keeps `import { type Price } from "./types"` as `import {} from "./types"`, so it is `CP200`; write `import type`.
 
-A `const enum` that is imported by its name passes too, because TypeScript [writes its value in place of the name](https://www.typescriptlang.org/docs/handbook/enums.html#const-enums). TypeScript can keep that import with `isolatedModules`, `verbatimModuleSyntax` or `preserveConstEnums`, and it keeps it in JavaScript, so there it is `CP200`.
+A `const enum` that is imported by its name passes too, because TypeScript [writes its value in place of the name](https://www.typescriptlang.org/docs/handbook/enums.html#const-enums). With `isolatedModules`, `verbatimModuleSyntax` or `preserveConstEnums`, and in a source file written in JavaScript, TypeScript can keep that import. In each of these cases it is `CP200`.
 
-**A declaration file for another kind of file** is `styles.d.css.ts` for `styles.css`, with [`allowArbitraryExtensions`](https://www.typescriptlang.org/tsconfig/allowArbitraryExtensions.html), or `styles.module.css.d.ts` next to an existing `styles.module.css`, as [typed-css-modules](https://github.com/Quramy/typed-css-modules) and [typed-scss-modules](https://github.com/skovy/typed-scss-modules) write it. It passes when each of its values is plain data: strings, numbers, booleans, `null`, `undefined`, literals, and objects and arrays of these. A function or a condition type in it is `CP200`, because `require` of Node.js [runs a file with an unknown extension as JavaScript](https://nodejs.org/api/modules.html#file-modules).
+**These imports run the JavaScript,** so they are `CP200` whatever the declaration file exports, also when it exports only types:
 
-Tests: [JavaScript with a declaration file](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loophole-declared-javascript/expect.json), [another kind of file](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loophole-declared-data/expect.json), [folders, links, imports, enums and stylesheets](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/declarations_test.go), [`references`](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/references_test.go).
+- An import without a name, such as `import "./lowest"`. It has no `import type` form: write the module in TypeScript.
+- `import * as types from "./types"` and `export * from "./types"`. When only the types are needed, write `import type * as types` or `export type *`.
+- The two imports that TypeScript adds itself: the runtime of JSX from the package in [`jsxImportSource`](https://www.typescriptlang.org/tsconfig/jsxImportSource.html), to each file with JSX, and `tslib` with [`importHelpers`](https://www.typescriptlang.org/tsconfig/importHelpers.html). They pass when the package is installed, as React and `tslib` are.
+
+**JavaScript without a declaration file** belongs to the project by the same rule. An import that runs it, such as `import "./setup.js"`, is `CP900` when TypeScript does not read the file or does not check its types, see [CP900](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#cp900).
+
+**A declaration file for another kind of file** is `styles.d.css.ts` for `styles.css`, with [`allowArbitraryExtensions`](https://www.typescriptlang.org/tsconfig/allowArbitraryExtensions.html), or `styles.module.css.d.ts` when `styles.module.css` exists, beside it or at the same place in another folder of [`rootDirs`](https://www.typescriptlang.org/tsconfig/rootDirs.html). An import of it passes when each value it exports is plain data: strings, numbers, booleans, `null`, `undefined`, literals, and objects and arrays of these. A function in it is `CP200`, because `require` of Node.js [runs a file with an unknown extension as JavaScript](https://nodejs.org/api/modules.html#file-modules). A value with a condition type is `CP200` too, because the plugin would believe a condition that nothing checks, and so is a value whose type TypeScript does not find.
+
+The files that [typed-css-modules](https://github.com/Quramy/typed-css-modules), [typed-scss-modules](https://github.com/skovy/typed-scss-modules), [happy-css-modules](https://github.com/mizdra/happy-css-modules), [css-typed](https://github.com/connorjs/css-typed) and [css-modules-kit](https://github.com/mizdra/css-modules-kit) write for a stylesheet pass. Some of them have errors that TypeScript hides under `// @ts-nocheck` or `skipLibCheck`; in the values of such a file they stay hidden, in its types they are reported. One form is not supported and is `CP200`: a class that the file takes from the declaration of another stylesheet, with `typeof import("./other.css")` or `await import("./other.css")`, as happy-css-modules and css-modules-kit write it for `@import` and for `@value ... from`. css-modules-kit writes a form that passes when it is set to [named exports](https://github.com/mizdra/css-modules-kit/tree/main/examples/2-named-exports).
+
+Tests: [JavaScript with a declaration file](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loophole-declared-javascript/expect.json), [another kind of file](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loophole-declared-data/expect.json), [JavaScript that TypeScript does not read](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loophole-unread-javascript/expect.json), [folders, links, enums and stylesheets](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/declarations_test.go), [imports without a value, JSX and helpers](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/imports_test.go), [`references`](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/references_test.go).
 
 ## Bad input at run time
 

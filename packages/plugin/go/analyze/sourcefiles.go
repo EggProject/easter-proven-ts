@@ -8,9 +8,7 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimcore "github.com/microsoft/typescript-go/shim/core"
-	"github.com/samchon/ttsc/packages/ttsc/driver"
 
-	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
@@ -70,24 +68,5 @@ func isJavaScriptFile(file *shimast.SourceFile) bool {
 
 // isProjectFile reports whether the plugin analyses file.
 func (analyzer *Analyzer) isProjectFile(file *shimast.SourceFile) bool {
-	return isAnalysed(analyzer.program, analyzer.options, file)
-}
-
-// isAnalysed reports whether the plugin analyses file: every source of the
-// program that is no declaration file. A folder named node_modules hides no
-// source, because a project can have one of its own. Only two kinds of files
-// under it are left out: those of an excluded package, and the JavaScript of
-// an installed package, which TypeScript reads for its types and never writes.
-func isAnalysed(program *driver.Program, options configuration.Options, file *shimast.SourceFile) bool {
-	if file == nil || file.IsDeclarationFile {
-		return false
-	}
-
-	packageName, installed := installedPackage(string(file.FileName()))
-	if !installed {
-		return true
-	}
-
-	return !options.Excluded(packageName) &&
-		(!isJavaScriptFile(file) || !program.TSProgram.IsSourceFileFromExternalLibrary(file))
+	return analyzer.projectFiles.sources[file]
 }

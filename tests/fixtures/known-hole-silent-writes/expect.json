@@ -8,6 +8,11 @@
   },
   "runtime": [
     {
+      "module": "built-in-function-write.js",
+      "expression": "module.storedWithReplacement(5)",
+      "returns": -1
+    },
+    {
       "module": "module-variable-write.js",
       "expression": "(module.subtract(1), module.current())",
       "returns": -2

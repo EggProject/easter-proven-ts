@@ -324,25 +324,6 @@ func TestExcludedPackageIsNotAnalysed(test *testing.T) {
 	}))
 }
 
-func TestJavaScriptUnderNodeModules(test *testing.T) {
-	test.Parallel()
-
-	installed := map[string]string{
-		"src/node_modules/shop/index.js": "exports.price = 1;\n",
-		mainFile:                         "import { price } from \"shop\";\nexport const total: number = price;\n",
-	}
-	options := map[string]any{"allowJs": true, "maxNodeModuleJsDepth": deepestModule, outputOption: "dist"}
-
-	// TypeScript reads the JavaScript of an installed package for its types
-	// and does not write it; a root file it writes.
-	expectMessages(test, analyzeProject(test, temporaryProject{
-		files: installed, links: nil, options: options, roots: []string{mainFile}, exclude: nil,
-	}))
-	expectMessages(test, analyzeProject(test, temporaryProject{
-		files: installed, links: nil, options: options, roots: []string{"src/node_modules/shop/index.js"}, exclude: nil,
-	}), "TypeScript does not check the types of this JavaScript file")
-}
-
 func TestLibraryDigests(test *testing.T) {
 	test.Parallel()
 
@@ -482,7 +463,7 @@ func TestDeclarationOfAnotherKindOfFile(test *testing.T) {
 	expectMessages(test, analyzeProject(test, temporaryProject{
 		files:   map[string]string{"src/styles.d.css.ts": declaration, mainFile: main},
 		links:   nil,
-		options: map[string]any{"allowArbitraryExtensions": true},
+		options: map[string]any{arbitraryExtensionsOption: true},
 		roots:   []string{mainFile},
 		exclude: nil,
 	}))

@@ -13,26 +13,73 @@ import (
 // booleans, null, undefined, literals, and objects and arrays of these. No
 // code belongs to such a value, and the prover knows nothing about it but its
 // type. A condition type of the library is no plain data: the prover would
-// believe the condition.
+// believe the condition. Neither is a type TypeScript does not find.
 func (analyzer *Analyzer) isPlainDataValue(value *shimast.Symbol) bool {
-	if value == nil {
+	return analyzer.holdsPlainData(value, map[*shimast.Node]bool{})
+}
+
+// holdsPlainData reports whether each declaration of a value gives it plain
+// data, by its type or, without one, by its expression.
+func (analyzer *Analyzer) holdsPlainData(value *shimast.Symbol, seen map[*shimast.Node]bool) bool {
+	return value != nil && len(value.Declarations()) > settings.EmptyLength &&
+		everyNode(value.Declarations(), func(declaration *shimast.Node) bool {
+			switch {
+			case seen[declaration]:
+				return true
+			case declaration.Kind == shimast.KindExportAssignment:
+				return analyzer.isPlainExpression(declaration.Expression(), seen)
+			case declaration.Kind != shimast.KindVariableDeclaration:
+				return false
+			case declaration.Type() != nil:
+				return analyzer.isPlainData(declaration.Type(), seen)
+			default:
+				seen[declaration] = true
+
+				return declaration.Initializer() != nil && analyzer.isPlainExpression(declaration.Initializer(), seen)
+			}
+		})
+}
+
+// isPlainExpression reports whether an expression in a declaration file is
+// plain data: a literal, the name of a value of plain data, an object of
+// these, or a value with a type of plain data behind "as". Tools that write
+// the types of a stylesheet use these forms.
+func (analyzer *Analyzer) isPlainExpression(expression *shimast.Node, seen map[*shimast.Node]bool) bool {
+	switch expression.Kind {
+	case shimast.KindStringLiteral, shimast.KindNumericLiteral, shimast.KindTrueKeyword, shimast.KindFalseKeyword:
+		return true
+	case shimast.KindPrefixUnaryExpression:
+		return expression.AsPrefixUnaryExpression().Operand.Kind == shimast.KindNumericLiteral
+	case shimast.KindAsExpression:
+		if shimast.IsConstAssertion(expression) {
+			return analyzer.isPlainExpression(expression.Expression(), seen)
+		}
+
+		return analyzer.isPlainData(expression.Type(), seen)
+	case shimast.KindIdentifier:
+		return analyzer.holdsPlainData(analyzer.withoutAlias(analyzer.checker.GetSymbolAtLocation(expression)), seen)
+	case shimast.KindObjectLiteralExpression:
+		return everyNode(expression.Properties(), func(property *shimast.Node) bool {
+			return analyzer.isPlainProperty(property, seen)
+		})
+	default:
 		return false
 	}
+}
 
-	seen := map[*shimast.Node]bool{}
+// isPlainProperty reports whether a property of an object literal, written
+// with its value or as the name of a variable, is plain data.
+func (analyzer *Analyzer) isPlainProperty(property *shimast.Node, seen map[*shimast.Node]bool) bool {
+	switch property.Kind {
+	case shimast.KindPropertyAssignment:
+		return analyzer.isPlainExpression(property.Initializer(), seen)
+	case shimast.KindShorthandPropertyAssignment:
+		named := analyzer.checker.GetShorthandAssignmentValueSymbol(property)
 
-	return everyNode(value.Declarations(), func(declaration *shimast.Node) bool {
-		if declaration.Kind != shimast.KindVariableDeclaration {
-			return false
-		}
-
-		if declaration.Type() == nil {
-			// In a declaration file only a literal can be the initial value.
-			return declaration.Initializer() != nil
-		}
-
-		return analyzer.isPlainData(declaration.Type(), seen)
-	})
+		return analyzer.holdsPlainData(analyzer.withoutAlias(named), seen)
+	default:
+		return false
+	}
 }
 
 // everyNode reports whether a condition holds for each node.
@@ -59,8 +106,8 @@ func (analyzer *Analyzer) isPlainData(typeNode *shimast.Node, seen map[*shimast.
 	}
 }
 
-// composedTypes returns the types that an array, a tuple, a union, readonly or
-// parentheses put together, or false for any other type.
+// composedTypes returns the types that an array, a tuple, a union, an
+// intersection, readonly or parentheses put together, or false for any other type.
 func composedTypes(typeNode *shimast.Node) ([]*shimast.Node, bool) {
 	switch typeNode.Kind {
 	case shimast.KindArrayType:
@@ -69,6 +116,8 @@ func composedTypes(typeNode *shimast.Node) ([]*shimast.Node, bool) {
 		return typeNode.Elements(), true
 	case shimast.KindUnionType:
 		return typeNode.AsUnionTypeNode().Types.Nodes, true
+	case shimast.KindIntersectionType:
+		return typeNode.AsIntersectionTypeNode().Types.Nodes, true
 	case shimast.KindTypeOperator:
 		return []*shimast.Node{typeNode.Type()}, typeNode.AsTypeOperatorNode().Operator == shimast.KindReadonlyKeyword
 	case shimast.KindParenthesizedType, shimast.KindNamedTupleMember, shimast.KindOptionalType, shimast.KindRestType:

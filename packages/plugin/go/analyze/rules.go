@@ -153,7 +153,7 @@ const libraryContractNames = "PositiveInteger, PositiveOrZeroInteger, NegativeIn
 // project, such as a changed copy of the library: no proof would know them.
 func (analyzer *Analyzer) checkDeclaredContracts() {
 	for _, file := range analyzer.program.TSProgram.SourceFiles() {
-		if analyzer.ownDeclarations[file] && !analyzer.isLibraryFile(file) {
+		if analyzer.projectFiles.declarations[file] && !analyzer.isLibraryFile(file) {
 			analyzer.checkForeignContracts(file)
 		}
 	}

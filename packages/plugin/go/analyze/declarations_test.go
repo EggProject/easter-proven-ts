@@ -17,9 +17,17 @@ const (
 	cellPackage    = "cell"
 	installedShop  = "node_modules/shop"
 	installedCell  = "node_modules/cell"
+	cellInModules  = "src/node_modules/cell"
+	pathOfCell     = "./node_modules/cell/index"
 	cellFile       = "/index.d.ts"
 	outputOption   = "outDir"
 	endOfImport    = "\";\n"
+	unprovenPrice  = "Contract not proven for return value of price"
+	hiddenErrors   = "// @ts-nocheck\n"
+
+	arbitraryExtensionsOption = "allowArbitraryExtensions"
+	checkJavaScriptOption     = "checkJs"
+	skipLibraryOption         = "skipLibCheck"
 
 	declaredLowest = "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";\n" +
 		"export function lowest(): PositiveOrZeroNumber;\n"
@@ -75,7 +83,7 @@ func TestDeclaredJavaScriptUnderNodeModules(test *testing.T) {
 		"a linked folder that is excluded": {
 			folder: shopPackage, links: map[string]string{"node_modules/@market/shop": shopPackage}, options: nil,
 			specifier: scopedShop, exclude: []string{"@market"},
-			want: []string{"Contract not proven for return value of price"},
+			want: []string{unprovenPrice},
 		},
 	} {
 		test.Run(name, func(test *testing.T) {
@@ -104,12 +112,7 @@ func callLowest(specifier string) string {
 func TestErrorsOfDeclarationFiles(test *testing.T) {
 	test.Parallel()
 
-	const (
-		realFolder = "src/node_modules/cell"
-		pathOfCell = "./node_modules/cell/index"
-	)
-
-	withoutLibraryCheck := map[string]any{"skipLibCheck": true}
+	withoutLibraryCheck := map[string]any{skipLibraryOption: true}
 	linked := map[string]string{installedCell: cellPackage}
 
 	for name, one := range map[string]struct {
@@ -130,12 +133,17 @@ func TestErrorsOfDeclarationFiles(test *testing.T) {
 			use: importOf(cellPackage), exclude: nil, want: []string{brokenCellReport},
 		},
 		"under node_modules by its path": {
-			folder: realFolder, comment: "// @ts-nocheck\n", links: nil, options: withoutLibraryCheck,
+			folder: cellInModules, comment: hiddenErrors, links: nil, options: withoutLibraryCheck,
 			use: importOf(pathOfCell), exclude: nil, want: []string{brokenCellReport},
 		},
 		"under node_modules by a reference": {
-			folder: realFolder, comment: "", links: nil, options: withoutLibraryCheck,
+			folder: cellInModules, comment: "", links: nil, options: withoutLibraryCheck,
 			use:     "/// <reference path=\"" + pathOfCell + ".d.ts\" />\nexport const one: number = 1;\n",
+			exclude: nil, want: []string{brokenCellReport},
+		},
+		"under node_modules by a reference to types": {
+			folder: cellInModules, comment: "", links: nil, options: withoutLibraryCheck,
+			use:     "/// <reference types=\"" + pathOfCell + "\" />\nexport const one: number = 1;\n",
 			exclude: nil, want: []string{brokenCellReport},
 		},
 		"of a linked package": {
@@ -162,6 +170,18 @@ func TestErrorsOfDeclarationFiles(test *testing.T) {
 	}
 }
 
+// Who names a file in tsconfig.json names it by its path.
+func TestErrorsOfARootDeclarationFile(test *testing.T) {
+	test.Parallel()
+
+	const root = installedCell + cellFile
+
+	expectMessages(test, analyzeProject(test, temporaryProject{
+		files: map[string]string{root: brokenCell}, links: nil,
+		options: map[string]any{skipLibraryOption: true}, roots: []string{root}, exclude: nil,
+	}), brokenCellReport)
+}
+
 // importOf is a file that uses the type Cell of a module.
 func importOf(specifier string) string {
 	return "import type { Cell } from \"" + specifier + endOfImport +
@@ -182,6 +202,9 @@ func TestPlainDataOfAnotherKindOfFileIsBelieved(test *testing.T) {
 		"a tuple": "export const shop: readonly [name: string, size?: number, ...rest: boolean[]];\n",
 		"a function that is only a type": "export type Listener = () => void;\n" +
 			"export const shop: \"Shop\" | undefined;\n",
+		"an intersection": "declare const shop: & Readonly<{ \"open\": string }> &\n" +
+			"  Readonly<{ \"closed\": string }>;\nexport { shop };\n",
+		"names of variables": "declare var first: string;\nexport { first as shop, first as \"shop-open\" };\n",
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
@@ -203,6 +226,16 @@ func TestCodeOfAnotherKindOfFileIsNotProven(test *testing.T) {
 		"any":                       "export const shop: any;\n",
 		"a type with methods":       "export const shop: Date;\n",
 		"a value beside plain data": "export const shop: string;\nexport function lowest(): number;\n",
+		// Such a type would be any.
+		"a type nobody knows": hiddenErrors + "export const shop: { readonly lowest: Missing };\n",
+		"a value of a type nobody knows": hiddenErrors +
+			"declare const styles = { 'open': '' as Missing } as const;\nexport { styles as shop };\n",
+		"a value of a condition type": hiddenErrors +
+			"import type { NonEmptyString } from \"@easter-proven-ts/types\";\n" +
+			"declare const styles = { 'open': '' as NonEmptyString } as const;\nexport { styles as shop };\n",
+		"a value that is a function": hiddenErrors +
+			"declare const styles = { 'open': (): string => \"\" } as const;\nexport { styles as shop };\n",
+		"a function among variables": hiddenErrors + "const shop: () => number;\nexport = { shop };\n",
 		"a condition type": "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";\n" +
 			"type Price = PositiveOrZeroNumber;\nexport const shop: { readonly lowest: Price };\n",
 	} {
@@ -224,7 +257,7 @@ func analyzeShopData(test *testing.T, declaration string) []string {
 			mainFile:             "import { shop } from \"./shop.data\";\nexport function use(): void { void shop; }\n",
 		},
 		links:   nil,
-		options: map[string]any{"allowArbitraryExtensions": true},
+		options: map[string]any{arbitraryExtensionsOption: true},
 		roots:   []string{mainFile},
 		exclude: nil,
 	})
@@ -284,6 +317,92 @@ func TestDeclarationBesideAnotherKindOfFile(test *testing.T) {
 						"export function use(): void { void shop; }\n",
 				},
 				links: nil, options: nil, roots: []string{mainFile}, exclude: nil,
+			}), one.want...)
+		})
+	}
+}
+
+const (
+	styledShop      = "src/shop.module.css"
+	besideStyles    = styledShop + ".d.ts"
+	generatedStyles = "generated/src/shop.module.css.d.ts"
+	refusedForm     = "Top-level declarations in .d.ts files must start with either a 'declare' or 'export' modifier"
+
+	importOfStyles    = "import styles from \"./shop.module.css\";\nexport const title: string = styles.title;\n"
+	importOfAllStyles = "import styles = require(\"./shop.module.css\");\nexport const title: string = styles.title;\n"
+
+	intersectedStyles = "declare const styles: & Readonly<{ \"title\": string }> & Readonly<{ \"text\": string }>;\n" +
+		"export default styles;\n"
+	valuedStyles = "// @ts-nocheck\ndeclare const styles = {\n  'title': '' as string,\n  'text': '' as string,\n" +
+		"  'text': '' as string,\n} as const;\nexport default styles;\n"
+	importingStyles = "// @ts-nocheck\nfunction blockErrorType<T>(val: T): T;\ndeclare const styles = {\n" +
+		"  ...blockErrorType((await import('./other.module.css')).default),\n} as const;\n" +
+		"export default styles;\n"
+	listedStyles = "const title: string;\nconst _text: string;\n\nexport = {\n\ttitle,\n\t\"text-red\": _text,\n};\n"
+)
+
+// The forms are those that css-modules-kit, happy-css-modules and css-typed
+// write. TypeScript itself finds errors in some of them, and hides them.
+func TestDeclarationsThatToolsWrite(test *testing.T) {
+	test.Parallel()
+
+	twoRoots := map[string]any{"rootDirs": []string{".", "generated"}}
+	unchecked := map[string]any{skipLibraryOption: true}
+
+	for name, one := range map[string]struct {
+		options     map[string]any
+		file        string
+		declaration string
+		main        string
+		want        []string
+	}{
+		"happy-css-modules": {
+			file: besideStyles, declaration: intersectedStyles, main: importOfStyles, options: nil, want: nil,
+		},
+		"another folder of rootDirs": {
+			file: generatedStyles, declaration: intersectedStyles, main: importOfStyles, options: twoRoots, want: nil,
+		},
+		"css-modules-kit": {
+			file: generatedStyles, declaration: valuedStyles, main: importOfStyles, options: twoRoots, want: nil,
+		},
+		"css-modules-kit with named exports": {
+			file: generatedStyles,
+			declaration: hiddenErrors + "var _token_0: string;\nvar _token_0: string;\n" +
+				"export { _token_0 as 'title' };\n",
+			main:    "import { title } from \"./shop.module.css\";\nexport const text: string = title;\n",
+			options: twoRoots, want: nil,
+		},
+		"css-typed": {
+			file: "src/shop.module.d.css.ts", declaration: listedStyles, main: importOfAllStyles,
+			options: unchecked, want: nil,
+		},
+		// Not supported: the classes of another stylesheet.
+		"css-modules-kit with an import": {
+			file: generatedStyles, declaration: importingStyles, main: importOfStyles, options: twoRoots,
+			want: []string{notProvenImport("./shop.module.css")},
+		},
+		// TypeScript reports it too.
+		"css-typed without skipLibCheck": {
+			file: "src/shop.module.d.css.ts", declaration: listedStyles, main: importOfAllStyles, options: nil,
+			want: []string{refusedForm, "The expression of an export assignment must be an identifier"},
+		},
+		// Who takes a type from the file relies on it.
+		"a wrong type beside the values": {
+			file: besideStyles, declaration: hiddenErrors + brokenCell + valuedStyles, main: importOfStyles,
+			options: nil, want: []string{brokenCellReport},
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			options := map[string]any{"esModuleInterop": true, arbitraryExtensionsOption: true}
+			maps.Copy(options, one.options)
+
+			expectMessages(test, analyzeProject(test, temporaryProject{
+				files: map[string]string{
+					styledShop: ".title { color: red }\n", one.file: one.declaration, mainFile: one.main,
+				},
+				links: nil, options: options, roots: []string{mainFile}, exclude: nil,
 			}), one.want...)
 		})
 	}
@@ -400,7 +519,9 @@ func TestImportsThatStayAtRunTime(test *testing.T) {
 		"a type modifier with verbatimModuleSyntax": {
 			file: mainFile, text: importOfType + useOfPrice, options: verbatimModules(),
 		},
-		"an exported type with verbatimModuleSyntax": {file: mainFile, text: exportOfType, options: verbatimModules()},
+		"an exported type with verbatimModuleSyntax": {
+			file: mainFile, text: exportOfType, options: verbatimModules(),
+		},
 		"a type and a value": {
 			file: mainFile, text: "import { type Price, lowest } from \"./types\";\n" + useOfPrice +
 				"export const least: number = lowest();\n",
@@ -445,7 +566,9 @@ func verbatimModules() map[string]any {
 }
 
 // checkedJavaScript are the options with which TypeScript checks JavaScript.
-func checkedJavaScript() map[string]any { return map[string]any{"allowJs": true, "checkJs": true} }
+func checkedJavaScript() map[string]any {
+	return map[string]any{"allowJs": true, checkJavaScriptOption: true}
+}
 
 // analyzeTypesImport analyses a file that imports or exports names of a
 // declaration file with the type Price and the function lowest.

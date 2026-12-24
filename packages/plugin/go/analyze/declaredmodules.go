@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"fmt"
 	"path"
 	"slices"
 	"strings"
@@ -10,32 +11,79 @@ import (
 	shimtspath "github.com/microsoft/typescript-go/shim/tspath"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
-	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
-// checkDeclaredImports reports each import of a value from a declaration file
-// of the project itself. Such a file describes JavaScript, and nothing
-// compares the two: the JavaScript can do anything.
-func (analyzer *Analyzer) checkDeclaredImports(file *shimast.SourceFile) {
-	for _, specifier := range file.Imports() {
-		declaring := importedFile(analyzer.program, file, specifier)
-		if declaring == nil || !analyzer.ownDeclarations[declaring] || analyzer.isLibraryFile(declaring) ||
-			analyzer.importsOnlyTypes(file, specifier) || !analyzer.describesJavaScript(declaring, specifier.Text()) {
-			continue
-		}
-
-		analyzer.reportUnproven(file, specifier, &diagnostic.UnprovenReport{
-			Location:   analyzer.location(file, specifier),
-			Function:   moduleTopLevel,
-			Obligation: "import of " + nodeText(file, specifier),
-			Condition:  "the JavaScript does what " + analyzer.relativeName(declaring) + " declares",
-			Reason: "unsupported construct: a declaration file of the project describes JavaScript " +
-				"the prover does not read",
-			Suggestion: "write the module in TypeScript, or use import type when only its types are needed",
-			Candidate:  "",
-			Hypotheses: nil,
-		})
+// checkImports reports each import of a file that runs JavaScript of the
+// project nobody reads: JavaScript that is not in the program, or that a
+// declaration file describes. Nothing compares the two, so the JavaScript can
+// do anything.
+func (analyzer *Analyzer) checkImports(file *shimast.SourceFile) {
+	for _, specifier := range moduleSpecifiers(analyzer.program, file) {
+		analyzer.checkImport(file, specifier)
 	}
+}
+
+// checkImport checks one import, for checkImports.
+func (analyzer *Analyzer) checkImport(file *shimast.SourceFile, specifier *shimast.Node) {
+	found := findModule(analyzer.program, file, specifier)
+
+	unread := analyzer.projectFiles.isUnreadJavaScript(found)
+	if !unread && !analyzer.describesJavaScript(found) || analyzer.importsOnlyTypes(file, specifier) {
+		return
+	}
+
+	place := importPlace(analyzer.program, file, specifier)
+	if place == nil {
+		return
+	}
+
+	if !unread {
+		analyzer.reportDeclaredImport(file, specifier, place, found.file)
+
+		return
+	}
+
+	analyzer.report(file, place, diagnostic.Configuration, fmt.Sprintf(
+		"%s is JavaScript that this import runs, and TypeScript does not read it; the proofs rely on its "+
+			"checks, so set \"allowJs\": true and \"checkJs\": true, and \"maxNodeModuleJsDepth\" for a file in a "+
+			"folder node_modules, or write the file in TypeScript",
+		analyzer.relativePath(string(found.name)),
+	))
+}
+
+// reportDeclaredImport reports the import of JavaScript that a declaration
+// file of the project describes.
+func (analyzer *Analyzer) reportDeclaredImport(
+	file *shimast.SourceFile,
+	specifier, place *shimast.Node,
+	declaring *shimast.SourceFile,
+) {
+	suggestion := "write the module in TypeScript"
+	if analyzer.isOfAnotherKind(declaring) {
+		suggestion = "declare only values of plain data in it, each with its type, such as string"
+	}
+
+	if !importsNoName(specifier) {
+		suggestion += ", or use import type when only its types are needed"
+	}
+
+	analyzer.reportUnproven(file, place, &diagnostic.UnprovenReport{
+		Location:   analyzer.location(file, place),
+		Function:   moduleTopLevel,
+		Obligation: "import of \"" + specifier.Text() + "\"",
+		Condition:  "the JavaScript does what " + analyzer.relativeName(declaring) + " declares",
+		Reason: "unsupported construct: a declaration file of the project describes JavaScript " +
+			"the prover does not read",
+		Suggestion: suggestion,
+		Candidate:  "",
+		Hypotheses: nil,
+	})
+}
+
+// importsNoName reports whether a module specifier belongs to an import that
+// only runs the module, such as import "./module", or that TypeScript adds.
+func importsNoName(specifier *shimast.Node) bool {
+	return specifier.Parent.Kind == shimast.KindImportDeclaration && specifier.Parent.ImportClause() == nil
 }
 
 // importsOnlyTypes reports whether a module specifier belongs to an import or
@@ -128,51 +176,93 @@ func (*Analyzer) isValue(symbol *shimast.Symbol) bool {
 	return symbol == nil || symbol.Flags()&shimast.SymbolFlagsValue != noFlags
 }
 
-// describesJavaScript reports whether a declaration file of the project, which
-// a module specifier finds, describes JavaScript whose behaviour the proofs
-// would have to believe. A file without a value describes none. A declaration
-// file for another kind of file, such as styles.d.css.ts, can describe data;
-// but only its values show it, because Node.js runs a file with an unknown
-// extension as JavaScript.
-func (analyzer *Analyzer) describesJavaScript(file *shimast.SourceFile, specifier string) bool {
-	values := analyzer.exportedValues(file)
-
-	if isModuleDeclaration(string(file.FileName())) && !analyzer.standsBesideOtherFile(file, specifier) {
-		return len(values) > settings.EmptyLength
+// describesJavaScript reports whether an import finds a declaration file of the
+// project that describes JavaScript whose behaviour the proofs would have to
+// believe. The import runs that JavaScript, whatever the file exports. A
+// declaration file for another kind of file, such as styles.d.css.ts, can
+// describe data; but only its values show it, because Node.js runs a file with
+// an unknown extension as JavaScript.
+func (analyzer *Analyzer) describesJavaScript(found foundModule) bool {
+	if !analyzer.projectFiles.declarations[found.file] || analyzer.isLibraryFile(found.file) {
+		return false
 	}
 
-	return slices.ContainsFunc(values, func(exported *shimast.Symbol) bool {
+	if !analyzer.isOfAnotherKind(found.file) {
+		return true
+	}
+
+	// The import shop.data.js names JavaScript, also when shop.data.d.ts stands
+	// beside a file shop.data.
+	described, exists := analyzer.describedFile(found.file)
+	if exists && path.Base(described) != path.Base(found.specifier) {
+		return true
+	}
+
+	return slices.ContainsFunc(analyzer.exportedValues(found.file), func(exported *shimast.Symbol) bool {
 		return !analyzer.isPlainDataValue(exported)
 	})
 }
 
-// isModuleDeclaration reports whether a file name is that of the declaration
-// file of a JavaScript module.
-func isModuleDeclaration(fileName string) bool {
-	return slices.ContainsFunc([]string{".d.ts", ".d.mts", ".d.cts"}, func(extension string) bool {
-		return strings.HasSuffix(fileName, extension)
+// isOfAnotherKind reports whether a declaration file belongs to a file that is
+// neither JavaScript nor TypeScript. Its name says so, as in styles.d.css.ts,
+// or the file it describes exists (describedFile).
+func (analyzer *Analyzer) isOfAnotherKind(file *shimast.SourceFile) bool {
+	if !file.IsDeclarationFile {
+		return false
+	}
+
+	_, found := analyzer.describedFile(file)
+
+	return found || !slices.ContainsFunc([]string{".d.ts", ".d.mts", ".d.cts"}, func(extension string) bool {
+		return strings.HasSuffix(string(file.FileName()), extension)
 	})
 }
 
-// standsBesideOtherFile reports whether a declaration file such as
-// styles.module.css.d.ts belongs to the file styles.module.css beside it,
-// which the specifier names and which is no JavaScript or TypeScript. Tools
-// that write the types of a stylesheet use this name. price.service.d.ts has no
-// file price.service beside it: it describes price.service.js.
-func (analyzer *Analyzer) standsBesideOtherFile(file *shimast.SourceFile, specifier string) bool {
+// describedFile returns the file styles.module.css that a declaration file
+// styles.module.css.d.ts belongs to, when it exists and is no JavaScript or
+// TypeScript. Tools that write the types of a stylesheet use this name, beside
+// the stylesheet or at the same place in another folder of "rootDirs".
+// price.service.d.ts has no file price.service: it describes price.service.js.
+func (analyzer *Analyzer) describedFile(file *shimast.SourceFile) (string, bool) {
 	described, declares := strings.CutSuffix(string(file.FileName()), ".d.ts")
-	extension := path.Ext(described)
 
-	return declares && extension != "" && path.Base(described) == path.Base(specifier) &&
-		!slices.Contains([]string{".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"}, extension) &&
-		analyzer.program.TSProgram.Host().FS().FileExists(shimtspath.RootedFilePathFromNormalized(described))
+	extension := path.Ext(described)
+	if !declares || extension == "" ||
+		slices.Contains([]string{".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"}, extension) {
+		return "", false
+	}
+
+	return described, slices.ContainsFunc(analyzer.sameInRoots(described), func(place string) bool {
+		return analyzer.program.TSProgram.Host().FS().FileExists(shimtspath.RootedFilePathFromNormalized(place))
+	})
+}
+
+// sameInRoots returns a file name and the names of the files that TypeScript
+// takes for the same one, because each stands at the same place in a folder of
+// "rootDirs".
+func (analyzer *Analyzer) sameInRoots(fileName string) []string {
+	options := analyzer.program.TSProgram.Options()
+	names := []string{fileName}
+
+	for _, root := range options.RootDirs {
+		below, inRoot := strings.CutPrefix(fileName, string(root)+"/")
+		if !inRoot {
+			continue
+		}
+
+		for _, other := range options.RootDirs {
+			names = append(names, path.Join(string(other), below))
+		}
+	}
+
+	return names
 }
 
 // exportEquals is the name TypeScript gives the symbol of "export = value".
 const exportEquals = "export="
 
 // exportedValues returns what a module exports that exists at run time, not
-// only as a type.
+// only as a type. After "export = value" that is the whole value.
 func (analyzer *Analyzer) exportedValues(file *shimast.SourceFile) []*shimast.Symbol {
 	module := file.AsNode().Symbol()
 	if module == nil {
@@ -181,7 +271,7 @@ func (analyzer *Analyzer) exportedValues(file *shimast.SourceFile) []*shimast.Sy
 
 	exported := shimchecker.Checker_getExportsOfModule(analyzer.checker, module)
 	if whole := module.Exports().Get(exportEquals); whole != nil {
-		exported = append(slices.Clone(exported), whole)
+		exported = []*shimast.Symbol{whole}
 	}
 
 	var values []*shimast.Symbol

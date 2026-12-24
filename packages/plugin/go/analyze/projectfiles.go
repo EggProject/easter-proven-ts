@@ -1,0 +1,158 @@
+package analyze
+
+import (
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimtspath "github.com/microsoft/typescript-go/shim/tspath"
+	"github.com/samchon/ttsc/packages/ttsc/driver"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// projectFiles are the files of a program that belong to the project itself.
+// Whoever writes the project writes them too, so nothing in them is believed
+// that TypeScript or the plugin does not check.
+//
+// TypeScript sources always belong to it, also in a folder named node_modules,
+// because a project can have such a folder of its own. JavaScript and
+// declaration files belong to it, unless their real path is under a folder
+// named node_modules and no file of the project, tsconfig.json included, names
+// them by a path: then they look like files of an installed package. The real
+// path counts, because npm links the package of a workspace into node_modules.
+type projectFiles struct {
+	program         *driver.Program
+	packageResolver *packages
+	// installed remembers for each directory under a node_modules whether its
+	// real path is under one too.
+	installed map[shimtspath.RootedDirectoryPath]bool
+	// sources are the files the plugin analyses.
+	sources map[*shimast.SourceFile]bool
+	// declarations are the declaration files, which describe JavaScript.
+	declarations map[*shimast.SourceFile]bool
+	// found are all of them in the order they are found; their imports are
+	// followed.
+	found   []*shimast.SourceFile
+	options configuration.Options
+}
+
+// findProjectFiles looks for the files of the project in a program.
+func findProjectFiles(program *driver.Program, options configuration.Options) *projectFiles {
+	files := &projectFiles{
+		program:         program,
+		options:         options,
+		packageResolver: newPackages(),
+		installed:       map[shimtspath.RootedDirectoryPath]bool{},
+		sources:         map[*shimast.SourceFile]bool{},
+		declarations:    map[*shimast.SourceFile]bool{},
+		found:           nil,
+	}
+
+	for _, file := range program.TSProgram.SourceFiles() {
+		if !file.IsDeclarationFile && !isJavaScriptFile(file) || !files.isInstalled(file.FileName()) {
+			files.add(file)
+		}
+	}
+
+	for _, name := range program.TSProgram.CommandLine().FileNames() {
+		files.add(program.TSProgram.GetSourceFile(name))
+	}
+
+	for next := settings.FirstElement; next < len(files.found); next++ {
+		files.addImported(files.found[next])
+		files.addReferenced(files.found[next])
+	}
+
+	return files
+}
+
+// add makes a file one of the project, when no rule gives it to somebody else:
+// to TypeScript, or to an excluded package. The declaration files of a project
+// under "references" are files of the project: TypeScript takes the source in
+// their place, and with "disableSourceOfProjectReferenceRedirect" nothing
+// compares the two.
+func (files *projectFiles) add(file *shimast.SourceFile) {
+	if file == nil || files.sources[file] || files.declarations[file] || isStandardLibraryFile(file) {
+		return
+	}
+
+	name := string(file.FileName())
+
+	switch packageName, installed := installedPackage(name); {
+	case file.IsDeclarationFile:
+		if files.options.Excluded(files.packageResolver.dependencyPackage(name)) {
+			return
+		}
+
+		files.declarations[file] = true
+	case installed && files.options.Excluded(packageName):
+		return
+	default:
+		files.sources[file] = true
+	}
+
+	files.found = append(files.found, file)
+}
+
+// isInstalled reports whether the real path of a file is under a folder named
+// node_modules. TypeScript names a file by its real path in most cases, but
+// not with "preserveSymlinks".
+func (files *projectFiles) isInstalled(name shimtspath.RootedFilePath) bool {
+	if _, installed := installedPackage(string(name)); !installed {
+		return false
+	}
+
+	directory := name.Directory()
+	if known, found := files.installed[directory]; found {
+		return known
+	}
+
+	realPath := files.program.TSProgram.Host().FS().Realpath(name.AsPath())
+	_, files.installed[directory] = installedPackage(realPath.AsString())
+
+	return files.installed[directory]
+}
+
+// addImported adds the files that a file imports by their paths, with a
+// relative or absolute module specifier.
+func (files *projectFiles) addImported(file *shimast.SourceFile) {
+	for _, specifier := range moduleSpecifiers(files.program, file) {
+		if namesPath(specifier.Text()) {
+			files.add(findModule(files.program, file, specifier).file)
+		}
+	}
+}
+
+// addReferenced adds the files that a file names by their paths in a comment
+// /// <reference />.
+func (files *projectFiles) addReferenced(file *shimast.SourceFile) {
+	program := files.program.TSProgram
+
+	for _, reference := range file.ReferencedFiles {
+		files.add(program.GetSourceFileFromReference(file, reference))
+	}
+
+	for _, reference := range file.TypeReferenceDirectives {
+		resolved := program.GetResolvedTypeReferenceDirectiveFromTypeReferenceDirective(reference, file)
+		if namesPath(reference.FileName) && resolved != nil && resolved.IsResolved() {
+			files.add(program.GetSourceFile(resolved.ResolvedFileName))
+		}
+	}
+}
+
+// isUnreadJavaScript reports whether an import finds JavaScript of the project
+// that is not in the program, so that neither TypeScript nor the plugin reads
+// it.
+func (files *projectFiles) isUnreadJavaScript(found foundModule) bool {
+	return found.file == nil && found.name.HasJSFileExtension() &&
+		(namesPath(found.specifier) || !files.isInstalled(found.name)) &&
+		!files.options.Excluded(files.packageResolver.dependencyPackage(string(found.name)))
+}
+
+// has reports whether a file belongs to the project.
+func (files *projectFiles) has(file *shimast.SourceFile) bool {
+	return files.sources[file] || files.declarations[file]
+}
+
+// namesPath reports whether a specifier names a file by its path, relative or
+// absolute, and not a package.
+func namesPath(specifier string) bool { return shimtspath.IsExternalModuleNameRelative(specifier) }

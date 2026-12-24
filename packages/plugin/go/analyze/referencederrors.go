@@ -2,7 +2,6 @@ package analyze
 
 import (
 	"context"
-	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimcompiler "github.com/microsoft/typescript-go/shim/compiler"
@@ -24,13 +23,9 @@ func (analyzer *Analyzer) referencedDiagnostics(reported []driver.Diagnostic) []
 
 	var added []driver.Diagnostic
 
-	for _, found := range analyzer.errorsOf(files) {
-		converted := typeScriptDiagnostic(found)
-		if !slices.ContainsFunc(reported, func(known driver.Diagnostic) bool {
-			return known.File == converted.File && known.Line == converted.Line &&
-				known.Column == converted.Column && known.Message == converted.Message
-		}) {
-			added = append(added, converted)
+	for _, found := range typeScriptDiagnostics(analyzer.errorsOf(files)) {
+		if !containsError(reported, &found) {
+			added = append(added, found)
 		}
 	}
 
@@ -44,7 +39,7 @@ func (analyzer *Analyzer) referencedSources() []*shimast.SourceFile {
 
 	for _, file := range analyzer.program.TSProgram.SourceFiles() {
 		if analyzer.program.TSProgram.IsSourceFromProjectReference(file.PathKey()) &&
-			(analyzer.ownDeclarations[file] || analyzer.isProjectFile(file)) && analyzer.hasCheckedTypes(file) {
+			analyzer.projectFiles.has(file) && analyzer.hasCheckedTypes(file) {
 			files = append(files, file)
 		}
 	}
@@ -53,8 +48,7 @@ func (analyzer *Analyzer) referencedSources() []*shimast.SourceFile {
 }
 
 // errorsOf asks the checker for the errors in files, and for those that belong
-// to no file. An unused name is left out: it makes no proof false, and the
-// options of the other project decide whether it is an error there.
+// to no file.
 func (analyzer *Analyzer) errorsOf(files []*shimast.SourceFile) []*shimast.Diagnostic {
 	var found []*shimast.Diagnostic
 
@@ -67,10 +61,17 @@ func (analyzer *Analyzer) errorsOf(files []*shimast.SourceFile) []*shimast.Diagn
 	found = append(found, analyzer.checker.GetGlobalDiagnostics()...)
 	found = shimcompiler.FilterNoEmitSemanticDiagnostics(found, analyzer.program.TSProgram.Options())
 
-	return slices.DeleteFunc(
-		shimcompiler.SortAndDeduplicateDiagnostics(found),
-		func(one *shimast.Diagnostic) bool { return one.ReportsUnnecessary() },
-	)
+	return shimcompiler.SortAndDeduplicateDiagnostics(found)
+}
+
+// typeScriptDiagnostics converts errors of TypeScript.
+func typeScriptDiagnostics(found []*shimast.Diagnostic) []driver.Diagnostic {
+	converted := make([]driver.Diagnostic, settings.EmptyLength, len(found))
+	for _, one := range found {
+		converted = append(converted, typeScriptDiagnostic(one))
+	}
+
+	return converted
 }
 
 // typeScriptDiagnostic converts an error of TypeScript, which can belong to no

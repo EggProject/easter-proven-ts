@@ -63,7 +63,7 @@ func TestDeclarationsOfAReferencedProject(test *testing.T) {
 		"the source is right": {options: nil, source: rightSource, want: nil},
 		"the source is wrong": {options: nil, source: wrongFunction, want: []string{wrongFunctionReport}},
 		"the source promises less than the declarations": {
-			options: nil, source: numberSource, want: []string{"Contract not proven for return value of price"},
+			options: nil, source: numberSource, want: []string{unprovenPrice},
 		},
 		// Nothing ties the declarations to the source, not even a right one.
 		"the declarations without the source": {
@@ -107,7 +107,7 @@ func TestErrorsOfAReferencedSource(test *testing.T) {
 		},
 		"in a declaration file": {
 			file: "cell.d.ts", text: brokenCell, main: importOf("../shop/src/cell"),
-			options: map[string]any{"skipLibCheck": true}, want: []string{brokenCellReport},
+			options: map[string]any{skipLibraryOption: true}, want: []string{brokenCellReport},
 		},
 		// Not an error of the types: the project that owns the file decides.
 		"an unused name": {
@@ -127,6 +127,39 @@ func TestErrorsOfAReferencedSource(test *testing.T) {
 				"shop/src/" + one.file: one.text,
 				mainFile:               one.main,
 			}, "src/"+one.file)), one.want...)
+		})
+	}
+}
+
+// An unused name makes no proof false, so what the project hides of it stays
+// hidden. Next.js writes such a comment into .next/types/validator.ts.
+func TestUnusedNames(test *testing.T) {
+	test.Parallel()
+
+	const (
+		unused = "type Unused = number;\n"
+		report = "'Unused' is declared but never used"
+	)
+
+	for name, one := range map[string]struct {
+		text string
+		want []string
+	}{
+		"hidden by a comment":      {text: "// @ts-ignore\n" + unused, want: nil},
+		"hidden in the whole file": {text: hiddenErrors + unused, want: nil},
+		"not hidden":               {text: unused, want: []string{report}},
+		"beside a hidden error": {
+			text: "// @ts-ignore\n" + unused + "// @ts-ignore\nexport const count: number = \"\";\n",
+			want: []string{"Type 'string' is not assignable to type 'number'"},
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			expectMessages(test, analyzeProject(test, temporaryProject{
+				files: map[string]string{mainFile: one.text + "export const one: number = 1;\n"},
+				links: nil, options: map[string]any{"noUnusedLocals": true}, roots: []string{mainFile}, exclude: nil,
+			}), one.want...)
 		})
 	}
 }
