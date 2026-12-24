@@ -29,8 +29,8 @@ flowchart TD
     E -->|no| F["Repair through a pull request of its own"]
     F --> A
     E -->|yes| N{"Does the head contain the newest commit of main?"}
-    N -->|no| U["Bring the newest main in as pull-requests says, wait for the checks"]
-    U --> C
+    N -->|"no, main has moved"| C
+    N -->|"no, although main has not moved"| F
     N -->|yes| G["Squash the version pull request"]
     G --> H{"release green on that commit?"}
     H -->|no| I{"Is the cause in the repository?"}
@@ -55,14 +55,14 @@ flowchart TD
    gh api -X PUT repos/<owner>/<repo>/pulls/<number>/merge -f merge_method=squash -f sha=<head> -f commit_title="<title>" -F commit_message=@<file>
    ```
 
-3. **Wait for the workflow `release`.** The run is `completed` and `success`, and its `headSha` is the newest commit of `main`. A commit that reaches `main` after the version pull request was last updated and before it is merged is part of the version, but in no changelog.
+3. **Wait for the workflow `release`.** The run is `completed` and `success`, and its `headSha` is the newest commit of `main`. Every such run writes the branch of an open version pull request again from the newest `main`, also after a commit that is in no changelog (`always-update` in `release-please-config.json`, see the [documentation of release-please](https://github.com/googleapis/release-please/blob/main/docs/manifest-releaser.md)). Its checks start again on the new head, so review the head that the last run wrote.
 
    ```bash
    gh run list --workflow release.yml --branch main --limit 1 --json headSha,status,conclusion
    ```
 
 4. **Review the version pull request,** `chore(main): release <version>`. The version is the same in every changed file, every changelog entry is true for the code on `main`, and all checks are green. Its title, description and labels stay as they are, because release-please reads them in the next run. Its branch and `CHANGELOG.md` are not edited, because the next run writes them again.
-5. **Squash it** as in step 2, with its own title and an empty body. Right before that, check that the head contains the newest commit of `main`, because GitHub refuses the merge without it. When it does not, bring that commit into the branch as the skill `pull-requests` says ("The base branch check"); this is the only change made to the branch. In a conflict, the version numbers are those of the version branch, and everything else is that of `main`. The branch is behind after a merge that changes nothing in the changelog, because release-please then leaves its pull request as it is ([its source](https://github.com/googleapis/release-please/blob/main/src/manifest.ts), `maybeUpdateExistingPullRequest`). After the checks on the new head, go back to step 3, because `main` can have moved in the meantime. After an update without a conflict, step 4 then needs only green checks on the new head: its review stays valid (`pull-requests`, "Merge"). After a resolved conflict, or when release-please has written the branch again, step 4 needs a new review too.
+5. **Squash it** as in step 2, with its own title and an empty body. Right before that, check that the head contains the newest commit of `main`, because GitHub refuses the merge without it. When it does not, `main` has moved: go back to step 3, and review the new head in step 4. Do not bring `main` into the branch yourself: a new file that states the version would come in with the old version, and `tests/release.test.mjs` would fail. When the run of step 3 has ended green and the head still lacks that commit, `always-update` does not work: repair the cause through a pull request of its own.
 6. **Merge nothing else until the workflow `release` has ended green on that commit,** except a repair of that run. This run makes the tag and the GitHub release.
 7. **Start a failed run again** when its cause was not in the repository, for example a permission or a setting: no merge repairs that, so no new run starts by itself. Repair the cause first. This step has not been used in earnest yet.
 
