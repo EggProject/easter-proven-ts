@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
-	shimtspath "github.com/microsoft/typescript-go/shim/tspath"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -26,8 +25,8 @@ const (
 
 // dataImport is what importsData finds out about an import.
 type dataImport struct {
-	// obstacle is the first path that is in the way, or "" when there is none.
-	obstacle string
+	// obstacle is the first place that is in the way; its path is "" when there is none.
+	obstacle importedPlace
 	isData   bool
 }
 
@@ -36,9 +35,9 @@ type dataImport struct {
 // shown for every place to which the import can lead.
 func (analyzer *Analyzer) importsData(importing *shimast.SourceFile, found foundModule) dataImport {
 	described := analyzer.describedFile(importing, found.file)
-	if described == "" || strings.ContainsAny(strings.TrimPrefix(found.specifier, entryMark), notInNames) ||
-		strings.ContainsAny(analyzer.relativePath(described), notInNames) {
-		return dataImport{isData: false, obstacle: ""}
+	if described == "" || !isPlainPath(strings.TrimPrefix(found.specifier, entryMark)) ||
+		!isPlainPath(analyzer.relativePath(described)) {
+		return dataImport{isData: false, obstacle: noPlace()}
 	}
 
 	projects := []outputFolders{
@@ -48,31 +47,29 @@ func (analyzer *Analyzer) importsData(importing *shimast.SourceFile, found found
 	places := analyzer.importedPlaces(importing, found.specifier)
 
 	for _, place := range places {
-		if obstacle := analyzer.obstacleAt(place, right, projects); obstacle != "" {
+		if obstacle := analyzer.obstacleAt(place, right, projects); obstacle.path != "" {
 			return dataImport{isData: false, obstacle: obstacle}
 		}
 	}
 
 	isData := slices.ContainsFunc(places, func(place importedPlace) bool { return analyzer.isOneOf(place, right) })
 
-	return dataImport{isData: isData, obstacle: ""}
+	return dataImport{isData: isData, obstacle: noPlace()}
 }
 
 // obstacleAt returns what an import can load at a place in place of the described
-// file, whose right places are given, or "".
-func (analyzer *Analyzer) obstacleAt(place importedPlace, right []string, projects []outputFolders) string {
+// file, whose right places are given, or noPlace.
+func (analyzer *Analyzer) obstacleAt(place importedPlace, right []string, projects []outputFolders) importedPlace {
 	if !analyzer.isOneOf(place, right) && analyzer.canBeAnotherFile(place) {
-		return place.path
+		return place
 	}
 
-	return analyzer.scriptAt(place.path, projects)
+	return importedPlace{path: analyzer.scriptAt(place.path, projects), isNamed: false, isPlain: true}
 }
 
-// isOneOf reports whether a place is one of these real paths. A package.json names
-// a place by a web address, so there no character may have another meaning.
+// isOneOf reports whether a place is one of these real paths for every program.
 func (analyzer *Analyzer) isOneOf(place importedPlace, right []string) bool {
-	return slices.Contains(right, realPlace(analyzer.program, place.path)) &&
-		(!place.isNamed || !strings.ContainsAny(analyzer.relativePath(place.path), notInNames))
+	return place.isPlain && slices.Contains(right, realPlace(analyzer.program, place.path))
 }
 
 // canBeAnotherFile reports whether a place that is not the one of the described
@@ -137,10 +134,11 @@ func scriptInPlace(program *driver.Program, name string) string {
 }
 
 // addedExtensions returns the extensions that a runner adds to a path without a
-// file, and those of the sources from which TypeScript writes such a file.
+// file, and those of the sources from which TypeScript writes such a file. JSON is
+// not here: it runs nothing.
 func addedExtensions() []string {
 	return []string{
-		javaScriptExtension, ".json", ".node", ".wasm", ".jsx", ".mjs", ".cjs",
+		javaScriptExtension, ".node", ".wasm", ".jsx", ".mjs", ".cjs",
 		typeScriptExtension, ".tsx", ".mts", ".cts",
 	}
 }
@@ -152,6 +150,13 @@ type importedPlace struct {
 	// isNamed says that a package.json names the path, so that a runner takes this
 	// one or stops. Another path is only one of those where it looks.
 	isNamed bool
+	// isPlain says that every program reads the path in the same way (isPlainPath).
+	isPlain bool
+}
+
+// noPlace is the importedPlace for "there is none".
+func noPlace() importedPlace {
+	return importedPlace{path: "", isNamed: false, isPlain: true}
 }
 
 // importedPlaces returns the places to which a specifier in a file can lead.
@@ -159,7 +164,7 @@ func (analyzer *Analyzer) importedPlaces(importing *shimast.SourceFile, specifie
 	var places []importedPlace
 
 	for _, name := range analyzer.placesInPaths(importing, specifier) {
-		places = append(places, importedPlace{path: name, isNamed: false})
+		places = append(places, importedPlace{path: name, isNamed: false, isPlain: true})
 	}
 
 	for _, module := range analyzer.projectFiles.manifests.importedModules(importing, specifier) {
@@ -167,10 +172,10 @@ func (analyzer *Analyzer) importedPlaces(importing *shimast.SourceFile, specifie
 		case module.path == "":
 			places = append(places, analyzer.projectFiles.manifests.placesInPackages(module)...)
 		case module.isEntry:
-			places = append(places, importedPlace{path: module.path, isNamed: true})
+			places = append(places, importedPlace{path: module.path, isNamed: true, isPlain: module.isPlain()})
 		default:
 			for _, name := range analyzer.sameInRoots(importing, module.path) {
-				places = append(places, importedPlace{path: name, isNamed: false})
+				places = append(places, importedPlace{path: name, isNamed: false, isPlain: module.isPlain()})
 			}
 		}
 	}
@@ -200,7 +205,7 @@ func (analyzer *Analyzer) placesInPaths(importing *shimast.SourceFile, specifier
 // placesInPackages returns the places to which a module of a package can lead, in
 // each folder in which a runner looks for the package. An entry of "imports" that
 // names a package nobody finds has the place where it would be.
-func (manifests *packageManifests) placesInPackages(module importedModule) []importedPlace {
+func (manifests *packageManifests) placesInPackages(module *importedModule) []importedPlace {
 	folders := manifests.packageFolders(module)
 	if len(folders) == settings.EmptyLength && module.isEntry {
 		folders = []string{path.Join(module.folder, settings.NodeModules, module.packageName)}
@@ -216,11 +221,12 @@ func (manifests *packageManifests) placesInPackages(module importedModule) []imp
 
 // placesInPackage is placesInPackages for one folder. A package without a file in
 // it leads to its folder: too many fields of its package.json can decide what runs.
-func (manifests *packageManifests) placesInPackage(folder string, module importedModule) []importedPlace {
+func (manifests *packageManifests) placesInPackage(folder string, module *importedModule) []importedPlace {
 	fields := manifests.fields(folder)
 	if module.inPackage == "" || !hasExports(fields) {
 		return []importedPlace{{
-			path: path.Join(folder, module.inPackage), isNamed: module.isEntry || module.inPackage == "",
+			path:    path.Join(folder, module.inPackage),
+			isNamed: module.isEntry || module.inPackage == "", isPlain: module.isPlain(),
 		}}
 	}
 
@@ -228,7 +234,9 @@ func (manifests *packageManifests) placesInPackage(folder string, module importe
 	places := make([]importedPlace, settings.EmptyLength, len(targets))
 
 	for _, target := range targets {
-		places = append(places, importedPlace{path: newImportedModule(folder, "./"+target).path, isNamed: true})
+		places = append(places, importedPlace{
+			path: newImportedModule(folder, "./"+target).path, isNamed: true, isPlain: isPlainPath(target),
+		})
 	}
 
 	return places
@@ -239,7 +247,7 @@ func (manifests *packageManifests) placesInPackage(folder string, module importe
 // declaration file, or else at the same place in another folder of "rootDirs".
 func (analyzer *Analyzer) describedFile(importing, declaration *shimast.SourceFile) string {
 	described := describedName(declaration)
-	if path.Ext(described) == "" || isScript(described) {
+	if canBeScript(described) {
 		return ""
 	}
 
@@ -270,11 +278,6 @@ func describedName(file *shimast.SourceFile) string {
 	extension := path.Ext(name)
 
 	return strings.TrimSuffix(strings.TrimSuffix(name, extension), afterKind) + extension
-}
-
-// isScript reports whether a name is one of JavaScript or TypeScript.
-func isScript(name string) bool {
-	return shimtspath.HasJSFileExtension(name) || shimtspath.HasTSFileExtension(name)
 }
 
 // sameInRoots returns a file name and the names of the files that TypeScript

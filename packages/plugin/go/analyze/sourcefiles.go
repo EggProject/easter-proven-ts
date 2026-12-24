@@ -83,7 +83,12 @@ func (analyzer *Analyzer) isProjectFile(file *shimast.SourceFile) bool {
 // outside node_modules is a file of the project, also when exclude names the
 // package.
 func (analyzer *Analyzer) mayRead(file *shimast.SourceFile) bool {
-	return analyzer.isProjectFile(file) || analyzer.excludedPackage(file.AsNode()) == ""
+	return analyzer.isProjectFile(file) || !analyzer.isExcludedFile(file)
+}
+
+// isExcludedFile reports whether a file stands in an excluded package.
+func (analyzer *Analyzer) isExcludedFile(file *shimast.SourceFile) bool {
+	return !isStandardLibraryFile(file) && analyzer.projectFiles.exclusions.packageOf(file.FileName()) != ""
 }
 
 // checkEncodings reports a CP200 for every file in which invalidByte finds a

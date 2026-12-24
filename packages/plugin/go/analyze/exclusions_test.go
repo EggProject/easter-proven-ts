@@ -152,6 +152,115 @@ func TestExcludedLinkedPackage(test *testing.T) {
 	}
 }
 
+// A package without types of its own takes them from @types, and its results are
+// unknown when only the package itself is in "exclude".
+func TestTypesOfAnExcludedPackage(test *testing.T) {
+	test.Parallel()
+
+	const (
+		scopedPackage = excludedScope + "/shop"
+		typesOfScoped = "node_modules/@types/some__shop"
+		typesInStore  = "node_modules/.store/@types-shop-npm-1.0.0/package"
+		linkOfTypes   = "node_modules/@types/shop"
+		unknown       = "lowest(...)" + fromExcluded
+	)
+
+	for name, one := range map[string]struct {
+		folder    string
+		link      string
+		specifier string
+		exclude   string
+		want      []string
+	}{
+		"the name of the package": {
+			folder: linkOfTypes, link: "", specifier: shopPackage, exclude: shopPackage,
+			want: []string{unknown + shopPackage},
+		},
+		"in a scope": {
+			folder: typesOfScoped, link: "", specifier: scopedPackage, exclude: scopedPackage,
+			want: []string{unknown + scopedPackage},
+		},
+		"by its scope": {
+			folder: typesOfScoped, link: "", specifier: scopedPackage, exclude: excludedScope,
+			want: []string{unknown + scopedPackage},
+		},
+		"by the name of the types": {
+			folder: linkOfTypes, link: "", specifier: shopPackage, exclude: "@types/shop",
+			want: []string{unknown + "@types/shop"},
+		},
+		"in a store": {
+			folder: typesInStore, link: linkOfTypes, specifier: shopPackage, exclude: shopPackage,
+			want: []string{unknown + shopPackage},
+		},
+		"another package": {
+			folder: linkOfTypes, link: "", specifier: shopPackage, exclude: "some__shop", want: nil,
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			project := temporaryProject{
+				files: map[string]string{
+					one.folder + cellFile: declaredLowest, mainFile: callLowest(one.specifier),
+				},
+				links: nil, options: nil, roots: []string{mainFile}, exclude: []string{one.exclude},
+			}
+			if one.link != "" {
+				project.links = map[string]string{one.link: one.folder}
+			}
+
+			withAndWithoutLinkNames(test, project, one.want...)
+		})
+	}
+}
+
+// The files of @types/shop are not those of the excluded package shop, so what is
+// wrong in them is still reported.
+func TestExcludeLeavesTheTypesOfThePackageIn(test *testing.T) {
+	test.Parallel()
+
+	const (
+		typesFolder  = "node_modules/@types/shop"
+		invalidBytes = "export declare const name: \"caf\xe9\";\n"
+	)
+
+	for name, one := range map[string]struct {
+		folder string
+		want   []string
+	}{
+		"the types":   {folder: typesFolder, want: []string{"is not valid UTF-8"}},
+		"the package": {folder: installedShop, want: nil},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			withAndWithoutLinkNames(test, temporaryProject{
+				files: map[string]string{
+					one.folder + cellFile: invalidBytes,
+					mainFile: "import { name } from \"shop\";\n" +
+						"export function use(): void { void name; }\n",
+				},
+				links: nil, options: nil, roots: []string{mainFile}, exclude: []string{shopPackage},
+			}, one.want...)
+		})
+	}
+
+	// A folder of the project that is linked as the types stays checked.
+	test.Run("the types in the project", func(test *testing.T) {
+		test.Parallel()
+
+		withAndWithoutLinkNames(test, temporaryProject{
+			files: map[string]string{
+				ownFolder + cellFile: declaredLowest,
+				mainFile: "import { lowest } from \"shop\";\n" +
+					"export function price(): number { return lowest(); }\n",
+			},
+			links: map[string]string{typesFolder: ownFolder}, options: nil, roots: []string{mainFile},
+			exclude: []string{shopPackage},
+		}, notProvenImport(shopPackage))
+	})
+}
+
 // With "allowJs" TypeScript reads the JavaScript of a linked package too. It is
 // part of the excluded package, however the project names it.
 func TestJavaScriptOfAnExcludedLinkedPackage(test *testing.T) {
@@ -368,4 +477,23 @@ func TestSecondCopyOfAnExcludedLinkedPackage(test *testing.T) {
 			}), one.want...)
 		})
 	}
+}
+
+// A package can return its argument, and the caller would then hold a second name
+// for it. That exclude makes the result unknown does not take this check away where
+// TypeScript reads the types from @types.
+func TestExcludeLeavesTheOwnersOfTheTypes(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeProject(test, temporaryProject{
+		files: map[string]string{
+			"node_modules/@types/shop" + cellFile: "export interface Item { price: number }\n" +
+				"export declare function same(item: Item): Item;\n",
+			mainFile: "import { same, type Item } from \"shop\";\n" +
+				"export function read(item: Item): Item { return same(item); }\n",
+		},
+		links: nil, options: nil, roots: []string{mainFile}, exclude: []string{shopPackage},
+	})
+
+	expectMessages(test, messages, "[CP403] same(item) is returned: item is a parameter without Owned")
 }

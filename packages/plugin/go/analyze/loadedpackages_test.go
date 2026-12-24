@@ -29,12 +29,25 @@ const (
 	// wholeProject is the folder of the project itself.
 	wholeProject = "."
 	nestedC      = "packages/a/node_modules/c"
+	javaScript   = ".js"
 )
 
 // runsInstead is what the plugin says about the import of a package of the
 // project whose types come from another package.
 func runsInstead(folder, types string) string {
 	return folder + " is JavaScript that this import runs, and TypeScript reads " + types + " in its place"
+}
+
+// canRunInstead is what the plugin says about a file that is no script and that a
+// program can take in place of code.
+func canRunInstead(file, types string) string {
+	return file + " is a file that a program can run as JavaScript, and TypeScript reads " + types + " in its place"
+}
+
+// readsInstead is what the plugin says about a path that programs read in different
+// ways.
+func readsInstead(name string) string {
+	return "\"" + name + "\" is a path that programs read in different ways, and TypeScript reads " + typesOfShop
 }
 
 // withAndWithoutLinkNames analyses a project with and without
@@ -109,6 +122,68 @@ func TestImportThatRunsAnotherPackage(test *testing.T) {
 	}
 }
 
+// A stylesheet of a package runs nothing, whoever has its types.
+func TestDataOfAPackageWithTypesOfAnother(test *testing.T) {
+	test.Parallel()
+
+	const (
+		theme        = ownShop + "/theme.css"
+		typesOfTheme = "node_modules/@types/shop/theme.css.d.ts"
+		importTheme  = "import { count } from \"shop/theme.css\";\n" + useOfCount
+	)
+
+	for name, one := range map[string]struct {
+		files map[string]string
+		want  []string
+	}{
+		"without exports": {files: map[string]string{theme: ""}, want: nil},
+		"by exports": {
+			files: map[string]string{
+				ownShop + "/dist/theme.css": "", ownManifest: exportsOfShop("{ \"./*\": \"./dist/*\" }"),
+			},
+			want: nil,
+		},
+		"exports that lead to JavaScript under one condition": {
+			files: map[string]string{
+				theme:       "",
+				ownManifest: exportsOfShop("{ \"./*\": { \"node\": \"./index.js\", \"default\": \"./*\" } }"),
+			},
+			want: []string{runsInstead(ownShop, typesOfTheme)},
+		},
+		"JavaScript in place of it": {
+			files: map[string]string{theme + javaScript: patch}, want: []string{runsInstead(ownShop, typesOfTheme)},
+		},
+		"no entry in exports": {
+			files: map[string]string{theme: "", ownManifest: exportsOfShop("\"./index.js\"")},
+			want:  []string{runsInstead(ownShop, typesOfTheme)},
+		},
+		"with a function in its types": {
+			files: map[string]string{
+				theme: "", typesOfTheme: "export declare function shop(): number;\n" + countOfShop,
+			},
+			want: []string{runsInstead(ownShop, typesOfTheme)},
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			project := projectOfShop(map[string]string{typesOfTheme: countOfShop}, importTheme)
+			maps.Copy(project.files, one.files)
+			withAndWithoutLinkNames(test, project, one.want...)
+		})
+	}
+}
+
+// A name with other characters is judged only when TypeScript reads another package:
+// this source is the one of the package itself.
+func TestSourceOfAPackageWithAnyName(test *testing.T) {
+	test.Parallel()
+
+	withAndWithoutLinkNames(test, projectOfShop(map[string]string{
+		ownShop + "/a{b}.ts": "export const count: number = 1;\n",
+	}, "import { count } from \"shop/a{b}\";\n"+useOfCount))
+}
+
 // The types can come from other places than @types/shop.
 func TestTypesOfAnotherPackage(test *testing.T) {
 	test.Parallel()
@@ -167,7 +242,12 @@ func TestTypesOfAnotherPackage(test *testing.T) {
 }
 
 // sourceOfSpecial is a source of a project with an entry, when the project has it.
-const sourceOfSpecial = "src/special.ts"
+const (
+	sourceOfSpecial = "src/special.ts"
+	special         = "src/special.js"
+	specialByPath   = "./" + special
+	typedCount      = "export const count: number = 1;\n"
+)
 
 // projectWithEntry is a project whose entry #shop in "imports" has a target for some
 // runners, and for TypeScript the installed package shop.
@@ -189,65 +269,231 @@ func projectWithEntry(files map[string]string, target string) temporaryProject {
 	return project
 }
 
+// entryTarget is a target of the entry #shop, in a project with these files.
+type entryTarget struct {
+	files  map[string]string
+	target string
+	want   []string
+}
+
+func expectEntryTargets(test *testing.T, targets map[string]entryTarget) {
+	test.Helper()
+
+	for name, one := range targets {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			withAndWithoutLinkNames(test, projectWithEntry(one.files, one.target), one.want...)
+		})
+	}
+}
+
 // An entry of "imports" can name a file of the project under a condition that
 // TypeScript does not follow, and take the types from an installed package.
 func TestEntryThatRunsAFileOfTheProject(test *testing.T) {
 	test.Parallel()
 
 	const (
-		special      = "src/special.js"
 		written      = "dist/src/special.js"
-		byPath       = "./" + special
 		outputByPath = "./" + written
-		typed        = "export const count: number = 1;\n"
 	)
 
-	for name, one := range map[string]struct {
-		files  map[string]string
-		target string
-		want   []string
-	}{
+	expectEntryTargets(test, map[string]entryTarget{
 		"a script": {
 			files:  map[string]string{special: patch},
-			target: byPath, want: []string{runsInstead(special, typesOfShop)},
+			target: specialByPath, want: []string{runsInstead(special, typesOfShop)},
 		},
 		"a script that a declaration file describes": {
 			files:  map[string]string{special: patch, "src/special.d.ts": countOfShop},
-			target: byPath, want: []string{runsInstead(special, typesOfShop)},
-		},
-		"a name with a percent sign": {
-			files: map[string]string{special: patch}, target: "./src/special%2ejs",
-			want: []string{runsInstead(special, typesOfShop)},
+			target: specialByPath, want: []string{runsInstead(special, typesOfShop)},
 		},
 		"JavaScript in the output without a source": {
 			files:  map[string]string{written: patch},
 			target: outputByPath, want: []string{runsInstead(written, typesOfShop)},
 		},
-		"a name with a query": {
-			files:  map[string]string{special: patch},
-			target: byPath + "?shop", want: []string{runsInstead(special, typesOfShop)},
-		},
 		"a path out of a package": {
 			files:  map[string]string{special: patch},
 			target: "shop/../../" + special, want: []string{runsInstead(special, typesOfShop)},
 		},
-		"a path out of a package with percent signs": {
-			files:  map[string]string{special: patch},
-			target: "shop/%2e%2e/%2E./" + special, want: []string{runsInstead(special, typesOfShop)},
+		"no file": {files: nil, target: specialByPath, want: nil},
+		"a source": {
+			files: map[string]string{sourceOfSpecial: typedCount}, target: specialByPath, want: nil,
 		},
-		"no file":  {files: nil, target: byPath, want: nil},
-		"a source": {files: map[string]string{sourceOfSpecial: typed}, target: byPath, want: nil},
 		"the output of a source before the build": {
-			files: map[string]string{sourceOfSpecial: typed}, target: outputByPath, want: nil,
+			files: map[string]string{sourceOfSpecial: typedCount}, target: outputByPath, want: nil,
 		},
 		"the output of a source after the build": {
-			files: map[string]string{sourceOfSpecial: typed, written: rightCount}, target: outputByPath, want: nil,
+			files: map[string]string{sourceOfSpecial: typedCount, written: rightCount}, target: outputByPath, want: nil,
+		},
+	})
+}
+
+// Node.js reads each of these targets as the URL Standard says, as src/special.js or
+// as the package shop, or takes a * for a part of the name.
+func TestEntryWithATargetInDifferentWays(test *testing.T) {
+	test.Parallel()
+
+	targets := map[string]entryTarget{}
+
+	for name, target := range map[string]string{
+		"a dot as a percent sign":                    "./src/special%2ejs",
+		"a tab at the end":                           specialByPath + "\\t",
+		"a space at the end":                         specialByPath + " ",
+		"a tab in the name of a package":             "sh\\top",
+		"a star without one in the key":              specialByPath + "*",
+		"a question mark":                            specialByPath + "?shop",
+		"a path out of a package with percent signs": "shop/%2e%2e/%2E./" + special,
+	} {
+		targets[name] = entryTarget{
+			files: map[string]string{special: patch}, target: target, want: []string{readsInstead(target)},
+		}
+	}
+
+	expectEntryTargets(test, targets)
+}
+
+// A script beside a source is not the JavaScript of the source, unless TypeScript
+// writes it there.
+func TestEntryThatRunsTheOutputOfASource(test *testing.T) {
+	test.Parallel()
+
+	const (
+		source       = "src/right.ts"
+		sourceOfJSX  = "src/right.tsx"
+		sourceOfNode = "src/right.mts"
+		script       = "src/right.js"
+		written      = outputFolder + "/" + script
+		writtenJSX   = "dist/src/right.jsx"
+	)
+
+	javaScriptOptions := readJavaScript(checkedJavaScript())
+
+	for name, one := range map[string]struct {
+		options map[string]any
+		source  string
+		loaded  string
+		isRead  bool
+	}{
+		"in the folder of the output": {source: source, loaded: written, options: nil, isRead: true},
+		"beside the source":           {source: source, loaded: script, options: nil, isRead: false},
+		"beside the source without a folder for the output": {
+			source: source, loaded: script, options: map[string]any{outputOption: ""}, isRead: true,
+		},
+		"that nobody writes": {
+			source: source, loaded: written, options: map[string]any{noEmitOption: true}, isRead: false,
+		},
+		"with another extension": {
+			source: sourceOfJSX, loaded: writtenJSX, options: map[string]any{jsxOption: automaticJSX}, isRead: false,
+		},
+		"that keeps JSX": {
+			source: sourceOfJSX, loaded: writtenJSX, options: map[string]any{jsxOption: "preserve"}, isRead: true,
+		},
+		"of an ES module":         {source: sourceOfNode, loaded: "dist/src/right.mjs", options: nil, isRead: true},
+		"of a module of CommonJS": {source: "src/right.cts", loaded: "dist/src/right.cjs", options: nil, isRead: true},
+		"with the extension of another kind of module": {
+			source: sourceOfNode, loaded: written, options: nil, isRead: false,
+		},
+		"of JavaScript":      {source: script, loaded: written, options: javaScriptOptions, isRead: true},
+		"that is the source": {source: script, loaded: script, options: javaScriptOptions, isRead: true},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			project := projectWithEntry(map[string]string{one.loaded: patch}, "./"+one.loaded)
+			project.files[one.source] = map[bool]string{
+				true: "export const count = 1;\n", false: typedCount,
+			}[one.source == script]
+			project.roots = append(project.roots, one.source)
+			maps.Copy(project.options, one.options)
+
+			want := map[bool][]string{true: nil, false: {runsInstead(one.loaded, typesOfShop)}}
+			withAndWithoutLinkNames(test, project, want[one.isRead]...)
+		})
+	}
+}
+
+// JSON runs nothing, a source outside of the program is TypeScript, and a web
+// address names no file. Node.js runs a file with an unknown extension as
+// JavaScript, and TypeScript reads a script of the package in its place.
+func TestEntryThatNamesNoJavaScript(test *testing.T) {
+	test.Parallel()
+
+	const unreadSource = "src/unread.ts"
+
+	const (
+		besideManifest = "./"
+		dataFile       = "src/patch.data"
+		nativeFile     = "build/shop.node"
+	)
+
+	outside := unreadSource + " is TypeScript outside of the program that this import runs, and TypeScript reads " +
+		typesOfShop + " in its place, a file of another package; the proofs rely on its checks, " +
+		"so add it to \"include\""
+
+	expectEntryTargets(test, map[string]entryTarget{
+		"a file with an unknown extension": {
+			files: map[string]string{dataFile: patch}, target: besideManifest + dataFile,
+			want: []string{canRunInstead(dataFile, typesOfShop)},
+		},
+		"JSON": {files: map[string]string{"src/shop.json": "{}\n"}, target: "./src/shop.json", want: nil},
+		"native code": {
+			files: map[string]string{nativeFile: ""}, target: besideManifest + nativeFile,
+			want: []string{canRunInstead(nativeFile, typesOfShop)},
+		},
+		"a script without an extension": {
+			files: map[string]string{"src/patch": patch}, target: "./src/patch",
+			want: []string{runsInstead("src/patch", typesOfShop)},
+		},
+		"TypeScript outside of the program": {
+			files:  map[string]string{unreadSource: "export const count: number = -1;\n"},
+			target: besideManifest + unreadSource, want: []string{outside},
+		},
+		"a part of Node.js":            {files: nil, target: "node:crypto", want: nil},
+		"a package of another program": {files: nil, target: "npm:shop@1.0.0", want: nil},
+		"a folder with an index file":  {files: nil, target: shopPackage + "/", want: nil},
+	})
+
+	project := projectWithEntry(map[string]string{patchFile: patch}, "./src/linked.css")
+	project.links = map[string]string{"src/linked.css": patchFile}
+
+	withAndWithoutLinkNames(test, project, runsInstead(patchFile, typesOfShop))
+}
+
+// An entry can name one stylesheet of the project and one of an installed package.
+// The types of that one have to declare only data, as those of an own one do.
+func TestEntryThatNamesAStylesheet(test *testing.T) {
+	test.Parallel()
+
+	const (
+		theme        = "src/theme.css"
+		installed    = "node_modules/shop/theme.css"
+		typesOfTheme = installed + ".d.ts"
+		importTheme  = "import { count } from \"#theme.css\";\n"
+	)
+
+	for name, one := range map[string]struct {
+		types string
+		main  string
+		want  []string
+	}{
+		"with data":        {types: countOfShop, main: importTheme + useOfCount, want: nil},
+		"without a clause": {types: countOfShop, main: "import \"#theme.css\";\n" + anyModule, want: nil},
+		"with a function": {
+			types: "export declare function count(): number;\n",
+			main:  importTheme + "export const total: number = count();\n",
+			want:  []string{canRunInstead(theme, typesOfTheme)},
 		},
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			withAndWithoutLinkNames(test, projectWithEntry(one.files, one.target), one.want...)
+			project := projectWithEntry(map[string]string{
+				theme: ".red {}\n", installed: "", typesOfTheme: one.types, mainFile: one.main,
+				projectManifest: "{ \"imports\": { \"#theme.css\": { \"development\": \"./" + theme +
+					"\", \"default\": \"shop/theme.css\" } } }",
+			}, "")
+
+			withAndWithoutLinkNames(test, project, one.want...)
 		})
 	}
 }
@@ -258,8 +504,7 @@ func TestPathOutOfAPackage(test *testing.T) {
 	test.Parallel()
 
 	const (
-		special = "src/special.js"
-		types   = "node_modules/src/special.d.ts"
+		types = "node_modules/src/special.d.ts"
 	)
 
 	project := projectOfShop(map[string]string{

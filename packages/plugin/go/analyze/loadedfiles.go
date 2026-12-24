@@ -37,12 +37,6 @@ const (
 	// indexName is the file of a folder, without its extension.
 	indexName           = "index"
 	javaScriptExtension = ".js"
-	// notInNames are the characters with which a runner or a bundler can load
-	// another file than the one a specifier names. In an ES module Node.js decodes
-	// %2e, reads a \ as a / and what follows a ? or a # as no part of the name
-	// (https://nodejs.org/api/esm.html#urls), and webpack runs a loader before a !
-	// (https://webpack.js.org/concepts/loaders/#inline).
-	notInNames = "%?#!\\"
 )
 
 // searchFolders returns the folders from which a file looks for what it
@@ -149,6 +143,15 @@ type packageManifests struct {
 	program *driver.Program
 	// known holds the fields by the folder of the file.
 	known map[string]map[string]any
+	// searched holds the result of searchFolders, which is one for all the imports of
+	// a file.
+	searched map[*shimast.SourceFile][]string
+}
+
+func newPackageManifests(program *driver.Program) *packageManifests {
+	return &packageManifests{
+		program: program, known: map[string]map[string]any{}, searched: map[*shimast.SourceFile][]string{},
+	}
 }
 
 // loadedFile returns the file that "require" loads for a path, or "":
@@ -177,7 +180,7 @@ func (manifests *packageManifests) loadedFile(name string) string {
 
 // withExtensions returns a path with each extension that "require" adds.
 func withExtensions(name string) []string {
-	return []string{name + javaScriptExtension, name + ".json", name + ".node"}
+	return []string{name + javaScriptExtension, name + jsonExtension, name + ".node"}
 }
 
 // fields returns what the package.json in a folder holds, or nothing when there is
@@ -222,6 +225,8 @@ func hasExports(fields map[string]any) bool {
 
 // importedModule is one module that an import can load.
 type importedModule struct {
+	// name is the text that names it, in the import or in a package.json.
+	name string
 	// folder is where the search for a package starts.
 	folder string
 	// path is the module when the import names it by its path, or "".
@@ -236,8 +241,10 @@ type importedModule struct {
 
 // newImportedModule returns the module that a specifier means in a folder. For
 // TypeScript, and for the URL that Node.js makes, a \ is a /.
-func newImportedModule(folder, specifier string) importedModule {
-	module := importedModule{folder: folder, path: "", packageName: "", inPackage: "", isEntry: false}
+func newImportedModule(folder, specifier string) *importedModule {
+	module := &importedModule{
+		name: specifier, folder: folder, path: "", packageName: "", inPackage: "", isEntry: false,
+	}
 	specifier = strings.ReplaceAll(specifier, "\\", separator)
 
 	switch {
@@ -256,16 +263,27 @@ func newImportedModule(folder, specifier string) importedModule {
 	return module
 }
 
+// isPlain reports whether every program finds the module in the same place.
+func (module *importedModule) isPlain() bool {
+	return hasScheme(module.name) || isPlainPath(module.name)
+}
+
 // importedModules returns the modules that a specifier in a file can stand for.
 // Only a name such as #shop stands for something else than itself: for its entry
 // in "imports" of the nearest package.json.
 func (manifests *packageManifests) importedModules(
 	importing *shimast.SourceFile,
 	specifier string,
-) []importedModule {
-	var modules []importedModule
+) []*importedModule {
+	folders, isKnown := manifests.searched[importing]
+	if !isKnown {
+		folders = searchFolders(manifests.program, importing)
+		manifests.searched[importing] = folders
+	}
 
-	for _, folder := range searchFolders(manifests.program, importing) {
+	var modules []*importedModule
+
+	for _, folder := range folders {
 		if !strings.HasPrefix(specifier, entryMark) {
 			modules = append(modules, newImportedModule(folder, specifier))
 
@@ -303,8 +321,11 @@ func targetsOf(entries any, name string) []string {
 	match := matchEntry(slices.Collect(maps.Keys(mapped)), name)
 	targets := targetsIn(mapped[match.key])
 
-	for index, target := range targets {
-		targets[index] = strings.ReplaceAll(target, anyText, match.text)
+	// Without a * in the key, one in a target is a part of the name.
+	if strings.Contains(match.key, anyText) {
+		for index, target := range targets {
+			targets[index] = strings.ReplaceAll(target, anyText, match.text)
+		}
 	}
 
 	slices.Sort(targets)

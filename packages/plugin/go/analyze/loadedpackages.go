@@ -2,7 +2,6 @@ package analyze
 
 import (
 	"cmp"
-	"net/url"
 	"path"
 	"slices"
 	"strings"
@@ -24,29 +23,62 @@ import (
 // https://nodejs.org/api/modules.html, LOAD_NODE_MODULES). This file finds the
 // folders that one of the two can run.
 
-// unreadCode returns the real folder of a package of the project, or the real path
-// of a file of it, that an import can run while TypeScript reads a file of another
-// package in its place, or "". Nobody reads the JavaScript in it.
-func (files *projectFiles) unreadCode(importing *shimast.SourceFile, found foundModule) string {
-	read, inPackage := installedFolder(string(found.path))
-	if !inPackage || namesPath(found.specifier) {
-		return ""
-	}
+// unreadCode is code that an import can run while TypeScript reads a file of another
+// package in its place. Nobody reads that code.
+type unreadCode struct {
+	// folder is the real folder of a package of the project, or "".
+	folder string
+	// file is the real path of a file of the project, or "".
+	file string
+	// name is a name that a program can read in another way, or "".
+	name string
+}
 
-	for _, module := range files.manifests.importedModules(importing, found.specifier) {
-		own := cmp.Or(files.ownPackage(module, realPath(files.program, read)), files.unreadFile(importing, module))
-		if own != "" {
-			return own
+// unreadCode finds the code of the project that an import can run in place of the
+// file that TypeScript reads. The function reports whether the file at a real path
+// can be code (canBeCode).
+func (files *projectFiles) unreadCode(
+	importing *shimast.SourceFile,
+	found foundModule,
+	isCode func(name string) bool,
+) unreadCode {
+	if read, inPackage := installedFolder(string(found.path)); inPackage && !namesPath(found.specifier) {
+		for _, module := range files.manifests.importedModules(importing, found.specifier) {
+			if unread := files.unreadModule(module, realPath(files.program, read), isCode); unread.exists() {
+				return unread
+			}
 		}
 	}
 
-	return ""
+	return unreadCode{folder: "", file: "", name: ""}
 }
 
-// unreadFile returns the real path of a file of the project that an import can load
-// by its path, or "" when the plugin analyses the file or the source from which
-// TypeScript writes it.
-func (files *projectFiles) unreadFile(importing *shimast.SourceFile, module importedModule) string {
+// unreadModule is unreadCode for one module that the import can load, while
+// TypeScript reads a package in the given real folder.
+func (files *projectFiles) unreadModule(
+	module *importedModule,
+	read string,
+	isCode func(name string) bool,
+) unreadCode {
+	if !module.isPlain() && !files.isOwnFolder(read) {
+		return unreadCode{folder: "", file: "", name: module.name}
+	}
+
+	if folder := files.ownPackage(module, read, isCode); folder != "" {
+		return unreadCode{folder: folder, file: "", name: ""}
+	}
+
+	return unreadCode{folder: "", file: files.unreadFile(module, isCode), name: ""}
+}
+
+// exists reports whether there is such code.
+func (unread unreadCode) exists() bool {
+	return unread.folder != "" || unread.file != "" || unread.name != ""
+}
+
+// unreadFile returns the real path of code of the project that an import can
+// load by its path, or "" when the plugin analyses it.
+func (files *projectFiles) unreadFile(module *importedModule, isCode func(name string) bool) string {
 	for _, name := range files.manifests.pathsOutOfPackages(module) {
 		loaded := files.manifests.loadedFile(name)
 		if loaded == "" {
@@ -54,7 +86,7 @@ func (files *projectFiles) unreadFile(importing *shimast.SourceFile, module impo
 		}
 
 		found := realPath(files.program, loaded)
-		if files.isOwnFolder(path.Dir(found)) && !files.isAnalysed(importing, loaded) {
+		if files.isOwnFolder(path.Dir(found)) && !files.isAnalysed(found) && isCode(found) {
 			return found
 		}
 	}
@@ -62,21 +94,43 @@ func (files *projectFiles) unreadFile(importing *shimast.SourceFile, module impo
 	return ""
 }
 
-// isAnalysed reports whether a file is a source of the project, or the JavaScript
-// that TypeScript writes from one.
-func (files *projectFiles) isAnalysed(importing *shimast.SourceFile, name string) bool {
-	program := files.program.TSProgram
-	source := cmp.Or(outputFoldersOf(files.program, importing).sourcePath(name), name)
-	mode := program.GetDefaultResolutionModeForFile(importing)
-	resolved := shimcompiler.ResolveModuleName(program, source, importing.FileName(), mode)
+// isAnalysed reports whether the real path of a script is that of a source of the
+// project, or the one that TypeScript writes for such a source.
+func (files *projectFiles) isAnalysed(name string) bool {
+	if files.analysed == nil {
+		files.analysed = map[string]bool{}
 
-	return resolved.IsResolved() && files.sources[program.GetSourceFileForResolvedModule(resolved)]
+		for file := range files.sources {
+			files.analysed[realPath(files.program, string(file.FileName()))] = true
+			files.analysed[realPlace(files.program, writtenFile(files.program, file))] = true
+		}
+	}
+
+	return files.analysed[name]
+}
+
+// writtenFile returns the path of the JavaScript that TypeScript writes for a
+// source, or that of the source when it writes none. A project under "references"
+// writes its own.
+func writtenFile(program *driver.Program, source *shimast.SourceFile) string {
+	options := optionsOf(program, source)
+	if options.NoEmit.IsTrue() || program.TSProgram.IsSourceFileFromExternalLibrary(source) {
+		return string(source.FileName())
+	}
+
+	written := shimcompiler.OutputPathsFor(source, options, program.TSProgram)
+	if referenced := program.TSProgram.GetRedirectForResolution(source); referenced != nil {
+		written = shimcompiler.OutputPathsFor(source, options, referenced)
+	}
+
+	return cmp.Or(string(written.JsFilePath()), string(source.FileName()))
 }
 
 // ownPackage returns the real folder of the first package of the project that an
 // import can run, other than the one that TypeScript reads, or "". A nearer
-// folder hides it only when it holds what the import names.
-func (files *projectFiles) ownPackage(module importedModule, read string) string {
+// folder hides it only when it holds what the import names, and a package can also
+// give a file that is no code, such as a stylesheet.
+func (files *projectFiles) ownPackage(module *importedModule, read string, isCode func(name string) bool) string {
 	folders := files.manifests.packageFolders(module)
 
 	first := slices.IndexFunc(folders, func(folder string) bool {
@@ -90,13 +144,21 @@ func (files *projectFiles) ownPackage(module importedModule, read string) string
 		return ""
 	}
 
+	places := files.manifests.placesInPackage(folders[first], module)
+	if len(places) > settings.EmptyLength && !slices.ContainsFunc(places, func(place importedPlace) bool {
+		// Of a folder too many fields of a package.json decide what runs.
+		return !place.isPlain || !fileExists(files.program, place.path) || isCode(realPath(files.program, place.path))
+	}) {
+		return ""
+	}
+
 	return realPath(files.program, folders[first])
 }
 
 // holds reports whether it is shown that a folder of a package has the file that
 // an import names, so that the search ends there. With "exports" in its
-// package.json a target has to name the file, under one condition at least, and
-// without a character that a runner can read in another way.
+// package.json a target has to name the file, under one condition at least, in a
+// way that every program reads alike.
 func (manifests *packageManifests) holds(folder, inPackage string) bool {
 	fields := manifests.fields(folder)
 	if !hasExports(fields) {
@@ -104,7 +166,7 @@ func (manifests *packageManifests) holds(folder, inPackage string) bool {
 	}
 
 	return slices.ContainsFunc(targetsOf(fields["exports"], entryOf(inPackage)), func(target string) bool {
-		return !strings.ContainsAny(target, notInNames) && fileExists(manifests.program, path.Join(folder, target))
+		return isPlainPath(target) && fileExists(manifests.program, path.Join(folder, target))
 	})
 }
 
@@ -120,7 +182,7 @@ func (files *projectFiles) isOwnFolder(folder string) bool {
 // packageFolders returns the folders in which a runner looks for the package of a
 // module, the nearest first: node_modules/<name> in each folder above, or only
 // the package around it when that has this name itself and "exports".
-func (manifests *packageManifests) packageFolders(module importedModule) []string {
+func (manifests *packageManifests) packageFolders(module *importedModule) []string {
 	program := manifests.program
 
 	if module.packageName == "" {
@@ -146,39 +208,26 @@ func (manifests *packageManifests) packageFolders(module importedModule) []strin
 // pathsOutOfPackages returns the paths of a module that are in no package: that of
 // an entry of "imports" that names a file, and one that leads out of its package,
 // such as shop/../../src/price.js.
-func (manifests *packageManifests) pathsOutOfPackages(module importedModule) []string {
+func (manifests *packageManifests) pathsOutOfPackages(module *importedModule) []string {
 	if module.path != "" {
-		return joinedPaths(module.folder, strings.TrimPrefix(module.path, module.folder))
+		return []string{module.path}
+	}
+
+	// Without a .. at its start a path stays in every folder, and nobody has to look
+	// for them.
+	if !strings.HasPrefix(path.Join(currentFolder, module.inPackage), folderAbove) {
+		return nil
 	}
 
 	var outside []string
 
 	for _, folder := range manifests.packageFolders(module) {
-		for _, name := range joinedPaths(folder, module.inPackage) {
-			if movedPath(name, folder, folder) == "" {
-				outside = append(outside, name)
-			}
+		if name := path.Join(folder, module.inPackage); movedPath(name, folder, folder) == "" {
+			outside = append(outside, name)
 		}
 	}
 
 	return outside
-}
-
-// joinedPaths returns the two paths that a name in a folder can have for Node.js:
-// "require" takes it as it is, and a web address has decoded characters and ends
-// before a ? and a #.
-func joinedPaths(folder, name string) []string {
-	address := name
-	if end := strings.IndexAny(name, "?#"); end != notFound {
-		address = name[:end]
-	}
-
-	decoded, decodeError := url.PathUnescape(address)
-	if decodeError != nil {
-		decoded = address
-	}
-
-	return []string{path.Join(folder, name), path.Join(folder, decoded)}
 }
 
 // nameOfPackage returns the name in the package.json of a folder, or "".

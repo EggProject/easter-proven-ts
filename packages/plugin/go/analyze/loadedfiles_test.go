@@ -2,6 +2,7 @@ package analyze_test
 
 import (
 	"maps"
+	"strings"
 	"testing"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -44,6 +45,11 @@ const (
 	// With these two values TypeScript finds modules as Vite and webpack do.
 	resolutionOfBundlers = "bundler"
 	modulesOfBundlers    = "esnext"
+
+	onlyData         = "\"./shop.data\""
+	declaredFunction = "export function shop(): number;\n"
+	meansData        = "when the import means src/shop.data, "
+	byItsOwnName     = "import this file by its own name, as in "
 )
 
 // dataImport is an import of the value shop, in a project with more files and
@@ -128,12 +134,25 @@ func TestImportOfDataItself(test *testing.T) {
 			files:   map[string]string{dataFile: "", declaredData: typesOfData},
 			options: pathsToData("./other/*", placesInSource), specifier: nameInPaths,
 		},
+	})
+}
+
+func TestImportOfDataOfAPackage(test *testing.T) {
+	test.Parallel()
+
+	expectDataImports(test, map[string]dataImport{
 		"in a package": {
 			files: map[string]string{ownData: "", ownDeclaredData: typesOfData}, options: nil, specifier: dataInShop,
 		},
 		"in a package beside a pattern of paths that finds nothing": {
 			files:   map[string]string{ownData: "", ownDeclaredData: typesOfData},
 			options: map[string]any{pathsOption: map[string]any{"*": []string{"./other/*"}}}, specifier: dataInShop,
+		},
+		"by its path in a package with exports for the package itself": {
+			files: map[string]string{
+				ownData: "", ownNamedData: typesOfData, ownManifest: exportsOfShop(onlyData),
+			},
+			options: nil, specifier: "../own/shop/shop.data",
 		},
 		"in the exports of a package": {
 			files: map[string]string{
@@ -199,11 +218,36 @@ func specialName(name string) dataImport {
 	}
 }
 
+// Tools and frameworks write these names, such as Next.js [slug] and (group).
+func TestImportOfDataWithAPlainName(test *testing.T) {
+	test.Parallel()
+
+	imports := map[string]dataImport{
+		"JSON beside the file": {
+			files: map[string]string{
+				dataFile: "", namedData: typesOfData, dataFile + ".json": "{}", "dist/src/shop.data.json": "{}",
+			},
+			options: map[string]any{outputOption: outputFolder}, specifier: importedData,
+		},
+	}
+
+	for _, name := range []string{
+		"my styles/shop.css", "[slug].css", "[...rest]/shop.css", "(group)/shop.css", "@scope/shop.css", "a+b.css",
+		"shop~1.css", "a,b.css", "a'b.css", "$name.css", "x=1&y=2.css", ".shop.css", "\u00e1r\u00edt\u0151.css",
+		"a\u0301rviz.css", "\u4fa1\u683c.css", "\u0939\u093f\u0928\u094d\u0926\u0940\u0967.css",
+	} {
+		imports[name] = specialName(name)
+	}
+
+	expectDataImports(test, imports)
+}
+
 func TestImportOfDataThatLoadsAnotherFile(test *testing.T) {
 	test.Parallel()
 
 	const (
-		query = "src/shop.data.js?shop.data"
+		query          = "src/shop.data.js?shop.data"
+		scriptWithData = "shop.data.js"
 	)
 
 	expectDataImports(test, map[string]dataImport{
@@ -240,6 +284,17 @@ func TestImportOfDataThatLoadsAnotherFile(test *testing.T) {
 		"a percent sign":      specialName("shop%.data"),
 		"a number sign":       specialName("shop#.data"),
 		"an exclamation mark": specialName("shop!.data"),
+		// A URL has no space at its end, no tab and no line break
+		// (https://url.spec.whatwg.org/#concept-basic-url-parser).
+		"a space at the end":      specialName(scriptWithData + " "),
+		"a tab at the end":        specialName(scriptWithData + "\t"),
+		"a tab inside":            specialName("shop.data.j\ts"),
+		"a control character":     specialName(scriptWithData + "\u0001"),
+		"another kind of a space": specialName(scriptWithData + "\u00a0"),
+		// Windows drops a dot at the end of a name, and has another file after a colon.
+		"a dot at the end":   specialName(scriptWithData + "."),
+		"a colon":            specialName(scriptWithData + ":data"),
+		"a script in a name": specialName("shop.data.JS"),
 		"by paths": {
 			files:   map[string]string{namedData: typesOfData, scriptOfData: patch},
 			options: pathsToData(placesInSource), specifier: nameInPaths,
@@ -296,7 +351,7 @@ func TestImportOfDataBeforeAndAfterABuild(test *testing.T) {
 		"an entry of imports": {
 			written: "dist/other.js",
 			data: dataImport{
-				files:   map[string]string{projectManifest: entryOfData("./dist/other.js", placeOfData)},
+				files:   map[string]string{projectManifest: entryOfData("./dist/other.js")},
 				options: map[string]any{outputOption: outputFolder}, specifier: namedByEntry,
 			},
 		},
@@ -313,13 +368,6 @@ func TestImportOfDataBeforeAndAfterABuild(test *testing.T) {
 				options: roots, specifier: importedData,
 			},
 		},
-		"JSON beside the file": {
-			written: "dist/src/shop.data.json",
-			data: dataImport{
-				files:   map[string]string{dataFile + ".json": "{}"},
-				options: map[string]any{outputOption: outputFolder}, specifier: importedData,
-			},
-		},
 	} {
 		one.data.files[dataFile], one.data.files[namedData] = "", typesOfData
 
@@ -334,10 +382,10 @@ func TestImportOfDataBeforeAndAfterABuild(test *testing.T) {
 }
 
 // entryOfData is a package.json whose entry #data has a target that only some
-// runners take, and the one of the others.
-func entryOfData(special, usual string) string {
+// runners take, and the file of data for the others.
+func entryOfData(special string) string {
 	return "{ \"imports\": { \"" + namedByEntry + "\": { \"node-addons\": \"" + special +
-		"\", \"default\": \"" + usual + "\" } } }"
+		"\", \"default\": \"" + placeOfData + "\" } } }"
 }
 
 // Every target of a package.json has to be the file, whatever condition it
@@ -359,21 +407,25 @@ func TestEntryWithATargetThatIsNotTheFile(test *testing.T) {
 			},
 			options: nil, specifier: "#data/shop.data",
 		},
+		"a star without one in the key": {
+			files:   map[string]string{projectManifest: entryOfData("./src/shop.data*")},
+			options: nil, specifier: namedByEntry,
+		},
 		"a percent sign in the folder of the output": {
-			files:   map[string]string{projectManifest: entryOfData("./di%73t/src/shop.data", placeOfData)},
+			files:   map[string]string{projectManifest: entryOfData("./di%73t/src/shop.data")},
 			options: map[string]any{outputOption: "di%73t"}, specifier: namedByEntry,
 		},
 	}
 
 	for name, target := range map[string]string{
 		"a script": "./src/patch.js", "a percent sign": "./src/patch%2ejs", "a query": "./src/patch.js?shop.data",
-		"a backslash": "./src\\\\patch.js", "a missing file": "./src/missing.data",
+		"a backslash": "./src\\\\patch.js", "a line break": "./src/patch.js\\n", "a missing file": "./src/missing.data",
 		"a file of data": "./src/other.data", "a folder": "./src", "a missing package": "missing/shop.data",
 		"a package": dataInShop, "a part of Node.js": "fs",
 	} {
 		imports[name] = dataImport{
 			files: map[string]string{
-				projectManifest: entryOfData(target, placeOfData), ownData: "", "src/other.data": "",
+				projectManifest: entryOfData(target), ownData: "", "src/other.data": "",
 			},
 			options: nil, specifier: namedByEntry,
 		}
@@ -425,7 +477,7 @@ func TestEntryOfAPackageThatLoadsJavaScript(test *testing.T) {
 		// The import names no file, so the fields of package.json decide.
 		"exports for the package itself": {
 			files: map[string]string{
-				ownData: "", ownNamedData: typesOfData, ownManifest: exportsOfShop("\"./shop.data\""),
+				ownData: "", ownNamedData: typesOfData, ownManifest: exportsOfShop(onlyData),
 			},
 			options: nil, specifier: shopPackage,
 		},
@@ -488,44 +540,135 @@ func TestDataFileThatLinksToJavaScript(test *testing.T) {
 	}, notProvenImport(importedData))
 }
 
+// refusedImport is an import of the value shop that a suggestion has to repair.
+type refusedImport struct {
+	files     map[string]string
+	specifier string
+	options   map[string]any
+	want      string
+}
+
+// expectSuggestions analyses each import, in a project with the linked package shop,
+// and expects a part of the message, whose end is a line break.
+func expectSuggestions(test *testing.T, imports map[string]refusedImport) {
+	test.Helper()
+
+	for name, one := range imports {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			one.files[mainFile] = startOfImport + one.specifier + endOfImport + useOfShop
+
+			options := map[string]any{arbitraryExtensionsOption: true}
+			maps.Copy(options, one.options)
+
+			messages := analyzeProject(test, temporaryProject{
+				files: one.files, links: map[string]string{installedShop: ownShop}, options: options,
+				roots: []string{mainFile}, exclude: nil,
+			})
+
+			expectMessages(test, []string{strings.Join(messages, "\n") + "\n"}, one.want)
+		})
+	}
+}
+
 // The suggestion has to repair what the import names.
 func TestSuggestionForARefusedImport(test *testing.T) {
 	test.Parallel()
 
-	for name, one := range map[string]struct {
-		files     map[string]string
-		specifier string
-		options   map[string]any
-		want      string
-	}{
+	imports := map[string]refusedImport{
 		"a value that is no plain data": {
 			files: map[string]string{dataFile: ""}, specifier: importedData, options: nil,
 			want: "suggestion:  declare only values of plain data in it",
 		},
 		"JavaScript beside the file": {
 			files: map[string]string{dataFile: "", scriptOfData: patch}, specifier: importedData, options: nil,
-			want: "when the import means src/shop.data, remove src/shop.data.js, or what leads the import to it",
+			want: meansData + "remove src/shop.data.js, or what leads the import to it",
 		},
 		"JavaScript in the folder of the output": {
 			files: map[string]string{dataFile: "", scriptInOutput: patch}, specifier: importedData,
 			options: map[string]any{outputOption: outputFolder},
-			want: "when the import means src/shop.data, remove dist/src/shop.data.js, " +
-				"or what leads the import to it",
+			want:    meansData + "remove dist/src/shop.data.js, or what leads the import to it",
 		},
 		"JavaScript itself": {
-			files: map[string]string{scriptOfData: patch}, specifier: "./shop.data.js", options: nil,
-			want: "suggestion:  write the module in TypeScript, or use import type when only its types are needed",
+			files: map[string]string{scriptOfData: patch}, specifier: importedData + javaScript, options: nil,
+			want: "suggestion:  write the module in TypeScript, or use import type when only its types are needed\n",
 		},
-	} {
-		test.Run(name, func(test *testing.T) {
-			test.Parallel()
-
-			one.files[declaredData] = "export function shop(): number;\n"
-			one.files[mainFile] = startOfImport + one.specifier + endOfImport + useOfShop
-
-			expectMessages(test, analyzeProject(test, temporaryProject{
-				files: one.files, links: nil, options: one.options, roots: []string{mainFile}, exclude: nil,
-			}), one.want)
-		})
+		"the name of a script that does not exist": {
+			files: map[string]string{dataFile: ""}, specifier: importedData + javaScript, options: nil,
+			want: meansData + byItsOwnName + "\"./shop.data\"\n",
+		},
+		"a name that programs read in different ways": {
+			files:     map[string]string{"src/shop%.data": "", "src/shop%.data.d.ts": declaredFunction},
+			specifier: "./shop%.data", options: nil,
+			want: "when the import means src/shop%.data, the import has to name it, and the path may have only " +
+				"letters, digits, the characters",
+		},
 	}
+
+	for _, one := range imports {
+		one.files[declaredData] = declaredFunction
+	}
+
+	expectSuggestions(test, imports)
+}
+
+// What a package.json names is never what has to be removed: it can be the folder
+// of the sources, or another package.
+func TestSuggestionForAnImportByAPackage(test *testing.T) {
+	test.Parallel()
+
+	const (
+		meansOwnData = "when the import means own/shop/shop.data, "
+		otherPackage = "other"
+	)
+
+	imports := map[string]refusedImport{
+		"its name": {
+			files: map[string]string{
+				ownData: "", ownManifest: "{ \"name\": \"shop\", \"main\": \"shop.data\" }",
+				ownDeclaredData: declaredFunction,
+			},
+			specifier: shopPackage,
+			options:   map[string]any{moduleOption: modulesOfBundlers, resolutionOption: resolutionOfBundlers},
+			want:      meansOwnData + byItsOwnName + "\"shop/shop.data\"\n",
+		},
+		"its name with exports": {
+			files: map[string]string{
+				ownData:      "",
+				ownManifest:  exportsOfShop(onlyData),
+				ownNamedData: declaredFunction,
+			},
+			specifier: shopPackage,
+			options:   map[string]any{moduleOption: modulesOfNode},
+			want:      meansOwnData + byItsOwnName + "\"../own/shop/shop.data\"\n",
+		},
+		"a nearer package with the file": {
+			files: map[string]string{
+				ownData:                           "",
+				ownDeclaredData:                   declaredFunction,
+				"src/node_modules/shop/shop.data": "",
+			},
+			specifier: dataInShop,
+			options:   nil,
+			want:      meansOwnData + "remove src/node_modules/shop/shop.data, or what leads the import to it\n",
+		},
+	}
+
+	for name, target := range map[string]string{
+		"an entry that names a missing file":            "./dist/other.js",
+		"an entry that names the folder of the sources": "./src",
+		"an entry that names a package":                 otherPackage,
+	} {
+		imports[name] = refusedImport{
+			files: map[string]string{
+				dataFile: "", namedData: declaredFunction, projectManifest: entryOfData(target),
+				"node_modules/" + otherPackage + indexInJavaScript: patch,
+			},
+			specifier: namedByEntry, options: map[string]any{moduleOption: modulesOfNode},
+			want: meansData + byItsOwnName + "\"./shop.data\"\n",
+		}
+	}
+
+	expectSuggestions(test, imports)
 }

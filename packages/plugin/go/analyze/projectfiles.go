@@ -31,6 +31,9 @@ type projectFiles struct {
 	sources map[*shimast.SourceFile]bool
 	// declarations are the declaration files, which describe JavaScript.
 	declarations map[*shimast.SourceFile]bool
+	// analysed are the real paths of the sources and of the JavaScript that
+	// TypeScript writes for them, or nil until somebody asks (isAnalysed).
+	analysed map[string]bool
 	// found are all of them in the order they are found; their imports are
 	// followed.
 	found []*shimast.SourceFile
@@ -38,13 +41,14 @@ type projectFiles struct {
 
 // findProjectFiles looks for the files of the project in a program.
 func findProjectFiles(program *driver.Program, options configuration.Options) *projectFiles {
-	manifests := &packageManifests{program: program, known: map[string]map[string]any{}}
+	manifests := newPackageManifests(program)
 	files := &projectFiles{
 		program:      program,
 		exclusions:   newExclusions(program, manifests, options),
 		manifests:    manifests,
 		sources:      map[*shimast.SourceFile]bool{},
 		declarations: map[*shimast.SourceFile]bool{},
+		analysed:     nil,
 		found:        nil,
 	}
 

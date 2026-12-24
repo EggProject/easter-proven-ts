@@ -8,7 +8,7 @@ import {
   SHOWN_LINES,
 } from "#scripts/settings.mjs";
 import { access, cp, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
-import { suite, test } from "node:test";
+import { after, suite, test } from "node:test";
 import assert from "node:assert/strict";
 import os from "node:os";
 import path from "node:path";
@@ -31,10 +31,13 @@ import { runCaptured } from "#scripts/child-process.mjs";
 
 const FIRST_LINE = 0;
 const NOT_COPIED = new Set(["node_modules", "dist", ".next"]);
+// The bundler plugin of ttsc leaves a folder ttsc-unplugin-* in the temporary folder, so the examples get one that is removed at the end.
+const temporaryFolder = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-examples-`));
 const environment = {
   ...process.env,
   NEXT_TELEMETRY_DISABLED: "1",
   // All examples share the plugin build cache of the repository.
+  TMPDIR: temporaryFolder,
   TTSC_CACHE_DIR: PLUGIN_CACHE_PATH,
 };
 
@@ -234,7 +237,7 @@ const prepareAndBuild = async (description, broken, locations) => {
  * @returns {Promise<void>} When the variant failed as described.
  */
 const checkBroken = async (description, broken, example) => {
-  const copy = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-example-${example.name}-`));
+  const copy = await mkdtemp(path.join(temporaryFolder, `${example.name}-`));
   try {
     await prepareAndBuild(description, broken, {
       copy,
@@ -274,6 +277,9 @@ const described = await Promise.all(
 const names = directories.filter((_name, index) => described[index]).toSorted(compareText);
 // An example shares only the built plugin with the others, so as many run side by side as there are processors.
 await suite("examples", { concurrency: os.availableParallelism() }, async () => {
+  after(async () => {
+    await rm(temporaryFolder, { force: true, recursive: true });
+  });
   await Promise.all(
     names.map(async (name) => {
       await test(`example ${name}`, async () => {

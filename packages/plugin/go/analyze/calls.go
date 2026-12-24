@@ -159,14 +159,15 @@ func (prover *prover) excludedPackage(declaration *shimast.Node) string {
 	return prover.analyzer.excludedPackage(declaration)
 }
 
-// excludedPackage returns the excluded package that declares a callee, or "".
+// excludedPackage returns the excluded package whose function a declaration
+// declares, or "". The declaration can stand in the types of @types for it.
 func (analyzer *Analyzer) excludedPackage(declaration *shimast.Node) string {
 	file := sourceFileOf(declaration)
 	if file == nil || isStandardLibraryFile(file) {
 		return ""
 	}
 
-	return analyzer.projectFiles.exclusions.packageOf(file.FileName())
+	return analyzer.projectFiles.exclusions.describedBy(file.FileName())
 }
 
 // obligateArguments records the obligations of every argument passed to a
