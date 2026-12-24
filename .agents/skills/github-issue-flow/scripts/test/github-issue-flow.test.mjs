@@ -1722,12 +1722,17 @@ test('graph-json does not write out the title of an issue an outsider or a progr
   }
 });
 
-test('graph-html refuses a missing file and a broken JSON', () => {
+test('graph-html names the file when it is missing, is no JSON or has wrong content', () => {
   const dir = mkdtempSync(join(tmpdir(), 'github-issue-flow-graph-test-'));
   try {
-    assert.equal(run(['graph-html', '--json', join(dir, 'none.json')]).code, 1);
     writeFileSync(join(dir, 'broken.json'), '{');
-    assert.match(run(['graph-html', '--json', join(dir, 'broken.json')]).stderr, /a gráf nem készült el/);
+    writeFileSync(join(dir, 'wrong.json'), '{}');
+    for (const name of ['none.json', 'broken.json', 'wrong.json']) {
+      const path = join(dir, name);
+      const { code, stderr } = run(['graph-html', '--json', path]);
+      assert.equal(code, 1);
+      assert.ok(stderr.startsWith(`hiba: a gráf nem készült el (${path}):\n`), stderr);
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

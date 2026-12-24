@@ -41,17 +41,23 @@ function fails(data, ...patterns) {
 }
 
 test('the round of an issue is the longest chain of blockers before it', () => {
-  const at = boxes(graphHtml(graph(issue(1), issue(2, [1]), issue(3, [1, 2]), issue(4))));
+  const at = boxes(graphHtml(graph(issue(4), issue(1), issue(2, [1]), issue(3, [1, 2]))));
   assert.deepEqual([1, 2, 3, 4].map(id => (at[id].y - 74) / 106 + 1), [1, 2, 3, 1]);
   const given = boxes(graphHtml(graph(issue(1, [], { round: 99 }), issue(2, [1]))));
   assert.deepEqual([given[1].y, given[2].y], [74, 180], 'a round written in the JSON does not count');
   assert.ok(at[1].x < at[4].x, 'boxes of one round stand side by side, by number');
+  const texts = boxes(graphHtml(graph(issue('2'), issue('1'))));
+  assert.ok(texts[2].x < texts[1].x, 'boxes with a text id keep the order of the JSON');
 });
 
 test('an arrow that also follows from other arrows is hidden until it is highlighted', () => {
   const html = graphHtml(graph(issue(1), issue(2, [1]), issue(3, [1, 2])));
   assert.deepEqual(arrows(html), [{ blocker: '2', waiting: '3', implied: false }, { blocker: '1', waiting: '2', implied: false }, { blocker: '1', waiting: '3', implied: true }]);
   assert.match(html, /3 issue, 3 kör, 3 függőség; a már más úton is következő 1 nyíl csak kiemeléskor látszik\. Állapot: 2026\. december 23\.<\/p>/);
+});
+
+test('a blocker written twice gives one arrow, and hidden arrows are mentioned only when there are any', () => {
+  assert.match(graphHtml(graph(issue(1), issue(2, [1, '1']))), /2 issue, 2 kör, 1 függőség\. Állapot/);
 });
 
 test('pointing at a box lights up its whole path in both directions, not only its neighbours', () => {
@@ -72,15 +78,23 @@ test('the columns follow the first round, and the issues without a milestone sta
 });
 
 test('a milestone name longer than its column breaks inside the word', () => {
-  const html = graphHtml(graph(issue(1, [], { milestone: 'Megszentségteleníthetetlen kiadás' })));
-  const header = html.match(/<text class="mil m0"[^>]*>(.*?)<\/text>/)[1];
-  assert.deepEqual([...header.matchAll(/>([^<]+)</g)].map(match => match[1]), ['Megszentségteleníth', 'etetlen kiadás']);
+  const header = milestone => [...graphHtml(graph(issue(1, [], { milestone }))).match(/<text class="mil m0"[^>]*>(.*?)<\/text>/)[1].matchAll(/>([^<]+)</g)].map(match => match[1]);
+  assert.deepEqual(header('Megszentségteleníthetetlen kiadás'), ['Megszentségteleníth', 'etetlen kiadás']);
+  assert.deepEqual(header('🚀'.repeat(20)), ['🚀'.repeat(19), '🚀'], 'an emoji is not cut in half');
 });
 
-test('a milestone name longer than three lines pushes the boxes down by a line each', () => {
-  const firstBox = milestone => boxes(graphHtml(graph(issue(1, [], { milestone }))))[1].y;
+test('a milestone name longer than three lines pushes the boxes and the end of the page down by a line each', () => {
+  const places = milestone => {
+    const html = graphHtml(graph(issue(1, [], { milestone })));
+    return [boxes(html)[1].y, Number(html.match(/<svg [^>]* height="(\d+)"/)[1])];
+  };
   const lines = count => Array(count).fill('tizennyolc karakter').join(' ');
-  assert.deepEqual([3, 4, 6].map(count => firstBox(lines(count))), [74, 90, 122]);
+  assert.deepEqual([3, 4, 6].map(count => places(lines(count))), [[74, 180], [90, 196], [122, 228]]);
+});
+
+test('a milestone name of one line stands lower above three or more boxes', () => {
+  const headerY = (count, milestone) => Number(graphHtml(graph(...Array.from({ length: count }, (_, index) => issue(index + 1, [], { milestone })))).match(/class="mil m0" x="[^"]+" y="(\d+)"/)[1]);
+  assert.deepEqual([headerY(2, 'v0.1'), headerY(3, 'v0.1'), headerY(3, 'két sor '.repeat(9))], [26, 34, 26]);
 });
 
 test('the page draws the approved sample: boxes, arrows, columns, colors and texts', () => {
@@ -112,6 +126,8 @@ test('every column has its own color, however many milestones there are', () => 
   const colors = [...html.split('@media')[0].matchAll(/--c\d+:([^;}]+)/g)].map(match => match[1]);
   assert.equal(colors.length, 4000);
   assert.equal(new Set(colors).size, 4000);
+  const hues = colors.slice(5).map(color => Number(color.match(/([\d.]+)\)$/)[1]));
+  assert.ok(hues.every(hue => [33, 85, 145, 255].every(fixedHue => Math.abs(fixedHue - hue) >= 15)), 'no later color looks like one of the first five');
 });
 
 test('no arrow crosses a box and no two arrows share a place in a row', () => {
@@ -149,6 +165,10 @@ test('a planned issue without a url is a focusable box, not a link', () => {
 
 test('the page an issue opens in gets no handle on the graph', () => {
   assert.match(graphHtml(graph(issue(4, [], { url: 'https://github.com/o/r/issues/4' }))), /<a href="[^"]+" target="_blank" rel="noopener" /);
+});
+
+test('without a repository the page has only the title of the graph', () => {
+  assert.match(graphHtml(graph(issue(1))), /<title>Végrehajtási gráf<\/title>/);
 });
 
 test('text from the JSON is escaped', () => {
@@ -209,7 +229,8 @@ test('a field with a value of the wrong kind is named', () => {
   for (const wrong of [null, 0, '', ['1'], { toString: 1 }]) fails(graph(issue(1), issue(2, [1, wrong])), /^#2: a blockedBy egyik eleme nem issue-szám és nem szöveg$/m);
 });
 
-test('an address that only contains https:// is refused', () => {
+test('an address that does not start with https:// is refused', () => {
+  fails(graph(issue(1, [], { url: 'http://example.com' })), /^#1: az url nem https:\/\/ kezdetű$/m);
   fails(graph(issue(1, [], { url: 'javascript:x//https://' })), /^#1: az url nem https:\/\/ kezdetű$/m);
   fails(graph(issue(1, [], { url: ['https://example.com'] })), /^#1: az url nem https:\/\/ kezdetű$/m);
 });

@@ -145,7 +145,7 @@ function setLanes(nodes, given = []) {
     lane.columns = Math.max(...[...rows.values()].map(row => row.length));
     lane.width = lane.columns * NODE.pitch + LANE.padding;
     const characters = Math.floor(lane.width / 8.2);
-    lane.header = wrap(lane.name.replace(new RegExp(`\\S{${characters}}(?=\\S)`, 'gu'), '$& '), characters);
+    lane.header = wrap(lane.name.replace(new RegExp(`\\S{${characters}}`, 'gu'), '$& '), characters);
     for (const row of rows.values()) row.forEach((node, position) => Object.assign(node, { lane: index, x: lane.x + lane.width / 2 + (position - (row.length - 1) / 2) * NODE.pitch }));
     x += lane.width + LANE.gap;
   }
