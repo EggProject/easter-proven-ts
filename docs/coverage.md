@@ -45,6 +45,8 @@ flowchart TD
 - BUG: the plugin crashes, a correct program is disproved, or the emitted code of a correct program throws.
 - NOT PROBED: no probe yet.
 
+A status holds for the forms its probe shows, because no list of programs is complete. Another form of the same construct can have another result: where one is known to be a hole, the row points to the row of that hole. A new one goes into the row of its cause, with a function in its probe, or into a row of its own when no row has that cause.
+
 A row that stays CP200 after the web search and an attempt of our own starts with `Evidence:`. It links the primary source and two confirmations independent of it, or says what was searched and calls the claim `unverified`, and after `Tried:` it says what the attempt was and where it failed.
 
 ## Probes
