@@ -11,10 +11,10 @@ import {
   withCheckout,
 } from "./audit-registry.mjs";
 import { NOT_CHECKED, audit } from "#scripts/audit.mjs";
-import { rm, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
+import { writeFile } from "node:fs/promises";
 
 const [LOCK_FILE] = LOCK_FILES;
 const VULNERABLE_ADDRESS = addressOf(VULNERABLE, VERSION);
@@ -91,7 +91,15 @@ await test("a dependency that does not come from the registry fails", async (con
 });
 
 // The version of a tag stands in no lock file, so npm asks the registry instead of taking the linked folder.
-const TAGS = ["latest", "2-stable", "x-legacy", "1.x.0", "12345678901234567890", "npm:tool@latest"];
+const TAGS = [
+  "latest",
+  "2-stable",
+  "x-legacy",
+  "1.stable",
+  "1.x.0",
+  "12345678901234567890",
+  "npm:tool@latest",
+];
 
 await test("a tag for a package that the lock file has as a link fails", async (context) => {
   const lockFile = lockFileWith("other", {}, { "node_modules/tool": LINK });
@@ -215,9 +223,10 @@ await test("a project that npm ls cannot judge fails", async (context) => {
     assert.match(report, /npm ls gave no usable answer:[^]*EOVERRIDE/u);
   });
   await context.test("a linked folder has no package.json", async () => {
-    const { report, status } = await check({}, async (root) => {
-      await rm(path.join(root, OWN_PACKAGE));
-    });
+    const others = {
+      "node_modules/own": { link: true, resolved: "node_modules/tool" },
+    };
+    const { report, status } = await check({ [LOCK_FILE]: lockFileWith("tool", {}, others) });
     assert.equal(status, NOT_CHECKED);
     assert.match(report, /ENOENT/u);
   });
