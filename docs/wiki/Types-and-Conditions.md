@@ -98,7 +98,7 @@ export function addToCart(quantity: PositiveInteger): PositiveInteger {
 
 A helper that knows the limit, or that uses the literal because the program has none, can make the same tests itself and declare the integer type.
 
-A result that cannot leave the type needs a test only when the solver does not decide it, or in one of the forms where [the plugin is wrong](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#correct-programs-that-fail). The larger `PositiveOrZeroInteger` minus the smaller one, written as `left > right ? left - right : right - left` and returned as `PositiveOrZeroInteger`, runs to the limit of steps and ends as `CP200`. [Store it in a `const` and test it](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-numbers-and-strings/src/integer-difference.ts). The length of a `string`, or a calculation with it, can need a test too, because [the plugin knows no upper limit for the length](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#correct-programs-that-fail).
+A result that cannot leave the type needs a test only when the solver does not decide it, or in one of [the forms in which the plugin is wrong](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#correct-programs-that-fail), such as the length of a `string` or a calculation with it. The larger `PositiveOrZeroInteger` minus the smaller one, written as `left > right ? left - right : right - left` and returned as `PositiveOrZeroInteger`, runs to the limit of steps and ends as `CP200`. [Store it in a `const` and test it](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-numbers-and-strings/src/integer-difference.ts).
 
 ```mermaid
 flowchart TD
