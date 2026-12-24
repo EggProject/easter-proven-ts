@@ -57,12 +57,20 @@ jobs:
             FNR in found && !seen[$2]++ { addresses[$1] = addresses[$1] " " $2 }
             END { for (number in addresses) print number addresses[number] }' findings texts > marks
           cat marks
-          while read -r number addresses; do
-            marked="$(gh api "repos/$GITHUB_REPOSITORY/issues/$number/labels?per_page=100" --jq 'any(.[]; .name == "path-leak")')"
-            if [ "$marked" = false ]; then
-              gh api "repos/$GITHUB_REPOSITORY/issues/$number/labels" --raw-field "labels[]=path-leak" --silent
-              gh api "repos/$GITHUB_REPOSITORY/issues/$number/comments" --silent --raw-field "body=The path of a home folder stands in $addresses. Whoever wrote the text removes the path and the earlier versions of the text that contain it. After that, a member of the organization removes the label path-leak (.agents/skills/github-issue-flow/SKILL.md)."
+          # Sets the label, and names the texts that no comment of a workflow has named yet. Each request returns its failure, because the shell does not stop in a function that is called before ||.
+          mark() {
+            gh api "$1/labels" --raw-field "labels[]=path-leak" --silent || return
+            gh api --paginate "$1/comments?per_page=100" --jq '.[] | select(.user.login == "github-actions[bot]") | .body' > named || return
+            unnamed=""
+            for address in $2; do
+              grep --quiet --fixed-strings --word-regexp --regexp="$address" named || unnamed="$unnamed $address"
+            done
+            if [ -n "$unnamed" ]; then
+              gh api "$1/comments" --silent --raw-field "body=The path of a home folder stands in$unnamed. Whoever wrote the text removes the path and the earlier versions of the text that contain it. After that, a member of the organization removes the label path-leak (.agents/skills/github-issue-flow/SKILL.md)."
             fi
+          }
+          while read -r number addresses; do
+            mark "repos/$GITHUB_REPOSITORY/issues/$number" "$addresses" || status=1
           done < marks
 
           # Last, so that a pull request with too many reviews does not stop the check of the others.

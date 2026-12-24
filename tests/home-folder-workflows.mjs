@@ -18,7 +18,7 @@ import { withDirectory } from "./setup-fakes.mjs";
  * @typedef {{ readonly on: Readonly<Record<string, unknown>>, readonly permissions: unknown, readonly jobs: Readonly<Record<string, { readonly permissions: unknown, readonly steps: readonly import("./release-history.mjs").WorkflowStep[] }>> }} Workflow
  */
 
-// Answers as GitHub does: what the call asks for of the title and the description of the pull request 17, the reviews and the review comments when the call asks for every page, and the labels of an issue. It logs every call, and the call that has the text FAKE_OUTAGE fails.
+// Answers as GitHub does: what the call asks for of the title and the description of the pull request 17, the reviews and the review comments when the call asks for every page, and the comments of an issue. It logs every call, and the call that has the text FAKE_OUTAGE fails.
 const FAKE_GH = `#!/bin/sh
 echo "$*" >>"$FAKE_CALLS"
 case "$*" in
@@ -28,9 +28,9 @@ case "$*" in
     ;;
   "api graphql --paginate "*) printf '%s\\n' "$FAKE_REVIEWS" ;;
   "api --paginate repos/owner/repository/pulls/comments?"*) printf '%s\\n' "$FAKE_COMMENTS" ;;
-  *"/labels?per_page=100 --jq "*)
+  "api --paginate "*"/comments?per_page=100 --jq "*)
     for filter; do :; done
-    printf '%s\\n' "$FAKE_LABELS" | jq "$filter"
+    printf '%s\\n' "$FAKE_CONVERSATION" | jq --raw-output "$filter"
     ;;
   *"pulls/17 --jq .title, .body") printf '%s\\n' "$FAKE_TITLE" "$FAKE_DESCRIPTION" ;;
   *"pulls/17 --jq .title") printf '%s\\n' "$FAKE_TITLE" ;;

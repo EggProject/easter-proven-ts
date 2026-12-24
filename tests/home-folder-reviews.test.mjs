@@ -1,134 +1,28 @@
 // Tests of the workflow reviews, which looks once a day at the reviews and the review comments of the last days. Its step runs here as on GitHub, with a fake of the program gh.
 // Node.js has Temporal, but the library of ES2026 in tsconfig.json does not name it.
 /// <reference lib="esnext.temporal" />
-import { EMPTY_LENGTH, SUCCESS } from "#scripts/settings.mjs";
 import { FOUND, NOT_CHECKED, SECRET } from "./home-folder-repository.mjs";
-import { expression, readWorkflow, runWithGitHub } from "./home-folder-workflows.mjs";
+import {
+  REVIEWS_STEP,
+  addressOf,
+  marksOf,
+  runReviews,
+  writesOf,
+} from "./home-folder-daily-look.mjs";
+import { expression, readWorkflow } from "./home-folder-workflows.mjs";
+import { SUCCESS } from "#scripts/settings.mjs";
 import { access } from "node:fs/promises";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
 import { withDirectory } from "./setup-fakes.mjs";
 
-/**
- * What a command printed, and its exit status.
- * @typedef {import("#scripts/child-process.mjs").CapturedRun} CapturedRun
- */
-
-/**
- * Texts by the number of their pull request.
- * @typedef {Readonly<Record<string, readonly string[]>>} Texts
- */
-
-/**
- * What GitHub has: the texts of the reviews and of the review comments, the reviews and the pull requests that it does not return, the labels of every pull request, and the text of the call that fails.
- * @typedef {{ readonly reviews?: Texts, readonly comments?: Texts, readonly missingReviews?: number, readonly missingPullRequests?: number, readonly labels?: readonly string[], readonly outage?: string }} GitHub
- */
-
-const REVIEWS_STEP = "Check the reviews of the last seven days for the path of a home folder";
 // The checkout and Node.js.
 const USED_ACTIONS = 2;
+// Who writes the comments of a workflow.
+const WORKFLOWS = "github-actions[bot]";
 const LINE_SEPARATOR = "\u{2028}";
-const NONE_MISSING = 0;
 const ONE_MISSING = 1;
-
-/**
- * The address of a text.
- * @param {string} number - The pull request.
- * @param {string} text - Which text of it.
- * @returns {string} The address.
- */
-const addressOf = (number, text) => `https://example.invalid/pull/${number}#${text}`;
-
-/**
- * The reviews as GitHub answers, with every pull request on a page of its own.
- * @param {GitHub} gitHub - What GitHub has.
- * @returns {string} The pages.
- */
-const answerReviews = ({
-  missingPullRequests = NONE_MISSING,
-  missingReviews = NONE_MISSING,
-  reviews = {},
-}) => {
-  const nodes = Object.entries(reviews).map(([number, texts]) => {
-    const answers = texts.map((body, index) => {
-      const url = addressOf(number, `review-${index}`);
-      return { body, url };
-    });
-    return { number, reviews: { nodes: answers, totalCount: texts.length + missingReviews } };
-  });
-  const pages = nodes.length === EMPTY_LENGTH ? [[]] : nodes.map((node) => [node]);
-  const issueCount = nodes.length + missingPullRequests;
-  return pages
-    .map((page) => JSON.stringify({ data: { search: { issueCount, nodes: page } } }))
-    .join("\n");
-};
-
-/**
- * The review comments as GitHub answers.
- * @param {GitHub} gitHub - What GitHub has.
- * @returns {string} The answer.
- */
-const answerComments = ({ comments = {} }) => {
-  const answers = Object.entries(comments).flatMap(([number, texts]) => {
-    const pullRequest = `https://example.invalid/repos/owner/repository/pulls/${number}`;
-    return texts.map((body, index) => {
-      const address = addressOf(number, `comment-${index}`);
-      return { body, html_url: address, pull_request_url: pullRequest };
-    });
-  });
-  return JSON.stringify(answers);
-};
-
-/**
- * Runs the daily look at the reviews.
- * @param {GitHub} gitHub - What GitHub has.
- * @returns {Promise<CapturedRun & { readonly calls: string }>} What it prints, its exit status, and what it asked GitHub.
- */
-const runReviews = async (gitHub) => {
-  const labels = (gitHub.labels ?? []).map((name) => ({ name }));
-  const variables = {
-    FAKE_COMMENTS: answerComments(gitHub),
-    FAKE_LABELS: JSON.stringify(labels),
-    FAKE_OUTAGE: gitHub.outage ?? "",
-    FAKE_REVIEWS: answerReviews(gitHub),
-  };
-  const result = await runWithGitHub("reviews", REVIEWS_STEP, { variables });
-  return result;
-};
-
-/**
- * The calls that write a label or a comment.
- * @param {string} calls - Every call.
- * @returns {string[]} The calls, of which each stands on a line.
- */
-const writesOf = (calls) => calls.split("\n").filter((call) => call.includes("--silent"));
-
-/**
- * What the workflow text tells whoever wrote a text with the path. The daily look has to say the same.
- * @returns {Promise<string>} The sentences.
- */
-const readRepair = async () => {
-  const { jobs } = await readWorkflow("text");
-  const [repair] = /Whoever wrote the text.*?\.md\)\./u.exec(JSON.stringify(jobs.text)) ?? [""];
-  assert.notEqual(repair, "", "the workflow text does not say what to do");
-  return repair;
-};
-
-/**
- * The calls that mark a pull request.
- * @param {string} number - The pull request.
- * @param {readonly string[]} addresses - The addresses of its texts with the path.
- * @returns {Promise<string[]>} One call for the label and one for the comment.
- */
-const marksOf = async (number, addresses) => {
-  const repair = await readRepair();
-  const issue = `api repos/owner/repository/issues/${number}`;
-  return [
-    `${issue}/labels --raw-field labels[]=path-leak --silent`,
-    `${issue}/comments --silent --raw-field body=The path of a home folder stands in ${addresses.join(" ")}. ${repair}`,
-  ];
-};
 
 /**
  * The time seven days ago, in whole seconds, as GitHub writes it.
@@ -216,14 +110,60 @@ await test("the daily look asks for the reviews and the review comments of the l
   }
 });
 
-await test("the daily look writes no second comment on a pull request that has the label, and stays red", async () => {
+await test("the daily look writes no second comment about a text that a workflow has named, and stays red", async () => {
+  const [address, other] = [addressOf("7", "review-0"), addressOf("7", "comment-0")];
   const { calls, output, status } = await runReviews({
-    labels: ["area/ci", "path-leak"],
+    comments: { 7: [SECRET] },
+    conversation: [
+      { body: `${address} contains the path of a home folder.`, login: WORKFLOWS },
+      { body: `The path of a home folder stands in ${other}. Whoever`, login: WORKFLOWS },
+    ],
     reviews: { 7: [SECRET] },
   });
   assert.equal(status, FOUND, output);
-  assert.deepEqual(writesOf(calls), []);
-  assert.ok(output.includes(addressOf("7", "review-0")), output);
+  const [label] = await marksOf("7", []);
+  assert.deepEqual(writesOf(calls), [label]);
+  assert.ok(output.includes(address), output);
+});
+
+await test("the daily look names each text that no workflow has named yet", async () => {
+  // The address of the second review begins with the address of the first one.
+  const [first, second, third] = ["review-1", "review-10", "review-2"].map((text) =>
+    addressOf("7", text),
+  );
+  const clean = Array.from({ length: 7 }, () => "clean");
+  const { calls, output, status } = await runReviews({
+    conversation: [
+      { body: `The path of a home folder stands in ${second}. Whoever`, login: WORKFLOWS },
+      { body: `${third} contains the path of a home folder.`, login: "somebody" },
+    ],
+    reviews: { 7: ["clean", SECRET, SECRET, ...clean, SECRET] },
+  });
+  assert.equal(status, FOUND, output);
+  assert.deepEqual(writesOf(calls), await marksOf("7", [first, third]));
+});
+
+await test("the daily look marks the other pull requests when a request for one fails", async () => {
+  const outages = ["issues/7/labels", "issues/7/comments?per_page", "issues/7/comments --silent"];
+  await Promise.all(
+    outages.map(async (outage) => {
+      const result = await runReviews({
+        missingReviews: ONE_MISSING,
+        outage,
+        reviews: { 6: [SECRET], 7: [SECRET], 8: [SECRET] },
+      });
+      assert.equal(result.status, NOT_CHECKED, result.output);
+      const marks = await Promise.all(
+        ["6", "8"].map(async (number) => {
+          const calls = await marksOf(number, [addressOf(number, "review-0")]);
+          return calls;
+        }),
+      );
+      const others = writesOf(result.calls).filter((call) => !call.includes("issues/7/"));
+      assert.deepEqual(new Set(others), new Set(marks.flat()));
+      assert.match(result.output, /Not checked: of pull request 8/u);
+    }),
+  );
 });
 
 await test("the daily look is red and says why when a pull request has more reviews than GitHub returns", async () => {
@@ -282,7 +222,7 @@ await test("the daily look is green and writes nothing about clean texts", async
 });
 
 await test("the daily look is red when a request fails", async (context) => {
-  const outages = ["graphql", "pulls/comments", "labels?per_page", "labels[]=", "body="];
+  const outages = ["graphql", "pulls/comments", "labels[]=", "/comments?per_page", "body="];
   await Promise.all(
     outages.map(async (outage) => {
       await context.test(outage, async () => {
