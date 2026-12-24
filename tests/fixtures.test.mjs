@@ -1,6 +1,7 @@
 // Fixture-based integration tests: every directory under tests/fixtures with an expect.json is checked with `ttsc check`, optionally built with `ttsc build --emit`, and the emitted JavaScript is executed with node.
 //
 // The expect.json of a fixture has check (exit, diagnostics: code, file, line, contains, and crashes, a text the output of a check that crashes contains), the exact multiset of (code, file, line); build (exit, and notWritten, the emitted files a failed build must not write), optional; runtime (module, expression, and returns, throws and message, resolves, or rejects and message), optional, where module is the emitted module. resolves and rejects require a promise: an async function rejects instead of throwing.
+import { FIXTURES_PATH, NOT_FOUND, NO_LINE, PROJECT_NAME } from "#scripts/settings.mjs";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { parseDiagnostics, runTtsc } from "#scripts/ttsc-diagnostics.mjs";
 import { suite, test } from "node:test";
@@ -17,10 +18,6 @@ import vm from "node:vm";
  * @typedef {import("#scripts/ttsc-diagnostics.mjs").PrintedDiagnostic} PrintedDiagnostic
  */
 
-const root = path.resolve(import.meta.dirname, "..");
-const fixturesDirectory = path.join(root, "tests", "fixtures");
-const NO_LINE = 0;
-const NOT_FOUND = -1;
 const SINGLE_ELEMENT = 1;
 
 /**
@@ -166,7 +163,7 @@ const buildAndRun = async (expectation, directory, outputDirectory) => {
  * @param {string} directory - Its directory.
  */
 const checkBuild = async (expectation, name, directory) => {
-  const outputDirectory = await mkdtemp(path.join(os.tmpdir(), `easter-proven-ts-${name}-`));
+  const outputDirectory = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-${name}-`));
   try {
     await buildAndRun(expectation, directory, outputDirectory);
   } finally {
@@ -174,7 +171,7 @@ const checkBuild = async (expectation, name, directory) => {
   }
 };
 
-const entries = await readdir(fixturesDirectory, { withFileTypes: true });
+const entries = await readdir(FIXTURES_PATH, { withFileTypes: true });
 const fixtures = entries
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name)
@@ -186,7 +183,7 @@ const fixtures = entries
  * @returns {Promise<void>} When every check passed.
  */
 const checkFixture = async (name) => {
-  const directory = path.join(fixturesDirectory, name);
+  const directory = path.join(FIXTURES_PATH, name);
   const expectation = /** @type {Expectation} */ (
     JSON.parse(await readFile(path.join(directory, "expect.json"), "utf8"))
   );

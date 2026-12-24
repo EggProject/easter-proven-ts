@@ -3,6 +3,7 @@ package analyze
 import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
@@ -48,7 +49,7 @@ func builtinCall(object, method string, arguments []smt.Term) (smt.Term, bool) {
 		return none, false
 	}
 
-	return encode(arguments[firstElement]), true
+	return encode(arguments[settings.FirstElement]), true
 }
 
 // builtinObject returns the global object (Math or Number) whose method a
@@ -70,7 +71,7 @@ func (prover *prover) builtinObject(node, callee *shimast.Node) string {
 // numberArguments evaluates the arguments of a call and reports whether all
 // of them are numbers.
 func (prover *prover) numberArguments(node *shimast.Node) ([]smt.Term, bool) {
-	arguments := make([]smt.Term, emptyLength, len(node.Arguments()))
+	arguments := make([]smt.Term, settings.EmptyLength, len(node.Arguments()))
 	numbers := true
 
 	for _, argument := range node.Arguments() {

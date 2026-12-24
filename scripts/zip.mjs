@@ -1,4 +1,5 @@
 // Reads one member of a ZIP archive, such as a Python wheel, without a dependency: the end of central directory record, the central directory entries and the stored or deflated data of a member (APPNOTE.TXT, the ZIP file format specification).
+import { NOT_FOUND } from "./settings.mjs";
 import { inflateRaw } from "node:zlib";
 import { promisify } from "node:util";
 
@@ -20,7 +21,6 @@ const LOCAL_NAME_LENGTH_OFFSET = 26;
 const LOCAL_EXTRA_LENGTH_OFFSET = 28;
 const STORED_METHOD = 0;
 const DEFLATED_METHOD = 8;
-const NOT_FOUND = -1;
 const NO_ENTRY = 0;
 const ONE_ENTRY = 1;
 const inflate = promisify(inflateRaw);

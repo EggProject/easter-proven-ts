@@ -1,13 +1,10 @@
 // Starts the production server and calls the backend route: valid input is answered, invalid input is rejected by the contract entry check (HTTP 400).
+import { lowestPort, maximumAttempts, portRange, retryDelay, serverAddress } from "./settings.mjs";
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import path from "node:path";
 import { spawn } from "node:child_process";
 
-const lowestPort = 3000;
-const portRange = 2000;
-const maximumAttempts = 100;
-const retryDelay = 200;
 const success = 200;
 const badRequest = 400;
 const oneAttempt = 1;
@@ -27,7 +24,7 @@ const server = spawn(process.execPath, [next, "start", "-p", String(port)], {
  */
 const get = async (requestPath, attemptsLeft) => {
   try {
-    return await fetch(`http://127.0.0.1:${port}${requestPath}`);
+    return await fetch(`${serverAddress}:${port}${requestPath}`);
   } catch (error) {
     if (attemptsLeft <= oneAttempt) {
       throw new Error("server did not start", { cause: error });

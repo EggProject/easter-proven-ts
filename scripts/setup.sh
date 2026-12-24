@@ -1,19 +1,31 @@
 #!/bin/sh
-# Makes a checkout ready for work on Linux: Node.js into .tools/node, the npm packages, the z3 platform packages and golangci-lint. What is in place already is kept, so it can run again at any time.
+# Makes a checkout ready for work on Linux: Node.js, the npm packages, the z3 platform packages and golangci-lint. What is in place already is kept, so it can run again at any time.
 set -eu
 cd "$(dirname "$0")/.."
 
-# The digests are published in https://nodejs.org/dist/v26.15.1/SHASUMS256.txt.
-node_version=26.15.1
+# Prints a constant of scripts/settings.mjs, where the settings of the scripts stand. Node.js, which could import it, is what this script installs.
+setting() {
+  value=$(sed -n "s/^const $1 = \"\(.*\)\";\$/\1/p" scripts/settings.mjs)
+  if [ -z "$value" ]; then
+    echo "setup: scripts/settings.mjs has no line that sets $1" >&2
+    exit 1
+  fi
+  echo "$value"
+}
+
+project=$(setting PROJECT_NAME)
+releases=$(setting NODE_RELEASES_ADDRESS)
+node_version=$(setting NODE_VERSION)
+node_directory=$(setting NODE_DIRECTORY)
 system="$(uname -s)-$(uname -m)"
 case "$system" in
   Linux-x86_64)
     platform=linux-x64
-    digest=1866b4e5a0116e006cdffd40c32980429760613406df18fa5e8900efd0a662cd
+    digest=$(setting NODE_LINUX_X64_SHA256)
     ;;
   Linux-aarch64)
     platform=linux-arm64
-    digest=445cbe20f8dd106dabd470c81bcb0f7758684dac81dc2b68dffcb8af6de927b5
+    digest=$(setting NODE_LINUX_ARM64_SHA256)
     ;;
   *)
     echo "setup: Node.js is pinned only for Linux on x64 and arm64 (got $system). On another system run: npm run container" >&2
@@ -21,21 +33,21 @@ case "$system" in
     ;;
 esac
 
-if [ "$(.tools/node/bin/node --version 2>/dev/null)" != "v$node_version" ]; then
-  temporary=$(mktemp -d "${TMPDIR:-/tmp}/easter-proven-ts-XXXXXX")
+if [ "$("$node_directory/bin/node" --version 2>/dev/null)" != "v$node_version" ]; then
+  temporary=$(mktemp -d "${TMPDIR:-/tmp}/$project-XXXXXX")
   trap 'rm -rf "$temporary"' EXIT
   trap 'exit 1' HUP INT TERM
   archive="$temporary/node.tar.gz"
   curl --fail --silent --show-error --location --proto '=https' --output "$archive" \
-    "https://nodejs.org/dist/v$node_version/node-v$node_version-$platform.tar.gz"
+    "$releases/v$node_version/node-v$node_version-$platform.tar.gz"
   echo "$digest  $archive" | sha256sum --check --quiet
   # The directory gets its final name only when it is complete.
-  rm -rf .tools/node .tools/node.partial
-  mkdir -p .tools/node.partial
-  tar --extract --gzip --file "$archive" --directory .tools/node.partial --strip-components=1
-  mv .tools/node.partial .tools/node
+  rm -rf "$node_directory" "$node_directory.partial"
+  mkdir -p "$node_directory.partial"
+  tar --extract --gzip --file "$archive" --directory "$node_directory.partial" --strip-components=1
+  mv "$node_directory.partial" "$node_directory"
 fi
-PATH="$PWD/.tools/node/bin:$PATH"
+PATH="$PWD/$node_directory/bin:$PATH"
 export PATH
 
 # npm ci deletes node_modules, and this stamp with it: a run that stops halfway installs again.
@@ -46,4 +58,4 @@ if ! sha256sum --check --status "$stamp" 2>/dev/null; then
 fi
 npm run --silent solvers:build
 npm run --silent golangci-lint:install
-echo "setup: ready. Node.js $node_version stands in .tools/node/bin; put it on PATH."
+echo "setup: ready. Node.js $node_version stands in $node_directory/bin; put it on PATH."

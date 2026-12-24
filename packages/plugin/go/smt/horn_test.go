@@ -4,24 +4,22 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
 // The names of the constants and of the relation of the Horn tests.
 const (
-	seenName       = "seen"
-	lastName       = "last"
-	elementName    = "element"
-	invariantName  = "Invariant"
-	seenNextName   = "seenNext"
-	lastNextName   = "lastNext"
-	knownName      = "lastIsPositiveOrZero"
-	knownNextName  = "lastNextIsPositiveOrZero"
-	spacerRlimit   = 50_000_000
-	negativeOne    = -1
-	floatingRlimit = 5_000_000
-	zeroNumber     = 0
-	space          = " "
+	seenName      = "seen"
+	lastName      = "last"
+	elementName   = "element"
+	invariantName = "Invariant"
+	seenNextName  = "seenNext"
+	lastNextName  = "lastNext"
+	knownName     = "lastIsPositiveOrZero"
+	knownNextName = "lastNextIsPositiveOrZero"
+	negativeOne   = -1
+	zeroNumber    = 0
 	// The clauses of abstractLoop: the start, one iteration and the query.
 	startClause = 0
 	stepClause  = 1
@@ -37,7 +35,7 @@ const (
 
 // positiveOrZero is Number.isFinite(value) && value >= 0.
 func positiveOrZero(value smt.Term) smt.Term {
-	return smt.And(smt.IsFinite(value), smt.Compare(greaterOrEqual, value, smt.Number(zeroNumber)))
+	return smt.And(smt.IsFinite(value), smt.Compare(settings.GreaterOrEqual, value, smt.Number(zeroNumber)))
 }
 
 func booleanVariable(name string) smt.Term { return smt.Variable(name, smt.Boolean) }
@@ -117,13 +115,13 @@ func checkHorn(test *testing.T, solver *smt.Solver, query *smt.HornQuery) smt.Re
 func TestHornScriptQuantifiesEachClause(test *testing.T) {
 	test.Parallel()
 
-	script := (&smt.Solver{Path: "", Rlimit: spacerRlimit}).HornScript(abstractLoop())
+	script := (&smt.Solver{Path: "", Rlimit: settings.HornTestResourceLimit}).HornScript(abstractLoop())
 
 	for _, want := range []string{
 		"(set-option :fp.engine spacer)\n",
 		"(set-option :rlimit 50000000)\n",
 		"(set-option :fp.spacer.random_seed 0)\n",
-		"(declare-fun Invariant (" + smt.Boolean.SMT() + space + smt.Boolean.SMT() + ") Bool)\n",
+		"(declare-fun Invariant (" + smt.Boolean.SMT() + settings.Space + smt.Boolean.SMT() + ") Bool)\n",
 		"(assert (forall ((seen Bool) (last (_ FloatingPoint 11 53)) (lastIsPositiveOrZero Bool)) " +
 			"(=> (and (not seen) (= last (fp #b1 #b01111111111 " +
 			"#b0000000000000000000000000000000000000000000000000000))",
@@ -149,7 +147,11 @@ func TestHornScriptQuantifiesEachClause(test *testing.T) {
 func TestSpacerFindsAnImplicationOverPredicates(test *testing.T) {
 	test.Parallel()
 
-	result := checkHorn(test, &smt.Solver{Path: newSolver(test).Path, Rlimit: spacerRlimit}, abstractLoop())
+	result := checkHorn(
+		test,
+		&smt.Solver{Path: newSolver(test).Path, Rlimit: settings.HornTestResourceLimit},
+		abstractLoop(),
+	)
 	if result.Status != smt.Proved {
 		test.Fatalf("want an invariant (sat), got %+v", result)
 	}
@@ -165,7 +167,7 @@ func TestSpacerReportsAReachableQuery(test *testing.T) {
 		booleanVariable(seenNextName), smt.BooleanLiteral(true),
 	)
 
-	result := checkHorn(test, &smt.Solver{Path: newSolver(test).Path, Rlimit: spacerRlimit}, query)
+	result := checkHorn(test, &smt.Solver{Path: newSolver(test).Path, Rlimit: settings.HornTestResourceLimit}, query)
 	if result.Status != smt.Disproved {
 		test.Fatalf("want a derivation of false (unsat), got %+v", result)
 	}
@@ -185,7 +187,11 @@ func TestSpacerAnswersUnknownOverFloatingPointState(test *testing.T) {
 	query.Clauses[stepClause].Head.Arguments = []smt.Term{booleanVariable(seenNextName), floatVariable(lastNextName)}
 	query.Clauses[queryClause].Premises[firstPremise].Arguments = []smt.Term{seen, last}
 
-	result := checkHorn(test, &smt.Solver{Path: newSolver(test).Path, Rlimit: floatingRlimit}, query)
+	result := checkHorn(
+		test,
+		&smt.Solver{Path: newSolver(test).Path, Rlimit: settings.FloatingHornTestResourceLimit},
+		query,
+	)
 	if result.Status != smt.Unknown {
 		test.Fatalf("want unknown over Float64 state, got %+v", result)
 	}
@@ -225,7 +231,7 @@ func TestConjunctsAndRelax(test *testing.T) {
 
 	conjuncts := smt.Conjuncts(condition)
 
-	texts := make([]string, emptyLength, len(conjuncts))
+	texts := make([]string, settings.EmptyLength, len(conjuncts))
 	for _, conjunct := range conjuncts {
 		texts = append(texts, conjunct.Text)
 	}

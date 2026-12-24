@@ -7,6 +7,7 @@ import (
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // The global objects whose methods are builtins the prover encodes.
@@ -264,7 +265,7 @@ func parameterAt(parameters []*shimast.Node, index int) *shimast.Node {
 	}
 
 	last := len(parameters) - singleArgument
-	if last >= firstElement && parameters[last].AsParameterDeclaration().DotDotDotToken != nil {
+	if last >= settings.FirstElement && parameters[last].AsParameterDeclaration().DotDotDotToken != nil {
 		return parameters[last]
 	}
 

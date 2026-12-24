@@ -3,6 +3,7 @@ package analyze
 import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
@@ -78,7 +79,7 @@ func (prover *prover) arrayOperation(node, callee *shimast.Node, receiver value)
 		return unknownValue(), false
 	}
 
-	argument := node.Arguments()[firstElement]
+	argument := node.Arguments()[settings.FirstElement]
 
 	callback := skipOuter(argument)
 	if method == includesMethod {
@@ -130,11 +131,11 @@ func callbackResult(callback *shimast.Node) *shimast.Node {
 	}
 
 	statements := body.AsBlock().Statements.Nodes
-	if len(statements) != singleArgument || statements[firstElement].Kind != shimast.KindReturnStatement {
+	if len(statements) != singleArgument || statements[settings.FirstElement].Kind != shimast.KindReturnStatement {
 		return nil
 	}
 
-	return statements[firstElement].AsReturnStatement().Expression
+	return statements[settings.FirstElement].AsReturnStatement().Expression
 }
 
 // inline evaluates the result of the callback of an operation for one
@@ -152,7 +153,7 @@ func (prover *prover) inline(operation *arrayOperation, argument value) (value, 
 	prover.state = copyState(operation.state)
 
 	if parameters := operation.callback.Parameters(); len(parameters) == singleParameter {
-		name := parameters[firstElement].Name()
+		name := parameters[settings.FirstElement].Name()
 		if name.Kind != shimast.KindIdentifier || prover.symbolOf(name) == nil {
 			prover.state = state
 
@@ -185,11 +186,11 @@ func (prover *prover) predicate(operation *arrayOperation) func(element value) (
 // argument of the callback, whose parameter type has obligations.
 func (prover *prover) obligateCallbackParameter(operation arrayOperation) {
 	parameters := operation.callback.Parameters()
-	if len(parameters) != singleParameter || parameters[firstElement].Type() == nil {
+	if len(parameters) != singleParameter || parameters[settings.FirstElement].Type() == nil {
 		return
 	}
 
-	parameter := parameters[firstElement]
+	parameter := parameters[settings.FirstElement]
 
 	declared := prover.analyzer.shapeOf(parameter.Type())
 	if !prover.analyzer.hasConditions(declared) {
@@ -261,7 +262,7 @@ func (prover *prover) arrayFilter(operation arrayOperation) value {
 	length := prover.freshVariable(smt.Float)
 	prover.assume([]smt.Term{
 		lengthFact(length),
-		smt.Compare(lessOrEqualOperator, length, prover.snapshotOf(operation.source).length),
+		smt.Compare(settings.LessOrEqual, length, prover.snapshotOf(operation.source).length),
 	}, operation.label+".length: at most the length of the source")
 
 	holds := prover.predicate(&operation)
@@ -324,15 +325,20 @@ func universal() quantifierKind {
 	return quantifierKind{
 		guard:       func(result smt.Term) smt.Term { return result },
 		expected:    func(condition smt.Term) smt.Term { return condition },
-		guardText:   trueText,
-		witnessText: falseText,
+		guardText:   settings.TrueText,
+		witnessText: settings.FalseText,
 	}
 }
 
 // existential is some, find and includes: when the result is false, no
 // element satisfies the callback.
 func existential() quantifierKind {
-	return quantifierKind{guard: smt.Not, expected: smt.Not, guardText: falseText, witnessText: trueText}
+	return quantifierKind{
+		guard:       smt.Not,
+		expected:    smt.Not,
+		guardText:   settings.FalseText,
+		witnessText: settings.TrueText,
+	}
 }
 
 // quantifier evaluates every, some and find. It returns the result, the

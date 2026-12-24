@@ -6,6 +6,7 @@ import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // ContractDefinitionError reports a contract in the library whose
@@ -162,7 +163,7 @@ func (analyzer *Analyzer) checkForeignContracts(file *shimast.SourceFile) {
 				fmt.Sprintf(
 					"Contract types can only be declared in %s. Use one of its contracts (%s) or add a new contract "+
 						"to the library.",
-					LibraryPackage, libraryContractNames,
+					settings.LibraryPackage, libraryContractNames,
 				),
 			)
 		}

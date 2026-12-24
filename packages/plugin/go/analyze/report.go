@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
@@ -37,7 +38,7 @@ func (analyzer *Analyzer) decide(prover *prover, current *obligation) {
 		unproven(
 			"the solver failed: "+solveError.Error(),
 			"",
-			"reinstall @easter-proven-ts/plugin with its optional dependencies, which hold its z3 binary",
+			"reinstall "+settings.PluginPackage+" with its optional dependencies, which hold its z3 binary",
 		)
 
 		return
@@ -56,7 +57,7 @@ func (analyzer *Analyzer) decide(prover *prover, current *obligation) {
 		counterexample := renderModel(result.Model, current.shows)
 
 		unknown := prover.opaqueMentions(current)
-		if len(unknown) > emptyLength {
+		if len(unknown) > settings.EmptyLength {
 			unproven(
 				"the proof depends on values the prover does not analyse: "+strings.Join(unknown, ", "),
 				counterexample,
@@ -102,7 +103,7 @@ func (analyzer *Analyzer) decidedAfterLoops(prover *prover, current *obligation,
 	}
 
 	loops := prover.dependentLoops(current)
-	if len(loops) == emptyLength {
+	if len(loops) == settings.EmptyLength {
 		return false
 	}
 
@@ -168,7 +169,7 @@ func observedFor(observe []smt.Observed, current *obligation) []smt.Observed {
 // renderModel renders the observed values, then "=> <shows> <value>", or
 // "=> <shows> undefined" when the value is undefined.
 func renderModel(values []smt.Value, shows string) string {
-	parts := make([]string, emptyLength, len(values))
+	parts := make([]string, settings.EmptyLength, len(values))
 	result := ""
 	undefined := false
 
@@ -177,7 +178,7 @@ func renderModel(values []smt.Value, shows string) string {
 		case shows:
 			result = " => " + shows + " " + observed.Text
 		case absentLabel:
-			undefined = observed.Text == trueText
+			undefined = observed.Text == settings.TrueText
 		default:
 			parts = append(parts, observed.Label+" = "+observed.Text)
 		}

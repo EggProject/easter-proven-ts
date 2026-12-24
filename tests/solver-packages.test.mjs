@@ -1,4 +1,5 @@
 // Tests of the solver platform packages: they agree with the pins the plugin compiles in (packages/plugin/go/solvers/binaries.json) and with the optional dependencies, and every built file is a program for its platform with its pinned SHA-256. None of them is run here, because most are for another platform than the computer of the test: they are checked by digest and by the header of each file.
+import { PACKAGES_PATH, REPOSITORY_ROOT } from "#scripts/settings.mjs";
 import {
   buildSolverPackages,
   packageDirectory,
@@ -11,7 +12,6 @@ import { createReadStream } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 
-const root = path.resolve(import.meta.dirname, "..");
 const PLATFORM_PACKAGE_PREFIX = "z3-";
 const PLATFORM_PARTS = 2;
 
@@ -190,10 +190,10 @@ const checkPlatformPackage = async (solver, platform, version) => {
 
 await test("the solver platform packages, the optional dependencies and binaries.json agree", async () => {
   const [plugin, project, expected, entries] = await Promise.all([
-    manifest(path.join(root, "packages", "plugin")),
-    manifest(root),
+    manifest(path.join(PACKAGES_PATH, "plugin")),
+    manifest(REPOSITORY_ROOT),
     pinnedPackages(),
-    readdir(path.join(root, "packages")),
+    readdir(PACKAGES_PATH),
   ]);
   const names = expected.map(({ platform, solver }) => `${solver}-${platform}`);
   assert.deepEqual(

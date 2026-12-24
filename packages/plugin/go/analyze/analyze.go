@@ -16,13 +16,12 @@ import (
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
 // The lengths, positions and signs the analysis compares with and indexes by.
 const (
-	emptyLength    = 0
-	firstElement   = 0
 	singleArgument = 1
 	// A for...of declares one variable, and values.map is tracked for a
 	// callback of at most one parameter.
@@ -33,8 +32,6 @@ const (
 	noVariables   = 0
 	// noPosition orders a binding without a declaration before every other.
 	noPosition = -1
-	// positiveSign selects +Infinity in math.Inf.
-	positiveSign = 1
 	// noFlags is a flag set with none of the flags tested.
 	noFlags = 0
 	// firstLineNumber is the number of the first line in messages; the
@@ -43,20 +40,15 @@ const (
 	noneProved      = 0
 )
 
-// The JavaScript arithmetic operators, as the smt package spells them.
+// The other JavaScript arithmetic operators, as the smt package spells them.
 const (
 	addition       = "+"
-	subtraction    = "-"
 	multiplication = "*"
 	division       = "/"
 )
 
-// The JavaScript texts of true, false and undefined.
-const (
-	trueText      = "true"
-	falseText     = "false"
-	undefinedText = "undefined"
-)
+// undefinedText is the JavaScript text of undefined.
+const undefinedText = "undefined"
 
 // The texts of obligations: what a value is stored in, and the path of an
 // arbitrary element.
@@ -66,12 +58,8 @@ const (
 	anyElementPath = "[]"
 )
 
-// The parentheses and line breaks of the generated code and of messages.
-const (
-	openParenthesis  = "("
-	closeParenthesis = ")"
-	newline          = "\n"
-)
+// newline is the line break of the generated code and of messages.
+const newline = "\n"
 
 // Result is the outcome of analysing a Program.
 type Result struct {
@@ -158,7 +146,7 @@ func (analyzer *Analyzer) Run() *Result {
 		analyzer.proveStatements(file, "module top level", file.AsNode(), file.Statements.Nodes)
 		analyzer.visit(edits, file, file.AsNode())
 
-		if len(edits.edits) > emptyLength {
+		if len(edits.edits) > settings.EmptyLength {
 			result.Rewritten[string(file.FileName())] = edits.render()
 		}
 	}
@@ -232,7 +220,7 @@ func (analyzer *Analyzer) reportInvalidDefinition(file *shimast.SourceFile, node
 		fmt.Sprintf(
 			"Contract %s in %s has an invalid condition: %v",
 			contract.Name,
-			LibraryPackage,
+			settings.LibraryPackage,
 			contract.DefinitionError,
 		),
 	)
@@ -272,7 +260,7 @@ func (analyzer *Analyzer) isGlobalLibrary(identifier *shimast.Node) bool {
 		}
 	}
 
-	return len(symbol.Declarations()) > emptyLength
+	return len(symbol.Declarations()) > settings.EmptyLength
 }
 
 func (analyzer *Analyzer) function(edits *fileEdits, file *shimast.SourceFile, functionNode *shimast.Node) {

@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // isStandardLibraryFile reports whether file is one of TypeScript's lib.*.d.ts files.
@@ -13,7 +15,7 @@ func isStandardLibraryFile(file *shimast.SourceFile) bool {
 }
 
 func (analyzer *Analyzer) isLibraryFile(file *shimast.SourceFile) bool {
-	return file != nil && analyzer.packageResolver.nameOf(string(file.FileName())) == LibraryPackage
+	return file != nil && analyzer.packageResolver.nameOf(string(file.FileName())) == settings.LibraryPackage
 }
 
 // isProjectFile reports whether file is application source: not a

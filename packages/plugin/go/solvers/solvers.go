@@ -19,18 +19,12 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // Z3 is the name of the z3 solver in binaries.json and in its package names.
 const Z3 = "z3"
-
-// The npm packages the plugin resolves.
-const (
-	scope         = "@easter-proven-ts"
-	pluginPackage = scope + "/plugin"
-	packageFile   = "package.json"
-	nodeModules   = "node_modules"
-)
 
 //go:embed binaries.json
 var pinnedBinaries []byte
@@ -86,7 +80,9 @@ func NpmPlatform(goOperatingSystem, goArchitecture string) (string, bool) {
 }
 
 // PackageName is the npm name of the platform package of a solver.
-func PackageName(solver, platform string) string { return scope + "/" + solver + "-" + platform }
+func PackageName(solver, platform string) string {
+	return settings.NpmScope + "/" + solver + "-" + platform
+}
 
 // Problem is why the plugin cannot use a solver binary.
 type Problem int
@@ -121,9 +117,10 @@ func (binaryError *BinaryError) Error() string {
 	case PackageNotFound:
 		return fmt.Sprintf(
 			"the package %s is not installed (searched every node_modules directory from %s up): "+
-				"install @easter-proven-ts/plugin with its optional dependencies",
+				"install %s with its optional dependencies",
 			binaryError.Package,
 			binaryError.Searched,
+			settings.PluginPackage,
 		)
 	case FileUnreadable:
 		return fmt.Sprintf("%s cannot be read (%v)%s", binaryError.Subject, binaryError.Cause, reinstall)
@@ -185,7 +182,7 @@ func Locate(solver, projectDirectory string) (*Binary, error) {
 		}
 	}
 
-	pluginDirectory, pluginError := resolvePackage(projectDirectory, pluginPackage)
+	pluginDirectory, pluginError := resolvePackage(projectDirectory, settings.PluginPackage)
 	if pluginError != nil {
 		return nil, pluginError
 	}
@@ -228,13 +225,13 @@ func resolvePackage(from, name string) (string, error) {
 // packageIn returns the real directory of the package name in the
 // node_modules directory of directory, when it holds one.
 func packageIn(directory, name string) (string, bool) {
-	if filepath.Base(directory) == nodeModules {
+	if filepath.Base(directory) == settings.NodeModules {
 		return "", false
 	}
 
-	candidate := filepath.Join(directory, nodeModules, filepath.FromSlash(name))
+	candidate := filepath.Join(directory, settings.NodeModules, filepath.FromSlash(name))
 
-	_, lookupError := os.Stat(filepath.Join(candidate, packageFile))
+	_, lookupError := os.Stat(filepath.Join(candidate, settings.PackageFile))
 	if lookupError != nil {
 		return "", false
 	}
@@ -253,7 +250,7 @@ func verify(packageDirectory, packageName string, platform *Platform) (*Binary, 
 		packageName:        packageName,
 		relativeExecutable: filepath.FromSlash(platform.Executable),
 		privateDirectory:   "",
-		files:              make([]verifiedFile, emptyLength, len(platform.Files)),
+		files:              make([]verifiedFile, settings.EmptyLength, len(platform.Files)),
 	}
 
 	for _, file := range platform.Files {
@@ -315,20 +312,6 @@ func digestOf(path string) (string, error) {
 	return hex.EncodeToString(hash.Sum(nil)), nil
 }
 
-// The permissions of the private copy: only the user who runs the plugin can
-// open the directory and the files, and only the executable can be run.
-const (
-	privateDirectoryMode  = 0o700
-	privateFileMode       = 0o600
-	privateExecutableMode = 0o700
-	// privateDirectoryPrefix starts the name of the private directory in the
-	// temporary directory of the system.
-	privateDirectoryPrefix = "easter-proven-ts-solver-"
-)
-
-// emptyLength is the length of an empty slice.
-const emptyLength = 0
-
 // Isolate copies every verified file of binary into a new directory that only
 // the user who runs the plugin can open, and checks the SHA-256 digest of the
 // bytes it writes, as it writes them, against the pinned digest. It returns
@@ -338,7 +321,7 @@ const emptyLength = 0
 // because the bytes copied are the bytes hashed, or never read, because the
 // copy was made before the swap. Files are streamed, never held in memory.
 func (binary *Binary) Isolate() (*Binary, error) {
-	directory, directoryError := os.MkdirTemp("", privateDirectoryPrefix)
+	directory, directoryError := os.MkdirTemp("", settings.PrivateDirectoryPrefix)
 	if directoryError != nil {
 		return nil, fmt.Errorf("creating the private directory of the solver failed: %w", directoryError)
 	}
@@ -377,14 +360,14 @@ func (binary *Binary) Remove() error {
 func (binary *Binary) copyVerified(file verifiedFile, directory string) error {
 	target := filepath.Join(directory, file.relative)
 
-	makeError := os.MkdirAll(filepath.Dir(target), privateDirectoryMode)
+	makeError := os.MkdirAll(filepath.Dir(target), settings.PrivateDirectoryMode)
 	if makeError != nil {
 		return binary.unreadable(file, makeError)
 	}
 
-	mode := os.FileMode(privateFileMode)
+	mode := os.FileMode(settings.PrivateFileMode)
 	if file.relative == binary.relativeExecutable {
-		mode = privateExecutableMode
+		mode = settings.PrivateExecutableMode
 	}
 
 	found, copyError := copyHashed(file.path, target, mode)

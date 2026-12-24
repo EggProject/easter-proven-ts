@@ -1,4 +1,12 @@
 // Builds the platform packages of the solvers the plugin ships (packages/<solver>-<platform>, for example packages/z3-linux-x64). For each platform it downloads the pinned wheel from PyPI, checks the wheel's SHA-256, extracts the pinned files and checks each file's SHA-256. The pins are packages/plugin/go/solvers/binaries.json, the same digests the plugin checks at every run. A package whose files already match is left as it is, and the wheels are handled one after the other, so only one is in memory at a time. Arguments: the platforms to build (linux-x64, darwin-arm64, ...); without arguments every platform is built. See docs/wiki/Inside-the-Solver.md for why z3 is a pinned binary over stdin.
+import {
+  ARGUMENTS_START,
+  BINARIES_PATH,
+  EMPTY_LENGTH,
+  EXECUTABLE_MODE,
+  FILE_MODE,
+  PACKAGES_PATH,
+} from "./settings.mjs";
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { extractMember } from "./zip.mjs";
@@ -18,14 +26,6 @@ import path from "node:path";
  * A pinned solver release and its platform packages, keyed by the npm platform name.
  * @typedef {{ readonly version: string, readonly release: string, readonly platforms: Readonly<Record<string, PinnedPlatform>> }} PinnedSolver
  */
-
-const root = path.resolve(import.meta.dirname, "..");
-const BINARIES_PATH = path.join(root, "packages", "plugin", "go", "solvers", "binaries.json");
-const PACKAGES_DIRECTORY = path.join(root, "packages");
-const EXECUTABLE_MODE = 0o755;
-const FILE_MODE = 0o644;
-const ARGUMENTS_START = 2;
-const EMPTY_LENGTH = 0;
 
 /**
  * The SHA-256 digest of bytes, in hexadecimal.
@@ -75,8 +75,7 @@ const currentPlatform = () => `${process.platform}-${process.arch}`;
  * @param {string} platform - The npm name of the platform, for example linux-x64.
  * @returns {string} The directory.
  */
-const packageDirectory = (solver, platform) =>
-  path.join(PACKAGES_DIRECTORY, `${solver}-${platform}`);
+const packageDirectory = (solver, platform) => path.join(PACKAGES_PATH, `${solver}-${platform}`);
 
 /**
  * Whether every file of a platform package is in place with its pinned digest.
@@ -196,8 +195,7 @@ const plannedBuilds = (pinned, platforms) => {
 const buildSolverPackages = async (platforms) =>
   buildInOrder(plannedBuilds(await pinnedSolvers(), platforms));
 
-const [, script] = process.argv;
-if (script === import.meta.filename) {
+if (import.meta.main) {
   const built = await buildSolverPackages(process.argv.slice(ARGUMENTS_START));
   for (const directory of built) {
     console.log(`built and verified ${directory}`);
