@@ -1,4 +1,4 @@
-// This test compares docs/coverage-elements.md with the installed programs. The document names a probe, or the reason for none, for every kind of node the installed TypeScript parses and for every built-in function and value of the installed Node.js. The test fails when one of them is missing there, when its probe does not contain it, and when a kind without a probe stands in a probe after all. For a member it compares only the name in the code of the probe, not the type of the object the member is read from: `slice` of a text also counts as `slice` of an array, so whoever writes a row checks the object. tests/coverage.test.mjs compares the status of each probe with its result.
+// This test compares the documents of docs/coverage-elements with the installed programs. They name a probe, or the reason for none, for every kind of node the installed TypeScript parses and for every built-in function and value of the installed Node.js. The test fails when one of them is missing in them, when its probe does not contain it, and when a kind without a probe stands in a probe after all. For a member it compares only the name in the code of the probe, not the type of the object the member is read from: `slice` of a text also counts as `slice` of an array, so whoever writes a row checks the object. tests/coverage.test.mjs compares the status of each probe with its result.
 import {
   SyntaxKind,
   getChildren,
@@ -8,10 +8,10 @@ import {
   isStringLiteral,
 } from "typescript/ast";
 import { allProbes, cellsOf, compareText } from "./coverage-probes.mjs";
+import { readFile, readdir } from "node:fs/promises";
 import { API } from "typescript/sync";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import { test } from "node:test";
 
@@ -21,12 +21,19 @@ import { test } from "node:test";
  */
 
 /**
- * A row of docs/coverage-elements.md: the names of the elements in its first and second cell, and the first probe it links, as an absolute path (an empty text for none).
+ * A row of a document in docs/coverage-elements: the names of the elements in its first and second cell, and the first probe it links, as an absolute path (an empty text for none).
  * @typedef {{ readonly first: readonly string[], readonly second: readonly string[], readonly probe: string }} ElementRow
  */
 
-const elementsPath = path.join(import.meta.dirname, "..", "docs", "coverage-elements.md");
-const elementsDocument = await readFile(elementsPath, "utf8");
+const elementsDirectory = path.join(import.meta.dirname, "..", "docs", "coverage-elements");
+const elementsFiles = await readdir(elementsDirectory);
+const elementsTexts = await Promise.all(
+  elementsFiles.map(async (file) => {
+    const text = await readFile(path.join(elementsDirectory, file), "utf8");
+    return text;
+  }),
+);
+const elementsDocument = elementsTexts.join("\n");
 const TABLE_HEAD_LENGTH = 2;
 const EMPTY_LENGTH = 0;
 
@@ -37,8 +44,8 @@ const EMPTY_LENGTH = 0;
  */
 const linkedProbes = (text) => {
   return text
-    .matchAll(/\]\((?<target>\.\.\/tests\/[^)]+)\)/gu)
-    .map((match) => path.resolve(path.dirname(elementsPath), match.groups?.target ?? ""))
+    .matchAll(/\]\((?<target>\.\.\/\.\.\/tests\/[^)]+)\)/gu)
+    .map((match) => path.resolve(elementsDirectory, match.groups?.target ?? ""))
     .toArray();
 };
 
@@ -55,7 +62,7 @@ const namesOf = (cell) => {
 };
 
 /**
- * The rows of the table below a heading of docs/coverage-elements.md.
+ * The rows of the table below a heading of the documents in docs/coverage-elements.
  * @param {string} heading - The text of the heading.
  * @returns {ElementRow[]} The rows.
  */
@@ -188,7 +195,7 @@ await test("every syntax kind of the installed TypeScript has a probe that conta
   assert.deepEqual(
     [...listed.flatMap((row) => row.first), ...omitted].toSorted(compareText),
     kindNames.values().toArray().toSorted(compareText),
-    "docs/coverage-elements.md names every syntax kind once",
+    "docs/coverage-elements names every syntax kind once",
   );
   const missing = listed.filter((row) => {
     const kinds = contents.get(row.probe)?.kinds ?? new Set();
@@ -224,7 +231,7 @@ await test("every built-in function and value has a probe or a reason why it has
       return !listed.has(name) && !omittedMembers.includes(object);
     }),
     [],
-    "docs/coverage-elements.md names every built-in function and value",
+    "docs/coverage-elements names every built-in function and value",
   );
   const parents = names.map((name) => name.replace(/\.[^.]+$/u, ""));
   const existing = new Set(Iterator.concat(names, parents));
@@ -234,7 +241,7 @@ await test("every built-in function and value has a probe or a reason why it has
       .filter((name) => !existing.has(name))
       .toArray(),
     [],
-    "every name in docs/coverage-elements.md exists",
+    "every name in docs/coverage-elements exists",
   );
 });
 
@@ -256,7 +263,7 @@ await test("the code of the probe of a built-in function or value names it", () 
   assert.deepEqual(missing, []);
 });
 
-await test("every probe docs/coverage-elements.md links exists", () => {
+await test("every probe docs/coverage-elements links exists", () => {
   const probes = new Set(probePaths);
   assert.deepEqual(
     linkedProbes(elementsDocument).filter((probe) => !probes.has(probe)),

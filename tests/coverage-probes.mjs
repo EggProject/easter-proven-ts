@@ -1,4 +1,4 @@
-// What the tests of docs/coverage and of docs/coverage-elements.md share: the probes, and how a row of a table is read.
+// What the tests of docs/coverage and of docs/coverage-elements share: the probes, and how a row of a table is read.
 import path from "node:path";
 import { readdir } from "node:fs/promises";
 
