@@ -221,6 +221,46 @@
       "module": "rest-parameter-of-callback.js",
       "expression": "((item) => { module.ofFind(item, [[7]]); return item.price; })({ price: 1 })",
       "returns": -1
+    },
+    {
+      "module": "rest-parameter-of-callback.js",
+      "expression": "((item) => { module.ofForEach(item, [[7]]); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "default-of-callback-parameter.js",
+      "expression": "((item) => { module.ofSome(item, [undefined]); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "default-of-callback-parameter.js",
+      "expression": "((item) => { module.ofEvery(item, [undefined]); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "default-of-callback-parameter.js",
+      "expression": "((item) => { module.ofFilter(item, [undefined]); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "default-of-callback-parameter.js",
+      "expression": "((item) => { module.ofForEach(item, [undefined]); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "default-of-callback-parameter.js",
+      "expression": "((item) => { module.ofMap(item, [undefined]); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "default-of-callback-parameter.js",
+      "expression": "((item) => { module.ofReduce(item, [undefined]); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "default-of-callback-parameter.js",
+      "expression": "module.byAWrite([undefined])",
+      "returns": -1
     }
   ]
 }

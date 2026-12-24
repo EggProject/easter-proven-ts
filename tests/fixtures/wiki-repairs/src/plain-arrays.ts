@@ -122,3 +122,7 @@ export function halvesWhenPresent(prices: readonly PositiveOrZeroNumber[] | unde
   }
   return halves;
 }
+
+export function pricesOrFive(prices: readonly (PositiveOrZeroNumber | undefined)[]): readonly PositiveOrZeroNumber[] {
+  return prices.map((price: PositiveOrZeroNumber | undefined): PositiveOrZeroNumber => (price === undefined ? 5 : price));
+}

@@ -544,6 +544,11 @@
       "message": "no prices"
     },
     {
+      "module": "plain-arrays.js",
+      "expression": "module.pricesOrFive([undefined, 2]).join(\" \")",
+      "returns": "5 2"
+    },
+    {
       "module": "absent-values.js",
       "expression": "module.teaPrice({ tea: 2 })",
       "returns": 2

@@ -27,3 +27,14 @@ export function ofFind(item: Item, rows: readonly (readonly number[])[]): void {
     item.price = -1;
   }
 }
+
+export function ofForEach(item: Item, rows: readonly (readonly number[])[]): void {
+  if (!rows.every((row: readonly number[]): boolean => row.length === 1)) {
+    return;
+  }
+  rows.forEach((...cells: readonly unknown[]): void => {
+    if (cells.length !== 1) {
+      item.price = -1;
+    }
+  });
+}

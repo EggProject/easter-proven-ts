@@ -38,6 +38,12 @@
       "message": "violated at need parameter price (src/destructuring-default-call.ts:6): got -1"
     },
     {
+      "module": "destructuring-default-call.js",
+      "expression": "module.offeredToCallback([undefined])",
+      "throws": "ContractViolation",
+      "message": "violated at need parameter price (src/destructuring-default-call.ts:6): got -1"
+    },
+    {
       "module": "reflect-apply-argument.js",
       "expression": "module.applied()",
       "throws": "ContractViolation",
@@ -48,6 +54,35 @@
       "expression": "module.made()",
       "throws": "ContractViolation",
       "message": "violated at Item.constructor parameter price (src/reflect-construct-argument.ts:5): got -1"
+    },
+    {
+      "module": "array-reduce-start.js",
+      "expression": "module.total([1])",
+      "throws": "ContractViolation",
+      "message": "parameter sum.total (src/array-reduce-start.ts:8): got -1"
+    },
+    {
+      "module": "array-reduce-start.js",
+      "expression": "module.total([])",
+      "returns": -1
+    },
+    {
+      "module": "array-reduce-start.js",
+      "expression": "module.totalFromTheEnd([1])",
+      "throws": "ContractViolation",
+      "message": "parameter sum.total (src/array-reduce-start.ts:12): got -1"
+    },
+    {
+      "module": "array-reduce-start.js",
+      "expression": "module.listed([1])",
+      "throws": "ContractViolation",
+      "message": "parameter list[0] (src/array-reduce-start.ts:16): got -1"
+    },
+    {
+      "module": "array-reduce-start.js",
+      "expression": "module.indexed([1])",
+      "throws": "ContractViolation",
+      "message": "parameter sum (src/array-reduce-start.ts:20): got -1"
     }
   ]
 }
