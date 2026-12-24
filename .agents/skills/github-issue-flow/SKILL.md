@@ -98,10 +98,16 @@ flowchart TD
     R -->|nem, vagy nincs advisor| J["Számozott kérdések a PR-ben, PR nélkül az issue-ban, utána needs-human"]
     J --> K["list vagy waiting: ember ugyanott válaszol, answered"]
     K --> H
-    I -->|nem| L["gh pr ready: In review"]
-    L --> M{"Független review: elfogadva?"}
-    M -->|nem, változás kell| H
-    M -->|igen| N["Az ágens mergel (vagy a user, ha kéri): Done, kritériumok bizonyítékkal"]
+    I -->|nem| M{"Független review a draft PR-en: elfogadva?"}
+    M -->|nem, változás kell| Y["A new run repairs it in the same pull request, or solves the common cause after the third round with the same class of defect"]
+    Y --> I
+    M -->|igen| L["gh pr ready: In review, the CI starts"]
+    L --> Z{"What does the CI say?"}
+    Z -->|"red, and a file has to change"| AA["gh pr ready --undo: In progress"]
+    AA --> Y
+    Z -->|"red for another reason"| AB["Remove the cause and start the run again"]
+    AB --> Z
+    Z -->|green| N["Az ágens mergel (vagy a user, ha kéri): Done, kritériumok bizonyítékkal"]
     N --> O{"Van még nyitott issue a milestone-ban?"}
     O -->|igen| G
     O -->|nem| P(["Milestone lezárása"])
@@ -123,13 +129,15 @@ node scripts/github-issue-flow.mjs graph-html --json /a/kiírt/útvonal/graph.js
 
    A Draftot a státusz `id`-je ismeri fel, ez mindig `0`, mert a kategóriája (`backlog`) ugyanaz, mint a Backlogé, a neve pedig átnevezhető. Ha a visszaolvasás nem `0`, az ágens nem veszi fel az issue-t, mert Backlogként rögtön felvehető lenne, és jelzi a usernek: jog híján a szerver a `status` mezőt figyelmen kívül hagyja, és az issue `Backlog` lesz (triage vagy push jog kell), issue-státusz nélküli repóban pedig a mező hatástalan. Ha a jog megvan, a user kérésére `draft` paranccsal visszaállítja. A típus neve `Bug`, `Feature` vagy `Task`; push jog nélkül a szerver csendben eldobja. Nagy munkát sub-issue-kra bontasz: [references/manage.md](references/manage.md#sub-issue-k).
 
+   **Tell the user at once about every issue that you opened without their request:** its link and the problem in one sentence. Ask for a decision about it only when the issue proves both the problem and the proposed solution. An agent that does not talk to the user itself tells the agent that gave it the work, and that agent passes it on. Otherwise the issue waits as a Draft that the user finds only by chance.
+
 2. **Rendezés és függőség.** Aki az új issue-kat rendezi, megadja a típust, a milestone-t és az `area/` labelt:
 
    ```bash
    gh issue edit N --repo OWNER/REPO --type Feature --milestone v0.2 --add-label area/evals
    ```
 
-   Then examine its dependencies: which open issue or pull request writes the same file, what the issue waits for, and what waits for it. Set what you find as edges on GitHub, or write down that the issue has no dependency, and why. **This is mandatory at every creation and at every change of an issue, also during the work.** The steps and the commands: [references/manage.md](references/manage.md#dependencies-what-an-issue-waits-for-and-what-waits-for-it).
+   Then examine its dependencies: which open issue or pull request writes the same function or makes the same decision (a shared file alone is no dependency), what the issue waits for, and what waits for it. Set what you find as edges on GitHub, or write down that the issue has no dependency, and why. **This is mandatory at every creation and at every change of an issue, also during the work.** The steps and the commands: [references/manage.md](references/manage.md#dependencies-what-an-issue-waits-for-and-what-waits-for-it).
 
 3. **A kapu: Draftból Backlogra.** Amikor a cél, a kész állapot és az ellenőrzés módja is benne van, és a függősége meg van vizsgálva, ember Backlogra állítja, vagy az ágens a user kérésére. A szkript csak olyan Draft issue-t állít át, amelynek van függőségi éle, vagy le van írva, hogy nincs, és írás után visszaolvassa:
 
@@ -154,7 +162,7 @@ node scripts/github-issue-flow.mjs graph-html --json /a/kiírt/útvonal/graph.js
    node scripts/github-issue-flow.mjs free --repo OWNER/REPO N
    ```
 
-   Ha szabad, azonnal nyitja a draft PR-t, és ha még nincs mit commitolni, egy üres committal: az issue csak a draft PR-rel lép In progressre, és kerül ki a `queue` köréből, addig egy másik session is felveheti. A PR leírásában `Closes #N` áll, és a `--base` a repóból kiolvasott alapértelmezett branch: `--base` nélkül a `gh pr create` a branch `gh-merge-base` beállítását használja, ha van, és az más branch is lehet. Más branchre menő PR-nél a GitHub a `Closes #N`-t figyelmen kívül hagyja: nincs kapcsolat, státuszváltás és lezárás.
+   Ha szabad, azonnal nyitja a draft PR-t, és ha még nincs mit commitolni, egy üres committal: az issue csak a draft PR-rel lép In progressre, és kerül ki a `queue` köréből, addig egy másik session is felveheti. A PR leírásában `Closes #N` áll (small issues that belong together share one pull request, each with its own line: [references/work.md](references/work.md#az-issue-előkészítése)), és a `--base` a repóból kiolvasott alapértelmezett branch: `--base` nélkül a `gh pr create` a branch `gh-merge-base` beállítását használja, ha van, és az más branch is lehet. Más branchre menő PR-nél a GitHub a `Closes #N`-t figyelmen kívül hagyja: nincs kapcsolat, státuszváltás és lezárás.
 
    ```bash
    gh repo view OWNER/REPO --json defaultBranchRef --jq .defaultBranchRef.name
@@ -182,17 +190,17 @@ node scripts/github-issue-flow.mjs graph-html --json /a/kiírt/útvonal/graph.js
    node scripts/github-issue-flow.mjs answered --repo OWNER/REPO N --apply
    ```
 
-7. **Reviewra kész.** Az ágens reviewra késznek jelöli a PR-t; a GitHub In review státuszra lépteti az issue-t.
-
-   ```bash
-   gh pr ready PR --repo OWNER/REPO
-   ```
-
-8. **Független review és merge.** Minden PR friss, csak olvasó reviewt kap, nem attól a futástól, amelyik a kódot írta. Ha változás kell, egy új futás ugyanabban a PR-ben javít, és az új fej új reviewt kap. Utána az ágens mergel a repó saját merge-szabályai szerint, nem vár a userre; ha a user mást kért (`merge=user` a `settings` szerint), a user mergel. A merge lezárja az issue-t, a státusza Done. Előtte minden elfogadási kritériumot csak a bizonyítékával pipálsz be, és kommentben rögzíted az eredményt; a hátrasorolás nem lezárás ([references/work.md](references/work.md#lezárás)).
+7. **Independent review, on the draft.** Every pull request gets a fresh, read-only review, not from the run that wrote the code. It stays a draft for the whole review, so that no repair starts the whole CI, and the issue stays In progress. When a change is needed, a new run repairs it in the same pull request, and the new head gets a new review. When the third round finds the same class of defect again, the repairs stop: the common cause is found and solved at once.
 
    ```bash
    gh pr review PR --repo OWNER/REPO --request-changes --body-file review.md
    gh pr review PR --repo OWNER/REPO --approve
+   ```
+
+8. **Ready, CI and merge.** After the accepted review the agent marks the pull request ready; GitHub moves the issue to In review, and the CI starts. When the CI is red and a file has to change, the pull request goes back to a draft (`gh pr ready PR --undo`), is repaired and reviewed again; when no file has to change, only the run is started again. When it is green, the agent merges by the merge rules of the repository and does not wait for the user; when the user asked for it (`merge=user` in `settings`), the user merges. The merge closes the issue, and its status is Done. Before that, check each acceptance criterion only with its evidence, and write the result into a comment; to postpone a part is not to close it ([references/work.md](references/work.md#lezárás)).
+
+   ```bash
+   gh pr ready PR --repo OWNER/REPO
    gh pr merge PR --repo OWNER/REPO --squash
    ```
 

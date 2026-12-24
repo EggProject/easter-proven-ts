@@ -78,7 +78,7 @@ A label négy dologra kell: jelezni, hogy az ágens elakadt, elfogadni egy küls
 | `needs-human` | az ágens elakadt, emberi döntés kell | az ágens magától, amikor elakad, a kérdések megírása után; ember veszi le a válasz után, vagy ágens a user kérésére |
 | `accepted` | külsős nyitotta, és a user elfogadta: ágens felveheti ([outsiders.md](outsiders.md#szabályok)) | a user, vagy ágens a user kérésére |
 | `area/<név>` | a repó érintett része, például `area/prompts`, `area/evals` | aki az új issue-kat rendezi |
-| `path-leak` | a text of the issue or the pull request contains the path of a home folder | the workflow that checks the texts, with a comment that links to the text; whoever removed the path takes it off |
+| `path-leak` | a text of the issue or the pull request contains the path of a home folder | the workflow that checks the texts, with a comment that links to the text; after whoever wrote the text has removed the path and the earlier versions that contain it, a member of the organization takes it off |
 
 Más labelt az ágens csak kérésre tesz fel. Hogy az ágens felveheti-e az issue-t, azt a státusz mondja meg, nem label, mert egy „kész” vagy „még nem kész” label egy második igazságforrás lenne, amely eltérhet a státusztól. Area labelből legalább 2 van, felső határ nincs: egy nagy repónak annyi lehet, ahány része van. A nevük a repó saját részei.
 
@@ -87,8 +87,8 @@ Más labelt az ágens csak kérésre tesz fel. Hogy az ágens felveheti-e az iss
 The label says that a text of this issue or pull request contains the path of the home folder of a person. The comment next to it links to the text and does not repeat the path.
 
 1. **A comment:** delete it and send it again without the path. Deleting it removes its earlier versions too. The user's request to work on the issue covers this for a comment that the agent wrote itself; for every other one, ask the user.
-2. **A description or a review:** edit it, so that the path is gone. The earlier version stays readable until somebody deletes it in the browser: "edited" at the top of the text, the version, "Options", "Delete revision from history" ([GitHub Docs](https://docs.github.com/en/communities/moderating-comments-and-conversations/tracking-changes-in-a-comment)). `gh` and the public API cannot do this ([request for it](https://github.com/cli/cli/issues/14387)), so ask the user to do it.
-3. **A title:** change it. The timeline of the issue still shows the old title, so tell the user.
+2. **A description or a review:** edit it, so that the path is gone. This holds for a text that the agent wrote itself; for every other one, ask the user. The earlier version stays readable until somebody deletes it in the browser: "edited" at the top of the text, the version, "Options", "Delete revision from history" ([GitHub Docs](https://docs.github.com/en/communities/moderating-comments-and-conversations/tracking-changes-in-a-comment)). `gh` and the public API cannot do this ([request for it](https://github.com/cli/cli/issues/14387)), so ask the user to do it.
+3. **A title:** change it, with the limit of step 2. The timeline of the issue still shows the old title, so tell the user.
 4. Take the label off when no version contains the path any more: `gh issue edit N --repo OWNER/REPO --remove-label path-leak`.
 
 The label is created once per repository:
@@ -148,7 +148,7 @@ A `good first issue` és a `help wanted` maradhat, ha a repó nyílt forrású �
 - Egy Project van, öt nézettel. Az install az általa létrehozott új Projectből törli a GitHub által adott alapnézetet; meglévő Projectből nézetet nem töröl, a verify az ötön kívüli minden nézetet hibának jelez. A Projectben semmi új adat nincs: az issue-k státuszát, labeljeit és mezőit mutatja, más-más szűrővel. Új Project-mezőt nem kell létrehozni.
 - A Project Status opcióinak neve egyezik az issue-státuszokkal: Draft, Backlog, Todo, In progress, In review, Done. Csak egyező név esetén szinkronizál (kis- és nagybetűtől, szóköztől és emojitól függetlenül).
 - A státusz-szinkront a Project Workflows beállításai közt be kell kapcsolni, mert alapból ki van kapcsolva; ehhez nincs API.
-- A reviewra váró munka a Board In review oszlopában látszik, ehhez nem kell külön nézet.
+- Work whose review has accepted it, and which waits for the CI or the merge, stands in the column In review of the Board. Work under review is a draft pull request and stands in In progress. Neither needs a view of its own.
 - A Priority és az Effort beépített issue-mező, a Projectben oszlopként megjeleníthető.
 
 | Nézet | Elrendezés | Szűrő | Mire való |
