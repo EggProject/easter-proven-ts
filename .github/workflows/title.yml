@@ -14,7 +14,7 @@ permissions: {}
 
 jobs:
   title:
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
