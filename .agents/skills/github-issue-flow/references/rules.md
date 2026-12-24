@@ -78,7 +78,7 @@ A label négy dologra kell: jelezni, hogy az ágens elakadt, elfogadni egy küls
 | `needs-human` | az ágens elakadt, emberi döntés kell | az ágens magától, amikor elakad, a kérdések megírása után; ember veszi le a válasz után, vagy ágens a user kérésére |
 | `accepted` | külsős nyitotta, és a user elfogadta: ágens felveheti ([outsiders.md](outsiders.md#szabályok)) | a user, vagy ágens a user kérésére |
 | `area/<név>` | a repó érintett része, például `area/prompts`, `area/evals` | aki az új issue-kat rendezi |
-| `path-leak` | a text of the issue or the pull request contains the path of a home folder | the workflow that checks the texts, with a comment that links to the text; whoever removed the path takes it off |
+| `path-leak` | a text of the issue or the pull request contains the path of a home folder | the workflow that checks the texts, with a comment that links to the text; after whoever wrote the text has removed the path and the earlier versions that contain it, a member of the organization takes it off |
 
 Más labelt az ágens csak kérésre tesz fel. Hogy az ágens felveheti-e az issue-t, azt a státusz mondja meg, nem label, mert egy „kész” vagy „még nem kész” label egy második igazságforrás lenne, amely eltérhet a státusztól. Area labelből legalább 2 van, felső határ nincs: egy nagy repónak annyi lehet, ahány része van. A nevük a repó saját részei.
 

@@ -218,6 +218,7 @@ await test("the workflow text marks the issue of a text with the path, whoever w
     // GitHub can call a member whose membership is private a contributor.
     "comment of a contributor": { comment: { author_association: "CONTRIBUTOR", body: SECRET } },
     "comment of a member": { comment: { author_association: "MEMBER", body: SECRET } },
+    "comment of a program": { comment: { body: SECRET, user: { type: "Bot" } } },
     "comment of a stranger": { comment: { author_association: "NONE", body: SECRET } },
     issue: { issue: { body: SECRET, title: "clean" } },
     review: { review: { body: SECRET } },
