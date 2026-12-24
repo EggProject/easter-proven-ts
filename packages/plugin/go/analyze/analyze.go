@@ -71,6 +71,7 @@ const (
 	openParenthesis  = "("
 	closeParenthesis = ")"
 	newline          = "\n"
+	quotationMark    = "\""
 )
 
 // Result is the outcome of analysing a Program.

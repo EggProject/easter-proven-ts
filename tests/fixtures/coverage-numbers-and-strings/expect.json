@@ -124,6 +124,12 @@
         "file": "src/regular-expression.ts",
         "line": 4,
         "contains": ["Contract not proven for return value of firstDigitIndex"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/lone-surrogate.ts",
+        "line": 12,
+        "contains": ["return value of confused can break PositiveOrZeroNumber", "=> returns -1"]
       }
     ]
   }

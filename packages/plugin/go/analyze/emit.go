@@ -5,11 +5,14 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimstringutil "github.com/microsoft/typescript-go/shim/stringutil"
 )
 
 // edit inserts text at position.
@@ -55,9 +58,39 @@ func (edits *fileEdits) insert(position int, text string) {
 	edits.edits = append(edits.edits, edit{position: position, text: text, sequence: len(edits.edits)})
 }
 
-// javaScriptString renders text as a JavaScript string literal (JSON
-// escaping, which also escapes U+2028 and U+2029).
+// javaScriptString renders text as a JavaScript string literal. TypeScript keeps
+// a lone surrogate in three bytes that are no valid UTF-8, which encoding/json
+// would replace with U+FFFD, so its escape is written here.
 func javaScriptString(text string) string {
+	var builder strings.Builder
+
+	var written int
+
+	builder.WriteString(quotationMark)
+
+	for position, character := range text {
+		if character != utf8.RuneError {
+			continue
+		}
+
+		surrogate, size := shimstringutil.DecodeJSStringRune(text[position:])
+		if shimstringutil.IsSurrogate(surrogate) {
+			builder.WriteString(jsonEscaped(text[written:position]))
+			fmt.Fprintf(&builder, `\u%04x`, surrogate)
+
+			written = position + size
+		}
+	}
+
+	builder.WriteString(jsonEscaped(text[written:]))
+	builder.WriteString(quotationMark)
+
+	return builder.String()
+}
+
+// jsonEscaped is the JSON escaping of text, which also escapes U+2028 and
+// U+2029, without the quotation marks around it.
+func jsonEscaped(text string) string {
 	var builder strings.Builder
 
 	encoder := json.NewEncoder(&builder)
@@ -69,7 +102,7 @@ func javaScriptString(text string) string {
 		panic(encodeError)
 	}
 
-	return strings.TrimSuffix(builder.String(), newline)
+	return strings.TrimSuffix(strings.TrimPrefix(builder.String(), quotationMark), quotationMark+newline)
 }
 
 // checkCall renders a call of the generated check of a shape for the value
