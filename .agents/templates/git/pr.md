@@ -1,7 +1,7 @@
 <!--
 Title:   <type>(<scope>): <subject> (<ISSUE-KEY>)
   - type, scope and subject follow the commit header rules in commit.md
-  - the issue key is mandatory in the title
+  - the issue key is mandatory in the title when the work has an issue
 Body:    What / Why / How; every list goes inside a collapsible <details> block
   - fill every {{placeholder}}; repeat a list line as many times as needed
   - Testing is always filled; remove the Screenshots section when there is no UI change
