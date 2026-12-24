@@ -3,7 +3,6 @@
 //
 // The same file runs in the container with --in-container: there it checks the fixtures side by side, which changes the time and never the steps, and prints what was recorded.
 import { copyFile, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
-import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs, stripVTControlCharacters } from "node:util";
