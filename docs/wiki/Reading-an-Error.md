@@ -486,6 +486,25 @@ An object type with a condition in a generic type (`Box<Item>`), in an index sig
 
 Source: [a type guard](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/type-guard.ts), [an assertion function](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/known-hole-false-disproof-types/src/assertion-function.ts), [an index signature](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/index-signature.ts), [a tested value that is returned](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/parse-price/src/main.ts).
 
+### The reason is `the byte ... is not valid UTF-8`
+
+The file is not saved as UTF-8, for example as Latin-1. The plugin would prove another text than the one that runs, because Node.js reads U+FFFD in place of the byte. A message:
+
+```text
+[CP200] Contract not proven for source text in module top level.
+  at:          src/comment.ts:5
+  function:    module top level
+  obligation:  source text
+  condition:   valid UTF-8
+  hypotheses:  (none)
+  reason:      the byte 0xe9 is not valid UTF-8: the prover would read another text than the program that runs, where it becomes U+FFFD
+  suggestion:  save the file as UTF-8, and write half of a surrogate pair as an escape such as \ud800
+```
+
+Open the file in the encoding it was written in and save it as UTF-8. The error names the first such byte; a file of the project fails for a byte in a comment too. In a declaration file and in a package only a string literal counts. When a package has such a literal, report it to its author; [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude) makes what the package returns an unknown value.
+
+Source: [the files](https://github.com/EggProject/easter-proven-ts/tree/main/tests/fixtures/invalid-utf-8), [the check](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/sourcefiles.go).
+
 ### The reason is `the solver failed`
 
 The z3 binary did not run. Reinstall the plugin with its optional dependencies.

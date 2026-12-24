@@ -1,10 +1,15 @@
 package analyze
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	"github.com/samchon/ttsc/packages/ttsc/driver"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
 )
 
 // isStandardLibraryFile reports whether file is one of TypeScript's lib.*.d.ts files.
@@ -29,4 +34,93 @@ func (analyzer *Analyzer) isProjectFile(file *shimast.SourceFile) bool {
 	}
 
 	return !analyzer.isLibraryFile(file)
+}
+
+// checkEncodings reports a CP200 for every file with a byte that is not valid
+// UTF-8 and that the prover could read. TypeScript keeps such a byte, and the
+// program that runs has U+FFFD in its place, so a proof would be about another
+// text.
+func (analyzer *Analyzer) checkEncodings() {
+	// All files of the program: SourceFiles leaves out the declaration files.
+	for _, file := range analyzer.program.TSProgram.SourceFiles() {
+		if utf8.ValidString(file.Text()) {
+			continue
+		}
+
+		if position, found := analyzer.invalidByte(file); found {
+			analyzer.reportInvalidByte(file, position)
+		}
+	}
+}
+
+// invalidByte is the position of the first invalid byte of a file that the
+// prover could read, or false. The project can save its own files again, so
+// they have to be valid as a whole. It cannot repair the comment of a package,
+// and of a file outside the project only a string literal (a field name or a
+// literal type) reaches a proof. Nothing of an excluded package does.
+func (analyzer *Analyzer) invalidByte(file *shimast.SourceFile) (int, bool) {
+	if analyzer.isProjectFile(file) {
+		return firstInvalidByte(file.Text())
+	}
+
+	if analyzer.excludedPackage(file.AsNode()) != "" {
+		return noPosition, false
+	}
+
+	return invalidLiteralByte(file.Text(), file.AsNode())
+}
+
+// invalidLiteralByte is the position of the first invalid byte in a string
+// literal in node, or false.
+func invalidLiteralByte(text string, node *shimast.Node) (int, bool) {
+	if node.Kind == shimast.KindStringLiteral {
+		start := skipTrivia(text, node.Pos())
+		offset, found := firstInvalidByte(text[start:node.End()])
+
+		return start + offset, found
+	}
+
+	position, found := noPosition, false
+
+	node.ForEachChild(func(child *shimast.Node) bool {
+		position, found = invalidLiteralByte(text, child)
+
+		return found
+	})
+
+	return position, found
+}
+
+// firstInvalidByte is the position of the first byte of text that is not valid
+// UTF-8, or false.
+func firstInvalidByte(text string) (int, bool) {
+	for position, character := range text {
+		if character == utf8.RuneError && !strings.HasPrefix(text[position:], string(utf8.RuneError)) {
+			return position, true
+		}
+	}
+
+	return noPosition, false
+}
+
+// reportInvalidByte reports a CP200 for the byte at position.
+func (analyzer *Analyzer) reportInvalidByte(file *shimast.SourceFile, position int) {
+	report := diagnostic.UnprovenReport{
+		Location:   analyzer.locationAt(file, position),
+		Function:   moduleTopLevel,
+		Obligation: "source text",
+		Condition:  "valid UTF-8",
+		Hypotheses: nil,
+		Reason: fmt.Sprintf(
+			"the byte 0x%02x is not valid UTF-8: the prover would read another text than the program that runs, "+
+				"where it becomes U+FFFD",
+			file.Text()[position],
+		),
+		Candidate:  "",
+		Suggestion: `save the file as UTF-8, and write half of a surrogate pair as an escape such as \ud800`,
+	}
+
+	analyzer.diagnostics = append(analyzer.diagnostics, driver.NewLintDiagnostic(
+		file, position, position+len("\xff"), int32(diagnostic.Unproven), driver.SeverityError, report.Format(),
+	))
 }

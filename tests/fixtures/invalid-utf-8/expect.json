@@ -1,0 +1,47 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/comment.ts",
+        "line": 5,
+        "contains": [
+          "[CP200] Contract not proven for source text in module top level.\n  at:          src/comment.ts:5\n  function:    module top level\n  obligation:  source text\n  condition:   valid UTF-8\n  hypotheses:  (none)\n  reason:      the byte 0xe9 is not valid UTF-8: the prover would read another text than the program that runs, where it becomes U+FFFD\n  suggestion:  save the file as UTF-8, and write half of a surrogate pair as an escape such as \\ud800"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/field-names.ts",
+        "line": 6,
+        "contains": [
+          "[CP200] Contract not proven for source text in module top level.\n  at:          src/field-names.ts:6\n  function:    module top level\n  obligation:  source text\n  condition:   valid UTF-8\n  hypotheses:  (none)\n  reason:      the byte 0xff is not valid UTF-8: the prover would read another text than the program that runs, where it becomes U+FFFD\n  suggestion:  save the file as UTF-8, and write half of a surrogate pair as an escape such as \\ud800"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/literal-type.ts",
+        "line": 3,
+        "contains": [
+          "[CP200] Contract not proven for source text in module top level.\n  at:          src/literal-type.ts:3\n  function:    module top level\n  obligation:  source text\n  condition:   valid UTF-8\n  hypotheses:  (none)\n  reason:      the byte 0xed is not valid UTF-8: the prover would read another text than the program that runs, where it becomes U+FFFD\n  suggestion:  save the file as UTF-8, and write half of a surrogate pair as an escape such as \\ud800"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/optional-field.ts",
+        "line": 6,
+        "contains": [
+          "[CP200] Contract not proven for source text in module top level.\n  at:          src/optional-field.ts:6\n  function:    module top level\n  obligation:  source text\n  condition:   valid UTF-8\n  hypotheses:  (none)\n  reason:      the byte 0xed is not valid UTF-8: the prover would read another text than the program that runs, where it becomes U+FFFD\n  suggestion:  save the file as UTF-8, and write half of a surrogate pair as an escape such as \\ud800"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "vendor/literal-package/index.d.ts",
+        "line": 3,
+        "contains": [
+          "[CP200] Contract not proven for source text in module top level.\n  at:          vendor/literal-package/index.d.ts:3\n  function:    module top level\n  obligation:  source text\n  condition:   valid UTF-8\n  hypotheses:  (none)\n  reason:      the byte 0xed is not valid UTF-8: the prover would read another text than the program that runs, where it becomes U+FFFD\n  suggestion:  save the file as UTF-8, and write half of a surrogate pair as an escape such as \\ud800"
+        ]
+      }
+    ]
+  }
+}

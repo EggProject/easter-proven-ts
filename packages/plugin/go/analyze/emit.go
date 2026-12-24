@@ -59,8 +59,9 @@ func (edits *fileEdits) insert(position int, text string) {
 }
 
 // javaScriptString renders text as a JavaScript string literal. TypeScript keeps
-// a lone surrogate in three bytes that are no valid UTF-8, which encoding/json
-// would replace with U+FFFD, so its escape is written here.
+// a lone surrogate in three bytes that are not valid UTF-8, which encoding/json
+// would replace with U+FFFD, so its escape is written here. In a source text
+// these bytes come only from an escape: checkEncodings rejects them as raw bytes.
 func javaScriptString(text string) string {
 	var builder strings.Builder
 

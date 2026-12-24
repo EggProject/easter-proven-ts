@@ -152,7 +152,8 @@ func (term *Term) NumberLiteral() (float64, bool) {
 
 // StringLiteral encodes a string literal. Characters outside printable ASCII
 // use the \u{...} escape of SMT-LIB 2.6, also a lone surrogate, which TypeScript
-// keeps in three bytes that are no valid UTF-8.
+// keeps in three bytes that are not valid UTF-8. They come only from an escape:
+// the analysis rejects a source text that holds them as raw bytes.
 func StringLiteral(text string) Term {
 	var builder strings.Builder
 	builder.WriteByte('"')

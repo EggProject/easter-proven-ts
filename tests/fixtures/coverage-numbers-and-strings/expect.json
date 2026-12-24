@@ -130,6 +130,12 @@
         "file": "src/lone-surrogate.ts",
         "line": 12,
         "contains": ["return value of confused can break PositiveOrZeroNumber", "=> returns -1"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/invalid-utf-8.ts",
+        "line": 6,
+        "contains": ["Contract not proven for source text", "the byte 0xed is not valid UTF-8"]
       }
     ]
   }

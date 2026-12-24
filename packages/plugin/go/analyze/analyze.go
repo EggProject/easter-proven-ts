@@ -74,6 +74,9 @@ const (
 	quotationMark    = "\""
 )
 
+// moduleTopLevel names the code outside every function in messages.
+const moduleTopLevel = "module top level"
+
 // Result is the outcome of analysing a Program.
 type Result struct {
 	Rewritten   map[string]string
@@ -147,6 +150,8 @@ func (analyzer *Analyzer) WithoutOwnership() *Analyzer {
 func (analyzer *Analyzer) Run() *Result {
 	result := &Result{Rewritten: map[string]string{}, Diagnostics: nil, Proved: noneProved}
 
+	analyzer.checkEncodings()
+
 	for _, file := range analyzer.program.SourceFiles() {
 		if !analyzer.isProjectFile(file) {
 			continue
@@ -156,7 +161,7 @@ func (analyzer *Analyzer) Run() *Result {
 		analyzer.checkForeignContracts(file)
 		analyzer.checkOwnedPlacement(file)
 		analyzer.checkModuleOwnership(file)
-		analyzer.proveStatements(file, "module top level", file.AsNode(), file.Statements.Nodes)
+		analyzer.proveStatements(file, moduleTopLevel, file.AsNode(), file.Statements.Nodes)
 		analyzer.visit(edits, file, file.AsNode())
 
 		if len(edits.edits) > emptyLength {
@@ -240,7 +245,12 @@ func (analyzer *Analyzer) reportInvalidDefinition(file *shimast.SourceFile, node
 }
 
 func (analyzer *Analyzer) location(file *shimast.SourceFile, node *shimast.Node) string {
-	line, _ := shimscanner.GetECMALineAndByteOffsetOfPosition(file, skipTrivia(file.Text(), node.Pos()))
+	return analyzer.locationAt(file, skipTrivia(file.Text(), node.Pos()))
+}
+
+// locationAt is the file and line of a position, "src/main.ts:4".
+func (analyzer *Analyzer) locationAt(file *shimast.SourceFile, position int) string {
+	line, _ := shimscanner.GetECMALineAndByteOffsetOfPosition(file, position)
 	// Always relative to the project directory: the site string ends up in
 	// bundles, which must not carry absolute paths of the build machine.
 	name := string(file.FileName())
