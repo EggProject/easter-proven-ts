@@ -94,7 +94,7 @@ const auditSteps = [
   "audit",
   "audit-program",
   "lock-files",
-  "tracked-paths",
+  "tracked-files",
   "installed-packages",
   "peer-dependencies",
 ].map((part) =>

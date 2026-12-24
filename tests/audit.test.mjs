@@ -187,7 +187,7 @@ await test("every tracked lock file is checked, and no other one", async () => {
 await test("a checkout without a lock file fails", async () => {
   using registry = await startRegistry("high");
   await withCheckout({ "package.json": "{}" }, async (root) => {
-    await assert.rejects(audit(root, registry.address), /Git names no lock file/u);
+    await assert.rejects(audit(root, registry.address), /Git tracks no lock file/u);
   });
 });
 

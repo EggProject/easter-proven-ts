@@ -1,5 +1,5 @@
 // Compares every package that a lock file of the repository names with the published vulnerabilities: npm audit asks the registry about them. It ends with 3 when a package has one whose severity is not in TOLERATED_SEVERITIES, and with 1 when a lock file could not be checked. The workflow audit runs it.
-import { PACKAGE_FOLDER, connectTo, readLockFile, trackedLockFiles } from "./lock-files.mjs";
+import { PACKAGE_FOLDER, connectTo, readLockFile } from "./lock-files.mjs";
 import {
   REGISTRY_ADDRESS,
   REPOSITORY_ROOT,
@@ -8,6 +8,7 @@ import {
   VULNERABLE_PACKAGE,
 } from "./settings.mjs";
 import { runNpm, withEmptyDirectory } from "./npm-program.mjs";
+import { openCheckout } from "./tracked-files.mjs";
 import path from "node:path";
 import { writeFile } from "node:fs/promises";
 
@@ -140,12 +141,12 @@ const findVulnerabilities = async (lockFile, registry) => {
  * Checks a lock file.
  * @param {string} root - The checkout.
  * @param {string} file - The lock file, relative to the checkout.
- * @param {import("./lock-files.mjs").Registry} registry - The registry.
+ * @param {import("./lock-files.mjs").Sources} sources - The checkout and the registry.
  * @returns {Promise<Audit>} The result.
  */
-const auditLockFile = async (root, file, registry) => {
-  const { length, lockFile } = await readLockFile(path.join(root, file), registry);
-  const vulnerable = await findVulnerabilities(lockFile, registry.address);
+const auditLockFile = async (root, file, sources) => {
+  const { length, lockFile } = await readLockFile(path.join(root, file), sources);
+  const vulnerable = await findVulnerabilities(lockFile, sources.registry.address);
   const isTolerated = vulnerable
     .flatMap((found) => severitiesOf(found))
     .every((severity) => TOLERATED_SEVERITIES.test(severity));
@@ -162,12 +163,12 @@ const auditLockFile = async (root, file, registry) => {
  * Checks a lock file, and turns every failure into a result, so that it does not hide the results of the other lock files.
  * @param {string} root - The checkout.
  * @param {string} file - The lock file, relative to the checkout.
- * @param {import("./lock-files.mjs").Registry} registry - The registry.
+ * @param {import("./lock-files.mjs").Sources} sources - The checkout and the registry.
  * @returns {Promise<Audit>} The result.
  */
-const tryLockFile = async (root, file, registry) => {
+const tryLockFile = async (root, file, sources) => {
   try {
-    return await auditLockFile(root, file, registry);
+    return await auditLockFile(root, file, sources);
   } catch (auditError) {
     return { lines: [`${file}: NOT CHECKED`, String(auditError)], status: NOT_CHECKED };
   }
@@ -197,9 +198,9 @@ const conclude = (statuses) => {
  * @returns {Promise<Audit>} The result.
  */
 const audit = async (root, address) => {
-  const registry = connectTo(address);
-  const files = await trackedLockFiles(root);
-  const audits = await Promise.all(files.map(async (file) => tryLockFile(root, file, registry)));
+  const { lockFiles, readJson } = await openCheckout(root);
+  const sources = { readJson, registry: connectTo(address) };
+  const audits = await Promise.all(lockFiles.map(async (file) => tryLockFile(root, file, sources)));
   const { lines, status } = conclude(audits.map((result) => result.status));
   return { lines: [...audits.flatMap((result) => result.lines), ...lines], status };
 };

@@ -63,7 +63,7 @@ const fakeNpm = (fields) => {
 // A fake Git that names a lock file to each caller, and then fails for the program, which alone asks with -z.
 const BROKEN_GIT = `#!/bin/sh
 case "$*" in
-  *-z*) printf 'package-lock.json\\0'; exit 1 ;;
+  *-z*) printf '100644 package-lock.json\\0'; exit 1 ;;
   *) echo package-lock.json ;;
 esac
 `;
@@ -258,10 +258,17 @@ await test("an npm that would run the scripts of a repository is not used", asyn
   assert.deepEqual(options, []);
 });
 
+await test("an answer that names only another package is not used", async () => {
+  const npm = fakeNpm({}).replace("control: { nodes: control }, ", "");
+  const { output, status } = await runWith({ npm });
+  assert.equal(status, NOT_CHECKED, output);
+  assert.ok(output.includes("npm audit did not report the vulnerable package"), output);
+});
+
 await test("a list of lock files from a Git that fails is not used", async () => {
   const { calls, output, status } = await runWith({ git: BROKEN_GIT, npm: fakeNpm({}) });
   assert.equal(status, NOT_CHECKED, output);
-  assert.ok(output.includes("Git names no lock file"), output);
+  assert.ok(output.includes("Git does not list the files"), output);
   assert.deepEqual(calls, []);
 });
 

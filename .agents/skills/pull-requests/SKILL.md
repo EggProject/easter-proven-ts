@@ -149,6 +149,8 @@ A pull request is merged only when its branch contains the newest commit of the 
 
   `Another computer can take these paths for others` names paths that macOS or Windows can read as the path of another file. Rename them: a path has only the letters A to Z, digits and `. _ - + @ ( ) [ ]`, no name in it ends with a period, two paths differ in more than the case of letters, and the files of npm are written as npm writes them.
 
+  `Git has no file <path>, or a symbolic link stands in its path` names a lock file or a `package.json` that another computer can fail to read. Put an ordinary file there and `git add` it. When the path leads out of the repository, make our own `package.json` ask for a folder inside of it.
+
   A place with `node_modules/` is an entry of the lock file: the source stands in this entry, so delete this one, or in the field `overrides` of our `package.json`, which replaces what that package asks for. Every other place is a `package.json` of our own. The entry `""` of the lock file, and the entry of a folder of our own, repeat what the `package.json` there states: never delete them, npm writes them again from the `package.json`.
 
   When npm itself refuses the project, for example with `could not resolve`, `npm install --package-lock-only --ignore-scripts` in the folder of the lock file prints what does not fit together.

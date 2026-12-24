@@ -173,7 +173,7 @@ const buildTree = async (arborist) => {
 };
 
 /**
- * Describes what a package is and where it comes from. As each entry of the lock file states what the registry states, the address alone decides; the other fields say in the report which package it is. The folders of our own packages are not described, because the lock file has nothing in them.
+ * Describes what a package is and where it comes from. As each entry of the lock file states what the registry states, the address alone decides; the other fields say in the report which package it is. The folders of our own packages are not described: npm reads their package.json, which openCheckout makes sure of, and not what the lock file repeats of it.
  * @param {string} location - The folder that it is installed in.
  * @param {Packages} packages - The packages.
  * @returns {string} The text.

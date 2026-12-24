@@ -158,7 +158,7 @@ await test("an unusable package.json beside the lock file fails", async () => {
 
 // About a missing package.json of a linked folder npm says nothing, and about one that it cannot read neither.
 const BROKEN_FOLDERS = {
-  "folder/node_modules/own": "ENOENT",
+  "folder/node_modules/own": "Git has no file folder/node_modules/own/package.json",
   own: "SyntaxError",
 };
 

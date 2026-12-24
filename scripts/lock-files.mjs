@@ -1,17 +1,8 @@
-// Finds the lock files of npm in the repository and compares their entries with the registry, for scripts/audit.mjs: npm audit judges what an entry states, and the installation can bring something else.
-import {
-  EMPTY_LENGTH,
-  LOCK_FILES,
-  NPM_SETTINGS_FILE,
-  REGISTRY_TIMEOUT,
-  SUCCESS,
-} from "./settings.mjs";
-import { decode } from "./git-objects.mjs";
+// Compares the entries of a lock file of npm with the registry, for scripts/audit.mjs: npm audit judges what an entry states, and the installation can bring something else.
+import { EMPTY_LENGTH, REGISTRY_TIMEOUT } from "./settings.mjs";
 import { findReplacedPackages } from "./installed-packages.mjs";
 import { inspect } from "node:util";
 import path from "node:path";
-import { readFile } from "node:fs/promises";
-import { runCapturedBytes } from "./child-process.mjs";
 
 /**
  * An entry of a lock file: a package, or a link to a folder. npm accepts every value that JavaScript takes for true as the value of link and of both spellings of hasShrinkwrap.
@@ -43,62 +34,17 @@ import { runCapturedBytes } from "./child-process.mjs";
  * @typedef {{ readonly address: string, readonly ask: (name: string, version: string) => Promise<Answer> }} Registry
  */
 
+/**
+ * Where the answers about a lock file come from: the files of the checkout, and the registry.
+ * @typedef {{ readonly readJson: ReadJson, readonly registry: Registry }} Sources
+ * @typedef {import("./tracked-files.mjs").ReadJson} ReadJson
+ */
+
 // The folder that npm installs packages into, also inside a package.
 const PACKAGE_FOLDER = "node_modules/";
-const FIRST = 0;
 const LAST = -1;
-const ONE_SPELLING = 1;
 // The registry of npm answers so when it does not know the version, or when the version is no version. Every other error says nothing about the package.
 const UNKNOWN_VERSION = /^40[45]$/u;
-// The names of the files that decide what npm installs.
-const PACKAGE_FILES = new Set([...LOCK_FILES, "package.json", NPM_SETTINGS_FILE]);
-
-// The characters that every file system takes for themselves, apart from the case of the letters, and a name that does not end with a period. Which other characters a file system takes for the same differs, so no list of our own could name them all.
-const PORTABLE_PATH = /^(?:[\w.@()[\]+-]*[\w@()[\]+-](?:\/|$))+$/u;
-
-/**
- * Finds the paths that another computer, such as one with macOS or Windows, can take for the path of another file: npm installs something else there than on the computer of the check.
- * @param {readonly string[]} files - The paths that Git tracks.
- * @returns {string[]} The paths.
- */
-const findAmbiguousPaths = (files) => {
-  const folders = files.flatMap((file) => {
-    const ends = file.matchAll(/\//gu);
-    return ends.map(({ index }) => file.slice(FIRST, index)).toArray();
-  });
-  const paths = new Set(Iterator.concat(files, folders));
-  const spellings = Map.groupBy(paths, (file) => file.toLowerCase()).values();
-  const equal = spellings.filter(({ length }) => length > ONE_SPELLING).toArray();
-  const unclear = files.filter((file) => {
-    const name = path.posix.basename(file);
-    const isMisspelled = PACKAGE_FILES.has(name.toLowerCase()) && !PACKAGE_FILES.has(name);
-    return isMisspelled || !PORTABLE_PATH.test(file);
-  });
-  return [unclear, ...equal].flat();
-};
-
-/**
- * The lock files that Git tracks.
- * @param {string} root - The checkout.
- * @returns {Promise<string[]>} Their paths, relative to the checkout.
- * @throws {Error} When there is none, a path is ambiguous, or Git fails.
- */
-const trackedLockFiles = async (root) => {
-  const { errors, output, status } = await runCapturedBytes("git", ["ls-files", "-z"], {
-    directory: root,
-  });
-  const files = decode(output).split("\0").filter(Boolean);
-  const ambiguous = findAmbiguousPaths(files);
-  if (ambiguous.length > EMPTY_LENGTH) {
-    const reason = "Another computer can take these paths for others";
-    throw new Error(`${reason}: ${ambiguous.join(", ")}`);
-  }
-  const found = files.filter((file) => LOCK_FILES.includes(path.posix.basename(file)));
-  if (status !== SUCCESS || found.length === EMPTY_LENGTH) {
-    throw new Error(`Git names no lock file: ${errors}`);
-  }
-  return found;
-};
 
 /**
  * Fetches what the registry says about one version of a package.
@@ -229,20 +175,14 @@ const sortEntries = (packages) => {
 };
 
 /**
- * Reads a file with JSON.
- * @param {string} file - Its path.
- * @returns {Promise<unknown>} Its content.
- */
-const readJson = async (file) => JSON.parse(await readFile(file, "utf8"));
-
-/**
  * Makes sure that the package.json of each of our own packages can be read. For a missing one npm takes what the lock file states, and says nothing.
  * @param {string} directory - The folder of the lock file.
  * @param {Entries} entries - Its entries.
+ * @param {ReadJson} readJson - Reads a file that is the same on every computer.
  * @returns {Promise<void>} When it is sure.
  * @throws {Error} When one cannot be read.
  */
-const readOwnPackages = async (directory, { own }) => {
+const readOwnPackages = async (directory, { own }, readJson) => {
   await Promise.all(
     own.map(async (location) => readJson(path.resolve(directory, location, "package.json"))),
   );
@@ -265,17 +205,17 @@ const findObjections = async ({ external }, registry) => {
 /**
  * Reads a lock file and makes sure that npm audit can judge it.
  * @param {string} file - The path of the lock file. The package.json of its project is in the same folder.
- * @param {Registry} registry - The registry.
+ * @param {Sources} sources - Where the answers about it come from.
  * @returns {Promise<{ readonly length: number, readonly lockFile: LockFile }>} The number of the external packages, and the content for npm audit.
  * @throws {Error} When a file cannot be read, the registry gives no usable answer, or npm audit cannot judge a package.
  */
-const readLockFile = async (file, registry) => {
+const readLockFile = async (file, { readJson, registry }) => {
   const lockFile = /** @type {LockFile} */ (await readJson(file));
   if (!lockFile.packages) {
     throw new Error("The lock file has no field packages. npm 7 and newer write it.");
   }
   const entries = sortEntries(lockFile.packages);
-  await readOwnPackages(path.dirname(file), entries);
+  await readOwnPackages(path.dirname(file), entries, readJson);
   const objections = await findObjections(entries, registry);
   // The program npm gives up at an entry that makes no sense, and does not name it.
   const lines =
@@ -288,4 +228,4 @@ const readLockFile = async (file, registry) => {
   return { length: entries.external.length, lockFile: { ...lockFile, packages: entries.packages } };
 };
 
-export { PACKAGE_FOLDER, connectTo, readLockFile, trackedLockFiles };
+export { PACKAGE_FOLDER, connectTo, readLockFile };
