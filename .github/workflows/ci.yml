@@ -163,6 +163,7 @@ jobs:
 
   # Green only when every other job succeeded. A job that is skipped because the job it needs failed or was cancelled counts as passed for the ruleset; this one fails then.
   test:
+    name: ${{ github.event.pull_request.draft && 'test-draft' || 'test' }}
     if: false
     needs:
       - format
