@@ -45,8 +45,8 @@ func All() []Information {
 		{Code: Disproved, Summary: "contract disproved by z3, with a counterexample (rule 4)"},
 		{
 			Code: Unproven,
-			Summary: "contract not proven: solver unknown, resource limit, unsupported construct, or a file that " +
-				"is not valid UTF-8 (rule 4)",
+			Summary: "contract not proven: solver unknown, resource limit, unsupported construct, a file that is " +
+				"not valid UTF-8, or a name in two spellings (rule 4)",
 		},
 		{
 			Code:    InvalidContractDefinition,

@@ -37,8 +37,11 @@ func (analyzer *Analyzer) isProjectFile(file *shimast.SourceFile) bool {
 	return !analyzer.isLibraryFile(file)
 }
 
-// mayRead reports whether the prover could read something of a file. Nothing of
-// an excluded package reaches a proof, unless it is source text of the project.
+// mayRead reports whether the prover could read something of a file. Nothing
+// reaches a proof from the declaration files and the files under node_modules of
+// an excluded package. The TypeScript source of a workspace package outside
+// node_modules is a file of the project and is read also when exclude names the
+// package.
 func (analyzer *Analyzer) mayRead(file *shimast.SourceFile) bool {
 	return analyzer.isProjectFile(file) || analyzer.excludedPackage(file.AsNode()) == ""
 }
@@ -123,8 +126,9 @@ func (analyzer *Analyzer) reportInvalidByte(file *shimast.SourceFile, position i
 				"where it becomes U+FFFD",
 			file.Text()[position],
 		),
-		Candidate:  "",
-		Suggestion: `save the file as UTF-8, and write half of a surrogate pair as an escape such as \ud800`,
+		Candidate: "",
+		Suggestion: "save the file as UTF-8, and write a lone surrogate (half of a surrogate pair) as its escape, " +
+			`such as \ud800`,
 	}
 
 	analyzer.diagnostics = append(analyzer.diagnostics, driver.NewLintDiagnostic(

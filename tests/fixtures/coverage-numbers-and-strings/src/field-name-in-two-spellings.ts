@@ -60,3 +60,8 @@ export function readTemplate(twice: Twice): number {
   return twice[`\uD83D\
 \uDE00`];
 }
+
+export function readParentheses(twice: Twice): number {
+  return twice[("\uD83D\
+\uDE00")];
+}

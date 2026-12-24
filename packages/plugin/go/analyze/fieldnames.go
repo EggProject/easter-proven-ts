@@ -24,10 +24,17 @@ func nameText(name *shimast.Node) string {
 }
 
 // checkFieldNames reports a CP200 for a field name with a split surrogate pair
-// when the program also has the same name in another spelling. TypeScript takes
-// the two spellings for two fields, each with its own type, and the program that
-// runs has one field. While every name has one spelling, the fields of
-// TypeScript are those of JavaScript.
+// when the program also writes this name in another spelling. TypeScript takes
+// the two spellings for two names, so that two fields have a type each, and
+// JavaScript has one name and one field. While every name has one spelling, the
+// fields of TypeScript are those of JavaScript.
+//
+// It compares the names that namedField finds in the files that mayRead allows.
+// A name in any other place is not compared, for example the value of a constant
+// key or a type argument. Without a split name a write with a constant key is
+// lost too (https://github.com/EggProject/easter-proven-ts/issues/34, point 12),
+// and a computed field name in an interface is not checked
+// (https://github.com/EggProject/easter-proven-ts/issues/33, point 15).
 func (analyzer *Analyzer) checkFieldNames() {
 	split := analyzer.splitFieldNames()
 	if len(split) == settings.EmptyLength {
@@ -77,9 +84,9 @@ func (analyzer *Analyzer) spellingsOf(names []*shimast.Node) map[string][]string
 	return spellings
 }
 
-// visitFieldNames calls visit for every name of a field in the files whose text
-// contains part. A package counts too, because the prover reads the fields that a
-// function of it returns.
+// visitFieldNames calls visit for every name that namedField finds in the files
+// that mayRead allows and whose text contains part. The files of packages count
+// too, because the prover reads the fields that a function of a package returns.
 func (analyzer *Analyzer) visitFieldNames(part string, visit func(name *shimast.Node)) {
 	var walk func(node *shimast.Node) bool
 
@@ -99,9 +106,13 @@ func (analyzer *Analyzer) visitFieldNames(part string, visit func(name *shimast.
 	}
 }
 
-// namedField is the name of the field that node declares, writes or reads, or
-// nil. The name of a variable or of a function counts too: it is no field, and
-// the search only has to find every field.
+// namedField is the name by which node declares, writes or reads a field, or nil:
+// an identifier, a string literal or a template without a substitution, also in
+// brackets and parentheses. The name of a variable, a parameter, a function or
+// another declaration counts too, although it is no field, so checkFieldNames
+// also rejects a correct program in which only such a name is the other
+// spelling. The value of a constant key, as in named[key], and a type argument,
+// as in Record<"name", number>, are not found.
 func namedField(node *shimast.Node) *shimast.Node {
 	name := node.Name()
 
@@ -132,8 +143,9 @@ func namedField(node *shimast.Node) *shimast.Node {
 	}
 }
 
-// reportFieldName reports a CP200 for a field name that the program also spells
-// as other.
+// reportFieldName reports a CP200 for a field name that the program also writes
+// as other. The other name can be the one of a variable, so the reason speaks of
+// names and not of two fields.
 func (analyzer *Analyzer) reportFieldName(name *shimast.Node, other string) {
 	file := sourceFileOf(name)
 
@@ -146,14 +158,14 @@ func (analyzer *Analyzer) reportFieldName(name *shimast.Node, other string) {
 		Location:   analyzer.location(file, name),
 		Function:   function,
 		Obligation: "field name " + name.Text(),
-		Condition:  "one field for each name",
+		Condition:  "one spelling for each name",
 		Hypotheses: nil,
 		Reason: fmt.Sprintf(
-			"the program also has the field name %s: TypeScript takes the two for different fields, "+
-				"but at run time they are one field, %s",
+			"the program also writes this name as %s: TypeScript takes the two spellings for two names, "+
+				"and JavaScript has one, %s",
 			other, nameText(name),
 		),
 		Candidate:  "",
-		Suggestion: "write the name without a line break between the halves of its character, as in the other places",
+		Suggestion: "write the name without a line break between the two halves of a character",
 	})
 }

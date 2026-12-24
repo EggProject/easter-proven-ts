@@ -50,6 +50,16 @@
       "returns": 3
     },
     {
+      "module": "string-length.js",
+      "expression": "module.nextPosition('tea')",
+      "returns": 4
+    },
+    {
+      "module": "string-length.js",
+      "expression": "module.shortSize('tea')",
+      "returns": 3
+    },
+    {
       "module": "json.js",
       "expression": "module.readItem('{\"name\":\"tea\",\"price\":2}')",
       "returns": {

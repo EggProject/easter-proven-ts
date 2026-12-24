@@ -218,7 +218,7 @@
         "file": "src/field-name-in-two-spellings.ts",
         "line": 4,
         "contains": [
-          "[CP200] Contract not proven for field name \\ud83d\\ude00 in module top level.\n  at:          src/field-name-in-two-spellings.ts:4\n  function:    module top level\n  obligation:  field name \\ud83d\\ude00\n  condition:   one field for each name\n  hypotheses:  (none)\n  reason:      the program also has the field name 😀: TypeScript takes the two for different fields, but at run time they are one field, 😀\n  suggestion:  write the name without a line break between the halves of its character, as in the other places"
+          "[CP200] Contract not proven for field name \\ud83d\\ude00 in module top level.\n  at:          src/field-name-in-two-spellings.ts:4\n  function:    module top level\n  obligation:  field name \\ud83d\\ude00\n  condition:   one spelling for each name\n  hypotheses:  (none)\n  reason:      the program also writes this name as 😀: TypeScript takes the two spellings for two names, and JavaScript has one, 😀\n  suggestion:  write the name without a line break between the two halves of a character"
         ]
       },
       {
@@ -268,6 +268,12 @@
         "file": "src/field-name-in-two-spellings.ts",
         "line": 60,
         "contains": ["Contract not proven for field name \\ud83d\\ude00 in readTemplate"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/field-name-in-two-spellings.ts",
+        "line": 65,
+        "contains": ["Contract not proven for field name \\ud83d\\ude00 in readParentheses"]
       },
       {
         "code": "CP100",
