@@ -234,7 +234,7 @@ test("a branch that the main worktree has checked out stays, with the way out", 
   assert.deepEqual(state(), { ...EVERYTHING, worktree: false });
 });
 
-test("when origin does not fetch every branch, nothing is removed and no ref is left", (context) => {
+test("when origin does not fetch every branch, nothing is removed", (context) => {
   const { checkout, clean, git, state } = sandbox(context);
   git(checkout, "config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main");
   const result = clean();
@@ -259,6 +259,38 @@ test("whatever Git is configured to do with tags, none is pushed or deleted", (c
     assert.equal(git(checkout, "tag"), "v9.9.9", name);
     assert.equal(git(checkout, "ls-remote", "--tags", "origin"), "", name);
   }
+});
+
+test("the remote-tracking refs of other branches and of pull requests stay", (context) => {
+  const { checkout, clean, git, state } = sandbox(context);
+  git(checkout, "config", "--add", "remote.origin.fetch", "+refs/pull/*/head:refs/remotes/origin/pr/*");
+  git(checkout, "fetch", "--quiet", "origin");
+  git(checkout, "update-ref", "refs/remotes/origin/gone", "main");
+  const refs = () => git(checkout, "for-each-ref", "--format=%(refname:lstrip=3)", "refs/remotes/origin").split("\n");
+  const before = refs();
+  assert.ok(before.includes(`pr/${NUMBER}`));
+  const result = clean();
+  assert.equal(result.status, 0, result.all);
+  assert.deepEqual(state(), NOTHING);
+  assert.deepEqual(refs(), before.filter((ref) => ref !== BRANCH));
+});
+
+test("a worktree inside it whose folder is gone does not stop it", (context) => {
+  const { checkout, clean, git, state, worktree } = sandbox(context);
+  const inner = path.join(worktree, "inner");
+  git(checkout, "worktree", "add", "--quiet", "--detach", inner);
+  rmSync(inner, { recursive: true });
+  const result = clean();
+  assert.equal(result.status, 0, result.all);
+  assert.deepEqual(state(), NOTHING);
+});
+
+test("without a remote called origin, it shows the error of Git", (context) => {
+  const { checkout, clean, git } = sandbox(context);
+  git(checkout, "remote", "rename", "origin", "upstream");
+  const result = clean();
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Nothing was removed[^]*fatal: 'origin' does not appear to be a git repository/u);
 });
 
 test("a tag and a branch named like the remote-tracking ref do not disturb it", (context) => {
@@ -290,9 +322,8 @@ test("every blocker is named when GitHub cannot be reached at the end", (context
   // The words of a git call that fails.
   const { clean, state } = sandbox(context);
   for (const [offline, reasons] of [
-    ["push --prune", [/stays on GitHub: Git could not delete it/u, /remote-tracking refs may be out of date/u]],
-    ["refs/heads/claude/work --prune", [/still there is not known/u, /remote-tracking refs may be out of date/u]],
-    ["--prune", [/remote-tracking refs may be out of date/u]],
+    ["push +refs/heads/claude/work:refs/remotes/origin/claude/work", [/stays on GitHub: Git could not delete it/u, /origin\/claude\/work may be out of date/u]],
+    ["refs/heads/claude/work", [/still there is not known/u, /origin\/claude\/work may be out of date/u]],
   ]) {
     const result = clean(undefined, { FAKE_OFFLINE: offline });
     assert.equal(result.status, 1);
@@ -300,6 +331,8 @@ test("every blocker is named when GitHub cannot be reached at the end", (context
       assert.match(result.stderr, reason);
     }
   }
+  assert.deepEqual(state(), { ...EVERYTHING, local: false, worktree: false });
+  assert.equal(clean().status, 0);
   assert.deepEqual(state(), NOTHING);
 });
 

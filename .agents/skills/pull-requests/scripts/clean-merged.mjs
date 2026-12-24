@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Removes what a merged pull request leaves behind: the worktrees of its branch, the local branch, the branch on GitHub and the remote-tracking refs of deleted branches. It never forces: whatever Git refuses to remove stays, and the output names it.
+// Removes what a merged pull request leaves behind: the worktrees of its branch, the local branch, the branch on GitHub and its remote-tracking ref. It never forces: whatever Git refuses to remove stays, and the output names it.
 import { realpathSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -92,7 +92,7 @@ const readArguments = () => {
 /**
  * Every worktree of the repository.
  * @param {string} checkout - The main worktree.
- * @returns {{ folder: string, reference: string | undefined }[]} Their folders, each with the ref it has checked out.
+ * @returns {{ folder: string, isGone: boolean, reference: string | undefined }[]} Their folders, whether the folder is gone, and the ref each has checked out.
  */
 const allWorktrees = (checkout) =>
   required("git", ["-C", checkout, "worktree", "list", "--porcelain", "-z"], "Nothing was removed")
@@ -100,6 +100,7 @@ const allWorktrees = (checkout) =>
     .map((record) => record.split("\0"))
     .map(([first, ...rest]) => ({
       folder: first.replace(/^worktree /u, ""),
+      isGone: rest.some((field) => field.startsWith("prunable")),
       reference: rest.find((field) => field.startsWith("branch "))?.slice("branch ".length),
     }));
 
@@ -180,7 +181,7 @@ const removeLocal = (checkout, merged) => {
   }
   // Git removes it together with the outer one, without a word, when a rule of .gitignore hides it.
   for (const worktree of worktrees) {
-    const inner = everyWorktree.find(({ folder }) => folder.startsWith(`${worktree}/`));
+    const inner = everyWorktree.find(({ folder, isGone }) => !isGone && folder.startsWith(`${worktree}/`));
     if (inner) {
       throw new BlockerError(
         `Nothing was removed: the worktree ${worktree} contains the worktree ${inner.folder}. Move that one with git worktree move, then run this again.`,
@@ -204,17 +205,32 @@ const removeLocal = (checkout, merged) => {
 };
 
 /**
+ * Lets the remote-tracking ref of the branch show what GitHub has. It names this one ref, because git fetch --prune can also delete local tags and the refs of pull requests, as Git is configured.
+ * @param {string} checkout - The main worktree.
+ * @param {string} branch - The branch.
+ */
+const refreshTracking = (checkout, branch) => {
+  const reference = `refs/heads/${branch}`;
+  const tracking = `refs/remotes/origin/${branch}`;
+  const outdated = `${tracking} may be out of date`;
+  if (required("git", ["-C", checkout, "ls-remote", "origin", reference], outdated) === "") {
+    required("git", ["-C", checkout, "update-ref", "-d", tracking], outdated);
+    return;
+  }
+  required("git", ["-C", checkout, "fetch", "origin", `+${reference}:${tracking}`], outdated);
+};
+
+/**
  * Deletes the branch on GitHub, only while it stands at the merged commit.
  * @param {string} checkout - The main worktree.
  * @param {{ branch: string, head: string }} merged - The merged pull request.
- * @returns {string} Why the branch had to stay, or an empty text.
  */
 const removeRemote = (checkout, { branch, head }) => {
   const reference = `refs/heads/${branch}`;
   const unknown = `Nothing was deleted on GitHub, and whether the branch ${branch} is still there is not known`;
   if (required("git", ["-C", checkout, "ls-remote", "origin", reference], unknown) === "") {
     console.log(`the branch ${branch} is already gone on GitHub`);
-    return "";
+    return;
   }
   // The lease forces nothing: it makes Git refuse when somebody pushed after the merge, also after the question above.
   const lease = `--force-with-lease=${reference}:${head}`;
@@ -222,12 +238,12 @@ const removeRemote = (checkout, { branch, head }) => {
   const deletion = run("git", ["-C", checkout, "push", "--no-follow-tags", "origin", "--delete", lease, reference]);
   if (deletion.status === 0) {
     console.log(`removed the branch ${branch} on GitHub`);
-    return "";
+    return;
   }
   const reason = deletion.message.includes("stale info")
     ? `it no longer stands at the merged commit ${head}, so it holds other work`
     : "Git could not delete it";
-  return `The branch ${branch} stays on GitHub: ${reason}. Git answered:\n${deletion.message}`;
+  throw new BlockerError(`The branch ${branch} stays on GitHub: ${reason}. Git answered:\n${deletion.message}`);
 };
 
 const main = () => {
@@ -241,12 +257,6 @@ const main = () => {
   const [checkout] = required("git", ["worktree", "list", "--porcelain", "-z"], "Nothing was removed")
     .split("\0")
     .map((field) => field.replace(/^worktree /u, ""));
-  const fetched = run("git", ["-C", checkout, "config", "--get-all", "remote.origin.fetch"]).output.split("\n");
-  if (!fetched.includes(EVERY_BRANCH)) {
-    throw new BlockerError(
-      `Nothing was removed: origin does not fetch every branch into refs/remotes/origin. Run git remote set-branches origin "*", then run this again.`,
-    );
-  }
   const source = `refs/pull/${number}/head`;
   const [found] = required("git", ["-C", checkout, "ls-remote", "origin", source], "Nothing was removed").split("\t");
   if (found !== head) {
@@ -254,25 +264,33 @@ const main = () => {
       `Nothing was removed: origin has ${found || "nothing"} for pull request ${number}, GitHub names ${head}. Is origin the repository ${repository}?`,
     );
   }
+  const fetched = run("git", ["-C", checkout, "config", "--get-all", "remote.origin.fetch"]).output.split("\n");
+  if (!fetched.includes(EVERY_BRANCH)) {
+    throw new BlockerError(
+      `Nothing was removed: origin does not fetch every branch into refs/remotes/origin. Run git remote set-branches origin "*", then run this again.`,
+    );
+  }
   required("git", ["-C", checkout, "fetch", "origin", source], "Nothing was removed");
   const blockers = [];
-  try {
-    removeLocal(checkout, { branch, head, number });
-    blockers.push(removeRemote(checkout, { branch, head }));
-  } catch (error) {
-    if (!(error instanceof BlockerError)) {
-      throw error;
+  // The second step also runs after a blocker, because the first one can set the remote-tracking ref to the merged commit.
+  for (const step of [
+    () => {
+      removeLocal(checkout, { branch, head, number });
+      removeRemote(checkout, { branch, head });
+    },
+    () => refreshTracking(checkout, branch),
+  ]) {
+    try {
+      step();
+    } catch (error) {
+      if (!(error instanceof BlockerError)) {
+        throw error;
+      }
+      blockers.push(error.message);
     }
-    blockers.push(error.message);
   }
-  // Also after a blocker, because the remote-tracking ref of the branch was set to the merged commit.
-  // The refspec is named, because a configuration of Git can make git fetch --prune delete local tags too.
-  const pruning = run("git", ["-C", checkout, "fetch", "--prune", "origin", EVERY_BRANCH]);
-  if (pruning.status !== 0) {
-    blockers.push(`The remote-tracking refs may be out of date. git fetch --prune answered:\n${pruning.message}`);
-  }
-  if (blockers.some(Boolean)) {
-    throw new BlockerError(blockers.filter(Boolean).join("\n"));
+  if (blockers.length > 0) {
+    throw new BlockerError(blockers.join("\n"));
   }
 };
 

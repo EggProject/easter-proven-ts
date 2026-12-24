@@ -106,7 +106,7 @@ A pull request is merged only when its branch contains the newest commit of the 
       W -->|no| K(["Exit code 1: the branch stays here, nothing is deleted on GitHub"])
       W -->|yes| L["Delete the local branch"]
       L --> R{"Does the branch on GitHub still stand at the merged commit?"}
-      R -->|"yes, or it is already gone"| P["Delete it, drop the refs of deleted branches"]
+      R -->|"yes, or it is already gone"| P["Delete it and its remote-tracking ref"]
       P --> Z(["Exit code 0"])
       R -->|no| Y(["Exit code 1: it stays on GitHub, the rest is removed"])
   ```
