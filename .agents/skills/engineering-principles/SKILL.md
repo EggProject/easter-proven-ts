@@ -108,7 +108,7 @@ work can touch principles its row does not list.
 - **[One paved road, and the code is the pattern, not the comment](references/one-paved-road-enforced-in-code.md)** (`one-paved-road-enforced-in-code`): Every recurring change has a single established path that is enforced by machine. The code itself shows the pattern, because the agent copies what it sees. The rationale accompanies the change, not the code.
 - **[The end is declared in advance](references/the-end-is-declared-before-the-start.md)** (`the-end-is-declared-before-the-start`): Before every piece of work starts, what closes it is declared: a decidable done condition, a limit on fix rounds and on concurrent work counted across the whole fleet, and a trial's time budget. A limit calls in a human; it does not approve.
 
-🧭 **Scope of the comment rule:** the ban on explanatory code comments, including the “A new explanatory comment in the code” item in the “Violated when” list, applies only to the agent-native repo for now, not to the other repos, so that deleting comments in Porta does not cause conflicts when upstream changes are pulled in.
+🧭 **Scope of the comment rule:** the ban on explanatory code comments, including the “A new explanatory comment in the code” item in the “Violated when” list, applies only to a single private repo for now, not to the other repos, so that deleting comments in a repo that follows an upstream does not cause conflicts when upstream changes are pulled in.
 
 ### 🧾 3. A change comes with evidence, not a stamp
 
