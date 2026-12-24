@@ -140,6 +140,8 @@ A `good first issue` és a `help wanted` maradhat, ha a repó nyílt forrású �
 | Board | Board, oszlopok a Status szerint | nincs | napi kép: mi hol tart |
 | Agent-ready | Table | `status:Backlog,Todo no:assignee` | amit ágens felvehet (a Projectbe került issue-k közül) |
 | Rád vár | Table | `label:needs-human` | ahol az ágens elakadt |
+| Táblázat | Table, milestone-onként csoportosítva | nincs | minden issue egy listában, kiadásonként |
+| Milestone-kanban | Board, oszlopok a Status szerint, sávok milestone-onként | nincs | kártyás tábla milestone-onként külön sávban |
 
 ## Később, ha kell: választható bővítések
 

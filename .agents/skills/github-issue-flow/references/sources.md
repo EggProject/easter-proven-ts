@@ -15,7 +15,7 @@
 - **Introspekció**: a GraphQL-séma lekérdezése (`__type`), 2026-12-19.
 - **A szabályok** (mi hol van, a Draft kapu, ki mit állít, milestone, párhuzamos munka, választható bővítések) a beállítás tervéből valók. Ahol a terv hallgat, a skill kiegészíti; ezeket a [terven túli kiegészítések](#a-terven-túli-kiegészítések) sorolják fel.
 
-Valódi fiókon csak az a hívás futott, amelyiknél a táblázat élő futást vagy élő repót nevez meg. A szkript író hívásait és kimenet-értelmezését a tesztek egy hamis `gh`-val ellenőrzik.
+Ahol a táblázat élő futást vagy élő repót nevez meg, ott a hívás valódi fiókon is futott. A szkript író hívásait és kimenet-értelmezését a tesztek egy hamis `gh`-val ellenőrzik.
 
 ## Állítás és forrás
 
@@ -28,7 +28,7 @@ Valódi fiókon csak az a hívás futott, amelyiknél a táblázat élő futást
 | Nézet létrehozása REST-en: `POST /orgs/{org}/projectsV2/{project_number}/views` és `POST /users/{user_id}/projectsV2/{project_number}/views`; törzs: `name`, `layout` (`table`, `board`, `roadmap`), `filter`, `visible_fields`, `sort_by`, `group_by`, `vertical_group_by` („The field IDs to use as columns in `board` layout”, egész számok tömbje); 201 a sikeres válasz; nézetlistázó REST-végpont nincs | https://docs.github.com/en/rest/projects/views | a `user_id` leírása „The unique identifier of the user”, míg a többi felhasználói Projects-végpont `{username}` paramétere „The handle for the GitHub user account.” (https://docs.github.com/en/rest/projects/projects) |
 | A nézet `visible_fields` (mezőazonosítók, `table` és `board` elrendezésnél; nélküle az alap látszó mezők), `group_by` (vízszintes csoportosítás, egy mező) és `vertical_group_by` (a `board` oszlopai, egy mező); nem csoportosítható a `Title`, `Reviewers`, `Linked pull requests`, `Sub-issues progress`, `Tracked by`, `Tracks`. A Project REST mezőlistájának `data_type` értékei közt `title`, `assignees`, `labels`, `linked_pull_requests`, `milestone`, `single_select`, `sub_issues_progress` (2026-12-21) | https://docs.github.com/en/rest/projects/views , https://docs.github.com/en/rest/projects/fields | a minta a `EggProject` szervezet 1-es Projectjének nézetei (GraphQL `ProjectV2View.groupByFields`, `verticalGroupByFields`, `fields`, 2026-12-21): Táblázat, Kanban, Milestone-kanban |
 | Az `Issue` GraphQL-mezői: `blockedBy` („A list of issues that are blocking this issue.”), `subIssues` („A list of sub-issues associated with the Issue.”), `parent` („The parent entity of the issue.”), `status` (`PlanningStatus`, „The status of this issue, or null when it has none.”); a `status { name category { key } }` alak élő futásban válaszolt (2026-12-21, `problems` az `EggProject/easter-coder-agent` repón) | https://docs.github.com/en/graphql/reference/issues | a `PlanningStatus` mezőit a dokumentáció kivonata nem adta meg, ezért a `category { key }` alakot az élő futás igazolja |
-| Függőség beállítása mindkét irányban: `gh issue edit --add-blocked-by`, `--add-blocking`, `--remove-blocked-by`, `--remove-blocking`; olvasása: `gh issue view --json blockedBy,blocking` | https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/creating-issue-dependencies | `gh issue edit --help` (gh 2.107.0); az `--add-blocked-by` és az olvasás élő futása (2026-12-24) |
+| Függőség beállítása mindkét irányban: `gh issue edit --add-blocked-by`, `--add-blocking`, `--remove-blocked-by`, `--remove-blocking`; olvasása: `gh issue view --json blockedBy,blocking` | https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/creating-issue-dependencies | `gh issue edit --help` (gh 2.107.0); mind a négy kapcsoló és az olvasás élő futása (2026-12-24) |
 | A REST issue `issue_dependencies_summary` mezője a függőségi élek számát adja (`total_blocked_by`, `total_blocking`) | https://docs.github.com/en/rest/issues/issues | élő GET: három blokkoló és egy blokkolt issue mellett 3 és 1 (2026-12-24) |
 | Az `in:body` keresés az issue leírásában keres | https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests | élő futás: egy fájlnévre azokat az issue-kat adta, amelyek megnevezik (2026-12-24) |
 | Egy PR fájljai: `GET /repos/{owner}/{repo}/pulls/{pull_number}/files`, legfeljebb 3000 fájl; átnevezett fájlnál a `previous_filename` a régi útvonal | https://docs.github.com/en/rest/pulls/pulls | „Responses include a maximum of 3000 files.”, a séma: „`previous_filename`: string”; élő futás, átnevezett fájlra is. A `gh pr list --json files` egy 100 fájlnál nagyobb PR-ből csak az első 100 fájlt adta, ezért nem azt használja a skill (2026-12-24) |
@@ -133,7 +133,7 @@ Valódi fiókon csak az a hívás futott, amelyiknél a táblázat élő futást
 
 A terv ezekről hallgat; a skill kiegészíti őket, és megtartja:
 
-- A szkript maga és a parancsai (`install`, `add-existing`, `verify`, `ready`, `draft`, `needs-human`, `answered`, `queue`, `free`, `list`, `waiting`). A terv csak `gh` parancsokat és webes lépéseket ad.
+- A szkript maga és a parancsai (`install`, `add-existing`, `verify`, `ready`, `draft`, `needs-human`, `answered`, `queue`, `free`, `list`, `waiting`, `start`, `read`, `problems`, `settings`, `pid`, `pid-delete`). A terv csak `gh` parancsokat és webes lépéseket ad.
 - A próbafutás az alapértelmezés, írni csak `--apply` mellett ír.
 - A `list` parancs neve, kimenetének alakja (`#szám | státusz | milestone | labelek | hozzárendeltek | cím`, a `needs-human` issue-knál a válaszjelzés), és a mögötte álló REST- és GraphQL-hívások (lapozott issue-lista, események, kapcsolódó PR-ek, kommentek, review-kommentek, reviewk, a bot-kommentek kihagyása).
 - A draft PR üres committal nyílik, ha a felvételkor még nincs mit commitolni.
@@ -154,13 +154,13 @@ A terv ezekről hallgat; a skill kiegészíti őket, és megtartja:
 - Az install megáll írás nélkül, ha a Status mezőben a hat néven kívül más opció is van, ha a Project címe egy lezárt Projecté, vagy ha két nyitott Project viseli; a Project és a repó tulajdonosa egyezzen; a Project címe alapból a repó neve.
 - Új milestone-hoz kötelező a `--milestone-description`; az area név nem szerepelhet kétszer.
 - Az alapnézet törlését, amelyet a terv kézi lépésként kér, az install maga végzi el, de csak az általa létrehozott új Projectben.
-- A `verify` parancs és minden gépi ellenőrzése, köztük az üres milestone-leírás, a hatón kívüli nézet és a kikapcsolt Auto-add workflow.
+- A `verify` parancs és minden gépi ellenőrzése, köztük az üres milestone-leírás, az ötön kívüli nézet és a kikapcsolt Auto-add workflow.
 - Az `add-existing` parancs és az install `--add-existing` kapcsolója: a repó minden nyitott issue-ja (a Draftok is) a Projectbe kerül, a lezártak nem. Ami már bent van, azt a szkript kihagyja. Az installnál az ágens a futtatás előtt megkérdezi a usert.
 
 ## Nem ellenőrzött
 
 - Hogy a `/users/{user_id}/...` nézet-végpont a numerikus felhasználói azonosítót várja: a docs csak „The unique identifier of the user” leírást ad; a szkript a `gh api users/LOGIN --jq .id` értékét küldi.
-- Az új Project alap Status opciói (Todo, In Progress, Done) és színeik, és hogy az új Project kap-e alapnézetet, és mi a neve: élő futás nem volt, a docs nem sorolja fel őket. Az install ezért nem név szerint, hanem a hatón kívüli minden nézetet törli az új Projectből.
+- Az új Project alap Status opciói (Todo, In Progress, Done) és színeik, és hogy az új Project kap-e alapnézetet, és mi a neve: élő futás nem volt, a docs nem sorolja fel őket. Az install ezért nem név szerint, hanem az ötön kívüli minden nézetet törli az új Projectből.
 - Hogy a `deleteProjectV2View` egy új Project alapnézetén élő repón lefut: a docs és az introspekció a mutációt leírja, korlátozást nem említ; élő futás nem volt.
 - Hogy a `ProjectV2.workflows` élő válaszában az Auto-add workflow neve pontosan `Auto-add to project`: ez a felületen látszó név, az API válaszát élő futás nem mutatta.
 - Hogy a `duplicate_issue_id` az issue REST `id` mezője, nem a száma: a docs „The ID of the issue” leírást ad, egész típussal.

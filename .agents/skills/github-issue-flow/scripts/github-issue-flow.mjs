@@ -103,7 +103,7 @@ const COMMANDS = {
   },
   ready: {
     summary: 'ready --repo OWNER/REPO N [--apply]',
-    detail: 'A Draft státuszú (0 id-jű) issue-t Backlogra állítja: onnantól ágens felveheti. Ha az issue nem Draft, vagy a függősége nincs megvizsgálva (nincs blocked by vagy blocking éle, és a beállításkommentjében sincs dependencies sor), nem ír semmit, és 1-gyel lép ki.',
+    detail: 'A Draft státuszú (0 id-jű) issue-t Backlogra állítja: onnantól ágens felveheti. Ha az issue nem Draft, a GitHub nem adja vissza a függőségi éleit, vagy a függősége nincs megvizsgálva (nincs blocked by vagy blocking éle, és a beállításkommentjében sincs dependencies sor), nem ír semmit, és 1-gyel lép ki.',
     options: { repo: 'string', apply: 'boolean' },
     required: ['repo'],
     positionals: 1,
