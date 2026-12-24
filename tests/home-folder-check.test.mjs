@@ -24,7 +24,7 @@ const OBJECT_FOLDER_LENGTH = 2;
 const BYTE_ORDER_MARK = String.fromCodePoint(BYTE_ORDER_MARK_CODE);
 const PLACEHOLDER = "<home folder>";
 
-await test("the pattern finds every form of the path of a home folder and no placeholder", () => {
+await test("the pattern finds every form of the path of a home folder", () => {
   const found = [
     SECRET,
     `file://${SECRET}`,
@@ -43,21 +43,43 @@ await test("the pattern finds every form of the path of a home folder and no pla
     encodeURIComponent(["", "home", "", PERSON].join("/")),
     encodeURIComponent(SECRET),
     encodeURIComponent(SECRET).replaceAll("%2F", "%2f"),
-  ];
-  const allowed = [
-    "/Users/<name>/project",
-    "/home/$USER",
-    String.raw`\/Users\/<name>`,
-    "%2FUsers%2F%3Cname%3E",
-    "/Users/",
-    "~/project",
-    "the-home-page",
-    "scripts/home-folder-check.mjs",
+    encodeURIComponent(["", "home", "élise"].join("/")),
+    encodeURIComponent(["C:", "Users", PERSON].join("\\")),
+    encodeURIComponent(`"${["c:", "users", PERSON].join("\\")}`).toLowerCase(),
+    ["C:", "Users", PERSON].join("%5C"),
+    ["c%3A", "users", PERSON].join("/"),
+    ["c:", "users", PERSON].join(String.raw`\/`),
+    ["c:", "users", PERSON].join("//"),
+    `"${SECRET.replaceAll("/", "-")}"`,
+    `in ${SECRET.replaceAll("/", "-")}`,
+    encodeURIComponent(`projects/${SECRET.replaceAll("/", "-")}`),
+    JSON.stringify(`projects\n${SECRET.replaceAll("/", "-")}`),
+    ["C-", "Users", PERSON].join("-"),
+    ["", "mnt", "c", "Users", PERSON].join("-"),
   ];
   assert.deepEqual(
     found.filter((text) => !HOME_FOLDER.test(text)),
     [],
   );
+});
+
+await test("the pattern finds no placeholder and no other text", () => {
+  const allowed = [
+    "/Users/<name>/project",
+    "/home/$USER",
+    String.raw`\/Users\/<name>`,
+    "%2FUsers%2F%3Cname%3E",
+    "C%3A%5CUsers%5C%3Cname%3E",
+    String.raw`C:\Users\<name>`,
+    String.raw`C:\Users\%USERNAME%`,
+    "http://users/list",
+    "/home/%date%",
+    "/Users/",
+    "~/project",
+    "the-home-page",
+    "the-Users-guide",
+    "scripts/home-folder-check.mjs",
+  ];
   assert.deepEqual(
     allowed.filter((text) => HOME_FOLDER.test(text)),
     [],

@@ -91,7 +91,7 @@ const commit = async (directory, message, files = {}) => {
 };
 
 /**
- * Checks the commits after base and expects one finding.
+ * Checks the commits after base and expects one finding, and the message that the history has to be rewritten.
  * @param {string} directory - The repository.
  * @param {string} place - The finding, without the words before it.
  * @returns {Promise<void>} When it is compared.
@@ -101,6 +101,8 @@ const expectFinding = async (directory, place) => {
   assert.equal(status, FOUND, output);
   const findings = output.split("\n").filter((line) => line.startsWith("home folder in "));
   assert.deepEqual(findings, [`home folder in ${place}`]);
+  const repair = "A further commit does not remove it: rewrite the history of the branch";
+  assert.ok(output.includes(repair), output);
 };
 
 /**
