@@ -1,0 +1,81 @@
+# What a change runs
+
+`npm test` and the CI run only the tests and checks that a change can affect. The same program selects them on the computer and in the CI, and the CI proves for every step that it runs that the selection is right for it.
+
+## The parts
+
+| File                                                               | What it does                                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [scripts/steps.mjs](../scripts/steps.mjs)                          | every step that checks the repository, with what it reads: files of the repository and npm packages that the root depends on. A step is one command, for example the test of one fixture, of one Go package or of one example, a linter, the check of the format |
+| [scripts/changes.mjs](../scripts/changes.mjs)                      | what changed: the files, and the npm packages by a comparison of the two lock files                                                                                                                                                                              |
+| [scripts/affected.mjs](../scripts/affected.mjs)                    | selects the steps that read something of what changed                                                                                                                                                                                                            |
+| [scripts/test.mjs](../scripts/test.mjs)                            | `npm test`: runs the selected steps                                                                                                                                                                                                                              |
+| [scripts/trace.mjs](../scripts/trace.mjs)                          | runs a step under strace and compares what it really read with what `scripts/steps.mjs` states                                                                                                                                                                   |
+| [.github/actions/affected](../.github/actions/affected/action.yml) | asks `scripts/affected.mjs` in a job of the CI                                                                                                                                                                                                                   |
+
+## How a step is selected
+
+```mermaid
+flowchart TD
+  A["A change: the commits since the branch left main, and what is not committed yet"] --> B{"Can it be judged?"}
+  B -->|"no: a file that no step states, a package that the root gains or loses, another field of package.json, a commit that Git does not find"| C["Every step runs"]
+  B -->|yes| D{"Does the step state a changed file or a changed package?"}
+  D -->|yes| E["The step runs, in the CI under strace"]
+  D -->|no| F["The step does not run"]
+  E --> G{"Did it read exactly what it states?"}
+  G -->|yes| H(["Its own result counts"])
+  G -->|"no, more or less"| I(["It fails and names the file or the package"])
+```
+
+A change that cannot be judged runs everything, so a gap in the statements costs time and hides nothing. A file that no program reads, such as `LICENSE`, stands in the list `UNTESTED_FILES` of `scripts/affected.mjs`, and [tests/affected.test.mjs](../tests/affected.test.mjs) fails for a file of the repository that neither a step nor this list knows.
+
+Some tests read files of every kind, for example the one that looks for a repeated setting. They run for every change, and they do not count as a step that knows a file (`isGeneral`).
+
+A change of what runs the steps (`scripts/test.mjs` and its modules, `.github/workflows/ci.yml`, `.github/actions/`) runs all of them.
+
+## An example
+
+A change of `examples/react-vite/src/cart.ts` selects this, and `node scripts/affected.mjs` prints it with the reason in front:
+
+```text
+examples/react-vite/src/cart.ts: scripts affected, scripts settings, scripts text-files, scripts wiki, scripts workflows, examples react-vite, format, lint-typescript
+```
+
+In the CI the jobs `test-go`, `test-renaming`, `test-fixtures`, `build-plugin` and `lint-go` then end after the checkout and the selection, and are green. `test-examples` runs one example of four.
+
+## On the computer
+
+```sh
+npm test                    # the tests that the change affects, compared with the commit where the branch left main
+npm test -- fixtures        # of those, only the steps of one name
+npm test -- --all           # every test
+npm test -- --base <commit> # compared with another commit
+npm test -- --list          # prints the selected steps as JSON and runs nothing
+npm test -- format          # a check runs only by its name: format, lint-typescript, lint-go
+```
+
+`npm test` names the checks that the change affects at its end, because it does not run them itself. `npm test -- --trace` needs Linux and strace, for example in `npm run container`.
+
+## In the CI
+
+- **A pull request** runs the affected steps. A draft runs nothing, and the full selection starts when it is marked ready for review.
+- **A run that somebody starts by hand** (`workflow_dispatch`) runs every step, because it has no change to compare with.
+- **A merge** tests nothing again. The ruleset of `main` lets only a pull request in that contains the newest commit of `main`, so its checks ran on exactly the files that the merge puts there. [main.yml](../.github/workflows/main.yml) only checks the message of the merge and saves the caches, which every later pull request can read.
+- **CodeQL always runs.** The ruleset waits for a result of every language, and GitHub has no documented way to say that a language was left out, so a pull request without a result cannot be merged.
+- **Every job still starts,** because `main` requires each one by its name, and a job that never starts would block the merge for ever. A job in which nothing is affected ends green within seconds.
+- **The job `test` is the one that a skipped run cannot replace.** GitHub counts a skipped job as successful. The name of the job is an expression that GitHub does not evaluate for a skipped job, so the run of a draft leaves no check with the name `test`, and the merge waits for the real one.
+
+## When a step fails because of what it read
+
+The message names the step and the file or the package:
+
+```text
+✖ examples react-vite reads examples/shared.json, but scripts/steps.mjs does not state it
+✖ examples react-vite does not read examples/old.json, but scripts/steps.mjs states it
+```
+
+1. Read why the step reads the file. When it should not, repair the test.
+2. Otherwise state the file where the step is made: `scripts/go-steps.mjs`, `scripts/plugin-steps.mjs`, `scripts/script-steps.mjs` or `scripts/steps.mjs`. The imports of a JavaScript file are found without a statement.
+3. An entry in [scripts/trace-exceptions.mjs](../scripts/trace-exceptions.mjs) is right only when a change of the file cannot change the result of the step. It has the reason with it.
+
+The name `a-new-file` in a message stands for a file that does not exist: the step lists the folder and reads the files of this kind in it, so a new one would change what it does.

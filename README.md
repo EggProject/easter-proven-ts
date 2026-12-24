@@ -141,7 +141,8 @@ The wiki is where the knowledge about the code is stored. It is written for AI a
 ```sh
 npm ci
 npm run solvers:build  # the z3 5.5.0 platform packages, built from the pinned wheels, SHA-256 verified
-npm test             # Go unit tests, script tests, fixture tests, renaming test, bundled solver test, example projects; npm test -- fixtures runs one kind
+npm test             # the tests that the change affects, of these: Go unit tests, script tests, fixture tests, renaming test, bundled solver test, example projects; npm test -- fixtures runs one kind
+npm test -- --all    # every test
 npm run lint:go      # golangci-lint 2.16.0, every linter enabled
 npm run lint:ts      # Oxlint 1.99.0, type-aware, every category and eslint-plugin-unicorn
 npm run format       # Oxfmt 0.84.0 formats the repository; npm run format:check only checks it
@@ -159,6 +160,8 @@ flowchart LR
 ```
 
 `npm ci` also installs the hook of [`lefthook.yml`](lefthook.yml) into the Git folder, which all worktrees of the clone share. It stops a `git commit` whose staged changes or message contain the path of a home folder ([the wiki](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Plugin#paths-of-home-folders) says what it does not check, where else the path is looked for, and what to do when the hook does not find lefthook).
+
+`npm test` and the CI select the tests and the checks by the files that a change touches; [docs/ci.md](docs/ci.md) describes how, and how the CI proves the selection.
 
 Both linters report zero findings, the format check reports no file to format, and the CI on GitHub Actions fails otherwise. Their configurations (`.golangci.yml`, `.oxlintrc.json`) enable everything; a rule is turned off only where it contradicts a project rule or another enabled rule, with the reason next to it.
 
