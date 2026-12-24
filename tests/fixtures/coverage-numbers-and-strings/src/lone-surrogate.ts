@@ -11,3 +11,15 @@ export function confused(): PositiveOrZeroNumber {
   const second: string = "\uD801";
   return first === second ? 1 : -1;
 }
+
+export function firstHalf(text: string): PositiveOrZeroNumber {
+  return text === "\uD83D" ? -1 : 1;
+}
+
+interface Halves {
+  readonly "half\uD83D": PositiveOrZeroNumber;
+}
+
+export function halfName(): Halves {
+  return { "half\uD83D": -1 };
+}

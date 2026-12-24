@@ -12,6 +12,7 @@ import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 	shimscanner "github.com/microsoft/typescript-go/shim/scanner"
+	shimstringutil "github.com/microsoft/typescript-go/shim/stringutil"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
@@ -202,6 +203,8 @@ func (analyzer *Analyzer) report(file *shimast.SourceFile, node *shimast.Node, c
 
 	end := max(node.End(), start)
 
+	message = escapeLoneSurrogates(message)
+
 	key := fmt.Sprintf("%s:%d:%d:%s", file.FileName(), start, code, message)
 	if analyzer.reported[key] {
 		return
@@ -217,6 +220,26 @@ func (analyzer *Analyzer) report(file *shimast.SourceFile, node *shimast.Node, c
 		analyzer.diagnostics,
 		driver.NewLintDiagnostic(file, start, end, int32(code), driver.SeverityError, message),
 	)
+}
+
+// escapeLoneSurrogates writes a lone surrogate, which the name of a field can
+// hold, as its escape, because UTF-8, the encoding of a message, has no bytes
+// for it.
+func escapeLoneSurrogates(text string) string {
+	var builder strings.Builder
+
+	for rest := text; rest != ""; {
+		character, size := shimstringutil.DecodeJSStringRune(rest)
+		if shimstringutil.IsSurrogate(character) {
+			fmt.Fprintf(&builder, `\u%04x`, character)
+		} else {
+			builder.WriteString(rest[:size])
+		}
+
+		rest = rest[size:]
+	}
+
+	return builder.String()
 }
 
 // reportUnproven reports a CP200 diagnostic.

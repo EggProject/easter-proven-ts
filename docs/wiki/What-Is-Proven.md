@@ -9,7 +9,6 @@ It does not show:
 - that the condition is the one you need. A function that returns `0` for every input is a proven `PositiveOrZeroNumber`. Tests stay necessary.
 - that a function ends. The condition of a value after an endless loop counts as proven.
 - which values are thrown. A path that throws only ends.
-- the length of a string with characters outside the Basic Multilingual Plane, such as an emoji: z3 counts it as one, JavaScript as two.
 - a change of an object by code the plugin does not see: a package, plain JavaScript that kept a reference, or a variable of the module that holds the same object. The next check at run time finds a broken value.
 - the values of JSX attributes, see [Use it in your project](https://github.com/EggProject/easter-proven-ts/wiki/Use-It-in-Your-Project#code-that-the-frameworks-ask-for).
 - anything about [the forms below](#wrong-programs-that-pass).
@@ -59,7 +58,7 @@ This list can never be complete. For another `CP100` on correct code, try a `con
 
 ## Found only at run time
 
-The build passes, and the emitted check stops the wrong value: an array with [a hole](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-runtime-only-writes/src/array-hole.ts) after a write past its end, and wrong [constructor arguments](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-runtime-only-classes-and-async/src/constructor-entry.ts), [`Map` entries](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-runtime-only-objects/src/map-entry.ts) and [tuples](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-runtime-only-types/src/tuple-entry.ts) from a caller in plain JavaScript. It also stops a wrong result of a comparison of strings that [join](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-runtime-only-numbers-and-strings/src/joined-surrogates.ts) or [split](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-runtime-only-numbers-and-strings/src/split-surrogates.ts) the halves of a surrogate pair, or that hold [a character above U+2FFFF](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-runtime-only-numbers-and-strings/src/character-above-2ffff.ts). The same holds for a function with a condition on its parameter that is passed to code which calls it with other values.
+The build passes, and the emitted check stops the wrong value: an array with [a hole](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-runtime-only-writes/src/array-hole.ts) after a write past its end, and wrong [constructor arguments](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-runtime-only-classes-and-async/src/constructor-entry.ts), [`Map` entries](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-runtime-only-objects/src/map-entry.ts) and [tuples](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-runtime-only-types/src/tuple-entry.ts) from a caller in plain JavaScript. The same holds for a function with a condition on its parameter that is passed to code which calls it with other values.
 
 ## Every construct
 

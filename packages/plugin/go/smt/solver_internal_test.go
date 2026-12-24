@@ -29,7 +29,9 @@ func TestRealsWouldWronglyProveAddSub(test *testing.T) {
 	}
 }
 
-// TestRenderValueParsesModels verifies model values become JavaScript text.
+// TestRenderValueParsesModels verifies model values become JavaScript text. A
+// surrogate pair becomes its one character. A lone surrogate stays an escape, and
+// U+FFFD, which UTF-8 would hold in its place, is another text.
 func TestRenderValueParsesModels(test *testing.T) {
 	test.Parallel()
 
@@ -38,7 +40,11 @@ func TestRenderValueParsesModels(test *testing.T) {
 		"(_ +oo 11 53)":                          "Infinity",
 		"(_ NaN 11 53)":                          "NaN",
 		"(fp #b0 #b01111111111 #x8000000000000)": "1.5",
-		`"a""b\u{1f600}"`:                        strconv.Quote("a\"b\U0001F600"),
+		`"a""b\u{d83d}\u{de00}"`:                 strconv.Quote("a\"b\U0001F600"),
+		`"\u{d880}\u{dc00}\u{e9}"`:               strconv.Quote("\U00030000\u00e9"),
+		`"a\u{d800}b\u{fffd}"`:                   `"a\ud800b` + "\ufffd\"",
+		`"\u{de00}\u{d83d}"`:                     `"\ude00\ud83d"`,
+		`"\u{d83d}\u{d83d}\u{de00}"`:             `"\ud83d` + "\U0001F600\"",
 	}
 	for input, want := range cases {
 		expressions, parseError := parseSymbolicExpressions(input)

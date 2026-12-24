@@ -291,6 +291,98 @@ func solveMathCall(test *testing.T, solver *smt.Solver, call mathCall) string {
 	return result.Model[firstValue].Text
 }
 
+// javaScriptText is a text as JavaScript source and as TypeScript gives it to
+// the plugin: a lone surrogate in three bytes that are not valid UTF-8.
+type javaScriptText struct {
+	source     string
+	typeScript string
+}
+
+// javaScriptTexts lists texts whose UTF-16 code units differ from their
+// characters (surrogate pairs, joined and split halves), lone surrogates, the
+// last character of one unit, and the characters around U+2FFFF, the last one z3
+// has an escape for.
+func javaScriptTexts() []javaScriptText {
+	return []javaScriptText{
+		{source: `""`, typeScript: ""},
+		{source: `"\u00e9"`, typeScript: "\u00e9"},
+		{source: `"\ud83d"`, typeScript: "\xed\xa0\xbd"},
+		{source: `"\ude00"`, typeScript: "\xed\xb8\x80"},
+		{source: "\"\\ud83d\\\n\\ude00\"", typeScript: "\xed\xa0\xbd\xed\xb8\x80"},
+		{source: `"\u{1f600}"`, typeScript: "\U0001F600"},
+		{source: `"\ufffd"`, typeScript: "\ufffd"},
+		{source: `"\uffff"`, typeScript: "\uffff"},
+		{source: `"\u{10000}"`, typeScript: "\U00010000"},
+		{source: `"\u{2ffff}"`, typeScript: "\U0002FFFF"},
+		{source: `"\u{30000}"`, typeScript: "\U00030000"},
+		{source: `"\\u{30000}"`, typeScript: `\u{30000}`},
+		{source: `"\u{10ffff}"`, typeScript: "\U0010FFFF"},
+	}
+}
+
+// stringExpressions lists JavaScript expressions with their encodings: the
+// length of a text, the length of two joined texts, and whether a text and two
+// joined halves of a pair equal a text.
+func stringExpressions() []smt.Observed {
+	const perText, perPair = 2, 2
+
+	texts := javaScriptTexts()
+	expressions := make([]smt.Observed, emptyLength, len(texts)*(perText+perPair*len(texts)))
+	joined := smt.Concatenate(smt.StringLiteral("\xed\xa0\xbd"), smt.StringLiteral("\xed\xb8\x80"))
+
+	for _, left := range texts {
+		leftTerm := smt.StringLiteral(left.typeScript)
+		expressions = append(expressions,
+			smt.Observed{Label: left.source + ".length", Term: smt.Length(leftTerm)},
+			smt.Observed{Label: `"\ud83d" + "\ude00" === ` + left.source, Term: smt.Equal(joined, leftTerm)},
+		)
+
+		for _, right := range texts {
+			rightTerm := smt.StringLiteral(right.typeScript)
+			expressions = append(expressions,
+				smt.Observed{Label: left.source + " === " + right.source, Term: smt.Equal(leftTerm, rightTerm)},
+				smt.Observed{
+					Label: "(" + left.source + " + " + right.source + ").length",
+					Term:  smt.Length(smt.Concatenate(leftTerm, rightTerm)),
+				},
+			)
+		}
+	}
+
+	return expressions
+}
+
+// TestStringsMatchNode compares the SMT encoding of strings with node. One
+// query asks z3 for the value of every expression.
+func TestStringsMatchNode(test *testing.T) {
+	test.Parallel()
+
+	expressions := stringExpressions()
+	sources := make([]string, emptyLength, len(expressions))
+
+	for _, expression := range expressions {
+		sources = append(sources, expression.Label)
+	}
+
+	want := evaluateInNode(test, sources)
+
+	result := check(test, newSolver(test), &smt.Query{
+		Declarations: nil,
+		Hypotheses:   nil,
+		Goal:         smt.BooleanLiteral(false),
+		Observe:      expressions,
+	})
+	if result.Status != smt.Disproved || len(result.Model) != len(expressions) {
+		test.Fatalf(expectedCounterexample, result)
+	}
+
+	for index, value := range result.Model {
+		if value.Text != want[index] {
+			test.Errorf("%s: z3 %s, node %s", value.Label, value.Text, want[index])
+		}
+	}
+}
+
 // TestStringLengthOfConcatenationIsDecided is the regression test for a bug where
 // value.length was compared in floating point: z3 exhausted its resource limit
 // on `"Hello, " + name` being non-empty.

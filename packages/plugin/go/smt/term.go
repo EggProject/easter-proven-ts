@@ -67,6 +67,9 @@ const (
 	// which a string literal spells as themselves.
 	printableStart = 0x20
 	printableEnd   = 0x7f
+	// largestUnit is the largest UTF-16 code unit. JavaScript holds a character
+	// above it as two units, a surrogate pair.
+	largestUnit = 0xffff
 	// exactIntegerBound is 2^53: every integer up to it in magnitude is a
 	// double.
 	exactIntegerBound = 1 << 53
@@ -150,10 +153,16 @@ func (term *Term) NumberLiteral() (float64, bool) {
 	return *term.literal, true
 }
 
-// StringLiteral encodes a string literal. Characters outside printable ASCII
-// use the \u{...} escape of SMT-LIB 2.6, also a lone surrogate, which TypeScript
-// keeps in three bytes that are not valid UTF-8. They come only from an escape:
-// the analysis rejects a source text that holds them as raw bytes.
+// StringLiteral encodes a string literal as its UTF-16 code units, one
+// character of z3 for each, so that length, equality and concatenation agree
+// with JavaScript. Units outside printable ASCII use the \u{...} escape of
+// SMT-LIB 2.6, also a lone surrogate, which TypeScript keeps in three bytes that
+// are not valid UTF-8. They come only from an escape: the analysis rejects a
+// source text that holds them as raw bytes.
+//
+// A string constant of z3 can also hold characters up to U+2FFFF, which are no
+// units. So z3 decides about more texts than JavaScript has, and what holds for
+// all of them holds for those of JavaScript.
 func StringLiteral(text string) Term {
 	var builder strings.Builder
 	builder.WriteByte('"')
@@ -167,6 +176,9 @@ func StringLiteral(text string) Term {
 			builder.WriteString(`""`)
 		case character >= printableStart && character < printableEnd && character != '\\':
 			builder.WriteRune(character)
+		case character > largestUnit:
+			high, low := shimstringutil.CodePointToSurrogatePair(character)
+			fmt.Fprintf(&builder, `\u{%x}\u{%x}`, high, low)
 		default:
 			fmt.Fprintf(&builder, `\u{%x}`, character)
 		}
@@ -274,9 +286,8 @@ func IfThenElse(condition, whenTrue, whenFalse Term) Term {
 // Concatenate is string concatenation.
 func Concatenate(left, right Term) Term { return apply(String, "str.++", left, right) }
 
-// Length is the length of a string as a double. Note: SMT strings count
-// Unicode code points, JavaScript counts UTF-16 code units; they agree on
-// emptiness and on all strings without astral-plane characters.
+// Length is the length of a string as a double. str.len counts the characters
+// of z3, which are the UTF-16 code units JavaScript counts (StringLiteral).
 func Length(operand Term) Term {
 	return Term{
 		Text:     "((_ to_fp 11 53) RNE (to_real (str.len " + operand.Text + ")))",

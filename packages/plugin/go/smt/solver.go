@@ -11,6 +11,8 @@ import (
 	"strings"
 	"unicode"
 
+	shimstringutil "github.com/microsoft/typescript-go/shim/stringutil"
+
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/predicate"
 )
 
@@ -354,7 +356,7 @@ func parseStringAtom(text string, index int) (symbolicExpression, int, error) {
 func renderValue(parsed symbolicExpression) string {
 	if !parsed.isList {
 		if strings.HasPrefix(parsed.atom, quote) {
-			return strconv.Quote(decodeSMTString(parsed.atom))
+			return quoteText(decodeSMTString(parsed.atom))
 		}
 
 		return parsed.atom
@@ -427,6 +429,35 @@ func bitsOf(literal string) (uint64, bool) {
 	return bits, parseError == nil
 }
 
+// quoteText renders text in quotation marks, a lone surrogate as its escape,
+// because UTF-8, the encoding of the message, has no bytes for it.
+func quoteText(text string) string {
+	var builder strings.Builder
+
+	builder.WriteString(quote)
+
+	for rest := text; rest != ""; {
+		character, size := shimstringutil.DecodeJSStringRune(rest)
+		rest = rest[size:]
+
+		if shimstringutil.IsSurrogate(character) {
+			fmt.Fprintf(&builder, `\u%04x`, character)
+
+			continue
+		}
+
+		quoted := strconv.Quote(string(character))
+		builder.WriteString(strings.TrimSuffix(strings.TrimPrefix(quoted, quote), quote))
+	}
+
+	builder.WriteString(quote)
+
+	return builder.String()
+}
+
+// decodeSMTString is the text of a string literal of z3, in the form TypeScript
+// keeps a text in: a surrogate pair is its one character, and a lone surrogate
+// three bytes that are not valid UTF-8.
 func decodeSMTString(literal string) string {
 	rest := strings.ReplaceAll(strings.TrimSuffix(strings.TrimPrefix(literal, quote), quote), escapedQuote, quote)
 
@@ -437,7 +468,7 @@ func decodeSMTString(literal string) string {
 		builder.WriteString(before)
 
 		if !found {
-			return builder.String()
+			return shimstringutil.CombineSurrogatePairs(builder.String())
 		}
 
 		rest = decodeEscape(&builder, after)
@@ -463,7 +494,7 @@ func decodeEscape(builder *strings.Builder, text string) string {
 	if codePoint > unicode.MaxRune {
 		builder.WriteRune(unicode.ReplacementChar)
 	} else {
-		builder.WriteRune(rune(codePoint))
+		builder.WriteString(shimstringutil.EncodeJSStringRune(rune(codePoint)))
 	}
 
 	return after

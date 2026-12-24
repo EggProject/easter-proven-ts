@@ -136,6 +136,84 @@
         "file": "src/invalid-utf-8.ts",
         "line": 6,
         "contains": ["Contract not proven for source text", "the byte 0xed is not valid UTF-8"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/lone-surrogate.ts",
+        "line": 16,
+        "contains": [
+          "return value of firstHalf can break PositiveOrZeroNumber",
+          "text = \"\\ud83d\" => returns -1"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/lone-surrogate.ts",
+        "line": 24,
+        "contains": ["return value.half\\ud83d of halfName", "=> returns.half\\ud83d -1"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/utf-16-length.ts",
+        "line": 5,
+        "contains": ["return value of remainingOfTwo can break PositiveInteger", "=> returns 0"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/utf-16-length.ts",
+        "line": 15,
+        "contains": ["variable price in storedLengthOne can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/joined-surrogates.ts",
+        "line": 5,
+        "contains": ["variable price in joinedDiffers can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/joined-surrogates.ts",
+        "line": 16,
+        "contains": [
+          "return value of joinedParameter can break PositiveOrZeroNumber",
+          "text = \"😀\" => returns -1"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/split-surrogates.ts",
+        "line": 6,
+        "contains": ["variable price in splitDiffers can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/split-field-name.ts",
+        "line": 11,
+        "contains": ["variable price in readFirst can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/split-field-name.ts",
+        "line": 29,
+        "contains": ["variable price in destructured can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/split-field-name.ts",
+        "line": 36,
+        "contains": ["variable named.😀 in declared can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/character-above-2ffff.ts",
+        "line": 5,
+        "contains": ["variable price in equalsItsEscape can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/character-above-2ffff.ts",
+        "line": 17,
+        "contains": ["variable price in lengthNine can break PositiveOrZeroNumber"]
       }
     ]
   }
