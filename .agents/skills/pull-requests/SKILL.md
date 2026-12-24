@@ -109,10 +109,10 @@ A pull request is merged only when its branch contains the newest commit of the 
 ```mermaid
 flowchart TD
     A["The own tests pass"] --> B{"How many lines of code changed?"}
-    B -->|"0"| Z(["Independent review"])
+    B -->|"0"| S
     B -->|"1 to 100"| L["/code-review low"]
     B -->|"more than 100"| M["/code-review medium"]
-    L --> S{"Does the change touch a part from the list of the security review?"}
+    L --> S{"Does the change, without its documents and tests, touch a part from the list of the security review?"}
     M --> S
     S -->|yes| T["/security-review, once"]
     S -->|no| F
@@ -120,10 +120,10 @@ flowchart TD
     F --> G{"Did a repair change code, and was /code-review not repeated yet?"}
     G -->|yes| R["/code-review once more, at the same level"]
     R --> F
-    G -->|no| Z
+    G -->|no| Z(["Independent review"])
 ```
 
-- **The author of a change of code runs the skill `code-review` of Claude Code before the independent review.** It takes no review away: the independent review and the reviews of the wiki stay. The number of changed lines decides the level, and nothing else does: more than 100 is `medium`, 1 to 100 is `low`, and with 0, when only texts or tests changed, neither `code-review` nor `security-review` runs. This command counts the added and the deleted lines without documents, tests and lock files:
+- **The author of a change of code runs the skill `code-review` of Claude Code before the independent review.** It takes no review away: the independent review and the reviews of the wiki stay. The number of changed lines decides the level, and nothing else does: more than 100 is `medium`, 1 to 100 is `low`, and with 0 it does not run. This command counts the added and the deleted lines without documents, tests and lock files:
 
   ```bash
   git diff --numstat origin/<base>...HEAD -- . ':(exclude)*.md' ':(exclude)*package-lock.json' ':(exclude)*go.sum' ':(exclude,glob)**/test/**' ':(exclude,glob)**/tests/**' ':(exclude,glob)**/testdata/**' ':(exclude)*_test.go' ':(exclude)*.test.*' | awk '{ lines += $1 + $2 } END { print lines + 0 }'
@@ -131,7 +131,7 @@ flowchart TD
 
   The call names the level and the target: `/code-review medium origin/<base>...HEAD`. When a repair of its findings changed code, it runs once more at the same level, and never a third time.
 - **The author repairs the findings, without the option `--fix`,** because a repair by `--fix` can open a new hole while every test stays green. The author verifies each finding, writes a test that fails, and then repairs it. A finding that is not true changes nothing; write down why.
-- **The skill `security-review` runs once, in the same place, when the change touches one of these parts, and otherwise not at all:** a workflow, a permission or a secret; the reading of text from outside (an issue, a comment, an event, a package); the start of an external program or a shell; a download, a new dependency or an install script; a script that deletes, pushes or publishes.
+- **The skill `security-review` runs once, in the same place, when the change touches one of these parts, and otherwise not at all:** a workflow, a permission or a secret; the reading of text from outside (an issue, a comment, an event, a package); the start of an external program or a shell; a download, a new dependency or an install script; a script that deletes, pushes or publishes. The number of lines does not matter here, because a new dependency can change nothing but a lock file. When only documents or tests changed, it does not run.
 
 ### Review rounds
 
