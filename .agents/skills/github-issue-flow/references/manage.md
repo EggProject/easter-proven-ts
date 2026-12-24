@@ -129,7 +129,7 @@ flowchart TD
    gh issue view N --repo OWNER/REPO --json blockedBy,blocking --jq '{blockedBy: [.blockedBy.nodes[].number], blocking: [.blocking.nodes[].number]}'
    ```
 
-4. **No cycle.** Each edge can be right by itself while the issues wait for each other in a circle, for example because another session has set an edge at the same time. Then none of them can start. The edges of `N` alone show only a circle of two issues (the same number on both sides), not one of three or more, and `problems` looks for neither: it prints `ok`. So after every change of an edge, build the graph with the Draft issues in it:
+4. **No cycle.** Each edge can be right by itself while the issues wait for each other in a circle, for example because another session has set an edge at the same time. Then none of them can start. The edges of `N` alone show only a circle of two issues (the same number on both sides), not one of three or more, and `problems` looks for neither: it prints `ok` when it finds nothing else. So after every change of an edge, build the graph with the Draft issues in it:
 
    ```bash
    node scripts/github-issue-flow.mjs graph-json --repo OWNER/REPO --draft
@@ -409,7 +409,7 @@ Egy HTML oldal, amelyen fentről lefelé halad a munka: soronként egy kör, osz
 ```mermaid
 flowchart TD
     A{"Az issue-k már a GitHubon vannak?"} -->|nem| B["Az ágens a tervből megírja a JSON-t egy ideiglenes mappába"]
-    A -->|igen| C["graph-json, tervezéskor --draft kapcsolóval"]
+    A -->|igen| C["graph-json, tervezéskor és egy függőségi él változása után --draft kapcsolóval"]
     C --> D["Az ágens megírja a pótolandó rövid feliratokat"]
     B --> E["graph-html"]
     D --> E
