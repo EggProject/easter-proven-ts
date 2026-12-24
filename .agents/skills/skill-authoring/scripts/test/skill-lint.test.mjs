@@ -931,7 +931,7 @@ const WARM_UP_SIZE = 64
 // Measured with four copies of this file side by side on four cores: after three rounds the ratio of linear work
 // was at most 7.5 and that of quadratic work at least 13. Only a ratio that is still too large takes more rounds.
 const FEWEST_ROUNDS = 3
-const MOST_ROUNDS = 10
+const MOST_ROUNDS = 5
 
 // The processor time of this process in milliseconds; the runner gives each test file a process of its own. A clock
 // on the wall also counts the time in which the operating system runs other processes, so the result would depend on

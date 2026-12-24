@@ -1,6 +1,6 @@
 import { test as runTest } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -55,15 +55,20 @@ const alone = {
 function run(answers, args = ['owner/repository', '7']) {
   const dir = mkdtempSync(join(tmpdir(), 'issue-snapshot-'));
   try {
-    const paths = { gh: join(dir, 'gh'), log: join(dir, 'calls.jsonl'), answers: join(dir, 'answers.json') };
+    const paths = { gh: join(dir, 'gh'), log: join(dir, 'calls.jsonl'), answers: join(dir, 'answers.json'), temporary: join(dir, 'temporary') };
+    mkdirSync(paths.temporary);
     writeFileSync(paths.gh, fakeGh);
     chmodSync(paths.gh, 0o755);
     writeFileSync(paths.log, '');
     writeFileSync(paths.answers, JSON.stringify(answers));
     const { status, stdout, stderr } = spawnSync('bash', [script, ...args], {
       encoding: 'utf8',
-      env: { ...process.env, PATH: dir + delimiter + process.env.PATH, FAKE_GH_LOG: paths.log, FAKE_GH_ANSWERS: paths.answers },
+      env: {
+        ...process.env, PATH: dir + delimiter + process.env.PATH, TMPDIR: paths.temporary,
+        FAKE_GH_LOG: paths.log, FAKE_GH_ANSWERS: paths.answers,
+      },
     });
+    assert.deepEqual(readdirSync(paths.temporary), [], 'the script leaves no temporary file behind');
     const calls = readFileSync(paths.log, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
     return { status, stdout, stderr, calls };
   } finally {
@@ -105,7 +110,8 @@ test('the snapshot holds the state, the parent, every page of the lists and the 
 
 test('an issue without a parent, a type and links has null and empty lists', () => {
   const result = run(alone);
-  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stderr, '');
+  assert.equal(result.status, 0);
   const { parent, type, sub_issues, blocked_by, blocking, relates_to, field_values } = JSON.parse(result.stdout);
   assert.deepEqual({ parent, type, sub_issues, blocked_by, blocking, relates_to, field_values }, {
     parent: null, type: null, sub_issues: [], blocked_by: [], blocking: [], relates_to: [], field_values: [],
@@ -121,7 +127,7 @@ test('every request only reads', () => {
   }
 });
 
-test('a request that fails stops the script, and nothing is printed as the snapshot', () => {
+test('a request that fails stops the script with the reason of gh, and nothing is printed as the snapshot', () => {
   const serverError = '{"message":"Server Error","status":"500"}';
   const failures = Object.keys(alone).map(path => [path, serverError]);
   // Without a connection gh prints no body.
@@ -129,7 +135,7 @@ test('a request that fails stops the script, and nothing is printed as the snaps
     const result = run({ ...alone, [path]: { error: 'the request failed', body } });
     assert.notEqual(result.status, 0, `${path} ${body}`);
     assert.equal(result.stdout, '', path);
-    assert.notEqual(result.stderr, '', path);
+    assert.match(result.stderr, /^gh: the request failed$/m, `${path} ${body}`);
   }
 });
 
