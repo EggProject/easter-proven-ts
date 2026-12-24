@@ -3,16 +3,13 @@ package analyze
 import (
 	"cmp"
 	"fmt"
-	"path"
 	"slices"
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
-	shimtspath "github.com/microsoft/typescript-go/shim/tspath"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
-	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // checkImports reports each import of a file that runs JavaScript of the
@@ -34,7 +31,7 @@ func (analyzer *Analyzer) checkImports(file *shimast.SourceFile) {
 // for it nor reports that it finds none.
 func (analyzer *Analyzer) checkCreateElement(file *shimast.SourceFile) {
 	element, found := findCreateElement(analyzer.program, file)
-	if element == nil || found.name != "" && analyzer.projectFiles.unreadPackage(file, found) == "" &&
+	if element == nil || found.name != "" && analyzer.projectFiles.unreadCode(file, found) == "" &&
 		(!analyzer.projectFiles.isOwnModule(found) || analyzer.isProjectFile(found.file)) {
 		return
 	}
@@ -85,11 +82,11 @@ func (analyzer *Analyzer) checkImport(file *shimast.SourceFile, specifier *shima
 func (analyzer *Analyzer) unreadJavaScript(file *shimast.SourceFile, found foundModule) string {
 	const reason = "%s is JavaScript that this import runs, and TypeScript "
 
-	if folder := analyzer.projectFiles.unreadPackage(file, found); folder != "" {
+	if unread := analyzer.projectFiles.unreadCode(file, found); unread != "" {
 		return fmt.Sprintf(
 			reason+"reads %s in its place, a file of another package; the proofs rely on its checks, "+
-				"so write the package in TypeScript",
-			analyzer.relativePath(folder),
+				"so write it in TypeScript",
+			analyzer.relativePath(unread),
 			analyzer.relativePath(realPath(analyzer.program, string(found.name))),
 		)
 	}
@@ -132,11 +129,13 @@ func (analyzer *Analyzer) reportDeclaredImport(
 	specifier, place *shimast.Node,
 	found foundModule,
 ) {
-	isData := analyzer.importsData(file, found)
+	imported := analyzer.importsData(file, found)
 
 	suggestion := "write the module in TypeScript"
-	if isData {
+	if imported.isData {
 		suggestion = "declare only values of plain data in it, each with its type, such as string"
+	} else if specifier == analyzer.program.TSProgram.GetImportHelpersImportSpecifier(file.PathKey()) {
+		suggestion = "install tslib or remove \"importHelpers\""
 	}
 
 	if specifier.Parent.Kind == shimast.KindExportDeclaration {
@@ -145,12 +144,8 @@ func (analyzer *Analyzer) reportDeclaredImport(
 		suggestion += ", or use import type when only its types are needed"
 	}
 
-	isNamed := !strings.HasSuffix(string(found.file.FileName()), afterKind+".ts")
-	if described := describedName(found.file); !isData && described != "" &&
-		(isNamed || analyzer.describedFile(found.file) != "") {
-		suggestion += "; when the import means " + analyzer.relativePath(described) +
-			", this file has to exist and the import has to name it, with no JavaScript such as " +
-			path.Base(described) + javaScriptExtension + " beside it"
+	if !imported.isData {
+		suggestion += analyzer.repairOfData(file, found, imported.obstacle)
 	}
 
 	analyzer.reportUnproven(file, place, &diagnostic.UnprovenReport{
@@ -164,6 +159,25 @@ func (analyzer *Analyzer) reportDeclaredImport(
 		Candidate:  "",
 		Hypotheses: nil,
 	})
+}
+
+// repairOfData is the end of the suggestion for an import that can mean a file
+// which is no JavaScript, or "": what has to change so that it loads this file.
+func (analyzer *Analyzer) repairOfData(file *shimast.SourceFile, found foundModule, obstacle string) string {
+	isNamed := !strings.HasSuffix(string(found.file.FileName()), afterKind+typeScriptExtension)
+	exists := analyzer.describedFile(file, found.file)
+	start := "; when the import means " + analyzer.relativePath(cmp.Or(exists, describedName(found.file)))
+
+	switch {
+	case obstacle != "":
+		return start + ", remove " + analyzer.relativePath(realPlace(analyzer.program, obstacle)) +
+			", or what leads the import to it"
+	case exists != "" || isNamed && describedName(found.file) != "":
+		return start + ", this file has to exist and the import has to name it, with none of the characters " +
+			notInNames + " in the path"
+	default:
+		return ""
+	}
 }
 
 // importsNoName reports whether a module specifier belongs to an import that
@@ -223,7 +237,7 @@ func (analyzer *Analyzer) describesJavaScript(importing *shimast.SourceFile, fou
 		return false
 	}
 
-	if !analyzer.importsData(importing, found) {
+	if !analyzer.importsData(importing, found).isData {
 		return true
 	}
 
@@ -231,176 +245,6 @@ func (analyzer *Analyzer) describesJavaScript(importing *shimast.SourceFile, fou
 		return !analyzer.isPlainDataValue(exported)
 	})
 }
-
-// importsData reports whether an import that finds a declaration file loads the
-// file it describes, one that is neither JavaScript nor TypeScript. That has to be
-// shown: whatever else the import can load is taken for JavaScript.
-func (analyzer *Analyzer) importsData(importing *shimast.SourceFile, found foundModule) bool {
-	described := analyzer.describedFile(found.file)
-	names := strings.TrimPrefix(found.specifier, entryMark) + analyzer.relativePath(described)
-
-	if described == "" || strings.ContainsAny(names, notInNames) {
-		return false
-	}
-
-	isLoaded := false
-
-	for _, place := range analyzer.importedPlaces(importing, found) {
-		loaded := loadedFile(analyzer.program, place)
-		if loaded != "" && !analyzer.isDataFile(importing, loaded, described) {
-			return false
-		}
-
-		isLoaded = isLoaded || loaded != ""
-	}
-
-	return isLoaded
-}
-
-// isDataFile reports whether a file is the one that a declaration file describes,
-// or its copy in the folder of the output, and no link to JavaScript. A script
-// beside it, such as shop.data.js beside shop.data, is loaded in its place once a
-// build has written the script to another folder and not the file.
-func (analyzer *Analyzer) isDataFile(importing *shimast.SourceFile, loaded, described string) bool {
-	file := realPath(analyzer.program, loaded)
-
-	return !isScript(file) && !fileExists(analyzer.program, loaded+javaScriptExtension) &&
-		!fileExists(analyzer.program, loaded+".jsx") &&
-		slices.ContainsFunc(analyzer.sameInRoots(described), func(place string) bool {
-			written := outputPath(analyzer.program, importing, place)
-
-			return realPath(analyzer.program, place) == file ||
-				written != "" && realPath(analyzer.program, written) == file
-		})
-}
-
-// importedPlaces returns the paths that an import can name in the file system,
-// before Node.js adds an extension. It returns none when the import names a
-// package without a file in it: too many fields of a package.json can decide then.
-func (analyzer *Analyzer) importedPlaces(importing *shimast.SourceFile, found foundModule) []string {
-	places := analyzer.placesInPaths(importing, found.specifier)
-
-	for _, module := range importedModules(analyzer.program, importing, found.specifier) {
-		if module.path != "" {
-			places = append(places, analyzer.sameInRoots(module.path)...)
-		} else if module.inPackage != "" {
-			places = append(places, analyzer.placesInPackage(found, module.inPackage)...)
-		}
-	}
-
-	return places
-}
-
-// placesInPaths returns the paths that "paths" of tsconfig.json gives for a
-// module specifier. The options of a project under "references" are its own.
-func (analyzer *Analyzer) placesInPaths(importing *shimast.SourceFile, specifier string) []string {
-	program := analyzer.program.TSProgram
-
-	options := program.Options()
-	if referenced := program.GetRedirectForResolution(importing); referenced != nil {
-		options = referenced.CompilerOptions()
-	}
-
-	if options.Paths.Size() == settings.EmptyLength || namesPath(specifier) {
-		return nil
-	}
-
-	match := matchKeys(slices.Collect(options.Paths.Keys()), specifier)
-	base := string(options.GetPathsBasePath(program.CommandLine().BaseDirectory()))
-
-	var places []string
-	for _, target := range options.Paths.GetOrZero(match.key) {
-		places = append(places, newImportedModule(base, "./"+strings.ReplaceAll(target, anyText, match.text)).path)
-	}
-
-	return places
-}
-
-// placesInPackage returns the paths that a path in a package can lead to, in the
-// folder in which TypeScript found the declaration file.
-func (analyzer *Analyzer) placesInPackage(found foundModule, inPackage string) []string {
-	folder, installed := installedFolder(string(found.path))
-	if !installed {
-		return nil
-	}
-
-	fields := packageFields(analyzer.program, folder)
-	if !hasExports(fields) {
-		return []string{path.Join(folder, inPackage)}
-	}
-
-	targets := targetsOf(fields["exports"], entryOf(inPackage))
-	for index, target := range targets {
-		targets[index] = path.Join(folder, target)
-	}
-
-	return targets
-}
-
-// describedFile returns the file that a declaration file belongs to when it is
-// neither JavaScript nor TypeScript and exists, or "". It stands beside the
-// declaration file or at the same place in another folder of "rootDirs".
-func (analyzer *Analyzer) describedFile(file *shimast.SourceFile) string {
-	described := describedName(file)
-
-	if path.Ext(described) == "" || isScript(described) ||
-		!slices.ContainsFunc(analyzer.sameInRoots(described), func(place string) bool {
-			return fileExists(analyzer.program, place)
-		}) {
-		return ""
-	}
-
-	return described
-}
-
-// describedName returns the name of the file that a declaration file can
-// describe, or "": styles.module.css for styles.module.d.css.ts and for
-// styles.module.css.d.ts, the name that tools write. Only when the file exists is
-// it the one: price.service.d.ts describes price.service.js.
-func describedName(file *shimast.SourceFile) string {
-	name, isDeclared := strings.CutSuffix(string(file.FileName()), ".ts")
-	if !file.IsDeclarationFile || !isDeclared {
-		return ""
-	}
-
-	if described, afterName := strings.CutSuffix(name, afterKind); afterName {
-		return described
-	}
-
-	extension := path.Ext(name)
-
-	return strings.TrimSuffix(strings.TrimSuffix(name, extension), afterKind) + extension
-}
-
-// isScript reports whether a name is one of JavaScript or TypeScript.
-func isScript(name string) bool {
-	return shimtspath.HasJSFileExtension(name) || shimtspath.HasTSFileExtension(name)
-}
-
-// sameInRoots returns a file name and the names of the files that TypeScript
-// takes for the same one, because each stands at the same place in a folder of
-// "rootDirs".
-func (analyzer *Analyzer) sameInRoots(fileName string) []string {
-	options := analyzer.program.TSProgram.Options()
-	names := []string{fileName}
-
-	for _, root := range options.RootDirs {
-		below, inRoot := strings.CutPrefix(fileName, string(root)+"/")
-		if !inRoot {
-			continue
-		}
-
-		for _, other := range options.RootDirs {
-			names = append(names, path.Join(string(other), below))
-		}
-	}
-
-	return names
-}
-
-// afterKind stands in the name of a declaration file before or after the
-// extension of the file it describes: styles.d.css.ts and styles.css.d.ts.
-const afterKind = ".d"
 
 // exportEquals is the name TypeScript gives the symbol of "export = value".
 const exportEquals = "export="

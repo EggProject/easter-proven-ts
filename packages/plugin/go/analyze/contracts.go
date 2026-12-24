@@ -69,8 +69,6 @@ func installedPackage(fileName string) (string, bool) {
 // installedFolder returns the folder of the package of a file under
 // node_modules. It reports false for any other file.
 func installedFolder(fileName string) (string, bool) {
-	const separator = "/"
-
 	slash := filepath.ToSlash(fileName)
 
 	index := strings.LastIndex(slash, modulesDirectory)

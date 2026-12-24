@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimcore "github.com/microsoft/typescript-go/shim/core"
 	shimtspath "github.com/microsoft/typescript-go/shim/tspath"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
 
@@ -37,8 +38,10 @@ const (
 	indexName           = "index"
 	javaScriptExtension = ".js"
 	// notInNames are the characters with which a runner or a bundler can load
-	// another file than the one a specifier names: Node.js decodes %2e and cuts off
-	// what follows a ? or a #, and webpack runs a loader before a !.
+	// another file than the one a specifier names. In an ES module Node.js decodes
+	// %2e, reads a \ as a / and what follows a ? or a # as no part of the name
+	// (https://nodejs.org/api/esm.html#urls), and webpack runs a loader before a !
+	// (https://webpack.js.org/concepts/loaders/#inline).
 	notInNames = "%?#!\\"
 )
 
@@ -49,8 +52,10 @@ func searchFolders(program *driver.Program, importing *shimast.SourceFile) []str
 	name := string(importing.FileName())
 	folders := []string{path.Dir(name), path.Dir(realPath(program, name))}
 
-	if written := outputPath(program, importing, path.Dir(name)); written != "" {
-		folders = append(folders, written, realFolder(program, written))
+	if !importing.IsDeclarationFile && !program.TSProgram.IsSourceFileFromExternalLibrary(importing) {
+		if written := outputFoldersOf(program, importing).outputPath(path.Dir(name)); written != "" {
+			folders = append(folders, written, realPlace(program, written))
+		}
 	}
 
 	slices.Sort(folders)
@@ -58,37 +63,72 @@ func searchFolders(program *driver.Program, importing *shimast.SourceFile) []str
 	return slices.Compact(folders)
 }
 
-// outputPath returns the place that "outDir" gives a path among the sources, or
-// "", when TypeScript writes no JavaScript for the importing file to another
-// folder. A project under "references" has its own "outDir".
-func outputPath(program *driver.Program, importing *shimast.SourceFile, name string) string {
-	if importing.IsDeclarationFile || program.TSProgram.IsSourceFileFromExternalLibrary(importing) {
-		return ""
+// optionsOf returns the options of the project that a file belongs to. A project
+// under "references" has its own.
+func optionsOf(program *driver.Program, file *shimast.SourceFile) *shimcore.CompilerOptions {
+	if referenced := program.TSProgram.GetRedirectForResolution(file); referenced != nil {
+		return referenced.CompilerOptions()
 	}
 
-	options, common := program.TSProgram.Options(), program.TSProgram.CommonSourceDirectory
-	if referenced := program.TSProgram.GetRedirectForResolution(importing); referenced != nil {
-		options, common = referenced.CompilerOptions(), referenced.CommonSourceDirectory
-	}
-
-	if options.OutDir == "" {
-		return ""
-	}
-
-	below, isBelow := strings.CutPrefix(name+separator, strings.TrimSuffix(string(common()), separator)+separator)
-	if !isBelow {
-		return ""
-	}
-
-	return path.Join(string(options.OutDir), below)
+	return program.TSProgram.Options()
 }
 
-// realFolder returns the path of a folder without links, also when no build has
-// made the last folders of it yet.
-func realFolder(program *driver.Program, folder string) string {
-	existing, missing := folder, ""
+// sourcesOf returns the folder of all sources of the project that a file belongs
+// to.
+func sourcesOf(program *driver.Program, file *shimast.SourceFile) string {
+	if referenced := program.TSProgram.GetRedirectForResolution(file); referenced != nil {
+		return string(referenced.CommonSourceDirectory())
+	}
 
-	for !folderExists(program, existing) && existing != path.Dir(existing) {
+	return string(program.TSProgram.CommonSourceDirectory())
+}
+
+// outputFolders are the folder of the sources of a project and the one that
+// "outDir" gives their JavaScript. Without an "outDir", or when TypeScript writes
+// no JavaScript, output is "".
+type outputFolders struct {
+	sources string
+	output  string
+}
+
+// outputFoldersOf returns the folders of the project that a file belongs to.
+func outputFoldersOf(program *driver.Program, file *shimast.SourceFile) outputFolders {
+	folders := outputFolders{sources: sourcesOf(program, file), output: ""}
+
+	if options := optionsOf(program, file); !options.NoEmit.IsTrue() && !options.EmitDeclarationOnly.IsTrue() {
+		folders.output = string(options.OutDir)
+	}
+
+	return folders
+}
+
+// outputPath returns the place that "outDir" gives a path among the sources, or "".
+func (folders outputFolders) outputPath(name string) string {
+	return movedPath(name, folders.sources, folders.output)
+}
+
+// sourcePath returns the path among the sources that has a place in the output, or "".
+func (folders outputFolders) sourcePath(name string) string {
+	return movedPath(name, folders.output, folders.sources)
+}
+
+// movedPath returns the path that has the same place in another folder, or "" when
+// it is not in the first folder or one of the folders has no name.
+func movedPath(name, from, into string) string {
+	below, isBelow := strings.CutPrefix(name+separator, strings.TrimSuffix(from, separator)+separator)
+	if !isBelow || from == "" || into == "" {
+		return ""
+	}
+
+	return path.Join(into, below)
+}
+
+// realPlace returns a path without links, also when no build has made the file or
+// the last folders of it yet.
+func realPlace(program *driver.Program, name string) string {
+	existing, missing := name, ""
+
+	for !fileExists(program, existing) && !folderExists(program, existing) && existing != path.Dir(existing) {
 		existing, missing = path.Dir(existing), path.Join(path.Base(existing), missing)
 	}
 
@@ -103,13 +143,21 @@ func fileExists(program *driver.Program, name string) bool {
 	return program.TSProgram.Host().FS().FileExists(shimtspath.RootedFilePathFromNormalized(name))
 }
 
+// packageManifests are the files package.json of a program, each read once: many
+// imports ask for the same one.
+type packageManifests struct {
+	program *driver.Program
+	// known holds the fields by the folder of the file.
+	known map[string]map[string]any
+}
+
 // loadedFile returns the file that "require" loads for a path, or "":
 // LOAD_AS_FILE and LOAD_AS_DIRECTORY of Node.js.
-func loadedFile(program *driver.Program, name string) string {
+func (manifests *packageManifests) loadedFile(name string) string {
 	places := append([]string{name}, withExtensions(name)...)
 
-	if folderExists(program, name) {
-		if entry, isText := packageFields(program, name)["main"].(string); isText && entry != "" {
+	if folderExists(manifests.program, name) {
+		if entry, isText := manifests.fields(name)["main"].(string); isText && entry != "" {
 			entry = path.Join(name, entry)
 			places = append(places, entry)
 			places = append(places, withExtensions(entry)...)
@@ -119,7 +167,7 @@ func loadedFile(program *driver.Program, name string) string {
 		places = append(places, withExtensions(path.Join(name, indexName))...)
 	}
 
-	found := slices.IndexFunc(places, func(place string) bool { return fileExists(program, place) })
+	found := slices.IndexFunc(places, func(place string) bool { return fileExists(manifests.program, place) })
 	if found == notFound {
 		return ""
 	}
@@ -132,9 +180,20 @@ func withExtensions(name string) []string {
 	return []string{name + javaScriptExtension, name + ".json", name + ".node"}
 }
 
-// packageFields returns what the package.json in a folder holds, or nothing when
-// there is none that can be read.
-func packageFields(program *driver.Program, folder string) map[string]any {
+// fields returns what the package.json in a folder holds, or nothing when there is
+// none that can be read. Nobody changes the result.
+func (manifests *packageManifests) fields(folder string) map[string]any {
+	known, isKnown := manifests.known[folder]
+	if !isKnown {
+		known = readManifest(manifests.program, folder)
+		manifests.known[folder] = known
+	}
+
+	return known
+}
+
+// readManifest reads the package.json in a folder, for fields.
+func readManifest(program *driver.Program, folder string) map[string]any {
 	name := shimtspath.RootedFilePathFromNormalized(path.Join(folder, settings.PackageFile))
 
 	text, exists := program.TSProgram.Host().FS().ReadFile(name)
@@ -171,11 +230,15 @@ type importedModule struct {
 	// and lib/price for @market/shop/lib/price.
 	packageName string
 	inPackage   string
+	// isEntry says that an entry of "imports" names it.
+	isEntry bool
 }
 
-// newImportedModule returns the module that a specifier means in a folder.
+// newImportedModule returns the module that a specifier means in a folder. For
+// TypeScript, and for the URL that Node.js makes, a \ is a /.
 func newImportedModule(folder, specifier string) importedModule {
-	module := importedModule{folder: folder, path: "", packageName: "", inPackage: ""}
+	module := importedModule{folder: folder, path: "", packageName: "", inPackage: "", isEntry: false}
+	specifier = strings.ReplaceAll(specifier, "\\", separator)
 
 	switch {
 	case strings.HasPrefix(specifier, "."):
@@ -196,19 +259,24 @@ func newImportedModule(folder, specifier string) importedModule {
 // importedModules returns the modules that a specifier in a file can stand for.
 // Only a name such as #shop stands for something else than itself: for its entry
 // in "imports" of the nearest package.json.
-func importedModules(program *driver.Program, importing *shimast.SourceFile, specifier string) []importedModule {
+func (manifests *packageManifests) importedModules(
+	importing *shimast.SourceFile,
+	specifier string,
+) []importedModule {
 	var modules []importedModule
 
-	for _, folder := range searchFolders(program, importing) {
+	for _, folder := range searchFolders(manifests.program, importing) {
 		if !strings.HasPrefix(specifier, entryMark) {
 			modules = append(modules, newImportedModule(folder, specifier))
 
 			continue
 		}
 
-		around := nearestManifest(program, folder)
-		for _, target := range targetsOf(packageFields(program, around)["imports"], specifier) {
-			modules = append(modules, newImportedModule(around, target))
+		around := nearestManifest(manifests.program, folder)
+		for _, target := range targetsOf(manifests.fields(around)["imports"], specifier) {
+			module := newImportedModule(around, target)
+			module.isEntry = true
+			modules = append(modules, module)
 		}
 	}
 
@@ -232,7 +300,7 @@ func targetsOf(entries any, name string) []string {
 		mapped = map[string]any{wholePackage: entries}
 	}
 
-	match := matchKeys(slices.Collect(maps.Keys(mapped)), name)
+	match := matchEntry(slices.Collect(maps.Keys(mapped)), name)
 	targets := targetsIn(mapped[match.key])
 
 	for index, target := range targets {
@@ -271,13 +339,7 @@ func targetsIn(value any) []string {
 	case []any:
 		parts = entry
 	case map[string]any:
-		maps.DeleteFunc(entry, func(condition string, _ any) bool {
-			name, _, _ := strings.Cut(condition, "@")
-
-			return name == typesCondition
-		})
-
-		parts = slices.Collect(maps.Values(entry))
+		parts = partsOfRunners(entry)
 	default:
 	}
 
@@ -289,23 +351,31 @@ func targetsIn(value any) []string {
 	return targets
 }
 
+// partsOfRunners returns what the conditions of an entry lead to, without those of
+// types.
+func partsOfRunners(conditions map[string]any) []any {
+	parts := make([]any, settings.EmptyLength, len(conditions))
+
+	for condition, part := range conditions {
+		if name, _, _ := strings.Cut(condition, "@"); name != typesCondition {
+			parts = append(parts, part)
+		}
+	}
+
+	return parts
+}
+
 // keyMatch is a key that matches a name, and the text that * stands for in it.
 type keyMatch struct {
 	key  string
 	text string
 }
 
-// matchKeys returns the key that a name matches: the name itself, or else the key
-// with the longest text before the *, and of two such keys the longer one.
-func matchKeys(keys []string, name string) keyMatch {
-	best := keyMatch{key: "", text: ""}
-	if slices.Contains(keys, name) {
-		best.key = name
-
-		return best
-	}
-
-	longest := notFound
+// matchPatterns returns the keys with one * that match a name, each with the
+// text for the *, which can be empty. Neither Node.js nor TypeScript follows a key
+// with two of them.
+func matchPatterns(keys []string, name string) []keyMatch {
+	var matches []keyMatch
 
 	for _, key := range keys {
 		before, after, isPattern := strings.Cut(key, anyText)
@@ -313,11 +383,53 @@ func matchKeys(keys []string, name string) keyMatch {
 		text, starts := strings.CutPrefix(name, before)
 		text, ends := strings.CutSuffix(text, after)
 
-		if isPattern && starts && ends &&
-			cmp.Or(cmp.Compare(len(before), longest), cmp.Compare(len(key), len(best.key))) > settings.EmptyLength {
-			best, longest = keyMatch{key: key, text: text}, len(before)
+		if isPattern && starts && ends && !strings.Contains(after, anyText) {
+			matches = append(matches, keyMatch{key: key, text: text})
 		}
 	}
 
-	return best
+	return matches
+}
+
+// bestMatch returns the first of the greatest matches, or an empty one.
+func bestMatch(matches []keyMatch, compare func(one, other keyMatch) int) keyMatch {
+	if len(matches) == settings.EmptyLength {
+		return keyMatch{key: "", text: ""}
+	}
+
+	return slices.MaxFunc(matches, compare)
+}
+
+// compareBefore compares the length of the text before the * of two keys.
+func compareBefore(one, other keyMatch) int {
+	return cmp.Compare(strings.Index(one.key, anyText), strings.Index(other.key, anyText))
+}
+
+// matchEntry returns the key of "exports" or "imports" that Node.js follows for a
+// name (https://nodejs.org/api/esm.html, PACKAGE_IMPORTS_EXPORTS_RESOLVE and
+// PATTERN_KEY_COMPARE): the name itself, or else the key with the longest text
+// before the *, and of two such keys the longer one. The * never stands for
+// nothing.
+func matchEntry(keys []string, name string) keyMatch {
+	if slices.Contains(keys, name) && !strings.Contains(name, anyText) && !strings.HasSuffix(name, separator) {
+		return keyMatch{key: name, text: ""}
+	}
+
+	matches := slices.DeleteFunc(matchPatterns(keys, name), func(match keyMatch) bool { return match.text == "" })
+
+	return bestMatch(matches, func(one, other keyMatch) int {
+		return cmp.Or(compareBefore(one, other), cmp.Compare(len(one.key), len(other.key)))
+	})
+}
+
+// matchPaths returns the key of "paths" that TypeScript follows for a name
+// (MatchPatternOrExact and FindBestPatternMatch in its source): the name itself, or
+// else the first key with the longest text before the *, which can stand for
+// nothing.
+func matchPaths(keys []string, name string) keyMatch {
+	if slices.Contains(keys, name) && !strings.Contains(name, anyText) {
+		return keyMatch{key: name, text: ""}
+	}
+
+	return bestMatch(matchPatterns(keys, name), compareBefore)
 }

@@ -171,7 +171,7 @@ func projectConfiguration(test *testing.T, project temporaryProject) string {
 func projectConfigurationWith(test *testing.T, project temporaryProject, more map[string]any) string {
 	test.Helper()
 
-	options := map[string]any{"strict": true, targetOption: "ES2022", moduleOption: "commonjs", "rootDir": "."}
+	options := map[string]any{"strict": true, targetOption: "ES2022", moduleOption: "commonjs", rootOption: "."}
 	maps.Copy(options, project.options)
 
 	configured := map[string]any{"compilerOptions": options, "files": project.roots}

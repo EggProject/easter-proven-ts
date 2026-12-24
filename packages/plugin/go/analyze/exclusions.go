@@ -17,7 +17,8 @@ import (
 // package.json excludes nothing, because whoever writes the code can put such a
 // file beside it.
 type exclusions struct {
-	program *driver.Program
+	program   *driver.Program
+	manifests *packageManifests
 	// linked has the package of each real folder that a link leads to: "" when
 	// it is not excluded, and for the folder of the project itself.
 	linked map[string]string
@@ -26,12 +27,17 @@ type exclusions struct {
 	options configuration.Options
 }
 
-func newExclusions(program *driver.Program, options configuration.Options) *exclusions {
+func newExclusions(
+	program *driver.Program,
+	manifests *packageManifests,
+	options configuration.Options,
+) *exclusions {
 	excluded := &exclusions{
-		program: program,
-		options: options,
-		linked:  map[string]string{},
-		links:   map[string]bool{},
+		program:   program,
+		manifests: manifests,
+		options:   options,
+		linked:    map[string]string{},
+		links:     map[string]bool{},
 	}
 
 	if len(options.Exclude) == settings.EmptyLength {
@@ -65,12 +71,12 @@ func (excluded *exclusions) addLoaded(importing *shimast.SourceFile, specifier s
 		return
 	}
 
-	for _, module := range importedModules(excluded.program, importing, specifier) {
+	for _, module := range excluded.manifests.importedModules(importing, specifier) {
 		if !excluded.options.Excluded(module.packageName) {
 			continue
 		}
 
-		for _, folder := range packageFolders(excluded.program, module) {
+		for _, folder := range excluded.manifests.packageFolders(module) {
 			excluded.addLink(folder)
 		}
 	}

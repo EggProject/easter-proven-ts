@@ -166,6 +166,110 @@ func TestTypesOfAnotherPackage(test *testing.T) {
 	}
 }
 
+// sourceOfSpecial is a source of a project with an entry, when the project has it.
+const sourceOfSpecial = "src/special.ts"
+
+// projectWithEntry is a project whose entry #shop in "imports" has a target for some
+// runners, and for TypeScript the installed package shop.
+func projectWithEntry(files map[string]string, target string) temporaryProject {
+	project := projectOfShop(map[string]string{
+		typesOfShop: countOfShop, installedShop + indexInJavaScript: rightCount,
+		projectManifest: "{ \"imports\": { \"#shop\": { \"node-addons\": \"" + target +
+			"\", \"default\": \"shop\" } } }",
+	}, "import { count } from \"#shop\";\n"+useOfCount)
+	maps.Copy(project.files, files)
+
+	project.links = nil
+	project.options = map[string]any{moduleOption: modulesOfNode, outputOption: outputFolder}
+
+	if _, hasSource := files[sourceOfSpecial]; hasSource {
+		project.roots = append(project.roots, sourceOfSpecial)
+	}
+
+	return project
+}
+
+// An entry of "imports" can name a file of the project under a condition that
+// TypeScript does not follow, and take the types from an installed package.
+func TestEntryThatRunsAFileOfTheProject(test *testing.T) {
+	test.Parallel()
+
+	const (
+		special      = "src/special.js"
+		written      = "dist/src/special.js"
+		byPath       = "./" + special
+		outputByPath = "./" + written
+		typed        = "export const count: number = 1;\n"
+	)
+
+	for name, one := range map[string]struct {
+		files  map[string]string
+		target string
+		want   []string
+	}{
+		"a script": {
+			files:  map[string]string{special: patch},
+			target: byPath, want: []string{runsInstead(special, typesOfShop)},
+		},
+		"a script that a declaration file describes": {
+			files:  map[string]string{special: patch, "src/special.d.ts": countOfShop},
+			target: byPath, want: []string{runsInstead(special, typesOfShop)},
+		},
+		"a name with a percent sign": {
+			files: map[string]string{special: patch}, target: "./src/special%2ejs",
+			want: []string{runsInstead(special, typesOfShop)},
+		},
+		"JavaScript in the output without a source": {
+			files:  map[string]string{written: patch},
+			target: outputByPath, want: []string{runsInstead(written, typesOfShop)},
+		},
+		"a name with a query": {
+			files:  map[string]string{special: patch},
+			target: byPath + "?shop", want: []string{runsInstead(special, typesOfShop)},
+		},
+		"a path out of a package": {
+			files:  map[string]string{special: patch},
+			target: "shop/../../" + special, want: []string{runsInstead(special, typesOfShop)},
+		},
+		"a path out of a package with percent signs": {
+			files:  map[string]string{special: patch},
+			target: "shop/%2e%2e/%2E./" + special, want: []string{runsInstead(special, typesOfShop)},
+		},
+		"no file":  {files: nil, target: byPath, want: nil},
+		"a source": {files: map[string]string{sourceOfSpecial: typed}, target: byPath, want: nil},
+		"the output of a source before the build": {
+			files: map[string]string{sourceOfSpecial: typed}, target: outputByPath, want: nil,
+		},
+		"the output of a source after the build": {
+			files: map[string]string{sourceOfSpecial: typed, written: rightCount}, target: outputByPath, want: nil,
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			withAndWithoutLinkNames(test, projectWithEntry(one.files, one.target), one.want...)
+		})
+	}
+}
+
+// An import itself can lead out of a package too. TypeScript follows the same path
+// from the folder of the types.
+func TestPathOutOfAPackage(test *testing.T) {
+	test.Parallel()
+
+	const (
+		special = "src/special.js"
+		types   = "node_modules/src/special.d.ts"
+	)
+
+	project := projectOfShop(map[string]string{
+		special: patch, types: countOfShop, typesOfShop: countOfShop, installedShop + indexInJavaScript: rightCount,
+	}, "import { count } from \"shop/../../src/special\";\n"+useOfCount)
+	project.links = nil
+
+	withAndWithoutLinkNames(test, project, runsInstead(special, types))
+}
+
 // The nearest package that holds the file runs, also in a scope and
 // when TypeScript reads JavaScript.
 func TestPackageThatRuns(test *testing.T) {
@@ -215,6 +319,21 @@ const (
 	extraSource  = "/extra.ts"
 )
 
+// projectWithNearerShop is a project whose package app has a folder of its own for
+// the package shop, with these files.
+func projectWithNearerShop(files map[string]string) temporaryProject {
+	project := projectOfShop(map[string]string{
+		typesOfExtra: countOfShop, ownShop + extraFile: patch, insideFile: importExtra,
+	}, anyModule)
+	project.roots = []string{insideFile}
+
+	for file, text := range files {
+		project.files[shopInside+file] = text
+	}
+
+	return project
+}
+
 // Node.js looks for the file that "require" names in each folder node_modules in
 // turn (LOAD_NODE_MODULES). A nearer folder ends the search only when it holds
 // the file, or when its package.json has "exports".
@@ -239,6 +358,12 @@ func TestNearerFolderOfThePackage(test *testing.T) {
 		"exports that Node.js skips": {files: map[string]string{manifestFile: "{ \"exports\": false }"}, want: runs},
 		"exports without the file":   {files: map[string]string{manifestFile: exportsIndex}, want: runs},
 		"exports of a missing file":  {files: map[string]string{manifestFile: exportsExtra}, want: runs},
+		"exports of a percent sign": {
+			files: map[string]string{
+				manifestFile: "{ \"exports\": { \"./extra\": \"./ex%74ra.js\" } }", "/ex%74ra.js": rightCount,
+			},
+			want: runs,
+		},
 		"exports of the file": {
 			files: map[string]string{manifestFile: exportsExtra, extraFile: rightCount}, want: nil,
 		},
@@ -267,16 +392,7 @@ func TestNearerFolderOfThePackage(test *testing.T) {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			project := projectOfShop(map[string]string{
-				typesOfExtra: countOfShop, ownShop + extraFile: patch, insideFile: importExtra,
-			}, anyModule)
-			project.roots = []string{insideFile}
-
-			for file, text := range one.files {
-				project.files[shopInside+file] = text
-			}
-
-			withAndWithoutLinkNames(test, project, one.want...)
+			withAndWithoutLinkNames(test, projectWithNearerShop(one.files), one.want...)
 		})
 	}
 }
@@ -310,6 +426,15 @@ func TestPackageBesideTheOutput(test *testing.T) {
 		"named on the command line": {
 			links: map[string]string{linkedInOut: ownShop}, options: nil,
 			arguments: []string{"--outDir", written}, want: runs,
+		},
+		"that nobody writes": {
+			links:   map[string]string{linkedInOut: ownShop},
+			options: map[string]any{outputOption: written, noEmitOption: true}, arguments: nil, want: nil,
+		},
+		"that nobody writes until the command line says so": {
+			links:     map[string]string{linkedInOut: ownShop},
+			options:   map[string]any{outputOption: written, noEmitOption: true},
+			arguments: []string{"--noEmit", "false"}, want: runs,
 		},
 		"beside the source": {
 			links: map[string]string{linkedInOut: ownShop}, options: map[string]any{outputOption: outputFolder},

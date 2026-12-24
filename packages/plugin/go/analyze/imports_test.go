@@ -261,7 +261,7 @@ func TestImportsTypeScriptAdds(test *testing.T) {
 	test.Parallel()
 
 	ownRuntime := map[string]any{jsxOption: automaticJSX, importSourceOption: ownFolder}
-	ownHelpers := map[string]any{"importHelpers": true, targetOption: "ES2015"}
+	ownHelpers := map[string]any{helpersOption: true, targetOption: oldTarget}
 
 	for name, one := range map[string]struct {
 		folder  string
@@ -310,6 +310,20 @@ func TestImportsTypeScriptAdds(test *testing.T) {
 			}), one.want...)
 		})
 	}
+}
+
+// A TypeScript source in place of tslib is an error too, so the suggestion does
+// not ask for one.
+func TestSuggestionForDescribedHelpers(test *testing.T) {
+	test.Parallel()
+
+	expectMessages(test, analyzeProject(test, temporaryProject{
+		files: map[string]string{ownFolder + indexOfDeclarations: helpers, mainFile: needsHelpers},
+		links: map[string]string{helpersOwn: ownFolder}, options: map[string]any{
+			helpersOption: true, targetOption: oldTarget,
+		},
+		roots: []string{mainFile}, exclude: nil,
+	}), "suggestion:  install tslib or remove \"importHelpers\"")
 }
 
 // The proofs believe that the helpers do what TypeScript defines. A source of
@@ -361,7 +375,7 @@ func TestHelpersWrittenInTheProject(test *testing.T) {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			options := map[string]any{"importHelpers": true, targetOption: "ES2015"}
+			options := map[string]any{helpersOption: true, targetOption: oldTarget}
 			maps.Copy(options, one.options)
 
 			expectMessages(test, analyzeProject(test, temporaryProject{

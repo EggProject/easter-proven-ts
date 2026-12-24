@@ -36,7 +36,7 @@ func referencingProject(
 ) temporaryProject {
 	test.Helper()
 
-	shop := map[string]any{"composite": true, "rootDir": "src", outputOption: "out"}
+	shop := map[string]any{"composite": true, rootOption: "src", outputOption: "out"}
 	project := temporaryProject{
 		files: files, links: nil, options: options, roots: []string{mainFile}, exclude: nil,
 	}

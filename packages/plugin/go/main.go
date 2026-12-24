@@ -147,6 +147,14 @@ type loadedProgram struct {
 	parseDiagnostics []driver.Diagnostic
 }
 
+// applyOutputFlags gives a program the options of the command line that decide where
+// TypeScript writes JavaScript. The analysis needs them too: a program starts from
+// that folder, and looks for its packages there.
+func applyOutputFlags(commandFlags flags, options *driver.LoadProgramOptions) {
+	options.ForceEmit = commandFlags.emit
+	options.OutDir = commandFlags.outputDirectory
+}
+
 // loadProgram loads the TypeScript program of the command. A program that
 // does not load is reported on stderr.
 func loadProgram(commandFlags flags, options *driver.LoadProgramOptions) (*loadedProgram, bool) {
@@ -184,6 +192,8 @@ func execute(command string, arguments []string) int {
 	options, pluginDiagnostics := parseOptions(commandFlags.pluginsJSON)
 
 	var loadOptions driver.LoadProgramOptions
+
+	applyOutputFlags(commandFlags, &loadOptions)
 
 	loaded, found := loadProgram(commandFlags, &loadOptions)
 	if !found {
@@ -341,8 +351,7 @@ func emit(commandFlags flags, result *analyze.Result) int {
 	var loadOptions driver.LoadProgramOptions
 
 	loadOptions.FS = overlay
-	loadOptions.ForceEmit = commandFlags.emit
-	loadOptions.OutDir = commandFlags.outputDirectory
+	applyOutputFlags(commandFlags, &loadOptions)
 
 	loaded, found := loadProgram(commandFlags, &loadOptions)
 	if !found {

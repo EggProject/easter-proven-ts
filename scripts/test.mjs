@@ -111,6 +111,11 @@ const testSteps = async () => {
     nodeTest("coverage.test.mjs", { label: "coverage test", name: "scripts", needsZ3: false }),
     nodeTest("elements.test.mjs", { label: "elements test", name: "scripts", needsZ3: false }),
     nodeTest("fixtures.test.mjs", { label: "fixture tests", name: "fixtures", needsZ3: true }),
+    nodeTest("output-folder.test.mjs", {
+      label: "output folder tests",
+      name: "fixtures",
+      needsZ3: true,
+    }),
     nodeTest("renaming.test.mjs", { label: "renaming test", name: "renaming", needsZ3: true }),
     nodeTest("solver.test.mjs", { label: "bundled solver test", name: "solver", needsZ3: true }),
     nodeTest("examples.test.mjs", { label: "example projects", name: "examples", needsZ3: true }),

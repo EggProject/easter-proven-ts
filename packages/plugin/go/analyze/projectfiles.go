@@ -26,6 +26,7 @@ import (
 type projectFiles struct {
 	program    *driver.Program
 	exclusions *exclusions
+	manifests  *packageManifests
 	// sources are the files the plugin analyses.
 	sources map[*shimast.SourceFile]bool
 	// declarations are the declaration files, which describe JavaScript.
@@ -37,9 +38,11 @@ type projectFiles struct {
 
 // findProjectFiles looks for the files of the project in a program.
 func findProjectFiles(program *driver.Program, options configuration.Options) *projectFiles {
+	manifests := &packageManifests{program: program, known: map[string]map[string]any{}}
 	files := &projectFiles{
 		program:      program,
-		exclusions:   newExclusions(program, options),
+		exclusions:   newExclusions(program, manifests, options),
+		manifests:    manifests,
 		sources:      map[*shimast.SourceFile]bool{},
 		declarations: map[*shimast.SourceFile]bool{},
 		found:        nil,
