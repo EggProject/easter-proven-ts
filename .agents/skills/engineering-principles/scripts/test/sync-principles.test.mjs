@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { test as runTest } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -7,6 +7,10 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const skill = fileURLToPath(new URL('../..', import.meta.url));
+
+// The script needs python3. Without it the tests are skipped with a notice, but in continuous integration they fail.
+const skip = !process.env.CI && !process.env.GITHUB_ACTIONS && spawnSync('python3', ['--version']).status !== 0 && 'python3 is missing';
+const test = (name, body) => runTest(name, { skip }, body);
 
 // The script finds its root from its own path, so the copy checks itself.
 function check(change = () => {}) {

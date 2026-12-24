@@ -81,6 +81,7 @@ flowchart TD
 - **A REST-kapcsolatok törzse az issue `id`-jét várja, nem a számát.** A `number` és az `id` két különböző érték; a szám elküldése nem azt az issue-t jelöli.
 - **A sub-issue eltávolítása egyes számú útvonal:** `DELETE .../issues/{n}/sub_issue`, törzsben `sub_issue_id`. A többes számú `sub_issues` DELETE nem létezik.
 - **A `GET .../parent` 404-et ad, ha nincs szülő** ("No parent issue found"), és a `gh api` ilyenkor is kiírja a hibatörzset a stdout-ra. Ez az állapot, nem hiba.
+- **Only status 404 of `GET .../parent` means that the issue has no parent.** For every other failure the snapshot stops with an error that shows the reason of `gh`, and never prints a `null` parent.
 - **Issue field értéknél a PUT mindent lecserél, és a POST üres tömbbel mindent töröl.** Egy mezőhöz POST egy elemmel, ürítéshez a mezőnkénti DELETE.
 - **A single select érték alakja hívásonként más:** issue field REST-en az opció neve, issue field GraphQL-ben az opció node id-je, Projects v2-ben (REST és GraphQL) az opció id-je.
 - **A státusz Public preview.** A `GET planning-statuses` 404-e azt jelenti, hogy a tárolóban nem elérhető; ilyenkor a `status` paramétert a szerver figyelmen kívül hagyja.
@@ -96,5 +97,7 @@ scripts/issue-snapshot.sh OWNER/REPO N
 ```
 
 A kimenet egy JSON: `status` (`id`, `name`, `category`), `type`, `parent`, `sub_issues`, `blocked_by`, `blocking`, `relates_to`, `field_values`, valamint az összesítők. Projektmezőt a [references/projects-v2.md](references/projects-v2.md) olvasó hívásával ellenőrzöl.
+
+After a change of the script, run its test from the folder of the skill: `node --test scripts/test/` ([scripts/test/issue-snapshot.test.mjs](scripts/test/issue-snapshot.test.mjs)). It uses a fake `gh` and needs `jq`.
 
 Az állítások forrása és ellenőrzési módja: [references/sources.md](references/sources.md).
