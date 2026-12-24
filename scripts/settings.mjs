@@ -1,6 +1,6 @@
 // Every setting of the scripts, of the tests and of the container: versions, addresses, digests, limits, permissions, names and paths. A setting is a value that can change while the code stays correct. A new one is added only here, with a comment that says why it has its value; those of the plugin stand in packages/plugin/go/settings/settings.go and those of the Next.js example in examples/nextjs/settings.mjs. tests/settings.test.mjs fails when a setting stands anywhere else, or when a file that has to repeat one, such as a package.json or a workflow, states another value.
 //
-// It imports only what Node.js brings and reads no file, because the installers read it before "npm ci". scripts/setup.sh runs before Node.js exists and reads the constants it needs from the lines of this file: such a constant stands on one line, as const NAME = "value";.
+// It imports only what Node.js brings, because scripts/container.mjs imports it, and "npm run container" works without the installed packages (README.md, Development). scripts/setup.sh runs before Node.js exists and reads the constants it needs from the lines of this file: such a constant stands on one line, as const NAME = "value";.
 import path from "node:path";
 
 // The names of the project and where it stands.
@@ -48,8 +48,9 @@ const GOLANGCI_LINT_ARCHIVES = new Map([
 // The container of the Dockerfile. The label marks what belongs to a checkout, and the digits of a digest tell the checkouts apart: 12, as many as Docker shows of an identifier.
 const CONTAINER_LABEL = PROJECT_NAME;
 const CONTAINER_DIGEST_LENGTH = 12;
+// Without a command the container runs every test.
 const CONTAINER_COMMAND = ["npm", "test"];
-// Where the Dockerfile expects the checkout and the volume.
+// Where the container has the checkout and the volume; the Dockerfile and scripts/container-entrypoint.sh repeat both.
 const CONTAINER_CHECKOUT_PATH = "/source";
 const CONTAINER_VOLUME_PATH = "/workspace";
 
@@ -57,9 +58,12 @@ const CONTAINER_VOLUME_PATH = "/workspace";
 const EXECUTABLE_MODE = 0o755;
 const FILE_MODE = 0o644;
 
-// How much of the output of an example its test shows: the end of a command, and the first diagnostics of the broken variant.
+// How many lines the test of the examples shows of the end of the output of a command: the longest one of a command that is no bundler has 11 lines, those of Vite and Next.js have 20 and 25.
 const SHOWN_LINES = 12;
+// How many lines with a diagnostic it shows of the broken variant: a build with Vite prints the whole diagnostic in the first five and then repeats it.
 const SHOWN_DIAGNOSTIC_LINES = 6;
+// How many characters of a line of code a finding of scripts/settings-checks.mjs shows: a whole line, because Oxfmt breaks a line at 100 characters where it can.
+const SHOWN_FINDING_LENGTH = 100;
 
 // The paths of the repository.
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, "..");
@@ -87,7 +91,7 @@ const GOLANGCI_LINT_STAMP_PATH = `${GOLANGCI_LINT_PATH}.sha256`;
 const PLUGIN_CACHE_PATH =
   process.env.TTSC_CACHE_DIR ?? path.join(NODE_MODULES_PATH, ".cache", "ttsc");
 
-// Shared constants: no settings, but facts that more than one file compares with.
+// Shared constants: no settings, but constants that more than one file compares with.
 const SUCCESS = 0;
 // The status of the fakes that stand in for a command that fails.
 const COMMAND_FAILED = 3;
@@ -140,6 +144,7 @@ export {
   REPOSITORY_ROOT,
   SCRIPTS_PATH,
   SHOWN_DIAGNOSTIC_LINES,
+  SHOWN_FINDING_LENGTH,
   SHOWN_LINES,
   SUCCESS,
   TESTS_PATH,

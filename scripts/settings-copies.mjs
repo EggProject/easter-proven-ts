@@ -32,7 +32,7 @@ const missingCopies = (files, copies) => {
  */
 const versionsOf = (prose, name) => {
   const pattern = new RegExp(
-    String.raw`(?<![\w/@-])${RegExp.escape(name)}(?:"?: "?|\x60? \(?)v?(?<version>\d+(?:\.\d+)*)`,
+    String.raw`(?<![\w/@-])${RegExp.escape(name)}(?:["']?: ["']?[<=>^~]*|\x60? \(?)v?(?<version>\d+(?:\.\d+)*)`,
     "giu",
   );
   return Array.from(prose.matchAll(pattern), ({ groups }) => groups?.version ?? "");

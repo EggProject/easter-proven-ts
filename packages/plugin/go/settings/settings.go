@@ -33,7 +33,10 @@ const (
 	// (docs/performance.md).
 	ResourceLimit = 70_000_000
 	// MaximumUnrolledIterations is how many iterations bounded unrolling
-	// follows a loop for a counterexample.
+	// follows a loop for a counterexample. The fixtures with loops and folds
+	// need two: with one, three of their disproofs are lost, and three to six
+	// find no more than two. Each further iteration adds a query for every
+	// obligation that no iteration breaks.
 	MaximumUnrolledIterations = 3
 	// OwnershipLoopPasses is how often the ownership rules walk a loop body:
 	// the second pass sees what the first moved, as the next iteration would.
@@ -82,7 +85,9 @@ const (
 	// it meets no name of the checked code.
 	GeneratedNamePrefix = "__easterProvenTs_"
 	// GeneratedNameHashBytes is how many bytes of the hash of the file name
-	// follow the prefix: two files that a bundler joins get different names.
+	// follow the prefix, so that two files that a bundler joins get different
+	// names. Four bytes have 4,294,967,296 values: two of 1,000 files share one
+	// with a probability of about 1 in 8,600.
 	GeneratedNameHashBytes = 4
 	// ViolationPrefix starts the message of a violated contract, so that the
 	// reader sees where it comes from.
@@ -91,31 +96,43 @@ const (
 
 // The settings of the Go tests.
 const (
-	// TestResourceLimit is the limit of the queries of the smt tests. They are
-	// small, so a wrong encoding fails sooner than with ResourceLimit.
+	// TestResourceLimit is the limit of the queries of the smt tests: the limit
+	// the plugin had when they were written. z3 5.5.0 decides each of them
+	// within 3,718,220 steps, so a wrong encoding that it cannot decide fails
+	// sooner than with ResourceLimit.
 	TestResourceLimit = 10_000_000
-	// HornTestResourceLimit is the limit of a system of clauses in the tests
-	// that Spacer solves without floating-point numbers.
+	// HornTestResourceLimit is the limit of a system of clauses whose relation
+	// holds no floating-point number, in the tests: the limit the plugin had
+	// when they were written. Spacer of z3 5.5.0 needs at most 9,343 steps.
 	HornTestResourceLimit = 50_000_000
-	// FloatingHornTestResourceLimit is the limit of a system of clauses with
-	// floating-point numbers in the tests.
+	// FloatingHornTestResourceLimit is the limit of a system of clauses whose
+	// relation holds a floating-point number, in the test that expects no
+	// answer. z3 5.5.0 uses all of it, and with 70,000,000 it gives no answer
+	// either and takes ten times as long.
 	FloatingHornTestResourceLimit = 5_000_000
 	// ExhaustedResourceLimit is a limit that no query keeps, for the tests of
 	// an undecided query.
 	ExhaustedResourceLimit = 1
-	// DeterminismRuns is how often the determinism test analyses a module. Go
-	// randomizes the order of a map on every range statement, so a few runs
-	// show a query that depends on it.
+	// DeterminismRuns is how often the determinism test analyses a module again.
+	// Go randomizes the order of a map on every range statement. Measured with
+	// 200,000 maps of each size, five more runs all kept the order of the first
+	// one for 45 percent of the maps with two entries, for 1.6 percent of those
+	// with five and for none with eight. Each run costs a whole analysis.
 	DeterminismRuns = 5
-	// TestDirectoryMode, TestFileMode and TestExecutableMode are the
-	// permissions of the files the tests write, as npm installs a package.
-	TestDirectoryMode  = 0o750
+	// TestDirectoryMode is the permission of the directories the tests make. npm
+	// gives a directory 0755, but the linter gosec (G301) allows at most 0750,
+	// which is enough for the user who runs the tests.
+	TestDirectoryMode = 0o750
+	// TestFileMode and TestExecutableMode are the permissions that npm gives the
+	// files of a package under the usual umask of 022
+	// (https://docs.npmjs.com/cli/using-npm/config#umask).
 	TestFileMode       = 0o644
 	TestExecutableMode = 0o755
 )
 
-// Shared constants: no settings, but facts that more than one file of the
-// plugin or of its tests needs. A fact that one file needs stands in that file.
+// Shared constants: no settings, but constants that more than one file of the
+// plugin or of its tests needs. A constant that only one file needs stands in
+// that file.
 const (
 	// EmptyLength is the length of an empty text or list.
 	EmptyLength = 0

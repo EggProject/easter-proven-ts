@@ -24,8 +24,11 @@ const { EMPTY_LENGTH, NODE_VERSION, PROJECT_NAME, REPOSITORY_ROOT } = settings;
 const ONE_FINDING = 1;
 const LAST = -1;
 const SETUP_ACTION = ".github/actions/setup/action.yml";
-const DOCUMENTS = String.raw`^(?:AGENTS|README)\.md$|^packages/[\w-]+/package\.json$|^docs/wiki/|^\.github/(?:actions|workflows)/|^\.(?:golangci\.yml|oxlintrc\.json)$`;
+const ENTRYPOINT = "scripts/container-entrypoint.sh";
+const DOCUMENTS = String.raw`^(?:AGENTS|README)\.md$|^Dockerfile$|^docs/wiki/|^\.github/(?:actions|workflows)/|^\.(?:golangci\.yml|oxlintrc\.json)$|^(?!tests/).*package\.json$`;
 const OUR_MANIFESTS = String.raw`^(?!tests/).*package\.json$`;
+const OUR_LOCKS = String.raw`^(?!tests/).*package-lock\.json$`;
+const DEPENDENCIES = /"\w*ependencies": \{[^}]*\}/gu;
 
 /**
  * Reads every text file of the repository.
@@ -55,6 +58,13 @@ const matching = (pattern) => {
 };
 
 const documents = matching(DOCUMENTS);
+// The versions of the dependencies are compared by differingDependencies.
+const versioned = Object.fromEntries(
+  Object.entries(documents).map(([file, text]) => {
+    const isManifest = file.endsWith("package.json");
+    return [file, isManifest ? text.replaceAll(DEPENDENCIES, "") : text];
+  }),
+);
 const names = pluginTexts(files);
 const { LibraryPackage: libraryPackage, NpmScope: scope, PluginPackage: pluginPackage } = names;
 const texts = [
@@ -75,6 +85,7 @@ const { z3 } = await pinnedSolvers();
  */
 const versions = [
   ["golangci-lint", settings.GOLANGCI_LINT_VERSION],
+  ["node", NODE_VERSION],
   ["Node.js", NODE_VERSION],
   ["node-version", NODE_VERSION],
   [PROJECT_NAME, names.PluginVersion],
@@ -96,18 +107,24 @@ const copies = [
   { file: "examples/nextjs/app/layout.tsx", text: `title: "${PROJECT_NAME} Next.js cart"` },
   { file: SETUP_ACTION, text: `node-version: ${NODE_VERSION}\n` },
   { file: "Dockerfile", text: `WORKDIR ${settings.CONTAINER_VOLUME_PATH}\n` },
+  { file: "Dockerfile", text: `HOME=${settings.CONTAINER_VOLUME_PATH}/.cache/home ` },
+  { file: "Dockerfile", text: `TTSC_CACHE_DIR=${settings.CONTAINER_VOLUME_PATH}/.cache/ttsc\n` },
   { file: "Dockerfile", text: `ENTRYPOINT ["${settings.CONTAINER_CHECKOUT_PATH}/scripts/` },
+  {
+    file: ENTRYPOINT,
+    text: ` ${settings.CONTAINER_CHECKOUT_PATH}/ ${settings.CONTAINER_VOLUME_PATH}/`,
+  },
+  { file: ENTRYPOINT, text: `PATH="${settings.CONTAINER_VOLUME_PATH}/.tools/node/bin:$PATH"` },
   { file: "package.json", text: `"node": ">=${NODE_VERSION}"` },
   { file: "packages/plugin/package.json", text: `"node": ">=${NODE_VERSION}"` },
 ];
-const lock = /** @type {{ readonly packages: Readonly<Record<string, unknown>> }} */ (
-  JSON.parse(files["package-lock.json"])
-);
-// The lock file names the packages of the repository and of its dependencies; the examples install their own.
-const packages = [
-  ...Object.keys(lock.packages).map((place) => place.split("node_modules/").at(LAST) ?? ""),
-  ...Object.values(manifests).flatMap((manifest) => dependenciesOf(manifest).map(([name]) => name)),
-];
+// The lock files name every package that npm installs, those of the repository too. A package.json is no source of the names, because a wrong one in it has to be found.
+const packages = Object.values(matching(OUR_LOCKS)).flatMap((text) => {
+  const lock = /** @type {{ readonly packages: Readonly<Record<string, unknown>> }} */ (
+    JSON.parse(text)
+  );
+  return Object.keys(lock.packages).map((place) => place.split("node_modules/").at(LAST) ?? "");
+});
 
 await test("the project has one name in both central files", () => {
   assert.equal(names.ProjectName, PROJECT_NAME);
@@ -117,13 +134,22 @@ await test("no other file declares the name of a setting", async (context) => {
   assert.deepEqual(namesDeclaredAgain(files), []);
   const samples = {
     "a constant in a block": { "packages/plugin/go/new.go": "const (\n\tstringTactic = 1\n)\n" },
+    "a constant in a block of a function": {
+      "packages/plugin/go/new.go": "func run() {\n\tconst (\n\t\tstringTactic = 1\n\t)\n}\n",
+    },
     "a constant of a script": { "scripts/new.mjs": "const NODE_VERSION = read();\n" },
     "a constant of a test": { "tests/new.test.mjs": "const shownLines = 3;\n" },
     "a constant of an example": { "examples/nextjs/new.ts": "const portRange = 10;\n" },
     "a constant of another package": { "packages/plugin/go/new.go": "const resourceLimit = 1\n" },
     "a shared constant": { "scripts/new.mjs": "const EMPTY_LENGTH = 0;\n" },
+    "a variable in a block of a function": {
+      "packages/plugin/go/new.go": "func run() {\n\tvar (\n\t\tother, npmScope string\n\t)\n}\n",
+    },
     "a variable of a Go test": { "packages/plugin/go/new_test.go": "\tnpmScope := name()\n" },
+    "a variable of a shell function": { "scripts/new.sh": "run() {\n  local node_version=1\n}\n" },
     "a variable of a shell script": { "scripts/new.sh": "node_version=1\n" },
+    "a variable that a shell script exports": { "scripts/new.sh": "export NODE_VERSION=1\n" },
+    "a variable that a shell script only reads": { "scripts/new.sh": "readonly NODE_VERSION=1\n" },
   };
   await Promise.all(
     Object.entries(samples).map(async ([title, sample]) => {
@@ -146,6 +172,7 @@ await test("no other file states the value of a setting", async (context) => {
     "a package name in Go": { "packages/plugin/go/new.go": `const name = "${pluginPackage}"\n` },
     "a text of a setting": { [file]: `const prefix = "${PROJECT_NAME}-new-";\n` },
     "a version": { [file]: 'const version = "1.2.3";\n' },
+    "a version after a number sign in a shell word": { "scripts/new.sh": "page=other#1.2.3\n" },
     "a version in a shell script": { "scripts/new.sh": "version=1.2.3\n" },
     "a version of Go": { [file]: 'const line = "go 1.99";\n' },
     "a web address": { [file]: 'const address = "https://example.org";\n' },
@@ -169,7 +196,7 @@ await test("a comment, an import and a test may state the value of a setting", (
     "packages/plugin/go/new.go": `/* ${stated}\n*/\nimport (\n\t"github.com/x/${PROJECT_NAME}"\n)\n// ${stated}\n`,
     "packages/plugin/go/new_test.go": `var text = ${stated}\n`,
     "scripts/new.mjs": `/** ${stated} */\nimport { a } from "${pluginPackage}"; // ${stated}\n`,
-    "scripts/new.sh": `# ${stated}\n`,
+    "scripts/new.sh": `# ${stated}\nrun # ${stated}\n`,
     "tests/new.mjs": `run(${stated});\n`,
   };
   assert.deepEqual(strayValues({ ...files, ...samples }, texts, copies), []);
@@ -188,16 +215,22 @@ await test("every file that repeats a setting states the central value", async (
 });
 
 await test("documents and configurations state the central versions", async (context) => {
-  assert.deepEqual(differingVersions(documents, versions), []);
-  const stated = Object.entries(documents).flatMap(([file, text]) => {
+  assert.deepEqual(differingVersions(versioned, versions), []);
+  const stated = Object.entries(versioned).flatMap(([file, text]) => {
     const changes = versions.map(([, version]) => text.replace(version, "0.0.1"));
     return changes.filter((changed) => changed !== text).map((changed) => ({ changed, file }));
   });
-  assert.ok(stated.some(({ file }) => file === "README.md"));
-  assert.ok(stated.some(({ file }) => file.startsWith(".github/workflows/")));
-  assert.ok(stated.some(({ file }) => file === "packages/z3-linux-x64/package.json"));
-  assert.ok(stated.some(({ file }) => file === ".golangci.yml"));
-  assert.ok(stated.some(({ file }) => file === ".oxlintrc.json"));
+  const checked = new Set(stated.map(({ file }) => file));
+  for (const file of [
+    ".github/workflows/ci.yml",
+    ".golangci.yml",
+    ".oxlintrc.json",
+    "README.md",
+    "package.json",
+    "packages/z3-linux-x64/package.json",
+  ]) {
+    assert.ok(checked.has(file), file);
+  }
   await Promise.all(
     stated.map(async ({ changed, file }) => {
       await context.test(`${file} with an old version`, () => {
@@ -206,10 +239,15 @@ await test("documents and configurations state the central versions", async (con
     }),
   );
   const samples = {
+    '"engines": { "node": ">=24" }': false,
+    '"engines": { "node": ">=24.0.0" }': false,
+    '"packageManager": "npm@1.2.3"': false,
     "Another tool needs TypeScript below 6.1.0.": true,
+    "FROM node:24.0.0": false,
     "It runs on TypeScript 6.": false,
     "It runs on TypeScript 7.": true,
     [`Oxlint ${z3.version} checks the code.`]: false,
+    "node-version: '24'": false,
   };
   await Promise.all(
     Object.entries(samples).map(async ([text, isRight]) => {
@@ -230,6 +268,24 @@ await test("documents and configurations name only packages that exist", () => {
     `README.md: no package is named ${scope}/plugins`,
     "README.md: no package is named @easter/plugin",
   ]);
+});
+
+await test("a wrong package name in a package.json is found", async (context) => {
+  const samples = {
+    "examples/node-cli/package.json": pluginPackage,
+    "package.json": "@types/node",
+    "packages/plugin/package.json": libraryPackage,
+  };
+  await Promise.all(
+    Object.entries(samples).map(async ([file, name]) => {
+      await context.test(file, () => {
+        const changed = documents[file].replace(`"${name}": "`, () => `"${name}-wrong": "`);
+        assert.deepEqual(unknownPackages({ [file]: changed }, packages), [
+          `${file}: no package is named ${name}-wrong`,
+        ]);
+      });
+    }),
+  );
 });
 
 await test("every package.json takes a dependency in the same version", () => {

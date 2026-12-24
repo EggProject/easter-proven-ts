@@ -103,3 +103,20 @@ await test("the workflow title accepts exactly the titles release-please can rea
     }),
   );
 });
+
+await test("every file that release-please changes at a marker has the marker behind a version", async () => {
+  const text = await readFile(path.join(REPOSITORY_ROOT, "release-please-config.json"), "utf8");
+  const configuration =
+    /** @type {{ packages: { ".": { "extra-files": (string | object)[] } } }} */ (JSON.parse(text));
+  // An entry that is an object names the place in a JSON file and needs no marker.
+  const files = configuration.packages["."]["extra-files"].filter(
+    (entry) => typeof entry === "string",
+  );
+  assert.notDeepEqual(files, []);
+  await Promise.all(
+    files.map(async (file) => {
+      const marked = await readFile(path.join(REPOSITORY_ROOT, file), "utf8");
+      assert.match(marked, /"\d+\.\d+\.\d+" \/\/ x-release-please-version$/mu, file);
+    }),
+  );
+});

@@ -149,16 +149,19 @@ if [ -e ".git/$lock" ]; then exit ${GIT_FAILED}; fi
 `;
 
 /**
- * Writes a copy of scripts/container-entrypoint.sh into a mounted checkout, and the programs it calls into the fakes and into the volume, all of them in a directory.
+ * Writes a copy of scripts/container-entrypoint.sh in which /source and /workspace, which exist only in the container, stand in a directory, and the programs it calls.
  * @param {string} directory - An empty directory.
  * @returns {Promise<string>} The copy.
  */
 const writeEntrypoint = async (directory) => {
   const text = await readFile(path.join(SCRIPTS_PATH, "container-entrypoint.sh"), "utf8");
+  const copy = text.replaceAll(/\/(?:source|workspace)(?=\/)/gu, (name) => `${directory}${name}`);
+  assert.ok(copy.includes(`${directory}/source/`), "/source is replaced");
+  assert.ok(copy.includes(`${directory}/workspace/`), "/workspace is replaced");
   const programs = {
+    "container-entrypoint.sh": copy,
     "fakes/git": FAKE_GIT,
     "fakes/rsync": logged("rsync", SUCCESS),
-    "source/scripts/container-entrypoint.sh": text,
     // Runs that were killed have left the locks.
     "workspace/.git/config.lock": "",
     "workspace/.git/index.lock": "",
@@ -171,7 +174,7 @@ const writeEntrypoint = async (directory) => {
       await writeExecutable(path.join(directory, file), program);
     }),
   );
-  return path.join(directory, "source", "scripts", "container-entrypoint.sh");
+  return path.join(directory, "container-entrypoint.sh");
 };
 
 await test("container-entrypoint.sh copies the checkout, prepares it and runs the command", async () => {

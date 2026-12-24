@@ -1,5 +1,5 @@
 // The checks that no code repeats a setting of a central file: neither its name nor its value. Each is a function of the texts of the files that returns its findings, so that tests/settings.test.mjs can put a fault in and expect the finding. The files that have to repeat a setting are checked by scripts/settings-copies.mjs.
-import { NOT_FOUND } from "./settings.mjs";
+import { NOT_FOUND, SHOWN_FINDING_LENGTH } from "./settings.mjs";
 
 /**
  * The text of each file, by its path in the repository.
@@ -28,7 +28,6 @@ const SHARING_FILES = new Map([
   ["scripts/settings.mjs", /^(?:scripts|tests)\//u],
 ]);
 const EVERY_FILE = /^/u;
-const SHOWN_LENGTH = 100;
 const START = 0;
 const FIRST_LINE = 1;
 
@@ -36,7 +35,8 @@ const FIRST_LINE = 1;
 const GO_PARTS = /\/\*[\s\S]*?\*\/|\/\/.*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`[^`]*`/gu;
 const JAVASCRIPT_PARTS =
   /\/\*[\s\S]*?\*\/|(?<!:)\/\/.*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\[\s\S]|[^\\`])*`|(?<=(?:=>|[!&(,:=?[{|])\s*)\/(?![*/])(?:\\.|\[(?:\\.|[^\\\]\n])*\]|[^\n/[\\])+\/[a-z]*/gu;
-const SHELL_COMMENT = /^\s*#.*$/gmu;
+// In a shell a number sign starts a comment only at the start of a word.
+const SHELL_COMMENT = /(?<=^|\s)#.*$/gmu;
 const COMMENT = /^\/[*/]/u;
 // What a module imports is a name fixed by another file.
 const IMPORTS = /^import \([^)]*\)|^import .*$|(?<=\bfrom )"[^"\n]*"|(?<=\bimport\()"[^"\n]*"/gmu;
@@ -45,11 +45,14 @@ const GO_DECLARATIONS = [
   String.raw`^\t*(?:const|var)[ \t]+(?<names>\w+(?:, \w+)*)`,
   String.raw`^\t*(?:(?:if|for|switch) )?(?<names>\w+(?:, \w+)*) :=`,
 ];
-const GO_BLOCK = /^(?:const|var) \((?<block>[\s\S]*?)^\)/gmu;
-const GO_BLOCK_LINE = String.raw`^\t(?<names>\w+(?:, \w+)*)`;
+// A block ends at the parenthesis with the indentation of its start, and its names stand one tab deeper.
+const GO_BLOCK = /^(?<indentation>\t*)(?:const|var) \((?<block>[\s\S]*?)^\k<indentation>\)/gmu;
+const GO_BLOCK_NAMES = String.raw`\t(?<names>\w+(?:, \w+)*)`;
 const JAVASCRIPT_DECLARATIONS = [String.raw`\b(?:const|let|var|function|class)\s+(?<names>\w+)`];
 // A variable that takes a setting from the central file declares nothing.
-const SHELL_DECLARATIONS = [String.raw`^\s*(?<names>\w+)=(?!\$\(setting )`];
+const SHELL_DECLARATIONS = [
+  String.raw`^\s*(?:(?:export|local|readonly) )?(?<names>\w+)=(?!\$\(setting )`,
+];
 
 // The kinds of values that are always settings.
 const SETTING_VALUES = [
@@ -133,11 +136,10 @@ const declaredNames = (file, text) => {
   if (!file.endsWith(".go")) {
     return matchedNames(code, JAVASCRIPT_DECLARATIONS);
   }
-  const blocks = Array.from(code.matchAll(GO_BLOCK), ({ groups }) => groups?.block ?? "");
-  return [
-    ...matchedNames(code, GO_DECLARATIONS),
-    ...matchedNames(blocks.join("\n"), [GO_BLOCK_LINE]),
-  ];
+  const blockNames = Array.from(code.matchAll(GO_BLOCK), ({ groups }) =>
+    matchedNames(groups?.block ?? "", [`^${groups?.indentation ?? ""}${GO_BLOCK_NAMES}`]),
+  );
+  return [...matchedNames(code, GO_DECLARATIONS), ...blockNames.flat()];
 };
 
 /**
@@ -261,7 +263,7 @@ const strayValues = (files, texts, copies) => {
   return searched.flatMap(([file, text]) => {
     return searchedLines(file, text, copies).flatMap((line, index) => {
       const place = `${file}:${index + FIRST_LINE}`;
-      const shown = line.trim().slice(START, SHOWN_LENGTH);
+      const shown = line.trim().slice(START, SHOWN_FINDING_LENGTH);
       return settingsIn(line, texts).map((what) => `${place}: ${what}: ${shown}`);
     });
   });

@@ -1,6 +1,6 @@
 version: "2"
 
-# golangci-lint v2.16.0, pinned in scripts/install-golangci-lint.mjs.
+# golangci-lint v2.16.0, pinned in scripts/settings.mjs.
 # Every linter is enabled, and every check of staticcheck, gocritic and govet,
 # and every rule of revive.
 # A linter is disabled only where it contradicts an owner rule or another
