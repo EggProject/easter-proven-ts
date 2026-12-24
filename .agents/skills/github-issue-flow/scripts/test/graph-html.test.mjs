@@ -134,6 +134,13 @@ test('text from the JSON is escaped', () => {
   assert.doesNotMatch(html, /<script>x|<b>|<i>|data-n="a"b"/);
 });
 
+test('the address of an issue, the name of the repository and the title of the graph are escaped', () => {
+  const html = graphHtml({ ...graph(issue(1, [], { url: 'https://example.com/"><u>' })), repo: '</title><s>', title: '</h1><em>' });
+  assert.match(html, /<a href="https:\/\/example\.com\/&#34;&#62;&#60;u&#62;"/);
+  assert.match(html, /<title>&#60;\/title&#62;&#60;s&#62; &#60;\/h1&#62;&#60;em&#62;<\/title>/);
+  assert.match(html, /<h1>&#60;\/h1&#62;&#60;em&#62;<\/h1>/);
+});
+
 test('every mistake in the JSON is named in one run', () => {
   const fails = (data, ...patterns) => assert.throws(() => graphHtml(data), error => {
     assert.ok(error instanceof GraphError, String(error));
