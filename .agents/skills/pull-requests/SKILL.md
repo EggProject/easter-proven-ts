@@ -91,10 +91,33 @@ A pull request is merged only when its branch contains the newest commit of the 
 - **An accepted review stays valid when only the base branch came into the branch after it, without a conflict.** Green CI on the new head is enough then, because it runs on both changes together. This is a deliberate exception from the principle `evidence-bound-to-the-exact-version` of the skill `engineering-principles`, and it covers only the review: the CI has to be green on exactly the head that is merged. After a resolved conflict, or any other change, the new head needs a new review. A version pull request is not covered: release-please writes its head again, and the skill `release` demands a review of that head.
 - After a pull request merges, check whether a version (release) pull request exists, and merge it too, under the same condition. Where release-please makes it, the skill `release` has the steps.
 - **Pull the base branch after every merge**, a release pull request's included, into the local checkout before starting new work.
-- **Clean up a pull request's branch and worktrees once it has merged**, right after pulling the base branch. First check that it merged and that every local commit was in it: `gh pr view <n> --json state,headRefOid` reads `MERGED`, and its `headRefOid` equals the output of `git rev-parse <branch>`. When the two differ, the local branch may only lack the last commits, for example after `gh pr update-branch`: run `git fetch origin refs/pull/<n>/head`, then `git merge --ff-only <headRefOid>` in the worktree of the branch, or, when no worktree has it checked out, `git fetch origin refs/pull/<n>/head:<branch>`, and compare again. When they still differ, the local branch holds commits that were not merged: leave it and its worktrees in place, and report it as a blocker. Without a local branch, only steps 4 and 5 remain. Do not ask whether the base branch contains the head: a squash merge puts a new commit there, never the commits of the branch. When the two are equal, go on in this order:
+- **Clean up a pull request's branch and worktrees once it has merged**, right after pulling the base branch:
+
+  ```mermaid
+  flowchart TD
+      A{"Does the pull request read MERGED?"} -->|no| N(["No cleanup yet"])
+      A -->|yes| B["Fetch its head into origin/branch"]
+      B --> C{"Is there a local branch?"}
+      C -->|no| S4
+      C -->|yes| D{"Does it equal headRefOid?"}
+      D -->|"no, first comparison"| F["Fast-forward the local branch"]
+      F -->|compare again| D
+      D -->|"no, second comparison"| X(["Blocker: leave the branch and its worktrees, report"])
+      D -->|yes| S1{"Step 1: does Git remove every worktree of the branch?"}
+      S1 -->|no| X
+      S1 -->|yes| S2["Step 2: let the local branch follow origin/branch"]
+      S2 --> S3["Step 3: delete the local branch"]
+      S3 --> S4{"Step 4: delete the branch on GitHub. What does Git answer?"}
+      S4 -->|"deleted, or: remote ref does not exist"| S5["Step 5: drop the refs of deleted branches"]
+      S4 -->|stale info| Y["Blocker: leave the branch on GitHub, report"]
+      Y --> S5
+      S5 --> Z(["Done"])
+  ```
+
+  First check that it merged: `gh pr view <n> --json state,headRefOid` reads `MERGED`. Then run `git fetch origin +refs/pull/<n>/head:refs/remotes/origin/<branch>`, because step 3 needs this ref at the merged head, and it can be stale, already gone, or moved by a later push. Every local commit was merged when `headRefOid` equals the output of `git rev-parse <branch>`. When the two differ, the local branch may only lack the last commits, for example after `gh pr update-branch`: run `git merge --ff-only <headRefOid>` in the worktree of the branch, or, when no worktree has it checked out, `git fetch origin refs/pull/<n>/head:<branch>`, and compare again. When they still differ, the local branch holds commits that were not merged, or an uncommitted or untracked file stopped the fast-forward: leave it and its worktrees in place, and report it as a blocker. Without a local branch, only steps 4 and 5 remain. Do not ask whether the base branch contains the head: a squash merge puts a new commit there, never the commits of the branch. When the two are equal, go on in this order:
   1. Remove every worktree that has the branch checked out: `git worktree remove <path>`.
-  2. Make the local branch follow its own remote-tracking ref: `git branch --set-upstream-to=origin/<branch> <branch>`. `git branch -d` compares a branch with the ref it follows, and a branch made with `git worktree add ... origin/<base>` follows the base branch until it is pushed with `-u`. When Git answers that `origin/<branch>` does not exist, the ref is already gone: bring it back from the pull request with `git fetch origin refs/pull/<n>/head:refs/remotes/origin/<branch>`, and run the first command again.
-  3. Delete the local branch: `git branch -d <branch>`. This comes before the steps that drop the remote-tracking ref. After a squash merge Git warns that the branch is not yet merged to `HEAD`, and deletes it.
+  2. Make the local branch follow its own remote-tracking ref: `git branch --set-upstream-to=origin/<branch> <branch>`. `git branch -d` compares a branch with the ref it follows, and a branch made with `git worktree add ... origin/<base>` follows the base branch until it is pushed with `-u`.
+  3. Delete the local branch: `git branch -d <branch>`. After a squash merge Git warns that the branch is not yet merged to `HEAD`, and deletes it.
   4. Delete the branch on GitHub, but only while it still stands at the merged head: `git push origin --delete --force-with-lease=<branch>:<headRefOid> <branch>`. The option forces nothing here. It is the guard: without it, the command also deletes a commit that somebody pushed after the merge, or new work under the same name. Two errors are expected, both with exit code 1:
      - `remote ref does not exist`: the branch is already gone, because GitHub deletes it by itself where the repository's `delete_branch_on_merge` setting is on. Go on.
      - `stale info`: the branch on GitHub holds other work. Leave it in place there, report it as a blocker, and go on.
@@ -116,7 +139,7 @@ A pull request is merged only when its branch contains the newest commit of the 
 - **A CI job nobody requires:** the ruleset is a setting of the repository, so no file and no test shows that a new job is missing there, and a red job that no required check reads does not stop the merge. Compare the required checks with the jobs after the merge that adds one ("Checks").
 - **An own CodeQL workflow beside GitHub's default setup:** the two exclude each other. While the default setup is on, GitHub refuses the results of the workflow, and every one of its jobs ends red. Switch the default setup off in the settings of the repository before the first run of an own workflow ("Checks").
 - **Takarítás erőltetve:** a `git branch -D` és a `git worktree remove --force` nem használható, mert elvinné a pull requesten kívüli commitokat vagy a nem commitolt fájlokat; az ilyen branch vagy worktree marad, és blokkolóként jelented ("Merge").
-- **A local branch that differs from the merged head:** this is no proof of unmerged work, and a version pull request has no local branch at all. Fast-forward first; only a difference that remains shows commits that were not merged ("Merge").
+- **A local branch that differs from the merged head:** this is no proof of unmerged work, and a version pull request has no local branch at all. Fast-forward first; only a difference that remains is a blocker: commits that were not merged, or a file that stopped the fast-forward ("Merge").
 - **Pull request link egy másnak szóló üzenetben:** ha egy üzenet (chat, issue-komment) arra mutat, amit egy pull request hoz létre (skill, dokumentum, szkript), az olvasónak a merge utáni, tartós helye kell: a fájl linkje a base branchen (`https://github.com/<owner>/<repo>/blob/<base>/<path>`). A pull request egyszeri változás, amely a merge után lezárul. Ha még nincs mergelve, előbb merge, vagy az üzenet megmondja, hogy a merge után hol lesz.
 
 ## Ellenőrzés

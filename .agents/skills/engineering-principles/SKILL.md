@@ -162,8 +162,8 @@ index above and the principle files in `references/` from the
   The description only raises the odds that the skill loads: it is no
   guarantee.
 - **A description that speaks to the reader ("Use before ..."):** it is put
-  into the system prompt, where another point of view makes the skill harder to
-  find. The description stays in the third person ("Loaded before ...").
+  into the system prompt, where another point of view can make the skill harder
+  to find. The description stays in the third person ("Loaded before ...").
 
 ## Verification
 
