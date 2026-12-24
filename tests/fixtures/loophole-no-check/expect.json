@@ -3,15 +3,14 @@
     "exit": 2,
     "diagnostics": [
       {
-        "code": "CP900",
-        "contains": [
-          "the TypeScript configuration sets \"noCheck\": true, so TypeScript reports no type error; the proofs rely on its checks, so remove the option"
-        ]
+        "code": "TS2322",
+        "file": "src/nothing.ts",
+        "line": 2,
+        "contains": ["Type 'null' is not assignable to type 'string'"]
       }
     ]
   },
   "build": {
-    "exit": 2,
-    "notWritten": ["nothing.js"]
+    "exit": 2
   }
 }

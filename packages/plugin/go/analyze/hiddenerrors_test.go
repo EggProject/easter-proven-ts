@@ -185,3 +185,54 @@ func TestHarmlessCodesThatAreReported(test *testing.T) {
 		), reportOfNamespace)
 	})
 }
+
+// TypeScript looks for the errors of the declaration files it would write only
+// when it has found no other error. A hidden error that stays hidden must not
+// keep it from looking.
+func TestHarmlessErrorHidesNoDeclarationError(test *testing.T) {
+	test.Parallel()
+
+	const (
+		innerFolder = marketFolder + "/node_modules/inner"
+		description = `{ "version": "1.0.0", "types": "index.d.ts" }`
+	)
+
+	expectMessages(test, analyzeProject(test, temporaryProject{
+		files: map[string]string{
+			mainFile: "import { value } from \"market\";\nexport const shown = value;\n" +
+				"export function count(): number {\n" + ignoredLine + "  const unused = 1;\n  return 2;\n}\n",
+			marketFolder + "/package.json": description,
+			marketFolder + "/index.d.ts":   "import { Inner } from \"inner\";\nexport declare const value: Inner;\n",
+			innerFolder + "/package.json":  description,
+			innerFolder + "/index.d.ts":    "export interface Inner { readonly price: number }\n",
+		},
+		links: nil, options: map[string]any{noEmitOption: true, "declaration": true, unusedNamesOption: true},
+		roots: []string{mainFile}, exclude: nil,
+	}), "The inferred type of 'shown' cannot be named without a reference to 'Inner'")
+}
+
+// ttsc gives the plugin --noCheck for a dependency whose sources it builds, so
+// the option alone is no error of the project.
+func TestNoCheckHidesNoError(test *testing.T) {
+	test.Parallel()
+
+	for name, one := range map[string]struct {
+		source string
+		want   []string
+	}{
+		"right code": {source: "export const count: number = 1;\n", want: nil},
+		"wrong code": {
+			source: "import { count } from \"./missing\";\nexport const text: string = 1;\n" +
+				"export const total: number = count;\n",
+			want: []string{"Cannot find module './missing'", "Type 'number' is not assignable to type 'string'"},
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+			expectMessages(test, analyzeWithArguments(test, temporaryProject{
+				files: map[string]string{mainFile: one.source}, links: nil, options: nil,
+				roots: []string{mainFile}, exclude: nil,
+			}, "--noCheck"), one.want...)
+		})
+	}
+}

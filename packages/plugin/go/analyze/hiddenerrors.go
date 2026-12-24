@@ -14,13 +14,18 @@ import (
 // TypeScriptDiagnostics returns the errors of TypeScript, also those a project
 // can hide in the files the plugin analyses and in the declaration files of
 // the project: under the comments @ts-ignore, @ts-expect-error and
-// @ts-nocheck, under "skipLibCheck", with "listFilesOnly", without
+// @ts-nocheck, under "noCheck", "skipLibCheck", with "listFilesOnly", without
 // "noUncheckedSideEffectImports", and in the source of a project under
 // "references". A hidden error makes a proof false: a field that is proven to
 // keep its value because it is readonly is written after all. Only a hidden
 // error that makes no proof false stays hidden (isHarmless). It has to be
 // called before Run.
 func (analyzer *Analyzer) TypeScriptDiagnostics() []driver.Diagnostic {
+	// ttsc gives the plugin --noCheck when it builds a dependency from its sources
+	// or has checked the program already. The option stays off for the analysis,
+	// because TypeScript looks at it also while it finds the types.
+	analyzer.program.TSProgram.Options().NoCheck = shimcore.TSFalse
+
 	hideAgain := analyzer.revealErrors()
 
 	// TypeScript checks the whole program before anything else queries types: a
@@ -31,6 +36,8 @@ func (analyzer *Analyzer) TypeScriptDiagnostics() []driver.Diagnostic {
 
 	hideAgain()
 
+	found := len(reported)
+
 	for _, file := range analyzer.filesToAskAgain(reported) {
 		shown := typeScriptDiagnostics(analyzer.program.TSProgram.GetSemanticDiagnostics(context.Background(), file))
 		harmless := analyzer.hiddenHarmlessErrors(file, shown)
@@ -40,7 +47,24 @@ func (analyzer *Analyzer) TypeScriptDiagnostics() []driver.Diagnostic {
 		}), unusedExpectations(shown)...)
 	}
 
+	if len(reported) == settings.EmptyLength && found > settings.EmptyLength {
+		return analyzer.declarationErrors()
+	}
+
 	return reported
+}
+
+// declarationErrors returns the errors of the declaration files that TypeScript
+// would write. TypeScript looks for them only with "noEmit" and "declaration",
+// and only when it has found no other error, so it has not looked when it found
+// one that stays hidden.
+func (analyzer *Analyzer) declarationErrors() []driver.Diagnostic {
+	options := analyzer.program.TSProgram.Options()
+	if !options.NoEmit.IsTrue() || !options.GetEmitDeclarations() {
+		return nil
+	}
+
+	return typeScriptDiagnostics(analyzer.program.TSProgram.GetDeclarationDiagnostics(context.Background(), nil))
 }
 
 // filesToAskAgain returns the files of the project that TypeScript is asked for
