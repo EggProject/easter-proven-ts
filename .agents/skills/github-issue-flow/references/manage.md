@@ -104,8 +104,8 @@ flowchart TD
     B -->|yes| D["3. Set the edges and read them back"]
     D --> E{"4. Does graph-html name a cycle?"}
     E -->|no| F(["Done"])
-    E -->|yes| G{"Is it gone without the edge you have just set?"}
-    G -->|yes| H["Take that edge back and read why the other issues wait"]
+    E -->|yes| G{"Do edges you have just set yourself lie on it?"}
+    G -->|yes| H["Take them back and read why the other issues wait"]
     H --> D
     G -->|no| I["The user decides which edge goes"]
     I --> D
@@ -136,7 +136,7 @@ flowchart TD
    node scripts/github-issue-flow.mjs graph-html --json /PRINTED/PATH/graph.json
    ```
 
-   `graph-html` names a cycle in a line that begins with `körkörös függőség`, and exits with 1. It reports each missing `label` in the same run; for this check they do not matter. Delete the folders that the two commands print. Take back the edge you have just set, read in the other issues why they wait, and set an order that fits all of them. When the cycle stays without your edge, the user decides which edge goes ([graph](#végrehajtási-gráf-graph-json-graph-html)).
+   `graph-html` names a cycle in a line that begins with `körkörös függőség`. Only this line shows a cycle: the command also exits with 1 for a missing `label`, which does not matter here. Delete the folder of every path the two commands print; a `graph-html` that fails makes none. Take back only the edges you have just set yourself and that lie on the cycle, read in the other issues why they wait, and set an order that fits all of them. The user decides about every other edge of a cycle ([graph](#végrehajtási-gráf-graph-json-graph-html)).
 5. **When the issue has no dependency,** write that, with the reason, into its settings comment ([settings](#issue-nkénti-beállítás-settings)). When it gets an edge later, remove the line (`--unset dependencies`):
 
    ```bash
@@ -401,7 +401,7 @@ gh api graphql --paginate --slurp -f owner=OWNER -f name=REPO -f query='query($o
 
 Egy HTML oldal, amelyen fentről lefelé halad a munka: soronként egy kör, oszloponként egy milestone, és nyíl megy minden blokkolóból az issue-ba, amely rá vár. Az egy körben álló issue-k egyszerre futhatnak. Egy dobozra állva a teljes út kiemelődik, visszafelé (mire vár) és előre (mi vár rá) is, kattintásra megnyílik az issue.
 
-- **Mikor:** több issue vagy egy milestone tervezésekor mindig, a létrehozás előtt és után is. Máskor akkor, ha a user HTML-ben kéri a gráfot; ha nem mondja, mermaid ábrát kap ([work.md](work.md#indítás-és-párhuzamosság)).
+- **Mikor:** több issue vagy egy milestone tervezésekor mindig, a létrehozás előtt és után is. Egy függőségi él minden változása után is, hogy a körkörös függőség kiderüljön ([Dependencies](#dependencies-what-an-issue-waits-for-and-what-waits-for-it), 4. lépés). Máskor akkor, ha a user HTML-ben kéri a gráfot; ha nem mondja, mermaid ábrát kap ([work.md](work.md#indítás-és-párhuzamosság)).
 - **Adat:** a meglévő issue-k adatait a `graph-json` tölti le, az ágens nem emlékezetből írja. Csak a létrehozás előtti gráf JSON-ját írja az ágens, a leírt tervből.
 - **Külsős issue-ja:** a cím és a felirat helyett `(külsős írta, a címét a read mutatja)` áll, mint a listákban ([outsiders.md](outsiders.md)); az issue a dobozra kattintva olvasható.
 - **Hely:** a JSON és a HTML az operációs rendszer ideiglenes mappájában marad, a repóba nem kerül.
@@ -414,8 +414,11 @@ flowchart TD
     B --> E["graph-html"]
     D --> E
     E --> F{"Hibát ír ki?"}
-    F -->|igen, a letöltött adatban körkörös függőség| L["A user dönt, melyik függőség törlődik a GitHubon"]
-    L --> C
+    F -->|igen, a letöltött adatban körkörös függőség| L{"Van a körön él, amelyet az ágens az imént maga állított be?"}
+    L -->|igen| M["Az ágens ezt az élt visszaveszi, és a többi issue-hoz illő sorrendet állít be a GitHubon"]
+    M --> C
+    L -->|nem| N["A user dönt, melyik függőség törlődik a GitHubon"]
+    N --> C
     F -->|igen, más hiba| G["A megnevezett hibák javítása a JSON-ban"]
     G --> E
     F -->|nem| H["A user megnyitja a HTML-t"]
@@ -456,7 +459,7 @@ A JSON alakja, egy meglévő és egy tervezett issue-val:
 - `blockedBy`: csak a blokkolók `id`-je. A köröket, a színeket és a más úton is következő (csak kiemeléskor látszó) nyilakat a szkript számolja.
 - `milestone`: `null`, ha nincs. Az ilyen issue-k az utolsó, „Nincs milestone” oszlopba kerülnek.
 
-Hibás JSON-nál a `graph-html` minden mező hibáját egyszerre kiírja, HTML-t nem ír, és 1-gyel lép ki. A körkörös függőséget is jelzi (például `#2 vár rá: #4 vár rá: #2`), de ha több körnek közös issue-ja van, vagy egy `id` vagy `blockedBy` hibás (például egy `id` kétszer szerepel), nem biztos, hogy mindegyiket kiírja: ezért a javítás után újra lefuttatod. A `graph-json` által letöltött körkörös függőség a GitHubon is megvan, és egyik érintett issue sem indulhat el: ezt nem a JSON-ban javítod, mert a gráf akkor eltérne a GitHubtól. A user dönti el, melyik függőség törlődik a GitHubon, utána újra `graph-json` és `graph-html`.
+Hibás JSON-nál a `graph-html` minden mező hibáját egyszerre kiírja, HTML-t nem ír, és 1-gyel lép ki. A körkörös függőséget is jelzi (például `#2 vár rá: #4 vár rá: #2`), de ha több körnek közös issue-ja van, vagy egy `id` vagy `blockedBy` hibás (például egy `id` kétszer szerepel), nem biztos, hogy mindegyiket kiírja: ezért a javítás után újra lefuttatod. A `graph-json` által letöltött körkörös függőség a GitHubon is megvan, és egyik érintett issue sem indulhat el: ezt nem a JSON-ban javítod, mert a gráf akkor eltérne a GitHubtól. Az ágens csak azt az élt veszi vissza a GitHubon, amelyet az imént maga állított be, és amely a körön van; a kör minden más éléről a user dönt. Utána újra `graph-json` és `graph-html`.
 
 **Példa.** A user egy „Bejelentkezés” milestone-t kér 12 issue-val. Az ágens megírja a tervet és a JSON-t, a user a HTML-en látja, hogy az 1. körben három issue futhat egyszerre, és jóváhagyja. Létrejön a 12 Draft issue a blokkolóival, a `graph-json --draft` letölti őket, és a user a második HTML-ről már az issue-kra kattint.
 

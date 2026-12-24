@@ -6,8 +6,9 @@
 //                       from a word by whitespace. Longer hyphen runs are allowed.
 //                       HTML comment delimiters are syntax, not prose dashes.
 //   placeholder         {{...}} or unfinished {{ anywhere, only with --no-placeholders.
-//                       An expression of GitHub Actions (${{ ... }}) and a field of a
-//                       Go template ({{.Name}}) are code, not placeholders.
+//                       An expression of GitHub Actions (${{ ... }}) and a Go template
+//                       action that begins with a field ({{.Name}}, {{ .Name }} or
+//                       {{- .Name }}) are code, not placeholders.
 // Fenced blocks (backticks or tildes) and matching backtick code spans are
 // masked without changing offsets. Table cells remain prose.
 // Usage: node scripts/text-lint.mjs <file|dir>... [--no-placeholders] [--json] [--ext md,txt]
@@ -123,7 +124,7 @@ export function lintText(text, file, noPlaceholders = false) {
     }
   }
   if (noPlaceholders) {
-    for (const m of text.matchAll(/(?<!\$)\{\{(?!\.)/g)) add(m.index, 'placeholder', 'Fill or remove the template placeholder')
+    for (const m of text.matchAll(/(?<!\$)\{\{(?!(?:-\s)?\s*\.[\p{L}_])/gu)) add(m.index, 'placeholder', 'Fill or remove the template placeholder')
   }
   return matches.sort((a, b) => a.index - b.index).map(({ index, rule, message }) => {
     const prefix = text.slice(0, index)

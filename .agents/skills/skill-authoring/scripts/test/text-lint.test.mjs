@@ -44,8 +44,11 @@ test('placeholders are opt-in, including in code', () => {
 })
 
 test('an expression of GitHub Actions and a field of a Go template are not placeholders', () => {
-  for (const text of ['```yaml\nBASE: ${{ github.sha }}\n```', '`docker buildx ls --format {{.Name}}`']) {
-    assert.deepEqual(rules(text, true), [])
+  for (const text of ['```yaml\nBASE: ${{ github.sha }}\n```', '`docker buildx ls --format {{.Name}}`', '{{ .Release.Name }}', '{{- .Values.x }}', '{{-\n._name}}', '{{.név}}']) {
+    assert.deepEqual(rules(text, true), [], text)
+  }
+  for (const text of ['{{...}}', '{{.}}', '{{. name}}', '{{.5}}', '{{-.Name}}', '{{- name}}']) {
+    assert.deepEqual(rules(text, true), ['placeholder'], text)
   }
   assert.deepEqual(rules('${{ github.sha }} {{name}} {{.Name}} {{unfinished', true), ['placeholder', 'placeholder'])
 })
