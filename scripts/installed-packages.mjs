@@ -108,8 +108,8 @@ const loadNpm = async () => {
   const load = createRequire(path.join(await findNpm(), "package.json"));
   const { version } = /** @type {{ readonly version: string }} */ (load("./package.json"));
   if (version.localeCompare(OLDEST_NPM, "en", { numeric: true }) < SAME) {
-    const danger = "can fetch a repository and run the scripts in it";
-    throw new Error(`npm ${version} ${danger}. Install npm ${OLDEST_NPM} or a newer one.`);
+    const reason = "does not know all options that keep it from fetching repositories";
+    throw new Error(`npm ${version} ${reason}. Install npm ${OLDEST_NPM} or a newer one.`);
   }
   const Arborist = /** @type {Npm["Arborist"]} */ (load("@npmcli/arborist"));
   const { resolve } = /** @type {{ readonly resolve: Parser }} */ (load("npm-package-arg"));

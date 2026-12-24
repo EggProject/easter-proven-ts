@@ -53,15 +53,11 @@ const UNKNOWN_VERSION = /^40[45]$/u;
 // The names of the files that decide what npm installs.
 const PACKAGE_FILES = new Set([...LOCK_FILES, "package.json", NPM_SETTINGS_FILE]);
 
-/**
- * Spells a path as a file system sees it that takes different letters for the same: the capital ones, the long s and the sign of the unit kelvin.
- * @param {string} file - The path.
- * @returns {string} The one spelling.
- */
-const foldLetters = (file) => file.normalize().toUpperCase().toLowerCase();
+// The characters that every file system takes for themselves, apart from the case of the letters, and a name that does not end with a period. Which other characters a file system takes for the same differs, so no list of our own could name them all.
+const PORTABLE_PATH = /^(?:[\w.@()[\]+-]*[\w@()[\]+-](?:\/|$))+$/u;
 
 /**
- * Finds the paths that name another file on a computer whose file system ignores the case of letters, such as macOS and Windows: npm installs something else there than on the computer of the check.
+ * Finds the paths that another computer, such as one with macOS or Windows, can take for the path of another file: npm installs something else there than on the computer of the check.
  * @param {readonly string[]} files - The paths that Git tracks.
  * @returns {string[]} The paths.
  */
@@ -71,13 +67,14 @@ const findAmbiguousPaths = (files) => {
     return ends.map(({ index }) => file.slice(FIRST, index)).toArray();
   });
   const paths = new Set(Iterator.concat(files, folders));
-  const spellings = Map.groupBy(paths, (file) => foldLetters(file)).values();
+  const spellings = Map.groupBy(paths, (file) => file.toLowerCase()).values();
   const equal = spellings.filter(({ length }) => length > ONE_SPELLING).toArray();
-  const misspelled = files.filter((file) => {
+  const unclear = files.filter((file) => {
     const name = path.posix.basename(file);
-    return PACKAGE_FILES.has(foldLetters(name)) && !PACKAGE_FILES.has(name);
+    const isMisspelled = PACKAGE_FILES.has(name.toLowerCase()) && !PACKAGE_FILES.has(name);
+    return isMisspelled || !PORTABLE_PATH.test(file);
   });
-  return [misspelled, ...equal].flat();
+  return [unclear, ...equal].flat();
 };
 
 /**
@@ -90,10 +87,10 @@ const trackedLockFiles = async (root) => {
   const { errors, output, status } = await runCapturedBytes("git", ["ls-files", "-z"], {
     directory: root,
   });
-  const files = decode(output).split("\0");
+  const files = decode(output).split("\0").filter(Boolean);
   const ambiguous = findAmbiguousPaths(files);
   if (ambiguous.length > EMPTY_LENGTH) {
-    const reason = "A computer that ignores the case of letters takes these paths for others";
+    const reason = "Another computer can take these paths for others";
     throw new Error(`${reason}: ${ambiguous.join(", ")}`);
   }
   const found = files.filter((file) => LOCK_FILES.includes(path.posix.basename(file)));

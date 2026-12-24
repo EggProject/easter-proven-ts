@@ -254,7 +254,7 @@ await test("an npm that would run the scripts of a repository is not used", asyn
   const fakes = { "global/npm/package.json": JSON.stringify({ version }), npm: fakeNpm({}) };
   const { options, output, status } = await runWith(fakes);
   assert.equal(status, NOT_CHECKED, output);
-  assert.ok(output.includes(`npm ${version} can fetch a repository`), output);
+  assert.ok(output.includes(`npm ${version} does not know all options`), output);
   assert.deepEqual(options, []);
 });
 

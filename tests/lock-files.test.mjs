@@ -13,7 +13,6 @@ import { FOUND, NOT_CHECKED, audit } from "#scripts/audit.mjs";
 import { LOCK_FILES, SUCCESS } from "#scripts/settings.mjs";
 import { lockFileWith, withCheckout } from "./audit-checkout.mjs";
 import assert from "node:assert/strict";
-import { runCaptured } from "#scripts/child-process.mjs";
 import { startServer } from "./fake-server.mjs";
 import { test } from "node:test";
 
@@ -32,19 +31,6 @@ const { MISSING } = /** @type {Readonly<Record<string, undefined>>} */ ({});
 const changed = (reason, tool, changes) => {
   const text = lockFileWith(tool, changes);
   return { reason: `node_modules/${tool}: ${reason}`, text };
-};
-
-const UNUSED_REGISTRY = "http://127.0.0.1/";
-
-/**
- * Makes Git track an empty file that is not on the disk, where another spelling of its path can stand for the same file.
- * @param {string} root - The checkout.
- * @param {string} file - The path of the file.
- */
-const track = async (root, file) => {
-  const script = `git update-index --add --cacheinfo "100644,$(git hash-object -w --stdin < /dev/null),${file}"`;
-  const { output, status } = await runCaptured("sh", ["-c", script], { directory: root });
-  assert.equal(status, SUCCESS, output);
 };
 
 const NOT_KNOWN = "the registry answers 404 for this name and version";
@@ -129,40 +115,6 @@ await test("a package under another name is found by its own name", async () => 
   });
 });
 
-// A computer that ignores the case of letters reads each of these files as another one.
-const LONG_S = "\u{17F}";
-const KELVIN = "\u{212A}";
-const OTHER_SPELLINGS = [
-  "folder/NPM-SHRINKWRAP.JSON",
-  `npm-${LONG_S}hrinkwrap.json`,
-  `folder/pac${KELVIN}age.json`,
-  ".NPMRC",
-];
-
-await test("a name that a computer can take for a file of npm fails", async (context) => {
-  await Promise.all(
-    OTHER_SPELLINGS.map(async (name) => {
-      await context.test(name, async () => {
-        await withCheckout({ [LOCK_FILE]: lockFileWith("tool") }, async (root) => {
-          await track(root, name);
-          await assert.rejects(audit(root, UNUSED_REGISTRY), (error) => {
-            assert.ok(String(error).endsWith(`takes these paths for others: ${name}`));
-            return true;
-          });
-        });
-      });
-    }),
-  );
-});
-
-await test("two paths that differ only in the case of letters fail", async () => {
-  await withCheckout({ [LOCK_FILE]: lockFileWith("tool") }, async (root) => {
-    await track(root, "folder/first");
-    await track(root, "Folder/second");
-    await assert.rejects(audit(root, UNUSED_REGISTRY), /for others: Folder, folder$/u);
-  });
-});
-
 const LINK = { link: true, resolved: `node_modules/${VULNERABLE}` };
 
 await test("a link does not hide the package that it leads to", async () => {
@@ -190,6 +142,17 @@ await test("a folder of our own is not taken for the package of the registry wit
   await withCheckout(files, async (root) => {
     const { lines, status } = await audit(root, registry.address);
     assert.equal(status, SUCCESS, lines.join("\n"));
+  });
+});
+
+// Without a package.json that it can read, npm goes on with what the lock file repeats of it.
+await test("an unusable package.json beside the lock file fails", async () => {
+  using registry = await startRegistry("high");
+  const files = { [LOCK_FILE]: lockFileWith("tool"), "package.json": "{" };
+  await withCheckout(files, async (root) => {
+    const { lines, status } = await audit(root, registry.address);
+    assert.equal(status, NOT_CHECKED);
+    assert.match(lines.join("\n"), /SyntaxError/u);
   });
 });
 
