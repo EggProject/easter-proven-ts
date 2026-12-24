@@ -33,6 +33,11 @@
       "returns": -1
     },
     {
+      "module": "package-argument.js",
+      "expression": "module.price()",
+      "returns": -1
+    },
+    {
       "module": "react-context-value.js",
       "expression": "module.Page().props.value",
       "returns": -1

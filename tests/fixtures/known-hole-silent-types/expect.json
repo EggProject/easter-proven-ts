@@ -196,6 +196,11 @@
       "module": "unique-symbol.js",
       "expression": "((item) => item[Object.getOwnPropertySymbols(item)[0]])(module.item())",
       "returns": -1
+    },
+    {
+      "module": "explicit-type-argument-wrong-value.js",
+      "expression": "module.price()",
+      "returns": -1
     }
   ]
 }

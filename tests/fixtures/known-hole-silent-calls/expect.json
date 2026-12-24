@@ -38,6 +38,11 @@
       "returns": -1
     },
     {
+      "module": "standard-library-argument.js",
+      "expression": "module.price()",
+      "returns": -1
+    },
+    {
       "module": "this-argument.js",
       "expression": "module.price()",
       "returns": -1
