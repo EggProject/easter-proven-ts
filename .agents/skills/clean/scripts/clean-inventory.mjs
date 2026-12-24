@@ -237,7 +237,7 @@ function toolCalls(file) {
 // is one token, every other character is one of its own. Inside double quotes only a few of them count.
 const TOKEN = new RegExp([
   /(?<quoted>\\[\s\S]|\$'(?:\\[\s\S]|[^\\'])*'|'[^']*')/, /(?<comment>(?<![^\s;&|()`])#[^\n]*)/,
-  /<<<|<<(?<tabs>-?)(?:[ \t]|\\\n)*(?<document>(?:\\[^]|'[^']*'|"[^"]*"|[^\s;&|<>()'"\\])+)/, /&&|\|\||>&/,
+  /<<<|<<(?<tabs>-?)[ \t]*(?<document>(?:\\[^]|'[^']*'|"[^"]*"|[^\s;&|<>()'"\\])*)/, /&&|\|\||>&/,
   /\$\{[^}"'`\\]*\}|\$\(|\(\s*\)/, /[^\s;&|()<>"'`\\$#{}!][^\s;&|()<>"'`\\${}]*/, /[\s\S]/,
 ].map(r => r.source).join('|'), 'y')
 const QUOTED_TOKEN = /\\[\s\S]|\$\(|[^"\\$`]+|[\s\S]/y
@@ -254,15 +254,20 @@ const ENDS_SHELL = /(?:^|[("{])\s*(?:(?:exit|return)\b|exec(?:\s+\d*[<>&]+(?![<>
 // the call's own shell: in no block but a condition or a loop, and in no process of its own.
 const failsCall = s => /^(?:exit|return)\s+[1-9]\d?\s*$/.test(s.seg) && !s.apart && s.open.every(b => !b.apart && (!b.end || ['fi', 'esac', 'done'].includes(b.end)))
 
+// The word of a here-document that every shell reads the same way: a plain one, also behind a backslash, or one that
+// stands in one pair of quotes and holds nothing that is more than text there.
+const DOCUMENT_WORD = /^(?:\\?[\w.-]+|'[^'\\\n]*'|"[^"\\$`\n]*")$/
+
 // The commands (segments) of a call's shell text, read once from left to right. Comments, the bodies of
 // here-documents, the backslash and newline that join two lines, and the words that open, divide or close a
-// block are left out. A here-document without an end takes the rest of the text, and a segment << stands for
-// it, because the << of arithmetic is read as such a document and hides commands that ran. Each segment has
-// seg, its text; start and end, where it stands in the call; bare, seg without its quoted text; open, the
-// blocks and quotes it stands in; apart, whether a pipe or an & runs it in a process of its own; and sure, whether it ran when the call
-// succeeded: not after a ||, which runs only when its left side failed, not after a segment that ends its
-// shell, not after a !, not inside a condition, a loop or a function body, and after a && only
-// when a skip would have failed the call.
+// block are left out. Behind a << with any other word than a DOCUMENT_WORD, behind one that can stand in a
+// calculation, and behind a here-document without an end nothing is known, and a segment << stands for the
+// rest. Each segment has seg, its text; start and end, where it stands in the call; bare, seg without its
+// quoted text; open, the blocks and quotes it stands in; apart, whether a pipe or an & runs it in a process
+// of its own; and sure, whether it ran when the call succeeded: not after a ||, which runs only when its left
+// side failed, not after a segment that ends its shell, not after a !, not inside a condition, a loop or a
+// function body, and after a && only when a skip would have failed the call. behind is the block that ended
+// right before the text of a segment, which then holds its redirections, and isOpen marks a block without an end.
 function segments(input) {
   const segs = []
   const open = [{ list: 0 }] // list: the index of the first segment of the current list of && and ||
@@ -273,21 +278,24 @@ function segments(input) {
   let op = { token: '' }
   let skipped = false
   let negated = false
+  let closed = null // the block that ended right before
   let body = false // whether the next { or ( opens a function body
   const top = () => open.at(-1)
   const maybe = () => skipped || negated || Boolean(top().maybe)
   const add = (text, bare = text) => {
-    if (!seg) segs.push(seg = { seg: '', bare: '', start, open: [...open], op, apart: op.token === '|', chained: top().chained, maybe: maybe() })
+    if (!seg) segs.push(seg = { seg: '', bare: '', start, open: [...open], op, apart: op.token === '|', chained: top().chained, maybe: maybe(), behind: closed })
     seg.seg += text
     if (text.trim()) seg.end = at
     if (top().end !== '"') seg.bare += bare
   }
-  const enter = (end, block = {}) => open.push({ end, substitution: block.substitution, apart: op.token === '|', maybe: block.maybe || maybe() || top().chained, list: segs.length })
+  const enter = (end, block = {}) => open.push({ end, at, first: segs.length, substitution: block.substitution, apart: op.token === '|', maybe: block.maybe || maybe() || top().chained, list: segs.length })
   const separate = token => {
     // Right after a && or a |, a newline only continues the line.
     if (token === '\n' && !seg && ['&&', '|'].includes(op.token)) return
     if (token === '|' && seg) seg.apart = true
-    if (token === '&') for (const s of segs.slice(top().list)) { s.apart = true; s.maybe ||= s.chained }
+    if (token === '|' && closed) for (const s of segs.slice(closed.first)) s.apart = closed.apart = true
+    closed = null
+    if (token === '&') for (const s of segs.slice(top().list)) { s.apart = true; s.maybe ||= s.chained; if (s.open[open.length]) s.open[open.length].apart = true }
     if (token === '||' || (seg && ENDS_SHELL.test(seg.bare) && !failsCall(seg))) skipped = true
     // A pipe or an & behind a block puts an exit in that block in a process of its own.
     if (['|', '&'].includes(token) && segs.slice(top().list).some(s => ENDS_SHELL.test(s.bare))) skipped = true
@@ -296,6 +304,17 @@ function segments(input) {
     seg = null
     negated = false
     op = { token, depth: open.length }
+  }
+  // Whether the text before an offset can have opened a calculation: a (( that is still open, or a $[ anywhere.
+  const bracket = input.search(/\$(?:\\\n)*\[/)
+  const inCalculation = offset => (bracket !== -1 && bracket < offset) || open.some((block, index) => block.end === ')' && open[index - 1].end === ')' && /^(?:\\\n)*\($/.test(input.slice(open[index - 1].at, block.at)))
+  const unreadRest = () => {
+    for (const s of segs.slice(top().list)) s.maybe = true
+    seg = null
+    op = { token: '\n' }
+    add('<<')
+    for (const block of open.slice(1)) block.isOpen = true
+    return judged(segs)
   }
   while (at < input.length) {
     const inQuote = top().end === '"'
@@ -314,15 +333,15 @@ function segments(input) {
     else if (inQuote) add(token)
     else if (groups.quoted) add(token, QUOTE)
     else if (token === "'") enter(token, { substitution: true })
-    else if (groups.document) { documents.push(groups); if (seg) seg.end = at }
+    else if (groups.document !== undefined) {
+      if (!DOCUMENT_WORD.test(groups.document) || inCalculation(start)) return unreadRest()
+      documents.push(groups)
+      if (seg) seg.end = at
+    }
     else if (token === '\n') {
       for (const d of documents.splice(0)) {
         at = documentEnd(input, at, d)
-        if (at !== -1) continue
-        seg = null
-        op = { token }
-        add('<<')
-        return judged(segs)
+        if (at === -1) return unreadRest()
       }
       separate(token)
     } else if ([';', '&', '&&', '||', '|'].includes(token)) separate(token)
@@ -335,7 +354,7 @@ function segments(input) {
     else if (token === ')' && top().substitution) { open.pop(); add(token) }
     else if (token === ')' && top().end === 'esac') seg = null // the end of a pattern
     else if (token === top().end && (token === ')' || !seg)) {
-      open.pop()
+      closed = open.pop()
       seg = null
       op = { token: '' }
     } else if (/^(?:if|case|for|while|until|select)$/.test(token)) {
@@ -346,15 +365,15 @@ function segments(input) {
   }
   // A shell reports an error for a call that ends in a quote or a bracket. When it succeeded, it was read wrongly here.
   if (open.some(b => b.end === '"' || b.substitution)) for (const s of segs) s.maybe = true
+  for (const block of open.slice(1)) block.isOpen = true
   return judged(segs)
 }
 
-// Where the last line of a here-document's body ends, or -1 when it has none, or its word a newline or a backslash
-// between quotes. When no part of the word is quoted, a backslash joins two lines of the body too.
+// Where the last line of a here-document's body ends, or -1 when it has none. When no part of the
+// document's word is quoted, a backslash joins two lines of the body too.
 function documentEnd(input, at, { tabs, document }) {
-  const word = document.replace(/'([^']*)'|\\\n|\\(.)|"/g, '$1$2')
-  if (word.includes('\n') || /"[^"]*\\/.test(document)) return -1
-  const joined = word === document.replaceAll('\\\n', '') ? '(?<!(?<!\\\\)(?:\\\\\\\\)*\\\\\\n)' : ''
+  const word = document.replace(/\\(.)|['"]/g, '$1')
+  const joined = word === document ? '(?<!(?<!\\\\)(?:\\\\\\\\)*\\\\\\n)' : ''
   const end = new RegExp(`(?<=\\n)${joined}${tabs ? '\\t*' : ''}${escape(word)}(?=\\n|$)`, 'g')
   end.lastIndex = at
   return end.test(input) ? end.lastIndex : -1
@@ -382,86 +401,104 @@ const atTopLevel = s => !s.apart && s.open.length === 1
 
 const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const snippet = s => s.replace(/\s+/g, ' ').trim().slice(0, 160)
-// The words of a shell segment, with quotes removed; a word can join quoted and bare parts ('/a b'/x). What stands in
-// a $( ) or ` ` is one part, because its words are those of another command. A quote or a $( ) is open at the end of a
-// segment when the $( ) holds more than one command.
-const OUTPUT = String.raw`\$\((?:[^()]|\([^()]*\))*\)`
-const WORDS = new RegExp(String.raw`(?:\\[^]|\$'(?:\\[^]|[^\\'])*'|${OUTPUT}?|${'`[^`]*`?'}|'[^']*'|"(?:\\[^]|${OUTPUT}|[^"\\])*"?|\\$|[^\s'"\\])+`, 'g')
-const words = seg => (seg.match(WORDS) ?? []).map(w => w.replace(/'([^']*)'|"([^"]*)"/g, (_, a, b) => a ?? b))
+// The words of a shell segment, with quotes removed; a word can join quoted and bare parts ('/a b'/x). A
+// quote is open at the end of a segment when a $( ) in it holds more than one command.
+const words = seg => (seg.match(/(?:\\[\s\S]|'[^']*'|"(?:\\[\s\S]|[^"\\])*"?|[^\s'"\\])+/g) ?? []).map(w => w.replace(/'([^']*)'|"([^"]*)"/g, (_, a, b) => a ?? b))
 const norm = path => join(real(dirname(path)), basename(path))
 // A path with a variable, the output of a command, a backslash or a { in it is unknown, and so is one with a < or a >,
-// where a redirection begins right behind the word. One that begins with a ~ is unknown because locate() has already
+// where a redirection begins right behind the word. One that begins with a ~ is unknown because valueOf() has already
 // replaced each ~ that a shell expands, and one with a = because zsh looks for a program of that name. A .. stays in
 // the path, for real().
 const absolute = (p, dir) => (typeof p !== 'string' || !p || /^[~=]|[$`\\{<>]/.test(p) ? null : p.startsWith('/') ? p : dir ? `${dir}/${p}` : null)
 
-// The command a segment runs, with its arguments: the first word after variable assignments
-// and prefixes such as sudo or env. A word later in the segment (echo mkdir x) is no command.
-// A segment that only stores an output, name=$(command), runs that command, and storedIn is the name.
-function command(seg) {
-  const bare = seg.trim()
-  const [, storedIn = null, , inner] = /^(\w+)=("?)\$\(([^()]*)\)\2$/.exec(bare) ?? []
-  const w = words(inner ?? bare)
-  let k = 0
-  while (k < w.length && (/^\w+=(?!.*(?:\$\(|`))/.test(w[k]) || ['sudo', 'env', 'command', 'time', 'nohup', 'exec'].includes(w[k]))) k++
-  return { cmd: w[k] ?? '', args: w.slice(k + 1).filter(a => !/^\d?>/.test(a)), storedIn }
+// The first of some words that is a command, after variable assignments and prefixes such as sudo or env, and the
+// words behind it. A word later in the segment (echo mkdir x) is no command.
+function withoutPrefixes(list) {
+  let first = 0
+  while (first < list.length && (/^\w+=(?!.*(?:\$\(|`))/.test(list[first]) || ['sudo', 'env', 'command', 'time', 'nohup', 'exec'].includes(list[first]))) first++
+  return { name: list[first] ?? '', args: list.slice(first + 1) }
 }
 
-// Options whose next word is their value, per command, so the value is not read as a path.
-const VALUE_OPTIONS = {
-  mkdir: ['-m', '--mode'], touch: ['-t', '-d', '-r', '--date', '--reference'],
-  cp: ['-S', '--suffix'], mv: ['-S', '--suffix'], ln: ['-S', '--suffix'], install: ['-m', '-o', '-g', '--mode', '--owner', '--group'],
+// The command that a segment runs, as far as it is seen without the certain text: its name, its args, and written, the
+// paths that it redirects an output to. A segment that only stores an output, name=$(command), runs that command, and
+// storedIn is the name. A $( ), a ` ` or a variable can hide where a word ends, and an option or several words can stand
+// in the place of a variable or a pattern: isUnread says that nothing is known of the paths among the args.
+function command({ seg, bare }) {
+  const text = seg.trim()
+  const [, storedIn = null, , inner] = /^(\w+)=("?)\$\(([^()]*)\)\2$/.exec(text) ?? []
+  const { name, args } = withoutPrefixes(words(inner ?? text))
+  const written = [...bare.matchAll(/(?<![=>-])>>?\s*([^\s&|;<>()]+)/g)].map(([, path]) => path).filter(path => !/[*?[]/.test(path))
+  return { name, args: args.filter(word => !/^\d?>/.test(word)), storedIn, written, isUnread: /[$`*?[]|\\$/.test(seg) }
 }
 
-// The paths a shell segment creates: the targets of mkdir and touch, the destination of cp, mv,
-// ln and install (and the copy under it when it is a folder), the folder of git clone and git
-// worktree add, the output of curl, wget and unzip, and a > or >> redirection outside quotes.
-// Sources, read paths and deleted paths are not among them.
-function destinations({ seg, bare, dir }) {
-  const found = []
-  for (const m of bare.matchAll(/(?<![=>-])>>?\s*([^\s&|;<>()]+)/g)) found.push(absolute(m[1], dir))
-  const { cmd, args } = command(seg)
-  if (cmd === 'git') {
-    let base = dir
-    const rest = []
-    for (let i = 0; i < args.length; i++) {
-      if (args[i] === '-C') base = absolute(args[++i], dir)
-      else if (args[i] === '-c') i++
-      else rest.push(args[i])
-    }
-    if (rest[0] === 'clone') {
-      const pos = rest.slice(1).filter(a => !a.startsWith('-'))
-      if (pos.length >= 2) found.push(absolute(pos.at(-1), base))
-      else if (pos.length === 1) found.push(absolute(basename(pos[0]).replace(/\.git$/, ''), base))
-    } else if (rest[0] === 'worktree' && rest[1] === 'add') {
-      const a = rest.slice(2)
-      for (let i = 0; i < a.length; i++) {
-        if (['-b', '-B', '--reason'].includes(a[i])) { i++; continue }
-        if (a[i].startsWith('-')) continue
-        found.push(absolute(a[i], base))
-        break
-      }
-    }
-    return found.filter(Boolean)
+// The options of each command that change nothing about which paths it makes: the letters, other names, and the
+// options whose next word is their value. A value can also stand right behind the letter of -m and -p. With any other
+// option the paths of the command are unknown.
+const OPTIONS = Object.fromEntries(Object.entries({
+  mkdir: ['pv', '--parents --verbose -m\\d+', '-m --mode'], touch: ['am', '', '-t -d -r --date --reference'],
+  cp: ['HLPRacdflprsvx', '--recursive --archive --force --verbose', '-S --suffix -t'], mv: ['fv', '--force --verbose', '-S --suffix -t'],
+  ln: ['FLPfhnsv', '--symbolic --force --no-dereference --verbose', '-S --suffix -t'], install: ['Ccpv', '--preserve-timestamps --verbose', '-m -o -g --mode --owner --group -t'],
+  mktemp: ['dq', '--directory --quiet -p.+', '-p'], unzip: ['CLXajoq', '', '-d'], wget: ['Ncq', '-nv --quiet --no-verbose --no-check-certificate', '-O -T -t -U --timeout --tries'],
+  curl: ['#LNOSfgikLsv', '--silent --show-error --fail --fail-with-body --location --compressed --insecure --globoff --progress-bar', '-o --output -A -F -H -X -b -d -e -m -u -w --user-agent --header --request --data --data-binary --max-time --connect-timeout --retry --retry-delay --user --write-out --url'],
+  git: ['P', '--no-pager --no-optional-locks', '-C -c'],
+  'git clone': ['lnqsv', '--local --no-checkout --quiet --verbose --progress --shared --no-hardlinks --no-tags --single-branch --no-single-branch --recurse-submodules --recursive', '-b -c -j -o -u --branch --config --depth --filter --jobs --origin --reference --template --upload-pack'],
+  'git worktree add': ['dfq', '--detach --force --quiet --checkout --no-checkout --lock --track --no-track --guess-remote --no-guess-remote --orphan', '-b -B --reason'],
+  'git switch': ['fqt', '--force --quiet --track --no-track --discard-changes', '-c -C --create --force-create'],
+  'git checkout': ['fqt', '--force --quiet --track --no-track', '-b -B'], 'git branch': ['fqt', '--force --quiet --track --no-track', ''],
+}).map(([name, [letters, names, values]]) => [name, { flag: new RegExp(`^(?:-[${letters}]+|${names.split(' ').join('|') || '(?!)'})$`), values: values.split(' ') }]))
+// They take an option behind an operand as one of their options on every system.
+const isOrdered = name => /^(?:cp|install|ln|mkdir|mktemp|mv|touch)$/.test(name)
+
+// The options with a value, as [option, value], and the operands of a command, or null when an option is not in OPTIONS.
+function readArguments(name, args) {
+  const { flag, values } = OPTIONS[name] ?? {}
+  const options = []
+  const operands = []
+  for (let index = 0; index < args.length; index++) {
+    const argument = args[index]
+    const [, long, value] = /^(--[\w-]+)=(.*)$/s.exec(argument) ?? []
+    if (!argument.startsWith('-')) {
+      if (name === 'git') return { options, operands: args.slice(index) }
+      operands.push(argument)
+    } else if (!flag || (operands.length && isOrdered(name))) return null
+    else if (values.includes(argument) && index + 1 < args.length) options.push([argument, args[++index]])
+    else if (values.includes(long)) options.push([long, value])
+    else if (!flag.test(argument)) return null
   }
-  const value = (...names) => { const i = args.findIndex(a => names.includes(a)); return i === -1 ? null : args[i + 1] }
-  if (cmd === 'curl') return [...found, absolute(value('-o', '--output'), dir)].filter(Boolean)
-  if (cmd === 'wget') return [...found, absolute(value('-O'), dir)].filter(Boolean)
-  if (cmd === 'unzip') return [...found, absolute(value('-d'), dir)].filter(Boolean)
-  if (!['mkdir', 'touch', 'cp', 'mv', 'ln', 'install'].includes(cmd)) return found.filter(Boolean)
-  const skip = VALUE_OPTIONS[cmd]
-  const pos = []
-  let target = null
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === '-t' && cmd !== 'touch') { target = args[++i]; continue }
-    if (skip.includes(args[i])) { i++; continue }
-    if (!args[i].startsWith('-')) pos.push(args[i])
-  }
-  if (cmd === 'mkdir' || cmd === 'touch') found.push(...pos.map(p => absolute(p, dir)))
-  else if (target) found.push(...pos.map(p => absolute(`${target}/${basename(p)}`, dir)))
-  else if (pos.length >= 2) {
-    const d = pos.at(-1)
-    found.push(absolute(d, dir), ...pos.slice(0, -1).map(p => absolute(`${d}/${basename(p)}`, dir)))
+  return { options, operands }
+}
+
+// The verb of a git command, the folder that its -C names, and its options and operands, or null when they are unknown.
+function readGit(args, folder) {
+  const { options, operands: [first = '', ...rest] } = readArguments('git', args) ?? { options: [], operands: [] }
+  const named = options.filter(([option]) => option === '-C').map(([, path]) => absolute(path, folder))
+  const verb = first === 'worktree' ? `${first} ${rest.shift()}` : first
+  const read = named.length > 1 ? null : readArguments(`git ${verb}`, rest)
+  return read && { verb, folder: named.length ? named[0] : folder, ...read }
+}
+
+// The paths a segment creates: the targets of mkdir and touch, the destination of cp, mv, ln and install (and the copy
+// under it when it is a folder), the folder of git clone and git worktree add, the output of curl, wget and unzip, and
+// a > or >> redirection outside quotes. Sources, read paths and deleted paths are not among them.
+function destinations({ command: { name, args, written, isUnread }, folder }) {
+  const found = written.map(path => absolute(path, folder))
+  const git = !isUnread && name === 'git' ? readGit(args, folder) : null
+  const { options, operands } = git ?? (isUnread || name === 'git' ? null : readArguments(name, args)) ?? { options: [], operands: [] }
+  const value = (...names) => options.find(([option]) => names.includes(option))?.[1]
+  const under = target => operands.map(path => `${target}/${basename(path)}`)
+  if (git?.verb === 'worktree add') found.push(absolute(operands[0], git.folder))
+  else if (git?.verb === 'clone') {
+    // Without a second operand the folder has the name of the source. That counts only where the call's folder is known.
+    const [source = '', target = folder && /(?:^|\/)([\w-][\w.-]*?)(?:\.git)?$/.exec(source)?.[1]] = operands
+    if (operands.length < 3 && !/\.bundle$/.test(target)) found.push(absolute(target, git.folder))
+  } else if (['curl', 'wget', 'unzip'].includes(name)) found.push(absolute({ curl: value('-o', '--output'), wget: value('-O'), unzip: value('-d') }[name], folder))
+  else if (['mkdir', 'touch'].includes(name)) found.push(...operands.map(path => absolute(path, folder)))
+  else if (['cp', 'mv', 'ln', 'install'].includes(name)) {
+    if (value('-t')) found.push(...under(value('-t')).map(path => absolute(path, folder)))
+    else if (operands.length >= 2) {
+      const target = operands.pop()
+      found.push(...[target, ...under(target)].map(path => absolute(path, folder)))
+    }
   }
   return found.filter(Boolean)
 }
@@ -475,13 +512,15 @@ function destinations({ seg, bare, dir }) {
 
 // The parts of a word. ${name=text} and $name[text] are none, because they can set a variable. A $( ) changes
 // nothing outside, whatever command it holds, but a bracket, a comment, a << or a case in it can hide its end. Behind a
-// wrong ${ } bash goes on in the next line, so ${1x}, ${#name%text} and ${name/} are none either.
+// wrong ${ } bash goes on in the next line, so ${1x}, ${#name%text} and ${name/} are none either. Neither is a $$ or
+// another sign before a quote: zsh reads $$'a' as a $ and a $'a'.
 const CHARACTER = String.raw`[\w./:@%+,=^~*?\[\]{}!-]|\\[^\n]|(?<=[\w./-])#`
 const NAME = String.raw`(?:\d+|[A-Za-z_]\w*(?:\[\d+\])?)`
-const VARIABLE = String.raw`\$(?:[?#$!@*]|\w+(?!\w)|\{(?:[?#!@*]|#?${NAME}|${NAME}(?:(?:%%?|##?|:?-)[\w./:@%+,*?-]*|/[\w./:@%+,*?-]+))\})(?!\[)`
+const variable = behindSign => String.raw`\$(?:[?#$!@*]${behindSign}|\w+(?!\w)|\{(?:[?#!@*]|#?${NAME}|${NAME}(?:(?:%%?|##?|:?-)[\w./:@%+,*?-]*|/[\w./:@%+,*?-]+))\})(?!\[)`
+const VARIABLE = variable(`(?!['"])`)
 const SINGLE = `'[^']*'`
 const BACKTICK = '`[^`\\\\#()<\'"]*`'
-const quoted = inner => String.raw`[^"\\$${'`'}]|\\[^\n]|\$(?=[\s"|)])|${VARIABLE}|${inner}`
+const quoted = inner => String.raw`[^"\\$${'`'}]|\\[^\n]|\$(?=[\s"|)])|${variable('')}|${inner}`
 const substitution = inner => String.raw`\$\((?!case\b)(?:${CHARACTER}|(?:[\s;|&>]|<(?!<))(?!case\b)|${SINGLE}|"(?:${quoted(inner)})*"|${VARIABLE}|${inner})*\)`
 const SUBSTITUTION = substitution(substitution('(?!)'))
 const DOUBLE = `"(?:${quoted(SUBSTITUTION)})*"`
@@ -500,22 +539,32 @@ const FORMS = Object.fromEntries(Object.entries({
   separator: String.raw`&&|\|\||;;|;(?![&|])|\n|\|(?!&)|&(?![>|!])|\)`,
 }).map(([name, form]) => [name, new RegExp(form, 'y')]))
 const PARTS = new RegExp(`(?<redirection>${REDIRECTION})|(?<document>${DOCUMENT})|${WORD}`, 'g')
+const WORDS = new RegExp(WORD, 'g')
 const DOCUMENT_TEXT = new RegExp(`^(?:"|${quoted(SUBSTITUTION)})*$`)
 
 const oneOf = (flags, ...lists) => new RegExp(`^(?:${lists.map(list => list.source).join('|')})$`, flags)
 
-// The builtins and reserved words of bash and zsh that can set a variable, change the folder, define a command, run
-// further text or change how the text behind them is read, and with which words some of them do nothing of that.
-const CHANGES = oneOf('',
-  /\.|alias|autoload|bg|bind|bindkey|break|builtin|bye|caller|cd|chdir|command|comp\w+|continue|coproc|declare|dirs|disable|disown|echot[ci]|emulate|enable|eval|exec/,
-  /export|fc|fg|float|for|foreach|function|functions|getln|getopts|hash|history|integer|let|limit|local|log|logout|mapfile|nocorrect|noglob|popd|print/,
-  /printf|private|pushd|pushln|r|read|readarray|readonly|rehash|repeat|sched|select|set|setopt|shift|shopt|source|suspend|test|time|trap|ttyctl|typeset/,
-  /unalias|unfunction|unhash|unlimit|unset|unsetopt|vared|wait|zcompile|zformat|zle|zmodload|zparseopts|zregexparse|zstyle/,
+// Every builtin and reserved word of bash 3.2, bash 5.3 and zsh 5.9, also those of the modules that zsh can load, from
+// the lists that the shells print and from their manuals. Such a word is known only as HARMLESS says. Every other name
+// is a program, which cannot change the shell: a function or an alias of that name needs a form not written down here.
+const SHELL_WORD = oneOf('',
+  /[!.:{}[\]-]|\[\[|\]\]|alias|autoload|bg|bind|bindkey|break|builtin|bye|caller|cap|case|cd|chdir|chgrp|chmod|chown|clone|command|comp\w+|continue|coproc/,
+  /declare|dirs|disable|disown|do|done|echo|echotc|echoti|elif|else|emulate|enable|end|esac|eval|example|exec|exit|export|false|fc|fg|fi|float|for|foreach/,
+  /function|functions|getcap|getln|getopts|hash|help|history|if|in|integer|jobs|kill|let|limit|ln|local|log|logout|mapfile|mkdir|mv|nameref|nocorrect|noglob/,
+  /pcre_\w+|popd|print|printf|private|pushd|pushln|pwd|r|read|readarray|readonly|rehash|repeat|return|rm|rmdir|sched|select|set|setcap|setopt|shift|shopt/,
+  /source|stat|strftime|suspend|sync|sys\w+|test|then|time|times|trap|true|ttyctl|type|typeset|ulimit|umask|unalias|unfunction|unhash|unlimit|unset|unsetopt/,
+  /until|vared|wait|whence|where|which|while|zcompile|zcurses|zdelattr|zf_\w+|zformat|zftp|zgdbmpath|zgetattr|zle|zlistattr|zmodload|zparseopts|zprof|zpty/,
+  /zregexparse|zselect|zsetattr|zsocket|zstat|zstyle|zsystem|ztcp|ztie|zuntie/,
 )
+
+// The commands of that list, with their words, that change no variable, no folder and not how the text behind them is
+// read. Those from chgrp to sync are programs as long as no zmodload loads the module with a builtin of that name.
 const OPERAND = String.raw`(?:[\w./:@%+,-]|\$[?#]|${SINGLE}|${DOUBLE})+`
-const CHANGES_NOTHING = oneOf('s',
+const HARMLESS = oneOf('s',
+  /(?::|echo|false|pwd|true|chgrp|chmod|chown|ln|mkdir|mv|rm|rmdir|stat|sync)(?: .*)?|(?:break|continue|umask)(?: \d+)?|(?:exit|return)(?: (?:\d+|\$\?))?/,
   new RegExp(String.raw`(?:test|\[) (?:! )?(?:-[a-suw-zA-QS-Z] ${OPERAND}|${OPERAND}(?: (?:[!=]?=|-[a-z]{2}) ${OPERAND})?)(?: \])?`),
-  /printf (?:'(?!-)(?:[^%'\\]|\\[^%]|%%|%[-\d.]*[bs])*'|"(?!-)(?:[^%"\\$`]|\\[^%]|%%|%[-\d.]*[bs])*")(?: .*)?|wait(?: (?:\d+|\$!))*|set [-+][eux]+(?:o pipefail)?/,
+  /printf (?:'(?!-)(?:[^%'\\]|\\[^%]|%%|%[-\d.]*[bs])*'|"(?!-)(?:[^%"\\$`]|\\[^%]|%%|%[-\d.]*[bs])*")(?: .*)?/,
+  /wait(?: (?:\d+|\$!))*|kill(?: -\w+)?(?: (?:\d+|\$!))+|set(?: [-+](?:[eux]+|[eux]*o pipefail))+|(?:type|whence|where|which)(?: [\w./+-]+)+/,
 )
 
 // The variables that a shell sets or changes by itself, or reads to split or find something: the names in the manuals
@@ -535,9 +584,9 @@ const SHELL_VARIABLE = oneOf('i',
 // the expressions here need more memory than the engine gives them, which ends the script with an error.
 const CERTAIN_TEXT_LIMIT = 100_000
 
-// Whether a command is known: it has a plain name that is none of CHANGES, or stands in CHANGES_NOTHING with its
-// words. Or it is what locate() follows, with no word before it: a program in a folder that a variable names, a cd,
-// or an assignment, an export or a for that sets no SHELL_VARIABLE.
+// Whether a command is known: a program with a plain name, or a SHELL_WORD that HARMLESS holds with its words. Or it is
+// what locate() follows, with no word before it: a program in a folder that a variable names, a cd, or an assignment,
+// an export or a for that sets no SHELL_VARIABLE.
 function isKnown(text, parts, words) {
   const first = words.findIndex(word => !/^\w+=/.test(word) && word !== 'time')
   const [name, ...rest] = words.slice(first)
@@ -550,45 +599,49 @@ function isKnown(text, parts, words) {
     if (name === 'for') return isFree(rest[0] ?? '') && !rest[0].includes('=') && rest[1] === 'in'
     if (name === 'export') return rest.every(isFree)
   }
-  return (/^[\w./:][\w./+-]*$/.test(name) && !CHANGES.test(name)) || CHANGES_NOTHING.test([name, ...rest].join(' '))
+  return (/^[\w./:][\w./+-]*$/.test(name) && !SHELL_WORD.test(name)) || HARMLESS.test([name, ...rest].join(' '))
 }
 
-// The certain text of a call: its commands, end, where it ends, always behind a whole command, and outside, the call
-// with blanks in the place of its here-documents. A calculation can fail, and then bash goes on in the next line, so
-// the certain text ends with its line.
+// The certain text of a call: its commands with their words and redirections, and whether each is in the condition of a
+// while or an until; choices, the words and patterns of each case; end, where it ends, always behind a whole command;
+// and outside, the call with blanks in the place of its here-documents.
 function certainText(input) {
   const commands = []
+  const choices = []
+  let inCondition = false
   const documents = []
   let at = 0
   let end = 0
   let outside = input
-  let isCalculated = false
   const next = form => {
     FORMS[form].lastIndex = at
     const [found = ''] = FORMS[form].exec(input) ?? []
     at += found.length
-    isCalculated ||= found.includes('$((')
     return found
   }
   // What can stand next: a command, the pattern of a case, or only what stands behind a closed block.
   reading: for (let state = 'command'; input.length <= CERTAIN_TEXT_LIMIT;) {
     next('blanks')
-    if (state === 'pattern' && next('pattern')) state = 'command'
+    const pattern = state === 'pattern' ? next('pattern') : ''
+    if (pattern) state = 'command'
     const opening = state === 'command' ? next('opening') : ''
+    if (inCondition && opening && !/^(?:!|do)$/.test(opening)) break
+    if (pattern || opening.startsWith('case')) choices.push({ words: (pattern || opening).match(WORDS), start: at - (pattern || opening).length })
+    if (opening) inCondition = /^(?:while|until)$/.test(opening) || (inCondition && opening === '!')
     if (opening.startsWith('case')) state = 'pattern'
     if (opening) continue
     if (state !== 'closed' && next('closing')) state = 'closed'
     const text = state === 'pattern' ? '' : next(state === 'command' ? 'command' : 'redirections')
     const parts = [...text.matchAll(PARTS)]
     const words = parts.filter(({ groups }) => !groups.redirection && !groups.document).map(([word]) => word)
-    if (state === 'command' && text && !isKnown(text, parts, words)) break
-    if (text) commands.push({ text, words, start: at - text.trimStart().length, end: at })
-    documents.push(...parts.filter(({ groups }) => groups.document).map(([word]) => word))
+    if (state === 'command' && text && (!isKnown(text, parts, words) || (inCondition && words[0] === 'for'))) break
+    if (text) commands.push({ text, words, redirections: parts.map(({ groups }) => groups.redirection).filter(Boolean), start: at - text.trimStart().length, end: at, inCondition })
+    documents.push(...parts.map(({ groups }) => groups.document).filter(Boolean))
     if (documents.length && text.includes('\n')) break
     next('blanks')
     const separator = next('separator')
     if (!separator && at === input.length && !documents.length) end = at
-    if (!separator || (separator === '\n' && isCalculated)) break
+    if (!separator) break
     for (const document of separator === '\n' ? documents.splice(0) : []) {
       const [, tabs, quote, word] = /<<(-?)\s*(['"]?)(\w+)/.exec(document)
       const last = new RegExp(`^${tabs && '\\t*'}${word}(?:\\n|$(?![^]))`, 'gm')
@@ -601,93 +654,174 @@ function certainText(input) {
     state = { ')': 'closed', ';;': 'pattern' }[separator] ?? 'command'
     if (!documents.length) end = at
   }
-  return { commands: commands.filter(command => command.end <= end), end, outside }
+  return { commands: commands.filter(command => command.end <= end), choices, end, outside }
 }
 
 // A value that every shell reads as itself, also without quotes around it.
 const PLAIN = /^[\w./,:@%+-]*$/
 
-// The text of a certain command with the values of its variables, and home in the place of each ~ that a shell
-// expands. A $name before a : or a letter outside ASCII stays, because zsh reads more than the name there.
-const filled = (...forms) => new RegExp([String.raw`\\[^]|\$"`, ...forms, `(?<output>${SUBSTITUTION})`, String.raw`\$(?:(?<name>\w+)(?![\w[:\u0080-\uffff])|\{(?<braced>\w+)\})`].join('|'), 'g')
-const FILLED_DOUBLE = filled()
-const FILLED = filled(SINGLE, `(?<double>${DOUBLE})`, String.raw`(?<=^\s*(?:\w+=)?|[\s<>])~(?=[/\s]|$)`)
-function fill(text, variables, home, form = FILLED) {
-  return text.replace(form, (whole, ...rest) => {
-    const { double, output, name, braced } = rest.at(-1)
-    if (double) return `"${fill(double.slice(1, -1), variables, home, FILLED_DOUBLE)}"`
-    if (output) return `$(${fill(output.slice(2, -1), variables, home)})`
-    const value = whole === '~' ? home : variables.get(name ?? braced)
-    return typeof value === 'string' ? value : whole
-  })
+// The text that both shells make of a word of the certain text, or null when it is unknown. A $name before a : or a
+// letter outside ASCII is unknown, because zsh reads more than the name there, and so is a pattern, a brace, and a ~ or
+// = that a shell can replace. Only a ~ at the start of a word or of an assigned value is the home folder.
+const KNOWN_VARIABLE = String.raw`\$(?:(?<name>\w+)(?![\w[:\u0080-\uffff])|\{(?<braced>\w+)\})`
+const OPEN_PIECE = new RegExp([String.raw`(?<text>(?!^=)[\w./:@%+,#=-]+)`, String.raw`\\(?<escaped>[^])`, `'(?<single>[^']*)'`, `"(?<double>(?:${quoted(SUBSTITUTION)})*)"`, KNOWN_VARIABLE, String.raw`(?<home>^~(?=/|$))`, `(?<output>${[VARIABLE, SUBSTITUTION, CALCULATION, BACKTICK].join('|')})`, String.raw`(?<pattern>[*?[])`, '[^]'].join('|'), 'g')
+const DOUBLE_PIECE = new RegExp([String.raw`(?<text>[^\\$${'`'}]+)`, String.raw`\\(?<escaped>[\\$"${'`'}])`, String.raw`(?<backslash>\\)`, KNOWN_VARIABLE, '[^]'].join('|'), 'g')
+function valueOf(word, variables, home, pieces = OPEN_PIECE) {
+  if (/^[\w./:@%+,-]*$/.test(word)) return word
+  let value = ''
+  for (const { groups } of word.matchAll(pieces)) {
+    const { text, escaped, single, double, name, braced, backslash } = groups
+    const piece = text ?? escaped ?? single ?? backslash ?? (double !== undefined ? valueOf(double, variables, home, DOUBLE_PIECE) : groups.home ? home : variables.get(name ?? braced))
+    if (typeof piece !== 'string') return null
+    value += piece
+  }
+  return value
 }
 
-// Whether the values in a command of the certain text decide if it changes something: its name is still unknown, or it
-// calculates with more than numbers. A calculation that begins with a / fails in both shells.
-const isDoubtful = text => /^\s*"?\$\{?\w+\}?\//.test(text) || /\$\(\((?!\/)[\d\s+*<>-]*[^\d\s+*<>)-]/.test(text)
+// Whether a command calculates something that can fail or change a variable. When a calculation fails, bash goes on in
+// the next line, and the call fails only when there is none. So one that can fail is no doubt in the last line, as long
+// as it holds only numbers, or begins with a /, which is an error in both shells.
+const CALCULATIONS = new RegExp(CALCULATION, 'g')
+const isDoubtful = (text, variables, isLastLine) => (text.match(CALCULATIONS) ?? [])
+  .map(calculation => calculation.replace(/\$\{?(\w+)\}?/g, (whole, name) => (typeof variables.get(name) === 'string' ? variables.get(name) : whole)))
+  .some(calculation => !/^\$\(\(\s*(?:0|[1-9]\d*)(?:\s*[+*-]\s*(?:0|[1-9]\d*))*\s*\)\)$/.test(calculation) && !(isLastLine && /^\$\(\((?:\/|[\d\s+*<>-]*\)\)$)/.test(calculation)))
 
-// The places in a text that can set a variable, found without reading the text: the name before an operator that
+// Whether a shell can report an error for a word: zsh for a ~name or =name that it does not find, both for a calculation,
+// and after a set -u for a variable that is not set. Such an error ends the call with a failure, with two exceptions.
+// In a case, an export, or the condition of a while or an until, zsh ends the call with success. And when the word is a
+// redirection, or an assignment before a program, only that command does not run.
+const HIDDEN = new RegExp(`${SINGLE}|"(?:${quoted(SUBSTITUTION)})*"|\\\\[^]|${SUBSTITUTION}|${BACKTICK}`, 'g')
+const canStop = (word, variables, isStrict) => /~[^/]|(?:^|[=:])=./.test(word.replace(HIDDEN, '"')) || isDoubtful(word, variables, false) ||
+  (isStrict && [...word.replace(OUTPUTS, '').matchAll(/\$(?:(\w+)|\{(\w+)\}|[{@*!])/g)].some(([, name, braced]) => !variables.get(name ?? braced)))
+
+// A text as it stands and as a shell reads it, with the lines joined that end in a backslash. A name or a word that
+// stands over two lines shows only in the second one, and what a quote keeps apart only in the first.
+const readings = text => [text, text.replaceAll('\\\n', '')]
+
+// Whether only one place in a text can set a variable, found without reading the text: the name before an operator that
 // assigns or counts, behind one that counts, behind a for or a select, or at the end of an option such as -vname.
-const settingPlaces = (name, text) => text.match(new RegExp(String.raw`(?<![\w$])${name}(?:\+\+|--|\s*[-+*/%&|^:<>]{0,2}=)|(?:\+\+|--)${name}\b|\b(?:for|select)\s+${name}\b|(?<=\s-\w+)${name}\b`, 'g'))?.length ?? 0
+function setOnce(name, text) {
+  const places = new RegExp(String.raw`(?<![\w$])${name}(?:\+\+|--|\s*[-+*/%&|^:<>]{0,2}=)|(?:\+\+|--)${name}\b|\b(?:for|select)\s+${name}\b|(?<=\s-\w+)${name}\b`, 'g')
+  return readings(text).every(reading => reading.match(places)?.length === 1)
+}
 
-// How often a word that changes the folder stands in a text outside $( ) and ` `.
+// Whether a word that changes the folder stands just so often in a text, outside $( ) and ` `.
 const OUTPUTS = new RegExp(`${SUBSTITUTION}|${BACKTICK}`, 'g')
-const moves = text => text.replace(OUTPUTS, '').match(/(?<![\w./-])(?:cd|chdir|pushd|popd)(?![\w./-])/g)?.length ?? 0
+const movesOnly = (times, text) => readings(text).every(reading => (reading.replace(OUTPUTS, '').match(/(?<![\w./-])(?:cd|chdir|pushd|popd)(?![\w./-])/g)?.length ?? 0) === times)
 
 // The commands of the certain text by the segment that each begins, and the offset where the certain text ends: at the
 // latest where segments() and certainText() read the call in two ways.
-function agreed(segs, { commands, end }) {
+function agreed(segmentList, { commands, end }) {
   const found = new Map()
-  let i = 0
+  let index = 0
   for (const command of commands) {
-    while (segs[i]?.end <= command.start) i++ // the word and the patterns of a case
-    const first = segs[i]
-    while (segs[i + 1]?.start < command.end && substituted(segs[i + 1])) i++
-    if (first?.start !== command.start || segs[i].end !== command.end) return { found, end: command.start }
+    while (segmentList[index]?.end <= command.start) index++ // the word and the patterns of a case
+    const first = segmentList[index]
+    while (segmentList[index + 1]?.start < command.end && substituted(segmentList[index + 1])) index++
+    if (first?.start !== command.start || segmentList[index].end !== command.end) return { found, end: command.start }
     found.set(first, command)
-    i++
+    index++
   }
   return { found, end }
 }
 
-// Each segment of a shell call that surely ran, with the folder it runs in: the transcript row's working folder,
-// changed by the cd commands before it. It is unknown outside the certain text, inside $( ), after a cd that may not
-// have run or may have failed, and after the end of a block or a pipe with a cd in it. A variable is known when only one
-// place of the call can set it, and that place surely gave it a plain value at the top level of the call, or stored the
-// output of a mktemp segment in it. prints is that segment when a command prints the variable alone. An unknown variable
-// stays in the text.
-function* locate(c) {
-  const certain = certainText(c.input)
-  let { found, end } = agreed(parsed(c), certain)
+// The command that a command of the certain text runs, as command() gives it. name=$(command) runs the one in the $( ).
+// A command does not run when one of its redirections fails, and zsh runs none with a pattern that no file fits. So
+// behind a redirection that can fail, and with a pattern, nothing is known.
+const canFail = redirection => !/^\d*(?:>&|<<<)|\/dev\/null$/.test(redirection)
+const isUnsureRedirection = (redirection, variables, isStrict) => canFail(redirection) || canStop(redirection.replace(/^[\d&<>\s]+/, ''), variables, isStrict)
+const hasPattern = word => /[*?[]/.test(word) && [...word.matchAll(OPEN_PIECE)].some(({ groups }) => groups.pattern)
+function knownCommand({ words, redirections }, variables, home, isStrict) {
+  const [, storedIn = null, , inner] = /^(\w+)=("?)\$\(([^()]*)\)\2$/s.exec(words.length === 1 ? words[0] : '') ?? []
+  const stored = inner === undefined ? null : certainText(inner)
+  if (stored?.commands.length === 1 && stored.commands[0].text.trim() === inner.trim()) return { ...knownCommand(stored.commands[0], variables, home, isStrict), storedIn }
+  const value = word => valueOf(word, variables, home)
+  const isPattern = words.some(hasPattern)
+  // Without quotes, an empty value is no word.
+  const first = words.findIndex(word => !/^\w+=/.test(word))
+  const isStopped = words.slice(0, Math.max(first, 0)).some(word => canStop(word, variables, isStrict))
+  const read = words.slice(first).map(word => ({ word, text: value(word) })).filter(({ word, text }) => text !== '' || /['"]/.test(word))
+  const { name, args } = withoutPrefixes(read.map(({ text }) => text))
+  const failing = redirections.findIndex(redirection => isUnsureRedirection(redirection, variables, isStrict))
+  const opened = isPattern || isStopped ? [] : redirections.slice(0, failing === -1 ? undefined : failing + 1)
+  return {
+    name, args, storedIn: null, isUnread: args.includes(null) || failing !== -1 || isPattern || isStopped,
+    written: opened.map(redirection => /^(?:\d*|&)>>?(?!&)\s*([^]+)$/.exec(redirection)?.[1]).filter(Boolean).map(value),
+  }
+}
+
+// Whether the shell of a segment surely came to it. A process of its own can end before, by an error or after a set -e,
+// while the call goes on and succeeds, so there the segment is the first one, or only && stand before it: then sure
+// says that the call fails without it. When the call's own shell ends so, the call fails, except as canStop() says.
+const isOwnProcess = block => block.apart || block.substitution || block.end === ')'
+function isReached(segmentList, index) {
+  const process = segmentList[index].open.find(isOwnProcess)
+  let first = index
+  while (process && segmentList[first - 1]?.open.includes(process)) if (segmentList[first--].op.token !== '&&') return false
+  return true
+}
+
+// Each segment of a shell call that surely ran, with the command it runs and the folder it runs in: the transcript row's
+// working folder, changed by the cd commands before it. The folder is unknown outside the certain text, in a process of
+// its own, after a cd that may not have run or may have failed, and after the end of a block with a cd in it. A variable
+// is known in the same places, when only one place of the call can set it, and that place surely gave it a plain value
+// at the top level of the call, or stored the output of a mktemp segment in it. prints is that segment when a command
+// prints the variable alone.
+function* locate(call) {
+  const certain = certainText(call.input)
+  let { found, end } = agreed(parsed(call), certain)
   const variables = new Map()
-  const home = PLAIN.test(homedir()) ? homedir() : null
-  const isFollowed = moves(certain.outside.slice(0, end)) === [...found.values()].filter(({ words }) => words[0] === 'cd').length
-  let dir = isFollowed ? c.cwd : null
+  const home = homedir()
+  const isFollowed = movesOnly([...found.values()].filter(({ words }) => words[0] === 'cd').length, certain.outside.slice(0, end))
+  const isStrict = certain.commands.some(({ words }) => words[0] === 'set' && words.slice(1).some(word => /^-\w*u/.test(word)))
+  // The blocks that may not have run, because a redirection behind them can fail or is not read. A block without an end
+  // is one too: zsh ends it also at a } that is an argument for bash.
+  const isUnsure = ({ redirections }) => redirections.some(redirection => isUnsureRedirection(redirection, variables, isStrict))
+  const unsureBlocks = parsed(call).filter(segment => segment.behind && (!found.has(segment) || isUnsure(found.get(segment)))).map(({ behind }) => behind)
+  let folder = isFollowed ? call.cwd : null
   let cdBlock = null
-  for (const s of parsed(c)) {
-    if (found.has(s) && isDoubtful(fill(found.get(s).text, variables, home))) end = Math.min(end, s.start)
-    if (s.start >= end || (cdBlock && !s.open.includes(cdBlock))) dir = null
-    const known = s.start < end && found.get(s)
-    const filledIn = text => known ? fill(text, variables, home) : text
-    const seg = filledIn(s.seg)
-    const placed = { ...s, seg, bare: filledIn(s.bare), dir: substituted(s) ? null : dir }
-    const [name, ...rest] = known ? known.words.map(word => words(filledIn(word)).join(' ')) : []
-    const { cmd } = command(seg)
-    // With another word behind it, an assignment holds for one command.
-    const stored = !s.sure || !atTopLevel(s) ? [] : name === 'export' ? rest : rest.length ? [] : [name]
-    for (const [, variable, value] of stored.map(word => /^(\w+)=(.*)$/s.exec(word)).filter(Boolean)) {
-      const kept = cmd === 'mktemp' ? placed : PLAIN.test(value) ? value : null
-      if (!variables.has(variable)) variables.set(variable, settingPlaces(variable, certain.outside) === 1 ? kept : null)
+  for (const [index, segment] of parsed(call).entries()) {
+    const { text, words = [], inCondition } = found.get(segment) ?? {}
+    while (certain.choices[0]?.start < segment.start) {
+      const choice = certain.choices.shift()
+      if (choice.words.some(word => canStop(word, variables, isStrict))) end = Math.min(end, choice.start)
     }
-    if (name === 'cd') {
-      const to = isFollowed && s.sure && !s.apart && rest.length === 1 && !/^[-+]/.test(rest[0]) ? absolute(rest[0], dir) : null
+    if ((inCondition || words[0] === 'export') && words.some(word => canStop(word, variables, isStrict) || (inCondition && word !== '[' && hasPattern(word)))) end = Math.min(end, segment.start)
+    const isApart = segment.apart || segment.open.some(isOwnProcess)
+    const isUnknownProgram = /^"?\$/.test(words[0]) && valueOf(words[0], variables, home) === null
+    if (text && (isUnknownProgram || isDoubtful(text, variables, !isApart && !call.input.includes('\n', segment.start)))) end = Math.min(end, segment.start)
+    if (segment.start >= end || (cdBlock && !segment.open.includes(cdBlock))) folder = null
+    const isCertain = segment.start < end && found.has(segment)
+    const isSure = isCertain && segment.sure && atTopLevel(segment)
+    const isKnownPlace = isCertain && isReached(parsed(call), index) && !segment.open.some(block => block.isOpen || unsureBlocks.includes(block))
+    const exact = isKnownPlace ? knownCommand(found.get(segment), variables, home, isStrict) : null
+    const isExact = exact && !(isApart && exact.args.includes(null))
+    const plain = command(segment)
+    // The plain reading also sees an output that a command inside a $( ) of this one redirects.
+    const both = isExact ? { ...exact, written: [...exact.written, ...plain.written.filter(path => path.startsWith('/'))] } : plain
+    const placed = { ...segment, command: both, folder: isExact ? folder : null }
+    if (isCertain) {
+      // With another word behind it, an assignment holds for one command.
+      const behind = words.findIndex(word => !/^\w+=/.test(word))
+      const changed = words[0] === 'for' ? [words[1]] : words[0] === 'export' ? words.slice(1).filter(word => word.includes('=')) : behind === -1 ? words : words.slice(0, behind)
+      for (const word of changed) {
+        const [, name, assigned] = /^(\w+)(?:=(.*))?$/s.exec(word)
+        const isAssigned = isSure && assigned !== undefined && (behind === -1 || words[0] === 'export')
+        const value = isAssigned ? valueOf(assigned, variables, home) : null
+        const kept = isAssigned && placed.command.name === 'mktemp' ? placed : PLAIN.test(value ?? '$') ? value : null
+        variables.set(name, !variables.has(name) && setOnce(name, certain.outside) ? kept : null)
+      }
+    }
+    if (words[0] === 'cd' && isCertain) {
+      const to = words.length === 2 ? valueOf(words[1], variables, home) : null
+      const next = isFollowed && segment.sure && isKnownPlace && !segment.apart && to && !/^[-+]/.test(to) ? absolute(to, folder) : null
       // A cd to a folder that is not there failed, and the call may have gone on in the old one. A cd takes a .. out of
       // the text, and bash looks at the folder before it too.
-      dir = to && [to, resolve(to)].every(path => existsSync(`${path}/.`)) ? resolve(to) : null
-      cdBlock = s.open.at(-1)
-    } else if (s.sure) {
-      const [, , , printed, braced] = /^\s*(?:echo|printf\s+(['"])%s\\n\1)\s+("?)\$(?:(\w+)|\{(\w+)\})\2\s*$/.exec(seg) ?? []
-      yield Object.assign(placed, { prints: known && atTopLevel(s) ? variables.get(printed ?? braced) : null })
+      folder = next && [next, resolve(next)].every(path => existsSync(`${path}/.`)) ? resolve(next) : null
+      cdBlock = segment.open.at(-1)
+    } else if (segment.sure && (plain.storedIn || !['cd', 'pushd', 'popd'].includes(plain.name))) {
+      const [, , , printed, braced] = /^(?:echo|printf\s+(['"])%s\\n\1)\s+("?)\$(?:(\w+)|\{(\w+)\})\2$/.exec(text) ?? []
+      yield Object.assign(placed, { prints: isSure ? variables.get(printed ?? braced) : null })
     }
   }
 }
@@ -697,23 +831,21 @@ function* locate(c) {
 // failed, or whose result never came, counts for nothing.
 const inWindow = (c, born) => c.done && !c.error && Number.isFinite(born) && born > 0 && Number.isFinite(c.time) && born >= c.time && born <= c.end + SKEW_MS
 
-// The templates of a mktemp segment: start is the text before the Xs, and name matches the names it can
-// make (the Xs become random letters and digits), but not the template itself. A mktemp with -t, also in a
-// group such as -dt, or --tmpdir has none: on macOS -t takes the word as a prefix and keeps its Xs, and
-// --tmpdir names the folder.
-function templates(seg) {
-  const { args } = command(seg)
-  if (args.some(a => /^-(?:[A-Za-z]*|-)t/.test(a))) return []
-  return args.map(a => /^(.*?)(X{3,})$/.exec(a)).filter(Boolean)
+// The templates of a mktemp command: start is the text before the Xs, and name matches the names it can
+// make (the Xs become random letters and digits), but not the template itself. A mktemp with -t or --tmpdir
+// has none: on macOS -t takes the word as a prefix and keeps its Xs, and --tmpdir names the folder.
+function templates({ args, isUnread }) {
+  const { operands } = (isUnread ? null : readArguments('mktemp', args)) ?? { operands: [] }
+  return operands.map(operand => /^(.*?)(X{3,})$/.exec(operand)).filter(Boolean)
     .map(([, start, random]) => ({ start, name: `${escape(basename(start + 'X').slice(0, -1))}(?!${random})[A-Za-z0-9]{${random.length}}` }))
 }
 
 // Whether a path fits a template of a mktemp segment, in the template's folder.
-function fitsTemplate({ seg, dir }, path) {
-  return templates(seg).some(({ start, name }) => {
+function fitsTemplate({ command, folder }, path) {
+  return templates(command).some(({ start, name }) => {
     if (!new RegExp(`^${name}$`).test(basename(path))) return false
-    const folder = absolute(dirname(start + 'X'), dir)
-    return !start.includes('/') || (folder !== null && norm(folder) === norm(dirname(path)))
+    const parent = absolute(dirname(start + 'X'), folder)
+    return !start.includes('/') || (parent !== null && norm(parent) === norm(dirname(path)))
   })
 }
 
@@ -724,8 +856,8 @@ function printingMktemps(c) {
   if (parsed(c).some(s => /^exec\b.*(?<!2)>/s.test(s.bare))) return []
   const segs = located(c)
   return segs.filter(s => {
-    const { cmd, storedIn } = command(s.seg)
-    if (cmd !== 'mktemp' || /(?<!2)>/.test(s.seg) || !atTopLevel(s)) return false
+    const { name, storedIn } = s.command
+    if (name !== 'mktemp' || /(?<!2)>/.test(s.seg) || !atTopLevel(s)) return false
     return !storedIn || segs.some(later => later.prints === s)
   })
 }
@@ -736,7 +868,7 @@ function printingMktemps(c) {
 function mktempMade(c, path) {
   if (!c.result.split('\n').some(l => l.trim() === path)) return null
   const made = printingMktemps(c).filter(s => fitsTemplate(s, path))
-  const printed = made.flatMap(s => templates(s.seg)).flatMap(({ start, name }) => c.result.match(new RegExp(`${start.includes('/') ? '(?<=/)' : ''}${name}(?![A-Za-z0-9])`, 'g')) ?? [])
+  const printed = made.flatMap(s => templates(s.command)).flatMap(({ start, name }) => c.result.match(new RegExp(`${start.includes('/') ? '(?<=/)' : ''}${name}(?![A-Za-z0-9])`, 'g')) ?? [])
   return new Set(printed).size <= made.length ? made[0] ?? null : null
 }
 
@@ -773,22 +905,10 @@ function branchRecord(calls, name, folders, created) {
   const inRepo = d => { if (!d) return false; const r = norm(d); return folders.some(f => r === f || r.startsWith(f + '/')) }
   for (const c of calls) {
     if (c.kind !== 'shell' || c.error || !inWindow(c, created)) continue
-    for (const { seg, dir } of located(c)) {
-      const { cmd, args } = command(seg)
-      if (cmd !== 'git') continue
-      let where = dir
-      const rest = []
-      for (let i = 0; i < args.length; i++) {
-        if (args[i] === '-C') where = absolute(args[++i], where)
-        else if (args[i] === '-c') i++
-        else rest.push(args[i])
-      }
-      const [verb, ...a] = rest
-      const made = (verb === 'worktree' && a[0] === 'add' && a.some((x, i) => ['-b', '-B'].includes(x) && a[i + 1] === name))
-        || (verb === 'switch' && a.some((x, i) => ['-c', '-C', '--create', '--force-create'].includes(x) && a[i + 1] === name))
-        || (verb === 'checkout' && a.some((x, i) => ['-b', '-B'].includes(x) && a[i + 1] === name))
-        || (verb === 'branch' && a[0] === name)
-      if (made && inRepo(where)) return { transcript: c.file, record: snippet(seg) }
+    for (const { seg, command, folder: start } of located(c)) {
+      const { verb, folder, options, operands } = (command.name === 'git' && !command.isUnread ? readGit(command.args, start) : null) ?? {}
+      const made = verb === 'branch' ? operands[0] === name : ['worktree add', 'switch', 'checkout'].includes(verb) && options.some(([option, value]) => option !== '--reason' && value === name)
+      if (made && inRepo(folder)) return { transcript: c.file, record: snippet(seg) }
     }
   }
   return null
@@ -813,10 +933,9 @@ function dockerRecord(calls, id, names, verbs, flags, created) {
   const wrote = new RegExp(`(writing image sha256:${escape(hex)}|Successfully built ${escape(hex.slice(0, 12))}\\b)`)
   for (const c of calls) {
     if (c.kind !== 'shell' || c.error || /Error response from daemon/.test(c.result)) continue
-    for (const { seg } of parsed(c).filter(s => s.sure)) {
-      const { cmd, args } = command(seg)
+    for (const { seg, command: { name, args } } of located(c)) {
       const sub = args[0] === 'image' || args[0] === 'container' || args[0] === 'buildx' ? args[1] : args[0]
-      if (cmd !== 'docker' || !verbs.includes(sub)) continue
+      if (name !== 'docker' || !verbs.includes(sub)) continue
       const named = names.some(n => n && args.some((a, i) => (flags.includes(a) && args[i + 1] === n) || flags.some(f => a === `${f}=${n}`)))
       if (named && inWindow(c, created)) return { transcript: c.file, record: snippet(seg) }
       // Only a build prints the image it wrote; a tag is an alias, and other output (another command of
