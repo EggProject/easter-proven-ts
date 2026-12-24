@@ -55,25 +55,25 @@ A change of behaviour changes its page in the same pull request. There are no Di
 
 ## MANDATORY: web research for everything
 
-**Every bug, every feature, every design decision, every answer and every technical claim is backed by a web search. Always, without exception.**
+**Every bug, every feature, every design decision, every proposal, every answer and every technical claim is backed by a web search and by the confirmation of what it found. Always, without exception.**
 
-1. **Search first.** Before a bug is fixed, a feature is built, a question is answered or a statement such as "this is not possible" or "this cannot be proven" is made, search the web: has somebody met this problem, is there a method, a paper, a library or a recommendation?
-2. **Every source is confirmed by two further links whenever they can be found.** A claim about something outside this repository rests on one primary source (a specification, the official documentation, the source code or a paper) and on two more, independent of it and of each other. Pages that copy one another count as one. When two confirmations cannot be found after a real search, write down what was searched and call the claim unverified.
+1. **Search first.** Before a bug is fixed, a feature is built, a solution is proposed, a question is answered or a statement such as "this is not possible" or "this cannot be proven" is made, search the web: has somebody met this problem, is there a method, a paper, a library or a recommendation?
+2. **Every source is confirmed by two further links.** A claim about something outside this repository rests on one primary source (a specification, the official documentation, the source code or a paper) and on two more, independent of it and of each other. Pages that copy one another count as one. When one of the three cannot be found after a real search, write down what was searched and call the claim unverified.
 3. **The links are written down** where the work is: in the issue, in the pull request, and in the documentation or the coverage row the claim belongs to.
 4. **What the search did not confirm is called unverified,** in exactly that word. It is never presented as a fact and never decides anything.
 5. **"Nobody has solved it" is not an end.** When the search finds no method, design one, try it and prove it correct. A construct stays `CP200` only when the search and our own attempt both failed, and both are written down: the sources, what was tried and where it failed.
-6. **Research does not replace a run.** A claim about this code base is proven by the output of a command or by a file that was read, never by a link; the search shows what is known about the problem and its solution.
+6. **Research does not replace a run, and only a finished solution is put before the owner:** with its proof, its sources and the output of a trial that was run. The statement that something is not possible or cannot be proven needs the same. A claim about this code base is proven by the output of a command or by a file that was read, never by a link; the search shows what is known about the problem and its solution.
 7. **A pull request without its sources is not finished.** The independent review opens the links, checks that they say what is claimed, and rejects the pull request when they are missing or do not support it.
 
 ```mermaid
 flowchart TD
-  A["Bug, feature, decision, question or claim"] --> B["Web search: primary source and two confirmations"]
+  A["Bug, feature, decision, proposal, question or claim"] --> B["Web search: primary source and two confirmations"]
   B --> C{"Confirmed?"}
-  C -- yes --> D["Decide or build, prove it by running it"]
+  C -- yes --> D["Decide or build, prove it by running it, only then propose it"]
   C -- no --> E["Search again, other words, other sources"]
   E --> F{"Confirmed now?"}
   F -- yes --> D
-  F -- "no, the claim stays open" --> G["Call it unverified, do not build on it"]
+  F -- "no, the claim stays open" --> G["Call it unverified, do not build on it or propose it"]
   F -- "no, nobody has a method" --> J["Design our own method, try it, prove it"]
   J --> D
   D --> H["Links in the issue, the pull request and the documentation"]
