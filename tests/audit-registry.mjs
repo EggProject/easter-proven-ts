@@ -1,11 +1,7 @@
 // The registry of the tests of scripts/audit.mjs, which knows one vulnerability.
-import { SUCCESS, VULNERABLE_PACKAGE } from "#scripts/settings.mjs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import assert from "node:assert/strict";
+import { VULNERABLE_PACKAGE } from "#scripts/settings.mjs";
 import path from "node:path";
-import { runCaptured } from "#scripts/child-process.mjs";
 import { startServer } from "./fake-server.mjs";
-import { withDirectory } from "./setup-fakes.mjs";
 
 /**
  * A running registry: its address, the names of the packages it was asked about, and how it ends.
@@ -95,12 +91,18 @@ const manifestOf = (asked, askedVersion) => {
   return { body: { ...published, ...containers.get(name) }, status: OK };
 };
 
+// The registry knows each version of this package, and does not answer the question about all of them.
+const WITHOUT_LIST = "without-list";
+
 /**
  * What the registry answers to the question about all versions of a package.
  * @param {string} name - The name of the package.
  * @returns {import("./fake-server.mjs").Answer} The answer.
  */
 const packageOf = (name) => {
+  if (name === WITHOUT_LIST) {
+    return { body: {}, status: BROKEN };
+  }
   const versions = Object.fromEntries(
     [VERSION, REPAIRED, NEWER, VULNERABLE_PACKAGE.version].map((version) => {
       const { body } = manifestOf(name, version);
@@ -111,41 +113,11 @@ const packageOf = (name) => {
 };
 
 /**
- * Packs the package VULNERABLE as npm does.
- * @returns {Promise<Uint8Array>} The archive.
- */
-const packVulnerable = async () => {
-  /**
-   * The archive.
-   * @type {Uint8Array[]}
-   */
-  const archives = [];
-  await withDirectory(async (directory) => {
-    await mkdir(path.join(directory, "package"));
-    const manifest = JSON.stringify({ name: VULNERABLE, version: VERSION });
-    await writeFile(path.join(directory, "package/package.json"), manifest);
-    const { output, status } = await runCaptured("tar", ["-czf", "archive", "package"], {
-      directory,
-    });
-    assert.equal(status, SUCCESS, output);
-    archives.push(await readFile(path.join(directory, "archive")));
-  });
-  return Buffer.concat(archives);
-};
-
-// What the registry sends for every address of an archive.
-const ARCHIVE = await packVulnerable();
-const ARCHIVE_ENDING = ".tgz";
-
-/**
- * What the registry answers to a question about a package: an archive, one version, or all of them.
+ * What the registry answers to a question about a package: one version, or all of them.
  * @param {string} call - The question.
  * @returns {import("./fake-server.mjs").Answer} The answer.
  */
 const packageAt = (call) => {
-  if (call.endsWith(ARCHIVE_ENDING)) {
-    return { body: ARCHIVE, status: OK };
-  }
   const [name = "", ...versionParts] = call.replace("GET /", "").split("/");
   if (versionParts.length === ONE_VERSION) {
     return manifestOf(decodeURIComponent(name), decodeURIComponent(versionParts.join("")));
@@ -182,7 +154,6 @@ const startRegistry = async (severity, failure) => {
 
 export {
   ADVISORY,
-  ARCHIVE,
   BROKEN,
   CONTAINERS,
   LATEST,
@@ -191,6 +162,7 @@ export {
   TITLE,
   VERSION,
   VULNERABLE,
+  WITHOUT_LIST,
   addressOf,
   advisoryOf,
   digestOf,

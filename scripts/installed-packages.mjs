@@ -1,4 +1,4 @@
-// Compares a lock file with what the command `npm ci` installs, for scripts/lock-files.mjs. npm itself works it out: the program npm brings Arborist with it, the part that decides what an installation puts where. It is asked here in the same way as by that command, and stops before anything is installed.
+// Compares a lock file with what the command `npm ci` installs, for scripts/lock-files.mjs. npm itself works it out: the program npm brings Arborist with it, the part that decides what an installation puts where. It is asked here in the same way as by that command, and stops before anything is installed. It gets nothing that does not come from the registry: npm runs the installation scripts of a repository as soon as it reads what the repository contains.
 import { NPM_SETTINGS_FILE, REGISTRY_TIMEOUT } from "./settings.mjs";
 import { readdir, realpath } from "node:fs/promises";
 import { runNpm, withEmptyDirectory } from "./npm-program.mjs";
@@ -17,13 +17,18 @@ import path from "node:path";
  */
 
 /**
- * What a package asks for: who asks, for which name and source, and whether npm takes the package that is there for it.
- * @typedef {{ readonly from: Installed, readonly name: string, readonly spec: string, readonly valid: boolean }} Edge
+ * What a package asks for: who asks, for which name and which source, and whether it gets it.
+ * @typedef {{ readonly from: Installed, readonly name: string, readonly spec: string, readonly type: string, readonly valid: boolean }} Edge
  */
 
 /**
- * A package that npm installs, what it asks for, and what asks for it.
- * @typedef {{ readonly edgesIn: Collection<Edge>, readonly edgesOut: Collection<Edge>, readonly location: string }} Installed
+ * An error of npm. When npm cannot get a package, it names what is asked for, unless the message says it, and the folder of the package that asks.
+ * @typedef {{ readonly message: string, readonly package?: string, readonly requiredBy?: string }} Failure
+ */
+
+/**
+ * A package that npm installs, what asks for it, and what it asks for. The errors say why npm cannot get it: npm goes on without an optional package.
+ * @typedef {{ readonly edgesIn: Collection<Edge>, readonly edgesOut: Collection<Edge>, readonly errors: readonly Failure[], readonly isDescendantOf: (tree: Tree) => boolean, readonly location: string }} Installed
  */
 
 /**
@@ -32,8 +37,8 @@ import path from "node:path";
  */
 
 /**
- * Reads what a package asks for, by the name and the source. An alias asks for another package, its subSpec.
- * @typedef {(name: string, spec: string) => { readonly subSpec?: { readonly type: string }, readonly type: string }} Parser
+ * Reads what a package asks for, by the name and the source, and says whether it is in the registry. An alias asks for another package, its subSpec.
+ * @typedef {(name: string, spec: string) => { readonly name: string, readonly registry?: boolean, readonly subSpec?: { readonly name: string } }} Parser
  */
 
 /**
@@ -41,8 +46,10 @@ import path from "node:path";
  * @typedef {{ readonly Arborist: new (options: object) => { readonly buildIdealTree: () => Promise<Tree> }, readonly parser: Parser }} Npm
  */
 
-// npm calls these the kinds of what a package asks for. The registry decides alone what they mean, and always in the same way.
-const VERSIONS = new Set(["range", "version"]);
+// The program npm leaves the place of such a dependency as the lock file has it, and asks for nothing.
+const OPTIONAL_PEER = "peerOptional";
+// The option of npm that allows no package of a kind.
+const NOWHERE = "none";
 
 /**
  * Loads the parts of the npm that the computer has, the same ones that an installation runs.
@@ -85,20 +92,37 @@ const refuseSettings = async (directory) => {
 };
 
 /**
- * Lists what asks for something else than a version: a tag, an address, a repository, an archive or a folder.
- * @param {readonly Edge[]} edges - What packages ask for.
- * @param {Parser} parser - Reads it.
- * @returns {string[]} What is asked for, and who asks.
+ * Names a package that asks for another one.
+ * @param {string} location - The folder that it is installed in.
+ * @returns {string} The name.
  */
-const sourcesOf = (edges, parser) => {
-  const sources = edges.filter(({ name, spec }) => {
-    const { subSpec, type } = parser(name, spec);
-    return !VERSIONS.has(subSpec?.type ?? type);
-  });
-  return sources.map(({ from, spec }) => {
-    const place = from.location === "" ? "the root project" : from.location;
-    return `${JSON.stringify(spec)} from ${place}`;
-  });
+const placeOf = (location) => (["", "."].includes(location) ? "the root project" : location);
+
+/**
+ * Says what npm cannot do.
+ * @param {Failure} failure - The error of npm.
+ * @returns {Error} The error, with the package that asks when npm cannot get what it asks for.
+ */
+const explain = (failure) => {
+  const { message, package: asked = "", requiredBy = "" } = failure;
+  const reason = Object.hasOwn(failure, "requiredBy")
+    ? `npm cannot get what ${placeOf(requiredBy)} asks for. When the registry did not answer, run the check again. The cause: ${message} ${asked}`
+    : `npm cannot work out what it installs: ${message}`;
+  return new Error(reason, { cause: failure });
+};
+
+/**
+ * Lets npm work out what it installs.
+ * @param {InstanceType<Npm["Arborist"]>} arborist - The part of npm that does it.
+ * @returns {Promise<Tree>} What it installs.
+ * @throws {Error} When npm cannot do it.
+ */
+const buildTree = async (arborist) => {
+  try {
+    return await arborist.buildIdealTree();
+  } catch (error) {
+    throw explain(/** @type {Failure} */ (error));
+  }
 };
 
 /**
@@ -120,16 +144,16 @@ const describe = (location, packages) => {
  * Compares the lock file with what npm installs.
  * @param {Tree} tree - What npm installs.
  * @param {Packages} packages - The entries of the lock file.
- * @param {Parser} parser - Reads what a package asks for.
- * @returns {string[]} A line about each difference, with what asks for the other package.
+ * @returns {string[]} A line about each difference, with what asks for the package.
  */
-const compare = ({ inventory, meta }, packages, parser) => {
+const compare = ({ inventory, meta }, packages) => {
   meta.commit();
   const installed = meta.data.packages;
   const locations = new Set(Object.keys({ ...packages, ...installed }));
   return [...locations].flatMap((location) => {
     const [locked, other] = [describe(location, packages), describe(location, installed)];
-    const sources = sourcesOf(inventory.get(location)?.edgesIn.values().toArray() ?? [], parser);
+    const edges = inventory.get(location)?.edgesIn.values().toArray() ?? [];
+    const sources = edges.map(({ from, spec }) => `"${spec}" from ${placeOf(from.location)}`);
     const line = `  ${location}: the lock file has ${locked}, and npm installs ${other}`;
     const lines = [[line, ...sources].join(", because of ")];
     return locked === other ? [] : lines;
@@ -137,15 +161,25 @@ const compare = ({ inventory, meta }, packages, parser) => {
 };
 
 /**
- * Finds what a package asks for and does not get, although npm goes on: an optional dependency that npm could not fetch, or a peer dependency in whose place another package stands. The next installation can get it.
+ * Finds the peer dependencies that npm could not get, when another package stands in their place: npm goes on without a word, and the next installation can get them. A folder outside of the project is left out, because npm installs nothing for it.
  * @param {Tree} tree - What npm installs.
+ * @param {readonly string[]} answered - The names of the packages that the registry told npm about.
  * @param {Parser} parser - Reads what a package asks for.
  * @returns {string[]} A line about each.
  */
-const findDoubts = ({ inventory }, parser) => {
-  const edges = inventory.values().flatMap(({ edgesOut }) => edgesOut.values());
-  const invalid = edges.filter(({ valid }) => !valid);
-  return sourcesOf(invalid.toArray(), parser).map((source) => `  npm installs without ${source}`);
+const findDoubts = (tree, answered, parser) => {
+  const edges = tree.inventory.values().flatMap(({ edgesOut }) => edgesOut.values());
+  const lost = edges.filter(
+    ({ from, type, valid }) => !valid && type !== OPTIONAL_PEER && from.isDescendantOf(tree),
+  );
+  const doubts = lost.filter(({ name, spec }) => {
+    const source = parser(name, spec);
+    const asked = source.subSpec ?? source;
+    return !(source.registry === true && answered.includes(asked.name));
+  });
+  return doubts
+    .map(({ from, spec }) => `  npm installs without "${spec}" from ${placeOf(from.location)}`)
+    .toArray();
 };
 
 /**
@@ -159,18 +193,37 @@ const findDoubts = ({ inventory }, parser) => {
 const findReplacedPackages = async (directory, packages, registry) => {
   await refuseSettings(directory);
   const { Arborist, parser } = await loaded.getOrInsertComputed("npm", loadNpm);
+  /**
+   * What the registry told npm about packages. npm keeps only its answers here, no failure.
+   * @type {Map<string, { readonly name: string }>}
+   */
+  const answers = new Map();
   return withEmptyDirectory(async (cache) => {
     const arborist = new Arborist({
+      allowFile: NOWHERE,
+      allowGit: NOWHERE,
+      allowRemote: NOWHERE,
       cache,
       packageLock: true,
+      packumentCache: answers,
       path: await realpath(directory),
       registry,
       retry: { retries: 0 },
       save: false,
       timeout: REGISTRY_TIMEOUT,
     });
-    const tree = await arborist.buildIdealTree();
-    return [...compare(tree, packages, parser), ...findDoubts(tree, parser)];
+    const tree = await buildTree(arborist);
+    const failures = tree.inventory.values().flatMap(({ errors }) => errors);
+    const failure = failures.find(Boolean);
+    // The program npm goes on without an optional package, and the next installation can get it.
+    if (failure) {
+      throw explain(failure);
+    }
+    const answered = answers
+      .values()
+      .map(({ name }) => name)
+      .toArray();
+    return [...compare(tree, packages), ...findDoubts(tree, answered, parser)];
   });
 };
 

@@ -1,6 +1,7 @@
 // The checkouts of the tests of scripts/audit.mjs: a project with its lock file.
 import { LOCK_FILES, SUCCESS } from "#scripts/settings.mjs";
-import { VERSION, addressOf, digestOf } from "./audit-registry.mjs";
+import { NOT_CHECKED, audit } from "#scripts/audit.mjs";
+import { VERSION, addressOf, digestOf, startRegistry } from "./audit-registry.mjs";
 import { mkdir, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -17,6 +18,7 @@ import { withDirectory } from "./setup-fakes.mjs";
  * @typedef {{ readonly packages?: Readonly<Record<string, unknown>> }} Project
  */
 
+const [LOCK_FILE] = LOCK_FILES;
 // How a lock file of a test begins.
 const WRITTEN = `{"`;
 // The folder of our second package.
@@ -91,15 +93,13 @@ const lockFileWith = (tool, changes, others) => {
  * @returns {Readonly<Record<string, string>>} The text of each package.json.
  */
 const projectsOf = (files) => {
-  const lockFiles = Object.entries(files).filter(([file]) =>
-    LOCK_FILES.includes(path.basename(file)),
-  );
+  const named = Object.entries(files).filter(([file]) => LOCK_FILES.includes(path.basename(file)));
   /**
    * The text of each package.json.
    * @type {Record<string, string>}
    */
   const projects = {};
-  for (const [file, text] of lockFiles) {
+  for (const [file, text] of named) {
     const folder = path.dirname(file);
     // A test can give a text that is no lock file.
     const { packages } = text.startsWith(WRITTEN) ? /** @type {Project} */ (JSON.parse(text)) : {};
@@ -130,4 +130,21 @@ const withCheckout = async (files, action) => {
   });
 };
 
-export { MEMBER, entryOf, lockFileWith, withCheckout };
+/**
+ * Checks a project against the fake registry.
+ * @param {Readonly<Record<string, string>>} files - The files that differ from the lock file with the package tool.
+ * @param {(root: string) => Promise<void>} [prepare] - What happens to the checkout before.
+ * @returns {Promise<{ readonly report: string, readonly status: number }>} The result.
+ */
+const checkProject = async (files, prepare) => {
+  using registry = await startRegistry("high");
+  const results = { report: "", status: NOT_CHECKED };
+  await withCheckout({ [LOCK_FILE]: lockFileWith("tool"), ...files }, async (root) => {
+    await prepare?.(root);
+    const { lines, status } = await audit(root, registry.address);
+    Object.assign(results, { report: lines.join("\n"), status });
+  });
+  return results;
+};
+
+export { MEMBER, checkProject, entryOf, lockFileWith, withCheckout };

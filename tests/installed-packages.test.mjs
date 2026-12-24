@@ -1,19 +1,11 @@
 // Tests of scripts/installed-packages.mjs through scripts/audit.mjs, against a fake registry: a lock file is refused when npm installs something else from it than it states, although each of its entries is right.
-import {
-  ARCHIVE,
-  REPAIRED,
-  VERSION,
-  VULNERABLE,
-  addressOf,
-  startRegistry,
-} from "./audit-registry.mjs";
 import { LOCK_FILES, SUCCESS } from "#scripts/settings.mjs";
-import { MEMBER, entryOf, lockFileWith, withCheckout } from "./audit-checkout.mjs";
+import { MEMBER, checkProject, entryOf, lockFileWith, withCheckout } from "./audit-checkout.mjs";
 import { NOT_CHECKED, audit } from "#scripts/audit.mjs";
-import { symlink, writeFile } from "node:fs/promises";
+import { VERSION, VULNERABLE, addressOf, startRegistry } from "./audit-registry.mjs";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { runCaptured } from "#scripts/child-process.mjs";
+import { symlink } from "node:fs/promises";
 import { test } from "node:test";
 
 const [LOCK_FILE] = LOCK_FILES;
@@ -23,82 +15,62 @@ const ROOT = "the root project";
 const OWN_PACKAGE = `${MEMBER}/package.json`;
 
 /**
- * Checks a project.
- * @param {Readonly<Record<string, string>>} files - The files that differ from the lock file with the package tool.
- * @param {(root: string) => Promise<void>} [prepare] - What happens to the checkout before.
- * @returns {Promise<{ readonly report: string, readonly status: number }>} The result.
- */
-const check = async (files, prepare) => {
-  using registry = await startRegistry("high");
-  const results = { report: "", status: NOT_CHECKED };
-  await withCheckout({ [LOCK_FILE]: lockFileWith("tool"), ...files }, async (root) => {
-    await prepare?.(root);
-    const { lines, status } = await audit(root, registry.address);
-    Object.assign(results, { report: lines.join("\n"), status });
-  });
-  return results;
-};
-
-/**
  * Checks a project from which npm installs something else for the package tool.
  * @param {Readonly<Record<string, string>>} files - The files that differ.
- * @param {string} cause - What is asked for instead, and who asks.
+ * @param {string} cause - What is asked for instead.
  */
 const assertReplaced = async (files, cause) => {
-  const { report, status } = await check(files);
+  const { report, status } = await checkProject(files);
   assert.equal(status, NOT_CHECKED);
   assert.match(report, /^ {2}\S*node_modules\/tool: the lock file has .*, and npm installs /mu);
   assert.ok(report.includes(`, because of ${cause}`), report);
 };
 
 /**
- * What asks for a package.
- * @param {string} source - What is asked for.
- * @param {string} dependent - Who asks.
- * @returns {string} The words of the report.
+ * What the report says when our project itself asks for a package.
+ * @param {string} source - What it asks for.
+ * @returns {string} The words.
  */
-const causeOf = (source, dependent) => `${JSON.stringify(source)} from ${dependent}`;
+const causeOf = (source) => `"${source}" from ${ROOT}`;
 
-// The archive holds the package VULNERABLE in the version VERSION. The name of the second one looks like a version.
-const ARCHIVES = ["file:tool.tgz", `${VERSION}-a.tgz`];
+/**
+ * Checks a project whose package tool npm would fetch from outside of the registry.
+ * @param {Readonly<Record<string, string>>} files - The files that differ.
+ * @param {string} place - Who asks for it.
+ * @param {string} [kind] - What npm calls such a source.
+ */
+const assertNotFetched = async (files, place, kind = "remote") => {
+  const { report, status } = await checkProject(files);
+  assert.equal(status, NOT_CHECKED);
+  const reason = `Fetching packages of type "${kind}" have been disabled tool@`;
+  assert.ok(report.includes(`npm cannot get what ${place} asks for.`), report);
+  assert.ok(report.includes(reason), report);
+};
 
-await test("a dependency on an archive, an address or a folder fails", async (context) => {
+const COMMIT = "0123456789abcdef0123456789abcdef01234567";
+// The name of the first archive looks like a version. For a repository with a commit npm runs the installation scripts in it.
+const SOURCES = {
+  [VULNERABLE_ADDRESS]: "remote",
+  [`${VERSION}-a.tgz`]: "file",
+  "file:tool.tgz": "file",
+  "git+file:///repository": "git",
+  [`github:example/tool#${COMMIT}`]: "git",
+};
+
+await test("a dependency on an archive, an address or a repository fails, and is not fetched", async (context) => {
   await Promise.all(
-    ARCHIVES.map(async (source) => {
+    Object.entries(SOURCES).map(async ([source, kind]) => {
       await context.test(source, async () => {
         const project = JSON.stringify({ dependencies: { tool: source } });
-        const { report, status } = await check({ "package.json": project }, async (root) => {
-          await writeFile(path.join(root, source.replace("file:", "")), ARCHIVE);
-        });
-        assert.equal(status, NOT_CHECKED);
-        assert.ok(report.includes(`, because of ${causeOf(source, ROOT)}`), report);
-      });
-    }),
-  );
-  await Promise.all(
-    [VULNERABLE_ADDRESS, `./${MEMBER}`].map(async (source) => {
-      await context.test(source, async () => {
-        const project = JSON.stringify({ dependencies: { tool: source } });
-        await assertReplaced({ "package.json": project }, causeOf(source, ROOT));
+        await assertNotFetched({ "package.json": project }, ROOT, kind);
       });
     }),
   );
 });
 
-await test("a dependency on a repository fails", async () => {
-  const { report, status } = await check({}, async (root) => {
-    const author = "-c user.name=test -c user.email=test@example.org";
-    const script = `git ${author} commit --quiet --message test`;
-    const commit = await runCaptured("sh", ["-c", script], { directory: root });
-    assert.equal(commit.status, SUCCESS, commit.output);
-    const project = JSON.stringify({ dependencies: { tool: `git+file://${root}` } });
-    await writeFile(path.join(root, "package.json"), project);
-  });
-  assert.equal(status, NOT_CHECKED);
-  assert.match(
-    report,
-    /node_modules\/tool: .* npm installs .*"git\+file:.* because of "git\+file:/u,
-  );
+await test("a dependency on a folder fails, when the lock file has a package of the registry", async () => {
+  const project = JSON.stringify({ dependencies: { tool: `./${MEMBER}` } });
+  await assertReplaced({ "package.json": project }, causeOf(`./${MEMBER}`));
 });
 
 // The version of a tag stands in no lock file, so npm asks the registry instead of taking the linked folder.
@@ -113,44 +85,36 @@ await test("a tag for a package that the lock file has as a link fails", async (
           [LOCK_FILE]: lockFile,
           "package.json": JSON.stringify({ dependencies: { tool: tag } }),
         };
-        await assertReplaced(files, causeOf(tag, ROOT));
+        await assertReplaced(files, causeOf(tag));
       });
     }),
   );
 });
 
-const FIELDS = ["dependencies", "devDependencies", "optionalDependencies"];
+const FIELDS = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"];
 
 await test("each field of the package.json of the project and of a linked folder is read", async (context) => {
   await Promise.all(
     FIELDS.map(async (field) => {
       await context.test(field, async () => {
         const text = JSON.stringify({ [field]: { tool: VULNERABLE_ADDRESS }, name: MEMBER });
-        await assertReplaced({ "package.json": text }, causeOf(VULNERABLE_ADDRESS, ROOT));
-        await assertReplaced({ [OWN_PACKAGE]: text }, causeOf(VULNERABLE_ADDRESS, MEMBER));
+        await assertNotFetched({ "package.json": text }, ROOT);
+        await assertNotFetched({ [OWN_PACKAGE]: text }, MEMBER);
       });
     }),
   );
 });
 
-await test("a peer dependency on an address fails", async () => {
-  const project = JSON.stringify({ peerDependencies: { tool: VULNERABLE_ADDRESS } });
-  await assertReplaced({ "package.json": project }, causeOf(VULNERABLE_ADDRESS, ROOT));
-});
-
 await test("what an entry of the lock file and the field overrides ask for is read", async () => {
   const dependent = "node_modules/other";
-  const cause = causeOf(VULNERABLE_ADDRESS, dependent);
   const asking = { ...entryOf("other"), dependencies: { tool: VULNERABLE_ADDRESS } };
-  await assertReplaced({ [LOCK_FILE]: lockFileWith("tool", {}, { [dependent]: asking }) }, cause);
+  const lockFile = lockFileWith("tool", {}, { [dependent]: asking });
+  await assertNotFetched({ [LOCK_FILE]: lockFile }, dependent);
 
-  const honest = { ...entryOf("other"), dependencies: { tool: VERSION } };
+  const honest = { ...asking, dependencies: { tool: VERSION } };
   const project = { dependencies: { other: VERSION }, overrides: { tool: VULNERABLE_ADDRESS } };
-  const files = {
-    [LOCK_FILE]: lockFileWith("tool", {}, { [dependent]: honest }),
-    "package.json": JSON.stringify(project),
-  };
-  await assertReplaced(files, cause);
+  const text = lockFileWith("tool", {}, { [dependent]: honest });
+  await assertNotFetched({ [LOCK_FILE]: text, "package.json": JSON.stringify(project) }, dependent);
 });
 
 const FOLDERS = ["my_node_modules/own", "folder/node_modules/own", "folder/own"];
@@ -166,27 +130,18 @@ await test("the package.json of a linked folder is read, wherever the folder is"
           [LOCK_FILE]: lockFileWith("tool", {}, others),
           [`${folder}/package.json`]: text,
         };
-        await assertReplaced(files, causeOf(VULNERABLE_ADDRESS, folder));
+        await assertNotFetched(files, folder);
       });
     }),
   );
 });
 
-await test("a peer dependency inside the package that asks for it fails", async () => {
-  const dependent = "node_modules/other";
-  const asking = { ...entryOf("other"), peerDependencies: { tool: VULNERABLE_ADDRESS } };
-  const others = { [dependent]: asking, [`${dependent}/node_modules/tool`]: entryOf("tool") };
-  const { report, status } = await check({ [LOCK_FILE]: lockFileWith("third", {}, others) });
-  assert.equal(status, NOT_CHECKED);
-  assert.ok(report.includes(causeOf(VULNERABLE_ADDRESS, dependent)), report);
-});
-
 await test("an optional dependency that npm cannot get fails, because it can get it later", async () => {
-  const source = "http://127.0.0.1:9/tool.tgz";
-  const project = JSON.stringify({ optionalDependencies: { tool: source } });
-  const { report, status } = await check({ "package.json": project });
+  const project = { devDependencies: { tool: VERSION }, optionalDependencies: { other: "^9.0.0" } };
+  const { report, status } = await checkProject({ "package.json": JSON.stringify(project) });
   assert.equal(status, NOT_CHECKED);
-  assert.ok(report.includes(`  npm installs without ${causeOf(source, ROOT)}`), report);
+  assert.ok(report.includes(`npm cannot get what ${ROOT} asks for.`), report);
+  assert.ok(report.includes("No matching version found for other@^9.0.0."), report);
 });
 
 await test("a lock file that npm would write in another way fails", async (context) => {
@@ -213,29 +168,11 @@ await test("a lock file that npm would write in another way fails", async (conte
   await Promise.all(
     Object.entries(lines).map(async ([name, [files, ...reasons]]) => {
       await context.test(name, async () => {
-        const { report, status } = await check(files);
+        const { report, status } = await checkProject(files);
         assert.equal(status, NOT_CHECKED);
         for (const reason of reasons) {
           assert.ok(report.includes(reason), report);
         }
-      });
-    }),
-  );
-});
-
-// The package eslint-plugin-jsdoc is such a case in this repository: it asks for any TypeScript, and a package below it for an older one. npm keeps the one that the project asks for.
-await test("a package that asks for another version of its peer passes, as npm installs it", async (context) => {
-  await Promise.all(
-    [REPAIRED, `npm:tool@${REPAIRED}`].map(async (source) => {
-      await context.test(source, async () => {
-        const outer = { dependencies: { inner: VERSION }, peerDependencies: { tool: "*" } };
-        const inner = { ...entryOf("inner"), peerDependencies: { tool: source } };
-        const others = {
-          "node_modules/other": { ...entryOf("other"), ...outer },
-          "node_modules/other/node_modules/inner": inner,
-        };
-        const { report, status } = await check({ [LOCK_FILE]: lockFileWith("tool", {}, others) });
-        assert.equal(status, SUCCESS, report);
       });
     }),
   );
@@ -257,7 +194,7 @@ await test("versions, other names, tags, ranges and linked folders pass", async 
     "node_modules/range": entryOf("range"),
     "node_modules/tag": entryOf("tag"),
   };
-  const { report, status } = await check({
+  const { report, status } = await checkProject({
     [LOCK_FILE]: lockFileWith("tool", {}, others),
     "package.json": JSON.stringify({
       dependencies,
@@ -280,12 +217,12 @@ await test("a project behind a link passes, although npm names its folder in ano
 
 await test("a project that npm cannot judge fails", async (context) => {
   await context.test("it has settings of npm", async () => {
-    const { report, status } = await check({ ".npmrc": "omit=dev" });
+    const { report, status } = await checkProject({ ".npmrc": "omit=dev" });
     assert.equal(status, NOT_CHECKED);
     assert.ok(report.includes("The folder has the file .npmrc."), report);
   });
   await context.test("it has settings of npm behind a link that leads nowhere", async () => {
-    const { report, status } = await check({}, async (root) => {
+    const { report, status } = await checkProject({}, async (root) => {
       await symlink("nowhere", path.join(root, ".npmrc"));
     });
     assert.equal(status, NOT_CHECKED);
@@ -293,8 +230,11 @@ await test("a project that npm cannot judge fails", async (context) => {
   });
   await context.test("npm refuses it", async () => {
     const project = { dependencies: { tool: VERSION }, overrides: { tool: VULNERABLE_ADDRESS } };
-    const { report, status } = await check({ "package.json": JSON.stringify(project) });
+    const { report, status } = await checkProject({ "package.json": JSON.stringify(project) });
     assert.equal(status, NOT_CHECKED);
-    assert.match(report, /Override for tool@1\.0\.0 conflicts with direct dependency/u);
+    assert.match(
+      report,
+      /npm cannot work out what it installs: Override for tool@1\.0\.0 conflicts with direct dependency/u,
+    );
   });
 });

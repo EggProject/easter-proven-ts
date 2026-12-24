@@ -109,7 +109,7 @@ A pull request is merged only when its branch contains the newest commit of the 
       A["The check audit is red"] --> B{"Does the report say NOT CHECKED, or is there none?"}
       B -->|yes| C{"What is the reason?"}
       C -->|"the registry gave no usable answer, npm audit did not report the vulnerable package, a step before the script failed, or the job was stopped"| K["Run the job again"]
-      C -->|"npm audit cannot judge these packages"| N{"Does a line say about the package that it brings other packages with it?"}
+      C -->|"npm audit cannot judge these packages, or fetching packages of a type has been disabled"| N{"Does a line say about the package that it brings other packages with it?"}
       N -->|yes| F
       N -->|no| O{"Does a package.json of our own, also in its field overrides, ask for the package with an address, a repository, an archive or a tag?"}
       O -->|yes| P["State a version of the registry there, delete the entry of the package, and let npm write it again"]
@@ -143,7 +143,9 @@ A pull request is merged only when its branch contains the newest commit of the 
 
   - `<location>: the registry ...`: the entry with this key does not state what the registry states. When a `package.json` of our own asks for an address or a repository, npm wrote it that way.
   - `<location>: the lock file has ..., and npm installs ...`: when the line ends with `because of "<source>" from <place>`, the place is the package that asks for the source; otherwise the lock file does not fit the `package.json`, and npm writes what is missing or removes what is too much.
-  - `npm installs without "<source>" from <place>`: npm could not fetch an optional dependency, or another package stands in the place of a peer dependency.
+  - `npm installs without "<source>" from <place>`: npm could not get a peer dependency, and keeps the package that stands in its place.
+
+  The reason `npm cannot get what <place> asks for` names at its end what is asked for. When it says that fetching packages of a type has been `disabled`, the place asks for a repository (`git`), a web address (`remote`) or an archive (`file`), and the check fetches nothing from there. Otherwise the registry did not answer, or it has no such version.
 
   A place with `node_modules/` is an entry of the lock file: the source stands in this entry, so delete this one, or in the field `overrides` of our `package.json`, which replaces what that package asks for. Every other place is a `package.json` of our own. The entry `""` of the lock file, and the entry of a folder of our own, repeat what the `package.json` there states: never delete them, npm writes them again from the `package.json`.
 

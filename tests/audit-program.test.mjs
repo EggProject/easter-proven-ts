@@ -199,7 +199,11 @@ await test("npm works out the installation with the settings of the check, and c
     assert.match(String(cache), /\/temporary\//u);
     assert.ok(String(project).startsWith(REPOSITORY_ROOT));
     assert.deepEqual(others, {
+      allowFile: "none",
+      allowGit: "none",
+      allowRemote: "none",
       packageLock: true,
+      packumentCache: {},
       registry: "https://registry.npmjs.org/",
       retry: { retries: 0 },
       save: false,
