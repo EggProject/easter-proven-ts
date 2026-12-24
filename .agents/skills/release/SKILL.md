@@ -74,7 +74,7 @@ flowchart TD
 4. **Review the version pull request,** `chore(main): release <version>`. Wait until all checks of the head have ended, then review it; when `main` moves meanwhile, go back to step 3, because the new head cancels the running checks. The version is the same in every changed file, every changelog entry is true for the code on `main`, and all checks are green. A check that is red for a cause outside the repository, for example a lost runner or an outage, is started again on the same head with `gh run rerun <run> --failed` as soon as the cause is gone, and then the wait begins again. When anything else does not hold, repair the cause through a pull request of its own, from step 1. The title, description and labels of the version pull request stay as they are, because release-please reads them in the next run. The branch of the version pull request and `CHANGELOG.md` are not edited, because the next run writes them again.
 5. **Squash it** as in step 2, with its own title and an empty body. Right before that, check that the head contains the newest commit of `main`, because GitHub refuses the merge without it. When it does not, `main` has moved: go back to step 3, and review the new head in step 4, because release-please has written it again and the earlier review does not count. Do not bring `main` into the branch yourself: a new file that states the version would come in with the old version, and `tests/release.test.mjs` would fail. When the run of step 3 has ended green and the head still lacks that commit, `always-update` does not work: repair the cause through a pull request of its own.
 6. **Merge nothing else until the workflow `release` has ended green on the newest commit of `main`,** except a repair of a failed run: the newest commit is the squash of step 5, or that repair. The green run makes the tag and the GitHub release.
-7. **Start a failed run again** when its cause was not in the repository, for example a permission or a setting: no merge repairs that, so no new run starts by itself. Repair the cause first. This step has not been used in earnest yet.
+7. **Start a failed run again** when its cause was not in the repository, for example a permission or a setting: no merge repairs that, so no new run starts by itself. Repair the cause first.
 
    ```bash
    gh workflow run release.yml --ref main
@@ -92,6 +92,7 @@ flowchart TD
 ## Pitfalls
 
 - **A changelog entry that promises more than the code does:** entries come from the commits on `main`, so a correction in the description of a merged pull request changes nothing (`ignore-pull-request-overrides`), and with the release the entry is published. Compare words such as "every" and "all" with the lists of `docs/coverage.md` before the squash (steps 1 and 2), and the finished entries again before the version pull request is merged (step 4).
+- **A remark in this skill about what has or has not been tried yet:** it goes stale without a sign, and a later reader takes it for the present state. What was not checked stands in the pull request.
 
 ## Checks
 
