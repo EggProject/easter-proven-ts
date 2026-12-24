@@ -162,9 +162,16 @@ func (files *projectFiles) addReferenced(file *shimast.SourceFile) {
 // that is not in the program, so that neither TypeScript nor the plugin reads
 // it.
 func (files *projectFiles) isUnreadJavaScript(found foundModule) bool {
-	return found.file == nil && found.name.HasJSFileExtension() &&
-		(namesPath(found.specifier) || !files.isInstalled(found.name)) &&
-		files.exclusions.packageOf(found.name) == ""
+	return found.file == nil && found.name.HasJSFileExtension() && files.isOwnModule(found)
+}
+
+// isOwnModule reports whether the file an import finds is one of the project,
+// by the rules of projectFiles, also when it is not in the program.
+func (files *projectFiles) isOwnModule(found foundModule) bool {
+	isOwn := namesPath(found.specifier) || !files.isInstalled(found.name) ||
+		found.name.HasImplementationTSFileExtension()
+
+	return isOwn && files.exclusions.packageOf(found.name) == ""
 }
 
 // has reports whether a file belongs to the project.

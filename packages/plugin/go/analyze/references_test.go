@@ -1,6 +1,7 @@
 package analyze_test
 
 import (
+	"encoding/json"
 	"maps"
 	"strings"
 	"testing"
@@ -19,6 +20,11 @@ const (
 	jsonOption        = "resolveJsonModule"
 )
 
+// referencesToShop is "references" of a project that lists the project shop.
+func referencesToShop() []map[string]string {
+	return []map[string]string{{"path": "./shop"}}
+}
+
 // referencingProject is a project with src/main.ts that lists the project
 // shop under "references". The options are those of both projects, and the
 // file names are those of the project shop.
@@ -36,7 +42,7 @@ func referencingProject(
 	}
 
 	files[configurationFile] = projectConfigurationWith(test, project, map[string]any{
-		"references": []map[string]string{{"path": "./shop"}},
+		"references": referencesToShop(),
 	})
 
 	maps.Copy(shop, options)
@@ -45,6 +51,60 @@ func referencingProject(
 	files["shop/"+configurationFile] = projectConfiguration(test, project)
 
 	return project
+}
+
+// TypeScript accepts a project without a source when it has "references". The
+// simplest case has a fixture: loophole-only-references.
+func TestProjectWithoutASource(test *testing.T) {
+	test.Parallel()
+
+	const (
+		declarations = "src/names.d.ts"
+		noSource     = "the TypeScript configuration names no source to prove; "
+		checkEach    = noSource + "ttsc checks one project at a time, so check each project under " +
+			"\"references\" by itself, in the folder of this configuration: ttsc check -p shop/tsconfig.json"
+	)
+
+	noFiles, noReferences := []string{}, []map[string]string{}
+	shop := referencesToShop()
+
+	for name, one := range map[string]struct {
+		files      []string
+		references []map[string]string
+		want       []string
+	}{
+		"only references":         {files: noFiles, references: shop, want: []string{checkEach}},
+		"references and a source": {files: []string{mainFile}, references: shop, want: nil},
+		"only declaration files":  {files: []string{declarations}, references: noReferences, want: nil},
+		"an empty list of references": {
+			files: noFiles, references: noReferences, want: []string{noSource + "name the sources in"},
+		},
+		"references and declaration files": {
+			files: []string{declarations}, references: shop, want: []string{checkEach},
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			encoded, encodeError := json.Marshal(map[string]any{
+				"include": one.files, "references": one.references,
+			})
+			if encodeError != nil {
+				test.Fatal(encodeError)
+			}
+
+			expectMessages(test, analyzeProject(test, temporaryProject{
+				files: map[string]string{
+					configurationFile:           string(encoded),
+					"shop/" + configurationFile: "{ \"compilerOptions\": { \"composite\": true } }",
+					shopSource:                  wrongFunction,
+					mainFile:                    anyModule,
+					declarations:                emptyModule,
+				},
+				links: nil, options: nil, roots: nil, exclude: nil,
+			}), one.want...)
+		})
+	}
 }
 
 func TestDeclarationsOfAReferencedProject(test *testing.T) {

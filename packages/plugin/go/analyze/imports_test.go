@@ -231,24 +231,28 @@ func analyzeEvilImport(test *testing.T, main string, more, links map[string]stri
 }
 
 const (
+	jsxOption    = "jsx"
+	automaticJSX = "react-jsx"
+
 	pageFile   = "src/page.tsx"
 	pageText   = "export const view: string = <p>hello</p>;\n"
 	ownFolder  = "own"
 	linkedOwn  = "node_modules/own"
 	helpersOwn = "node_modules/tslib"
 
-	runtimeOfJSX = "export declare namespace JSX {\n" +
-		"  type Element = string;\n  interface IntrinsicElements { p: object }\n}\n" +
-		"export declare function jsx(type: string, properties: object): string;\n"
-	helpers      = "export declare function __awaiter(self: any, values: any, promise: any, body: any): any;\n"
-	needsHelpers = "export async function view(): Promise<number> { return 1; }\n"
+	typesOfJSX = "export declare namespace JSX {\n  type Element = string;\n" +
+		"  interface IntrinsicElements { p: object }\n  interface IntrinsicAttributes { key?: string }\n}\n"
+	runtimeOfJSX        = typesOfJSX + "export declare function jsx(type: string, properties: object): string;\n"
+	runtimeInTypeScript = typesOfJSX + "export function jsx(type: string): string { return type; }\n"
+	helpers             = "export declare function __awaiter(self: any, values: any, promise: any, body: any): any;\n"
+	needsHelpers        = "export async function view(): Promise<number> { return 1; }\n"
 )
 
 // TypeScript itself imports the runtime of JSX and its helpers.
 func TestImportsTypeScriptAdds(test *testing.T) {
 	test.Parallel()
 
-	ownRuntime := map[string]any{"jsx": "react-jsx", "jsxImportSource": ownFolder}
+	ownRuntime := map[string]any{jsxOption: automaticJSX, "jsxImportSource": ownFolder}
 	ownHelpers := map[string]any{"importHelpers": true, "target": "ES2015"}
 
 	for name, one := range map[string]struct {
@@ -264,7 +268,8 @@ func TestImportsTypeScriptAdds(test *testing.T) {
 			file: pageFile, text: pageText, want: []string{notProvenImport("own/jsx-runtime")},
 		},
 		"the JSX runtime that a comment names by its path": {
-			folder: "src/node_modules/own", links: nil, options: map[string]any{"jsx": "react-jsx"}, file: pageFile,
+			folder: "src/node_modules/own", links: nil, options: map[string]any{jsxOption: automaticJSX},
+			file: pageFile,
 			text: "/** @jsxImportSource ./node_modules/own */\n" + pageText,
 			want: []string{notProvenImport("./node_modules/own/jsx-runtime")},
 		},
@@ -290,11 +295,169 @@ func TestImportsTypeScriptAdds(test *testing.T) {
 			expectMessages(test, analyzeProject(test, temporaryProject{
 				files: map[string]string{
 					one.folder + "/jsx-runtime.d.ts": runtimeOfJSX,
-					one.folder + "/index.d.ts":       helpers,
+					one.folder + indexOfDeclarations: helpers,
 					one.file:                         one.text,
 				},
 				links: one.links, options: one.options, roots: []string{one.file}, exclude: nil,
 			}), one.want...)
+		})
+	}
+}
+
+const (
+	indexInJavaScript   = "/index.js"
+	indexInTypeScript   = "/index.ts"
+	indexOfDeclarations = "/index.d.ts"
+	ownSource           = "src/own"
+	ownByPath           = "./own"
+	createElement       = "export function createElement(): string { return \"\"; }\n"
+	spreadObject        = "const more: { id: string } = { id: \"a\" };\n"
+	elementWithKey      = spreadObject + "export const view: string = <p {...more} key=\"b\" />;\n"
+)
+
+// createElementMessages analyses a project whose page calls the runtime of JSX
+// in the folder of the module, a TypeScript source, and perhaps createElement
+// of this module.
+func createElementMessages(
+	test *testing.T,
+	project temporaryProject,
+	folder, source, page string,
+) []string {
+	test.Helper()
+
+	options := map[string]any{jsxOption: automaticJSX, "jsxImportSource": source}
+	maps.Copy(options, project.options)
+
+	project.options, project.roots = options, append([]string{pageFile}, project.roots...)
+	project.files[pageFile] = page
+	project.files[folder+"/jsx-runtime.ts"] = runtimeInTypeScript
+	project.files[folder+"/jsx-dev-runtime.ts"] = runtimeInTypeScript
+
+	return analyzeProject(test, project)
+}
+
+// notProvenElement is the message for createElement of a module.
+func notProvenElement(source string) string {
+	return "Contract not proven for import of createElement from \"" + source + "\""
+}
+
+// For a key after a spread TypeScript imports createElement from the package
+// itself. It resolves this import nowhere and reads no file for it.
+func TestCreateElementOfTheProject(test *testing.T) {
+	test.Parallel()
+
+	refused := []string{notProvenElement(ownByPath)}
+	source := ownSource + indexInTypeScript
+
+	for name, one := range map[string]struct {
+		module  string
+		text    string
+		options map[string]any
+		roots   []string
+		want    []string
+	}{
+		"JavaScript": {module: indexInJavaScript, text: patch, options: nil, roots: nil, want: refused},
+		// Nothing imports the file, so these options do not make TypeScript read it.
+		"JavaScript with allowJs": {
+			module: indexInJavaScript, text: patch, options: checkedJavaScript(), roots: nil, want: refused,
+		},
+		"a declaration file": {module: indexOfDeclarations, text: emptyModule, options: nil, roots: nil, want: refused},
+		"a declaration file that TypeScript reads": {
+			module: indexOfDeclarations, text: emptyModule, options: nil,
+			roots: []string{ownSource + indexOfDeclarations}, want: refused,
+		},
+		"a source that nobody reads": {
+			module: indexInTypeScript, text: createElement, options: nil, roots: nil, want: refused,
+		},
+		"a source that is analysed": {
+			module: indexInTypeScript, text: createElement, options: nil, roots: []string{source}, want: nil,
+		},
+		"no module": {module: "/other.js", text: patch, options: nil, roots: nil, want: refused},
+		"the runtime for development": {
+			module: indexInJavaScript, text: patch, options: map[string]any{jsxOption: "react-jsxdev"},
+			roots: nil, want: refused,
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			expectMessages(test, createElementMessages(test, temporaryProject{
+				files: map[string]string{ownSource + one.module: one.text},
+				links: nil, options: one.options, roots: one.roots, exclude: nil,
+			}, ownSource, ownByPath, elementWithKey), one.want...)
+		})
+	}
+}
+
+func TestCreateElementOfAPackage(test *testing.T) {
+	test.Parallel()
+
+	linked := map[string]string{linkedOwn: ownFolder}
+
+	for name, one := range map[string]struct {
+		source  string
+		folder  string
+		module  string
+		links   map[string]string
+		exclude []string
+		want    []string
+	}{
+		"installed": {
+			source: ownFolder, folder: linkedOwn, module: indexInJavaScript, links: nil, exclude: nil, want: nil,
+		},
+		"installed, in TypeScript that nobody reads": {
+			source: ownFolder, folder: linkedOwn, module: indexInTypeScript, links: nil, exclude: nil,
+			want: []string{notProvenElement(ownFolder)},
+		},
+		"named by its path": {
+			source: "./node_modules/own", folder: "src/node_modules/own", module: indexInJavaScript, links: nil,
+			exclude: nil, want: []string{notProvenElement("./node_modules/own")},
+		},
+		"linked": {
+			source: ownFolder, folder: ownFolder, module: indexInJavaScript, links: linked, exclude: nil,
+			want: []string{notProvenElement(ownFolder)},
+		},
+		"linked and excluded": {
+			source: ownFolder, folder: ownFolder, module: indexInJavaScript, links: linked,
+			exclude: []string{ownFolder}, want: nil,
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			expectMessages(test, createElementMessages(test, temporaryProject{
+				files: map[string]string{one.folder + one.module: createElement},
+				links: one.links, options: nil, roots: nil, exclude: one.exclude,
+			}, one.folder, one.source, elementWithKey), one.want...)
+		})
+	}
+}
+
+// Only for these elements TypeScript calls createElement.
+func TestElementsWithAKeyAfterASpread(test *testing.T) {
+	test.Parallel()
+
+	refused := []string{notProvenElement(ownByPath)}
+
+	for name, one := range map[string]struct {
+		element string
+		want    []string
+	}{
+		"an element with an end":                  {element: "<p {...more} key=\"b\">text</p>", want: refused},
+		"an element in another one":               {element: "<p><p {...more} key=\"b\" /></p>", want: refused},
+		"an object literal with a spread":         {element: "<p {...{ ...more }} key=\"b\" />", want: refused},
+		"an attribute between the two":            {element: "<p {...more} title=\"a\" key=\"b\" />", want: refused},
+		"a key before the spread":                 {element: "<p key=\"b\" {...more} />", want: nil},
+		"an object literal with all of its names": {element: "<p {...{ id: \"a\" }} key=\"b\" />", want: nil},
+		"another attribute":                       {element: "<p {...more} title=\"a\" />", want: nil},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			expectMessages(test, createElementMessages(test, temporaryProject{
+				files: map[string]string{ownSource + indexInJavaScript: patch},
+				links: nil, options: nil, roots: nil, exclude: nil,
+			}, ownSource, ownByPath, spreadObject+"export const view: string = "+one.element+";\n"), one.want...)
 		})
 	}
 }

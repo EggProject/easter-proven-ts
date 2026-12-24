@@ -145,6 +145,7 @@ func (analyzer *Analyzer) WithoutOwnership() *Analyzer {
 func (analyzer *Analyzer) Run() *Result {
 	result := &Result{Rewritten: map[string]string{}, Files: nil, Diagnostics: nil, Proved: noneProved}
 
+	analyzer.checkSources()
 	analyzer.checkCompilerOptions()
 	analyzer.checkLibrary()
 	analyzer.checkDeclaredContracts()

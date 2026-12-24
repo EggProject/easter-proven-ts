@@ -16,7 +16,8 @@ import (
 
 // The proofs rest on what TypeScript checks: that a string is not null, that
 // nothing writes to a readonly field. This file refuses a project that switches
-// these checks off or puts something else in the place of the library.
+// these checks off, puts something else in the place of the library or has
+// nothing to check.
 
 // hasCheckedTypes reports whether TypeScript checks the types in a file of the
 // project: in JavaScript only when the project or the file asks for it.
@@ -81,6 +82,35 @@ func (analyzer *Analyzer) checkCompilerOptions() {
 				"the proofs rely on its checks, so remove the option",
 		)
 	}
+}
+
+// checkSources reports a program without a source to prove that TypeScript
+// accepts, because its configuration has "references": the check would be green
+// and say nothing about the projects listed there. ttsc checks one project in a
+// run. TypeScript itself refuses an empty project without "references"; one with
+// only declaration files has nothing to prove and passes.
+func (analyzer *Analyzer) checkSources() {
+	configured := analyzer.program.TSProgram.CommandLine()
+	references := configured.ResolvedProjectReferencePaths()
+
+	if len(analyzer.projectFiles.sources) > settings.EmptyLength ||
+		len(references) == settings.EmptyLength && len(configured.FileNames()) > settings.EmptyLength {
+		return
+	}
+
+	checks := make([]string, settings.EmptyLength, len(references))
+	for _, reference := range references {
+		checks = append(checks, "ttsc check -p "+analyzer.relativePath(string(reference)))
+	}
+
+	repair := "name the sources in \"files\" or \"include\""
+	if len(checks) > settings.EmptyLength {
+		repair = "ttsc checks one project at a time, so check each project under " +
+			"\"references\" by itself, in the folder of this configuration: " +
+			strings.Join(checks, ", ")
+	}
+
+	analyzer.reportProgram("the TypeScript configuration names no source to prove; " + repair)
 }
 
 // checkMergedPackages reports each source that is missing in the program because

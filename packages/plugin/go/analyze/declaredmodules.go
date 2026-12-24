@@ -21,6 +21,34 @@ func (analyzer *Analyzer) checkImports(file *shimast.SourceFile) {
 	for _, specifier := range moduleSpecifiers(analyzer.program, file) {
 		analyzer.checkImport(file, specifier)
 	}
+
+	analyzer.checkCreateElement(file)
+}
+
+// checkCreateElement reports the import of createElement that TypeScript adds
+// for a key after a spread (findCreateElement), unless its module is of an
+// installed or an excluded package or a source the plugin analyses. Because
+// TypeScript adds the import only to the JavaScript, it neither reads the module
+// for it nor reports that it finds none.
+func (analyzer *Analyzer) checkCreateElement(file *shimast.SourceFile) {
+	element, found := findCreateElement(analyzer.program, file)
+	if element == nil || found.name != "" &&
+		(!analyzer.projectFiles.isOwnModule(found) || analyzer.isProjectFile(found.file)) {
+		return
+	}
+
+	analyzer.reportUnproven(file, element, &diagnostic.UnprovenReport{
+		Location:   analyzer.location(file, element),
+		Function:   moduleTopLevel,
+		Obligation: "import of createElement from \"" + found.specifier + "\"",
+		Condition:  "the module belongs to an installed package or is source that the prover reads",
+		Reason: "unsupported construct: for a key after a spread TypeScript calls createElement of this module, " +
+			"whose code the prover does not read",
+		Suggestion: "write the key before the spread; when the object that is spread has a key too, " +
+			"take it out first, as in const { key, ...rest } = object",
+		Candidate:  "",
+		Hypotheses: nil,
+	})
 }
 
 // checkImport checks one import, for checkImports.

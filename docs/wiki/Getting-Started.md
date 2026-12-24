@@ -31,6 +31,13 @@ npx ttsc build --emit     # also writes JavaScript with the runtime checks
 | 0         | no TypeScript error and no `CP` error                           |
 | 2         | at least one error; after a `CP` error no JavaScript is written |
 
+ttsc checks one project at a time. The `tsconfig.json` of [the Vite template for React](https://github.com/vitejs/vite/blob/main/packages/create-vite/template-react-ts/tsconfig.json) names no source, only two projects under `references`, so checking it is [CP900](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#cp900). Write the entry into both of these projects and check each one:
+
+```sh
+npx ttsc check -p tsconfig.app.json
+npx ttsc check -p tsconfig.node.json
+```
+
 The first run compiles the plugin from its Go source, so it takes longer than the next ones. Let it finish.
 
 `npx tsc` is no replacement: it does not load the plugin. The wrong function below passes `npx tsc --noEmit` with exit code 0.
@@ -72,4 +79,4 @@ export function applyDiscount(
 
 If the wrong function passes, look for one of these causes first: neither an active entry in `tsconfig.json` nor `package.json` names the plugin, `ttsc` ran with `--no-plugins`, the file is not in the `include` of that `tsconfig.json`, or another command than `ttsc` ran. [When the plugin runs](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#when-the-plugin-runs) has every case in which ttsc does not load the plugin.
 
-Sources: [the wrong function](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/steel-thread-buggy/src/discount.ts) with [its message](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/steel-thread-buggy/expect.json), [the repaired one](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/steel-thread-fixed/src/discount.ts), [the exit codes](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/main.go).
+Sources: [the wrong function](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/steel-thread-buggy/src/discount.ts) with [its message](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/steel-thread-buggy/expect.json), [the repaired one](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/steel-thread-fixed/src/discount.ts), [only `references`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loophole-only-references/expect.json), [the exit codes](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/main.go).

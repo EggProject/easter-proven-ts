@@ -441,11 +441,29 @@ const (
 		"export default styles;\n"
 	valuedStyles = "// @ts-nocheck\ndeclare const styles = {\n  'title': '' as string,\n  'text': '' as string,\n" +
 		"  'text': '' as string,\n} as const;\nexport default styles;\n"
+	pickedStyles = "declare const styles: & Readonly<Pick<(typeof import(\"./other.module.css\"))[\"default\"], " +
+		"\"title\">>;\nexport default styles;\n"
 	importingStyles = "// @ts-nocheck\nfunction blockErrorType<T>(val: T): T;\ndeclare const styles = {\n" +
 		"  ...blockErrorType((await import('./other.module.css')).default),\n} as const;\n" +
 		"export default styles;\n"
 	listedStyles = "const title: string;\nconst _text: string;\n\nexport = {\n\ttitle,\n\t\"text-red\": _text,\n};\n"
 )
+
+// happy-css-modules writes a class of another stylesheet in this form when its
+// pattern matches that one too, and otherwise as in intersectedStyles.
+func TestClassesOfAnotherStylesheet(test *testing.T) {
+	test.Parallel()
+
+	expectMessages(test, analyzeProject(test, temporaryProject{
+		files: map[string]string{
+			styledShop:                  ".title { margin: 0 }\n",
+			besideStyles:                pickedStyles,
+			"src/other.module.css.d.ts": intersectedStyles,
+			mainFile:                    importOfStyles,
+		},
+		links: nil, options: map[string]any{arbitraryExtensionsOption: true}, roots: []string{mainFile}, exclude: nil,
+	}), notProvenImport("./shop.module.css"))
+}
 
 // The forms are those that css-modules-kit, happy-css-modules and css-typed
 // write. TypeScript itself finds errors in some of them, and hides them.
@@ -482,7 +500,8 @@ func TestDeclarationsThatToolsWrite(test *testing.T) {
 			file: "src/shop.module.d.css.ts", declaration: listedStyles, main: importOfAllStyles,
 			options: unchecked, want: nil,
 		},
-		// Not supported: the classes of another stylesheet.
+		// Not supported: the classes of another stylesheet. The other form for them
+		// has a test of its own.
 		"css-modules-kit with an import": {
 			file: generatedStyles, declaration: importingStyles, main: importOfStyles, options: twoRoots,
 			want: []string{notProvenImport("./shop.module.css")},
