@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/EggProject/easter-proven-ts/compare/v0.2.0...v0.2.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **plugin:** run no program while no verified z3 exists ([c621f51](https://github.com/EggProject/easter-proven-ts/commit/c621f51fd66320dc8042edc1fbc1110c630a3b07)), refs [#46](https://github.com/EggProject/easter-proven-ts/issues/46)
+
 ## [0.2.0](https://github.com/EggProject/easter-proven-ts/compare/v0.1.1...v0.2.0) (2026-12-23)
 
 
