@@ -97,6 +97,20 @@ A Priority és az Effort beépített issue-mező, a Projectben oszlopként megje
 
 Mandatory whenever an issue is created and whenever it is changed, also during the work.
 
+```mermaid
+flowchart TD
+    A["1. and 2. Look for issues that share a file or build on each other"] --> B{"Is there one?"}
+    B -->|no| C(["5. The reason stands in the settings comment"])
+    B -->|yes| D["3. Set the edges and read them back"]
+    D --> E{"4. Does graph-html name a cycle?"}
+    E -->|no| F(["Done"])
+    E -->|yes| G{"Is it gone without the edge you have just set?"}
+    G -->|yes| H["Take that edge back and read why the other issues wait"]
+    H --> D
+    G -->|no| I["The user decides which edge goes"]
+    I --> D
+```
+
 1. **The same file.** For every file the issue is going to write, check which open issue names it and which open pull request writes it. `FILE_NAME` is the name of the file, `FILE_PATH` is its full path in the repository:
 
    ```bash
@@ -115,7 +129,15 @@ Mandatory whenever an issue is created and whenever it is changed, also during t
    gh issue view N --repo OWNER/REPO --json blockedBy,blocking --jq '{blockedBy: [.blockedBy.nodes[].number], blocking: [.blocking.nodes[].number]}'
    ```
 
-4. **When the issue has no dependency,** write that, with the reason, into its settings comment ([settings](#issue-nkénti-beállítás-settings)). When it gets an edge later, remove the line (`--unset dependencies`):
+4. **No cycle.** Each edge can be right by itself while the issues wait for each other in a circle, for example because another session has set an edge at the same time. Then none of them can start. The edges of `N` alone do not show it, and `problems` does not look for it: it prints `ok`. So after every change of an edge, build the graph with the Draft issues in it:
+
+   ```bash
+   node scripts/github-issue-flow.mjs graph-json --repo OWNER/REPO --draft
+   node scripts/github-issue-flow.mjs graph-html --json /PRINTED/PATH/graph.json
+   ```
+
+   `graph-html` names a cycle in a line that begins with `körkörös függőség`, and exits with 1. It reports each missing `label` in the same run; for this check they do not matter. Delete the folders that the two commands print. Take back the edge you have just set, read in the other issues why they wait, and set an order that fits all of them. When the cycle stays without your edge, the user decides which edge goes ([graph](#végrehajtási-gráf-graph-json-graph-html)).
+5. **When the issue has no dependency,** write that, with the reason, into its settings comment ([settings](#issue-nkénti-beállítás-settings)). When it gets an edge later, remove the line (`--unset dependencies`):
 
    ```bash
    node scripts/github-issue-flow.mjs settings --repo OWNER/REPO N --set 'dependencies=none, because no open issue or pull request writes its files, and none builds on it' --apply
