@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test, { after } from 'node:test'
 import { INSTRUCTION_FILE_NAME, descriptionValue, extractReferences, linkTargets, lintSkill, readMarkdown, skillBody } from '../skill-lint.mjs'
+import { lintText } from '../text-lint.mjs'
 
 const fixtures = fileURLToPath(new URL('./fixtures/skill-lint/', import.meta.url))
 const cli = fileURLToPath(new URL('../skill-lint.mjs', import.meta.url))
@@ -1029,3 +1030,21 @@ test('linear time: extractReferences and linkTargets on repeated unmatched [a]('
   assertLinear('extractReferences [a](', (k) => processorTime(() => extractReferences('[a]('.repeat(k))), 40000)
   assertLinear('linkTargets [a](', (k) => processorTime(() => linkTargets('[a]('.repeat(k))), 40000)
 })
+
+// text-lint reads the addresses of a text that has a finding, so each of these texts has one.
+for (const [label, n, build] of [
+  ['openers of a link', 2000, (k) => `${'[a]('.repeat(k)})`],
+  ['openers of a link in angle brackets', 8000, (k) => `${'[a](<'.repeat(k)}>)`],
+  ['opening brackets', 20000, (k) => '['.repeat(k)],
+  ['opening and closing brackets', 10000, (k) => `${'['.repeat(k)}${']'.repeat(k)}`],
+  ['opening parentheses in an address', 20000, (k) => `[a](${'('.repeat(k)}`],
+  ['pairs of parentheses in an address', 20000, (k) => `[a](${'()'.repeat(k)}`],
+  ['nested parentheses in an address', 20000, (k) => `[a](${'('.repeat(k)}${')'.repeat(k)}`],
+  ['openers of an automatic link', 20000, (k) => `${'<a:'.repeat(k)}>`],
+  ['definitions', 5000, (k) => '[a]: b\n'.repeat(k)],
+  ['links', 5000, (k) => '[a](b) '.repeat(k)],
+]) {
+  test(`linear time: lintText on ${label}`, () => {
+    assertLinear(label, (k) => processorTime(() => lintText(`x -- y ${build(k)}\n\n${build(k)}`, 'sample.md')), n)
+  })
+}
