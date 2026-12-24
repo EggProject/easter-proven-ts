@@ -86,7 +86,15 @@ const TEST_DATA = {
   },
   "release.test.mjs": { files: [VERSIONED_FILES, ".releaserc.json"], isGeneral: true },
   "scripts.test.mjs": {
-    files: [".oxlintrc.json", "LICENSE", "packages/plugin/", "packages/types/"],
+    files: [
+      // Oxlint names its rules only after it has looked into the folders that it would lint.
+      ".claude/skills",
+      ".gitignore",
+      ".oxlintrc.json",
+      "LICENSE",
+      "packages/plugin/",
+      "packages/types/",
+    ],
     packages: ["eslint-plugin-jsdoc", "oxlint"],
   },
   "settings.test.mjs": { files: [TEXT_FILES], isGeneral: true },
@@ -112,7 +120,7 @@ const TEST_DATA = {
       new RegExp(String.raw`^${FIXTURES}.*(?:/src/.+\.tsx?|expect\.json)$`, "u"),
     ],
   },
-  "workflows.test.mjs": { files: [WORKFLOWS] },
+  "workflows.test.mjs": { files: [EVERY_FILE], isGeneral: true },
 };
 
 const WIKI_TEST = "wiki.test.mjs";

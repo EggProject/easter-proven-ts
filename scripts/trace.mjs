@@ -135,6 +135,8 @@ const isListed = (file, folders) => folders.has(path.dirname(`/${file}`).slice("
  */
 const notStated = (step, used, { locked, steps }) => {
   const needs = needsOf(step);
+  const label = labelOf(step);
+  const exceptions = READ_WITHOUT_EFFECT.filter((one) => one.step?.test(label) ?? true);
   const possible = [...used.files]
     .filter((file) => !NAMED_FILES.has(path.extname(file)) && isListed(file, used.folders))
     .map((file) => path.join(path.dirname(file), `${ADDED_FILE}${path.extname(file)}`));
@@ -142,7 +144,7 @@ const notStated = (step, used, { locked, steps }) => {
   const installed = new Set(needs.packages.flatMap((name) => [...installedFor(locked, name)]));
   return [
     ...[...files].filter((file) => {
-      const hasEffect = READ_WITHOUT_EFFECT.every((exception) => !exception.file.test(file));
+      const hasEffect = exceptions.every((exception) => !exception.file.test(file));
       const isStated = needs.files.some((input) => doesRead(input, file));
       return hasEffect && !isStated && isKnown(steps, file);
     }),
@@ -224,10 +226,6 @@ const runTraced = async (command, options, { step, steps }) => {
   try {
     const run = await runUnderStrace(command, options, directory);
     const accesses = await readTrace(directory, options.directory);
-    const { execFileSync } = await import("node:child_process");
-    if (step.name === "examples") {
-      console.log("DEBUG", labelOf(step), execFileSync("bash", ["-c", `cd ${directory}; for f in $(grep -lE 'node_modules/(ms|punycode)/' *); do echo "== $f"; grep -m1 execve $f | cut -c1-400; grep -m6 -B6 -E 'node_modules/(ms|punycode)/' $f | cut -c1-300; done | head -60`]).toString());
-    }
     return await judge(run, accesses, { step, steps });
   } finally {
     await rm(directory, { force: true, recursive: true });

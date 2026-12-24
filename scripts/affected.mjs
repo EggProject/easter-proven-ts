@@ -3,10 +3,11 @@
 // Arguments: the names of steps (none means all of them), --all to select without looking at the change, and --base <commit> to compare with another commit than the one where the branch left main. In GitHub Actions only a pull request has a change to look at, so every other event (GITHUB_EVENT_NAME) selects all. It prints the selected steps with the reasons, and it writes the output "affected" there (GITHUB_OUTPUT).
 //
 // It uses only what Node.js brings, because in the CI it runs before "npm ci".
+import { EMPTY_LENGTH, WORKFLOWS_PATH } from "./settings.mjs";
 import { findChanges, repositoryFiles } from "./changes.mjs";
-import { EMPTY_LENGTH } from "./settings.mjs";
 import { allSteps } from "./steps.mjs";
 import { appendFile } from "node:fs/promises";
+import { inRepository } from "./step-inputs.mjs";
 import { parseArgs as parseArguments } from "node:util";
 
 /**
@@ -39,6 +40,8 @@ const UNTESTED_FILES = [
   /^\.agents\/(?:skills\/[^/]+\/(?:agents|references|source)|templates)\//u,
   /^\.github\/(?:ISSUE_TEMPLATE\/|[^/]+$)/u,
   /^\.claude\/skills$/u,
+  // The test of the workflows runs for every change.
+  new RegExp(`^${inRepository(WORKFLOWS_PATH)}/`, "u"),
   /^\.idea\//u,
   // Programs that a person runs to record what the linter for texts is compared with.
   /^\.agents\/skills\/skill-authoring\/scripts\/test\/support\/record-/u,

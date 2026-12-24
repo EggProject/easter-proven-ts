@@ -130,7 +130,7 @@ const rootDependencies = (packages) => {
  * Compares two lock files package by package.
  * @param {LockedPackages} before - The entries before the change.
  * @param {LockedPackages} after - The entries after it.
- * @returns {Pick<Changes, "packages" | "everything">} The dependencies of the root for which something else is installed, and the entries that belong to none of them as the reason to run everything.
+ * @returns {Pick<Changes, "packages" | "everything">} The dependencies of the root for which something else is installed, and the reason to run everything: entries that belong to none of them, and a package that the root gains or loses.
  */
 const comparePackages = (before, after) => {
   const locations = new Set([before, after].flatMap((packages) => Object.keys(packages)));
@@ -145,10 +145,16 @@ const comparePackages = (before, after) => {
   );
   const users = installed.filter(({ folders }) => changed.some((folder) => folders.has(folder)));
   const unused = changed.filter((folder) => installed.every(({ folders }) => !folders.has(folder)));
+  // Node.js and TypeScript also look for a package in the folders above, so an example, which has packages of its own, can meet one that the root gains or loses.
+  const moved = changed.filter((folder) => {
+    const isInBoth = Object.hasOwn(before, folder) && Object.hasOwn(after, folder);
+    return !isInBoth && folder.lastIndexOf(PACKAGE_FOLDER) === EMPTY_LENGTH;
+  });
+  const unjudged = new Set(Iterator.concat(unused, moved));
   const everything =
-    unused.length === EMPTY_LENGTH
+    unjudged.size === EMPTY_LENGTH
       ? ""
-      : `${LOCK_FILE} changes ${unused.join(", ")}, which no dependency of the root needs`;
+      : `${LOCK_FILE} changes ${[...unjudged].join(", ")}, which can affect every step`;
   return { everything, packages: [...new Set(users.map(({ name }) => name))] };
 };
 

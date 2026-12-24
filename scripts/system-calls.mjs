@@ -21,6 +21,9 @@ import { runCaptured } from "./child-process.mjs";
  */
 
 const LISTING_CALL = "getdents64";
+const STARTING_CALL = "execve";
+// A file that is opened in this way cannot be read: the program only asks where it is.
+const PLACE_ONLY = "O_PATH";
 // It sets up a ring, through which a program can read files without a call that strace sees. It fails here, as it does in a container of Docker, and programs then use the ordinary calls.
 const UNSEEN_CALL = "io_uring_setup";
 // One file for each process, so that no other process splits a line, and the folder of each relative path resolved.
@@ -56,23 +59,26 @@ const decodePath = (text) => {
 };
 
 /**
- * Adds the path of a call to the accesses.
+ * Adds the paths of a call to the accesses.
  * @param {Call} call - The call.
- * @param {string} current - The folder of a relative path that names none.
+ * @param {string} asked - The absolute path that it names.
  * @param {CollectedAccesses} accesses - The accesses so far.
  * @returns {void}
  */
-const addPath = ({ error = "", file = "", folder, opened = "" }, current, accesses) => {
-  const asked = path.resolve(folder ?? current, decodePath(file));
+const addPath = ({ error = "", name, opened = "" }, asked, accesses) => {
   if (error === "") {
     accesses.found.add(asked);
+  }
+  if (NOTHING_THERE.has(error)) {
+    accesses.missing.add(asked);
   }
   if (opened !== "") {
     accesses.found.add(decodePath(opened));
     accesses.opened.add(decodePath(opened));
   }
-  if (NOTHING_THERE.has(error)) {
-    accesses.missing.add(asked);
+  // A program that is started is read too, although the call returns no file.
+  if (name === STARTING_CALL && error === "") {
+    accesses.opened.add(asked);
   }
 };
 
@@ -98,7 +104,8 @@ const addCall = (line, current, accesses) => {
     accesses.listed.add(folder);
   }
   if (file !== "") {
-    addPath(call, current, accesses);
+    const reached = line.includes(PLACE_ONLY) ? { ...accesses, opened: new Set() } : accesses;
+    addPath(call, path.resolve(folder === "" ? current : folder, decodePath(file)), reached);
   }
   return folder !== "" && line.includes(CURRENT_FOLDER) ? folder : current;
 };

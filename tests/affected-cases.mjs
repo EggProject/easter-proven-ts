@@ -13,7 +13,7 @@ import { git } from "./home-folder-repository.mjs";
  */
 
 // These read files of every kind, so every change selects them. The check of the format reads every file that Oxfmt can format.
-const ALWAYS = ["scripts affected", "scripts settings", "scripts text-files"];
+const ALWAYS = ["scripts workflows", "scripts affected", "scripts settings", "scripts text-files"];
 // This one reads every file that can state our version.
 const VERSIONED = "scripts release";
 const PLUGIN = ["examples", "fixtures", "renaming", "solver"];
@@ -82,7 +82,7 @@ const cases = [
     file: ".agents/skills/engineering-principles/SKILL.md",
     selects: [VERSIONED, "scripts skill engineering-principles"],
   },
-  { file: ".github/workflows/codeql.yml", selects: ["format", VERSIONED, "scripts workflows"] },
+  { file: ".github/workflows/codeql.yml", selects: ["format", VERSIONED] },
 ];
 
 /**
@@ -107,6 +107,13 @@ const unjudged = [
     title: "a field of package.json that is no dependency",
   },
   { make: async () => upgrade("nobody-needs-this"), title: "a package that nothing needs" },
+  {
+    make: async () => {
+      await upgrade("new-dependency");
+      await upgrade("oxlint", { dependencies: { "new-dependency": "999.0.0" } });
+    },
+    title: "a new package that a linter needs",
+  },
   { base: "missing", make: reset, title: "a commit that Git does not have" },
   {
     make: async () => {

@@ -100,13 +100,14 @@ const changeJson = async (file, change) => {
 /**
  * Gives an npm package another version in the lock file, or adds one that nobody needs.
  * @param {string} name - The package.
+ * @param {Content} [fields] - Other fields of its entry that change.
  * @returns {Promise<void>} When it is written.
  */
-const upgrade = async (name) => {
+const upgrade = async (name, fields = {}) => {
   await changeJson(LOCK_FILE, (content) => {
     const { packages } = /** @type {{ packages: Readonly<Record<string, object>> }} */ (content);
     const location = `${PACKAGE_FOLDER}${name}`;
-    const upgraded = { ...packages[location], version: "999.0.0" };
+    const upgraded = { ...packages[location], ...fields, version: "999.0.0" };
     return { ...content, packages: { ...packages, [location]: upgraded } };
   });
 };

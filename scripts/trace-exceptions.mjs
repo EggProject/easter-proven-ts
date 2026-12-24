@@ -2,8 +2,8 @@
 import { FIXTURES, PLUGIN_GO } from "./step-inputs.mjs";
 
 /**
- * What a step reads although a change of it cannot change its result.
- * @type {readonly { readonly file: RegExp, readonly reason: string }[]}
+ * What a step reads although a change of it cannot change its result: every step, or those that the entry names.
+ * @type {readonly { readonly file: RegExp, readonly reason: string, readonly step?: RegExp }[]}
  */
 const READ_WITHOUT_EFFECT = [
   {
@@ -15,6 +15,11 @@ const READ_WITHOUT_EFFECT = [
     reason:
       "Go and ttsc list the test files of every package, and compile only those of the tested one",
   },
+  {
+    file: /^(?:scripts|tests)\/[^/]+\.mjs$/u,
+    reason: "Oxlint looks into the folders for settings of its own before it names its rules",
+    step: /^scripts scripts$/u,
+  },
 ];
 
 /**
@@ -24,7 +29,7 @@ const READ_WITHOUT_EFFECT = [
 const STATED_WITHOUT_USE = [
   {
     reason:
-      "ttsc reads the version in its package.json, and runs it only when the plugin has found no fault",
+      "ttsc reads the version in its package.json, and starts its program only for some builds",
     step: /^(?:fixtures|renaming|solver)/u,
     used: /^typescript$/u,
   },

@@ -2,9 +2,8 @@
 //
 // It uses only what Node.js brings, because in the CI it runs before "npm ci".
 import { FIXTURES, PLUGIN_GO, inRepository, join, moduleInputs, readText } from "./step-inputs.mjs";
-import { GO, GO_MODULE_FILES, goPackages, goSteps } from "./go-steps.mjs";
+import { GO, GO_MODULE_FILES, Z3_PACKAGE, goPackages, goSteps } from "./go-steps.mjs";
 import { REPOSITORY_ROOT, WORKFLOWS_PATH } from "./settings.mjs";
-import { currentPlatform } from "./build-solver-packages.mjs";
 import { pluginSteps } from "./plugin-steps.mjs";
 import { scriptSteps } from "./script-steps.mjs";
 
@@ -35,7 +34,6 @@ const SOLVER_PACKAGES = "scripts/build-solver-packages.mjs";
 const RUN_BY = [`${inRepository(WORKFLOWS_PATH)}/ci.yml`, ".github/actions/"];
 // What ttsc builds the plugin from. It reads the whole folder to tell whether it has to build again.
 const PLUGIN = /^packages\/plugin\/(?!.*_test\.go$)/u;
-const Z3_PACKAGE = `packages/z3-${currentPlatform()}/package.json`;
 // The declarations of the library, by every name under which TypeScript looks for them.
 const LIBRARY = [
   /^packages\/types\/(?:index|internal)\.(?:d\.)?tsx?$/u,
@@ -52,17 +50,19 @@ const FORMAT_SETTINGS =
   /(?:^|\/)(?:\.oxfmtrc\.jsonc?|oxfmt\.config\.[cm]?[jt]s|\.editorconfig|\.gitignore)$/u;
 const LINT_SETTINGS = [
   new RegExp(
-    String.raw`^${NOT_LINTED}(?:.*/)?(?:\.oxlintrc\.jsonc?|oxlint\.config\.[cm]?[jt]s|[jt]sconfig\.json|\.?browsers?list(?:rc)?|\.gitignore)$`,
+    String.raw`^${NOT_LINTED}(?:.*/)?(?:\.oxlintrc\.jsonc?|oxlint\.config\.[cm]?[jt]s|\.gitignore)$`,
     "u",
   ),
+  "tsconfig.json",
   // Oxlint sees this link and leaves out what it leads to.
   ".claude/skills",
 ];
-// What the type-aware rules read besides: how the packages of an example are installed, the package that a module belongs to, and a module by a name without an ending, which is how an example imports it.
+// What the type-aware rules read besides: the settings of TypeScript, how the packages of an example are installed, the package that a module belongs to, and a module by a name without an ending, which is how an example imports it.
 const LINT_CONTEXT = [
   /^examples\/[^/]+\/(?:.+\/)?(?:example\.json|\.npmrc|npm-shrinkwrap\.json|package(?:-lock)?\.json|yarn\.lock)$/u,
   /^(?:examples\/[^/]+|packages\/(?:plugin|types))\/(?:.+\/)?binding\.gyp$/u,
-  /^(?:packages\/plugin|scripts|tests)\/package\.json$/u,
+  /^(?:examples\/[^/]+|packages\/(?:plugin|types)|scripts)\/(?:.+\/)?(?:[jt]sconfig\.json|\.?browsers?list(?:rc)?)$/u,
+  /^(?:packages\/plugin|scripts)\/package\.json$/u,
   /^(?:examples|packages\/types)\/(?:.+\/)?[^./]+$/u,
 ];
 

@@ -1,6 +1,7 @@
 // The steps that run the Go toolchain on each package of the plugin, and what a package is compiled from: its files, those it embeds, and the packages of the plugin it imports. The Go files are read here, because "go list" needs what "npm ci" installs; the trace of a step compares the result with what Go reads (scripts/trace.mjs).
 import { EMPTY_LENGTH, PLUGIN_GO_PATH, REPOSITORY_ROOT } from "./settings.mjs";
 import { join, readText } from "./step-inputs.mjs";
+import { currentPlatform } from "./build-solver-packages.mjs";
 import path from "node:path";
 import { reachable } from "./reachable.mjs";
 
@@ -30,16 +31,21 @@ const GO_MODULE_FILES =
   /^(?:packages\/(?:plugin\/(?:go\/(?:.+\/)?)?)?)?(?:go\.(?:mod|sum|work|work\.sum)|default\.pgo)$/u;
 // The package of the program itself, in the root of the Go sources.
 const PROGRAM_PACKAGE = ".";
+const Z3_PACKAGE = `packages/z3-${currentPlatform()}/package.json`;
+// Node.js looks for the package of z3 from the package of the plugin.
+const Z3_PLACE = ["packages/plugin/package.json", Z3_PACKAGE];
 
 /**
  * What the Go tests of a package read besides the Go files.
  * @type {Readonly<Record<string, readonly string[]>>}
  */
 const TEST_DATA = {
-  // The last one is the folder of a project that the test makes up; it has no files, but the program looks for them.
-  analyze: ["packages/types/", "tests/go-virtual-project/"],
+  // The folder tests/go-virtual-project/ is that of a project that the test makes up; it has no files, but the program looks for them.
+  analyze: ["packages/types/", "tests/go-virtual-project/", ...Z3_PLACE],
   diagnostic: ["README.md"],
   predicate: ["packages/types/index.d.ts"],
+  smt: Z3_PLACE,
+  solvers: Z3_PLACE,
 };
 
 /**
@@ -143,4 +149,4 @@ const goSteps = (packages) => {
   }).flat();
 };
 
-export { GO, GO_MODULE_FILES, goPackages, goSteps };
+export { GO, GO_MODULE_FILES, Z3_PACKAGE, goPackages, goSteps };
