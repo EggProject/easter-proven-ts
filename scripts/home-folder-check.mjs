@@ -19,8 +19,8 @@ const FIRST_PLACE = 1;
 // Stands in an error for each path, because the message of an error can name a file.
 const PLACEHOLDER = "<home folder>";
 const EVERY_HOME_FOLDER = new RegExp(HOME_FOLDER, "gu");
-// The line that a commit with --verbose has below the message: Git cuts it off with the diff after it, and that diff also shows the removed lines. The character for a comment before it can be configured.
-const DIFF_BELOW_MESSAGE = /^\S+ -+ >8 -+$[^]*/mu;
+// What a commit with --verbose has below the message and Git cuts off: a line with scissors, comments and a diff, which also shows the removed lines. The character for a comment can be configured. A line with scissors and no diff after it stays, because Git may keep the text below it.
+const DIFF_BELOW_MESSAGE = /^(?<comment>\S+) -+ >8 -+\n(?:\k<comment> .*\n)+diff --git [^]*/mu;
 const NUL = "\0";
 const LINE_FEED = "\n";
 

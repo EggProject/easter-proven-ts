@@ -14,6 +14,8 @@ import { test } from "node:test";
  */
 
 const CONFIGURATION = path.join(REPOSITORY_ROOT, "lefthook.yml");
+// How many dashes Git writes on each side of the line below which it cuts off a message.
+const DASHES = 24;
 const FOUND_IN_KEPT = 'home folder in "kept.txt"';
 
 /**
@@ -125,6 +127,15 @@ await test("the hooks let a commit pass whose shown diff removes the path", asyn
     const editor = ["-c", String.raw`core.editor=printf 'remove it\n%s' "$(cat "$1")" >"$1"; true`];
     await expectCommit(run, [...editor, "commit", "--verbose"]);
     assert.equal(await git(directory, ["log", "-1", "--format=%s"]), "remove it");
+  });
+});
+
+await test("the hooks check a message below a line that only looks like the end of it", async () => {
+  await withHooks(async (directory, run) => {
+    const dashes = "-".repeat(DASHES);
+    const message = `clean\n\n# ${dashes} >8 ${dashes}\n${SECRET}`;
+    const finding = "home folder in text 1, line 4";
+    await expectStop(run, ["commit", "--allow-empty", "--message", message], finding);
   });
 });
 
