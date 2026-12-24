@@ -299,6 +299,12 @@ const report = (counted) => {
   const onlyIn = (queries, others) => [...queries.values()].filter(({ digest }) => !others.has(digest));
   const baseFixtures = new Set([...base.values()].flatMap(({ fixtures }) => fixtures));
   const added = onlyIn(change, base);
+  // The text of the query is the same, so the way z3 is started has changed, or z3 itself.
+  const answeredDifferently = (queries, others) =>
+    [...queries.values()].filter(({ answer, digest, steps }) => {
+      const other = others.get(digest);
+      return other && (other.steps !== steps || other.answer !== answer);
+    });
   const ofNewFixtures = added.filter(({ fixtures }) => fixtures.every((fixture) => !baseFixtures.has(fixture)));
   const newFixtures = [...new Set(ofNewFixtures.flatMap(({ fixtures }) => fixtures))].toSorted();
   const expensive = [...change.values()].toSorted((first, second) => second.steps - first.steps);
@@ -316,6 +322,8 @@ const report = (counted) => {
     row("only in the base", onlyIn(base, change)),
     row("only in the change", added),
     row("of these, asked only by fixtures without a query in the base", ofNewFixtures),
+    row("in both, with other steps or another answer: in the base", answeredDifferently(base, change)),
+    row("in both, with other steps or another answer: in the change", answeredDifferently(change, base)),
     "",
     `Fixtures without a query in the base: ${newFixtures.join(", ") || "none"}`,
     "",

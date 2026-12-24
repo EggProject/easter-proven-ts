@@ -11,6 +11,7 @@ The script counts the queries of every fixture at both commits and prints a comp
 - **Count on the final commit.** A probe added after the count can run to the limit and change the sum more than the change itself.
 - **Read the new fixtures separately.** Their own queries stand in a row of their own, because they are no cost of the change to the prover.
 - **A query counts once,** also when several fixtures ask it. A row of `docs/performance.md` can count it once for each fixture, so compare only numbers of this script.
+- **A query in both commits with other steps or another answer** has the same text, so not the query has changed, but the version of z3 or the way the plugin starts it.
 - **An error is no zero.** The script gives no number when the status, the diagnostics or the crash of a fixture are not those of its `expect.json`, when z3 answers without steps, or when `runScript` in `packages/plugin/go/smt/solver.go` has changed so that the recording does not fit. In the last case, bring the recording in the script in line with it.
 - **When the clean-up is not complete,** the script ends with an error and prints the command that repeats it. Remove the copies only after that command succeeded: their path is the name of the containers.
 - **Why the plugin records, and no program in place of z3:** the plugin checks the SHA-256 of its z3 and stops with `CP900` (`z3 solver unavailable`).

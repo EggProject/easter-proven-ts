@@ -190,6 +190,10 @@ test("a worktree with a changed or an untracked file, or a locked one, stops eve
   const spoil = {
     changed: ({ worktree }) => writeFileSync(path.join(worktree, "first.txt"), "changed\n"),
     locked: ({ checkout, git, worktree }) => git(checkout, "worktree", "lock", worktree),
+    "another worktree inside it": ({ checkout, git, worktree }) => {
+      writeFileSync(path.join(checkout, ".git", "info", "exclude"), "inner/\n");
+      git(checkout, "worktree", "add", "--quiet", "--detach", path.join(worktree, "inner"));
+    },
     untracked,
     "untracked and hidden by the configuration": (place) => {
       place.git(place.checkout, "config", "status.showUntrackedFiles", "no");
@@ -201,7 +205,7 @@ test("a worktree with a changed or an untracked file, or a locked one, stops eve
     change(place);
     const result = place.clean();
     assert.equal(result.status, 1, name);
-    assert.match(result.stderr, /stays here, and nothing was deleted on GitHub[^]*fatal: /u, name);
+    assert.match(result.stderr, /stays here, and nothing was deleted on GitHub[^]*fatal: |contains the worktree/u, name);
     assert.deepEqual(place.state(), EVERYTHING, name);
   }
 });
@@ -235,8 +239,26 @@ test("when origin does not fetch every branch, nothing is removed and no ref is 
   git(checkout, "config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main");
   const result = clean();
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /Nothing was removed[^]*Does origin fetch every branch\?/u);
-  assert.deepEqual(state(), { ...EVERYTHING, tracking: false });
+  assert.match(result.stderr, /Nothing was removed: origin does not fetch every branch/u);
+  assert.deepEqual(state(), EVERYTHING);
+});
+
+test("whatever Git is configured to do with tags, none is pushed or deleted", (context) => {
+  for (const [name, value] of [
+    ["push.followTags", "true"],
+    ["fetch.pruneTags", "true"],
+    ["remote.origin.pruneTags", "true"],
+    ["remote.origin.fetch", "+refs/tags/*:refs/tags/*"],
+  ]) {
+    const { checkout, clean, git, state } = sandbox(context);
+    git(checkout, "tag", "--annotate", "--message", "local", "v9.9.9", "origin/main");
+    git(checkout, "config", "--add", name, value);
+    const result = clean();
+    assert.equal(result.status, 0, result.all);
+    assert.deepEqual(state(), NOTHING, name);
+    assert.equal(git(checkout, "tag"), "v9.9.9", name);
+    assert.equal(git(checkout, "ls-remote", "--tags", "origin"), "", name);
+  }
 });
 
 test("a tag and a branch named like the remote-tracking ref do not disturb it", (context) => {

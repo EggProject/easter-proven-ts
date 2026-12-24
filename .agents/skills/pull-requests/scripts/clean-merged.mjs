@@ -14,6 +14,8 @@ Exit codes: 0 everything is removed, 1 something was left in place and the outpu
 
 const STOPPED = 1;
 const USAGE_ERROR = 2;
+// What git clone sets for origin.
+const EVERY_BRANCH = "+refs/heads/*:refs/remotes/origin/*";
 
 /** Something that has to stay in place, with its reason. */
 class BlockerError extends Error {}
@@ -88,17 +90,18 @@ const readArguments = () => {
 };
 
 /**
- * The worktrees that have a branch checked out.
+ * Every worktree of the repository.
  * @param {string} checkout - The main worktree.
- * @param {string} branch - The branch.
- * @returns {string[]} Their paths.
+ * @returns {{ folder: string, reference: string | undefined }[]} Their folders, each with the ref it has checked out.
  */
-const worktreesOf = (checkout, branch) =>
+const allWorktrees = (checkout) =>
   required("git", ["-C", checkout, "worktree", "list", "--porcelain", "-z"], "Nothing was removed")
     .split("\0\0")
     .map((record) => record.split("\0"))
-    .filter((fields) => fields.includes(`branch refs/heads/${branch}`))
-    .map(([first]) => first.replace(/^worktree /u, ""));
+    .map(([first, ...rest]) => ({
+      folder: first.replace(/^worktree /u, ""),
+      reference: rest.find((field) => field.startsWith("branch "))?.slice("branch ".length),
+    }));
 
 /**
  * The merged pull request, when its branch may be removed.
@@ -161,7 +164,8 @@ const removeLocal = (checkout, merged) => {
     console.log(`no local branch ${branch}`);
     return;
   }
-  const worktrees = worktreesOf(checkout, branch);
+  const everyWorktree = allWorktrees(checkout);
+  const worktrees = everyWorktree.filter((worktree) => worktree.reference === reference).map(({ folder }) => folder);
   if (worktrees.includes(checkout)) {
     throw new BlockerError(
       `Nothing was removed: the main worktree ${checkout} has the branch ${branch} checked out, and Git never removes the main worktree. Switch it to another branch, then run this again.`,
@@ -174,18 +178,20 @@ const removeLocal = (checkout, merged) => {
       `Nothing was removed: this command runs inside ${current}, which is to be removed. Run it in another checkout.`,
     );
   }
+  // Git removes it together with the outer one, without a word, when a rule of .gitignore hides it.
+  for (const worktree of worktrees) {
+    const inner = everyWorktree.find(({ folder }) => folder.startsWith(`${worktree}/`));
+    if (inner) {
+      throw new BlockerError(
+        `Nothing was removed: the worktree ${worktree} contains the worktree ${inner.folder}. Move that one with git worktree move, then run this again.`,
+      );
+    }
+  }
   requireMergedBranch(checkout, merged, worktrees);
   // git branch -d compares a branch with the ref it follows, and after a squash merge only the own remote-tracking ref holds its commits. The ref can be stale or gone, so it is set to the merged commit. The full name is not ambiguous when a tag or a branch is called origin/<branch>.
   const tracking = `refs/remotes/origin/${branch}`;
   required("git", ["-C", checkout, "update-ref", tracking, merged.head], "Nothing was removed");
-  const following = run("git", ["-C", checkout, "branch", `--set-upstream-to=${tracking}`, branch]);
-  if (following.status !== 0) {
-    // In a clone that does not fetch every branch, git fetch --prune would leave the ref behind.
-    run("git", ["-C", checkout, "update-ref", "-d", tracking]);
-    throw new BlockerError(
-      `Nothing was removed: the branch ${branch} cannot follow ${tracking}. Does origin fetch every branch? Git answered:\n${following.message}`,
-    );
-  }
+  required("git", ["-C", checkout, "branch", `--set-upstream-to=${tracking}`, branch], "Nothing was removed");
   const kept = `The branch ${branch} stays here, and nothing was deleted on GitHub`;
   for (const worktree of worktrees) {
     // With status.showUntrackedFiles=no in a configuration of Git, it would not see an untracked file and delete it.
@@ -212,7 +218,8 @@ const removeRemote = (checkout, { branch, head }) => {
   }
   // The lease forces nothing: it makes Git refuse when somebody pushed after the merge, also after the question above.
   const lease = `--force-with-lease=${reference}:${head}`;
-  const deletion = run("git", ["-C", checkout, "push", "origin", "--delete", lease, reference]);
+  // With push.followTags in a configuration of Git, it would push local tags too, and a pushed tag stays for ever.
+  const deletion = run("git", ["-C", checkout, "push", "--no-follow-tags", "origin", "--delete", lease, reference]);
   if (deletion.status === 0) {
     console.log(`removed the branch ${branch} on GitHub`);
     return "";
@@ -234,6 +241,12 @@ const main = () => {
   const [checkout] = required("git", ["worktree", "list", "--porcelain", "-z"], "Nothing was removed")
     .split("\0")
     .map((field) => field.replace(/^worktree /u, ""));
+  const fetched = run("git", ["-C", checkout, "config", "--get-all", "remote.origin.fetch"]).output.split("\n");
+  if (!fetched.includes(EVERY_BRANCH)) {
+    throw new BlockerError(
+      `Nothing was removed: origin does not fetch every branch into refs/remotes/origin. Run git remote set-branches origin "*", then run this again.`,
+    );
+  }
   const source = `refs/pull/${number}/head`;
   const [found] = required("git", ["-C", checkout, "ls-remote", "origin", source], "Nothing was removed").split("\t");
   if (found !== head) {
@@ -253,9 +266,10 @@ const main = () => {
     blockers.push(error.message);
   }
   // Also after a blocker, because the remote-tracking ref of the branch was set to the merged commit.
-  const pruning = run("git", ["-C", checkout, "fetch", "--prune", "origin"]);
+  // The refspec is named, because a configuration of Git can make git fetch --prune delete local tags too.
+  const pruning = run("git", ["-C", checkout, "fetch", "--prune", "origin", EVERY_BRANCH]);
   if (pruning.status !== 0) {
-    blockers.push(`The remote-tracking refs may be out of date. git fetch --prune origin answered:\n${pruning.message}`);
+    blockers.push(`The remote-tracking refs may be out of date. git fetch --prune answered:\n${pruning.message}`);
   }
   if (blockers.some(Boolean)) {
     throw new BlockerError(blockers.filter(Boolean).join("\n"));

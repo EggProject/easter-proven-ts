@@ -144,7 +144,12 @@ test("the help names the option of a person, and a wrong call explains itself", 
   const call = (...rest) => spawnSync(process.execPath, [script, ...rest], { encoding: "utf8" });
   const help = call("--help");
   assert.equal(help.status, 0);
-  assert.match(help.stdout, /--temporary[^]*--help/u);
+  const options = [...readFileSync(script, "utf8").matchAll(/(?<name>[\w[\]]+): \{ type:/gu)].map(({ groups }) => groups.name);
+  assert.ok(options.includes("temporary"));
+  // The script gives [IN_CONTAINER] only to its own copy in the container.
+  for (const option of options.filter((name) => name !== "[IN_CONTAINER]")) {
+    assert.ok(help.stdout.includes(`--${option}`), option);
+  }
   for (const rest of [[], ["HEAD", "HEAD"], ["--temporary", ".", "HEAD"], ["--temporary", ".", "a", "b", "c"], ["--unknown"]]) {
     const wrong = call(...rest);
     assert.equal(wrong.status, 2, rest.join(" "));
@@ -181,6 +186,28 @@ test("the report compares the commits and names what new fixtures add", () => {
   ]) {
     assert.ok(text.split("\n").includes(line), `${line}\n---\n${text}`);
   }
+});
+
+test("the report names a query that both commits ask and z3 answers differently", () => {
+  const text = report([
+    { commit: "1111", result: result(query("a", 5, "unsat", "one"), query("b", 9, "sat", "one"), query("c", 2, "sat", "one")) },
+    { commit: "2222", result: result(query("a", 500, "unsat", "one"), query("b", 9, "unknown", "one"), query("c", 2, "sat", "one")) },
+  ]);
+  for (const line of [
+    "| only in the change | 0 | 0 | 0 |",
+    "| in both, with other steps or another answer: in the base | 2 | 14 | 0 |",
+    "| in both, with other steps or another answer: in the change | 2 | 509 | 1 |",
+  ]) {
+    assert.ok(text.split("\n").includes(line), `${line}\n---\n${text}`);
+  }
+});
+
+test("the plugin starts z3 in one place only, so the recording misses no query", () => {
+  const folder = path.join(root, "packages", "plugin", "go");
+  const starts = readdirSync(folder, { recursive: true })
+    .filter((file) => file.endsWith(".go") && !file.endsWith("_test.go"))
+    .flatMap((file) => [...readFileSync(path.join(folder, file), "utf8").matchAll(/exec\.Command|os\.StartProcess/gu)].map(() => file));
+  assert.deepEqual(starts, [path.join("smt", "solver.go")]);
 });
 
 test("both commits are counted from copies, and nothing is left", async (context) => {
