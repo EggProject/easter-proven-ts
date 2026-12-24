@@ -1,5 +1,6 @@
 // The GitHub of the release tests: a server that answers what semantic-release asks the interface of GitHub, and a fake of the program gh.
 import { REPOSITORY_ADDRESS } from "#scripts/settings.mjs";
+import { createGunzip } from "node:zlib";
 import { createServer } from "node:http";
 
 /**
@@ -13,7 +14,7 @@ import { createServer } from "node:http";
  */
 
 /**
- * What the server answers.
+ * What the server answers: a text as it stands, everything else as JSON.
  * @typedef {{ readonly body: unknown, readonly status: number }} Answer
  */
 
@@ -54,19 +55,24 @@ fi
 const startServer = async (answerTo) => {
   const server = createServer((request, response) => {
     const { method = "", url = "" } = request;
+    // The questions of npm arrive compressed.
+    const isCompressed = request.headers["content-encoding"] === "gzip";
+    const content = isCompressed ? request.pipe(createGunzip()) : request;
     /**
      * The body, in the order it arrives.
      * @type {string[]}
      */
     const chunks = [];
     // Keeps a character whole whose bytes arrive in two pieces.
-    request.setEncoding("utf8");
-    request.on("data", (chunk) => {
+    content.setEncoding("utf8");
+    content.on("data", (chunk) => {
       chunks.push(String(chunk));
     });
-    request.on("end", () => {
+    content.on("end", () => {
       const { body, status } = answerTo(`${method} ${url}`, chunks.join(""));
-      response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
+      response
+        .writeHead(status, { "content-type": "application/json" })
+        .end(typeof body === "string" ? body : JSON.stringify(body));
     });
   });
   /**
@@ -125,4 +131,4 @@ const startGitHub = async () => {
   };
 };
 
-export { FAKE_GH, REPOSITORY_NAME, startGitHub };
+export { FAKE_GH, REPOSITORY_NAME, startGitHub, startServer };

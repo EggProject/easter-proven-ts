@@ -141,6 +141,7 @@ await test("the last job needs every other one and runs also when one of them fa
 
 await test("only a draft skips a job, and no failure is ignored", async () => {
   const workflows = await Promise.all([
+    workflowJobs("audit.yml"),
     workflowJobs("ci.yml"),
     workflowJobs("codeql.yml"),
     workflowJobs("title.yml"),

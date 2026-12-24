@@ -47,6 +47,11 @@ const GOLANGCI_LINT_ARCHIVES = new Map([
   ],
 ]);
 
+// The check for known vulnerabilities (scripts/audit.mjs): the registry that npm asks, the argument that names the severity from which a vulnerability fails the check, and the names a lock file of npm has. npm prefers npm-shrinkwrap.json where both stand side by side.
+const REGISTRY_ADDRESS = "https://registry.npmjs.org/";
+const AUDIT_LEVEL = "--audit-level=high";
+const LOCK_FILES = ["package-lock.json", "npm-shrinkwrap.json"];
+
 // The container of the Dockerfile. The label marks what belongs to a checkout, and the digits of a digest tell the checkouts apart: 12, as many as Docker shows of an identifier.
 const CONTAINER_LABEL = PROJECT_NAME;
 const CONTAINER_DIGEST_LENGTH = 12;
@@ -128,6 +133,7 @@ const KNOWN_HOLE_PREFIX = "known-hole-";
 
 export {
   ARGUMENTS_START,
+  AUDIT_LEVEL,
   BINARIES_PATH,
   BUNDLED_MODULE_VERSION,
   COMMAND_FAILED,
@@ -154,6 +160,7 @@ export {
   GO_WORK_PATH,
   HOME_FOLDER,
   KNOWN_HOLE_PREFIX,
+  LOCK_FILES,
   NODE_DIRECTORY,
   NODE_LINUX_ARM64_SHA256,
   NODE_LINUX_X64_SHA256,
@@ -168,6 +175,7 @@ export {
   PLUGIN_CACHE_PATH,
   PLUGIN_GO_PATH,
   PROJECT_NAME,
+  REGISTRY_ADDRESS,
   RELEASE_TOOLS_PATH,
   REPOSITORY_ADDRESS,
   REPOSITORY_ROOT,

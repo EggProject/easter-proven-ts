@@ -111,6 +111,7 @@ const testSteps = async () => {
       needsZ3: false,
     }),
     ...homeFolderSteps,
+    nodeTest("audit.test.mjs", { label: "audit tests", name: "scripts", needsZ3: false }),
     nodeTest("release.test.mjs", { label: "release tests", name: "scripts", needsZ3: false }),
     nodeTest("release-runs.test.mjs", {
       label: "tests of the title and release workflows",

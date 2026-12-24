@@ -91,6 +91,31 @@ A pull request is merged only when its branch contains the newest commit of the 
   4. Report to the user which commit contained the path: GitHub can still show a rewritten commit under its hash ([GitHub Docs](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)).
 
   When the title or the description of the pull request contains it, edit it and delete the earlier version of the description, as the skill `github-issue-flow` says.
+- **A red check `audit` is repaired, never switched off,** in a repository that has `scripts/audit.mjs`. `node scripts/audit.mjs` prints the same report on the computer, and installs nothing:
+
+  ```mermaid
+  flowchart TD
+      A["The check audit is red"] --> B{"Does the report say NOT CHECKED?"}
+      B -->|yes| C["Read the error of npm: run the job again when the registry did not answer, repair the lock file when npm cannot read it"]
+      B -->|no| D{"Does a new version repair it?"}
+      D -->|yes| E["Raise it"]
+      D -->|no| F["Replace the package that brings it in, or do without it"]
+      E --> G{"Is the whole CI green?"}
+      F --> G
+      G -->|yes| H(["Merge"])
+      G -->|no| I["Adapt our code to the new version"]
+      I --> G
+      F -->|"not possible"| J(["The owner decides about an exception"])
+  ```
+
+  1. **Is it real?** Read the advisory that the report links. Also when our code does not reach the vulnerable part, the repair comes first, because it costs less than an exception.
+  2. **Does a new version repair it?** The marked package is often a dependency of a dependency. The line `repair` of the report says what npm proposes; run its command in the folder of the lock file, with `--ignore-scripts`:
+     - `npm audit fix --package-lock-only`: only the lock file changes.
+     - `install <package> <version>`: raise this dependency in the `package.json`. Compare the version with the installed one first: npm also proposes an older major version, and that is no repair.
+     - `none is known to npm`, or an older version: raise the marked package with `overrides` in the `package.json` of that folder. This does not reach a package that is bundled into another one. Then replace the package that brings it in, or do without it.
+  3. **Does it break our code?** The repair goes in a pull request of its own, with the whole CI green. When the finding came with your own pull request, repair it there.
+
+  When none of this helps, report the finding, what was tried and why it failed to the owner: only the owner allows an exception, and until then the check stays red.
 - **CI runs on the final head of a pull request.** The last commit sent to an open pull request carries no GitHub Actions skip marker and no skip-checks trailer in its message. A skip explicitly requested for intermediate work does not extend to the final verification, and a restriction on local CLI or model execution is no permission to skip CI. Keep the repository's normal CI enabled on the final head and report its actual results for that commit.
 
 ### Merge
