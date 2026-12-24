@@ -16,6 +16,9 @@
 // reported. skill-lint.mjs reads the links as CommonMark does, so text that only looks
 // like a link stays prose, and so do the text and the title of a link, a footnote, a
 // bare web address and an address in raw HTML. A placeholder in an address is reported.
+// Two rare forms are read in another way than on GitHub: a dash in an address after a tab,
+// as in [a](<tab>b--c), is reported, and a dash in brackets that span two cells of a
+// table, as in | [a | b](c--d) |, is not.
 // Usage: node scripts/text-lint.mjs <file|dir>... [--no-placeholders] [--json] [--ext md,txt]
 // Directories skip dot-folders, node_modules and test/fixtures (test data);
 // symlinks are followed once.
@@ -144,22 +147,23 @@ export function lintText(text, file, noPlaceholders = false) {
   const add = (index, rule, message) => matches.push({ index, rule, message })
   for (const m of prose.matchAll(/\u2014/g)) add(m.index, 'em-dash', 'Replace the em dash with punctuation or a new sentence')
   for (const m of prose.matchAll(/(?<=\s)\u2013(?=\s)/g)) add(m.index, 'spaced-en-dash', 'Replace the spaced en dash with punctuation or a new sentence')
-  for (const m of prose.matchAll(/(?<!-)--(?!-)/g)) {
-    const before = prose.slice(0, m.index)
-    const after = prose.slice(m.index + 2)
-    if (before.endsWith('<!') || after.startsWith('>')) continue
-    if (/[\p{L}\p{N}_]\s*$/u.test(before) || /^\s*[\p{L}\p{N}_]/u.test(after)) {
-      add(m.index, 'double-hyphen-dash', 'Replace the double hyphen used at a word boundary')
-    }
-  }
+  for (const m of prose.matchAll(/(?<!-|<!)--(?![->])(?:(?<=[\p{L}\p{N}_]\s*--)|(?=\s*[\p{L}\p{N}_]))/gu)) add(m.index, 'double-hyphen-dash', 'Replace the double hyphen used at a word boundary')
   const inOrder = (a, b) => a.index - b.index
   matches = outsideAddresses(matches.sort(inOrder), text)
   if (noPlaceholders) {
     for (const m of text.matchAll(/(?<!\$)\{\{(?!(?:-\s)?\s*\.[\p{L}_])/gu)) add(m.index, 'placeholder', 'Fill or remove the template placeholder')
   }
+  // Each finding is located from the one before it, so that many findings do not read the text again.
+  let line = 1
+  let col = 1
+  let position = 0
   return matches.sort(inOrder).map(({ index, rule, message }) => {
-    const prefix = text.slice(0, index)
-    return { file, line: prefix.split('\n').length, col: [...prefix.slice(prefix.lastIndexOf('\n') + 1)].length + 1, rule, message }
+    const lines = text.slice(position, index).split('\n')
+    if (lines.length > 1) col = 1
+    line += lines.length - 1
+    col += [...lines.at(-1)].length
+    position = index
+    return { file, line, col, rule, message }
   })
 }
 

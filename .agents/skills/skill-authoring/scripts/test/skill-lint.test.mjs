@@ -1043,6 +1043,7 @@ for (const [label, n, build] of [
   ['openers of an automatic link', 20000, (k) => `${'<a:'.repeat(k)}>`],
   ['definitions', 5000, (k) => '[a]: b\n'.repeat(k)],
   ['links', 5000, (k) => '[a](b) '.repeat(k)],
+  ['dashes in prose', 2000, (k) => 'a -- b\n'.repeat(k)],
 ]) {
   test(`linear time: lintText on ${label}`, () => {
     assertLinear(label, (k) => processorTime(() => lintText(`x -- y ${build(k)}\n\n${build(k)}`, 'sample.md')), n)
