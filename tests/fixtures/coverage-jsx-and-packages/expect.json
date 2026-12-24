@@ -52,6 +52,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/jsx-result.tsx",
+        "line": 9,
+        "contains": ["Contract not proven for return value of priceOf"]
+      },
+      {
+        "code": "CP200",
         "file": "src/package-function.ts",
         "line": 5,
         "contains": ["Contract not proven for return value of element"]
