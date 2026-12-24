@@ -29,14 +29,16 @@ flowchart TD
     P -->|"no, a permission or a setting"| Q["Repair the cause, start the workflow again"]
     Q --> C
     D -->|no| Z(["Done: nothing to release"])
-    D -->|yes| E{"Checks green, and version and entries accepted by a review of this head?"}
+    D -->|yes| W["Wait until the checks of this head have ended, and have this head reviewed"]
+    W -->|"main moves meanwhile"| C
+    W --> E{"Checks green, and version and entries accepted by the review of this head?"}
     E -->|no| F["Repair through a pull request of its own"]
     F --> A
     E -->|yes| N{"Does the head contain the newest commit of main?"}
     N -->|"no, main has moved"| C
     N -->|"no, although main has not moved"| F
     N -->|yes| G["Squash the version pull request"]
-    G --> H{"How did release end on that commit?"}
+    G --> H{"How did release end on the newest commit of main?"}
     H -->|"not finished yet"| H
     H -->|failed| I{"Is the cause in the repository?"}
     I -->|yes| L["Merge only a repair of that run"]
@@ -66,9 +68,9 @@ flowchart TD
    gh run list --workflow release.yml --branch main --limit 1 --json headSha,status,conclusion
    ```
 
-4. **Review the version pull request,** `chore(main): release <version>`. The version is the same in every changed file, every changelog entry is true for the code on `main`, and all checks are green. Its title, description and labels stay as they are, because release-please reads them in the next run. Its branch and `CHANGELOG.md` are not edited, because the next run writes them again.
+4. **Review the version pull request,** `chore(main): release <version>`. Wait until all checks of the head have ended, then review it; when `main` moves meanwhile, go back to step 3, because the new head cancels the running checks. The version is the same in every changed file, every changelog entry is true for the code on `main`, and all checks are green. When one of these does not hold, repair the cause through a pull request of its own, from step 1. Its title, description and labels stay as they are, because release-please reads them in the next run. Its branch and `CHANGELOG.md` are not edited, because the next run writes them again.
 5. **Squash it** as in step 2, with its own title and an empty body. Right before that, check that the head contains the newest commit of `main`, because GitHub refuses the merge without it. When it does not, `main` has moved: go back to step 3, and review the new head in step 4, because release-please has written it again and the earlier review does not count. Do not bring `main` into the branch yourself: a new file that states the version would come in with the old version, and `tests/release.test.mjs` would fail. When the run of step 3 has ended green and the head still lacks that commit, `always-update` does not work: repair the cause through a pull request of its own.
-6. **Merge nothing else until the workflow `release` has ended green on that commit,** except a repair of that run. This run makes the tag and the GitHub release.
+6. **Merge nothing else until the workflow `release` has ended green on the newest commit of `main`,** except a repair of a failed run: the newest commit is the squash of step 5, or that repair. The green run makes the tag and the GitHub release.
 7. **Start a failed run again** when its cause was not in the repository, for example a permission or a setting: no merge repairs that, so no new run starts by itself. Repair the cause first. This step has not been used in earnest yet.
 
    ```bash
