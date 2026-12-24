@@ -39,4 +39,3 @@ jobs:
     timeout-minutes: 20
     steps:
       - run: echo "probe, nothing is analysed"
-
