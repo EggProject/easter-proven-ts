@@ -13,3 +13,5 @@ packages/z3-*/bin/
 # The copies of LICENSE that the script prepack makes for npm pack.
 packages/plugin/LICENSE
 packages/types/LICENSE
+# The local cache of the script github-issue-flow.
+.github-issue-flow/
