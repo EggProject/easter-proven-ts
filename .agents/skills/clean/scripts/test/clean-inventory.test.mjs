@@ -294,15 +294,14 @@ test('--session finds the transcript under ~/.claude/projects, and the session f
     mkdirSync(join(home, '.claude', 'projects', 'proj'), { recursive: true })
     writeFileSync(join(home, '.claude', 'projects', 'proj', `${id}.jsonl`), '')
     // The harness scratchpad is in the system temp folder; a folder of the same shape elsewhere is not it.
-    const project = join(realpathSync(tmpdir()), `claude-${process.getuid()}`, basename(s.root))
-    const scratch = join(project, id, 'scratchpad')
+    const systemTemp = join(s.root, 'system-temp')
+    const scratch = join(systemTemp, `claude-${process.getuid()}`, 'proj', id, 'scratchpad')
     mkdirSync(join(scratch, 'made-here'), { recursive: true })
     const lookalike = join(s.root, `claude-${process.getuid()}`, 'proj', id, 'scratchpad')
     mkdirSync(join(lookalike, 'not-mine'), { recursive: true })
-    const env = { ...process.env, PATH: process.env.PATH, HOME: home, CLAUDE_CODE_SESSION_ID: id }
+    const env = { ...process.env, PATH: process.env.PATH, HOME: home, TMPDIR: systemTemp, CLAUDE_CODE_SESSION_ID: id }
     const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env })
     const out = run('--dir', scratch, '--dir', s.temp, '--dir', lookalike, '--session', 'current', '--json')
-    rmSync(project, { recursive: true, force: true })
     assert.equal(out.status, 0, out.stderr)
     const report = JSON.parse(out.stdout)
     assert.equal(report.dirs[0].entries[0].own.record, `a munkamenet saját mappája (${id}/scratchpad)`)
@@ -368,13 +367,23 @@ test('mktemp counts by an output line that is exactly the path, read from the sh
   } finally { s.cleanup() }
 })
 
+// The entries of the sandbox's temp folder marked as own when each [command, output] is one call of the
+// transcript. The named folders are made first, so all of them were born while every call ran.
+function marked(s, folders, commands) {
+  for (const name of folders) mkdirSync(join(s.temp, name))
+  const transcript = join(s.root, 't.jsonl')
+  writeFileSync(transcript, commands.flatMap(([command, output], i) => toolLines(`t${i}`, 'Bash', { command }, output)).join('\n') + '\n')
+  const out = s.runInventory('--dir', s.temp, '--transcript', transcript, '--json')
+  assert.equal(out.status, 0, out.stderr)
+  return JSON.parse(out.stdout).dirs[0].entries.filter(e => e.own).map(e => basename(e.path)).sort()
+}
+
 test('a path in a variable counts when the call sets the variable once, to a literal text', () => {
   const s = sandbox()
   try {
-    const own = ['kept.A1b2C3', 'folder.D4e5F6', 'plain', 'braced', 'nested', 'after']
-    const unknown = ['inherited', 'changed', 'perhaps', 'looped', 'inside']
-    for (const name of [...own, ...unknown]) mkdirSync(join(s.temp, name))
-    const commands = [
+    const own = ['kept.A1b2C3', 'folder.D4e5F6', 'plain', 'braced', 'nested', 'after', 'grouped', 'closed', 'quoted']
+    const unknown = ['inherited', 'changed', 'perhaps', 'maybe', 'looped', 'inside', 'stored']
+    assert.deepEqual(marked(s, [...own, ...unknown], [
       [`D=$(mktemp -d "${s.temp}/kept.XXXXXX"); echo $D`, `${s.temp}/kept.A1b2C3`],
       [`T=${s.temp}\nD="$(mktemp -d "$T/folder.XXXXXX")"\necho "$D"`, `${s.temp}/folder.D4e5F6`],
       [`W=${s.temp}/plain; mkdir $W`],
@@ -382,19 +391,153 @@ test('a path in a variable counts when the call sets the variable once, to a lit
       [`T=${s.temp}; W=$T/nested; mkdir $W`],
       // A cd inside $( ) does not change the folder of the later commands.
       [`cd ${s.temp}; D=$(cd /); mkdir after`],
+      [`cd ${s.temp}; { D=$(cd /); mkdir grouped; }`],
+      // A block that is closed again, and block words in a quote, a comment or after a backslash, open nothing.
+      [`for i in 1 2; do echo $i; done; case x in x) echo x ;; esac; echo \`date\` a-if for.txt; T=${s.temp}; mkdir $T/closed`],
+      [`echo "it's (if" \\( 'case "' # don't {\nT=${s.temp}; mkdir $T/quoted`],
       // The value is unknown: not set by the call, set again to an output, by a command that may not have run, or by a loop.
       ['mkdir $T/inherited'],
       [`T=${s.temp}; T=$(cat folder); mkdir $T/changed`],
       [`T=${s.temp}; test -d x && T=/elsewhere; mkdir $T/perhaps`],
+      [`test -d x && T=${s.temp}; mkdir $T/maybe`],
       [`T=${s.temp}; for T in /a /b; do mkdir $T/looped; done; mkdir $T/looped`],
       [`cd /; D=$(cd ${s.temp}); mkdir inside`],
-    ]
-    const transcript = join(s.root, 't.jsonl')
-    writeFileSync(transcript, commands.flatMap(([command, output], i) => toolLines(`t${i}`, 'Bash', { command }, output)).join('\n') + '\n')
-    const out = s.runInventory('--dir', s.temp, '--transcript', transcript, '--json')
-    assert.equal(out.status, 0, out.stderr)
-    const marked = JSON.parse(out.stdout).dirs[0].entries.filter(e => e.own).map(e => basename(e.path))
-    assert.deepEqual(marked.sort(), own.sort())
+      [`cd /; { D=$(cd ${s.temp}); mkdir inside; }`],
+      // The stored words of an echo are no command, also when a later command follows inside $( ) or ` `.
+      [`D=$(echo mkdir ${s.temp}/stored ; true)`],
+      [`D=\`echo mkdir ${s.temp}/stored ; true\``],
+    ]), own.sort())
+  } finally { s.cleanup() }
+})
+
+test('a variable is unknown when another command of the call can set it', () => {
+  const s = sandbox()
+  try {
+    const setters = {
+      append: 'T+=/other', read: 'read -r T < file', unset: 'unset T', select: 'select T in /a /b; do break; done',
+      printf: 'printf -v T %s /other', joined: 'printf -vT %s /other', getopts: 'getopts a T', mapfile: 'mapfile -t T < file',
+      readarray: 'readarray T < file', eval: 'eval "$(cat file)"', source: 'source ./settings', dot: '. ./settings',
+    }
+    const names = Object.keys(setters)
+    assert.deepEqual(marked(s, [...names, 'control'], [
+      ...names.map(name => [`T=${s.temp}; ${setters[name]}; mkdir "$T/${name}"`]),
+      [`T=${s.temp}; printf '%s' "$T"; mkdir "$T/control"`],
+    ]), ['control'])
+  } finally { s.cleanup() }
+})
+
+test('a variable is unknown when its assignment stands in an open block, a pipe, a quote or a here-document', () => {
+  const s = sandbox()
+  try {
+    const set = `\nT=${s.temp}\n`
+    const blocks = {
+      if: `if [ -z "$T" ]; then${set}fi`, case: `case x in\n(y) echo y ;;\nz)${set};; esac`, for: `for i in 1; do${set}done`,
+      while: `while false; do${set}done`, until: `until true; do${set}done`, select: `select i in 1; do${set}done`,
+      function: `f() {${set}}`, group: `{${set}}`, subshell: `(${set})`, substitution: `D=$(${set})`,
+      word: `for i in 1; do echo done\ndone.sh${set}done`, comment: `# don't\nif false; then # can't${set}fi`,
+      escaped: `echo "\\""\nif false; then # "${set}fi`,
+      quote: `echo "${set}"`, single: `echo '${set}'`, backtick: `D=\`${set}\``, document: `cat <<EOF${set}EOF`,
+      pipe: `true | T=${s.temp}`, piped: `T=${s.temp} | true`,
+    }
+    const names = Object.keys(blocks)
+    assert.deepEqual(marked(s, names, names.map(name => [`${blocks[name]}\nmkdir "$T/${name}"`])), [])
+  } finally { s.cleanup() }
+})
+
+test('the folder is unknown after a cd in a block, in a pipe or in a part that may not have run', () => {
+  const s = sandbox()
+  try {
+    const cds = {
+      subshell: `(cd ${s.temp}; true)`, alone: `(cd ${s.temp})`, group: `{ cd ${s.temp}; }`, pipe: `cd ${s.temp} | true`,
+      condition: `if false; then\ncd ${s.temp}\nfi`, chain: `false && cd ${s.temp}`, body: `f() {\ncd ${s.temp}\n}`,
+    }
+    const names = Object.keys(cds)
+    // The folder before the cd is no answer either: the cd may have run.
+    const back = ['if', 'and', 'or'].map(name => `back-${name}`)
+    assert.deepEqual(marked(s, [...names, ...back, 'within', 'again'], [
+      ...names.map(name => [`cd /; ${cds[name]}; mkdir ${name}`]),
+      [`cd ${s.temp}; if true; then\ncd /\nfi; mkdir back-if`],
+      [`cd ${s.temp}; true && cd /; mkdir back-and`],
+      [`cd ${s.temp}; false || cd /; mkdir back-or`],
+      // Inside the block the folder is known, and a later cd to a whole path makes it known again.
+      [`(cd ${s.temp} && mkdir within && true)`],
+      [`(cd /; true); cd ${s.temp}; mkdir again`],
+    ]), ['again', 'within'])
+  } finally { s.cleanup() }
+})
+
+test('a command inside a condition, a loop or a function body is no record, since it may not have run', () => {
+  const s = sandbox()
+  try {
+    const make = name => `\nmkdir ${s.temp}/${name}\n`
+    const blocks = {
+      if: `if false; then${make('if')}fi`, case: `case x in\ny)${make('case')};; esac`, for: `for i in $(true); do${make('for')}done`,
+      while: `while false; do${make('while')}done`, until: `until true; do${make('until')}done`,
+      function: `f() {${make('function')}}`, keyword: `function f {${make('keyword')}}`, subshell: `f() (${make('subshell')})`,
+      inner: `if false; then\n{${make('inner')}}\nfi`,
+    }
+    const surely = { group: `{${make('group')}}`, parentheses: `(${make('parentheses')})`, after: `f() { true; }${make('after')}` }
+    const all = { ...blocks, ...surely }
+    assert.deepEqual(marked(s, Object.keys(all), Object.values(all).map(command => [command])), Object.keys(surely).sort())
+  } finally { s.cleanup() }
+})
+
+test('a path that mktemp stored in a variable counts only when a command of its own prints the variable', () => {
+  const s = sandbox()
+  try {
+    const made = name => `D=$(mktemp -d "${s.temp}/${name}.XXXXXX")`
+    const printed = { bare: 'echo $D', quoted: 'echo "$D"', braced: 'echo "${D}"', printf: `printf '%s\\n' "$D"`, double: 'printf "%s\\n" $D', chained: 'true && echo $D' }
+    // Each prints nothing of its own, so the line that fits is the folder of another session.
+    const list = name => `ls -d ${s.temp}/${name}.*`
+    const silent = {
+      removed: `rm -rf "$D"; ${list('removed')}`, listed: list('listed'), found: `rm -rf "$D"; find ${s.temp} -name "found.*"`,
+      file: `echo "$D" > file; rm -rf "$D"; ${list('file')}`, piped: `echo "$D" | wc -l; rm -rf "$D"; ${list('piped')}`,
+      literal: `echo '$D'; ${list('literal')}`, longer: `echo "made $D"; ${list('longer')}`,
+      block: `if false; then\necho $D\nfi\n${list('block')}`, subshell: `(echo $D) > file; ${list('subshell')}`,
+      twice: `D=/other; echo $D; ${list('twice')}`,
+    }
+    const path = name => `${s.temp}/${name}.A1b2C3`
+    const early = 'early', stored = 'stored', local = 'local'
+    const folders = [...Object.keys(printed), ...Object.keys(silent), early, stored, local].map(name => `${name}.A1b2C3`)
+    assert.deepEqual(marked(s, folders, [
+      ...Object.keys(printed).map(name => [`${made(name)}; ${printed[name]}`, path(name)]),
+      ...Object.keys(silent).map(name => [`${made(name)}; ${silent[name]}`, path(name)]),
+      [`echo $D; ${made(early)}; ${list(early)}`, path(early)],
+      // mktemp wrote the path to a file, or into a variable that only its command or its subshell sees.
+      [`D=$(mktemp -d "${s.temp}/${stored}.XXXXXX" > file); echo $D; ${list(stored)}`, path(stored)],
+      [`(D=$(mktemp -d "${s.temp}/${local}.XXXXXX" ) ); echo $D; ${list(local)}`, path(local)],
+      [`D=$(mktemp -d "${s.temp}/${local}.XXXXXX" ) true $(true); echo $D; ${list(local)}`, path(local)],
+    ]), Object.keys(printed).map(name => `${name}.A1b2C3`).sort())
+  } finally { s.cleanup() }
+})
+
+test('no printed path counts when more paths fit the template than mktemp commands printed one', () => {
+  const s = sandbox()
+  try {
+    const make = name => `mktemp -d ${s.temp}/${name}.XXXXXX`
+    const list = name => `ls -d ${s.temp}/${name}.*`
+    const both = name => `${s.temp}/${name}.A1b2C3\n${s.temp}/${name}.D4e5F6\n`
+    const one = name => `${s.temp}/${name}.A1b2C3\n`
+    const own = ['two.A1b2C3', 'two.D4e5F6', 'stored.A1b2C3', 'stored.D4e5F6', 'again.A1b2C3', 'errors.A1b2C3']
+    const unknown = ['echoed', 'listed'].flatMap(name => [`${name}.A1b2C3`, `${name}.D4e5F6`])
+    const silent = ['redirected', 'piped', 'block', 'group', 'captured', 'relative'].map(name => `${name}.A1b2C3`)
+    assert.deepEqual(marked(s, [...own, ...unknown, ...silent], [
+      [`${make('two')}; ${make('two')}`, both('two')],
+      [`A=$(${make('stored')}); B=$(${make('stored')}); echo $A; echo $B`, both('stored')],
+      // A listing that shows only the path mktemp printed adds none.
+      [`${make('again')}; ${list('again')}`, one('again') + one('again')],
+      [`${make('errors')} 2>/dev/null`, one('errors')],
+      [`D=$(${make('echoed')}); echo "$D"; ${list('echoed')}`, both('echoed')],
+      [`${make('listed')}; ${list('listed')}`, both('listed')],
+      // These mktemp commands print nothing, or may not have run, so the one path is of another session.
+      [`${make('redirected')} > file; rm -rf "$(cat file)"; ${list('redirected')}`, one('redirected')],
+      [`${make('piped')} | xargs rm -rf; ${list('piped')}`, one('piped')],
+      [`if false; then\n${make('block')}\nfi\n${list('block')}`, one('block')],
+      [`{ ${make('group')}; } > file; ${list('group')}`, one('group')],
+      [`D=$(true; ${make('captured')} ); ${list('captured')}`, one('captured')],
+      // mktemp printed a relative path, and the listing the full path of another folder.
+      [`cd ${s.temp}; mktemp -d ./relative.XXXXXX; rm -rf ./relative.Zz9Yy8; ls -d "$PWD"/relative.*`, `./relative.Zz9Yy8\n${one('relative')}`],
+    ]), own.sort())
   } finally { s.cleanup() }
 })
 

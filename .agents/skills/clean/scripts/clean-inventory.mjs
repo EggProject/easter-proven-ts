@@ -231,25 +231,52 @@ function toolCalls(file) {
   return [...calls.values()]
 }
 
-// The segments of a call that surely ran when the call succeeded: none after a ||, which runs only
-// when its left side failed, and none after a && unless the && chain ends the call with no ; or ||
-// after it, so that a skip would have failed the call.
-function ran(input) {
+// The segments of a call, each with the text before it, whether a pipe joins it to another command, and
+// whether it surely ran when the call succeeded: not after a ||, which runs only when its left side
+// failed, not after a && unless the && chain ends the call with no ; or || after it, so that a skip
+// would have failed the call, and not inside a condition, a loop or a function body.
+function segments(input) {
   const parts = input.split(/(&&|\|\||;|\n|\|)/)
   const segs = []
   let skipped = false
   let chained = false
+  let at = 0
   for (let i = 0; i < parts.length; i += 2) {
     const op = parts[i - 1]
+    const before = input.slice(0, at)
+    at += parts[i].length + (parts[i + 1] ?? '').length
     if (op === '||') skipped = true
     if (op === '&&') chained = true
     if (op === ';' || op === '\n') chained = false
     const later = parts.slice(i + 1).filter((_, k) => k % 2 === 0)
     const chainEnds = !later.some(o => o === ';' || o === '\n' || o === '||')
-    if (!skipped && (!chained || chainEnds)) segs.push(parts[i])
+    const sure = !skipped && (!chained || chainEnds) && !openBlocks(before)?.some(b => b.conditional)
+    segs.push({ seg: parts[i], before, piped: op === '|' || parts[i + 1] === '|', sure })
   }
   return segs
 }
+const ran = input => segments(input).filter(s => s.sure)
+
+const BLOCK_END = { if: 'fi', case: 'esac', for: 'done', while: 'done', until: 'done', select: 'done', '{': '}', '(': ')' }
+
+// The blocks that are open where shell text ends, or null when it ends inside a quote or has a
+// here-document, whose end is not looked for. A block word opens a block wherever it stands, but
+// closes one only where a command begins.
+function openBlocks(text) {
+  const bare = text.replace(/'[^']*'|"(?:\\.|[^"\\])*"|`[^`]*`|\\.|(?<![^\s;&|(])#[^\n]*/gs, '_')
+  if (/['"`]|<</.test(bare)) return null
+  const open = []
+  for (const [word] of bare.matchAll(/(?:[\w-]+\s*\(\s*\)|(?<![\w-])function\s+[\w-]+)\s*[{(]|(?<![\w./=-])(?:if|case|for|while|until|select)(?![\w./=-])|(?<=[;&\n]\s*)(?:fi|esac|done)(?![\w./=-])|[(){}]/g)) {
+    const end = BLOCK_END[word] ?? (word.length > 1 ? BLOCK_END[word.at(-1)] : undefined)
+    if (end) open.push({ end, conditional: word.length > 1 })
+    else if (word === open.at(-1)?.end) open.pop()
+  }
+  return open
+}
+
+// Whether a segment is a command of the call itself: in no block and no pipe.
+const atTopLevel = s => !s.piped && !/^\s*[({]/.test(s.seg) && openBlocks(s.before)?.length === 0
+
 const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const snippet = s => s.replace(/\s+/g, ' ').trim().slice(0, 160)
 // The words of a shell segment, with quotes removed; a word can join quoted and bare parts ('/a b'/x).
@@ -259,12 +286,14 @@ const absolute = (p, dir) => (typeof p !== 'string' || !p || p.includes('$') ? n
 
 // The command a segment runs, with its arguments: the first word after variable assignments
 // and prefixes such as sudo or env. A word later in the segment (echo mkdir x) is no command.
-// A segment that only stores an output, name=$(command), runs that command and ends with its status.
+// A segment that only stores an output, name=$(command), runs that command, and storedIn is the name.
 function command(seg) {
-  const w = words(seg.trim().replace(/^[({!]\s*/, '').replace(/^\w+=("?)\$\((.*)\)\1$/s, '$2'))
+  const bare = seg.trim().replace(/^[({!]\s*/, '')
+  const [, storedIn = null, , inner] = /^(\w+)=("?)\$\(([^()]*)\)\2$/.exec(bare) ?? []
+  const w = words(inner ?? bare)
   let k = 0
-  while (k < w.length && (/^\w+=/.test(w[k]) || ['sudo', 'env', 'command', 'time', 'nohup', 'exec'].includes(w[k]))) k++
-  return { cmd: w[k] ?? '', args: w.slice(k + 1).filter(a => !/^\d?>/.test(a)) }
+  while (k < w.length && (/^\w+=(?!.*(?:\$\(|`))/.test(w[k]) || ['sudo', 'env', 'command', 'time', 'nohup', 'exec'].includes(w[k]))) k++
+  return { cmd: w[k] ?? '', args: w.slice(k + 1).filter(a => !/^\d?>/.test(a)), storedIn }
 }
 
 // Options whose next word is their value, per command, so the value is not read as a path.
@@ -327,29 +356,36 @@ function destinations(seg, dir) {
 }
 
 // Each segment of a shell call with the folder it runs in: the transcript row's working folder,
-// changed by a cd in an earlier segment of the same call (a cd inside $( ) changes nothing outside).
-// A variable is replaced by its value when the call sets it once, earlier and to a literal text;
-// any other variable stays in the segment, and a path that contains it is no record.
+// changed by a cd in an earlier segment of the same call (name=$(cd ...) changes nothing). The folder is
+// unknown after a cd that may not have run, and after the end of a block or a pipe with a cd in it.
+// A variable is replaced by its value when the call sets it once, earlier, at its top level and to a
+// literal text; any other variable stays in the segment, and a path that contains it is no record.
 function* located(c) {
   let dir = c.cwd
+  let inBlock = false
   const variables = new Map()
-  for (const raw of ran(c.input)) {
-    const seg = raw.replace(/\$(?:(\w+)|\{(\w+)\})/g, (text, bare, braced) => variables.get(bare ?? braced) ?? text)
+  for (const s of segments(c.input)) {
+    if (inBlock && openBlocks(s.before)?.length === 0) { dir = null; inBlock = false }
+    const seg = s.seg.replace(/\$(?:(\w+)|\{(\w+)\})/g, (text, bare, braced) => variables.get(bare ?? braced) ?? text)
     const [, name, value] = /^\s*(\w+)=(.*)$/s.exec(seg) ?? []
-    if (name && setOnce(c.input, name)) {
+    if (name && s.sure && setOnce(c.input, name) && atTopLevel(s)) {
       const parts = words(value.trim())
       if (parts.length === 1 && !/[$`]/.test(value)) variables.set(name, parts[0])
     }
-    const { cmd, args } = command(seg)
-    if (cmd === 'cd') { if (!/^\s*\w+="?\$\(/.test(seg)) dir = absolute(args[0], dir); continue }
-    yield { seg, dir }
+    const { cmd, args, storedIn } = command(seg)
+    if (cmd === 'cd' && !storedIn) {
+      dir = s.sure ? absolute(args[0], dir) : null
+      inBlock = !atTopLevel(s)
+    } else if (cmd !== 'cd' && s.sure) yield { ...s, seg, dir }
   }
 }
 
-// Whether a command gives a variable a value in one place only, so that the value does not depend
-// on which of its segments ran.
+// Whether the text of a call sets a variable in one place only: by an assignment, or by a command that
+// takes its name. An eval or a sourced file can set any variable, so with one of them the answer is no.
+// Whether that one place ran is for the caller to decide.
 function setOnce(input, name) {
-  const places = input.match(new RegExp(`(?<![\\w$])${name}\\+?=|\\b(?:for|read|unset)\\b[^;\\n]*\\b${name}\\b`, 'g')) ?? []
+  if (/\b(?:eval|source)\b|(?:^|[;&|\n])\s*\.\s/.test(input)) return false
+  const places = input.match(new RegExp(`(?<![\\w$])${name}\\+?=|\\bprintf\\s+-v\\s*${name}\\b|\\b(?:for|select|read|unset|getopts|mapfile|readarray)\\b[^;\\n]*\\b${name}\\b`, 'g')) ?? []
   return places.length === 1
 }
 
@@ -358,19 +394,40 @@ function setOnce(input, name) {
 // failed, or whose result never came, counts for nothing.
 const inWindow = (c, born) => c.done && !c.error && Number.isFinite(born) && born > 0 && Number.isFinite(c.time) && born >= c.time && born <= c.end + SKEW_MS
 
-// A mktemp segment made a path when one line of the call's output is exactly that path and the
-// path fits the template (the Xs become random letters and digits) in the template's folder.
-function mktempMade(c, seg, dir, path) {
-  if (command(seg).cmd !== 'mktemp') return false
-  if (!c.result.split('\n').some(l => l.trim() === path)) return false
+// Whether a path fits the template of a mktemp segment (the Xs become random letters and digits) in
+// the template's folder.
+function fitsTemplate({ seg, dir }, path) {
   return command(seg).args.some(t => {
     const m = /^(.*?)(X{3,})$/.exec(t)
     if (!m) return false
     const prefix = basename(m[1] + 'X').slice(0, -1)
     if (!new RegExp(`^${escape(prefix)}[A-Za-z0-9]{${m[2].length}}$`).test(basename(path))) return false
     const folder = absolute(dirname(m[1] + 'X'), dir)
-    return !m[1].includes('/') || (folder !== null && norm(folder) === norm(dirname(path)))
+    const made = absolute(path, dir)
+    return !m[1].includes('/') || (folder !== null && made !== null && norm(folder) === norm(dirname(made)))
   })
+}
+
+// The mktemp segments of a call that print their path: at the top level and not redirected, and, when
+// the path is stored in a variable, with a later echo or printf of that variable alone.
+function printingMktemps(c) {
+  const segs = [...located(c)]
+  const prints = (s, name) => new RegExp(`^\\s*(?:echo|printf\\s+(['"])%s\\\\n\\1)\\s+("?)\\$(?:${name}|\\{${name}\\})\\2\\s*$`).test(s.seg) && atTopLevel(s)
+  return segs.filter((s, i) => {
+    const { cmd, storedIn } = command(s.seg)
+    if (cmd !== 'mktemp' || /(?<!2)>/.test(s.seg) || !atTopLevel(s)) return false
+    return !storedIn || (setOnce(c.input, storedIn) && segs.slice(i + 1).some(later => prints(later, storedIn)))
+  })
+}
+
+// The mktemp segment that made a path: one line of the call's output is exactly that path, and the
+// output has no more lines that fit the template than mktemp segments that print one. With more, a
+// line comes from another command, such as a listing, and can name the folder of another session.
+function mktempMade(c, path) {
+  const lines = [...new Set(c.result.split('\n').map(l => l.trim()))]
+  if (!lines.includes(path)) return null
+  const made = printingMktemps(c).filter(s => fitsTemplate(s, path))
+  return lines.filter(l => made.some(s => fitsTemplate(s, l))).length <= made.length ? made[0] ?? null : null
 }
 
 function pathRecord(calls, path, created) {
@@ -382,8 +439,9 @@ function pathRecord(calls, path, created) {
       const p = absolute(c.written, c.cwd)
       if (p && norm(p) === target) return { transcript: c.file, record: c.input }
     } else if (c.kind === 'shell') {
+      const made = mktempMade(c, path)
+      if (made) return { transcript: c.file, record: `${snippet(made.seg)} -> ${path}` }
       for (const { seg, dir } of located(c)) {
-        if (mktempMade(c, seg, dir, path)) return { transcript: c.file, record: `${snippet(seg)} -> ${path}` }
         if (destinations(seg, dir).some(d => norm(d) === target)) return { transcript: c.file, record: snippet(seg) }
       }
     }
@@ -445,7 +503,7 @@ function dockerRecord(calls, id, names, verbs, flags, created) {
   const wrote = new RegExp(`(writing image sha256:${escape(hex)}|Successfully built ${escape(hex.slice(0, 12))}\\b)`)
   for (const c of calls) {
     if (c.kind !== 'shell' || c.error || /Error response from daemon/.test(c.result)) continue
-    for (const seg of ran(c.input)) {
+    for (const { seg } of ran(c.input)) {
       const { cmd, args } = command(seg)
       const sub = args[0] === 'image' || args[0] === 'container' || args[0] === 'buildx' ? args[1] : args[0]
       if (cmd !== 'docker' || !verbs.includes(sub)) continue
