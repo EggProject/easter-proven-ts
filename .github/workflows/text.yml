@@ -32,27 +32,18 @@ jobs:
         with:
           node-version: 26.15.1
 
-      # A member is who the event calls one, and who can write to the repository: the event calls a member whose membership is private a contributor, and the token of a workflow cannot read the members. The text stays in the file of the event, so that the shell never reads it.
-      - name: Check the text of a member for the path of a home folder
+      # The text of everybody, because the token of a workflow cannot distinguish a stranger from a member whose membership is private and who has only read access. The text stays in the file of the event, so that the shell never reads it.
+      - name: Check the text for the path of a home folder
         env:
           ADDRESS: ${{ github.event.comment.html_url || github.event.review.html_url || github.event.issue.html_url }}
-          ASSOCIATION: ${{ github.event.comment.author_association || github.event.review.author_association || github.event.issue.author_association }}
-          AUTHOR: ${{ github.event.comment.user.login || github.event.review.user.login || github.event.issue.user.login }}
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
         run: |
-          if [ "$ASSOCIATION" != OWNER ] && [ "$ASSOCIATION" != MEMBER ]; then
-            permission="$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$AUTHOR/permission" --jq .permission)"
-            if [ "$permission" != admin ] && [ "$permission" != write ]; then
-              echo "The author is not known as a member: the text is not checked."
-              exit 0
-            fi
-          fi
           status=0
           node scripts/home-folder-check.mjs event "$GITHUB_EVENT_PATH" || status=$?
           # 3: the path of a home folder was found.
           if [ "$status" = 3 ]; then
             gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/labels" --raw-field "labels[]=path-leak" --silent
-            gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" --silent --raw-field "body=$ADDRESS contains the path of a home folder. Remove the path and the earlier versions of the text that contain it, then the label path-leak (.agents/skills/github-issue-flow/SKILL.md)."
+            gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" --silent --raw-field "body=$ADDRESS contains the path of a home folder. Whoever wrote the text removes the path and the earlier versions of the text that contain it. After that, a member of the organization removes the label path-leak (.agents/skills/github-issue-flow/SKILL.md)."
           fi
           exit "$status"

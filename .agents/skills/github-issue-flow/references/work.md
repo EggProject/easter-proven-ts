@@ -16,7 +16,7 @@ Ez a fájl azt írja le, hogyan halad egy issue munkája. A parancsok részletei
 
 1. Minden feladathoz előbb issue készül, valódi, feladatra szabott és objektíven ellenőrizhető elfogadási kritériumokkal. A munka csak ezután indul: az issue addig Draft, amíg a cél, a kész állapot és az ellenőrzés módja nincs benne ([rules.md](rules.md#draft-mikor-és-mire)).
 2. Egy levél-issue egy munkaegység: egy ág, egy PR, önmagában ellenőrizhető. A nagyobb munka ilyen issue-kra bomlik, és a szülő és a gyerek kapcsolata a GitHubon is be van állítva ([manage.md](manage.md#sub-issue-k)).
-3. A függőség él a GitHub-issue-k között (blocked by), nem csak a szövegben. A gráf körmentes, és két párhuzamosan futó issue nem írja ugyanazt a fájlt, egy kivétellel. A vizsgálat lépései és a kivétel: [manage.md](manage.md#dependencies-what-an-issue-waits-for-and-what-waits-for-it).
+3. A függőség él a GitHub-issue-k között (blocked by), nem csak a szövegben. A gráf körmentes. Two issues that run at the same time do not write the same function and do not make the same decision, with one exception; they may write the same file, and then only their merges come one after the other. A vizsgálat lépései és a kivétel: [manage.md](manage.md#dependencies-what-an-issue-waits-for-and-what-waits-for-it).
 4. **Kevés issue.** Ami összetartozik, egy issue-ba kerül. Új issue csak akkor nyílik, ha a változás nem mehet ugyanabba a PR-be; előtte átnézed a nyitott issue-kat (`list`), és leírod, miért nem.
 5. Ha a repónak van issue-sablonja, az issue szakaszai azt követik.
 
