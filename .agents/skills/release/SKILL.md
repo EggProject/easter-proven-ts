@@ -25,10 +25,10 @@ flowchart TD
     C -->|no| C
     C -->|yes| D{"Version pull request open?"}
     D -->|no| Z(["Done: nothing to release"])
-    D -->|yes| E{"Version, entries and checks correct?"}
+    D -->|yes| E{"Checks green, and version and entries accepted by a review that is still valid or by a new one?"}
     E -->|no| F["Repair through a pull request of its own"]
     F --> A
-    E -->|yes| N{"Does the reviewed head contain the newest commit of main?"}
+    E -->|yes| N{"Does the head contain the newest commit of main?"}
     N -->|no| U["Bring the newest main in as pull-requests says, wait for the checks"]
     U --> C
     N -->|yes| G["Squash the version pull request"]
@@ -62,7 +62,7 @@ flowchart TD
    ```
 
 4. **Review the version pull request,** `chore(main): release <version>`. The version is the same in every changed file, every changelog entry is true for the code on `main`, and all checks are green. Its title, description and labels stay as they are, because release-please reads them in the next run. Its branch and `CHANGELOG.md` are not edited, because the next run writes them again.
-5. **Squash it** as in step 2, with its own title and an empty body. Right before that, check that the head you reviewed contains the newest commit of `main`, because GitHub refuses the merge without it. When it does not, bring that commit into the branch as the skill `pull-requests` says ("The base branch check"); this is the only change made to the branch. In a conflict, the version numbers are those of the version branch, and everything else is that of `main`. The branch is behind after a merge that changes nothing in the changelog, because release-please then leaves its pull request as it is ([its source](https://github.com/googleapis/release-please/blob/main/src/manifest.ts), `maybeUpdateExistingPullRequest`). After the checks on the new head, go back to step 3, because `main` can have moved in the meantime.
+5. **Squash it** as in step 2, with its own title and an empty body. Right before that, check that the head contains the newest commit of `main`, because GitHub refuses the merge without it. When it does not, bring that commit into the branch as the skill `pull-requests` says ("The base branch check"); this is the only change made to the branch. In a conflict, the version numbers are those of the version branch, and everything else is that of `main`. The branch is behind after a merge that changes nothing in the changelog, because release-please then leaves its pull request as it is ([its source](https://github.com/googleapis/release-please/blob/main/src/manifest.ts), `maybeUpdateExistingPullRequest`). After the checks on the new head, go back to step 3, because `main` can have moved in the meantime. After an update without a conflict, step 4 then needs only green checks on the new head: its review stays valid (`pull-requests`, "Merge"). After a resolved conflict, or when release-please has written the branch again, step 4 needs a new review too.
 6. **Merge nothing else until the workflow `release` has ended green on that commit,** except a repair of that run. This run makes the tag and the GitHub release.
 7. **Start a failed run again** when its cause was not in the repository, for example a permission or a setting: no merge repairs that, so no new run starts by itself. Repair the cause first. This step has not been used in earnest yet.
 
