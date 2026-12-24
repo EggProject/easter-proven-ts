@@ -126,7 +126,7 @@ Source: [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests
 
 z3 found inputs that make a value break its condition. The values in `counterexample` satisfy every type in the signature, so a caller may pass them. Repair the function for exactly these values, and keep the result right for all others.
 
-Numbers are IEEE 754 binary64, as in JavaScript. Rounding, `NaN` and `Infinity` in the result of an arithmetic expression are real, also when the formula is right on paper. An exception is the length of a `string`: the plugin knows no upper limit for it, so the `Infinity` or `NaN` of a calculation with it can be [a false error](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#correct-programs-that-fail).
+Numbers are IEEE 754 binary64, as in JavaScript. Rounding, `NaN` and `Infinity` in the result of an arithmetic expression are real, also when the formula is right on paper. An exception is the length of a `string`: the plugin knows no upper limit for it, so an `Infinity` as the length, and the `Infinity` or `NaN` of a calculation with it, can be [a false error](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#correct-programs-that-fail).
 
 If the values cannot occur, or the same field has two values in `counterexample`, look at [the false errors](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#correct-programs-that-fail) before you change the code.
 
@@ -488,7 +488,7 @@ Source: [a type guard](https://github.com/EggProject/easter-proven-ts/blob/main/
 
 ### The reason is `the byte ... is not valid UTF-8`
 
-The file is saved in another encoding than UTF-8, for example Latin-1, or it holds a lone surrogate (half of a surrogate pair without the other half) as raw bytes (`ED A0 80` to `ED BF BF`). The plugin would prove another text than the one that runs, because Node.js reads U+FFFD in place of the byte. Each file has one error, at the first such byte that counts: in a file of the project every such byte counts, also one in a comment, and in a declaration file or a file under `node_modules` only one in a string literal. In the file of this message the first such byte is the last letter of the word `café` in a comment, which Latin-1 saves as the byte `E9`. The message always names `module top level`, also for a byte in a function:
+The file is saved in another encoding than UTF-8, for example Latin-1, or a UTF-8 file holds bytes of another encoding or a lone surrogate (half of a surrogate pair without the other half) as raw bytes (`ED A0 80` to `ED BF BF`). The plugin would prove another text than the one that runs, because Node.js reads U+FFFD in place of the byte. Each file has one error, at the first such byte that counts: in a file of the project every such byte counts, also one in a comment, and in a declaration file or a file under `node_modules` only one in a string literal. In the file of this message the first such byte is the last letter of the word `café` in a comment, which Latin-1 saves as the byte `E9`. The message always names `module top level`, also for a byte in a function:
 
 ```text
 [CP200] Contract not proven for source text in module top level.
@@ -501,9 +501,17 @@ The file is saved in another encoding than UTF-8, for example Latin-1, or it hol
   suggestion:  save the file as UTF-8, and write a lone surrogate (half of a surrogate pair) as its escape, such as \ud800
 ```
 
-Open the file in the encoding it was written in and save it as UTF-8. Where the bytes are a lone surrogate, write its escape in their place, such as `\ud800`. When you do not know the encoding, leave the build red and report the file and the byte.
+A repair is right when the program has the text that is meant and every character of the file is the right one where it stands. The bytes alone do not show this text: `E8` is `è` in Latin-1 and `č` in Windows-1250, and `ED B3 BF` is a lone surrogate or, in Windows-1251, `нії`. When the code does not show which text is meant, or none of the repairs below fits, leave the build red and report the file and the byte. The repairs:
 
-Never open the file as UTF-8 and save it: U+FFFD then stands in place of the bytes, the error is gone and the text is lost.
+- **Bytes of another encoding in a UTF-8 file,** whose other characters above U+007F are the right ones. Replace only these bytes by the UTF-8 form of the character they stand for, such as `C3 A9` for `E9` when it is an `é`, or `F0 9F 98 80` (😀) for `ED A0 BD ED B8 80`, its two halves as raw bytes.
+- **A whole file in another encoding.** Convert the file from that encoding to UTF-8. Some of its bytes can be valid UTF-8 by accident: in Windows-1251 `Рі` is `D0 B3`, which is `г` in UTF-8.
+- **A lone surrogate,** only when the code shows that one is meant, for example in a test of broken text. Replace only its three bytes, here `ED A0 80`:
+  - In a comment, a string literal or a template without a tag, write `\ud800`. In a string literal or a template, delete a backslash directly before the bytes, unless it is the second one of a `\\`.
+  - In JSX text and in a quoted JSX attribute, write `&#xD800;`.
+  - In `String.raw`, write `${"\ud800"}` and move the backslashes directly before the bytes into this string, each as `\\`: `C:\` and the bytes become `C:${"\\\ud800"}`.
+  - Elsewhere, such as in a regular expression or a template with another tag, leave the build red.
+
+**Never** open the file as UTF-8 and save it, also not to change another place in it: U+FFFD then stands in place of every such byte, the error is gone and the text is lost. An edit tool that reads and writes text as UTF-8 does this without a message. Make the repair with a tool that works on bytes.
 
 The TypeScript source of a workspace package outside `node_modules` is a file of the project, also when `exclude` names the package. When a package you cannot change has such a byte in a string literal, leave the build red and report it to the author of the package. Do not add the package to [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude): that hides the error.
 
@@ -534,7 +542,7 @@ The error stands at every place with the split name that the plugin compares (se
   suggestion:  write the name without a line break between the two halves of a character
 ```
 
-Write the character itself or its escape, here `\u{1F600}`, at each of these places. When an object type or an object literal then has the name twice, as here, TypeScript reports it: decide which of the two types the field has, and keep one. When the code does not show which type is right, leave the build red and report both types. Correct, when that is `PositiveOrZeroNumber`:
+Write the character itself or its escape, here `\u{1F600}`, at each of these places, and also at every other place where the split name stands: the plugin does not report it there. Examples of such places are a constant key, a type argument, the key of a mapped type (`{ [Key in "<split name>"]: number }`), a type alias (`type Name = "<split name>"`) and the literal type of a parameter (`key: "<split name>"`). When an object type or an object literal then has the name twice, as here, TypeScript reports it: decide which of the two types the field has, and keep one. When the code does not show which type is right, leave the build red and report both types. Correct, when that is `PositiveOrZeroNumber`:
 
 ```ts
 interface Named {
@@ -542,11 +550,11 @@ interface Named {
 }
 ```
 
-Never rename one of the two fields only to end the error: the program then reads another field than before.
+**Never** rename one of the two fields only to end the error: the program then reads another field than before.
 
 The other spelling can also be the name of a variable, a parameter, a function or another declaration. [A correct program](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/field-name-spellings/src/variable.ts) with the variable `𝒴` and a split field name `𝒴` gets this error too. The repair is the same.
 
-The plugin compares a name that stands where a field is declared, read or written, or that is the name of another declaration. When one of the two spellings stands only in another place, such as a constant key, `item[key]` with `const key = "price"`, or a type argument, there is no error and [a wrong value can pass](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
+The plugin compares a name that stands where a field is declared, read or written, or that is the name of another declaration. When one of the two spellings stands only in another place, such as a constant key, `both[key]` with `const key = "\u{1F600}"`, or a type argument, `Record<"\u{1F600}", number>`, there is no error and [a wrong value can pass](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
 
 When the split name stands in a package you cannot change, leave the build red and report it to the author of the package. Do not add the package to [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude): that hides the error in its declaration files and in its files under `node_modules`. The TypeScript source of a workspace package outside `node_modules` is a file of the project and keeps the error.
 
