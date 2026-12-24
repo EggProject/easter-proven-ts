@@ -34,17 +34,13 @@ import { withDirectory } from "./setup-fakes.mjs";
  * @typedef {{ readonly on: unknown, readonly permissions: unknown, readonly jobs: { readonly text: { readonly permissions: unknown, readonly steps: readonly import("./release-history.mjs").WorkflowStep[] } } }} TextWorkflow
  */
 
-// Answers as GitHub does: what the call asks for of the title and the description of the pull request 17, and what a person may do. It logs every call.
+// Answers as GitHub does: what the call asks for of the title and the description of the pull request 17. It logs every call.
 const FAKE_GH = `#!/bin/sh
 echo "$*" >>"$FAKE_CALLS"
 case "$*" in
   *"pulls/17 --jq .title, .body") printf '%s\\n' "$FAKE_TITLE" "$FAKE_DESCRIPTION" ;;
   *"pulls/17 --jq .title") printf '%s\\n' "$FAKE_TITLE" ;;
   *"pulls/17 --jq .body") printf '%s\\n' "$FAKE_DESCRIPTION" ;;
-  *collaborators/administrator/permission*) echo admin ;;
-  *collaborators/writer/permission*) echo write ;;
-  *collaborators/unanswered/*) echo "gh: Server Error (HTTP 503)" >&2; exit 1 ;;
-  *collaborators/*) echo read ;;
 esac
 `;
 
@@ -82,7 +78,7 @@ const runWithGitHub = async (workflow, name, { event, variables }) => {
 
 const RANGE_STEP = "Check every commit for the path of a home folder";
 const TITLE_STEP = "Check the title and the description for the path of a home folder";
-const TEXT_STEP = "Check the text of a member for the path of a home folder";
+const TEXT_STEP = "Check the text for the path of a home folder";
 
 /**
  * An expression as a workflow writes it.
@@ -90,16 +86,6 @@ const TEXT_STEP = "Check the text of a member for the path of a home folder";
  * @returns {string} The expression in its brackets.
  */
 const expression = (text) => ["$", "{{ ", text, " }}"].join("");
-
-/**
- * The expression that reads a value of the text an event has brought. The event of a comment has its issue too, so the comment stands first.
- * @param {string} name - The value.
- * @returns {string} The expression.
- */
-const firstOf = (name) => {
-  const values = ["comment", "review", "issue"].map((text) => `github.event.${text}.${name}`);
-  return expression(values.join(" || "));
-};
 
 /**
  * Runs the step of the job format.
@@ -170,20 +156,12 @@ await test("the workflow title starts for every new and edited pull request", as
 
 /**
  * Runs the workflow for a text.
- * @param {{ readonly association?: string, readonly author: string }} person - Who wrote it, and what the event calls this person.
  * @param {unknown} event - The event.
  * @returns {Promise<CapturedRun & { readonly calls: string }>} What it prints, its exit status, and what it asked GitHub.
  */
-const runText = async ({ association = "CONTRIBUTOR", author }, event) => {
-  const result = await runWithGitHub("text", TEXT_STEP, {
-    event,
-    variables: {
-      ADDRESS: "https://example.invalid/comment",
-      ASSOCIATION: association,
-      AUTHOR: author,
-      NUMBER: "5",
-    },
-  });
+const runText = async (event) => {
+  const variables = { ADDRESS: "https://example.invalid/comment", NUMBER: "5" };
+  const result = await runWithGitHub("text", TEXT_STEP, { event, variables });
   return result;
 };
 
@@ -218,17 +196,30 @@ await test("the workflow text starts for every new and edited text, runs the scr
     "steps",
   ]);
   assert.deepEqual(step.env, {
-    ADDRESS: firstOf("html_url"),
-    ASSOCIATION: firstOf("author_association"),
-    AUTHOR: firstOf("user.login"),
+    // The event of a comment has its issue too, so the comment stands first.
+    ADDRESS: expression(
+      "github.event.comment.html_url || github.event.review.html_url || github.event.issue.html_url",
+    ),
     GH_TOKEN: expression("github.token"),
     NUMBER: expression("github.event.issue.number || github.event.pull_request.number"),
   });
 });
 
-await test("the workflow text marks the issue of a member's text with the path", async (context) => {
+await test("the workflow text asks nothing about the author", async () => {
+  const steps = await stepsOf("text");
+  const step = steps.find(({ name }) => name === TEXT_STEP);
+  assert.ok(step);
+  assert.doesNotMatch(JSON.stringify(step), /association|author|collaborators/iu);
+});
+
+await test("the workflow text marks the issue of a text with the path, whoever wrote it", async (context) => {
   const events = {
     comment: { comment: { body: SECRET }, issue: { body: "clean", title: "clean" } },
+    // GitHub can call a member whose membership is private a contributor.
+    "comment of a contributor": { comment: { author_association: "CONTRIBUTOR", body: SECRET } },
+    "comment of a member": { comment: { author_association: "MEMBER", body: SECRET } },
+    "comment of a program": { comment: { body: SECRET, user: { type: "Bot" } } },
+    "comment of a stranger": { comment: { author_association: "NONE", body: SECRET } },
     issue: { issue: { body: SECRET, title: "clean" } },
     review: { review: { body: SECRET } },
     title: { issue: { title: SECRET } },
@@ -236,7 +227,7 @@ await test("the workflow text marks the issue of a member's text with the path",
   await Promise.all(
     Object.entries(events).map(async ([name, event]) => {
       await context.test(name, async () => {
-        const { calls, output, status } = await runText({ author: "writer" }, event);
+        const { calls, output, status } = await runText(event);
         assert.equal(status, FOUND, output);
         assert.match(calls, /issues\/5\/labels .*path-leak/u);
         assert.match(calls, /issues\/5\/comments .*https:\/\/example\.invalid\/comment/u);
@@ -245,39 +236,20 @@ await test("the workflow text marks the issue of a member's text with the path",
   );
 });
 
-await test("the workflow text checks a member who can only read, and whoever can write", async () => {
-  const event = { comment: { body: SECRET } };
+await test("the workflow text asks and writes nothing on GitHub about a clean text, whoever wrote it, and about an older text", async () => {
   const runs = await Promise.all([
-    runText({ association: "MEMBER", author: "stranger" }, event),
-    runText({ association: "OWNER", author: "stranger" }, event),
-    runText({ author: "administrator" }, event),
-    runText({ author: "writer" }, event),
-  ]);
-  assert.deepEqual(
-    runs.map(({ status }) => status),
-    [FOUND, FOUND, FOUND, FOUND],
-  );
-});
-
-await test("the workflow text writes nothing about a clean text, a stranger's text and an older text", async () => {
-  const older = { comment: { body: "clean" }, issue: { body: SECRET, title: SECRET } };
-  const runs = await Promise.all([
-    runText({ author: "writer" }, older),
-    runText({ author: "stranger" }, { comment: { body: SECRET } }),
+    runText({ comment: { author_association: "MEMBER", body: "clean" } }),
+    runText({ comment: { author_association: "NONE", body: "clean" } }),
+    runText({ comment: { body: "clean" }, issue: { body: SECRET, title: SECRET } }),
   ]);
   for (const { calls, output, status } of runs) {
     assert.equal(status, SUCCESS, output);
-    assert.doesNotMatch(calls, /labels|comments/u);
+    assert.equal(calls, "");
   }
 });
 
 await test("the workflow text fails without a mark when it cannot check", async () => {
-  const runs = await Promise.all([
-    runText({ author: "unanswered" }, { comment: { body: "clean" } }),
-    runText({ author: "writer" }, {}),
-  ]);
-  for (const { calls, output, status } of runs) {
-    assert.equal(status, NOT_CHECKED, output);
-    assert.doesNotMatch(calls, /labels|comments/u);
-  }
+  const { calls, output, status } = await runText({});
+  assert.equal(status, NOT_CHECKED, output);
+  assert.equal(calls, "");
 });
