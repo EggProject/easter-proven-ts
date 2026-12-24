@@ -58,7 +58,7 @@ A change of behaviour changes its page in the same pull request. There are no Di
 **Every bug, every feature, every design decision, every proposal, every answer and every technical claim is backed by a web search and by the confirmation of what it found. Always, without exception.**
 
 1. **Search first.** Before a bug is fixed, a feature is built, a solution is proposed, a question is answered or a statement such as "this is not possible" or "this cannot be proven" is made, search the web: has somebody met this problem, is there a method, a paper, a library or a recommendation?
-2. **Every source is confirmed by two further links.** A claim about something outside this repository rests on one primary source (a specification, the official documentation, the source code or a paper) and on two more, independent of it and of each other. Pages that copy one another count as one. When one of the three cannot be found after a real search, write down what was searched and call the claim unverified.
+2. **Every source is confirmed by two further links.** A claim about something outside this repository rests on one primary source (a specification, the official documentation, the source code or a paper) and on two more, independent of it and of each other. Pages that copy one another count as one. When at least one of the three cannot be found after a real search, write down what was searched and call the claim unverified.
 3. **The links are written down** where the work is: in the issue, in the pull request, and in the documentation or the coverage row the claim belongs to.
 4. **What the search did not confirm is called unverified,** in exactly that word. It is never presented as a fact and never decides anything.
 5. **"Nobody has solved it" is not an end.** When the search finds no method, design one, try it and prove it correct. A construct stays `CP200` only when the search and our own attempt both failed, and both are written down: the sources, what was tried and where it failed.
@@ -69,14 +69,14 @@ A change of behaviour changes its page in the same pull request. There are no Di
 flowchart TD
   A["Bug, feature, decision, proposal, question or claim"] --> B["Web search: primary source and two confirmations"]
   B --> C{"Confirmed?"}
-  C -- yes --> D["Decide or build, prove it by running it, only then propose it"]
+  C -- yes --> D["Decide or build, prove it by running it"]
   C -- no --> E["Search again, other words, other sources"]
   E --> F{"Confirmed now?"}
   F -- yes --> D
   F -- "no, the claim stays open" --> G["Call it unverified, do not build on it or propose it"]
   F -- "no, nobody has a method" --> J["Design our own method, try it, prove it"]
   J --> D
-  D --> H["Links in the issue, the pull request and the documentation"]
+  D --> H["Links in the issue, the pull request and the documentation, only then propose it"]
   H --> I["The review opens every link"]
 ```
 
