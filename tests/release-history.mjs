@@ -49,28 +49,29 @@ const UPDATE_HOOK = `#!/bin/sh
 `;
 
 /**
- * Reads the steps of the only job of a workflow.
- * @param {string} name - The workflow, which its file and its job are named after.
+ * Reads the steps of a job of a workflow.
+ * @param {string} name - The workflow, which its file is named after.
+ * @param {string} [job] - The job; the only one of a workflow has the name of the workflow.
  * @returns {Promise<readonly WorkflowStep[]>} The steps.
  */
-const stepsOf = async (name) => {
+const stepsOf = async (name, job = name) => {
   const source = await readFile(path.join(WORKFLOWS_PATH, `${name}.yml`), "utf8");
   const { jobs } =
     /** @type {{ jobs: Readonly<Record<string, { steps: readonly WorkflowStep[] }>> }} */ (
       parse(source)
     );
-  return jobs[name].steps;
+  return jobs[job].steps;
 };
 
 /**
  * Runs a step of a workflow the way GitHub does.
  * @param {string} workflow - The workflow.
  * @param {string} name - The name of the step.
- * @param {{ readonly directory: string, readonly environment: Environment }} options - Where it runs.
+ * @param {{ readonly directory: string, readonly environment: Environment, readonly job?: string }} options - Where it runs, and its job when this is not named after the workflow.
  * @returns {Promise<{ readonly output: string, readonly status: number }>} What it prints and its exit status.
  */
 const runStep = async (workflow, name, options) => {
-  const steps = await stepsOf(workflow);
+  const steps = await stepsOf(workflow, options.job);
   const script = steps.find((step) => step.name === name)?.run ?? "";
   assert.notEqual(script, "", `${workflow} has no step ${name}`);
   const result = await runCaptured("bash", ["-e", "-c", script], options);
