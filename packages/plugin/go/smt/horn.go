@@ -47,6 +47,7 @@ type HornQuery struct {
 func (solver *Solver) HornScript(query *HornQuery) string {
 	var builder strings.Builder
 	builder.WriteString(settings.HornOptions)
+	builder.WriteString(settings.StringEncodingOption)
 	fmt.Fprintf(&builder, "(set-option :rlimit %d)\n", solver.Rlimit)
 	builder.WriteString(settings.RandomSeedOptions)
 
@@ -131,7 +132,7 @@ func (solver *Solver) CheckHorn(query *HornQuery) (Result, error) {
 
 	reason := ""
 	if len(expressions) > reasonAnswer && len(expressions[reasonAnswer].list) == pairLength {
-		reason = strings.Trim(expressions[reasonAnswer].list[pairValue].atom, quote)
+		reason = strings.Trim(expressions[reasonAnswer].list[pairValue].atom, settings.QuotationMark)
 	}
 
 	switch expressions[satisfiabilityAnswer].atom {
@@ -209,7 +210,7 @@ func symbolEnd(text string, start int) int {
 	return end
 }
 
-// isDelimiter reports whether a character ends a symbol: a quote, a
+// isDelimiter reports whether a character ends a symbol: a quotation mark, a
 // parenthesis or white space.
 func isDelimiter(character byte) bool {
 	return character == '"' || character == '(' || character == ')' || isSeparator(character)
@@ -218,18 +219,18 @@ func isDelimiter(character byte) bool {
 // stringLiteralEnd is the position after the string literal that starts at
 // start; "" inside it is an escaped quote.
 func stringLiteralEnd(text string, start int) int {
-	for end := start + len(quote); end < len(text); end++ {
+	for end := start + len(settings.QuotationMark); end < len(text); end++ {
 		if text[end] != '"' {
 			continue
 		}
 
-		if end+len(quote) < len(text) && text[end+len(quote)] == '"' {
+		if end+len(settings.QuotationMark) < len(text) && text[end+len(settings.QuotationMark)] == '"' {
 			end++
 
 			continue
 		}
 
-		return end + len(quote)
+		return end + len(settings.QuotationMark)
 	}
 
 	return len(text)

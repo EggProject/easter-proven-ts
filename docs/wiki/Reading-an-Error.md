@@ -21,7 +21,7 @@ flowchart TD
   A["[CPnnn] at file:line"] --> B{"Which code?"}
   B -->|"CP001, CP002, CP020, CP404"| C["Change the declaration"]
   B -->|CP100| D["Put the values of the counterexample into the function and find the first wrong result"]
-  B -->|CP200| E["Read the line reason and find it in the table of CP200"]
+  B -->|CP200| E["Read the line reason and find it in the table or the headings of CP200"]
   B -->|"CP401, CP402, CP403"| F["Find who else holds the object"]
   B -->|CP300| L["Install the library again"]
   B -->|CP900| G["Repair tsconfig.json or the installation"]
@@ -42,7 +42,7 @@ flowchart TD
 - The part that breaks is named by its path: `return value.items[].quantity of addItem` is the field `quantity` of any element, `argument prices[1] of count in countNegative` is the second listed element.
 - `hypotheses` lists what the plugin knows about the inputs. A fact you expect and do not find there is the fact to add, as a type or as a guard.
 - After `CP001` or `CP002` is repaired, new `CP100` and `CP200` errors can appear: a function is proven only when its types are complete.
-- The same code gives the same answer on every run. Running again, or renaming a variable, changes nothing.
+- The same code gives the same answer on every run. Running again changes nothing. Renaming a variable changes nothing either, except when its name is the other spelling in [the program also writes this name as ...](#the-reason-is-the-program-also-writes-this-name-as-).
 - No idea left: leave the build red. Report the code, the `file:line` and what you tried.
 
 Each example leaves out its `import type` line.
@@ -126,7 +126,7 @@ Source: [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests
 
 z3 found inputs that make a value break its condition. The values in `counterexample` satisfy every type in the signature, so a caller may pass them. Repair the function for exactly these values, and keep the result right for all others.
 
-Numbers are IEEE 754 binary64, as in JavaScript. Rounding, `NaN` and `Infinity` in the result of an arithmetic expression are real, also when the formula is right on paper.
+Numbers are IEEE 754 binary64, as in JavaScript. Rounding, `NaN` and `Infinity` in the result of an arithmetic expression are real, also when the formula is right on paper. An exception is the length of a `string`: the plugin knows no upper limit for it, so the `Infinity` or `NaN` of a calculation with it can be [a false error](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#correct-programs-that-fail).
 
 If the values cannot occur, or the same field has two values in `counterexample`, look at [the false errors](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#correct-programs-that-fail) before you change the code.
 
@@ -474,7 +474,7 @@ Source: [loops that are not proven](https://github.com/EggProject/easter-proven-
 
 ### The reason is `z3 answered unknown`
 
-The solver did not decide the query within its fixed limit. Give a partial result a name and a guard, or move it into a function with a condition as its return type. See [Speed](https://github.com/EggProject/easter-proven-ts/wiki/Speed).
+The solver did not decide the query within its fixed limit. Give a partial result a name and a guard, or move it into a function with a condition as its return type. For the length of a `string` that is returned as a `PositiveOrZeroInteger`, a test of the upper limit alone, such as `count < 10`, is not enough: [test `Number.isInteger(count)` too](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/string-length.ts), see [the row about the length](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#correct-programs-that-fail). See [Speed](https://github.com/EggProject/easter-proven-ts/wiki/Speed).
 
 Source: [the suggestion in the message](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/report.go).
 
@@ -485,6 +485,72 @@ A condition type is written inside a type the plugin cannot check: a `Promise` t
 An object type with a condition in a generic type (`Box<Item>`), in an index signature or in a `Promise` field gives no error and is not proven: see [What is proven](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
 
 Source: [a type guard](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/type-guard.ts), [an assertion function](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/known-hole-false-disproof-types/src/assertion-function.ts), [an index signature](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/index-signature.ts), [a tested value that is returned](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/parse-price/src/main.ts).
+
+### The reason is `the byte ... is not valid UTF-8`
+
+The file is saved in another encoding than UTF-8, for example Latin-1, or it holds a lone surrogate (half of a surrogate pair without the other half) as raw bytes (`ED A0 80` to `ED BF BF`). The plugin would prove another text than the one that runs, because Node.js reads U+FFFD in place of the byte. Each file has one error, at the first such byte that counts: in a file of the project every such byte counts, also one in a comment, and in a declaration file or a file under `node_modules` only one in a string literal. In the file of this message the first such byte is the last letter of the word `café` in a comment, which Latin-1 saves as the byte `E9`. The message always names `module top level`, also for a byte in a function:
+
+```text
+[CP200] Contract not proven for source text in module top level.
+  at:          src/comment.ts:5
+  function:    module top level
+  obligation:  source text
+  condition:   valid UTF-8
+  hypotheses:  (none)
+  reason:      the byte 0xe9 is not valid UTF-8: the prover would read another text than the program that runs, where it becomes U+FFFD
+  suggestion:  save the file as UTF-8, and write a lone surrogate (half of a surrogate pair) as its escape, such as \ud800
+```
+
+Open the file in the encoding it was written in and save it as UTF-8. Where the bytes are a lone surrogate, write its escape in their place, such as `\ud800`. When you do not know the encoding, leave the build red and report the file and the byte.
+
+Never open the file as UTF-8 and save it: U+FFFD then stands in place of the bytes, the error is gone and the text is lost.
+
+The TypeScript source of a workspace package outside `node_modules` is a file of the project, also when `exclude` names the package. When a package you cannot change has such a byte in a string literal, leave the build red and report it to the author of the package. Do not add the package to [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude): that hides the error.
+
+Source: [the files](https://github.com/EggProject/easter-proven-ts/tree/main/tests/fixtures/invalid-utf-8), in which a marker such as `{{E9}}` names the bytes the test writes, [the check](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/sourcefiles.go).
+
+### The reason is `the program also writes this name as ...`
+
+A line continuation (a backslash and a line break) stands in a field name between the two halves of a surrogate pair, the two code units of a character above U+FFFF such as an emoji, and the program also writes this name in another spelling. TypeScript takes the two spellings for two names, and JavaScript has one:
+
+```ts
+interface Named {
+  readonly "\uD83D\
+\uDE00": PositiveOrZeroNumber;
+  readonly "\u{1F600}": number;
+}
+```
+
+The error stands at every place with the split name that the plugin compares (see below), and the message prints that name as its two halves, here `\ud83d\ude00`:
+
+```text
+[CP200] Contract not proven for field name \ud83d\ude00 in module top level.
+  at:          src/field-name-in-two-spellings.ts:4
+  function:    module top level
+  obligation:  field name \ud83d\ude00
+  condition:   one spelling for each name
+  hypotheses:  (none)
+  reason:      the program also writes this name as 😀: TypeScript takes the two spellings for two names, and JavaScript has one, 😀
+  suggestion:  write the name without a line break between the two halves of a character
+```
+
+Write the character itself or its escape, here `\u{1F600}`, at each of these places. When an object type or an object literal then has the name twice, as here, TypeScript reports it: decide which of the two types the field has, and keep one. When the code does not show which type is right, leave the build red and report both types. Correct, when that is `PositiveOrZeroNumber`:
+
+```ts
+interface Named {
+  readonly "\u{1F600}": PositiveOrZeroNumber;
+}
+```
+
+Never rename one of the two fields only to end the error: the program then reads another field than before.
+
+The other spelling can also be the name of a variable, a parameter, a function or another declaration. [A correct program](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/field-name-spellings/src/variable.ts) with the variable `𝒴` and a split field name `𝒴` gets this error too. The repair is the same.
+
+The plugin compares a name that stands where a field is declared, read or written, or that is the name of another declaration. When one of the two spellings stands only in another place, such as a constant key, `item[key]` with `const key = "price"`, or a type argument, there is no error and [a wrong value can pass](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
+
+When the split name stands in a package you cannot change, leave the build red and report it to the author of the package. Do not add the package to [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude): that hides the error in its declaration files and in its files under `node_modules`. The TypeScript source of a workspace package outside `node_modules` is a file of the project and keeps the error.
+
+Source: [the forms of a name](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-numbers-and-strings/src/field-name-in-two-spellings.ts), [a package](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/field-name-spellings/expect.json), [one spelling](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/field-name.ts), [the check](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/fieldnames.go).
 
 ### The reason is `the solver failed`
 

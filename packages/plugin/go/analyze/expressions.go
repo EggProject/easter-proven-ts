@@ -285,7 +285,7 @@ func (prover *prover) elementAccess(node *shimast.Node) value {
 	index := skipOuter(access.ArgumentExpression)
 
 	if access.QuestionDotToken == nil && object.object != nil && index.Kind == shimast.KindStringLiteral {
-		return prover.readField(object.object, index.Text(), node)
+		return prover.readField(object.object, nameText(index), node)
 	}
 
 	indexValue := prover.value(access.ArgumentExpression)
