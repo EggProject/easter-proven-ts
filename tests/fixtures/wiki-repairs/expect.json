@@ -232,6 +232,39 @@
       "module": "guarded-forms.js",
       "expression": "module.halvesInALoop([2, 4])[1]",
       "returns": 2
+    },
+    {
+      "module": "guarded-forms.js",
+      "expression": "module.absolute(-2)",
+      "returns": 2
+    },
+    {
+      "module": "guarded-forms.js",
+      "expression": "module.keptOrZero(-1)",
+      "returns": 0
+    },
+    {
+      "module": "assigned-value.js",
+      "expression": "module.takenApart({ price: 3 })",
+      "returns": 3
+    },
+    {
+      "module": "assigned-value.js",
+      "expression": "module.raised({ price: 1 })",
+      "returns": {
+        "price": 2
+      }
+    },
+    {
+      "module": "returned-arrow-function.js",
+      "expression": "module.added()",
+      "returns": 1
+    },
+    {
+      "module": "direct-types.js",
+      "expression": "module.label('coffee')",
+      "throws": "ContractViolation",
+      "message": "violated at label parameter name"
     }
   ]
 }
