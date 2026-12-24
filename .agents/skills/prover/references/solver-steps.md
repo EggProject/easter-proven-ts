@@ -25,4 +25,4 @@ A program in place of z3 cannot record the queries: the plugin checks the SHA-25
    ```
 
 4. **Count on the final commit.** A probe added after the count can run to the limit and change the sum more than the change itself. Name the queries of new fixtures separately.
-5. **Clean up:** `npm run container:clean` in both checkouts, then undo the edit or remove the worktree.
+5. **Clean up:** `npm run container:clean` in both checkouts, then undo the edit in both, and only then remove the worktree of the base: `git worktree remove` refuses a worktree that still contains the edit.
