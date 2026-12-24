@@ -89,13 +89,13 @@ func (prover *prover) counterexampleAfter(current *loop, obligation *obligation,
 		return ""
 	}
 
-	hypotheses := slices.Concat(prover.hypothesesAt(asked.known, replacements), assumed)
-	if len(prover.opaqueConnected([]smt.Term{goal, shown}, hypotheses)) > settings.EmptyLength {
+	confirmed, model := prover.confirmed(asked, prover.unknownValues(asked), result.Model)
+	if !confirmed {
 		return ""
 	}
 
 	return "after " + strconv.Itoa(iterations) + iterationsText(iterations) + " of the " + current.kind + " at " +
-		current.location + ": " + renderModel(result.Model, obligation.shows)
+		current.location + ": " + renderModel(model, obligation.shows)
 }
 
 // iterationFacts tie the length of an iterated array to the iterations: the

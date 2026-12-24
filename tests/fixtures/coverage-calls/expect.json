@@ -136,6 +136,30 @@
       },
       {
         "code": "CP200",
+        "file": "src/default-changes-parameter.ts",
+        "line": 11,
+        "contains": ["Contract not proven for return value of loweredWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/default-changes-parameter.ts",
+        "line": 21,
+        "contains": ["Contract not proven for return value of loweredResultWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/default-changes-parameter.ts",
+        "line": 32,
+        "contains": ["Contract not proven for return value of lengthenedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/default-changes-parameter.ts",
+        "line": 43,
+        "contains": ["Contract not proven for return value of raisedWrong"]
+      },
+      {
+        "code": "CP200",
         "file": "src/function-apply.ts",
         "line": 8,
         "contains": ["Contract not proven for return value of applied"]

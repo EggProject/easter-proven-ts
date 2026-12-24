@@ -15,3 +15,21 @@ export function restAfterLoopWrong(text: string): PositiveOrZeroNumber {
   }
   return reached - text.length - 1;
 }
+
+export function lengthenedLabel(): PositiveOrZeroNumber {
+  let label = "abc";
+  let count = 0;
+  while (label.length > 2 && count < 10) {
+    label += "x";
+    count += 1;
+  }
+  return label.length > 2 ? 1 : -1;
+}
+
+export function lengthenedLabelWrong(): PositiveOrZeroNumber {
+  let label = "a";
+  while (label.length < 3) {
+    label += "a";
+  }
+  return 2 - label.length;
+}

@@ -52,6 +52,8 @@ type prover struct {
 	// definitions are the positions of the hypotheses that cost z3 many steps
 	// (textLength).
 	definitions map[int]bool
+	// guarded are the values read from a text that can be undefined, in order.
+	guarded []guardedValue
 	// lengths are the lengths of texts read so far, in order.
 	lengths []*textLength
 	// results are the results of operations read so far, by operation and
@@ -88,7 +90,8 @@ type prover struct {
 	resolves bool
 }
 
-func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope *shimast.Node) *prover {
+// newProver makes the prover of the code in scope, whose nodes can be nil.
+func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope ...*shimast.Node) *prover {
 	names := scanScope(scope, analyzer.isInlinedForEachCallback)
 	prover := &prover{
 		analyzer:       analyzer,
@@ -109,6 +112,7 @@ func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope
 		hypothesisText: nil,
 		hypotheses:     nil,
 		definitions:    map[int]bool{},
+		guarded:        nil,
 		lengths:        nil,
 		results:        map[string]value{},
 		assigned:       namesAssignedAnywhere(scope),
@@ -212,7 +216,7 @@ func (analyzer *Analyzer) proveFunction(file *shimast.SourceFile, function *shim
 		return
 	}
 
-	prover := analyzer.newProver(file, functionName(function), function.Body())
+	prover := analyzer.newProver(file, functionName(function), append(parameterCode(function), function.Body())...)
 
 	prover.returnShape, prover.resolves = returns.shape, returns.resolves
 	for _, parameter := range function.Parameters() {

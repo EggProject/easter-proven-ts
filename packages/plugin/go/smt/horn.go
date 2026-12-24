@@ -176,6 +176,13 @@ func Substitute(current Term, replacements map[string]Term) Term {
 	return term(text, current.Sort)
 }
 
+// Replace puts another term in place of every occurrence of a term that is no
+// symbol. A term ends with the parenthesis it starts with, so its text is never
+// a part of another word.
+func Replace(current, replaced, replacement Term) Term {
+	return term(strings.ReplaceAll(current.Text, replaced.Text, replacement.Text), current.Sort)
+}
+
 // scanSymbols rewrites every symbol of an SMT-LIB2 text with rewrite and
 // copies parentheses, white space and string literals unchanged.
 func scanSymbols(text string, rewrite func(symbol string) string) string {

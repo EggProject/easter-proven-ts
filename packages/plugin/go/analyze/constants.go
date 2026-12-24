@@ -133,11 +133,8 @@ func (analyzer *Analyzer) isTextMethod(callee *shimast.Node) bool {
 
 // namesAssignedAnywhere are the names of every variable a scope assigns, also in
 // a nested function and through a pattern such as [first] = values.
-func namesAssignedAnywhere(scope *shimast.Node) map[string]bool {
+func namesAssignedAnywhere(scope []*shimast.Node) map[string]bool {
 	names := map[string]bool{}
-	if scope == nil {
-		return names
-	}
 
 	var visit func(node *shimast.Node) bool
 
@@ -150,7 +147,12 @@ func namesAssignedAnywhere(scope *shimast.Node) map[string]bool {
 
 		return false
 	}
-	visit(scope)
+
+	for _, node := range scope {
+		if node != nil {
+			visit(node)
+		}
+	}
 
 	return names
 }

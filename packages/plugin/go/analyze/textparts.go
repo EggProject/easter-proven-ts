@@ -14,6 +14,9 @@ import (
 // itself: two empty ones.
 const partsOfSeparator = 2
 
+// splitMethod is the method of a text whose result textParts describes.
+const splitMethod = "split"
+
 // textParts is the result of text.split(separator, limit).
 type textParts struct {
 	prover *prover
@@ -72,6 +75,23 @@ func (prover *prover) split(call *textCallee) value {
 	})
 }
 
+// isSplitByObject reports whether a call is text.split(separator) of the
+// standard library with a separator that can be a regular expression the prover
+// does not read. A group of it that takes no part in the match gives undefined
+// (ECMAScript, RegExp.prototype [ @@split ]), although the declared type of a
+// part is string.
+func (prover *prover) isSplitByObject(node *shimast.Node) bool {
+	callee := skipOuter(node.Expression())
+	if callee.Kind != shimast.KindPropertyAccessExpression || len(node.Arguments()) == settings.EmptyLength {
+		return false
+	}
+
+	name := callee.AsPropertyAccessExpression().Name()
+	sort, found := prover.analyzer.sortOfType(node.Arguments()[settings.FirstArgument])
+
+	return name.Text() == splitMethod && prover.analyzer.isGlobalLibrary(name) && (!found || sort != smt.String)
+}
+
 // partsLimit is the limit of split when it is known: without the argument no
 // array is longer. Any other number than an integer of 32 bits is converted
 // (ECMAScript, ToUint32), and the prover does not follow that.
@@ -115,7 +135,8 @@ func hasParts(length smt.Term, count float64) smt.Term {
 
 // partsWitness is a condition under which the length is the number of parts, or
 // nil without one: no part for a limit of 0, one part without a separator in the
-// text, and one more than there are separators in a text of nothing else.
+// text, one more than there are separators in a text of nothing else, and no part
+// of an empty text that an empty separator splits.
 func (call *textCallee) partsWitness(length smt.Term, limit float64) *smt.Term {
 	present := smt.Not(call.absent)
 	if limit == shortestLength {
@@ -140,7 +161,11 @@ func (call *textCallee) partsWitness(length smt.Term, limit float64) *smt.Term {
 		separators = smt.Concatenate(separators, separator)
 	}
 
-	witness := smt.And(present, smt.IsNotEmpty(separator), smt.Or(cases...))
+	empty := smt.StringLiteral("")
+	witness := smt.And(present, smt.Or(
+		smt.And(smt.IsNotEmpty(separator), smt.Or(cases...)),
+		smt.And(smt.Equal(call.text, empty), smt.Equal(separator, empty), hasParts(length, shortestLength)),
+	))
 
 	return &witness
 }

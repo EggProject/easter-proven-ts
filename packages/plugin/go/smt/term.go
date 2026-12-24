@@ -277,8 +277,12 @@ func Or(terms ...Term) Term {
 // Not is the boolean negation.
 func Not(operand Term) Term { return apply(Boolean, "not", operand) }
 
-// IfThenElse is the conditional operator.
+// IfThenElse is the conditional operator. Two equal results need no condition.
 func IfThenElse(condition, whenTrue, whenFalse Term) Term {
+	if whenTrue.Text == whenFalse.Text {
+		return whenTrue
+	}
+
 	return apply(whenTrue.Sort, "ite", condition, whenTrue, whenFalse)
 }
 

@@ -141,15 +141,16 @@ func (length *textLength) isOlderThan(current *loop) bool {
 
 // compareLengths ties the length of a text to a literal it is compared with.
 func (prover *prover) compareLengths(left, right smt.Term) {
+	if _, literal := left.NumberLiteral(); literal {
+		left, right = right, left
+	}
+
 	threshold, literal := right.NumberLiteral()
 	if !literal {
-		left = right
-
-		threshold, literal = left.NumberLiteral()
-		if !literal {
-			return
-		}
+		return
 	}
+
+	left = prover.whilePresent(left)
 
 	for _, length := range prover.lengths {
 		if length.number.Text == left.Text {

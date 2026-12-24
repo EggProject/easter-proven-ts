@@ -105,15 +105,48 @@ type scopeNames struct {
 // most one parameter. An array or object literal stored in such a binding
 // could be changed or aliased, so its known contents are not kept. Matching
 // by name only makes both sets larger, never smaller.
-func scanScope(scope *shimast.Node, inlined func(function *shimast.Node) bool) scopeNames {
+func scanScope(scope []*shimast.Node, inlined func(function *shimast.Node) bool) scopeNames {
 	names := scopeNames{
 		volatile: map[string]bool{}, unstable: map[string]bool{}, escaping: map[string]bool{}, inlined: inlined,
 	}
-	if scope != nil {
-		names.scanOwn(scope)
+
+	for _, node := range scope {
+		if node != nil {
+			names.scan(node)
+		}
 	}
 
 	return names
+}
+
+// parameterCode is the code in the parameters of a function: their defaults,
+// also those in a pattern, and the computed names of a pattern. A function in it
+// can change a parameter while the body runs.
+func parameterCode(function *shimast.Node) []*shimast.Node {
+	var (
+		code  []*shimast.Node
+		visit func(node *shimast.Node) bool
+	)
+
+	visit = func(node *shimast.Node) bool {
+		switch node.Kind {
+		case shimast.KindBindingElement:
+			code = append(code, node.PropertyName(), node.Initializer())
+			node.Name().ForEachChild(visit)
+		case shimast.KindParameter:
+			code = append(code, node.Initializer())
+			node.Name().ForEachChild(visit)
+		default:
+		}
+
+		return false
+	}
+
+	for _, parameter := range function.Parameters() {
+		visit(parameter)
+	}
+
+	return code
 }
 
 // scanOwn scans code of the scope itself, outside nested functions and class
@@ -121,15 +154,20 @@ func scanScope(scope *shimast.Node, inlined func(function *shimast.Node) bool) s
 func (names scopeNames) scanOwn(node *shimast.Node) {
 	names.recordArrayUse(node)
 	node.ForEachChild(func(child *shimast.Node) bool {
-		if shimast.IsFunctionLike(child) && !names.inlined(child) ||
-			child.Kind == shimast.KindClassStaticBlockDeclaration {
-			names.scanNested(child)
-		} else {
-			names.scanOwn(child)
-		}
+		names.scan(child)
 
 		return false
 	})
+}
+
+// scan scans a node as code of the scope, or as nested code when it is a
+// function or a class static block.
+func (names scopeNames) scan(node *shimast.Node) {
+	if shimast.IsFunctionLike(node) && !names.inlined(node) || node.Kind == shimast.KindClassStaticBlockDeclaration {
+		names.scanNested(node)
+	} else {
+		names.scanOwn(node)
+	}
 }
 
 // scanNested scans code in a nested function or class static block: the

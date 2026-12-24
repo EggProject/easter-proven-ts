@@ -19,3 +19,12 @@ export function missingWrong(name: string, end: number): PositiveOrZeroNumber {
 export function cutOff(name: string, start: number, end: number): PositiveOrZeroNumber {
   return name.length - name.slice(start, end).length;
 }
+
+export function twoCharacters(name: string, start: number, end: number): PositiveOrZeroNumber {
+  return start === 1 && end === 3 && name.length > 5 ? name.slice(start, end).length - 2 : 0;
+}
+
+export function wholeName(name: string, start: number): PositiveOrZeroNumber {
+  const rest = name.slice(start);
+  return rest.length === name.length && rest !== name ? -1 : 1;
+}

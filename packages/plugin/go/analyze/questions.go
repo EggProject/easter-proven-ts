@@ -63,10 +63,70 @@ func (prover *prover) check(asked *question, positions []int) (smt.Result, error
 // dependsOnLengths reports whether a question depends on the length of a text
 // that has a definition.
 func (prover *prover) dependsOnLengths(asked *question) bool {
-	terms := append([]smt.Term{asked.goal, asked.shown}, asked.path...)
-	connected := connectedConstants(terms, prover.hypothesesAt(asked.known, asked.replacements))
+	connected := connectedConstants(asked.terms(), prover.hypothesesAt(asked.known, asked.replacements))
 
 	return slices.ContainsFunc(prover.lengths, func(length *textLength) bool { return connected[length.number.Text] })
+}
+
+// terms are the goal, the shown value and the path of a question.
+func (asked *question) terms() []smt.Term {
+	return append([]smt.Term{asked.goal, asked.shown}, asked.path...)
+}
+
+// unknownValues are the values without an analysis a question depends on: those
+// its terms mention, those a hypothesis relates to a constant it depends on, and
+// those the witness of such a value mentions, repeated until nothing is added. A
+// disproof can rely on any of them.
+func (prover *prover) unknownValues(asked *question) []opaqueValue {
+	terms, hypotheses := asked.terms(), prover.hypothesesAt(asked.known, asked.replacements)
+
+	for {
+		connected := connectedConstants(terms, hypotheses)
+		unknown := slices.DeleteFunc(slices.Clone(prover.opaque), func(opaque opaqueValue) bool {
+			return !connected[opaque.name]
+		})
+
+		further := append(asked.terms(), asked.witnesses(unknown)...)
+		if len(further) == len(terms) {
+			return unknown
+		}
+
+		terms = further
+	}
+}
+
+// witnesses are the witnesses of the values that have one.
+func (asked *question) witnesses(unknown []opaqueValue) []smt.Term {
+	var witnesses []smt.Term
+
+	for _, opaque := range unknown {
+		if opaque.witness != nil {
+			witnesses = append(witnesses, smt.Substitute(*opaque.witness, asked.replacements))
+		}
+	}
+
+	return witnesses
+}
+
+// confirmed reports whether the counterexample of a question is real, and gives
+// its model: always when the question depends on no value the prover does not
+// analyse, and otherwise when every such value has a witness and z3 finds a
+// counterexample that satisfies all of them.
+func (prover *prover) confirmed(asked *question, unknown []opaqueValue, model []smt.Value) (bool, []smt.Value) {
+	if len(unknown) == settings.EmptyLength {
+		return true, model
+	}
+
+	witnesses := asked.witnesses(unknown)
+	if len(witnesses) < len(unknown) {
+		return false, nil
+	}
+
+	witnessed := *asked
+	witnessed.path = slices.Concat(witnesses, asked.path)
+	result, solveError := prover.check(&witnessed, asked.known)
+
+	return solveError == nil && result.Status == smt.Disproved, result.Model
 }
 
 // hypothesesAt are the hypotheses at some positions after the replacements.

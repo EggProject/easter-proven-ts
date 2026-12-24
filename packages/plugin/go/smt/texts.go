@@ -68,6 +68,29 @@ func LengthThreshold(text, length Term, threshold float64) []Term {
 	}
 }
 
+// WithLength is a term in which the length of a text stands in place of the
+// constant for it. z3 compares a length with a number that is known in few
+// steps, so the comparisons with the thresholds are replaced as a whole.
+func WithLength(current, length, text Term, thresholds []float64) Term {
+	exact := Length(text)
+
+	for _, threshold := range thresholds {
+		limit := Number(threshold)
+
+		for _, operator := range orderOperators() {
+			current = Replace(current, Compare(operator, length, limit), Compare(operator, exact, limit))
+			current = Replace(current, Compare(operator, limit, length), Compare(operator, limit, exact))
+		}
+	}
+
+	return Substitute(current, map[string]Term{length.Text: exact})
+}
+
+// orderOperators are the operators that compare the order of two numbers.
+func orderOperators() []string {
+	return []string{settings.LessThan, settings.LessOrEqual, settings.GreaterThan, settings.GreaterOrEqual}
+}
+
 // Slice is String.prototype.slice for bounds that are known; without an end it
 // runs to the end of the text. str.substr gives the empty text for a start
 // behind the text and for a length that is not positive, and shortens a length

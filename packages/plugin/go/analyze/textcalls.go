@@ -25,11 +25,11 @@ type textCallee struct {
 // arguments that are numbers, texts or a regular expression.
 func (prover *prover) textMethods() map[string]func(call *textCallee) value {
 	return map[string]func(call *textCallee) value{
-		"padStart": prover.padStart,
-		"search":   prover.search,
-		"slice":    prover.slice,
-		"split":    prover.split,
-		"trim":     prover.trim,
+		"padStart":  prover.padStart,
+		"search":    prover.search,
+		"slice":     prover.slice,
+		splitMethod: prover.split,
+		"trim":      prover.trim,
 	}
 }
 
@@ -87,6 +87,13 @@ func (prover *prover) plainArguments(nodes []*shimast.Node) []value {
 	return arguments
 }
 
+// guardedValue is what whenPresent gave, and what it is for a text that is
+// present.
+type guardedValue struct {
+	term    smt.Term
+	present smt.Term
+}
+
 // whenPresent is what a call or a property of a text gives when the text is
 // present, and a value the prover does not analyse otherwise, because JavaScript
 // throws. A counterexample with a text that is
@@ -100,8 +107,19 @@ func (prover *prover) whenPresent(node *shimast.Node, absent, result smt.Term) s
 	otherwise := prover.opaqueValue(result.Sort, label).term
 	present := smt.Not(absent)
 	prover.opaque[len(prover.opaque)-singleArgument].witness = &present
+	guarded := smt.IfThenElse(absent, otherwise, result)
+	prover.guarded = append(prover.guarded, guardedValue{term: guarded, present: result})
 
-	return smt.IfThenElse(absent, otherwise, result)
+	return guarded
+}
+
+// whilePresent is a term with every text in it present.
+func (prover *prover) whilePresent(current smt.Term) smt.Term {
+	for _, guarded := range prover.guarded {
+		current = smt.Replace(current, guarded.term, guarded.present)
+	}
+
+	return current
 }
 
 // excludes reports whether a condition of the path is that another one is

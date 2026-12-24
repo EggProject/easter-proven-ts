@@ -21,3 +21,21 @@ export function replacedMethodWrong(text: string): PositiveOrZeroNumber {
   comma[Symbol.split] = (): string[] => [];
   return ("a" + text).split(comma).length - 1;
 }
+
+export function groupOfParameterWrong(text: string, pattern: RegExp): string {
+  const parts = text.split(pattern);
+  return parts.length > 1 ? parts[1] : "";
+}
+
+export function groupOfUnionWrong(text: string, separator: string | RegExp): PositiveOrZeroNumber {
+  const parts = text.split(separator);
+  if (parts.length < 2) {
+    return 1;
+  }
+  const second: string | undefined = parts[1];
+  return second === undefined ? -1 : 1;
+}
+
+export function characterCountWrong(text: string): PositiveOrZeroNumber {
+  return text.split(/(?:)/u).length - 1;
+}

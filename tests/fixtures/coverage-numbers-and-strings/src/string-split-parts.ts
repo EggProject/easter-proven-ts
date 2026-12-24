@@ -39,3 +39,23 @@ export function valueOfPairWrong(text: string): string {
   const parts = text.split("=");
   return parts[1];
 }
+
+export function partsBy(text: string, separator: string): PositiveOrZeroNumber {
+  return separator.length > 0 ? text.split(separator).length - 1 : 0;
+}
+
+export function partsByWrong(text: string, separator: string): PositiveOrZeroNumber {
+  return text.split(separator).length - 1;
+}
+
+export function threePartsWrong(text: string): PositiveOrZeroNumber {
+  return text.split(",").length === 3 ? -1 : 1;
+}
+
+export function plainName(name: string): PositiveOrZeroNumber {
+  const second = name.split(",")[1];
+  if (second === undefined) {
+    return 1;
+  }
+  return name === "Ann" ? -1 : 1;
+}

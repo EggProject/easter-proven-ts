@@ -294,6 +294,10 @@ func (prover *prover) callResult(
 	}
 
 	declared := prover.analyzer.shapeOf(returnType)
+	if declared.kind == shapeArray && prover.isSplitByObject(node) {
+		declared = arrayShape(optionalShape(declared.element()))
+	}
+
 	if inner, _ := optionalInner(declared); inner.kind == shapeObject || inner.kind == shapeArray ||
 		inner.kind == shapeScalar && inner.contract.Predicate != nil {
 		return prover.assumeFresh(declared, calleeName+"(...)", node), true

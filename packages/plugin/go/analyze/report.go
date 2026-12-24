@@ -32,7 +32,9 @@ func (analyzer *Analyzer) decide(prover *prover, current *obligation) {
 		})
 	}
 
-	result, solveError := prover.decide(prover.questionOf(current, nil))
+	asked := prover.questionOf(current)
+
+	result, solveError := prover.decide(asked)
 	if solveError != nil {
 		unproven(
 			"the solver failed: "+solveError.Error(),
@@ -53,9 +55,9 @@ func (analyzer *Analyzer) decide(prover *prover, current *obligation) {
 	case smt.Unknown:
 		unproven("z3 answered unknown: "+result.Reason, "", suggestionForUnknown(result.Reason))
 	case smt.Disproved:
-		unknown := prover.opaqueMentions(current)
+		unknown := prover.unknownValues(asked)
 
-		confirmed, model := prover.confirmed(current, unknown, result.Model)
+		confirmed, model := prover.confirmed(asked, unknown, result.Model)
 		if !confirmed {
 			unproven(
 				"the proof depends on values the prover does not analyse: "+strings.Join(descriptions(unknown), ", "),
@@ -84,35 +86,6 @@ func (analyzer *Analyzer) reportDisproved(prover *prover, current *obligation, m
 	analyzer.report(prover.file, current.node, diagnostic.Disproved, report.Format())
 }
 
-// confirmed reports whether the counterexample of an obligation is real, and
-// gives its model: always when the obligation depends on no value the prover
-// does not analyse, and otherwise when every such value has a witness and z3
-// finds a counterexample that satisfies all of them.
-func (prover *prover) confirmed(
-	current *obligation,
-	unknown []opaqueValue,
-	model []smt.Value,
-) (bool, []smt.Value) {
-	if len(unknown) == settings.EmptyLength {
-		return true, model
-	}
-
-	witnesses := make([]smt.Term, settings.EmptyLength, len(unknown))
-
-	for _, opaque := range unknown {
-		if opaque.witness == nil {
-			return false, nil
-		}
-
-		witnesses = append(witnesses, *opaque.witness)
-	}
-
-	asked := prover.questionOf(current, witnesses)
-	result, solveError := prover.check(asked, asked.known)
-
-	return solveError == nil && result.Status == smt.Disproved, result.Model
-}
-
 // descriptions are the texts that messages show for unanalysed values.
 func descriptions(unknown []opaqueValue) []string {
 	texts := make([]string, settings.EmptyLength, len(unknown))
@@ -123,13 +96,12 @@ func descriptions(unknown []opaqueValue) []string {
 	return texts
 }
 
-// questionOf asks whether all hypotheses, further assumptions and the path prove
-// an obligation.
-func (prover *prover) questionOf(current *obligation, assumed []smt.Term) *question {
+// questionOf asks whether all hypotheses and the path prove an obligation.
+func (prover *prover) questionOf(current *obligation) *question {
 	return &question{
 		replacements: nil,
 		known:        prover.allPositions(),
-		path:         slices.Concat(assumed, current.path),
+		path:         current.path,
 		observe:      observedFor(prover.observe, current),
 		goal:         current.goal,
 		shown:        current.term,
@@ -162,35 +134,6 @@ func allowedState(result smt.Result, shows string) string {
 	}
 
 	return "a state the loop invariants allow, which a run may not reach: " + renderModel(result.Model, shows)
-}
-
-// opaqueMentions describes the unanalysed values an obligation depends on:
-// those its goal, value or path mentions, and those a hypothesis relates to
-// a constant it depends on, repeated until nothing is added. A disproof can
-// rely on any of them.
-func (prover *prover) opaqueMentions(current *obligation) []opaqueValue {
-	return prover.opaqueConnected(current.terms(), prover.hypotheses)
-}
-
-// terms are the goal, the value and the path of an obligation.
-func (current *obligation) terms() []smt.Term {
-	return append([]smt.Term{current.goal, current.term}, current.path...)
-}
-
-// opaqueConnected describes the unanalysed values the terms mention directly
-// or through the hypotheses.
-func (prover *prover) opaqueConnected(terms, hypotheses []smt.Term) []opaqueValue {
-	connected := connectedConstants(terms, hypotheses)
-
-	var unknown []opaqueValue
-
-	for _, opaque := range prover.opaque {
-		if connected[opaque.name] {
-			unknown = append(unknown, opaque)
-		}
-	}
-
-	return unknown
 }
 
 // absentLabel labels whether the value of an obligation is undefined in

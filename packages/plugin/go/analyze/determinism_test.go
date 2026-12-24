@@ -214,6 +214,24 @@ func TestQueriesAreTheSameOnEveryRun(test *testing.T) {
 	}
 }
 
+// TestALengthIsComparedOnEitherSide verifies that a comparison of the length of
+// a text with a number adds the fact about that number on either side of the
+// operator: the fact saves z3 most of the steps.
+func TestALengthIsComparedOnEitherSide(test *testing.T) {
+	test.Parallel()
+
+	for _, condition := range []string{"name.length < 10", "10 > name.length"} {
+		queries := queriesOf(test, `
+export function missing(name: string): PositiveOrZeroNumber {
+  return `+condition+` ? 10 - name.length : 0;
+}
+`)
+		if fact := "(= (< (str.len variable0) 10) (fp.lt variable"; !strings.Contains(queries, fact) {
+			test.Errorf("the queries for %s lack %q:\n%s", condition, fact, queries)
+		}
+	}
+}
+
 // TestOpaqueValueIsMatchedAsAWholeSymbol verifies that an unanalysed value
 // named variable1 does not make a disproof of variable10 unproven: only the
 // whole symbol counts as a mention.

@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -57,6 +58,8 @@ func (prover *prover) loopCandidates(current *loop) []candidate {
 
 	for index := range candidates {
 		found := &candidates[index]
+		found.term = prover.overState(found.term, current)
+
 		if !seen[found.term.Text] && !isTrivial(found.term) && prover.isAboutState(found.term, current) {
 			seen[found.term.Text] = true
 			kept = append(kept, *found)
@@ -64,6 +67,22 @@ func (prover *prover) loopCandidates(current *loop) []candidate {
 	}
 
 	return kept
+}
+
+// overState is a term in which the length of a text that a loop changes is
+// calculated from the text, and what is read from a text that can be undefined
+// is what it is when the text is present: only this mentions the state of the
+// loop alone. The two can differ, and only what is proven of the result is used.
+func (prover *prover) overState(current smt.Term, about *loop) smt.Term {
+	current = prover.whilePresent(current)
+
+	for _, length := range prover.lengths {
+		if !length.isOlderThan(about) {
+			current = smt.WithLength(current, length.number, length.text, slices.Sorted(maps.Keys(length.thresholds)))
+		}
+	}
+
+	return current
 }
 
 // isTrivial reports whether a candidate is true by its text alone.
