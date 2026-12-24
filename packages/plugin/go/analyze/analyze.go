@@ -82,13 +82,15 @@ type Analyzer struct {
 	packageResolver *packages
 	// libraryFiles remembers for each file with the name of a library file
 	// whether it is one (isLibraryFile).
-	libraryFiles   map[*shimast.SourceFile]bool
-	contracts      map[*shimast.Node]*Contract
-	shapes         map[*shimast.Node]*shape
-	declaredShapes map[*shimast.Node]*shape
-	scalarShapes   map[string]*shape
-	conditions     map[*shape]bool
-	reported       map[string]bool
+	libraryFiles map[*shimast.SourceFile]bool
+	// ownDeclarations are the declaration files of the project itself.
+	ownDeclarations map[*shimast.SourceFile]bool
+	contracts       map[*shimast.Node]*Contract
+	shapes          map[*shimast.Node]*shape
+	declaredShapes  map[*shimast.Node]*shape
+	scalarShapes    map[string]*shape
+	conditions      map[*shape]bool
+	reported        map[string]bool
 	// summaries remembers for each function whether a call of it can change
 	// only its arguments for mutable parameters (changesOnlyItsParameters).
 	summaries map[*shimast.Node]bool
@@ -117,6 +119,7 @@ func New(
 		solver:           solver,
 		packageResolver:  newPackages(),
 		libraryFiles:     map[*shimast.SourceFile]bool{},
+		ownDeclarations:  ownDeclarations(program, options),
 		contracts:        map[*shimast.Node]*Contract{},
 		shapes:           map[*shimast.Node]*shape{},
 		declaredShapes:   map[*shimast.Node]*shape{},

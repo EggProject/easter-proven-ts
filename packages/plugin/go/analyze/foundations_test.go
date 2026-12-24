@@ -24,10 +24,12 @@ import (
 // tests/fixtures/loophole-*.
 
 // temporaryProject is a project written into a temporary directory: the text of each file by its
-// path, the compiler options beside the usual ones, the root files and the
-// excluded packages.
+// path, the symbolic links, each with the directory of the project it names,
+// the compiler options beside the usual ones, the root files and the excluded
+// packages.
 type temporaryProject struct {
 	files   map[string]string
+	links   map[string]string
 	options map[string]any
 	roots   []string
 	exclude []string
@@ -89,15 +91,29 @@ func writeProject(test *testing.T, project temporaryProject) string {
 		writeFile(test, filepath.Join(directory, filepath.FromSlash(name)), text)
 	}
 
-	library := filepath.Join(directory, settings.NodeModules, filepath.FromSlash(settings.LibraryPackage))
-	makeDirectory(test, filepath.Dir(library))
+	for name, linked := range project.links {
+		writeLink(test, filepath.Join(directory, filepath.FromSlash(name)), filepath.Join(directory, linked))
+	}
 
-	linkError := os.Symlink(filepath.Join(testenvironment.RepositoryRoot(), "packages", "types"), library)
+	writeLink(
+		test,
+		filepath.Join(directory, settings.NodeModules, filepath.FromSlash(settings.LibraryPackage)),
+		filepath.Join(testenvironment.RepositoryRoot(), "packages", "types"),
+	)
+
+	return directory
+}
+
+// writeLink makes a symbolic link to a directory, and the directories above
+// the link.
+func writeLink(test *testing.T, name, linked string) {
+	test.Helper()
+	makeDirectory(test, filepath.Dir(name))
+
+	linkError := os.Symlink(linked, name)
 	if linkError != nil {
 		test.Fatal(linkError)
 	}
-
-	return directory
 }
 
 // writeFile writes a file and the directories above it.
@@ -179,6 +195,7 @@ func TestSourceUnderNodeModulesIsAnalysed(test *testing.T) {
 	for name, project := range map[string]temporaryProject{
 		"root file": {
 			files:   map[string]string{shopFile: wrongFunction},
+			links:   nil,
 			options: nil,
 			roots:   []string{shopFile},
 			exclude: nil,
@@ -188,6 +205,7 @@ func TestSourceUnderNodeModulesIsAnalysed(test *testing.T) {
 				shopFile: wrongFunction,
 				mainFile: callOf("shop"),
 			},
+			links:   nil,
 			options: nil,
 			roots:   []string{mainFile},
 			exclude: nil,
@@ -197,6 +215,7 @@ func TestSourceUnderNodeModulesIsAnalysed(test *testing.T) {
 				shopFile: wrongFunction,
 				mainFile: callOf("./node_modules/shop/index"),
 			},
+			links:   nil,
 			options: nil,
 			roots:   []string{mainFile},
 			exclude: []string{"market"},
@@ -219,6 +238,7 @@ func TestExcludedPackageIsNotAnalysed(test *testing.T) {
 			mainFile: "import { lowest } from \"@market/shop\";\n" +
 				"export function price(): number { return lowest(); }\n",
 		},
+		links:   nil,
 		options: nil,
 		roots:   []string{mainFile},
 		exclude: []string{"@market"},
@@ -237,10 +257,10 @@ func TestJavaScriptUnderNodeModules(test *testing.T) {
 	// TypeScript reads the JavaScript of an installed package for its types
 	// and does not write it; a root file it writes.
 	expectMessages(test, analyzeProject(test, temporaryProject{
-		files: installed, options: options, roots: []string{mainFile}, exclude: nil,
+		files: installed, links: nil, options: options, roots: []string{mainFile}, exclude: nil,
 	}))
 	expectMessages(test, analyzeProject(test, temporaryProject{
-		files: installed, options: options, roots: []string{"src/node_modules/shop/index.js"}, exclude: nil,
+		files: installed, links: nil, options: options, roots: []string{"src/node_modules/shop/index.js"}, exclude: nil,
 	}), "TypeScript does not check the types of this JavaScript file")
 }
 
@@ -292,7 +312,7 @@ func TestLibraryIsKnownByItsContent(test *testing.T) {
 
 			one.files[mainFile] = wrongFunction
 			expectMessages(test, analyzeProject(test, temporaryProject{
-				files: one.files, options: paths, roots: []string{mainFile}, exclude: nil,
+				files: one.files, links: nil, options: paths, roots: []string{mainFile}, exclude: nil,
 			}), one.want...)
 		})
 	}
@@ -308,6 +328,7 @@ func TestDeclarationsImportTheLibraryToo(test *testing.T) {
 			mainFile: "import type { Price } from \"./price\";\n" +
 				"export function lowest(): Price { return -1; }\n",
 		},
+		links:   nil,
 		options: nil,
 		roots:   []string{mainFile},
 		exclude: nil,
@@ -323,6 +344,7 @@ func TestDeclarationOfAnotherKindOfFile(test *testing.T) {
 
 	expectMessages(test, analyzeProject(test, temporaryProject{
 		files:   map[string]string{"src/styles.d.css.ts": declaration, mainFile: main},
+		links:   nil,
 		options: map[string]any{"allowArbitraryExtensions": true},
 		roots:   []string{mainFile},
 		exclude: nil,
@@ -332,6 +354,7 @@ func TestDeclarationOfAnotherKindOfFile(test *testing.T) {
 			"src/styles.d.cts": declaration,
 			mainFile:           strings.ReplaceAll(main, "./styles.css", "./styles.cjs"),
 		},
+		links:   nil,
 		options: nil,
 		roots:   []string{mainFile},
 		exclude: nil,

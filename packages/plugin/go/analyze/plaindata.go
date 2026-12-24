@@ -1,0 +1,150 @@
+package analyze
+
+import (
+	"slices"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// isPlainDataValue reports whether an exported value is declared as plain
+// data: a constant or variable whose type is made of strings, numbers,
+// booleans, null, undefined, literals, and objects and arrays of these. No
+// code belongs to such a value, and the prover knows nothing about it but its
+// type. A condition type of the library is no plain data: the prover would
+// believe the condition.
+func (analyzer *Analyzer) isPlainDataValue(value *shimast.Symbol) bool {
+	if value == nil {
+		return false
+	}
+
+	seen := map[*shimast.Node]bool{}
+
+	return everyNode(value.Declarations(), func(declaration *shimast.Node) bool {
+		if declaration.Kind != shimast.KindVariableDeclaration {
+			return false
+		}
+
+		if declaration.Type() == nil {
+			// In a declaration file only a literal can be the initial value.
+			return declaration.Initializer() != nil
+		}
+
+		return analyzer.isPlainData(declaration.Type(), seen)
+	})
+}
+
+// everyNode reports whether a condition holds for each node.
+func everyNode(nodes []*shimast.Node, holds func(node *shimast.Node) bool) bool {
+	return !slices.ContainsFunc(nodes, func(node *shimast.Node) bool { return !holds(node) })
+}
+
+// isPlainData reports whether a type annotation allows only plain data. Every
+// kind of type that is not listed is something else. The declarations in seen
+// are being examined further up: a type that refers to itself.
+func (analyzer *Analyzer) isPlainData(typeNode *shimast.Node, seen map[*shimast.Node]bool) bool {
+	switch typeNode.Kind {
+	case shimast.KindStringKeyword, shimast.KindNumberKeyword, shimast.KindBooleanKeyword,
+		shimast.KindUndefinedKeyword, shimast.KindLiteralType:
+		return true
+	case shimast.KindTypeLiteral:
+		return analyzer.hasPlainMembers(typeNode.Members(), seen)
+	case shimast.KindTypeReference:
+		return analyzer.namesPlainData(typeNode.AsTypeReferenceNode().TypeName, typeNode.TypeArguments(), seen)
+	default:
+		parts, composed := composedTypes(typeNode)
+
+		return composed && everyNode(parts, func(part *shimast.Node) bool { return analyzer.isPlainData(part, seen) })
+	}
+}
+
+// composedTypes returns the types that an array, a tuple, a union, readonly or
+// parentheses put together, or false for any other type.
+func composedTypes(typeNode *shimast.Node) ([]*shimast.Node, bool) {
+	switch typeNode.Kind {
+	case shimast.KindArrayType:
+		return []*shimast.Node{typeNode.AsArrayTypeNode().ElementType}, true
+	case shimast.KindTupleType:
+		return typeNode.Elements(), true
+	case shimast.KindUnionType:
+		return typeNode.AsUnionTypeNode().Types.Nodes, true
+	case shimast.KindTypeOperator:
+		return []*shimast.Node{typeNode.Type()}, typeNode.AsTypeOperatorNode().Operator == shimast.KindReadonlyKeyword
+	case shimast.KindParenthesizedType, shimast.KindNamedTupleMember, shimast.KindOptionalType, shimast.KindRestType:
+		return []*shimast.Node{typeNode.Type()}, true
+	default:
+		return nil, false
+	}
+}
+
+// hasPlainMembers reports whether an object type has only properties and
+// index signatures of plain data.
+func (analyzer *Analyzer) hasPlainMembers(members []*shimast.Node, seen map[*shimast.Node]bool) bool {
+	return everyNode(members, func(member *shimast.Node) bool {
+		return (member.Kind == shimast.KindPropertySignature || member.Kind == shimast.KindIndexSignature) &&
+			member.Type() != nil && analyzer.isPlainData(member.Type(), seen)
+	})
+}
+
+// namesPlainData reports whether a name with its type arguments is a type
+// alias or an interface of plain data, or one of the types of the standard
+// library that are arrays and objects of their arguments.
+func (analyzer *Analyzer) namesPlainData(
+	name *shimast.Node,
+	typeArguments []*shimast.Node,
+	seen map[*shimast.Node]bool,
+) bool {
+	symbol := resolveTypeSymbol(analyzer.checker, name)
+	if symbol == nil || len(symbol.Declarations()) == settings.EmptyLength {
+		return false
+	}
+
+	if isStandardLibraryFile(sourceFileOf(symbol.Declarations()[settings.FirstElement])) {
+		return slices.Contains(
+			[]string{arrayTypeName, readonlyArrayTypeName, "Record", "Readonly"},
+			symbol.Name(),
+		) && everyNode(typeArguments, func(argument *shimast.Node) bool { return analyzer.isPlainData(argument, seen) })
+	}
+
+	return everyNode(symbol.Declarations(), func(declaration *shimast.Node) bool {
+		return analyzer.declaresPlainData(declaration, seen)
+	})
+}
+
+// declaresPlainData reports whether a type alias or an interface, with what
+// it extends, is plain data. A type of the library, a type parameter, a class
+// and an enum are not.
+func (analyzer *Analyzer) declaresPlainData(declaration *shimast.Node, seen map[*shimast.Node]bool) bool {
+	if seen[declaration] {
+		return true
+	}
+
+	seen[declaration] = true
+
+	if analyzer.isLibraryFile(sourceFileOf(declaration)) {
+		return false
+	}
+
+	switch declaration.Kind {
+	case shimast.KindTypeAliasDeclaration:
+		return analyzer.isPlainData(declaration.Type(), seen)
+	case shimast.KindInterfaceDeclaration:
+		return analyzer.hasPlainMembers(declaration.Members(), seen) &&
+			everyNode(extendedByInterface(declaration), func(base *shimast.Node) bool {
+				return analyzer.namesPlainData(heritageName(base), base.TypeArguments(), seen)
+			})
+	default:
+		return false
+	}
+}
+
+// extendedByInterface returns the types an interface extends.
+func extendedByInterface(declaration *shimast.Node) []*shimast.Node {
+	clauses := declaration.AsInterfaceDeclaration().HeritageClauses
+	if clauses == nil {
+		return nil
+	}
+
+	return extendedTypes(clauses.Nodes)
+}

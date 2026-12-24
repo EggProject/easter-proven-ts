@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
-	shimchecker "github.com/microsoft/typescript-go/shim/checker"
+	shimcore "github.com/microsoft/typescript-go/shim/core"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
@@ -19,22 +19,37 @@ import (
 // it describes. This file refuses a project that takes one of these
 // foundations away.
 
-// RevealErrors takes the effect from the comments @ts-ignore,
-// @ts-expect-error and @ts-nocheck in the files the plugin analyses, so that
-// TypeScript reports each error they hide. A hidden error makes a proof
+// RevealErrors makes TypeScript report the errors a project can hide: those
+// under the comments @ts-ignore, @ts-expect-error and @ts-nocheck, in the files
+// the plugin analyses and in the declaration files of the project, and those
+// of its declaration files under "skipLibCheck". A hidden error makes a proof
 // false: a field that is proven to keep its value because it is readonly is
 // written after all. It has to run before the program is checked.
 func RevealErrors(program *driver.Program, options configuration.Options) {
-	for _, file := range program.SourceFiles() {
-		if !isAnalysed(program, options, file) {
-			continue
-		}
+	own := ownDeclarations(program, options)
 
-		file.CommentDirectives = nil
-
-		if file.CheckJsDirective != nil && !file.CheckJsDirective.Enabled {
-			file.CheckJsDirective = nil
+	for _, file := range program.TSProgram.SourceFiles() {
+		if own[file] || isAnalysed(program, options, file) {
+			revealErrorsOf(file)
+		} else if file.IsDeclarationFile && program.TSProgram.SkipTypeChecking(file, true) {
+			// The two options below hold for every declaration file at once. The
+			// others that TypeScript would leave out get what @ts-nocheck gives a
+			// file, so installed declarations cost no time and report nothing.
+			file.CheckJsDirective = new(shimast.CheckJsDirective)
 		}
+	}
+
+	compilerOptions := program.TSProgram.Options()
+	compilerOptions.SkipLibCheck = shimcore.TSFalse
+	compilerOptions.SkipDefaultLibCheck = shimcore.TSFalse
+}
+
+// revealErrorsOf takes the effect from the comments of a file that hide errors.
+func revealErrorsOf(file *shimast.SourceFile) {
+	file.CommentDirectives = nil
+
+	if file.CheckJsDirective != nil && !file.CheckJsDirective.Enabled {
+		file.CheckJsDirective = nil
 	}
 }
 
@@ -180,115 +195,11 @@ func (analyzer *Analyzer) checkLibraryImport(file *shimast.SourceFile, specifier
 
 	analyzer.report(file, specifier, diagnostic.Configuration, fmt.Sprintf(
 		"%q is declared in %s, which is not the library of this plugin, so its contracts would check nothing; "+
-			"install %s %s, and remove the \"paths\" entry, the \"declare module\" or the copy that replaces it",
+			"install %s %s, and remove the \"paths\" entry, the \"declare module\" or the copy that replaces it, "+
+			"or name the installed package that brings its own copy in \"exclude\"",
 		specifier.Text(),
 		found,
 		settings.LibraryPackage,
 		settings.PluginVersion,
 	))
-}
-
-// checkDeclaredImports reports each import of a value from a declaration file
-// of the project itself. Such a file describes JavaScript written by hand,
-// and nothing compares the two: the JavaScript can do anything.
-func (analyzer *Analyzer) checkDeclaredImports(file *shimast.SourceFile) {
-	for _, specifier := range file.Imports() {
-		if importsOnlyTypes(specifier) {
-			continue
-		}
-
-		declaring := analyzer.ownDeclarationFile(file, specifier)
-		if declaring == nil || !analyzer.exportsValue(declaring) {
-			continue
-		}
-
-		analyzer.reportUnproven(file, specifier, &diagnostic.UnprovenReport{
-			Location:   analyzer.location(file, specifier),
-			Function:   moduleTopLevel,
-			Obligation: "import of " + nodeText(file, specifier),
-			Condition:  "the JavaScript does what " + analyzer.relativeName(declaring) + " declares",
-			Reason: "unsupported construct: a declaration file of the project describes JavaScript " +
-				"the prover does not read",
-			Suggestion: "write the module in TypeScript, or use import type when only its types are needed",
-			Candidate:  "",
-			Hypotheses: nil,
-		})
-	}
-}
-
-// importsOnlyTypes reports whether a module specifier belongs to an import or
-// export that is gone at run time: import type, export type or the type
-// import("module").
-func importsOnlyTypes(specifier *shimast.Node) bool {
-	statement := specifier.Parent
-
-	switch statement.Kind {
-	case shimast.KindLiteralType:
-		return true
-	case shimast.KindExportDeclaration:
-		return statement.IsTypeOnly()
-	case shimast.KindImportDeclaration:
-		return statement.ImportClause() != nil && statement.ImportClause().IsTypeOnly()
-	default:
-		return false
-	}
-}
-
-// ownDeclarationFile returns the declaration file of the project that a
-// module specifier finds, or nil. A file of an installed package, of the
-// library or of a referenced project, whose declarations TypeScript writes
-// from the source, is not one, and neither is a file of an excluded package,
-// because what such a package returns is an unknown value. A declaration file
-// for another kind of file, such as styles.d.css.ts, describes no JavaScript.
-func (analyzer *Analyzer) ownDeclarationFile(file *shimast.SourceFile, specifier *shimast.Node) *shimast.SourceFile {
-	program := analyzer.program.TSProgram
-
-	resolved := program.GetResolvedModuleFromModuleSpecifier(file, specifier)
-	if resolved == nil || resolved.IsExternalLibraryImport {
-		return nil
-	}
-
-	declaring := program.GetSourceFileForResolvedModule(resolved)
-	if declaring == nil || !describesJavaScript(string(declaring.FileName())) || analyzer.isLibraryFile(declaring) ||
-		analyzer.excludedPackage(declaring.AsNode()) != "" ||
-		program.GetProjectReferenceFromOutputDts(declaring.PathKey()) != nil {
-		return nil
-	}
-
-	return declaring
-}
-
-// describesJavaScript reports whether a file name is that of the declaration
-// file of a JavaScript module.
-func describesJavaScript(fileName string) bool {
-	return slices.ContainsFunc([]string{".d.ts", ".d.mts", ".d.cts"}, func(extension string) bool {
-		return strings.HasSuffix(fileName, extension)
-	})
-}
-
-// exportEquals is the name TypeScript gives the symbol of "export = value".
-const exportEquals = "export="
-
-// exportsValue reports whether a module exports something that exists at run
-// time, not only types.
-func (analyzer *Analyzer) exportsValue(file *shimast.SourceFile) bool {
-	module := file.AsNode().Symbol()
-	if module == nil {
-		return false
-	}
-
-	if module.Exports().Get(exportEquals) != nil {
-		return true
-	}
-
-	return slices.ContainsFunc(
-		shimchecker.Checker_getExportsOfModule(analyzer.checker, module),
-		func(exported *shimast.Symbol) bool {
-			if exported.Flags()&shimast.SymbolFlagsAlias != noFlags {
-				exported = analyzer.checker.SkipAlias(exported)
-			}
-
-			return exported.Flags()&shimast.SymbolFlagsValue != noFlags
-		},
-	)
 }
