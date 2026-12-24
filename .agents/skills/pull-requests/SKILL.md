@@ -113,7 +113,7 @@ A pull request is merged only when its branch contains the newest commit of the 
       R -->|no| Y(["Exit code 1: it stays on GitHub, the rest is removed"])
   ```
 
-  On exit code 1 something stayed in place, and the output says what and why: commits outside of the merged pull request, an uncommitted or untracked file, a locked worktree, or work that somebody pushed after the merge. Report it as a blocker with that output, and never remove it by force: `git branch -D` and `git worktree remove --force` are not used. After the cause is gone, run the script again; what is already removed does not disturb it. It touches only the branch and the worktrees of that pull request, never a tag ("Tags"). A stale branch or worktree makes it unclear what is still in progress and invites new work on an old base.
+  On exit code 1 something stayed in place, and the output says what and why: commits outside of the merged pull request, an uncommitted or untracked file, a locked worktree, a branch that the main worktree has checked out, or work that somebody pushed after the merge. Report it as a blocker with that output, and never remove it by force: `git branch -D` and `git worktree remove --force` are not used. After the cause is gone, run the script again; what is already removed does not disturb it. It touches only the branch and the worktrees of that pull request, never a tag ("Tags"). A stale branch or worktree makes it unclear what is still in progress and invites new work on an old base.
 
 ### Tags
 
@@ -137,5 +137,5 @@ A pull request is merged only when its branch contains the newest commit of the 
 
 - A helyi alapbranch egyezik a frissen fetch-elt `origin/<base>`-zel, mielőtt a munkabranchet létrehozod.
 - Merge előtt a friss `git fetch origin` után a `git merge-base --is-ancestor origin/<base> origin/<branch>` 0-val lép ki, a fejen zöld a CI, és a szükséges review-k elfogadták.
-- A merge utáni takarítás szkriptje 0-val lép ki, vagy a kimenete blokkolóként a jelentésben áll.
-- A szkript változtatása után a tesztje a skill mappájából: `node --test scripts/test/` ([scripts/test/clean-merged.test.mjs](scripts/test/clean-merged.test.mjs)).
+- The script of the clean-up after a merge exits with 0, or its output stands in the report as a blocker.
+- After a change of the script its tests pass, from the folder of the skill: `node --test scripts/test/` ([scripts/test/clean-merged.test.mjs](scripts/test/clean-merged.test.mjs)).

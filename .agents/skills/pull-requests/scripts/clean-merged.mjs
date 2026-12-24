@@ -150,7 +150,7 @@ const requireMergedBranch = (checkout, { branch, head, number }, worktrees) => {
 };
 
 /**
- * Removes the worktrees and the local branch. It stops at the first refusal of Git, before the branch is touched.
+ * Removes the worktrees and the local branch. It stops at the first refusal of Git, before the branch is deleted.
  * @param {string} checkout - The main worktree.
  * @param {{ branch: string, head: string, number: string }} merged - The merged pull request.
  */
@@ -162,6 +162,11 @@ const removeLocal = (checkout, merged) => {
     return;
   }
   const worktrees = worktreesOf(checkout, branch);
+  if (worktrees.includes(checkout)) {
+    throw new BlockerError(
+      `Nothing was removed: the main worktree ${checkout} has the branch ${branch} checked out, and Git never removes the main worktree. Switch it to another branch, then run this again.`,
+    );
+  }
   const directory = `${realpathSync(process.cwd())}${path.sep}`;
   const current = worktrees.find((worktree) => directory.startsWith(`${worktree}${path.sep}`));
   if (current) {
@@ -170,13 +175,17 @@ const removeLocal = (checkout, merged) => {
     );
   }
   requireMergedBranch(checkout, merged, worktrees);
+  // git branch -d compares a branch with the ref it follows, and after a squash merge only the own remote-tracking ref holds its commits. The ref can be stale or gone, so it is set to the merged commit. The full name is not ambiguous when a tag or a branch is called origin/<branch>.
+  const tracking = `refs/remotes/origin/${branch}`;
+  required("git", ["-C", checkout, "update-ref", tracking, merged.head], "Nothing was removed");
+  required("git", ["-C", checkout, "branch", `--set-upstream-to=${tracking}`, branch], "Nothing was removed");
   const kept = `The branch ${branch} stays here and on GitHub`;
   for (const worktree of worktrees) {
-    required("git", ["-C", checkout, "worktree", "remove", worktree], kept);
+    // With status.showUntrackedFiles=no in a configuration of Git, it would not see an untracked file and delete it.
+    const showUntracked = ["-c", "status.showUntrackedFiles=normal"];
+    required("git", [...showUntracked, "-C", checkout, "worktree", "remove", worktree], kept);
     console.log(`removed the worktree ${worktree}`);
   }
-  // git branch -d compares a branch with the ref it follows, and after a squash merge only the own remote-tracking ref holds its commits.
-  required("git", ["-C", checkout, "branch", `--set-upstream-to=origin/${branch}`, branch], kept);
   required("git", ["-C", checkout, "branch", "-d", branch], kept);
   console.log(`removed the local branch ${branch}`);
 };
@@ -218,24 +227,31 @@ const main = () => {
   const [checkout] = required("git", ["worktree", "list", "--porcelain", "-z"], "Nothing was removed")
     .split("\0")
     .map((field) => field.replace(/^worktree /u, ""));
-  // The remote-tracking ref can be stale or gone, and git branch -d needs it at the merged commit.
-  const tracking = `refs/remotes/origin/${branch}`;
-  required(
-    "git",
-    ["-C", checkout, "fetch", "origin", `+refs/pull/${number}/head:${tracking}`],
-    "Nothing was removed",
-  );
-  const fetched = required("git", ["-C", checkout, "rev-parse", tracking], "Nothing was removed");
-  if (fetched !== head) {
+  const source = `refs/pull/${number}/head`;
+  const [found] = required("git", ["-C", checkout, "ls-remote", "origin", source], "Nothing was removed").split("\t");
+  if (found !== head) {
     throw new BlockerError(
-      `Nothing was removed: origin has ${fetched} for pull request ${number}, GitHub names ${head}. Is origin the repository ${repository}?`,
+      `Nothing was removed: origin has ${found || "nothing"} for pull request ${number}, GitHub names ${head}. Is origin the repository ${repository}?`,
     );
   }
-  removeLocal(checkout, { branch, head, number });
-  const kept = removeRemote(checkout, { branch, head });
-  required("git", ["-C", checkout, "fetch", "--prune", "origin"], "The remote-tracking refs stay");
-  if (kept) {
-    throw new BlockerError(kept);
+  required("git", ["-C", checkout, "fetch", "origin", source], "Nothing was removed");
+  const blockers = [];
+  try {
+    removeLocal(checkout, { branch, head, number });
+    blockers.push(removeRemote(checkout, { branch, head }));
+  } catch (error) {
+    if (!(error instanceof BlockerError)) {
+      throw error;
+    }
+    blockers.push(error.message);
+  }
+  // Also after a blocker, because the remote-tracking ref of the branch was set to the merged commit.
+  const pruning = run("git", ["-C", checkout, "fetch", "--prune", "origin"]);
+  if (pruning.status !== 0) {
+    blockers.push(`The remote-tracking refs may be out of date. git fetch --prune origin answered:\n${pruning.message}`);
+  }
+  if (blockers.some(Boolean)) {
+    throw new BlockerError(blockers.filter(Boolean).join("\n"));
   }
 };
 

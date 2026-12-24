@@ -40,6 +40,7 @@ const sandbox = (context) => {
     ...identity,
     FAKE_ANSWER: place("answer.json"),
     FAKE_LOG: log,
+    FAKE_OFFLINE: "",
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_CONFIG_NOSYSTEM: "1",
   };
@@ -75,7 +76,7 @@ const sandbox = (context) => {
   writeFileSync(path.join(programs, "gh"), FAKE_GH);
   writeFileSync(
     path.join(programs, "git"),
-    `#!/bin/sh\necho "git $*" >> "$FAKE_LOG"\nexec '${realGit}' "$@"\n`,
+    `#!/bin/sh\necho "git $*" >> "$FAKE_LOG"\nfor word in $FAKE_OFFLINE; do case " $* " in *" $word "*) echo "fatal: Could not resolve host" >&2; exit 128;; esac; done\nexec '${realGit}' "$@"\n`,
   );
   for (const program of ["gh", "git"]) {
     chmodSync(path.join(programs, program), 0o755);
@@ -86,11 +87,11 @@ const sandbox = (context) => {
       JSON.stringify({ headRefName: BRANCH, headRefOid: head, isCrossRepository: false, state: "MERGED", ...changes }),
     );
   answer({});
-  const clean = (directory = checkout, ...rest) => {
-    const result = spawnSync(process.execPath, [script, "--repo", REPOSITORY, NUMBER, ...rest], {
+  const clean = (directory = checkout, changes = {}) => {
+    const result = spawnSync(process.execPath, [script, "--repo", REPOSITORY, NUMBER], {
       cwd: directory,
       encoding: "utf8",
-      env: { ...environment, PATH: `${programs}${path.delimiter}${process.env.PATH}` },
+      env: { ...environment, ...changes, PATH: `${programs}${path.delimiter}${process.env.PATH}` },
     });
     // It never forces, whatever the case is.
     const calls = existsSync(log) ? readFileSync(log, "utf8") : "";
@@ -185,10 +186,15 @@ test("a local branch that lacks the last commits is forwarded, with and without 
 });
 
 test("a worktree with a changed or an untracked file, or a locked one, stops everything after it", (context) => {
+  const untracked = ({ worktree }) => writeFileSync(path.join(worktree, "note.txt"), "note\n");
   const spoil = {
     changed: ({ worktree }) => writeFileSync(path.join(worktree, "first.txt"), "changed\n"),
     locked: ({ checkout, git, worktree }) => git(checkout, "worktree", "lock", worktree),
-    untracked: ({ worktree }) => writeFileSync(path.join(worktree, "note.txt"), "note\n"),
+    untracked,
+    "untracked and hidden by the configuration": (place) => {
+      place.git(place.checkout, "config", "status.showUntrackedFiles", "no");
+      untracked(place);
+    },
   };
   for (const [name, change] of Object.entries(spoil)) {
     const place = sandbox(context);
@@ -212,6 +218,57 @@ test("it refuses to remove the worktree it runs in, and works from another one",
   assert.equal(result.status, 0, result.all);
   assert.deepEqual(state(), NOTHING);
   assert.ok(existsSync(other));
+});
+
+test("a branch that the main worktree has checked out stays, with the way out", (context) => {
+  const { checkout, clean, git, state, worktree } = sandbox(context);
+  git(checkout, "worktree", "remove", worktree);
+  git(checkout, "switch", "--quiet", BRANCH);
+  const result = clean();
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /the main worktree [^]* Switch it to another branch/u);
+  assert.deepEqual(state(), { ...EVERYTHING, worktree: false });
+});
+
+test("a tag and a branch named like the remote-tracking ref do not disturb it", (context) => {
+  const { checkout, clean, git, state } = sandbox(context);
+  git(checkout, "tag", `origin/${BRANCH}`, "main");
+  git(checkout, "branch", `origin/${BRANCH}`, "main");
+  const result = clean();
+  assert.equal(result.status, 0, result.all);
+  assert.deepEqual(state(), NOTHING);
+});
+
+test("when it stops, the remote-tracking ref shows the branch on GitHub", (context) => {
+  const { answer, checkout, clean, commit, git, head, worktree } = sandbox(context);
+  // A pull request from main, which has moved on since.
+  answer({ headRefName: "main", headRefOid: head });
+  const main = git(checkout, "rev-parse", "main");
+  assert.equal(clean().status, 1);
+  assert.equal(git(checkout, "rev-parse", "origin/main"), main);
+  // A worktree that Git keeps, and a branch that moved on GitHub.
+  answer({});
+  writeFileSync(path.join(worktree, "note.txt"), "note\n");
+  const moved = commit(checkout, "later.txt");
+  git(checkout, "push", "--quiet", "--force", "origin", `HEAD:refs/heads/${BRANCH}`);
+  assert.equal(clean().status, 1);
+  assert.equal(git(checkout, "rev-parse", `origin/${BRANCH}`), moved);
+});
+
+test("every blocker is named when GitHub cannot be reached at the end", (context) => {
+  // The words of a git call that fails.
+  const { clean, state } = sandbox(context);
+  for (const [offline, reasons] of [
+    ["push --prune", [/stays on GitHub: Git could not delete it/u, /remote-tracking refs may be out of date/u]],
+    ["--prune", [/remote-tracking refs may be out of date/u]],
+  ]) {
+    const result = clean(undefined, { FAKE_OFFLINE: offline });
+    assert.equal(result.status, 1);
+    for (const reason of reasons) {
+      assert.match(result.stderr, reason);
+    }
+  }
+  assert.deepEqual(state(), NOTHING);
 });
 
 test("a branch that moved on GitHub after the merge stays there", (context) => {

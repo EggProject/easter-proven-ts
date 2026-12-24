@@ -1,6 +1,7 @@
-import { SOLVER_FILE, differentQueries, report, withoutRunScript } from "../count-solver-steps.mjs";
+import { RECORDING, SOLVER_FILE, differentQueries, report, withoutRunScript } from "../count-solver-steps.mjs";
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { once } from "node:events";
 import path from "node:path";
@@ -12,6 +13,8 @@ import { tmpdir } from "node:os";
 const script = fileURLToPath(new URL("../count-solver-steps.mjs", import.meta.url));
 const root = path.resolve(import.meta.dirname, "..", "..", "..", "..", "..");
 const MARK = "solver-steps-result:";
+// A run that is not stopped would wait for the fake container that hangs, so the test fails after this time.
+const LIMITED = { timeout: 60_000 };
 
 const query = (digest, steps, answer, fixture) => ({ answer, digest, fixture, steps });
 const result = (...queries) => ({ platform: "linux-arm64", queries, version: "5.5.0" });
@@ -51,7 +54,9 @@ if (args[0] === "buildx") {
   make("container", name);
   console.log("setup output of the container");
   if (kind === "hang") {
-    setInterval(() => {}, 1000);
+    setTimeout(() => {}, 90_000);
+    // It ends a while after the signal, and until then its container can still appear.
+    process.on("SIGTERM", () => setTimeout(() => { make("container", name); process.exit(143); }, 300));
   } else {
     if (kind === "print") console.log(value);
     rmSync(join(objects, "container." + name));
@@ -87,8 +92,8 @@ const sandbox = (context) => {
   const [change, base] = git("log", "--format=%H").split("\n");
   // What is not committed is not counted, and it stays.
   writeFileSync(path.join(repository, "note.txt"), "note\n");
-  const start = (behaviour, environment = {}) =>
-    spawn(process.execPath, [script, "--temporary", temporary, "HEAD~1", "HEAD"], {
+  const start = (behaviour, environment = {}) => {
+    const child = spawn(process.execPath, [script, "--temporary", temporary, "HEAD~1", "HEAD"], {
       cwd: path.join(repository, "scripts"),
       env: {
         ...process.env,
@@ -98,6 +103,9 @@ const sandbox = (context) => {
         ...environment,
       },
     });
+    context.after(() => child.kill("SIGKILL"));
+    return child;
+  };
   const finish = async (child) => {
     const texts = { stderr: "", stdout: "" };
     for (const stream of ["stderr", "stdout"]) {
@@ -183,7 +191,7 @@ test("both commits are counted from copies, and nothing is left", async (context
   assertNothingLeft();
 });
 
-test("a failure on one side stops the other one, and nothing is left", async (context) => {
+test("a failure on one side stops the other one, and nothing is left", LIMITED, async (context) => {
   for (const [failing, reason] of [
     [["fail"], /failed with the status 3[^]*setup output of the container/u],
     [["print", "no result"], /the container printed no result/u],
@@ -208,18 +216,23 @@ test("a solver.go the recording does not fit starts no container", async (contex
   assertNothingLeft();
 });
 
-test("SIGINT and SIGTERM end the run, and nothing is left", async (context) => {
+const waitForContainers = async (objects, child) => {
+  const containers = () => readdirSync(objects).filter((name) => name.startsWith("container.easter"));
+  while (containers().length < 2 && child.exitCode === null) {
+    await sleep(20);
+  }
+};
+
+test("SIGHUP, SIGINT and SIGTERM end the run, and nothing is left", LIMITED, async (context) => {
   for (const [signal, status] of [
+    ["SIGHUP", 129],
     ["SIGINT", 130],
     ["SIGTERM", 143],
   ]) {
     const { assertNothingLeft, finish, objects, start } = sandbox(context);
     const child = start({ base: ["hang"], change: ["hang"] });
     const finished = finish(child);
-    const containers = () => readdirSync(objects).filter((name) => name.startsWith("container.easter"));
-    while (containers().length < 2 && child.exitCode === null) {
-      await sleep(20);
-    }
+    await waitForContainers(objects, child);
     child.kill(signal);
     // A second signal must not end the clean-up halfway.
     await sleep(50);
@@ -228,6 +241,34 @@ test("SIGINT and SIGTERM end the run, and nothing is left", async (context) => {
     assert.equal(done.status, status, done.stderr);
     assertNothingLeft();
   }
+});
+
+test("a closed output ends the run with an error, and nothing is left", LIMITED, async (context) => {
+  const answer = printed(query("a", 5, "sat", "one"));
+  for (const [behaviour, closed] of [
+    [{ base: answer, change: answer }, ["stdout"]],
+    [{ base: answer, change: ["hang"] }, ["stderr"]],
+  ]) {
+    const { assertNothingLeft, finish, start } = sandbox(context);
+    const child = start(behaviour);
+    for (const stream of closed) {
+      child[stream].destroy();
+    }
+    const done = await finish(child);
+    assert.equal(done.status, 1, done.stderr);
+    assertNothingLeft();
+  }
+});
+
+test("a commit without the container script is named, and nothing is left", LIMITED, async (context) => {
+  const { assertNothingLeft, change, finish, git, start } = sandbox(context);
+  git("rm", "--quiet", "scripts/container.mjs");
+  git("commit", "--quiet", "--message", "no container");
+  const done = await finish(start({ base: ["hang"], change: ["hang"] }));
+  assert.equal(done.status, 1);
+  assert.match(done.stderr, /the commit [\da-f]+ has no scripts\/container\.mjs/u);
+  assert.ok(!done.stderr.includes(`${change} has no`));
+  assertNothingLeft();
 });
 
 test("when Docker cannot remove its objects, the copies stay and the command to repeat is printed", async (context) => {
@@ -246,26 +287,35 @@ test("in the container every fixture is checked, and an incomplete check is an e
     mkdirSync(path.dirname(path.join(place, file)), { recursive: true });
     writeFileSync(path.join(place, file), text);
   };
-  // The fake check writes the answers the fixture names, as the recording does, and ends with its status.
+  for (const file of ["ttsc-diagnostics.mjs", "settings.mjs", "child-process.mjs"]) {
+    cpSync(path.join(root, "scripts", file), path.join(place, "scripts", file));
+  }
+  // The fake check writes the answers the fixture names, as the recording does, prints its output and ends with its status.
   write(
     "node_modules/ttsc/lib/launcher/ttsc.js",
     `const { readFileSync, writeFileSync } = require("node:fs");
 const fixture = process.argv.at(-1);
-const { answers, status } = JSON.parse(readFileSync(fixture + "/fake.json", "utf8"));
+const { answers, output, status } = JSON.parse(readFileSync(fixture + "/fake.json", "utf8"));
 for (const [digest, answer] of Object.entries(answers)) writeFileSync(process.env.SOLVER_STEPS_DIRECTORY + "/" + digest, answer);
+console.log(output);
+if (fixture.endsWith("markers")) console.log(readFileSync(fixture + "/source.ts").toString("hex"));
 process.exitCode = status;
 `,
   );
   write("packages/plugin/go/solvers/binaries.json", JSON.stringify({ z3: { version: "5.5.0" } }));
-  const fixture = (name, answers, { exit = 0, hasByteMarkers = false, status = exit } = {}) => {
-    write(`tests/fixtures/${name}/expect.json`, JSON.stringify({ check: { exit }, hasByteMarkers }));
-    write(`tests/fixtures/${name}/fake.json`, JSON.stringify({ answers, status }));
+  const fixture = (name, answers, { check = {}, hasByteMarkers = false, output = "", status = check.exit ?? 0 } = {}) => {
+    write(`tests/fixtures/${name}/expect.json`, JSON.stringify({ check: { diagnostics: [], exit: 0, ...check }, hasByteMarkers }));
+    write(`tests/fixtures/${name}/fake.json`, JSON.stringify({ answers, output, status }));
   };
   const call = () => spawnSync(process.execPath, [script, "--in-container"], { cwd: place, encoding: "utf8" });
+  const wrong = { diagnostics: [{ code: "CP100", file: "src/a.ts", line: 4 }], exit: 2 };
+  const reported = "src/a.ts:4:10 - error TS100: [CP100] not proven";
+  const answers = { a: 'unsat\n(:reason-unknown "")\n(:rlimit 12)\n', b: 'unknown\n(:reason-unknown "max. resource limit exceeded")\n(:rlimit 700)\n' };
   fixture("proven", { a: 'unsat\n(:reason-unknown "")\n(error "no model")\n(:rlimit 12)\n' });
-  fixture("wrong", { a: 'unsat\n(:reason-unknown "")\n(:rlimit 12)\n', b: 'unknown\n(:reason-unknown "max. resource limit exceeded")\n(:rlimit 700)\n' }, { exit: 2 });
-  fixture("markers", {}, { exit: 0, hasByteMarkers: true, status: 2 });
-  fixture("silent", {});
+  fixture("wrong", answers, { check: wrong, output: reported.replace("error", "\u{1B}[31merror\u{1B}[0m") });
+  fixture("crashing", {}, { check: { crashes: "panic: nil", exit: 2 }, output: "panic: nil" });
+  write("tests/fixtures/markers/source.ts", "a{{ED A0 80}}b");
+  fixture("markers", {}, { check: { crashes: "61eda08062", exit: 0 }, hasByteMarkers: true });
   const done = call();
   assert.equal(done.status, 0, done.stderr);
   const counted = JSON.parse(done.stdout.split(MARK)[1]);
@@ -274,8 +324,93 @@ process.exitCode = status;
     counted.queries.map((found) => `${found.fixture} ${found.digest} ${found.steps} ${found.answer}`).toSorted(),
     ["proven a 12 unsat", "wrong a 12 unsat", "wrong b 700 unknown"],
   );
-  fixture("broken", {}, { exit: 2, status: 1 });
-  assert.match(call().stderr, /the check of broken ended with the status 1, not with 2/u);
+  // Each of these has asked only a part of its queries, most of them with the expected status.
+  const { a } = answers;
+  for (const incomplete of [
+    { check: wrong, output: "panic: no space left on device" },
+    { check: wrong, output: `${reported}\n  - error TS900: [CP900] the solver failed: cannot allocate memory` },
+    { check: wrong, output: reported.replace(":4:", ":5:") },
+    { check: { crashes: "panic: nil", exit: 2 }, output: "panic: no space left on device" },
+    { check: wrong, output: reported, status: 1 },
+    { check: { exit: 0 }, hasByteMarkers: true, status: 2 },
+  ]) {
+    fixture("broken", { a }, incomplete);
+    const broken = call();
+    assert.equal(broken.status, 1, JSON.stringify(incomplete));
+    assert.match(broken.stderr, /the check of broken did not end as its expect\.json says/u);
+    assert.equal(broken.stdout, "");
+  }
   fixture("broken", { c: 'sat\n(:reason-unknown "")\n' });
   assert.match(call().stderr, /no answer with steps to the query c of broken/u);
+});
+
+test("the recording asks for the steps, keeps the answer and gives the plugin the rest", async (context) => {
+  // The Go toolchain that npm ci installs with ttsc, or the one of the computer.
+  const { bundledGo } = await import("../../../../../scripts/go-environment.mjs");
+  const go = await bundledGo().catch(() => "go");
+  if (spawnSync(go, ["version"]).status !== 0) {
+    assert.ok(!process.env.CI, "Go is missing in the CI");
+    context.skip("Go is not installed");
+    return;
+  }
+  const place = realpathSync(mkdtempSync(path.join(tmpdir(), "count-solver-steps-test-")));
+  context.after(() => rmSync(place, { force: true, recursive: true }));
+  mkdirSync(path.join(place, "smt"));
+  mkdirSync(path.join(place, "recorded"));
+  writeFileSync(path.join(place, "go.mod"), "module recording\n\ngo 1.21\n");
+  writeFileSync(path.join(place, "smt", "recording.go"), RECORDING);
+  // In place of z3: it answers with the steps only when it was asked for them last.
+  writeFileSync(
+    path.join(place, "smt", "solver.go"),
+    `package smt
+
+import (
+	"errors"
+	"strings"
+)
+
+func runScriptUnrecorded(path, script string) (string, error) {
+	if path == "" {
+		return "", errors.New("no solver")
+	}
+	if !strings.HasSuffix(script, "\\n(get-info :rlimit)\\n") {
+		return "not asked", nil
+	}
+	return "sat\\n((text \\"(:rlimit 7)\\"))\\n(:rlimit 42)\\n", nil
+}
+
+func Ask(path, script string) (string, error) { return runScript(path, script) }
+`,
+  );
+  writeFileSync(
+    path.join(place, "main.go"),
+    `package main
+
+import (
+	"fmt"
+
+	"recording/smt"
+)
+
+func main() {
+	for _, question := range [][2]string{{"z3", "(first)\\n"}, {"z3", "(second)\\n"}, {"", "(third)\\n"}} {
+		fmt.Println(smt.Ask(question[0], question[1]))
+	}
+}
+`,
+  );
+  const recorded = path.join(place, "recorded");
+  const done = spawnSync(go, ["run", "."], {
+    cwd: place,
+    encoding: "utf8",
+    env: { ...process.env, GOFLAGS: "", GOTOOLCHAIN: "local", GOWORK: "off", SOLVER_STEPS_DIRECTORY: recorded },
+  });
+  assert.equal(done.status, 0, done.stderr);
+  const answer = 'sat\n((text "(:rlimit 7)"))\n';
+  assert.equal(done.stdout, `${answer} <nil>\n${answer} <nil>\n no solver\n`);
+  const digests = ["(first)\n", "(second)\n"].map((text) => createHash("sha256").update(text).digest("hex"));
+  assert.deepEqual(readdirSync(recorded).toSorted(), digests.toSorted());
+  for (const digest of digests) {
+    assert.equal(readFileSync(path.join(recorded, digest), "utf8"), `${answer}(:rlimit 42)\n`);
+  }
 });

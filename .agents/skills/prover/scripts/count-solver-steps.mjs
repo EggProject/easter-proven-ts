@@ -1,23 +1,25 @@
 #!/usr/bin/env node
-// Counts the steps (rlimit) z3 takes for the queries of the fixtures, at two commits, and compares them. Each commit is unpacked into a folder of its own, outside of the checkout, and runs in the container that its own scripts/container.mjs makes. Only that copy records: a Go file written beside solver.go asks z3 for the steps after each query and keeps the answer, so no query is asked a second time. The container and the copies are removed at the end, also after a failure or a signal.
+// Counts the steps (rlimit) z3 takes for the queries of the fixtures, at two commits, and compares them. Each commit is unpacked into a folder of its own, outside of the checkout, and runs in the container that its own scripts/container.mjs makes. Only that copy records: a Go file written beside solver.go asks z3 for the steps after each query and keeps the answer, so no query is asked a second time. The container and the copies are removed at the end, also after a failure, a signal or a closed output.
 //
 // The same file runs in the container with --in-container: there it checks the fixtures side by side, which changes the time and never the steps, and prints what was recorded.
 import { copyFile, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
-import { parseArgs } from "node:util";
+import { parseArgs, stripVTControlCharacters } from "node:util";
+import { existsSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { spawn } from "node:child_process";
 
 const USAGE = `usage: node scripts/count-solver-steps.mjs --temporary <folder> <base commit> <changed commit>
   --temporary  the folder for temporary files; the copies of the commits stand in it while the count runs
   --help       show this help
 Run it in a checkout of the repository. It needs Docker, and counts the committed state only.
-Exit codes: 0 counted, 1 failed, 2 usage error, 130 or 143 stopped by SIGINT or SIGTERM.`;
+Exit codes: 0 counted, 1 failed, 2 usage error, 129, 130 or 143 stopped by SIGHUP, SIGINT or SIGTERM.`;
 
 const FAILED = 1;
 const USAGE_ERROR = 2;
-const SIGNAL_STATUS = { SIGINT: 130, SIGTERM: 143 };
+const SIGNAL_STATUS = { SIGHUP: 129, SIGINT: 130, SIGTERM: 143 };
 const IN_CONTAINER = "in-container";
 // The line of the container output that holds the result; the lines before it come from the setup of the container.
 const RESULT_MARK = "solver-steps-result:";
@@ -30,6 +32,10 @@ const RECORDING_FILE = "packages/plugin/go/smt/recording.go";
 const RECORDING_VARIABLE = "SOLVER_STEPS_DIRECTORY";
 const FIXTURES = "tests/fixtures";
 const TTSC = "node_modules/ttsc/lib/launcher/ttsc.js";
+const DIAGNOSTICS = "scripts/ttsc-diagnostics.mjs";
+const CONTAINER = "scripts/container.mjs";
+// The bytes a marker such as {{ED A0 80}} in a fixture stands for, as in tests/fixtures.test.mjs.
+const BYTE_MARKER = /\{\{(?<bytes>[\dA-F]{2}(?: [\dA-F]{2})*)\}\}/gu;
 
 const RUN_SCRIPT = "func runScript(path, script string) (string, error) {";
 const RENAMED_RUN_SCRIPT = "func runScriptUnrecorded(path, script string) (string, error) {";
@@ -162,21 +168,58 @@ const required = async (command, options) => {
 };
 
 /**
+ * Writes the bytes that the markers in the files of a fixture stand for in place of the markers. The fixture is the one of the disposable copy.
+ * @param {string} directory - The folder of the fixture.
+ */
+const writeMarkedBytes = async (directory) => {
+  for (const entry of await readdir(directory, { recursive: true, withFileTypes: true })) {
+    if (entry.isFile()) {
+      const file = path.join(entry.parentPath, entry.name);
+      const written = (await readFile(file, "latin1")).replaceAll(BYTE_MARKER, (_marker, bytes) =>
+        Buffer.from(bytes.replaceAll(" ", ""), "hex").toString("latin1"),
+      );
+      await writeFile(file, written, "latin1");
+    }
+  }
+};
+
+/**
+ * The code, file and line of each diagnostic, sorted, to compare what a check printed with what it has to print.
+ * @param {readonly { code: string, file?: string, line?: number }[]} diagnostics - The diagnostics.
+ * @returns {string} One line for each.
+ */
+const diagnosticKeys = (diagnostics) =>
+  diagnostics
+    .map(({ code, file, line }) => `${code} ${file || "no file"} ${line || "no line"}`)
+    .toSorted()
+    .join("\n");
+
+/**
  * Checks one fixture with the recording plugin.
  * @param {string} fixture - The name of the fixture.
  * @param {string} recordings - The folder that gets a folder for each fixture.
+ * @param {(output: string) => { code: string, file: string, line: number }[]} parseDiagnostics - Reads the diagnostics from the output of ttsc.
  * @returns {Promise<{ fixture: string, digest: string, steps: number, answer: string }[]>} The queries it asked.
  */
-const checkFixture = async (fixture, recordings) => {
+const checkFixture = async (fixture, recordings, parseDiagnostics) => {
   const directory = path.join(recordings, fixture);
   await mkdir(directory, { recursive: true });
-  const { printed, status } = await run([process.execPath, TTSC, "check", "--cwd", path.join(FIXTURES, fixture)], {
+  const source = path.join(FIXTURES, fixture);
+  const { check, hasByteMarkers } = JSON.parse(await readFile(path.join(source, "expect.json"), "utf8"));
+  if (hasByteMarkers) {
+    await writeMarkedBytes(source);
+  }
+  const { printed, status } = await run([process.execPath, TTSC, "check", "--cwd", source], {
     environment: { [RECORDING_VARIABLE]: directory },
   });
-  // A check that ends in another way than the tests expect may have asked only a part of the queries.
-  const { check, hasByteMarkers } = JSON.parse(await readFile(path.join(FIXTURES, fixture, "expect.json"), "utf8"));
-  if (status === null || (!hasByteMarkers && status !== check.exit)) {
-    throw new Error(`the check of ${fixture} ended with the status ${status}, not with ${check.exit}:\n${printed}`);
+  // A check that ends in another way than the tests expect may have asked only a part of the queries. The status alone does not show it: a crash of the plugin and a program with errors both end with 2.
+  const text = stripVTControlCharacters(printed);
+  const found = diagnosticKeys(parseDiagnostics(text));
+  const expected = diagnosticKeys(check.diagnostics);
+  if (status !== check.exit || found !== expected || !text.includes(check.crashes ?? "")) {
+    throw new Error(
+      `the check of ${fixture} did not end as its expect.json says: status ${status}, expected ${check.exit}.\nExpected diagnostics:\n${expected}\nOutput:\n${text}`,
+    );
   }
   const queries = [];
   for (const digest of await readdir(directory)) {
@@ -195,13 +238,14 @@ const checkFixture = async (fixture, recordings) => {
 const countInContainer = async () => {
   const recordings = path.resolve(".cache", "solver-steps");
   await rm(recordings, { force: true, recursive: true });
+  const { parseDiagnostics } = await import(pathToFileURL(path.resolve(DIAGNOSTICS)).href);
   const entries = await readdir(FIXTURES, { withFileTypes: true });
   const [first, ...rest] = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
   // The first check builds the plugin, which the others then find in the cache.
-  const queries = await checkFixture(first, recordings);
+  const queries = await checkFixture(first, recordings, parseDiagnostics);
   const work = async () => {
     for (let fixture = rest.pop(); fixture; fixture = rest.pop()) {
-      queries.push(...(await checkFixture(fixture, recordings)));
+      queries.push(...(await checkFixture(fixture, recordings, parseDiagnostics)));
     }
   };
   await Promise.all(Array.from({ length: os.availableParallelism() }, work));
@@ -301,6 +345,9 @@ const unpack = async (repository, commit, copy) => {
   const solver = path.join(copy, SOLVER_FILE);
   await writeFile(solver, withoutRunScript(await readFile(solver, "utf8")));
   await writeFile(path.join(copy, RECORDING_FILE), RECORDING);
+  if (!existsSync(path.join(copy, CONTAINER))) {
+    throw new Error(`the commit ${commit} has no ${CONTAINER}, so it cannot be counted`);
+  }
   await copyFile(import.meta.filename, path.join(copy, path.basename(import.meta.filename)));
 };
 
@@ -311,7 +358,7 @@ const unpack = async (repository, commit, copy) => {
  */
 const count = async (copy) => {
   const command = ["node", path.basename(import.meta.filename), `--${IN_CONTAINER}`];
-  const output = await required([process.execPath, path.join(copy, "scripts", "container.mjs"), "run", ...command]);
+  const output = await required([process.execPath, path.join(copy, CONTAINER), "run", ...command]);
   const line = output.split("\n").findLast((candidate) => candidate.startsWith(RESULT_MARK));
   if (!line) {
     throw new Error(`the container printed no result:\n${output}`);
@@ -327,7 +374,7 @@ const count = async (copy) => {
 const cleanUp = async (folder, copies) => {
   const failures = await Promise.all(
     copies.map(async (copy) => {
-      const command = [process.execPath, path.join(copy, "scripts", "container.mjs"), "clean"];
+      const command = [process.execPath, path.join(copy, CONTAINER), "clean"];
       const { printed, status } = await run(command);
       return status === 0 ? "" : `${command.join(" ")} failed with the status ${status}:\n${printed}`;
     }),
@@ -404,12 +451,21 @@ const main = async () => {
   if (!values.temporary || positionals.length !== 2) {
     throw new UsageError("give --temporary <folder>, the base commit and the changed commit");
   }
+  // The handlers stay, so that what happens during the clean-up does not end it halfway.
   for (const signal of Object.keys(SIGNAL_STATUS)) {
-    // The handler stays, so that a signal during the clean-up does not end it halfway.
     process.on(signal, () => {
       stoppedBy ||= signal;
       if (!isStopping) {
+        stopRunning();
         console.error(`stopped by ${signal}, cleaning up`);
+      }
+    });
+  }
+  // Nobody reads the output any more, for example after "| head" or when the terminal was closed.
+  for (const stream of [process.stdout, process.stderr]) {
+    stream.on("error", () => {
+      process.exitCode ||= FAILED;
+      if (!isStopping) {
         stopRunning();
       }
     });
