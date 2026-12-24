@@ -13,8 +13,8 @@ import { runCaptured } from "./child-process.mjs";
  */
 
 /**
- * The expect.json of a fixture. build.notWritten lists the emitted files a failed build must not write. check.crashes is a text the output of a check that crashes contains, such as the message of a Go panic of the plugin.
- * @typedef {{ readonly check: { readonly exit: number, readonly diagnostics: readonly ExpectedDiagnostic[], readonly crashes?: string }, readonly build?: { readonly exit: number, readonly notWritten?: readonly string[] }, readonly runtime?: readonly RuntimeCall[] }} Expectation
+ * The expect.json of a fixture. hasByteMarkers says that its files name bytes that are not valid UTF-8 with markers such as {{ED A0 80}}. build.notWritten lists the emitted files a failed build must not write. check.crashes is a text the output of a check that crashes contains, such as the message of a Go panic of the plugin.
+ * @typedef {{ readonly hasByteMarkers?: boolean, readonly check: { readonly exit: number, readonly diagnostics: readonly ExpectedDiagnostic[], readonly crashes?: string }, readonly build?: { readonly exit: number, readonly notWritten?: readonly string[] }, readonly runtime?: readonly RuntimeCall[] }} Expectation
  */
 
 /**

@@ -12,6 +12,7 @@ import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 	shimscanner "github.com/microsoft/typescript-go/shim/scanner"
+	shimstringutil "github.com/microsoft/typescript-go/shim/stringutil"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
@@ -60,6 +61,11 @@ const (
 
 // newline is the line break of the generated code and of messages.
 const newline = "\n"
+
+// moduleTopLevel stands in a message in place of a function: for the code
+// outside every function, and for a byte that checkEncodings finds, because that
+// check is about a file and not about a function.
+const moduleTopLevel = "module top level"
 
 // Result is the outcome of analysing a Program.
 type Result struct {
@@ -134,6 +140,9 @@ func (analyzer *Analyzer) WithoutOwnership() *Analyzer {
 func (analyzer *Analyzer) Run() *Result {
 	result := &Result{Rewritten: map[string]string{}, Diagnostics: nil, Proved: noneProved}
 
+	analyzer.checkEncodings()
+	analyzer.checkFieldNames()
+
 	for _, file := range analyzer.program.SourceFiles() {
 		if !analyzer.isProjectFile(file) {
 			continue
@@ -143,7 +152,7 @@ func (analyzer *Analyzer) Run() *Result {
 		analyzer.checkForeignContracts(file)
 		analyzer.checkOwnedPlacement(file)
 		analyzer.checkModuleOwnership(file)
-		analyzer.proveStatements(file, "module top level", file.AsNode(), file.Statements.Nodes)
+		analyzer.proveStatements(file, moduleTopLevel, file.AsNode(), file.Statements.Nodes)
 		analyzer.visit(edits, file, file.AsNode())
 
 		if len(edits.edits) > settings.EmptyLength {
@@ -184,6 +193,8 @@ func (analyzer *Analyzer) report(file *shimast.SourceFile, node *shimast.Node, c
 
 	end := max(node.End(), start)
 
+	message = escapeLoneSurrogates(message)
+
 	key := fmt.Sprintf("%s:%d:%d:%s", file.FileName(), start, code, message)
 	if analyzer.reported[key] {
 		return
@@ -199,6 +210,26 @@ func (analyzer *Analyzer) report(file *shimast.SourceFile, node *shimast.Node, c
 		analyzer.diagnostics,
 		driver.NewLintDiagnostic(file, start, end, int32(code), driver.SeverityError, message),
 	)
+}
+
+// escapeLoneSurrogates writes a lone surrogate, which the name of a field can
+// hold, as its escape, because UTF-8, the encoding of a message, has no bytes
+// for it.
+func escapeLoneSurrogates(text string) string {
+	var builder strings.Builder
+
+	for rest := text; rest != ""; {
+		character, size := shimstringutil.DecodeJSStringRune(rest)
+		if shimstringutil.IsSurrogate(character) {
+			fmt.Fprintf(&builder, `\u%04x`, character)
+		} else {
+			builder.WriteString(rest[:size])
+		}
+
+		rest = rest[size:]
+	}
+
+	return builder.String()
 }
 
 // reportUnproven reports a CP200 diagnostic.
@@ -227,7 +258,12 @@ func (analyzer *Analyzer) reportInvalidDefinition(file *shimast.SourceFile, node
 }
 
 func (analyzer *Analyzer) location(file *shimast.SourceFile, node *shimast.Node) string {
-	line, _ := shimscanner.GetECMALineAndByteOffsetOfPosition(file, skipTrivia(file.Text(), node.Pos()))
+	return analyzer.locationAt(file, skipTrivia(file.Text(), node.Pos()))
+}
+
+// locationAt is the file and line of a position, "src/main.ts:4".
+func (analyzer *Analyzer) locationAt(file *shimast.SourceFile, position int) string {
+	line, _ := shimscanner.GetECMALineAndByteOffsetOfPosition(file, position)
 	// Always relative to the project directory: the site string ends up in
 	// bundles, which must not carry absolute paths of the build machine.
 	name := string(file.FileName())

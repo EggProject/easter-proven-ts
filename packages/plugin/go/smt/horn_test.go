@@ -109,9 +109,9 @@ func checkHorn(test *testing.T, solver *smt.Solver, query *smt.HornQuery) smt.Re
 }
 
 // TestHornScriptQuantifiesEachClause pins the CHC encoding: Spacer is the
-// engine, the seeds are pinned, the relation is declared with declare-fun,
-// each clause is universally closed over exactly the constants it mentions,
-// in declaration order, and a query clause implies false.
+// engine, the seeds are pinned, a character is a code unit, the relation is
+// declared with declare-fun, each clause is universally closed over exactly the
+// constants it mentions, in declaration order, and a query clause implies false.
 func TestHornScriptQuantifiesEachClause(test *testing.T) {
 	test.Parallel()
 
@@ -121,6 +121,7 @@ func TestHornScriptQuantifiesEachClause(test *testing.T) {
 		"(set-option :fp.engine spacer)\n",
 		"(set-option :rlimit 50000000)\n",
 		"(set-option :fp.spacer.random_seed 0)\n",
+		settings.StringEncodingOption,
 		"(declare-fun Invariant (" + smt.Boolean.SMT() + settings.Space + smt.Boolean.SMT() + ") Bool)\n",
 		"(assert (forall ((seen Bool) (last (_ FloatingPoint 11 53)) (lastIsPositiveOrZero Bool)) " +
 			"(=> (and (not seen) (= last (fp #b1 #b01111111111 " +

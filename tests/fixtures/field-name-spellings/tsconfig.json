@@ -3,14 +3,11 @@
     "target": "ES2022",
     "module": "commonjs",
     "strict": true,
-    "rootDir": "src",
+    "rootDir": ".",
     "outDir": "dist",
     "plugins": [
-      {
-        "transform": "@easter-proven-ts/plugin"
-      }
-    ],
-    "lib": ["ESNext", "DOM"]
+      { "transform": "@easter-proven-ts/plugin", "exclude": ["excluded-package", "source-package"] }
+    ]
   },
   "include": ["src"]
 }

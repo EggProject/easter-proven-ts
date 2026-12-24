@@ -390,7 +390,7 @@ func (prover *prover) bindObjectElement(element *shimast.Node, object *objectVal
 func literalPropertyName(name *shimast.Node) (string, bool) {
 	switch name.Kind {
 	case shimast.KindIdentifier, shimast.KindStringLiteral, shimast.KindNumericLiteral:
-		return name.Text(), true
+		return nameText(name), true
 	default:
 		return "", false
 	}
