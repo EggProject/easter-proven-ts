@@ -44,8 +44,10 @@ for (const file of files.split("\\n")) {
     manifests[\`\${name} \${version}\`] = { dist: { tarball: resolved }, name, version };
   }
 }
-globalThis.fetch = async (address) => {
-  const [name, version] = address.href.replace("https://registry.npmjs.org/", "").split("/");
+globalThis.fetch = async (address, { signal }) => {
+  // Without a time limit the check would wait until the job is stopped, and say nothing.
+  signal.throwIfAborted();
+  const [name, version] = address.replace("https://registry.npmjs.org/", "").split("/");
   return Response.json(manifests[\`\${decodeURIComponent(name)} \${version}\`]);
 };
 `;

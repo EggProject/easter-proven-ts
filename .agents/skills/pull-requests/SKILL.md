@@ -95,10 +95,10 @@ A pull request is merged only when its branch contains the newest commit of the 
 
   ```mermaid
   flowchart TD
-      A["The check audit is red"] --> B{"Does the report say NOT CHECKED?"}
+      A["The check audit is red"] --> B{"Is a lock file NOT CHECKED?"}
       B -->|yes| C{"What is the reason below it?"}
-      C -->|"fetch failed, the registry answers 429 or a number from 500 on, or npm audit did not report the vulnerable package"| K["The registry gave no usable answer: run the job again"]
-      C -->|"npm audit cannot judge these entries"| N{"Does the entry contain other packages, bring a lock file of its own, or come from Git, a tarball or another registry?"}
+      C -->|"the registry gave no usable answer, or answers 429 or a number from 500 on, or npm audit did not report the vulnerable package"| K["Run the job again"]
+      C -->|"npm audit cannot judge these packages"| N{"Does the package bring other packages with it, or does the package.json take it from an address or a repository?"}
       N -->|no| L["Delete the whole entry, and let npm write it again"]
       N -->|yes| F
       C -->|"another one"| M["Repair the lock file that it names"]
@@ -116,7 +116,9 @@ A pull request is merged only when its branch contains the newest commit of the 
       F -->|"not possible"| J(["The owner decides about an exception"])
   ```
 
-  An entry that npm audit cannot judge is never edited, and none is deleted to make the check green: npm would install the package all the same. Delete the entry only to have it written again, with `npm install --package-lock-only --ignore-scripts` in the folder of the lock file; without the deletion npm keeps the wrong entry. For `it links to an installed package`, take the dependency that starts with `file:` out of the `package.json` and run the same command. The report can say both, `NOT CHECKED` for one lock file and a vulnerability in another: repair both.
+  Only a vulnerability of the severity high or critical, or of a severity that npm does not know, makes the check red; the report lists the others too. It can say both, `NOT CHECKED` for one lock file and a vulnerability in another: repair both.
+
+  An entry that npm audit cannot judge is never edited, and none is deleted to make the check green: npm would install the package all the same. Delete the entry only to have it written again, with `npm install --package-lock-only --ignore-scripts` in the folder of the lock file; without the deletion npm keeps the wrong entry.
 
   For a vulnerability:
 

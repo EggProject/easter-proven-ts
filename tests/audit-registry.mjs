@@ -25,7 +25,6 @@ const LOCKFILE_VERSION = 3;
 const DEVELOPMENT = "dev";
 // The registry calls the published files of a package so.
 const PUBLISHED = "dist";
-const CONTAINER = "container-package";
 // The registry of npm answers with an error for every other name and version.
 const PLAIN_NAME = /^(?:@[\w.-]+\/)?\w[\w.-]*$/u;
 const PLAIN_VERSION = /^\d+\.\d+\.\d+(?:-[\w.-]+)?$/u;
@@ -60,25 +59,29 @@ const advisoryOf = (severity) => {
 const addressOf = (name, version) =>
   `https://registry.npmjs.org/${name}/-/${path.posix.basename(name)}-${version}.tgz`;
 
+// The packages that bring others with them, and how the registry says so.
+const CONTAINERS = {
+  "all-dependencies": { bundleDependencies: true },
+  "own-lock-file": { _hasShrinkwrap: true },
+  "with-bundle": { bundleDependencies: [VULNERABLE] },
+  "with-other-spelling": { bundledDependencies: [VULNERABLE] },
+};
+
 /**
- * What the registry answers to the question about one version of a package.
- * @param {string} name - The name of the package.
- * @param {string} asked - The version, or the tag LATEST.
+ * What the registry answers to the question about one version of a package. It spells the name in small letters.
+ * @param {string} asked - The name of the package.
+ * @param {string} askedVersion - The version, or the tag LATEST.
  * @returns {import("./fake-server.mjs").Answer} The answer.
  */
-const manifestOf = (name, asked) => {
-  const version = asked === LATEST ? REPAIRED : asked;
+const manifestOf = (asked, askedVersion) => {
+  const version = askedVersion === LATEST ? REPAIRED : askedVersion;
+  const name = asked.toLowerCase();
   if (!PLAIN_NAME.test(name) || !PLAIN_VERSION.test(version)) {
     return { body: {}, status: UNKNOWN };
   }
-  const bundleDependencies = name === CONTAINER ? [VULNERABLE] : [];
-  const body = {
-    [PUBLISHED]: { tarball: addressOf(name, version) },
-    bundleDependencies,
-    name,
-    version,
-  };
-  return { body, status: OK };
+  const containers = new Map(Object.entries(CONTAINERS));
+  const published = { [PUBLISHED]: { tarball: addressOf(name, version) }, name, version };
+  return { body: { ...published, ...containers.get(name) }, status: OK };
 };
 
 /**
@@ -124,7 +127,7 @@ const startRegistry = async (severity, failure) => {
     }
     return packageOf(decodeURIComponent(name));
   });
-  return { [Symbol.dispose]: close, address, asked };
+  return { [Symbol.dispose]: close, address: `${address}/`, asked };
 };
 
 /**
@@ -156,7 +159,7 @@ const lockFileWith = (tool, changes, others) => {
 };
 
 /**
- * Runs an action in a checkout with the given files, which Git tracks.
+ * Runs an action in a checkout with the given files, which Git tracks. The folder of each file also gets a package.json, when it has none.
  * @param {Readonly<Record<string, string>>} files - The text of each file, keyed by its path.
  * @param {(root: string) => Promise<void>} action - The action.
  * @returns {Promise<void>} When the checkout is deleted.
@@ -167,6 +170,8 @@ const withCheckout = async (files, action) => {
       Object.entries(files).map(async ([file, text]) => {
         await mkdir(path.dirname(path.join(root, file)), { recursive: true });
         await writeFile(path.join(root, file), text);
+        const project = path.join(path.dirname(file), "package.json");
+        await writeFile(path.join(root, project), files[project] ?? "{}");
       }),
     );
     const { output, status } = await runCaptured(
@@ -184,7 +189,7 @@ const withCheckout = async (files, action) => {
 export {
   ADVISORY,
   BROKEN,
-  CONTAINER,
+  CONTAINERS,
   LATEST,
   OK,
   REPAIRED,

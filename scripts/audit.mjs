@@ -1,5 +1,5 @@
 // Compares every package that a lock file of the repository names with the published vulnerabilities: npm audit asks the registry about them. It ends with 3 when a package has one whose severity is not in TOLERATED_SEVERITIES, and with 1 when a lock file could not be checked. The workflow audit runs it.
-import { PACKAGE_FOLDER, externalPackages, trackedLockFiles } from "./lock-files.mjs";
+import { PACKAGE_FOLDER, readLockFile, trackedLockFiles } from "./lock-files.mjs";
 import {
   PROJECT_NAME,
   REGISTRY_ADDRESS,
@@ -8,7 +8,7 @@ import {
   TOLERATED_SEVERITIES,
   VULNERABLE_PACKAGE,
 } from "./settings.mjs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { decode } from "./git-objects.mjs";
 import os from "node:os";
 import path from "node:path";
@@ -159,9 +159,7 @@ const findVulnerabilities = async (lockFile, registry) => {
  * @returns {Promise<Audit>} The result.
  */
 const auditLockFile = async (root, file, registry) => {
-  const text = await readFile(path.join(root, file), "utf8");
-  const lockFile = /** @type {import("./lock-files.mjs").LockFile} */ (JSON.parse(text));
-  const { length } = await externalPackages(lockFile, registry);
+  const { length, lockFile } = await readLockFile(path.join(root, file), registry);
   const vulnerable = await findVulnerabilities(lockFile, registry);
   const isTolerated = vulnerable
     .flatMap((found) => severitiesOf(found))
