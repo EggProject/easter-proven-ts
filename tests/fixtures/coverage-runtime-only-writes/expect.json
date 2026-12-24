@@ -12,6 +12,18 @@
       "expression": "module.withHole()",
       "throws": "ContractViolation",
       "message": "violated at withHole return value[1] (src/array-hole.ts:6): got undefined"
+    },
+    {
+      "module": "destructuring-assignment-default.js",
+      "expression": "module.changed([-5])",
+      "throws": "ContractViolation",
+      "message": "violated at changed return value (src/destructuring-assignment-default.ts:6): got -5"
+    },
+    {
+      "module": "destructuring-assignment-in-loop.js",
+      "expression": "module.changed([1])",
+      "throws": "ContractViolation",
+      "message": "violated at changed return value (src/destructuring-assignment-in-loop.ts:8): got -5"
     }
   ]
 }

@@ -232,6 +232,583 @@
       "module": "guarded-forms.js",
       "expression": "module.halvesInALoop([2, 4])[1]",
       "returns": 2
+    },
+    {
+      "module": "guarded-forms.js",
+      "expression": "module.absolute(-2)",
+      "returns": 2
+    },
+    {
+      "module": "guarded-forms.js",
+      "expression": "module.keptOrZero(-1)",
+      "returns": 0
+    },
+    {
+      "module": "assigned-value.js",
+      "expression": "module.takenApart({ price: 3 })",
+      "returns": 3
+    },
+    {
+      "module": "assigned-value.js",
+      "expression": "module.raised({ price: 1 })",
+      "returns": {
+        "price": 2
+      }
+    },
+    {
+      "module": "returned-arrow-function.js",
+      "expression": "module.added()",
+      "returns": 1
+    },
+    {
+      "module": "direct-types.js",
+      "expression": "module.label('coffee')",
+      "throws": "ContractViolation",
+      "message": "violated at label parameter name"
+    },
+    {
+      "module": "array-element.js",
+      "expression": "module.countAfterReverse([1, 2])",
+      "returns": 2
+    },
+    {
+      "module": "array-element.js",
+      "expression": "module.filled()",
+      "returns": 1
+    },
+    {
+      "module": "result-count.js",
+      "expression": "module.remaining([1, 2])",
+      "returns": 0
+    },
+    {
+      "module": "result-count.js",
+      "expression": "module.currenciesAfterTheFirst() > 0",
+      "returns": true
+    },
+    {
+      "module": "result-count.js",
+      "expression": "module.unitsAfterTheFirstTwo()",
+      "returns": 0
+    },
+    {
+      "module": "direct-types.js",
+      "expression": "module.tier(3)",
+      "throws": "ContractViolation",
+      "message": "violated at tier parameter level"
+    },
+    {
+      "module": "direct-types.js",
+      "expression": "module.itemLabel('item-tea')",
+      "returns": "item"
+    },
+    {
+      "module": "direct-types.js",
+      "expression": "module.itemLabel('tea')",
+      "throws": "RangeError",
+      "message": "invalid name"
+    },
+    {
+      "module": "direct-types.js",
+      "expression": "module.storeArguments()",
+      "returns": {
+        "fee": 2,
+        "price": 1
+      }
+    },
+    {
+      "module": "assigned-value.js",
+      "expression": "module.assigned({ price: 3 })",
+      "returns": 3
+    },
+    {
+      "module": "assigned-value.js",
+      "expression": "((item) => { module.repriced(item, 4); return item.price; })({ price: 1 })",
+      "returns": 4
+    },
+    {
+      "module": "assigned-value.js",
+      "expression": "module.withoutDiscount({ price: 2, discount: 1 })",
+      "returns": {
+        "price": 2
+      }
+    },
+    {
+      "module": "guarded-forms.js",
+      "expression": "module.aboveZero(0)",
+      "returns": 0
+    },
+    {
+      "module": "returned-arrow-function.js",
+      "expression": "module.withBlock()(1)",
+      "returns": 1
+    },
+    {
+      "module": "returned-arrow-function.js",
+      "expression": "module.inParentheses()(1)",
+      "returns": 1
+    },
+    {
+      "module": "direct-types.js",
+      "expression": "module.five(6n)",
+      "throws": "RangeError",
+      "message": "invalid count"
+    },
+    {
+      "module": "plain-writes.js",
+      "expression": "module.countedInTheBody()",
+      "returns": 0
+    },
+    {
+      "module": "plain-writes.js",
+      "expression": "((item) => { module.lastPriceIn(item, [2, 4]); return item.price; })({ price: 1 })",
+      "returns": 4
+    },
+    {
+      "module": "plain-writes.js",
+      "expression": "module.loweredTotal()",
+      "returns": 4
+    },
+    {
+      "module": "plain-writes.js",
+      "expression": "module.priceOrOne({})",
+      "returns": 1
+    },
+    {
+      "module": "plain-writes.js",
+      "expression": "module.priceOrOne({ price: 4 })",
+      "returns": 4
+    },
+    {
+      "module": "plain-writes.js",
+      "expression": "module.priceOfDeclared({ price: 4 })",
+      "returns": 4
+    },
+    {
+      "module": "plain-writes.js",
+      "expression": "module.countBesideAKey(\"tea\").price",
+      "returns": 1
+    },
+    {
+      "module": "plain-writes.js",
+      "expression": "((view) => module.countBeforeACall(view, () => { view.count = -1; }))({ count: 1 })",
+      "returns": 1
+    },
+    {
+      "module": "plain-writes.js",
+      "expression": "module.lastPrice([4, 2, 0])",
+      "returns": 2
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "((basket) => { module.addTo(basket, 2); return basket.prices.join(\" \"); })({ prices: [1] })",
+      "returns": "1 2"
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "module.addTo({ prices: [1] }, -2)",
+      "throws": "ContractViolation",
+      "message": "violated at addTo parameter price (src/plain-arrays.ts:11): got -2"
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "((prices) => { module.addToOne(true, prices, [], 2); return prices.join(\" \"); })([1])",
+      "returns": "1 2"
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "((prices) => { module.addWhenPresent(prices, 2); return prices.join(\" \"); })([1])",
+      "returns": "1 2"
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "module.addWhenPresent(undefined, 2)",
+      "throws": "RangeError",
+      "message": "no prices"
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "((pair) => { module.changeFirst(pair, 2); return pair.first; })({ first: 1, second: 1 })",
+      "returns": 2
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "module.testedPrices([1, 2])",
+      "returns": [1, 2]
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "module.testedPrices([1, -2])",
+      "throws": "RangeError",
+      "message": "invalid price"
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "module.testedWithEvery([1, 2]).join(\" \")",
+      "returns": "1 2"
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "module.testedWithEvery([1, -2])",
+      "throws": "RangeError",
+      "message": "invalid price"
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "module.writtenPrice([1], 2)",
+      "returns": 2
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "module.lengthOfSlice([1, 2, 3])",
+      "returns": 1
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "module.sell(2)",
+      "returns": 1
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "module.sell(-2)",
+      "throws": "RangeError",
+      "message": "invalid price"
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "module.fiveAt([1, 5], 1)",
+      "returns": 5
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "module.fiveAt([1, 5], 0)",
+      "returns": 0
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "module.doubledSecond([1, 5])",
+      "returns": 10
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "module.doubledSecond([1])",
+      "throws": "RangeError",
+      "message": "no second price"
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "module.differenceOfEqualPrices([2, 2])",
+      "returns": 0
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "module.differenceOfEqualPrices([2])",
+      "returns": 0
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "module.firstArgument(3)",
+      "returns": 3
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "module.firstArgument()",
+      "returns": 0
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "module.firstArgument(-1)",
+      "throws": "ContractViolation",
+      "message": "got -1"
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "new module.Till().add(2)",
+      "returns": 1
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "new module.Till().add(-1)",
+      "throws": "RangeError",
+      "message": "invalid price"
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "module.halvesWhenPresent([4, 1])",
+      "returns": [2, 0.5]
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "module.halvesWhenPresent(undefined)",
+      "throws": "RangeError",
+      "message": "no prices"
+    },
+    {
+      "module": "plain-arrays.js",
+      "expression": "module.pricesOrFive([undefined, 2]).join(\" \")",
+      "returns": "5 2"
+    },
+    {
+      "module": "absent-values.js",
+      "expression": "module.teaPrice({ tea: 2 })",
+      "returns": 2
+    },
+    {
+      "module": "absent-values.js",
+      "expression": "module.teaPrice({})",
+      "throws": "RangeError",
+      "message": "invalid price"
+    },
+    {
+      "module": "absent-values.js",
+      "expression": "module.teaPriceIsKnown({})",
+      "returns": 0
+    },
+    {
+      "module": "absent-values.js",
+      "expression": "module.firstCell(new Uint8Array([7]))",
+      "returns": 7
+    },
+    {
+      "module": "absent-values.js",
+      "expression": "module.firstCell(new Uint8Array(0))",
+      "throws": "RangeError",
+      "message": "no cell"
+    },
+    {
+      "module": "absent-values.js",
+      "expression": "module.fourthLetter(\"milk\")",
+      "returns": "k"
+    },
+    {
+      "module": "absent-values.js",
+      "expression": "module.fourthLetter(\"tea\")",
+      "throws": "RangeError",
+      "message": "text too short"
+    },
+    {
+      "module": "absent-values.js",
+      "expression": "module.firstByIndex([])",
+      "returns": 0
+    },
+    {
+      "module": "absent-values.js",
+      "expression": "module.firstByIndex([3])",
+      "returns": 3
+    },
+    {
+      "module": "plain-calls.js",
+      "expression": "module.keptWhenPresent((price) => price, 2)",
+      "returns": 2
+    },
+    {
+      "module": "plain-calls.js",
+      "expression": "module.keptWhenPresent(undefined, 2)",
+      "returns": 0
+    },
+    {
+      "module": "plain-calls.js",
+      "expression": "module.milkPrice()",
+      "returns": 2
+    },
+    {
+      "module": "plain-calls.js",
+      "expression": "module.testedResult(() => 2)",
+      "returns": 2
+    },
+    {
+      "module": "plain-calls.js",
+      "expression": "module.testedResult(() => -2)",
+      "throws": "RangeError",
+      "message": "invalid price"
+    },
+    {
+      "module": "plain-calls.js",
+      "expression": "module.stoppedFor(\"salt\")",
+      "throws": "RangeError",
+      "message": "unknown kind salt"
+    },
+    {
+      "module": "plain-calls.js",
+      "expression": "module.testedAmount(2)",
+      "returns": 2
+    },
+    {
+      "module": "plain-calls.js",
+      "expression": "module.testedAmount(-2)",
+      "throws": "RangeError",
+      "message": "invalid amount"
+    },
+    {
+      "module": "plain-calls.js",
+      "expression": "module.checked(-1)",
+      "throws": "ContractViolation",
+      "message": "violated at checked parameter price (src/plain-calls.ts:39): got -1"
+    },
+    {
+      "module": "plain-calls.js",
+      "expression": "module.testedMap(2).get(\"tea\")",
+      "returns": 2
+    },
+    {
+      "module": "plain-calls.js",
+      "expression": "module.testedMap(-2)",
+      "throws": "RangeError",
+      "message": "invalid price"
+    },
+    {
+      "module": "plain-calls.js",
+      "expression": "module.larger(1, 2)",
+      "returns": 2
+    },
+    {
+      "module": "plain-types.js",
+      "expression": "module.teaPrice()",
+      "returns": 2
+    },
+    {
+      "module": "plain-types.js",
+      "expression": "module.namedItems()",
+      "returns": [
+        {
+          "item": {
+            "price": 1
+          },
+          "name": "tea"
+        }
+      ]
+    },
+    {
+      "module": "plain-types.js",
+      "expression": "module.entry()",
+      "returns": {
+        "item": {
+          "price": 1
+        }
+      }
+    },
+    {
+      "module": "plain-types.js",
+      "expression": "module.boxedItem()",
+      "returns": {
+        "value": {
+          "price": 1
+        }
+      }
+    },
+    {
+      "module": "plain-types.js",
+      "expression": "module.priceOfFirst([{ price: 1 }])",
+      "returns": 1
+    },
+    {
+      "module": "plain-types.js",
+      "expression": "module.priceOfFirst([{ price: -1 }])",
+      "throws": "ContractViolation",
+      "message": "violated at priceOfFirst parameter items[0].price (src/plain-types.ts:30): got -1"
+    },
+    {
+      "module": "plain-types.js",
+      "expression": "module.upperName(\"TEA\")",
+      "returns": "TEA"
+    },
+    {
+      "module": "plain-types.js",
+      "expression": "module.upperName(\"tea\")",
+      "throws": "RangeError",
+      "message": "invalid name"
+    },
+    {
+      "module": "plain-types.js",
+      "expression": "module.settledItem()",
+      "resolves": {
+        "price": 1
+      }
+    },
+    {
+      "module": "plain-types.js",
+      "expression": "module.yearOf({})",
+      "throws": "RangeError",
+      "message": "no date"
+    },
+    {
+      "module": "plain-types.js",
+      "expression": "module.priceOfReference(new WeakRef({ price: 2 }))",
+      "returns": 2
+    },
+    {
+      "module": "plain-types.js",
+      "expression": "module.priceOfReference({ deref: () => ({ price: -2 }) })",
+      "throws": "RangeError",
+      "message": "invalid price"
+    },
+    {
+      "module": "plain-types.js",
+      "expression": "new module.Priced(1).price",
+      "returns": 1
+    },
+    {
+      "module": "plain-types.js",
+      "expression": "new module.Priced(-1).price",
+      "throws": "ContractViolation",
+      "message": "got -1"
+    },
+    {
+      "module": "plain-types.js",
+      "expression": "module.itemFrom(-1).price",
+      "returns": 0
+    },
+    {
+      "module": "plain-types.js",
+      "expression": "new (module.teaClass())().price",
+      "returns": 1
+    },
+    {
+      "module": "plain-statements.js",
+      "expression": "module.settled(2)",
+      "returns": 2
+    },
+    {
+      "module": "plain-statements.js",
+      "expression": "module.testedFirst(2)",
+      "returns": 2
+    },
+    {
+      "module": "plain-statements.js",
+      "expression": "module.testedFirst(-2)",
+      "throws": "RangeError",
+      "message": "invalid price"
+    },
+    {
+      "module": "plain-statements.js",
+      "expression": "module.testedOneAfterTheOther(2)",
+      "returns": 2
+    },
+    {
+      "module": "plain-statements.js",
+      "expression": "module.testedOneAfterTheOther(-2)",
+      "throws": "RangeError",
+      "message": "invalid value"
+    },
+    {
+      "module": "plain-statements.js",
+      "expression": "module.returnedInTheBranch(2, true)",
+      "returns": 2
+    },
+    {
+      "module": "plain-statements.js",
+      "expression": "module.returnedInTheBranch(-2, true)",
+      "returns": 0
+    },
+    {
+      "module": "plain-statements.js",
+      "expression": "module.lengthOfACharacter()",
+      "returns": 0
+    },
+    {
+      "module": "plain-statements.js",
+      "expression": "module.keptInATry(5)",
+      "returns": 5
     }
   ]
 }

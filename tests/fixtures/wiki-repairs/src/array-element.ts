@@ -33,3 +33,19 @@ export function firstName(names: readonly string[]): NonEmptyString {
   }
   return name;
 }
+
+export function countAfterReverse(prices: PositiveOrZeroNumber[]): PositiveOrZeroNumber {
+  const count = prices.length;
+  prices.reverse();
+  return count;
+}
+
+export function filled(): PositiveOrZeroNumber {
+  const prices: PositiveOrZeroNumber[] = [2, 3];
+  prices.fill(1);
+  const first = prices[0];
+  if (first === undefined) {
+    throw new RangeError("no prices");
+  }
+  return first;
+}

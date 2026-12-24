@@ -1,15 +1,16 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "module": "nodenext",
+    "module": "commonjs",
     "strict": true,
-    "resolveJsonModule": true,
-    "moduleSuffixes": [".fake", ""],
-    "customConditions": ["source"],
-    "paths": { "shop/paths": ["./modules/right.ts"] },
-    "rootDir": ".",
+    "rootDir": "src",
     "outDir": "dist",
-    "plugins": [{ "transform": "@easter-proven-ts/plugin" }]
+    "plugins": [
+      {
+        "transform": "@easter-proven-ts/plugin"
+      }
+    ],
+    "lib": ["ESNext", "DOM"]
   },
-  "include": ["src", "modules", "modules/**/package.json", "package.json"]
+  "include": ["src"]
 }

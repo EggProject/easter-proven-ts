@@ -12,6 +12,78 @@
       "expression": "module.size(-1)",
       "throws": "ContractViolation",
       "message": "violated at size parameter value (src/overload-entry.ts:5): got -1"
+    },
+    {
+      "module": "ambient-result.js",
+      "expression": "module.price()",
+      "throws": "ContractViolation",
+      "message": "violated at price return value (src/ambient-result.ts:6): got \"tea\""
+    },
+    {
+      "module": "direct-eval.js",
+      "expression": "module.computed()",
+      "throws": "ContractViolation",
+      "message": "violated at computed return value (src/direct-eval.ts:6): got -1"
+    },
+    {
+      "module": "function-bind-argument.js",
+      "expression": "module.bound()()",
+      "throws": "ContractViolation",
+      "message": "violated at kept parameter price (src/function-bind-argument.ts:3): got -1"
+    },
+    {
+      "module": "function-bind-argument.js",
+      "expression": "module.called()",
+      "throws": "ContractViolation",
+      "message": "violated at kept parameter price (src/function-bind-argument.ts:3): got -1"
+    },
+    {
+      "module": "function-bind-argument.js",
+      "expression": "module.applied()",
+      "throws": "ContractViolation",
+      "message": "violated at kept parameter price (src/function-bind-argument.ts:3): got -1"
+    },
+    {
+      "module": "function-constructor.js",
+      "expression": "module.computed()",
+      "throws": "ContractViolation",
+      "message": "violated at computed return value (src/function-constructor.ts:5): got -1"
+    },
+    {
+      "module": "function-type-of-argument.js",
+      "expression": "module.price()",
+      "throws": "ContractViolation",
+      "message": "violated at read return value (src/function-type-of-argument.ts:4): got -1"
+    },
+    {
+      "module": "function-type-of-parameter.js",
+      "expression": "module.store(-1)",
+      "throws": "ContractViolation",
+      "message": "violated at store parameter value (src/function-type-of-parameter.ts:3): got -1"
+    },
+    {
+      "module": "function-type-of-parameter.js",
+      "expression": "module.visited()",
+      "throws": "ContractViolation",
+      "message": "violated at kept parameter price (src/function-type-of-parameter.ts:5): got -1"
+    },
+    {
+      "module": "function-type-of-parameter.js",
+      "expression": "module.asserted()",
+      "throws": "ContractViolation",
+      "message": "violated at kept parameter price (src/function-type-of-parameter.ts:5): got -1"
+    },
+    {
+      "module": "optional-call-argument.js",
+      "expression": "module.last()",
+      "throws": "ContractViolation",
+      "message": "violated at last return value (src/optional-call-argument.ts:6): got -1"
+    },
+    {
+      "module": "tagged-template-wrong-argument.js",
+      "expression": "module.tagged()",
+      "throws": "ContractViolation",
+      "message": "violated at tag parameter price (src/tagged-template-wrong-argument.ts:3): got -1"
     }
   ]
 }

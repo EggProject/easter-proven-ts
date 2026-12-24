@@ -12,6 +12,54 @@
       "expression": "module.width([1, -1])",
       "throws": "ContractViolation",
       "message": "violated at width parameter range[1] (src/tuple-entry.ts:3): got -1"
+    },
+    {
+      "module": "bigint-parameter.js",
+      "expression": "module.described(\"text\")",
+      "throws": "ContractViolation",
+      "message": "violated at described parameter count (src/bigint-parameter.ts:1): got \"text\""
+    },
+    {
+      "module": "empty-object-type.js",
+      "expression": "module.described(null)",
+      "throws": "ContractViolation",
+      "message": "violated at described parameter value (src/empty-object-type.ts:1): got null"
+    },
+    {
+      "module": "object-keyword.js",
+      "expression": "module.described(\"text\")",
+      "throws": "ContractViolation",
+      "message": "violated at described parameter value (src/object-keyword.ts:1): got \"text\""
+    },
+    {
+      "module": "plain-boolean.js",
+      "expression": "module.isReady()",
+      "throws": "ContractViolation",
+      "message": "violated at isReady return value (src/plain-boolean.ts:3): got \"text\""
+    },
+    {
+      "module": "plain-number.js",
+      "expression": "module.amount()",
+      "throws": "ContractViolation",
+      "message": "violated at amount return value (src/plain-number.ts:3): got \"text\""
+    },
+    {
+      "module": "plain-string.js",
+      "expression": "module.name()",
+      "throws": "ContractViolation",
+      "message": "violated at name return value (src/plain-string.ts:3): got 5"
+    },
+    {
+      "module": "symbol-type.js",
+      "expression": "module.described(\"text\")",
+      "throws": "ContractViolation",
+      "message": "violated at described parameter key (src/symbol-type.ts:1): got \"text\""
+    },
+    {
+      "module": "void-return.js",
+      "expression": "module.nothing()",
+      "throws": "ContractViolation",
+      "message": "violated at nothing return value (src/void-return.ts:3): got 5"
     }
   ]
 }
