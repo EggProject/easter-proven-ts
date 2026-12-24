@@ -925,18 +925,22 @@ test('spaced dot-slash paths follow workspace and climbing rules, and carried ta
   }
 })
 
-// Work on 4N may cost at most 8 times the work on N: linear work costs 4 times as much, quadratic work 16 times.
+// Work on 4N may cost at most 64 times the work on N/4. Between these sizes linear work costs 16 times as much and
+// quadratic work 256 times, so the limit is a factor of 4 away from both. With N and 4N the distance is only a factor
+// of 2, which the disturbance uses up. Measured with 12 copies of this file side by side on four cores and with 16 on
+// two: the ratio of linear work was at most 42 and that of quadratic work at least 170.
 const SIZE_FACTOR = 4
-const LARGEST_RATIO = 8
+const LARGEST_RATIO = 64
 const WARM_UP_SIZE = 64
-// Measured with four copies of this file side by side on four cores: after three rounds the ratio of linear work
-// was at most 7.5 and that of quadratic work at least 13. Only a ratio that is still too large takes more rounds.
+// Only a ratio that is still too large takes more rounds.
 const FEWEST_ROUNDS = 3
 const MOST_ROUNDS = 5
 
 // The processor time of this process in milliseconds; the runner gives each test file a process of its own. A clock
 // on the wall also counts the time in which the operating system runs other processes, so the result would depend on
-// the load of the machine. process.threadCpuUsage() is no choice: on Linux it moves in steps of a millisecond.
+// the load of the machine. This time still contains the helper threads of V8 (garbage collector, compiler): with them
+// it reached three times the time of the thread that runs the linter. process.threadCpuUsage() leaves them out, but on
+// Linux it moves in steps of a millisecond.
 function processorTime(run) {
   const before = process.cpuUsage()
   run()
@@ -945,19 +949,19 @@ function processorTime(run) {
 }
 
 // measure(size) returns the processor time of the work on an input of that size. A disturbance only adds time,
-// so the smallest of the rounds is the closest to the cost of the work itself. N is cheap, so each round measures
-// it before and after 4N: a disturbed N would make the ratio too small and let quadratic work pass.
+// so the smallest of the rounds is the closest to the cost of the work itself. N/4 is cheap, so each round measures
+// it before and after 4N: a disturbed N/4 would make the ratio too small and let quadratic work pass.
 function assertLinear(label, measure, n) {
   measure(WARM_UP_SIZE)
   let small = Infinity
   let large = Infinity
   for (let round = 1; round <= MOST_ROUNDS; round++) {
-    small = Math.min(small, measure(n))
-    large = Math.min(large, measure(SIZE_FACTOR * n))
-    small = Math.min(small, measure(n))
+    small = Math.min(small, measure(n / SIZE_FACTOR))
+    large = Math.min(large, measure(n * SIZE_FACTOR))
+    small = Math.min(small, measure(n / SIZE_FACTOR))
     if (round >= FEWEST_ROUNDS && large <= LARGEST_RATIO * small) return
   }
-  assert.fail(`${label}: ${SIZE_FACTOR}N (${large.toFixed(1)} ms) exceeded ${LARGEST_RATIO} * N (${small.toFixed(1)} ms) at N=${n}`)
+  assert.fail(`${label}: ${SIZE_FACTOR}N (${large.toFixed(1)} ms) exceeded ${LARGEST_RATIO} * N/${SIZE_FACTOR} (${small.toFixed(1)} ms) at N=${n}`)
 }
 
 test('assertLinear rejects quadratic work', () => {
@@ -966,7 +970,7 @@ test('assertLinear rejects quadratic work', () => {
     for (let i = 0; i < size; i++) for (let j = 0; j < size; j++) sum = (sum + i * j) | 0
     return sum
   }
-  assert.throws(() => assertLinear('quadratic', (k) => processorTime(() => quadratic(k)), 2000), /quadratic: 4N .* exceeded 8 \* N/)
+  assert.throws(() => assertLinear('quadratic', (k) => processorTime(() => quadratic(k)), 2000), /quadratic: 4N .* exceeded 64 \* N\/4/)
 })
 
 function assertLinearSkill(label, buildMd, n) {
