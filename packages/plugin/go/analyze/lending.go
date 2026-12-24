@@ -49,14 +49,13 @@ func (lent *lending) add(current *lentValue) {
 }
 
 // lendingOf decides what the caller knows after a call of an analysed
-// function about the objects and arrays it passes. The ownership rules
-// (CP403) prove that no other argument holds an object the callee changes, so
-// the callee can change it only through its own parameter: an argument it
-// only reads keeps every fact, and an argument it changes has the declared
-// type of its parameter, which the callee guarantees when it returns (its
-// parameters are proven against their types then). A call where a changed
-// parameter gets a value the prover does not know is not modelled: the value
-// may be anyone's.
+// function about the objects and arrays it passes. An argument the call is
+// proven to leave as it is keeps every fact, and an argument it can change has
+// the declared type of its parameter, which the callee guarantees when it
+// returns (its parameters are proven against their types then). About any
+// other argument the caller knows after the call what its own type says. A
+// call where a changed parameter gets a value the prover does not know is not
+// modelled: the value may be anyone's.
 func (prover *prover) lendingOf(
 	node, declaration *shimast.Node, effects *functionEffects, arguments []value,
 ) lending {
@@ -75,7 +74,10 @@ func (prover *prover) lendingOf(
 			continue
 		}
 
-		lent, modelled := prover.lentAt(parameterAt(parameters, index), argumentNode, arguments[index], effects, index)
+		lent, modelled := prover.lentAt(&lentPlace{
+			parameter: parameterAt(parameters, index), node: argumentNode,
+			disturbed: prover.disturbedAt(node, effects, index), index: index, call: node,
+		}, arguments[index], effects)
 		if !modelled {
 			return none
 		}
@@ -86,31 +88,182 @@ func (prover *prover) lendingOf(
 	return result
 }
 
-// lentAt is what a call does to the argument at index, and false when the
-// call cannot be modelled: a parameter the callee changes gets a value the
-// prover does not know.
-func (prover *prover) lentAt(
-	parameter, argumentNode *shimast.Node, argument value, effects *functionEffects, index int,
-) (lentValue, bool) {
-	if parameter == nil {
+// disturbedAt is what a call can do to its argument at index until this
+// function goes on.
+func (prover *prover) disturbedAt(call *shimast.Node, effects *functionEffects, index int) valueDisturbance {
+	disturbed := effects.disturbed.at(index)
+	disturbed.held = disturbed.held || disturbed.later && !settlesHere(prover.analyzer, call, prover.scope)
+
+	return disturbed
+}
+
+// lentPlace is an argument of a call of an analysed function.
+type lentPlace struct {
+	// parameter is the parameter that gets it, or nil.
+	parameter *shimast.Node
+	node      *shimast.Node
+	call      *shimast.Node
+	disturbed valueDisturbance
+	index     int
+}
+
+// lentAt is what a call does to one argument, and false when the call cannot
+// be modelled: a parameter the callee changes gets a value the prover does not
+// know.
+func (prover *prover) lentAt(place *lentPlace, argument value, effects *functionEffects) (lentValue, bool) {
+	disturbed := place.disturbed
+
+	if place.parameter == nil {
 		return noChange(unknownValue()), true
 	}
 
-	effect := effects.at(index)
+	prover.holdValue(argument, disturbed)
 
 	switch {
-	case !lendable(argument, argumentNode, parameter):
-		return noChange(argument), !effect.changed
-	case !effect.changed && isOuter(argument) && !effects.changesOnlyParameters():
-		// The callee can reach it as a variable of the module, too.
+	case !lendable(argument, place.node, place.parameter):
+		return noChange(argument), !disturbed.changed
+	case disturbed.changed && disturbed.held && !effects.at(place.index).changed:
 		return noChange(argument), true
-	case !effect.changed:
-		return lentValue{contract: nil, value: argument, readonly: true, weaker: false}, true
+	case disturbed.changed:
+		return prover.changedLent(place, argument), true
+	case !prover.untouched(place, argument, &effects.disturbed):
+		return noChange(argument), true
 	default:
-		contract, weaker := prover.parameterContract(parameter, argument)
-
-		return lentValue{contract: contract, value: argument, readonly: false, weaker: weaker}, true
+		return lentValue{contract: nil, value: argument, readonly: true, weaker: false}, true
 	}
+}
+
+// changedLent is what a call that changes an argument does to it.
+func (prover *prover) changedLent(place *lentPlace, argument value) lentValue {
+	if prover.analyzer.changesUnderWeakerType(place) {
+		prover.exposeValue(argument)
+
+		return noChange(argument)
+	}
+
+	contract, weaker := prover.parameterContract(place.parameter, argument)
+
+	return lentValue{contract: contract, value: argument, readonly: false, weaker: weaker}
+}
+
+// changesUnderWeakerType reports whether a function that can be in the place
+// of the member a call names changes the argument under a type that does not
+// keep the conditions of the parameter TypeScript resolves. TypeScript lets a
+// method take the place of another one whose parameter has more conditions, so
+// the type of the resolved parameter is no promise of the other one.
+func (analyzer *Analyzer) changesUnderWeakerType(place *lentPlace) bool {
+	return analyzer.canCall(place.call, func(function *shimast.Node) bool {
+		return analyzer.effectsOf(function).disturbed.at(place.index).changed &&
+			!analyzer.keepsParameter(parameterAt(argumentParameters(function), place.index), place.parameter)
+	})
+}
+
+// canCall reports whether a function that can be in the place of the member a
+// call names has a property.
+func (analyzer *Analyzer) canCall(call *shimast.Node, holds func(function *shimast.Node) bool) bool {
+	callee := calleeOf(call)
+	if !isMemberAccess(callee) {
+		return false
+	}
+
+	name, known := analyzer.accessedName(callee)
+
+	return known && slices.ContainsFunc(
+		analyzer.memberIndex().functions[memberKey{name: name, kind: calledMember}],
+		func(member memberFunction) bool { return member.declaration != nil && holds(member.declaration) })
+}
+
+// exposeReceiver exposes, before a call, an object whose method can change it
+// through a this parameter with a type that does not keep its conditions.
+func (prover *prover) exposeReceiver(call *shimast.Node, effects *functionEffects, receiver value) {
+	if effects == nil || receiver.object == nil && receiver.array == nil {
+		return
+	}
+
+	analyzer, own := prover.analyzer, ownShapeOf(receiver)
+
+	if analyzer.canCall(call, func(function *shimast.Node) bool {
+		parameter := thisParameterOf(function)
+
+		return parameter != nil && analyzer.effectsOf(function).disturbed.receiver.changed &&
+			(own == nil || !analyzer.preserves(analyzer.argumentShape(parameter), own))
+	}) {
+		prover.exposeValue(receiver)
+	}
+}
+
+// keepsParameter reports whether a parameter of one function keeps the
+// conditions of the parameter of another one.
+func (analyzer *Analyzer) keepsParameter(parameter, resolved *shimast.Node) bool {
+	if parameter == resolved {
+		return true
+	}
+
+	if parameter == nil || parameter.Type() == nil || resolved.Type() == nil {
+		return false
+	}
+
+	return analyzer.preserves(analyzer.argumentShape(parameter), analyzer.argumentShape(resolved))
+}
+
+// argumentShape is the shape a parameter gives one argument.
+func (analyzer *Analyzer) argumentShape(parameter *shimast.Node) *shape {
+	declared, _ := optionalInner(analyzer.shapeOf(parameter.Type()))
+	if parameter.AsParameterDeclaration().DotDotDotToken != nil && declared.kind == shapeArray {
+		return declared.element()
+	}
+
+	return declared
+}
+
+// holdValue records that another reference to an argument exists after a call
+// that holds it.
+func (prover *prover) holdValue(argument value, disturbed valueDisturbance) {
+	if !disturbed.held {
+		return
+	}
+
+	prover.loosenValue(argument)
+
+	if disturbed.asserted {
+		prover.exposeValue(argument)
+	}
+}
+
+// untouched reports whether a call that does not change an argument through
+// its parameter is proven not to reach it another way: through the receiver or
+// another argument it changes, or through a reference that code outside this
+// function has.
+func (prover *prover) untouched(place *lentPlace, argument value, disturbed *disturbance) bool {
+	if disturbed.changesNothing() {
+		return true
+	}
+
+	if isOuter(argument) {
+		return false
+	}
+
+	groups := prover.valueGroups()
+	group := groups.groupOf(place.node).root()
+	alone := group.heldAlone()
+
+	if disturbed.others && (!alone || groups.runsInScope(place.call)) {
+		return false
+	}
+
+	return all(groups.changedBy(place.call, disturbed), func(changed *valueGroup) bool {
+		return changed != group && (alone || changed.heldAlone())
+	})
+}
+
+// valueGroups are the groups of the values of the function being proven, read
+// when the first call asks for them.
+func (prover *prover) valueGroups() *groupReader {
+	if prover.groups == nil {
+		prover.groups = prover.analyzer.groupsOf(prover.scope)
+	}
+
+	return prover.groups
 }
 
 // isOuter reports whether a value is a constant declared outside the
@@ -358,13 +511,18 @@ func (prover *prover) obligateBorrowedBefore(node *shimast.Node, effects *functi
 
 // obligateBorrowedDuring does the same for any code called.
 func (prover *prover) obligateBorrowedDuring(node *shimast.Node, called string, effects *functionEffects) {
-	if effects != nil && !effects.throws && effects.changesNothing() {
+	disturbed := anyDisturbance()
+	if effects != nil {
+		disturbed = effects.disturbed
+	}
+
+	if !disturbed.throws && disturbed.changesNothing() {
 		return
 	}
 
 	for index := range prover.borrowed {
 		borrowed := &prover.borrowed[index]
-		if isOuter(borrowed.value) || effects == nil || effects.throws || effects.unknown {
+		if isOuter(borrowed.value) || disturbed.throws || disturbed.others {
 			prover.obligateBorrowed(borrowed, node, diagnostic.WhenItCalls(called))
 		}
 	}
@@ -409,78 +567,4 @@ func (prover *prover) trustedValue(identifier *shimast.Node, symbol *shimast.Sym
 	prover.recordBorrowed("variable "+name, declared, trusted)
 
 	return trusted
-}
-
-// trustedConstant reports whether the declared type of a constant always
-// holds when a function starts: a constant of a module of the project that is
-// declared as an object or an array, that no other variable of the module
-// shares and that the module does not give away. Every function that uses it
-// is proven to leave it with its declared type.
-func (analyzer *Analyzer) trustedConstant(symbol *shimast.Symbol) bool {
-	if !analyzer.ownership || symbol == nil || !isConstant(symbol) {
-		return false
-	}
-
-	if known, found := analyzer.trusted[symbol]; found {
-		return known
-	}
-
-	declaration := symbol.ValueDeclaration()
-	file := sourceFileOf(declaration)
-
-	if declaration.Type() == nil || declaration.Initializer() == nil || !analyzer.isProjectFile(file) ||
-		declaration.Parent.Parent.Kind != shimast.KindVariableStatement ||
-		declaration.Parent.Parent.Parent.Kind != shimast.KindSourceFile {
-		analyzer.trusted[symbol] = false
-
-		return false
-	}
-
-	analyzer.findTrusted(file)
-
-	return analyzer.trusted[symbol]
-}
-
-// findTrusted finds the trusted constants of a module from the holders at
-// the end of its top level.
-func (analyzer *Analyzer) findTrusted(file *shimast.SourceFile) {
-	walker := analyzer.newOwnershipWalker(file, nil)
-	walker.silent = true
-	walker.statements(file.Statements.Nodes)
-
-	held := walker.state.timesHeld()
-
-	for symbol, holders := range walker.state.holders {
-		declaration := symbol.ValueDeclaration()
-		if declaration == nil || declaration.Kind != shimast.KindVariableDeclaration || declaration.Type() == nil {
-			continue
-		}
-
-		declared, _ := optionalInner(analyzer.shapeOf(declaration.Type()))
-		analyzer.trusted[symbol] = (declared.kind == shapeObject || declared.kind == shapeArray) &&
-			!slices.ContainsFunc(holders, func(current *holder) bool {
-				return held[current] > singleArgument || walker.state.leaves(current)
-			})
-	}
-}
-
-// timesHeld counts the variables that hold the value of each holder.
-func (state *ownershipState) timesHeld() map[*holder]int {
-	held := map[*holder]int{}
-
-	for _, holders := range state.holders {
-		for _, current := range holders {
-			held[current]++
-		}
-	}
-
-	return held
-}
-
-// leaves reports whether code outside the module can hold the value of a
-// holder of it.
-func (state *ownershipState) leaves(current *holder) bool {
-	_, moved := state.moved[current]
-
-	return moved || current.kind != holderLocal
 }

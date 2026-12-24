@@ -34,68 +34,121 @@ type parameterEffect struct {
 	returned bool
 }
 
+// noEffect is the effect on an argument that is only read.
+func noEffect() parameterEffect {
+	return parameterEffect{
+		kept: nil, awaited: nil, asserted: false, changed: false, returned: false,
+	}
+}
+
+// anyEffect is the effect of code that is not visible: it can do everything.
+func anyEffect() parameterEffect {
+	return parameterEffect{
+		kept: &keptPlace{file: nil, node: nil}, awaited: nil, asserted: false, changed: true, returned: true,
+	}
+}
+
 // functionEffects is what a call of a function does: what its caller has to
-// know instead of a marker in the signature.
+// know instead of a marker in the signature. Everything but disturbed names
+// what the body was seen to do, and the ownership rules report it.
 type functionEffects struct {
 	// written are the variables declared outside the function that it can
 	// change.
 	written  map[*shimast.Symbol]bool
 	receiver parameterEffect
+	// further is the effect on every argument after parameters: a rest
+	// parameter gets it, or the object arguments.
+	further parameterEffect
 	// parameters are the effects on the arguments, in the order of
-	// argumentParameters.
+	// argumentParameters, without a rest parameter.
 	parameters []parameterEffect
+	// disturbed is what the body does not prove to stay as it is: the prover
+	// keeps a fact over a call only when it is not disturbed.
+	disturbed disturbance
 	// unknown is set when the function runs code the analysis does not see, or
 	// changes an object of which it does not know whose it is.
 	unknown bool
 	// callsBack is set when the function runs a function value or a method
 	// without a visible body: code of the project can run there.
 	callsBack bool
-	// throws is set when the call can end with an exception.
-	throws bool
 }
 
 func noEffects(declaration *shimast.Node) *functionEffects {
 	return &functionEffects{
 		written:    map[*shimast.Symbol]bool{},
-		parameters: make([]parameterEffect, len(argumentParameters(declaration))),
-		receiver:   parameterEffect{kept: nil, awaited: nil, asserted: false, changed: false, returned: false},
+		parameters: make([]parameterEffect, singleParameters(declaration)),
+		further:    noEffect(),
+		receiver:   noEffect(),
 		unknown:    false,
 		callsBack:  false,
-		throws:     false,
+		disturbed:  noDisturbance(),
 	}
 }
 
-// changesOnlyParameters reports whether a call can change nothing but its
-// arguments.
-func (effects *functionEffects) changesOnlyParameters() bool {
-	return !effects.unknown && !effects.receiver.changed && len(effects.written) == settings.EmptyLength
+// singleParameters is how many parameters of a function get one argument:
+// all of them but a rest parameter.
+func singleParameters(declaration *shimast.Node) int {
+	parameters := argumentParameters(declaration)
+	if last := len(parameters) - singleArgument; last >= settings.FirstElement && isRest(parameters[last]) {
+		return last
+	}
+
+	return len(parameters)
 }
 
-// changesNothing reports whether a call can change no object at all.
-func (effects *functionEffects) changesNothing() bool {
-	return effects.changesOnlyParameters() &&
-		!slices.ContainsFunc(effects.parameters, func(effect parameterEffect) bool { return effect.changed })
+func isRest(parameter *shimast.Node) bool {
+	return parameter.AsParameterDeclaration().DotDotDotToken != nil
 }
 
-// at is the effect on the argument at index: the effect of the rest
-// parameter for every argument from its position on.
+// at is the effect on the argument at index.
 func (effects *functionEffects) at(index int) parameterEffect {
-	if len(effects.parameters) == settings.EmptyLength {
-		return parameterEffect{kept: nil, awaited: nil, asserted: false, changed: false, returned: false}
+	if index < len(effects.parameters) {
+		return effects.parameters[index]
 	}
 
-	return effects.parameters[min(index, len(effects.parameters)-singleArgument)]
+	return effects.further
 }
 
-// joined is the effect of a call that can have either effect. The place and
-// the await of the first are kept, so that the message does not depend on how
-// often two effects are joined.
-func (effect parameterEffect) joined(other parameterEffect) parameterEffect {
-	if effect.kept == nil {
-		effect.kept = other.kept
+// on is where the effect on the argument at index is recorded.
+func (effects *functionEffects) on(index int) *parameterEffect {
+	if index < len(effects.parameters) {
+		return &effects.parameters[index]
 	}
 
-	if effect.awaited == nil {
+	return &effects.further
+}
+
+// onEveryValue records an effect on the receiver and on every argument.
+func (effects *functionEffects) onEveryValue(effect parameterEffect) {
+	effects.receiver = effects.receiver.joined(effect)
+	effects.onEveryArgument(effect)
+}
+
+func (effects *functionEffects) onEveryArgument(effect parameterEffect) {
+	for index := range effects.parameters {
+		effects.parameters[index] = effects.parameters[index].joined(effect)
+	}
+
+	effects.further = effects.further.joined(effect)
+}
+
+// onAnyArgument is what a function does with any of its arguments.
+func (effects *functionEffects) onAnyArgument() parameterEffect {
+	result := effects.further
+	for _, effect := range effects.parameters {
+		result = result.joined(effect)
+	}
+
+	return result
+}
+
+// joined is the effect of a call that can have either effect. Of two places
+// and of two awaits it names the first in the project (firstPlace), so that
+// the message does not depend on the order in which effects are joined.
+func (effect parameterEffect) joined(other parameterEffect) parameterEffect {
+	effect.kept = firstPlace(effect.kept, other.kept)
+
+	if effect.awaited == nil || other.awaited != nil && comesBefore(other.awaited, effect.awaited) {
 		effect.awaited = other.awaited
 	}
 
@@ -106,32 +159,65 @@ func (effect parameterEffect) joined(other parameterEffect) parameterEffect {
 	return effect
 }
 
-// joined is what a call does that can run either function. The parameters are
-// those of the first: a method has at most the parameters of the method it
-// stands in for, and a parameter only the second has gets no argument.
-func (effects *functionEffects) joined(other *functionEffects) *functionEffects {
-	result := *effects
-	result.written = maps.Clone(effects.written)
-	maps.Copy(result.written, other.written)
+// firstPlace is the place that comes first by the path of its file and its
+// position in it. A place that is known comes before one that is not visible.
+func firstPlace(first, second *keptPlace) *keptPlace {
+	switch {
+	case first == nil:
+		return second
+	case second == nil || second.node == nil:
+		return first
+	case first.node == nil || comesBefore(second.node, first.node):
+		return second
+	default:
+		return first
+	}
+}
 
-	result.parameters = slices.Clone(effects.parameters)
-	for index := range result.parameters {
-		if index < len(other.parameters) {
-			result.parameters[index] = result.parameters[index].joined(other.parameters[index])
-		}
+// comesBefore reports whether a node stands before another one, by the path
+// of the file and the position in it.
+func comesBefore(node, other *shimast.Node) bool {
+	file, otherFile := sourceFileOf(node), sourceFileOf(other)
+	if file != otherFile {
+		return file.FileName() < otherFile.FileName()
 	}
 
-	result.receiver = effects.receiver.joined(other.receiver)
-	result.unknown = effects.unknown || other.unknown
-	result.callsBack = effects.callsBack || other.callsBack
-	result.throws = effects.throws || other.throws
+	return node.Pos() < other.Pos()
+}
+
+// include adds what a call can do when it can run another function, too.
+func (effects *functionEffects) include(other *functionEffects) {
+	maps.Copy(effects.written, other.written)
+
+	for index := len(effects.parameters); index < len(other.parameters); index++ {
+		effects.parameters = append(effects.parameters, effects.further)
+	}
+
+	for index := range effects.parameters {
+		effects.parameters[index] = effects.parameters[index].joined(other.at(index))
+	}
+
+	effects.further = effects.further.joined(other.further)
+	effects.receiver = effects.receiver.joined(other.receiver)
+	effects.unknown = effects.unknown || other.unknown
+	effects.callsBack = effects.callsBack || other.callsBack
+	effects.disturbed = effects.disturbed.joined(&other.disturbed)
+}
+
+func (effects *functionEffects) copied() *functionEffects {
+	result := *effects
+	result.written = maps.Clone(effects.written)
+	result.parameters = slices.Clone(effects.parameters)
+	result.disturbed.parameters = slices.Clone(effects.disturbed.parameters)
 
 	return &result
 }
 
 func (effects *functionEffects) equal(other *functionEffects) bool {
-	return effects.receiver == other.receiver && slices.Equal(effects.parameters, other.parameters) &&
-		effects.unknown == other.unknown && effects.callsBack == other.callsBack && effects.throws == other.throws &&
+	return effects.receiver == other.receiver && effects.further == other.further &&
+		slices.Equal(effects.parameters, other.parameters) &&
+		effects.unknown == other.unknown && effects.callsBack == other.callsBack &&
+		effects.disturbed.equal(&other.disturbed) &&
 		maps.Equal(effects.written, other.written)
 }
 
@@ -148,9 +234,13 @@ type effectsInference struct {
 	// component being finished.
 	round  map[*shimast.Node]*functionEffects
 	visits map[*shimast.Node]*effectsVisit
-	// members are the functions of the project by the name of the member they
-	// implement; nil until the first call of a method.
-	members map[string][]memberFunction
+	// members are the functions of the project that a member can run; nil until
+	// the first call of a method.
+	members *memberIndex
+	// joined and joinedRound are what a call of a member can do by its name
+	// alone: of finished functions, and with the effects of the round before.
+	joined      map[memberKey]disturbance
+	joinedRound map[memberKey]disturbance
 	// open are the visited functions whose component is not finished.
 	open []*effectsVisit
 	// walked are the functions whose bodies are being walked, each called by
@@ -173,6 +263,7 @@ func newEffectsInference() *effectsInference {
 	return &effectsInference{
 		finished: map[*shimast.Node]*functionEffects{}, round: map[*shimast.Node]*functionEffects{},
 		visits: map[*shimast.Node]*effectsVisit{}, members: nil, open: nil, walked: nil,
+		joined: map[memberKey]disturbance{}, joinedRound: map[memberKey]disturbance{},
 	}
 }
 
@@ -189,7 +280,7 @@ func (analyzer *Analyzer) effectsOf(declaration *shimast.Node) *functionEffects 
 	}
 
 	if !analyzer.visibleBody(declaration) {
-		inference.finished[declaration] = analyzer.invisibleEffects(declaration)
+		inference.finished[declaration] = invisibleEffects(declaration)
 
 		return inference.finished[declaration]
 	}
@@ -261,15 +352,18 @@ func (analyzer *Analyzer) finishComponent(component []*effectsVisit) {
 
 		for _, member := range component {
 			before := inference.round[member.declaration]
-			next[member.declaration] = before.joined(analyzer.walkedEffects(member.declaration))
+			next[member.declaration] = before.copied()
+			next[member.declaration].include(analyzer.walkedEffects(member.declaration))
 			changed = changed || !before.equal(next[member.declaration])
 		}
 
 		inference.round = next
+		clear(inference.joinedRound)
 	}
 
 	maps.Copy(inference.finished, inference.round)
 	inference.round = map[*shimast.Node]*functionEffects{}
+	clear(inference.joinedRound)
 }
 
 // visibleBody reports whether the body of a function of the project is
@@ -288,10 +382,9 @@ func (analyzer *Analyzer) walkedEffects(declaration *shimast.Node) *functionEffe
 	if isGenerator(declaration) {
 		// The iterator a generator returns uses the arguments while the caller
 		// runs through it.
-		walker.summary.receiver.returned = true
-		for index := range walker.summary.parameters {
-			walker.summary.parameters[index].returned = true
-		}
+		held := noEffect()
+		held.returned = true
+		walker.summary.onEveryValue(held)
 	}
 
 	if declaration.Kind == shimast.KindConstructor {
@@ -299,6 +392,7 @@ func (analyzer *Analyzer) walkedEffects(declaration *shimast.Node) *functionEffe
 	}
 
 	walker.walkFunction(declaration)
+	walker.summary.disturbed = analyzer.groupsOf(declaration).disturbance()
 
 	return walker.summary
 }
@@ -311,18 +405,14 @@ func isGenerator(function *shimast.Node) bool {
 // invisibleEffects are the effects of a function whose body is not visible:
 // an interface method, an abstract method, a function type, a declaration of
 // a package. It may change, store and return what it gets, and runs unknown
-// code. Through a deeply readonly parameter it cannot change the argument.
-func (analyzer *Analyzer) invisibleEffects(declaration *shimast.Node) *functionEffects {
+// code. A readonly parameter is no exception: TypeScript accepts a function
+// with a mutable parameter in the place of one with a readonly parameter.
+func invisibleEffects(declaration *shimast.Node) *functionEffects {
 	effects := noEffects(declaration)
-	effects.unknown, effects.callsBack, effects.throws = true, true, true
+	effects.unknown, effects.callsBack = true, true
+	effects.disturbed = anyDisturbance()
 	effects.receiver.changed = true
-
-	for index, parameter := range argumentParameters(declaration) {
-		effects.parameters[index] = parameterEffect{
-			kept: &keptPlace{file: nil, node: nil}, awaited: nil, asserted: true,
-			changed: !analyzer.readonlyParameter(parameter), returned: true,
-		}
-	}
+	effects.onEveryArgument(anyEffect())
 
 	return effects
 }

@@ -1,0 +1,3683 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/any-assigned-member.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/any-assigned-member.ts",
+        "line": 19,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/any-awaited.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/any-awaited.ts",
+        "line": 16,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/any-destructured.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/any-destructured.ts",
+        "line": 16,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/any-element.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/any-element.ts",
+        "line": 16,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/any-in-literal.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/any-in-literal.ts",
+        "line": 15,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/any-iterated.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/any-iterated.ts",
+        "line": 18,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/any-returned-as-number.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/any-returned-as-number.ts",
+        "line": 19,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/any-returned-inside.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/any-returned-inside.ts",
+        "line": 11,
+        "contains": ["a is returned: item is declared outside this function"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/any-returned-inside.ts",
+        "line": 18,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/any-to-number-parameter-direct.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/any-to-number-parameter-direct.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/any-to-number-parameter.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/any-to-number-parameter.ts",
+        "line": 18,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/apply-method.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/apply-method.ts",
+        "line": 14,
+        "contains": [
+          "item is used after it was moved into parameter argument 2 of lower.apply at src/apply-method.ts:13, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/apply-method.ts",
+        "line": 14,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/arguments-call.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/arguments-call.ts",
+        "line": 17,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/arguments-call.ts:16, which stores it at src/arguments-call.ts:10"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/arguments-call.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/arguments-none.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/arguments-none.ts",
+        "line": 15,
+        "contains": [
+          "item is used after it was moved into parameter item of g at src/arguments-none.ts:14, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/arguments-none.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/arguments-own.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/arguments-own.ts",
+        "line": 14,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/arguments-own.ts:13, which stores it at src/arguments-own.ts:9"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/arguments-own.ts",
+        "line": 14,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-from-callback.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-from-callback.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of (anonymous function)"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/array-from-callback.ts",
+        "line": 9,
+        "contains": [
+          "item is returned: item is captured from the function this function is written in, and this function can run more than once"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/array-from-callback.ts",
+        "line": 15,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/array-from-callback.ts:14, which stores it at src/array-from-callback.ts:9"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-from-callback.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-from.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-from.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-override.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-override.ts",
+        "line": 15,
+        "contains": ["Contract not proven for initial value of variable loud in module top level"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-override.ts",
+        "line": 22,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-subclass.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-subclass.ts",
+        "line": 14,
+        "contains": ["Contract not proven for initial value of variable list in module top level"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/array-subclass.ts",
+        "line": 18,
+        "contains": ["item is used after it was moved into list at src/array-subclass.ts:17"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-subclass.ts",
+        "line": 18,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/as-any-argument.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/as-any-argument.ts",
+        "line": 14,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/assert-lie.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/assert-lie.ts",
+        "line": 20,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/asserted-object-literal.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/asserted-object-literal.ts",
+        "line": 20,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/assign-expression.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/assign-expression.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/bind-method.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/bind-method.ts",
+        "line": 14,
+        "contains": [
+          "bound is used after it was moved into parameter argument 2 of lower.bind at src/bind-method.ts:13, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/bind-method.ts",
+        "line": 15,
+        "contains": [
+          "item is used after it was moved into parameter argument 2 of lower.bind at src/bind-method.ts:13, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/bind-method.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/binding-default-captured.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/binding-default-captured.ts",
+        "line": 16,
+        "contains": [
+          "item is used after it was captured by the function at src/binding-default-captured.ts:12, which can run after use returns"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/binding-default.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/binding-default.ts",
+        "line": 18,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/bivariant.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/bivariant.ts",
+        "line": 29,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/bound-field.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/bound-field.ts",
+        "line": 16,
+        "contains": [
+          "run is used after it was moved into parameter argument 1 of o.clear.bind at src/bound-field.ts:15, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/bound-field.ts",
+        "line": 21,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/bound-field.ts:20, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/bound-field.ts",
+        "line": 21,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/call-inside.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/call-inside.ts",
+        "line": 17,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/call-inside.ts:16, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/call-inside.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/call-method.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/call-method.ts",
+        "line": 14,
+        "contains": [
+          "item is used after it was moved into parameter argument 2 of lower.call at src/call-method.ts:13, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/call-method.ts",
+        "line": 14,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/cast-class.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/cast-class.ts",
+        "line": 22,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/cast-name.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/cast-name.ts",
+        "line": 23,
+        "contains": [
+          "item is used after it was moved into parameter item of t[key] at src/cast-name.ts:22, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/cast-name.ts",
+        "line": 23,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/closure-result.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/closure-result.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of make"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/closure-result.ts",
+        "line": 9,
+        "contains": ["item is returned: item is declared outside this function"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/closure-result.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/closure-then-assigned.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/closure-then-assigned.ts",
+        "line": 20,
+        "contains": ["Contract not proven for argument item.price of run in use"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/closure-then-assigned.ts",
+        "line": 21,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/comma-expression.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/comma-expression.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/computed-class-member.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/computed-class-member.ts",
+        "line": 21,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/computed-class-member.ts:20, which stores it at src/computed-class-member.ts:13"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/computed-class-member.ts",
+        "line": 21,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/computed-key.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/computed-key.ts",
+        "line": 18,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/concatenated-array.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/concatenated-array.ts",
+        "line": 15,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/const-named-member.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/const-named-member.ts",
+        "line": 21,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-assign-pattern.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-assign-pattern.ts",
+        "line": 19,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-class-field.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-class-field.ts",
+        "line": 21,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-class-static.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-class-static.ts",
+        "line": 20,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-conditional-call.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-conditional-call.ts",
+        "line": 21,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-enum-member.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-enum-member.ts",
+        "line": 24,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-extends-call.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-extends-call.ts",
+        "line": 26,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-field-call.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-field-call.ts",
+        "line": 24,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-function-weaker.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-function-weaker.ts",
+        "line": 18,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-logical-assign.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-logical-assign.ts",
+        "line": 21,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-param-default.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-param-default.ts",
+        "line": 20,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-pattern-default-call.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-pattern-default-call.ts",
+        "line": 19,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-pattern-default.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-pattern-default.ts",
+        "line": 18,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-push-callback.ts",
+        "line": 5,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-push-callback.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-push-callee-in-loop.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/constant-push-callee-in-loop.ts",
+        "line": 8,
+        "contains": ["shared is stored in own: shared is declared outside this function"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-push-callee-in-loop.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-push-closure.ts",
+        "line": 5,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-push-closure.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-push-in-loop.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/constant-push-in-loop.ts",
+        "line": 9,
+        "contains": ["shared is stored in own: shared is declared outside this function"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-push-in-loop.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-push-index.ts",
+        "line": 5,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-push-index.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-push-weaker.ts",
+        "line": 5,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-push-weaker.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-static-call.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-static-call.ts",
+        "line": 24,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-stored-in-argument.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-stored-in-argument.ts",
+        "line": 9,
+        "contains": [
+          "Contract not proven for parameter item.price of put when it calls box.item = item"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-stored-in-argument.ts",
+        "line": 9,
+        "contains": ["Contract not proven for parameter item.price of put when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-stored-in-argument.ts",
+        "line": 11,
+        "contains": ["Contract not proven for argument item of put in change"]
+      },
+      {
+        "code": "CP402",
+        "file": "src/constant-stored-in-argument.ts",
+        "line": 11,
+        "contains": [
+          "shared cannot be moved into parameter item of put, which stores it at src/constant-stored-in-argument.ts:9: shared is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-stored-in-argument.ts",
+        "line": 12,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-tagged.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-tagged.ts",
+        "line": 21,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-this-weaker.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-this-weaker.ts",
+        "line": 17,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-throw.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-throw.ts",
+        "line": 23,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constant-top-level-call.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constant-top-level-call.ts",
+        "line": 20,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/converted-in-callee.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/converted-in-callee.ts",
+        "line": 23,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/copied-reversed.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/copied-reversed.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/copied-sorted.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/copied-sorted.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/copied-spliced.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/copied-spliced.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/copied-with-element.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/copied-with-element.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/default-of-parameter.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/default-of-parameter.ts",
+        "line": 14,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/default-of-pattern.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/default-of-pattern.ts",
+        "line": 21,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/define-member.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/define-member.ts",
+        "line": 19,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/delete-form.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/delete-form.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/descriptors-object.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/descriptors-object.ts",
+        "line": 20,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/descriptors.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/descriptors.ts",
+        "line": 19,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/do-loop.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/do-loop.ts",
+        "line": 23,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/entries-of-array.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/entries-of-array.ts",
+        "line": 16,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/enum-member.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/enum-member.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/evaluated-text.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/evaluated-text.ts",
+        "line": 19,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/extends-clause.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/extends-clause.ts",
+        "line": 19,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/extends-clause.ts:18, which stores it at src/extends-clause.ts:13"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/extends-clause.ts",
+        "line": 19,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/field-initializer.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/field-initializer.ts",
+        "line": 17,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/field-initializer.ts:16, which stores it at src/field-initializer.ts:9"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/field-initializer.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/finally-after-return.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/finally-after-return.ts",
+        "line": 23,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/for-of-target.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/for-of-target.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/from-entries.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/from-entries.ts",
+        "line": 21,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/function-at-index.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/function-at-index.ts",
+        "line": 16,
+        "contains": [
+          "item is used after it was moved into parameter given of calls.at(0) at src/function-at-index.ts:15, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/function-at-index.ts",
+        "line": 16,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/function-by-typeof.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/function-by-typeof.ts",
+        "line": 16,
+        "contains": [
+          "item is used after it was moved into parameter given of call at src/function-by-typeof.ts:15, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/function-by-typeof.ts",
+        "line": 16,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/function-property.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/function-property.ts",
+        "line": 17,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/function-property.ts:16, which stores it at src/function-property.ts:9"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/function-property.ts",
+        "line": 18,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/function-property.ts:16, which stores it at src/function-property.ts:9"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/function-property.ts",
+        "line": 18,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/function-through-generic.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/function-through-generic.ts",
+        "line": 18,
+        "contains": [
+          "item is used after it was moved into parameter item of pick(harmless, lower) at src/function-through-generic.ts:17, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/function-through-generic.ts",
+        "line": 18,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/function-variable.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/function-variable.ts",
+        "line": 16,
+        "contains": [
+          "item is used after it was moved into parameter given of call at src/function-variable.ts:15, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/function-variable.ts",
+        "line": 16,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/generator-next-direct.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/generator-next-direct.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/generator-next.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/generator-next.ts",
+        "line": 20,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/generator-value.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/generator-value.ts",
+        "line": 12,
+        "contains": ["Contract not proven for parameter item.price of f when it returns"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/generator-value.ts",
+        "line": 19,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/getter-destructured.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/getter-destructured.ts",
+        "line": 23,
+        "contains": [
+          "item is used after it was captured by the function at src/getter-destructured.ts:18, which can run after use returns"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/getter-destructured.ts",
+        "line": 23,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/getter-in-callee.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/getter-in-callee.ts",
+        "line": 22,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/getter-literal.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/getter-literal.ts",
+        "line": 20,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/getter-literal.ts:19, which stores it at src/getter-literal.ts:10"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/getter-literal.ts",
+        "line": 20,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/getter-returns.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/getter-returns.ts",
+        "line": 11,
+        "contains": ["Contract not proven for return value of part"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/getter-returns.ts",
+        "line": 11,
+        "contains": [
+          "item is returned: item is captured from the function this function is written in, and this function can run more than once"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/getter-returns.ts",
+        "line": 19,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/getter-returns.ts:18, which stores it at src/getter-returns.ts:10"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/getter-returns.ts",
+        "line": 19,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/global-this.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/global-this.ts",
+        "line": 17,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/global-this.ts:16, which stores it at src/global-this.ts:9"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/global-this.ts",
+        "line": 18,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/global-this.ts:16, which stores it at src/global-this.ts:9"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/global-this.ts",
+        "line": 18,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/guard-lie-direct.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/guard-lie-direct.ts",
+        "line": 23,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/guard-lie.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/guard-lie.ts",
+        "line": 21,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/hoisted-after-return.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/hoisted-after-return.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/instanceof-hook.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/instanceof-hook.ts",
+        "line": 22,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/iterated-in-callee.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/iterated-in-callee.ts",
+        "line": 27,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/iterator-of-array.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/iterator-of-array.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/json-to-json.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/json-to-json.ts",
+        "line": 19,
+        "contains": [
+          "item is used after it was captured by the function at src/json-to-json.ts:14, which can run after use returns"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/json-to-json.ts",
+        "line": 19,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/label-block.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/label-block.ts",
+        "line": 22,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/label-continue-while.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/label-continue-while.ts",
+        "line": 23,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/lacking-class.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/lacking-class.ts",
+        "line": 21,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/let-pattern.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/let-pattern.ts",
+        "line": 16,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/lie-any.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lie-any.ts",
+        "line": 12,
+        "contains": [
+          "Contract not proven for parameter item.price of f when it calls back.price = 0"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lie-any.ts",
+        "line": 12,
+        "contains": ["Contract not proven for parameter item.price of f when it returns"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/lie-any.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/lie-field.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lie-field.ts",
+        "line": 11,
+        "contains": ["Contract not proven for parameter item.price of f when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lie-field.ts",
+        "line": 16,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/lie-variable.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lie-variable.ts",
+        "line": 10,
+        "contains": ["Contract not proven for parameter item.price of f when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lie-variable.ts",
+        "line": 15,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/loop-continued-by-label.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/loop-continued-by-label.ts",
+        "line": 24,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/loop-left-by-break.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/loop-left-by-break.ts",
+        "line": 22,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/loop-of-five-rounds.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/loop-of-five-rounds.ts",
+        "line": 25,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/map-captured.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-captured.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of (anonymous function)"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/map-captured.ts",
+        "line": 9,
+        "contains": ["item is returned: item is declared outside this function"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/map-captured.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/map-constructor.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/map-constructor.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/map-get.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/map-get.ts",
+        "line": 16,
+        "contains": [
+          "item is used after it was moved into parameter given of calls.get(\"a\") at src/map-get.ts:15, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/map-get.ts",
+        "line": 16,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/map-values.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/map-values.ts",
+        "line": 18,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/module-alias.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/module-alias.ts",
+        "line": 22,
+        "contains": ["Contract not proven for argument item of f in use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/module-twice.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/module-twice.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value of f can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/module-twice.ts",
+        "line": 20,
+        "contains": ["Contract not proven for argument item of f in use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/moved-then-assigned.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/moved-then-assigned.ts",
+        "line": 21,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/namespace-member.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/namespace-member.ts",
+        "line": 20,
+        "contains": [
+          "item is used after it was moved into parameter item of Low.keep at src/namespace-member.ts:19, which stores it at src/namespace-member.ts:11"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/namespace-member.ts",
+        "line": 21,
+        "contains": [
+          "item is used after it was moved into parameter item of Low.keep at src/namespace-member.ts:19, which stores it at src/namespace-member.ts:11"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/namespace-member.ts",
+        "line": 21,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/narrowed-to-another-class.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/narrowed-to-another-class.ts",
+        "line": 22,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/nested-later.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/nested-later.ts",
+        "line": 20,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/never-type.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/never-type.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/nullish-assignment.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/nullish-assignment.ts",
+        "line": 16,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/object-assign-target.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-assign-target.ts",
+        "line": 14,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/object-create.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/object-create.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/object-element-literal.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/object-element-literal.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/object-element.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/object-element.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/object-entries.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/object-entries.ts",
+        "line": 16,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/object-freeze-alias.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-freeze-alias.ts",
+        "line": 15,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/object-values.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/object-values.ts",
+        "line": 14,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/old-alias.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/old-alias.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/outer-variable-by-array-pattern.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/outer-variable-by-array-pattern.ts",
+        "line": 16,
+        "contains": [
+          "source is used after it was moved into parameter source of store at src/outer-variable-by-array-pattern.ts:14, which stores it at src/outer-variable-by-array-pattern.ts:10"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/outer-variable-by-named-pattern.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/outer-variable-by-named-pattern.ts",
+        "line": 16,
+        "contains": [
+          "source is used after it was moved into parameter source of store at src/outer-variable-by-named-pattern.ts:14, which stores it at src/outer-variable-by-named-pattern.ts:10"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/outer-variable-by-pattern.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/outer-variable-by-pattern.ts",
+        "line": 16,
+        "contains": [
+          "item is used after it was moved into parameter item of store at src/outer-variable-by-pattern.ts:14, which stores it at src/outer-variable-by-pattern.ts:10"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/outer-variable-by-shorthand-pattern.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/outer-variable-by-shorthand-pattern.ts",
+        "line": 16,
+        "contains": [
+          "source is used after it was moved into parameter source of store at src/outer-variable-by-shorthand-pattern.ts:14, which stores it at src/outer-variable-by-shorthand-pattern.ts:10"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/outside-foreign.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/outside-foreign.ts",
+        "line": 15,
+        "contains": [
+          "item is used after it was moved into parameter given of patch at src/outside-foreign.ts:14, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/outside-foreign.ts",
+        "line": 15,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/outside-given-any.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/outside-given-any.ts",
+        "line": 19,
+        "contains": [
+          "t is used after it was moved into parameter given of patch at src/outside-given-any.ts:16, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/outside-given-any.ts",
+        "line": 20,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/outside-given-class.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/outside-given-class.ts",
+        "line": 20,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/outside-given-nested.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/outside-given-nested.ts",
+        "line": 19,
+        "contains": [
+          "t is used after it was moved into parameter given of patch at src/outside-given-nested.ts:16, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/outside-given-nested.ts",
+        "line": 20,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/outside-given.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/outside-given.ts",
+        "line": 19,
+        "contains": [
+          "t is used after it was moved into parameter given of patch at src/outside-given.ts:16, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/outside-given.ts",
+        "line": 20,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/overridden-in-brackets.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/overridden-in-brackets.ts",
+        "line": 20,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/overridden-method.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/overridden-method.ts",
+        "line": 10,
+        "contains": ["Contract not proven for parameter item.price of Template.run when it returns"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/overridden-method.ts",
+        "line": 23,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/overridden-with-rest-parameter.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/overridden-with-rest-parameter.ts",
+        "line": 21,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/parameter-default.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP001",
+        "file": "src/parameter-default.ts",
+        "line": 11,
+        "contains": ["Parameter call of run needs an explicit type annotation"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/parameter-default.ts",
+        "line": 17,
+        "contains": [
+          "item is used after it was moved into parameter item of run at src/parameter-default.ts:16, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/parameter-default.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/parameter-property-of-generic-class.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/parameter-property-of-generic-class.ts",
+        "line": 13,
+        "contains": ["Contract not proven for parameter item.price of f when it calls box.item"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/parameter-property-of-generic-class.ts",
+        "line": 13,
+        "contains": ["Contract not proven for parameter item.price of f when it returns"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/parameter-property-of-generic-class.ts",
+        "line": 18,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/parameter-property.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/parameter-property.ts",
+        "line": 13,
+        "contains": ["Contract not proven for parameter item.price of f when it returns"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/parameter-property.ts",
+        "line": 18,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/pattern-default.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/pattern-default.ts",
+        "line": 16,
+        "contains": [
+          "item is used after it was moved into kept, a variable declared outside this function at src/pattern-default.ts:15"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/pattern-default.ts",
+        "line": 17,
+        "contains": [
+          "item is used after it was moved into kept, a variable declared outside this function at src/pattern-default.ts:15"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/pattern-default.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/pattern-function.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/pattern-function.ts",
+        "line": 20,
+        "contains": ["Contract not proven for argument item.price of run in use"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/pattern-function.ts",
+        "line": 20,
+        "contains": [
+          "item is used after it was captured by the function at src/pattern-function.ts:15, which can run after use returns"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/pattern-function.ts",
+        "line": 21,
+        "contains": [
+          "item is used after it was captured by the function at src/pattern-function.ts:15, which can run after use returns"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/pattern-function.ts",
+        "line": 21,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/pattern-member.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/pattern-member.ts",
+        "line": 19,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/private-getter.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/private-getter.ts",
+        "line": 14,
+        "contains": ["Contract not proven for return value of Box.held"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/private-getter.ts",
+        "line": 18,
+        "contains": ["Contract not proven for parameter item.price of f when it returns"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/private-getter.ts",
+        "line": 23,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/private-getter.ts:22, which stores it at src/private-getter.ts:11"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/private-getter.ts",
+        "line": 23,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/promise-all.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/promise-all.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/promise-callback.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/promise-callback.ts",
+        "line": 21,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/prototype-member.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/prototype-member.ts",
+        "line": 28,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/prototype-set.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/prototype-set.ts",
+        "line": 21,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/proxy-handler.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/proxy-handler.ts",
+        "line": 22,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/push-by-string.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/push-by-string.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/pushed-closure.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/pushed-closure.ts",
+        "line": 25,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/pushed-closure.ts:24, which stores it at src/pushed-closure.ts:12"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/pushed-closure.ts",
+        "line": 26,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/pushed-closure.ts:24, which stores it at src/pushed-closure.ts:12"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/pushed-closure.ts",
+        "line": 26,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/pushed-element-first.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/pushed-element-first.ts",
+        "line": 16,
+        "contains": [
+          "item is used after it was moved into parameter given of calls[0] at src/pushed-element-first.ts:15, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/pushed-element-first.ts",
+        "line": 16,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/pushed-element.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/pushed-element.ts",
+        "line": 16,
+        "contains": [
+          "item is used after it was moved into parameter given of calls[1] at src/pushed-element.ts:15, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/pushed-element.ts",
+        "line": 16,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/readonly-callback.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/readonly-callback.ts",
+        "line": 12,
+        "contains": ["Contract violated: return value of apply can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/readonly-interface.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/readonly-interface.ts",
+        "line": 21,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/receiver-stored-by-interface.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/receiver-stored-by-interface.ts",
+        "line": 35,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/reduce-captured.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reduce-captured.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of (anonymous function)"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/reduce-captured.ts",
+        "line": 9,
+        "contains": ["item is returned: item is declared outside this function"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/reduce-captured.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/reflect-apply.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/reflect-apply.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/reflect-member.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/reflect-member.ts",
+        "line": 19,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/report-and-assign.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/report-and-assign.ts",
+        "line": 18,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/report-break.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/report-break.ts",
+        "line": 25,
+        "contains": ["Contract not proven for argument item of keep in use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/report-break.ts",
+        "line": 27,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/report-closure-alias.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/report-closure-alias.ts",
+        "line": 25,
+        "contains": [
+          "item is stored in c, a variable declared outside this function: item is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/report-closure-alias.ts",
+        "line": 28,
+        "contains": ["Contract not proven for argument item of keep in use"]
+      },
+      {
+        "code": "CP402",
+        "file": "src/report-closure-alias.ts",
+        "line": 28,
+        "contains": [
+          "c cannot be moved into parameter item of keep, which stores it at src/report-closure-alias.ts:11: c is captured by the function at src/report-closure-alias.ts:24; other is captured by the function at src/report-closure-alias.ts:24"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/report-closure-alias.ts",
+        "line": 29,
+        "contains": ["Contract not proven for argument item.price of f in use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/report-coalesce.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/report-coalesce.ts",
+        "line": 18,
+        "contains": ["Contract not proven for value assigned to c in use"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/report-coalesce.ts",
+        "line": 19,
+        "contains": ["Contract not proven for argument item of keep in use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/report-coalesce.ts",
+        "line": 21,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/report-pattern.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/report-pattern.ts",
+        "line": 15,
+        "contains": [
+          "item is used after it was moved into kept, a variable declared outside this function at src/report-pattern.ts:14"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/report-pattern.ts",
+        "line": 16,
+        "contains": [
+          "item is used after it was moved into kept, a variable declared outside this function at src/report-pattern.ts:14"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/report-pattern.ts",
+        "line": 16,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/rest-pattern.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/rest-pattern.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/returned-function.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP002",
+        "file": "src/returned-function.ts",
+        "line": 12,
+        "contains": ["choose needs an explicit return type annotation"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/returned-function.ts",
+        "line": 21,
+        "contains": [
+          "item is used after it was moved into parameter item of choose() at src/returned-function.ts:20, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/returned-function.ts",
+        "line": 21,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/sealed.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/sealed.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/set-foreach.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/set-foreach.ts",
+        "line": 9,
+        "contains": ["Contract not proven for argument value of the forEach callback in f"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/set-foreach.ts",
+        "line": 16,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/shared-elements.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/shared-elements.ts",
+        "line": 15,
+        "contains": [
+          "all and own are passed to clear together, and parameter items of clear can change them"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/shared-elements.ts",
+        "line": 16,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/shorthand-captured-returned.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shorthand-captured-returned.ts",
+        "line": 12,
+        "contains": ["Contract not proven for return value.item of (anonymous function)"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/shorthand-captured-returned.ts",
+        "line": 12,
+        "contains": [
+          "({ item }) is returned: item is captured from the function this function is written in, and this function can run more than once"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/shorthand-captured-returned.ts",
+        "line": 18,
+        "contains": [
+          "item is used after it was moved into parameter item of make at src/shorthand-captured-returned.ts:16, which stores it at src/shorthand-captured-returned.ts:12"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/shorthand-captured-stored.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/shorthand-captured-stored.ts",
+        "line": 16,
+        "contains": [
+          "{ item } is stored in kept, a variable declared outside this function: item is captured from the function this function is written in, and this function can run more than once"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/shorthand-captured-stored.ts",
+        "line": 18,
+        "contains": [
+          "item is used after it was captured by the function at src/shorthand-captured-stored.ts:15, which can run after use returns"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/shorthand-function-called.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/shorthand-function-called.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/shorthand-function-passed.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/shorthand-function-passed.ts",
+        "line": 19,
+        "contains": [
+          "item is used after it was captured by the function at src/shorthand-function-passed.ts:15, which can run after use returns"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shorthand-function-passed.ts",
+        "line": 19,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/shorthand-function-returned.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/shorthand-function-returned.ts",
+        "line": 21,
+        "contains": [
+          "item is used after it was moved into parameter item of make at src/shorthand-function-returned.ts:19, which stores it at src/shorthand-function-returned.ts:12"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/shorthand-function-stored.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/shorthand-function-stored.ts",
+        "line": 24,
+        "contains": [
+          "item is used after it was moved into parameter item of make at src/shorthand-function-stored.ts:23, which stores it at src/shorthand-function-stored.ts:16"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/shorthand-stored.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shorthand-stored.ts",
+        "line": 21,
+        "contains": ["Contract not proven for argument item.price of run in use"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/shorthand-stored.ts",
+        "line": 21,
+        "contains": [
+          "item is used after it was captured by the function at src/shorthand-stored.ts:17, which can run after use returns"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/shorthand-stored.ts",
+        "line": 22,
+        "contains": [
+          "item is used after it was captured by the function at src/shorthand-stored.ts:17, which can run after use returns"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/shorthand-stored.ts",
+        "line": 22,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/sort-in-callee.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/sort-in-callee.ts",
+        "line": 18,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/spread-in-callee.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/spread-in-callee.ts",
+        "line": 27,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/spread-into-object.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/spread-into-object.ts",
+        "line": 21,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/static-field.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/static-field.ts",
+        "line": 16,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/static-field.ts:15, which stores it at src/static-field.ts:9"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/static-field.ts",
+        "line": 16,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/stored-by-array-pattern.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/stored-by-array-pattern.ts",
+        "line": 18,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/stored-by-array-pattern.ts:17, which stores it at src/stored-by-array-pattern.ts:13"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/stored-by-array-pattern.ts",
+        "line": 19,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/stored-by-array-pattern.ts:17, which stores it at src/stored-by-array-pattern.ts:13"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/stored-by-array-pattern.ts",
+        "line": 19,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/stored-by-object-pattern.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/stored-by-object-pattern.ts",
+        "line": 18,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/stored-by-object-pattern.ts:17, which stores it at src/stored-by-object-pattern.ts:13"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/stored-by-object-pattern.ts",
+        "line": 19,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/stored-by-object-pattern.ts:17, which stores it at src/stored-by-object-pattern.ts:13"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/stored-by-object-pattern.ts",
+        "line": 19,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/structured.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/structured.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/super-call.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/super-call.ts",
+        "line": 24,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/super-constructor.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/super-constructor.ts",
+        "line": 28,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/super-implicit.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/super-implicit.ts",
+        "line": 24,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/switch-fall.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/switch-fall.ts",
+        "line": 20,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/tag-result.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/tag-result.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/thenable.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/thenable.ts",
+        "line": 19,
+        "contains": [
+          "item is used after it was captured by the function at src/thenable.ts:14, which can run after use returns"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/thenable.ts",
+        "line": 19,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/this-call.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/this-call.ts",
+        "line": 14,
+        "contains": [
+          "item is used after it was moved into parameter argument 1 of f.call at src/this-call.ts:13, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/this-call.ts",
+        "line": 14,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/this-in-literal.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/this-in-literal.ts",
+        "line": 20,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/throw-in-finally.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/throw-in-finally.ts",
+        "line": 23,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/thrown-by-call.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/thrown-by-call.ts",
+        "line": 21,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/thrown-value.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/thrown-value.ts",
+        "line": 18,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/timeout.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/timeout.ts",
+        "line": 23,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/timeout.ts:22, which stores it at src/timeout.ts:13"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/timeout.ts",
+        "line": 24,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/timeout.ts:22, which stores it at src/timeout.ts:13"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/timeout.ts",
+        "line": 24,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/typeof-class.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/typeof-class.ts",
+        "line": 23,
+        "contains": [
+          "item is used after it was moved into parameter given of made at src/typeof-class.ts:22, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/typeof-class.ts",
+        "line": 23,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/typeof-parameter.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/typeof-parameter.ts",
+        "line": 18,
+        "contains": [
+          "item is used after it was moved into parameter item of run at src/typeof-parameter.ts:17, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/typeof-parameter.ts",
+        "line": 18,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/unnamed-in-callee.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/unnamed-in-callee.ts",
+        "line": 23,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/using-declaration.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/using-declaration.ts",
+        "line": 19,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/valueof.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/valueof.ts",
+        "line": 21,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/void-callback-passed.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/void-callback-passed.ts",
+        "line": 12,
+        "contains": ["item is returned: item is declared outside this function"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/void-callback-passed.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/void-callback.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/void-callback.ts",
+        "line": 9,
+        "contains": ["item is returned: item is declared outside this function"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/void-callback.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/void-type.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/void-type.ts",
+        "line": 18,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/weaker-override-any.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-override-any.ts",
+        "line": 25,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/weaker-override-array.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-override-array.ts",
+        "line": 13,
+        "contains": ["Contract not proven for value assigned to items.length in T.step"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-override-array.ts",
+        "line": 25,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/weaker-override-part.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-override-part.ts",
+        "line": 27,
+        "contains": ["Contract not proven for argument item.price of t.step in use"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-override-part.ts",
+        "line": 28,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/weaker-override-rest.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-override-rest.ts",
+        "line": 27,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/weaker-override-setter.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/weaker-override-setter.ts",
+        "line": 25,
+        "contains": [
+          "item is used after it was moved into t.item at src/weaker-override-setter.ts:24"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-override-setter.ts",
+        "line": 25,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/weaker-override-through-this.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-override-through-this.ts",
+        "line": 18,
+        "contains": ["Contract not proven for return value of T.run"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/weaker-override.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-override.ts",
+        "line": 25,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/weaker-structural-class.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-structural-class.ts",
+        "line": 25,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/weaker-structural-literal.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-structural-literal.ts",
+        "line": 24,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/weaker-this-interface.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-this-interface.ts",
+        "line": 17,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/weaker-this-method.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-this-method.ts",
+        "line": 14,
+        "contains": ["Contract not proven for parameter t.price of use when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-this-method.ts",
+        "line": 14,
+        "contains": ["Contract not proven for parameter t.price of use when it calls t.price"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-this-method.ts",
+        "line": 14,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/weaker-this-parameter.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-this-parameter.ts",
+        "line": 12,
+        "contains": ["Contract not proven for parameter t.price of f when it returns"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/weaker-this-part.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-this-part.ts",
+        "line": 16,
+        "contains": ["Contract not proven for parameter box.t.price of use when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-this-part.ts",
+        "line": 16,
+        "contains": ["Contract not proven for parameter box.t.price of use when it calls box.t"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-this-part.ts",
+        "line": 16,
+        "contains": [
+          "Contract not proven for parameter box.t.price of use when it calls box.t.price"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-this-part.ts",
+        "line": 16,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/weakmap.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/weakmap.ts",
+        "line": 11,
+        "contains": ["key is stored in store: key is declared outside this function"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/weakmap.ts",
+        "line": 19,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/weakmap.ts:18, which stores it at src/weakmap.ts:11"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/weakmap.ts",
+        "line": 20,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/weakmap.ts:18, which stores it at src/weakmap.ts:11"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/weakmap.ts",
+        "line": 20,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/writer-alias.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/writer-alias.ts",
+        "line": 20,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/writer-any-set.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/writer-any-set.ts",
+        "line": 18,
+        "contains": [
+          "t is used after it was moved into parameter argument 1 of (globalThis as any).Reflect.set at src/writer-any-set.ts:15, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/writer-any-set.ts",
+        "line": 19,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/writer-any.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/writer-any.ts",
+        "line": 18,
+        "contains": [
+          "t is used after it was moved into parameter argument 1 of (globalThis as any).Object.defineProperty at src/writer-any.ts:15, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/writer-any.ts",
+        "line": 19,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/writer-assign-alias.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/writer-assign-alias.ts",
+        "line": 20,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/writer-brackets.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/writer-brackets.ts",
+        "line": 19,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/writer-pattern.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/writer-pattern.ts",
+        "line": 20,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      }
+    ]
+  }
+}

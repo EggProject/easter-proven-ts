@@ -5,6 +5,8 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // resultAlias is the result of a call that can be, hold or be a part of an
@@ -35,17 +37,17 @@ func (prover *prover) aliasResults(
 	}
 
 	callee := calleeOf(node)
-	if effects.receiver.returned && callee.Kind == shimast.KindPropertyAccessExpression {
+	if disturbed := effects.disturbed.receiver; disturbed.returned && isMemberAccess(callee) {
 		prover.aliasResult(&resultAlias{
-			result: result, declared: declared, argument: receiver, asserted: effects.receiver.asserted,
+			result: result, declared: declared, argument: receiver, asserted: disturbed.asserted,
 			sameType: prover.analyzer.typeOccursIn(node, callee.Expression()),
 		})
 	}
 
 	for index, argument := range arguments {
-		if effect := effects.at(index); effect.returned {
+		if disturbed := effects.disturbed.at(index); disturbed.returned {
 			prover.aliasResult(&resultAlias{
-				result: result, declared: declared, argument: argument, asserted: effect.asserted,
+				result: result, declared: declared, argument: argument, asserted: disturbed.asserted,
 				sameType: prover.analyzer.typeOccursIn(node, node.Arguments()[index]),
 			})
 		}
@@ -225,9 +227,12 @@ func (analyzer *Analyzer) typeOccursIn(result, container *shimast.Node) bool {
 	return analyzer.typeHolds(analyzer.checker.GetTypeAtLocation(container), wanted, map[*shimchecker.Type]bool{})
 }
 
+// typeHolds searches a type that can refer to itself, and that can make a new
+// type at every step. The search ends after a number of types, and then the
+// type counts as one that does not occur, which keeps less.
 func (analyzer *Analyzer) typeHolds(container, wanted *shimchecker.Type, seen map[*shimchecker.Type]bool) bool {
 	switch {
-	case container == nil || seen[container]:
+	case container == nil || seen[container] || len(seen) >= settings.MaximumSearchedTypes:
 		return false
 	case container == wanted:
 		return true

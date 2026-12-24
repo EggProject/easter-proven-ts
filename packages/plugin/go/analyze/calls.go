@@ -51,6 +51,7 @@ func (prover *prover) call(node *shimast.Node) value {
 	prover.obligateArrayChange(node, callee, receiver, arguments)
 	prover.libraryWrites(node, callee, declaration, receiver, arguments)
 
+	prover.exposeReceiver(node, effects, receiver)
 	prover.changedByCall(effects, lent)
 
 	result, found := prover.callResult(node, declaration, calleeName, arguments)
@@ -77,7 +78,7 @@ func (prover *prover) receiverOf(callee *shimast.Node) value {
 
 // changedByCall starts a new epoch after a call that can change something.
 func (prover *prover) changedByCall(effects *functionEffects, lent lending) {
-	if effects != nil && effects.changesNothing() {
+	if effects != nil && effects.disturbed.changesNothing() {
 		return
 	}
 

@@ -148,6 +148,21 @@ func (state *ownershipState) mergedWith(other *ownershipState) *ownershipState {
 	return merged
 }
 
+// size counts what a state records: a state merged from this one records the
+// same exactly when it has the same size.
+func (state *ownershipState) size() int {
+	size := len(state.moved) + len(state.captured)
+	for _, holders := range state.holders {
+		size += len(holders)
+	}
+
+	if state.awaited != nil {
+		size++
+	}
+
+	return size
+}
+
 // unionOfHolders appends the holders of added that holders lacks, in order.
 func unionOfHolders(holders, added []*holder) []*holder {
 	result := slices.Clone(holders)
@@ -186,21 +201,18 @@ type ownershipWalker struct {
 	summary  *functionEffects
 	holders  map[*shimast.Symbol]*holder
 	receiver *holder
-	// escapingFunctions remembers, for each local function binding, whether it
-	// is used other than by calling it.
-	escapingFunctions map[*shimast.Symbol]bool
-	reported          map[*shimast.Node]bool
-	statementKinds    map[shimast.Kind]func(statement *shimast.Node) bool
-	expressionKinds   map[shimast.Kind]func(expression *shimast.Node)
-	holderKinds       map[shimast.Kind]func(expression *shimast.Node) []*holder
-	name              string
+	reported map[*shimast.Node]bool
+	// found gets the places the rules report, in place of a report, or is nil.
+	found           map[*shimast.Node]bool
+	statementKinds  map[shimast.Kind]func(statement *shimast.Node) bool
+	expressionKinds map[shimast.Kind]func(expression *shimast.Node)
+	holderKinds     map[shimast.Kind]func(expression *shimast.Node) []*holder
+	name            string
 	// nesting is how many nested functions around the code walked belong to
 	// the function summarized.
 	nesting int
 	// receiverTyped is set once whether the value of this can change is known.
 	receiverTyped bool
-	// silent is set when only the state at the end of the walk is wanted.
-	silent bool
 }
 
 func (analyzer *Analyzer) newOwnershipWalker(file *shimast.SourceFile, function *shimast.Node) *ownershipWalker {
@@ -211,9 +223,9 @@ func (analyzer *Analyzer) newOwnershipWalker(file *shimast.SourceFile, function 
 
 	walker := &ownershipWalker{
 		analyzer: analyzer, file: file, function: function, state: newOwnershipState(), summary: nil,
-		holders: map[*shimast.Symbol]*holder{}, escapingFunctions: map[*shimast.Symbol]bool{},
+		holders:  map[*shimast.Symbol]*holder{},
 		reported: map[*shimast.Node]bool{}, name: name, receiverTyped: false,
-		silent: false, nesting: settings.EmptyLength, receiver: nil,
+		found: nil, nesting: settings.EmptyLength, receiver: nil,
 		statementKinds: nil, expressionKinds: nil, holderKinds: nil,
 	}
 	walker.receiver = walker.receiverHolder()
@@ -241,6 +253,31 @@ func (analyzer *Analyzer) checkModuleOwnership(file *shimast.SourceFile) {
 	}
 
 	analyzer.newOwnershipWalker(file, nil).statements(file.Statements.Nodes)
+}
+
+// placesReported are the places in a function, or in the top level of a module
+// when it is nil, that the ownership rules report.
+func (analyzer *Analyzer) placesReported(file *shimast.SourceFile, function *shimast.Node) map[*shimast.Node]bool {
+	scope := function
+	if scope == nil {
+		scope = file.AsNode()
+	}
+
+	if known, found := analyzer.reportedPlaces[scope]; found {
+		return known
+	}
+
+	walker := analyzer.newOwnershipWalker(file, function)
+	walker.found = map[*shimast.Node]bool{}
+	analyzer.reportedPlaces[scope] = walker.found
+
+	if function == nil {
+		walker.statements(file.Statements.Nodes)
+	} else {
+		walker.walkFunction(function)
+	}
+
+	return walker.found
 }
 
 // walkFunction binds the parameters and walks the body; an expression body
@@ -570,17 +607,18 @@ func (walker *ownershipWalker) bindName(name *shimast.Node, from []*holder) {
 }
 
 func (walker *ownershipWalker) symbolOf(identifier *shimast.Node) *shimast.Symbol {
-	return walker.analyzer.withoutAlias(walker.analyzer.checker.GetSymbolAtLocation(identifier))
-}
-
-// shorthandSymbol is the variable a shorthand property { name } reads.
-func (walker *ownershipWalker) shorthandSymbol(property *shimast.Node) *shimast.Symbol {
-	return walker.analyzer.withoutAlias(walker.analyzer.checker.GetShorthandAssignmentValueSymbol(property))
+	return walker.analyzer.valueSymbol(identifier)
 }
 
 // report reports an ownership diagnostic, except in a summary.
 func (walker *ownershipWalker) report(node *shimast.Node, code diagnostic.Code, headline, suggestion string) {
-	if walker.summary != nil || walker.silent {
+	if walker.summary != nil {
+		return
+	}
+
+	if walker.found != nil {
+		walker.found[node] = true
+
 		return
 	}
 
@@ -645,23 +683,21 @@ func (walker *ownershipWalker) effectOn(current *holder) *parameterEffect {
 	case current.position == receiverPosition:
 		return &walker.summary.receiver
 	default:
-		return &walker.summary.parameters[current.position]
+		return walker.summary.on(current.position)
 	}
 }
 
 // usesArguments records in a summary that the function uses the object
 // arguments, through which it can change and store every argument.
 func (walker *ownershipWalker) usesArguments(identifier *shimast.Node) {
-	if walker.summary == nil || identifier.Text() != "arguments" || walker.symbolOf(identifier) != nil &&
+	if walker.summary == nil || identifier.Text() != argumentsName || walker.symbolOf(identifier) != nil &&
 		walker.symbolOf(identifier).ValueDeclaration() != nil {
 		return
 	}
 
-	for index := range walker.summary.parameters {
-		walker.summary.parameters[index] = parameterEffect{
-			kept: walker.placeOf(identifier), awaited: nil, asserted: false, changed: true, returned: true,
-		}
-	}
+	effect := anyEffect()
+	effect.kept = walker.placeOf(identifier)
+	walker.summary.onEveryArgument(effect)
 }
 
 // keep records in a summary that the arguments among holders are stored at a

@@ -88,9 +88,18 @@ type Analyzer struct {
 	reported        map[string]bool
 	// effects finds what a call of each function does with its arguments.
 	effects *effectsInference
+	// escapingFunctions remembers whether a local function binding is used other
+	// than by calling it. A function is walked again in every round of
+	// effectsInference and to report, and the answer is the same each time.
+	escapingFunctions map[localFunction]bool
 	// trusted remembers for each constant of a module whether its declared type
 	// always holds (trustedConstant).
 	trusted map[*shimast.Symbol]bool
+	// constants are the places that name a constant of a module, collected
+	// when the first constant is asked for.
+	constants *constantUses
+	// reportedPlaces remembers for a function what placesReported found.
+	reportedPlaces map[*shimast.Node]map[*shimast.Node]bool
 	// library is every contract of the library, ordered by name, once read.
 	library          []*Contract
 	workingDirectory string
@@ -109,24 +118,27 @@ func New(
 	solver *smt.Solver,
 ) *Analyzer {
 	return &Analyzer{
-		program:          program,
-		checker:          program.Checker,
-		workingDirectory: workingDirectory,
-		options:          options,
-		solver:           solver,
-		packageResolver:  newPackages(),
-		contracts:        map[*shimast.Node]*Contract{},
-		shapes:           map[*shimast.Node]*shape{},
-		declaredShapes:   map[*shimast.Node]*shape{},
-		scalarShapes:     map[string]*shape{},
-		conditions:       map[*shape]bool{},
-		reported:         map[string]bool{},
-		effects:          newEffectsInference(),
-		trusted:          map[*shimast.Symbol]bool{},
-		ownership:        true,
-		library:          nil,
-		diagnostics:      nil,
-		proved:           noneProved,
+		program:           program,
+		checker:           program.Checker,
+		workingDirectory:  workingDirectory,
+		options:           options,
+		solver:            solver,
+		packageResolver:   newPackages(),
+		contracts:         map[*shimast.Node]*Contract{},
+		shapes:            map[*shimast.Node]*shape{},
+		declaredShapes:    map[*shimast.Node]*shape{},
+		scalarShapes:      map[string]*shape{},
+		conditions:        map[*shape]bool{},
+		reported:          map[string]bool{},
+		effects:           newEffectsInference(),
+		escapingFunctions: map[localFunction]bool{},
+		trusted:           map[*shimast.Symbol]bool{},
+		constants:         nil,
+		reportedPlaces:    map[*shimast.Node]map[*shimast.Node]bool{},
+		ownership:         true,
+		library:           nil,
+		diagnostics:       nil,
+		proved:            noneProved,
 	}
 }
 

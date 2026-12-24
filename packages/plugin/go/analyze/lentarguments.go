@@ -50,7 +50,6 @@ func (walker *ownershipWalker) runs(effects *functionEffects) {
 
 	walker.summary.unknown = walker.summary.unknown || effects.unknown
 	walker.summary.callsBack = walker.summary.callsBack || effects.callsBack
-	walker.summary.throws = walker.summary.throws || effects.throws
 
 	for symbol := range effects.written {
 		walker.changedHolders(walker.symbolHolders(symbol))
@@ -167,6 +166,10 @@ func (walker *ownershipWalker) heldUntilSettled(node *shimast.Node, lent *lentAr
 // Promise.allSettled gets, or is returned: then the caller of this function
 // holds it.
 func (walker *ownershipWalker) settlesHere(node *shimast.Node) bool {
+	return settlesHere(walker.analyzer, node, walker.function)
+}
+
+func settlesHere(analyzer *Analyzer, node, function *shimast.Node) bool {
 	placed := outerParent(node)
 
 	switch {
@@ -175,13 +178,13 @@ func (walker *ownershipWalker) settlesHere(node *shimast.Node) bool {
 	case placed.parent.Kind == shimast.KindAwaitExpression, placed.parent.Kind == shimast.KindReturnStatement:
 		return true
 	case placed.parent.Kind == shimast.KindArrowFunction:
-		return placed.parent == walker.function
+		return placed.parent == function
 	case placed.parent.Kind == shimast.KindArrayLiteralExpression:
 		list := outerParent(placed.parent)
 
 		return list.parent != nil && list.parent.Kind == shimast.KindCallExpression &&
-			slices.Contains(settlingCallees(), nodeText(walker.file, calleeOf(list.parent))) &&
-			walker.declaredInStandardLibrary(list.parent) && walker.settlesHere(list.parent)
+			slices.Contains(settlingCallees(), nodeText(sourceFileOf(node), calleeOf(list.parent))) &&
+			analyzer.declaredInStandardLibrary(list.parent) && settlesHere(analyzer, list.parent, function)
 	default:
 		return false
 	}
@@ -427,23 +430,40 @@ func parameterAt(parameters []*shimast.Node, index int) *shimast.Node {
 // too (a DOM node, a Date, a Response), or no object at all. Nothing in the
 // project relies on a condition of such a value.
 func (analyzer *Analyzer) foreignType(current *shimchecker.Type) bool {
+	return analyzer.foreignInside(current, map[*shimchecker.Type]bool{})
+}
+
+// foreignInside searches a type that can refer to itself. A generic type can
+// make a new type at every step (type Grow<Value> = Map<string,
+// Grow<Value[]>>), so the search also ends after a number of types, and then
+// the value counts as one of the project.
+func (analyzer *Analyzer) foreignInside(current *shimchecker.Type, seen map[*shimchecker.Type]bool) bool {
+	foreign := func(part *shimchecker.Type) bool { return analyzer.foreignInside(part, seen) }
+
 	switch {
 	case current == nil:
 		return false
+	case seen[current]:
+		return true
+	case len(seen) >= settings.MaximumSearchedTypes:
+		return false
 	case current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
-		return !slices.ContainsFunc(current.Types(), func(member *shimchecker.Type) bool {
-			return !analyzer.foreignType(member)
-		})
+		seen[current] = true
+
+		return all(current.Types(), foreign)
 	case current.Flags()&referenceFlags == noFlags:
 		return true
 	case current.Flags()&shimchecker.TypeFlagsObject == noFlags || analyzer.isArrayLike(current):
 		return false
 	default:
-		return analyzer.declaredOutside(current.Symbol()) &&
-			!slices.ContainsFunc(analyzer.typeArguments(current), func(argument *shimchecker.Type) bool {
-				return !analyzer.foreignType(argument)
-			})
+		seen[current] = true
+
+		return analyzer.declaredOutside(current.Symbol()) && all(analyzer.typeArguments(current), foreign)
 	}
+}
+
+func all[Element any](elements []Element, holds func(element Element) bool) bool {
+	return !slices.ContainsFunc(elements, func(element Element) bool { return !holds(element) })
 }
 
 func (analyzer *Analyzer) declaredOutside(symbol *shimast.Symbol) bool {

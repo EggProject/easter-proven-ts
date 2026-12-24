@@ -22,8 +22,13 @@ type opaqueValue struct {
 // module) and collects its obligations. Unknown constructs become opaque
 // values of their TypeScript type, so every obligation is still checked.
 type prover struct {
-	expressions    map[shimast.Kind]func(node *shimast.Node) value
-	file           *shimast.SourceFile
+	expressions map[shimast.Kind]func(node *shimast.Node) value
+	file        *shimast.SourceFile
+	// scope is the function being proven, or the top level of the file.
+	scope *shimast.Node
+	// groups are the values of the scope that can share an object; nil until a
+	// call asks for them.
+	groups         *groupReader
 	returnShape    *shape
 	analyzer       *Analyzer
 	unstable       map[string]bool
@@ -80,6 +85,8 @@ func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope
 	prover := &prover{
 		analyzer:       analyzer,
 		file:           file,
+		scope:          scope,
+		groups:         nil,
 		name:           name,
 		state:          map[*shimast.Symbol]value{},
 		declared:       map[*shimast.Symbol]*shape{},
@@ -195,6 +202,7 @@ func (analyzer *Analyzer) proveFunction(file *shimast.SourceFile, function *shim
 	}
 
 	prover := analyzer.newProver(file, functionName(function), function.Body())
+	prover.scope = function
 
 	prover.returnShape, prover.resolves = returns.shape, returns.resolves
 	for _, parameter := range function.Parameters() {

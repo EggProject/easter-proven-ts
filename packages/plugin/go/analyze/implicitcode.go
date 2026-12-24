@@ -27,29 +27,22 @@ func (walker *ownershipWalker) accessed(node *shimast.Node, kind memberKind, sto
 		return
 	}
 
-	name, known := accessedName(node)
+	name, known := walker.analyzer.accessedName(node)
 	if !known {
-		walker.unnamedAccess(node.Expression())
+		walker.unnamedAccess(node.Expression(), kind)
 
 		return
 	}
 
-	if len(walker.analyzer.memberFunctions()[name]) == settings.EmptyLength {
-		return
-	}
-
-	object := node.Expression()
-
-	effects := walker.analyzer.accessorEffects(name, kind, walker.analyzer.checker.GetTypeAtLocation(object))
-	if effects != nil {
+	if effects := walker.analyzer.accessorEffects(node, name, kind); effects != nil {
 		walker.accessorRuns(node, effects, stored)
 	}
 }
 
 // unnamedAccess handles a member whose name is not written there: every
 // accessor of the project can be behind it.
-func (walker *ownershipWalker) unnamedAccess(object *shimast.Node) {
-	if !walker.analyzer.isArrayLikeNode(object) && walker.analyzer.hasAccessors() {
+func (walker *ownershipWalker) unnamedAccess(object *shimast.Node, kind memberKind) {
+	if !walker.analyzer.isArrayLikeNode(object) && walker.analyzer.accessorsChange(kind) {
 		walker.unanalysedCall()
 	}
 }
@@ -87,38 +80,10 @@ func (walker *ownershipWalker) givenToSetter(node, stored *shimast.Node, place *
 	walker.moveInto(stored, mutable, &record, "pass a new object with the same fields")
 }
 
-// accessedName is the name of the member a property or element access reads,
-// or false when it is not written there.
-func accessedName(node *shimast.Node) (string, bool) {
-	if node.Kind == shimast.KindPropertyAccessExpression {
-		return node.Name().Text(), true
-	}
-
-	argument := skipOuter(node.AsElementAccessExpression().ArgumentExpression)
-
-	switch argument.Kind {
-	case shimast.KindStringLiteral, shimast.KindNumericLiteral, shimast.KindNoSubstitutionTemplateLiteral:
-		return nameText(argument), true
-	default:
-		return "", false
-	}
-}
-
 func (analyzer *Analyzer) isArrayLikeNode(node *shimast.Node) bool {
 	current := analyzer.checker.GetTypeAtLocation(node)
 
 	return current != nil && analyzer.isArrayLike(current)
-}
-
-// hasAccessors reports whether the project declares a getter or a setter.
-func (analyzer *Analyzer) hasAccessors() bool {
-	for _, members := range analyzer.memberFunctions() {
-		if slices.ContainsFunc(members, func(member memberFunction) bool { return member.kind != calledMember }) {
-			return true
-		}
-	}
-
-	return false
 }
 
 // converted records in a summary that values are converted to a number or a
@@ -188,7 +153,20 @@ func (analyzer *Analyzer) iteratesOutside(current *shimchecker.Type) bool {
 	case current.Flags()&shimchecker.TypeFlagsObject == noFlags:
 		return false
 	default:
-		return analyzer.isArrayLike(current) || analyzer.declaredOutside(current.Symbol())
+		return analyzer.isArrayLike(current) || analyzer.declaredOutside(current.Symbol()) &&
+			slices.Contains(standardIterables(), current.Symbol().Name())
+	}
+}
+
+// standardIterables are the types of the standard library whose iterator runs
+// no code of the project. The iterator of any other type can be a generator of
+// the project.
+func standardIterables() []string {
+	return []string{
+		mapTypeName, setTypeName, readonlyMapTypeName, readonlySetTypeName, stringTypeName,
+		"ArrayIterator", "MapIterator", "SetIterator", "StringIterator", "RegExpStringIterator",
+		"Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array",
+		"Float16Array", "Float32Array", "Float64Array", "BigInt64Array", "BigUint64Array",
 	}
 }
 
@@ -230,20 +208,11 @@ func (walker *ownershipWalker) readFields(value *shimast.Node) {
 	}
 }
 
-// fieldsRun reports whether one of the fields of a value can be a getter of
-// the project.
+// fieldsRun reports whether reading the fields of a value can run a getter of
+// the project that changes something. The type does not show every field, so
+// every such getter counts, unless the value is an array.
 func (analyzer *Analyzer) fieldsRun(value *shimast.Node) bool {
-	current := analyzer.checker.GetTypeAtLocation(value)
-	if current == nil {
-		return false
-	}
-
-	return slices.ContainsFunc(shimchecker.Checker_getPropertiesOfType(analyzer.checker, current),
-		func(property *shimast.Symbol) bool {
-			return slices.ContainsFunc(analyzer.memberFunctions()[property.Name()], func(member memberFunction) bool {
-				return member.kind == getterMember
-			})
-		})
+	return !analyzer.isArrayLikeNode(value) && analyzer.accessorsChange(getterMember)
 }
 
 // implicitRun applies what evaluating an expression runs without a call: a
@@ -302,18 +271,14 @@ func (analyzer *Analyzer) spreadFieldsRun(property *shimast.Node) bool {
 // getterEffects is what reading a member runs, and false when no getter of
 // the project that changes something can be behind it.
 func (analyzer *Analyzer) getterEffects(node *shimast.Node) (*functionEffects, bool) {
-	name, known := accessedName(node)
+	name, known := analyzer.accessedName(node)
 	if !known {
-		return nil, !analyzer.isArrayLikeNode(node.Expression()) && analyzer.hasAccessors()
+		return nil, !analyzer.isArrayLikeNode(node.Expression()) && analyzer.accessorsChange(getterMember)
 	}
 
-	if len(analyzer.memberFunctions()[name]) == settings.EmptyLength {
-		return nil, false
-	}
+	effects := analyzer.accessorEffects(node, name, getterMember)
 
-	effects := analyzer.accessorEffects(name, getterMember, analyzer.checker.GetTypeAtLocation(node.Expression()))
-
-	return effects, effects != nil && !effects.changesNothing()
+	return effects, effects != nil && !effects.disturbed.changesNothing()
 }
 
 // taggedCall applies what the function of a tagged template does with the
@@ -325,7 +290,7 @@ func (walker *ownershipWalker) taggedCall(node *shimast.Node) {
 		values = templateValues(template)
 	}
 
-	declaration := walker.projectCallee(node)
+	declaration := walker.analyzer.projectCallee(node)
 	if declaration == nil {
 		walker.outsideTag(node, values)
 

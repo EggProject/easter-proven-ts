@@ -40,9 +40,10 @@ const (
 	// find no more than two. Each further iteration adds a query for every
 	// obligation that no iteration breaks.
 	MaximumUnrolledIterations = 3
-	// OwnershipLoopPasses is how often the ownership rules walk a loop body:
-	// the second pass sees what the first moved, as the next iteration would.
-	OwnershipLoopPasses = 2
+	// MaximumSearchedTypes ends the search in a type that refers to itself and
+	// makes a new type at every step. An ended search counts as the strict
+	// answer: no fact is kept.
+	MaximumSearchedTypes = 100
 )
 
 // The options of z3.

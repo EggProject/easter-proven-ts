@@ -82,9 +82,11 @@ flowchart TD
 
 | What the called function does with the argument                           | After the call the caller knows                         |
 | ------------------------------------------------------------------------- | ------------------------------------------------------- |
-| does not change it                                                        | everything it knew before                               |
+| is proven not to change it                                                | everything it knew before                               |
 | changes it                                                                | the condition of the declared type of that parameter    |
 | changes it, and the type of the parameter lacks a condition the value has | nothing: what needs the condition is `CP100` or `CP200` |
+
+What the plugin cannot decide counts as a change. A method is chosen when the program runs, so an [override whose parameter has a weaker type](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/ownership-common-code/src/overriding-methods.ts) ends what the caller knew.
 
 `clearItem(kept)` passes when its parameter is an `Item`. `clearPlain(kept)`, whose parameter is `{ price: number }`, is `CP100`, although it writes 0: the declared type of the parameter is all the caller learns ([both calls](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/module-object.ts)).
 

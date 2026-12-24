@@ -37,6 +37,15 @@ const (
 // library; set and add store their arguments in it.
 func collectionWriters() []string { return []string{setMethod, addMethod, "delete", "clear"} }
 
+// The constructors and types of the standard library several rules name.
+const (
+	dateConstructor   = "DateConstructor"
+	mapConstructor    = "MapConstructor"
+	numberConstructor = "NumberConstructor"
+	proxyConstructor  = "ProxyConstructor"
+	stringTypeName    = "String"
+)
+
 // collections are the collections of the standard library.
 func collections() []string { return []string{mapTypeName, setTypeName, "WeakMap", "WeakSet"} }
 
@@ -47,10 +56,10 @@ func collections() []string { return []string{mapTypeName, setTypeName, "WeakMap
 func readingOwners() []string {
 	return []string{
 		"Array", "ArrayConstructor", "AsyncGenerator", "AsyncIterator", "BigInt", "BigIntConstructor", "Boolean",
-		"Console", "Date", "DateConstructor", "Error", "ErrorConstructor", "Generator", "Iterator", "IteratorObject",
-		"JSON", mapTypeName, readonlyMapTypeName, "MapConstructor", mathObject, numberObject, "NumberConstructor",
-		"Object", objectConstructor, "Promise", "PromiseConstructor", "PromiseLike", reflectNamespace, "RegExp",
-		setTypeName, readonlySetTypeName, "String", "StringConstructor", "Symbol", "SymbolConstructor", "WeakMap",
+		"Console", "Date", dateConstructor, "Error", "ErrorConstructor", "Generator", "Iterator", "IteratorObject",
+		"JSON", mapTypeName, readonlyMapTypeName, mapConstructor, mathObject, numberObject, numberConstructor,
+		"Object", objectConstructor, promiseTypeName, "PromiseConstructor", "PromiseLike", reflectNamespace, "RegExp",
+		setTypeName, readonlySetTypeName, stringTypeName, "StringConstructor", "Symbol", "SymbolConstructor", "WeakMap",
 		"WeakRef", "WeakSet",
 	}
 }
@@ -58,7 +67,9 @@ func readingOwners() []string {
 // readingFunctions are the global functions of the standard library that only
 // read what they get; structuredClone copies it.
 func readingFunctions() []string {
-	return []string{"structuredClone", "isNaN", "isFinite", "parseInt", "parseFloat", "String", "Number", "Boolean"}
+	return []string{
+		"structuredClone", "isNaN", "isFinite", "parseInt", "parseFloat", stringTypeName, "Number", "Boolean",
+	}
 }
 
 // standardFunction is a function of the standard library: the object, class
@@ -89,8 +100,8 @@ func (walker *ownershipWalker) standardCall(node, callee *shimast.Node) {
 	function := standardFunctionOf(walker.analyzer.checker.GetResolvedSignature(node).Declaration())
 
 	switch {
-	case node.Kind == shimast.KindNewExpression && function.owner != "ProxyConstructor",
-		function.owner == mathObject, function.owner == "NumberConstructor":
+	case node.Kind == shimast.KindNewExpression && function.owner != proxyConstructor,
+		function.owner == mathObject, function.owner == numberConstructor:
 		return
 	case slices.Contains(firstArgumentWriters()[function.owner], function.name):
 		walker.writesFirstArgument(node)
@@ -219,7 +230,7 @@ func (walker *ownershipWalker) startedCalls(literal *shimast.Node) []startedCall
 			continue
 		}
 
-		if declaration := walker.projectCallee(call); declaration != nil {
+		if declaration := walker.analyzer.projectCallee(call); declaration != nil {
 			calls = append(calls, startedCall{
 				calleeName: nodeText(walker.file, calleeOf(call)),
 				lent:       walker.lentTo(call, declaration, walker.analyzer.calledEffects(call, declaration)),

@@ -196,8 +196,8 @@ func (prover *prover) readSymbol(identifier *shimast.Node, symbol *shimast.Symbo
 		return absentValue()
 	}
 
-	if symbol != nil && isConstant(symbol) {
-		return prover.outerConstant(identifier, symbol)
+	if constant := prover.analyzer.withoutAlias(symbol); constant != nil && isConstant(constant) {
+		return prover.outerConstant(identifier, constant)
 	}
 
 	return prover.opaqueOf(identifier, name+" (declared outside this function)")

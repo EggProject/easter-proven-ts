@@ -88,10 +88,6 @@ func (walker *ownershipWalker) returnStatement(statement *shimast.Node) bool {
 func (walker *ownershipWalker) throwStatement(statement *shimast.Node) bool {
 	walker.expression(statement.AsThrowStatement().Expression)
 
-	if walker.summary != nil {
-		walker.summary.throws = true
-	}
-
 	return true
 }
 
@@ -139,8 +135,10 @@ func (walker *ownershipWalker) ifStatement(node *shimast.Node) bool {
 	return thenStopped && elseStopped
 }
 
-// loop walks a loop settings.OwnershipLoopPasses times; afterwards a binding belongs to the holders of
-// every pass and of no pass at all.
+// loop walks a loop until a pass finds nothing new, so that every iteration
+// sees what the ones before it did; afterwards a binding belongs to the
+// holders of every pass and of no pass at all. A pass only adds, and a function
+// has finitely many holders, so the passes end.
 func (walker *ownershipWalker) loop(statement *shimast.Node) {
 	switch statement.Kind {
 	case shimast.KindForStatement:
@@ -153,7 +151,9 @@ func (walker *ownershipWalker) loop(statement *shimast.Node) {
 	}
 
 	merged := walker.state.copied()
-	for range settings.OwnershipLoopPasses {
+	for before := -singleArgument; before != merged.size(); {
+		before = merged.size()
+
 		walker.loopPass(statement)
 		merged = merged.mergedWith(walker.state)
 		walker.state = merged.copied()
@@ -325,7 +325,7 @@ func (walker *ownershipWalker) expressionWalkers() map[shimast.Kind]func(express
 		shimast.KindClassExpression:         walker.nested,
 		shimast.KindObjectLiteralExpression: walker.objectLiteral,
 		shimast.KindShorthandPropertyAssignment: func(expression *shimast.Node) {
-			walker.used(expression.Name(), walker.shorthandSymbol(expression))
+			walker.used(expression.Name(), walker.symbolOf(expression.Name()))
 		},
 		shimast.KindJsxElement:            walker.element,
 		shimast.KindJsxSelfClosingElement: walker.element,
@@ -553,26 +553,64 @@ func (walker *ownershipWalker) assignedName(target, value *shimast.Node) {
 	}
 }
 
-// assignedPattern binds the variables a destructuring assignment writes.
+// assignedPattern assigns a part of value to every target of a destructuring
+// assignment. The part is not worked out: every target that can hold an object
+// gets the holders of the whole value.
 func (walker *ownershipWalker) assignedPattern(pattern, value *shimast.Node) {
 	walker.destructured(pattern)
 
-	from := walker.holdersOf(value)
-
-	pattern.ForEachChild(func(child *shimast.Node) bool {
-		switch target := skipOuter(child); target.Kind {
-		case shimast.KindIdentifier:
-			if walker.isLocal(walker.symbolOf(target)) {
-				walker.bindTo(target, from)
-			}
-		case shimast.KindShorthandPropertyAssignment:
-			walker.bindTo(target.Name(), from)
-		default:
-			walker.assignedPattern(target, value)
+	if pattern.Kind == shimast.KindArrayLiteralExpression {
+		for _, element := range pattern.Elements() {
+			walker.assignedPart(element, value)
 		}
 
-		return false
-	})
+		return
+	}
+
+	for _, property := range pattern.Properties() {
+		walker.assignedProperty(property, value)
+	}
+}
+
+func (walker *ownershipWalker) assignedProperty(property, value *shimast.Node) {
+	switch property.Kind {
+	case shimast.KindShorthandPropertyAssignment:
+		walker.assignedPart(property.Name(), value)
+
+		if standard := property.AsShorthandPropertyAssignment().ObjectAssignmentInitializer; standard != nil {
+			walker.assignedPart(property.Name(), standard)
+		}
+	case shimast.KindPropertyAssignment:
+		walker.assignedPart(property.Initializer(), value)
+	default:
+		walker.assignedPart(property.Expression(), value)
+	}
+}
+
+// assignedPart assigns a part of value to one target of a pattern, which can
+// be a pattern itself, a rest element or a target with a default value.
+func (walker *ownershipWalker) assignedPart(target, value *shimast.Node) {
+	target = skipOuter(target)
+
+	switch target.Kind {
+	case shimast.KindOmittedExpression:
+	case shimast.KindSpreadElement:
+		walker.assignedPart(target.Expression(), value)
+	case shimast.KindArrayLiteralExpression, shimast.KindObjectLiteralExpression:
+		walker.assignedPattern(target, value)
+	case shimast.KindBinaryExpression:
+		binary := target.AsBinaryExpression()
+		walker.assignedPart(binary.Left, value)
+		walker.assignedPart(binary.Left, binary.Right)
+	default:
+		if !walker.analyzer.isReferenceType(walker.analyzer.checker.GetTypeAtLocation(target)) {
+			walker.written(target)
+
+			return
+		}
+
+		walker.assigned(target, value)
+	}
 }
 
 // written records a write through a field or an element in a summary.
@@ -725,7 +763,7 @@ func (walker *ownershipWalker) passedToProjectFunction(node *shimast.Node) bool 
 	}
 
 	index := slices.Index(placed.parent.Arguments(), placed.child)
-	declaration := walker.projectCallee(placed.parent)
+	declaration := walker.analyzer.projectCallee(placed.parent)
 
 	if index < settings.FirstElement || declaration == nil {
 		return false
@@ -797,12 +835,7 @@ func (walker *ownershipWalker) capturedHolders(identifier *shimast.Node) []*hold
 		return walker.receiverHolders(identifier)
 	}
 
-	symbol := walker.symbolOf(identifier)
-	if parent := identifier.Parent; parent != nil && parent.Kind == shimast.KindShorthandPropertyAssignment {
-		symbol = walker.shorthandSymbol(parent)
-	}
-
-	return walker.state.holders[symbol]
+	return walker.state.holders[walker.symbolOf(identifier)]
 }
 
 // summarizeNested walks the body of a nested function, or of the members of
@@ -837,7 +870,7 @@ func (walker *ownershipWalker) summarizeNested(node *shimast.Node) {
 func (walker *ownershipWalker) elementsGivenTo(function *shimast.Node) []*holder {
 	placed := outerParent(function)
 	if placed.parent == nil || placed.parent.Kind != shimast.KindCallExpression ||
-		!walker.isArrayMethodCall(placed.parent) {
+		!walker.runsArguments(placed.parent) {
 		return nil
 	}
 
@@ -894,10 +927,6 @@ func (walker *ownershipWalker) capturedIdentifier(node *shimast.Node) *shimast.N
 		if !isDeclarationName(node) && walker.isLocal(walker.symbolOf(node)) {
 			return node
 		}
-	case shimast.KindShorthandPropertyAssignment:
-		if walker.isLocal(walker.shorthandSymbol(node)) {
-			return node.Name()
-		}
 	default:
 	}
 
@@ -929,7 +958,8 @@ func thisOwner(node *shimast.Node) *shimast.Node {
 }
 
 // isDeclarationName reports whether an identifier is the name a
-// declaration introduces, or the name of a property.
+// declaration introduces, or the name of a property. The name of a shorthand
+// property is neither: it reads the variable.
 func isDeclarationName(identifier *shimast.Node) bool {
 	parent := identifier.Parent
 	if parent == nil {
@@ -940,7 +970,7 @@ func isDeclarationName(identifier *shimast.Node) bool {
 	case shimast.KindPropertyAccessExpression, shimast.KindPropertyAssignment, shimast.KindVariableDeclaration,
 		shimast.KindParameter, shimast.KindBindingElement, shimast.KindFunctionDeclaration,
 		shimast.KindFunctionExpression, shimast.KindClassDeclaration, shimast.KindMethodDeclaration,
-		shimast.KindPropertyDeclaration, shimast.KindPropertySignature, shimast.KindShorthandPropertyAssignment:
+		shimast.KindPropertyDeclaration, shimast.KindPropertySignature:
 		return parent.Name() == identifier
 	default:
 		return false
@@ -965,13 +995,13 @@ func outerParent(node *shimast.Node) placement {
 }
 
 // runsOnlyHere reports whether a nested function runs only where it is
-// written: called right there, or a callback of an array method of the
-// standard library, and not an async function that awaits.
+// written: called right there, or a callback an array method of the standard
+// library runs, and not an async function that awaits.
 func (walker *ownershipWalker) runsOnlyHere(node *shimast.Node) bool {
 	placed := outerParent(node)
 
 	return !resumesLater(node) && placed.parent != nil && placed.parent.Kind == shimast.KindCallExpression &&
-		(placed.parent.Expression() == placed.child || walker.isArrayMethodCall(placed.parent))
+		(placed.parent.Expression() == placed.child || walker.runsArguments(placed.parent))
 }
 
 // resumesLater reports whether a function is async and awaits: the part
@@ -1034,6 +1064,13 @@ func (walker *ownershipWalker) escapes(node *shimast.Node) bool {
 	return true
 }
 
+// localFunction is the binding of a function inside another function, or
+// inside a file.
+type localFunction struct {
+	scope  *shimast.Node
+	symbol *shimast.Symbol
+}
+
 // localFunctionEscapes reports whether a local function binding is used
 // other than by calling it.
 func (walker *ownershipWalker) localFunctionEscapes(symbol *shimast.Symbol) bool {
@@ -1041,17 +1078,18 @@ func (walker *ownershipWalker) localFunctionEscapes(symbol *shimast.Symbol) bool
 		return true
 	}
 
-	if known, found := walker.escapingFunctions[symbol]; found {
-		return known
-	}
-
 	scope := walker.function
 	if scope == nil {
 		scope = walker.file.AsNode()
 	}
 
+	binding := localFunction{scope: scope, symbol: symbol}
+	if known, found := walker.analyzer.escapingFunctions[binding]; found {
+		return known
+	}
+
 	escapes := walker.usedOtherThanCalled(scope, symbol)
-	walker.escapingFunctions[symbol] = escapes
+	walker.analyzer.escapingFunctions[binding] = escapes
 
 	return escapes
 }

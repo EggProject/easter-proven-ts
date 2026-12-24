@@ -263,6 +263,12 @@
         "file": "src/swapped-variables.ts",
         "line": 9,
         "contains": ["Contract not proven for return value of swapped"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/module-constant-change.ts",
+        "line": 16,
+        "contains": ["Contract violated: variable shared.price of changedWrong when it returns"]
       }
     ]
   }

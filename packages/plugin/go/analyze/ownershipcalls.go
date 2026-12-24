@@ -20,7 +20,6 @@ const (
 func (walker *ownershipWalker) unanalysedCall() {
 	if walker.summary != nil {
 		walker.summary.unknown = true
-		walker.summary.throws = true
 	}
 }
 
@@ -70,13 +69,13 @@ func (walker *ownershipWalker) call(node *shimast.Node) {
 
 	callee := skipOuter(node.Expression())
 
-	switch declaration := walker.projectCallee(node); {
+	switch declaration := walker.analyzer.projectCallee(node); {
 	case declaration != nil:
 		effects := walker.analyzer.calledEffects(node, declaration)
 		walker.applyCall(node, effects, walker.lentTo(node, declaration, effects))
 	case node.Kind == shimast.KindCallExpression && walker.isArrayMethodCall(node):
 		walker.arrayMethod(node, callee)
-	case walker.declaredInStandardLibrary(node):
+	case walker.analyzer.declaredInStandardLibrary(node):
 		walker.standardCall(node, callee)
 	case walker.isDefaultConstructor(node):
 		walker.defaultConstructor(node)
@@ -166,15 +165,30 @@ func (walker *ownershipWalker) lentOutside(argument *shimast.Node, name string) 
 // stores in the array, and in a summary the change of the array.
 func (walker *ownershipWalker) arrayMethod(node, callee *shimast.Node) {
 	method := callee.AsPropertyAccessExpression().Name().Text()
-	if first, found := arrayChangeArguments()[method]; found {
-		walker.storedArguments(node, callee, method, first)
-	}
+	first, stores := arrayChangeArguments()[method]
 
 	if slices.Contains(arrayWriters(), method) {
 		walker.writtenThrough(callee.Expression())
 	}
 
-	walker.callbacks(node, walker.containerHolders(callee.Expression()))
+	if stores {
+		walker.storedArguments(node, callee, method, first)
+	} else {
+		walker.callbacks(node, walker.containerHolders(callee.Expression()))
+	}
+}
+
+// runsArguments reports whether a call calls an array method that runs the
+// functions among its arguments: a method that stores its arguments holds a
+// function and does not run it.
+func (walker *ownershipWalker) runsArguments(call *shimast.Node) bool {
+	if !walker.isArrayMethodCall(call) {
+		return false
+	}
+
+	_, stores := arrayChangeArguments()[skipOuter(call.Expression()).Name().Text()]
+
+	return !stores
 }
 
 // callbacks applies what the functions a method of the standard library runs
@@ -194,20 +208,29 @@ func (walker *ownershipWalker) callbacks(node *shimast.Node, elements []*holder)
 
 		walker.applyEffect(node, &lentArgument{
 			node: argument, declared: nil, parameter: "the elements", holders: elements,
-			effect: walker.callbackEffect(function), callback: false, callbackChanges: false, readonly: false,
+			effect: walker.callbackEffect(argument, function), callback: false, callbackChanges: false, readonly: false,
 		})
 	}
 }
 
 // callbackEffect is what a function that runs during the call does with the
-// elements it gets; nil is a function whose body is not known.
-func (walker *ownershipWalker) callbackEffect(function *shimast.Node) parameterEffect {
+// elements it gets; nil is a function whose body is not known. Such a function
+// that declares only parameters that are no objects gets nothing it could
+// store by its type. It can declare more parameters than its type shows, and
+// then gets the array: the caller loses what it knows about it
+// (groupReader.runCallback), but the array is not moved.
+func (walker *ownershipWalker) callbackEffect(argument, function *shimast.Node) parameterEffect {
 	if function == nil {
 		walker.unanalysedCall()
 
-		return parameterEffect{
-			kept: &keptPlace{file: nil, node: nil}, awaited: nil, asserted: false, changed: true, returned: true,
+		if walker.analyzer.getsNoObject(argument) {
+			effect := noEffect()
+			effect.changed = true
+
+			return effect
 		}
+
+		return anyEffect()
 	}
 
 	effects := walker.analyzer.effectsOf(function)
@@ -221,14 +244,17 @@ func (walker *ownershipWalker) callbackEffect(function *shimast.Node) parameterE
 	return effect
 }
 
-// onAnyArgument is what a function does with any of its arguments.
-func (effects *functionEffects) onAnyArgument() parameterEffect {
-	result := parameterEffect{kept: nil, awaited: nil, asserted: false, changed: false, returned: false}
-	for _, effect := range effects.parameters {
-		result = result.joined(effect)
-	}
+// getsNoObject reports whether every parameter a function type declares is a
+// number, a string or another value that is no object.
+func (analyzer *Analyzer) getsNoObject(function *shimast.Node) bool {
+	signatures := shimchecker.Checker_getSignaturesOfType(
+		analyzer.checker, analyzer.checker.GetTypeAtLocation(function), shimchecker.SignatureKindCall)
 
-	return result
+	return all(signatures, func(signature *shimchecker.Signature) bool {
+		return all(signature.Parameters(), func(parameter *shimast.Symbol) bool {
+			return !analyzer.isReferenceType(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, parameter))
+		})
+	})
 }
 
 // isCallable reports whether the value of an expression can be called.
@@ -274,8 +300,8 @@ func (walker *ownershipWalker) storedArguments(node, callee *shimast.Node, metho
 
 // declaredInStandardLibrary reports whether a call resolves to a declaration
 // of the standard library.
-func (walker *ownershipWalker) declaredInStandardLibrary(node *shimast.Node) bool {
-	signature := walker.analyzer.checker.GetResolvedSignature(node)
+func (analyzer *Analyzer) declaredInStandardLibrary(node *shimast.Node) bool {
+	signature := analyzer.checker.GetResolvedSignature(node)
 
 	return signature != nil && signature.Declaration() != nil &&
 		isStandardLibraryFile(sourceFileOf(signature.Declaration()))
@@ -291,15 +317,15 @@ func (walker *ownershipWalker) isArrayMethodCall(call *shimast.Node) bool {
 
 	receiver := walker.analyzer.checker.GetTypeAtLocation(callee.Expression())
 
-	return receiver != nil && walker.analyzer.isArrayLike(receiver) && walker.declaredInStandardLibrary(call)
+	return receiver != nil && walker.analyzer.isArrayLike(receiver) && walker.analyzer.declaredInStandardLibrary(call)
 }
 
 // projectCallee is the declaration of a function of the project a call
 // resolves to, or nil.
-func (walker *ownershipWalker) projectCallee(node *shimast.Node) *shimast.Node {
-	signature := walker.analyzer.checker.GetResolvedSignature(node)
+func (analyzer *Analyzer) projectCallee(node *shimast.Node) *shimast.Node {
+	signature := analyzer.checker.GetResolvedSignature(node)
 	if signature == nil || signature.Declaration() == nil ||
-		!walker.analyzer.isProjectFile(sourceFileOf(signature.Declaration())) {
+		!analyzer.isProjectFile(sourceFileOf(signature.Declaration())) {
 		return nil
 	}
 
@@ -440,7 +466,7 @@ func (walker *ownershipWalker) propertyHolders(properties []*shimast.Node) []*ho
 			holders = unionOfHolders(holders, walker.holdersOf(property.Initializer()))
 		case shimast.KindShorthandPropertyAssignment:
 			if walker.analyzer.isReference(property.Name()) {
-				holders = unionOfHolders(holders, walker.symbolHolders(walker.shorthandSymbol(property)))
+				holders = unionOfHolders(holders, walker.symbolHolders(walker.symbolOf(property.Name())))
 			}
 		case shimast.KindSpreadAssignment:
 			holders = unionOfHolders(holders, walker.spreadOrValueHolders(property))
@@ -471,7 +497,7 @@ func elementMethods() []string {
 func (walker *ownershipWalker) resultHolders(node *shimast.Node) []*holder {
 	callee := skipOuter(node.Expression())
 
-	switch declaration := walker.projectCallee(node); {
+	switch declaration := walker.analyzer.projectCallee(node); {
 	case declaration != nil:
 		return walker.returnedHolders(node, declaration)
 	case node.Kind == shimast.KindCallExpression && walker.isArrayMethodCall(node):
@@ -486,13 +512,13 @@ func (walker *ownershipWalker) resultHolders(node *shimast.Node) []*holder {
 // copyingConstructors make a new object that holds the elements of their
 // argument and not the argument.
 func copyingConstructors() []string {
-	return []string{"MapConstructor", "SetConstructor", "DateConstructor"}
+	return []string{mapConstructor, "SetConstructor", dateConstructor}
 }
 
 // copiesValues reports whether a new object of the standard library holds
 // only values that are no objects, copied from the arguments.
 func (walker *ownershipWalker) copiesValues(node *shimast.Node) bool {
-	if node.Kind != shimast.KindNewExpression || !walker.declaredInStandardLibrary(node) {
+	if node.Kind != shimast.KindNewExpression || !walker.analyzer.declaredInStandardLibrary(node) {
 		return false
 	}
 
@@ -514,9 +540,13 @@ func (walker *ownershipWalker) returnedHolders(node, declaration *shimast.Node) 
 	for index := range lent {
 		current := &lent[index]
 
-		switch given := current.effect.kept != nil && current.effect.kept.node != nil; {
-		case given:
+		switch {
+		case current.isGiven():
 			stored = stored || current.effect.returned
+		case current.effect.kept != nil && walker.summary == nil:
+			// The argument was moved into the call. What the call gives back is
+			// the only reference this function has from then on.
+			holders = unionOfHolders(holders, walker.notGivenAway(current))
 		case current.effect.returned:
 			holders = unionOfHolders(holders, current.holders)
 		case current.effect.changed:
@@ -530,6 +560,22 @@ func (walker *ownershipWalker) returnedHolders(node, declaration *shimast.Node) 
 	}
 
 	return holders
+}
+
+// isGiven reports whether the body of the callee stores an argument at a
+// place that is known.
+func (lent *lentArgument) isGiven() bool {
+	return lent.effect.kept != nil && lent.effect.kept.node != nil
+}
+
+// notGivenAway are the holders that keep the value of an argument the callee
+// can store.
+func (walker *ownershipWalker) notGivenAway(lent *lentArgument) []*holder {
+	given := walker.givenAway(lent)
+
+	return slices.DeleteFunc(slices.Clone(lent.holders), func(current *holder) bool {
+		return slices.Contains(given, current)
+	})
 }
 
 // arrayResultHolders are the holders of what an array method returns.
