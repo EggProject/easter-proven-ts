@@ -47,12 +47,11 @@ const NOT_LINTED = String.raw`(?!${FIXTURES}|examples/node-cli/broken/|\.agents/
 const LINTED = new RegExp(String.raw`^${NOT_LINTED}.*\.[cm]?[jt]sx?$`, "u");
 // Oxfmt and Oxlint look for their settings in each folder.
 const FORMAT_SETTINGS =
-  /(?:^|\/)(?:\.oxfmtrc\.jsonc?|oxfmt\.config\.[cm]?[jt]s|\.editorconfig|\.gitignore)$/u;
+  /^(?!\.idea\/)(?:.*\/)?(?:\.oxfmtrc\.jsonc?|oxfmt\.config\.[cm]?[jt]s|\.editorconfig|\.gitignore)$/u;
 const LINT_SETTINGS = [
-  new RegExp(
-    String.raw`^${NOT_LINTED}(?:.*/)?(?:\.oxlintrc\.jsonc?|oxlint\.config\.[cm]?[jt]s|\.gitignore)$`,
-    "u",
-  ),
+  // Also in the folders that it does not lint.
+  /(?:^|\/)(?:\.oxlintrc\.jsonc?|oxlint\.config\.[cm]?[jt]s)$/u,
+  new RegExp(String.raw`^(?!\.idea/)${NOT_LINTED}(?:.*/)?\.gitignore$`, "u"),
   "tsconfig.json",
   // Oxlint sees this link and leaves out what it leads to.
   ".claude/skills",
