@@ -9,6 +9,9 @@ import { test } from "node:test";
 
 const ONE = 1;
 const PLACEHOLDER = "0.0.0-development";
+// The samples put these two together, because the test of every file reads this one too.
+const PACKAGE = "@easter-proven-ts/types";
+const RELEASED = "0.2.4";
 
 /**
  * The versions of the packages of this repository in a file: in a package.json and in the entries of a package-lock.json, in every dependency on such a package that is no path, and in the plugin.
@@ -38,17 +41,35 @@ const statedVersions = (file, text) => {
 };
 
 await test("a dependency on a package of this repository states every value but a path", () => {
-  const versions = ["0.2.4", "^0.2.4", "~0.2.4", ">=0.2.4 <1.0.0", "*", "latest", "", PLACEHOLDER];
-  // The name is put in here, because the next test reads this file too.
-  const dependency = "@easter-proven-ts/types";
+  const versions = [RELEASED, "^0.2.4", "~0.2.4", ">=0.2.4 <1.0.0", "*", "latest", "", PLACEHOLDER];
   const samples = [...versions, "file:../../packages/types"].map(
-    (value) => `    "${dependency}": "${value}"`,
+    (value) => `    "${PACKAGE}": "${value}"`,
   );
   for (const file of ["package.json", "package-lock.json", "README.md"]) {
     assert.deepEqual(
       samples.flatMap((sample) => statedVersions(file, sample)),
       versions,
     );
+  }
+});
+
+await test("every other place that states the version of a package of this repository is found", () => {
+  const stated = `      "version": "${RELEASED}",\n`;
+  const entry = `": {\n      "name": "${PACKAGE}",\n`;
+  const lock = `    "packages/types${entry}${stated}    "../../packages/types${entry}${stated}`;
+  /**
+   * The file, its text and the versions in it.
+   * @type {[string, string, string[]][]}
+   */
+  const samples = [
+    ["README.md", `npm install ${PACKAGE}@${RELEASED}`, [RELEASED]],
+    ["packages/types/package.json", `{\n  "version": "${RELEASED}"\n}`, [RELEASED]],
+    ["package-lock.json", lock, [RELEASED, RELEASED]],
+    ["examples/new/package-lock.json", `    "../../packages/types${entry}`, ["no version"]],
+    ["packages/plugin/go/settings/settings.go", `\tPluginVersion = "${RELEASED}"\n`, [RELEASED]],
+  ];
+  for (const [file, text, versions] of samples) {
+    assert.deepEqual(statedVersions(file, text), versions, file);
   }
 });
 
