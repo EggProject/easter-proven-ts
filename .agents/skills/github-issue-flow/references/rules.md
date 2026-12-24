@@ -28,7 +28,7 @@ A Draft az issue natív státusza, nem label.
 |---|---|
 | Mit jelent? | Az issue még nincs kész. Ágens magától nem kezd bele; a user kérésére megírja, elolvassa és módosítja. |
 | Mikor állítod Draftra? | Új issue-nál, amíg nincs benne a cél, az, hogy miből látszik, hogy kész, és hogy hogyan kell ellenőrizni. Akkor is, ha kérdés merül fel, amire még nincs válasz. |
-| Mikor veszed le? | Amikor mindhárom benne van. Ilyenkor Backlogra állítod (`ready`), és onnantól ágens felveheti. |
+| Mikor veszed le? | Amikor mindhárom benne van, és a függősége meg van vizsgálva. Ilyenkor Backlogra állítod (`ready`), és onnantól ágens felveheti. |
 | Ki állítja? | Ember, vagy ágens a user kérésére. Az ágens által létrehozott új issue Draftként indul. |
 
 - A felületen létrehozott új issue alapból Backlog státuszt kap, ezért létrehozáskor a Draftot választod ki.
@@ -55,9 +55,10 @@ A Draft az issue natív státusza, nem label.
 | `needs-human` fel | az ágens magától, amikor elakad, a kérdések megírása után | `needs-human` |
 | `needs-human` le | ember, vagy ágens a user kérésére, a válasz után | `answered` |
 | `area/<név>` | aki az új issue-kat rendezi | `gh issue edit N --add-label area/<név>` |
+| Függőség, vagy hogy nincs | aki az issue-t létrehozza, rendezi vagy módosítja | [manage.md](manage.md#dependencies-what-an-issue-waits-for-and-what-waits-for-it) |
 | Független review | friss, csak olvasó futás, nem az, amelyik a kódot írta | `gh pr review` |
 | Merge | az ágens a független review után; ha a user mást kér (`merge=user`), a user | `gh pr merge` |
-| Issue-nkénti beállítás | az ágens, amikor a user egy issue-ra más szabályt kér | `settings` |
+| Issue-nkénti beállítás | az ágens, amikor a user egy issue-ra más szabályt kér, vagy az issue-nak nincs függősége | `settings` |
 | Lezárás Not planned vagy Duplicate okkal | ember, vagy ágens a user kérésére | [manage.md](manage.md#lezárás-not-planned-vagy-duplicate-okkal) |
 
 Ember csak az első lépéseket (Draftként megírás, Backlogra állítás, a munka kérése) csinálja, vagy a kérésére az ágens; utána az ágens dolgozik a mergeig, a státuszt a GitHub lépteti, és a `start` visszaolvassa. A merge-et az ágens végzi a független review után, hacsak a user mást nem kér. A szkript nem tudja, ki futtatja: minden lépést, amelyet ember tesz, az ágens is megtehet a user kérésére. Magától az ágens csak a `queue` köréből vesz fel munkát.
@@ -139,6 +140,8 @@ A `good first issue` és a `help wanted` maradhat, ha a repó nyílt forrású �
 | Board | Board, oszlopok a Status szerint | nincs | napi kép: mi hol tart |
 | Agent-ready | Table | `status:Backlog,Todo no:assignee` | amit ágens felvehet (a Projectbe került issue-k közül) |
 | Rád vár | Table | `label:needs-human` | ahol az ágens elakadt |
+| Táblázat | Table, milestone-onként csoportosítva | nincs | minden issue egy listában, kiadásonként |
+| Milestone-kanban | Board, oszlopok a Status szerint, sávok milestone-onként | nincs | kártyás tábla milestone-onként külön sávban |
 
 ## Később, ha kell: választható bővítések
 
