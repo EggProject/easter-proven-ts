@@ -1,0 +1,27 @@
+name: probe-trace
+on:
+  push:
+    branches: [claude/project-thread-xl4bsv]
+permissions:
+  contents: read
+jobs:
+  trace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/caches
+        with:
+          solvers: "true"
+          plugin: "true"
+      - run: |
+          uname -r; cat /proc/sys/kernel/yama/ptrace_scope; which strace && strace --version | head -1; nproc
+          which strace || (time (sudo apt-get update -qq && sudo apt-get install -y -qq strace)) 2>&1 | tail -5
+          node --version; ls /opt/hostedtoolcache/node || true
+      - run: |
+          time npm test -- solver
+          time strace --follow-forks --seccomp-bpf --trace=%file --output=trace.txt npm test -- solver
+          wc trace.txt; grep -c '"' trace.txt; head -c 3000 trace.txt
