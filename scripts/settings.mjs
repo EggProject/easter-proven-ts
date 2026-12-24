@@ -76,8 +76,8 @@ const HYPHENS_START = String.raw`(?<=^|[^\p{L}\p{N}-]|%[\dA-Fa-f]{2}|\\[nrt])`;
 const HOME_FOLDER = new RegExp(
   [
     String.raw`(?:/|%2[Ff])(?:Users|home)(?:\\*/|%2[Ff])+${HOME_FOLDER_NAME}`,
-    // The lookbehind leaves out a web address whose host is called users.
-    String.raw`(?i:[a-z](?::|%3a)${WINDOWS_SEPARATORS}(?<![a-z]{2}://)users${WINDOWS_SEPARATORS})${HOME_FOLDER_NAME}`,
+    // The lookbehind leaves out a web address whose host is called users, also when the address is encoded or its slashes are escaped as in JSON. In %2Fc: and \nc: the letter before the c belongs to an encoded or escaped character, so the c is a drive and not the end of the scheme of an address.
+    String.raw`(?i:[a-z](?::|%3a)${WINDOWS_SEPARATORS}(?<!(?<!%[\da-f]|\\)[a-z]{2}(?::|%3a)(?:\\?/|%2f){2})users${WINDOWS_SEPARATORS})${HOME_FOLDER_NAME}`,
     String.raw`${HYPHENS_START}-(?:Users|home)-${HOME_FOLDER_NAME}`,
     // C:\Users, and the same folder in the Windows Subsystem for Linux.
     String.raw`${HYPHENS_START}(?:[A-Za-z]-|-mnt-[a-z])-Users-${HOME_FOLDER_NAME}`,
