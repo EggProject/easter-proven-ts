@@ -1,4 +1,5 @@
 // A proof must not depend on the names in the source: z3 can answer differently for the same formula under other symbol names, so the plugin never puts a source name in a query. Each fixture below is checked with one identifier renamed (a parameter, a field of an object type), and every diagnostic (code, file, line, condition, reason, counterexample) must be the same, apart from the name itself.
+import { FIXTURES_PATH, NODE_MODULES_PATH, PROJECT_NAME, TTSC_PATH } from "#scripts/settings.mjs";
 import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import os from "node:os";
@@ -10,9 +11,6 @@ import { test } from "node:test";
  * A fixture, the identifier renamed in it and the names it gets.
  * @typedef {{ readonly fixture: string, readonly renamedIdentifier: string, readonly otherNames: readonly string[] }} RenamingCase
  */
-
-const root = path.resolve(import.meta.dirname, "..");
-const ttsc = path.join(root, "node_modules", "ttsc", "lib", "launcher", "ttsc.js");
 
 /**
  * The renamed identifiers: in cp200-unsupported renaming quantity to units once turned a disproof into an exhausted resource limit; in objects-wrong price is a field of an object type, read through objects, spreads and literals; in loops-wrong and loops-unproven total and down are the state of loops, in the candidates of Houdini, the clauses for Spacer and the unrolled counterexamples; in ownership-errors item is the variable moved, borrowed, stored, returned and captured in every ownership diagnostic; in ownership-captures-wrong cart is the variable a function that runs later captures and the function uses afterwards; in async-wrong current is the value await gives, a constant of the resolved type of the callee, in two of the disproved returns.
@@ -73,14 +71,14 @@ const diagnosticLine = /^(?:\S+:\d+:\d+ - error | {2}[a-z]+: )/u;
  * @param {string} copy - The directory of the copy.
  */
 const writeRenamedCopy = async (renaming, name, copy) => {
-  const fixture = path.join(root, "tests", "fixtures", renaming.fixture);
+  const fixture = path.join(FIXTURES_PATH, renaming.fixture);
   const source = await readFile(path.join(fixture, "src", "main.ts"), "utf8");
   const renamed = source.replaceAll(wholeWord(renaming.renamedIdentifier), () => name);
   await mkdir(path.join(copy, "src"));
   await Promise.all([
     copyFile(path.join(fixture, "tsconfig.json"), path.join(copy, "tsconfig.json")),
     writeFile(path.join(copy, "src", "main.ts"), renamed),
-    symlink(path.join(root, "node_modules"), path.join(copy, "node_modules"), "dir"),
+    symlink(NODE_MODULES_PATH, path.join(copy, "node_modules"), "dir"),
   ]);
 };
 
@@ -91,10 +89,10 @@ const writeRenamedCopy = async (renaming, name, copy) => {
  * @returns {Promise<{ status: number, diagnostics: string[] }>} The exit status and the lines of the diagnostics without terminal colors, with the name written back as the original identifier.
  */
 const checkRenamed = async (renaming, name) => {
-  const copy = await mkdtemp(path.join(os.tmpdir(), `easter-proven-ts-rename-${name}-`));
+  const copy = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-rename-${name}-`));
   try {
     await writeRenamedCopy(renaming, name, copy);
-    const result = await runCaptured(process.execPath, [ttsc, "check", "--cwd", copy], {
+    const result = await runCaptured(process.execPath, [TTSC_PATH, "check", "--cwd", copy], {
       directory: copy,
       environment: process.env,
     });

@@ -25,6 +25,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // Base is the runtime base type of a contract.
@@ -37,45 +39,23 @@ const (
 )
 
 const (
-	trueKeyword      = "true"
-	falseKeyword     = "false"
-	numberName       = "number"
-	stringName       = "string"
-	openParenthesis  = "("
-	closeParenthesis = ")"
-	space            = " "
-	memberAccess     = "."
-	decimalPoint     = "."
+	memberAccess = "."
+	decimalPoint = "."
 )
 
-// The positions the tokenizer and the parser start at, and the positions of
-// the arguments of an applied operator.
-const (
-	startOfText    = 0
-	firstToken     = 0
-	firstArgument  = 0
-	secondArgument = 1
-)
+// firstToken is the position the parser starts at.
+const firstToken = 0
 
-// The numbers that reading a number literal needs.
-const (
-	// maximumDecimalPoints is the number of decimal points a number literal
-	// may have.
-	maximumDecimalPoints = 1
-	// doubleBits is the size of a JavaScript number in bits.
-	doubleBits = 64
-	// eitherSign makes math.IsInf accept both infinities.
-	eitherSign = 0
-	// noNumber is the Number of an expression that is not a number literal.
-	noNumber = 0
-)
+// maximumDecimalPoints is the number of decimal points a number literal may
+// have.
+const maximumDecimalPoints = 1
 
 func (base Base) String() string {
 	if base == BaseString {
-		return stringName
+		return settings.StringName
 	}
 
-	return numberName
+	return settings.NumberName
 }
 
 // Binder is the only identifier a predicate may use: the checked value.
@@ -127,13 +107,17 @@ type Expression struct {
 }
 
 // Operand returns the only argument of a unary operator.
-func (expression *Expression) Operand() *Expression { return expression.Arguments[firstArgument] }
+func (expression *Expression) Operand() *Expression {
+	return expression.Arguments[settings.FirstArgument]
+}
 
 // Left returns the first argument of a binary operator.
-func (expression *Expression) Left() *Expression { return expression.Arguments[firstArgument] }
+func (expression *Expression) Left() *Expression { return expression.Arguments[settings.FirstArgument] }
 
 // Right returns the second argument of a binary operator.
-func (expression *Expression) Right() *Expression { return expression.Arguments[secondArgument] }
+func (expression *Expression) Right() *Expression {
+	return expression.Arguments[settings.SecondArgument]
+}
 
 // ExpressionKind discriminates Expression.
 type ExpressionKind int
@@ -216,8 +200,8 @@ func operators() []string {
 		"-",
 		"*",
 		"/",
-		openParenthesis,
-		closeParenthesis,
+		settings.OpenParenthesis,
+		settings.CloseParenthesis,
 		memberAccess,
 	}
 }
@@ -260,7 +244,7 @@ func operatorAt(source string, index int) (string, bool) {
 func tokenize(source string) ([]token, error) {
 	var tokens []token
 
-	index := startOfText
+	index := settings.StartOfText
 	for index < len(source) {
 		character := source[index]
 		switch {
@@ -339,7 +323,7 @@ func apply(operator Operator, sort Sort, arguments ...*Expression) *Expression {
 		Sort:      sort,
 		Arguments: arguments,
 		Token:     "",
-		Number:    noNumber,
+		Number:    settings.NoNumber,
 		Boolean:   false,
 	}
 }
@@ -363,7 +347,7 @@ func booleanLiteral(truth bool) *Expression {
 		Sort:      SortBoolean,
 		Arguments: nil,
 		Token:     "",
-		Number:    noNumber,
+		Number:    settings.NoNumber,
 		Boolean:   truth,
 	}
 }
@@ -375,7 +359,7 @@ func binderOf(sort Sort) *Expression {
 		Sort:      sort,
 		Arguments: nil,
 		Token:     "",
-		Number:    noNumber,
+		Number:    settings.NoNumber,
 		Boolean:   false,
 	}
 }
@@ -403,12 +387,12 @@ func sortName(sort Sort) string {
 	case SortBoolean:
 		return "boolean"
 	case SortString:
-		return stringName
+		return settings.StringName
 	case SortNumber:
-		return numberName
+		return settings.NumberName
 	}
 
-	return numberName
+	return settings.NumberName
 }
 
 // binaryLevel parses one left-associative level of binary operators: operand
@@ -564,7 +548,7 @@ func (parser *parser) primary() (*Expression, error) {
 	case tokenIdentifier:
 		return parser.identifier(current)
 	case tokenOperator:
-		if current.text == openParenthesis {
+		if current.text == settings.OpenParenthesis {
 			return parser.parenthesized()
 		}
 	case tokenEnd:
@@ -582,8 +566,8 @@ func parseNumber(current token) (*Expression, error) {
 		return nil, malformed
 	}
 
-	number, parseError := strconv.ParseFloat(current.text, doubleBits)
-	if parseError != nil || math.IsInf(number, eitherSign) {
+	number, parseError := strconv.ParseFloat(current.text, settings.DoubleBits)
+	if parseError != nil || math.IsInf(number, settings.EitherSign) {
 		return nil, malformed
 	}
 
@@ -592,8 +576,8 @@ func parseNumber(current token) (*Expression, error) {
 
 func (parser *parser) identifier(current token) (*Expression, error) {
 	switch current.text {
-	case trueKeyword, falseKeyword:
-		return booleanLiteral(current.text == trueKeyword), nil
+	case settings.TrueText, settings.FalseText:
+		return booleanLiteral(current.text == settings.TrueText), nil
 	case "Number":
 		return parser.numberCall()
 	case Binder:
@@ -626,7 +610,7 @@ func (parser *parser) numberCall() (*Expression, error) {
 		)}
 	}
 
-	openError := parser.expectOperator(openParenthesis)
+	openError := parser.expectOperator(settings.OpenParenthesis)
 	if openError != nil {
 		return nil, openError
 	}
@@ -636,7 +620,7 @@ func (parser *parser) numberCall() (*Expression, error) {
 		return nil, argumentError
 	}
 
-	closeError := parser.expectOperator(closeParenthesis)
+	closeError := parser.expectOperator(settings.CloseParenthesis)
 	if closeError != nil {
 		return nil, closeError
 	}
@@ -682,7 +666,7 @@ func (parser *parser) parenthesized() (*Expression, error) {
 		return nil, expressionError
 	}
 
-	closeError := parser.expectOperator(closeParenthesis)
+	closeError := parser.expectOperator(settings.CloseParenthesis)
 	if closeError != nil {
 		return nil, closeError
 	}

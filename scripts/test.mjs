@@ -1,6 +1,14 @@
 // Runs every test: Go unit tests (with the Go toolchain bundled with ttsc), the tests of the scripts, of the solver platform packages and of the skills, the tests of docs/wiki and docs/coverage, the fixture integration tests, the renaming test, the tests of the bundled solver and the example projects. The platform package of z3 for this platform is built first (scripts/build-solver-packages.mjs). A tool that is missing locally skips its tests with a notice; in continuous integration (CI or GITHUB_ACTIONS set) a missing tool fails the run. Arguments (vet, go, scripts, fixtures, renaming, solver, examples) select steps by name; an unknown name fails, so that a misspelled one never passes without a test. With --list it prints the name and the command of every step and runs nothing.
+import {
+  ARGUMENTS_START,
+  EMPTY_LENGTH,
+  PLUGIN_GO_PATH,
+  REPOSITORY_ROOT,
+  SUCCESS,
+  TESTS_PATH,
+} from "./settings.mjs";
 import { buildSolverPackages, currentPlatform } from "./build-solver-packages.mjs";
-import { bundledGo, pluginGoDirectory, root, writeGoWork } from "./go-environment.mjs";
+import { bundledGo, writeGoWork } from "./go-environment.mjs";
 import path from "node:path";
 import { runInherited } from "./child-process.mjs";
 
@@ -9,9 +17,6 @@ import { runInherited } from "./child-process.mjs";
  * @typedef {{ readonly name: string, readonly label: string, readonly command: string, readonly commandArguments: readonly string[], readonly directory: string, readonly needsZ3: boolean }} TestStep
  */
 
-const SUCCESS = 0;
-const EMPTY_LENGTH = 0;
-const ARGUMENTS_START = 2;
 const isContinuousIntegration =
   (process.env.CI ?? "") !== "" || (process.env.GITHUB_ACTIONS ?? "") !== "";
 const LIST = "--list";
@@ -46,11 +51,29 @@ const solverAvailable = async () => {
 const nodeTest = (file, description) => {
   return {
     command: process.execPath,
-    commandArguments: ["--test", "--test-reporter=spec", path.join(root, "tests", file)],
-    directory: root,
+    commandArguments: ["--test", "--test-reporter=spec", path.join(TESTS_PATH, file)],
+    directory: REPOSITORY_ROOT,
     label: description.label,
     name: description.name,
     needsZ3: description.needsZ3,
+  };
+};
+
+/**
+ * A test step that runs the Go toolchain on the plugin.
+ * @param {string} goBinary - The program go.
+ * @param {readonly string[]} commandArguments - The arguments of go.
+ * @param {{ readonly label: string, readonly name: string }} description - The label of the step and the name that selects it.
+ * @returns {TestStep} The step.
+ */
+const goStep = (goBinary, commandArguments, description) => {
+  return {
+    command: goBinary,
+    commandArguments,
+    directory: PLUGIN_GO_PATH,
+    label: description.label,
+    name: description.name,
+    needsZ3: false,
   };
 };
 
@@ -60,26 +83,12 @@ const nodeTest = (file, description) => {
  */
 const testSteps = async () => {
   const goBinary = await bundledGo();
-  /**
-   * A step that runs the Go toolchain on the plugin.
-   * @param {readonly string[]} commandArguments - The arguments of go.
-   * @param {{ readonly label: string, readonly name: string }} description - The label of the step and the name that selects it.
-   * @returns {TestStep} The step.
-   */
-  const goStep = (commandArguments, description) => {
-    return {
-      command: goBinary,
-      commandArguments,
-      directory: pluginGoDirectory,
-      label: description.label,
-      name: description.name,
-      needsZ3: false,
-    };
-  };
   return [
-    goStep(["vet", "./..."], { label: "go vet", name: "vet" }),
-    goStep(["test", "-count=1", "-v", "./..."], { label: "go test", name: "go" }),
+    goStep(goBinary, ["vet", "./..."], { label: "go vet", name: "vet" }),
+    goStep(goBinary, ["test", "-count=1", "-v", "./..."], { label: "go test", name: "go" }),
     nodeTest("scripts.test.mjs", { label: "script tests", name: "scripts", needsZ3: false }),
+    nodeTest("linters.test.mjs", { label: "linter tests", name: "scripts", needsZ3: false }),
+    nodeTest("settings.test.mjs", { label: "settings tests", name: "scripts", needsZ3: false }),
     nodeTest("container.test.mjs", { label: "container tests", name: "scripts", needsZ3: false }),
     nodeTest("setup.test.mjs", { label: "setup tests", name: "scripts", needsZ3: false }),
     nodeTest("solver-packages.test.mjs", {
@@ -157,7 +166,7 @@ const selectedSteps = (steps) => {
 const run = async (steps) => {
   const chosen = selectedSteps(steps);
   const hasSolver = await solverAvailable();
-  if (chosen.some((step) => step.directory === pluginGoDirectory)) {
+  if (chosen.some((step) => step.directory === PLUGIN_GO_PATH)) {
     await writeGoWork();
   }
   const failed = await runSteps(chosen, hasSolver);

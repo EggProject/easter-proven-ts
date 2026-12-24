@@ -3,6 +3,7 @@ package analyze
 import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
@@ -187,7 +188,7 @@ func (prover *prover) iterationElement(iterable value, node *shimast.Node, label
 	}
 
 	position := float64(prover.unrolledPosition)
-	inBounds := smt.Compare(lessThanOperator, smt.Number(position), prover.snapshotOf(iterable.array).length)
+	inBounds := smt.Compare(settings.LessThan, smt.Number(position), prover.snapshotOf(iterable.array).length)
 
 	return prover.indexRead(iterable.array, prover.unrolledPosition, node), []smt.Term{inBounds}
 }
@@ -202,7 +203,7 @@ const forEachMethod = "forEach"
 // one parameter named by an identifier, and without a return statement.
 func (analyzer *Analyzer) isInlinedForEach(call *shimast.Node) bool {
 	return isMethodCall(call, forEachMethod) && len(call.Arguments()) == singleArgument &&
-		isInlinableCallback(skipOuter(call.Arguments()[firstElement])) && analyzer.callsStandardLibrary(call)
+		isInlinableCallback(skipOuter(call.Arguments()[settings.FirstElement])) && analyzer.callsStandardLibrary(call)
 }
 
 // isMethodCall reports whether a call is value.method(...) without optional
@@ -243,7 +244,7 @@ func (analyzer *Analyzer) isInlinedForEachCallback(function *shimast.Node) bool 
 	}
 
 	return parent != nil && parent.Kind == shimast.KindCallExpression && len(parent.Arguments()) == singleArgument &&
-		skipOuter(parent.Arguments()[firstElement]) == function && analyzer.isInlinedForEach(parent)
+		skipOuter(parent.Arguments()[settings.FirstElement]) == function && analyzer.isInlinedForEach(parent)
 }
 
 // hasIdentifierParameters reports whether every parameter of a function is
@@ -285,7 +286,7 @@ func hasReturn(body *shimast.Node) bool {
 // callback with its parameter bound to an arbitrary element. forEach returns
 // undefined.
 func (prover *prover) forEachLoop(node, callee *shimast.Node, receiver value) value {
-	callback := skipOuter(node.Arguments()[firstElement])
+	callback := skipOuter(node.Arguments()[settings.FirstElement])
 	label := "element of " + nodeText(prover.file, callee.Expression())
 
 	specification := &loopSpecification{
@@ -303,7 +304,7 @@ func (prover *prover) forEachLoop(node, callee *shimast.Node, receiver value) va
 // which must satisfy the declared type of the parameter, and runs the body.
 func (prover *prover) forEachIteration(callback *shimast.Node, receiver value, label string) bool {
 	if parameters := callback.Parameters(); len(parameters) == singleParameter {
-		prover.bindElementParameter(parameters[firstElement], receiver, label, forEachMethod)
+		prover.bindElementParameter(parameters[settings.FirstElement], receiver, label, forEachMethod)
 	}
 
 	body := callback.Body()

@@ -3,6 +3,7 @@ package analyze
 import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
@@ -27,13 +28,13 @@ func (prover *prover) genericResult(
 	}
 
 	sources, known := prover.genericSources(declaration, typeParameter, sort, arguments)
-	if !known || len(sources) == emptyLength {
+	if !known || len(sources) == settings.EmptyLength {
 		return unknownValue(), false
 	}
 
 	result := prover.freshVariable(sort)
 
-	options := make([]smt.Term, emptyLength, len(sources))
+	options := make([]smt.Term, settings.EmptyLength, len(sources))
 	for _, source := range sources {
 		options = append(options, smt.Equal(result, source))
 	}
@@ -79,7 +80,7 @@ func (prover *prover) genericSources(
 // scalarTerms returns the terms of values, or false when one of them is not
 // a known value of the sort.
 func scalarTerms(values []value, sort smt.Sort) ([]smt.Term, bool) {
-	terms := make([]smt.Term, emptyLength, len(values))
+	terms := make([]smt.Term, settings.EmptyLength, len(values))
 	for _, argument := range values {
 		if !argument.isScalar() || argument.term.Sort != sort {
 			return nil, false

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
@@ -26,7 +27,7 @@ func TestOwnedIsCheckedLikeTheTypeItWraps(test *testing.T) {
 export function owned(item: Owned<Item>): PositiveOrZeroNumber { return item.price; }
 export function borrowed(item: Item): PositiveOrZeroNumber { return item.price; }
 `)
-	if len(result.Diagnostics) != emptyLength {
+	if len(result.Diagnostics) != settings.EmptyLength {
 		test.Fatalf("want no diagnostics, got %+v", result.Diagnostics)
 	}
 
@@ -179,10 +180,10 @@ func TestReadonlyBorrowKeepsFactsOnlyWithOwnership(test *testing.T) {
 
 	expectMessages(test, analyzeSource(test, keptSource))
 
-	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: smt.ResourceLimit}
+	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ResourceLimit}
 	result := analyzeModule(test, libraryImport+keptSource, solver, withoutOwnership)
 
-	messages := make([]string, emptyLength, len(result.Diagnostics))
+	messages := make([]string, settings.EmptyLength, len(result.Diagnostics))
 	for _, reported := range result.Diagnostics {
 		messages = append(messages, reported.Message)
 	}

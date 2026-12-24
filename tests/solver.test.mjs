@@ -1,4 +1,13 @@
-// The plugin runs only the z3 of its own platform package, checked against the SHA-256 compiled into the plugin. A fake z3 that answers unsat to every query, which would prove every contract, is never run from PATH or from the EASTER_PROVEN_TS_Z3 environment variable earlier versions read, and the same fake put in place of the files of the platform package stops the build with CP900.
+// The plugin runs only the z3 of its own platform package, checked against the SHA-256 compiled into the plugin. A fake z3 that answers unsat to every query, which would prove every contract, is never run from PATH, from the EASTER_PROVEN_TS_Z3 environment variable earlier versions read, or from the temporary directory, and the same fake put in place of the files of the platform package stops the build with CP900.
+import {
+  EXECUTABLE_MODE,
+  FIXTURES_PATH,
+  NODE_MODULES_PATH,
+  PACKAGES_PATH,
+  PLUGIN_CACHE_PATH,
+  PROJECT_NAME,
+  TTSC_PATH,
+} from "#scripts/settings.mjs";
 import { chmod, cp, mkdir, mkdtemp, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { currentPlatform, pinnedSolvers } from "#scripts/build-solver-packages.mjs";
 import assert from "node:assert/strict";
@@ -7,12 +16,8 @@ import path from "node:path";
 import { runCaptured } from "#scripts/child-process.mjs";
 import { test } from "node:test";
 
-const root = path.resolve(import.meta.dirname, "..");
-const ttsc = path.join(root, "node_modules", "ttsc", "lib", "launcher", "ttsc.js");
-const fixture = path.join(root, "tests", "fixtures", "steel-thread-buggy");
-const pluginCache = process.env.TTSC_CACHE_DIR ?? path.join(root, "node_modules", ".cache", "ttsc");
+const fixture = path.join(FIXTURES_PATH, "steel-thread-buggy");
 const DIAGNOSTICS_EXIT = 2;
-const EXECUTABLE_MODE = 0o755;
 
 /**
  * Runs a function with a new temporary directory and removes the directory afterwards.
@@ -63,9 +68,9 @@ const exists = async (location) => {
  * @returns {Promise<{ status: number, output: string }>} The exit status and the output.
  */
 const check = async (directory, environment) => {
-  const result = await runCaptured(process.execPath, [ttsc, "check"], {
+  const result = await runCaptured(process.execPath, [TTSC_PATH, "check"], {
     directory,
-    environment: { ...environment, TTSC_CACHE_DIR: pluginCache },
+    environment: { ...environment, TTSC_CACHE_DIR: PLUGIN_CACHE_PATH },
   });
   return result;
 };
@@ -77,20 +82,20 @@ const check = async (directory, environment) => {
  * @returns {Promise<string>} The project directory.
  */
 const projectWithSwappedSolver = async (directory, marker) => {
-  const scope = path.join(directory, "node_modules", "@easter-proven-ts");
+  const scope = path.join(directory, "node_modules", `@${PROJECT_NAME}`);
   const solverPackage = path.join(scope, `z3-${currentPlatform()}`);
   const { z3 } = await pinnedSolvers();
   const { files } = z3.platforms[currentPlatform()];
-  await cp(path.join(root, "packages", "plugin"), path.join(scope, "plugin"), { recursive: true });
+  await cp(path.join(PACKAGES_PATH, "plugin"), path.join(scope, "plugin"), { recursive: true });
   await cp(
-    path.join(root, "packages", `z3-${currentPlatform()}`, "package.json"),
+    path.join(PACKAGES_PATH, `z3-${currentPlatform()}`, "package.json"),
     path.join(solverPackage, "package.json"),
   );
   await Promise.all([
-    symlink(path.join(root, "packages", "types"), path.join(scope, "types")),
+    symlink(path.join(PACKAGES_PATH, "types"), path.join(scope, "types")),
     // The TypeScript compiler of the project, which ttsc runs.
     symlink(
-      path.join(root, "node_modules", "typescript"),
+      path.join(NODE_MODULES_PATH, "typescript"),
       path.join(directory, "node_modules", "typescript"),
     ),
     ...files.map(async (file) => writeFakeSolver(path.join(solverPackage, file.path), marker)),
@@ -100,7 +105,7 @@ const projectWithSwappedSolver = async (directory, marker) => {
 };
 
 await test("a z3 on PATH or in EASTER_PROVEN_TS_Z3 is never run", async () => {
-  await inTemporaryDirectory("easter-proven-ts-fake-solver-", async (directory) => {
+  await inTemporaryDirectory(`${PROJECT_NAME}-fake-solver-`, async (directory) => {
     const marker = path.join(directory, "ran");
     const fake = path.join(directory, "bin", "z3");
     await writeFakeSolver(fake, marker);
@@ -116,9 +121,13 @@ await test("a z3 on PATH or in EASTER_PROVEN_TS_Z3 is never run", async () => {
 });
 
 await test("a z3 swapped into the platform package stops the build with CP900", async () => {
-  await inTemporaryDirectory("easter-proven-ts-swapped-solver-", async (directory) => {
+  await inTemporaryDirectory(`${PROJECT_NAME}-swapped-solver-`, async (directory) => {
     const marker = path.join(directory, "ran");
-    const result = await check(await projectWithSwappedSolver(directory, marker), process.env);
+    const temporary = path.join(directory, "temporary");
+    // Everybody can write into the temporary directory of the system, so no solver may be taken from there either.
+    await writeFakeSolver(path.join(temporary, `${PROJECT_NAME}-z3-unavailable`), marker);
+    const environment = { ...process.env, TMPDIR: temporary };
+    const result = await check(await projectWithSwappedSolver(directory, marker), environment);
     assert.equal(result.status, DIAGNOSTICS_EXIT, result.output);
     assert.match(result.output, /\[CP900\] .*is not the file the plugin was built with: SHA-256/u);
     assert.doesNotMatch(result.output, /\[CP100\]/u);

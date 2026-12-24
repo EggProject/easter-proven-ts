@@ -6,6 +6,7 @@ import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // statementWalkers walks each statement the ownership rules look into and
@@ -130,11 +131,7 @@ func (walker *ownershipWalker) ifStatement(node *shimast.Node) bool {
 	return thenStopped && elseStopped
 }
 
-// loopPasses is how often a loop body is walked: the second pass sees what
-// the first moved, as the next iteration would.
-const loopPasses = 2
-
-// loop walks a loop twice; afterwards a binding belongs to the holders of
+// loop walks a loop settings.OwnershipLoopPasses times; afterwards a binding belongs to the holders of
 // every pass and of no pass at all.
 func (walker *ownershipWalker) loop(statement *shimast.Node) {
 	switch statement.Kind {
@@ -148,7 +145,7 @@ func (walker *ownershipWalker) loop(statement *shimast.Node) {
 	}
 
 	merged := walker.state.copied()
-	for range loopPasses {
+	for range settings.OwnershipLoopPasses {
 		walker.loopPass(statement)
 		merged = merged.mergedWith(walker.state)
 		walker.state = merged.copied()
@@ -509,7 +506,7 @@ func (walker *ownershipWalker) writtenThrough(container *shimast.Node) {
 	}
 
 	holders := walker.containerHolders(container)
-	if len(holders) == emptyLength || slices.ContainsFunc(holders, func(current *holder) bool {
+	if len(holders) == settings.EmptyLength || slices.ContainsFunc(holders, func(current *holder) bool {
 		return !walker.mayChange(current)
 	}) {
 		walker.summary.changesOther = true
@@ -528,7 +525,7 @@ func (walker *ownershipWalker) storedIn(value, container *shimast.Node, place st
 	notHeld := func(current *holder) bool { return !current.owned() && current.kind != holderCaptured }
 	captured := func(current *holder) bool { return current.kind == holderCaptured }
 
-	if len(containers) == emptyLength || slices.ContainsFunc(containers, notHeld) ||
+	if len(containers) == settings.EmptyLength || slices.ContainsFunc(containers, notHeld) ||
 		slices.ContainsFunc(containers, captured) && slices.ContainsFunc(added, notHeld) {
 		walker.storedOutside(value, place)
 

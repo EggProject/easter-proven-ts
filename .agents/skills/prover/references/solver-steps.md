@@ -5,7 +5,7 @@ z3 counts the steps of a query (`rlimit`). The same query and the same z3 give t
 A program in place of z3 cannot record the queries: the plugin checks the SHA-256 of its z3 and stops with `CP900` (`z3 solver unavailable`). The source of the plugin records them instead, in a checkout that is never committed.
 
 1. **Two checkouts:** a worktree of the base and a worktree of the change. Each has its own container volume.
-2. **Record.** In both, put this at the start of `runScript` in `packages/plugin/go/smt/solver.go`, and `"crypto/sha256"` and `"os"` into its imports:
+2. **Record.** In both, put this at the start of `runScript` in `packages/plugin/go/smt/solver.go`, and `"crypto/sha256"` into its imports:
 
    ```go
    _ = os.MkdirAll("/workspace/.cache/queries", 0o755)

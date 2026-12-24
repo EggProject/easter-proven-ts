@@ -10,6 +10,7 @@ import (
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // holderKind is who holds a value a function uses: the function itself (a
@@ -410,8 +411,8 @@ const thisKeyword = "this"
 // thisParameterOf is the this parameter a function declares, or nil.
 func thisParameterOf(function *shimast.Node) *shimast.Node {
 	parameters := function.Parameters()
-	if len(parameters) > emptyLength && isThisParameter(parameters[firstElement]) {
-		return parameters[firstElement]
+	if len(parameters) > settings.EmptyLength && isThisParameter(parameters[settings.FirstElement]) {
+		return parameters[settings.FirstElement]
 	}
 
 	return nil
@@ -465,8 +466,8 @@ func (analyzer *Analyzer) mutableType(current *shimchecker.Type) bool {
 		return false
 	default:
 		return len(shimchecker.Checker_getSignaturesOfType(analyzer.checker, current, shimchecker.SignatureKindCall)) ==
-			emptyLength && len(shimchecker.Checker_getSignaturesOfType(
-			analyzer.checker, current, shimchecker.SignatureKindConstruct)) == emptyLength
+			settings.EmptyLength && len(shimchecker.Checker_getSignaturesOfType(
+			analyzer.checker, current, shimchecker.SignatureKindConstruct)) == settings.EmptyLength
 	}
 }
 
@@ -704,7 +705,7 @@ func (walker *ownershipWalker) moveInto(node *shimast.Node, holders []*holder, r
 		walker.state.moved[current] = *record
 	}
 
-	if len(reasons) > emptyLength {
+	if len(reasons) > settings.EmptyLength {
 		walker.report(
 			node,
 			diagnostic.MovedBorrow,

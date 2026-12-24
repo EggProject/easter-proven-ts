@@ -6,6 +6,8 @@ package diagnostic
 import (
 	"fmt"
 	"strings"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // Code is a plugin diagnostic code. Its numeric value is what the TypeScript
@@ -39,7 +41,7 @@ func All() []Information {
 	return []Information{
 		{Code: MissingParameterType, Summary: "parameter has no explicit type annotation (rule 1)"},
 		{Code: MissingReturnType, Summary: "function has no explicit return type annotation (rule 1)"},
-		{Code: ForeignContract, Summary: "contract type declared outside @easter-proven-ts/types (rule 2)"},
+		{Code: ForeignContract, Summary: "contract type declared outside " + settings.LibraryPackage + " (rule 2)"},
 		{Code: Disproved, Summary: "contract disproved by z3, with a counterexample (rule 4)"},
 		{
 			Code:    Unproven,

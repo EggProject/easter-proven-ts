@@ -1,10 +1,8 @@
 // What the tests of docs/coverage and of docs/coverage-elements share: the probes, and how a row of a table is read.
+import { FIXTURES_PATH, KNOWN_HOLE_PREFIX } from "#scripts/settings.mjs";
 import path from "node:path";
 import { readdir } from "node:fs/promises";
 
-const fixturesDirectory = path.join(import.meta.dirname, "fixtures");
-// A fixture of known holes asserts today's wrong behaviour, so it fails once the hole is fixed (docs/wiki/Inside-the-Plugin.md).
-const KNOWN_HOLE_PREFIX = "known-hole-";
 const COVERAGE_PREFIX = "coverage-";
 
 /**
@@ -32,14 +30,14 @@ const cellsOf = (line) => {
  * @returns {Promise<string[]>} The probes.
  */
 const allProbes = async () => {
-  const entries = await readdir(fixturesDirectory, { withFileTypes: true });
+  const entries = await readdir(FIXTURES_PATH, { withFileTypes: true });
   const fixtures = entries
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
     .filter((name) => name.startsWith(COVERAGE_PREFIX) || name.startsWith(KNOWN_HOLE_PREFIX));
   const probesOfFixtures = await Promise.all(
     fixtures.map(async (fixture) => {
-      const sources = path.join(fixturesDirectory, fixture, "src");
+      const sources = path.join(FIXTURES_PATH, fixture, "src");
       const files = await readdir(sources);
       return files.map((file) => path.join(sources, file));
     }),
@@ -47,4 +45,4 @@ const allProbes = async () => {
   return probesOfFixtures.flat();
 };
 
-export { KNOWN_HOLE_PREFIX, allProbes, cellsOf, compareText, fixturesDirectory };
+export { allProbes, cellsOf, compareText };

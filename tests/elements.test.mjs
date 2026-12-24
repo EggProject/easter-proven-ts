@@ -1,4 +1,5 @@
 // This test compares the documents of docs/coverage-elements with the installed programs. They name a probe, or the reason for none, for every kind of node the installed TypeScript parses and for every built-in function and value of the installed Node.js. The test fails when one of them is missing in them, when its probe does not contain it, and when a kind without a probe stands in a probe after all. For a member it compares only the name in the code of the probe, not the type of the object the member is read from: `slice` of a text also counts as `slice` of an array, so whoever writes a row checks the object. tests/coverage.test.mjs compares the status of each probe with its result.
+import { EMPTY_LENGTH, REPOSITORY_ROOT } from "#scripts/settings.mjs";
 import {
   SyntaxKind,
   getChildren,
@@ -25,7 +26,7 @@ import { test } from "node:test";
  * @typedef {{ readonly first: readonly string[], readonly second: readonly string[], readonly probe: string }} ElementRow
  */
 
-const elementsDirectory = path.join(import.meta.dirname, "..", "docs", "coverage-elements");
+const elementsDirectory = path.join(REPOSITORY_ROOT, "docs", "coverage-elements");
 const elementsFiles = await readdir(elementsDirectory);
 const elementsTexts = await Promise.all(
   elementsFiles.map(async (file) => {
@@ -35,7 +36,6 @@ const elementsTexts = await Promise.all(
 );
 const elementsDocument = elementsTexts.join("\n");
 const TABLE_HEAD_LENGTH = 2;
-const EMPTY_LENGTH = 0;
 
 /**
  * The absolute paths of the probes a text links.

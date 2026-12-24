@@ -1,4 +1,12 @@
 // Builds every example project under examples/ and runs the steps in its example.json: commands with expected exit codes and output, and a broken variant (a bug injected into a temporary copy) that must fail with CP100.
+import {
+  EMPTY_LENGTH,
+  EXAMPLES_PATH,
+  PLUGIN_CACHE_PATH,
+  PROJECT_NAME,
+  SHOWN_DIAGNOSTIC_LINES,
+  SHOWN_LINES,
+} from "#scripts/settings.mjs";
 import { access, cp, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { suite, test } from "node:test";
 import assert from "node:assert/strict";
@@ -21,18 +29,13 @@ import { runCaptured } from "#scripts/child-process.mjs";
  * @typedef {{ readonly install: readonly string[], readonly steps: readonly ExampleStep[], readonly broken?: BrokenVariant }} ExampleDescription
  */
 
-const root = path.resolve(import.meta.dirname, "..");
-const examplesDirectory = path.join(root, "examples");
-const EMPTY_LENGTH = 0;
 const FIRST_LINE = 0;
-const SHOWN_LINES = 12;
-const SHOWN_DIAGNOSTIC_LINES = 6;
 const NOT_COPIED = new Set(["node_modules", "dist", ".next"]);
 const environment = {
   ...process.env,
   NEXT_TELEMETRY_DISABLED: "1",
   // All examples share the plugin build cache of the repository.
-  TTSC_CACHE_DIR: process.env.TTSC_CACHE_DIR ?? path.join(root, "node_modules", ".cache", "ttsc"),
+  TTSC_CACHE_DIR: PLUGIN_CACHE_PATH,
 };
 
 /**
@@ -231,7 +234,7 @@ const prepareAndBuild = async (description, broken, locations) => {
  * @returns {Promise<void>} When the variant failed as described.
  */
 const checkBroken = async (description, broken, example) => {
-  const copy = await mkdtemp(path.join(os.tmpdir(), `easter-proven-ts-example-${example.name}-`));
+  const copy = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-example-${example.name}-`));
   try {
     await prepareAndBuild(description, broken, {
       copy,
@@ -249,7 +252,7 @@ const checkBroken = async (description, broken, example) => {
  * @returns {Promise<void>} When every check passed.
  */
 const checkExample = async (name) => {
-  const directory = path.join(examplesDirectory, name);
+  const directory = path.join(EXAMPLES_PATH, name);
   const description = /** @type {ExampleDescription} */ (
     JSON.parse(await readFile(path.join(directory, "example.json"), "utf8"))
   );
@@ -263,10 +266,10 @@ const checkExample = async (name) => {
   }
 };
 
-const entries = await readdir(examplesDirectory, { withFileTypes: true });
+const entries = await readdir(EXAMPLES_PATH, { withFileTypes: true });
 const directories = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
 const described = await Promise.all(
-  directories.map(async (name) => exists(path.join(examplesDirectory, name, "example.json"))),
+  directories.map(async (name) => exists(path.join(EXAMPLES_PATH, name, "example.json"))),
 );
 const names = directories.filter((_name, index) => described[index]).toSorted(compareText);
 // An example shares only the built plugin with the others, so as many run side by side as there are processors.

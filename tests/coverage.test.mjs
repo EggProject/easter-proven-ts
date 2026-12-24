@@ -1,12 +1,7 @@
 // The tables of docs/coverage list every construct of TypeScript with its status and a link to the probe that shows it, one file per topic. This test fails when docs/coverage.md does not link every one of them, when the last cell of a row is empty or cut off in the middle of a sentence, when a row that starts with Evidence: lacks its sources or its attempt, when a linked probe is missing, when a probe of a coverage or known-hole fixture is not linked by exactly one row, or when the result the expect.json of its fixture records for the probe does not match the status of its row. tests/fixtures.test.mjs fails when an expect.json is not what the plugin does, so the two together compare every status with the actual result.
-import {
-  KNOWN_HOLE_PREFIX,
-  allProbes,
-  cellsOf,
-  compareText,
-  fixturesDirectory,
-} from "./coverage-probes.mjs";
+import { FIXTURES_PATH, KNOWN_HOLE_PREFIX, REPOSITORY_ROOT } from "#scripts/settings.mjs";
 import { access, readFile, readdir } from "node:fs/promises";
+import { allProbes, cellsOf, compareText } from "./coverage-probes.mjs";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
@@ -20,9 +15,8 @@ import { test } from "node:test";
  * @typedef {{ readonly construct: string, readonly status: string, readonly probe: string, readonly plan: string }} CoverageRow
  */
 
-const root = path.resolve(import.meta.dirname, "..");
-const indexPath = path.join(root, "docs", "coverage.md");
-const listsDirectory = path.join(root, "docs", "coverage");
+const indexPath = path.join(REPOSITORY_ROOT, "docs", "coverage.md");
+const listsDirectory = path.join(REPOSITORY_ROOT, "docs", "coverage");
 const COLUMN_COUNT = 4;
 const HEADER = ["Construct", "Status", "Probe", "Planned approach or evidence"].join("|");
 const NOT_PROBED = "NOT PROBED";
@@ -156,7 +150,7 @@ const recordedResult = (expectation, fixture, file) => {
  */
 const readExpectation = async (fixture) => {
   const expectation = /** @type {Expectation} */ (
-    JSON.parse(await readFile(path.join(fixturesDirectory, fixture, "expect.json"), "utf8"))
+    JSON.parse(await readFile(path.join(FIXTURES_PATH, fixture, "expect.json"), "utf8"))
   );
   return expectation;
 };
@@ -229,7 +223,7 @@ await test("the result each probe records is the status of its row", async () =>
   const probed = rows.filter((row) => row.probe !== "");
   const mismatches = await Promise.all(
     probed.map(async (row) => {
-      const relative = path.relative(fixturesDirectory, row.probe).split(path.sep);
+      const relative = path.relative(FIXTURES_PATH, row.probe).split(path.sep);
       const [fixture = "", ...rest] = relative;
       const expectation = await readExpectation(fixture);
       const expected = RESULT_OF_STATUS.get(row.status) ?? row.status;

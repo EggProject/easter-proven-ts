@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
@@ -21,7 +22,7 @@ const (
 // goal, value or path mentions a constant of their state, directly or
 // through the hypotheses about the constants it mentions.
 func (prover *prover) dependentLoops(current *obligation) []*loop {
-	if len(prover.loops) == emptyLength {
+	if len(prover.loops) == settings.EmptyLength {
 		return nil
 	}
 
@@ -112,7 +113,7 @@ func (analyzer *Analyzer) decideAfterLoops(prover *prover, current *obligation, 
 
 	tried.unrolled = "bounded unrolling is used only for an obligation that depends on one loop"
 	if len(loops) == singleArgument {
-		counterexample := prover.unrolledCounterexample(loops[firstElement], current, &tried)
+		counterexample := prover.unrolledCounterexample(loops[settings.FirstElement], current, &tried)
 		if counterexample != "" {
 			analyzer.reportLoopCounterexample(prover, current, counterexample)
 
@@ -135,10 +136,10 @@ func (analyzer *Analyzer) decideAfterLoops(prover *prover, current *obligation, 
 
 // loopReason explains a CP200 of an obligation that depends on loops.
 func loopReason(loops []*loop, tried *loopDecision, rlimit uint64) string {
-	parts := make([]string, emptyLength, len(loops))
+	parts := make([]string, settings.EmptyLength, len(loops))
 
 	for index, current := range loops {
-		names := make([]string, emptyLength, len(current.bindings))
+		names := make([]string, settings.EmptyLength, len(current.bindings))
 		for _, binding := range current.bindings {
 			names = append(names, binding.name)
 		}
@@ -146,14 +147,11 @@ func loopReason(loops []*loop, tried *loopDecision, rlimit uint64) string {
 		parts = append(parts, "the "+current.kind+" at "+current.location+" changes "+strings.Join(names, ", ")+
 			"; Houdini kept ["+candidateTexts(current.kept)+"] and dropped ["+candidateTexts(current.dropped)+
 			"]; Spacer over the boolean abstraction of these candidates (rlimit "+
-			strconv.FormatUint(rlimit, decimalBase)+") "+tried.spacer[len(loops)-singleArgument-index])
+			strconv.FormatUint(rlimit, settings.DecimalBase)+") "+tried.spacer[len(loops)-singleArgument-index])
 	}
 
 	return "no loop invariant proves it: " + strings.Join(parts, "; ") + "; " + tried.unrolled
 }
-
-// decimalBase is the base numbers are printed in.
-const decimalBase = 10
 
 // reportLoopCounterexample reports a CP100 found by bounded unrolling.
 func (analyzer *Analyzer) reportLoopCounterexample(prover *prover, current *obligation, counterexample string) {
@@ -234,7 +232,7 @@ func (prover *prover) abstractionOf(current *loop, goal smt.Term) abstraction {
 // application applies the invariant relation to the boolean slots and the
 // predicate constants, now (suffix "") or next (suffix nextSuffix).
 func (abstracted *abstraction) application(current *loop, suffix string) smt.Application {
-	arguments := make([]smt.Term, emptyLength, len(abstracted.booleans)+len(abstracted.predicates))
+	arguments := make([]smt.Term, settings.EmptyLength, len(abstracted.booleans)+len(abstracted.predicates))
 	for _, index := range abstracted.booleans {
 		arguments = append(arguments, smt.Variable(current.slots[index].state.Text+suffix, smt.Boolean))
 	}
@@ -256,7 +254,7 @@ func (abstracted *abstraction) definitions(current *loop, suffix string) []smt.T
 		replacements[state.Text] = smt.Variable(state.Text+suffix, state.Sort)
 	}
 
-	terms := make([]smt.Term, emptyLength, len(abstracted.predicates))
+	terms := make([]smt.Term, settings.EmptyLength, len(abstracted.predicates))
 	for index, predicate := range abstracted.predicates {
 		name := smt.Variable(predicatePrefix+strconv.Itoa(index)+suffix, smt.Boolean)
 		terms = append(terms, smt.Equal(name, smt.Substitute(predicate, replacements)))
