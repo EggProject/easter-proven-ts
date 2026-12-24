@@ -187,6 +187,8 @@ await test("a step has to state every file that it reads, looks for or would fin
     [{ found: ["docs"] }, []],
     [{ found: ["scripts"] }, ["scripts/"]],
     [{ listed: ["scripts"] }, ["scripts/"]],
+    // It found the folder in the list of the one above, as a program does that walks through all of them.
+    [{ found: ["scripts"], listed: ["", "scripts"] }, []],
     [{ found: ["tests"] }, []],
     [{ opened: ["node_modules/used/node_modules/helper/index.js"] }, []],
     [{ opened: ["node_modules/yaml/index.js"] }, ["node_modules/yaml/index.js"]],

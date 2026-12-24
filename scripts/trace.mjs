@@ -130,17 +130,18 @@ const usedBy = ({ found, listed, missing, opened }, { files, locked }) => {
 const isListed = (file, folders) => folders.has(path.dirname(`/${file}`).slice("/".length));
 
 /**
- * The folders that a step reached although it states no file in them. When such a folder goes, the step can fail, as for a link to it, and nothing selects the step.
- * @param {ReadonlySet<string>} reached - The folders that it listed or asked for; the root, which cannot go, is empty.
+ * The folders that a step asked for by their name although it states no file in them. When such a folder goes, the step can fail, as for a link to it, and nothing selects the step. One that it found in the list of the folder above goes from that list too.
+ * @param {Pick<Used, "folders" | "reached">} used - The folders that it listed, and those that it listed or asked for; the root, which cannot go, is empty.
  * @param {readonly string[]} files - The files of the repository.
  * @param {(file: string) => boolean} isUnnoticed - Whether the step does not run when a file goes, although that can change its result.
  * @returns {string[]} The folders, each with a slash at its end.
  */
-const foldersNotStated = (reached, files, isUnnoticed) => {
-  const folders = Array.from(reached, (folder) => (folder === "" ? folder : `${folder}/`));
-  return folders.filter((folder) => {
+const foldersNotStated = ({ folders, reached }, files, isUnnoticed) => {
+  const named = [...reached].filter((folder) => folder !== "" && !isListed(folder, folders));
+  const paths = named.map((folder) => `${folder}/`);
+  return paths.filter((folder) => {
     const inside = files.filter((file) => file.startsWith(folder));
-    return folder !== "" && inside.every((file) => isUnnoticed(file));
+    return inside.every((file) => isUnnoticed(file));
   });
 };
 
@@ -177,7 +178,7 @@ const notStated = (step, used, { files: known, locked, steps }) => {
   const installed = new Set(needs.packages.values().flatMap((name) => installedFor(locked, name)));
   return [
     ...[...files].filter((file) => isUnnoticed(file)),
-    ...foldersNotStated(used.reached, known, isUnnoticed),
+    ...foldersNotStated(used, known, isUnnoticed),
     ...[...used.packages]
       .filter(([location]) => !installed.has(location))
       .map(([location, file]) => `${location}/${file}`)

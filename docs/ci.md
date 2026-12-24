@@ -78,4 +78,4 @@ The message names the step and the file, the folder or the package:
 2. Otherwise state the file where the step is made: `scripts/go-steps.mjs`, `scripts/plugin-steps.mjs`, `scripts/script-steps.mjs` or `scripts/steps.mjs`. The imports of a JavaScript file are found without a statement.
 3. An entry in [scripts/trace-exceptions.mjs](../scripts/trace-exceptions.mjs) is right only when a change of the file cannot change the result of the step. It has the reason with it.
 
-The name `a-new-file` in a message stands for a file that does not exist: the step lists the folder and reads the files of this kind in it, so a new one would change what it does. A name with a slash at its end is a folder that the step lists or asks for, although it states no file in it: when the folder is renamed, the step can fail.
+The name `a-new-file` in a message stands for a file that does not exist: the step lists the folder and reads the files of this kind in it, so a new one would change what it does. A name with a slash at its end is a folder that the step asks for by its name, although it states no file in it: when the folder is renamed, the step can fail.
