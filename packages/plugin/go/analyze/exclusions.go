@@ -3,6 +3,7 @@ package analyze
 import (
 	"path"
 
+	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimtspath "github.com/microsoft/typescript-go/shim/tspath"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
 
@@ -21,47 +22,57 @@ type exclusions struct {
 	// it is not excluded, and for the folder of the project itself.
 	linked map[string]string
 	// links are the links that linked has already.
-	links map[string]bool
-	// byDirectory remembers the excluded package of each directory outside
-	// node_modules.
-	byDirectory map[shimtspath.RootedDirectoryPath]string
-	options     configuration.Options
+	links   map[string]bool
+	options configuration.Options
 }
 
 func newExclusions(program *driver.Program, options configuration.Options) *exclusions {
 	excluded := &exclusions{
-		program:     program,
-		options:     options,
-		linked:      map[string]string{},
-		links:       map[string]bool{},
-		byDirectory: map[shimtspath.RootedDirectoryPath]string{},
+		program: program,
+		options: options,
+		linked:  map[string]string{},
+		links:   map[string]bool{},
 	}
 
 	if len(options.Exclude) == settings.EmptyLength {
 		return excluded
 	}
 
-	for _, resolutions := range program.TSProgram.GetResolvedModules() {
-		for _, resolved := range resolutions {
-			excluded.addLink(string(resolved.OriginalPath))
+	for importing, resolutions := range program.TSProgram.GetResolvedModules() {
+		for key, resolved := range resolutions {
+			found := foundPath(resolved.OriginalPath, resolved.ResolvedFileName)
+			excluded.addLink(string(found))
+			excluded.addLoaded(program.TSProgram.GetSourceFileByPath(importing), packageOfImport(key.Name, found))
 		}
 	}
 
 	for _, resolutions := range program.TSProgram.GetResolvedTypeReferenceDirectives() {
 		for _, resolved := range resolutions {
-			excluded.addLink(string(resolved.OriginalPath))
+			excluded.addLink(string(foundPath(resolved.OriginalPath, resolved.ResolvedFileName)))
 		}
 	}
 
 	// A project can depend on itself, or on a folder around it.
-	excluded.linked[excluded.realPath(program.TSProgram.CommandLine().BaseDirectory().AsPath())] = ""
+	excluded.linked[realPath(program, string(program.TSProgram.CommandLine().BaseDirectory()))] = ""
 
 	return excluded
 }
 
-// addLink adds the folder that a link in node_modules leads to. The path is the
-// one that TypeScript found before it followed the link, or "" when it found
-// none. When two names lead to one folder, an excluded one counts, and of two
+// addLoaded adds the folder that Node.js loads for an excluded package, which
+// TypeScript does not find when it takes the types from another package.
+func (excluded *exclusions) addLoaded(importing *shimast.SourceFile, name string) {
+	if importing == nil || !excluded.options.Excluded(name) {
+		return
+	}
+
+	for _, folder := range loadedFolders(excluded.program, importing, name) {
+		excluded.addLink(folder)
+	}
+}
+
+// addLink adds the folder that a link in node_modules leads to. The path is one
+// in the package before the link is followed (foundPath), or "" when TypeScript
+// found none. When two names lead to one folder, an excluded one counts, and of two
 // excluded ones the first in the alphabet, so that messages do not change from
 // run to run.
 func (excluded *exclusions) addLink(found string) {
@@ -77,14 +88,10 @@ func (excluded *exclusions) addLink(found string) {
 		name = ""
 	}
 
-	folder := excluded.realPath(shimtspath.RootedPath(link))
+	folder := realPath(excluded.program, link)
 	if known := excluded.linked[folder]; known == "" || name != "" && name < known {
 		excluded.linked[folder] = name
 	}
-}
-
-func (excluded *exclusions) realPath(name shimtspath.RootedPath) string {
-	return excluded.program.TSProgram.Host().FS().Realpath(name).AsString()
 }
 
 // packageOf returns the excluded package that a file belongs to, or "".
@@ -93,28 +100,22 @@ func (excluded *exclusions) packageOf(name shimtspath.RootedFilePath) string {
 		return ""
 	}
 
-	if packageName, installed := installedPackage(string(name)); installed {
-		if excluded.options.Excluded(packageName) {
-			return packageName
-		}
-
-		return ""
-	}
-
-	directory := name.Directory()
-	if _, found := excluded.byDirectory[directory]; !found {
-		excluded.byDirectory[directory] = excluded.linkedPackage(excluded.realPath(directory.AsPath()))
-	}
-
-	return excluded.byDirectory[directory]
+	return excluded.packageAt(realPath(excluded.program, string(name)))
 }
 
-// linkedPackage returns the excluded package of a real folder outside
-// node_modules: the innermost linked folder around it decides.
-func (excluded *exclusions) linkedPackage(folder string) string {
-	for parent := path.Dir(folder); folder != parent; folder, parent = parent, path.Dir(parent) {
-		if name, linked := excluded.linked[folder]; linked {
-			return name
+// packageAt returns the excluded package that a real path belongs to, or "": the
+// one that its folder in node_modules names, or else the innermost linked folder
+// around it. A package manager can keep a package under another name in
+// node_modules, as Yarn does in .store, so a link can name that one too. The
+// packages in a folder node_modules do not belong to the package around it.
+func (excluded *exclusions) packageAt(name string) string {
+	if packageName, installed := installedPackage(name); installed && excluded.options.Excluded(packageName) {
+		return packageName
+	}
+
+	for folder := path.Dir(name); folder != path.Dir(folder); folder = path.Dir(folder) {
+		if packageName, linked := excluded.linked[folder]; linked || path.Base(folder) == settings.NodeModules {
+			return packageName
 		}
 	}
 

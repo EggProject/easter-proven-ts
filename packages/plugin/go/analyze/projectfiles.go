@@ -26,10 +26,6 @@ import (
 type projectFiles struct {
 	program    *driver.Program
 	exclusions *exclusions
-	// installed remembers for each file under a node_modules whether its real
-	// path is under one too. The files of one folder can differ: each can be a
-	// link of its own.
-	installed map[shimtspath.RootedFilePath]bool
 	// sources are the files the plugin analyses.
 	sources map[*shimast.SourceFile]bool
 	// declarations are the declaration files, which describe JavaScript.
@@ -44,7 +40,6 @@ func findProjectFiles(program *driver.Program, options configuration.Options) *p
 	files := &projectFiles{
 		program:      program,
 		exclusions:   newExclusions(program, options),
-		installed:    map[shimtspath.RootedFilePath]bool{},
 		sources:      map[*shimast.SourceFile]bool{},
 		declarations: map[*shimast.SourceFile]bool{},
 		found:        nil,
@@ -82,8 +77,7 @@ func (files *projectFiles) add(file *shimast.SourceFile) {
 
 	// Of an excluded package only the TypeScript source outside node_modules is
 	// part of the project.
-	_, installed := installedPackage(string(file.FileName()))
-	canBeExcluded := installed || file.IsDeclarationFile || isJavaScriptFile(file)
+	canBeExcluded := file.IsDeclarationFile || isJavaScriptFile(file) || files.isInstalled(file.FileName())
 
 	if canBeExcluded && files.exclusions.packageOf(file.FileName()) != "" {
 		return
@@ -100,20 +94,12 @@ func (files *projectFiles) add(file *shimast.SourceFile) {
 
 // isInstalled reports whether the real path of a file is under a folder named
 // node_modules. TypeScript names a file by its real path in most cases, but
-// not with "preserveSymlinks".
+// not with "preserveSymlinks". The files of one folder can differ: each can be a
+// link of its own.
 func (files *projectFiles) isInstalled(name shimtspath.RootedFilePath) bool {
-	if _, installed := installedPackage(string(name)); !installed {
-		return false
-	}
+	_, installed := installedPackage(realPath(files.program, string(name)))
 
-	if known, found := files.installed[name]; found {
-		return known
-	}
-
-	realPath := files.program.TSProgram.Host().FS().Realpath(name.AsPath())
-	_, files.installed[name] = installedPackage(realPath.AsString())
-
-	return files.installed[name]
+	return installed
 }
 
 // addTypes adds the files that "types" of tsconfig.json names by their paths.

@@ -40,15 +40,18 @@ type foundModule struct {
 	specifier string
 	// name is the name of the file. Without a name TypeScript found none.
 	name shimtspath.RootedFilePath
+	// path is where TypeScript found the file (foundPath).
+	path shimtspath.RootedFilePath
 }
 
 // findModule returns what TypeScript finds for a module specifier in a file.
 func findModule(program *driver.Program, file *shimast.SourceFile, specifier *shimast.Node) foundModule {
-	found := foundModule{file: nil, specifier: specifier.Text(), name: ""}
+	found := foundModule{file: nil, specifier: specifier.Text(), name: "", path: ""}
 
 	resolved := program.TSProgram.GetResolvedModuleFromModuleSpecifier(file, specifier)
 	if resolved != nil && resolved.IsResolved() {
 		found.name = resolved.ResolvedFileName
+		found.path = foundPath(resolved.OriginalPath, resolved.ResolvedFileName)
 		found.file = program.TSProgram.GetSourceFileForResolvedModule(resolved)
 	}
 
@@ -60,7 +63,7 @@ func findModule(program *driver.Program, file *shimast.SourceFile, specifier *sh
 // it imports this function: the one that "jsxImportSource" names, without
 // "/jsx-runtime". It returns nil when the file has no such element.
 func findCreateElement(program *driver.Program, file *shimast.SourceFile) (*shimast.Node, foundModule) {
-	found := foundModule{file: nil, specifier: "", name: ""}
+	found := foundModule{file: nil, specifier: "", name: "", path: ""}
 
 	_, runtime := program.TSProgram.GetJSXRuntimeImportSpecifier(file.PathKey())
 	if runtime == nil {
@@ -79,6 +82,7 @@ func findCreateElement(program *driver.Program, file *shimast.SourceFile) (*shim
 	resolved := shimcompiler.ResolveModuleName(program.TSProgram, found.specifier, file.FileName(), mode)
 	if resolved.IsResolved() {
 		found.name = resolved.ResolvedFileName
+		found.path = foundPath(resolved.OriginalPath, resolved.ResolvedFileName)
 		found.file = program.TSProgram.GetSourceFileForResolvedModule(resolved)
 	}
 

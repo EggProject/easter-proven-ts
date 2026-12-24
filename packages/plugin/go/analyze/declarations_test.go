@@ -347,7 +347,6 @@ func TestDeclarationBesideAnotherKindOfFile(test *testing.T) {
 	const (
 		styles  = "declare const shop: { readonly title: string };\nexport { shop };\n"
 		command = "export function shop(): number;\n"
-		content = ".title { color: red }\n"
 
 		stylesheet         = "shop.module.css"
 		importedStylesheet = "./" + stylesheet
@@ -389,7 +388,7 @@ func TestDeclarationBesideAnotherKindOfFile(test *testing.T) {
 
 			expectMessages(test, analyzeProject(test, temporaryProject{
 				files: map[string]string{
-					"src/" + one.described: content,
+					"src/" + one.described: redTitle,
 					"src/" + declared:      one.declaration,
 					mainFile: "import { shop } from \"" + one.specifier + endOfImport +
 						"export function use(): void { void shop; }\n",
@@ -431,6 +430,7 @@ func TestSuggestionForARefusedImport(test *testing.T) {
 
 const (
 	styledShop      = "src/shop.module.css"
+	redTitle        = ".title { color: red }\n"
 	besideStyles    = styledShop + ".d.ts"
 	generatedStyles = "generated/src/shop.module.css.d.ts"
 	refusedForm     = "Top-level declarations in .d.ts files must start with either a 'declare' or 'export' modifier"
@@ -466,13 +466,12 @@ func TestClassesOfAnotherStylesheet(test *testing.T) {
 	}), notProvenImport("./shop.module.css"))
 }
 
-// The forms are those that css-modules-kit, happy-css-modules and css-typed
-// write. TypeScript itself finds errors in some of them, and hides them.
+// The forms are those that css-modules-kit and happy-css-modules write.
+// TypeScript itself finds errors in some of them, and hides them.
 func TestDeclarationsThatToolsWrite(test *testing.T) {
 	test.Parallel()
 
 	twoRoots := map[string]any{"rootDirs": []string{".", "generated"}}
-	unchecked := map[string]any{skipLibraryOption: true}
 
 	for name, one := range map[string]struct {
 		options     map[string]any
@@ -497,20 +496,11 @@ func TestDeclarationsThatToolsWrite(test *testing.T) {
 			main:    "import { title } from \"./shop.module.css\";\nexport const text: string = title;\n",
 			options: twoRoots, want: nil,
 		},
-		"css-typed": {
-			file: "src/shop.module.d.css.ts", declaration: listedStyles, main: importOfAllStyles,
-			options: unchecked, want: nil,
-		},
 		// Not supported: the classes of another stylesheet. The other form for them
 		// has a test of its own.
 		"css-modules-kit with an import": {
 			file: generatedStyles, declaration: importingStyles, main: importOfStyles, options: twoRoots,
 			want: []string{notProvenImport("./shop.module.css")},
-		},
-		// TypeScript reports it too.
-		"css-typed without skipLibCheck": {
-			file: "src/shop.module.d.css.ts", declaration: listedStyles, main: importOfAllStyles, options: nil,
-			want: []string{refusedForm, "The expression of an export assignment must be an identifier"},
 		},
 		// Who takes a type from the file relies on it.
 		"a wrong type beside the values": {
@@ -526,9 +516,45 @@ func TestDeclarationsThatToolsWrite(test *testing.T) {
 
 			expectMessages(test, analyzeProject(test, temporaryProject{
 				files: map[string]string{
-					styledShop: ".title { color: red }\n", one.file: one.declaration, mainFile: one.main,
+					styledShop: redTitle, one.file: one.declaration, mainFile: one.main,
 				},
 				links: nil, options: options, roots: []string{mainFile}, exclude: nil,
+			}), one.want...)
+		})
+	}
+}
+
+// css-typed writes "export =" when a class has a name with a hyphen, which
+// TypeScript refuses and "skipLibCheck" hides, and the other form for valid names.
+func TestDeclarationsOfCSSTyped(test *testing.T) {
+	test.Parallel()
+
+	for name, one := range map[string]struct {
+		declaration string
+		main        string
+		want        []string
+		unchecked   bool
+	}{
+		"a hyphen": {declaration: listedStyles, main: importOfAllStyles, unchecked: true, want: nil},
+		"a hyphen without skipLibCheck": {
+			declaration: listedStyles, main: importOfAllStyles, unchecked: false,
+			want: []string{refusedForm, "The expression of an export assignment must be an identifier"},
+		},
+		"valid names": {
+			declaration: "export const title: string;\nexport const text: string;\n", unchecked: false, want: nil,
+			main: "import { title } from \"./shop.module.css\";\nexport const text: string = title;\n",
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			expectMessages(test, analyzeProject(test, temporaryProject{
+				files: map[string]string{
+					"src/shop.module.d.css.ts": one.declaration, styledShop: redTitle, mainFile: one.main,
+				},
+				links:   nil,
+				options: map[string]any{arbitraryExtensionsOption: true, skipLibraryOption: one.unchecked},
+				roots:   []string{mainFile}, exclude: nil,
 			}), one.want...)
 		})
 	}
@@ -833,7 +859,7 @@ func withOutput(options map[string]any) map[string]any {
 // verbatimModules are the options with which TypeScript keeps every import that
 // is not marked as a type.
 func verbatimModules() map[string]any {
-	return map[string]any{"module": "esnext", "moduleResolution": "bundler", "verbatimModuleSyntax": true}
+	return map[string]any{moduleOption: "esnext", "moduleResolution": "bundler", "verbatimModuleSyntax": true}
 }
 
 // checkedJavaScript are the options with which TypeScript checks JavaScript.

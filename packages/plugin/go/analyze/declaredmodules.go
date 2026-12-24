@@ -32,7 +32,7 @@ func (analyzer *Analyzer) checkImports(file *shimast.SourceFile) {
 // for it nor reports that it finds none.
 func (analyzer *Analyzer) checkCreateElement(file *shimast.SourceFile) {
 	element, found := findCreateElement(analyzer.program, file)
-	if element == nil || found.name != "" &&
+	if element == nil || found.name != "" && analyzer.projectFiles.unreadPackage(file, found) == "" &&
 		(!analyzer.projectFiles.isOwnModule(found) || analyzer.isProjectFile(found.file)) {
 		return
 	}
@@ -53,10 +53,14 @@ func (analyzer *Analyzer) checkCreateElement(file *shimast.SourceFile) {
 
 // checkImport checks one import, for checkImports.
 func (analyzer *Analyzer) checkImport(file *shimast.SourceFile, specifier *shimast.Node) {
+	if importsOnlyTypes(specifier) {
+		return
+	}
+
 	found := findModule(analyzer.program, file, specifier)
 
-	unread := analyzer.projectFiles.isUnreadJavaScript(found)
-	if !unread && !analyzer.describesJavaScript(found) || importsOnlyTypes(specifier) {
+	unread := analyzer.unreadJavaScript(file, found)
+	if unread == "" && !analyzer.describesJavaScript(found) {
 		return
 	}
 
@@ -65,18 +69,39 @@ func (analyzer *Analyzer) checkImport(file *shimast.SourceFile, specifier *shima
 		return
 	}
 
-	if !unread {
+	if unread == "" {
 		analyzer.reportDeclaredImport(file, specifier, place, found)
 
 		return
 	}
 
-	analyzer.report(file, place, diagnostic.Configuration, fmt.Sprintf(
-		"%s is JavaScript that this import runs, and TypeScript does not read it; the proofs rely on its "+
-			"checks, so set \"allowJs\": true and \"checkJs\": true, and \"maxNodeModuleJsDepth\" for a file in a "+
-			"folder node_modules, or write the file in TypeScript",
-		analyzer.relativePath(string(found.name)),
-	))
+	analyzer.report(file, place, diagnostic.Configuration, unread)
+}
+
+// unreadJavaScript is the message about an import that runs JavaScript of the
+// project that is not in the program, or "".
+func (analyzer *Analyzer) unreadJavaScript(file *shimast.SourceFile, found foundModule) string {
+	const reason = "%s is JavaScript that this import runs, and TypeScript "
+
+	if folder := analyzer.projectFiles.unreadPackage(file, found); folder != "" {
+		return fmt.Sprintf(
+			reason+"reads %s in its place, a file of another package; the proofs rely on its checks, "+
+				"so write the package in TypeScript",
+			analyzer.relativePath(folder),
+			analyzer.relativePath(realPath(analyzer.program, string(found.name))),
+		)
+	}
+
+	if analyzer.projectFiles.isUnreadJavaScript(found) {
+		return fmt.Sprintf(
+			reason+"does not read it; the proofs rely on its checks, so set \"allowJs\": true and "+
+				"\"checkJs\": true, and \"maxNodeModuleJsDepth\" for a file in a folder node_modules, "+
+				"or write the file in TypeScript",
+			analyzer.relativePath(realPath(analyzer.program, string(found.name))),
+		)
+	}
+
+	return ""
 }
 
 // reportDeclaredImport reports the import of JavaScript that a declaration
@@ -197,7 +222,7 @@ func (analyzer *Analyzer) isOfAnotherKind(file *shimast.SourceFile) bool {
 
 	_, found := analyzer.describedFile(file)
 
-	return found || !slices.ContainsFunc([]string{".d.ts", ".d.mts", ".d.cts"}, func(extension string) bool {
+	return found || !slices.ContainsFunc(shimtspath.SupportedDeclarationExtensions, func(extension string) bool {
 		return strings.HasSuffix(string(file.FileName()), extension)
 	})
 }
@@ -212,7 +237,7 @@ func (analyzer *Analyzer) describedFile(file *shimast.SourceFile) (string, bool)
 
 	extension := path.Ext(described)
 	if !declares || extension == "" ||
-		slices.Contains([]string{".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"}, extension) {
+		shimtspath.HasJSFileExtension(described) || shimtspath.HasTSFileExtension(described) {
 		return "", false
 	}
 

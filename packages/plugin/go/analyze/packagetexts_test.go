@@ -65,6 +65,42 @@ func TestTextOfAPackage(test *testing.T) {
 	}
 }
 
+// JavaScript in node_modules that the project names by a path, or that a link
+// leads to, is a file of the project, so a comment counts too.
+func TestTextOfJavaScriptInNodeModules(test *testing.T) {
+	test.Parallel()
+
+	const text = "// caf\xe9\nexport const count = 1;\n"
+
+	named := map[string]string{
+		shopInModules: text,
+		mainFile:      "import { count } from \"" + pathOfInstalledShop + endOfImport + useOfCount,
+	}
+	imported := map[string]string{installedShop + indexInJavaScript: text, mainFile: importCount}
+	linked := map[string]string{ownShopIndex: text, mainFile: importCount}
+
+	for name, one := range map[string]struct {
+		files map[string]string
+		links map[string]string
+		want  []string
+	}{
+		"named by a path": {files: named, links: nil, want: []string{byteReport}},
+		"by a name":       {files: imported, links: nil, want: nil},
+		"behind a link": {
+			files: linked, links: map[string]string{installedShop: ownShop}, want: []string{byteReport},
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			withAndWithoutLinkNames(test, temporaryProject{
+				files: one.files, links: one.links, options: readJavaScript(checkedJavaScript()),
+				roots: []string{mainFile}, exclude: nil,
+			}, one.want...)
+		})
+	}
+}
+
 // The TypeScript source of a workspace package outside node_modules is a file
 // of the project, also when "exclude" names the package.
 func TestTextOfAnExcludedSource(test *testing.T) {

@@ -221,7 +221,7 @@ func analyzeEvilImport(test *testing.T, main string, more, links map[string]stri
 	test.Helper()
 
 	files := map[string]string{
-		"src/evil.js": patch, shopInFolder: patch, "src/evil.css": ".title { color: red }\n",
+		"src/evil.js": patch, shopInFolder: patch, "src/evil.css": redTitle,
 		mainFile: main + "export const one: number = 1;\n",
 	}
 	maps.Copy(files, more)
@@ -234,6 +234,8 @@ func analyzeEvilImport(test *testing.T, main string, more, links map[string]stri
 const (
 	jsxOption    = "jsx"
 	automaticJSX = "react-jsx"
+	// importSourceOption names the package of the runtime of JSX.
+	importSourceOption = "jsxImportSource"
 
 	pageFile   = "src/page.tsx"
 	pageText   = "export const view: string = <p>hello</p>;\n"
@@ -253,7 +255,7 @@ const (
 func TestImportsTypeScriptAdds(test *testing.T) {
 	test.Parallel()
 
-	ownRuntime := map[string]any{jsxOption: automaticJSX, "jsxImportSource": ownFolder}
+	ownRuntime := map[string]any{jsxOption: automaticJSX, importSourceOption: ownFolder}
 	ownHelpers := map[string]any{"importHelpers": true, "target": "ES2015"}
 
 	for name, one := range map[string]struct {
@@ -326,7 +328,7 @@ func createElementMessages(
 ) []string {
 	test.Helper()
 
-	options := map[string]any{jsxOption: automaticJSX, "jsxImportSource": source}
+	options := map[string]any{jsxOption: automaticJSX, importSourceOption: source}
 	maps.Copy(options, project.options)
 
 	project.options, project.roots = options, append([]string{pageFile}, project.roots...)

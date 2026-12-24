@@ -129,10 +129,8 @@ func (analyzer *Analyzer) checkSources() {
 // library the order of the root files decides which one TypeScript reads, so a
 // missing copy with other contracts is reported like one that it reads.
 func (analyzer *Analyzer) checkMergedPackages() {
-	program := analyzer.program.TSProgram
-
-	for _, kept := range program.SourceFiles() {
-		for _, missing := range program.GetRedirectTargets(kept.PathKey()) {
+	for _, kept := range analyzer.program.TSProgram.SourceFiles() {
+		for _, missing := range analyzer.missingCopies(kept) {
 			if analyzer.needsProof(kept, missing) {
 				analyzer.reportProgram(fmt.Sprintf(
 					"%s is the source of a second copy of a package, and TypeScript reads only %s, so it is not "+
@@ -145,6 +143,24 @@ func (analyzer *Analyzer) checkMergedPackages() {
 			analyzer.checkSecondLibrary(kept, missing)
 		}
 	}
+}
+
+// missingCopies returns the real paths of the files that are missing in the
+// program because TypeScript reads the kept one in their place. With
+// "preserveSymlinks" it takes two links to one file for two files; that is no
+// copy.
+func (analyzer *Analyzer) missingCopies(kept *shimast.SourceFile) []shimtspath.RootedFilePath {
+	var copies []shimtspath.RootedFilePath
+
+	for _, name := range analyzer.program.TSProgram.GetRedirectTargets(kept.PathKey()) {
+		missing := realPath(analyzer.program, string(name))
+		if missing != realPath(analyzer.program, string(kept.FileName())) &&
+			!slices.Contains(copies, shimtspath.RootedFilePath(missing)) {
+			copies = append(copies, shimtspath.RootedFilePath(missing))
+		}
+	}
+
+	return copies
 }
 
 // checkSecondLibrary reports a file that TypeScript leaves out for a file of
@@ -196,7 +212,7 @@ func (analyzer *Analyzer) replacesLibrary(missing shimtspath.RootedFilePath) boo
 // the missing one. Of an excluded package only the TypeScript source outside
 // node_modules is proven, and JSON has nothing to prove.
 func (analyzer *Analyzer) needsProof(kept *shimast.SourceFile, missing shimtspath.RootedFilePath) bool {
-	_, installed := installedPackage(string(missing))
+	installed := analyzer.projectFiles.isInstalled(missing)
 	inTypeScript := shimtspath.HasImplementationTSFileExtension(string(missing))
 
 	if analyzer.projectFiles.exclusions.packageOf(missing) != "" {

@@ -171,7 +171,7 @@ func projectConfiguration(test *testing.T, project temporaryProject) string {
 func projectConfigurationWith(test *testing.T, project temporaryProject, more map[string]any) string {
 	test.Helper()
 
-	options := map[string]any{"strict": true, "target": "ES2022", "module": "commonjs", "rootDir": "."}
+	options := map[string]any{"strict": true, "target": "ES2022", moduleOption: "commonjs", "rootDir": "."}
 	maps.Copy(options, project.options)
 
 	configured := map[string]any{"compilerOptions": options, "files": project.roots}
@@ -203,6 +203,7 @@ func libraryFile(test *testing.T, name string) string {
 const (
 	configurationFile = "tsconfig.json"
 	libraryIndex      = "index.d.ts"
+	moduleOption      = "module"
 	libraryInternal   = "internal.d.ts"
 	mainFile          = "src/main.ts"
 	shopFile          = "src/node_modules/shop/index.ts"

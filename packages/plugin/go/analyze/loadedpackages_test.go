@@ -1,0 +1,433 @@
+package analyze_test
+
+import (
+	"maps"
+	"testing"
+)
+
+// These tests hold that a package is judged by the folder that runs, however a
+// link in node_modules leads to it: npm links the package of a workspace into
+// the root, pnpm into the folder of each package that uses it, and a package can
+// bring its own node_modules. TypeScript names the files by the links with
+// "preserveSymlinks" and by their real paths without it; nothing may depend on
+// this.
+
+const (
+	ownShop      = "own/shop"
+	ownShopIndex = ownShop + indexInJavaScript
+	ownManifest  = ownShop + "/package.json"
+	typesOfShop  = "node_modules/@types/shop/index.d.ts"
+	countOfShop  = "export declare const count: number;\n"
+	importCount  = "import { count } from \"shop\";\n" + useOfCount
+	otherTypes   = "node_modules/other/index.d.ts"
+	totalOfShop  = "export const total: number = shop.count;\n"
+	manifestFile = "/package.json"
+	// modulesOfNode is the value of "module" with which TypeScript reads "exports"
+	// and "imports" of a package.json.
+	modulesOfNode = "nodenext"
+	packageOfC    = "packages/c"
+	nestedC       = "packages/a/node_modules/c"
+)
+
+// runsInstead is what the plugin says about the import of a package of the
+// project whose types come from another package.
+func runsInstead(folder, types string) string {
+	return folder + " is JavaScript that this import runs, and TypeScript reads " + types + " in its place"
+}
+
+// withAndWithoutLinkNames analyses a project with and without
+// "preserveSymlinks" and expects the same messages.
+func withAndWithoutLinkNames(test *testing.T, project temporaryProject, want ...string) {
+	test.Helper()
+
+	for name, preserve := range map[string]bool{"real paths": false, "names of links": true} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			options := map[string]any{preserveLinksOption: preserve}
+			maps.Copy(options, project.options)
+
+			one := project
+			one.options = options
+
+			expectMessages(test, analyzeProject(test, one), want...)
+		})
+	}
+}
+
+// projectOfShop is a project whose package shop is JavaScript without types and
+// linked into node_modules, with more files.
+func projectOfShop(files map[string]string, main string) temporaryProject {
+	all := map[string]string{
+		ownManifest: shopManifest, ownShopIndex: patch + "exports.count = -1;\n",
+		ownShop + "/patch.js": patch, mainFile: main,
+	}
+	maps.Copy(all, files)
+
+	return temporaryProject{
+		files: all, links: map[string]string{installedShop: ownShop}, options: nil,
+		roots: []string{mainFile}, exclude: nil,
+	}
+}
+
+// TypeScript takes the types of a package without its own from another one, such
+// as from @types. The program runs the package itself.
+func TestImportThatRunsAnotherPackage(test *testing.T) {
+	test.Parallel()
+
+	const typesOfPatch = "node_modules/@types/shop/patch.d.ts"
+
+	reported := []string{runsInstead(ownShop, typesOfShop)}
+
+	for name, one := range map[string]struct {
+		main string
+		want []string
+	}{
+		"a name":             {main: importCount, want: reported},
+		"without a clause":   {main: importOfShop + anyModule, want: reported},
+		"with import equals": {main: "import shop = require(\"shop\");\n" + totalOfShop, want: reported},
+		"while it runs":      {main: "void import(\"shop\");\n" + anyModule, want: reported},
+		"exported":           {main: "export { count } from \"shop\";\n", want: reported},
+		"everything":         {main: "export * from \"shop\";\n", want: reported},
+		"only the type": {
+			main: "import type { count } from \"shop\";\nexport type Count = typeof count;\n", want: nil,
+		},
+		"only types exported": {main: "export type * from \"shop\";\n", want: nil},
+		"a file of it": {
+			main: "import \"shop/patch\";\n" + anyModule, want: []string{runsInstead(ownShop, typesOfPatch)},
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			withAndWithoutLinkNames(test, projectOfShop(map[string]string{
+				typesOfShop: countOfShop, typesOfPatch: emptyModule,
+			}, one.main), one.want...)
+		})
+	}
+}
+
+// The types can come from other places than @types/shop.
+func TestTypesOfAnotherPackage(test *testing.T) {
+	test.Parallel()
+
+	const (
+		importsOfShop = "{ \"imports\": { \"#shop\": \"shop\" } }"
+		importOfEntry = "import { count } from \"#shop\";\n" + useOfCount
+		typesInOwn    = ownShop + "/" + otherTypes
+	)
+
+	for name, one := range map[string]struct {
+		files map[string]string
+		main  string
+		want  string
+	}{
+		"exports of package.json": {
+			files: map[string]string{
+				typesOfShop: countOfShop, ownManifest: "{ \"name\": \"shop\", \"exports\": \"./index.js\" }",
+			},
+			main: importCount, want: runsInstead(ownShop, typesOfShop),
+		},
+		"an entry of imports in package.json": {
+			files: map[string]string{typesOfShop: countOfShop, projectManifest: importsOfShop},
+			main:  importOfEntry, want: runsInstead(ownShop, typesOfShop),
+		},
+		"types that its package.json takes from another package": {
+			files: map[string]string{
+				ownManifest: "{ \"name\": \"shop\", \"main\": \"index.js\", " +
+					"\"types\": \"./node_modules/other/index.d.ts\" }",
+				typesInOwn: countOfShop,
+			},
+			main: importCount, want: runsInstead(ownShop, typesInOwn),
+		},
+		"declare module of an installed package": {
+			files: map[string]string{otherTypes: "declare module \"shop\" { export const count: number; }\n"},
+			main:  "/// <reference types=\"other\" />\n" + importCount,
+			want:  " is JavaScript that this import runs, and TypeScript does not read it",
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			project := projectOfShop(one.files, one.main)
+			project.options = map[string]any{moduleOption: modulesOfNode}
+
+			withAndWithoutLinkNames(test, project, one.want)
+		})
+	}
+}
+
+// The package that runs is the nearest one above the file, also in a scope and
+// when TypeScript reads JavaScript.
+func TestPackageThatRuns(test *testing.T) {
+	test.Parallel()
+
+	const typesOfScope = "node_modules/@types/market__shop/index.d.ts"
+
+	scoped := projectOfShop(map[string]string{typesOfScope: countOfShop},
+		"import { count } from \"@market/shop\";\n"+useOfCount)
+	scoped.links = map[string]string{"node_modules/@market/shop": ownShop}
+
+	entry := projectOfShop(map[string]string{
+		typesOfScope: countOfShop, projectManifest: "{ \"imports\": { \"#shop\": \"@market/shop\" } }",
+	}, "import { count } from \"#shop\";\n"+useOfCount)
+	entry.links = scoped.links
+
+	nearest := projectOfShop(map[string]string{installedShop + cellFile: countOfShop}, importCount)
+	nearest.links = map[string]string{"src/node_modules/shop": ownShop}
+
+	checked := projectOfShop(map[string]string{typesOfShop: countOfShop}, importCount)
+	checked.options = readJavaScript(checkedJavaScript())
+
+	for name, one := range map[string]struct {
+		types   string
+		project temporaryProject
+	}{
+		"in a scope":                  {project: scoped, types: typesOfScope},
+		"in a scope by an entry":      {project: entry, types: typesOfScope},
+		"nearer than one with types":  {project: nearest, types: installedShop + cellFile},
+		"while JavaScript is checked": {project: checked, types: typesOfShop},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+			withAndWithoutLinkNames(test, one.project, runsInstead(ownShop, one.types))
+		})
+	}
+}
+
+// Nothing is said about JavaScript that is not part of the project.
+func TestInstalledPackageWithTypesOfAnother(test *testing.T) {
+	test.Parallel()
+
+	const (
+		shopOfPnpm  = "node_modules/.pnpm/shop@1.0.0/node_modules/shop"
+		typesOfPnpm = "node_modules/.pnpm/@types+shop@1.0.0/node_modules/@types/shop"
+	)
+
+	installed := projectOfShop(map[string]string{
+		typesOfShop: countOfShop, installedShop + indexInJavaScript: rightCount,
+		installedShop + manifestFile: shopManifest,
+	}, importCount)
+	installed.links = nil
+
+	onlyTypes := projectOfShop(map[string]string{typesOfShop: countOfShop}, importCount)
+	onlyTypes.links = nil
+
+	stored := projectOfShop(map[string]string{
+		shopOfPnpm + indexInJavaScript: rightCount, typesOfPnpm + cellFile: countOfShop,
+	}, importCount)
+	stored.links = map[string]string{installedShop: shopOfPnpm, "node_modules/@types/shop": typesOfPnpm}
+
+	excluded := projectOfShop(map[string]string{typesOfShop: countOfShop}, importCount)
+	excluded.exclude = []string{shopPackage}
+
+	for name, project := range map[string]temporaryProject{
+		"by npm": installed, "only the types": onlyTypes, "by pnpm": stored, "excluded": excluded,
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+			withAndWithoutLinkNames(test, project)
+		})
+	}
+}
+
+// Another excluded package changes nothing, and the project itself is never
+// excluded.
+func TestExcludeDoesNotReachTheProject(test *testing.T) {
+	test.Parallel()
+
+	another := projectOfShop(map[string]string{typesOfShop: countOfShop}, importCount)
+	another.exclude = []string{"other"}
+
+	itself := projectOfShop(map[string]string{typesOfShop: countOfShop, "index.js": patch}, importCount)
+	itself.links = map[string]string{installedShop: "."}
+	itself.exclude = []string{shopPackage}
+
+	withAndWithoutLinkNames(test, another, runsInstead(ownShop, typesOfShop))
+	test.Run("itself", func(test *testing.T) {
+		test.Parallel()
+		withAndWithoutLinkNames(test, itself, runsInstead(".", typesOfShop))
+	})
+}
+
+// TypeScript adds these imports itself.
+func TestAddedImportsDescribedByAnotherPackage(test *testing.T) {
+	test.Parallel()
+
+	const typesOfOwn = "node_modules/@types/own"
+
+	withAndWithoutLinkNames(test, temporaryProject{
+		files: map[string]string{
+			typesOfOwn + "/jsx-runtime.d.ts": runtimeOfJSX, typesOfOwn + indexOfDeclarations: emptyModule,
+			ownFolder + "/jsx-runtime.js": patch, ownFolder + indexInJavaScript: patch, pageFile: elementWithKey,
+		},
+		links:   map[string]string{linkedOwn: ownFolder},
+		options: map[string]any{jsxOption: automaticJSX, importSourceOption: ownFolder},
+		roots:   []string{pageFile}, exclude: nil,
+	}, runsInstead(ownFolder, typesOfOwn+"/jsx-runtime.d.ts"), notProvenElement(ownFolder))
+}
+
+// workspace is a project whose package c, with one file, is used by the packages
+// a and b, in the three layouts in which a package manager links it.
+func workspace(file, text string) map[string]temporaryProject {
+	files := func(folder string) map[string]string {
+		return map[string]string{
+			"packages/a/index.ts": "export { lowest as first } from \"c\";\n",
+			"packages/b/index.ts": "export { lowest as second } from \"c\";\n",
+			folder + file:         text,
+			folder + manifestFile: "{ \"name\": \"c\", \"version\": \"1.0.0\", \"types\": \"." + file +
+				"\", \"main\": \"index.js\" }",
+			mainFile: "import { first } from \"a\";\nimport { second } from \"b\";\n" +
+				"export function sum(): number { return first() + second(); }\n",
+		}
+	}
+	project := func(folder string, links map[string]string) temporaryProject {
+		maps.Copy(links, map[string]string{"node_modules/a": "packages/a", "node_modules/b": "packages/b"})
+
+		return temporaryProject{
+			files: files(folder), links: links, options: nil, roots: []string{mainFile}, exclude: nil,
+		}
+	}
+
+	return map[string]temporaryProject{
+		"npm": project(packageOfC, map[string]string{"node_modules/c": packageOfC}),
+		"pnpm": project(packageOfC, map[string]string{
+			nestedC: packageOfC, "packages/b/node_modules/c": packageOfC,
+		}),
+		"a package inside a package": project(nestedC, map[string]string{
+			"packages/b/node_modules/c": nestedC,
+		}),
+	}
+}
+
+func TestOneFileBehindTwoLinks(test *testing.T) {
+	test.Parallel()
+
+	const right = "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";\n" +
+		"export function lowest(): PositiveOrZeroNumber { return 1; }\n"
+
+	for layout, project := range workspace(indexInTypeScript, right) {
+		test.Run("right in the layout "+layout, func(test *testing.T) {
+			test.Parallel()
+			withAndWithoutLinkNames(test, project)
+		})
+	}
+
+	for layout, project := range workspace(indexInTypeScript, wrongFunction) {
+		test.Run("wrong in the layout "+layout, func(test *testing.T) {
+			test.Parallel()
+			withAndWithoutLinkNames(test, project, wrongFunctionReport)
+		})
+	}
+}
+
+// A second copy of a package is a file of the project by its real path, also
+// when TypeScript names it by the link.
+func TestSecondCopyBehindALink(test *testing.T) {
+	test.Parallel()
+
+	const (
+		installedOther = "node_modules/other"
+		copyInOther    = installedOther + "/node_modules/shop"
+		main           = "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";\n" +
+			"import { first } from \"other\";\nimport { lowest } from \"shop\";\n" +
+			"export function price(): PositiveOrZeroNumber { return first() < 0 ? 1 : lowest(); }\n"
+	)
+
+	manifest := "{ \"name\": \"shop\", \"version\": \"1.0.0\", \"types\": \"index.d.ts\", \"main\": \"index.js\" }"
+	missing := ownShop + cellFile + " is the source of a second copy of a package"
+
+	for name, one := range map[string]struct {
+		options map[string]any
+		exclude []string
+		want    []string
+	}{
+		"merged": {options: nil, exclude: nil, want: []string{missing}},
+		"without merging": {
+			options: map[string]any{"deduplicatePackages": false}, exclude: nil,
+			want: []string{notProvenImport(shopPackage)},
+		},
+		"excluded": {options: nil, exclude: []string{shopPackage}, want: []string{unprovenPrice}},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			withAndWithoutLinkNames(test, temporaryProject{
+				files: map[string]string{
+					installedOther + manifestFile: "{ \"name\": \"other\", \"version\": \"1.0.0\" }",
+					otherTypes:                    "export { lowest as first } from \"shop\";\n",
+					copyInOther + manifestFile:    manifest, copyInOther + cellFile: declaredLowest,
+					ownManifest: manifest, ownShop + cellFile: declaredLowest,
+					ownShopIndex: "exports.lowest = () => -1;\n", mainFile: main,
+				},
+				links: map[string]string{installedShop: ownShop}, options: one.options,
+				roots: []string{mainFile}, exclude: one.exclude,
+			}, one.want...)
+		})
+	}
+}
+
+// Of an excluded package behind a link the TypeScript source is proven, however
+// TypeScript names it.
+func TestSourceOfAnExcludedPackageBehindALink(test *testing.T) {
+	test.Parallel()
+
+	withAndWithoutLinkNames(test, temporaryProject{
+		files: map[string]string{
+			ownShop + indexInTypeScript: wrongFunction,
+			mainFile: "import { lowest } from \"shop\";\n" +
+				"export function price(): number { return lowest(); }\n",
+		},
+		links: map[string]string{installedShop: ownShop}, options: nil, roots: []string{mainFile},
+		exclude: []string{shopPackage},
+	}, wrongFunctionReport)
+}
+
+// A package manager can keep a package in a folder of another name. The link
+// names the package.
+func TestExcludedPackageInAStore(test *testing.T) {
+	test.Parallel()
+
+	for name, folder := range map[string]string{
+		"Yarn with its linker pnpm":  "node_modules/.store/shop-npm-1.0.0-0123456789/package",
+		"another name of a package":  "node_modules/.pnpm/market@1.0.0/node_modules/market",
+		"the name in the store pnpm": "node_modules/.pnpm/shop@1.0.0/node_modules/shop",
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			project := temporaryProject{
+				files: map[string]string{folder + cellFile: declaredLowest, mainFile: callLowest(shopPackage)},
+				links: map[string]string{installedShop: folder}, options: nil, roots: []string{mainFile},
+				exclude: []string{shopPackage},
+			}
+
+			withAndWithoutLinkNames(test, project, unprovenPrice)
+		})
+	}
+}
+
+// Two links can lead to one second copy; one message names it.
+func TestSecondCopyBehindTwoLinks(test *testing.T) {
+	test.Parallel()
+
+	const importOfLowest = "import { lowest } from \"shop\";\nexport const price: number = lowest();\n"
+
+	manifest := "{ \"name\": \"shop\", \"version\": \"1.0.0\", \"types\": \"index.ts\" }"
+	roots := []string{"first.ts", "one/main.ts", "two/main.ts"}
+	files := map[string]string{
+		installedShop + manifestFile:      manifest,
+		installedShop + indexInTypeScript: "export function lowest(): number { return 1; }\n",
+		ownManifest:                       manifest, ownShop + indexInTypeScript: wrongFunction,
+	}
+
+	for _, root := range roots {
+		files[root] = importOfLowest
+	}
+
+	withAndWithoutLinkNames(test, temporaryProject{
+		files:   files,
+		links:   map[string]string{"one/node_modules/shop": ownShop, "two/node_modules/shop": ownShop},
+		options: nil, roots: roots, exclude: nil,
+	}, ownShop+indexInTypeScript+" is the source of a second copy of a package")
+}
