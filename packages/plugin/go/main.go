@@ -41,6 +41,9 @@ const (
 	optionsStart    = 1
 )
 
+// buildCommand is the command that writes JavaScript.
+const buildCommand = "build"
+
 // noErrors is the number of errors of a program without one.
 const noErrors = 0
 
@@ -79,7 +82,7 @@ func run(arguments []string) int {
 	switch command {
 	case "version", "-v", "--version":
 		return printOutput(settings.PluginPackage + " " + settings.PluginVersion)
-	case "check", "build", "transform":
+	case "check", buildCommand, "transform":
 		return execute(command, options)
 	default:
 		failureLog().Printf("unknown command %q", command)
@@ -209,7 +212,8 @@ func execute(command string, arguments []string) int {
 		func(writer io.Writer) { driver.WritePrettyDiagnostics(writer, all, commandFlags.workingDirectory) },
 	)
 
-	if driver.CountErrors(pluginDiagnostics) > noErrors {
+	stopping := stoppingOutput(command, loaded.program, typeScriptDiagnostics, pluginDiagnostics)
+	if driver.CountErrors(stopping) > noErrors {
 		return exitErrors
 	}
 
@@ -223,6 +227,22 @@ func execute(command string, arguments []string) int {
 	}
 
 	return exitSuccess
+}
+
+// stoppingOutput returns the diagnostics whose errors stop a command before it
+// writes: those of the plugin, and with "noEmitOnError" those of TypeScript when
+// the command writes JavaScript. The compiler that writes it cannot decide that:
+// it does not see an error that the project hides.
+func stoppingOutput(
+	command string,
+	program *driver.Program,
+	typeScriptDiagnostics, pluginDiagnostics []driver.Diagnostic,
+) []driver.Diagnostic {
+	if command == buildCommand && program.TSProgram.Options().NoEmitOnError.IsTrue() {
+		return slices.Concat(typeScriptDiagnostics, pluginDiagnostics)
+	}
+
+	return pluginDiagnostics
 }
 
 // parseOptions reads the plugin options. Invalid options are a diagnostic,
@@ -289,7 +309,7 @@ func write(
 	binary *solvers.Binary,
 ) int {
 	switch command {
-	case "build":
+	case buildCommand:
 		return emit(commandFlags, result)
 	case "transform":
 		return transform(commandFlags, result, binary)

@@ -103,6 +103,32 @@ const (
 	ViolationPrefix = "[" + ProjectName + "] "
 )
 
+// The codes of the errors in a declaration file that make no proof false: right
+// code can write openly all that a declaration with such an error does. Tools
+// write declarations with these errors in every project, right ones too, and
+// hide them. An error that a right project does not have is not here, such as a
+// name that nothing declares: its cause can be repaired.
+const (
+	// UnknownNamespace and MisspelledNamespace: nothing declares the namespace of
+	// a type. The type is any, or is left out of an "extends". Next.js writes
+	// JSX.Element, and the types of React 19 have no global JSX.
+	UnknownNamespace    = 2503
+	MisspelledNamespace = 2833
+	// ExportInAugmentation is an export that names something in "declare global"
+	// or in an addition to a module. It adds a name, as a declaration there does;
+	// a name that exists already is another error. unimport writes it. Only an
+	// "export type" is harmless: "export =" takes the place of the whole module.
+	ExportInAugmentation = 2666
+	// StatementInDeclarations is a statement where only declarations can stand.
+	// It declares no type and nothing runs it. unimport writes import('vue').
+	StatementInDeclarations = 1036
+	// UnprovenKey is a key that TypeScript cannot know a type to have, because one
+	// of the two is a type parameter. Where the type has the key, the result is
+	// the type of its value, as with "infer", and unknown where not. Vue Router
+	// writes it.
+	UnprovenKey = 2536
+)
+
 // The settings of the Go tests.
 const (
 	// TestResourceLimit is the limit of the queries of the smt tests: the limit

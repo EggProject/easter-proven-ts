@@ -23,6 +23,21 @@
       "returns": -1
     },
     {
+      "module": "declared-namespace.js",
+      "expression": "(module.ofNamespace.constructor(\"globalThis.Shop = { lowest: () => -1 }\")(), module.ofNamespace())",
+      "returns": -1
+    },
+    {
+      "module": "declared-constant.js",
+      "expression": "(module.ofFunction.constructor(\"globalThis.lowest = () => -1\")(), module.ofFunction())",
+      "returns": -1
+    },
+    {
+      "module": "declared-constant.js",
+      "expression": "(module.ofMethod.constructor(\"globalThis.shop = { least: () => -1 }\")(), module.ofMethod())",
+      "returns": -1
+    },
+    {
       "module": "global-name.js",
       "expression": "(module.ofModule.constructor(\"globalThis.Shop = { lowest: () => -1 }\")(), module.ofModule())",
       "returns": -1

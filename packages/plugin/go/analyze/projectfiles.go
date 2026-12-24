@@ -26,9 +26,10 @@ import (
 type projectFiles struct {
 	program    *driver.Program
 	exclusions *exclusions
-	// installed remembers for each directory under a node_modules whether its
-	// real path is under one too.
-	installed map[shimtspath.RootedDirectoryPath]bool
+	// installed remembers for each file under a node_modules whether its real
+	// path is under one too. The files of one folder can differ: each can be a
+	// link of its own.
+	installed map[shimtspath.RootedFilePath]bool
 	// sources are the files the plugin analyses.
 	sources map[*shimast.SourceFile]bool
 	// declarations are the declaration files, which describe JavaScript.
@@ -43,7 +44,7 @@ func findProjectFiles(program *driver.Program, options configuration.Options) *p
 	files := &projectFiles{
 		program:      program,
 		exclusions:   newExclusions(program, options),
-		installed:    map[shimtspath.RootedDirectoryPath]bool{},
+		installed:    map[shimtspath.RootedFilePath]bool{},
 		sources:      map[*shimast.SourceFile]bool{},
 		declarations: map[*shimast.SourceFile]bool{},
 		found:        nil,
@@ -79,8 +80,12 @@ func (files *projectFiles) add(file *shimast.SourceFile) {
 		return
 	}
 
+	// Of an excluded package only the TypeScript source outside node_modules is
+	// part of the project.
 	_, installed := installedPackage(string(file.FileName()))
-	if (installed || file.IsDeclarationFile) && files.exclusions.packageOf(file.FileName()) != "" {
+	canBeExcluded := installed || file.IsDeclarationFile || isJavaScriptFile(file)
+
+	if canBeExcluded && files.exclusions.packageOf(file.FileName()) != "" {
 		return
 	}
 
@@ -101,15 +106,14 @@ func (files *projectFiles) isInstalled(name shimtspath.RootedFilePath) bool {
 		return false
 	}
 
-	directory := name.Directory()
-	if known, found := files.installed[directory]; found {
+	if known, found := files.installed[name]; found {
 		return known
 	}
 
 	realPath := files.program.TSProgram.Host().FS().Realpath(name.AsPath())
-	_, files.installed[directory] = installedPackage(realPath.AsString())
+	_, files.installed[name] = installedPackage(realPath.AsString())
 
-	return files.installed[directory]
+	return files.installed[name]
 }
 
 // addTypes adds the files that "types" of tsconfig.json names by their paths.

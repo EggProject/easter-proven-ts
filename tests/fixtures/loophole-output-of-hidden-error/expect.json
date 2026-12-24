@@ -1,0 +1,23 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "TS2540",
+        "file": "src/main.ts",
+        "line": 9,
+        "contains": ["Cannot assign to 'value' because it is a read-only property"]
+      },
+      {
+        "code": "TS2304",
+        "file": "src/wrong.d.ts",
+        "line": 1,
+        "contains": ["Cannot find name 'Missing'"]
+      }
+    ]
+  },
+  "build": {
+    "exit": 2,
+    "notWritten": ["main.js"]
+  }
+}

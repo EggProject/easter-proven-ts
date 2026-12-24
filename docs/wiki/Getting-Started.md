@@ -17,7 +17,7 @@ ttsc starts the plugin by itself when the nearest `package.json` lists it. Write
 }
 ```
 
-`strict` has to be on, with all of its options: the proofs rely on them, and a project without them gets [CP900](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#cp900), or `TS5108` of TypeScript for `"alwaysStrict": false`. The only option of the plugin is `exclude`, a list of package names. [Safeguards](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude) says what it does and why it is no repair.
+`strict` has to be on, with all of its options: the proofs rely on them, and a project without them gets [CP900](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#cp900), or `TS5108` of TypeScript for `"alwaysStrict": false`. The only option of the plugin is `exclude`, a list of package names. [Safeguards](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude) says what it does, and which single error it repairs.
 
 ## Run
 

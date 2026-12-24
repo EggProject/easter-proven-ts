@@ -1,0 +1,186 @@
+package analyze_test
+
+import "testing"
+
+// These tests hold which hidden errors of a declaration file stay hidden,
+// because they make no proof false (the codes in settings.go), and which are
+// reported.
+
+const (
+	generatedFile = "src/generated.d.ts"
+	itemFile      = "src/item.d.ts"
+
+	declaredItem = "export interface Item { readonly price: number }\n"
+	ignoredLine  = "  // @ts-ignore\n"
+	// linkOfNext is a line of the file link.d.ts that Next.js writes for
+	// "typedRoutes": no module of React 19 declares a global namespace JSX.
+	linkOfNext = "declare module \"link\" {\n  export default function Link(): JSX.Element;\n}\n"
+
+	reportOfNamespace = "Cannot find namespace 'JSX'"
+	refusedExport     = "Exports and export assignments are not permitted in module augmentations"
+	unprovenResult    = "Contract not proven for return value of result"
+)
+
+// analyzeGenerated analyses a project with a declaration file that a tool wrote.
+func analyzeGenerated(test *testing.T, declarations, main string, skipLibrary bool) []string {
+	test.Helper()
+
+	return analyzeProject(test, temporaryProject{
+		files: map[string]string{generatedFile: declarations, itemFile: declaredItem, mainFile: main},
+		links: nil, options: map[string]any{skipLibraryOption: skipLibrary, unusedNamesOption: true},
+		roots: []string{generatedFile, mainFile}, exclude: nil,
+	})
+}
+
+// The forms are those that Next.js, unimport (unplugin-auto-import, Nuxt) and
+// Vue Router write.
+func TestGeneratedDeclarationsWithHarmlessErrors(test *testing.T) {
+	test.Parallel()
+
+	for name, declarations := range map[string]string{
+		"a type added to a module": "import type {} from './item';\n" +
+			"declare module './item' {\n  export type * as Self from './item';\n}\n",
+		"Next.js":                       linkOfNext,
+		"Next.js beside a similar name": "declare namespace Jsx { type Element = string }\n" + linkOfNext,
+		"unimport": hiddenErrors + "export {};\ndeclare global {\n" + ignoredLine +
+			"  export type { Item } from './item'\n  import('./item')\n" + ignoredLine +
+			"  export type * as Items from './item'\n" + ignoredLine + "  import('./item')\n}\n",
+		"Vue Router": hiddenErrors + "interface Files { 'index.vue': { routes: '/' } }\n" +
+			"export type NamesFor<Path extends string> =\n" +
+			"  Files extends Record<Path, infer Info> ? Info['routes'] : never;\n",
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+			expectMessages(test, analyzeGenerated(test, declarations, anyModule, true))
+		})
+	}
+}
+
+// Each hidden error gives the author nothing that right code does not give: the
+// same program with the declaration written openly has the same result.
+func TestHarmlessErrorsProveNoMoreThanRightCode(test *testing.T) {
+	test.Parallel()
+
+	const (
+		contract     = "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";\n"
+		resultOf     = contract + "export function result(): PositiveOrZeroNumber { return "
+		resultOfOne  = contract + "export function result(item: Item): PositiveOrZeroNumber { return item.price; }\n"
+		importOfItem = "import type {} from './item';\n"
+		importOfGet  = "import type { Get } from \"./generated\";\n"
+		notNumber    = "is not assignable to type 'number'"
+	)
+
+	for name, one := range map[string]struct {
+		hidden string
+		openly string
+		main   string
+		want   string
+	}{
+		"a namespace nobody declares": {
+			hidden: "declare function least(): Missing.Price;\n",
+			openly: "declare function least(): any;\n",
+			main:   resultOf + "least(); }\n", want: unprovenResult,
+		},
+		"an extended type of a namespace nobody declares": {
+			hidden: "interface Item extends Missing.Base { readonly price: number }\n",
+			openly: "interface Item { readonly price: number }\n",
+			main:   resultOfOne, want: unprovenResult,
+		},
+		"an exported type in declare global": {
+			hidden: importOfItem + "declare global {\n  export type { Item } from './item';\n}\n",
+			openly: importOfItem + "declare global {\n  type Item = import('./item').Item;\n}\n",
+			main:   resultOfOne, want: unprovenResult,
+		},
+		"a statement": {
+			hidden: "declare let least: number | undefined;\nleast = 1;\nimport('./item');\n",
+			openly: "declare let least: number | undefined;\n",
+			main:   resultOf + "least ?? 0; }\n", want: unprovenResult,
+		},
+		"a key of a type that has it": {
+			hidden: "export type Get<Type> = Type['price'];\n",
+			openly: "export type Get<Type> = Type extends { price: infer Price } ? Price : unknown;\n",
+			main: importOfGet +
+				"export function price(value: Get<{ price: string }>): number { return value; }\n",
+			want: notNumber,
+		},
+		"a key of a type that does not have it": {
+			hidden: "export type Get<Type> = Type['price'];\n",
+			openly: "export type Get<Type> = Type extends { price: infer Price } ? Price : unknown;\n",
+			main: importOfGet +
+				"export function price(value: Get<{ name: string }> & {}): number { return value; }\n",
+			want: notNumber,
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			openly := analyzeGenerated(test, one.openly, one.main, true)
+			expectMessages(test, openly, one.want)
+			expectMessages(test, analyzeGenerated(test, one.hidden, one.main, true), openly...)
+		})
+	}
+}
+
+func TestHiddenErrorsOfDeclarationsThatAreReported(test *testing.T) {
+	test.Parallel()
+
+	augmented := "import Fake = require('./item');\ndeclare module './main' {\n" + ignoredLine
+
+	for name, one := range map[string]struct {
+		declarations string
+		want         []string
+	}{
+		"a wrong variance annotation": {declarations: brokenCell, want: []string{brokenCellReport}},
+		"a wrong extended type": {
+			declarations: "interface Base { readonly price: number }\n" +
+				"export interface Item extends Base { readonly price: string }\n",
+			want: []string{"Interface 'Item' incorrectly extends interface 'Base'"},
+		},
+		"two types for one name": {
+			declarations: "declare const least: number;\ndeclare const least: string;\n",
+			want: []string{
+				"Cannot redeclare block-scoped variable 'least'", "Cannot redeclare block-scoped variable 'least'",
+			},
+		},
+		"two types for one field": {
+			declarations: "interface Item { price: number }\ninterface Item { price: string }\n",
+			want:         []string{"Subsequent property declarations must have the same type"},
+		},
+		"a name nobody declares": {
+			declarations: "export type Price = Missing;\n", want: []string{"Cannot find name 'Missing'"},
+		},
+		"a module nobody finds": {
+			declarations: "export type Price = import('missing').Price;\n",
+			want:         []string{"Cannot find module 'missing'"},
+		},
+		// It takes the place of everything the module exports.
+		"a value in place of a module": {
+			declarations: augmented + "  export = Fake;\n}\n", want: []string{refusedExport},
+		},
+		"values added to a module": {
+			declarations: augmented + "  export * from './item';\n}\n", want: []string{refusedExport},
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+			expectMessages(test, analyzeGenerated(test, one.declarations, anyModule, true), one.want...)
+		})
+	}
+}
+
+// Nothing hides these errors, or they stand in a source, where the code uses
+// what the error is about.
+func TestHarmlessCodesThatAreReported(test *testing.T) {
+	test.Parallel()
+
+	test.Run("without skipLibCheck", func(test *testing.T) {
+		test.Parallel()
+		expectMessages(test, analyzeGenerated(test, linkOfNext, anyModule, false), reportOfNamespace)
+	})
+	test.Run("in a source", func(test *testing.T) {
+		test.Parallel()
+		expectMessages(test, analyzeGenerated(
+			test, emptyModule, "// @ts-ignore\nexport type Link = JSX.Element;\n", true,
+		), reportOfNamespace)
+	})
+}

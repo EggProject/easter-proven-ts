@@ -20,6 +20,7 @@ const (
 	projectManifest = "package.json"
 	linkedTypes     = "shop/index.d.ts"
 	shopTypes       = "src/shop/index.d.ts"
+	shopCount       = "shop/count.js"
 	importOfPatch   = "import \"./shop/patch\";\n"
 	fromExcluded    = " from excluded package "
 	scaleExcluded   = "scale(...)" + fromExcluded + excludedPackage
@@ -146,6 +147,60 @@ func TestExcludedLinkedPackage(test *testing.T) {
 				files: files, links: map[string]string{excludedLink: shopPackage},
 				options: map[string]any{skipLibraryOption: true}, roots: []string{mainFile},
 				exclude: []string{excludedPackage},
+			}), one.want...)
+		})
+	}
+}
+
+// With "allowJs" TypeScript reads the JavaScript of a linked package too. It is
+// part of the excluded package, however the project names it.
+func TestJavaScriptOfAnExcludedLinkedPackage(test *testing.T) {
+	test.Parallel()
+
+	const (
+		moduleCount = "shop/count.mjs"
+		linkedCount = excludedPackage + "/count.js"
+	)
+
+	for name, one := range map[string]struct {
+		file      string
+		specifier string
+		options   map[string]any
+		exclude   []string
+		want      []string
+	}{
+		"by its name": {
+			file: shopCount, specifier: linkedCount, options: nil, exclude: []string{excludedPackage}, want: nil,
+		},
+		"by its name and its path": {
+			file: shopCount, specifier: linkedCount + endOfImport + "import \"../shop/count.js", options: nil,
+			exclude: []string{excludedPackage}, want: nil,
+		},
+		"with checkJs": {
+			file: shopCount, specifier: linkedCount, options: map[string]any{checkJavaScriptOption: true},
+			exclude: []string{excludedPackage}, want: nil,
+		},
+		"a module": {
+			file: moduleCount, specifier: excludedPackage + "/count.mjs", options: nil,
+			exclude: []string{excludedPackage}, want: nil,
+		},
+		"not excluded": {
+			file: shopCount, specifier: linkedCount, options: nil, exclude: nil, want: []string{uncheckedJavaScript},
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			expectMessages(test, analyzeProject(test, temporaryProject{
+				files: map[string]string{
+					manifestInFolder: "{ \"name\": \"another\" }\n",
+					// TypeScript reports nothing in it, and CP900 or CP002 without the rule.
+					one.file: "/** @returns {number} */\nexport function first() { return 1; }\n" +
+						"export const count = first();\n",
+					mainFile: "import { count } from \"" + one.specifier + endOfImport + useOfCount,
+				},
+				links: map[string]string{excludedLink: shopPackage}, options: readJavaScript(one.options),
+				roots: []string{mainFile}, exclude: one.exclude,
 			}), one.want...)
 		})
 	}

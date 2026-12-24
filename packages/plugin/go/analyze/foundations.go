@@ -15,9 +15,8 @@ import (
 )
 
 // The proofs rest on what TypeScript checks: that a string is not null, that
-// nothing writes to a readonly field, that a declaration belongs to the code
-// it describes. This file refuses a project that takes one of these
-// foundations away.
+// nothing writes to a readonly field. This file refuses a project that switches
+// these checks off or puts something else in the place of the library.
 
 // hasCheckedTypes reports whether TypeScript checks the types in a file of the
 // project: in JavaScript only when the project or the file asks for it.

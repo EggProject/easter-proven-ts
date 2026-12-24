@@ -15,6 +15,7 @@ const noModuleDepth = 0
 
 const (
 	moduleDepthOption   = "maxNodeModuleJsDepth"
+	preserveLinksOption = "preserveSymlinks"
 	uncheckedJavaScript = "TypeScript does not check the types of this JavaScript file"
 	shopInModules       = "src/node_modules/shop/index.js"
 	shopInFolder        = "shop/index.js"
@@ -85,7 +86,7 @@ func TestJavaScriptUnderNodeModules(test *testing.T) {
 		},
 		"in a linked folder": {
 			file: shopInFolder, text: wrongJavaScript, main: callLowest(shopPackage),
-			links: linked, options: map[string]any{checkJavaScriptOption: true, "preserveSymlinks": true},
+			links: linked, options: map[string]any{checkJavaScriptOption: true, preserveLinksOption: true},
 			exclude: nil, want: []string{wrongFunctionReport},
 		},
 	} {

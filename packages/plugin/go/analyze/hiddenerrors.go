@@ -96,24 +96,48 @@ func expectsError(file *shimast.SourceFile) bool {
 }
 
 // isHarmless reports whether an error makes no proof false. An unused name or
-// label and code that nothing reaches do not. Neither does an error in a value
-// that a declaration file for another kind of file declares, such as
-// styles.module.css.d.ts: only plain data is believed there, and what is not
-// understood is not proven (isPlainDataValue). Tools write such files in a form TypeScript refuses, and
-// add the comment that hides it. A type in such a file is used like any other,
-// so its errors count.
+// label, the unused left side of a comma operator and code that nothing reaches
+// do not, and some errors of a declaration file do not.
 func (analyzer *Analyzer) isHarmless(found *shimast.Diagnostic) bool {
-	if found.ReportsUnnecessary() || found.File() == nil {
-		return found.ReportsUnnecessary()
+	if found.ReportsUnnecessary() {
+		return true
 	}
 
-	return analyzer.isOfAnotherKind(found.File()) &&
-		slices.ContainsFunc(found.File().Statements.Nodes, func(statement *shimast.Node) bool {
-			return statement.Pos() <= found.Pos() && found.Pos() < statement.End() &&
-				slices.Contains([]shimast.Kind{
-					shimast.KindVariableStatement, shimast.KindFunctionDeclaration, shimast.KindExportAssignment,
-				}, statement.Kind)
-		})
+	file := found.File()
+
+	return file != nil && file.IsDeclarationFile &&
+		(givesNothing(found) || analyzer.isOfAnotherKind(file) && isInValue(found))
+}
+
+// givesNothing reports whether an error of a declaration file gives its author
+// nothing that right code does not give. The reason stands at each code.
+func givesNothing(found *shimast.Diagnostic) bool {
+	switch found.Code() {
+	case settings.UnknownNamespace, settings.MisspelledNamespace,
+		settings.StatementInDeclarations, settings.UnprovenKey:
+		return true
+	case settings.ExportInAugmentation:
+		statement := shimast.GetNodeAtPosition(found.File(), found.Pos(), false)
+
+		return statement.Kind == shimast.KindExportDeclaration && statement.IsTypeOnly()
+	default:
+		return false
+	}
+}
+
+// isInValue reports whether an error stands in a value that a file declares.
+// In a declaration file for another kind of file, such as
+// styles.module.css.d.ts, only plain data is believed, and what is not
+// understood is not proven (isPlainDataValue). Tools write such files in a form
+// TypeScript refuses, and add the comment that hides it. A type in such a file
+// is used like any other, so its errors count.
+func isInValue(found *shimast.Diagnostic) bool {
+	return slices.ContainsFunc(found.File().Statements.Nodes, func(statement *shimast.Node) bool {
+		return statement.Pos() <= found.Pos() && found.Pos() < statement.End() &&
+			slices.Contains([]shimast.Kind{
+				shimast.KindVariableStatement, shimast.KindFunctionDeclaration, shimast.KindExportAssignment,
+			}, statement.Kind)
+	})
 }
 
 // containsError reports whether a list has an error with the same place and

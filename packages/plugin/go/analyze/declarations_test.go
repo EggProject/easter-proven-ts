@@ -80,7 +80,7 @@ func TestDeclaredJavaScriptUnderNodeModules(test *testing.T) {
 			specifier: shopPackage, exclude: nil, want: []string{notProvenImport(shopPackage)},
 		},
 		"a linked folder with preserveSymlinks": {
-			folder: shopPackage, links: linked, options: map[string]any{"preserveSymlinks": true},
+			folder: shopPackage, links: linked, options: map[string]any{preserveLinksOption: true},
 			specifier: shopPackage, exclude: nil, want: []string{notProvenImport(shopPackage)},
 		},
 		"a linked folder that is excluded": {
@@ -101,6 +101,43 @@ func TestDeclaredJavaScriptUnderNodeModules(test *testing.T) {
 				},
 				links: one.links, options: one.options, roots: []string{mainFile}, exclude: one.exclude,
 			}), one.want...)
+		})
+	}
+}
+
+// With "preserveSymlinks" a folder of an installed package can hold real files
+// and a link to a single file of the project. Each file counts for itself,
+// whichever is imported first.
+func TestLinkedFileInAnInstalledPackage(test *testing.T) {
+	test.Parallel()
+
+	const (
+		importOfPackage = "import \"cell\";\n"
+		linkedFile      = "cell/linked.js"
+		importOfLinked  = "import \"" + linkedFile + endOfImport
+	)
+
+	for name, main := range map[string]string{
+		"after the package":  importOfPackage + importOfLinked,
+		"before the package": importOfLinked + importOfPackage,
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			expectMessages(test, analyzeProject(test, temporaryProject{
+				files: map[string]string{
+					installedCell + cellFile:    emptyModule,
+					installedCell + "/index.js": patch,
+					"own/linked.d.ts":           emptyModule,
+					"own/linked.js":             patch,
+					mainFile:                    main,
+				},
+				links: map[string]string{
+					installedCell + "/linked.d.ts": "own/linked.d.ts",
+					installedCell + "/linked.js":   "own/linked.js",
+				},
+				options: map[string]any{preserveLinksOption: true}, roots: []string{mainFile}, exclude: nil,
+			}), notProvenImport(linkedFile))
 		})
 	}
 }
