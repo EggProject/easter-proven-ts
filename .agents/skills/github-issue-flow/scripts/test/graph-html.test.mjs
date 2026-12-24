@@ -54,6 +54,19 @@ test('an arrow that also follows from other arrows is hidden until it is highlig
   const html = graphHtml(graph(issue(1), issue(2, [1]), issue(3, [1, 2])));
   assert.deepEqual(arrows(html), [{ blocker: '2', waiting: '3', implied: false }, { blocker: '1', waiting: '2', implied: false }, { blocker: '1', waiting: '3', implied: true }]);
   assert.match(html, /3 issue, 3 kör, 3 függőség; a már más úton is következő 1 nyíl csak kiemeléskor látszik\. Állapot: 2026\. december 23\.<\/p>/);
+  assert.match(html, /\.e\.i\{display:none\}[\s\S]*\.on \.e\.h\{display:inline;/);
+});
+
+test('the page shows the day of the JSON also in a time zone behind UTC', () => {
+  const { TZ } = process.env;
+  process.env.TZ = 'America/New_York';
+  try {
+    assert.equal(new Date('2026-12-23').getDate(), 22, 'the time zone is in effect');
+    assert.match(graphHtml(graph(issue(1))), /Állapot: 2026\. december 23\./);
+  } finally {
+    if (TZ === undefined) delete process.env.TZ;
+    else process.env.TZ = TZ;
+  }
 });
 
 test('a blocker written twice gives one arrow, and hidden arrows are mentioned only when there are any', () => {
@@ -80,6 +93,7 @@ test('the columns follow the first round, and the issues without a milestone sta
 test('a milestone name longer than its column breaks inside the word', () => {
   const header = milestone => [...graphHtml(graph(issue(1, [], { milestone }))).match(/<text class="mil m0"[^>]*>(.*?)<\/text>/)[1].matchAll(/>([^<]+)</g)].map(match => match[1]);
   assert.deepEqual(header('Megszentségteleníthetetlen kiadás'), ['Megszentségteleníth', 'etetlen kiadás']);
+  assert.deepEqual(header('a'.repeat(60)), ['a'.repeat(19), 'a'.repeat(19), 'a'.repeat(19), 'aaa'], 'a long word breaks as often as it has to');
   assert.deepEqual(header('🚀'.repeat(20)), ['🚀'.repeat(19), '🚀'], 'an emoji is not cut in half');
 });
 
@@ -119,6 +133,7 @@ test('a finished issue changes neither the order nor the color of the columns', 
   assert.deepEqual(lanes(...all), { 1: 0, 2: 1, 3: 0 });
   assert.deepEqual(lanes({ ...all[1], blockedBy: [] }, all[2]), { 2: 1, 3: 0 }, 'the first issue is done');
   assert.deepEqual(lanes({ ...all[1], blockedBy: [] }), { 2: 1 }, 'a milestone without an open issue keeps its color');
+  assert.match(graphHtml({ ...graph({ ...all[1], blockedBy: [] }), milestones }), /\.k1 rect\{fill:/, 'the second column has its color rule also when it stands alone');
 });
 
 test('every column has its own color, however many milestones there are', () => {
@@ -149,6 +164,14 @@ test('an arrow passes a full row through the gap between two boxes when no place
   assert.equal(passes.length, 6);
   assert.equal(new Set(passes).size, 6, 'no two arrows share a place');
   assert.equal(passes.filter(x => x > Math.min(...row) && x < Math.max(...row)).length >= 4, true, 'the arrows without a place beside the row use the gaps');
+});
+
+test('two arrows share a place when a full row has no other place left', () => {
+  // As above, but each issue of the last row waits for two of the first row.
+  const issues = Array.from({ length: 18 }, (_, index) => issue(index + 1, index < 6 ? [] : [index - 5, ...(index >= 12 ? [((index + 1) % 6) + 1, ((index + 2) % 6) + 1] : [])]));
+  const passes = [...graphHtml(graph(...issues)).matchAll(/ ([\d.]+) 180V\d+/g)].map(match => match[1]);
+  assert.equal(passes.length, 12);
+  assert.ok(new Set(passes).size < 12);
 });
 
 test('the arrowheads have a color of their own where the browser does not know context-stroke', () => {
@@ -240,6 +263,7 @@ test('every cycle that shares no issue with another one is named', () => {
   fails(graph(issue(1, [2]), issue(2, [1]), issue(3, [4]), issue(4, [3])), /#1 vár rá: #2 vár rá: #1/, /#3 vár rá: #4 vár rá: #3/);
   fails(graph(issue(1, [2, 3]), issue(2, [1]), issue(3, [1])), /#1 vár rá: #2 vár rá: #1/);
   fails(graph(issue(1, [3]), issue(3, [1])), /#1 vár rá: #3 vár rá: #1/);
+  fails(graph(issue(1, [2]), issue(2, [3]), issue(3, [2])), /^körkörös függőség: #2 vár rá: #3 vár rá: #2$/m);
 });
 
 test('a label fits when it wraps into three lines of nineteen characters', () => {

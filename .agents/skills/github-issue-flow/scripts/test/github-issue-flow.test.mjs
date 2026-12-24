@@ -1609,7 +1609,7 @@ test('read prints none of the text when GitHub does not answer completely', () =
 });
 
 const graphIssue = (number, title, { blockedBy = [], status = 'Backlog', milestone = 'v0.1', state = 'OPEN', author = 'MEMBER', authorType = 'User', milestoneState = 'OPEN' } = {}) => ({
-  number, title, state, author: { login: author === 'MEMBER' ? 'anna' : 'idegen', __typename: authorType }, authorAssociation: author, url: `https://github.com/o/r/issues/${number}`, status: { name: status }, milestone: milestone && { title: milestone, state: milestoneState },
+  number, title, state, author: { login: author === 'MEMBER' ? 'anna' : 'idegen', __typename: authorType }, authorAssociation: author, url: `https://github.com/o/r/issues/${number}`, status: status && { name: status }, milestone: milestone && { title: milestone, state: milestoneState },
   blockedBy: { totalCount: blockedBy.length, nodes: blockedBy.map(b => ({ state: 'OPEN', repository: { nameWithOwner: 'o/r' }, ...b })) },
 });
 const graphRules = issues => [
@@ -1620,7 +1620,7 @@ const graphRules = issues => [
 test('graph-json downloads the open issues to a temporary JSON, and graph-html builds the page from it', () => {
   const rules = graphRules([
     [graphIssue(5, 'Belépés', { blockedBy: [{ number: 3 }, { number: 2, state: 'CLOSED' }, { number: 9 }, { number: 3, repository: { nameWithOwner: 'o/other' } }] })],
-    [graphIssue(3, 'Egy hosszú cím, amely semmiképpen nem fér el a doboz három sorában', { milestone: null }), graphIssue(9, 'Terv', { status: 'Draft' }), graphIssue(2, 'Kész', { state: 'CLOSED', status: 'Done', milestone: 'v0.0' })],
+    [graphIssue(3, 'Egy hosszú cím, amely semmiképpen nem fér el a doboz három sorában', { status: null, milestone: null }), graphIssue(9, 'Terv', { status: 'Draft' }), graphIssue(2, 'Kész', { state: 'CLOSED', status: 'Done', milestone: 'v0.0' })],
   ]);
   const { code, stdout, stderr, records } = run(['graph-json', '--repo', 'O/R'], rules);
   assert.equal(code, 0, stderr);
@@ -1640,6 +1640,7 @@ test('graph-json downloads the open issues to a temporary JSON, and graph-html b
     assert.match(stdout, /^pótolandó: #3 label: Egy hosszú cím/m);
     assert.match(stdout, /^kihagyott Draft: 1$/m);
     assert.match(stdout, /^figyelmeztetés: a #5 nyitott blokkolója nincs a gráfban: o\/r#9, o\/other#3$/m);
+    assert.doesNotMatch(stdout, /#3 nyitott blokkolója/);
 
     const refused = run(['graph-html', '--json', path]);
     assert.equal(refused.code, 1);
