@@ -178,7 +178,10 @@ const notStated = (step, used, { files: known, locked, steps }) => {
   const installed = new Set(needs.packages.values().flatMap((name) => installedFor(locked, name)));
   return [
     ...[...files].filter((file) => isUnnoticed(file)),
-    ...foldersNotStated(used, known, isUnnoticed),
+    // A folder on the way to a stated path counts with that path.
+    ...foldersNotStated(used, known, isUnnoticed).filter((folder) =>
+      needs.files.every((input) => typeof input !== "string" || !input.startsWith(folder)),
+    ),
     ...[...used.packages]
       .filter(([location]) => !installed.has(location))
       .map(([location, file]) => `${location}/${file}`)

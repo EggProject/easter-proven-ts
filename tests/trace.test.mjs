@@ -198,6 +198,13 @@ await test("a step has to state every file that it reads, looks for or would fin
   }
 });
 
+await test("a folder on the way to a stated path needs no statement of its own", () => {
+  const step = stepWith({ files: ["docs/made-up/"] });
+  const read = used({ found: ["docs"] });
+  const steps = [step, stepWith({ files: ["docs/"] })];
+  assert.deepEqual(notStated(step, read, { files, locked, steps }), []);
+});
+
 await test("an exception covers only the steps that it names", () => {
   const read = used({ opened: ["node_modules/ms/index.js"] });
   const step = { ...stepWith({}), item: "react-vite", name: "examples" };

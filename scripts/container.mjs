@@ -74,7 +74,8 @@ const run = async (command) => {
   ]);
   await docker(["volume", "create", "--label", label, name]);
   // --init forwards the signals to the command and reaps its children; --rm removes the container also when the command fails.
-  const container = ["--rm", "--init", "--name", name, "--label", label];
+  // An interrupted run can leave a lock of ttsc in the volume. ttsc takes it over only when the process that holds it is gone from the computer of the same name, and Docker gives every container another one: each check would wait for the lock until its time is over.
+  const container = ["--rm", "--init", "--name", name, "--hostname", name, "--label", label];
   const mounts = [
     "--volume",
     `${REPOSITORY_ROOT}:${CONTAINER_CHECKOUT_PATH}:ro`,
