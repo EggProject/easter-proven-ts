@@ -126,7 +126,7 @@ Source: [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests
 
 z3 found inputs that make a value break its condition. The values in `counterexample` satisfy every type in the signature, so a caller may pass them. Repair the function for exactly these values, and keep the result right for all others.
 
-Numbers are IEEE 754 binary64, as in JavaScript. Rounding, `NaN` and `Infinity` in the result of an arithmetic expression are real, also when the formula is right on paper. An exception is the length of a `string`: the plugin knows no upper limit for it, so the `Infinity` or `NaN` of a calculation with it can be [a false error](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#correct-programs-that-fail).
+Numbers are IEEE 754 binary64, as in JavaScript. Rounding, `NaN` and `Infinity` in the result of an arithmetic expression are real, also when the formula is right on paper. An exception is the length of a `string`: the plugin knows no upper limit for it, so an `Infinity` as the length, and the `Infinity` or `NaN` of a calculation with it, can be [a false error](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#correct-programs-that-fail).
 
 If the values cannot occur, or the same field has two values in `counterexample`, look at [the false errors](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#correct-programs-that-fail) before you change the code.
 
@@ -501,9 +501,9 @@ The file is saved in another encoding than UTF-8, for example Latin-1, or it hol
   suggestion:  save the file as UTF-8, and write a lone surrogate (half of a surrogate pair) as its escape, such as \ud800
 ```
 
-Open the file in the encoding it was written in and save it as UTF-8. Where the bytes are a lone surrogate, write its escape in their place, such as `\ud800`. When you do not know the encoding, leave the build red and report the file and the byte.
+Convert the file from the encoding it was written in to UTF-8, for example `iconv -f ISO-8859-1 -t UTF-8 old.ts > new.ts`, and put the new file in place of the old one. Where the bytes are a lone surrogate, write its escape in their place, such as `\ud800`. When you do not know the encoding, leave the build red and report the file and the byte.
 
-Never open the file as UTF-8 and save it: U+FFFD then stands in place of the bytes, the error is gone and the text is lost.
+**Never** open the file as UTF-8 and save it: U+FFFD then stands in place of the bytes, the error is gone and the text is lost.
 
 The TypeScript source of a workspace package outside `node_modules` is a file of the project, also when `exclude` names the package. When a package you cannot change has such a byte in a string literal, leave the build red and report it to the author of the package. Do not add the package to [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude): that hides the error.
 
@@ -534,7 +534,7 @@ The error stands at every place with the split name that the plugin compares (se
   suggestion:  write the name without a line break between the two halves of a character
 ```
 
-Write the character itself or its escape, here `\u{1F600}`, at each of these places. When an object type or an object literal then has the name twice, as here, TypeScript reports it: decide which of the two types the field has, and keep one. When the code does not show which type is right, leave the build red and report both types. Correct, when that is `PositiveOrZeroNumber`:
+Write the character itself or its escape, here `\u{1F600}`, at each of these places, and also where the split name stands in a constant key or a type argument: the plugin does not report it there. When an object type or an object literal then has the name twice, as here, TypeScript reports it: decide which of the two types the field has, and keep one. When the code does not show which type is right, leave the build red and report both types. Correct, when that is `PositiveOrZeroNumber`:
 
 ```ts
 interface Named {
@@ -542,11 +542,11 @@ interface Named {
 }
 ```
 
-Never rename one of the two fields only to end the error: the program then reads another field than before.
+**Never** rename one of the two fields only to end the error: the program then reads another field than before.
 
 The other spelling can also be the name of a variable, a parameter, a function or another declaration. [A correct program](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/field-name-spellings/src/variable.ts) with the variable `𝒴` and a split field name `𝒴` gets this error too. The repair is the same.
 
-The plugin compares a name that stands where a field is declared, read or written, or that is the name of another declaration. When one of the two spellings stands only in another place, such as a constant key, `item[key]` with `const key = "price"`, or a type argument, there is no error and [a wrong value can pass](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
+The plugin compares a name that stands where a field is declared, read or written, or that is the name of another declaration. When one of the two spellings stands only in another place, such as a constant key, `both[key]` with `const key = "\u{1F600}"`, or a type argument, `Record<"\u{1F600}", number>`, there is no error and [a wrong value can pass](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
 
 When the split name stands in a package you cannot change, leave the build red and report it to the author of the package. Do not add the package to [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude): that hides the error in its declaration files and in its files under `node_modules`. The TypeScript source of a workspace package outside `node_modules` is a file of the project and keeps the error.
 
