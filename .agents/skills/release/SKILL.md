@@ -21,9 +21,13 @@ description: >-
 ```mermaid
 flowchart TD
     A["Squash a pull request: title and body checked against the code"] --> B["The workflow release runs on main"]
-    B --> C{"release finished on the newest commit of main?"}
-    C -->|no| C
-    C -->|yes| D{"Version pull request open?"}
+    B --> C{"How did release end on the newest commit of main?"}
+    C -->|not finished yet| C
+    C -->|green| D{"Version pull request open?"}
+    C -->|failed| P{"Is the cause in the repository?"}
+    P -->|yes| F
+    P -->|"no, a permission or a setting"| Q["Repair the cause, start the workflow again"]
+    Q --> C
     D -->|no| Z(["Done: nothing to release"])
     D -->|yes| E{"Checks green, and version and entries accepted by a review of this head?"}
     E -->|no| F["Repair through a pull request of its own"]
@@ -55,7 +59,7 @@ flowchart TD
    gh api -X PUT repos/<owner>/<repo>/pulls/<number>/merge -f merge_method=squash -f sha=<head> -f commit_title="<title>" -F commit_message=@<file>
    ```
 
-3. **Wait for the workflow `release`.** The run is `completed` and `success`, and its `headSha` is the newest commit of `main`. Every such run writes the branch of an open version pull request again from the newest `main`, also after a commit that is in no changelog (`always-update` in `release-please-config.json`, see the [documentation of release-please](https://github.com/googleapis/release-please/blob/main/docs/manifest-releaser.md)). Its checks start again on the new head, so review the head that the last run wrote.
+3. **Wait for the workflow `release`.** The run is `completed` and `success`, and its `headSha` is the newest commit of `main`. When it has failed, repair a cause in the repository through a pull request of its own, and for any other cause follow step 7; then wait here again. Every green run writes the branch of an open version pull request again from the newest `main`, also after a commit that is in no changelog (`always-update` in `release-please-config.json`, see the [documentation of release-please](https://github.com/googleapis/release-please/blob/main/docs/manifest-releaser.md)). Its checks start again on the new head, so review the head that the last run wrote.
 
    ```bash
    gh run list --workflow release.yml --branch main --limit 1 --json headSha,status,conclusion
