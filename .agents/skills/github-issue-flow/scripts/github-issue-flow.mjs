@@ -7,14 +7,18 @@
 // a read egy issue vagy PR szövegét írja ki, a külsősökét címkében, mert publikus repóba bárki írhat,
 // a start a munka indítása után visszaolvassa az In progress státuszt (a szülőét is). Az issue-nkénti beállítás az issue
 // egy megjelölt kommentjében él (settings), és egy helyi pid fájlban is, amelyet csak ez a szkript ír, olvas és töröl.
+// A graph-json a nyitott issue-kat és a blokkolóikat egy ideiglenes JSON fájlba tölti le, a graph-html ebből a JSON-ból
+// (vagy egy tervből írt ugyanilyenből) készíti el a végrehajtási gráf HTML oldalát.
 // Minden író gh-hívás csak --apply mellett fut, nélküle a script kiírja a parancsot.
 // Kilépési kód: 0 rendben, 1 egy ellenőrzés elbukott, a gh hibát adott vagy váratlan hiba történt, 2 használati hiba.
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { fitsBox, GraphError, graphHtml, milestoneOrder } from './graph-html.mjs';
 
 const CORE_LABELS = [{ name: 'needs-human', color: 'c8371e', description: 'Az ágens elakadt, emberre vár' }];
 const AREA_COLOR = '5b6b7a';
@@ -71,6 +75,7 @@ const ACCEPTED_LABEL = 'accepted';
 const DEP_FIELDS = `blockedBy(first: ${LIMIT.deps}) { totalCount nodes { number state } } subIssues(first: ${LIMIT.deps}) { totalCount nodes { number state status { category { key } } } }`;
 const LINKED_PULLS_QUERY = `query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { issue(number: $number) { closedByPullRequestsReferences(first: ${LIMIT.linkedPulls}) { nodes { number repository { nameWithOwner } } } lastEditedAt ${DEP_FIELDS} } } }`;
 const OPEN_DEPS_QUERY = `query($owner: String!, $name: String!, $endCursor: String) { repository(owner: $owner, name: $name) { issues(states: OPEN, first: 100, after: $endCursor) { pageInfo { hasNextPage endCursor } nodes { number author { login __typename } authorAssociation labels(first: 100) { nodes { name } } status { name category { key } } parent { number } ${DEP_FIELDS} } } } }`;
+const GRAPH_QUERY = `query($owner: String!, $name: String!, $endCursor: String) { repository(owner: $owner, name: $name) { nameWithOwner issues(states: [OPEN, CLOSED], first: 100, after: $endCursor) { pageInfo { hasNextPage endCursor } nodes { number title url state author { login __typename } authorAssociation status { name } milestone { title state } blockedBy(first: ${LIMIT.deps}) { totalCount nodes { number state repository { nameWithOwner } } } } } } }`;
 // The settings comment: the script finds it by this first line, and only the script writes it.
 const SETTINGS_MARK = '<!-- github-issue-flow:settings -->';
 // Known per-issue settings and the values they take; any other lower-case key takes any one-line value.
@@ -169,6 +174,20 @@ const COMMANDS = {
     detail: 'Csak olvas. A nyitott, nem Draft issue-k függőségi hibái: elindult issue nyitott blokkolóval, szülő, amelynek egy gyereke már elindult, ő maga nem, és nyitott szülő, amelynek minden sub-issue-ja lezárult. Ha egy issue-nak 50-nél több blokkolója vagy sub-issue-ja van, figyelmeztetés: sort ír. 0-val lép ki, ha nincs hiba: sor.',
     options: { repo: 'string' },
     required: ['repo'],
+    positionals: 0,
+  },
+  'graph-json': {
+    summary: 'graph-json --repo OWNER/REPO [--draft]',
+    detail: 'Csak olvas a GitHubról. A nyitott issue-kat (szám, cím, link, milestone, nyitott blokkolók) egy új ideiglenes mappába, graph.json néven írja ki, és a végén kiírja az útvonalát. A Draft issue-k kimaradnak, --draft mellett benne vannak (issue-k tervezésekor). Ahol a cím elfér a dobozban, az lesz a rövid felirat, a többinél a label üres, és egy pótolandó: sor jelzi: ezeket az ágens írja meg. Ha egy nyitott blokkoló nincs a gráfban (Draft, vagy másik repóban van), figyelmeztetés: sort ír.',
+    options: { repo: 'string', draft: 'boolean' },
+    required: ['repo'],
+    positionals: 0,
+  },
+  'graph-html': {
+    summary: 'graph-html --json FÁJL.json',
+    detail: 'A JSON-ból elkészíti a végrehajtási gráf HTML oldalát egy új ideiglenes mappába, graph.html néven, és kiírja az útvonalát. A GitHubot nem hívja. A köröket, az oszlopokat és a nyilakat maga számolja. Hibás JSON-nál (hiányzó vagy túl hosszú label, ismeretlen blokkoló, kétszer szereplő id, körkörös függőség) minden hibát kiír, HTML-t nem ír, és 1-gyel lép ki.',
+    options: { json: 'string' },
+    required: ['json'],
     positionals: 0,
   },
   settings: {
@@ -711,14 +730,15 @@ function issueLinks(repo, number) {
 }
 const linkedPulls = (repo, number) => issueLinks(repo, number).closedByPullRequestsReferences.nodes;
 
+const graphqlAuthor = node => ({ user: node.author && { login: node.author.login, type: node.author.__typename }, author_association: node.authorAssociation });
+
 const depRow = node => {
   const subs = node.subIssues?.nodes ?? [];
   return {
     number: node.number,
     status: node.status?.name ?? null,
     category: node.status?.category?.key?.toLowerCase() ?? null,
-    user: node.author && { login: node.author.login, type: node.author.__typename },
-    author_association: node.authorAssociation,
+    ...graphqlAuthor(node),
     accepted: labelNames({ labels: node.labels?.nodes }).some(l => sameName(l, ACCEPTED_LABEL)),
     parent: node.parent?.number ?? null,
     openBlockers: (node.blockedBy?.nodes ?? []).filter(b => b.state === 'OPEN').map(b => b.number),
@@ -983,6 +1003,55 @@ function problems(o) {
   for (const line of lines) print(line);
   if (!lines.length) print('ok: nincs függőségi hiba');
   return lines.some(l => l.startsWith('hiba:')) ? 1 : 0;
+}
+
+// --- Végrehajtási gráf: JSON a GitHubról, HTML a JSON-ból ---------------------------------------------------------------
+
+function graphJson(o) {
+  const [owner, name] = splitRepo(o.repo);
+  const pages = ghJson(['api', 'graphql', '--paginate', '--slurp', '-f', `query=${GRAPH_QUERY}`, '-f', `owner=${owner}`, '-f', `name=${name}`]).map(p => p.data.repository);
+  const draft = o.draft ? null : statusList(o.repo).find(isDraft);
+  const all = pages.flatMap(p => p.issues.nodes);
+  const open = all.filter(i => i.state === 'OPEN');
+  const shown = open.filter(i => !(draft && i.status?.name === draft.name)).sort((a, b) => a.number - b.number);
+  if (!shown.length) throw new CheckError(`nincs issue a gráfhoz (kihagyott Draft: ${open.length})`);
+  const inGraph = new Set(shown.map(i => i.number));
+  const issues = shown.map(i => {
+    const blockers = i.blockedBy.nodes.filter(b => b.state === 'OPEN');
+    // A blocker in another repository can carry the number of an issue of this one.
+    const [known, unknown] = [true, false].map(want => blockers.filter(b => (b.repository.nameWithOwner === pages[0].nameWithOwner && inGraph.has(b.number)) === want));
+    if (unknown.length) print(`figyelmeztetés: a #${i.number} nyitott blokkolója nincs a gráfban: ${unknown.map(b => `${b.repository.nameWithOwner}#${b.number}`).join(', ')}`);
+    if (i.blockedBy.totalCount > LIMIT.deps) print(`figyelmeztetés: a #${i.number}-nek több mint ${LIMIT.deps} blokkolója van, kézzel nézd meg`);
+    const title = shownTitle({ title: i.title, ...graphqlAuthor(i) });
+    return { id: i.number, title, label: fitsBox(title) ? title : '', url: i.url, milestone: i.milestone?.title ?? null, blockedBy: known.map(b => b.number) };
+  });
+  const milestones = milestoneOrder(all.map(i => ({
+    id: i.number,
+    milestone: i.milestone?.state === 'OPEN' ? i.milestone.title : null,
+    blockedBy: i.blockedBy.nodes.filter(b => b.repository.nameWithOwner === pages[0].nameWithOwner).map(b => b.number),
+  })));
+  // sv-SE prints the local date as YYYY-MM-DD.
+  const data = { repo: pages[0].nameWithOwner.split('/')[1], title: 'Végrehajtási gráf', date: new Date().toLocaleDateString('sv-SE'), milestones, issues };
+  const path = join(mkdtempSync(join(tmpdir(), 'github-issue-flow-graph-')), 'graph.json');
+  writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`);
+  for (const i of issues.filter(i => !i.label)) print(`pótolandó: #${i.id} label: ${i.title}`);
+  print(`kihagyott Draft: ${open.length - shown.length}`);
+  print(path);
+  return 0;
+}
+
+function graphPage(o) {
+  let html;
+  try {
+    html = graphHtml(JSON.parse(readFileSync(o.json, 'utf8')));
+  } catch (error) {
+    if (error instanceof GraphError || error instanceof SyntaxError || error.code) throw new CheckError(`a gráf nem készült el (${o.json}):\n${error.message}`);
+    throw error;
+  }
+  const path = join(mkdtempSync(join(tmpdir(), 'github-issue-flow-graph-')), 'graph.html');
+  writeFileSync(path, html);
+  print(path);
+  return 0;
 }
 
 // --- Issue-nkénti beállítás: a megjelölt komment és a pid fájl --------------------------------------------------------
@@ -1261,6 +1330,8 @@ const RUN = {
   read,
   start,
   problems,
+  'graph-json': graphJson,
+  'graph-html': graphPage,
   settings,
   pid,
   'pid-delete': pidDelete,
