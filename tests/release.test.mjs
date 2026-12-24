@@ -58,7 +58,7 @@ await test("every place that states the version of the packages states the same"
 });
 
 await test("release-please writes an open version pull request again after every commit on main", async () => {
-  const text = await readFile(path.join(root, "release-please-config.json"), "utf8");
+  const text = await readFile(path.join(REPOSITORY_ROOT, "release-please-config.json"), "utf8");
   const configuration = /** @type {{ "always-update"?: unknown }} */ (JSON.parse(text));
   // Without it, a commit that stays out of the changelog leaves the version branch as it is, and a new file that states the version stays on the old one there. Below "packages", release-please ignores the setting.
   assert.equal(configuration["always-update"], true);
