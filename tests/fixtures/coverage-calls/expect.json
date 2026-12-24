@@ -34,6 +34,12 @@
       },
       {
         "code": "CP100",
+        "file": "src/curried-arrow-function.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of (anonymous function)"]
+      },
+      {
+        "code": "CP100",
         "file": "src/default-from-parameter.ts",
         "line": 6,
         "contains": ["Contract violated: default value of parameter fee in totalWrong"]
@@ -79,6 +85,12 @@
         "file": "src/rest-parameter.ts",
         "line": 12,
         "contains": ["Contract violated: argument values[1] of count in countTwoWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/returned-arrow-function.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of (anonymous function)"]
       },
       {
         "code": "CP100",

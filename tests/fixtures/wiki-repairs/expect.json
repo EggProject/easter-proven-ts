@@ -256,11 +256,6 @@
       }
     },
     {
-      "module": "returned-arrow-function.js",
-      "expression": "module.added()",
-      "returns": 1
-    },
-    {
       "module": "direct-types.js",
       "expression": "module.label('coffee')",
       "throws": "ContractViolation",
@@ -332,16 +327,6 @@
       "module": "guarded-forms.js",
       "expression": "module.aboveZero(0)",
       "returns": 0
-    },
-    {
-      "module": "returned-arrow-function.js",
-      "expression": "module.withBlock()(1)",
-      "returns": 1
-    },
-    {
-      "module": "returned-arrow-function.js",
-      "expression": "module.inParentheses()(1)",
-      "returns": 1
     },
     {
       "module": "direct-types.js",
