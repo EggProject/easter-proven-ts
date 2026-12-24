@@ -41,7 +41,26 @@ If the parameter is declared as `() => Promise<PositiveOrZeroNumber>`, the plugi
 
 ## A package
 
-The plugin does not analyse code in `node_modules`. The declared return type of a package function is what the plugin knows about the result: a bare `number` needs a guard like the ones above. If the package declares `PositiveOrZeroNumber`, the plugin believes it, also when the package is wrong.
+Of a package the plugin reads the declaration files, not the JavaScript. A TypeScript source in `node_modules` that the project imports is analysed like the code of the project. The declared return type of a package function is what the plugin knows about the result: a bare `number` needs a guard like the ones above. If the package declares `PositiveOrZeroNumber`, the plugin believes it, also when the package is wrong.
+
+JavaScript of the project itself with a declaration file written by hand is `CP200` where a value is imported from it, because nothing compares the two files:
+
+```ts
+import { lowest } from "./lowest";
+```
+
+```text
+[CP200] Contract not proven for import of "./lowest" in module top level.
+  at:          src/price.ts:2
+  function:    module top level
+  obligation:  import of "./lowest"
+  condition:   the JavaScript does what src/lowest.d.ts declares
+  hypotheses:  (none)
+  reason:      unsupported construct: a declaration file of the project describes JavaScript the prover does not read
+  suggestion:  write the module in TypeScript, or use import type when only its types are needed
+```
+
+Write the module in TypeScript. `import type` passes, because it is gone at run time ([both cases](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loophole-declared-javascript/expect.json)).
 
 ## Bad input at run time
 

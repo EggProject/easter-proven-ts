@@ -17,7 +17,7 @@ One entry in `compilerOptions.plugins` of `tsconfig.json` starts the plugin:
 }
 ```
 
-The only option of the plugin is `exclude`, a list of package names. [Safeguards](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude) says what it does and why it is no repair.
+`strict` has to be on, with all of its options: the proofs rely on them, and a project without them gets [CP900](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#cp900). The only option of the plugin is `exclude`, a list of package names. [Safeguards](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude) says what it does and why it is no repair.
 
 ## Run
 
@@ -70,6 +70,6 @@ export function applyDiscount(
 }
 ```
 
-If the wrong function passes, the entry in `tsconfig.json` is missing or has `"enabled": false`, the file is not in the `include` of that `tsconfig.json`, or another command than `ttsc` ran.
+If the wrong function passes, [the plugin did not run](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#when-the-plugin-runs), the file is not in the `include` of that `tsconfig.json`, or another command than `ttsc` ran.
 
 Sources: [the wrong function](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/steel-thread-buggy/src/discount.ts) with [its message](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/steel-thread-buggy/expect.json), [the repaired one](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/steel-thread-fixed/src/discount.ts), [the disabled entry](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/config-disabled/tsconfig.json), [the exit codes](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/main.go).

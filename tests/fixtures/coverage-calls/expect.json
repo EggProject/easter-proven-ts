@@ -49,6 +49,12 @@
         "file": "src/indirect-eval.ts",
         "line": 5,
         "contains": ["Contract not proven for return value of evaluated"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/own-declaration-file.ts",
+        "line": 3,
+        "contains": ["Contract not proven for import of \"../declared/lowest\""]
       }
     ]
   }

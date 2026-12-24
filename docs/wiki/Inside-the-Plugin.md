@@ -7,9 +7,10 @@ The other pages about the code: [Inside the solver](https://github.com/EggProjec
 ```mermaid
 flowchart TD
   A["ttsc compiles packages/plugin/go and runs it with check, build or transform"] --> B["Read the options; a wrong one is CP900"]
-  B --> C["Load the program and ask TypeScript for its errors"]
+  B --> C["Load the program, take the effect from the comments that hide errors, and ask TypeScript for its errors"]
   C --> D["Find, verify and copy z3; a failure is CP900"]
-  D --> E["Each file: CP020, CP404, then the ownership rules and the proof of its top level"]
+  D --> P["The foundations: CP900 for a weak TypeScript setting or another library"]
+  P --> E["Each file: CP900 for unchecked JavaScript, CP200 for an import that only a declaration file of the project describes, CP020, CP404, then the ownership rules and the proof of its top level"]
   E --> F["Each function: CP001, CP002, the ownership rules, the proof, the checks written into its source text"]
   F --> G{"Any CP error?"}
   G -->|yes| H["Exit code 2, no output"]
@@ -23,21 +24,22 @@ A function whose signature has a `CP001` or `CP002` is not proven. A TypeScript 
 
 ## The parts
 
-| Part                                                                                                                        | Task                                                                                                      |
-| --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| [plugin.cjs](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/plugin.cjs)                           | tells ttsc where the Go source is and that it runs in the transform stage                                 |
-| [main.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/main.go)                              | the order above, the exit codes and the output                                                            |
-| [settings](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/settings/settings.go)                | the settings of the plugin and of its Go tests, each with the reason for its value; [Settings](#settings) |
-| [configuration](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/configuration/configuration.go) | the options of the plugin entry; `exclude` is the only one                                                |
-| [diagnostic](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/diagnostic/diagnostic.go)          | every `CP` code and the form of its message                                                               |
-| [predicate](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/predicate/predicate.go)             | parses a condition and prints it as JavaScript and as text                                                |
-| [smt](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/solver.go)                            | encodes values and conditions as SMT-LIB2, runs z3 and reads its answer                                   |
-| [solvers](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/solvers/solvers.go)                   | finds the solver files, compares their digests and copies them                                            |
-| [analyze](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/analyze.go)                   | everything that reads TypeScript: signatures, types, ownership, proofs, runtime checks                    |
-| [packages/types](https://github.com/EggProject/easter-proven-ts/blob/main/packages/types/index.d.ts)                        | the condition types, the only place that may declare one                                                  |
-| [packages/z3-linux-x64](https://github.com/EggProject/easter-proven-ts/tree/main/packages/z3-linux-x64) and four more       | the solver of one platform each                                                                           |
+| Part                                                                                                                        | Task                                                                                                                                                                                 |
+| --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [plugin.cjs](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/plugin.cjs)                           | tells ttsc where the Go source is and that it runs in the transform stage                                                                                                            |
+| [automatic.cjs](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/automatic.cjs)                     | the same descriptor under a second file name, which ttsc loads by itself; [Safeguards](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#when-the-plugin-runs) says why |
+| [main.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/main.go)                              | the order above, the exit codes and the output                                                                                                                                       |
+| [settings](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/settings/settings.go)                | the settings of the plugin and of its Go tests, each with the reason for its value; [Settings](#settings)                                                                            |
+| [configuration](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/configuration/configuration.go) | the options of the plugin entry; `exclude` is the only one                                                                                                                           |
+| [diagnostic](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/diagnostic/diagnostic.go)          | every `CP` code and the form of its message                                                                                                                                          |
+| [predicate](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/predicate/predicate.go)             | parses a condition and prints it as JavaScript and as text                                                                                                                           |
+| [smt](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/solver.go)                            | encodes values and conditions as SMT-LIB2, runs z3 and reads its answer                                                                                                              |
+| [solvers](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/solvers/solvers.go)                   | finds the solver files, compares their digests and copies them                                                                                                                       |
+| [analyze](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/analyze.go)                   | everything that reads TypeScript: signatures, types, ownership, proofs, runtime checks                                                                                               |
+| [packages/types](https://github.com/EggProject/easter-proven-ts/blob/main/packages/types/index.d.ts)                        | the condition types, the only place that may declare one                                                                                                                             |
+| [packages/z3-linux-x64](https://github.com/EggProject/easter-proven-ts/tree/main/packages/z3-linux-x64) and four more       | the solver of one platform each                                                                                                                                                      |
 
-The analysis imports ttsc's `driver` packages and ttsc's shims of typescript-go (`shim/ast`, `shim/checker`, `shim/scanner`), and nothing of TypeScript directly. ttsc brings the Go toolchain that builds the plugin. The tests use the same one: [go-environment.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/go-environment.mjs) finds it and writes a `go.work` with the modules of the installed ttsc. Git ignores that file.
+The analysis imports ttsc's `driver` packages and ttsc's shims of typescript-go (`shim/ast`, `shim/checker`, `shim/core`, `shim/scanner`), and nothing of TypeScript directly. ttsc brings the Go toolchain that builds the plugin. The tests use the same one: [go-environment.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/go-environment.mjs) finds it and writes a `go.work` with the modules of the installed ttsc. Git ignores that file.
 
 Every tool has an exact version: the npm packages in [package.json](https://github.com/EggProject/easter-proven-ts/blob/main/package.json); Node.js, golangci-lint and the Go version of `go.work` in [scripts/settings.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/settings.mjs); z3 in [binaries.json](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/solvers/binaries.json). The installed ttsc needs TypeScript 7.1 or newer.
 
@@ -124,6 +126,14 @@ A construct without a model becomes an unknown value, and an obligation (a condi
 - `opaqueOf` and `opaqueValue` in [prove.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/prove.go) make [the unknown value](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover#unknown-values).
 - `obligateUnknown` in [obligations.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/obligations.go) records an obligation that is proven only in code that cannot run.
 - `analyzeProgram` in [main.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/main.go) reports a missing or changed solver file as `CP900` and gives the analysis a solver without a path, which runs nothing (`runScript` in [solver.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/solver.go); `TestSolverWithoutAPathIsUnavailable` in [smt_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/smt_test.go)). Do not give it the path of a file that is expected to be missing: the plugin would run whatever somebody puts there.
+
+The proofs also rely on TypeScript: that a `string` is not `null`, that nothing writes to a `readonly` field, that a declaration belongs to the code it describes. [foundations.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/foundations.go) refuses a project that takes one of these away, and [sourcefiles.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/sourcefiles.go) decides which file is what. A name decides nothing there, because a project can take any name:
+
+- The library is known by the SHA-256 of `index.d.ts` and `internal.d.ts` (`LibraryIndexDigest`, `LibraryInternalDigest` in settings.go). After a change of the library, `TestLibraryDigests` prints the new digests.
+- The standard library is known by the prefix `bundled:`, which TypeScript gives the files compiled into it.
+- `RevealErrors` empties `CommentDirectives` of a file before TypeScript is asked for its errors, so an error under `@ts-ignore` or `@ts-expect-error` is reported; for `@ts-nocheck` it clears `CheckJsDirective`.
+
+The fixtures `loophole-*` and [foundations_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/foundations_test.go) hold one wrong project for each way.
 
 A model that returns a known value without a proof, an assumption or a runtime check behind it is a hole. The known ones are in [What is proven](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
 
