@@ -475,18 +475,25 @@ function* located(c) {
   }
 }
 
-// Whether only one place of a call can set a variable. Every place in the segments where the name stands as a
-// word of its own counts as one, whatever the command around it is, and so do ${name=text}, ${name:=text} and an
-// option with the name right behind it, such as -vname. Any other use that begins with $name or ${name does not
-// count. The segments leave out the body of a here-document and the word behind a <<, and both can hold
-// arithmetic: the answer is no when the name stands in that word, or anywhere in the call behind a $((. An eval or
-// a sourced file can set any variable, so with one of them the answer is no too. Not seen are any other change in
-// the body of a here-document, such as $[name++], and a name that the call puts together while it runs. Whether
-// the one place is an assignment, and whether it ran, is for the caller to decide.
+// Whether only one place of a call can set a variable. Every place in the segments where the name stands as a word
+// of its own counts as one, whatever the command around it is, and so do ${name=text}, ${name:=text} and an option
+// with the name right behind it, such as -vname. Any other use that begins with $name or ${name does not count, and
+// neither do two forms of a folder with that name. One is /name/ right before a letter, a digit, an _ or a dot: in a
+// path it is text, and in arithmetic the division behind the name only reads it. What else can follow, such as a
+// quote, a backslash, a $ or a {, can become the = of a/name/=2, which bash before 4.3, the version of macOS too,
+// takes as an assignment to the name. The other is the last folder of the name's own assignment, name=/a/name, also
+// in quotes, when no $, no ` and no ( stands before it: the text ends there, and it is a literal one. Every other
+// name behind a slash counts, because a/name++ changes it. The segments leave out the body of a here-document and
+// the word behind a <<, and both can hold arithmetic: the answer is no when the name stands in that word, or
+// anywhere in the call behind a $((. An eval or a sourced file can set any variable, so with one of them the answer
+// is no too. Not seen are any other change in the body of a here-document, such as $[name++], and a name that the
+// call puts together while it runs. Whether the one place is an assignment, and whether it ran, is for the caller to
+// decide.
 function setOnce(c, name) {
-  const text = parsed(c).map(s => s.seg).join('\n')
+  const lastFolder = new RegExp(`^(${name}=[^$\`(]*/)${name}(?=["']?\\s*$)`)
+  const text = parsed(c).map(s => s.seg.replace(lastFolder, '$1.')).join('\n')
   if (/\b(?:eval|source)\b/.test(text) || parsed(c).some(s => /^\\?\.$/.test(command(s.seg).cmd))) return false
-  const bare = `(?<![\\w$]|\\$\\{)${name}\\b`
+  const bare = `(?<![\\w$]|\\$\\{)(?!(?<=/)${name}/[\\w.])${name}\\b`
   if (new RegExp(`(?:\\$\\(\\([^]*|<<\\s*\\S*)${bare}`).test(c.input)) return false
   const places = text.match(new RegExp(`${bare}|(?<=\\s-\\w+)${name}\\b|\\$\\{${name}:*=`, 'g')) ?? []
   return places.length === 1

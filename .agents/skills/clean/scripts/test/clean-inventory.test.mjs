@@ -459,6 +459,49 @@ test('a variable is unknown when another command of the call can set it', () => 
   } finally { s.cleanup() }
 })
 
+test('a folder with the name of the variable, in its own value or in another path, is no second place that sets it', () => {
+  const s = sandbox()
+  try {
+    s.temp = join(s.root, 'T')
+    mkdirSync(s.temp)
+    const calls = {
+      last: n => `T=${s.temp}; mkdir $T/${n}`, 'last-double': n => `T="${s.temp}" && mkdir "$T/${n}"`, 'last-single': n => `T='${s.temp}' # note\nmkdir $T/${n}`,
+      middle: n => `T=${s.temp}/${n}; mkdir $T`, 'middle-double': n => `T="${s.temp}/${n}"; mkdir $T`, 'middle-single': n => `T='${s.temp}/${n}'; mkdir $T`,
+      twice: n => `T=${s.temp}/T; mkdir $T/../${n}`, elsewhere: n => `T=""; mkdir "$T${s.temp}/${n}"`, hidden: n => `T=${s.temp}; ls ${s.temp}/.hidden; mkdir $T/${n}`,
+      sum: n => `T=${s.temp}; echo $((1+2)); ls ${s.temp}/other; mkdir $T/${n}`,
+    }
+    mkdirSync(join(s.temp, 'T'))
+    const stored = 'stored.A1b2C3'
+    assert.deepEqual(marked(s, [...Object.keys(calls), stored], [
+      ...Object.entries(calls).map(([name, command]) => [command(name)]),
+      [`T=$(mktemp -d ${s.temp}/stored.XXXXXX); echo $T`, `${s.temp}/${stored}`],
+    ]), [...Object.keys(calls), stored].sort())
+  } finally { s.cleanup() }
+})
+
+test('a name beside the slash of a division is a place that can set the variable', () => {
+  const s = sandbox()
+  try {
+    // Each of them changes n in bash or in zsh.
+    const divisions = {
+      increment: '((a/n++))', let: 'let a/n++', letText: 'let "a/n++"', quoted: 'let a/n"++"', backslash: 'let a/n\\+\\+', operator: 'o=++; let a/n$o',
+      spaced: '((a/n ++))', line: '((a/n\n++))', lineAssigned: '((b=a/n\n++))', element: '((a/n[0]++))', compared: '[[ a/n++ -eq 0 ]]',
+      index: 'echo ${m[a/n++]}', offset: 'echo ${HOME:a/n++}', bracket: 'echo $[a/n++]', sum: 'echo $((a/n++))', before: '((++n/2))', beforeText: 'let "--n/a"',
+      // Bash before 4.3, the version of macOS too, takes the n of a/n/=2 as the target of the assignment.
+      divided: '((a/n/=2))', dividedText: 'let "a/n/=2"', dividedQuoted: 'let a/n/"=2"', dividedSingle: "let a/n/'=2'", dividedEscaped: "let a/n/$'=2'",
+      dividedBackslash: 'let a/n/\\=2', dividedOperator: "o='=2'; let a/n/$o", dividedOutput: 'let a/n/$(echo =2)', dividedBacktick: 'let a/n/`echo =2`', dividedBraces: 'let a/n/{=2,1}', dividedJoined: '((a/n/\\\n=2))',
+    }
+    // These only read n.
+    const reads = { division: '((b = a/n/2))', name: 'let b=a/n/a' }
+    const all = { ...divisions, ...reads }
+    assert.deepEqual(marked(s, [...Object.keys(all).map(name => `${name}1`), 'list'], [
+      ...Object.entries(all).map(([name, command]) => [`a=8; b=0; n=1; ${command}; mkdir ${s.temp}/${name}$n`]),
+      // The value of a list is no text, also when its first line ends like a folder with the name.
+      [`n=(1/n\n++); mkdir ${s.temp}/$n/../../list`],
+    ]), Object.keys(reads).map(name => `${name}1`).sort())
+  } finally { s.cleanup() }
+})
+
 test('a variable is unknown when its assignment stands in an open block, a pipe, a quote or a here-document', () => {
   const s = sandbox()
   try {
