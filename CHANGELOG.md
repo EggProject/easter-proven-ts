@@ -1,6 +1,13 @@
 # Changelog
 
-This file ends at 0.2.2. The [releases on GitHub](https://github.com/EggProject/easter-proven-ts/releases) list every version, also those published after it.
+This file ends at 0.2.3. The [releases on GitHub](https://github.com/EggProject/easter-proven-ts/releases) list every version, also those published after it.
+
+## [0.2.3](https://github.com/EggProject/easter-proven-ts/compare/v0.2.2...v0.2.3) (2026-12-24)
+
+
+### Bug Fixes
+
+* **plugin:** close the inner check before the outer one ([#95](https://github.com/EggProject/easter-proven-ts/issues/95)) ([94fd37f](https://github.com/EggProject/easter-proven-ts/commit/94fd37ffc277c7e0260537905e9941c5f8ca3a2f))
 
 ## [0.2.2](https://github.com/EggProject/easter-proven-ts/compare/v0.2.1...v0.2.2) (2026-12-24)
 

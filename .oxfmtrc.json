@@ -12,7 +12,7 @@
     // repositories; the skills have linters and tests of their own.
     ".agents/**",
     ".claude/**",
-    // The entries of the versions up to 0.2.2, kept as they were published.
+    // The entries of the versions up to 0.2.3, kept as they were published.
     "CHANGELOG.md"
   ]
 }
