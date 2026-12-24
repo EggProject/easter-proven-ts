@@ -1,6 +1,6 @@
 # The assignment of the two reviews
 
-Two fresh agents get it, separately, for the same commit. Neither of them wrote anything of the pages, changes a file, or sees the verdict of the other. With the assignment they get: the path of the clone, the complete hash of the commit, the list of the changed pages, and the command that runs the tool on a test. They do not get the opinion of the author or an earlier verdict.
+Two fresh agents get it, separately, for the same commit. Neither of them wrote anything of the pages, changes a file, or sees the verdict of the other. With the assignment they get: the path of the clone, the complete hash of the commit, the list of the changed pages, the command that runs the tool on a test, and the instruction to keep all their own files in a new folder, made with `mktemp -d "<temp folder>/<project>-XXXXXX"` and deleted by its full path. Agents of one session share its scratchpad, and there they overwrite and delete the files of each other. They do not get the opinion of the author or an earlier verdict.
 
 ## 1. Truth
 
