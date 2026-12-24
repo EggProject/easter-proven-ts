@@ -59,10 +59,18 @@ func (files *projectFiles) ownPackage(module importedModule, read string) string
 	return realPath(files.program, folders[first])
 }
 
-// holds reports whether "require" ends its search in a folder of a package: it
-// has the file, or its package.json has "exports", which decides alone.
+// holds reports whether every runner ends its search in a folder of a package,
+// because it has the file. When "exports" of its package.json does not name the
+// file, Node.js stops with an error and Rollup goes on to the next folder.
 func holds(program *driver.Program, folder, inPackage string) bool {
-	return hasExports(packageFields(program, folder)) || loadedFile(program, path.Join(folder, inPackage)) != ""
+	fields := packageFields(program, folder)
+	if !hasExports(fields) {
+		return loadedFile(program, path.Join(folder, inPackage)) != ""
+	}
+
+	return slices.ContainsFunc(targetsOf(fields["exports"], entryOf(inPackage)), func(target string) bool {
+		return fileExists(program, path.Join(folder, target))
+	})
 }
 
 // isOwnFolder reports whether a real folder belongs to the project: it is under

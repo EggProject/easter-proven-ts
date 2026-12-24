@@ -223,6 +223,7 @@ func TestNearerFolderOfThePackage(test *testing.T) {
 
 	const (
 		exportsIndex = "{ \"exports\": \"./index.js\" }"
+		exportsExtra = "{ \"exports\": { \"./extra\": { \"import\": \"./extra.js\" } } }"
 		rightSource  = "export const count: number = 1;\n"
 	)
 
@@ -232,11 +233,15 @@ func TestNearerFolderOfThePackage(test *testing.T) {
 		files map[string]string
 		want  []string
 	}{
-		"without a module":            {files: map[string]string{"/README.md": ""}, want: runs},
-		"another version":             {files: map[string]string{indexInJavaScript: rightCount}, want: runs},
-		"a folder without a module":   {files: map[string]string{"/extra/README.md": ""}, want: runs},
-		"exports that Node.js skips":  {files: map[string]string{manifestFile: "{ \"exports\": false }"}, want: runs},
-		"exports without the file":    {files: map[string]string{manifestFile: exportsIndex}, want: nil},
+		"without a module":           {files: map[string]string{"/README.md": ""}, want: runs},
+		"another version":            {files: map[string]string{indexInJavaScript: rightCount}, want: runs},
+		"a folder without a module":  {files: map[string]string{"/extra/README.md": ""}, want: runs},
+		"exports that Node.js skips": {files: map[string]string{manifestFile: "{ \"exports\": false }"}, want: runs},
+		"exports without the file":   {files: map[string]string{manifestFile: exportsIndex}, want: runs},
+		"exports of a missing file":  {files: map[string]string{manifestFile: exportsExtra}, want: runs},
+		"exports of the file": {
+			files: map[string]string{manifestFile: exportsExtra, extraFile: rightCount}, want: nil,
+		},
 		"the file":                    {files: map[string]string{extraFile: rightCount}, want: nil},
 		"a folder with an index file": {files: map[string]string{"/extra/index.js": rightCount}, want: nil},
 		"a folder with a main file": {

@@ -244,6 +244,16 @@ func targetsOf(entries any, name string) []string {
 	return slices.Compact(targets)
 }
 
+// entryOf returns the key of a path in a package in "exports": "./lib/price" for
+// lib/price, and "." for the package itself.
+func entryOf(inPackage string) string {
+	if inPackage == "" {
+		return wholePackage
+	}
+
+	return wholePackage + separator + inPackage
+}
+
 // isEntryName reports whether a key of "exports" or "imports" is the name of an
 // entry and not a condition.
 func isEntryName(key string) bool {

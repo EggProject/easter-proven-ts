@@ -329,7 +329,7 @@ func (analyzer *Analyzer) placesInPackage(found foundModule, inPackage string) [
 		return []string{path.Join(folder, inPackage)}
 	}
 
-	targets := targetsOf(fields["exports"], wholePackage+separator+inPackage)
+	targets := targetsOf(fields["exports"], entryOf(inPackage))
 	for index, target := range targets {
 		targets[index] = path.Join(folder, target)
 	}
