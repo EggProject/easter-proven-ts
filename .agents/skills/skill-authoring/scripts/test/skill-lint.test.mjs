@@ -3,7 +3,6 @@ import { spawnSync } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { performance } from 'node:perf_hooks'
 import { fileURLToPath } from 'node:url'
 import test, { after } from 'node:test'
 import { INSTRUCTION_FILE_NAME, descriptionValue, extractReferences, linkTargets, lintSkill, readMarkdown, skillBody } from '../skill-lint.mjs'
@@ -925,33 +924,61 @@ test('spaced dot-slash paths follow workspace and climbing rules, and carried ta
   }
 })
 
-function assertLinear(label, runInput, n) {
-  runInput(64)
-  const t1Start = performance.now()
-  runInput(n)
-  const t1 = performance.now() - t1Start
-  const t4Start = performance.now()
-  runInput(4 * n)
-  const t4 = performance.now() - t4Start
-  assert.ok(t4 <= 8 * t1, `${label}: 4N (${t4.toFixed(1)} ms) exceeded 8 * N (${t1.toFixed(1)} ms) at N=${n}`)
+// Work on 4N may cost at most 8 times the work on N: linear work costs 4 times as much, quadratic work 16 times.
+const SIZE_FACTOR = 4
+const LARGEST_RATIO = 8
+const WARM_UP_SIZE = 64
+// Measured with four copies of this file side by side on four cores: after three rounds the ratio of linear work
+// was at most 7.5 and that of quadratic work at least 13. Only a ratio that is still too large takes more rounds.
+const FEWEST_ROUNDS = 3
+const MOST_ROUNDS = 5
+
+// The processor time of this process in milliseconds; the runner gives each test file a process of its own. A clock
+// on the wall also counts the time in which the operating system runs other processes, so the result would depend on
+// the load of the machine. process.threadCpuUsage() is no choice: on Linux it moves in steps of a millisecond.
+function processorTime(run) {
+  const before = process.cpuUsage()
+  run()
+  const { user, system } = process.cpuUsage(before)
+  return (user + system) / 1000
 }
+
+// measure(size) returns the processor time of the work on an input of that size. A disturbance only adds time,
+// so the smallest of the rounds is the closest to the cost of the work itself. N is cheap, so each round measures
+// it before and after 4N: a disturbed N would make the ratio too small and let quadratic work pass.
+function assertLinear(label, measure, n) {
+  measure(WARM_UP_SIZE)
+  let small = Infinity
+  let large = Infinity
+  for (let round = 1; round <= MOST_ROUNDS; round++) {
+    small = Math.min(small, measure(n))
+    large = Math.min(large, measure(SIZE_FACTOR * n))
+    small = Math.min(small, measure(n))
+    if (round >= FEWEST_ROUNDS && large <= LARGEST_RATIO * small) return
+  }
+  assert.fail(`${label}: ${SIZE_FACTOR}N (${large.toFixed(1)} ms) exceeded ${LARGEST_RATIO} * N (${small.toFixed(1)} ms) at N=${n}`)
+}
+
+test('assertLinear rejects quadratic work', () => {
+  const quadratic = (size) => {
+    let sum = 0
+    for (let i = 0; i < size; i++) for (let j = 0; j < size; j++) sum = (sum + i * j) | 0
+    return sum
+  }
+  assert.throws(() => assertLinear('quadratic', (k) => processorTime(() => quadratic(k)), 2000), /quadratic: 4N .* exceeded 8 \* N/)
+})
 
 function assertLinearSkill(label, buildMd, n) {
   const measure = (size) => {
     const dir = mkdtempSync(join(tmpdir(), 'skill-lint-perf-'))
     try {
       writeFileSync(join(dir, 'SKILL.md'), buildMd(size))
-      const t0 = performance.now()
-      lintSkill(dir)
-      return performance.now() - t0
+      return processorTime(() => lintSkill(dir))
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
   }
-  measure(64)
-  const t1 = measure(n)
-  const t4 = measure(4 * n)
-  assert.ok(t4 <= 8 * t1, `${label}: 4N (${t4.toFixed(1)} ms) exceeded 8 * N (${t1.toFixed(1)} ms) at N=${n}`)
+  assertLinear(label, measure, n)
 }
 
 const SAMPLE_PLAIN = '/o/a' + '.sh'
@@ -999,6 +1026,6 @@ for (const [label, n, buildMd] of [
 }
 
 test('linear time: extractReferences and linkTargets on repeated unmatched [a](', () => {
-  assertLinear('extractReferences [a](', (k) => extractReferences('[a]('.repeat(k)), 40000)
-  assertLinear('linkTargets [a](', (k) => linkTargets('[a]('.repeat(k)), 40000)
+  assertLinear('extractReferences [a](', (k) => processorTime(() => extractReferences('[a]('.repeat(k))), 40000)
+  assertLinear('linkTargets [a](', (k) => processorTime(() => linkTargets('[a]('.repeat(k))), 40000)
 })
