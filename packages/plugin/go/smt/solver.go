@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"os"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -54,7 +55,8 @@ const (
 
 // Solver runs z3 as a child process, one process per query, with a
 // deterministic resource limit (rlimit) instead of a wall-clock timeout. The
-// plugin uses settings.ResourceLimit; tests set other limits.
+// plugin uses settings.ResourceLimit; tests set other limits. A solver without
+// a path runs nothing and answers every query with an UnavailableError.
 type Solver struct {
 	Path   string
 	Rlimit uint64
@@ -140,6 +142,10 @@ func (solver *Solver) Check(query *Query) (Result, error) {
 // (on Windows, os/exec still adds SYSTEMROOT, which the system needs to load
 // a program).
 func runScript(path, script string) (string, error) {
+	if path == "" {
+		return "", &UnavailableError{Cause: os.ErrNotExist}
+	}
+
 	// z3 is bounded by its deterministic rlimit, never by a deadline, so the
 	// process has no cancellation context.
 	command := exec.CommandContext(context.Background(), path, "-in", "-smt2")

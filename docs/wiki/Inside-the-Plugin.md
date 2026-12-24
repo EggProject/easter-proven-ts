@@ -106,7 +106,7 @@ A construct without a model becomes an unknown value, and an obligation (a condi
 
 - `opaqueOf` and `opaqueValue` in [prove.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/prove.go) make [the unknown value](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Prover#unknown-values).
 - `obligateUnknown` in [obligations.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/obligations.go) records an obligation that is proven only in code that cannot run.
-- `analyzeProgram` in [main.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/main.go) reports a missing or changed solver file as `CP900` and gives the analysis a path without a program, so no solver runs.
+- `analyzeProgram` in [main.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/main.go) reports a missing or changed solver file as `CP900` and gives the analysis a solver without a path, which runs nothing (`runScript` in [solver.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/smt/solver.go)). A path of a file that should not exist is no replacement: whoever creates that file has the plugin run it.
 
 A model that returns a known value without a proof, an assumption or a runtime check behind it is a hole. The known ones are in [What is proven](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
 

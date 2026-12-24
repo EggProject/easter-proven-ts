@@ -1,4 +1,4 @@
-// The plugin runs only the z3 of its own platform package, checked against the SHA-256 compiled into the plugin. A fake z3 that answers unsat to every query, which would prove every contract, is never run from PATH or from the EASTER_PROVEN_TS_Z3 environment variable earlier versions read, and the same fake put in place of the files of the platform package stops the build with CP900.
+// The plugin runs only the z3 of its own platform package, checked against the SHA-256 compiled into the plugin. A fake z3 that answers unsat to every query, which would prove every contract, is never run from PATH, from the EASTER_PROVEN_TS_Z3 environment variable earlier versions read, or from the temporary directory, and the same fake put in place of the files of the platform package stops the build with CP900.
 import {
   EXECUTABLE_MODE,
   FIXTURES_PATH,
@@ -123,7 +123,11 @@ await test("a z3 on PATH or in EASTER_PROVEN_TS_Z3 is never run", async () => {
 await test("a z3 swapped into the platform package stops the build with CP900", async () => {
   await inTemporaryDirectory(`${PROJECT_NAME}-swapped-solver-`, async (directory) => {
     const marker = path.join(directory, "ran");
-    const result = await check(await projectWithSwappedSolver(directory, marker), process.env);
+    const temporary = path.join(directory, "temporary");
+    // Everybody can write into the temporary directory of the system, so no solver may be taken from there either.
+    await writeFakeSolver(path.join(temporary, `${PROJECT_NAME}-z3-unavailable`), marker);
+    const environment = { ...process.env, TMPDIR: temporary };
+    const result = await check(await projectWithSwappedSolver(directory, marker), environment);
     assert.equal(result.status, DIAGNOSTICS_EXIT, result.output);
     assert.match(result.output, /\[CP900\] .*is not the file the plugin was built with: SHA-256/u);
     assert.doesNotMatch(result.output, /\[CP100\]/u);

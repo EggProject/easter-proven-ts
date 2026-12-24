@@ -2,6 +2,7 @@ package smt_test
 
 import (
 	"encoding/json"
+	"errors"
 	"math"
 	"os/exec"
 	"strconv"
@@ -380,6 +381,28 @@ func TestRlimitYieldsUnknown(test *testing.T) {
 	})
 	if result.Status != smt.Unknown || !strings.Contains(result.Reason, "rlimit") {
 		test.Fatalf("expected unknown (rlimit), got %+v", result)
+	}
+}
+
+// TestSolverWithoutAPathIsUnavailable verifies that a solver without a path, as
+// the plugin has it while no verified copy of z3 exists, proves nothing.
+func TestSolverWithoutAPathIsUnavailable(test *testing.T) {
+	test.Parallel()
+
+	solver := smt.Solver{Path: "", Rlimit: settings.TestResourceLimit}
+	result, checkError := solver.Check(&smt.Query{
+		Declarations: nil,
+		Hypotheses:   nil,
+		Goal:         smt.BooleanLiteral(true),
+		Observe:      nil,
+	})
+
+	if _, isUnavailable := errors.AsType[*smt.UnavailableError](checkError); !isUnavailable {
+		test.Errorf("expected an UnavailableError, got %v", checkError)
+	}
+
+	if result.Status != smt.Unknown {
+		test.Errorf("expected unknown, got %+v", result)
 	}
 }
 

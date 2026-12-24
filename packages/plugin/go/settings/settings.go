@@ -74,10 +74,6 @@ const (
 	// PrivateDirectoryPrefix starts the name of the private directory in the
 	// temporary directory of the system.
 	PrivateDirectoryPrefix = ProjectName + "-solver-"
-	// UnavailableSolverFile is the path of the solver, in the temporary
-	// directory of the system, while there is no verified one. No file has this
-	// name, so starting it fails and nothing is proven.
-	UnavailableSolverFile = ProjectName + "-z3-unavailable"
 )
 
 // The names in the emitted JavaScript.

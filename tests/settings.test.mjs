@@ -24,7 +24,7 @@ const { EMPTY_LENGTH, NODE_VERSION, PROJECT_NAME, REPOSITORY_ROOT } = settings;
 const ONE_FINDING = 1;
 const LAST = -1;
 const SETUP_ACTION = ".github/actions/setup/action.yml";
-const DOCUMENTS = String.raw`^(?:AGENTS|README)\.md$|^docs/wiki/|^\.github/(?:actions|workflows)/|^\.(?:golangci\.yml|oxlintrc\.json)$`;
+const DOCUMENTS = String.raw`^(?:AGENTS|README)\.md$|^packages/[\w-]+/package\.json$|^docs/wiki/|^\.github/(?:actions|workflows)/|^\.(?:golangci\.yml|oxlintrc\.json)$`;
 const OUR_MANIFESTS = String.raw`^(?!tests/).*package\.json$`;
 
 /**
@@ -77,11 +77,13 @@ const versions = [
   ["golangci-lint", settings.GOLANGCI_LINT_VERSION],
   ["Node.js", NODE_VERSION],
   ["node-version", NODE_VERSION],
+  [PROJECT_NAME, names.PluginVersion],
   ["TypeScript", installed.get("typescript") ?? ""],
   ["z3", z3.version],
   // The wheel of a release has a fourth number.
   ["z3-solver", `${z3.version}.0`],
-  ...installed,
+  // The packages of the repository are taken from their directories and have no version there.
+  ...[...installed].filter(([, version]) => !version.startsWith("file:")),
 ];
 // What a file has to repeat because it cannot read the central file.
 const copies = [
@@ -193,6 +195,7 @@ await test("documents and configurations state the central versions", async (con
   });
   assert.ok(stated.some(({ file }) => file === "README.md"));
   assert.ok(stated.some(({ file }) => file.startsWith(".github/workflows/")));
+  assert.ok(stated.some(({ file }) => file === "packages/z3-linux-x64/package.json"));
   assert.ok(stated.some(({ file }) => file === ".golangci.yml"));
   assert.ok(stated.some(({ file }) => file === ".oxlintrc.json"));
   await Promise.all(

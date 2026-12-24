@@ -262,10 +262,8 @@ func analyzeProgram(
 	options configuration.Options,
 	commandFlags flags,
 ) (*analyze.Result, *solvers.Binary, []driver.Diagnostic) {
-	solver := &smt.Solver{
-		Path:   filepath.Join(os.TempDir(), settings.UnavailableSolverFile),
-		Rlimit: settings.ResourceLimit,
-	}
+	// The solver has no path until a verified copy exists, and then runs nothing.
+	solver := &smt.Solver{Path: "", Rlimit: settings.ResourceLimit}
 
 	binary, locateError := solvers.Locate(solvers.Z3, filepath.Dir(commandFlags.configurationPath))
 	if locateError == nil {
