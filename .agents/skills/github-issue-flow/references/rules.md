@@ -148,7 +148,7 @@ A `good first issue` és a `help wanted` maradhat, ha a repó nyílt forrású �
 - Egy Project van, öt nézettel. Az install az általa létrehozott új Projectből törli a GitHub által adott alapnézetet; meglévő Projectből nézetet nem töröl, a verify az ötön kívüli minden nézetet hibának jelez. A Projectben semmi új adat nincs: az issue-k státuszát, labeljeit és mezőit mutatja, más-más szűrővel. Új Project-mezőt nem kell létrehozni.
 - A Project Status opcióinak neve egyezik az issue-státuszokkal: Draft, Backlog, Todo, In progress, In review, Done. Csak egyező név esetén szinkronizál (kis- és nagybetűtől, szóköztől és emojitól függetlenül).
 - A státusz-szinkront a Project Workflows beállításai közt be kell kapcsolni, mert alapból ki van kapcsolva; ehhez nincs API.
-- A reviewra váró munka a Board In review oszlopában látszik, ehhez nem kell külön nézet.
+- Work whose review has accepted it, and which waits for the CI or the merge, stands in the column In review of the Board. Work under review is a draft pull request and stands in In progress. Neither needs a view of its own.
 - A Priority és az Effort beépített issue-mező, a Projectben oszlopként megjeleníthető.
 
 | Nézet | Elrendezés | Szűrő | Mire való |

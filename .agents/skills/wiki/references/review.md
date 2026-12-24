@@ -12,6 +12,8 @@ Two fresh agents get it, separately, for the same commit. Neither of them wrote 
 
 ## 2. Text
 
+In the first round this is about every changed page as a whole. From the second round on it is about the sentences that changed since the last round, and the assignment names the commit of that round. A sentence that did not change is an error then only when it is false or misleading. The review of the truth stays complete in every round.
+
 - Check every row of the table "The rules of the text" in SKILL.md on every sentence, and run the script too.
 - Put yourself in the place of the reader: you know only this one page and have to repair a failed build, or, when the page is about the tool's own code, have to change that code. Write down where you would get stuck and what is missing.
 - Check the structure ("The structure of a page"), and whether a human understands it too.
