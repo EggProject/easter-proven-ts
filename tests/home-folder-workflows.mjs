@@ -28,7 +28,10 @@ case "$*" in
     ;;
   "api graphql --paginate "*) printf '%s\\n' "$FAKE_REVIEWS" ;;
   "api --paginate repos/owner/repository/pulls/comments?"*) printf '%s\\n' "$FAKE_COMMENTS" ;;
-  "api --paginate repos/owner/repository/pulls/"*"/reviews?per_page=100") printf '%s\\n' "$FAKE_ALL_REVIEWS" ;;
+  "api --paginate repos/owner/repository/pulls/"*"/reviews?per_page=100")
+    pull_request="https://example.invalid/\${3%/reviews*}"
+    printf '%s\\n' "$FAKE_ALL_REVIEWS" | jq --arg address "$pull_request" 'map(select(.pull_request_url == $address))'
+    ;;
   "api --paginate "*"/comments?per_page=100 --jq "*)
     for filter; do :; done
     printf '%s\\n' "$FAKE_CONVERSATION" | jq --raw-output "$filter"

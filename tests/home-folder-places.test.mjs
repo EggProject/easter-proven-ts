@@ -105,7 +105,7 @@ const runText = async (event) => {
 
 await test("the workflow text starts for every new and edited text, runs the script of the default branch, and reads each value from every kind of event", async () => {
   const workflow = await readWorkflow("text");
-  // No schedule: GitHub can switch off a workflow that has one, and then this check too (docs/wiki/Inside-the-Plugin.md, Paths of home folders).
+  // No schedule: GitHub can switch off a workflow that has one, and then this check could stop too (docs/wiki/Inside-the-Plugin.md, Paths of home folders).
   assert.deepEqual(workflow.on, {
     issue_comment: { types: ["created", "edited"] },
     issues: { types: ["opened", "edited"] },

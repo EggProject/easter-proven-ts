@@ -100,14 +100,21 @@ await test("the daily look finds the address of a text, whatever character break
   assert.deepEqual(new Set(writesOf(calls)), new Set(marks.flat()));
 });
 
-await test("the daily look asks for the reviews and the review comments of the last seven days", async () => {
+await test("the daily look asks for every review and every review comment of the last seven days", async () => {
   const earliest = sevenDaysAgo();
   const { calls } = await runReviews({});
   const latest = sevenDaysAgo();
-  for (const pattern of [/updated:>=(?<time>\S+)/u, /since=(?<time>[^&]+)&/u]) {
-    const time = pattern.exec(calls)?.groups?.time ?? "";
-    assert.ok(earliest <= time && time <= latest, `${earliest} ${time} ${latest}`);
-  }
+  const time = /updated:>=(?<time>\S+)/u.exec(calls)?.groups?.time ?? "";
+  assert.ok(earliest <= time && time <= latest, `${earliest} ${time} ${latest}`);
+  // The fake answers whatever a query asks for, so the whole text of both calls is compared.
+  const search = `repo:owner/repository is:pr updated:>=${time}`;
+  const reviews = "reviews(last: 100) { totalCount nodes { url body } }";
+  const answer = `issueCount pageInfo { hasNextPage endCursor } nodes { ... on PullRequest { number ${reviews} } }`;
+  const query = `query($search: String!, $endCursor: String) { search(query: $search, type: ISSUE, first: 100, after: $endCursor) { ${answer} } }`;
+  assert.equal(
+    calls.replaceAll(/\s+/gu, " ").trim(),
+    `api graphql --paginate --raw-field search=${search} --raw-field query=${query} api --paginate repos/owner/repository/pulls/comments?since=${time}&per_page=100`,
+  );
 });
 
 await test("the daily look writes no second comment about a text that a workflow has named, and stays red", async () => {
@@ -124,6 +131,7 @@ await test("the daily look writes no second comment about a text that a workflow
   const [label] = await marksOf("7", []);
   assert.deepEqual(writesOf(calls), [label]);
   assert.ok(output.includes(address), output);
+  assert.match(output, /^home folder in text 1, line 1$/mu);
 });
 
 await test("the daily look names each text that no workflow has named yet", async () => {
@@ -166,14 +174,19 @@ await test("the daily look marks the other pull requests when a request for one 
   );
 });
 
-await test("the daily look reads all reviews of a pull request that has more than GitHub returns at once", async () => {
+await test("the daily look reads all reviews of each pull request that has more than GitHub returns at once, and loses no review comment", async () => {
   const { calls, output, status } = await runReviews({
+    comments: { 9: [SECRET] },
     reviewLimit: 1,
-    reviews: { 6: ["clean"], 7: [SECRET, SECRET] },
+    reviews: { 6: ["clean"], 7: [SECRET, SECRET], 8: [SECRET, "clean"] },
   });
   assert.equal(status, FOUND, output);
-  const marks = await marksOf("7", [addressOf("7", "review-1"), addressOf("7", "review-0")]);
-  assert.deepEqual(writesOf(calls), marks);
+  const marks = await Promise.all([
+    marksOf("7", [addressOf("7", "review-1"), addressOf("7", "review-0")]),
+    marksOf("8", [addressOf("8", "review-0")]),
+    marksOf("9", [addressOf("9", "comment-0")]),
+  ]);
+  assert.deepEqual(new Set(writesOf(calls)), new Set(marks.flat()));
   assert.doesNotMatch(calls, /pulls\/6\/reviews/u);
 });
 
@@ -220,6 +233,9 @@ await test("the daily look is green and writes nothing about clean texts", async
     assert.equal(status, SUCCESS, output);
     assert.doesNotMatch(calls, /issues\//u);
   }
+  const [nothing, clean] = runs;
+  assert.match(nothing.output, /\b0 lines of reviews and review comments since \d/u);
+  assert.match(clean.output, /\b3 lines of reviews and review comments since \d/u);
 });
 
 await test("the daily look is red when a request fails", async (context) => {

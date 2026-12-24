@@ -1,4 +1,4 @@
-# Finds the path of a home folder in a review or a review comment that the workflow text did not check when it was sent, or checked with fewer rights: on a pull request with a conflict, from a fork, or that changes text.yml. It stands in a file of its own, because GitHub switches off a workflow with a schedule after 60 days without activity, and then the workflow text would stop too.
+# Finds the path of a home folder in a review or a review comment that the workflow text did not check when it was sent, or checked with fewer rights: on a pull request with a conflict, from a fork, or that changes text.yml. It stands in a file of its own, because GitHub switches off a workflow with a schedule after 60 days without activity, and then the workflow text could stop too.
 name: reviews
 
 on:
