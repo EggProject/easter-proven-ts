@@ -76,7 +76,7 @@ flowchart TD
    git ls-remote origin refs/tags/v<version>
    ```
 
-**A new place that states the version** (a package, a lock file of an example, a constant) states the placeholder `0.0.0-development`. The version of a release stands only in its tag, so that a release changes no file; `tests/release.test.mjs` fails on any other version.
+**A new place that states the version** (a package, a lock file of an example, a constant) states the placeholder `0.0.0-development`. No file states the version of a release after 0.2.3, so that a release changes none; its tag and its GitHub release state it. `tests/release.test.mjs` fails on any other version.
 
 ## Pitfalls
 

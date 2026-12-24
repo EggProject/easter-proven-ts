@@ -19,8 +19,9 @@ const (
 	// in it is accepted.
 	LibraryPackage = NpmScope + "/types"
 	// PluginVersion is the version that "plugin version" prints. It is a
-	// placeholder, the same as in every package.json: the version of a release
-	// stands only in its tag and its GitHub release.
+	// placeholder, the same as in every package.json in packages/: no file
+	// states the version of a release after 0.2.3, its tag and its GitHub
+	// release do.
 	PluginVersion = "0.0.0-development"
 )
 

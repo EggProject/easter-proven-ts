@@ -11,13 +11,16 @@ const ONE = 1;
 const PLACEHOLDER = "0.0.0-development";
 
 /**
- * The versions of the packages of this repository in a file: in a package.json and in the entries of a package-lock.json, in every dependency on such a package, and in the plugin.
+ * The versions of the packages of this repository in a file: in a package.json and in the entries of a package-lock.json, in every dependency on such a package that is no path, and in the plugin.
  * @param {string} file - The path, relative to the repository.
  * @param {string} text - The text of the file.
  * @returns {string[]} The versions.
  */
 const statedVersions = (file, text) => {
-  const patterns = [/@easter-proven-ts\/[\w-]+(?:": "|@)(?<version>\d[^"\s`]*)/gu];
+  const patterns = [
+    /@easter-proven-ts\/[\w-]+@(?<version>\d[^"\s`]*)/gu,
+    /"@easter-proven-ts\/[\w-]+": "(?!file:)(?<version>[^"]*)"/gu,
+  ];
   if (/^packages\/[^/]+\/package\.json$/u.test(file)) {
     patterns.push(/^ {2}"version": "(?<version>[^"]*)"/gmu);
   }
@@ -33,6 +36,21 @@ const statedVersions = (file, text) => {
     Array.from(text.matchAll(pattern), ({ groups }) => groups?.version ?? "no version"),
   );
 };
+
+await test("a dependency on a package of this repository states every value but a path", () => {
+  const versions = ["0.2.4", "^0.2.4", "~0.2.4", ">=0.2.4 <1.0.0", "*", "latest", "", PLACEHOLDER];
+  // The name is put in here, because the next test reads this file too.
+  const dependency = "@easter-proven-ts/types";
+  const samples = [...versions, "file:../../packages/types"].map(
+    (value) => `    "${dependency}": "${value}"`,
+  );
+  for (const file of ["package.json", "package-lock.json", "README.md"]) {
+    assert.deepEqual(
+      samples.flatMap((sample) => statedVersions(file, sample)),
+      versions,
+    );
+  }
+});
 
 await test("every place that states the version of the packages states the placeholder", async () => {
   const { output } = await runCaptured("git", ["ls-files", "-z"], { directory: REPOSITORY_ROOT });

@@ -21,8 +21,8 @@ const HOST = "127.0.0.1";
 const OK = 200;
 const CREATED = 201;
 const REFUSED = 422;
-const repositoryUrl = new URL(REPOSITORY_ADDRESS);
-const REPOSITORY_NAME = repositoryUrl.pathname.replace("/", "");
+const { pathname } = new URL(REPOSITORY_ADDRESS);
+const REPOSITORY_NAME = pathname.replace("/", "");
 
 // Keeps the releases it creates in FAKE_RELEASES and what it was called with in FAKE_CALLS. With FAKE_OUTAGE set, GitHub gives no answer.
 const FAKE_GH = `#!/bin/sh
