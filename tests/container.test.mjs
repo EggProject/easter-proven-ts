@@ -1,4 +1,12 @@
 // Tests of scripts/container.mjs with a fake Docker: what it creates carries the label and the name of this checkout, and the clean-up removes that and nothing else.
+import {
+  COMMAND_FAILED,
+  EXECUTABLE_MODE,
+  PROJECT_NAME,
+  REPOSITORY_ROOT,
+  SCRIPTS_PATH,
+  SUCCESS,
+} from "#scripts/settings.mjs";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import os from "node:os";
@@ -6,10 +14,6 @@ import path from "node:path";
 import { runCaptured } from "#scripts/child-process.mjs";
 import { test } from "node:test";
 
-const root = path.resolve(import.meta.dirname, "..");
-const EXECUTABLE = 0o755;
-const SUCCESS = 0;
-const COMMAND_FAILED = 3;
 const DOCKER_FAILED = 1;
 
 // Writes its arguments into the log, one call per line, and answers the lists: with the objects of FAKE_OBJECTS set, one container, two images (one listed twice), one volume and the builder of the checkout exist.
@@ -45,7 +49,7 @@ fi
  */
 const runWithFake = async (directory, commandArguments, answers) => {
   const log = path.join(directory, "log");
-  await writeFile(path.join(directory, "docker"), FAKE_DOCKER, { mode: EXECUTABLE });
+  await writeFile(path.join(directory, "docker"), FAKE_DOCKER, { mode: EXECUTABLE_MODE });
   const environment = {
     FAKE_FAILURE: answers.failure ?? "",
     FAKE_LOG: log,
@@ -53,12 +57,12 @@ const runWithFake = async (directory, commandArguments, answers) => {
     PATH: `${directory}${path.delimiter}${process.env.PATH ?? ""}`,
   };
   if (answers.isCopy === true) {
-    await cp(path.join(root, "scripts"), path.join(directory, "scripts"), { recursive: true });
+    await cp(SCRIPTS_PATH, path.join(directory, "scripts"), { recursive: true });
   }
-  const checkout = answers.isCopy === true ? directory : root;
+  const checkout = answers.isCopy === true ? directory : REPOSITORY_ROOT;
   const script = path.join(checkout, "scripts", "container.mjs");
   const result = await runCaptured(process.execPath, [script, ...commandArguments], {
-    directory: root,
+    directory: REPOSITORY_ROOT,
     environment,
   });
   const text = await readFile(log, "utf8");
@@ -72,7 +76,7 @@ const runWithFake = async (directory, commandArguments, answers) => {
  * @returns {Promise<{ readonly status: number, readonly calls: readonly string[] }>} The exit status and the calls of Docker.
  */
 const runContainer = async (commandArguments, answers) => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "easter-proven-ts-container-"));
+  const directory = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-container-`));
   try {
     return await runWithFake(directory, commandArguments, answers);
   } finally {
@@ -98,9 +102,9 @@ await test("run creates everything with the label and the name of the checkout a
   assert.deepEqual(first.calls, [
     "buildx ls --format {{.Name}}",
     `buildx create --driver docker-container --name ${name}`,
-    `buildx build --builder ${name} --load --label ${label} --tag ${name} ${root}`,
+    `buildx build --builder ${name} --load --label ${label} --tag ${name} ${REPOSITORY_ROOT}`,
     `volume create --label ${label} ${name}`,
-    `run --rm --init --name ${name} --label ${label} --volume ${root}:/source:ro --volume ${name}:/workspace ${name} npm run lint:go`,
+    `run --rm --init --name ${name} --label ${label} --volume ${REPOSITORY_ROOT}:/source:ro --volume ${name}:/workspace ${name} npm run lint:go`,
   ]);
 });
 

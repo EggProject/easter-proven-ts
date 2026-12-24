@@ -19,11 +19,10 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/analyze"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/solvers"
 )
-
-const version = "0.2.0" // x-release-please-version
 
 // The exit codes of the sidecar.
 const (
@@ -43,11 +42,8 @@ const (
 	optionsStart    = 1
 )
 
-// The counts the sidecar compares with.
-const (
-	emptyLength = 0
-	noErrors    = 0
-)
+// noErrors is the number of errors of a program without one.
+const noErrors = 0
 
 func main() { os.Exit(run(os.Args[argumentsStart:])) }
 
@@ -57,7 +53,7 @@ func failureLog() *log.Logger {
 	// No date, time or source file before a message.
 	const plainMessages = 0
 
-	return log.New(os.Stderr, "@easter-proven-ts/plugin: ", plainMessages)
+	return log.New(os.Stderr, settings.PluginPackage+": ", plainMessages)
 }
 
 // printOutput writes the output of a command to the standard output stream.
@@ -74,7 +70,7 @@ func printOutput(text string) int {
 }
 
 func run(arguments []string) int {
-	if len(arguments) == emptyLength {
+	if len(arguments) == settings.EmptyLength {
 		failureLog().Print("command required")
 
 		return exitErrors
@@ -83,7 +79,7 @@ func run(arguments []string) int {
 	command, options := arguments[commandPosition], arguments[optionsStart:]
 	switch command {
 	case "version", "-v", "--version":
-		return printOutput("@easter-proven-ts/plugin " + version)
+		return printOutput(settings.PluginPackage + " " + settings.PluginVersion)
 	case "check", "build", "transform":
 		return execute(command, options)
 	default:
@@ -203,7 +199,7 @@ func execute(command string, arguments []string) int {
 	}
 	defer loaded.close()
 
-	if len(loaded.parseDiagnostics) > emptyLength {
+	if len(loaded.parseDiagnostics) > settings.EmptyLength {
 		report.Report(os.Stderr, func(writer io.Writer) {
 			driver.WritePrettyDiagnostics(writer, loaded.parseDiagnostics, commandFlags.workingDirectory)
 		})
@@ -267,8 +263,8 @@ func analyzeProgram(
 	commandFlags flags,
 ) (*analyze.Result, *solvers.Binary, []driver.Diagnostic) {
 	solver := &smt.Solver{
-		Path:   filepath.Join(os.TempDir(), "easter-proven-ts-z3-unavailable"),
-		Rlimit: smt.ResourceLimit,
+		Path:   filepath.Join(os.TempDir(), settings.UnavailableSolverFile),
+		Rlimit: settings.ResourceLimit,
 	}
 
 	binary, locateError := solvers.Locate(solvers.Z3, filepath.Dir(commandFlags.configurationPath))
@@ -324,7 +320,7 @@ func write(
 // withoutSolverFailures drops the per-obligation solver failures of a solver
 // that is missing or not the pinned one, which is reported once as CP900.
 func withoutSolverFailures(diagnostics []driver.Diagnostic) []driver.Diagnostic {
-	kept := make([]driver.Diagnostic, emptyLength, len(diagnostics))
+	kept := make([]driver.Diagnostic, settings.EmptyLength, len(diagnostics))
 	for _, reported := range diagnostics {
 		if !strings.Contains(reported.Message, "the solver failed") {
 			kept = append(kept, reported)
@@ -360,7 +356,7 @@ func emit(commandFlags flags, result *analyze.Result) int {
 		return exitInternalFailure
 	}
 
-	if len(emitDiagnostics) > emptyLength {
+	if len(emitDiagnostics) > settings.EmptyLength {
 		driver.WritePrettyDiagnostics(os.Stderr, emitDiagnostics, commandFlags.workingDirectory)
 
 		return exitErrors

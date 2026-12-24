@@ -12,6 +12,7 @@ import (
 	"unicode"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/predicate"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // The answers of z3 to a script, in order: sat, unsat or unknown, then
@@ -51,16 +52,9 @@ const (
 	codePointBits = 32
 )
 
-// ResourceLimit is z3's deterministic resource limit (rlimit) per query, a
-// constant of the plugin source: no option of a project changes it. Of the
-// queries of tests/fixtures z3 5.5.0 decides, the one of Spacer for
-// assignedInLoop in propagation-lost needs the most, 58,401,838
-// (docs/performance.md).
-const ResourceLimit = 70_000_000
-
 // Solver runs z3 as a child process, one process per query, with a
 // deterministic resource limit (rlimit) instead of a wall-clock timeout. The
-// plugin uses ResourceLimit; tests set other limits.
+// plugin uses settings.ResourceLimit; tests set other limits.
 type Solver struct {
 	Path   string
 	Rlimit uint64
@@ -84,30 +78,12 @@ type OutputError struct {
 
 func (outputError *OutputError) Error() string { return outputError.Message }
 
-// randomSeeds pins the seeds of the SMT core (smt.random_seed) and of the SAT
-// solver the floating-point theory is bit-blasted into (sat.random_seed). Both
-// default to 0 (z3 parameter reference,
-// https://microsoft.github.io/z3guide/programming/Parameters, and z3 -pm:smt,
-// z3 -pm:sat of the pinned binary); the script states them so that the answer
-// never depends on a default.
-const randomSeeds = "(set-option :smt.random_seed 0)\n(set-option :sat.random_seed 0)\n"
-
-// stringTactic decides a query that declares a string constant: the
-// floating-point terms are bit-blasted first (fpa2bv), then the SMT core solves
-// the bit-vector and string constraints. z3 5.5.0 made theory_nseq its only
-// string solver (its RELEASE_NOTES.md, "Version 5.5.0"), and its default tactic,
-// which leaves floating point to theory_fpa beside theory_nseq, answered
-// unknown ("incomplete (theory nseq)") on goals z3 4.13.4 decided
-// (TestStringAndFloatingPointQueryIsDecided). A query without a string keeps
-// the default tactic.
-const stringTactic = "(then simplify fpa2bv smt)"
-
 // checkCommand is the check-sat command of a query: with the string tactic
 // when the query declares a string constant.
 func checkCommand(query *Query) string {
 	for _, declaration := range query.Declarations {
 		if declaration.Sort == String {
-			return "(check-sat-using " + stringTactic + ")\n"
+			return "(check-sat-using " + settings.StringTactic + ")\n"
 		}
 	}
 
@@ -121,7 +97,7 @@ func (solver *Solver) Script(query *Query) string {
 	var builder strings.Builder
 	builder.WriteString("(set-option :produce-models true)\n")
 	fmt.Fprintf(&builder, "(set-option :rlimit %d)\n", solver.Rlimit)
-	builder.WriteString(randomSeeds)
+	builder.WriteString(settings.RandomSeedOptions)
 
 	for _, declaration := range query.Declarations {
 		fmt.Fprintf(&builder, "(declare-const %s %s)\n", declaration.Name, declaration.Sort.SMT())
@@ -135,13 +111,13 @@ func (solver *Solver) Script(query *Query) string {
 	builder.WriteString(checkCommand(query))
 	builder.WriteString("(get-info :reason-unknown)\n")
 
-	if len(query.Observe) > emptyLength {
-		observed := make([]string, emptyLength, len(query.Observe))
+	if len(query.Observe) > settings.EmptyLength {
+		observed := make([]string, settings.EmptyLength, len(query.Observe))
 		for _, current := range query.Observe {
 			observed = append(observed, current.Term.Text)
 		}
 
-		builder.WriteString("(get-value (" + strings.Join(observed, space) + "))\n")
+		builder.WriteString("(get-value (" + strings.Join(observed, settings.Space) + "))\n")
 	}
 
 	return builder.String()
@@ -184,7 +160,7 @@ func runScript(path, script string) (string, error) {
 
 func parseOutput(output string, query *Query) (Result, error) {
 	expressions, parseError := parseSymbolicExpressions(output)
-	if parseError != nil || len(expressions) == emptyLength {
+	if parseError != nil || len(expressions) == settings.EmptyLength {
 		return unanswered(), &OutputError{Message: fmt.Sprintf("z3: unreadable output %q", output)}
 	}
 
@@ -224,7 +200,7 @@ func unknownReason(reason string) string {
 
 // counterexample reads the observed values from the answer to get-value.
 func counterexample(expressions []symbolicExpression, query *Query) []Value {
-	if len(expressions) <= valuesAnswer || len(query.Observe) == emptyLength {
+	if len(expressions) <= valuesAnswer || len(query.Observe) == settings.EmptyLength {
 		return nil
 	}
 
@@ -268,7 +244,7 @@ func skipSeparators(text string, index int) int {
 func parseSymbolicExpressions(text string) ([]symbolicExpression, error) {
 	var expressions []symbolicExpression
 
-	index := startOfText
+	index := settings.StartOfText
 	for {
 		index = skipSeparators(text, index)
 		if index >= len(text) {
@@ -288,7 +264,7 @@ func parseSymbolicExpressions(text string) ([]symbolicExpression, error) {
 func parseSymbolicExpression(text string, index int) (symbolicExpression, int, error) {
 	switch text[index] {
 	case '(':
-		return parseList(text, index+len(openParenthesis))
+		return parseList(text, index+len(settings.OpenParenthesis))
 	case '"':
 		return parseStringAtom(text, index)
 	default:
@@ -313,7 +289,7 @@ func parseList(text string, index int) (symbolicExpression, int, error) {
 		}
 
 		if text[index] == ')' {
-			return symbolicExpression{atom: "", list: items, isList: true}, index + len(closeParenthesis), nil
+			return symbolicExpression{atom: "", list: items, isList: true}, index + len(settings.CloseParenthesis), nil
 		}
 
 		parsed, end, parseError := parseSymbolicExpression(text, index)
@@ -371,10 +347,10 @@ func renderValue(parsed symbolicExpression) string {
 // without a bit pattern literal.
 func specialFloatingPointValues() map[string]float64 {
 	return map[string]float64{
-		"+zero": zero,
-		"-zero": math.Copysign(zero, negativeSign),
-		"+oo":   math.Inf(positiveSign),
-		"-oo":   math.Inf(negativeSign),
+		"+zero": settings.Zero,
+		"-zero": math.Copysign(settings.Zero, settings.NegativeSign),
+		"+oo":   math.Inf(settings.PositiveSign),
+		"-oo":   math.Inf(settings.NegativeSign),
 		"NaN":   math.NaN(),
 	}
 }
@@ -383,7 +359,7 @@ func specialFloatingPointValues() map[string]float64 {
 func floatingPointValue(parsed symbolicExpression) (float64, bool) {
 	items := parsed.list
 	if len(items) != floatingPointParts {
-		return zero, false
+		return settings.Zero, false
 	}
 
 	switch items[floatingPointKind].atom {
@@ -397,29 +373,23 @@ func floatingPointValue(parsed symbolicExpression) (float64, bool) {
 		mantissa, mantissaFound := bitsOf(items[mantissaPart].atom)
 
 		if !signFound || !exponentFound || !mantissaFound {
-			return zero, false
+			return settings.Zero, false
 		}
 
 		return math.Float64frombits(sign<<signShift | exponent<<exponentShift | mantissa), true
 	default:
-		return zero, false
+		return settings.Zero, false
 	}
 }
-
-// The bases of the numeric literals z3 prints.
-const (
-	binary      = 2
-	hexadecimal = 16
-)
 
 func bitsOf(literal string) (uint64, bool) {
 	const prefixLength = len("#b")
 
-	bases := map[string]int{"#b": binary, "#x": hexadecimal}
+	bases := map[string]int{"#b": settings.BinaryBase, "#x": settings.HexadecimalBase}
 
 	base, found := bases[literal[:min(prefixLength, len(literal))]]
 	if !found {
-		return zero, false
+		return settings.Zero, false
 	}
 
 	bits, parseError := strconv.ParseUint(literal[prefixLength:], base, wordBits)
@@ -453,7 +423,7 @@ const escapePrefix = `\u{`
 func decodeEscape(builder *strings.Builder, text string) string {
 	digits, after, found := strings.Cut(text, "}")
 
-	codePoint, parseError := strconv.ParseUint(digits, hexadecimal, codePointBits)
+	codePoint, parseError := strconv.ParseUint(digits, settings.HexadecimalBase, codePointBits)
 	if !found || parseError != nil {
 		builder.WriteString(escapePrefix)
 

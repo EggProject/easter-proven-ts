@@ -10,26 +10,18 @@ import (
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/predicate"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
 const (
-	testRlimit = 10_000_000
 	leftName   = "left"
 	rightName  = "right"
 	resultName = "result"
-	// greaterOrEqual and greaterThan are the JavaScript operators >= and >.
-	greaterOrEqual = ">="
-	greaterThan    = ">"
-	// subtraction is the JavaScript operator -.
-	subtraction = "-"
 	// zeroSource is the number 0 as JavaScript prints it.
 	zeroSource = "0"
 	// expectedCounterexample is the failure of a test that expects a disproof.
 	expectedCounterexample = "expected a counterexample, got %+v"
-	emptyLength            = 0
-	// doubleBits is the size of a JavaScript number in bits.
-	doubleBits = 64
 	// firstValue and secondValue index the values of a counterexample.
 	firstValue  = 0
 	secondValue = 1
@@ -38,7 +30,7 @@ const (
 func newSolver(test *testing.T) *smt.Solver {
 	test.Helper()
 
-	return &smt.Solver{Path: testenvironment.Z3(test), Rlimit: testRlimit}
+	return &smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.TestResourceLimit}
 }
 
 func check(test *testing.T, solver *smt.Solver, query *smt.Query) smt.Result {
@@ -60,7 +52,7 @@ func parseJavaScriptNumber(test *testing.T, text string) float64 {
 		return number
 	}
 
-	number, parseError := strconv.ParseFloat(text, doubleBits)
+	number, parseError := strconv.ParseFloat(text, settings.DoubleBits)
 	if parseError != nil {
 		test.Fatalf("model value %q: %v", text, parseError)
 	}
@@ -70,13 +62,11 @@ func parseJavaScriptNumber(test *testing.T, text string) float64 {
 
 // specialNumbers are the numbers JavaScript prints by name, and -0.
 func specialNumbers() map[string]float64 {
-	const positiveSign, negativeSign, zero = 1, -1, 0
-
 	return map[string]float64{
 		"NaN":       math.NaN(),
-		"Infinity":  math.Inf(positiveSign),
-		"-Infinity": math.Inf(negativeSign),
-		"-0":        math.Copysign(zero, negativeSign),
+		"Infinity":  math.Inf(settings.PositiveSign),
+		"-Infinity": math.Inf(settings.NegativeSign),
+		"-0":        math.Copysign(settings.Zero, settings.NegativeSign),
 	}
 }
 
@@ -91,7 +81,7 @@ func javaScriptNumber(test *testing.T, text string) smt.Term {
 func javaScriptNumbers(test *testing.T, texts ...string) []smt.Term {
 	test.Helper()
 
-	terms := make([]smt.Term, emptyLength, len(texts))
+	terms := make([]smt.Term, settings.EmptyLength, len(texts))
 	for _, text := range texts {
 		terms = append(terms, javaScriptNumber(test, text))
 	}
@@ -108,8 +98,12 @@ func TestAddSubIsNotIdentityInFloat64(test *testing.T) {
 	query := smt.Query{
 		Declarations: []smt.Declaration{{Name: leftName, Sort: smt.Float}, {Name: rightName, Sort: smt.Float}},
 		Hypotheses:   nil,
-		Goal:         smt.Compare("===", smt.Arithmetic(subtraction, smt.Arithmetic("+", left, right), right), left),
-		Observe:      []smt.Observed{{Label: leftName, Term: left}, {Label: rightName, Term: right}},
+		Goal: smt.Compare(
+			"===",
+			smt.Arithmetic(settings.Subtraction, smt.Arithmetic("+", left, right), right),
+			left,
+		),
+		Observe: []smt.Observed{{Label: leftName, Term: left}, {Label: rightName, Term: right}},
 	}
 
 	result := check(test, newSolver(test), &query)
@@ -121,12 +115,12 @@ func TestAddSubIsNotIdentityInFloat64(test *testing.T) {
 		test.Fatalf("counterexample %+v does not break the identity", result.Model)
 	}
 	// The same goal over finite, non-negative inputs still fails: rounding.
-	zero := javaScriptNumber(test, zeroSource)
+	zeroTerm := javaScriptNumber(test, zeroSource)
 	query.Hypotheses = []smt.Term{
 		smt.IsFinite(left),
 		smt.IsFinite(right),
-		smt.Compare(greaterOrEqual, left, zero),
-		smt.Compare(greaterOrEqual, right, zero),
+		smt.Compare(settings.GreaterOrEqual, left, zeroTerm),
+		smt.Compare(settings.GreaterOrEqual, right, zeroTerm),
 	}
 
 	result = check(test, newSolver(test), &query)
@@ -202,7 +196,7 @@ func mathCalls() []mathCall {
 	pairs := []string{"0 -0", "-0 0", "1 NaN", "-3 2", "-Infinity 5"}
 	unary := []string{"abs", "floor", "ceil", "trunc", "round"}
 	binary := []string{"min", "max"}
-	calls := make([]mathCall, emptyLength, len(unary)*len(inputs)+len(binary)*len(pairs))
+	calls := make([]mathCall, settings.EmptyLength, len(unary)*len(inputs)+len(binary)*len(pairs))
 
 	for _, name := range unary {
 		for _, input := range inputs {
@@ -251,7 +245,7 @@ func TestMathBuiltinsMatchNode(test *testing.T) {
 	test.Parallel()
 
 	calls := mathCalls()
-	expressions := make([]string, emptyLength, len(calls))
+	expressions := make([]string, settings.EmptyLength, len(calls))
 
 	for _, call := range calls {
 		expressions = append(expressions, call.javaScript())
@@ -345,16 +339,20 @@ func TestStringLengthOfConcatenationIsDecided(test *testing.T) {
 func TestStringAndFloatingPointQueryIsDecided(test *testing.T) {
 	test.Parallel()
 
-	const textName, numberName = "text", "number"
+	const textName, floatName = "text", "number"
 
-	text, number := smt.Variable(textName, smt.String), smt.Variable(numberName, smt.Float)
-	zero := javaScriptNumber(test, zeroSource)
+	text, number := smt.Variable(textName, smt.String), smt.Variable(floatName, smt.Float)
+	zeroTerm := javaScriptNumber(test, zeroSource)
 
 	result := check(test, newSolver(test), &smt.Query{
-		Declarations: []smt.Declaration{{Name: textName, Sort: smt.String}, {Name: numberName, Sort: smt.Float}},
-		Hypotheses:   []smt.Term{smt.Compare(greaterThan, smt.Length(text), zero)},
-		Goal:         smt.Compare(greaterThan, smt.Arithmetic(subtraction, number, javaScriptNumber(test, "1")), zero),
-		Observe:      nil,
+		Declarations: []smt.Declaration{{Name: textName, Sort: smt.String}, {Name: floatName, Sort: smt.Float}},
+		Hypotheses:   []smt.Term{smt.Compare(settings.GreaterThan, smt.Length(text), zeroTerm)},
+		Goal: smt.Compare(
+			settings.GreaterThan,
+			smt.Arithmetic(settings.Subtraction, number, javaScriptNumber(test, "1")),
+			zeroTerm,
+		),
+		Observe: nil,
 	})
 	if result.Status != smt.Disproved {
 		test.Fatalf(expectedCounterexample, result)
@@ -366,17 +364,19 @@ func TestStringAndFloatingPointQueryIsDecided(test *testing.T) {
 func TestRlimitYieldsUnknown(test *testing.T) {
 	test.Parallel()
 
-	const smallestRlimit = 1
-
 	solver := newSolver(test)
-	solver.Rlimit = smallestRlimit
+	solver.Rlimit = settings.ExhaustedResourceLimit
 	left, right := smt.Variable(leftName, smt.Float), smt.Variable(rightName, smt.Float)
 
 	result := check(test, solver, &smt.Query{
 		Declarations: []smt.Declaration{{Name: leftName, Sort: smt.Float}, {Name: rightName, Sort: smt.Float}},
 		Hypotheses:   nil,
-		Goal:         smt.Compare(greaterOrEqual, smt.Arithmetic("*", left, right), javaScriptNumber(test, zeroSource)),
-		Observe:      nil,
+		Goal: smt.Compare(
+			settings.GreaterOrEqual,
+			smt.Arithmetic("*", left, right),
+			javaScriptNumber(test, zeroSource),
+		),
+		Observe: nil,
 	})
 	if result.Status != smt.Unknown || !strings.Contains(result.Reason, "rlimit") {
 		test.Fatalf("expected unknown (rlimit), got %+v", result)
@@ -389,7 +389,7 @@ func TestRlimitYieldsUnknown(test *testing.T) {
 func TestScriptPinsTheRandomSeeds(test *testing.T) {
 	test.Parallel()
 
-	solver := smt.Solver{Path: "", Rlimit: testRlimit}
+	solver := smt.Solver{Path: "", Rlimit: settings.TestResourceLimit}
 	script := solver.Script(&smt.Query{
 		Declarations: nil,
 		Hypotheses:   nil,

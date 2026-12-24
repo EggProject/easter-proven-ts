@@ -1,0 +1,152 @@
+// Every setting of the scripts, of the tests and of the container: versions, addresses, digests, limits, permissions, names and paths. A setting is a value that can change while the code stays correct. A new one is added only here, with a comment that says why it has its value; those of the plugin stand in packages/plugin/go/settings/settings.go and those of the Next.js example in examples/nextjs/settings.mjs. tests/settings.test.mjs fails when a setting stands anywhere else, or when a file that has to repeat one, such as a package.json or a workflow, states another value.
+//
+// It imports only what Node.js brings and reads no file, because the installers read it before "npm ci". scripts/setup.sh runs before Node.js exists and reads the constants it needs from the lines of this file: such a constant stands on one line, as const NAME = "value";.
+import path from "node:path";
+
+// The names of the project and where it stands.
+const PROJECT_NAME = "easter-proven-ts";
+const REPOSITORY_ADDRESS = "https://github.com/EggProject/easter-proven-ts";
+const WIKI_ADDRESS = `${REPOSITORY_ADDRESS}/wiki/`;
+// The files and the directories of the repository, as the wiki links to them.
+const FILES_ADDRESS = `${REPOSITORY_ADDRESS}/blob/main/`;
+const DIRECTORIES_ADDRESS = `${REPOSITORY_ADDRESS}/tree/main/`;
+
+// Node.js: the newest release that every tool of the repository runs on. Its digests are published in SHASUMS256.txt next to the archives.
+const NODE_VERSION = "26.15.1";
+const NODE_RELEASES_ADDRESS = "https://nodejs.org/dist";
+const NODE_LINUX_X64_SHA256 = "1866b4e5a0116e006cdffd40c32980429760613406df18fa5e8900efd0a662cd";
+const NODE_LINUX_ARM64_SHA256 = "445cbe20f8dd106dabd470c81bcb0f7758684dac81dc2b68dffcb8af6de927b5";
+
+// The version of the Go language the go.work asks for: the one the modules of ttsc need.
+const GO_VERSION = "1.27";
+// The version packages/plugin/go/go.mod gives the modules that come with ttsc; no registry has it.
+const BUNDLED_MODULE_VERSION = "v0.0.0";
+// The Go module of ttsc.
+const TTSC_MODULE = "github.com/samchon/ttsc/packages/ttsc";
+
+// The linter of the Go code: the newest release, with the digests it publishes in golangci-lint-<version>-checksums.txt.
+const GOLANGCI_LINT_VERSION = "2.16.0";
+const GOLANGCI_LINT_ADDRESS = "https://github.com/golangci/golangci-lint/releases/download";
+// The archive of each platform, by the npm name of the platform: its own name for the platform and its SHA-256 digest.
+const GOLANGCI_LINT_ARCHIVES = new Map([
+  [
+    "linux-arm64",
+    {
+      platform: "linux-arm64",
+      sha256: "528fd13315d32c624407cbd1f8e0193cbb469c3911ff5c998fbc5a40091e1066",
+    },
+  ],
+  [
+    "linux-x64",
+    {
+      platform: "linux-amd64",
+      sha256: "9bb2f6f4a1d527a30f4dbf185efcb6435e86578f3bef62eb0a476467ca15e758",
+    },
+  ],
+]);
+
+// The container of the Dockerfile. The label marks what belongs to a checkout, and the digits of a digest tell the checkouts apart: 12, as many as Docker shows of an identifier.
+const CONTAINER_LABEL = PROJECT_NAME;
+const CONTAINER_DIGEST_LENGTH = 12;
+const CONTAINER_COMMAND = ["npm", "test"];
+// Where the Dockerfile expects the checkout and the volume.
+const CONTAINER_CHECKOUT_PATH = "/source";
+const CONTAINER_VOLUME_PATH = "/workspace";
+
+// The permissions of the files the scripts and the tests write: everybody reads them, only the owner changes them.
+const EXECUTABLE_MODE = 0o755;
+const FILE_MODE = 0o644;
+
+// How much of the output of an example its test shows: the end of a command, and the first diagnostics of the broken variant.
+const SHOWN_LINES = 12;
+const SHOWN_DIAGNOSTIC_LINES = 6;
+
+// The paths of the repository.
+const REPOSITORY_ROOT = path.resolve(import.meta.dirname, "..");
+const PACKAGES_PATH = path.join(REPOSITORY_ROOT, "packages");
+const PLUGIN_GO_PATH = path.join(PACKAGES_PATH, "plugin", "go");
+const BINARIES_PATH = path.join(PLUGIN_GO_PATH, "solvers", "binaries.json");
+const SCRIPTS_PATH = path.join(REPOSITORY_ROOT, "scripts");
+const TESTS_PATH = path.join(REPOSITORY_ROOT, "tests");
+const FIXTURES_PATH = path.join(TESTS_PATH, "fixtures");
+const EXAMPLES_PATH = path.join(REPOSITORY_ROOT, "examples");
+const WIKI_PATH = path.join(REPOSITORY_ROOT, "docs", "wiki");
+const WORKFLOWS_PATH = path.join(REPOSITORY_ROOT, ".github", "workflows");
+const GO_WORK_PATH = path.join(REPOSITORY_ROOT, "go.work");
+const GO_LINT_CONFIGURATION_PATH = path.join(REPOSITORY_ROOT, ".golangci.yml");
+const OXLINT_CONFIGURATION_PATH = path.join(REPOSITORY_ROOT, ".oxlintrc.json");
+
+// The paths of what is installed: the npm packages, the programs in them and golangci-lint with the stamp of its archive.
+const NODE_MODULES_PATH = path.join(REPOSITORY_ROOT, "node_modules");
+const TTSC_PACKAGE_PATH = path.join(NODE_MODULES_PATH, "ttsc");
+const TTSC_PATH = path.join(TTSC_PACKAGE_PATH, "lib", "launcher", "ttsc.js");
+const OXLINT_PATH = path.join(NODE_MODULES_PATH, ".bin", "oxlint");
+const GOLANGCI_LINT_PATH = path.join(REPOSITORY_ROOT, ".tools", "golangci-lint", "golangci-lint");
+const GOLANGCI_LINT_STAMP_PATH = `${GOLANGCI_LINT_PATH}.sha256`;
+// Where ttsc keeps the built plugin. The examples and the tests share it, so that it is built once.
+const PLUGIN_CACHE_PATH =
+  process.env.TTSC_CACHE_DIR ?? path.join(NODE_MODULES_PATH, ".cache", "ttsc");
+
+// Shared constants: no settings, but facts that more than one file compares with.
+const SUCCESS = 0;
+// The status of the fakes that stand in for a command that fails.
+const COMMAND_FAILED = 3;
+// The position of the first argument in process.argv, after Node.js and the script.
+const ARGUMENTS_START = 2;
+const EMPTY_LENGTH = 0;
+const NOT_FOUND = -1;
+// The line of a diagnostic that names no file.
+const NO_LINE = 0;
+
+export {
+  ARGUMENTS_START,
+  BINARIES_PATH,
+  BUNDLED_MODULE_VERSION,
+  COMMAND_FAILED,
+  CONTAINER_CHECKOUT_PATH,
+  CONTAINER_COMMAND,
+  CONTAINER_DIGEST_LENGTH,
+  CONTAINER_LABEL,
+  CONTAINER_VOLUME_PATH,
+  DIRECTORIES_ADDRESS,
+  EMPTY_LENGTH,
+  EXAMPLES_PATH,
+  EXECUTABLE_MODE,
+  FILES_ADDRESS,
+  FILE_MODE,
+  FIXTURES_PATH,
+  GOLANGCI_LINT_ADDRESS,
+  GOLANGCI_LINT_ARCHIVES,
+  GOLANGCI_LINT_PATH,
+  GOLANGCI_LINT_STAMP_PATH,
+  GOLANGCI_LINT_VERSION,
+  GO_LINT_CONFIGURATION_PATH,
+  GO_VERSION,
+  GO_WORK_PATH,
+  NODE_LINUX_ARM64_SHA256,
+  NODE_LINUX_X64_SHA256,
+  NODE_MODULES_PATH,
+  NODE_RELEASES_ADDRESS,
+  NODE_VERSION,
+  NOT_FOUND,
+  NO_LINE,
+  OXLINT_CONFIGURATION_PATH,
+  OXLINT_PATH,
+  PACKAGES_PATH,
+  PLUGIN_CACHE_PATH,
+  PLUGIN_GO_PATH,
+  PROJECT_NAME,
+  REPOSITORY_ADDRESS,
+  REPOSITORY_ROOT,
+  SCRIPTS_PATH,
+  SHOWN_DIAGNOSTIC_LINES,
+  SHOWN_LINES,
+  SUCCESS,
+  TESTS_PATH,
+  TTSC_MODULE,
+  TTSC_PACKAGE_PATH,
+  TTSC_PATH,
+  WIKI_ADDRESS,
+  WIKI_PATH,
+  WORKFLOWS_PATH,
+};

@@ -1,12 +1,8 @@
 // Runs the pinned Oxlint (configuration: .oxlintrc.json) over every JavaScript and TypeScript file of the repository, type-aware. The examples are linted with their own dependencies, so an example without node_modules is installed first.
+import { EMPTY_LENGTH, EXAMPLES_PATH, OXLINT_PATH, REPOSITORY_ROOT, SUCCESS } from "./settings.mjs";
 import { access, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
-import { root } from "./go-environment.mjs";
 import { runInherited } from "./child-process.mjs";
-
-const examplesDirectory = path.join(root, "examples");
-const SUCCESS = 0;
-const EMPTY_LENGTH = 0;
 
 /**
  * Whether a path exists.
@@ -27,12 +23,12 @@ const exists = async (location) => {
  * @returns {Promise<string[]>} The directories.
  */
 const exampleInstallDirectories = async () => {
-  const entries = await readdir(examplesDirectory, { withFileTypes: true });
+  const entries = await readdir(EXAMPLES_PATH, { withFileTypes: true });
   const lists = await Promise.all(
     entries
       .filter((entry) => entry.isDirectory())
       .map(async (entry) => {
-        const directory = path.join(examplesDirectory, entry.name);
+        const directory = path.join(EXAMPLES_PATH, entry.name);
         const description = /** @type {{ install: string[] }} */ (
           JSON.parse(await readFile(path.join(directory, "example.json"), "utf8"))
         );
@@ -64,5 +60,5 @@ const installMissing = async (directories) => {
 const installStatus = await installMissing(await exampleInstallDirectories());
 process.exitCode =
   installStatus === SUCCESS
-    ? await runInherited(path.join(root, "node_modules", ".bin", "oxlint"), [], { directory: root })
+    ? await runInherited(OXLINT_PATH, [], { directory: REPOSITORY_ROOT })
     : installStatus;

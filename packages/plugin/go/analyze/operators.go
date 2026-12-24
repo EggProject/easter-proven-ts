@@ -3,6 +3,7 @@ package analyze
 import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
@@ -44,7 +45,7 @@ func (prover *prover) increment(target *shimast.Node, operator shimast.Kind, old
 	if old.isScalar() && old.term.Sort == smt.Float {
 		operation := addition
 		if operator == shimast.KindMinusMinusToken {
-			operation = subtraction
+			operation = settings.Subtraction
 		}
 
 		updated = scalarValue(smt.Arithmetic(operation, old.term, smt.Number(incrementStep)))
@@ -93,7 +94,7 @@ func (prover *prover) assign(assigned *shimast.Node, stored value) {
 // SMT operation.
 func arithmeticOperators() map[shimast.Kind]string {
 	return map[shimast.Kind]string{
-		shimast.KindPlusToken: addition, shimast.KindMinusToken: subtraction,
+		shimast.KindPlusToken: addition, shimast.KindMinusToken: settings.Subtraction,
 		shimast.KindAsteriskToken: multiplication, shimast.KindSlashToken: division,
 	}
 }
@@ -101,7 +102,7 @@ func arithmeticOperators() map[shimast.Kind]string {
 // compoundOperators maps the compound assignments to their arithmetic.
 func compoundOperators() map[shimast.Kind]string {
 	return map[shimast.Kind]string{
-		shimast.KindPlusEqualsToken: addition, shimast.KindMinusEqualsToken: subtraction,
+		shimast.KindPlusEqualsToken: addition, shimast.KindMinusEqualsToken: settings.Subtraction,
 		shimast.KindAsteriskEqualsToken: multiplication, shimast.KindSlashEqualsToken: division,
 	}
 }
@@ -226,7 +227,7 @@ func undefinedComparison(operator shimast.Kind, left, right value) (smt.Term, bo
 // isUndefined reports whether a value is undefined itself.
 func isUndefined(current value) bool {
 	return !current.isScalar() && current.object == nil && current.array == nil && current.mayBeAbsent() &&
-		current.absent.Text == trueText
+		current.absent.Text == settings.TrueText
 }
 
 // equalityOperators maps === and !== to their encoding.

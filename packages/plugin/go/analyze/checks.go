@@ -3,6 +3,8 @@ package analyze
 import (
 	"strconv"
 	"strings"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // The shared helpers every module with checks gets: check throws the
@@ -124,7 +126,12 @@ func helperBaseNames() map[shapeKind]func(current *shape) string {
 }
 
 func literalHelperName(literal string) string {
-	names := map[string]string{undefinedText: "Undefined", "null": "Null", trueText: "True", falseText: "False"}
+	names := map[string]string{
+		undefinedText:      "Undefined",
+		"null":             "Null",
+		settings.TrueText:  "True",
+		settings.FalseText: "False",
+	}
 	if name, found := names[literal]; found {
 		return name
 	}
@@ -133,7 +140,7 @@ func literalHelperName(literal string) string {
 }
 
 func joinedHelperName(members []*shape, separator string) string {
-	names := make([]string, emptyLength, len(members))
+	names := make([]string, settings.EmptyLength, len(members))
 	for _, member := range members {
 		names = append(names, helperBaseName(member))
 	}
@@ -154,7 +161,7 @@ func (edits *fileEdits) sharedHelpersSource() string {
 	check := functionKeyword + edits.prefix + checkHelper +
 		"(value: unknown, check: (value: unknown, path: string, location: string) => string, " +
 		"path: string, location: string): any { const failure = check(value, path, location); " +
-		"if (failure !== \"\") { const violation = new RangeError(\"[easter-proven-ts] \" + failure); " +
+		"if (failure !== \"\") { const violation = new RangeError(\"" + settings.ViolationPrefix + "\" + failure); " +
 		"violation.name = \"ContractViolation\"; throw violation; } return value; } "
 
 	if !edits.checksResolved {
@@ -184,7 +191,7 @@ func (edits *fileEdits) shapeHelperSource(name string, current *shape) string {
 
 // fail renders the violation of the shape itself.
 func (edits *fileEdits) fail(current *shape) string {
-	return edits.prefix + failureHelper + openParenthesis + javaScriptString(shapeLabel(current)) +
+	return edits.prefix + failureHelper + settings.OpenParenthesis + javaScriptString(shapeLabel(current)) +
 		", checked, path, location)"
 }
 
@@ -211,7 +218,7 @@ func (edits *fileEdits) part(current *shape, valueText, pathText string) string 
 		return ""
 	}
 
-	return edits.prefix + name + openParenthesis + valueText + argumentSeparator + pathText + ", location)"
+	return edits.prefix + name + settings.OpenParenthesis + valueText + argumentSeparator + pathText + ", location)"
 }
 
 // isObjectCondition accepts an object or a function, which can carry fields.
@@ -275,7 +282,7 @@ func scalarCondition(current *shape) string {
 
 // firstFailure returns the first violation of checks, or "".
 func (*fileEdits) firstFailure(checks []string) string {
-	if len(checks) == emptyLength {
+	if len(checks) == settings.EmptyLength {
 		return noViolation
 	}
 
@@ -285,7 +292,7 @@ func (*fileEdits) firstFailure(checks []string) string {
 // memberChecks renders the checks of the members of a union or
 // intersection on the same value.
 func (edits *fileEdits) memberChecks(current *shape, valueText, pathText string) []string {
-	checks := make([]string, emptyLength, len(current.members))
+	checks := make([]string, settings.EmptyLength, len(current.members))
 	for _, member := range current.members {
 		if check := edits.part(member, valueText, pathText); check != "" {
 			checks = append(checks, check)
@@ -296,7 +303,7 @@ func (edits *fileEdits) memberChecks(current *shape, valueText, pathText string)
 }
 
 func (edits *fileEdits) objectCheckBody(current *shape) string {
-	checks := make([]string, emptyLength, len(current.fields))
+	checks := make([]string, settings.EmptyLength, len(current.fields))
 
 	for _, member := range current.fields {
 		valueText := "checked[" + javaScriptString(member.name) + "]"
@@ -328,7 +335,7 @@ func (edits *fileEdits) arrayCheckBody(current *shape) string {
 }
 
 func (edits *fileEdits) tupleCheckBody(current *shape) string {
-	checks := make([]string, emptyLength, len(current.members))
+	checks := make([]string, settings.EmptyLength, len(current.members))
 
 	for index, member := range current.members {
 		position := strconv.Itoa(index)
@@ -339,13 +346,18 @@ func (edits *fileEdits) tupleCheckBody(current *shape) string {
 
 	length := strconv.Itoa(len(current.members))
 
-	return failIf + openParenthesis + edits.isArrayCondition() + " && checked.length === " + length + closeParenthesis +
-		failThen + edits.fail(current) + endBlock + edits.firstFailure(checks)
+	return failIf + settings.OpenParenthesis + edits.isArrayCondition() + " && checked.length === " + length +
+		settings.CloseParenthesis +
+		failThen + edits.fail(
+		current,
+	) + endBlock + edits.firstFailure(
+		checks,
+	)
 }
 
 func (edits *fileEdits) unionCheckBody(current *shape) string {
 	checks := edits.memberChecks(current, checkedValue, "path")
-	accepted := make([]string, emptyLength, len(checks))
+	accepted := make([]string, settings.EmptyLength, len(checks))
 
 	for _, check := range checks {
 		accepted = append(accepted, check+" === \"\"")
@@ -361,7 +373,7 @@ func (edits *fileEdits) mapCheckBody(current *shape) string {
 		"entry[1]",
 		"path + \".get(\" + "+edits.prefix+describeHelper+"(entry[0]) + \")\"",
 	)
-	checks := make([]string, emptyLength, mapMembers)
+	checks := make([]string, settings.EmptyLength, mapMembers)
 
 	for _, check := range []string{key, entryValue} {
 		if check != "" {
@@ -373,7 +385,7 @@ func (edits *fileEdits) mapCheckBody(current *shape) string {
 		"typeof checked.entries === \"function\")"
 
 	loop := ""
-	if len(checks) > emptyLength {
+	if len(checks) > settings.EmptyLength {
 		loop = "for (const entry of checked.entries()) { const failure = " + strings.Join(checks, orElse) +
 			returnFirstFailure
 	}

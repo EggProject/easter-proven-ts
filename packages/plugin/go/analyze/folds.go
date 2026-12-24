@@ -3,6 +3,7 @@ package analyze
 import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
@@ -41,11 +42,11 @@ func (prover *prover) libraryMethodCall(node, callee *shimast.Node, receiver val
 // a generator, whose parameters are the accumulator and the element named by
 // identifiers. It returns nil otherwise.
 func foldCallback(node *shimast.Node) *shimast.Node {
-	if len(node.Arguments()) == emptyLength {
+	if len(node.Arguments()) == settings.EmptyLength {
 		return nil
 	}
 
-	callback := skipOuter(node.Arguments()[firstElement])
+	callback := skipOuter(node.Arguments()[settings.FirstElement])
 	if callback.Kind != shimast.KindArrowFunction && callback.Kind != shimast.KindFunctionExpression ||
 		len(callback.Parameters()) != foldParameters || !hasIdentifierParameters(callback) ||
 		!isPlainFunction(callback) {
@@ -70,7 +71,7 @@ func (prover *prover) fold(node, callee *shimast.Node, receiver value) (value, b
 		return unknownValue(), false
 	}
 
-	accumulator := callback.Parameters()[firstElement]
+	accumulator := callback.Parameters()[settings.FirstElement]
 
 	symbol := prover.symbolOf(accumulator.Name())
 	if symbol == nil {
@@ -137,7 +138,7 @@ func (prover *prover) foldInitial(node *shimast.Node, receiver value) value {
 // and stores the result of the callback in the accumulator.
 func (prover *prover) foldIteration(callback *shimast.Node, receiver value, label, method string) {
 	parameters := callback.Parameters()
-	accumulator := parameters[firstElement]
+	accumulator := parameters[settings.FirstElement]
 	symbol := prover.symbolOf(accumulator.Name())
 
 	if accumulator.Type() != nil {
@@ -271,7 +272,7 @@ const comparatorParameters = 2
 // parameters and its result, and records that every element of the array
 // is an argument of it. It reports false when the comparator does not.
 func (prover *prover) obligateComparator(node *shimast.Node, receiver value, method string) bool {
-	comparator := skipOuter(node.Arguments()[firstElement])
+	comparator := skipOuter(node.Arguments()[settings.FirstElement])
 	if comparator.Kind != shimast.KindArrowFunction && comparator.Kind != shimast.KindFunctionExpression ||
 		len(comparator.Parameters()) != comparatorParameters || comparator.Type() == nil {
 		return false
@@ -287,7 +288,7 @@ func (prover *prover) obligateComparator(node *shimast.Node, receiver value, met
 		name := declarationName(parameter)
 		element, facts := prover.anyElement(receiver.array, parameter.Name(), receiver.array.label+anyElementPath)
 		prover.obligateShape(prover.analyzer.shapeOf(parameter.Type()), element, place{
-			node:      node.Arguments()[firstElement],
+			node:      node.Arguments()[settings.FirstElement],
 			target:    target("argument "+name, " of the "+method+" comparator", "passes "+name, equalsText),
 			path:      "",
 			condition: facts,

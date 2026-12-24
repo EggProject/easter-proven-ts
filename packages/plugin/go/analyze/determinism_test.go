@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
@@ -107,21 +108,19 @@ const queryLogSuffix = ".smt2"
 func recordingSolver(test *testing.T) *smt.Solver {
 	test.Helper()
 
-	// The wrapper is a shell script the solver runs, so it must be executable.
-	const executablePermissions = 0o700
-
 	solverPath := testenvironment.Z3(test)
 	wrapper := filepath.Join(test.TempDir(), "z3")
 	log, solver := shellQuoted(wrapper+queryLogSuffix), shellQuoted(solverPath)
 	script := "#!/bin/sh\ntee -a " + log + " | " + solver + ` "$@"` + "\n"
 
+	// The wrapper is a shell script the solver runs, so it must be executable.
 	//nolint:gosec // the wrapper is a test executable in a temporary directory of the test
-	writeError := os.WriteFile(wrapper, []byte(script), executablePermissions)
+	writeError := os.WriteFile(wrapper, []byte(script), settings.PrivateExecutableMode)
 	if writeError != nil {
 		test.Fatal(writeError)
 	}
 
-	return &smt.Solver{Path: wrapper, Rlimit: smt.ResourceLimit}
+	return &smt.Solver{Path: wrapper, Rlimit: settings.ResourceLimit}
 }
 
 // shellQuoted quotes text as one word of a POSIX shell command.
@@ -201,14 +200,10 @@ func TestQueriesAreIndependentOfSourceNames(test *testing.T) {
 func TestQueriesAreTheSameOnEveryRun(test *testing.T) {
 	test.Parallel()
 
-	// Go randomizes map iteration on every range statement, so a few runs
-	// expose an order that depends on it.
-	const runs = 5
-
 	source := loopSource + foldSource
 	baseline := queriesOf(test, source)
 
-	for run := range runs {
+	for run := range settings.DeterminismRuns {
 		test.Run(strconv.Itoa(run), func(subtest *testing.T) {
 			subtest.Parallel()
 

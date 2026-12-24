@@ -10,10 +10,9 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/analyze"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
-
-const emptyLength = 0
 
 // analyzeSource analyses one TypeScript module held in memory, in a virtual
 // project inside the repository so that @easter-proven-ts/types resolves.
@@ -22,7 +21,7 @@ func analyzeSource(test *testing.T, source string) []string {
 
 	result := analyzeResult(test, source)
 
-	messages := make([]string, emptyLength, len(result.Diagnostics))
+	messages := make([]string, settings.EmptyLength, len(result.Diagnostics))
 	for _, reported := range result.Diagnostics {
 		messages = append(messages, reported.Message)
 	}
@@ -35,7 +34,7 @@ func analyzeSource(test *testing.T, source string) []string {
 func analyzeResult(test *testing.T, source string) *analyze.Result {
 	test.Helper()
 
-	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: smt.ResourceLimit}
+	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ResourceLimit}
 
 	return analyzeWithSolver(test, source, solver)
 }
@@ -99,7 +98,7 @@ func analyzeModule(test *testing.T, module string, solver *smt.Solver, adjustmen
 	// package reachable, up to a peak of 2.6 GB (docs/performance.md).
 	defer closeProgram(test, program)
 
-	if len(parseDiagnostics) > emptyLength {
+	if len(parseDiagnostics) > settings.EmptyLength {
 		test.Fatalf("configuration diagnostics: %+v", parseDiagnostics)
 	}
 
@@ -142,20 +141,18 @@ func expectMessages(test *testing.T, messages []string, want ...string) {
 // TestExhaustedResourceLimitIsUnproven verifies that an obligation z3 cannot
 // decide within the resource limit is CP200 with the reason and a suggestion
 // that asks for no setting: the limit is a constant of the plugin source
-// (smt.ResourceLimit), and no option of a project changes it.
+// (settings.ResourceLimit), and no option of a project changes it.
 func TestExhaustedResourceLimitIsUnproven(test *testing.T) {
 	test.Parallel()
 
-	const smallestLimit = 1
-
-	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: smallestLimit}
+	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ExhaustedResourceLimit}
 	result := analyzeWithSolver(test, `
 export function applyDiscount(total: PositiveOrZeroNumber, discount: PositiveOrZeroNumber): PositiveOrZeroNumber {
   return discount >= total ? 0 : total - discount;
 }
 `, solver)
 
-	messages := make([]string, emptyLength, len(result.Diagnostics))
+	messages := make([]string, settings.EmptyLength, len(result.Diagnostics))
 	for _, reported := range result.Diagnostics {
 		messages = append(messages, reported.Message)
 	}

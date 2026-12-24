@@ -5,12 +5,9 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
-
-// maximumUnrolledIterations is how many iterations bounded unrolling
-// executes from the start of a loop when it looks for a counterexample.
-const maximumUnrolledIterations = 3
 
 // loopSlot is one part of the state a loop carries from one iteration to the
 // next: the value of a binding, or whether it is undefined.
@@ -163,11 +160,11 @@ func (prover *prover) startLoop(specification *loopSpecification) *loop {
 		endPath:          nil,
 		unrolled:         nil,
 		hypothesesBefore: len(prover.hypotheses),
-		stateEnd:         emptyLength,
-		bodyEnd:          emptyLength,
-		bodyHypotheses:   emptyLength,
+		stateEnd:         settings.EmptyLength,
+		bodyEnd:          settings.EmptyLength,
+		bodyHypotheses:   settings.EmptyLength,
 		observeStart:     len(prover.observe),
-		obligations:      span{start: emptyLength, end: emptyLength},
+		obligations:      span{start: settings.EmptyLength, end: settings.EmptyLength},
 	}
 
 	prover.epoch++
@@ -325,7 +322,7 @@ func (prover *prover) leaveLoop(current *loop, exit loopExit) {
 	prover.epoch++
 }
 
-// unroll executes up to maximumUnrolledIterations iterations from the state
+// unroll executes up to settings.MaximumUnrolledIterations iterations from the state
 // before the loop, for bounded unrolling. Their obligations are dropped:
 // the main iteration records them. Their hypotheses stay, because they only
 // describe new constants.
@@ -343,7 +340,7 @@ func (prover *prover) unroll(current *loop, specification *loopSpecification) {
 	)
 	prover.state, prover.path = copyState(current.before), current.entryPath
 
-	for iteration := range maximumUnrolledIterations {
+	for iteration := range settings.MaximumUnrolledIterations {
 		prover.epoch++
 		observed := len(prover.observe)
 
@@ -355,7 +352,7 @@ func (prover *prover) unroll(current *loop, specification *loopSpecification) {
 			break
 		}
 
-		state := make([]smt.Term, emptyLength, len(current.slots))
+		state := make([]smt.Term, settings.EmptyLength, len(current.slots))
 		for _, binding := range current.bindings {
 			next := prover.nextValue(current, binding)
 			state = append(state, next.term, absentTerm(next))
@@ -374,7 +371,7 @@ func (prover *prover) unroll(current *loop, specification *loopSpecification) {
 // iterationObservations labels the values an unrolled iteration observed
 // with the iteration.
 func iterationObservations(observed []smt.Observed, iteration int) []smt.Observed {
-	labelled := make([]smt.Observed, emptyLength, len(observed))
+	labelled := make([]smt.Observed, settings.EmptyLength, len(observed))
 	for _, current := range observed {
 		labelled = append(labelled, smt.Observed{Label: current.Label + inIteration(iteration), Term: current.Term})
 	}

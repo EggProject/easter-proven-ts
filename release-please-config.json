@@ -9,7 +9,7 @@
     ".": {
       "initial-version": "0.1.0",
       "extra-files": [
-        "packages/plugin/go/main.go",
+        "packages/plugin/go/settings/settings.go",
         {
           "type": "json",
           "path": "packages/*/package.json",

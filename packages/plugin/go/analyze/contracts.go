@@ -13,10 +13,8 @@ import (
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/predicate"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
-
-// LibraryPackage is the only package allowed to declare contracts.
-const LibraryPackage = "@easter-proven-ts/types"
 
 // Contract is the condition a declared type puts on a value: a library
 // contract (a primitive base plus a predicate) or a bare primitive type
@@ -28,19 +26,15 @@ type Contract struct {
 	Primitive       string
 }
 
-// The JavaScript typeof names of the primitive base types.
-const (
-	primitiveNumber  = "number"
-	primitiveString  = "string"
-	primitiveBoolean = "boolean"
-)
+// primitiveBoolean is the JavaScript typeof name of the boolean base type.
+const primitiveBoolean = "boolean"
 
 // primitiveCondition returns the condition of a bare primitive type keyword,
 // whose only condition is its typeof.
 func primitiveCondition(kind shimast.Kind) (*Contract, bool) {
 	primitives := map[shimast.Kind]string{
-		shimast.KindNumberKeyword:  primitiveNumber,
-		shimast.KindStringKeyword:  primitiveString,
+		shimast.KindNumberKeyword:  settings.NumberName,
+		shimast.KindStringKeyword:  settings.StringName,
 		shimast.KindBooleanKeyword: primitiveBoolean,
 	}
 
@@ -119,16 +113,18 @@ func declaredPackageName(directory string) string {
 // for a project file. The path segment after the last node_modules decides,
 // so symlinked workspace packages are recognised by their package.json.
 func (resolver *packages) dependencyPackage(fileName string) string {
-	const nodeModules, separator, notFound = "/node_modules/", "/", -1
+	const separator = "/"
+
+	const modulesDirectory = separator + settings.NodeModules + separator
 
 	slash := filepath.ToSlash(fileName)
 
-	index := strings.LastIndex(slash, nodeModules)
-	if index == notFound {
+	index := strings.LastIndex(slash, modulesDirectory)
+	if index == settings.NotFound {
 		return resolver.nameOf(fileName)
 	}
 
-	first, rest, nested := strings.Cut(slash[index+len(nodeModules):], separator)
+	first, rest, nested := strings.Cut(slash[index+len(modulesDirectory):], separator)
 	if !strings.HasPrefix(first, "@") || !nested {
 		return first
 	}
@@ -243,7 +239,7 @@ func (analyzer *Analyzer) ownedInner(typeNode *shimast.Node) *shimast.Node {
 		return nil
 	}
 
-	return reference.TypeArguments.Nodes[firstElement]
+	return reference.TypeArguments.Nodes[settings.FirstElement]
 }
 
 // withoutOwned is the type Owned wraps, or the type itself.
@@ -292,7 +288,7 @@ func (analyzer *Analyzer) libraryContract(declaration, helperReference *shimast.
 
 	contract := &Contract{
 		Name:            declaration.Name().Text(),
-		Primitive:       primitiveNumber,
+		Primitive:       settings.NumberName,
 		Predicate:       nil,
 		DefinitionError: nil,
 	}
@@ -316,7 +312,7 @@ func parseDefinition(arguments *shimast.NodeList) (string, *predicate.Predicate,
 	const typeArguments, baseArgument, conditionArgument = 2, 0, 1
 
 	if arguments == nil || len(arguments.Nodes) != typeArguments {
-		return primitiveNumber, nil, definitionError("Contract<Base, Condition> needs exactly two type arguments")
+		return settings.NumberName, nil, definitionError("Contract<Base, Condition> needs exactly two type arguments")
 	}
 
 	bases := map[shimast.Kind]predicate.Base{
@@ -326,7 +322,7 @@ func parseDefinition(arguments *shimast.NodeList) (string, *predicate.Predicate,
 
 	base, found := bases[arguments.Nodes[baseArgument].Kind]
 	if !found {
-		return primitiveNumber, nil, definitionError("the base type of a contract must be number or string")
+		return settings.NumberName, nil, definitionError("the base type of a contract must be number or string")
 	}
 
 	literal := arguments.Nodes[conditionArgument]

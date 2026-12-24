@@ -4,6 +4,8 @@ import (
 	"strconv"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // firstEpoch is the epoch a function starts in.
@@ -194,9 +196,9 @@ func arrayChangeArguments() map[string]int {
 	const firstInsertedBySplice = 2
 
 	return map[string]int{
-		pushMethod:    firstElement,
-		unshiftMethod: firstElement,
-		fillMethod:    firstElement,
+		pushMethod:    settings.FirstElement,
+		unshiftMethod: settings.FirstElement,
+		fillMethod:    settings.FirstElement,
 		spliceMethod:  firstInsertedBySplice,
 	}
 }
@@ -271,5 +273,5 @@ func (prover *prover) isUndefinedIdentifier(identifier *shimast.Node) bool {
 
 	symbol := prover.symbolOf(identifier)
 
-	return symbol == nil || len(symbol.Declarations()) == emptyLength
+	return symbol == nil || len(symbol.Declarations()) == settings.EmptyLength
 }

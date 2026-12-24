@@ -1,4 +1,11 @@
 // The directories, the archives and the fakes of tests/setup.test.mjs. A fake stands in for every program that names the system, uses the network or changes a repository; the others, such as tar, are the real ones.
+import {
+  EXECUTABLE_MODE,
+  NODE_VERSION,
+  PROJECT_NAME,
+  SCRIPTS_PATH,
+  SUCCESS,
+} from "#scripts/settings.mjs";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -6,9 +13,6 @@ import os from "node:os";
 import path from "node:path";
 import { runCaptured } from "#scripts/child-process.mjs";
 
-const scriptsDirectory = path.resolve(import.meta.dirname, "..", "scripts");
-const EXECUTABLE = 0o755;
-const SUCCESS = 0;
 const DOWNLOAD_FAILED = 1;
 
 // Answers with the system FAKE_SYSTEM and the processor FAKE_MACHINE.
@@ -45,13 +49,14 @@ exec shasum --algorithm 256 "$@"
 
 /**
  * Runs an action with an empty directory and deletes the directory afterwards.
- * @param {(directory: string) => Promise<void>} action - The action.
- * @returns {Promise<void>} When the directory is deleted.
+ * @template Result The value the action returns.
+ * @param {(directory: string) => Promise<Result>} action - The action.
+ * @returns {Promise<Result>} What the action returns.
  */
 const withDirectory = async (action) => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "easter-proven-ts-setup-"));
+  const directory = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-setup-`));
   try {
-    await action(directory);
+    return await action(directory);
   } finally {
     await rm(directory, { force: true, recursive: true });
   }
@@ -65,7 +70,7 @@ const withDirectory = async (action) => {
  */
 const writeExecutable = async (file, text) => {
   await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(file, text, { mode: EXECUTABLE });
+  await writeFile(file, text, { mode: EXECUTABLE_MODE });
 };
 
 /**
@@ -121,30 +126,34 @@ const writeSetupFakes = async (directory) => {
 };
 
 /**
- * Writes a checkout with a copy of scripts/setup.sh, and packs a small program in place of Node.js.
+ * Writes a checkout with a copy of scripts/setup.sh and of the settings it reads, and packs a small program in place of Node.js.
  * @param {string} directory - An empty directory; the checkout gets the name checkout in it.
  * @param {boolean} isPinned - Whether the copy pins the digest of the small archive; otherwise it keeps the digests of Node.js.
- * @returns {Promise<{ readonly archive: string, readonly version: string }>} The archive and the pinned version of Node.js.
+ * @returns {Promise<string>} The archive.
  */
 const writeCheckout = async (directory, isPinned) => {
-  const text = await readFile(path.join(scriptsDirectory, "setup.sh"), "utf8");
-  const version = /^node_version=(?<version>\S+)$/mu.exec(text)?.groups?.version ?? "";
+  const [script, settings] = await Promise.all(
+    ["setup.sh", "settings.mjs"].map(async (file) =>
+      readFile(path.join(SCRIPTS_PATH, file), "utf8"),
+    ),
+  );
   const { archive, digest } = await packProgram(
     directory,
     "node/bin/node",
-    `#!/bin/sh\necho v${version}\n`,
+    `#!/bin/sh\necho v${NODE_VERSION}\n`,
   );
-  const pinned = text.replaceAll(/(?<=^ *digest=)[0-9a-f]+$/gmu, () => digest);
-  assert.notEqual(pinned, text, "the copy pins the digest of the small archive");
+  const pinned = settings.replaceAll(/(?<=_SHA256 = ")[0-9a-f]+(?=";$)/gmu, () => digest);
+  assert.notEqual(pinned, settings, "the copy pins the digest of the small archive");
   const checkout = path.join(directory, "checkout");
-  await writeExecutable(path.join(checkout, "scripts", "setup.sh"), isPinned ? pinned : text);
+  await writeExecutable(path.join(checkout, "scripts", "setup.sh"), script);
+  await writeFile(path.join(checkout, "scripts", "settings.mjs"), isPinned ? pinned : settings);
   await mkdir(path.join(checkout, "packages", "plugin"), { recursive: true });
   await Promise.all(
     ["package.json", "package-lock.json", "packages/plugin/package.json"].map(async (file) => {
       await writeFile(path.join(checkout, file), "{}\n");
     }),
   );
-  return { archive, version };
+  return archive;
 };
 
 /**
@@ -161,10 +170,10 @@ const writeCheckout = async (directory, isPinned) => {
  * Makes a checkout in which scripts/setup.sh runs with the fakes.
  * @param {string} directory - An empty directory.
  * @param {{ readonly isPinned: boolean }} options - Whether the script pins the digest of the archive that the fake download gives.
- * @returns {Promise<{ readonly checkout: string, readonly version: string, readonly setup: (answers: FakeAnswers) => Promise<SetupRun> }>} The checkout, the pinned version of Node.js and the function that runs the script.
+ * @returns {Promise<{ readonly checkout: string, readonly setup: (answers: FakeAnswers) => Promise<SetupRun> }>} The checkout and the function that runs the script.
  */
 const setupCheckout = async (directory, { isPinned }) => {
-  const { archive, version } = await writeCheckout(directory, isPinned);
+  const archive = await writeCheckout(directory, isPinned);
   const checkout = path.join(directory, "checkout");
   const fakes = path.join(directory, "fakes");
   const log = path.join(directory, "log");
@@ -191,15 +200,7 @@ const setupCheckout = async (directory, { isPinned }) => {
     });
     return { calls: await takeCalls(log), output, status, temporary: await readdir(temporary) };
   };
-  return { checkout, setup, version };
+  return { checkout, setup };
 };
 
-export {
-  packProgram,
-  pathWith,
-  scriptsDirectory,
-  setupCheckout,
-  takeCalls,
-  withDirectory,
-  writeExecutable,
-};
+export { packProgram, pathWith, setupCheckout, takeCalls, withDirectory, writeExecutable };

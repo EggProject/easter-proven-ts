@@ -1,9 +1,15 @@
 // Resolves the Go toolchain bundled with ttsc and writes a go.work that mirrors the workspace ttsc generates when it builds the plugin, so go test and go vet run against exactly the pinned shims.
+import {
+  BUNDLED_MODULE_VERSION,
+  GO_VERSION,
+  GO_WORK_PATH,
+  NODE_MODULES_PATH,
+  PLUGIN_GO_PATH,
+  TTSC_MODULE,
+  TTSC_PACKAGE_PATH,
+} from "./settings.mjs";
 import { access, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-
-const root = path.resolve(import.meta.dirname, "..");
-const pluginGoDirectory = path.join(root, "packages", "plugin", "go");
 
 /**
  * The path of the Go binary bundled with ttsc.
@@ -13,8 +19,7 @@ const pluginGoDirectory = path.join(root, "packages", "plugin", "go");
 const bundledGo = async () => {
   const executable = process.platform === "win32" ? "go.exe" : "go";
   const goBinary = path.join(
-    root,
-    "node_modules",
+    NODE_MODULES_PATH,
     "@ttsc",
     `${process.platform}-${process.arch}`,
     "bin",
@@ -62,23 +67,21 @@ const replaceDirective = async (directory) => {
  * @returns {Promise<string>} Its path.
  */
 const writeGoWork = async () => {
-  const ttscRoot = path.join(root, "node_modules", "ttsc");
   const modules = await Promise.all(
-    ["shim", "bridge"].map(async (tree) => findGoModules(path.join(ttscRoot, tree))),
+    ["shim", "bridge"].map(async (tree) => findGoModules(path.join(TTSC_PACKAGE_PATH, tree))),
   );
   const directives = await Promise.all(
     modules.flat().map(async (directory) => replaceDirective(directory)),
   );
-  directives.push(`replace github.com/samchon/ttsc/packages/ttsc v0.0.0 => ${ttscRoot}`);
+  directives.push(`replace ${TTSC_MODULE} ${BUNDLED_MODULE_VERSION} => ${TTSC_PACKAGE_PATH}`);
   const sorted = directives.toSorted(
     (first, second) => Number(first > second) - Number(first < second),
   );
-  const goWork = path.join(root, "go.work");
   await writeFile(
-    goWork,
-    `go 1.27\n\nuse (\n\t${pluginGoDirectory}\n\t${ttscRoot}\n)\n\n${sorted.join("\n")}\n`,
+    GO_WORK_PATH,
+    `go ${GO_VERSION}\n\nuse (\n\t${PLUGIN_GO_PATH}\n\t${TTSC_PACKAGE_PATH}\n)\n\n${sorted.join("\n")}\n`,
   );
-  return goWork;
+  return GO_WORK_PATH;
 };
 
 const [, script] = process.argv;
@@ -86,4 +89,4 @@ if (script === import.meta.filename) {
   console.log(await writeGoWork());
 }
 
-export { bundledGo, pluginGoDirectory, root, writeGoWork };
+export { bundledGo, writeGoWork };

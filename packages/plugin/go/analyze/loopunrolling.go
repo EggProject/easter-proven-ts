@@ -4,11 +4,12 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
 // unrolledCounterexample looks for a real run that breaks an obligation
-// after up to maximumUnrolledIterations iterations of a loop: the state of
+// after up to settings.MaximumUnrolledIterations iterations of a loop: the state of
 // the loop is the state after that many iterations executed from its start.
 // It returns the counterexample, or "" after recording what it tried.
 func (prover *prover) unrolledCounterexample(current *loop, obligation *obligation, tried *loopDecision) string {
@@ -42,11 +43,11 @@ func iterationsText(count int) string {
 // stateAfter is the state of a loop after some iterations from its start,
 // and the path to it.
 func (current *loop) stateAfter(iterations int) unrolledIteration {
-	if iterations > emptyLength {
+	if iterations > settings.EmptyLength {
 		return current.unrolled[iterations-singleArgument]
 	}
 
-	initial := make([]smt.Term, emptyLength, len(current.slots))
+	initial := make([]smt.Term, settings.EmptyLength, len(current.slots))
 	for index := range current.slots {
 		initial = append(initial, current.slots[index].initial)
 	}
@@ -66,7 +67,7 @@ func (prover *prover) counterexampleAfter(current *loop, obligation *obligation,
 	}
 
 	substituted := func(terms []smt.Term) []smt.Term {
-		result := make([]smt.Term, emptyLength, len(terms))
+		result := make([]smt.Term, settings.EmptyLength, len(terms))
 		for _, term := range terms {
 			result = append(result, smt.Substitute(term, replacements))
 		}
@@ -92,7 +93,7 @@ func (prover *prover) counterexampleAfter(current *loop, obligation *obligation,
 		return ""
 	}
 
-	if len(prover.opaqueConnected([]smt.Term{goal, shown}, hypotheses)) > emptyLength {
+	if len(prover.opaqueConnected([]smt.Term{goal, shown}, hypotheses)) > settings.EmptyLength {
 		return ""
 	}
 

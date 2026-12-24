@@ -9,14 +9,12 @@ import (
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/predicate"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // checkedName is the identifier that holds the checked value in the generated
 // checks of these tests.
 const checkedName = "value"
-
-// allMatches asks a regular expression for every match.
-const allMatches = -1
 
 type libraryContract struct {
 	name, source string
@@ -143,7 +141,7 @@ func TestJavaScriptUsesNoGlobals(test *testing.T) {
 
 	for _, testCase := range library(test) {
 		generated := mustParse(test, testCase.source, testCase.base).JavaScript(checkedName)
-		for _, identifier := range identifierPattern.FindAllString(generated, allMatches) {
+		for _, identifier := range identifierPattern.FindAllString(generated, settings.EveryMatch) {
 			if !allowed[identifier] {
 				test.Errorf("%s: generated check %q references %q", testCase.name, generated, identifier)
 			}

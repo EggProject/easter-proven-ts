@@ -1,16 +1,14 @@
 // The checks of docs/wiki, the source of the wiki, without the network. Each is a function of the pages that returns its findings, so that tests/wiki.test.mjs can put a fault in and expect the finding.
+import { DIRECTORIES_ADDRESS, FILES_ADDRESS, REPOSITORY_ROOT, WIKI_ADDRESS } from "./settings.mjs";
 import { access, readFile } from "node:fs/promises";
 import path from "node:path";
-import { root } from "./go-environment.mjs";
 
 /**
  * The text of each page, by its name without the extension.
  * @typedef {Readonly<Record<string, string>>} Pages
  */
 
-const REPOSITORY = "https://github.com/EggProject/easter-proven-ts";
-const WIKI = `${REPOSITORY}/wiki/`;
-const FILES = /^https:\/\/github\.com\/EggProject\/easter-proven-ts\/(?:blob|tree)\/main\//u;
+const FILE_ADDRESSES = [FILES_ADDRESS, DIRECTORIES_ADDRESS];
 const ERROR_PAGE = "Reading-an-Error";
 const HOME = "Home";
 const SIDEBAR = "_Sidebar";
@@ -59,7 +57,7 @@ const headingFault = (markdown, heading) =>
  * @returns {Promise<string>} The fault, or an empty text.
  */
 const fileFault = async (file, heading) => {
-  const target = path.join(root, file);
+  const target = path.join(REPOSITORY_ROOT, file);
   try {
     await access(target);
   } catch {
@@ -77,11 +75,12 @@ const fileFault = async (file, heading) => {
  */
 const linkFault = async (pages, page, link) => {
   const [address = "", heading = ""] = link.split("#", PARTS_OF_A_LINK);
-  if (FILES.test(address)) {
-    return fileFault(address.replace(FILES, ""), heading);
+  const start = FILE_ADDRESSES.find((prefix) => address.startsWith(prefix)) ?? "";
+  if (start !== "") {
+    return fileFault(address.replace(start, ""), heading);
   }
-  if (address === "" || address.startsWith(WIKI)) {
-    const name = address === "" ? page : address.replace(WIKI, "");
+  if (address === "" || address.startsWith(WIKI_ADDRESS)) {
+    const name = address === "" ? page : address.replace(WIKI_ADDRESS, "");
     return Object.hasOwn(pages, name) ? headingFault(pages[name], heading) : "no such page";
   }
   return address.startsWith("https://") ? NO_FAULT : "not a full https address";
@@ -114,7 +113,7 @@ const unlistedPages = (pages) => {
   return [SIDEBAR, HOME].flatMap((index) => {
     const links = new Set(linksOf(pages[index]));
     return Object.keys(pages)
-      .filter((name) => !name.startsWith("_") && name !== index && !links.has(WIKI + name))
+      .filter((name) => !name.startsWith("_") && name !== index && !links.has(WIKI_ADDRESS + name))
       .map((name) => `${index}: no link to ${name}`);
   });
 };
@@ -151,4 +150,4 @@ const unknownBlocks = (pages, languages, texts) => {
   });
 };
 
-export { brokenLinks, REPOSITORY, undocumentedCodes, unknownBlocks, unlistedPages, WIKI };
+export { brokenLinks, undocumentedCodes, unknownBlocks, unlistedPages };

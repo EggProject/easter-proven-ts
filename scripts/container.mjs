@@ -1,19 +1,22 @@
 // Runs a command in the Linux container of the Dockerfile, or removes everything that made for this checkout. "node scripts/container.mjs run <command>" builds the image and runs the command (npm test when none is given); "node scripts/container.mjs clean" removes the container, the images, the volume and the builder. Each checkout has its own, so two worktrees never share one. The name says which checkout they belong to, and the label easter-proven-ts carries the same name; nothing without them is touched.
+import {
+  ARGUMENTS_START,
+  CONTAINER_CHECKOUT_PATH,
+  CONTAINER_COMMAND,
+  CONTAINER_DIGEST_LENGTH,
+  CONTAINER_LABEL,
+  CONTAINER_VOLUME_PATH,
+  EMPTY_LENGTH,
+  REPOSITORY_ROOT,
+  SUCCESS,
+} from "./settings.mjs";
 import { runCaptured, runInherited } from "./child-process.mjs";
 import { createHash } from "node:crypto";
-import path from "node:path";
 
-const root = path.resolve(import.meta.dirname, "..");
-const LABEL = "easter-proven-ts";
 const DIGEST_START = 0;
-const DIGEST_LENGTH = 12;
-const digest = createHash("sha256").update(root).digest("hex");
-const name = `${LABEL}-${digest.slice(DIGEST_START, DIGEST_LENGTH)}`;
-const label = `${LABEL}=${name}`;
-const FIRST_ARGUMENT = 2;
-const SUCCESS = 0;
-const EMPTY_LENGTH = 0;
-const DEFAULT_COMMAND = ["npm", "test"];
+const digest = createHash("sha256").update(REPOSITORY_ROOT).digest("hex");
+const name = `${CONTAINER_LABEL}-${digest.slice(DIGEST_START, CONTAINER_DIGEST_LENGTH)}`;
+const label = `${CONTAINER_LABEL}=${name}`;
 const USAGE = "usage: node scripts/container.mjs run [command...] | clean";
 
 /**
@@ -63,12 +66,17 @@ const run = async (command) => {
     label,
     "--tag",
     name,
-    root,
+    REPOSITORY_ROOT,
   ]);
   await docker(["volume", "create", "--label", label, name]);
   // --init forwards the signals to the command and reaps its children; --rm removes the container also when the command fails.
   const container = ["--rm", "--init", "--name", name, "--label", label];
-  const mounts = ["--volume", `${root}:/source:ro`, "--volume", `${name}:/workspace`];
+  const mounts = [
+    "--volume",
+    `${REPOSITORY_ROOT}:${CONTAINER_CHECKOUT_PATH}:ro`,
+    "--volume",
+    `${name}:${CONTAINER_VOLUME_PATH}`,
+  ];
   const status = await runInherited("docker", ["run", ...container, ...mounts, name, ...command], {
     environment: process.env,
   });
@@ -120,9 +128,9 @@ const clean = async () => {
   }
 };
 
-const [action = "", ...command] = process.argv.slice(FIRST_ARGUMENT);
+const [action = "", ...command] = process.argv.slice(ARGUMENTS_START);
 if (action === "run") {
-  process.exitCode = await run(command.length === EMPTY_LENGTH ? DEFAULT_COMMAND : command);
+  process.exitCode = await run(command.length === EMPTY_LENGTH ? CONTAINER_COMMAND : command);
 } else if (action === "clean") {
   await clean();
   console.log(`container: nothing named ${name} is left`);

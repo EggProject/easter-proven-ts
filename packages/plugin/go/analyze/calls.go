@@ -4,6 +4,8 @@ import (
 	"strconv"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // call evaluates a call or a new expression. Every argument passed to a
@@ -181,7 +183,7 @@ func (prover *prover) obligateArguments(
 	argumentNodes []*shimast.Node,
 	arguments []value,
 ) {
-	covered := emptyLength
+	covered := settings.EmptyLength
 
 	for index, parameter := range argumentParameters(declaration) {
 		if index >= len(arguments) || parameter.Type() == nil {
@@ -226,7 +228,7 @@ func (prover *prover) obligateArgument(
 		return false
 	}
 
-	argumentNode, argument := argumentNodes[firstElement], arguments[firstElement]
+	argumentNode, argument := argumentNodes[settings.FirstElement], arguments[settings.FirstElement]
 	name := declarationName(parameter)
 	where := place{
 		node:      argumentNode,

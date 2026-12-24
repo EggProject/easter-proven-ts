@@ -4,6 +4,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // The numbers that rendering a number the way JavaScript does needs.
@@ -16,10 +18,6 @@ const (
 	// shortestDigits asks strconv for the fewest digits that read back as the
 	// same number.
 	shortestDigits = -1
-	// positiveSign and negativeSign select an infinity in math.IsInf.
-	positiveSign = 1
-	negativeSign = -1
-	zero         = 0
 	// The sign of an exponent stands before its digits.
 	exponentSignPosition = 0
 	exponentDigitsStart  = 1
@@ -34,11 +32,11 @@ func FormatNumber(number float64) string {
 	}
 
 	absolute := math.Abs(number)
-	if absolute >= exponentFormFrom || (absolute < exponentFormBelow && absolute != zero) {
+	if absolute >= exponentFormFrom || (absolute < exponentFormBelow && absolute != settings.Zero) {
 		return exponentForm(number)
 	}
 
-	return strconv.FormatFloat(number, 'f', shortestDigits, doubleBits)
+	return strconv.FormatFloat(number, 'f', shortestDigits, settings.DoubleBits)
 }
 
 // specialNumberText renders NaN and the infinities the way JavaScript does,
@@ -47,11 +45,11 @@ func specialNumberText(number float64) (string, bool) {
 	switch {
 	case math.IsNaN(number):
 		return "NaN", true
-	case math.IsInf(number, positiveSign):
+	case math.IsInf(number, settings.PositiveSign):
 		return "Infinity", true
-	case math.IsInf(number, negativeSign):
+	case math.IsInf(number, settings.NegativeSign):
 		return "-Infinity", true
-	case number == zero && math.Signbit(number):
+	case number == settings.Zero && math.Signbit(number):
 		return "-0", true
 	default:
 		return "", false
@@ -61,7 +59,7 @@ func specialNumberText(number float64) (string, bool) {
 // exponentForm renders a number in the exponent form of JavaScript. Go
 // prints e+06 / e-07; JavaScript prints e+6 / e-7.
 func exponentForm(number float64) string {
-	text := strconv.FormatFloat(number, 'e', shortestDigits, doubleBits)
+	text := strconv.FormatFloat(number, 'e', shortestDigits, settings.DoubleBits)
 	mantissa, exponent, _ := strings.Cut(text, "e")
 	sign := exponent[exponentSignPosition]
 
@@ -132,7 +130,9 @@ func formatApply(expression *Expression) string {
 }
 
 // parenthesized puts text in parentheses.
-func parenthesized(text string) string { return openParenthesis + text + closeParenthesis }
+func parenthesized(text string) string {
+	return settings.OpenParenthesis + text + settings.CloseParenthesis
+}
 
 // isConnective reports whether expression is an application of || or &&.
 func isConnective(expression *Expression) bool {
@@ -155,7 +155,7 @@ func formatBinary(expression *Expression) string {
 		right = parenthesized(right)
 	}
 
-	return left + space + string(expression.Operator) + space + right
+	return left + settings.Space + string(expression.Operator) + settings.Space + right
 }
 
 // JavaScript generates a JavaScript boolean expression that evaluates the
@@ -207,6 +207,6 @@ func javaScriptOfApply(expression *Expression, text string) string {
 	default:
 		left, right := javaScriptOf(expression.Left(), text), javaScriptOf(expression.Right(), text)
 
-		return parenthesized(left + space + string(expression.Operator) + space + right)
+		return parenthesized(left + settings.Space + string(expression.Operator) + settings.Space + right)
 	}
 }

@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // shapeKind is what a declared type asks of a value at runtime and in proofs.
@@ -248,7 +250,7 @@ func (analyzer *Analyzer) arrayTypeShape(typeNode *shimast.Node) *shape {
 func arrayShape(element *shape) *shape {
 	name := element.name + "[]"
 	if element.kind == shapeUnion || element.kind == shapeIntersection || element.kind == shapeFunction {
-		name = openParenthesis + element.name + ")[]"
+		name = settings.OpenParenthesis + element.name + ")[]"
 	}
 
 	return newShape(shapeArray, name, element)
@@ -258,7 +260,7 @@ func arrayShape(element *shape) *shape {
 // elements are not checked structurally.
 func (analyzer *Analyzer) tupleShape(typeNode *shimast.Node) *shape {
 	elements := typeNode.Elements()
-	members := make([]*shape, emptyLength, len(elements))
+	members := make([]*shape, settings.EmptyLength, len(elements))
 
 	for _, element := range elements {
 		elementType, fixed := fixedTupleElement(element)
@@ -299,8 +301,8 @@ func (analyzer *Analyzer) intersectionShape(typeNode *shimast.Node) *shape {
 // that accepts anything accepts anything; an intersection leaves such a
 // member out.
 func (analyzer *Analyzer) combinedShape(kind shapeKind, typeNodes []*shimast.Node, separator string) *shape {
-	members := make([]*shape, emptyLength, len(typeNodes))
-	names := make([]string, emptyLength, len(typeNodes))
+	members := make([]*shape, settings.EmptyLength, len(typeNodes))
+	names := make([]string, settings.EmptyLength, len(typeNodes))
 
 	for _, typeNode := range typeNodes {
 		member := analyzer.shapeOf(typeNode)
@@ -321,7 +323,7 @@ func (analyzer *Analyzer) combinedShape(kind shapeKind, typeNodes []*shimast.Nod
 		return members[elementMember]
 	}
 
-	if len(members) == emptyLength {
+	if len(members) == settings.EmptyLength {
 		return anythingShape()
 	}
 
@@ -386,11 +388,11 @@ func (analyzer *Analyzer) referenceShape(typeNode *shimast.Node) *shape {
 
 	symbol := resolveTypeSymbol(analyzer.checker, reference.TypeName)
 	if symbol == nil || symbol.Flags()&shimast.SymbolFlagsTypeParameter != noFlags ||
-		len(symbol.Declarations()) == emptyLength {
+		len(symbol.Declarations()) == settings.EmptyLength {
 		return analyzer.notStructural(typeNode)
 	}
 
-	declaration := symbol.Declarations()[firstElement]
+	declaration := symbol.Declarations()[settings.FirstElement]
 
 	file := sourceFileOf(declaration)
 	if isStandardLibraryFile(file) {
@@ -458,7 +460,7 @@ func (analyzer *Analyzer) aliasShape(resolved *shape, declaration *shimast.Node)
 // structurally.
 func (analyzer *Analyzer) standardLibraryShape(typeNode *shimast.Node, name string) *shape {
 	arguments := typeNode.TypeArguments()
-	members := make([]*shape, emptyLength, len(arguments))
+	members := make([]*shape, settings.EmptyLength, len(arguments))
 
 	for _, argument := range arguments {
 		members = append(members, analyzer.shapeOf(argument))
@@ -529,11 +531,9 @@ func (analyzer *Analyzer) declarationFields(declarations []*shimast.Node) []*fie
 // replaceFields appends added to fields; a field of the same name replaces
 // the earlier one in its place.
 func replaceFields(fields, added []*field) []*field {
-	const notFound = -1
-
 	for _, next := range added {
 		index := slices.IndexFunc(fields, func(earlier *field) bool { return earlier.name == next.name })
-		if index == notFound {
+		if index == settings.NotFound {
 			fields = append(fields, next)
 		} else {
 			fields[index] = next
@@ -596,11 +596,11 @@ func (analyzer *Analyzer) heritageShape(base *shimast.Node) *shape {
 	}
 
 	symbol := resolveTypeSymbol(analyzer.checker, name)
-	if symbol == nil || len(symbol.Declarations()) == emptyLength {
+	if symbol == nil || len(symbol.Declarations()) == settings.EmptyLength {
 		return anythingShape()
 	}
 
-	declaration := symbol.Declarations()[firstElement]
+	declaration := symbol.Declarations()[settings.FirstElement]
 	if !analyzer.isProjectFile(sourceFileOf(declaration)) {
 		return anythingShape()
 	}

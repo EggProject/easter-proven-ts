@@ -7,13 +7,9 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
-
-// PluginName is the name the descriptor reports to ttsc.
-const PluginName = "@easter-proven-ts/plugin"
-
-// emptyLength is the length of an empty list.
-const emptyLength = 0
 
 // Key documents one option.
 type Key struct {
@@ -69,7 +65,7 @@ func Parse(pluginsJSON string) (Options, error) {
 	}
 
 	for _, item := range entries {
-		if item.Name != PluginName {
+		if item.Name != settings.PluginPackage {
 			continue
 		}
 
@@ -109,7 +105,7 @@ func readEntry(configuration map[string]json.RawMessage, options *Options) error
 
 func rejectUnknownKeys(configuration map[string]json.RawMessage) error {
 	known := map[string]bool{"transform": true, "enabled": true}
-	names := make([]string, emptyLength, len(Keys()))
+	names := make([]string, settings.EmptyLength, len(Keys()))
 
 	for _, key := range Keys() {
 		known[key.Name] = true
@@ -133,7 +129,7 @@ func rejectUnknownKeys(configuration map[string]json.RawMessage) error {
 	return &OptionError{Message: fmt.Sprintf(
 		"unknown option(s) %s in the %s plugin entry; known options: %s",
 		strings.Join(unknown, ", "),
-		PluginName,
+		settings.PluginPackage,
 		strings.Join(names, ", "),
 	)}
 }
