@@ -55,7 +55,7 @@ A Draft az issue natív státusza, nem label.
 | `needs-human` fel | az ágens magától, amikor elakad, a kérdések megírása után | `needs-human` |
 | `needs-human` le | ember, vagy ágens a user kérésére, a válasz után | `answered` |
 | `area/<név>` | aki az új issue-kat rendezi | `gh issue edit N --add-label area/<név>` |
-| Függőség, vagy hogy nincs | aki az issue-t létrehozza, rendezi vagy módosítja | [manage.md](manage.md#függőség-mire-vár-és-mi-vár-rá) |
+| Függőség, vagy hogy nincs | aki az issue-t létrehozza, rendezi vagy módosítja | [manage.md](manage.md#dependencies-what-an-issue-waits-for-and-what-waits-for-it) |
 | Független review | friss, csak olvasó futás, nem az, amelyik a kódot írta | `gh pr review` |
 | Merge | az ágens a független review után; ha a user mást kér (`merge=user`), a user | `gh pr merge` |
 | Issue-nkénti beállítás | az ágens, amikor a user egy issue-ra más szabályt kér, vagy az issue-nak nincs függősége | `settings` |

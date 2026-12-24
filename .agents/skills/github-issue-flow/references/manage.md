@@ -5,7 +5,7 @@
 - [A szkript napi parancsai](#a-szkript-napi-parancsai)
 - [Új issue Draftként](#új-issue-draftként)
 - [Rendezés: típus, milestone, area label](#rendezés-típus-milestone-area-label)
-- [Függőség: mire vár, és mi vár rá](#függőség-mire-vár-és-mi-vár-rá)
+- [Dependencies: what an issue waits for, and what waits for it](#dependencies-what-an-issue-waits-for-and-what-waits-for-it)
 - [Sub-issue-k](#sub-issue-k)
 - [Issue átadása ágensnek: ready](#issue-átadása-ágensnek-ready)
 - [Vissza Draftba: draft](#vissza-draftba-draft)
@@ -90,32 +90,32 @@ Ha egy munkát embernek kell elvégeznie, az ember magát rendeli hozzá az issu
 
 A Priority és az Effort beépített issue-mező, a Projectben oszlopként megjeleníthető. A `gh issue edit` súgójában nincs rájuk kapcsoló, és a szkript sem állítja őket.
 
-## Függőség: mire vár, és mi vár rá
+## Dependencies: what an issue waits for, and what waits for it
 
-Minden issue létrehozásánál és minden módosításánál kötelező, munka közben is.
+Mandatory whenever an issue is created and whenever it is changed, also during the work.
 
-1. **Ugyanaz a fájl.** Minden fájlra, amelyet az issue írni fog, megnézed, melyik nyitott issue nevezi meg, és melyik nyitott PR írja. A `FÁJLNÉV` a fájl neve, az `ÚTVONAL` a teljes útvonala a repóban:
+1. **The same file.** For every file the issue is going to write, check which open issue names it and which open pull request writes it. `FILE_NAME` is the name of the file, `FILE_PATH` is its full path in the repository:
 
    ```bash
-   gh issue list --repo OWNER/REPO --state open --limit 100 --search '"FÁJLNÉV" in:body' --json number --jq '.[].number'
+   gh issue list --repo OWNER/REPO --state open --limit 100 --search '"FILE_NAME" in:body' --json number --jq '.[].number'
    for pr in $(gh pr list --repo OWNER/REPO --state open --limit 100 --json number --jq '.[].number'); do
-     gh api --paginate "repos/OWNER/REPO/pulls/$pr/files?per_page=100" --jq ".[] | select(.filename == \"ÚTVONAL\" or .previous_filename == \"ÚTVONAL\") | \"#$pr\""
+     gh api --paginate "repos/OWNER/REPO/pulls/$pr/files?per_page=100" --jq ".[] | select(.filename == \"FILE_PATH\" or .previous_filename == \"FILE_PATH\") | \"#$pr\""
    done
    ```
 
-   A keresés csak azt az issue-t találja meg, amelynek a leírása megnevezi a fájlt. A többiről, amelynek közös az `area/` labelje, a szövege alapján döntesz (`list`, majd `read`).
-2. **Ami egymásra épül.** Megnézed, melyik nyitott issue eredményére vár ez az issue, és melyik vár az övére.
-3. **Az élek.** Mindkét irányt beállítod, és ami már nem igaz, leveszed (`--remove-blocked-by`, `--remove-blocking`). Ha két issue ugyanazt a fájlt írja, az vár, amelyik később indul. Kivétel az a PR, amely csak a repó ágensszabályait vagy skilljeit módosítja: semmire nem vár, és a közös fájl egyik irányban sem ad élt; a másik munka a merge után a saját branchébe olvasztja az alapértelmezett branchet. Utána visszaolvasod:
+   The search finds only an issue whose description names the file. For the other issues with the same `area/` label, decide from their text (`list`, then `read`).
+2. **Work that builds on other work.** Check which open issue's result this issue waits for, and which open issue waits for the result of this one.
+3. **The edges.** Set both directions, and remove every edge that is no longer true (`--remove-blocked-by`, `--remove-blocking`). When two issues write the same file, the one that starts later waits. The exception is a pull request that changes nothing but the agent rules of the repository, meaning its agent instruction files and everything under `.agents/`: it waits for nothing, and a shared file gives no edge in either direction; after its merge, the other work merges the default branch into its own branch. Then read the edges back:
 
    ```bash
    gh issue edit N --repo OWNER/REPO --add-blocked-by 4,9 --add-blocking 12
    gh issue view N --repo OWNER/REPO --json blockedBy,blocking --jq '{blockedBy: [.blockedBy.nodes[].number], blocking: [.blocking.nodes[].number]}'
    ```
 
-4. **Ha nincs függősége,** ezt az okával együtt leírod az issue beállításkommentjébe ([settings](#issue-nkénti-beállítás-settings)). Ha később él kerül rá, a sort leveszed (`--unset dependencies`):
+4. **When the issue has no dependency,** write that, with the reason, into its settings comment ([settings](#issue-nkénti-beállítás-settings)). When it gets an edge later, remove the line (`--unset dependencies`):
 
    ```bash
-   node scripts/github-issue-flow.mjs settings --repo OWNER/REPO N --set 'dependencies=nincs, mert egyetlen nyitott issue és PR sem írja a fájljait, és egyik sem épül rá' --apply
+   node scripts/github-issue-flow.mjs settings --repo OWNER/REPO N --set 'dependencies=none, because no open issue or pull request writes its files, and none builds on it' --apply
    ```
 
 ## Sub-issue-k
@@ -380,7 +380,7 @@ Ha a user egy issue-ra más szabályt kér, az ágens azt követi, és a `settin
 |---|---|---|
 | `merge` | `agent`, `user` | ki mergel a független review után (alapból az ágens) |
 | `stuck` | `advisor`, `issue` | elakadáskor előbb az advisor dönt, vagy minden kérdés rögtön az issue-ba megy (alapból `advisor`) |
-| `dependencies` | egysoros szöveg | az issue-nak nincs függősége, és miért nincs ([Függőség](#függőség-mire-vár-és-mi-vár-rá)) |
+| `dependencies` | egysoros szöveg | az issue-nak nincs függősége, és miért nincs ([Függőség](#dependencies-what-an-issue-waits-for-and-what-waits-for-it)) |
 
 Más kisbetűs kulcs (`a-z`, `0-9`, `-`) bármilyen egysoros értéket kaphat, például egy lépésre vonatkozó külön szabályt. Kapcsoló nélkül csak olvas, és frissíti a helyi pid fájlt; `--set` és `--unset` mellett a kommentet írja (ha még nincs, létrehozza), `--apply` mellett utána a pid fájlt is:
 

@@ -109,7 +109,7 @@ flowchart TD
    gh issue edit N --repo OWNER/REPO --type Feature --milestone v0.2 --add-label area/evals
    ```
 
-   Utána megvizsgálja a függőségét: melyik nyitott issue vagy PR írja ugyanazt a fájlt, mire vár az issue, és mi vár rá. Amit talál, élként beállítja a GitHubon, vagy leírja, hogy az issue-nak nincs függősége, és miért. **Ez minden issue létrehozásánál és minden módosításánál kötelező, munka közben is.** A lépések és a parancsok: [references/manage.md](references/manage.md#függőség-mire-vár-és-mi-vár-rá).
+   Then examine its dependencies: which open issue or pull request writes the same file, what the issue waits for, and what waits for it. Set what you find as edges on GitHub, or write down that the issue has no dependency, and why. **This is mandatory at every creation and at every change of an issue, also during the work.** The steps and the commands: [references/manage.md](references/manage.md#dependencies-what-an-issue-waits-for-and-what-waits-for-it).
 
 3. **A kapu: Draftból Backlogra.** Amikor a cél, a kész állapot és az ellenőrzés módja is benne van, és a függősége meg van vizsgálva, ember Backlogra állítja, vagy az ágens a user kérésére. A szkript csak olyan Draft issue-t állít át, amelynek van függőségi éle, vagy le van írva, hogy nincs, és írás után visszaolvassa:
 
@@ -212,7 +212,7 @@ Az állítások forrása URL-lel és dátummal: [references/sources.md](referenc
 
 - **A `gh --jq` egy `null` értékre üres kimenetet ad**, nem a `null` szót. Egy státusz nélküli issue `--jq .status` olvasása ezért üres szöveg, és egy JSON-olvasó elhasal rajta. Ezért a szkript az üres kimenetet „nincs státusz”-ként olvassa, és a teszt hamis `gh`-ja is üres kimenetet ad.
 - **A sikeres írási válasz nem bizonyítja a státuszt**, és a draft PR sem mindig léptet. Írás és draft PR után visszaolvasod (`start`, `ready`, `draft`).
-- **Párhuzamos indításnál egy függőségi él könnyen kimarad**, és egy blokkolt issue In progressbe kerül. Indítás előtt a `queue` és a `free` kihagyja a blokkoltat, utána a `problems` jelzi, ha mégis elindult. Mindhárom csak a GitHubon beállított élt látja: ami hiányzik, arról nem szólnak. A `ready` is csak azt az issue-t állítja meg, amelynek se éle, se leírt indoka nincs; azt nem veszi észre, ha egy él hiányzik a többi mellől, vagy téves. A hiányzó élt ezért a 2. lépés vizsgálata találja meg.
+- **Párhuzamos indításnál egy függőségi él könnyen kimarad**, és egy blokkolt issue In progressbe kerül. Indítás előtt a `queue` és a `free` kihagyja a blokkoltat, utána a `problems` jelzi, ha mégis elindult. All three see only the edges set on GitHub: they say nothing about a missing one. `ready` too stops only an issue that has neither an edge nor a written reason for having none; it does not notice that an edge is missing beside the others, or that an edge is wrong. A missing edge is therefore found by the examination in step 2.
 - **A hátrasorolás nem lezárás**, és **Done csak a beolvadt munka.** Ha egy követelmény későbbre kerül, csak azt a részt viszed át, a fejlesztési feladat nyitva marad; egy issue attól, hogy megtervezték, nem Done.
 - **A szülő nyitva marad**, ha a gyerekek lezárása után senki nem nézi meg; a `problems` jelzi.
 - **A `gh issue list --label` közvetlenül egy label felrakása vagy levétele után még a régi állapotot adhatja**: élesben a `needs-human` felrakása után a lista üres volt, a levétele után pedig még mutatta az issue-t. Ezért a `waiting` a REST issue-listát olvassa (`repos/OWNER/REPO/issues?labels=needs-human`), az pedig rögtön a friss állapotot adja.
