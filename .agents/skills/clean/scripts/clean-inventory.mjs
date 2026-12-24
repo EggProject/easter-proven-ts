@@ -245,13 +245,21 @@ const QUOTE = '$"'
 
 const BLOCK_END = { if: 'fi', case: 'esac', for: 'done', while: 'done', until: 'done', select: 'done', '{': '}', '(': ')' }
 
+// An exit, a return or an exec of a program, also right behind the bracket of a $( ) or ` `: what follows
+// it in its shell does not run.
+const ENDS_SHELL = /(?:^|[("{])\s*(?:(?:exit|return)\b|exec(?:\s+\d*[<>&]+(?![<>&])\s*\S+)*\s+(?!\d*[<>])\S)/
+// One with a status from 1 to 99 fails the call, and a call that failed counts for nothing, when it stands in
+// the call's own shell: in no block but a condition or a loop, and in no process of its own.
+const failsCall = s => /^(?:exit|return)\s+[1-9]\d?\s*$/.test(s.seg) && !s.apart && s.open.every(b => !b.apart && (!b.end || ['fi', 'esac', 'done'].includes(b.end)))
+
 // The commands (segments) of a call's shell text, read once from left to right. Comments, the bodies of
 // here-documents, the backslash and newline that join two lines, and the words that open, divide or close a
-// block are left out. A here-document without an end takes the rest of the text. Each segment has
+// block are left out. A here-document without an end takes the rest of the text, and a segment << stands for
+// it, because the << of arithmetic is read as such a document and hides commands that ran. Each segment has
 // seg, its text; bare, the same without its quoted text; open, the blocks and quotes it stands in;
 // apart, whether a pipe or an & runs it in a process of its own; and sure, whether it ran when the call
-// succeeded: not after a ||, which runs only when its left side failed, not after an exit that does not
-// fail the call, not after a !, not inside a condition, a loop or a function body, and after a && only
+// succeeded: not after a ||, which runs only when its left side failed, not after a segment that ends its
+// shell, not after a !, not inside a condition, a loop or a function body, and after a && only
 // when a skip would have failed the call.
 function segments(input) {
   const segs = []
@@ -269,13 +277,15 @@ function segments(input) {
     seg.seg += text
     if (top().end !== '"') seg.bare += bare
   }
-  const enter = (end, block = {}) => open.push({ end, substitution: block.substitution, maybe: block.maybe || maybe() || top().chained, list: segs.length })
+  const enter = (end, block = {}) => open.push({ end, substitution: block.substitution, apart: op.token === '|', maybe: block.maybe || maybe() || top().chained, list: segs.length })
   const separate = token => {
     // Right after a && or a |, a newline only continues the line.
     if (token === '\n' && !seg && ['&&', '|'].includes(op.token)) return
     if (token === '|' && seg) seg.apart = true
-    if (token === '||' || /^exit\b(?!\s+[1-9])/.test(seg?.seg)) skipped = true
     if (token === '&') for (const s of segs.slice(top().list)) { s.apart = true; s.maybe ||= s.chained }
+    if (token === '||' || (seg && ENDS_SHELL.test(seg.bare) && !failsCall(seg))) skipped = true
+    // A pipe or an & behind a block puts an exit in that block in a process of its own.
+    if (['|', '&'].includes(token) && segs.slice(top().list).some(s => ENDS_SHELL.test(s.bare))) skipped = true
     if (token !== '|') top().chained = token === '&&'
     if ([';', '\n', '&'].includes(token)) top().list = segs.length
     seg = null
@@ -299,7 +309,14 @@ function segments(input) {
     else if (groups.quoted) add(token, QUOTE)
     else if (groups.document) documents.push(groups)
     else if (token === '\n') {
-      for (const d of documents.splice(0)) if ((at = documentEnd(input, at, d)) === -1) return judged(segs)
+      for (const d of documents.splice(0)) {
+        at = documentEnd(input, at, d)
+        if (at !== -1) continue
+        seg = null
+        op = { token }
+        add('<<')
+        return judged(segs)
+      }
       separate(token)
     } else if ([';', '&', '&&', '||', '|'].includes(token)) separate(token)
     else if (token === 'function' || /^\(\s*\)$/.test(token)) { add(token); body = true }
@@ -323,12 +340,12 @@ function segments(input) {
   return judged(segs)
 }
 
-// Where the last line of a here-document's body ends, or -1 when nothing follows it. When no part of the
+// Where the last line of a here-document's body ends, or -1 when it has none. When no part of the
 // document's word is quoted, a backslash joins two lines of the body too.
 function documentEnd(input, at, { tabs, document }) {
   const word = document.replace(/\\(.)|['"]/g, '$1')
   const joined = word === document ? '(?<!(?<!\\\\)(?:\\\\\\\\)*\\\\\\n)' : ''
-  const end = new RegExp(`(?<=\\n)${joined}${tabs ? '\\t*' : ''}${escape(word)}(?=\\n)`, 'g')
+  const end = new RegExp(`(?<=\\n)${joined}${tabs ? '\\t*' : ''}${escape(word)}(?=\\n|$)`, 'g')
   end.lastIndex = at
   return end.test(input) ? end.lastIndex : -1
 }
@@ -356,7 +373,8 @@ const snippet = s => s.replace(/\s+/g, ' ').trim().slice(0, 160)
 // quote is open at the end of a segment when a $( ) in it holds more than one command.
 const words = seg => (seg.match(/(?:\\[\s\S]|'[^']*'|"(?:\\[\s\S]|[^"\\])*"?|[^\s'"\\])+/g) ?? []).map(w => w.replace(/'([^']*)'|"([^"]*)"/g, (_, a, b) => a ?? b))
 const norm = path => join(real(dirname(path)), basename(path))
-const absolute = (p, dir) => (typeof p !== 'string' || !p || p.includes('$') ? null : p.startsWith('~') ? expand(p) : p.startsWith('/') ? p : dir ? resolve(dir, p) : null)
+// A path with a variable or the output of a command in it is unknown.
+const absolute = (p, dir) => (typeof p !== 'string' || !p || /[$`]/.test(p) ? null : p.startsWith('~') ? expand(p) : p.startsWith('/') ? p : dir ? resolve(dir, p) : null)
 
 // The command a segment runs, with its arguments: the first word after variable assignments
 // and prefixes such as sudo or env. A word later in the segment (echo mkdir x) is no command.
@@ -446,7 +464,7 @@ function* located(c) {
     const [, name, value] = /^(\w+)=(.*)$/s.exec(seg) ?? []
     if (name && s.sure && atTopLevel(s) && setOnce(c, name)) {
       const parts = words(value.trim())
-      if (parts.length === 1 && !value.includes('$')) variables.set(name, parts[0])
+      if (parts.length === 1 && !/[$`]/.test(value)) variables.set(name, parts[0])
     }
     const { cmd, args, storedIn } = command(seg)
     if (['cd', 'pushd', 'popd'].includes(cmd) && !storedIn) {
@@ -472,9 +490,13 @@ function setOnce(c, name) {
 const inWindow = (c, born) => c.done && !c.error && Number.isFinite(born) && born > 0 && Number.isFinite(c.time) && born >= c.time && born <= c.end + SKEW_MS
 
 // The templates of a mktemp segment: start is the text before the Xs, and name matches the names it can
-// make (the Xs become random letters and digits), but not the template itself.
+// make (the Xs become random letters and digits), but not the template itself. A mktemp with -t, also in a
+// group such as -dt, or --tmpdir has none: on macOS -t takes the word as a prefix and keeps its Xs, and
+// --tmpdir names the folder.
 function templates(seg) {
-  return command(seg).args.map(a => /^(.*?)(X{3,})$/.exec(a)).filter(Boolean)
+  const { args } = command(seg)
+  if (args.some(a => /^-(?:[A-Za-z]*|-)t/.test(a))) return []
+  return args.map(a => /^(.*?)(X{3,})$/.exec(a)).filter(Boolean)
     .map(([, start, random]) => ({ start, name: `${escape(basename(start + 'X').slice(0, -1))}(?!${random})[A-Za-z0-9]{${random.length}}` }))
 }
 

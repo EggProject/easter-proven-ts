@@ -382,7 +382,7 @@ test('a path in a variable counts when the call sets the variable once, to a lit
   const s = sandbox()
   try {
     const own = ['kept.A1b2C3', 'folder.D4e5F6', 'plain', 'braced', 'nested', 'after', 'grouped', 'closed', 'quoted', 'named', 'unread', 'written']
-    const unknown = ['inherited', 'changed', 'perhaps', 'maybe', 'looped', 'inside', 'stored', 'command', 'continued', 'single', 'escaped']
+    const unknown = ['inherited', 'changed', 'perhaps', 'maybe', 'looped', 'inside', 'stored', 'command', 'continued', 'single', 'escaped', 'direct', '`pwd`.A1b2C3']
     assert.deepEqual(marked(s, [...own, ...unknown], [
       [`D=$(mktemp -d "${s.temp}/kept.XXXXXX"); echo $D`, `${s.temp}/kept.A1b2C3`],
       [`T=${s.temp}\nD="$(mktemp -d "$T/folder.XXXXXX")"\necho "$D"`, `${s.temp}/folder.D4e5F6`],
@@ -411,6 +411,9 @@ test('a path in a variable counts when the call sets the variable once, to a lit
       // A name in single quotes or after a backslash is text.
       [`T=${s.temp}; mkdir '$T/single'`],
       [`T=${s.temp}; mkdir \\$T/escaped`],
+      // The output of a command in ` ` is no literal text, in a variable or in the path itself.
+      ['T=`pwd`; mktemp -d $T.XXXXXX', `${s.temp}/\`pwd\`.A1b2C3`],
+      [`cd ${s.temp}; mkdir \`pwd\`/../direct`],
       [`cd /; D=$(cd ${s.temp}); mkdir inside`],
       [`cd /; { D=$(cd ${s.temp}); mkdir inside; }`],
       // The stored words of an echo are no command, also when a later command follows inside $( ) or ` `.
@@ -516,6 +519,18 @@ test('a command that the call skipped, or that is only text in it, is no record'
       nested: n => `echo $( (false && ${make(n)}) )`, backtick: n => `echo \`false && ${make(n)} \``, not: n => `! (false && ${make(n)})`, failed: n => `! ${make(n)}`,
       background: n => `false && ${make(n)} & true`, last: n => `false && ${make(n)} &`, reader: n => `false && true | ${make(n)}; true`,
       exit: n => `test -d x && exit 0; ${make(n)}`, status: n => `if true; then exit; fi; ${make(n)}`,
+      // An exit that ends only a process of its own does not fail the call.
+      'exit-parentheses': n => `(exit 1; ${make(n)}); true`, 'exit-behind': n => `D=$(exit 1; ${make(n)} ); true`, 'exit-substitution': n => `D=$(true; exit 1; ${make(n)} ); true`,
+      'exit-quoted': n => `echo "$(exit 1; ${make(n)} )"`, 'exit-backtick': n => `D=\`exit 1; ${make(n)} \`; true`, 'exit-brace': n => `D=$({ exit 1; ${make(n)}; }); true`,
+      'exit-group': n => `{ exit 1; ${make(n)}; } | cat`, 'exit-none': n => `exit 256; ${make(n)}`,
+      return: n => `test -d x && return; ${make(n)}`, 'return-group': n => `{ return 1; ${make(n)}; } | cat`,
+      exec: n => `exec true; ${make(n)}`, 'exec-redirected': n => `exec 2>&1 > "log" true; ${make(n)}`, 'exec-behind': n => `D=$(exec true; ${make(n)} ); true`,
+      'exit-piped': n => `if true; then exit 1; fi | cat; ${make(n)}`, 'exit-last': n => `true | exit 1; ${make(n)}`, 'exit-list': n => `if true; then exit 1; fi & ${make(n)}`,
+      'exit-loop': n => `echo x | while read x; do exit 1; done; ${make(n)}`,
+      // These ran: what follows an exit in a pipe or an & is not looked at.
+      'exit-pipe': n => `exit 1 | cat; ${make(n)}`, 'exit-background': n => `exit 1 & ${make(n)}`,
+      // The << of arithmetic hides the lines behind it, and the last of them says that the call succeeded anyway.
+      shift: n => `false && ${make(n)} $((1<<2))\ntrue`, 'shift-chain': n => `false && ${make(n)} $((1<<2)) &&\ntrue\ntrue`,
       // Text, not commands.
       comment: n => `# note; ${make(n)}`, close: n => `true;# note; ${make(n)}`, space: n => `cat << EOF\n${make(n)}\nEOF`, document: n => `cat <<EOF\n${make(n)}\nEOF`, single: n => `cat <<'E F'\n${make(n)}\nE F`, double: n => `cat <<"EOF"\n${make(n)}\nEOF`,
       backslash: n => `cat <<\\EOF\n${make(n)}\nEOF`, second: n => `cat <<A; cat <<B\nA\n${make(n)}\nB`, endless: n => `cat <<EOF\n${make(n)}`, indented: n => `cat <<EOF\n\tEOF\n${make(n)}\nEOF`,
@@ -533,7 +548,7 @@ test('a command that the call skipped, or that is only text in it, is no record'
       'after-string': n => `cat <<< word\n${make(n)}`, 'to-document': n => `cat > ${s.temp}/${n} <<EOF\nx\nEOF`, 'line-of-document': n => `cat <<EOF && ${make(n)}\nx\nEOF`,
       'last-line': n => `cd ${s.temp} &&\nmkdir ${n} # note\n`, 'before-pipe': n => `cd ${s.temp} && mkdir ${n} | cat`, 'before-end': n => `(cd ${s.temp} && mkdir ${n}) && true`, 'before-file': n => `(cd ${s.temp} && mkdir ${n}) > /dev/null`,
       'two-lines': n => `mkdir \\\n${s.temp}/${n}`, 'after-errors': n => `cd ${s.temp} && ls 2>&1 && mkdir ${n}`, 'in-if': n => `if true; then true; fi; ${make(n)}`, 'after-group': n => `false && (true)\n${make(n)}\ntrue`, 'after-function': n => `f() { true; }; { ${make(n)}; }`,
-      'after-exit': n => `if false; then exit 1; fi; ${make(n)}`, 'after-not': n => `! false; ${make(n)}`, 'not-equal': n => `[ a != b ] && ${make(n)}`, 'in-substitution': n => `D=$(true; ${make(n)} ; true)`, 'after-list': n => `true & ${make(n)}`, 'in-list': n => `${make(n)} & true`,
+      'after-exit': n => `test -d x && exit 1; ${make(n)}`, 'after-block': n => `if false; then exit 1; fi; ${make(n)}`, 'after-pipe': n => `test -d x && exit 1; true | cat; ${make(n)}`, 'after-loop': n => `for i in 1; do test -d x && exit 1; done; ${make(n)}`, 'after-return': n => `test -d x && return 12; ${make(n)}`, 'after-subshell': n => `(exit 1); ${make(n)}`, 'after-exec': n => `exec 2>&1 3>> "log" < /dev/null; ${make(n)}`, 'after-word': n => `echo exit exec true; ${make(n)}`, 'after-not': n => `! false; ${make(n)}`, 'not-equal': n => `[ a != b ] && ${make(n)}`, 'in-substitution': n => `D=$(true; ${make(n)} ; true)`, 'after-list': n => `true & ${make(n)}`, 'in-list': n => `${make(n)} & true`,
       'before-list': n => `T=${s.temp}; true & mkdir $T/${n}`, 'before-group': n => `T=${s.temp} && (true & true); mkdir $T/${n}`,
     }
     const all = { ...skipped, ...ran }
@@ -578,9 +593,9 @@ test('no printed path counts when more paths fit the template than mktemp comman
     const list = name => `ls -d ${s.temp}/${name}.*`
     const both = name => `${s.temp}/${name}.A1b2C3\n${s.temp}/${name}.D4e5F6\n`
     const one = name => `${s.temp}/${name}.A1b2C3\n`
-    const own = ['two.A1b2C3', 'two.D4e5F6', 'stored.A1b2C3', 'stored.D4e5F6', 'again.A1b2C3', 'errors.A1b2C3', 'merged.A1b2C3', 'longer.A1b2C3', 'template.A1b2C3', 'part.A1b2C3', 'option.A1b2C3']
+    const own = ['two.A1b2C3', 'two.D4e5F6', 'stored.A1b2C3', 'stored.D4e5F6', 'again.A1b2C3', 'errors.A1b2C3', 'merged.A1b2C3', 'longer.A1b2C3', 'template.A1b2C3', 'part.A1b2C3', 'option.A1b2C3', 'attached.A1b2C3']
     const unknown = ['echoed', 'listed'].flatMap(name => [`${name}.A1b2C3`, `${name}.D4e5F6`])
-    const silent = ['redirected', 'piped', 'block', 'group', 'captured', 'relative', 'plain', 'labelled', 'line', 'joined', 'null', 'exec', 'other', 'unknown', 'a-end'].map(name => `${name}.A1b2C3`)
+    const silent = ['redirected', 'piped', 'block', 'group', 'captured', 'relative', 'plain', 'labelled', 'line', 'joined', 'null', 'exec', 'other', 'unknown', 'a-end', 'prefix', 'short', 'chosen', 'separate'].map(name => `${name}.A1b2C3`)
     assert.deepEqual(marked(s, [...own, ...unknown, ...silent], [
       [`${make('two')}; ${make('two')}`, both('two')],
       [`A=$(${make('stored')}); B=$(${make('stored')}); echo $A; echo $B`, both('stored')],
@@ -593,6 +608,12 @@ test('no printed path counts when more paths fit the template than mktemp comman
       [`${make('template')}; cat log`, `${one('template')}${s.temp}/template.XXXXXX\n`],
       [`${make('part')}; cat log`, `${one('part')}${s.temp}/a-part.D4e5F6\n`],
       [`mktemp -d -p ${s.temp} option.XXXXXX`, one('option')],
+      [`mktemp -d -p${s.temp} attached.XXXXXX`, one('attached')],
+      // On macOS -t makes prefix.XXXXXX.<random>, and --tmpdir names the folder, so the listed folder is another one.
+      [`mktemp -d -t prefix.XXXXXX; ${list('prefix')}`, `/elsewhere/prefix.XXXXXX.Zz9Yy8\n${one('prefix')}`],
+      [`mktemp -dt short.XXXXXX; ${list('short')}`, `/elsewhere/short.XXXXXX.Zz9Yy8\n${one('short')}`],
+      [`mktemp -d --tmpdir=/elsewhere chosen.XXXXXX; ${list('chosen')}`, one('chosen')],
+      [`mktemp -d --tmpdir separate.XXXXXX; ${list('separate')}`, one('separate')],
       [`D=$(${make('echoed')}); echo "$D"; ${list('echoed')}`, both('echoed')],
       // The template is of another or an unknown folder, or of another name.
       [`mktemp -d /elsewhere/other.XXXXXX; ${list('other')}`, one('other')],
@@ -624,7 +645,7 @@ test('an image that only the output names counts when the build is the whole cal
     const builds = {
       alone: 'docker build -t mine:1 . # note\n', document: 'docker build -t mine:1 - <<EOF\nFROM scratch\nEOF',
       loop: 'docker build -t mine:1 . && for f in logs/*.log; do cat "$f"; done', condition: 'docker build . ; if true; then cat log; fi', background: 'docker build . & cat log',
-      skipped: 'true || docker build -t skipped:x .',
+      skipped: 'true || docker build -t skipped:x .', shift: 'docker build --build-arg N=$((1<<20)) -t mine:1 .\ncat log',
     }
     const names = Object.keys(builds)
     const id = name => String(names.indexOf(name) + 1).repeat(64)
