@@ -2,6 +2,6 @@
   "name": "config-without-entry",
   "private": true,
   "devDependencies": {
-    "@easter-proven-ts/plugin": "*"
+    "@easter-proven-ts/plugin": "0.0.0-development"
   }
 }
