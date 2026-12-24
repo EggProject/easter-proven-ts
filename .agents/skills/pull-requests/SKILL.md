@@ -96,7 +96,7 @@ A pull request is merged only when its branch contains the newest commit of the 
 ### Merge
 
 - **Merge without asking when every check is green on the final head and the required reviews have accepted it.** The one exception is the pull request of a person outside the organization: the maintainer merges it, as the repository's `CONTRIBUTING.md` says.
-- **Merge only a head that contains the newest commit of the base branch and has green CI on it.** Right before `gh pr merge <n>`:
+- **Merge only a head that contains the newest commit of the base branch and has green CI on it, and only a pull request without the label `path-leak`.** Right before `gh pr merge <n>`:
   1. Require that the head contains the freshly fetched base branch: `git merge-base --is-ancestor origin/<base> origin/<branch>` exits 0 ("The base branch check").
   2. Require green CI on that head: every check of every CI run its files start, not only the ones a ruleset names. `gh pr checks` does not show all of them, because GitHub evaluates for a pull request only [the checks of some events](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks). So list what is not green on the head, with its result, name and address. `<commit>` is the full hash that `gh pr view <n> --json headRefOid --jq .headRefOid` prints, never `HEAD`, which the API reads as the newest commit of the default branch:
 
@@ -130,6 +130,13 @@ A pull request is merged only when its branch contains the newest commit of the 
      ```
 
      `gh run rerun <run id>` starts a run again; the run id stands in the address after `/actions/runs/`. The new result replaces the old one in the lists. For a repaired review or comment this does not help, because the run reads the old text again.
+  3. Where the repository has the label `path-leak`, require that the pull request does not have it. The label says that a text of the pull request contains the path of a home folder. This command must not print it:
+
+     ```bash
+     gh pr view <n> --json labels --jq '.labels[].name'
+     ```
+
+     The label is needed beside the lists of step 2, because these show only the runs of this head: the run for a comment in the conversation of the pull request stands on the default branch, and the run for an earlier review can stand on an earlier head. When the command prints the label, first follow the section "A path that was sent" in `references/rules.md` of the skill `github-issue-flow`. Then begin again with step 1, because the edit of a review starts a new run on this head.
 
   When the base branch has moved since, also without a conflict, bring it in as "The base branch check" says, and wait for green CI on the new head.
 - **An accepted review stays valid when only the base branch came into the branch after it, without a conflict.** Green CI on the new head is enough then, because it runs on both changes together. This is a deliberate exception from the principle `evidence-bound-to-the-exact-version` of the skill `engineering-principles`, and it covers only the review: the CI has to be green on exactly the head that is merged. After a resolved conflict, or any other change, the new head needs a new review.
@@ -184,5 +191,6 @@ A pull request is merged only when its branch contains the newest commit of the 
 
 - A helyi alapbranch egyezik a frissen fetch-elt `origin/<base>`-zel, mielőtt a munkabranchet létrehozod.
 - Merge előtt a friss `git fetch origin` után a `git merge-base --is-ancestor origin/<base> origin/<branch>` 0-val lép ki, a fejen zöld a CI, és a szükséges review-k elfogadták.
+- Before a merge, `gh pr view <n> --json labels --jq '.labels[].name'` does not print `path-leak`.
 - The script of the clean-up after a merge exits with 0, or its output stands in the report as a blocker.
 - After a change of the script its tests pass, from the folder of the skill: `node --test scripts/test/` ([scripts/test/clean-merged.test.mjs](scripts/test/clean-merged.test.mjs)).
