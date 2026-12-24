@@ -73,6 +73,15 @@ const CONTAINERS = {
   "with-other-spelling": { bundledDependencies: [VULNERABLE] },
 };
 
+// A package of which the registry has no other version than VERSION.
+const WITH_ONE_VERSION = "with-one-version";
+// A package with an optional peer dependency, and how the registry says so.
+const WITH_OPTIONAL_PEER = "with-optional-peer";
+const OPTIONAL_PEER = {
+  peerDependencies: { tool: REPAIRED },
+  peerDependenciesMeta: { tool: { optional: true } },
+};
+
 /**
  * What the registry answers to the question about one version of a package. It spells the name in small letters.
  * @param {string} asked - The name of the package.
@@ -85,7 +94,9 @@ const manifestOf = (asked, askedVersion) => {
   if (!PLAIN_NAME.test(name) || !PLAIN_VERSION.test(version)) {
     return { body: {}, status: UNKNOWN };
   }
-  const containers = new Map(Object.entries(CONTAINERS));
+  const containers = new Map(
+    Object.entries({ ...CONTAINERS, [WITH_OPTIONAL_PEER]: OPTIONAL_PEER }),
+  );
   const archive = { integrity: digestOf(name, version), tarball: addressOf(name, version) };
   const published = { [PUBLISHED]: archive, name, version };
   return { body: { ...published, ...containers.get(name) }, status: OK };
@@ -93,6 +104,14 @@ const manifestOf = (asked, askedVersion) => {
 
 // The registry knows each version of this package, and does not answer the question about all of them.
 const WITHOUT_LIST = "without-list";
+
+/**
+ * The versions of a package that the registry has.
+ * @param {string} name - The name of the package.
+ * @returns {readonly string[]} The versions.
+ */
+const versionsOf = (name) =>
+  name === WITH_ONE_VERSION ? [VERSION] : [VERSION, REPAIRED, NEWER, VULNERABLE_PACKAGE.version];
 
 /**
  * What the registry answers to the question about all versions of a package.
@@ -104,7 +123,7 @@ const packageOf = (name) => {
     return { body: {}, status: BROKEN };
   }
   const versions = Object.fromEntries(
-    [VERSION, REPAIRED, NEWER, VULNERABLE_PACKAGE.version].map((version) => {
+    versionsOf(name).map((version) => {
       const { body } = manifestOf(name, version);
       return [version, body];
     }),
@@ -168,7 +187,10 @@ export {
   TITLE,
   VERSION,
   VULNERABLE,
+  OPTIONAL_PEER,
   WITHOUT_LIST,
+  WITH_ONE_VERSION,
+  WITH_OPTIONAL_PEER,
   addressOf,
   advisoryOf,
   digestOf,

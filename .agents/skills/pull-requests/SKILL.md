@@ -143,9 +143,9 @@ A pull request is merged only when its branch contains the newest commit of the 
 
   - `<location>: the registry ...`: the entry with this key does not state what the registry states. When a `package.json` of our own asks for an address or a repository, npm wrote it that way.
   - `<location>: the lock file has ..., and npm installs ...`: when the line ends with `because of "<source>" from <place>`, the place is the package that asks for the source; otherwise the lock file does not fit the `package.json`, and npm writes what is missing or removes what is too much.
-  - `npm installs without "<source>" from <place>`: npm could not get a peer dependency, and keeps the package that stands in its place.
+  - `npm installs without "<source>" from <place>`: npm could not get a peer dependency, also an optional one, and keeps the package that stands in its place.
 
-  The reason `npm cannot get what <place> asks for` names at its end what is asked for. When it says that fetching packages of a type has been `disabled`, the place asks for a repository (`git`), a web address (`remote`) or an archive (`file`), and the check fetches nothing from there. Otherwise the registry did not answer, or it has no such version.
+  The reason `npm cannot get what <place> asks for` names at its end what is asked for. When it says that fetching packages of a type has been `disabled`, the place asks for a repository (`git`), a web address (`remote`) or an archive (`file`), and the check fetches nothing from there. Otherwise the registry did not answer, or it has no such version. The reason `The registry gave npm no usable answer` lists the questions that failed: run the check again, and when the same question fails again, open its address, because the package may no longer exist.
 
   A place with `node_modules/` is an entry of the lock file: the source stands in this entry, so delete this one, or in the field `overrides` of our `package.json`, which replaces what that package asks for. Every other place is a `package.json` of our own. The entry `""` of the lock file, and the entry of a folder of our own, repeat what the `package.json` there states: never delete them, npm writes them again from the `package.json`.
 

@@ -211,7 +211,7 @@ await test("npm works out the installation with the settings of the check, and c
       allowGit: "none",
       allowRemote: "none",
       packageLock: true,
-      packumentCache: {},
+      packumentCache: { failed: [] },
       registry: "https://registry.npmjs.org/",
       retry: { retries: 0 },
       save: false,
