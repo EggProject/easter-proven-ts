@@ -5,6 +5,7 @@
 - [A szkript napi parancsai](#a-szkript-napi-parancsai)
 - [Új issue Draftként](#új-issue-draftként)
 - [Rendezés: típus, milestone, area label](#rendezés-típus-milestone-area-label)
+- [Dependencies: what an issue waits for, and what waits for it](#dependencies-what-an-issue-waits-for-and-what-waits-for-it)
 - [Sub-issue-k](#sub-issue-k)
 - [Issue átadása ágensnek: ready](#issue-átadása-ágensnek-ready)
 - [Vissza Draftba: draft](#vissza-draftba-draft)
@@ -28,7 +29,7 @@
 
 | Parancs | Mit csinál | Ki futtatja |
 |---|---|---|
-| `ready --repo OWNER/REPO N` | Draftból Backlogra állítja az issue-t | ember, vagy ágens a user kérésére |
+| `ready --repo OWNER/REPO N` | Draftból Backlogra állítja az issue-t, ha a függősége meg van vizsgálva | ember, vagy ágens a user kérésére |
 | `draft --repo OWNER/REPO N` | Draftra állítja az issue-t | ember, vagy ágens a user kérésére |
 | `needs-human --repo OWNER/REPO N` | felteszi a `needs-human` labelt | az ágens, amikor elakad, a kérdések megírása után |
 | `answered --repo OWNER/REPO N` | leveszi a `needs-human` labelt | ember, vagy ágens a user kérésére, a válasz után |
@@ -39,11 +40,11 @@
 | `waiting --repo OWNER/REPO` | listázza, mi vár emberre | ágens, vagy ember |
 | `start --repo OWNER/REPO N [--branch NÉV]` | a draft PR után visszaolvassa az In progresst, ha kell, beállítja, a szülőét is | az ágens, a draft PR után |
 | `problems --repo OWNER/REPO` | jelzi a függőségi hibákat (blokkolt, de elindult issue, szülő állapota) | ágens, vagy ember |
-| `settings --repo OWNER/REPO N [--set K=V] [--unset K]` | az issue-nkénti beállítás olvasása és írása | az ágens, amikor a user más szabályt kér |
+| `settings --repo OWNER/REPO N [--set K=V] [--unset K]` | az issue-nkénti beállítás olvasása és írása | az ágens, amikor a user más szabályt kér, vagy az issue-nak nincs függősége |
 | `pid`, `pid-delete` | a helyi pid fájlok listázása, keresése és törlése | ágens, vagy ember |
 | `add-existing --repo OWNER/REPO --project-owner OWNER --project N` | a repó nyitott issue-it a Projectbe teszi, ami már bent van, azt kihagyja | ágens a user kérésére, vagy ember |
 
-Az író parancsok (`ready`, `draft`, `needs-human`, `answered`, `add-existing`, `start`, a `settings` `--set` és `--unset` mellett, `pid-delete`) `--apply` nélkül csak kiírják a `gh` parancsot (`terv:` sor), és 0-val lépnek ki. A `ready` és a `draft` előtte kiolvassa az issue státuszát. Az olvasó parancsok (`queue`, `free`, `list`, `read`, `waiting`, `problems`, `pid`) csak olvasnak; a `settings` kapcsoló nélkül csak a helyi pid fájlt frissíti. Ha egy lista eléri a korlátját (`--limit 100`, GraphQL `first:`), a szkript `figyelmeztetés:` sort ír, mert a lista lehet, hogy nem teljes. Minden parancsnak saját súgója van: `node scripts/github-issue-flow.mjs <parancs> --help`. Kilépési kód: 0 rendben, 1 egy ellenőrzés elbukott, a gh hibát adott vagy váratlan hiba történt, 2 használati hiba.
+Az író parancsok (`ready`, `draft`, `needs-human`, `answered`, `add-existing`, `start`, a `settings` `--set` és `--unset` mellett, `pid-delete`) `--apply` nélkül csak kiírják a `gh` parancsot (`terv:` sor), és 0-val lépnek ki. A `ready` és a `draft` előtte kiolvassa az issue státuszát, a `ready` a függőségi éleit is, és ha nincs éle, a beállításkommentjét, próbafutásban is. Az olvasó parancsok (`queue`, `free`, `list`, `read`, `waiting`, `problems`, `pid`) csak olvasnak; a `settings` kapcsoló nélkül csak a helyi pid fájlt frissíti. Ha egy lista eléri a korlátját (`--limit 100`, GraphQL `first:`), a szkript `figyelmeztetés:` sort ír, mert a lista lehet, hogy nem teljes. Minden parancsnak saját súgója van: `node scripts/github-issue-flow.mjs <parancs> --help`. Kilépési kód: 0 rendben, 1 egy ellenőrzés elbukott, a gh hibát adott vagy váratlan hiba történt, 2 használati hiba.
 
 A státuszt (Todo, In progress, In review, Done) a GitHub az ember hozzárendelésével és a kapcsolódó PR-rel magától lépteti. Az ágens senkit nem rendel az issue-hoz, mert ugyanazzal a GitHub-fiókkal dolgozik, mint a user; nála a draft PR lépteti In progressre:
 
@@ -89,6 +90,34 @@ Ha egy munkát embernek kell elvégeznie, az ember magát rendeli hozzá az issu
 
 A Priority és az Effort beépített issue-mező, a Projectben oszlopként megjeleníthető. A `gh issue edit` súgójában nincs rájuk kapcsoló, és a szkript sem állítja őket.
 
+## Dependencies: what an issue waits for, and what waits for it
+
+Mandatory whenever an issue is created and whenever it is changed, also during the work.
+
+1. **The same file.** For every file the issue is going to write, check which open issue names it and which open pull request writes it. `FILE_NAME` is the name of the file, `FILE_PATH` is its full path in the repository:
+
+   ```bash
+   gh issue list --repo OWNER/REPO --state open --limit 100 --search '"FILE_NAME" in:body' --json number --jq '.[].number'
+   for pr in $(gh pr list --repo OWNER/REPO --state open --limit 100 --json number --jq '.[].number'); do
+     gh api --paginate "repos/OWNER/REPO/pulls/$pr/files?per_page=100" --jq ".[] | select(.filename == \"FILE_PATH\" or .previous_filename == \"FILE_PATH\") | \"#$pr\""
+   done
+   ```
+
+   The search finds only an issue whose description names the file. For the other issues with the same `area/` label, decide from their text (`list`, then `read`).
+2. **Work that builds on other work.** Check which open issue's result this issue waits for, and which open issue waits for the result of this one.
+3. **The edges.** Set both directions, and remove every edge that is no longer true (`--remove-blocked-by`, `--remove-blocking`). When two issues write the same file, the one that starts later waits. The exception is a pull request that changes nothing but the agent rules of the repository, meaning its agent instruction files and everything under `.agents/`: it waits for nothing, and a shared file gives no edge in either direction; after its merge, the other work merges the default branch into its own branch. Then read the edges back:
+
+   ```bash
+   gh issue edit N --repo OWNER/REPO --add-blocked-by 4,9 --add-blocking 12
+   gh issue view N --repo OWNER/REPO --json blockedBy,blocking --jq '{blockedBy: [.blockedBy.nodes[].number], blocking: [.blocking.nodes[].number]}'
+   ```
+
+4. **When the issue has no dependency,** write that, with the reason, into its settings comment ([settings](#issue-nkénti-beállítás-settings)). When it gets an edge later, remove the line (`--unset dependencies`):
+
+   ```bash
+   node scripts/github-issue-flow.mjs settings --repo OWNER/REPO N --set 'dependencies=none, because no open issue or pull request writes its files, and none builds on it' --apply
+   ```
+
 ## Sub-issue-k
 
 Nagy munkát sub-issue-kra bontasz, ehhez nem kell külön típus. A szülő issue-hoz a már létező issue-kat szám szerint adod:
@@ -101,23 +130,24 @@ A sub-issue is issue: rá is a Draft kapu vonatkozik. Ágens magától csak olya
 
 ## Issue átadása ágensnek: ready
 
-A Draft issue-t Backlogra állítja; onnantól ágens felveheti. Ha az issue nem Draft, semmit nem ír, és 1-gyel kilép (`hiba: a #N státusza Todo, nem Draft: semmi nem íródott`). Írás után visszaolvassa a státuszt.
+A Draft issue-t Backlogra állítja; onnantól ágens felveheti. Ha az issue nem Draft, semmit nem ír, és 1-gyel kilép (`hiba: a #N státusza Todo, nem Draft: semmi nem íródott`). Ugyanígy kilép, ha a GitHub nem adja vissza a függőségi éleit, vagy ha a függősége nincs megvizsgálva: nincs blocked by vagy blocking éle, és a beállításkommentjében sincs `dependencies` sor. Írás után visszaolvassa a státuszt.
 
 ```bash
 node scripts/github-issue-flow.mjs ready --repo OWNER/REPO N --apply
 ```
 
-Nyers parancsok, sorrendben: az issue státusza (`{id, name, category}` vagy `null`; csak a státusz, a cím és a leírás nem), a választható státuszok (innen veszi a `backlog` kategóriájú, nem Draft státusz nevét), a módosítás, majd újra az első, és az új státusz `id`-jét hasonlítja. A többi státuszt a kategóriája alapján ismeri fel, mert a státusz neve változhat; a Draftot a `0` `id`-je alapján, mert a kategóriája (`backlog`) ugyanaz, mint a Backlogé.
+Nyers parancsok, sorrendben: az issue státusza (`{id, name, category}` vagy `null`; csak a státusz, a cím és a leírás nem), a függőségi élek száma (ha nincs él, utána a kommentek, a beállításkommentért), a választható státuszok (innen veszi a `backlog` kategóriájú, nem Draft státusz nevét), a módosítás, majd újra az első, és az új státusz `id`-jét hasonlítja. A többi státuszt a kategóriája alapján ismeri fel, mert a státusz neve változhat; a Draftot a `0` `id`-je alapján, mert a kategóriája (`backlog`) ugyanaz, mint a Backlogé.
 
 ```bash
 gh api repos/OWNER/REPO/issues/N --jq .status
+gh api repos/OWNER/REPO/issues/N --jq .issue_dependencies_summary
 gh api repos/OWNER/REPO/planning-statuses
 gh api -X PATCH repos/OWNER/REPO/issues/N -f status=Backlog --jq .status.name
 ```
 
 ## Vissza Draftba: draft
 
-Draftra állítja az issue-t, ugyanazzal a három hívással, a `0` `id`-jű státusz nevével (alapból `status=Draft`). Ha már Draft, nem ír semmit. Csak nyitott issue-n ír (`backlog`, `planned` vagy `started` kategória: Backlog, Todo, In progress, In review), mert egy lezárt issue Draftra állítása a lezárás okát írná felül; lezárt (Done, Not planned, Duplicate) vagy státusz nélküli issue-n semmit nem ír, és 1-gyel kilép (`hiba: a #N státusza Done, Draftra csak nyitott issue állítható (backlog, planned, started kategória): semmi nem íródott`).
+Draftra állítja az issue-t, ugyanazokkal a státuszhívásokkal, a `0` `id`-jű státusz nevével (alapból `status=Draft`). Ha már Draft, nem ír semmit. Csak nyitott issue-n ír (`backlog`, `planned` vagy `started` kategória: Backlog, Todo, In progress, In review), mert egy lezárt issue Draftra állítása a lezárás okát írná felül; lezárt (Done, Not planned, Duplicate) vagy státusz nélküli issue-n semmit nem ír, és 1-gyel kilép (`hiba: a #N státusza Done, Draftra csak nyitott issue állítható (backlog, planned, started kategória): semmi nem íródott`).
 
 ```bash
 node scripts/github-issue-flow.mjs draft --repo OWNER/REPO N --apply
@@ -344,12 +374,13 @@ gh api graphql --paginate --slurp -f owner=OWNER -f name=REPO -f query='query($o
 
 ## Issue-nkénti beállítás: settings
 
-Ha a user egy issue-ra más szabályt kér, az ágens azt követi, és a `settings` paranccsal az issue egy megjelölt kommentjébe írja, hogy egy másik session vagy gép is lássa. A komment első sora `<!-- github-issue-flow:settings -->`; ezt csak a szkript írja. Ismert kulcsok:
+Ha a user egy issue-ra más szabályt kér, az ágens azt követi, és a `settings` paranccsal az issue egy megjelölt kommentjébe írja, hogy egy másik session vagy gép is lássa. Magától akkor írja, ha az issue-nak nincs függősége (`dependencies`). A komment első sora `<!-- github-issue-flow:settings -->`; ezt csak a szkript írja. Ismert kulcsok:
 
 | Kulcs | Értékek | Jelentése |
 |---|---|---|
 | `merge` | `agent`, `user` | ki mergel a független review után (alapból az ágens) |
 | `stuck` | `advisor`, `issue` | elakadáskor előbb az advisor dönt, vagy minden kérdés rögtön az issue-ba megy (alapból `advisor`) |
+| `dependencies` | egysoros szöveg | az issue-nak nincs függősége, és miért nincs ([Függőség](#dependencies-what-an-issue-waits-for-and-what-waits-for-it)) |
 
 Más kisbetűs kulcs (`a-z`, `0-9`, `-`) bármilyen egysoros értéket kaphat, például egy lépésre vonatkozó külön szabályt. Kapcsoló nélkül csak olvas, és frissíti a helyi pid fájlt; `--set` és `--unset` mellett a kommentet írja (ha még nincs, létrehozza), `--apply` mellett utána a pid fájlt is:
 
