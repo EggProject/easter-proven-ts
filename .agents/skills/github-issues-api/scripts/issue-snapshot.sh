@@ -15,11 +15,20 @@ numbers() {
 
 issue="$(gh api "${base}")"
 # GET parent answers 404 "No parent issue found" when the issue has no parent,
-# and gh still prints the error body on stdout, so only a successful call counts.
-if parent_number="$(gh api "${base}/parent" --jq '.number' 2>/dev/null)"; then
-  parent="${parent_number}"
-else
+# and gh still prints the error body on stdout. Any other failure stops the
+# script: "no parent" must not stand for "could not be read". The reason that gh
+# gives on stderr waits in a file, because it is printed only for such a failure.
+# The template is written out: without one, mktemp of macOS ignores TMPDIR.
+parent_error="$(mktemp "${TMPDIR:-/tmp}/issue-snapshot-XXXXXX")"
+trap 'rm -f "${parent_error}"' EXIT
+if parent="$(gh api "${base}/parent" --jq '.number' 2>"${parent_error}")"; then
+  :
+elif [[ "$(jq -r '.status' <<<"${parent}" 2>/dev/null)" == 404 ]]; then
   parent=null
+else
+  echo "the parent of issue ${number} cannot be read: ${parent:-no answer}" >&2
+  cat "${parent_error}" >&2
+  exit 1
 fi
 subs="$(numbers "${base}/sub_issues")"
 blocked_by="$(numbers "${base}/dependencies/blocked_by")"
