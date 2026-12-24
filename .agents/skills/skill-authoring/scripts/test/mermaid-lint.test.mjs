@@ -204,7 +204,8 @@ test('a tool that runs past the time limit is could not run', () => withFakeNpx(
   assert.match(result.stderr, /ETIMEDOUT/)
 }))
 
-test('an unreadable file is could not run and starts no npx', () => withFakeNpx(({ run, calls, write }) => {
+// Root reads a file whatever its permissions are.
+test('an unreadable file is could not run and starts no npx', { skip: process.getuid?.() === 0 && 'root can read it' }, () => withFakeNpx(({ run, calls, write }) => {
   const file = write('locked.md', CHART)
   chmodSync(file, 0o000)
   const result = run([file])
