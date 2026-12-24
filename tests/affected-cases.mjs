@@ -13,7 +13,7 @@ import { git } from "./home-folder-repository.mjs";
  */
 
 // These read files of every kind, so every change selects them. The check of the format reads every file that Oxfmt can format.
-const ALWAYS = ["scripts workflows", "scripts affected", "scripts settings", "scripts text-files"];
+const ALWAYS = ["scripts workflows", "scripts settings", "scripts steps", "scripts text-files"];
 // This one reads every file that can state our version.
 const VERSIONED = "scripts release";
 const PLUGIN = ["examples", "fixtures", "renaming", "solver"];
@@ -29,8 +29,8 @@ const FIXTURE_SOURCE = "tests/fixtures/config-disabled/src/discount.ts";
  */
 const cases = [
   { file: "docs/performance.md", selects: ["format", VERSIONED, "scripts wiki"] },
-  { file: "docs/coverage.md", selects: ["format", VERSIONED, "scripts coverage", "scripts wiki"] },
-  { file: "README.md", selects: ["format", VERSIONED, "go diagnostic", "scripts wiki"] },
+  { file: "docs/coverage.md", selects: ["format", VERSIONED, "scripts coverage"] },
+  { file: "README.md", selects: ["format", VERSIONED, "go diagnostic"] },
   { file: "docs/wiki/Home.md", selects: ["format", VERSIONED, "scripts wiki"] },
   {
     file: FIXTURE_SOURCE,
@@ -64,7 +64,7 @@ const cases = [
   },
   {
     file: "tests/setup.test.mjs",
-    selects: ["format", VERSIONED, "lint-typescript", "scripts setup", "scripts wiki"],
+    selects: ["format", VERSIONED, "lint-typescript", "scripts affected", "scripts setup"],
   },
   { file: ".golangci.yml", selects: ["format", VERSIONED, "lint-go", "scripts linters"] },
   {
@@ -72,7 +72,7 @@ const cases = [
     selects: ["format", VERSIONED, "lint-typescript", "scripts linters", "scripts scripts"],
   },
   { file: ".oxfmtrc.json", selects: ["format", VERSIONED] },
-  { file: "scripts/setup.sh", selects: ["scripts container", "scripts setup", "scripts wiki"] },
+  { file: "scripts/setup.sh", selects: ["scripts container", "scripts setup"] },
   {
     file: ".agents/skills/clean/scripts/clean-inventory.mjs",
     selects: [VERSIONED, "scripts skill clean"],
@@ -142,7 +142,6 @@ export {
   EVERYTHING,
   EXAMPLE_SOURCE,
   FIXTURE_SOURCE,
-  GO_NAMES,
   PLUGIN,
   cases,
   packages,

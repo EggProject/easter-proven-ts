@@ -1,10 +1,9 @@
-// Tests which steps a change selects, in a disposable repository with the files of this one (tests/affected-repository.mjs, tests/affected-cases.mjs): one case for each kind of change, the cases in which everything has to run, and that "npm test" selects the same as the CI. It needs no network and no z3. That the inputs in scripts/steps.mjs are right is not tested here: the traced run of the CI proves it (scripts/trace.mjs).
+// Tests which steps a change selects, in a disposable repository (tests/affected-repository.mjs, tests/affected-cases.mjs): one case for each kind of change, the cases in which everything has to run, and that "npm test" selects the same as the CI. It needs no network and no z3. That the inputs in scripts/steps.mjs are right is not tested here: the traced run of the CI proves it (scripts/trace.mjs).
 import {
   ALWAYS,
   EVERYTHING,
   EXAMPLE_SOURCE,
   FIXTURE_SOURCE,
-  GO_NAMES,
   PLUGIN,
   cases,
   packages,
@@ -14,7 +13,6 @@ import {
 import { beforeEach, suite, test } from "node:test";
 import {
   directory,
-  files,
   remove,
   reset,
   runScript,
@@ -24,14 +22,9 @@ import {
   write,
 } from "./affected-repository.mjs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { EMPTY_LENGTH } from "#scripts/settings.mjs";
-import { allSteps } from "#scripts/steps.mjs";
 import assert from "node:assert/strict";
 import { git } from "./home-folder-repository.mjs";
-import { isKnown } from "#scripts/affected.mjs";
 import path from "node:path";
-
-const steps = await allSteps(files);
 
 /**
  * Sorts names as the selection does.
@@ -61,7 +54,11 @@ const assertSelected = (selected, expected) => {
  */
 const listed = async (variables) => {
   const output = await runScript(["scripts/test.mjs", "--list"], variables);
-  return summarize(/** @type {{ name: string, item: string }[]} */ (JSON.parse(output)), steps);
+  const everything = await runScript(["scripts/test.mjs", "--all", "--list"]);
+  const [selected, steps] = [output, everything].map(
+    (text) => /** @type {{ name: string, item: string }[]} */ (JSON.parse(text)),
+  );
+  return summarize(selected, steps);
 };
 
 await suite("the kinds of change", async () => {
@@ -176,19 +173,6 @@ await suite("npm test and the CI", async () => {
 
 await test("an unknown name of a step fails", async () => {
   await assert.rejects(selection({ names: ["fixture"] }), /no step is named fixture/u);
-});
-
-await test("every file of the repository is known to a step or listed with the reason", () => {
-  assert.deepEqual(
-    files.filter((file) => !isKnown(steps, file)),
-    [],
-  );
-});
-
-await test("every Go step names its package, because without one Go would test the folder it runs in", () => {
-  const commands = steps.filter(({ name }) => GO_NAMES.includes(name));
-  assert.ok(commands.length > EMPTY_LENGTH);
-  assert.ok(commands.every(({ command, item }) => command.includes(`./${item}`)));
 });
 
 await remove();

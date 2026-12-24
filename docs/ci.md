@@ -27,7 +27,7 @@ flowchart TD
   G -->|"no, more or less"| I(["It fails and names the file or the package"])
 ```
 
-A change that cannot be judged runs everything, so a gap in the statements costs time and hides nothing. A file that no program reads, such as `LICENSE`, stands in the list `UNTESTED_FILES` of `scripts/affected.mjs`, and [tests/affected.test.mjs](../tests/affected.test.mjs) fails for a file of the repository that neither a step nor this list knows.
+A change that cannot be judged runs everything, so a gap in the statements costs time and hides nothing. A file that no program reads, such as `LICENSE`, stands in the list `UNTESTED_FILES` of `scripts/affected.mjs`, and [tests/steps.test.mjs](../tests/steps.test.mjs) fails for a file of the repository that neither a step nor this list knows.
 
 Some tests read files of every kind, for example the one that looks for a repeated setting. They run for every change, and they do not count as a step that knows a file (`isGeneral`).
 
@@ -38,7 +38,7 @@ A change of what runs the steps (`scripts/test.mjs` and its modules, `.github/wo
 A change of `examples/react-vite/src/cart.ts` selects this. `node scripts/affected.mjs` prints it with the reason in front, and then the steps that are `not affected`:
 
 ```text
-examples/react-vite/src/cart.ts: scripts affected, scripts settings, scripts text-files, scripts wiki, scripts workflows, examples react-vite, format, lint-typescript
+examples/react-vite/src/cart.ts: scripts settings, scripts steps, scripts text-files, scripts wiki, scripts workflows, examples react-vite, format, lint-typescript
 ```
 
 In the CI the jobs `test-go`, `test-renaming`, `test-fixtures`, `build-plugin` and `lint-go` then end after the checkout and the selection, and are green. `test-examples` runs one example of four.

@@ -50,7 +50,8 @@ const EVERY_FILE = /^/u;
  * @type {Readonly<Record<string, Partial<Inputs> & { readonly isGeneral?: boolean }>>}
  */
 const TEST_DATA = {
-  "affected.test.mjs": { files: [EVERY_FILE], isGeneral: true },
+  // It copies these modules into a repository of its own.
+  "affected.test.mjs": { files: [/^(?:scripts|tests)\/[^/]+\.mjs$/u] },
   "container.test.mjs": { files: ["scripts/"] },
   "coverage.test.mjs": { files: ["docs/coverage.md", "docs/coverage/", PROBES, PROBE_RESULTS] },
   "elements.test.mjs": { files: ["docs/coverage-elements/", PROBES] },
@@ -108,6 +109,7 @@ const TEST_DATA = {
   "solver-packages.test.mjs": {
     files: [inRepository(BINARIES_PATH), "packages/plugin/package.json", /^packages\/z3-/u],
   },
+  "steps.test.mjs": { files: [EVERY_FILE], isGeneral: true },
   "text-files.test.mjs": { files: [EVERY_FILE], isGeneral: true },
   "wiki.test.mjs": {
     files: [

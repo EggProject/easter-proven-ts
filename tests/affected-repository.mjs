@@ -1,12 +1,11 @@
-// The disposable repository of tests/affected.test.mjs: a copy of the files of this one with a history of its own, whose main branch has one commit. The selection runs in the test itself, from the scripts of the copy, because a process for each case would cost more than the selection.
-import { PROJECT_NAME, REPOSITORY_ROOT, SUCCESS } from "#scripts/settings.mjs";
-import { appendFile, cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+// The disposable repository of tests/affected.test.mjs, whose main branch has one commit. It has the scripts, the tests and the npm packages of this one, and a few made-up files in place of the others, so that a change of a document or of a fixture here does not have to run these tests. The selection runs in the test itself, from the scripts of the copy, because a process for each case would cost more than the selection.
+import { FILES_ADDRESS, PROJECT_NAME, REPOSITORY_ROOT, SUCCESS } from "#scripts/settings.mjs";
+import { appendFile, cp, glob, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { git } from "./home-folder-repository.mjs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { repositoryFiles } from "#scripts/changes.mjs";
 import { runCaptured } from "#scripts/child-process.mjs";
 
 /**
@@ -17,12 +16,63 @@ import { runCaptured } from "#scripts/child-process.mjs";
 const LOCK_FILE = "package-lock.json";
 const PACKAGE_FOLDER = "node_modules/";
 
-const files = await repositoryFiles();
+// What decides about the selection is copied: the modules, whose imports are followed, and the npm packages.
+const COPIED = [LOCK_FILE, "package.json", "scripts/*.mjs", "tests/*.mjs"];
+const GO = "packages/plugin/go";
+const PREDICATE = `import "example.invalid/${GO}/predicate"\n`;
+/**
+ * The made-up files with their content.
+ * @type {Readonly<Record<string, string>>}
+ */
+const MADE_UP = {
+  ".agents/skills/clean/SKILL.md": "",
+  ".agents/skills/clean/scripts/clean-inventory.mjs": "",
+  ".agents/skills/clean/scripts/test/clean-inventory.test.mjs": "",
+  ".agents/skills/engineering-principles/SKILL.md": "",
+  ".agents/skills/engineering-principles/scripts/test/sync-principles.test.mjs": "",
+  ".github/actions/setup/action.yml": "",
+  ".github/workflows/ci.yml": "",
+  ".github/workflows/codeql.yml": "",
+  ".gitignore": "node_modules\n",
+  ".golangci.yml": "",
+  ".oxfmtrc.json": "",
+  ".oxlintrc.json": "",
+  "README.md": "",
+  "docs/coverage.md": "",
+  "docs/performance.md": "",
+  "docs/wiki/Home.md": `[The measurements](${FILES_ADDRESS}docs/performance.md)`,
+  "examples/node-cli/package-lock.json": "",
+  "examples/node-cli/src/cart.ts": "",
+  "examples/other/src/main.ts": "",
+  [`${GO}/analyze/analyze.go`]: PREDICATE,
+  [`${GO}/analyze/analyze_test.go`]: "",
+  [`${GO}/diagnostic/diagnostic.go`]: "",
+  [`${GO}/diagnostic/diagnostic_test.go`]: "",
+  [`${GO}/predicate/predicate_test.go`]: "",
+  [`${GO}/predicate/syntax.go`]: "",
+  [`${GO}/solvers/solvers.go`]: "",
+  [`${GO}/solvers/solvers_test.go`]: "",
+  "packages/types/index.d.ts": "",
+  "scripts/setup.sh": "",
+  "tests/fixtures/config-disabled/src/discount.ts": "",
+  "tests/fixtures/config-disabled/tsconfig.json": "",
+  "tests/fixtures/coverage-calls/src/recursion.ts": "",
+  "tests/fixtures/coverage-jsx-and-packages/src/main.tsx":
+    'import type { ReactNode } from "react";\n',
+  "tests/fixtures/steel-thread-buggy/src/discount.ts": "",
+};
+
 const directory = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-affected-`));
+const copied = await Array.fromAsync(glob(COPIED, { cwd: REPOSITORY_ROOT }));
 await Promise.all(
-  files.map(async (file) =>
-    cp(path.join(REPOSITORY_ROOT, file), path.join(directory, file), { verbatimSymlinks: true }),
-  ),
+  copied.map(async (file) => cp(path.join(REPOSITORY_ROOT, file), path.join(directory, file))),
+);
+await Promise.all(
+  Object.entries(MADE_UP).map(async ([file, content]) => {
+    const location = path.join(directory, file);
+    await mkdir(path.dirname(location), { recursive: true });
+    await writeFile(location, content);
+  }),
 );
 await git(directory, ["init", "--quiet", "--initial-branch=main"]);
 await git(directory, ["add", "--all"]);
@@ -135,15 +185,4 @@ const remove = async () => {
   await rm(directory, { force: true, recursive: true });
 };
 
-export {
-  changeJson,
-  directory,
-  files,
-  remove,
-  reset,
-  runScript,
-  selection,
-  summarize,
-  upgrade,
-  write,
-};
+export { changeJson, directory, remove, reset, runScript, selection, summarize, upgrade, write };
