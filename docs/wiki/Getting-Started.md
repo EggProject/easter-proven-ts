@@ -70,6 +70,6 @@ export function applyDiscount(
 }
 ```
 
-If the wrong function passes, [the plugin did not run](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#when-the-plugin-runs), the file is not in the `include` of that `tsconfig.json`, or another command than `ttsc` ran.
+If the wrong function passes, one of these is the cause: neither an active entry in `tsconfig.json` nor `package.json` names the plugin, `ttsc` ran with `--no-plugins`, the file is not in the `include` of that `tsconfig.json`, or another command than `ttsc` ran. [When the plugin runs](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#when-the-plugin-runs) has every case.
 
-Sources: [the wrong function](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/steel-thread-buggy/src/discount.ts) with [its message](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/steel-thread-buggy/expect.json), [the repaired one](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/steel-thread-fixed/src/discount.ts), [the disabled entry](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/config-disabled/tsconfig.json), [the exit codes](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/main.go).
+Sources: [the wrong function](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/steel-thread-buggy/src/discount.ts) with [its message](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/steel-thread-buggy/expect.json), [the repaired one](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/steel-thread-fixed/src/discount.ts), [the exit codes](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/main.go).

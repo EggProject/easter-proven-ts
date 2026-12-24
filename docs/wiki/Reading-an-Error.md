@@ -1,18 +1,18 @@
 What a `CP` code means, which code produces it, and which code passes. Go to the heading of the code in your build output.
 
-| Code            | Meaning                                                       |
-| --------------- | ------------------------------------------------------------- |
-| [CP001](#cp001) | a parameter has no type                                       |
-| [CP002](#cp002) | a function has no return type                                 |
-| [CP020](#cp020) | a condition is declared outside the library                   |
-| [CP100](#cp100) | a value breaks its condition, and the message shows the input |
-| [CP200](#cp200) | not proven: the code can be right or wrong                    |
-| [CP300](#cp300) | a condition inside the library is invalid                     |
-| [CP401](#cp401) | a value is used after it was given away                       |
-| [CP402](#cp402) | a value that is only borrowed is given away                   |
-| [CP403](#cp403) | an object or array gets a second holder                       |
-| [CP404](#cp404) | `Owned` stands in a place where it means nothing              |
-| [CP900](#cp900) | the configuration or the installation is wrong                |
+| Code            | Meaning                                                               |
+| --------------- | --------------------------------------------------------------------- |
+| [CP001](#cp001) | a parameter has no type                                               |
+| [CP002](#cp002) | a function has no return type                                         |
+| [CP020](#cp020) | a condition is declared outside the library                           |
+| [CP100](#cp100) | a value breaks its condition, and the message shows the input         |
+| [CP200](#cp200) | not proven: the code can be right or wrong                            |
+| [CP300](#cp300) | a condition inside the library is invalid                             |
+| [CP401](#cp401) | a value is used after it was given away                               |
+| [CP402](#cp402) | a value that is only borrowed is given away                           |
+| [CP403](#cp403) | an object or array gets a second holder                               |
+| [CP404](#cp404) | `Owned` stands in a place where it means nothing                      |
+| [CP900](#cp900) | the configuration, a file of the project or the installation is wrong |
 
 ## Read the output
 
@@ -23,8 +23,8 @@ flowchart TD
   B -->|CP100| D["Put the values of the counterexample into the function and find the first wrong result"]
   B -->|CP200| E["Read the line reason and find it in the table of CP200"]
   B -->|"CP401, CP402, CP403"| F["Find who else holds the object"]
-  B -->|CP300| L["Install the library again"]
-  B -->|CP900| G["Repair tsconfig.json or the installation"]
+  B -->|CP300| L["Correct the condition in the library"]
+  B -->|CP900| G["Repair what the message names: the configuration, the source or the installation"]
   D --> H["Change the code"]
   E --> H
   F --> H
@@ -480,11 +480,13 @@ Source: [the suggestion in the message](https://github.com/EggProject/easter-pro
 
 ### The reason is `unsupported construct`
 
-A condition type is written inside a type the plugin cannot check: a `Promise` that is not the return type of a function, a generic type such as `Box<PositiveOrZeroNumber>`, an index signature, a call signature, `value is PositiveOrZeroNumber` or `asserts value is PositiveOrZeroNumber`. Write an object type, an array or a union with `undefined`. Replace a type guard by the comparison itself or by a function that returns the tested value.
+The reason goes on with the construct. `a declaration file of the project describes JavaScript the prover does not read` means that the file imports a value from JavaScript, and that only a declaration file says what the JavaScript does. Write the module in TypeScript, or use `import type` when only its types are needed. [Data from outside](https://github.com/EggProject/easter-proven-ts/wiki/Data-from-Outside#a-package) says which declaration files belong to the project and which imports pass.
+
+In every other case a condition type is written inside a type the plugin cannot check: a `Promise` that is not the return type of a function, a generic type such as `Box<PositiveOrZeroNumber>`, an index signature, a call signature, `value is PositiveOrZeroNumber` or `asserts value is PositiveOrZeroNumber`. Write an object type, an array or a union with `undefined`. Replace a type guard by the comparison itself or by a function that returns the tested value.
 
 An object type with a condition in a generic type (`Box<Item>`), in an index signature or in a `Promise` field gives no error and is not proven: see [What is proven](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
 
-Source: [a type guard](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/type-guard.ts), [an assertion function](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/known-hole-false-disproof-types/src/assertion-function.ts), [an index signature](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/index-signature.ts), [a tested value that is returned](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/parse-price/src/main.ts).
+Source: [JavaScript with a declaration file](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loophole-declared-javascript/expect.json), [a type guard](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/type-guard.ts), [an assertion function](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/known-hole-false-disproof-types/src/assertion-function.ts), [an index signature](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/index-signature.ts), [a tested value that is returned](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/parse-price/src/main.ts).
 
 ### The reason is `the solver failed`
 
@@ -496,7 +498,7 @@ Source: [the message](https://github.com/EggProject/easter-proven-ts/blob/main/p
 
 `Contract <name> in @easter-proven-ts/types has an invalid condition: <error>`. Only a changed library produces it: a condition there is text in a small grammar with number literals, `true`, `false`, `value`, `value.length`, `+ - * /`, comparisons, `&& || !`, parentheses, `Number.isInteger(...)` and `Number.isFinite(...)`.
 
-Only who works on the library sees this code. An application with a changed library gets [CP900](#cp900) at the import: install the library again; **never** edit it in `node_modules`.
+Only somebody who changes the library together with its digests in the plugin sees this code. An application with a changed library gets [CP900](#cp900) at the import: install the library again; **never** edit it in `node_modules`.
 
 Source: [the message](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/analyze.go), [the grammar](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/predicate/predicate.go), [what it rejects](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/predicate/predicate_test.go).
 
@@ -667,22 +669,22 @@ Source: [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests
 
 ## CP900
 
-The configuration takes away something the proofs rely on, or the installation is wrong. The message has a file and a line only when one import or one file is the reason.
+The configuration or a file of the project takes away something the proofs rely on, or the installation is wrong. The message has a file and a line only when one import or one file is the reason.
 
-| Message                                                                                     | Repair                                                                                                                         |
-| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `unknown option(s) ...; known options: exclude`                                             | correct the name or remove the option; `rlimit` and `z3Path` do not exist                                                      |
-| `option "exclude" must be an array of package names`                                        | write `"exclude": ["package-name"]`                                                                                            |
-| `option "exclude" must not contain empty names`                                             | remove the empty name                                                                                                          |
-| `the TypeScript configuration switches off ...`                                             | set `"strict": true` and remove every option the message names                                                                 |
-| `the TypeScript configuration sets "noCheck": true ...`                                     | remove `noCheck`                                                                                                               |
-| `"@easter-proven-ts/types" is declared in ..., which is not the library of this plugin ...` | install the library in the version of the plugin; remove the `paths` entry, the `declare module` or the copy the message names |
-| `TypeScript does not check the types of this JavaScript file ...`                           | set `"checkJs": true`, or write the file in TypeScript                                                                         |
-| `z3 solver unavailable: the package ... is not installed`                                   | install again with the optional dependencies                                                                                   |
-| `z3 solver unavailable: no ... binary is pinned for ...`                                    | the platform is not supported; run the check on a supported one                                                                |
-| `z3 solver unavailable: ... cannot be read`                                                 | reinstall the package the message names                                                                                        |
-| `z3 solver unavailable: ... is not the file the plugin was built with`                      | reinstall the package the message names                                                                                        |
+| Message                                                                                     | Repair                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unknown option(s) ...; known options: exclude`                                             | correct the name or remove the option; `rlimit` and `z3Path` do not exist                                                                                                                                      |
+| `option "exclude" must be an array of package names`                                        | write `"exclude": ["package-name"]`                                                                                                                                                                            |
+| `option "exclude" must not contain empty names`                                             | remove the empty name                                                                                                                                                                                          |
+| `the TypeScript configuration switches off ...`                                             | set `"strict": true` and remove every option the message names                                                                                                                                                 |
+| `the TypeScript configuration sets "noCheck": true ...`                                     | remove `noCheck`                                                                                                                                                                                               |
+| `"@easter-proven-ts/types" is declared in ..., which is not the library of this plugin ...` | install the library in the version of the plugin; remove the `paths` entry, the `declare module` or the copy the message names; when the import stands in an installed package, name that package in `exclude` |
+| `TypeScript does not check the types of this JavaScript file ...`                           | set `"checkJs": true`, or write the file in TypeScript                                                                                                                                                         |
+| `z3 solver unavailable: the package ... is not installed`                                   | install again with the optional dependencies                                                                                                                                                                   |
+| `z3 solver unavailable: no ... binary is pinned for ...`                                    | the platform is not supported; run the check on a supported one                                                                                                                                                |
+| `z3 solver unavailable: ... cannot be read`                                                 | reinstall the package the message names                                                                                                                                                                        |
+| `z3 solver unavailable: ... is not the file the plugin was built with`                      | reinstall the package the message names                                                                                                                                                                        |
 
-**Never** put another z3 on `PATH` or into the package: the plugin compares the SHA-256 of its own files and runs nothing else. It compares the text of the library in the same way, so a copy or a symbolic link of the library works, and a changed one does not.
+**Never** put another z3 on `PATH` or into the package: the plugin compares the SHA-256 of its own files and runs nothing else. It compares the text of the library in the same way, so a copy with the same file names or a symbolic link of the library works, and a changed one does not.
 
-Source: [the options](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/configuration/configuration.go), [the TypeScript settings and the library](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/foundations.go), [the solver messages](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/solvers/solvers.go), [the test with another z3](https://github.com/EggProject/easter-proven-ts/blob/main/tests/solver.test.mjs).
+Source: [the options](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/configuration/configuration.go), [the TypeScript settings and the library](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/foundations.go), [the package with a library of its own](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/declarations_test.go), [the solver messages](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/solvers/solvers.go), [the test with another z3](https://github.com/EggProject/easter-proven-ts/blob/main/tests/solver.test.mjs).
