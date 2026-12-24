@@ -15,7 +15,8 @@ import { runCaptured } from "#scripts/child-process.mjs";
 import { test } from "node:test";
 
 const DOCKER_FAILED = 1;
-const FAILURE_TEXT = "ERROR: the fake Docker failed";
+// It names another builder, so it says nothing about the one of the checkout.
+const FAILURE_TEXT = 'ERROR: no builder "another-builder" found';
 
 // Writes its arguments into the log, one call per line, and answers as Docker does: with the objects of FAKE_OBJECTS set, one container, two images (one listed twice), one volume and the builder of the checkout exist. The builder cannot reach its container: buildx still describes it and succeeds, with the error in a line of the description.
 const FAKE_DOCKER = `#!/bin/sh

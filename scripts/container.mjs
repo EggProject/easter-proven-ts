@@ -44,7 +44,7 @@ const hasBuilder = async () => {
   if (inspected.status === SUCCESS) {
     return true;
   }
-  // Every failure of buildx has the same exit status, so only the message tells that the builder is missing.
+  // A missing builder has the same exit status as other failures, so only the message tells that it is missing.
   if (inspected.output.includes(`no builder "${name}" found`)) {
     return false;
   }
