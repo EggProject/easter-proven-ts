@@ -14,8 +14,8 @@ const LINE_FEED = "\n";
 const NEXT = 1;
 
 /**
- * A changed file: the commit that changed it, or an empty text for a staged file, its name and the name of its object.
- * @typedef {{ readonly commit: string, readonly file: string, readonly object: string }} Change
+ * A changed file: the commit that changed it, or an empty text for a staged file, its name, the name of its object, and whether it is a submodule, whose object cannot be read here.
+ * @typedef {{ readonly commit: string, readonly file: string, readonly isSubmodule: boolean, readonly object: string }} Change
  */
 
 /**
@@ -45,21 +45,23 @@ const git = async (commandArguments, input = "") => {
 };
 
 /**
- * The object of the new version of a file, from a record of the raw format of Git: a colon, a mode and an object for each parent, then the new mode, the new object and the status.
+ * The new version of a file, from a record of the raw format of Git: a colon, a mode and an object for each parent, then the new mode, the new object and the status.
  * @param {string} record - The record.
- * @returns {string} The object, or an empty text for a deleted file and for a submodule.
+ * @returns {Pick<Change, "isSubmodule" | "object">} Its object, which is an empty text for a deleted file, and whether it is a submodule.
  */
-const objectOf = (record) => {
+const versionOf = (record) => {
   const parents = RECORD_START.exec(record)?.groups?.parents.length ?? EMPTY_LENGTH;
   const fields = record.slice(parents).split(" ");
-  const mode = fields[parents];
   // The objects of the parents stand between the mode and the object.
   const object = fields.slice(parents + parents).at(NEXT) ?? "";
-  return mode === SUBMODULE || NO_OBJECT.test(object) ? "" : object;
+  return {
+    isSubmodule: fields[parents] === SUBMODULE,
+    object: NO_OBJECT.test(object) ? "" : object,
+  };
 };
 
 /**
- * Reads the changed files from the raw format of Git, without the deleted ones and the submodules.
+ * Reads the changed files from the raw format of Git, without the deleted ones.
  * @param {string} output - The output of Git.
  * @returns {Change[]} The changes.
  */
@@ -74,7 +76,7 @@ const readChanges = (output) => {
   for (const part of parts) {
     if (part.startsWith(":")) {
       const file = decode(parts.next().value ?? "");
-      changes.push({ commit, file, object: objectOf(part) });
+      changes.push({ commit, file, ...versionOf(part) });
     } else {
       commit = part;
     }

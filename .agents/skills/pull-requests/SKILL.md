@@ -87,7 +87,7 @@ A pull request is merged only when its branch contains the newest commit of the 
      git commit
      ```
 
-  3. Run the command above again. When it ends with 0, push: `git push --force-with-lease`. This is the one case in which the history of a pushed branch is rewritten; only the person who works on the branch does it.
+  3. Run the command above again. When it ends with 0, push: `git push --force-with-lease --force-if-includes`. The second option is needed because the `git fetch` of step 2 renews the lease, so the first one alone overwrites a commit that somebody else pushed ([git push](https://git-scm.com/docs/git-push)). When Git refuses the push, the branch on GitHub has a commit that was never in this branch: run `git merge origin/<branch>` and begin again with step 1. This is the one case in which the history of a pushed branch is rewritten; only the person who works on the branch does it.
   4. Report to the user which commit contained the path: GitHub can still show a rewritten commit under its hash ([GitHub Docs](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)).
 
   When the title or the description of the pull request contains it, edit it and delete the earlier version of the description, as the skill `github-issue-flow` says.

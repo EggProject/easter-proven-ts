@@ -158,7 +158,7 @@ flowchart LR
   E --> F["npm run container:clean removes what was made for this checkout"]
 ```
 
-`npm ci` also installs the hooks of [`lefthook.yml`](lefthook.yml) into the Git folder, which all worktrees of the clone share. They stop a commit that contains the path of a home folder, in a file or in its message ([the wiki](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Plugin#paths-of-home-folders) says where else it is checked).
+`npm ci` also installs the hook of [`lefthook.yml`](lefthook.yml) into the Git folder, which all worktrees of the clone share. It stops a `git commit` that contains the path of a home folder, in a file or in its message ([the wiki](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Plugin#paths-of-home-folders) says which commits it does not check, where else the path is looked for, and what to do when the hook does not find lefthook).
 
 Both linters report zero findings, the format check reports no file to format, and the CI on GitHub Actions fails otherwise. Their configurations (`.golangci.yml`, `.oxlintrc.json`) enable everything; a rule is turned off only where it contradicts a project rule or another enabled rule, with the reason next to it.
 

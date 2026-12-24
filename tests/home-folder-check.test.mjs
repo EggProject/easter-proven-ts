@@ -18,7 +18,10 @@ import { test } from "node:test";
 import { withDirectory } from "./setup-fakes.mjs";
 
 const BYTE_ORDER_MARK_CODE = 0xfe_ff;
+const OBJECT_NAME_LENGTH = 40;
+const SUBMODULE_COMMIT = "1".repeat(OBJECT_NAME_LENGTH);
 const BYTE_ORDER_MARK = String.fromCodePoint(BYTE_ORDER_MARK_CODE);
+const PLACEHOLDER = "<home folder>";
 
 /**
  * Checks the commits after base and expects one finding.
@@ -45,10 +48,15 @@ await test("the pattern finds every form of the path of a home folder and no pla
     ["C:", "Users", PERSON].join("/"),
     SECRET.replaceAll("/", "-"),
     ["~/.claude/projects/", "home", "person", "project"].join("-"),
+    SECRET.replaceAll("/", String.raw`\/`),
+    encodeURIComponent(SECRET),
+    encodeURIComponent(SECRET).replaceAll("%2F", "%2f"),
   ];
   const allowed = [
     "/Users/<name>/project",
     "/home/$USER",
+    String.raw`\/Users\/<name>`,
+    "%2FUsers%2F%3Cname%3E",
     "/Users/",
     "~/project",
     "the-home-page",
@@ -122,6 +130,9 @@ await test("range finds the path in content that a diff hides", async (context) 
    * @type {Readonly<Record<string, Readonly<Record<string, string | Buffer>>>>}
    */
   const cases = {
+    "ISO-8859-1, a name that begins with a letter outside ASCII": {
+      "file.bin": Buffer.from(["", "home", "élise"].join("/"), "latin1"),
+    },
     "UTF-16, big endian": { "file.bin": Buffer.from(text, "utf16le").swap16() },
     "UTF-16, little endian": { "file.bin": Buffer.from(text, "utf16le") },
     "a NUL byte": { "file.bin": `\0${SECRET}` },
@@ -156,7 +167,57 @@ await test("range finds the path in the name of a file and names its object inst
   });
 });
 
-await test("range does not pass what it cannot read", async () => {
+await test("range finds the path in a name that begins at the root of the repository", async () => {
+  await withRepository(async (directory) => {
+    const files = [`Users/${PERSON}/notes.md`, `home/${PERSON}/notes.md`];
+    const [first, second] = files;
+    const name = await commit(directory, "names", { [first]: "first", [second]: "second" });
+    const { output, status } = await check(directory, ["range", "base", "HEAD"]);
+    assert.equal(status, FOUND, output);
+    const objects = await git(directory, ["rev-parse", ...files.map((file) => `HEAD:${file}`)]);
+    assert.deepEqual(
+      output.split("\n").filter((line) => line.startsWith("home folder in ")),
+      objects
+        .split("\n")
+        .map((object) => `home folder in ${name} the name of the file with the object ${object}`),
+    );
+  });
+});
+
+/**
+ * Stages a submodule, without the repository it leads to.
+ * @param {string} directory - The repository.
+ * @param {string} name - The name of the submodule.
+ * @returns {Promise<void>} When it is staged.
+ */
+const stageSubmodule = async (directory, name) => {
+  const entry = `160000,${SUBMODULE_COMMIT},${name}`;
+  await git(directory, ["update-index", "--add", "--cacheinfo", entry]);
+};
+
+await test("range and staged find the path in the name of a submodule", async () => {
+  await withRepository(async (directory) => {
+    await stageSubmodule(directory, `Users/${PERSON}`);
+    const place = `the name of the file with the object ${SUBMODULE_COMMIT}`;
+    const { output, status } = await check(directory, ["staged"]);
+    assert.equal(status, FOUND, output);
+    assert.ok(output.startsWith(`home folder in ${place}\n`), output);
+    await git(directory, ["commit", "--quiet", "--message", "submodule"]);
+    await expectFinding(directory, `${await git(directory, ["rev-parse", "HEAD"])} ${place}`);
+  });
+});
+
+await test("range does not read the commit of a submodule, which stands in another repository", async () => {
+  await withRepository(async (directory) => {
+    await stageSubmodule(directory, "module");
+    await git(directory, ["commit", "--quiet", "--message", "submodule"]);
+    const { output, status } = await check(directory, ["range", "base", "HEAD"]);
+    assert.equal(status, SUCCESS, output);
+    assert.match(output, /1 commits and 1 changed files/u);
+  });
+});
+
+await test("range does not pass an incomplete history", async () => {
   await withRepository(async (directory) => {
     await commit(directory, "second");
     const clone = path.join(directory, "clone");
@@ -202,6 +263,15 @@ await test("text names the text and the line, and not the file, whose name can c
     assert.match(output, /^home folder in text 2, line 2$/mu);
     const clean = await check(directory, ["text", "clean"]);
     assert.equal(clean.status, SUCCESS, clean.output);
+  });
+});
+
+await test("an error of the check names a placeholder in place of the path", async () => {
+  await withDirectory(async (directory) => {
+    const { output, status } = await check(directory, ["text", `${SECRET}/missing`]);
+    assert.equal(status, NOT_CHECKED, output);
+    assert.match(output, /ENOENT/u);
+    assert.ok(output.includes(`'${PLACEHOLDER}/project/missing'`), output);
   });
 });
 

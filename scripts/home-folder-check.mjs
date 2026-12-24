@@ -15,6 +15,9 @@ const NOT_CHECKED = 1;
 const FOUND = 3;
 // The first line and the first text have the number one.
 const FIRST_PLACE = 1;
+// Stands in an error for each path, because the message of an error can name a file.
+const PLACEHOLDER = "<home folder>";
+const EVERY_HOME_FOLDER = new RegExp(HOME_FOLDER, "gu");
 const NUL = "\0";
 const LINE_FEED = "\n";
 
@@ -36,6 +39,21 @@ const textsOf = (bytes) => {
 };
 
 /**
+ * Whether the name of a file contains the path of a home folder. Git writes the name without a slash at its start, also where it begins with the folder of the homes.
+ * @param {string} file - The name.
+ * @returns {boolean} True when it does.
+ */
+const hasHomeFolderInName = (file) => hasHomeFolder(`/${file}`);
+
+/**
+ * The objects of changed files that can be read, so not the commit of a submodule.
+ * @param {readonly import("./git-objects.mjs").Change[]} changes - The changes.
+ * @returns {string[]} The names of the objects.
+ */
+const readableObjects = (changes) =>
+  changes.filter(({ isSubmodule }) => !isSubmodule).map(({ object }) => object);
+
+/**
  * Whether the content of an object contains the path of a home folder.
  * @param {string} bytes - One character for each byte.
  * @returns {boolean} True when it does.
@@ -50,7 +68,7 @@ const hasHomeFolderInside = (bytes) => textsOf(bytes).some((text) => hasHomeFold
  */
 const findingsOf = (changes, found) => {
   const places = changes.map(({ commit, file, object }) => {
-    if (hasHomeFolder(file)) {
+    if (hasHomeFolderInName(file)) {
       return `${commit} the name of the file with the object ${object}`;
     }
     return found.includes(object) ? `${commit} ${JSON.stringify(file)}` : "";
@@ -86,7 +104,7 @@ const report = (findings, { checked, repair }) => {
 const checkRange = async (base, head) => {
   const commits = await commitsOf(base, head);
   const changes = await changesOf(commits);
-  const objects = [...commits, ...changes.map(({ object }) => object)];
+  const objects = [...commits, ...readableObjects(changes)];
   const found = await findObjects(objects, hasHomeFolderInside);
   const messages = commits
     .filter((commit) => found.includes(commit))
@@ -105,8 +123,7 @@ const checkRange = async (base, head) => {
  */
 const checkStaged = async () => {
   const changes = await stagedChanges();
-  const objects = changes.map(({ object }) => object);
-  const found = await findObjects(objects, hasHomeFolderInside);
+  const found = await findObjects(readableObjects(changes), hasHomeFolderInside);
   return report(findingsOf(changes, found), {
     checked: `${changes.length} staged files`,
     repair:
@@ -206,6 +223,7 @@ const run = async ([command, ...values]) => {
 try {
   process.exitCode = await run(process.argv.slice(ARGUMENTS_START));
 } catch (error) {
-  console.error(Error.isError(error) ? error.message : String(error));
+  const message = Error.isError(error) ? error.message : String(error);
+  console.error(message.replaceAll(EVERY_HOME_FOLDER, () => PLACEHOLDER));
   process.exitCode = NOT_CHECKED;
 }

@@ -1,10 +1,11 @@
-// Tests of the places that run scripts/home-folder-check.mjs: the steps of the workflows, which run here as on GitHub, and the hooks of lefthook.yml.
+// Tests of the places that run scripts/home-folder-check.mjs: the steps of the workflows, which run here as on GitHub. tests/home-folder-hooks.test.mjs tests the hooks.
 import {
   EMPTY_LENGTH,
   EXECUTABLE_MODE,
   REPOSITORY_ROOT,
   SCRIPTS_PATH,
   SUCCESS,
+  WORKFLOWS_PATH,
 } from "#scripts/settings.mjs";
 import {
   ENVIRONMENT,
@@ -13,22 +14,24 @@ import {
   PERSON,
   SECRET,
   commit,
-  git,
-  stage,
   withRepository,
 } from "./home-folder-repository.mjs";
-import { copyFile, readFile, symlink, writeFile } from "node:fs/promises";
+import { readFile, symlink, writeFile } from "node:fs/promises";
 import { runStep, stepsOf } from "./release-history.mjs";
 import assert from "node:assert/strict";
 import { parse } from "yaml";
 import path from "node:path";
-import { runCaptured } from "#scripts/child-process.mjs";
 import { test } from "node:test";
 import { withDirectory } from "./setup-fakes.mjs";
 
 /**
  * What a command printed, and its exit status.
  * @typedef {import("#scripts/child-process.mjs").CapturedRun} CapturedRun
+ */
+
+/**
+ * The workflow text, as far as the tests read it.
+ * @typedef {{ readonly on: unknown, readonly permissions: unknown, readonly jobs: { readonly text: { readonly permissions: unknown, readonly steps: readonly import("./release-history.mjs").WorkflowStep[] } } }} TextWorkflow
  */
 
 // Answers as GitHub does: the title and the description of the pull request 17, and what the person "writer" and every other one may do. It logs every call.
@@ -74,7 +77,6 @@ const runWithGitHub = async (workflow, name, { event, variables }) => {
   return result;
 };
 
-const CONFIGURATION = path.join(REPOSITORY_ROOT, "lefthook.yml");
 const RANGE_STEP = "Check every commit for the path of a home folder";
 const TITLE_STEP = "Check the title and the description for the path of a home folder";
 const TEXT_STEP = "Check the text of a member for the path of a home folder";
@@ -85,6 +87,16 @@ const TEXT_STEP = "Check the text of a member for the path of a home folder";
  * @returns {string} The expression in its brackets.
  */
 const expression = (text) => ["$", "{{ ", text, " }}"].join("");
+
+/**
+ * The expression that reads a value of the text an event has brought. The event of a comment has its issue too, so the comment stands first.
+ * @param {string} name - The value.
+ * @returns {string} The expression.
+ */
+const firstOf = (name) => {
+  const values = ["comment", "review", "issue"].map((text) => `github.event.${text}.${name}`);
+  return expression(values.join(" || "));
+};
 
 /**
  * Runs the step of the job format.
@@ -156,6 +168,37 @@ const runText = async ({ association = "CONTRIBUTOR", author }, event) => {
   return result;
 };
 
+await test("the workflow text starts for every new and edited text, runs the script of the default branch, and reads each value from every kind of event", async () => {
+  const workflow = /** @type {TextWorkflow} */ (
+    parse(await readFile(path.join(WORKFLOWS_PATH, "text.yml"), "utf8"))
+  );
+  assert.deepEqual(workflow.on, {
+    issue_comment: { types: ["created", "edited"] },
+    issues: { types: ["opened", "edited"] },
+    pull_request_review: { types: ["submitted", "edited"] },
+    pull_request_review_comment: { types: ["created", "edited"] },
+  });
+  assert.deepEqual(workflow.permissions, {});
+  assert.deepEqual(workflow.jobs.text.permissions, {
+    contents: "read",
+    issues: "write",
+    "pull-requests": "write",
+  });
+  const [checkout, , step] = workflow.jobs.text.steps;
+  assert.deepEqual(Object.entries(checkout.with ?? {}), [
+    ["persist-credentials", false],
+    ["ref", expression("github.event.repository.default_branch")],
+  ]);
+  assert.equal(step.name, TEXT_STEP);
+  assert.deepEqual(step.env, {
+    ADDRESS: firstOf("html_url"),
+    ASSOCIATION: firstOf("author_association"),
+    AUTHOR: firstOf("user.login"),
+    GH_TOKEN: expression("github.token"),
+    NUMBER: expression("github.event.issue.number || github.event.pull_request.number"),
+  });
+});
+
 await test("the workflow text marks the issue of a member's text with the path", async (context) => {
   const events = {
     comment: { comment: { body: SECRET }, issue: { body: "clean", title: "clean" } },
@@ -209,47 +252,4 @@ await test("the workflow text fails without a mark when it cannot check", async 
     assert.equal(status, NOT_CHECKED, output);
     assert.doesNotMatch(calls, /labels|comments/u);
   }
-});
-
-/**
- * Installs the hooks of lefthook.yml in a repository.
- * @param {string} directory - The repository.
- * @returns {Promise<(commandArguments: readonly string[]) => Promise<CapturedRun>>} Commits with the hooks.
- */
-const installHooks = async (directory) => {
-  const program = path.join(REPOSITORY_ROOT, "node_modules", ".bin", "lefthook");
-  const home = path.join(directory, ".git");
-  const options = { directory, environment: { ...ENVIRONMENT, HOME: home, LEFTHOOK_BIN: program } };
-  // The link leads to the folder of the repository, which can be in a home folder.
-  await writeFile(path.join(home, "info", "exclude"), "scripts\n");
-  await symlink(SCRIPTS_PATH, path.join(directory, "scripts"));
-  await copyFile(CONFIGURATION, path.join(directory, "lefthook.yml"));
-  const { output, status } = await runCaptured(program, ["install"], options);
-  assert.equal(status, SUCCESS, output);
-  return async (commandArguments) => {
-    const result = await runCaptured("git", ["commit", ...commandArguments], options);
-    return result;
-  };
-};
-
-await test("the hooks of lefthook stop a commit with the path in a file or in the message", async () => {
-  await withRepository(async (directory) => {
-    const run = await installHooks(directory);
-    await stage(directory, {});
-    const clean = await run(["--message", "clean"]);
-    assert.equal(clean.status, SUCCESS, clean.output);
-    const message = await run(["--allow-empty", "--message", SECRET]);
-    assert.match(message.output, /home folder in text 1, line 1/u);
-    await stage(directory, { "kept.txt": SECRET });
-    const file = await run(["--message", "clean"]);
-    assert.match(file.output, /home folder in "kept\.txt"/u);
-    assert.equal(await git(directory, ["rev-list", "--count", "base..HEAD"]), "1");
-  });
-});
-
-await test("a missing lefthook stops the commit", async () => {
-  const configuration = /** @type {Readonly<Record<string, unknown>>} */ (
-    parse(await readFile(CONFIGURATION, "utf8"))
-  );
-  assert.equal(configuration.assert_lefthook_installed, true);
 });

@@ -106,8 +106,13 @@ const testSteps = async () => {
       name: "scripts",
       needsZ3: false,
     }),
+    nodeTest("home-folder-hooks.test.mjs", {
+      label: "home folder hook tests",
+      name: "scripts",
+      needsZ3: false,
+    }),
     nodeTest("home-folder-places.test.mjs", {
-      label: "home folder workflow and hook tests",
+      label: "home folder workflow tests",
       name: "scripts",
       needsZ3: false,
     }),
