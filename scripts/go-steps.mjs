@@ -138,6 +138,7 @@ const goSteps = (packages) => {
     const inputs = { files: goInputs(packages, item), packages: ["ttsc"] };
     const step = { directory: PLUGIN_GO_PATH, isParallel: true, item };
     const vet = { ...step, command: [GO, "vet", `./${item}`], inputs, name: "vet" };
+    // Without -count=1 Go answers from its cache of test results. It does not see the files of z3 there, which stand outside of the Go module, so it kept the old result when another z3 stood in their place.
     const run = {
       ...step,
       command: [GO, "test", "-count=1", "-v", `./${item}`],

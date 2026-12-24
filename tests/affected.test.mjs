@@ -155,6 +155,13 @@ await suite("npm test and the CI", async () => {
     assert.deepEqual(await listed({ GITHUB_EVENT_NAME: "workflow_dispatch" }), sorted(EVERYTHING));
   });
 
+  await test("the output says for each step why it runs, or that it is not affected", async () => {
+    await write(EXAMPLE_SOURCE);
+    const output = await runScript(["scripts/affected.mjs", "examples", "vet"]);
+    assert.ok(output.startsWith(`${EXAMPLE_SOURCE}: examples `));
+    assert.match(output, /\nnot affected: vet .*, examples /u);
+  });
+
   await test("the CI gets the answer for the steps that it names", async () => {
     await write(EXAMPLE_SOURCE);
     const answers = path.join(directory, "node_modules", "answers.txt");

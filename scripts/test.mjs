@@ -128,7 +128,7 @@ const run = async (steps, runCommand) => {
 };
 
 const request = readRequest();
-const { selected, steps } = await select(request);
+const { leftOut, selected, steps } = await select(request);
 
 /**
  * Runs the command of a step, under strace when the request asks for it.
@@ -155,7 +155,7 @@ if (request.isList) {
 } else if (runs.length === EMPTY_LENGTH) {
   console.log("No test is affected by the change.");
 } else {
-  console.log(describe(selected));
+  console.log(describe({ leftOut, selected }));
   await run(runs, runCommand);
 }
 if (!request.isList && checks.length > EMPTY_LENGTH) {

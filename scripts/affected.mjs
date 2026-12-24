@@ -156,7 +156,7 @@ const readRequest = () => {
 /**
  * The steps that a request selects.
  * @param {Request} request - The names and the commit.
- * @returns {Promise<{ readonly selected: Selected[], readonly steps: Step[] }>} The selected steps, and every step of the repository.
+ * @returns {Promise<{ readonly leftOut: Step[], readonly selected: Selected[], readonly steps: Step[] }>} The selected steps, those that have a given name and are not affected, and every step of the repository.
  * @throws {Error} When a name selects no step, so that a misspelled one never passes without a test.
  */
 const select = async ({ base, isEverything, names }) => {
@@ -169,8 +169,12 @@ const select = async ({ base, isEverything, names }) => {
   const selected = isEverything
     ? steps.map((step) => ({ reason: "every step is asked for", step }))
     : selectAffected(steps, await findChanges(base));
-  const hasName = names.length > EMPTY_LENGTH;
-  return { selected: selected.filter(({ step }) => !hasName || names.includes(step.name)), steps };
+  const asked = new Set(
+    names.length === EMPTY_LENGTH ? steps : steps.filter(({ name }) => names.includes(name)),
+  );
+  const chosen = selected.filter(({ step }) => asked.has(step));
+  const leftOut = asked.difference(new Set(chosen.map(({ step }) => step)));
+  return { leftOut: [...leftOut], selected: chosen, steps };
 };
 
 /**
@@ -181,21 +185,23 @@ const select = async ({ base, isEverything, names }) => {
 const labelOf = ({ item, name }) => (item === "" ? name : `${name} ${item}`);
 
 /**
- * Describes a selection: one line for each reason, with the steps it selects.
- * @param {readonly Selected[]} selected - The selected steps.
+ * Describes a selection: one line for each reason, with the steps it selects, and one with the steps that are left out.
+ * @param {{ readonly leftOut: readonly Step[], readonly selected: readonly Selected[] }} selection - The steps.
  * @returns {string} The lines.
  */
-const describe = (selected) => {
-  return Array.from(
+const describe = ({ leftOut, selected }) => {
+  const reasons = Array.from(
     Map.groupBy(selected, ({ reason }) => reason),
     ([reason, group]) => `${reason}: ${group.map(({ step }) => labelOf(step)).join(", ")}`,
-  ).join("\n");
+  );
+  const rest = leftOut.map((step) => labelOf(step)).join(", ");
+  return [...reasons, ...(rest === "" ? [] : [`not affected: ${rest}`])].join("\n");
 };
 
 if (import.meta.main) {
-  const { selected } = await select(readRequest());
-  const isAffected = selected.length > EMPTY_LENGTH;
-  console.log(isAffected ? describe(selected) : "Nothing here is affected by the change.");
+  const selection = await select(readRequest());
+  const isAffected = selection.selected.length > EMPTY_LENGTH;
+  console.log(describe(selection));
   const { GITHUB_OUTPUT = "" } = process.env;
   if (GITHUB_OUTPUT !== "") {
     await appendFile(GITHUB_OUTPUT, `affected=${String(isAffected)}\n`);

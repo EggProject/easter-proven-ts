@@ -21,7 +21,7 @@ flowchart TD
   B -->|"no: a file that no step states, a package that the root gains or loses, another field of package.json, a commit that Git does not find"| C["Every step runs"]
   B -->|yes| D{"Does the step state a changed file or a changed package?"}
   D -->|yes| E["The step runs, in the CI under strace"]
-  D -->|no| F["The step does not run"]
+  D -->|no| F["The step does not run, and the output names it"]
   E --> G{"Did it read exactly what it states?"}
   G -->|yes| H(["Its own result counts"])
   G -->|"no, more or less"| I(["It fails and names the file or the package"])
@@ -35,7 +35,7 @@ A change of what runs the steps (`scripts/test.mjs` and its modules, `.github/wo
 
 ## An example
 
-A change of `examples/react-vite/src/cart.ts` selects this, and `node scripts/affected.mjs` prints it with the reason in front:
+A change of `examples/react-vite/src/cart.ts` selects this. `node scripts/affected.mjs` prints it with the reason in front, and then the steps that are `not affected`:
 
 ```text
 examples/react-vite/src/cart.ts: scripts affected, scripts settings, scripts text-files, scripts wiki, scripts workflows, examples react-vite, format, lint-typescript
