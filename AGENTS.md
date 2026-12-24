@@ -128,7 +128,7 @@ flowchart TD
 - A comment explains why, and never repeats what the code does. A deliberately simpler solution is marked in the code with `SHORTCUT: <what>; <when to replace>`.
 - Program code comes with tests that run in the CI. In a test, a fake stands in for every external dependency. A test fails when a flag or an environment variable is missing from the help text.
 - Documentation follows the code in the same pull request. Where the program stops or waits for a human, it has the steps of the human.
-- Several sessions may work side by side: touch only your own files, and set a monitor while you wait.
+- Several sessions may work side by side: touch only the files in your own worktree, and set a monitor while you wait.
 
 ## Rules
 
