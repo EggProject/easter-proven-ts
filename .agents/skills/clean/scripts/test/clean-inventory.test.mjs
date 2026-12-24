@@ -966,6 +966,77 @@ test('an option is no path, and neither is the word that it takes', () => {
   } finally { s.cleanup() }
 })
 
+test('a -- ends the options of a command, and a word behind it is a path also when it begins with a -', () => {
+  const s = sandbox()
+  try {
+    assertOwn(s, {
+      made: n => `mkdir -p -- ${s.temp}/${n}`, '-made': n => `cd ${s.temp}; mkdir -- ${n}`, cloned: n => `git clone -q -- /elsewhere/x.git ${s.temp}/${n}`,
+    }, { behind: n => `cd ${s.temp}; mkdir x -- ${n}`, unknown: n => `mkdir --other -- ${s.temp}/${n}` })
+  } finally { s.cleanup() }
+})
+
+test('a clone without a target has the name that git takes from its source', () => {
+  const s = sandbox()
+  try {
+    const clone = source => () => `cd ${s.temp}; git clone ${source}`
+    assertOwn(s, {
+      slash: clone('https://host/team/slash.git/'), slashes: clone('/elsewhere/slashes//'), '.github': clone('https://host/team/.github.git'), '.dotted': clone('/elsewhere/.dotted/'), 'a.b': clone('/elsewhere/a.b'),
+    }, { '.git': clone('/elsewhere/other/.git'), port: clone('https://port:80/') })
+  } finally { s.cleanup() }
+})
+
+test('a value with a space counts between double quotes, and nowhere else', () => {
+  const s = sandbox()
+  try {
+    const spaced = `${s.temp}/a b`
+    assertOwn(s, {
+      'a b': () => `T="${spaced}"; mkdir "$T"`, 'a bc': () => `T='${spaced}'; mkdir "\${T}c"`, 'a bd': () => `P="${s.temp}/a "; T="$P"bd; mkdir "$T"`,
+    }, { b: () => `cd ${s.temp}; T="x b"; mkdir $T`, 'a be': () => `T="${spaced}"; mkdir $T"e"`, program: n => `V="A=1 B"; "$V" mkdir ${s.temp}/${n}; true`, 'quoted-program': n => `'A=1' mkdir ${s.temp}/${n}; true`, 'joined-program': n => `X=b; A$X=1 mkdir ${s.temp}/${n}; true` })
+  } finally { s.cleanup() }
+})
+
+test('a command with an output to a file ran when its own failure would have failed the call', () => {
+  const s = sandbox()
+  try {
+    const log = '> /none/log 2>&1'
+    assertOwn(s, {
+      last: n => `mkdir ${s.temp}/${n} ${log}`, chained: n => `true; mkdir ${s.temp}/${n} ${log} && true`, 'in-group': n => `(mkdir ${s.temp}/${n} ${log})`,
+    }, {
+      hidden: n => `mkdir ${s.temp}/${n} ${log}; true`, 'next-line': n => `mkdir ${s.temp}/${n} ${log}\ntrue`, either: n => `mkdir ${s.temp}/${n} ${log} || true`, 'before-pipe': n => `mkdir ${s.temp}/${n} ${log} | cat`, 'behind-pipe': n => `true | mkdir ${s.temp}/${n} ${log} | cat`,
+      background: n => `mkdir ${s.temp}/${n} ${log} &`, 'group-pipe': n => `(mkdir ${s.temp}/${n} ${log}) | cat`, 'group-background': n => `{ mkdir ${s.temp}/${n} ${log}; } &`, 'group-hidden': n => `{ mkdir ${s.temp}/${n} ${log}; }; true`, negated: n => `! mkdir ${s.temp}/${n} ${log}`,
+      substitution: n => `X="$(mkdir ${s.temp}/${n} ${log})" true`, stored: n => `echo $(mkdir ${s.temp}/${n} ${log})`, condition: n => `if mkdir ${s.temp}/${n} ${log}; then true; fi`, pattern: n => `mkdir ${s.temp}/${n} /none* ${log}; true`,
+    })
+  } finally { s.cleanup() }
+})
+
+test('a folder that is gone counts for the commands that only && joins to the cd', () => {
+  const s = sandbox()
+  try {
+    const gone = `${s.repo}/.claude/worktrees/gone`
+    const names = { joined: n => `cd ${gone} && git switch -c ${n}`, 'joined-later': n => `cd ${gone} && true && git switch -c ${n}` }
+    const unknown = { apart: n => `cd ${gone}; git switch -c ${n}`, 'apart-later': n => `cd ${gone} && true; git switch -c ${n}`, above: n => `cd ${gone}/../x && git switch -c ${n}`, either: n => `cd ${gone} || git switch -c ${n}` }
+    const transcript = join(s.root, 't.jsonl')
+    writeFileSync(transcript, Object.entries({ ...names, ...unknown }).flatMap(([name, command], index) => toolLines(`t${index}`, 'Bash', { command: command(name) }, '')).join('\n') + '\n')
+    for (const name of Object.keys({ ...names, ...unknown })) git(s.repo, 'branch', name)
+    const out = s.runInventory('--repo', s.repo, '--transcript', transcript, '--json')
+    assert.equal(out.status, 0, out.stderr)
+    assert.deepEqual(JSON.parse(out.stdout).repos[0].branches.filter(branch => branch.own).map(branch => branch.name).sort(), Object.keys(names).sort())
+  } finally { s.cleanup() }
+})
+
+test('no shell reads the path of a Write call, so each of its signs is text', () => {
+  const s = sandbox()
+  try {
+    const names = ['{id}.json', 'a<b>', 'a$b', 'a\\b', '=c']
+    const transcript = join(s.root, 't.jsonl')
+    writeFileSync(transcript, names.flatMap((name, index) => toolLines(`t${index}`, 'Write', { file_path: `${s.temp}/${name}`, content: 'x' }, '')).join('\n') + '\n')
+    for (const name of names) writeFileSync(join(s.temp, name), 'x')
+    const out = s.runInventory('--dir', s.temp, '--transcript', transcript, '--json')
+    assert.equal(out.status, 0, out.stderr)
+    assert.deepEqual(JSON.parse(out.stdout).dirs[0].entries.filter(entry => entry.own).map(entry => basename(entry.path)).sort(), names.toSorted())
+  } finally { s.cleanup() }
+})
+
 // The names that a shell prints for a list of its builtins and reserved words, or none when it is not on this computer.
 const shellNames = (shell, command) => (existsSync(shell) ? spawnSync(shell, ['-c', command], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean) : [])
 
