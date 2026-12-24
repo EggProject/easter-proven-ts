@@ -47,7 +47,7 @@ flowchart TD
     H -->|no| I["Repair with evidence, new commit"]
     I --> D
     H -->|yes| J["Both verdicts with the hash of the commit in the pull request"]
-    J --> K{"Did anything change since the verdict?"}
+    J --> K{"Did anything change since the verdict, other than by a merge of the base branch without a conflict?"}
     K -->|yes| D
     K -->|no| L["Merge"]
     L --> M(["The workflow publishes the wiki"])
@@ -59,7 +59,7 @@ flowchart TD
 4. **Links.** A complete URL points to another page and to a file of the repository (`https://github.com/<owner>/<repo>/wiki/<Page>`, `https://github.com/<owner>/<repo>/blob/<base branch>/<file>`), because this is the form GitHub documents, and it also works when the page is read in the repository.
 5. **Check by machine:** see Checks.
 6. **Two reviews.** Two fresh agents start, who wrote nothing of the page and do not see each other's verdict. One examines the truth, the other the text, with the assignment in [references/review.md](references/review.md).
-7. **The verdicts** go into the pull request before the merge, with the complete hash of the commit. A verdict is only about that commit: when anything changes in the folder `docs/wiki/` afterwards, both reviews are needed again, with fresh reviewers.
+7. **The verdicts** go into the pull request before the merge, with the complete hash of the commit. A verdict is only about that commit: when anything changes in the folder `docs/wiki/` afterwards, both reviews are needed again, with fresh reviewers. A merge of the base branch without a conflict is no such change.
 8. **Publication.** After the merge, the workflow that publishes the wiki replaces the whole content of the wiki with the content of the folder.
 
 ## The structure of a page
@@ -109,4 +109,4 @@ node --test scripts/test/     # when the script or the word list changed
 npx --yes @mermaid-lint/cli@0.53.1 --no-semantic <project>/docs/wiki/*.md     # the syntax of the diagrams
 ```
 
-The project's own test checks the links, the sidebar, that the error codes are complete, and that every code example and message stands in a test (`npm test -- scripts`); `npm run format:check` checks the formatting. The work is done when these are clean and both accepting verdicts stand in the pull request with the hash of the final commit.
+The project's own test checks the links, the sidebar, that the error codes are complete, and that every code example and message stands in a test (`npm test -- scripts`); `npm run format:check` checks the formatting. The work is done when these are clean and both accepting verdicts stand in the pull request with the hash of the final commit, or of the commit after which only a merge of the base branch without a conflict came in.
