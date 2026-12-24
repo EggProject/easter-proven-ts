@@ -19,6 +19,9 @@ const OWN_SCRIPTS = "#scripts/";
 const GO_SOURCES = path.relative(REPOSITORY_ROOT, PLUGIN_GO_PATH);
 const GO_IMPORT = new RegExp(String.raw`"[^"\s]+/${GO_SOURCES}/(?<name>[^"\s]+)"`, "gu");
 const GO_EMBEDDED = /^\/\/go:embed (?<patterns>.+)$/gmu;
+// The files that tell Go where a module begins and what it needs, and the profile it would build the program with. Go looks for them in every folder up to the root.
+const GO_MODULE_FILES =
+  /^(?:packages\/(?:plugin\/(?:go\/(?:.+\/)?)?)?)?(?:go\.(?:mod|sum|work|work\.sum)|default\.pgo)$/u;
 const GO_TEST_FILE = /_test\.go$/u;
 // The package of the program itself, in the root of the Go sources.
 const PROGRAM_PACKAGE = ".";
@@ -160,7 +163,7 @@ const goInputs = (packages, name, { hasTests }) => {
     }
   }
   return [
-    path.join(GO_SOURCES, "go.mod"),
+    GO_MODULE_FILES,
     ...[...needed].map((current) => goFilesOf(current, String.raw`(?<!_test)\.go`)),
     ...[...needed].flatMap((current) => packages.get(current)?.embedded ?? []),
     ...(hasTests ? [goFilesOf(name, String.raw`_test\.go`)] : []),

@@ -19,7 +19,7 @@ import { runCaptured } from "./child-process.mjs";
  * @typedef {{ readonly found: Set<string>, readonly listed: Set<string>, readonly missing: Set<string> }} Accesses
  */
 
-// Every call with a path, the call that lists a folder, and the one that would let a program read files without a call that strace sees.
+// Every call with a path, the call that lists a folder, and the one that sets up a ring, through which a program can read files without a call that strace sees. That one fails here, as it does in a container of Docker, and programs then use the ordinary calls.
 const TRACED_CALLS = "%file,getdents64,io_uring_setup";
 const UNSEEN_CALL = "io_uring_setup";
 // One file for each process, so that no other process splits a line, and the folder of each relative path resolved.
@@ -31,6 +31,7 @@ const STRACE = [
   "--signal=none",
   "--quiet=all",
   `--trace=${TRACED_CALLS}`,
+  `--inject=${UNSEEN_CALL}:error=EPERM`,
 ];
 // openat(AT_FDCWD</folder>, "file", O_RDONLY) = 3</folder/file>, access("/folder/file", F_OK) = -1 ENOENT (...) or getdents64(3</folder>, ...) = 48.
 const CALL =
@@ -43,8 +44,8 @@ const NOTHING_THERE = new Set(["ENOENT", "ENOTDIR"]);
 // A path of the repository that no change can touch: what npm, Git and our own builds put there.
 const NOT_IN_A_CHANGE =
   /^(?:\.git|\.cache|\.tools|go\.work(?:\.sum)?)(?:\/|$)|(?:^|\/)node_modules(?:\/|$)/u;
-// A file that nobody has: what a step does that lists a folder depends also on the files that are not there yet.
-const NEW_FILE = "a new file";
+// A file that nobody has. A step that lists a folder and reads some of its files would also read a new one that is named like those.
+const NEW_FILE = "a-new-file";
 // The part of a path that names a package: node_modules/name or node_modules/@scope/name, the last one in it.
 const PACKAGE_PATH = /^(?<location>(?:.*\/)?node_modules\/(?:@[^/]+\/)?[^/]+)\/(?<file>.+)$/u;
 const MANIFEST = "package.json";
@@ -159,6 +160,16 @@ const repositoryPath = (location, locked) => {
 };
 
 /**
+ * The folders above a path, from the root of the repository down.
+ * @param {string} file - The path.
+ * @returns {string[]} The folders; the root is empty.
+ */
+const ancestorsOf = (file) => {
+  const parts = file.split("/");
+  return parts.map((_part, index) => parts.slice(0, index).join("/"));
+};
+
+/**
  * Sorts the accesses of a step by what they mean for the repository.
  * @param {Accesses} accesses - The accesses.
  * @param {import("./changes.mjs").LockedPackages} locked - The entries of the lock file.
@@ -176,12 +187,7 @@ const usedBy = ({ found, listed, missing }, locked, repository) => {
       .map((location) => repositoryPath(location, locked))
       .filter((file) => !file.startsWith("..") && !NOT_IN_A_CHANGE.test(file));
   const known = new Set(repository);
-  const folders = new Set(
-    repository.flatMap((file) => {
-      const parts = file.split("/");
-      return parts.map((_part, index) => parts.slice(0, index).join("/"));
-    }),
-  );
+  const folders = new Set(repository.flatMap((file) => ancestorsOf(file)));
   // TypeScript looks into the package.json of every dependency of the root, whether a program imports it or not. So that file alone is no use of a package.
   const packages = [...found].flatMap((location) => {
     const groups = PACKAGE_PATH.exec(path.relative(REPOSITORY_ROOT, location))?.groups;
@@ -190,7 +196,12 @@ const usedBy = ({ found, listed, missing }, locked, repository) => {
   return {
     files: new Set(inRepository(found).filter((file) => known.has(file))),
     folders: new Set(inRepository(listed).filter((folder) => folders.has(folder))),
-    missing: new Set(inRepository(missing)),
+    // Where a file or a folder of the repository stands, or below a file, no change can add a file.
+    missing: new Set(
+      inRepository(missing).filter(
+        (file) => !folders.has(file) && !ancestorsOf(file).some((above) => known.has(above)),
+      ),
+    ),
     packages: new Set(packages.filter((location) => location in locked)),
   };
 };
@@ -204,11 +215,13 @@ const usedBy = ({ found, listed, missing }, locked, repository) => {
  */
 const notStated = (step, used, { locked, steps }) => {
   const needs = needsOf(step);
-  const newFiles = Array.from(used.folders, (folder) => path.join(folder, NEW_FILE));
-  const files = [...used.files, ...used.missing, ...newFiles];
+  const newFiles = Array.from(used.files)
+    .filter((file) => used.folders.has(path.dirname(file).replace(/^\.$/u, "")))
+    .map((file) => path.join(path.dirname(file), `${NEW_FILE}${path.extname(file)}`));
+  const files = new Set([...used.files, ...used.missing, ...newFiles]);
   const installed = new Set(needs.packages.flatMap((name) => [...installedFor(locked, name)]));
   return [
-    ...files.filter(
+    ...[...files].filter(
       (file) =>
         !READ_WITHOUT_EFFECT.some((exception) => exception.file.test(file)) &&
         // A file that no step knows selects every step.
@@ -252,8 +265,7 @@ const runTraced = async (command, commandArguments, options, { step, steps }) =>
     const run = await runCaptured(
       "strace",
       [...STRACE, `--output=${path.join(directory, "process")}`, command, ...commandArguments],
-      // Without it, Node.js could read files through a ring that it shares with the kernel, which strace does not see.
-      { ...options, environment: { ...options.environment, UV_USE_IO_URING: "0" } },
+      options,
     );
     if (run.status !== SUCCESS) {
       return run;
