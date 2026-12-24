@@ -45,8 +45,9 @@ func ConfigurationDiagnostic(message string) driver.Diagnostic {
 }
 
 // checkCompilerOptions reports the TypeScript options of the project that
-// switch off a check the proofs rely on: the options that "strict" turns on,
-// and "noCheck".
+// switch off a check the proofs rely on, the options that "strict" turns on and
+// "noCheck", and "noEmitHelpers", with which the program supplies code of the
+// output that nobody proves.
 func (analyzer *Analyzer) checkCompilerOptions() {
 	options := analyzer.program.TSProgram.Options()
 
@@ -80,6 +81,14 @@ func (analyzer *Analyzer) checkCompilerOptions() {
 		analyzer.reportProgram(
 			"the TypeScript configuration sets \"noCheck\": true, so TypeScript reports no type error; " +
 				"the proofs rely on its checks, so remove the option",
+		)
+	}
+
+	if options.NoEmitHelpers.IsTrue() {
+		analyzer.reportProgram(
+			"the TypeScript configuration sets \"noEmitHelpers\": true, so the JavaScript calls helper functions " +
+				"such as __exportStar that TypeScript does not write into it; nobody proves the ones the program " +
+				"calls in their place, so remove the option",
 		)
 	}
 }

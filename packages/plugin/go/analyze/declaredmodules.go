@@ -11,6 +11,7 @@ import (
 	shimtspath "github.com/microsoft/typescript-go/shim/tspath"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // checkImports reports each import of a file that runs JavaScript of the
@@ -56,7 +57,7 @@ func (analyzer *Analyzer) checkImport(file *shimast.SourceFile, specifier *shima
 	found := findModule(analyzer.program, file, specifier)
 
 	unread := analyzer.projectFiles.isUnreadJavaScript(found)
-	if !unread && !analyzer.describesJavaScript(found) || analyzer.importsOnlyTypes(file, specifier) {
+	if !unread && !analyzer.describesJavaScript(found) || analyzer.importsOnlyTypes(specifier) {
 		return
 	}
 
@@ -91,7 +92,9 @@ func (analyzer *Analyzer) reportDeclaredImport(
 		suggestion = "declare only values of plain data in it, each with its type, such as string"
 	}
 
-	if !importsNoName(specifier) {
+	if specifier.Parent.Kind == shimast.KindExportDeclaration {
+		suggestion += ", or use export type when only its types are needed"
+	} else if !importsNoName(specifier) {
 		suggestion += ", or use import type when only its types are needed"
 	}
 
@@ -114,79 +117,40 @@ func importsNoName(specifier *shimast.Node) bool {
 	return specifier.Parent.Kind == shimast.KindImportDeclaration && specifier.Parent.ImportClause() == nil
 }
 
-// importsOnlyTypes reports whether a module specifier belongs to an import or
-// export that is gone at run time, so that no JavaScript is loaded: import
-// type, export type, the type import("module"), the JSDoc tag @import, and an
-// import or export whose every name is dropped.
-func (analyzer *Analyzer) importsOnlyTypes(file *shimast.SourceFile, specifier *shimast.Node) bool {
+// importsOnlyTypes reports whether an import or export says itself that it
+// brings only types, so that TypeScript leaves it out of the JavaScript, and a
+// compiler that reads one file at a time, such as that of Vite, does too:
+// import type, export type, the type import("module"), the JSDoc tag @import,
+// and an import or export with the word "type" before each of its names. What a
+// name without this word stands for does not count: the second kind of compiler
+// cannot know it and keeps some of these imports. With "verbatimModuleSyntax" the statement stays without its names.
+func (analyzer *Analyzer) importsOnlyTypes(specifier *shimast.Node) bool {
 	statement := specifier.Parent
 
 	switch statement.Kind {
 	case shimast.KindLiteralType, shimast.KindJSImportDeclaration:
 		return true
 	case shimast.KindExternalModuleReference:
-		return statement.Parent.IsTypeOnly() || analyzer.dropsNames(file, statement.Parent)
+		return statement.Parent.IsTypeOnly()
 	case shimast.KindExportDeclaration:
-		return statement.IsTypeOnly() || analyzer.dropsNames(file, statement.AsExportDeclaration().ExportClause)
+		return statement.IsTypeOnly() || analyzer.dropsNames(statement.AsExportDeclaration().ExportClause)
 	case shimast.KindImportDeclaration:
 		clause := statement.ImportClause()
 
-		return clause != nil && (clause.IsTypeOnly() || analyzer.dropsNames(file, clause))
+		return clause != nil && (clause.IsTypeOnly() ||
+			clause.Name() == nil && analyzer.dropsNames(clause.AsImportClause().NamedBindings))
 	default:
 		return false
 	}
 }
 
-// namesIn returns the declarations of the names in the clause of an import
-// or export: the default import, the namespace and each name in braces. It
-// reports false for "export *", which names nothing.
-func namesIn(clause *shimast.Node) ([]*shimast.Node, bool) {
-	if clause == nil {
-		return nil, false
-	}
-
-	if clause.Kind == shimast.KindNamedImports || clause.Kind == shimast.KindNamedExports {
-		return clause.Elements(), true
-	}
-
-	if clause.Kind != shimast.KindImportClause {
-		return []*shimast.Node{clause}, true
-	}
-
-	names, _ := namesIn(clause.AsImportClause().NamedBindings)
-	if clause.Name() != nil {
-		names = append([]*shimast.Node{clause}, names...)
-	}
-
-	return names, true
-}
-
-// dropsNames reports whether TypeScript leaves an import or export out of the
-// JavaScript, because each name in its clause is only a type. It keeps the
-// statement with "verbatimModuleSyntax" and in a JavaScript file. An import of
-// a value of which only the type is used is dropped too, but it counts as a
-// value here: import type says the same and stays right when the use changes.
-func (analyzer *Analyzer) dropsNames(file *shimast.SourceFile, clause *shimast.Node) bool {
-	names, named := namesIn(clause)
-	if !named || analyzer.program.TSProgram.Options().VerbatimModuleSyntax.IsTrue() || isJavaScriptFile(file) {
-		return false
-	}
-
-	return !slices.ContainsFunc(names, func(name *shimast.Node) bool {
-		return !name.IsTypeOnly() && analyzer.isKept(analyzer.withoutAlias(name.Symbol()))
-	})
-}
-
-// isKept reports whether an import of a symbol stays in the JavaScript.
-// TypeScript writes the value of a const enum in place of its name, so nothing
-// is loaded for one. With "isolatedModules" or "preserveConstEnums" it keeps
-// some or all of these imports.
-func (analyzer *Analyzer) isKept(symbol *shimast.Symbol) bool {
-	if symbol != nil && symbol.Flags()&shimast.SymbolFlagsValue == shimast.SymbolFlagsConstEnum {
-		return analyzer.program.TSProgram.Options().ShouldPreserveConstEnums()
-	}
-
-	return analyzer.isValue(symbol)
+// dropsNames reports whether a statement goes together with the names in its
+// braces: there is one at least, and each has the word "type" before it.
+func (analyzer *Analyzer) dropsNames(braces *shimast.Node) bool {
+	return braces != nil && (braces.Kind == shimast.KindNamedImports || braces.Kind == shimast.KindNamedExports) &&
+		len(braces.Elements()) > settings.EmptyLength &&
+		everyNode(braces.Elements(), (*shimast.Node).IsTypeOnly) &&
+		!analyzer.program.TSProgram.Options().VerbatimModuleSyntax.IsTrue()
 }
 
 // withoutAlias returns what an imported or exported name stands for.

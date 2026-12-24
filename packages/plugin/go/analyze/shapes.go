@@ -399,7 +399,7 @@ func (analyzer *Analyzer) referenceShape(typeNode *shimast.Node) *shape {
 		return analyzer.standardLibraryShape(typeNode, symbol.Name())
 	}
 
-	if !analyzer.isProjectFile(file) || typeNode.TypeArguments() != nil {
+	if !analyzer.projectFiles.has(file) || typeNode.TypeArguments() != nil {
 		return analyzer.notStructural(typeNode)
 	}
 
@@ -592,7 +592,7 @@ func (analyzer *Analyzer) heritageShape(base *shimast.Node) *shape {
 	}
 
 	declaration := symbol.Declarations()[settings.FirstElement]
-	if !analyzer.isProjectFile(sourceFileOf(declaration)) {
+	if !analyzer.projectFiles.has(sourceFileOf(declaration)) {
 		return anythingShape()
 	}
 

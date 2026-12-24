@@ -83,6 +83,7 @@ A function that calls code the plugin does not analyse, for example `console.log
 ## What is not checked
 
 - An object held by a variable of the module may be passed to a function that changes it, or be captured by a function that runs later. No `CP401`, `CP402` or `CP403` comes. The prover does not know the object, so passing it to a parameter with a condition is `CP200` ([both calls](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/module-object.ts)).
+- An object held by a variable of another module may be [returned](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/imported-object.ts), stored and moved in a file that imports the variable. No `CP402` or `CP403` comes. In the module that declares the variable, [the same `return` is `CP403`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/shared-object.ts).
 - A callback with an `Owned` parameter that an array method calls with the elements of a borrowed array gives no error.
 - A getter or a setter that runs code is not seen when the plugin decides what a called function changes.
 - JSX attributes are not looked at: a borrowed object passed as a property gives no error.

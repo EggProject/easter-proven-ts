@@ -19,6 +19,7 @@ const (
 	reportOfNamespace = "Cannot find namespace 'JSX'"
 	refusedExport     = "Exports and export assignments are not permitted in module augmentations"
 	unprovenResult    = "Contract not proven for return value of result"
+	violatedResult    = "Contract violated: return value of result"
 )
 
 // analyzeGenerated analyses a project with a declaration file that a tool wrote.
@@ -84,12 +85,12 @@ func TestHarmlessErrorsProveNoMoreThanRightCode(test *testing.T) {
 		"an extended type of a namespace nobody declares": {
 			hidden: "interface Item extends Missing.Base { readonly price: number }\n",
 			openly: "interface Item { readonly price: number }\n",
-			main:   resultOfOne, want: unprovenResult,
+			main:   resultOfOne, want: violatedResult,
 		},
 		"an exported type in declare global": {
 			hidden: importOfItem + "declare global {\n  export type { Item } from './item';\n}\n",
-			openly: importOfItem + "declare global {\n  type Item = import('./item').Item;\n}\n",
-			main:   resultOfOne, want: unprovenResult,
+			openly: importOfItem + "declare global {\n  interface Item { readonly price: number }\n}\n",
+			main:   resultOfOne, want: violatedResult,
 		},
 		"a statement": {
 			hidden: "declare let least: number | undefined;\nleast = 1;\nimport('./item');\n",

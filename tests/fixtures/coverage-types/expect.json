@@ -4,6 +4,18 @@
     "diagnostics": [
       {
         "code": "CP100",
+        "file": "src/declared-type.ts",
+        "line": 8,
+        "contains": ["Contract violated: return value.price of declaredWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/declared-type.ts",
+        "line": 12,
+        "contains": ["Contract violated: return value.children[0].price of treeWrong"]
+      },
+      {
+        "code": "CP100",
         "file": "src/const-assertion.ts",
         "line": 10,
         "contains": ["Contract violated: return value of firstTierWrong"]

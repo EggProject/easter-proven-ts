@@ -28,6 +28,7 @@ const (
 	emptyModule    = "export {};\n"
 
 	arbitraryExtensionsOption = "allowArbitraryExtensions"
+	isolatedOption            = "isolatedModules"
 	allowJavaScriptOption     = "allowJs"
 	checkJavaScriptOption     = "checkJs"
 	skipLibraryOption         = "skipLibCheck"
@@ -410,7 +411,7 @@ func TestSuggestionForARefusedImport(test *testing.T) {
 
 	for extension, want := range map[string]string{
 		"":         "suggestion:  declare only values of plain data in it",
-		javaScript: "suggestion:  write the module in TypeScript, or use import type",
+		javaScript: "suggestion:  write the module in TypeScript, or use import type when only its types are needed",
 	} {
 		test.Run("shop.data"+extension, func(test *testing.T) {
 			test.Parallel()
@@ -533,13 +534,112 @@ func TestDeclarationsThatToolsWrite(test *testing.T) {
 	}
 }
 
+const (
+	importOfDeclared = "import type { Alias, Box, Item, Shop, Tree } from \"./types\";\n"
+	wrongItem        = "export function wrong(): Item { return { price: -1 }; }\n"
+)
+
+// analyzeDeclaredTypes analyses a file that uses the types of the declaration
+// file src/types.d.ts, or the same ones under src/node_modules/shop.
+func analyzeDeclaredTypes(test *testing.T, main string) []string {
+	test.Helper()
+
+	const types = "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";\n" +
+		"export interface Item { readonly price: PositiveOrZeroNumber; }\n" +
+		"export type Alias = { readonly price: PositiveOrZeroNumber };\n" +
+		"export class Shop { readonly price: PositiveOrZeroNumber; private constructor(); }\n" +
+		"export interface Tree extends Item { readonly children: readonly Tree[]; }\n" +
+		"export interface Box<Value> { readonly value: Value; readonly price: PositiveOrZeroNumber; }\n"
+
+	return analyzeProject(test, temporaryProject{
+		files: map[string]string{
+			"src/types.d.ts": types, "src/node_modules/shop/index.d.ts": types, mainFile: main,
+		},
+		links: nil, options: nil, roots: []string{mainFile}, exclude: nil,
+	})
+}
+
+// A type counts the same in a declaration file of the project as in a source:
+// each of its conditions is proven.
+func TestConditionsInDeclaredTypes(test *testing.T) {
+	test.Parallel()
+
+	const (
+		violated    = "Contract violated: "
+		returned    = violated + "return value.price of wrong"
+		returnPrice = "return { price: -1 }; }\n"
+	)
+
+	for name, one := range map[string]struct{ main, want string }{
+		"an interface": {main: importOfDeclared + wrongItem, want: returned},
+		"a type alias": {main: importOfDeclared + "export function wrong(): Alias { " + returnPrice, want: returned},
+		"a type that contains itself": {
+			main: importOfDeclared + "export function wrong(): Tree {\n" +
+				"  return { price: 1, children: [{ price: -1, children: [] }] };\n}\n",
+			want: violated + "return value.children[0].price of wrong",
+		},
+		"a class as a parameter": {
+			main: "import type { PositiveNumber } from \"@easter-proven-ts/types\";\n" + importOfDeclared +
+				"export function wrong(shop: Shop): PositiveNumber { return shop.price; }\n",
+			want: violated + "return value of wrong",
+		},
+		"an interface that extends it": {
+			main: importOfDeclared + "interface Own extends Item { readonly size?: number }\n" +
+				"export function wrong(): Own { " + returnPrice,
+			want: returned,
+		},
+		"a constant": {
+			main: importOfDeclared + "export const wrong: Item = { price: -1 };\n",
+			want: violated + "initial value of variable wrong.price",
+		},
+		"a field": {
+			main: importOfDeclared + "export class Own { public readonly item: Item = { price: -1 }; }\n",
+			want: violated + "initial value of field item.price",
+		},
+		"an argument": {
+			main: importOfDeclared + "function take(item: Item): number { return item.price; }\n" +
+				"export function wrong(): number { return take({ price: -1 }); }\n",
+			want: violated + "argument item.price of take",
+		},
+		"a file under node_modules named by its path": {
+			main: "import type { Item } from \"./node_modules/shop/index\";\n" + wrongItem, want: returned,
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+			expectMessages(test, analyzeDeclaredTypes(test, one.main), one.want)
+		})
+	}
+}
+
+// These types are not looked into, so the wrong value passes: a generic type,
+// as in a source (https://github.com/EggProject/easter-proven-ts/issues/33),
+// and a type of an installed package
+// (https://github.com/EggProject/easter-proven-ts/issues/36).
+func TestDeclaredTypesThatAreNotLookedInto(test *testing.T) {
+	test.Parallel()
+
+	for name, main := range map[string]string{
+		"a generic type": importOfDeclared +
+			"export function wrong(): Box<number> { return { value: 1, price: -1 }; }\n",
+		"an installed package": "import type { Item } from \"shop\";\n" + wrongItem,
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+			expectMessages(test, analyzeDeclaredTypes(test, main))
+		})
+	}
+}
+
+// TypeScript writes the number of a const enum in place of its name and drops
+// the import. A compiler that reads one file at a time, such as that of Vite,
+// cannot do this: it keeps the import, which runs the JavaScript.
 func TestImportOfAConstantEnumeration(test *testing.T) {
 	test.Parallel()
 
 	const (
 		ambient = "Cannot access ambient const enums when"
 		named   = "import { Size } from \"./size\";\nexport function smallest(): number { return Size.Small; }\n"
-		again   = "export { Size } from \"./size\";\n"
 	)
 
 	kept := notProvenImport("./size")
@@ -550,30 +650,32 @@ func TestImportOfAConstantEnumeration(test *testing.T) {
 		text    string
 		want    []string
 	}{
-		// TypeScript writes the number in place of the name and drops the import.
-		"imported": {file: mainFile, text: named, options: nil, want: nil},
-		"exported": {file: mainFile, text: again, options: nil, want: nil},
+		"imported": {file: mainFile, text: named, options: nil, want: []string{kept}},
+		"exported": {
+			file: mainFile, text: "export { Size } from \"./size\";\n", options: nil, want: []string{kept},
+		},
 		"with require": {
-			file: mainFile, options: nil, want: nil,
+			file: mainFile, options: nil, want: []string{notProvenImport("./sizes")},
 			text: "import Size = require(\"./sizes\");\n" +
 				"export function smallest(): number { return Size.Small; }\n",
 		},
+		"beside a type": {
+			file: mainFile, options: nil, want: []string{kept},
+			text: "import { Size, type Shape } from \"./size\";\n" +
+				"export function smallest(shape: Shape): number { return shape.size + Size.Small; }\n",
+		},
 		"with isolatedModules": {
 			file: mainFile, text: named,
-			options: map[string]any{"isolatedModules": true}, want: []string{ambient, kept},
-		},
-		"with verbatimModuleSyntax": {
-			file: mainFile, text: named,
-			options: verbatimModules(), want: []string{ambient, kept},
-		},
-		"exported with preserveConstEnums": {
-			file: mainFile, text: again,
-			options: map[string]any{"preserveConstEnums": true}, want: []string{kept},
+			options: map[string]any{isolatedOption: true}, want: []string{ambient, kept},
 		},
 		"in JavaScript": {
 			file:    javaScriptFile,
 			text:    "import { Size } from \"./size\";\nexport const smallest = Size.Small;\n",
 			options: checkedJavaScript(), want: []string{kept},
+		},
+		"only as a type": {
+			file: mainFile, options: nil, want: nil,
+			text: "import type { Size } from \"./size\";\nexport function same(size: Size): Size { return size; }\n",
 		},
 	} {
 		test.Run(name, func(test *testing.T) {
@@ -581,7 +683,8 @@ func TestImportOfAConstantEnumeration(test *testing.T) {
 
 			expectMessages(test, analyzeProject(test, temporaryProject{
 				files: map[string]string{
-					"src/size.d.ts":  "export declare const enum Size { Small = 1 }\n",
+					"src/size.d.ts": "export declare const enum Size { Small = 1 }\n" +
+						"export interface Shape { readonly size: number }\n",
 					"src/sizes.d.ts": "declare const enum Size { Small = 1 }\nexport = Size;\n",
 					one.file:         one.text,
 				},
@@ -598,6 +701,15 @@ const (
 	useOfTypes   = "export function valueOf(price: types.Price): number { return price.value; }\n"
 )
 
+// importingFile is a file of a project that imports src/types.d.ts.
+type importingFile struct {
+	options map[string]any
+	file    string
+	text    string
+}
+
+// TypeScript and the compiler of Vite drop these imports, because they say
+// themselves that they bring only types.
 func TestImportsThatAreGoneAtRunTime(test *testing.T) {
 	test.Parallel()
 
@@ -605,26 +717,47 @@ func TestImportsThatAreGoneAtRunTime(test *testing.T) {
 		"/**\n * @param {Price} price\n * @returns {number}\n */\n" +
 		"export function valueOf(price) { return price.value; }\n"
 
-	for name, one := range map[string]struct {
-		options map[string]any
-		file    string
-		text    string
-	}{
-		"a type modifier": {file: mainFile, text: importOfType + useOfPrice, options: nil},
-		"a type modifier with isolatedModules": {
-			file: mainFile, text: importOfType + useOfPrice, options: map[string]any{"isolatedModules": true},
+	for name, one := range map[string]importingFile{
+		"import type": {
+			file: mainFile, text: "import type { Price } from \"./types\";\n" + useOfPrice, options: verbatimModules(),
 		},
-		"the name of a type": {
-			file: mainFile, text: "import { Price } from \"./types\";\n" + useOfPrice, options: nil,
+		"import type of the default export": {
+			file: mainFile, text: "import type Price from \"./types\";\n" + useOfPrice, options: nil,
 		},
-		"a type as the default export": {
-			file: mainFile, text: "import Price from \"./types\";\n" + useOfPrice, options: nil,
+		"import type of a namespace": {
+			file: mainFile, text: "import type * as types from \"./types\";\n" + useOfTypes, options: nil,
+		},
+		"import type of a class": {
+			file: mainFile, options: nil,
+			text: "import type { Shop } from \"./types\";\n" +
+				"export function valueOf(shop: Shop): number { return shop.value; }\n",
 		},
 		"import type with require": {
 			file: mainFile, text: "import type types = require(\"./types\");\n" + useOfTypes, options: nil,
 		},
-		"an exported type": {file: mainFile, text: exportOfType, options: nil},
-		"a JSDoc import":   {file: javaScriptFile, text: documentation, options: checkedJavaScript()},
+		"import type that is exported again": {
+			file: mainFile, text: "import type { Price } from \"./types\";\nexport { Price };\n", options: nil,
+		},
+		"a type modifier": {file: mainFile, text: importOfType + useOfPrice, options: nil},
+		"a type modifier with isolatedModules": {
+			file: mainFile, text: importOfType + useOfPrice, options: map[string]any{isolatedOption: true},
+		},
+		"a type modifier at every name": {
+			file: mainFile, options: nil,
+			text: "import { type default as Price, type Shop } from \"./types\";\n" +
+				"export function valueOf(price: Price, shop: Shop): number { return price.value + shop.value; }\n",
+		},
+		"the type of a module": {
+			file: mainFile, options: nil,
+			text: "export function valueOf(price: import(\"./types\").Price): number { return price.value; }\n",
+		},
+		"export type":              {file: mainFile, text: "export type { Price } from \"./types\";\n", options: nil},
+		"export type of all names": {file: mainFile, text: "export type * from \"./types\";\n", options: nil},
+		"export type of a namespace": {
+			file: mainFile, text: "export type * as types from \"./types\";\n", options: nil,
+		},
+		"an exported type modifier": {file: mainFile, text: exportOfType, options: nil},
+		"a JSDoc import":            {file: javaScriptFile, text: documentation, options: checkedJavaScript()},
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
@@ -633,35 +766,57 @@ func TestImportsThatAreGoneAtRunTime(test *testing.T) {
 	}
 }
 
+// At least one compiler keeps each of these imports. For the name of a type
+// without the word "type" that is the compiler of Vite, which reads one file at
+// a time: it keeps the name when the file exports it, or when it stands in a
+// class with "emitDecoratorMetadata".
 func TestImportsThatStayAtRunTime(test *testing.T) {
 	test.Parallel()
 
-	for name, one := range map[string]struct {
-		options map[string]any
-		file    string
-		text    string
-	}{
+	for name, one := range map[string]importingFile{
 		"a type modifier with verbatimModuleSyntax": {
 			file: mainFile, text: importOfType + useOfPrice, options: verbatimModules(),
 		},
-		"an exported type with verbatimModuleSyntax": {
+		"an exported type modifier with verbatimModuleSyntax": {
 			file: mainFile, text: exportOfType, options: verbatimModules(),
 		},
-		"a type and a value": {
+		"a type modifier and a value": {
 			file: mainFile, text: "import { type Price, lowest } from \"./types\";\n" + useOfPrice +
 				"export const least: number = lowest();\n",
 			options: nil,
 		},
+		"a type modifier and a default import": {
+			file: mainFile, options: nil,
+			text: "import Default, { type Price } from \"./types\";\n" + useOfPrice +
+				"export function same(price: Default): number { return price.value; }\n",
+		},
+		"the name of a type": {
+			file: mainFile, text: "import { Price } from \"./types\";\n" + useOfPrice, options: nil,
+		},
+		"the name of a type that is exported again": {
+			file: mainFile, text: "import { Price } from \"./types\";\nexport { Price };\n", options: nil,
+		},
+		"a type as the default export": {
+			file: mainFile, text: "import Price from \"./types\";\n" + useOfPrice, options: nil,
+		},
 		"a namespace": {
 			file: mainFile, text: "import * as types from \"./types\";\n" + useOfTypes, options: nil,
 		},
-		"an exported type and value": {
+		"with require": {
+			file: mainFile, text: "import types = require(\"./types\");\n" + useOfTypes, options: nil,
+		},
+		"no name in braces":          {file: mainFile, text: "import {} from \"./types\";\n" + anyModule, options: nil},
+		"no exported name in braces": {file: mainFile, text: "export {} from \"./types\";\n" + anyModule, options: nil},
+		"the exported name of a type": {
+			file: mainFile, text: "export { Price } from \"./types\";\n", options: nil,
+		},
+		"an exported type modifier and a value": {
 			file: mainFile, text: "export { type Price, lowest } from \"./types\";\n", options: nil,
 		},
-		"everything exported": {file: mainFile, text: "export * from \"./types\";\n", options: nil},
-		"no name": {
-			file: mainFile, text: "import \"./types\";\nexport const one: number = 1;\n", options: nil,
-		},
+		"everything exported":     {file: mainFile, text: "export * from \"./types\";\n", options: nil},
+		"everything as one name":  {file: mainFile, text: "export * as types from \"./types\";\n", options: nil},
+		"no name":                 {file: mainFile, text: "import \"./types\";\n" + anyModule, options: nil},
+		"an import while it runs": {file: mainFile, text: "void import(\"./types\");\n" + anyModule, options: nil},
 		"an unused name in JavaScript": {
 			file: javaScriptFile, text: "import { lowest } from \"./types\";\nexport const one = 1;\n",
 			options: checkedJavaScript(),
@@ -696,14 +851,15 @@ func checkedJavaScript() map[string]any {
 }
 
 // analyzeTypesImport analyses a file that imports or exports names of a
-// declaration file with the type Price and the function lowest.
+// declaration file with the type Price, the class Shop and the function lowest.
 func analyzeTypesImport(test *testing.T, file, text string, options map[string]any) []string {
 	test.Helper()
 
 	return analyzeProject(test, temporaryProject{
 		files: map[string]string{
 			"src/types.d.ts": "interface Price { readonly value: number }\n" +
-				"export type { Price };\nexport default Price;\nexport function lowest(): number;\n",
+				"export type { Price };\nexport default Price;\nexport function lowest(): number;\n" +
+				"export class Shop { readonly value: number; }\n",
 			file: text,
 		},
 		links: nil, options: withOutput(options), roots: []string{file}, exclude: nil,

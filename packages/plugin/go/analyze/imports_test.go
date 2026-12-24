@@ -193,7 +193,8 @@ func TestImportOfDescribedJavaScriptWithoutAValue(test *testing.T) {
 			main: "import * as types from \"./evil\";\n" + useOfTypes,
 		},
 		"a type": {
-			file: declaration, text: onlyTypes, main: "import { Price } from \"./evil\";\n" + useOfPrice, want: nil,
+			file: declaration, text: onlyTypes, want: nil,
+			main: "import type { Price } from \"./evil\";\n" + useOfPrice,
 		},
 		"of a stylesheet": {
 			file: "src/evil.css.d.ts", text: "export const title: string;\n", want: nil,

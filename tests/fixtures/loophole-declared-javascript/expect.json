@@ -23,7 +23,7 @@
         "file": "src/renamed.ts",
         "line": 1,
         "contains": [
-          "[CP200] Contract not proven for import of \"./lowest\" in module top level.\n  at:          src/renamed.ts:1\n  function:    module top level\n  obligation:  import of \"./lowest\"\n  condition:   the JavaScript does what src/lowest.d.ts declares\n  hypotheses:  (none)\n  reason:      unsupported construct: a declaration file of the project describes JavaScript the prover does not read\n  suggestion:  write the module in TypeScript, or use import type when only its types are needed"
+          "[CP200] Contract not proven for import of \"./lowest\" in module top level.\n  at:          src/renamed.ts:1\n  function:    module top level\n  obligation:  import of \"./lowest\"\n  condition:   the JavaScript does what src/lowest.d.ts declares\n  hypotheses:  (none)\n  reason:      unsupported construct: a declaration file of the project describes JavaScript the prover does not read\n  suggestion:  write the module in TypeScript, or use export type when only its types are needed"
         ]
       }
     ]

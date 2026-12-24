@@ -470,8 +470,8 @@ func TestImportOfTheLibraryThatStaysAtRunTime(test *testing.T) {
 		"everything of a copy": {
 			main: "export * from \"" + pathOfCopy + endOfImport, want: []string{notProvenImport(pathOfCopy)},
 		},
-		"the names of a copy": {
-			main: "import { PositiveOrZeroNumber } from \"" + pathOfCopy + endOfImport +
+		"the types of a copy": {
+			main: "import type { PositiveOrZeroNumber } from \"" + pathOfCopy + endOfImport +
 				"export function lowest(): PositiveOrZeroNumber { return 0; }\n",
 			want: nil,
 		},
