@@ -132,12 +132,6 @@
         "code": "CP100",
         "file": "src/elements-tested-together.ts",
         "line": 15,
-        "contains": ["Contract violated: return value[] of byALoop"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/elements-tested-together.ts",
-        "line": 23,
         "contains": ["Contract violated: return value[] of byForEach"]
       },
       {

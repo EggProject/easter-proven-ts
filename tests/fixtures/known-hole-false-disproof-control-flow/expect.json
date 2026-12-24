@@ -4,6 +4,12 @@
     "diagnostics": [
       {
         "code": "CP100",
+        "file": "src/elements-tested-by-loop.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value[] of byALoop"]
+      },
+      {
+        "code": "CP100",
         "file": "src/else-if-chain.ts",
         "line": 9,
         "contains": ["Contract violated: return value of absolute"]
