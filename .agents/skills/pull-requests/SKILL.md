@@ -108,11 +108,13 @@ A pull request is merged only when its branch contains the newest commit of the 
 
      All three outputs count, except the line of a cancelled run that a newer run of the same workflow for the same event replaced: the newer run counts. The first lists the check runs, also those of other programs. The second lists the workflow runs, also one that ended before it had a job (`startup_failure`, `action_required`) and therefore has no check run. The third lists the [commit statuses](https://docs.github.com/en/rest/commits/statuses), which some other programs write in place of a check run.
 
+     Empty output also comes from a head on which nothing has started yet: the second command without its `select(...) |` lists every workflow run of the head, with `null` for a run that has not ended.
+
      ```mermaid
      flowchart TD
          A["Run the three commands for the head"] --> B{"What do the lines that count say?"}
-         B -->|"nothing, and every required check has ended"| Z(["The CI is green"])
-         B -->|"null, pending, or nothing while a required check has not ended"| C["Wait until the run has ended"]
+         B -->|"nothing, and every check that the workflow files start on this head has ended"| Z(["The CI is green"])
+         B -->|"null, pending, or nothing while such a check has not started or not ended"| C["Wait until the runs have ended"]
          C --> A
          B -->|"action_required"| P["Ask the user: a person has to approve the run"]
          P -->|"approved"| C
