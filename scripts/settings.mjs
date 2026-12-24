@@ -77,6 +77,8 @@ const TESTS_PATH = path.join(REPOSITORY_ROOT, "tests");
 const FIXTURES_PATH = path.join(TESTS_PATH, "fixtures");
 const EXAMPLES_PATH = path.join(REPOSITORY_ROOT, "examples");
 const WIKI_PATH = path.join(REPOSITORY_ROOT, "docs", "wiki");
+// The tools of the release and of the title check stand in a folder of their own: npm obeys overrides only in the package.json it installs from, and the lock file of the root is a part of the keys of the caches.
+const RELEASE_TOOLS_PATH = path.join(SCRIPTS_PATH, "release");
 const WORKFLOWS_PATH = path.join(REPOSITORY_ROOT, ".github", "workflows");
 const GO_WORK_PATH = path.join(REPOSITORY_ROOT, "go.work");
 const GO_LINT_CONFIGURATION_PATH = path.join(REPOSITORY_ROOT, ".golangci.yml");
@@ -147,6 +149,7 @@ export {
   PLUGIN_CACHE_PATH,
   PLUGIN_GO_PATH,
   PROJECT_NAME,
+  RELEASE_TOOLS_PATH,
   REPOSITORY_ADDRESS,
   REPOSITORY_ROOT,
   SCRIPTS_PATH,

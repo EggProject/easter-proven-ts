@@ -7,6 +7,11 @@ import { spawn } from "node:child_process";
  */
 
 /**
+ * Where and how a child process runs whose output is captured, and the text it reads from its standard input.
+ * @typedef {RunOptions & { readonly input?: string }} CaptureOptions
+ */
+
+/**
  * The exit status and the combined standard output and standard error of a finished child process.
  * @typedef {{ readonly status: number, readonly output: string }} CapturedRun
  */
@@ -66,7 +71,7 @@ const runInherited = async (command, commandArguments, options) => {
  * Runs a command and captures its standard output and standard error.
  * @param {string} command - The program.
  * @param {readonly string[]} commandArguments - Its arguments.
- * @param {RunOptions} options - Where and how it runs.
+ * @param {CaptureOptions} options - Where and how it runs, and its input.
  * @returns {Promise<CapturedRun>} The exit status and the output.
  */
 const runCaptured = async (command, commandArguments, options) => {
@@ -76,12 +81,20 @@ const runCaptured = async (command, commandArguments, options) => {
    * @type {string[]}
    */
   const chunks = [];
+  // Keeps a character whole whose bytes arrive in two pieces.
+  child.stdout?.setEncoding("utf8");
+  child.stderr?.setEncoding("utf8");
   child.stdout?.on("data", (chunk) => {
     chunks.push(String(chunk));
   });
   child.stderr?.on("data", (chunk) => {
     chunks.push(String(chunk));
   });
+  // A process that ends before it has read its input closes the pipe, which is no error of this process.
+  child.stdin?.on("error", (error) => {
+    chunks.push(String(error));
+  });
+  child.stdin?.end(options.input);
   const status = await exited;
   return { output: chunks.join(""), status };
 };

@@ -9,7 +9,7 @@
 const ACTION = /^\s*(?:- )?uses: .*$/gmu;
 // A version is not the one the repository uses when one of these words stands before it.
 const FULL_VERSION =
-  /(?<!\b(?:before|below|since|until|deprecated in) )(?<![\w.])v?(?<version>\d+\.\d+\.\d+(?:\.\d+)?)(?!\.?\w)/giu;
+  /(?<!\b(?:before|below|since|until|deprecated in) )(?<![\w.])v?(?<version>\d+\.\d+\.\d+(?:\.\d+|-development)?)(?!\.?\w)/giu;
 // Only a name with a scope is searched: one without a scope looks like an ordinary word.
 const PACKAGE_NAME = /(?<![\w.])@[a-z][\w-]*\/[\w-]+/gu;
 

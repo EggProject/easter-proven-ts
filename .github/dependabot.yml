@@ -22,10 +22,11 @@ updates:
     labels: []
 
   - package-ecosystem: npm
-    # "/" covers the workspaces in packages/ too.
+    # "/" covers the workspaces in packages/ too. The tools of the release are no workspace.
     directories:
       - /
       - /examples/*
+      - /scripts/release
     schedule:
       interval: daily
     # No waiting time: the project always uses the newest release. Without this setting GitHub waits 3 days.
@@ -34,7 +35,7 @@ updates:
     groups:
       npm:
         patterns: ["*"]
-    # The packages of this repository: they are not in the registry, and a release sets their version.
+    # The packages of this repository: they are not in the registry, and their version is a placeholder.
     ignore:
       - dependency-name: "@easter-proven-ts/*"
     commit-message:
