@@ -9,4 +9,4 @@ commit-msg:
     - name: no path of a home folder in the staged files
       run: node scripts/home-folder-check.mjs staged
     - name: no path of a home folder in the commit message
-      run: node scripts/home-folder-check.mjs text {1}
+      run: node scripts/home-folder-check.mjs message {1}

@@ -6,7 +6,8 @@ import { readFile } from "node:fs/promises";
 const USAGE = `Usage: node scripts/home-folder-check.mjs <command>
   range <base> <head>  every commit that <head> has and <base> has not: its message, the names and the content of its changed files
   staged               the names and the content of the staged files
-  text <file>...       the text of each file, such as a commit message, an issue or a comment before it is sent
+  message <file>       the message of a commit that Git is about to make
+  text <file>...       the text of each file, such as an issue or a comment before it is sent
   event <file>         the new text in the event of a GitHub workflow, whose file GITHUB_EVENT_PATH names
 Exit status: 0 nothing found, 1 the check could not run, 3 the path of a home folder found`;
 
@@ -18,6 +19,8 @@ const FIRST_PLACE = 1;
 // Stands in an error for each path, because the message of an error can name a file.
 const PLACEHOLDER = "<home folder>";
 const EVERY_HOME_FOLDER = new RegExp(HOME_FOLDER, "gu");
+// The line that a commit with --verbose has below the message: Git cuts it off with the diff after it, and that diff also shows the removed lines. The character for a comment before it can be configured.
+const DIFF_BELOW_MESSAGE = /^\S+ -+ >8 -+$[^]*/mu;
 const NUL = "\0";
 const LINE_FEED = "\n";
 
@@ -147,12 +150,14 @@ const findingsInText = (name, text) => {
 /**
  * Checks the text of files.
  * @param {readonly string[]} files - The files.
+ * @param {(bytes: string) => string} [select] - Selects the part of a text that is checked; without it that is the whole text.
  * @returns {Promise<number>} The exit status.
  */
-const checkText = async (files) => {
+const checkText = async (files, select = (bytes) => bytes) => {
   const findings = await Promise.all(
     files.map(async (file, index) => {
-      const texts = textsOf(await readFile(file, "latin1"));
+      const bytes = await readFile(file, "latin1");
+      const texts = textsOf(select(bytes));
       return texts.flatMap((text) => findingsInText(`text ${index + FIRST_PLACE}`, text));
     }),
   );
@@ -204,6 +209,9 @@ const run = async ([command, ...values]) => {
   switch (`${command} ${values.length}`) {
     case "event 1": {
       return checkEvent(first);
+    }
+    case "message 1": {
+      return checkText([first], (bytes) => bytes.replace(DIFF_BELOW_MESSAGE, ""));
     }
     case "range 2": {
       return checkRange(first, second);

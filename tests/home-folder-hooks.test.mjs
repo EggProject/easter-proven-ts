@@ -117,6 +117,17 @@ await test("the hooks check the files that a commit names itself, and no others"
   });
 });
 
+await test("the hooks let a commit pass whose shown diff removes the path", async () => {
+  await withHooks(async (directory, run) => {
+    await stage(directory, { "kept.txt": SECRET });
+    await expectCommit(run, ["commit", "--no-verify", "--message", "with the path"]);
+    await stage(directory, { "kept.txt": "clean\n" });
+    const editor = ["-c", String.raw`core.editor=printf 'remove it\n%s' "$(cat "$1")" >"$1"; true`];
+    await expectCommit(run, [...editor, "commit", "--verbose"]);
+    assert.equal(await git(directory, ["log", "-1", "--format=%s"]), "remove it");
+  });
+});
+
 await test("the hooks let a deletion and an empty commit pass", async () => {
   await withHooks(async (directory, run) => {
     await rm(path.join(directory, "kept.txt"));
