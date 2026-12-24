@@ -30,7 +30,7 @@
       "key": "korlat-comment-scope",
       "group": "elvek-korlat",
       "applies_to": "one-paved-road-enforced-in-code",
-      "text": "🧭 **A kommentszabály hatóköre:** a magyarázó kódkomment tilalma, így a „Mikor sérül?” oszlop „Új magyarázó komment a kódban” tétele is, egyelőre csak az agent-native-ra vonatkozik, a többi repóra nem, hogy a Portában a kommentek törlése ne okozzon ütközést az upstream változásainak átvételekor."
+      "text": "🧭 **A kommentszabály hatóköre:** a magyarázó kódkomment tilalma, így a „Mikor sérül?” oszlop „Új magyarázó komment a kódban” tétele is, egyelőre csak egyetlen privát repóra vonatkozik, a többi repóra nem, hogy egy upstreamet követő repóban a kommentek törlése ne okozzon ütközést az upstream változásainak átvételekor."
     }
   ],
   "principles": [
