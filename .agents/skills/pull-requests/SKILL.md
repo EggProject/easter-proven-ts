@@ -30,7 +30,9 @@ flowchart TD
     D -->|yes| K(["merge the pull request"])
     D -->|no| L["go on with the work, or wait for the review and the CI"]
     L -->|"after the next commit, when the base branch has moved, or right before the merge"| A
-    B -->|"exit 1"| M["merge origin/base into the branch"]
+    B -->|"exit 1"| V{"Is it the branch of a version pull request?"}
+    V -->|yes| S(["follow the skill release, merge nothing into the branch"])
+    V -->|no| M["merge origin/base into the branch"]
     M --> C{"Conflict?"}
     C -->|yes| R["resolve it"]
     C -->|no| P["push"]
@@ -45,7 +47,7 @@ flowchart TD
 A pull request is merged only when its branch contains the newest commit of the base branch. Where the ruleset of the base branch demands it, GitHub refuses every other merge, also one without a conflict; this command then prints `true`: `gh api repos/<owner>/<repo>/rules/branches/<base> --jq '.[] | select(.type == "required_status_checks") | .parameters.strict_required_status_checks_policy'`.
 
 - After `git fetch origin`, `git merge-base --is-ancestor origin/<base> <head>` exits 0 when the branch contains the newest base branch, and 1 when it does not. `<head>` is `HEAD` in the checkout of the branch, or `origin/<branch>`. `gh pr view <n> --json mergeable` does not answer this: it reads `MERGEABLE` also for a branch that lacks the newest commit of the base branch.
-- On 1, merge `origin/<base>` into the branch, resolve a conflict when there is one, and push. `gh pr update-branch <n>` does the same on GitHub for a pull request without a conflict whose branch is not checked out.
+- On 1, merge `origin/<base>` into the branch, resolve a conflict when there is one, and push. `gh pr update-branch <n>` does the same on GitHub for a pull request without a conflict whose branch is not checked out. The branch of a version pull request is the exception: merge nothing into it, and follow the skill `release`.
 - **Running work takes every new commit of the base branch at once,** the merge of a version (release) pull request included, and does not wait for its own end. Work is running from its first commit until its merge, also while its pull request waits for the review or the CI. Make the check after every commit, as soon as you learn that the base branch has moved, and right before the merge; commit what is not committed yet before the merge of the base branch, because Git refuses a merge that would overwrite uncommitted changes. After the push, run the tests of the part the work touches in the checkout, and repair a break before you go on, so that it shows during the work and not at its end.
 - The CI of a pull request that is ready for review starts again on every new head. Only the merge waits for it: merge when the check exits 0 and the conditions of "Merge" hold for that head.
 - Nobody works on the branch of a version pull request, and nobody merges the base branch into it: the skill `release` says how it takes the base branch, and its CI runs the tests.
@@ -86,7 +88,7 @@ A pull request is merged only when its branch contains the newest commit of the 
   1. Require that the head contains the freshly fetched base branch: `git merge-base --is-ancestor origin/<base> origin/<branch>` exits 0 ("The base branch check").
   2. Require green CI on that head: every check of every CI run its files start, not only the ones a ruleset names.
 
-  When the base branch has moved since, also without a conflict, merge it into the branch, push, and wait for green CI on the new head.
+  When the base branch has moved since, also without a conflict, merge it into the branch, push, and wait for green CI on the new head. The branch of a version pull request is the exception here too: follow the skill `release`.
 - **An accepted review stays valid when only the base branch came into the branch after it, without a conflict.** Green CI on the new head is enough then, because it runs on both changes together. This is a deliberate exception from the principle `evidence-bound-to-the-exact-version` of the skill `engineering-principles`, and it covers only the review: the CI has to be green on exactly the head that is merged. After a resolved conflict, or any other change, the new head needs a new review.
 - After a pull request merges, check whether a version (release) pull request exists, and merge it too, under the same condition. Where release-please makes it, the skill `release` has the steps.
 - **Pull the base branch after every merge**, a release pull request's included, into the local checkout before starting new work.
