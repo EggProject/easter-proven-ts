@@ -1,4 +1,4 @@
-# After every merge: semantic-release reads the commits since the latest tag and, when one of them changes something for a user, pushes the tag of the next version and publishes the GitHub release with its notes (.releaserc.json; AGENTS.md, "Version and release"). It commits nothing to main, and nothing is published to npm.
+# After every merge: semantic-release reads the commits since the latest tag and, when one of them changes something for a user, pushes the tag of the next version and publishes the GitHub release with its notes (.releaserc.json; AGENTS.md, "Version and release"). With the tag it pushes a Git note of its own, refs/notes/semantic-release-v<version>, which starts no workflow. It commits nothing to main, and nothing is published to npm.
 name: release
 
 on:

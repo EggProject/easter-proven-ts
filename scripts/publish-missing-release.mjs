@@ -96,7 +96,7 @@ const commitsBetween = async (previous, tag) => {
 };
 
 /**
- * The notes the stopped run would have published: the same generator, options and commits give the same text.
+ * The notes the stopped run would have published, except for the date in the heading, which is the day of the publication: the same generator, options and commits give the same entries.
  * @param {string} tag - The tag of the release.
  * @returns {Promise<string>} The notes.
  */

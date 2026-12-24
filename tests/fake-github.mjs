@@ -59,6 +59,8 @@ const startServer = async (answerTo) => {
      * @type {string[]}
      */
     const chunks = [];
+    // Keeps a character whole whose bytes arrive in two pieces.
+    request.setEncoding("utf8");
     request.on("data", (chunk) => {
       chunks.push(String(chunk));
     });

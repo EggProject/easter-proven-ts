@@ -30,16 +30,16 @@ const REPAIR = "Publish the missing release of the latest tag";
 const RELEASE = "Tag and publish the next version";
 
 /**
- * The commit of every tag and of the main branch of the remote.
+ * Every reference of the remote: its branches, its tags and its notes.
  * @param {Repository} repository - The repository.
  * @returns {Promise<Readonly<Record<string, string>>>} The commits, by the name of the reference.
  */
 const remoteReferences = async (repository) => {
-  const output = await git(repository, ["ls-remote", "origin", "refs/heads/*", "refs/tags/*"]);
+  const output = await git(repository, ["ls-remote", "origin", "refs/*"]);
   return Object.fromEntries(
     output.split("\n").map((line) => {
       const [commit, reference] = line.split("\t", PARTS);
-      return [reference.replace(/^refs\/(?:heads|tags)\//u, ""), commit];
+      return [reference, commit];
     }),
   );
 };
@@ -69,6 +69,27 @@ const written = async (repository, variable) => {
 };
 
 /**
+ * Compares the references of the remote after a release: its tag stands on the newest commit of main, semantic-release adds its note, and nothing else changes.
+ * @param {Repository} repository - The repository.
+ * @param {Readonly<Record<string, string>>} before - The references before the release.
+ * @param {string} version - The version of the release.
+ * @returns {Promise<void>} When they are compared.
+ */
+const expectReferences = async (repository, before, version) => {
+  const { [`refs/notes/semantic-release-v${version}`]: note, ...others } =
+    await remoteReferences(repository);
+  assert.ok(note, "the note of semantic-release is missing");
+  assert.deepEqual(others, { ...before, [`refs/tags/v${version}`]: before["refs/heads/main"] });
+};
+
+/**
+ * The notes of a release without the date in their heading, which is the day of the publication.
+ * @param {string} notes - The notes.
+ * @returns {string} The notes with a word in the place of the date.
+ */
+const withoutDate = (notes) => notes.trim().replace(/ \(\d{4}-\d{2}-\d{2}\)$/mu, " (date)");
+
+/**
  * Releases a history and compares the tag, the release and its notes.
  * @param {Repository} repository - The repository.
  * @param {ReleaseCase} expected - What has to come out.
@@ -77,8 +98,7 @@ const written = async (repository, variable) => {
 const expectRelease = async (repository, { notes, version }) => {
   const before = await remoteReferences(repository);
   const output = await succeed(repository, [RELEASE]);
-  // The tag stands on the newest commit, and main has no new one.
-  assert.deepEqual(await remoteReferences(repository), { ...before, [`v${version}`]: before.main });
+  await expectReferences(repository, before, version);
   assert.deepEqual(repository.gitHub.writes, [`POST /repos/${REPOSITORY_NAME}/releases`]);
   const [{ body, ...release }] = repository.gitHub.releases;
   assert.partialDeepStrictEqual(release, { prerelease: false, tag_name: `v${version}` });
@@ -120,7 +140,7 @@ const checkTitle = async (title) => {
 };
 
 await test(
-  "the workflow title accepts exactly the titles semantic-release can read",
+  "the workflow title accepts valid titles, and refuses those that semantic-release cannot read or whose subject breaks the rules of commitlint",
   { concurrency: true },
   async (context) => {
     /**
@@ -137,6 +157,7 @@ await test(
       ["feat prove more", TITLE_REFUSED],
       ["feat:prove more", TITLE_REFUSED],
       ["fix(prover): Update.", TITLE_REFUSED],
+      ["fix: CP200 is less", TITLE_REFUSED],
       ['Revert "feat: prove more"', TITLE_REFUSED],
     ];
     await Promise.all(
@@ -247,7 +268,7 @@ await test("a run behind main leaves the release to the run of the newer commit"
   });
 });
 
-await test("the next run publishes the release a stopped run left out, with the same notes", async () => {
+await test("the next run publishes the release a stopped run left out, with the same notes except for the date", async () => {
   const messages = ["feat: prove more (#30)", "fix: keep -0 out\n\nBREAKING CHANGE: -0 is refused"];
   await withRepository({ messages, released: "0.2.2" }, async (repository) => {
     repository.gitHub.refuseReleases();
@@ -258,8 +279,8 @@ await test("the next run publishes the release a stopped run left out, with the 
     await succeed(repository, [REPAIR, RELEASE, REPAIR]);
     assert.deepEqual(await remoteReferences(repository), references);
     assert.deepEqual(
-      repository.gitHub.releases.map(({ body }) => body.trim()),
-      [await written(repository, "FAKE_NOTES")],
+      repository.gitHub.releases.map(({ body }) => withoutDate(body)),
+      [withoutDate(await written(repository, "FAKE_NOTES"))],
     );
     assert.equal(
       await written(repository, "FAKE_CALLS"),

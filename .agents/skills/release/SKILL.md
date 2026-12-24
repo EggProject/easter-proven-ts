@@ -43,7 +43,7 @@ flowchart TD
    | repairs, speeds up or takes back something for users | `fix`, `perf`, `revert` | patch |
    | changes nothing for users | `docs`, `build`, `refactor`, `test`, `ci`, `style`, `chore` | none |
 
-   The check `title` refuses a form that semantic-release cannot read; whether the type is true, only the review sees. The rules stand in `.releaserc.json`.
+   The check `title` refuses a form that semantic-release cannot read. It also refuses a title over 100 characters, a subject that ends with a period, and a subject that begins with a capital letter, also with a code such as `CP200` or a name such as `Z3`: put a word in lower case before it. Whether the type is true, only the review sees. The rules of the version stand in `.releaserc.json`, those of the check in `scripts/release/title-rules.json`.
 2. **Body.** Write the What, Why and How of `.agents/templates/git/commit.md` into a file and give it to the squash; GitHub would leave the body empty. For a breaking change it ends with the footer `BREAKING CHANGE: <what breaks, and what the user has to do>`, whose text goes into the release notes. Nothing else of the body does, except the issues it refers to.
 
    ```bash
@@ -56,7 +56,7 @@ flowchart TD
    gh api -X PUT repos/<owner>/<repo>/pulls/<number>/merge -f merge_method=squash -f sha=<head> -f commit_title="<title>" -F commit_message=@<file>
    ```
 
-3. **Wait for the workflow `release`.** The run is `completed` and `success`, and its `headSha` is the newest commit of `main`. It needs no pull request and writes no commit to `main`. A run that finds a newer commit on `main` than its own releases nothing, and the run of the newer commit releases both.
+3. **Wait for the workflow `release`.** The run is `completed` and `success`, and its `headSha` is the newest commit of `main`. It needs no pull request and writes no commit to `main`. A run that finds a newer commit on `main` than its own releases nothing, and the run of the newer commit releases both. With the tag, semantic-release pushes the Git note `refs/notes/semantic-release-v<version>`: it belongs to semantic-release, starts no workflow, and stays.
 
    ```bash
    gh run list --workflow release.yml --branch main --limit 1 --json headSha,status,conclusion
@@ -68,7 +68,7 @@ flowchart TD
    gh workflow run release.yml --ref main
    ```
 
-   Never make the tag or the release by hand. When the run stopped after it had pushed the tag, the next run first publishes the missing release with the same notes (`scripts/publish-missing-release.mjs`).
+   Never make the tag or the release by hand. When the run stopped after it had pushed the tag, the next run first publishes the missing release (`scripts/publish-missing-release.mjs`), with the same notes except for the date in the heading, which is the day of the publication.
 5. **Check the result.** The first command prints the newest release, the second one the commit of its tag: the newest commit of `main` when the run began.
 
    ```bash
@@ -81,7 +81,7 @@ flowchart TD
 ## Pitfalls
 
 - **Release notes that promise more than the code does:** they are published right after the merge, and nobody reviews them in between. So the review of the pull request compares words such as "every" and "all" in the title and the footer with the lists of `docs/coverage.md`. The text of a published release can be corrected with `gh release edit v<version> --notes-file <file>`; its version and its tag cannot.
-- **A line of the body that begins with `breaking change:`,** in any letter case, also in the middle of a wrapped sentence: semantic-release reads it as the footer and raises the minor version. Wrap such a sentence differently.
+- **A line of the body that begins with `breaking change:`,** in any letter case, also in the middle of a wrapped sentence: semantic-release reads it as the footer and raises the minor version. `BREAKING-CHANGE:` and `* breaking change:` do the same. Wrap such a sentence differently.
 - **The version 1.0.0:** while `.releaserc.json` holds the rule `"breaking": true`, a breaking change raises only the minor version. That rule is taken out for 1.0.0, which is a decision of the owner.
 - **A remark in this skill about what has or has not been tried yet:** it goes stale without a sign, and a later reader takes it for the present state. What was not checked stands in the pull request.
 

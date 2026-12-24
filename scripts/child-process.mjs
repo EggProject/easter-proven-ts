@@ -81,6 +81,9 @@ const runCaptured = async (command, commandArguments, options) => {
    * @type {string[]}
    */
   const chunks = [];
+  // Keeps a character whole whose bytes arrive in two pieces.
+  child.stdout?.setEncoding("utf8");
+  child.stderr?.setEncoding("utf8");
   child.stdout?.on("data", (chunk) => {
     chunks.push(String(chunk));
   });
