@@ -488,7 +488,7 @@ Source: [a type guard](https://github.com/EggProject/easter-proven-ts/blob/main/
 
 ### The reason is `the byte ... is not valid UTF-8`
 
-The file is saved in another encoding than UTF-8, for example Latin-1. The plugin would prove another text than the one that runs, because Node.js reads U+FFFD in place of the byte. Each file has one error, at its first such byte. In the file of this message that is the last letter of the word `café` in a comment, which Latin-1 saves as the byte `E9`:
+The file is saved in another encoding than UTF-8, for example Latin-1, or it holds half of a surrogate pair as raw bytes (`ED A0 80` to `ED BF BF`). The plugin would prove another text than the one that runs, because Node.js reads U+FFFD in place of the byte. Each file of the project has one error, at its first such byte; a declaration file and a file under `node_modules` has it at the first one in a string literal. In the file of this message that is the last letter of the word `café` in a comment, which Latin-1 saves as the byte `E9`:
 
 ```text
 [CP200] Contract not proven for source text in module top level.
@@ -501,13 +501,44 @@ The file is saved in another encoding than UTF-8, for example Latin-1. The plugi
   suggestion:  save the file as UTF-8, and write half of a surrogate pair as an escape such as \ud800
 ```
 
-Open the file in the encoding it was written in and save it as UTF-8. Where the bytes are half of a surrogate pair (`ED A0 80` to `ED BF BF`), write the escape in their place, such as `\ud800`. When you do not know the encoding, leave the build red and report the file and the byte.
+Open the file in the encoding it was written in and save it as UTF-8. Where the bytes are half of a surrogate pair, write the escape in their place, such as `\ud800`. When you do not know the encoding, leave the build red and report the file and the byte.
 
 Never open the file as UTF-8 and save it: U+FFFD then stands in place of the bytes, the error is gone and the text is lost.
 
-A file of the project fails for a byte in a comment too. The TypeScript source of a workspace package outside `node_modules` is a file of the project, also when `exclude` names the package. In a declaration file and in a file under `node_modules` only a string literal counts. When a package has such a literal, leave the build red and report it to the author of the package. Do not add the package to [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude): that hides the error.
+A file of the project fails for a byte in a comment too. The TypeScript source of a workspace package outside `node_modules` is a file of the project, also when `exclude` names the package. In a declaration file and in a file under `node_modules` only a string literal counts. When a package you cannot change has such a literal, leave the build red and report it to the author of the package. Do not add the package to [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude): that hides the error.
 
 Source: [the files](https://github.com/EggProject/easter-proven-ts/tree/main/tests/fixtures/invalid-utf-8), in which a marker such as `{{E9}}` names the bytes the test writes, [the check](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/sourcefiles.go).
+
+### The reason is `the program also has the field name ...`
+
+A line continuation (a backslash and a line break) splits the character of a field name into its two halves, and the program has the same name in another spelling too. TypeScript takes the two for different fields, and the program that runs has one:
+
+```ts
+interface Named {
+  readonly "\uD83D\
+\uDE00": PositiveOrZeroNumber;
+  readonly "\u{1F600}": number;
+}
+```
+
+The error stands at every place with the split name:
+
+```text
+[CP200] Contract not proven for field name \ud83d\ude00 in module top level.
+  at:          src/field-name-in-two-spellings.ts:4
+  function:    module top level
+  obligation:  field name \ud83d\ude00
+  condition:   one field for each name
+  hypotheses:  (none)
+  reason:      the program also has the field name 😀: TypeScript takes the two for different fields, but at run time they are one field, 😀
+  suggestion:  write the name without a line break between the halves of its character, as in the other places
+```
+
+Write the character itself or its escape `\u{1F600}` at each of these places. TypeScript then reports the name that an object type or an object literal has twice: decide which of the two types the field has. Never rename one of the two only to end the error: the program then reads another field than before.
+
+When the split name stands in a package you cannot change, leave the build red and report it to the author of the package. Do not add the package to [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude): that hides the error.
+
+Source: [the forms of a name](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-numbers-and-strings/src/field-name-in-two-spellings.ts), [a package](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/field-name-spellings/expect.json), [the check](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/fieldnames.go).
 
 ### The reason is `the solver failed`
 

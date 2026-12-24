@@ -6,7 +6,7 @@ The main goal (AGENTS.md, Rules) is to prove every construct of TypeScript at bu
 flowchart TD
   A["The probe of a construct"] --> B{"ttsc check"}
   B -->|"the wrong program is CP100, the correct one passes"| C["PROVEN"]
-  B -->|"CP200"| D{"Does the value come from outside the program, or does another text run than the plugin reads?"}
+  B -->|"CP200"| D{"Does the value come from outside the program, or does another text or field run than the plugin reads?"}
   D -->|yes| E["CP200-BY-DESIGN"]
   D -->|no| F["CP200"]
   B -->|"the wrong program passes"| G{"Does the emitted check stop it?"}
@@ -32,7 +32,7 @@ flowchart TD
 
 - PROVEN: a wrong program is CP100 and the correct one passes. The probe has a function of each kind.
 - CP200: the build fails with CP200 on a correct program; the construct is not proven yet. The checker of typescript-go already provides narrowing, conditional type resolution, overload resolution and the control-flow graph, which most planned approaches use.
-- CP200-BY-DESIGN: the value comes from outside the analysed program and needs a guard (`if (!(Number.isFinite(value) && value >= 0)) throw ...`). The build fails with CP200 until the guard is there. The one row without a value from outside is "Text that is not valid UTF-8": no guard helps there, the file has to be saved as UTF-8.
+- CP200-BY-DESIGN: the value comes from outside the analysed program and needs a guard (`if (!(Number.isFinite(value) && value >= 0)) throw ...`). The build fails with CP200 until the guard is there. Two rows are without a value from outside, and no guard helps there: for "Text that is not valid UTF-8" the file has to be saved as UTF-8, and for "Field name in two spellings, one of them with split surrogates" the name has to be written in one way.
 - RUNTIME-ONLY: the build passes and the emitted runtime check stops the wrong value.
 - SILENT: a wrong program passes the build and runs without a contract violation.
 - BUG: the plugin crashes, the emitted code crashes, or a correct program is disproved.

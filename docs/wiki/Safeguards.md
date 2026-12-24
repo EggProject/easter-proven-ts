@@ -36,7 +36,7 @@ A changed type in a signature is a changed requirement. Name it in your report, 
 { "transform": "@easter-proven-ts/plugin", "exclude": ["some-lib", "@some-scope"] }
 ```
 
-`exclude` lists packages whose functions the plugin does not analyse; `"@some-scope"` covers every package of the scope. A call into one gives an unknown value of its declared type, and passing an object to it needs no `Owned`. It exists for the case that the plugin is wrong about a package.
+`exclude` lists packages whose functions the plugin does not analyse; `"@some-scope"` covers every package of the scope. A call into one gives an unknown value of its declared type, and passing an object to it needs no `Owned`. It exists for the case that the plugin is wrong about a package. It also hides two errors about the text of the package: [a byte that is not valid UTF-8](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#the-reason-is-the-byte--is-not-valid-utf-8) and [a field name in two spellings](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#the-reason-is-the-program-also-has-the-field-name-).
 
 It does not make a result proven. The value still needs a guard:
 

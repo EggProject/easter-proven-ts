@@ -47,6 +47,7 @@ type HornQuery struct {
 func (solver *Solver) HornScript(query *HornQuery) string {
 	var builder strings.Builder
 	builder.WriteString(settings.HornOptions)
+	builder.WriteString(settings.StringEncodingOption)
 	fmt.Fprintf(&builder, "(set-option :rlimit %d)\n", solver.Rlimit)
 	builder.WriteString(settings.RandomSeedOptions)
 

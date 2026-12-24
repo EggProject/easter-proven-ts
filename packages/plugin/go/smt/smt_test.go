@@ -295,8 +295,8 @@ type javaScriptText struct {
 
 // javaScriptTexts lists texts whose UTF-16 code units differ from their
 // characters (surrogate pairs, joined and split halves), lone surrogates, the
-// last character of one unit, and the characters around U+2FFFF, the last one z3
-// has an escape for.
+// last character of one unit, and the characters around U+2FFFF, the last one of
+// z3 without settings.StringEncodingOption.
 func javaScriptTexts() []javaScriptText {
 	return []javaScriptText{
 		{source: `""`, typeScript: ""},
@@ -374,6 +374,40 @@ func TestStringsMatchNode(test *testing.T) {
 	for index, value := range result.Model {
 		if value.Text != want[index] {
 			test.Errorf("%s: z3 %s, node %s", value.Label, value.Text, want[index])
+		}
+	}
+}
+
+// TestCharactersOfTheSolverAreCodeUnits verifies that a string constant holds
+// only UTF-16 code units: no text of the length 1 has a character above U+FFFF,
+// which JavaScript counts as two, and U+FFFF itself is one. z3 ignores an option
+// with a wrong value without an error, so the answer is checked.
+func TestCharactersOfTheSolverAreCodeUnits(test *testing.T) {
+	test.Parallel()
+
+	const (
+		textName   = "text"
+		singleUnit = 1
+		// lastUnit is the last code unit, and unitBefore the one before it.
+		lastUnit   = 0xffff
+		unitBefore = 0xfffe
+	)
+
+	text := smt.Variable(textName, smt.String)
+	solver := newSolver(test)
+
+	for bound, want := range map[int]smt.Status{unitBefore: smt.Disproved, lastUnit: smt.Proved} {
+		result := check(test, solver, &smt.Query{
+			Declarations: []smt.Declaration{{Name: textName, Sort: smt.String}},
+			Hypotheses: []smt.Term{
+				smt.Equal(smt.Length(text), smt.Number(singleUnit)),
+				{Text: "(> (str.to_code text) " + strconv.Itoa(bound) + ")", Sort: smt.Boolean},
+			},
+			Goal:    smt.BooleanLiteral(false),
+			Observe: nil,
+		})
+		if result.Status != want {
+			test.Errorf("a character above U+%X: got %+v, want %v", bound, result, want)
 		}
 	}
 }

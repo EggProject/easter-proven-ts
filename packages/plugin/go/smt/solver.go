@@ -97,6 +97,7 @@ func checkCommand(query *Query) string {
 func (solver *Solver) Script(query *Query) string {
 	var builder strings.Builder
 	builder.WriteString("(set-option :produce-models true)\n")
+	builder.WriteString(settings.StringEncodingOption)
 	fmt.Fprintf(&builder, "(set-option :rlimit %d)\n", solver.Rlimit)
 	builder.WriteString(settings.RandomSeedOptions)
 

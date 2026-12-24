@@ -139,6 +139,7 @@ func (analyzer *Analyzer) Run() *Result {
 	result := &Result{Rewritten: map[string]string{}, Diagnostics: nil, Proved: noneProved}
 
 	analyzer.checkEncodings()
+	analyzer.checkFieldNames()
 
 	for _, file := range analyzer.program.SourceFiles() {
 		if !analyzer.isProjectFile(file) {

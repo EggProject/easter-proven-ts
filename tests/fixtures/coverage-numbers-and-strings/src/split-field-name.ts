@@ -2,38 +2,39 @@ import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 interface Named {
   readonly "\uD83D\
-\uDE00": PositiveOrZeroNumber;
+\uDE01": PositiveOrZeroNumber;
 }
 
-export function readFirst(): number {
+export function readNegative(): number {
   const record = { "\uD83D\
-\uDE00": 1, "\u{1F600}": -1 };
+\uDE01": -1 };
   const price: PositiveOrZeroNumber = record["\uD83D\
-\uDE00"];
+\uDE01"];
   return price;
 }
 
-export function readLast(): number {
+export function readPositive(): number {
   const record = { "\uD83D\
-\uDE00": -1, "\u{1F600}": 1 };
+\uDE01": 1 };
   const price: PositiveOrZeroNumber = record["\uD83D\
-\uDE00"];
+\uDE01"];
   return price;
 }
 
 export function destructured(): number {
-  const record = { "\uD83D\
-\uDE00": 1, "\u{1F600}": -1 };
   const { "\uD83D\
-\uDE00": first } = record;
-  const price: PositiveOrZeroNumber = first;
-  return price;
+\uDE01": price } = { "\uD83D\
+\uDE01": -1 };
+  const kept: PositiveOrZeroNumber = price;
+  return kept;
 }
 
-export function declared(): number {
-  const record = { "\uD83D\
-\uDE00": 1, "\u{1F600}": -1 };
-  const named: Named = record;
+export function declared(): Named {
+  return { "\uD83D\
+\uDE01": -1 };
+}
+
+export function readDeclared(named: Named): PositiveOrZeroNumber {
   return named["\uD83D\
-\uDE00"];
+\uDE01"];
 }

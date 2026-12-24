@@ -4,7 +4,6 @@ import (
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
-	shimstringutil "github.com/microsoft/typescript-go/shim/stringutil"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
@@ -395,13 +394,6 @@ func literalPropertyName(name *shimast.Node) (string, bool) {
 	default:
 		return "", false
 	}
-}
-
-// nameText is the text of a property name. TypeScript keeps the halves of a
-// surrogate pair apart when a line continuation stands between them, and
-// JavaScript reads the name with the whole character, so they are combined.
-func nameText(name *shimast.Node) string {
-	return shimstringutil.CombineSurrogatePairs(name.Text())
 }
 
 // bindUnknownPattern binds every name of a destructuring pattern to an

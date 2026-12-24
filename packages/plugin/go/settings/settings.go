@@ -45,6 +45,15 @@ const (
 
 // The options of z3.
 const (
+	// StringEncodingOption makes a character of z3 exactly 16 bits wide, a UTF-16
+	// code unit of JavaScript. The default, unicode, has characters up to U+2FFFF,
+	// so that a counterexample could hold one that JavaScript counts as two
+	// (https://microsoft.github.io/z3guide/docs/theories/Characters and
+	// string_encoding in src/util/zstring.h of z3 5.5.0). It is a parameter of the
+	// whole process and is read for each literal, so it stands before all of them.
+	// z3 ignores a wrong value without an error:
+	// TestCharactersOfTheSolverAreCodeUnits holds the effect.
+	StringEncodingOption = "(set-option :encoding bmp)\n"
 	// RandomSeedOptions pins the seeds of the SMT core (smt.random_seed) and of
 	// the SAT solver the floating-point theory is bit-blasted into
 	// (sat.random_seed). Both default to 0 (z3 parameter reference,

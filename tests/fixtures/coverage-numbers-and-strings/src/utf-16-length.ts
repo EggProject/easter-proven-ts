@@ -21,3 +21,7 @@ export function storedLengthTwo(): number {
   const price: PositiveOrZeroNumber = text.length === 2 ? 1 : -1;
   return price;
 }
+
+export function negativeForLengthOne(text: string): PositiveOrZeroNumber {
+  return text.length === 1 ? -1 : 1;
+}

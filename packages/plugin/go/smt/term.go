@@ -137,11 +137,8 @@ func (term *Term) NumberLiteral() (float64, bool) {
 // with JavaScript. Units outside printable ASCII use the \u{...} escape of
 // SMT-LIB 2.6, also a lone surrogate, which TypeScript keeps in three bytes that
 // are not valid UTF-8. They come only from an escape: the analysis rejects a
-// source text that holds them as raw bytes.
-//
-// A string constant of z3 can also hold characters up to U+2FFFF, which are no
-// units. So z3 decides about more texts than JavaScript has, and what holds for
-// all of them holds for those of JavaScript.
+// source text that holds them as raw bytes. settings.StringEncodingOption makes
+// a character of z3 one unit in a string constant too.
 func StringLiteral(text string) Term {
 	var builder strings.Builder
 	builder.WriteByte('"')

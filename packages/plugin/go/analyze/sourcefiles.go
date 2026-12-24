@@ -37,6 +37,12 @@ func (analyzer *Analyzer) isProjectFile(file *shimast.SourceFile) bool {
 	return !analyzer.isLibraryFile(file)
 }
 
+// mayRead reports whether the prover could read something of a file. Nothing of
+// an excluded package reaches a proof, unless it is source text of the project.
+func (analyzer *Analyzer) mayRead(file *shimast.SourceFile) bool {
+	return analyzer.isProjectFile(file) || analyzer.excludedPackage(file.AsNode()) == ""
+}
+
 // checkEncodings reports a CP200 for every file with a byte that is not valid
 // UTF-8 and that the prover could read. TypeScript keeps such a byte, and the
 // program that runs has U+FFFD in its place, so a proof would be about another
@@ -58,13 +64,13 @@ func (analyzer *Analyzer) checkEncodings() {
 // prover could read, or false. The project can save its own files again, so
 // they have to be valid as a whole. It cannot repair the comment of a package,
 // and of a file outside the project only a string literal (a field name or a
-// literal type) reaches a proof. Nothing of an excluded package does.
+// literal type) reaches a proof.
 func (analyzer *Analyzer) invalidByte(file *shimast.SourceFile) (int, bool) {
 	if analyzer.isProjectFile(file) {
 		return firstInvalidByte(file.Text())
 	}
 
-	if analyzer.excludedPackage(file.AsNode()) != "" {
+	if !analyzer.mayRead(file) {
 		return noPosition, false
 	}
 
