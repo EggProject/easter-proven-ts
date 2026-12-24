@@ -120,7 +120,7 @@ await test("run creates everything with the label and the name of the checkout a
     `buildx create --driver docker-container --name ${name}`,
     `buildx build --builder ${name} --load --label ${label} --tag ${name} ${REPOSITORY_ROOT}`,
     `volume create --label ${label} ${name}`,
-    `run --rm --init --name ${name} --hostname ${name} --label ${label} --volume ${REPOSITORY_ROOT}:/source:ro --volume ${name}:/workspace ${name} npm run lint:go`,
+    `run --rm --init --name ${name} --label ${label} --volume ${REPOSITORY_ROOT}:/source:ro --volume ${name}:/workspace ${name} npm run lint:go`,
   ]);
 });
 

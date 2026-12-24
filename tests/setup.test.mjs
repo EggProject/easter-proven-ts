@@ -152,11 +152,13 @@ await test("setup.sh stops on a system without a pinned Node.js", async () => {
  */
 const logged = (name, status) => `#!/bin/sh\necho "${name} $*" >>"$FAKE_LOG"\nexit ${status}\n`;
 
-// Logs its arguments and stops at the lock of the file it would write, as the real one does.
+// What runs that were killed have left.
+const LOCKS = [".cache/ttsc/plugins/key.lock.v3/owner", ".git/config.lock", ".git/index.lock"];
+
+// Logs its arguments and stops at a lock, as the real one does at those of Git and ttsc at that of the build.
 const FAKE_GIT = `#!/bin/sh
 echo "git $*" >>"$FAKE_LOG"
-if [ "$1" = init ]; then lock=config.lock; else lock=index.lock; fi
-if [ -e ".git/$lock" ]; then exit ${GIT_FAILED}; fi
+for lock in ${LOCKS.join(" ")}; do if [ -e "$lock" ]; then exit ${GIT_FAILED}; fi; done
 `;
 
 /**
@@ -173,9 +175,7 @@ const writeEntrypoint = async (directory) => {
     "container-entrypoint.sh": copy,
     "fakes/git": FAKE_GIT,
     "fakes/rsync": logged("rsync", SUCCESS),
-    // Runs that were killed have left the locks.
-    "workspace/.git/config.lock": "",
-    "workspace/.git/index.lock": "",
+    ...Object.fromEntries(LOCKS.map((lock) => [`workspace/${lock}`, ""])),
     // The given command stands where setup.sh installs Node.js.
     [`workspace/${NODE_DIRECTORY}/bin/given-command`]: logged("given-command", COMMAND_FAILED),
     "workspace/scripts/setup.sh": logged("setup.sh", SUCCESS),
