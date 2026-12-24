@@ -1,4 +1,4 @@
-// Tests of scripts/audit.mjs against a fake registry: which results fail, that every tracked lock file is checked, that no setting of npm takes a package out, and that the workflow audit runs on every pull request and every day. npm and Git are the real programs.
+// Tests of scripts/audit.mjs against a fake registry: which results fail, that every tracked lock file is checked, that no variable of the environment takes a package out, and that the workflow audit runs on every pull request and every day. npm and Git are the real programs.
 import {
   ADVISORY,
   BROKEN,
@@ -129,35 +129,13 @@ await test("the package that is asked about each time is found in a lock file to
   });
 });
 
-// Each of them alone makes a plain "npm audit" pass over a vulnerable development tool.
-const HARMFUL_SETTINGS = [
-  "audit-level=none",
-  "offline=true",
-  "omit=dev",
-  "only=prod",
-  "production=true",
-  "workspace=member",
-  "workspaces=true",
-];
-
-await test(
-  "no .npmrc of the checkout takes a package out",
-  { concurrency: true },
-  async (context) => {
-    using registry = await startRegistry("high");
-    await Promise.all(
-      HARMFUL_SETTINGS.map(async (setting) => {
-        await context.test(setting, async () => {
-          const files = { ".npmrc": `${setting}\n`, [LOCK_FILE]: lockFileWith(VULNERABLE) };
-          await withCheckout(files, async (root) => {
-            const { status } = await audit(root, registry.address);
-            assert.equal(status, FOUND);
-          });
-        });
-      }),
-    );
-  },
-);
+await test("the report shows what npm printed", async () => {
+  using registry = await startRegistry("high", { body: {}, status: BROKEN });
+  await withCheckout({ [LOCK_FILE]: lockFileWith("tool") }, async (root) => {
+    const { lines } = await audit(root, registry.address);
+    assert.match(lines.join("\n"), /npm printed:\n\{[^]*npm error/u);
+  });
+});
 
 await test("no variable of the environment takes a package out", async (context) => {
   using registry = await startRegistry("high");

@@ -90,7 +90,7 @@ const homeFolderSteps = ["check", "submodules", "hooks", "places"].map((part) =>
  * The test steps of the check for packages with a known vulnerability.
  * @type {readonly TestStep[]}
  */
-const auditSteps = ["audit", "audit-program", "lock-files", "package-sources"].map((part) =>
+const auditSteps = ["audit", "audit-program", "lock-files", "replaced-packages"].map((part) =>
   nodeTest(`${part}.test.mjs`, { label: `audit tests: ${part}`, name: "scripts", needsZ3: false }),
 );
 

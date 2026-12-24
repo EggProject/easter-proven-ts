@@ -145,12 +145,14 @@ await test("npm reads no configuration and asks the registry of npm", async () =
   assert.notDeepEqual(calls, []);
   for (const call of calls) {
     assert.ok(call.includes("--package-lock-only"));
-    assert.ok(call.includes("--registry=https://registry.npmjs.org/"));
+    assert.ok(call.includes("ls") || call.includes("--registry=https://registry.npmjs.org/"));
     assert.ok(call.includes(`--fetch-timeout=${REGISTRY_TIMEOUT}`));
     const inside = call.flatMap(
       (argument) => /^--(?<option>[a-z]+)=.*\/temporary\//u.exec(argument)?.groups?.option ?? [],
     );
-    assert.deepEqual(inside, ["prefix", "userconfig", "globalconfig", "cache"]);
+    const expected = ["userconfig", "globalconfig", "cache"];
+    // For npm ls it is the folder of the lock file.
+    assert.deepEqual(inside, call.includes("ls") ? expected : ["prefix", ...expected]);
   }
 });
 

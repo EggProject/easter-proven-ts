@@ -14,10 +14,11 @@ import {
 import { FOUND, NOT_CHECKED, audit } from "#scripts/audit.mjs";
 import { LOCK_FILES, SUCCESS } from "#scripts/settings.mjs";
 import assert from "node:assert/strict";
+import { runCaptured } from "#scripts/child-process.mjs";
 import { startServer } from "./fake-server.mjs";
 import { test } from "node:test";
 
-const [LOCK_FILE, SHRINKWRAP] = LOCK_FILES;
+const [LOCK_FILE] = LOCK_FILES;
 const FIRST = 0;
 const VULNERABLE_ADDRESS = addressOf(VULNERABLE, VERSION);
 // A field with this value is not written.
@@ -32,6 +33,19 @@ const { MISSING } = /** @type {Readonly<Record<string, undefined>>} */ ({});
 const changed = (reason, tool, changes) => {
   const text = lockFileWith(tool, changes);
   return { reason: `node_modules/${tool}: ${reason}`, text };
+};
+
+const UNUSED_REGISTRY = "http://127.0.0.1/";
+
+/**
+ * Makes Git track an empty file that is not on the disk, where another spelling of its path can stand for the same file.
+ * @param {string} root - The checkout.
+ * @param {string} file - The path of the file.
+ */
+const track = async (root, file) => {
+  const script = `git update-index --add --cacheinfo "100644,$(git hash-object -w --stdin < /dev/null),${file}"`;
+  const { output, status } = await runCaptured("sh", ["-c", script], { directory: root });
+  assert.equal(status, SUCCESS, output);
 };
 
 const NOT_KNOWN = "the registry answers 404 for this name and version";
@@ -116,13 +130,37 @@ await test("a package under another name is found by its own name", async () => 
   });
 });
 
-await test("a lock file whose name has other letters is checked too", async () => {
-  using registry = await startRegistry("high");
-  const files = { [LOCK_FILE]: lockFileWith("tool") };
-  const name = `folder/${SHRINKWRAP.toUpperCase()}`;
-  await withCheckout({ ...files, [name]: lockFileWith(VULNERABLE) }, async (root) => {
-    const { lines, status } = await audit(root, registry.address);
-    assert.equal(status, FOUND, lines.join("\n"));
+// A computer that ignores the case of letters reads each of these files as another one.
+const LONG_S = "\u{17F}";
+const KELVIN = "\u{212A}";
+const OTHER_SPELLINGS = [
+  "folder/NPM-SHRINKWRAP.JSON",
+  `npm-${LONG_S}hrinkwrap.json`,
+  `folder/pac${KELVIN}age.json`,
+  ".NPMRC",
+];
+
+await test("a name that a computer can take for a file of npm fails", async (context) => {
+  await Promise.all(
+    OTHER_SPELLINGS.map(async (name) => {
+      await context.test(name, async () => {
+        await withCheckout({ [LOCK_FILE]: lockFileWith("tool") }, async (root) => {
+          await track(root, name);
+          await assert.rejects(audit(root, UNUSED_REGISTRY), (error) => {
+            assert.ok(String(error).endsWith(`takes these paths for others: ${name}`));
+            return true;
+          });
+        });
+      });
+    }),
+  );
+});
+
+await test("two paths that differ only in the case of letters fail", async () => {
+  await withCheckout({ [LOCK_FILE]: lockFileWith("tool") }, async (root) => {
+    await track(root, "folder/first");
+    await track(root, "Folder/second");
+    await assert.rejects(audit(root, UNUSED_REGISTRY), /for others: Folder, folder$/u);
   });
 });
 
@@ -158,9 +196,14 @@ await test("a project without a dependency passes", async () => {
 });
 
 // The answers of the registry that say nothing about the package.
+const NOTHING = /** @type {unknown} */ (JSON.parse("null"));
 const UNUSABLE = {
+  "a refusal": { body: {}, status: 403 },
   "a text that is no JSON": { body: "<html>", status: 200 },
+  "an answer without the files": { body: { name: "tool" }, status: 200 },
   "an error of the registry": { body: {}, status: 503 },
+  "no content": { body: NOTHING, status: 200 },
+  "no question in time": { body: {}, status: 408 },
   "too many questions": { body: {}, status: 429 },
 };
 
@@ -182,4 +225,17 @@ await test("an unusable answer about a package says that the check can run again
       });
     }),
   );
+});
+
+await test("an answer that the version is none says that npm audit cannot judge it", async () => {
+  const { address, close } = await startServer(() => ({ body: {}, status: 405 }));
+  try {
+    await withCheckout({ [LOCK_FILE]: lockFileWith("tool") }, async (root) => {
+      const { lines, status } = await audit(root, `${address}/`);
+      assert.equal(status, NOT_CHECKED);
+      assert.ok(lines.join("\n").includes("the registry answers 405"), lines.join("\n"));
+    });
+  } finally {
+    close();
+  }
 });

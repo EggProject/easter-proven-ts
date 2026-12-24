@@ -97,16 +97,18 @@ A pull request is merged only when its branch contains the newest commit of the 
   flowchart TD
       A["The check audit is red"] --> B{"Does the report say NOT CHECKED, or is there none?"}
       B -->|yes| C{"What is the reason?"}
-      C -->|"the registry gave no usable answer, npm audit did not report the vulnerable package, or a step before the script or the job itself was stopped"| K["Run the job again"]
-      C -->|"npm audit cannot judge these packages"| N{"What does the line about the package say?"}
-      N -->|"the registry answers ..., calls it ..., has it at ... or states the digest ..."| L["Delete the whole entry, and let npm write it again"]
-      N -->|"a package.json takes it from ..."| P["State a version of the registry in that package.json, and let npm write the lock file again"]
-      N -->|"it brings other packages with it, or an entry of the lock file takes it from ..."| F
+      C -->|"the registry gave no usable answer, npm audit did not report the vulnerable package, a step before the script failed, or the job was stopped"| K["Run the job again"]
+      C -->|"npm audit cannot judge these packages"| N{"Which of these is the first that a line about the package says?"}
+      N -->|"1. it brings other packages with it"| F
+      N -->|"2. it is not what is asked for, from the root project or from a folder without node_modules/ in its path"| P["State a version of the registry in the package.json there, and let npm write the lock file again"]
+      N -->|"3. anything else"| L["Delete the entry at the path that the line names, and let npm write it again"]
+      L --> Y{"Is the line gone?"}
+      Y -->|yes| G
+      Y -->|no| F
       P -->|"the registry does not have the package"| F
       P --> G
-      C -->|"another one"| M["Repair the file that the reason is about: the lock file or a package.json"]
+      C -->|"another one"| M["Repair what the reason names: the lock file, a package.json, an .npmrc or the spelling of a path"]
       K --> G
-      L --> G
       M --> G
       B -->|no| D{"Does a new version repair it?"}
       D -->|yes| E["Raise it"]
@@ -123,7 +125,9 @@ A pull request is merged only when its branch contains the newest commit of the 
 
   Of the vulnerabilities, only one of the severity high or critical, or of a severity that npm does not know, makes the check red; the report lists the others too. It can say both, `NOT CHECKED` for one lock file and a vulnerability in another: repair both.
 
-  An entry that npm audit cannot judge is never edited, and none is deleted to make the check green: `npm install` would install the package all the same, and `npm ci` would refuse. Delete the entry only to have it written again, with `npm install --package-lock-only --ignore-scripts` in the folder of the lock file; without the deletion npm keeps the wrong entry.
+  One cause can give several lines. Begin with a package that brings others with it: npm writes the entries of the packages inside its folder without an address, so their lines go away only together with it. In the line `it is not what is asked for: "<source>" from <place>` the place is the package that asks; the source can also stand in the field `overrides` of the `package.json`, which replaces what that package asks for. The entry `""` of the lock file, and the entry of a folder of our own, repeat what the `package.json` there states: never delete them, npm writes them again from the `package.json`.
+
+  An entry that npm audit cannot judge is never edited, and none is deleted to make the check green: `npm install` would install the package all the same, and `npm ci` would refuse. Delete the entry only to have it written again, with `npm install --package-lock-only --ignore-scripts` in the folder of the lock file; without the deletion npm keeps most wrong entries.
 
   For a vulnerability:
 
@@ -131,7 +135,7 @@ A pull request is merged only when its branch contains the newest commit of the 
   2. **Does a new version repair it?** The package that the report names is often a dependency of a dependency. The line `repair` of the report says what npm proposes; run its command in the folder of the lock file, with `--ignore-scripts`:
      - `npm audit fix --package-lock-only`: only the lock file changes.
      - `install <package> <version>`: raise this dependency in the `package.json`, then run `npm install --package-lock-only --ignore-scripts`. Compare the version with the installed one first: npm also proposes an older major version, and that is no repair.
-     - `none is known to npm`, or an older version: raise that package with `overrides` in the `package.json` of that folder, then run the same command. This does not reach a package that is bundled into another one. Then replace the package that brings it in, or do without it.
+     - `none is known to npm`, or an older version: raise the package that has the advisory with `overrides` in the `package.json` of that folder, then run `npm install --package-lock-only --ignore-scripts`. When no repaired version exists, or the package is bundled into another one, which `overrides` does not reach, replace the package that brings it in, or do without it.
   3. **Does it break our code?** The repair goes in a pull request of its own, with the whole CI green. When the finding came with your own pull request, repair it there.
 
   When none of this helps, for a vulnerability or for a lock file that stays `NOT CHECKED`, report the finding, what was tried and why it failed to the owner: only the owner allows an exception, and until then the check stays red.

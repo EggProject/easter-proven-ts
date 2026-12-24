@@ -1,19 +1,15 @@
 // Compares every package that a lock file of the repository names with the published vulnerabilities: npm audit asks the registry about them. It ends with 3 when a package has one whose severity is not in TOLERATED_SEVERITIES, and with 1 when a lock file could not be checked. The workflow audit runs it.
 import { PACKAGE_FOLDER, readLockFile, trackedLockFiles } from "./lock-files.mjs";
 import {
-  PROJECT_NAME,
   REGISTRY_ADDRESS,
-  REGISTRY_TIMEOUT,
   REPOSITORY_ROOT,
   SUCCESS,
   TOLERATED_SEVERITIES,
   VULNERABLE_PACKAGE,
 } from "./settings.mjs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { decode } from "./git-objects.mjs";
-import os from "node:os";
+import { runNpm, withEmptyDirectory } from "./npm-program.mjs";
 import path from "node:path";
-import { runCapturedBytes } from "./child-process.mjs";
+import { writeFile } from "node:fs/promises";
 
 /**
  * An advisory about a package.
@@ -84,37 +80,17 @@ const describe = ({ fixAvailable, name, nodes, range, severity, via }) => {
 };
 
 /**
- * Runs npm audit over a lock file. The file stands alone in a directory, and npm gets no variable that configures it: a setting such as workspaces, omit or offline, in an .npmrc or in the environment, would leave packages out without an error.
+ * Runs npm audit over a lock file. The file stands alone in a directory, because its entries are prepared for npm audit and differ from those in the checkout.
  * @param {string} text - The content of the lock file.
  * @param {string} registry - The address of the registry.
  * @returns {Promise<{ readonly errors: string, readonly output: string }>} What npm prints.
  */
 const runAudit = async (text, registry) => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-audit-`));
-  try {
+  const answer = await withEmptyDirectory(async (directory) => {
     await writeFile(path.join(directory, "package-lock.json"), text);
-    const { errors, output } = await runCapturedBytes(
-      "npm",
-      [
-        "audit",
-        "--package-lock-only",
-        "--json",
-        `--registry=${registry}`,
-        `--fetch-timeout=${REGISTRY_TIMEOUT}`,
-        // Without it npm looks for the project in the directories above.
-        `--prefix=${directory}`,
-        // Two files that do not exist, in the place of those of the user and of the computer.
-        `--userconfig=${path.join(directory, "user")}`,
-        `--globalconfig=${path.join(directory, "global")}`,
-        // The cache of npm keeps every advisory, also after its severity has changed.
-        `--cache=${path.join(directory, "cache")}`,
-      ],
-      { directory, environment: { PATH: process.env.PATH } },
-    );
-    return { errors, output: decode(output) };
-  } finally {
-    await rm(directory, { force: true, recursive: true });
-  }
+    return runNpm(directory, ["audit", `--registry=${registry}`]);
+  });
+  return answer;
 };
 
 /**
