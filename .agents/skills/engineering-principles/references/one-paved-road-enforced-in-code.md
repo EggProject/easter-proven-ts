@@ -19,4 +19,4 @@ A code comment inevitably rots, and it is never clear when it does harm. An agen
 
 ## Scope
 
-🧭 **Scope of the comment rule:** the ban on explanatory code comments, including the “A new explanatory comment in the code” item in the “Violated when” list, applies only to the agent-native repo for now, not to the other repos, so that deleting comments in Porta does not cause conflicts when upstream changes are pulled in.
+🧭 **Scope of the comment rule:** the ban on explanatory code comments, including the “A new explanatory comment in the code” item in the “Violated when” list, applies only to a single private repo for now, not to the other repos, so that deleting comments in a repo that follows an upstream does not cause conflicts when upstream changes are pulled in.
