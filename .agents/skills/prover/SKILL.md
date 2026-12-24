@@ -5,7 +5,7 @@ description: >-
   probe and its row in docs/coverage, and the mistakes that made a proof wrong before.
   Loaded when a construct of TypeScript is to be proven, when correct code gets CP100 or wrong code passes, when the
   grammar of the conditions, a contract type or an emitted check changes, when a result depends on a name or on the run,
-  or when z3 is upgraded ("prove this construct", "false CP100", "upgrade z3").
+  when the steps of the solver are to be counted, or when z3 is upgraded ("prove this construct", "false CP100", "upgrade z3").
 ---
 # Prover
 
@@ -32,7 +32,8 @@ flowchart TD
     G --> H["node --test tests/coverage.test.mjs"]
     H --> I{"Green?"}
     I -->|no| G
-    I -->|yes| J(["Done"])
+    I -->|yes| J["Queries changed: count their steps before and after"]
+    J --> K(["Done"])
 ```
 
 1. **Two programs.** Write the smallest correct program and the smallest wrong one, and run the plugin on both. The output shows which of the two it gets wrong today.
@@ -40,6 +41,7 @@ flowchart TD
 3. **The change.** What the prover does not model stays an unknown value of its TypeScript type, so that what depends on it is `CP200`. A contract type stays a plain alias, never a brand (`number & { __brand: ... }`): two brands with the same key and different values combine to `never`. TypeScript drops the alias of a primitive type, so the plugin reads the contract from the type annotation in the source.
 4. **The tests:** `npm test -- go fixtures renaming`.
 5. **The coverage.** The probe of the construct stands in the fixture of its result and topic: `coverage-<topic>`, `coverage-runtime-only-<topic>`, or `known-hole-*` for a wrong result that is not repaired yet. `docs/coverage.md` lists the topics and says what a row that starts with `Evidence:` has to name. A probe in `known-hole-*` needs an open issue with the proof: when there is none, write it in the same work. When the status changes, the probe, every `expect.json` it touches and the row in `docs/coverage/<topic>.md` change in the same commit; `node --test tests/coverage.test.mjs` names what does not agree.
+6. **The cost.** When the change alters the number, the content or the order of the queries, count their steps before and after it: [references/solver-steps.md](references/solver-steps.md).
 
 ## Ownership
 
