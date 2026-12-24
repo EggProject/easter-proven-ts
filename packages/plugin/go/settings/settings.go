@@ -1,8 +1,8 @@
 // Package settings holds every setting of the plugin and of its Go tests, and
-// the constants that more than one package uses. The settings of the scripts
-// stand in scripts/settings.mjs. A project that uses the plugin can change
-// none of them. tests/settings.test.mjs finds a name or a text of them that
-// other code repeats; a repeated number is found only by the review.
+// constants that the packages share. The settings of the scripts stand in
+// scripts/settings.mjs. A project that uses the plugin can change none of them.
+// tests/settings.test.mjs finds a name or a text of them that other code
+// repeats; a repeated number under a new name is found only by the review.
 package settings
 
 // The names and the version of the packages.
@@ -131,9 +131,10 @@ const (
 	TestExecutableMode = 0o755
 )
 
-// Shared constants: no settings, but constants that more than one file of the
-// plugin or of its tests needs. A constant that only one file needs stands in
-// that file.
+// Shared constants: no settings, but constants for more than one package of the
+// plugin or of its tests. A constant that only the files of one package need can
+// stand in that package, and one that belongs to a package, such as an error
+// code of package diagnostic, stands there also when other packages read it.
 const (
 	// EmptyLength is the length of an empty text or list.
 	EmptyLength = 0

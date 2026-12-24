@@ -90,6 +90,7 @@ await test("setup.sh replaces an older Node.js and an unfinished one", async () 
     const { output, status } = await setup({});
     assert.equal(status, SUCCESS, output);
     assert.deepEqual(await readdir(path.join(checkout, TOOLS)), [NODE_NAME]);
+    assert.deepEqual(await readdir(path.join(checkout, NODE_DIRECTORY)), ["bin"]);
     assert.equal(await readFile(node, "utf8"), `#!/bin/sh\necho v${NODE_VERSION}\n`);
   });
 });

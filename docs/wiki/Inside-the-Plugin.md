@@ -55,20 +55,20 @@ The other examples have no settings. The first setting of one goes into a new `s
 
 The versions of the npm packages and of z3 stand elsewhere: [The parts](#the-parts). A value that only configuration files use stays in them, such as `timeout-minutes` in a workflow, the version of an action behind its `uses:`, the base image in the `Dockerfile` and the lowest Go version in `go.mod`. A script in `.agents/skills` keeps its own settings, because a skill has to work as a single copied folder; the checks below skip `.agents`.
 
-Code reads a setting from its central file. A file that cannot read it, such as a workflow, repeats the value, and a test compares it. [coverage.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/coverage.test.mjs) still computes the root of the repository and the path of the fixtures itself.
+Code reads a setting from its central file. A file that cannot read it, such as a workflow, repeats the value, and a test compares it. A setting that the plugin and the scripts both need stands in both central files, and [settings.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/settings.test.mjs) compares the two in a test of its own, as it does for the name of the project (`ProjectName`, `PROJECT_NAME`). [coverage.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/coverage.test.mjs) computes the root of the repository and the path of the fixtures itself.
 
 `scripts/settings.mjs` imports no npm package, because [container.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/container.mjs) imports it, and `npm run container` works without installed packages. [setup.sh](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/setup.sh) installs Node.js and reads the constants it needs with `sed`, so each of them stands on one line in the form `const NAME = "value";`. [setup.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/setup.test.mjs) fails when either rule is broken.
 
-The last section of `settings.go` and `scripts/settings.mjs`, "Shared constants", holds what several files need but is no setting, such as `EmptyLength`.
+A constant that is no setting stands in the last section, "Shared constants", of `settings.go` when more than one Go package needs it, such as `EmptyLength`, and of `scripts/settings.mjs` when more than one script or Node.js test needs it. One that only the files of one Go package need can stand in that package. One that belongs to a Go package, such as an error code of [diagnostic](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/diagnostic/diagnostic.go), stands there also when other packages read it.
 
 ```mermaid
 flowchart TD
   A["A new value in the code, except in a skill"] --> B{"Can it change while the code stays correct?"}
-  B -->|yes| C["The central file of this code, with the reason for the value"]
-  B -->|no| D{"Does more than one file need it?"}
+  B -->|yes| C["The central file of this code, with the reason for the value; both files and a test that compares them when the plugin and the scripts need it"]
+  B -->|no| D{"Does more than one Go package, or more than one script or Node.js test, need it, and does it belong to no single Go package?"}
   D -->|yes| E["The section Shared constants of the central file"]
-  D -->|no| F["A named constant in the file that needs it"]
-  C --> G{"Does a file repeat it that cannot read the central one?"}
+  D -->|no| F["A named constant in the file or the Go package that needs it or that it belongs to"]
+  C --> G{"Does another file repeat it that cannot read a central one?"}
   G -->|no| H["Nothing more to do"]
   G -->|yes| I{"Is it the version of a tool, in a file that DOCUMENTS selects?"}
   I -->|yes| J["An entry in the list versions of tests/settings.test.mjs"]
@@ -85,7 +85,7 @@ An entry of `versions` is a tool, by the name the documents use, and its central
 - The files that `DOCUMENTS` selects state the central versions and name only packages that exist.
 - Every `package.json` that has the same dependency takes it in the same version.
 
-The checks search text and do not parse it. A new setting under a new name, a repeated number, a copy without an entry in `copies`, and a changed version of an action or of a dependency that only one `package.json` has can pass them; only the review finds these. What else a check leaves out stands in the comments of [settings-checks.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/settings-checks.mjs), [settings-copies.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/settings-copies.mjs) and the test.
+The checks search text and do not parse it. A new setting under a new name, a repeated number under a name of its own, a copy without an entry in `copies`, and a changed version of an action or of a dependency that only one `package.json` has can pass them; only the review finds these. What else a check leaves out stands in the comments of [settings-checks.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/settings-checks.mjs), [settings-copies.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/settings-copies.mjs) and the test.
 
 So search the repository for the old value before you change a setting, and for a number in both spellings: `70_000_000` in code, `70,000,000` in comments and documents. The number rules of the linters report a number without a name; [linters.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/linters.test.mjs) shows it for Go and for TypeScript.
 

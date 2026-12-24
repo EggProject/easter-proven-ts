@@ -1,4 +1,4 @@
-// Every setting of the scripts, of the tests and of the container: versions, addresses, digests, limits, permissions, names and paths. A setting is a value that can change while the code stays correct. A new one is added only here, with a comment that says why it has its value; those of the plugin stand in packages/plugin/go/settings/settings.go and those of the Next.js example in examples/nextjs/settings.mjs. tests/settings.test.mjs finds a repeated name or text; a repeated number and a new setting under a new name in another file are found only by the review (docs/wiki/Inside-the-Plugin.md, Settings).
+// Every setting of the scripts, of the tests and of the container: versions, addresses, digests, limits, permissions, names and paths. A setting is a value that can change while the code stays correct. A new one is added here, with a comment that says why it has its value; the other central files, for the plugin and for the examples, are named by CENTRAL_FILES in scripts/settings-checks.mjs. tests/settings.test.mjs finds a repeated name or text; a repeated number and a new setting under a new name in another file are found only by the review (docs/wiki/Inside-the-Plugin.md, Settings).
 //
 // It imports only what Node.js brings, because scripts/container.mjs imports it, and "npm run container" works without the installed packages (README.md, Development). scripts/setup.sh runs before Node.js exists and reads the constants it needs from the lines of this file: such a constant stands on one line, as const NAME = "value";.
 import path from "node:path";
@@ -93,7 +93,7 @@ const GOLANGCI_LINT_STAMP_PATH = `${GOLANGCI_LINT_PATH}.sha256`;
 const DEFAULT_PLUGIN_CACHE_PATH = path.join(NODE_MODULES_PATH, ".cache", "ttsc");
 const PLUGIN_CACHE_PATH = process.env.TTSC_CACHE_DIR ?? DEFAULT_PLUGIN_CACHE_PATH;
 
-// Shared constants: no settings, but constants that more than one file compares with.
+// Shared constants: no settings, but constants that more than one script or Node.js test needs.
 const SUCCESS = 0;
 // The status of the fakes that stand in for a command that fails.
 const COMMAND_FAILED = 3;

@@ -1,4 +1,4 @@
-// Tests that no other file repeats a setting of a central file (packages/plugin/go/settings/settings.go, scripts/settings.mjs, examples/nextjs/settings.mjs), neither its name nor a text, a version, a web address or a digest, and that a file that has to repeat one states the same. A new setting under a new name and a repeated number are not found. After each check a test puts the fault in and expects the finding.
+// Tests that no other file repeats a setting of a central file (CENTRAL_FILES in scripts/settings-checks.mjs), neither its name nor a text, a version, a web address or a digest, and that a file that has to repeat one states the same. A new setting under a new name and a repeated number are not found. After each check a test puts the fault in and expects the finding.
 import { copies, files, inRepository, matching, names } from "./repeated-settings.mjs";
 import {
   dependenciesOf,
@@ -21,7 +21,7 @@ const settings = await import("#scripts/settings.mjs");
 const { EMPTY_LENGTH, NODE_VERSION, PROJECT_NAME, REPOSITORY_ROOT } = settings;
 const ONE_FINDING = 1;
 const LAST = -1;
-// The documents and configurations whose versions and package names are compared. docs/performance.md and CHANGELOG.md are not among them, because they state versions of the past.
+// The documents and configurations whose versions and package names are compared. Every other one is left out, such as docs/performance.md and CHANGELOG.md, which state versions of the past.
 const DOCUMENTS = String.raw`^(?:AGENTS|README)\.md$|^Dockerfile$|^docs/wiki/|^\.github/(?:actions|workflows)/|^\.(?:golangci\.yml|oxlintrc\.json)$|^packages/plugin/plugin\.cjs$|^(?!tests/).*package\.json$`;
 // The package.json files of the fixtures are the input of the plugin.
 const OUR_MANIFESTS = String.raw`^(?!tests/).*package\.json$`;
@@ -38,7 +38,7 @@ const versioned = Object.fromEntries(
 );
 const { LibraryPackage: libraryPackage, NpmScope: scope, PluginPackage: pluginPackage } = names;
 const constants = Object.values(settings).filter((value) => typeof value === "string");
-// The texts that no other code states. A text in a list or in a map and those of examples/nextjs/settings.mjs are not among them.
+// The texts that no other code states. A text in a list or in a map and those of the settings of an example are not among them.
 const texts = [
   ...Object.values(names),
   ...constants,
