@@ -1,17 +1,17 @@
 name: ci
 
-# A draft starts no job. Ready for review starts the run, and each later push replaces the run before it. The run on main tests what a merge made of main, and it saves the caches there, where every pull request can read them.
+# A draft starts no job. Ready for review starts the run, and each later push replaces the run before it. A merge starts no run on main: caches.yml says why.
+#
+# A job first looks whether the change affects anything that it runs, and leaves out its other steps when nothing is (docs/ci.md). The job itself always runs, so a job that is skipped is never taken for one that has nothing to do. A run that somebody starts by hand runs everything.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# A draft has a group of its own: in a shared one, a push seen as a draft could cancel the run of the ready pull request. So has every run on main, and none is cancelled there.
+# A draft has a group of its own: in a shared one, a push seen as a draft could cancel the run of the ready pull request. So has every run that somebody starts by hand.
 concurrency:
   group: ${{ github.event.pull_request.draft && format('ci-draft-{0}', github.run_id) || format('ci-{0}', github.event.pull_request.number || github.run_id) }}
   cancel-in-progress: true
@@ -32,11 +32,10 @@ jobs:
       # The message and the changed files of each commit, also of a merge commit and of one whose change a later commit takes back: the history of a branch is public.
       - name: Check every commit for the path of a home folder
         env:
-          BASE: ${{ github.event_name == 'push' && github.event.before || 'origin/main' }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: node scripts/home-folder-check.mjs range "$BASE" "$HEAD"
+        run: node scripts/home-folder-check.mjs range origin/main "$HEAD"
       - name: Check the formatting with the pinned Oxfmt 0.84.0
-        run: npm run format:check
+        run: npm test -- --trace format
 
   lint-typescript:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -46,9 +45,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup
+          # The whole history: the next step looks for the commit where the branch left main.
+          fetch-depth: 0
+      - id: affected
+        uses: ./.github/actions/affected
+        with:
+          steps: lint-typescript
+      - if: steps.affected.outputs.affected == 'true'
+        uses: ./.github/actions/setup
       - name: Lint JavaScript and TypeScript with the pinned Oxlint 1.99.0, type-aware
-        run: npm run lint:ts
+        if: steps.affected.outputs.affected == 'true'
+        run: npm test -- --trace lint-typescript
 
   test-scripts:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -58,14 +65,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup
-      - uses: ./.github/actions/caches
+          # The whole history: the next step looks for the commit where the branch left main.
+          fetch-depth: 0
+      - id: affected
+        uses: ./.github/actions/affected
+        with:
+          steps: scripts
+      - if: steps.affected.outputs.affected == 'true'
+        uses: ./.github/actions/setup
+      - if: steps.affected.outputs.affected == 'true'
+        uses: ./.github/actions/caches
         with:
           solvers: "true"
       - name: Build or verify the z3 5.5.0 platform packages of every platform (SHA-256)
+        if: steps.affected.outputs.affected == 'true'
         run: npm run solvers:build
       - name: Test the scripts, those of the skills too, the wiki and the coverage document
-        run: npm test -- scripts
+        if: steps.affected.outputs.affected == 'true'
+        run: npm test -- --trace scripts
 
   build-plugin:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -75,7 +92,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/build-plugin
+          # The whole history: the next step looks for the commit where the branch left main.
+          fetch-depth: 0
+      - id: affected
+        uses: ./.github/actions/affected
+        with:
+          steps: lint-go vet go fixtures solver renaming examples
+      - if: steps.affected.outputs.affected == 'true'
+        uses: ./.github/actions/build-plugin
 
   lint-go:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -86,12 +110,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup
-      - uses: ./.github/actions/caches
+          # The whole history: the next step looks for the commit where the branch left main.
+          fetch-depth: 0
+      - id: affected
+        uses: ./.github/actions/affected
+        with:
+          steps: lint-go
+      - if: steps.affected.outputs.affected == 'true'
+        uses: ./.github/actions/setup
+      - if: steps.affected.outputs.affected == 'true'
+        uses: ./.github/actions/caches
         with:
           go-objects: "true"
       - name: Lint Go with the pinned golangci-lint 2.16.0 (SHA-256 verified)
-        run: npm run lint:go
+        if: steps.affected.outputs.affected == 'true'
+        run: npm test -- --trace lint-go
 
   test-go:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -102,13 +135,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup
-      - uses: ./.github/actions/caches
+          # The whole history: the next step looks for the commit where the branch left main.
+          fetch-depth: 0
+      - id: affected
+        uses: ./.github/actions/affected
+        with:
+          steps: vet go
+      - if: steps.affected.outputs.affected == 'true'
+        uses: ./.github/actions/setup
+      - if: steps.affected.outputs.affected == 'true'
+        uses: ./.github/actions/caches
         with:
           solvers: "true"
           go-objects: "true"
       - name: Run go vet and the Go tests
-        run: npm test -- vet go
+        if: steps.affected.outputs.affected == 'true'
+        run: npm test -- --trace vet go
 
   test-fixtures:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -119,13 +161,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup
-      - uses: ./.github/actions/caches
+          # The whole history: the next step looks for the commit where the branch left main.
+          fetch-depth: 0
+      - id: affected
+        uses: ./.github/actions/affected
+        with:
+          steps: fixtures solver
+      - if: steps.affected.outputs.affected == 'true'
+        uses: ./.github/actions/setup
+      - if: steps.affected.outputs.affected == 'true'
+        uses: ./.github/actions/caches
         with:
           solvers: "true"
           plugin: "true"
       - name: Test the fixtures and the bundled solver
-        run: npm test -- fixtures solver
+        if: steps.affected.outputs.affected == 'true'
+        run: npm test -- --trace fixtures solver
 
   test-renaming:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -136,13 +187,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup
-      - uses: ./.github/actions/caches
+          # The whole history: the next step looks for the commit where the branch left main.
+          fetch-depth: 0
+      - id: affected
+        uses: ./.github/actions/affected
+        with:
+          steps: renaming
+      - if: steps.affected.outputs.affected == 'true'
+        uses: ./.github/actions/setup
+      - if: steps.affected.outputs.affected == 'true'
+        uses: ./.github/actions/caches
         with:
           solvers: "true"
           plugin: "true"
       - name: Test that no proof depends on a name in the source
-        run: npm test -- renaming
+        if: steps.affected.outputs.affected == 'true'
+        run: npm test -- --trace renaming
 
   test-examples:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -153,16 +213,26 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup
-      - uses: ./.github/actions/caches
+          # The whole history: the next step looks for the commit where the branch left main.
+          fetch-depth: 0
+      - id: affected
+        uses: ./.github/actions/affected
+        with:
+          steps: examples
+      - if: steps.affected.outputs.affected == 'true'
+        uses: ./.github/actions/setup
+      - if: steps.affected.outputs.affected == 'true'
+        uses: ./.github/actions/caches
         with:
           solvers: "true"
           plugin: "true"
       - name: Test the example projects
-        run: npm test -- examples
+        if: steps.affected.outputs.affected == 'true'
+        run: npm test -- --trace examples
 
   # Green only when every other job succeeded. A job that is skipped because the job it needs failed or was cancelled counts as passed for the ruleset; this one fails then.
   test:
+    # A job that is skipped counts as passed for the ruleset, and a draft skips every job. GitHub does not evaluate the name of a skipped job, so the check of a draft is not called test: the ruleset then waits for the run that begins when the pull request is ready for review (https://github.com/actions/runner/issues/1215, tried on pull request 147).
     name: ${{ github.event.pull_request.draft && 'test-draft' || 'test' }}
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     needs:

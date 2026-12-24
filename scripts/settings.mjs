@@ -120,11 +120,14 @@ const COMMAND_FAILED = 3;
 // The position of the first argument in process.argv, after Node.js and the script.
 const ARGUMENTS_START = 2;
 const EMPTY_LENGTH = 0;
+const MILLISECONDS_IN_SECOND = 1000;
 const NOT_FOUND = -1;
 // The line of a diagnostic that names no file.
 const NO_LINE = 0;
 // How the name of a fixture begins that asserts today's wrong behaviour, so it fails once the hole is fixed (docs/wiki/Inside-the-Plugin.md).
 const KNOWN_HOLE_PREFIX = "known-hole-";
+// The branch that every pull request goes to, as the last fetch left it. What a change affects is measured from where its branch left this one.
+const MAIN_BRANCH = "origin/main";
 
 export {
   ARGUMENTS_START,
@@ -154,6 +157,8 @@ export {
   GO_WORK_PATH,
   HOME_FOLDER,
   KNOWN_HOLE_PREFIX,
+  MAIN_BRANCH,
+  MILLISECONDS_IN_SECOND,
   NODE_DIRECTORY,
   NODE_LINUX_ARM64_SHA256,
   NODE_LINUX_X64_SHA256,

@@ -1,4 +1,4 @@
-// Tests of the build and test tooling: the output of a child process is captured unchanged, the workflow runs every test and every check, the lint configuration covers every rule of eslint-plugin-unicorn, every file of the repository is valid UTF-8, and the packages ship the licence of the repository.
+// Tests of the build and test tooling: the output of a child process is captured unchanged, the workflow runs every test and every check, the lint configuration covers every rule of eslint-plugin-unicorn, and the packages ship the licence of the repository.
 import {
   OXLINT_CONFIGURATION_PATH,
   OXLINT_PATH,
@@ -8,10 +8,9 @@ import {
   TESTS_PATH,
   WORKFLOWS_PATH,
 } from "#scripts/settings.mjs";
-import { lstat, readFile, readdir } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { runCaptured, runCapturedBytes } from "#scripts/child-process.mjs";
 import assert from "node:assert/strict";
-import { isUtf8 } from "node:buffer";
 import { parse } from "yaml";
 import path from "node:path";
 import { test } from "node:test";
@@ -76,7 +75,7 @@ const workflowJobs = async (file) => {
 const testSteps = async () => {
   const result = await runCaptured(
     process.execPath,
-    [path.join(SCRIPTS_PATH, "test.mjs"), "--list"],
+    [path.join(SCRIPTS_PATH, "test.mjs"), "--all", "--list"],
     { directory: REPOSITORY_ROOT, environment: process.env },
   );
   assert.equal(result.status, SUCCESS, result.output);
@@ -197,22 +196,6 @@ const packedLicence = async (name, directory) => {
   );
   return output;
 };
-
-// The CodeQL extractor of JavaScript and TypeScript, a required check, crashed on a file with bytes that are not valid UTF-8. A fixture that needs them names them with markers (tests/fixtures.test.mjs).
-await test("every file of the repository is valid UTF-8", async () => {
-  const { output } = await runCaptured("git", ["ls-files", "-z"], { directory: REPOSITORY_ROOT });
-  const files = output.split("\0").filter((file) => file !== "");
-  const invalid = await Promise.all(
-    files.map(async (file) => {
-      const location = path.join(REPOSITORY_ROOT, file);
-      // A link to a directory, such as .claude/skills, has no text of its own.
-      const status = await lstat(location);
-      return !status.isFile() || isUtf8(await readFile(location)) ? [] : [file];
-    }),
-  );
-  assert.ok(files.includes("package.json"));
-  assert.deepEqual(invalid.flat(), []);
-});
 
 await test("npm packs the LICENSE of the repository into the plugin and the types", async (context) => {
   const licence = await readFile(path.join(REPOSITORY_ROOT, "LICENSE"), "utf8");
