@@ -524,7 +524,7 @@ const quoted = inner => String.raw`[^"\\$${'`'}]|\\[^\n]|\$(?=[\s"|)])|${variabl
 const substitution = inner => String.raw`\$\((?!case\b)(?:${CHARACTER}|(?:[\s;|&>]|<(?!<))(?!case\b)|${SINGLE}|"(?:${quoted(inner)})*"|${VARIABLE}|${inner})*\)`
 const SUBSTITUTION = substitution(substitution('(?!)'))
 const DOUBLE = `"(?:${quoted(SUBSTITUTION)})*"`
-const CALCULATION = String.raw`\$\(\((?:[\d\s+*<>-]|\$\w+|\$\{\w+\})*\)\)`
+const CALCULATION = String.raw`\$\(\((?:[\d\s+*<>-]|\$\w+(?!\w)|\$\{\w+\})*\)\)`
 const WORD = String.raw`(?![{}](?:[\s;|&)]|$))(?:${[CHARACTER, SINGLE, DOUBLE, VARIABLE, SUBSTITUTION, CALCULATION, BACKTICK].join('|')})+`
 
 // What stands around the words. A backslash and newline is a blank only behind a blank.
@@ -694,6 +694,9 @@ const HIDDEN = new RegExp(`${SINGLE}|"(?:${quoted(SUBSTITUTION)})*"|\\\\[^]|${SU
 const canStop = (word, variables, isStrict) => /~[^/]|(?:^|[=:])=./.test(word.replace(HIDDEN, '"')) || isDoubtful(word, variables, false) ||
   (isStrict && [...word.replace(OUTPUTS, '').matchAll(/\$(?:(\w+)|\{(\w+)\}|[{@*!])/g)].some(([, name, braced]) => !variables.get(name ?? braced)))
 
+// Whether a [ in a word begins no [ab]. As the pattern of a case it is such an error for zsh too.
+const hasOpenBracket = word => word.replace(HIDDEN, '"').replace(/\[!?(?:\[:\w+:\]|[\w.,:@%+-])+\]/g, '').includes('[')
+
 // A text as it stands and as a shell reads it, with the lines joined that end in a backslash. A name or a word that
 // stands over two lines shows only in the second one, and what a quote keeps apart only in the first.
 const readings = text => [text, text.replaceAll('\\\n', '')]
@@ -784,7 +787,7 @@ function* locate(call) {
     const { text, words = [], inCondition } = found.get(segment) ?? {}
     while (certain.choices[0]?.start < segment.start) {
       const choice = certain.choices.shift()
-      if (choice.words.some(word => canStop(word, variables, isStrict))) end = Math.min(end, choice.start)
+      if (choice.words.some(word => canStop(word, variables, isStrict) || hasOpenBracket(word))) end = Math.min(end, choice.start)
     }
     if ((inCondition || words[0] === 'export') && words.some(word => canStop(word, variables, isStrict) || (inCondition && word !== '[' && hasPattern(word)))) end = Math.min(end, segment.start)
     const isApart = segment.apart || segment.open.some(isOwnProcess)
@@ -804,10 +807,11 @@ function* locate(call) {
       // With another word behind it, an assignment holds for one command.
       const behind = words.findIndex(word => !/^\w+=/.test(word))
       const changed = words[0] === 'for' ? [words[1]] : words[0] === 'export' ? words.slice(1).filter(word => word.includes('=')) : behind === -1 ? words : words.slice(0, behind)
+      const before = new Map(variables) // an export reads all of its words before it sets a variable
       for (const word of changed) {
         const [, name, assigned] = /^(\w+)(?:=(.*))?$/s.exec(word)
         const isAssigned = isSure && assigned !== undefined && (behind === -1 || words[0] === 'export')
-        const value = isAssigned ? valueOf(assigned, variables, home) : null
+        const value = isAssigned ? valueOf(assigned, before, home) : null
         const kept = isAssigned && placed.command.name === 'mktemp' ? placed : PLAIN.test(value ?? '$') ? value : null
         variables.set(name, !variables.has(name) && setOnce(name, certain.outside) ? kept : null)
       }

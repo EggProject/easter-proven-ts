@@ -8,6 +8,8 @@ import { basename, join } from 'node:path'
 
 const script = fileURLToPath(new URL('../clean-inventory.mjs', import.meta.url))
 const DAY_MS = 86_400_000
+// An expression that searches for minutes fails its test, and leaves no process behind.
+const LONGEST_RUN_MS = 60_000
 
 const gitEnv = { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.invalid', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.invalid', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }
 
@@ -80,7 +82,7 @@ function sandbox({ fakes = true } = {}) {
   writeFileSync(join(bin, 'git'), `#!/bin/sh\necho "git $*" >> "$FAKE_CALLS"\nexec '${which('git')}' "$@"\n`)
   chmodSync(join(bin, 'git'), 0o755)
   const env = { ...process.env, ...gitEnv, HOME: root, PATH: bin, FAKE_LSOF: lsofOut, FAKE_IMAGES: dockerImages, FAKE_TAGGED: dockerTagged, FAKE_CONTAINERS: dockerContainers, FAKE_CALLS: calls }
-  const runInventory = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env })
+  const runInventory = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env, timeout: LONGEST_RUN_MS })
   return { root, repo, wt, temp, calls, env, runInventory, imageCreated: tagged[0].CreatedAt, cleanup: () => rmSync(root, { recursive: true, force: true }) }
 }
 
@@ -811,6 +813,17 @@ test('a value that the call replaces is never the old one', () => {
   } finally { s.cleanup() }
 })
 
+test('an export reads every one of its words before it sets a variable', () => {
+  const s = sandbox()
+  try {
+    assertOwn(s, {
+      'both-exported': n => `export T=${s.temp} U=/elsewhere; mkdir $T/${n}`, 'exported-later': n => `export T=${s.temp}; export X=1 U=$T/${n}; mkdir $U`,
+    }, {
+      'same-export': n => `export T=${s.temp} U=$T/${n}; mkdir $U`, 'same-export-quoted': n => `export T=${s.temp} "U=$T/${n}"; mkdir $U`, 'third-word': n => `export T=${s.temp} X=1 U=\${T}/${n}; mkdir $U`,
+    })
+  } finally { s.cleanup() }
+})
+
 test('a variable is unknown when its name stands at a second place that looks like a change of it', () => {
   const s = sandbox()
   try {
@@ -913,11 +926,11 @@ test('nothing is known behind a word that can end the call without a failure in 
     // zsh ends with the status 0 here, when it finds no user, no program, no file or no value for the word.
     const ending = {
       user: 'export X=~none', 'user-behind': 'export X=a:~none', program: 'export X==none', strict: 'set -u; export X=$x', 'strict-quoted': 'set -eu; export X="$x"', 'strict-default': 'set -u; export X=${x#a}', sum: 'export X=$((1 2))',
-      chosen: 'case ~none in x) true ;; esac', 'chosen-strict': 'set -u; case $x in x) true ;; esac', pattern: 'case x in =none) true ;; esac', 'pattern-second': 'case x in a | ~none) true ;; esac', 'pattern-later': 'set -u; case x in a) true ;; $x) true ;; esac',
+      chosen: 'case ~none in x) true ;; esac', 'chosen-strict': 'set -u; case $x in x) true ;; esac', pattern: 'case x in =none) true ;; esac', 'pattern-bracket': 'case x in a[b) true ;; esac', 'pattern-bracket-second': 'case x in a | [) true ;; esac', 'pattern-bracket-variable': 'case x in "$T"[a) true ;; esac', 'pattern-second': 'case x in a | ~none) true ;; esac', 'pattern-later': 'set -u; case x in a) true ;; $x) true ;; esac',
       loop: 'while [ a == b ]; do true; done', until: 'until test ~none; do true; done', 'loop-file': 'while echo /none*; do break; done', 'loop-strict': 'set -u; while [ -n "$x" ]; do true; done', 'loop-second': 'while true && ! [ a == b ]; do break; done', 'loop-group': 'while { true; [ a == b ]; }; do break; done', 'loop-for': 'while for i in a; do true; done; [ a == b ]; do break; done',
     }
     const known = {
-      export: 'export X=$x Y=~/a Z="$T"', quoted: "export X='~none' Y=\"=none\"", strict: 'set -u; export X=$T Y=$?', chosen: 'case $x in ~) true ;; *) true ;; esac', loop: 'while [ "$x" = b ]; do echo {a,b} == c; done', output: 'set -u; export X=$(echo $x)',
+      export: 'export X=$x Y=~/a Z="$T"', quoted: "export X='~none' Y=\"=none\"", strict: 'set -u; export X=$T Y=$?', chosen: 'case $x in ~) true ;; *) true ;; esac', 'chosen-class': 'case $x in [!a-c]*[[:digit:]]) true ;; "["a | \\[b) true ;; esac', loop: 'while [ "$x" = b ]; do echo {a,b} == c; done', output: 'set -u; export X=$(echo $x)',
     }
     assertOwn(s, calls('known', known), calls('ending', ending))
   } finally { s.cleanup() }
@@ -1030,6 +1043,14 @@ test('a very long call is read, but nothing in it that needs the certain text', 
   try {
     const long = length => `cat <<E\n${'a\n'.repeat(length / 2)}E\n`
     assertOwn(s, { written: n => `${long(16_000_000)}mkdir ${s.temp}/${n}`, short1: () => `n=1; ${long(1_000)}mkdir ${s.temp}/short$n` }, { long1: () => `n=1; ${long(16_000_000)}mkdir ${s.temp}/long$n` })
+  } finally { s.cleanup() }
+})
+
+test('a long calculation that does not end as one is read in no time', () => {
+  const s = sandbox()
+  try {
+    const sum = Array.from({ length: 40 }, (_, index) => `$t${2000 + index}`).join(' + ')
+    assertOwn(s, { before: n => `mkdir ${s.temp}/${n}; echo $(( ${sum} ) / 12 ))` })
   } finally { s.cleanup() }
 })
 
