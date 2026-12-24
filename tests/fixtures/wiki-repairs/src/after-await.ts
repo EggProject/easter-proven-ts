@@ -1,10 +1,13 @@
-export async function report(names: string[], pause: () => Promise<number>): Promise<number> {
-  const count = names.length;
+async function report(names: string[], pause: () => Promise<number>): Promise<number> {
   await pause();
-  return count;
+  return names.length;
 }
 
-export async function clearNames(names: string[], pause: () => Promise<number>): Promise<void> {
+export async function clearedAfterReport(
+  names: string[],
+  pause: () => Promise<number>,
+): Promise<number> {
+  const count = await report(names, pause);
   names.splice(0);
-  await pause();
+  return count;
 }

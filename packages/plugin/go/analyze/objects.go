@@ -211,7 +211,8 @@ func (prover *prover) shapedField(
 		return prover.opaqueOf(node, label+" (not a field of "+objectShape.name+")")
 	}
 
-	if cached, found := object.cache[name]; found && (declared.readonly || cached.epoch == prover.epoch) {
+	if cached, found := object.cache[name]; found &&
+		(cached.epoch == prover.epoch || declared.readonly && prover.keepsReadonly(object.identity, cached.epoch)) {
 		return cached.value
 	}
 
@@ -226,6 +227,13 @@ func (prover *prover) shapedField(
 	object.cache[name] = cachedField{value: fieldValue, epoch: prover.epoch}
 
 	return fieldValue
+}
+
+// keepsReadonly reports whether a readonly part read in an epoch is still
+// the same: no other reference can write it, and the code that runs through a
+// generator has not run since.
+func (prover *prover) keepsReadonly(container *identity, epoch int) bool {
+	return epoch >= prover.resumed && !container.isLoose()
 }
 
 // literalField reads a field of an object literal: the value written in it,

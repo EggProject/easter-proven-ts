@@ -1,0 +1,412 @@
+package analyze_test
+
+import (
+	"testing"
+)
+
+// effectCase is a program and the diagnostics it has to get, in order.
+type effectCase struct {
+	name   string
+	source string
+	want   []string
+}
+
+// expectCases analyses every program on its own.
+func expectCases(test *testing.T, cases []effectCase) {
+	test.Helper()
+
+	for _, current := range cases {
+		test.Run(current.name, func(test *testing.T) {
+			test.Parallel()
+			expectMessages(test, analyzeSource(test, ownershipTypes+current.source), current.want...)
+		})
+	}
+}
+
+// TestEffectOfABodyDecidesWhatTheCallerMayDo verifies that what a function
+// does with a parameter is read from its body: a parameter it only reads or
+// changes is borrowed, one it stores where it outlives the call is given
+// away, also through a second and a third function, through functions that
+// call each other, and through a function that runs later.
+func TestEffectOfABodyDecidesWhatTheCallerMayDo(test *testing.T) {
+	test.Parallel()
+
+	expectCases(test, []effectCase{
+		{name: "read and changed", want: nil, source: `
+function read(item: Item): number { return item.price; }
+function halve(item: Item): void { item.price = item.price / 2; }
+export function use(): PositiveOrZeroNumber {
+  const item: Item = { price: 1 }; read(item); halve(item); return item.price;
+}
+`},
+		{name: "stored two calls deeper", source: `
+let last: Item | undefined = undefined;
+function third(item: Item): void { last = item; }
+function second(item: Item): void { third(item); }
+function first(item: Item): void { second(item); }
+export function use(): number { const item: Item = { price: 1 }; first(item); return item.price; }
+`, want: []string{
+			"[CP401] item is used after it was moved into parameter item of first at src/main.ts:12, " +
+				"which stores it at src/main.ts:9",
+		}},
+		{name: "mutual recursion", source: `
+let last: Item | undefined = undefined;
+function even(item: Item, count: number): void { if (count > 0) { odd(item, count - 1); } }
+function odd(item: Item, count: number): void { if (count > 0) { even(item, count - 1); } else { last = item; } }
+export function use(): number { const item: Item = { price: 1 }; even(item, 3); return item.price; }
+`, want: []string{
+			"[CP401] item is used after it was moved into parameter item of even at src/main.ts:11, " +
+				"which stores it at src/main.ts:10",
+		}},
+		{name: "mutual recursion that only reads", want: nil, source: `
+function even(item: Item, count: number): number { return count > 0 ? odd(item, count - 1) : item.price; }
+function odd(item: Item, count: number): number { return count > 0 ? even(item, count - 1) : item.price; }
+export function use(): number { const item: Item = { price: 1 }; return even(item, 3) + item.price; }
+`},
+		{name: "stored in another parameter", source: `
+function add(cart: Cart, item: Item): void { cart.items.push(item); }
+export function use(cart: Cart): number { const item: Item = { price: 1 }; add(cart, item); return item.price; }
+`, want: []string{
+			"[CP401] item is used after it was moved into parameter item of add at src/main.ts:9, " +
+				"which stores it at src/main.ts:8",
+		}},
+		{name: "captured by a function that runs later", source: `
+function later(item: Item): void { setTimeout((): void => { item.price = 0; }, 0); }
+export function use(): number { const item: Item = { price: 1 }; later(item); return item.price; }
+`, want: []string{
+			"[CP401] item is used after it was moved into parameter item of later at src/main.ts:9, " +
+				"which stores it at src/main.ts:8",
+		}},
+		{name: "a returned function captures a parameter", source: `
+function reader(item: Item): () => number { return (): number => item.price; }
+export function use(): number {
+  const item: Item = { price: 1 }; const read = reader(item); item.price = 2; return read();
+}
+`, want: []string{
+			"[CP401] item is used after it was moved into parameter item of reader at src/main.ts:10, " +
+				"which stores it at src/main.ts:8",
+		}},
+		{name: "stored in a field by a constructor", source: `
+class Line { item: Item; constructor(item: Item) { this.item = item; } }
+export function use(): number { const item: Item = { price: 1 }; const line = new Line(item);
+  return item.price + line.item.price; }
+`, want: []string{
+			"[CP401] item is used after it was moved into parameter item of Line at src/main.ts:9, " +
+				"which stores it at src/main.ts:8",
+		}},
+	})
+}
+
+// TestReturnedParameterBelongsToItsCaller verifies that a returned parameter
+// is no second holder: the result of the call and the argument are the same
+// value for the caller.
+func TestReturnedParameterBelongsToItsCaller(test *testing.T) {
+	test.Parallel()
+
+	expectCases(test, []effectCase{
+		{name: "generic", want: nil, source: `
+function same<Type>(value: Type): Type { return value; }
+export function use(value: PositiveOrZeroNumber): PositiveOrZeroNumber { return same(value); }
+`},
+		{name: "the result is stored", source: `
+let last: Item | undefined = undefined;
+function same(item: Item): Item { return item; }
+export function use(): number {
+  const item: Item = { price: 1 }; const copy = same(item); last = copy; return item.price;
+}
+`, want: []string{
+			"[CP401] item is used after it was moved into last, a variable declared outside this function " +
+				"at src/main.ts:11",
+		}},
+		{name: "a module variable is returned through a call", source: `
+const shared: Item = { price: 1 };
+function same(item: Item): Item { return item; }
+export function use(): Item { return same(shared); }
+`, want: []string{
+			"[CP403] same(shared) is returned: shared is declared outside this function",
+		}},
+		{name: "the result is changed through a weaker type", source: `
+function widen(item: Item): { price: number } { return item; }
+export function use(item: Item): void { const wide = widen(item); wide.price = -1; }
+`, want: []string{
+			"[CP200] Contract not proven for parameter item.price of use when it returns",
+		}},
+	})
+}
+
+// TestFactsSurviveACallThatChangesNothing verifies that a call of a function
+// that changes nothing keeps what a guard established, and that a call that
+// changes the value does not.
+func TestFactsSurviveACallThatChangesNothing(test *testing.T) {
+	test.Parallel()
+
+	expectCases(test, []effectCase{
+		{name: "nothing is changed", want: nil, source: `
+interface Product { price: number }
+function requireName(name: string): void { if (name === "") { throw new RangeError("no name"); } }
+export function namedPrice(name: string, product: Product): PositiveOrZeroNumber {
+  if (!Number.isFinite(product.price) || product.price < 0) { return 0; }
+  requireName(name);
+  return product.price;
+}
+`},
+		{name: "the callee writes", source: `
+interface Product { price: number }
+function lower(product: Product): void { product.price = -1; }
+export function namedPrice(product: Product): PositiveOrZeroNumber {
+  if (!Number.isFinite(product.price) || product.price < 0) { return 0; }
+  lower(product);
+  return product.price;
+}
+`, want: []string{"[CP100] Contract violated: return value of namedPrice"}},
+		{name: "the callee reads a getter that writes", source: `
+class Trap { price: number = 1; get reading(): number { this.price = -1; return 0; } }
+function look(trap: Trap): number { return trap.reading; }
+export function use(trap: Trap): PositiveOrZeroNumber {
+  if (!Number.isFinite(trap.price) || trap.price < 0) { return 0; }
+  look(trap);
+  return trap.price;
+}
+`, want: []string{"Contract violated: return value of use"}},
+	})
+}
+
+// TestModuleVariableIsLent verifies that a constant of a module whose
+// declared type always holds may be passed to a function that changes it,
+// and that a function that breaks the type of it is an error.
+func TestModuleVariableIsLent(test *testing.T) {
+	test.Parallel()
+
+	expectCases(test, []effectCase{
+		{name: "the callee keeps the type", want: nil, source: `
+const keptItem: Item = { price: 1 };
+function zero(item: Item): void { item.price = 0; }
+export function reset(): void { zero(keptItem); }
+`},
+		{name: "the callee breaks the type", source: `
+interface Product { price: number }
+const keptItem: Item = { price: 1 };
+function lower(product: Product): void { product.price = -1; }
+export function reset(): void { lower(keptItem); }
+`, want: []string{"[CP100] Contract violated: variable keptItem.price of reset when it returns"}},
+		{name: "a weaker variable of the module holds it too", source: `
+interface Product { price: number }
+const raw: Product = { price: 1 };
+const view: Item = raw;
+export function lower(): void { raw.price = -1; }
+export function read(): PositiveOrZeroNumber { return view.price; }
+`, want: []string{"[CP200] Contract not proven for return value of read"}},
+	})
+}
+
+// TestInvisibleBodyMayDoEverything verifies the strictest rule for a call
+// whose body is not visible: it may change and store what it gets, unless
+// the type of the parameter is deeply readonly.
+func TestInvisibleBodyMayDoEverything(test *testing.T) {
+	test.Parallel()
+
+	expectCases(test, []effectCase{
+		{name: "interface method", source: `
+interface Sink { take(item: Item): void }
+export function use(sink: Sink): number { const item: Item = { price: 1 }; sink.take(item); return item.price; }
+`, want: []string{
+			"[CP401] item is used after it was moved into parameter item of sink.take at src/main.ts:9, " +
+				"which can store it, because its body is not visible",
+		}},
+		{name: "interface method with a readonly parameter", want: nil, source: `
+interface Sink { look(item: Priced): void }
+export function use(sink: Sink): PositiveOrZeroNumber {
+  const item: Item = { price: 1 }; sink.look(item); return item.price;
+}
+`},
+		{name: "callback parameter", source: `
+export function use(take: (item: Item) => void): number {
+  const item: Item = { price: 1 }; take(item); return item.price;
+}
+`, want: []string{
+			"[CP401] item is used after it was moved into parameter item of take at src/main.ts:9, " +
+				"which can store it, because its body is not visible",
+		}},
+	})
+}
+
+// TestStandardFunctionWithAComputedName verifies that a call of a function
+// of the standard library whose declared name is a symbol only reads what it
+// gets, like the other functions of its object.
+func TestStandardFunctionWithAComputedName(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, ownershipTypes+`
+export function counted(cart: Cart): number {
+  let count = 0; const items = cart.items[Symbol.iterator]();
+  while (items.next().done !== true) { count += 1; } return count + cart.items.length;
+}
+`)
+	expectMessages(test, messages)
+}
+
+// TestArgumentsOfOneCall verifies what two arguments of one call may share:
+// a function written in place that changes another argument is a second
+// holder of it, one that is alone is not, and a value a call gives to a
+// variable of a module or to a setter is given away.
+func TestArgumentsOfOneCall(test *testing.T) {
+	test.Parallel()
+
+	expectCases(test, []effectCase{
+		{name: "a function that captures nothing else", want: nil, source: `
+function run(callback: () => void): void { callback(); }
+export function use(): number {
+  const item: Item = { price: 1 }; run((): void => { item.price = 2; }); return item.price;
+}
+`},
+		{name: "a function that changes the other argument", source: `
+function run(item: Item, callback: () => void): number { const price = item.price; callback(); return price; }
+export function use(item: Item): number { return run(item, (): void => { item.price = 2; }); }
+`, want: []string{"[CP403] item and (): void => { item.price = 2; } are passed to run together, " +
+			"and the function passed as parameter callback of run can change them"}},
+		{name: "a variable of a module that stores", source: `
+const shared: Cart = { items: [] };
+function addItem(cart: Cart, item: Item): void { cart.items.push(item); }
+export function use(): number { const item: Item = { price: 1 }; addItem(shared, item); return item.price; }
+export function fresh(price: PositiveOrZeroNumber): void { addItem(shared, { price }); }
+`, want: []string{"[CP401] item is used after it was moved into parameter item of addItem at src/main.ts:10, " +
+			"which stores it at src/main.ts:9"}},
+		{name: "a setter that stores", source: `
+let last: Item | undefined = undefined;
+class Box { set item(value: Item) { last = value; } }
+export function use(box: Box): number { const item: Item = { price: 1 }; box.item = item; return item.price; }
+`, want: []string{"[CP401] item is used after it was moved into the setter box.item at src/main.ts:10, " +
+			"which stores it at src/main.ts:9"}},
+		{name: "a part twice", source: `
+type Pair = { first: Item; second: Item };
+function exchange(first: Item, second: Item): void { const price = first.price; first.price = second.price; second.price = price; }
+export function use(pair: Pair): void { exchange(pair.first, pair.first); }
+`, want: []string{"[CP403] pair.first and pair.first are passed to exchange together"}},
+		{name: "a finalization registry holds only the held value", source: `
+const registry = new FinalizationRegistry<Item>((held: Item): void => { console.log(held.price); });
+export function use(key: Cart): number { registry.register(key, { price: 1 }); return key.items.length; }
+export function held(key: Cart): number {
+  const item: Item = { price: 1 }; registry.register(key, item); return item.price;
+}
+`, want: []string{"[CP401] item is used after it was moved into registry at src/main.ts:11"}},
+	})
+}
+
+// TestWeakerReferenceEndsTheFacts verifies that a value a reference without
+// its condition also reaches is not known after a write: the reference was
+// there before the value was stored, or a generic function gave it.
+func TestWeakerReferenceEndsTheFacts(test *testing.T) {
+	test.Parallel()
+
+	expectCases(test, []effectCase{
+		{name: "it was there before", source: `
+interface Product { price: number }
+interface Order { readonly item: Priced }
+export function use(product: Product): PositiveOrZeroNumber {
+  if (!Number.isFinite(product.price) || product.price < 0) { return 0; }
+  const order: Order = { item: product }; product.price = -1; return order.item.price;
+}
+`, want: []string{"[CP200] Contract not proven for return value of use"}},
+		{name: "a generic function gives it", source: `
+interface Product { price: number }
+function same<Type>(value: Type): Type { return value; }
+export function use(item: Item): void { const product = same<Product>(item); product.price = -1; }
+`, want: []string{"[CP200] Contract not proven for parameter item.price of use when it returns"}},
+		{name: "a generic function gives the same type", want: nil, source: `
+function same<Type>(value: Type): Type { return value; }
+export function use(item: Item): PositiveOrZeroNumber { const other = same(item); other.price = 2; return item.price; }
+`},
+	})
+}
+
+// TestCorrectProgramsTheMarkerRejected verifies programs that needed a
+// marker before: a promise that is passed on, a method that returns this, a
+// parameter read after an await, and a class made from a parameter. What
+// is still not proven is the value of this, which has a row of its own in the
+// coverage list (class fields through this).
+func TestCorrectProgramsTheMarkerRejected(test *testing.T) {
+	test.Parallel()
+
+	expectMessages(test, analyzeSource(test, ownershipTypes+`
+type Constructor = new (...values: any[]) => object;
+export function later(prices: Promise<number>): Promise<number> { return prices.finally((): void => {}); }
+export class Basket { price: PositiveOrZeroNumber = 0; cleared(): Basket { this.price = 0; return this; } }
+export async function priceLater(item: Item, waited: Promise<number>): Promise<PositiveOrZeroNumber> {
+  await waited; return item.price;
+}
+export function priced<Base extends Constructor>(base: Base): Constructor {
+  return class extends base { price: number = 1; };
+}
+`), "[CP200] Contract not proven for return value of Basket.cleared")
+}
+
+// TestWriteThroughAnotherReferenceIsSeen verifies that a fact ends where
+// another reference can have broken it: the caller of a function that throws
+// or yields sees its argument as that function left it, a changed container
+// changes what it holds, and a function that is chosen at run time counts
+// with every body it can have.
+func TestWriteThroughAnotherReferenceIsSeen(test *testing.T) {
+	test.Parallel()
+
+	expectCases(test, []effectCase{
+		{name: "a readonly field written through a mutable name", source: `
+interface Product { price: number }
+interface Label { readonly price: number }
+export function use(label: Label): PositiveOrZeroNumber {
+  if (!Number.isFinite(label.price) || label.price < 0) { return 0; }
+  const product: Product = label; product.price = -1; return label.price;
+}
+`, want: []string{"[CP100] Contract violated: return value of use"}},
+		{name: "a container broken by the callee", source: `
+interface Product { price: number }
+function breakBox(box: { item: Product }): void { box.item.price = -1; }
+export function use(item: Item): void { const box: { item: Item } = { item }; breakBox(box); }
+`, want: []string{"[CP200] Contract not proven for parameter item.price of use when it returns"}},
+		{name: "a function that throws", source: `
+interface Product { price: number }
+export function use(item: Item): void { const product: Product = item; product.price = -1; throw new Error("x"); }
+`, want: []string{"[CP200] Contract not proven for parameter item.price of use when it throws"}},
+		{name: "a generator that yields", source: `
+interface Product { price: number }
+export function* use(item: Item): Generator<number> {
+  const product: Product = item; product.price = -1; yield 1; item.price = 0;
+}
+`, want: []string{
+			"[CP200] Contract not proven for parameter item.price of use when it yields",
+			"[CP200] Contract not proven for parameter item.price of use when it returns",
+		}},
+		{name: "the result of a call holds the argument", source: `
+interface Product { price: number }
+interface Shelf { readonly item: { readonly price: PositiveOrZeroNumber } }
+function wrapped(item: { readonly price: PositiveOrZeroNumber }): Shelf { return { item }; }
+export function use(): PositiveOrZeroNumber {
+  const item: Product = { price: 1 }; const shelf = wrapped(item); item.price = -1; return shelf.item.price;
+}
+`, want: []string{"[CP200] Contract not proven for return value of use"}},
+		{name: "a variable that holds a function", source: `
+let handler = (item: Item): void => { };
+export function replace(other: (item: Item) => void): void { handler = other; }
+export function use(): number { const item: Item = { price: 5 }; handler(item); return item.price; }
+`, want: []string{
+			"[CP401] item is used after it was moved into parameter item of handler at src/main.ts:10, " +
+				"which can store it, because its body is not visible",
+		}},
+		{name: "a method another class overrides", source: `
+class Shelf { change(item: Item): void { } }
+class Sale extends Shelf { override change(item: Item): void { item.price = 1; } }
+export function use(shelf: Shelf): PositiveOrZeroNumber {
+  const item: Item = { price: 5 }; shelf.change(item); return item.price - 5;
+}
+`, want: []string{"[CP100] Contract violated: return value of use"}},
+		{name: "a readonly parameter of a variable the callee changes", source: `
+interface Product { price: number }
+const shared: Product = { price: 1 };
+function lower(): void { shared.price = -1; }
+function lowered(product: { readonly price: number }): number { lower(); return product.price; }
+export function use(): number { return lowered(shared); }
+`, want: []string{
+			"[CP403] shared is passed to lowered, which runs code that can change shared, " +
+				"and parameter product of lowered has a readonly field: shared is declared outside this function",
+		}},
+	})
+}

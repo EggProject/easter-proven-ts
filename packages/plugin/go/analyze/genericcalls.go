@@ -127,7 +127,6 @@ func genericArguments(
 // ownTypeParameter returns the type parameter of declaration that typeNode
 // names directly, or nil.
 func ownTypeParameter(analyzer *Analyzer, declaration, typeNode *shimast.Node) *shimast.Symbol {
-	typeNode = analyzer.withoutOwned(typeNode)
 	if typeNode == nil || typeNode.Kind != shimast.KindTypeReference {
 		return nil
 	}

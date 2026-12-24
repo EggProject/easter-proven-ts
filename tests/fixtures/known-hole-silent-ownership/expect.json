@@ -8,16 +8,6 @@
   },
   "runtime": [
     {
-      "module": "object-assign-borrowed.js",
-      "expression": "(() => { const item = { price: 1 }; module.spoil(item); return item.price; })()",
-      "returns": -1
-    },
-    {
-      "module": "reflect-set-borrowed.js",
-      "expression": "(() => { const item = { price: 1 }; module.spoil(item); return item.price; })()",
-      "returns": -1
-    },
-    {
       "module": "change-in-array-callback.js",
       "expression": "module.changed()",
       "returns": [-7, 0]

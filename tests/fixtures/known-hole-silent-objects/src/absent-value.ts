@@ -62,12 +62,6 @@ export function ofAnOptionalRow(item: Item, rows: readonly (readonly number[])[]
     item.price = -1;
   }
 }
-const kept: readonly number[] = [1];
-export function ofAModuleArray(item: Item): void {
-  if (kept[5] === undefined) {
-    item.price = -1;
-  }
-}
 export function ofAnOptionalParameter(item: Item, prices?: readonly number[]): void {
   if (prices !== undefined && prices[5] === undefined) {
     item.price = -1;

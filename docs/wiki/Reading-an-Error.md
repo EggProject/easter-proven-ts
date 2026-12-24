@@ -9,9 +9,8 @@ What a `CP` code means, which code produces it, and which code passes. Go to the
 | [CP200](#cp200) | not proven: the code can be right or wrong                    |
 | [CP300](#cp300) | a condition inside the library is invalid                     |
 | [CP401](#cp401) | a value is used after it was given away                       |
-| [CP402](#cp402) | a value that is only borrowed is given away                   |
+| [CP402](#cp402) | a value the function does not hold alone is given away        |
 | [CP403](#cp403) | an object or array gets a second holder                       |
-| [CP404](#cp404) | `Owned` stands in a place where it means nothing              |
 | [CP900](#cp900) | the configuration or the installation is wrong                |
 
 ## Read the output
@@ -19,7 +18,7 @@ What a `CP` code means, which code produces it, and which code passes. Go to the
 ```mermaid
 flowchart TD
   A["[CPnnn] at file:line"] --> B{"Which code?"}
-  B -->|"CP001, CP002, CP020, CP404"| C["Change the declaration"]
+  B -->|"CP001, CP002, CP020"| C["Change the declaration"]
   B -->|CP100| D["Put the values of the counterexample into the function and find the first wrong result"]
   B -->|CP200| E["Read the line reason and find it in the table or the headings of CP200"]
   B -->|"CP401, CP402, CP403"| F["Find who else holds the object"]
@@ -576,21 +575,18 @@ Source: [the message](https://github.com/EggProject/easter-proven-ts/blob/main/p
 
 ## CP401
 
-A variable is used after its value moved into an `Owned` parameter.
+A variable is used after its value was given away: the called function stores the parameter, or uses it after an `await`. The message names both lines.
 
 ```ts
 type Item = { price: PositiveOrZeroNumber };
 type Cart = { items: Item[] };
 
-function addItem(cart: Owned<Cart>, item: Owned<Item>): Cart {
+function addItem(cart: Cart, item: Item): Cart {
   cart.items.push(item);
   return cart;
 }
 
-export function priceAfterAdding(
-  cart: Owned<Cart>,
-  price: PositiveOrZeroNumber,
-): PositiveOrZeroNumber {
+export function priceAfterAdding(cart: Cart, price: PositiveOrZeroNumber): PositiveOrZeroNumber {
   const item: Item = { price };
   addItem(cart, item);
   return item.price;
@@ -598,19 +594,16 @@ export function priceAfterAdding(
 ```
 
 ```text
-[CP401] item is used after it was moved into parameter item of addItem at src/used-after-move.ts:16.
-  at:          src/used-after-move.ts:17
+[CP401] item is used after it was moved into parameter item of addItem at src/used-after-move.ts:13, which stores it at src/used-after-move.ts:7.
+  at:          src/used-after-move.ts:14
   function:    priceAfterAdding
-  suggestion:  use the value the callee returns, or pass a new value instead of item
+  suggestion:  read what you need before the move, or pass a new object with the same fields
 ```
 
 Correct: read what you need before the call. The types and `addItem` stay as they are.
 
 ```ts
-export function priceAfterAdding(
-  cart: Owned<Cart>,
-  price: PositiveOrZeroNumber,
-): PositiveOrZeroNumber {
+export function priceAfterAdding(cart: Cart, price: PositiveOrZeroNumber): PositiveOrZeroNumber {
   const item: Item = { price };
   const added = item.price;
   addItem(cart, item);
@@ -618,89 +611,92 @@ export function priceAfterAdding(
 }
 ```
 
-**Never** remove `Owned` from the called function to keep the variable usable: a function that stores or returns what it only borrows is `CP403`. If the value is needed after the call, follow [the order of repairs](https://github.com/EggProject/easter-proven-ts/wiki/One-Owner-at-a-Time#the-order-of-repairs).
+| The end of the first line                             | Repair                                                                                                                         | Source                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `which stores it at`                                  | read before the call; if the called function only reads the object, make the type of its parameter `readonly` all the way down | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/used-after-move.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/used-after-move.ts); with `setTimeout` [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/runs-later.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/runs-later.ts) |
+| `which uses it after its await at`                    | `await` the promise before you use the object again                                                                            | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/after-await.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/after-await.ts)                                                                                                                                                                                                                                                                |
+| `which can store it, because its body is not visible` | read before the call, or make the type of the parameter `readonly` all the way down                                            | [the test](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/effects_test.go)                                                                                                                                                                                                                                                                                                                                                                                      |
 
-Source: [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/used-after-move.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/used-after-move.ts).
+If the value is needed after the call, follow [the order of repairs](https://github.com/EggProject/easter-proven-ts/wiki/One-Owner-at-a-Time#the-order-of-repairs).
 
 ## CP402
 
-A value the function only borrows moves to something that outlives the call: an `Owned` parameter, a function that runs later, or the part of an `async` function after an `await`.
+A value the function does not hold alone is given away: a variable of the module, or a variable that another function has captured, goes to a function that stores it.
 
 ```ts
-export async function report(names: string[], pause: () => Promise<number>): Promise<number> {
-  await pause();
-  return names.length;
-}
-```
+const sharedNames: string[] = ["Ada"];
 
-```text
-[CP402] names cannot be moved into the part of report after the await at src/after-await.ts:2, which runs after report returns: names is a parameter without Owned.
-  at:          src/after-await.ts:3
-  function:    report
-  suggestion:  declare the parameter as Owned to take ownership, or use it only before the first await
-```
-
-Correct: read before the first `await`. A change of the object moves there too.
-
-```ts
-export async function report(names: string[], pause: () => Promise<number>): Promise<number> {
-  const count = names.length;
-  await pause();
-  return count;
-}
-```
-
-A callback of `setTimeout` or `.then` and an event handler run later too. If the function only reads the object, a parameter type that is `readonly` all the way down removes the error:
-
-```ts
-export function printLater(names: readonly string[]): void {
+function printLater(names: string[]): void {
   setTimeout((): void => {
     console.log(names.length);
   }, 1000);
 }
+
+export function printSharedNames(): void {
+  printLater(sharedNames);
+}
 ```
 
-**Never** add `Owned` only to silence the error: the value then moves into the function, and a caller that uses it afterwards gets `CP401`. If the object has to change after the `await`, follow [the order of repairs](https://github.com/EggProject/easter-proven-ts/wiki/One-Owner-at-a-Time#the-order-of-repairs).
+```text
+[CP402] sharedNames cannot be moved into parameter names of printLater, which stores it at src/shared-given-away.ts:4: sharedNames is declared outside this function.
+  at:          src/shared-given-away.ts:10
+  function:    printSharedNames
+  suggestion:  pass a new object with the same fields
+```
 
-Source: [failing after an await](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/after-await.ts), [failing in setTimeout](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/runs-later.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/after-await.ts), [correct with readonly](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/runs-later.ts).
+Correct: pass a copy. Where the called function only reads the object, a parameter type that is `readonly` all the way down removes the error too, and here both are done:
+
+```ts
+function printLater(names: readonly string[]): void {
+  setTimeout((): void => {
+    console.log(names.length);
+  }, 1000);
+}
+
+export function printSharedNames(): void {
+  printLater([...sharedNames]);
+}
+```
+
+Source: [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/shared-given-away.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/shared-given-away.ts), [each form](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/ownership-errors/src/main.ts), [a JSX attribute](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/ownership-inferred/src/attributes.tsx).
 
 ## CP403
 
 A mutable object or array gets a second holder. Types without a condition count too, for example `string[]`. The first line of the message says how:
 
-| The message says                               | Repair                                                                                                                  | Source                                                                                                                                                                                                                                              |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `is returned`                                  | return a copy, see below                                                                                                | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/returned-borrow.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/returned-borrow.ts)       |
-| `is stored in`                                 | store a new object with the same fields: `cart.items.push({ price: item.price });`                                      | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/stored-borrow.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/stored-borrow.ts)           |
-| `is used after it was captured`                | read what you need into a `const` before the function that captures it                                                  | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/used-after-capture.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/used-after-capture.ts) |
-| `is captured by a function that can run after` | read what the callback needs into a `const` before the call                                                             | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/project-callback.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/project-callback.ts)     |
-| `are passed to ... together`                   | pass the whole object once and make the change there; if the called function only reads, make its parameters `readonly` | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/passed-together.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/passed-together.ts)       |
+| The message says                | Repair                                                                                                                  | Source                                                                                                                                                                                                                                              |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `is returned`                   | return a copy, see below                                                                                                | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/returned-borrow.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/returned-borrow.ts)       |
+| `is stored in`                  | store a new object with the same fields: `cart.items.push({ price: sample.price });`                                    | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/stored-borrow.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/stored-borrow.ts)           |
+| `is used after it was captured` | read what you need into a `const` before the function that captures it                                                  | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/used-after-capture.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/used-after-capture.ts) |
+| `are passed to ... together`    | pass the whole object once and make the change there; if the called function only reads, make its parameters `readonly` | [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/passed-together.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/passed-together.ts)       |
 
 ```ts
-export function sortNames(names: string[]): string[] {
-  names.sort();
-  return names;
+const sharedNames: string[] = ["Ada"];
+
+export function allNames(): string[] {
+  return sharedNames;
 }
 ```
 
 ```text
-[CP403] names is returned: names is a parameter without Owned.
-  at:          src/returned-borrow.ts:3
-  function:    sortNames
-  suggestion:  declare the parameter as Owned to take ownership, or return a new object with the same fields
+[CP403] sharedNames is returned: sharedNames is declared outside this function.
+  at:          src/returned-borrow.ts:4
+  function:    allNames
+  suggestion:  return a new object with the same fields
 ```
 
-Correct: borrow it as `readonly` and return a new array.
+Correct: return a new array.
 
 ```ts
-export function sortNames(names: readonly string[]): string[] {
-  const sorted = [...names];
-  sorted.sort();
-  return sorted;
+const sharedNames: string[] = ["Ada"];
+
+export function allNames(): string[] {
+  return [...sharedNames];
 }
 ```
 
-A new object around a borrowed mutable object is no copy: `{ items: [item] }` still holds `item`. With types that are `readonly` all the way down the same function builds:
+A new object around a mutable object is no copy: `{ items: [sample] }` still holds `sample`. With types that are `readonly` all the way down the same function builds:
 
 ```ts
 type Item = { readonly name: NonEmptyString; readonly price: PositiveOrZeroNumber };
@@ -711,33 +707,9 @@ export function addItem(cart: Cart, item: Item): Cart {
 }
 ```
 
-**Never** add `Owned` before you have looked at the callers: each one loses the use of the value it passes. [One owner at a time](https://github.com/EggProject/easter-proven-ts/wiki/One-Owner-at-a-Time) has the rules and the order in which to try the repairs.
+[One owner at a time](https://github.com/EggProject/easter-proven-ts/wiki/One-Owner-at-a-Time) has the rules and the order in which to try the repairs.
 
-Source: [every form](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/ownership-errors/src/main.ts), [correct with readonly](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/shared-cart.ts).
-
-## CP404
-
-`Owned` stands somewhere other than the type of a parameter.
-
-```ts
-type Item = { price: PositiveOrZeroNumber };
-
-export type Shelf = { item: Owned<Item> };
-```
-
-```text
-[CP404] Owned<Item> is written outside the type annotation of a parameter: Owned marks only a parameter, in the signature of the function that takes ownership. Remove it here, and write it on the parameter that takes the value.
-```
-
-Correct:
-
-```ts
-type Item = { price: PositiveOrZeroNumber };
-
-export type Shelf = { item: Item };
-```
-
-Source: [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/misplaced-owned.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/misplaced-owned.ts).
+Source: [each form](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/ownership-errors/src/main.ts), [correct with readonly](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/shared-cart.ts).
 
 ## CP900
 

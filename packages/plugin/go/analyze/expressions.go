@@ -76,7 +76,10 @@ func (prover *prover) value(node *shimast.Node) value {
 
 	node = skipOuter(node)
 	if evaluate, found := prover.expressions[node.Kind]; found {
-		return evaluate(node)
+		result := evaluate(node)
+		prover.implicitRun(node)
+
+		return result
 	}
 
 	prover.walk(node)
@@ -114,6 +117,7 @@ func (prover *prover) expressionEvaluators() map[shimast.Kind]func(node *shimast
 		shimast.KindObjectLiteralExpression:  prover.objectLiteral,
 		shimast.KindDeleteExpression:         prover.deleteExpression,
 		shimast.KindAwaitExpression:          prover.awaitExpression,
+		shimast.KindYieldExpression:          prover.yieldExpression,
 		shimast.KindArrowFunction:            ownFunction,
 		shimast.KindFunctionExpression:       ownFunction,
 		shimast.KindClassExpression:          ownFunction,
@@ -223,7 +227,7 @@ func (prover *prover) outerConstant(identifier *shimast.Node, symbol *shimast.Sy
 		return cached
 	}
 
-	cached := prover.opaqueOf(identifier, identifier.Text()+" (declared outside this function)")
+	cached := prover.trustedValue(identifier, symbol)
 	prover.outerConstants[symbol] = cached
 
 	return cached

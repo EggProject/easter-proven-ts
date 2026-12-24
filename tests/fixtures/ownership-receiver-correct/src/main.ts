@@ -1,7 +1,5 @@
-import type { Owned } from "@easter-proven-ts/types";
-
-// A method may read and change its borrowed this; a this parameter declared
-// Owned takes ownership, so the method may return it.
+// A method may read and change this, and return it: the caller then holds the
+// object under both names.
 
 class Counter {
   count = 0;
@@ -11,7 +9,7 @@ class Counter {
     return this.count;
   }
 
-  close(this: Owned<Counter>): Counter {
+  close(this: Counter): Counter {
     return this;
   }
 }

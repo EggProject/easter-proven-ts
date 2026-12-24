@@ -14,50 +14,56 @@ import (
 )
 
 // holderKind is who holds a value a function uses: the function itself (a
-// variable it declares, an Owned parameter), the caller (a parameter without
-// Owned, which the function borrows, also this in a method), the code around
-// the function (a variable declared outside it), the function as a holder of
-// what it captured from the function it is written in when that function
-// can return before it runs, or nobody the analysis knows (this outside a
-// method, a parameter of a nested function in a summary).
+// variable it declares, or a parameter, also this in a method, which its
+// caller hands over: whether the caller loses the value is decided from what
+// the body does with it), the constructor that makes it (this in a
+// constructor), the code around the function (a variable declared outside
+// it), the function as a holder of what it captured from the function it is
+// written in when that function can return before it runs, or nobody the
+// analysis knows (this outside a method, a parameter of a nested function in
+// a summary).
 type holderKind int
 
 const (
 	holderLocal holderKind = iota
-	holderOwnedParameter
-	holderBorrowedParameter
+	holderParameter
+	holderConstructed
 	holderOuter
 	holderCaptured
 	holderUnknown
 )
 
+// receiverPosition is the position of this among the parameters.
+const receiverPosition = -1
+
 // holder is a binding a value can belong to. A local binding's value can
 // belong to several holders: const alias = item belongs to alias and to item.
 type holder struct {
 	symbol *shimast.Symbol
-	name   string
-	kind   holderKind
+	// declared is the declared type of the binding, or nil when it has none.
+	declared *shape
+	name     string
+	kind     holderKind
+	// position is which argument of the call a parameter holds, or
+	// receiverPosition.
+	position int
 	// mutable marks a value whose declared type can be an object or an array
 	// that code can change: its type is a condition the prover relies on, so a
 	// second holder of it could break it.
 	mutable bool
 }
 
-// owned reports whether the function owns the value of the holder: it may
-// move, store or return it.
+// owned reports whether the function may move, store or return the value of
+// the holder.
 func (current *holder) owned() bool {
-	return current.kind == holderLocal || current.kind == holderOwnedParameter
+	return current.kind == holderLocal || current.kind == holderParameter
 }
 
 // reason says why the function does not own the value of a holder.
 func (current *holder) reason() string {
 	switch current.kind {
-	case holderBorrowedParameter:
-		if current.symbol == nil {
-			return current.name + " is an implicit parameter without Owned"
-		}
-
-		return current.name + " is a parameter without Owned"
+	case holderConstructed:
+		return current.name + " is the object the constructor makes, and the caller of the constructor gets it"
 	case holderOuter:
 		return current.name + " is declared outside this function"
 	case holderCaptured:
@@ -68,13 +74,16 @@ func (current *holder) reason() string {
 	}
 }
 
-// moveRecord is where a holder's value was moved, for messages. later marks
-// a move into a function that can run after the function walked returns:
-// that function still holds the value, so a later use is a second holder.
+// moveRecord is where a holder's value was moved, for messages. stores says
+// where the function it was moved into stores it, or is "" for a value stored
+// where it was moved. later marks a move into a function that can run after
+// the function walked returns: that function still holds the value, so a
+// later use is a second holder.
 type moveRecord struct {
 	at       *shimast.Node
 	into     string
 	location string
+	stores   string
 	later    bool
 }
 
@@ -157,36 +166,41 @@ func sharesHolder(first, second []*holder) bool {
 }
 
 // ownershipWalker walks one function (or the top level of a module) in
-// execution order and applies the ownership rules: an Owned parameter takes
-// ownership and the variable passed cannot be used afterwards (CP401); only
-// a value the function owns can be moved (CP402); a value it borrows must not
-// get a second holder: stored where it outlives the call, returned, or lent
-// together with a part of it to one call (CP403); a function that can run
-// after the call returns holds the mutable values it captures, so a value
-// used after such a capture has two holders (CP403). In summary mode it
-// reports nothing and records summaryFacts.
+// execution order and applies the ownership rules: a value given to a function
+// that stores it cannot be used afterwards (CP401); only a value the function
+// owns can be given away (CP402); a mutable value must not get a second
+// holder: a variable declared outside the function stored in another place or
+// returned, or a value lent together with a part of it to one call (CP403); a
+// function that can run after the call returns holds the mutable values it
+// captures, so a value used after such a capture has two holders (CP403). In
+// summary mode it reports nothing and records what the function does with
+// its parameters.
 type ownershipWalker struct {
 	analyzer *Analyzer
 	file     *shimast.SourceFile
 	// function is the function walked, or nil for the top level of a module.
 	function *shimast.Node
 	state    *ownershipState
-	summary  *summaryFacts
+	// summary gets the effects of the function, or is nil when the rules are
+	// applied and reported.
+	summary  *functionEffects
 	holders  map[*shimast.Symbol]*holder
 	receiver *holder
 	// escapingFunctions remembers, for each local function binding, whether it
 	// is used other than by calling it.
 	escapingFunctions map[*shimast.Symbol]bool
 	reported          map[*shimast.Node]bool
-	// awaitReported holds the borrowed values already reported as used after
-	// an await.
-	awaitReported   map[*holder]bool
-	statementKinds  map[shimast.Kind]func(statement *shimast.Node) bool
-	expressionKinds map[shimast.Kind]func(expression *shimast.Node)
-	holderKinds     map[shimast.Kind]func(expression *shimast.Node) []*holder
-	name            string
+	statementKinds    map[shimast.Kind]func(statement *shimast.Node) bool
+	expressionKinds   map[shimast.Kind]func(expression *shimast.Node)
+	holderKinds       map[shimast.Kind]func(expression *shimast.Node) []*holder
+	name              string
 	// receiverTyped is set once whether the value of this can change is known.
 	receiverTyped bool
+	// nesting is how many nested functions around the code walked belong to
+	// the function summarized.
+	nesting int
+	// silent is set when only the state at the end of the walk is wanted.
+	silent bool
 }
 
 func (analyzer *Analyzer) newOwnershipWalker(file *shimast.SourceFile, function *shimast.Node) *ownershipWalker {
@@ -198,8 +212,8 @@ func (analyzer *Analyzer) newOwnershipWalker(file *shimast.SourceFile, function 
 	walker := &ownershipWalker{
 		analyzer: analyzer, file: file, function: function, state: newOwnershipState(), summary: nil,
 		holders: map[*shimast.Symbol]*holder{}, escapingFunctions: map[*shimast.Symbol]bool{},
-		reported: map[*shimast.Node]bool{}, awaitReported: map[*holder]bool{}, name: name, receiverTyped: false,
-		receiver:       nil,
+		reported: map[*shimast.Node]bool{}, name: name, receiverTyped: false,
+		silent: false, nesting: settings.EmptyLength, receiver: nil,
 		statementKinds: nil, expressionKinds: nil, holderKinds: nil,
 	}
 	walker.receiver = walker.receiverHolder()
@@ -241,11 +255,24 @@ func (walker *ownershipWalker) walkFunction(function *shimast.Node) {
 
 // walkBody binds the parameters of a function and walks its body.
 func (walker *ownershipWalker) walkBody(function *shimast.Node) {
-	for _, parameter := range argumentParameters(function) {
-		walker.bindTo(parameter.Name(), nil)
-	}
+	walker.bindArguments(function, nil)
+	walker.walkStatements(function.Body())
+}
 
-	body := function.Body()
+// bindArguments binds the parameters of a function to the holders of its
+// arguments.
+func (walker *ownershipWalker) bindArguments(function *shimast.Node, from []*holder) {
+	for _, parameter := range argumentParameters(function) {
+		if initializer := parameter.Initializer(); initializer != nil {
+			walker.expression(initializer)
+		}
+
+		walker.bindTo(parameter.Name(), from)
+	}
+}
+
+// walkStatements walks the body of a function: a block or an expression.
+func (walker *ownershipWalker) walkStatements(body *shimast.Node) {
 	if body.Kind == shimast.KindBlock {
 		walker.statements(body.AsBlock().Statements.Nodes)
 	} else {
@@ -282,6 +309,7 @@ func inside(node, container *shimast.Node) bool {
 // library or of a package (document, window) belongs to code the plugin does
 // not analyse, like the values such code returns.
 func (walker *ownershipWalker) holderOf(symbol *shimast.Symbol) *holder {
+	symbol = walker.analyzer.withoutAlias(symbol)
 	if symbol == nil || symbol.ValueDeclaration() == nil {
 		return nil
 	}
@@ -312,46 +340,71 @@ func (walker *ownershipWalker) holderOf(symbol *shimast.Symbol) *holder {
 }
 
 func (walker *ownershipWalker) parameterHolder(symbol *shimast.Symbol, declaration *shimast.Node) *holder {
-	created := &holder{
-		symbol: symbol, name: symbol.Name(), kind: holderOuter,
-		mutable: walker.analyzer.mutableDeclaration(declaration),
-	}
-	created.kind = walker.parameterKind(declaration)
+	created := walker.newHolder(symbol, declaration)
+	created.kind, created.position = walker.parameterKind(declaration)
 
 	return created
 }
 
-// parameterKind is who holds the value of a parameter: the function walked
-// (Owned) or its caller when it is a parameter of the function walked, the
-// function walked when it captured it by a move, nobody the analysis knows
-// for a parameter of a nested function, the code around it otherwise.
-func (walker *ownershipWalker) parameterKind(declaration *shimast.Node) holderKind {
-	owned := walker.analyzer.isOwnedMarker(declaration.Type())
-	owner := enclosingFunction(declaration)
-	ownParameter := walker.function != nil && owner == walker.function
-
-	switch {
-	case ownParameter && owned:
-		return holderOwnedParameter
-	case ownParameter:
-		return holderBorrowedParameter
-	case walker.function == nil || inside(declaration, walker.function):
-		return holderUnknown
-	case owned && walker.capturedByMove(owner):
-		return holderCaptured
-	default:
-		return holderOuter
-	}
-}
-
-func (walker *ownershipWalker) variableHolder(symbol *shimast.Symbol, declaration *shimast.Node) *holder {
+func (walker *ownershipWalker) newHolder(symbol *shimast.Symbol, declaration *shimast.Node) *holder {
 	created := &holder{
-		symbol: symbol, name: symbol.Name(), kind: holderOuter,
+		symbol: symbol, declared: nil, name: symbol.Name(), kind: holderOuter, position: receiverPosition,
 		mutable: walker.analyzer.mutableDeclaration(declaration),
 	}
 
+	if declaration.Type() != nil {
+		created.declared = walker.analyzer.shapeOf(declaration.Type())
+	}
+
+	return created
+}
+
+// parameterKind is who holds the value of a parameter, and which argument it
+// is: the function walked when it is a parameter of it or was captured by a
+// move, nobody the analysis knows for a parameter of a nested function, the
+// code around the function otherwise.
+func (walker *ownershipWalker) parameterKind(declaration *shimast.Node) (holderKind, int) {
+	owner := enclosingFunction(declaration)
+
+	switch {
+	case walker.function != nil && owner == walker.function:
+		return holderParameter, slices.Index(argumentParameters(owner), declaration)
+	case walker.function == nil || inside(declaration, walker.function):
+		return holderUnknown, receiverPosition
+	case walker.capturedByMove(owner):
+		return holderCaptured, receiverPosition
+	default:
+		return holderOuter, receiverPosition
+	}
+}
+
+// parameterAround is the parameter whose pattern declares a name, or nil:
+// the item of ({ item }: Order) is a part of the argument.
+func parameterAround(declaration *shimast.Node) *shimast.Node {
+	for current := declaration; current != nil; current = current.Parent {
+		switch current.Kind {
+		case shimast.KindParameter:
+			return current
+		case shimast.KindBindingElement, shimast.KindObjectBindingPattern, shimast.KindArrayBindingPattern:
+		default:
+			return nil
+		}
+	}
+
+	return nil
+}
+
+func (walker *ownershipWalker) variableHolder(symbol *shimast.Symbol, declaration *shimast.Node) *holder {
+	created := walker.newHolder(symbol, declaration)
+
+	if parameter := parameterAround(declaration); parameter != nil {
+		created.kind, created.position = walker.parameterKind(parameter)
+
+		return created
+	}
+
 	switch owner := enclosingFunction(declaration); {
-	case walker.function == nil && owner == nil,
+	case walker.function == nil && owner == nil && sourceFileOf(declaration) == walker.file,
 		walker.function != nil && inside(declaration, walker.function):
 		created.kind = holderLocal
 	case walker.capturedByMove(owner):
@@ -372,33 +425,34 @@ func (walker *ownershipWalker) capturedByMove(owner *shimast.Node) bool {
 }
 
 // receiverHolder is the holder of this in the function walked. In a method,
-// a constructor, an accessor and a function that declares a this parameter,
-// this is an implicit parameter: borrowed, unless the this parameter is
-// declared Owned. Anywhere else (an arrow function, which uses the this of
-// the function it is written in, the module top level) nobody the analysis
-// knows holds it. Without a declared this parameter, whether the value can
-// change is decided from the type of the first this (receiverHolders).
+// an accessor and a function that declares a this parameter, this is an
+// implicit parameter; in a constructor it is the new object. Anywhere else (an
+// arrow function, which uses the this of the function it is written in, the
+// module top level) nobody the analysis knows holds it. Without a declared
+// this parameter, whether the value can change is decided from the type of the
+// first this (receiverHolders).
 func (walker *ownershipWalker) receiverHolder() *holder {
-	receiver := &holder{symbol: nil, name: thisKeyword, kind: holderUnknown, mutable: false}
+	receiver := &holder{
+		symbol: nil, declared: nil, name: thisKeyword, kind: holderUnknown, position: receiverPosition, mutable: false,
+	}
 	if walker.function == nil {
 		return receiver
 	}
 
 	if parameter := thisParameterOf(walker.function); parameter != nil {
-		receiver.kind = holderBorrowedParameter
-		if walker.analyzer.isOwnedMarker(parameter.Type()) {
-			receiver.kind = holderOwnedParameter
-		}
-
-		receiver.mutable = walker.analyzer.mutableShape(walker.analyzer.shapeOf(parameter.Type()))
+		receiver.kind = holderParameter
+		receiver.declared = walker.analyzer.shapeOf(parameter.Type())
+		receiver.mutable = walker.analyzer.mutableShape(receiver.declared)
 		walker.receiverTyped = true
 
 		return receiver
 	}
 
 	switch walker.function.Kind {
-	case shimast.KindMethodDeclaration, shimast.KindConstructor, shimast.KindGetAccessor, shimast.KindSetAccessor:
-		receiver.kind = holderBorrowedParameter
+	case shimast.KindMethodDeclaration, shimast.KindGetAccessor, shimast.KindSetAccessor:
+		receiver.kind = holderParameter
+	case shimast.KindConstructor:
+		receiver.kind = holderConstructed
 	default:
 	}
 
@@ -491,6 +545,8 @@ func (walker *ownershipWalker) bindTo(name *shimast.Node, from []*holder) {
 		return
 	}
 
+	walker.destructured(name)
+
 	name.ForEachChild(func(child *shimast.Node) bool {
 		if child.Kind == shimast.KindBindingElement {
 			walker.bindTo(child.Name(), from)
@@ -513,17 +569,17 @@ func (walker *ownershipWalker) bindName(name *shimast.Node, from []*holder) {
 }
 
 func (walker *ownershipWalker) symbolOf(identifier *shimast.Node) *shimast.Symbol {
-	return walker.analyzer.checker.GetSymbolAtLocation(identifier)
+	return walker.analyzer.withoutAlias(walker.analyzer.checker.GetSymbolAtLocation(identifier))
 }
 
 // shorthandSymbol is the variable a shorthand property { name } reads.
 func (walker *ownershipWalker) shorthandSymbol(property *shimast.Node) *shimast.Symbol {
-	return walker.analyzer.checker.GetShorthandAssignmentValueSymbol(property)
+	return walker.analyzer.withoutAlias(walker.analyzer.checker.GetShorthandAssignmentValueSymbol(property))
 }
 
 // report reports an ownership diagnostic, except in a summary.
 func (walker *ownershipWalker) report(node *shimast.Node, code diagnostic.Code, headline, suggestion string) {
-	if walker.summary != nil {
+	if walker.summary != nil || walker.silent {
 		return
 	}
 
@@ -545,7 +601,13 @@ func (walker *ownershipWalker) used(identifier *shimast.Node, symbol *shimast.Sy
 // usedHolders checks a read of a value that belongs to holders: none of them
 // may have been moved.
 func (walker *ownershipWalker) usedHolders(identifier *shimast.Node, holders []*holder) {
-	if walker.summary != nil || walker.reported[identifier] {
+	if walker.summary != nil {
+		walker.usedAfterAwait(holders)
+
+		return
+	}
+
+	if walker.reported[identifier] {
 		return
 	}
 
@@ -556,43 +618,63 @@ func (walker *ownershipWalker) usedHolders(identifier *shimast.Node, holders []*
 			return
 		}
 	}
-
-	walker.usedAfterAwait(identifier, holders)
 }
 
-// usedAfterAwait reports CP402 for a mutable value the function borrows that
-// is used after an await. The part of an async function after an await runs
-// after the function returned its promise, when the caller can use the
-// value again: it is a function that runs later, and a borrowed value cannot
-// move into one. A value of a variable declared outside the function is left
-// to the rules that already apply to it.
-func (walker *ownershipWalker) usedAfterAwait(identifier *shimast.Node, holders []*holder) {
-	awaited := walker.state.awaited
-	if awaited == nil || walker.function == nil {
+// usedAfterAwait records in a summary that the function still uses an
+// argument after an await: that part runs after the function returned its
+// promise, when the caller runs again.
+func (walker *ownershipWalker) usedAfterAwait(holders []*holder) {
+	if walker.state.awaited == nil {
 		return
 	}
 
 	for _, current := range holders {
-		if current.kind == holderBorrowedParameter && current.mutable && !walker.awaitReported[current] {
-			walker.awaitReported[current] = true
-			walker.reportUsedAfterAwait(identifier, current, awaited)
+		if effect := walker.effectOn(current); effect != nil && effect.awaited == nil {
+			effect.awaited = walker.state.awaited
 		}
 	}
 }
 
-// reportUsedAfterAwait reports CP402 for a borrowed value used after the
-// await awaited, which can be in an earlier iteration of a loop.
-func (walker *ownershipWalker) reportUsedAfterAwait(identifier *shimast.Node, current *holder, awaited *shimast.Node) {
-	headline := nodeText(walker.file, identifier) + " cannot be moved into the part of " + walker.name +
-		" after the await at " + walker.analyzer.location(walker.file, awaited) + ", which runs after " +
-		walker.ending()
+// effectOn is what the summary records about the parameter a holder stands
+// for, or nil for another holder.
+func (walker *ownershipWalker) effectOn(current *holder) *parameterEffect {
+	switch {
+	case walker.summary == nil || current.kind != holderParameter:
+		return nil
+	case current.position == receiverPosition:
+		return &walker.summary.receiver
+	default:
+		return &walker.summary.parameters[current.position]
+	}
+}
 
-	if awaited.Pos() >= identifier.Pos() {
-		headline += ", in an earlier iteration of the loop"
+// usesArguments records in a summary that the function uses the object
+// arguments, through which it can change and store every argument.
+func (walker *ownershipWalker) usesArguments(identifier *shimast.Node) {
+	if walker.summary == nil || identifier.Text() != "arguments" || walker.symbolOf(identifier) != nil &&
+		walker.symbolOf(identifier).ValueDeclaration() != nil {
+		return
 	}
 
-	walker.report(identifier, diagnostic.MovedBorrow, headline+reasonSeparator+current.reason(),
-		"declare the parameter as Owned to take ownership, or use it only before the first await")
+	for index := range walker.summary.parameters {
+		walker.summary.parameters[index] = parameterEffect{
+			kept: walker.placeOf(identifier), awaited: nil, asserted: false, changed: true, returned: true,
+		}
+	}
+}
+
+// keep records in a summary that the arguments among holders are stored at a
+// place that outlives the call.
+func (walker *ownershipWalker) keep(holders []*holder, place *keptPlace) {
+	for _, current := range holders {
+		if effect := walker.effectOn(current); effect != nil && effect.kept == nil {
+			effect.kept = place
+		}
+	}
+}
+
+func (walker *ownershipWalker) placeOf(node *shimast.Node) *keptPlace {
+	return &keptPlace{file: walker.file, node: node}
 }
 
 // reasonSeparator separates what happened from why it is not allowed.
@@ -604,7 +686,7 @@ func (walker *ownershipWalker) reportUseAfterMove(identifier *shimast.Node, reco
 	name := nodeText(walker.file, identifier)
 	code := diagnostic.UsedAfterMove
 	headline := name + " is used after it was moved into " + record.into + " at " + record.location
-	suggestion := "use the value the callee returns, or pass a new value instead of " + name
+	suggestion := "read what you need before the move, or pass a new object with the same fields"
 
 	if record.later {
 		code = diagnostic.SecondHolder
@@ -614,14 +696,15 @@ func (walker *ownershipWalker) reportUseAfterMove(identifier *shimast.Node, reco
 			", or capture a new object with the same fields"
 	}
 
-	movedValue := record.at
-	if movedValue.Pos() >= identifier.Pos() {
+	if record.at.Pos() >= identifier.Pos() {
 		if record.later {
 			headline += ","
 		}
 
 		headline += " in an earlier iteration of the loop"
 	}
+
+	headline += record.stores
 
 	walker.reported[identifier] = true
 	walker.report(identifier, code, headline, suggestion)
@@ -638,27 +721,29 @@ func (walker *ownershipWalker) ending() string {
 }
 
 // storedOutside handles a value stored where it outlives the call: a value
-// the function owns moves there, a value it borrows gets a second holder.
+// the function owns moves there, any other value gets a second holder.
 func (walker *ownershipWalker) storedOutside(value *shimast.Node, place string) {
 	holders := walker.holdersOf(value)
+	walker.keep(holders, walker.placeOf(value))
+
 	for _, current := range holders {
-		if current.owned() {
+		if current.owned() && current.mutable {
 			walker.state.moved[current] = moveRecord{
-				at: value, into: place, location: walker.analyzer.location(walker.file, value), later: false,
+				at: value, into: place, location: walker.analyzer.location(walker.file, value), stores: "", later: false,
 			}
 		}
 	}
 
-	if reasons := borrowedReasons(holders); reasons != "" {
+	if reasons := notOwnedReasons(holders); reasons != "" {
 		walker.report(value, diagnostic.SecondHolder,
 			nodeText(walker.file, value)+" is stored in "+place+reasonSeparator+reasons,
-			"declare the parameter as Owned to take ownership, or store a new object with the same fields")
+			"store a new object with the same fields")
 	}
 }
 
-// borrowedReasons says why the function does not own the mutable values
+// notOwnedReasons says why the function does not own the mutable values
 // among holders, or "" when it owns them all.
-func borrowedReasons(holders []*holder) string {
+func notOwnedReasons(holders []*holder) string {
 	var reasons []string
 
 	for _, current := range holders {
@@ -670,24 +755,22 @@ func borrowedReasons(holders []*holder) string {
 	return strings.Join(reasons, "; ")
 }
 
-// returned handles a returned value: a value the function borrows gets a
-// second holder in the caller.
+// returned handles a returned value: an argument goes back to the caller, and
+// a mutable value of anybody else gets a second holder there.
 func (walker *ownershipWalker) returned(value *shimast.Node) {
-	if reasons := borrowedReasons(walker.holdersOf(value)); reasons != "" {
+	holders := walker.holdersOf(value)
+
+	for _, current := range holders {
+		if effect := walker.effectOn(current); effect != nil && walker.nesting == settings.EmptyLength {
+			effect.returned = true
+		}
+	}
+
+	if reasons := notOwnedReasons(holders); reasons != "" {
 		walker.report(value, diagnostic.SecondHolder,
 			nodeText(walker.file, value)+" is returned: "+reasons,
-			"declare the parameter as Owned to take ownership, or return a new object with the same fields")
+			"return a new object with the same fields")
 	}
-}
-
-// moved moves the value of an argument into an Owned parameter: a value the
-// function owns cannot be used afterwards; any other value cannot be moved.
-func (walker *ownershipWalker) moved(argument *shimast.Node, holders []*holder, into string) {
-	record := moveRecord{
-		at: argument, into: into, location: walker.analyzer.location(walker.file, argument), later: false,
-	}
-	walker.moveInto(argument, holders, &record,
-		"declare the parameter of this function as Owned, or pass a new object with the same fields")
 }
 
 // moveInto moves a value into the place a record describes, or reports CP402
@@ -706,18 +789,10 @@ func (walker *ownershipWalker) moveInto(node *shimast.Node, holders []*holder, r
 	}
 
 	if len(reasons) > settings.EmptyLength {
-		walker.report(
-			node,
-			diagnostic.MovedBorrow,
-			nodeText(
-				walker.file,
-				node,
-			)+" cannot be moved into "+record.into+reasonSeparator+strings.Join(
-				reasons,
-				"; ",
-			),
-			suggestion,
-		)
+		walker.report(node, diagnostic.MovedBorrow,
+			nodeText(walker.file, node)+" cannot be moved into "+record.into+record.stores+reasonSeparator+
+				strings.Join(reasons, "; "),
+			suggestion)
 	}
 }
 

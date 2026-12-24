@@ -48,7 +48,9 @@ func (prover *prover) assignProperty(assigned *shimast.Node, stored value) {
 		return
 	}
 
-	prover.obligateShape(prover.declaredShapeOf(name), stored, where)
+	declared := prover.declaredShapeOf(name)
+	prover.heldByWeaker(declared, stored, identityOf(object))
+	prover.obligateShape(declared, stored, where)
 }
 
 // assignLength stores a new length: a longer length leaves holes, which are
@@ -79,11 +81,13 @@ func (prover *prover) assignElement(assigned *shimast.Node, stored value) {
 	switch {
 	case object.array != nil:
 		if element := prover.writtenElement(access.Expression, object.array); element != nil {
+			prover.heldByWeaker(element, stored, object.array.identity)
 			prover.obligateShape(element, stored, where)
 		}
-	case object.array == nil:
-		prover.obligateShape(prover.declaredShapeOf(access.ArgumentExpression), stored, where)
 	default:
+		declared := prover.declaredShapeOf(access.ArgumentExpression)
+		prover.heldByWeaker(declared, stored, identityOf(object))
+		prover.obligateShape(declared, stored, where)
 	}
 }
 
@@ -261,6 +265,7 @@ func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver v
 			continue
 		}
 
+		prover.heldByWeaker(element, arguments[index], receiver.array.identity)
 		prover.obligateShape(element, arguments[index], where)
 	}
 }

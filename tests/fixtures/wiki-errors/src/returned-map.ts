@@ -1,3 +1,5 @@
-export function allPrices(prices: ReadonlyMap<string, number>): ReadonlyMap<string, number> {
-  return prices;
+const sharedPrices: ReadonlyMap<string, number> = new Map([["tea", 1]]);
+
+export function allPrices(): ReadonlyMap<string, number> {
+  return sharedPrices;
 }

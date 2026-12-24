@@ -84,6 +84,18 @@ func (prover *prover) awaitExpression(node *shimast.Node) value {
 	return result
 }
 
+// yieldExpression evaluates yield operand. The code that runs through the
+// generator runs while it waits: it can write everything its types allow,
+// also what the generator has as readonly.
+func (prover *prover) yieldExpression(node *shimast.Node) value {
+	prover.walk(node)
+	prover.obligateBorrowedAt(node, diagnostic.WhenItYields)
+	prover.epoch++
+	prover.resumed = prover.epoch
+
+	return prover.opaqueOf(node, nodeText(prover.file, node))
+}
+
 // settled is the value a promise expression resolves to when it is
 // fulfilled; a rejection never resumes the code that uses it. typed is the
 // await expression, whose TypeScript type is the type of that value, or nil

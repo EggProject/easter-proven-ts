@@ -5,6 +5,7 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
@@ -54,6 +55,7 @@ func (prover *prover) statementExecutors() map[shimast.Kind]func(statement *shim
 		},
 		shimast.KindThrowStatement: func(statement *shimast.Node) bool {
 			prover.value(statement.AsThrowStatement().Expression)
+			prover.obligateBorrowedAt(statement, diagnostic.WhenItThrows)
 
 			return true
 		},

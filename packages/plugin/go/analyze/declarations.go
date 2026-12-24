@@ -82,6 +82,11 @@ func (prover *prover) declarePattern(variable *shimast.VariableDeclaration, init
 	}
 
 	prover.bindPattern(variable.Name(), initial)
+
+	if prover.analyzer.ownership && prover.analyzer.patternRuns(variable.Name()) {
+		prover.obligateBorrowedDuring(variable.Name(), nodeText(prover.file, variable.Name()), nil)
+		prover.epoch++
+	}
 }
 
 // bound is a value stored in a binding that can be reassigned, or that is

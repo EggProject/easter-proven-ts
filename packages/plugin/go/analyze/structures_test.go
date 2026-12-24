@@ -26,7 +26,7 @@ export function wrong(item: Item): PositiveOrZeroNumber { return item.price - 1;
 
 // TestReadonlyFieldIsTheSameValue verifies that a readonly field read twice
 // is the same value, also after a call, while a mutable field is read again
-// after a call.
+// after a call that writes.
 func TestReadonlyFieldIsTheSameValue(test *testing.T) {
 	test.Parallel()
 
@@ -42,8 +42,16 @@ export function mutableField(counter: Counter): PositiveInteger {
 export function mutableFieldAfterCall(counter: Counter): PositiveInteger {
   if (counter.count > 1) { touch(); return counter.count - 1; } return 1;
 }
+const log: number[] = [];
+function touchModule(): void { log.push(1); }
+export function readonlyFieldAfterWrite(item: Item): PositiveOrZeroNumber {
+  if (item.price > 5) { touchModule(); return item.price - 5; } return 0;
+}
+export function mutableFieldAfterWrite(counter: Counter): PositiveInteger {
+  if (counter.count > 1) { touchModule(); return counter.count - 1; } return 1;
+}
 `)
-	expectMessages(test, messages, "[CP100] Contract violated: return value of mutableFieldAfterCall")
+	expectMessages(test, messages, "[CP100] Contract violated: return value of mutableFieldAfterWrite")
 }
 
 // TestObjectLiteralProvesEachField verifies the obligation of every field of
@@ -309,7 +317,7 @@ func TestRecursiveTypeEnds(test *testing.T) {
 type Tree = { readonly size: PositiveOrZeroNumber; readonly children: readonly Tree[] };
 function size(tree: Tree): PositiveOrZeroNumber { return tree.size; }
 export function passed(tree: Tree): PositiveOrZeroNumber { return size(tree); }
-export function wrapped(tree: Owned<Tree>): Tree { return { size: tree.size, children: [tree] }; }
+export function wrapped(tree: Tree): Tree { return { size: tree.size, children: [tree] }; }
 export function wrong(tree: Tree): Tree { return { size: 1, children: [{ size: -1, children: [] }] }; }
 `)
 	expectMessages(test, messages, "return value.children[0].size of wrong")

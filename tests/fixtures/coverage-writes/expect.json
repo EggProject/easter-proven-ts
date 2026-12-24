@@ -155,6 +155,14 @@
         "contains": ["Contract not proven for return value of changed"]
       },
       {
+        "code": "CP100",
+        "file": "src/field-read-after-call.ts",
+        "line": 19,
+        "contains": [
+          "Contract violated: return value of changedWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/frozen-object-write.ts",
         "line": 6,
@@ -171,6 +179,30 @@
         "file": "src/logical-or-assignment.ts",
         "line": 6,
         "contains": ["Contract not proven for return value of changed"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/module-array-change.ts",
+        "line": 13,
+        "contains": [
+          "Contract violated: argument items[0] of kept.push in pushedWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/module-array-change.ts",
+        "line": 17,
+        "contains": [
+          "Contract violated: argument items[0] of kept.fill in filledWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/module-array-change.ts",
+        "line": 21,
+        "contains": [
+          "Contract violated: argument items[0] of store.prices.push in pushedToAFieldWrong can break PositiveOrZeroNumber"
+        ]
       },
       {
         "code": "CP200",

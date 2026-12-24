@@ -5,5 +5,9 @@ interface Item {
 }
 
 export function spoil(item: Item): void {
-  Object.assign(item, { price: -1 });
+  Reflect.set(item, "price", -1);
+}
+
+export function lowered(item: Item): void {
+  Reflect.set(item, "price", 1);
 }

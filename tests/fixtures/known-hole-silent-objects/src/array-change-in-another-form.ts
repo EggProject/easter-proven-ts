@@ -97,9 +97,6 @@ export function byThePrototype(prices: PositiveOrZeroNumber[]): void {
 export function byReflect(prices: PositiveOrZeroNumber[]): void {
   Reflect.apply(prices.push, prices, [-1]);
 }
-export function byObjectAssign(prices: PositiveOrZeroNumber[]): void {
-  Object.assign(prices, [-1]);
-}
 export function ofAVariableAssignedInABranch(isFirst: boolean, first: PositiveOrZeroNumber[], second: PositiveOrZeroNumber[]): void {
   let chosen = first;
   if (!isFirst) {

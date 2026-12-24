@@ -567,6 +567,14 @@
         "contains": ["Contract not proven for return value of counted"]
       },
       {
+        "code": "CP100",
+        "file": "src/module-array-element.ts",
+        "line": 17,
+        "contains": [
+          "Contract violated: value assigned to item.price in changedWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/object-accessors.ts",
         "line": 7,
@@ -592,9 +600,33 @@
       },
       {
         "code": "CP200",
+        "file": "src/object-define-borrowed.ts",
+        "line": 7,
+        "contains": ["Contract not proven for parameter item.price of spoiled when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-define-borrowed.ts",
+        "line": 10,
+        "contains": ["Contract not proven for parameter item.price of spoiledAll when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-define-properties.ts",
+        "line": 6,
+        "contains": ["Contract not proven for return value of defined"]
+      },
+      {
+        "code": "CP200",
         "file": "src/object-define-property.ts",
         "line": 9,
         "contains": ["Contract not proven for return value of defined"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-define-property.ts",
+        "line": 9,
+        "contains": ["Contract not proven for parameter item.price of defined when it returns"]
       },
       {
         "code": "CP200",
@@ -649,6 +681,14 @@
         "file": "src/object-rest.ts",
         "line": 9,
         "contains": ["Contract not proven for return value of priceOf"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-set-prototype.ts",
+        "line": 8,
+        "contains": [
+          "Contract not proven for parameter offer.discount of discountOf when it returns"
+        ]
       },
       {
         "code": "CP200",
@@ -708,6 +748,24 @@
         "code": "CP200",
         "file": "src/reflect-changes.ts",
         "line": 13,
+        "contains": ["Contract not proven for return value of changedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-define-borrowed.ts",
+        "line": 7,
+        "contains": ["Contract not proven for parameter item.price of spoiled when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-define-property.ts",
+        "line": 9,
+        "contains": ["Contract not proven for return value of changed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-define-property.ts",
+        "line": 14,
         "contains": ["Contract not proven for return value of changedWrong"]
       },
       {

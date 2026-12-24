@@ -14,8 +14,8 @@ export function unguarded(value: PositiveOrZeroNumber): PositiveOrZeroNumber {
 
 type Item = { price: PositiveOrZeroNumber };
 
-// An excluded package needs no Owned marker: a borrowed value may be passed
-// to it, and what it returns is not tracked.
+// The body of a function of an excluded package is not read: what it returns
+// is unknown.
 export function returnedFromExcluded(item: Item): unknown {
   return keep(item);
 }

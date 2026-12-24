@@ -86,9 +86,11 @@ type Analyzer struct {
 	scalarShapes    map[string]*shape
 	conditions      map[*shape]bool
 	reported        map[string]bool
-	// summaries remembers for each function whether a call of it can change
-	// only its arguments for mutable parameters (changesOnlyItsParameters).
-	summaries map[*shimast.Node]bool
+	// effects finds what a call of each function does with its arguments.
+	effects *effectsInference
+	// trusted remembers for each constant of a module whether its declared type
+	// always holds (trustedConstant).
+	trusted map[*shimast.Symbol]bool
 	// library is every contract of the library, ordered by name, once read.
 	library          []*Contract
 	workingDirectory string
@@ -119,7 +121,8 @@ func New(
 		scalarShapes:     map[string]*shape{},
 		conditions:       map[*shape]bool{},
 		reported:         map[string]bool{},
-		summaries:        map[*shimast.Node]bool{},
+		effects:          newEffectsInference(),
+		trusted:          map[*shimast.Symbol]bool{},
 		ownership:        true,
 		library:          nil,
 		diagnostics:      nil,
@@ -150,7 +153,6 @@ func (analyzer *Analyzer) Run() *Result {
 
 		edits := newFileEdits(file)
 		analyzer.checkForeignContracts(file)
-		analyzer.checkOwnedPlacement(file)
 		analyzer.checkModuleOwnership(file)
 		analyzer.proveStatements(file, moduleTopLevel, file.AsNode(), file.Statements.Nodes)
 		analyzer.visit(edits, file, file.AsNode())

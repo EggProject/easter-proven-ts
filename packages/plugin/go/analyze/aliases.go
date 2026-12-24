@@ -36,12 +36,18 @@ type identity struct {
 	// analyses (a variable or parameter of a weaker type, a cast, delete),
 	// not a call it does not analyse; notExposed otherwise.
 	aliasedSince int
+	// loose is set when another reference can write what the declared type of
+	// the object has as readonly.
+	loose bool
+	// outer marks a constant declared outside the function: other functions
+	// can write it during a call.
+	outer bool
 }
 
 func newIdentity() *identity {
 	return &identity{
 		parentObject: nil, parentArray: nil, contract: nil, contractEpoch: noEpoch, contractCall: "",
-		exposedSince: notExposed, aliasedSince: notExposed,
+		exposedSince: notExposed, aliasedSince: notExposed, loose: false, outer: false,
 	}
 }
 
@@ -97,6 +103,10 @@ func adopt(child value, object *objectValue, array *arrayHandle) {
 // A value a callee borrows whose facts its parameter type gives afterwards
 // (lending) is not exposed.
 func (prover *prover) exposeTo(declared *shape, stored value) {
+	if !prover.exposingUnanalysed && !prover.lending[identityOf(stored)] {
+		prover.loosenTo(declared, stored)
+	}
+
 	switch {
 	case stored.object != nil && !prover.lending[stored.object.identity]:
 		prover.exposeObjectTo(declared, stored.object)
@@ -129,6 +139,7 @@ func (prover *prover) exposeObjectTo(declared *shape, object *objectValue) {
 			fieldShape = found.shape
 		}
 
+		prover.heldByWeaker(fieldShape, literalField.value, object.identity)
 		prover.exposeTo(fieldShape, literalField.value)
 	}
 }
@@ -150,6 +161,7 @@ func (prover *prover) exposeArrayTo(declared *shape, handle *arrayHandle) {
 
 	for _, part := range handle.snapshot.parts {
 		if part.spread == nil {
+			prover.heldByWeaker(element, part.value, handle.identity)
 			prover.exposeTo(element, part.value)
 		} else {
 			prover.exposeArrayTo(declared, part.spread)
@@ -236,10 +248,10 @@ func (prover *prover) exposeArrayParts(handle *arrayHandle) {
 func (prover *prover) exposeNested(current value) {
 	switch {
 	case current.object != nil && current.object.identity.exposedSince == notExposed:
-		current.object.identity.exposedSince = prover.epoch
+		prover.markExposed(current.object.identity)
 		prover.exposeObjectParts(current.object)
 	case current.array != nil && current.array.identity.exposedSince == notExposed:
-		current.array.identity.exposedSince = prover.epoch
+		prover.markExposed(current.array.identity)
 		prover.exposeArrayParts(current.array)
 	default:
 	}

@@ -10,7 +10,7 @@ flowchart TD
   B --> C["Load the program and ask TypeScript for its errors"]
   C --> D["Find, verify and copy z3; a failure is CP900"]
   D --> M["CP200 for a byte that is not valid UTF-8, anywhere in a file of the project and only in a string literal of every other file; CP200 for a field name in two spellings. Both leave out the declaration files and the files under node_modules of a package in exclude"]
-  M --> E["Each file: CP020, CP404, then the ownership rules and the proof of its top level"]
+  M --> E["Each file: CP020, then the ownership rules and the proof of its top level"]
   E --> F["Each function: CP001, CP002, the ownership rules, the proof, the checks written into its source text"]
   F --> G{"Any CP error?"}
   G -->|yes| H["Exit code 2, no output"]

@@ -50,9 +50,9 @@ type prover struct {
 	declarations   []smt.Declaration
 	// loops are the loops executed so far, in order.
 	loops []*loop
-	// borrowed are the parameters the function borrows, which must have their
-	// declared types where it returns.
-	borrowed []borrowedParameter
+	// borrowed are the parameters of the function and the constants of a module
+	// it uses, which must have their declared types wherever other code runs.
+	borrowed []borrowedValue
 	fresh    int
 	// epoch counts the calls and writes so far: a mutable field or array read
 	// in an earlier epoch could have changed since.
@@ -66,6 +66,9 @@ type prover struct {
 	// exposingUnanalysed is set while values are exposed to code the prover
 	// does not analyse.
 	exposingUnanalysed bool
+	// resumed is the epoch in which the code that runs through a generator
+	// last ran.
+	resumed int
 	// resolves marks a function whose declared return type is Promise<Type>:
 	// returnShape is Type, and a returned expression is proven by the value
 	// it resolves to.
@@ -103,7 +106,7 @@ func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope
 		lending:        nil,
 		readByIndex:    false,
 
-		exposingUnanalysed: false,
+		exposingUnanalysed: false, resumed: firstEpoch,
 
 		unrolledPosition: notUnrolling,
 	}
@@ -223,7 +226,10 @@ func (analyzer *Analyzer) proveStatements(
 	statements []*shimast.Node,
 ) {
 	prover := analyzer.newProver(file, name, scope)
-	prover.executeStatements(statements)
+	if !prover.executeStatements(statements) && len(statements) > settings.EmptyLength {
+		prover.obligateBorrowedAtExit(statements[len(statements)-singleArgument])
+	}
+
 	analyzer.finish(prover)
 }
 
@@ -272,21 +278,14 @@ func (prover *prover) bindParameter(parameter *shimast.Node) {
 	prover.state[symbol] = prover.assumeFresh(declared, name.Text(), name)
 	prover.escape(name.Text(), prover.state[symbol])
 	prover.observeValue(name.Text(), prover.state[symbol])
-	prover.recordBorrowed(declaration, declared, name.Text(), prover.state[symbol])
+	prover.recordBorrowed("parameter "+name.Text(), declared, prover.state[symbol])
 }
 
-// recordBorrowed records a parameter without Owned whose value is an object
-// or an array: with ownership it must have its declared type where the
-// function returns.
-func (prover *prover) recordBorrowed(
-	declaration *shimast.ParameterDeclaration,
-	declared *shape,
-	name string,
-	bound value,
-) {
-	if prover.analyzer.ownership && !prover.analyzer.isOwnedMarker(declaration.Type) &&
-		(bound.object != nil || bound.array != nil) {
-		prover.borrowed = append(prover.borrowed, borrowedParameter{declared: declared, name: name, value: bound})
+// recordBorrowed records a parameter whose value is an object or an array:
+// with ownership it must have its declared type where the function returns.
+func (prover *prover) recordBorrowed(name string, declared *shape, bound value) {
+	if prover.analyzer.ownership && (bound.object != nil || bound.array != nil) {
+		prover.borrowed = append(prover.borrowed, borrowedValue{declared: declared, name: name, value: bound})
 	}
 }
 

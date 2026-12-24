@@ -25,7 +25,7 @@ flowchart TD
 | Topic                                                          | Constructs                                                                 |
 | -------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | [Types](coverage/types.md)                                     | assertions, narrowing, generic, conditional, mapped, tuple and enum types  |
-| [Ownership](coverage/ownership.md)                             | who may change or keep a value: borrowed parameters, copies and resources  |
+| [Ownership](coverage/ownership.md)                             | who may change or keep a value: parameters, copies and resources           |
 | [Writes](coverage/writes.md)                                   | assignments and other changes, and reading a value again after them        |
 | [Calls](coverage/calls.md)                                     | parameters, callbacks, overloads, recursion and code of other packages     |
 | [Numbers and strings](coverage/numbers-and-strings.md)         | operators, `Math`, conversions, text and dates                             |

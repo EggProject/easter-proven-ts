@@ -85,7 +85,7 @@ func (prover *prover) snapshotOf(handle *arrayHandle) *arraySnapshot {
 		return snapshot
 	}
 
-	if !handle.mutable || handle.epoch == prover.epoch {
+	if handle.epoch == prover.epoch || !handle.mutable && prover.keepsReadonly(handle.identity, handle.epoch) {
 		return handle.snapshot
 	}
 

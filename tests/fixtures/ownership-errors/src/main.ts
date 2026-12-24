@@ -1,26 +1,31 @@
-import type { PositiveOrZeroNumber, Owned } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 type Item = { price: PositiveOrZeroNumber };
 type Cart = { items: Item[] };
 
-function addItem(cart: Owned<Cart>, item: Owned<Item>): Cart {
+function addItem(cart: Cart, item: Item): Cart {
   cart.items.push(item);
   return cart;
 }
 
-function consume(item: Owned<Item>): number {
-  return item.price;
+let lastItem: Item | undefined = undefined;
+
+function consume(item: Item): number {
+  const price = item.price;
+  lastItem = item;
+  return price;
 }
 
-// CP401: a variable is used after it was moved into an Owned parameter.
+// CP401: a variable is used after it was moved into a parameter the function
+// stores.
 
-export function usedAfterMove(cart: Owned<Cart>): number {
+export function usedAfterMove(cart: Cart): number {
   const item: Item = { price: 1 };
   const filled = addItem(cart, item);
   return item.price + filled.items.length;
 }
 
-export function movedInOneBranch(cart: Owned<Cart>, add: boolean): number {
+export function movedInOneBranch(cart: Cart, add: boolean): number {
   const item: Item = { price: 1 };
   if (add) {
     addItem(cart, item);
@@ -37,14 +42,33 @@ export function movedInALoop(count: number): number {
   return total;
 }
 
-// CP402: a value the function only borrows is moved.
+// CP401: the function that stores the value is called by another function.
 
-export function movesABorrowedParameter(cart: Owned<Cart>, item: Item): Cart {
-  return addItem(cart, item);
+function consumeThroughAnother(item: Item): number {
+  return consume(item);
 }
 
-export function movesAPartOfABorrowedParameter(cart: Cart): number {
+export function usedAfterTheOther(): number {
+  const item: Item = { price: 1 };
+  consumeThroughAnother(item);
+  return item.price;
+}
+
+function consumeFirst(cart: Cart): number {
   return cart.items.length > 0 ? consume(cart.items[0]) : 0;
+}
+
+export function usedAfterAPartOfIt(cart: Cart): number {
+  consumeFirst(cart);
+  return cart.items.length;
+}
+
+// CP402: a value the function does not hold alone is moved.
+
+const sharedItem: Item = { price: 1 };
+
+export function movesAModuleVariable(): number {
+  return consume(sharedItem);
 }
 
 export function movesACapturedValue(): number {
@@ -53,30 +77,14 @@ export function movesACapturedValue(): number {
   return consume(item) + read();
 }
 
-export function capturedByAnEscapingFunction(item: Item): void {
-  setTimeout((): void => {
-    item.price = 0;
-  }, 0);
+// CP403: a second live holder of a value.
+
+export function returnsAModuleVariable(): Item {
+  return sharedItem;
 }
 
-// CP403: a second live holder of a value the function only borrows.
-
-let lastItem: Item | undefined = undefined;
-
-export function storesInAModuleVariable(item: Item): void {
-  lastItem = item;
-}
-
-export function storesInAnotherObject(cart: Cart, item: Item): void {
-  cart.items.push(item);
-}
-
-export function returnsABorrowedParameter(item: Item): Item {
-  return item;
-}
-
-export function returnsInANewObject(item: Item): Cart {
-  return { items: [item] };
+export function returnsItInANewObject(): Cart {
+  return { items: [sharedItem] };
 }
 
 function emptyBoth(target: Cart, source: Item[]): void {

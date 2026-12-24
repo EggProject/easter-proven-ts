@@ -39,22 +39,12 @@
     },
     {
       "module": "module-variable-write.js",
-      "expression": "module.pushedToAConstant()",
-      "returns": -1
-    },
-    {
-      "module": "module-variable-write.js",
       "expression": "module.writtenInAVariable()",
       "returns": -1
     },
     {
       "module": "module-variable-write.js",
-      "expression": "module.pushedToAField()",
-      "returns": -1
-    },
-    {
-      "module": "module-variable-write.js",
-      "expression": "module.filledInAConstant()",
+      "expression": "module.pushedToAVariable()",
       "returns": -1
     },
     {
@@ -125,6 +115,41 @@
     {
       "module": "weaker-second-name.js",
       "expression": "module.changedByACall()",
+      "returns": -1
+    },
+    {
+      "module": "weaker-name-of-unknown-value.js",
+      "expression": "((item) => { module.readByAt([item]); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "weaker-name-of-unknown-value.js",
+      "expression": "((item) => { module.readFromAMap(new Map([[\"tea\", item]])); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "weaker-name-of-unknown-value.js",
+      "expression": "((item) => { module.destructured({ item }); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "weaker-name-of-unknown-value.js",
+      "expression": "((item) => { module.heldByAReference(item); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "weaker-name-of-unknown-value.js",
+      "expression": "((item) => { module.heldByAnArray(item); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "weaker-name-of-unknown-value.js",
+      "expression": "((item) => { module.heldByAMap(item); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "weaker-name-of-unknown-value.js",
+      "expression": "((item) => { module.readByObjectValues({ first: item }); return item.price; })({ price: 1 })",
       "returns": -1
     },
     {

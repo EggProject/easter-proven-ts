@@ -1,4 +1,4 @@
-import type { PositiveOrZeroNumber, Owned } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 type Item = { price: PositiveOrZeroNumber };
 type Cart = { items: Item[] };
@@ -6,7 +6,7 @@ type Cart = { items: Item[] };
 // CP403: the function setTimeout runs later holds the cart, and the cart is
 // also returned: two mutable holders.
 
-export function returnedAfterCapture(line: Owned<Item>): Cart {
+export function returnedAfterCapture(line: Item): Cart {
   const cart: Cart = { items: [] };
   setTimeout((): void => {
     cart.items.push(line);
@@ -24,10 +24,24 @@ export function readAfterCapture(): number {
   return cart.items.length;
 }
 
-// CP402: a borrowed cart cannot move into a function that runs later.
+// CP401: a function that captures its parameter in a function that runs later
+// takes the cart from its caller.
 
-export function capturesABorrow(cart: Cart): void {
+function clearLater(cart: Cart): void {
   setTimeout((): void => {
     cart.items.splice(0);
   }, 0);
+}
+
+export function readAfterClearLater(cart: Cart): number {
+  clearLater(cart);
+  return cart.items.length;
+}
+
+// CP402: a variable declared outside the function cannot move away.
+
+const shared: Cart = { items: [] };
+
+export function givesTheSharedCart(): void {
+  clearLater(shared);
 }

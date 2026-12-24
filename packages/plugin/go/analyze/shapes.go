@@ -120,10 +120,6 @@ func (analyzer *Analyzer) shapeOf(typeNode *shimast.Node) *shape {
 
 // resolveShape resolves a type annotation that is not resolved yet.
 func (analyzer *Analyzer) resolveShape(typeNode *shimast.Node) *shape {
-	if inner := analyzer.ownedInner(typeNode); inner != nil {
-		return analyzer.shapeOf(inner)
-	}
-
 	if contract := analyzer.contractOf(typeNode); contract != nil {
 		return analyzer.scalarShape(contract)
 	}

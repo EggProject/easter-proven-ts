@@ -1,0 +1,442 @@
+package analyze
+
+import (
+	"slices"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// lentArgument is an argument of a call, also the receiver of a method, with
+// its holders and what the callee does with it.
+type lentArgument struct {
+	node *shimast.Node
+	// declared is the declared type of the parameter, or nil when it is not
+	// known.
+	declared *shape
+	// parameter names the parameter in messages.
+	parameter string
+	holders   []*holder
+	effect    parameterEffect
+	// callback marks a function written as the argument: its holders are what
+	// it captures.
+	callback bool
+	// callbackChanges marks a callback that can change what it captures.
+	callbackChanges bool
+	readonly        bool
+}
+
+// applyCall applies what a callee does to the arguments of a call, and
+// records it in a summary.
+func (walker *ownershipWalker) applyCall(node *shimast.Node, effects *functionEffects, lent []lentArgument) {
+	walker.runs(effects)
+	walker.lentTogether(node, lent)
+	walker.changedMeanwhile(node, effects, lent)
+
+	for index := range lent {
+		walker.applyEffect(node, &lent[index])
+	}
+}
+
+// runs records in a summary what a function that is called does besides
+// using its arguments.
+func (walker *ownershipWalker) runs(effects *functionEffects) {
+	if walker.summary == nil {
+		return
+	}
+
+	walker.summary.unknown = walker.summary.unknown || effects.unknown
+	walker.summary.callsBack = walker.summary.callsBack || effects.callsBack
+	walker.summary.throws = walker.summary.throws || effects.throws
+
+	for symbol := range effects.written {
+		walker.changedHolders(walker.symbolHolders(symbol))
+	}
+}
+
+// applyEffect applies what a callee does to one argument.
+func (walker *ownershipWalker) applyEffect(node *shimast.Node, lent *lentArgument) {
+	if lent.callback {
+		return
+	}
+
+	for _, current := range lent.holders {
+		if effect := walker.effectOn(current); effect != nil && lent.effect.asserted {
+			effect.asserted = true
+		}
+	}
+
+	if lent.effect.changed && walker.summary != nil && len(lent.holders) > settings.EmptyLength {
+		walker.changedHolders(lent.holders)
+	}
+
+	calleeName := nodeText(walker.file, calleeOf(node))
+	record := moveRecord{
+		at: lent.node, into: parameterOf(lent.parameter, calleeName),
+		location: walker.analyzer.location(walker.file, lent.node), stores: "", later: false,
+	}
+
+	switch {
+	case lent.effect.kept != nil:
+		walker.keep(lent.holders, lent.effect.kept)
+
+		record.stores = walker.storesAt(lent.effect.kept)
+		walker.moveInto(lent.node, walker.givenAway(lent), &record, "pass a new object with the same fields")
+	case lent.effect.awaited != nil:
+		walker.heldUntilSettled(node, lent, &record)
+	default:
+	}
+}
+
+// storesAt says where a callee stores what it gets.
+func (walker *ownershipWalker) storesAt(place *keptPlace) string {
+	if place.node == nil {
+		return ", which can store it, because its body is not visible"
+	}
+
+	return ", which stores it at " + walker.analyzer.location(place.file, place.node)
+}
+
+// givenAway are the holders that lose the value of an argument the callee
+// stores: the mutable ones. Through a deeply readonly parameter the callee
+// cannot change the value, so a holder that keeps every condition of the
+// parameter type may go on using it.
+func (walker *ownershipWalker) givenAway(lent *lentArgument) []*holder {
+	var given []*holder
+
+	for _, current := range lent.holders {
+		if current.mutable && !(lent.readonly && walker.keepsType(current, lent)) {
+			given = append(given, current)
+		}
+	}
+
+	return given
+}
+
+// keepsType reports whether every write a holder allows keeps the conditions
+// of the declared type of the parameter its value is passed to.
+func (walker *ownershipWalker) keepsType(current *holder, lent *lentArgument) bool {
+	if lent.declared == nil {
+		return false
+	}
+
+	if !walker.analyzer.hasConditions(lent.declared) {
+		return true
+	}
+
+	return current.declared != nil && skipOuter(lent.node).Kind == shimast.KindIdentifier &&
+		walker.analyzer.preserves(current.declared, lent.declared)
+}
+
+// heldUntilSettled handles an argument an async callee still uses after its
+// first await. A call that is awaited where it is written gives the value back
+// before the next statement; until then the caller of this function has to
+// leave it alone, too. Any other call holds it.
+func (walker *ownershipWalker) heldUntilSettled(node *shimast.Node, lent *lentArgument, record *moveRecord) {
+	if walker.settlesHere(node) {
+		for _, current := range lent.holders {
+			if effect := walker.effectOn(current); effect != nil && effect.awaited == nil {
+				effect.awaited = lent.effect.awaited
+			}
+		}
+
+		return
+	}
+
+	walker.keep(lent.holders, walker.placeOf(lent.node))
+
+	mutable := slices.DeleteFunc(slices.Clone(lent.holders), func(current *holder) bool { return !current.mutable })
+	record.stores = ", which uses it after its await at " +
+		walker.analyzer.location(sourceFileOf(lent.effect.awaited), lent.effect.awaited)
+	walker.moveInto(lent.node, mutable, record, "await the call where it is written")
+}
+
+// settlesHere reports whether the promise a call returns is awaited where
+// the call is written, also as an element of the array Promise.all or
+// Promise.allSettled gets, or is returned: then the caller of this function
+// holds it.
+func (walker *ownershipWalker) settlesHere(node *shimast.Node) bool {
+	placed := outerParent(node)
+
+	switch {
+	case placed.parent == nil:
+		return false
+	case placed.parent.Kind == shimast.KindAwaitExpression, placed.parent.Kind == shimast.KindReturnStatement:
+		return true
+	case placed.parent.Kind == shimast.KindArrowFunction:
+		return placed.parent == walker.function
+	case placed.parent.Kind == shimast.KindArrayLiteralExpression:
+		list := outerParent(placed.parent)
+
+		return list.parent != nil && list.parent.Kind == shimast.KindCallExpression &&
+			slices.Contains(settlingCallees(), nodeText(walker.file, calleeOf(list.parent))) &&
+			walker.declaredInStandardLibrary(list.parent) && walker.settlesHere(list.parent)
+	default:
+		return false
+	}
+}
+
+// lentTogether reports two arguments of one call that share a holder when
+// the callee can change or store one of them: it would hold the same value
+// twice, once mutably.
+func (walker *ownershipWalker) lentTogether(node *shimast.Node, lent []lentArgument) {
+	calleeName := nodeText(walker.file, calleeOf(node))
+
+	for first := range lent {
+		for second := first + singleArgument; second < len(lent); second++ {
+			walker.lentPair(calleeName, calleeName, &lent[first], &lent[second])
+		}
+	}
+}
+
+// changes reports whether a callee can change an argument, or a callback
+// written there what it captures.
+func (lent *lentArgument) changes() bool {
+	if lent.callback {
+		return lent.callbackChanges
+	}
+
+	return lent.effect.changed
+}
+
+// lentPair reports two arguments that share a holder when one of them can be
+// changed: together is the function that gets both, calleeName the one whose
+// parameters they are.
+func (walker *ownershipWalker) lentPair(together, calleeName string, first, second *lentArgument) {
+	changing := first
+	if !changing.changes() {
+		changing = second
+	}
+
+	if !changing.changes() || first.callback && second.callback || !sharesHolder(first.holders, second.holders) {
+		return
+	}
+
+	how := parameterOf(changing.parameter, calleeName) + " can change them"
+	if changing.callback {
+		how = "the function passed as " + parameterOf(changing.parameter, calleeName) + " can change them"
+	}
+
+	walker.report(second.node, diagnostic.SecondHolder,
+		nodeText(walker.file, first.node)+" and "+nodeText(walker.file, second.node)+" are passed to "+
+			together+" together, and "+how,
+		"pass values that do not contain each other")
+}
+
+// changedMeanwhile reports a variable declared outside the function that is
+// passed to a parameter with a readonly field, when code that writes the
+// variable can run during the call: the callee relies on the field staying as
+// it is.
+func (walker *ownershipWalker) changedMeanwhile(node *shimast.Node, effects *functionEffects, lent []lentArgument) {
+	if walker.summary != nil {
+		return
+	}
+
+	for index := range lent {
+		argument := &lent[index]
+		if argument.callback || argument.declared == nil || !fixesFields(argument.declared, map[*shape]bool{}) {
+			continue
+		}
+
+		for _, current := range argument.holders {
+			if current.kind == holderOuter && current.mutable &&
+				(effects.written[current.symbol] || effects.callsBack && effects.unknown || argument.effect.awaited != nil) {
+				calleeName := nodeText(walker.file, calleeOf(node))
+				walker.report(argument.node, diagnostic.SecondHolder,
+					nodeText(walker.file, argument.node)+" is passed to "+calleeName+", which runs code that can change "+
+						current.name+", and "+parameterOf(argument.parameter, calleeName)+
+						" has a readonly field"+reasonSeparator+current.reason(),
+					"pass a new object with the same fields")
+			}
+		}
+	}
+}
+
+// fixesFields reports whether a type has a readonly field or readonly
+// elements: a function relies on them staying as they are during its call.
+func fixesFields(declared *shape, seen map[*shape]bool) bool {
+	if seen[declared] {
+		return false
+	}
+
+	seen[declared] = true
+
+	return declared.readonly ||
+		slices.ContainsFunc(declared.fields, func(current *field) bool {
+			return current.readonly || fixesFields(current.shape, seen)
+		}) ||
+		slices.ContainsFunc(declared.members, func(member *shape) bool { return fixesFields(member, seen) })
+}
+
+// lentTo are the arguments of a call of a function of the project with their
+// holders, the receiver of a method first.
+func (walker *ownershipWalker) lentTo(
+	node, declaration *shimast.Node, effects *functionEffects,
+) []lentArgument {
+	parameters := argumentParameters(declaration)
+
+	var lent []lentArgument
+	if receiver, found := walker.lentReceiver(node, declaration, effects); found {
+		lent = append(lent, receiver)
+	}
+
+	for index, argument := range node.Arguments() {
+		current := lentArgument{
+			node: argument, declared: nil, parameter: "", holders: nil, effect: effects.at(index), callback: false,
+			callbackChanges: false, readonly: false,
+		}
+
+		parameter := parameterAt(parameters, index)
+		if parameter == nil {
+			// The function gets it in arguments only.
+			continue
+		}
+
+		current.parameter = declarationName(parameter)
+		current.readonly = walker.analyzer.readonlyParameter(parameter)
+
+		if parameter.Type() != nil && parameter.AsParameterDeclaration().DotDotDotToken == nil {
+			current.declared = walker.analyzer.shapeOf(parameter.Type())
+		}
+
+		walker.lentHolders(&current)
+		lent = append(lent, current)
+	}
+
+	return lent
+}
+
+// parameterOf names a parameter of a callee in messages.
+func parameterOf(parameter, calleeName string) string {
+	return "parameter " + parameter + " of " + calleeName
+}
+
+// lentReceiver is the receiver of a call of a method of the project, lent to
+// its this parameter, which is implicit unless the method declares it.
+func (walker *ownershipWalker) lentReceiver(
+	node, declaration *shimast.Node, effects *functionEffects,
+) (lentArgument, bool) {
+	callee := skipOuter(node.Expression())
+	parameter := thisParameterOf(declaration)
+	lent := lentArgument{
+		node: nil, declared: nil, parameter: thisKeyword, holders: nil, effect: effects.receiver, callback: false,
+		callbackChanges: false, readonly: false,
+	}
+
+	if node.Kind != shimast.KindCallExpression ||
+		callee.Kind != shimast.KindPropertyAccessExpression && callee.Kind != shimast.KindElementAccessExpression ||
+		parameter == nil && declaration.Kind != shimast.KindMethodDeclaration &&
+			declaration.Kind != shimast.KindMethodSignature {
+		return lent, false
+	}
+
+	lent.node = callee.Expression()
+	lent.holders = walker.holdersOf(lent.node)
+
+	if parameter != nil {
+		lent.declared = walker.analyzer.shapeOf(parameter.Type())
+		lent.readonly = walker.analyzer.readonlyParameter(parameter)
+	}
+
+	return lent, true
+}
+
+// lentHolders finds the holders of an argument; a function written as an
+// argument holds what it captures, so that a callback and a value it changes
+// passed to one call share a holder.
+func (walker *ownershipWalker) lentHolders(lent *lentArgument) {
+	function := skipOuter(lent.node)
+
+	switch function.Kind {
+	case shimast.KindArrowFunction, shimast.KindFunctionExpression:
+	case shimast.KindSpreadElement:
+		lent.holders = walker.spreadOrValueHolders(function)
+
+		return
+	default:
+		lent.holders = walker.holdersOf(lent.node)
+
+		return
+	}
+
+	lent.callback = true
+
+	for _, identifier := range walker.captures(function) {
+		if walker.analyzer.isReference(identifier) {
+			lent.holders = unionOfHolders(lent.holders, walker.capturedHolders(identifier))
+		}
+	}
+
+	if len(lent.holders) > settings.EmptyLength && walker.summary == nil {
+		lent.callbackChanges = walker.changesCaptured(function, lent.holders)
+	}
+}
+
+// changesCaptured reports whether a nested function can change one of the
+// values it captures.
+func (walker *ownershipWalker) changesCaptured(function *shimast.Node, captured []*holder) bool {
+	written := walker.analyzer.effectsOf(function).written
+
+	return slices.ContainsFunc(captured, func(current *holder) bool {
+		// A nested function that writes this is not told apart: it counts.
+		return current.symbol == nil || written[current.symbol]
+	})
+}
+
+// parameterAt is the parameter that gets the argument at index: the rest
+// parameter for every argument from its position on.
+func parameterAt(parameters []*shimast.Node, index int) *shimast.Node {
+	if index < len(parameters) {
+		return parameters[index]
+	}
+
+	last := len(parameters) - singleArgument
+	if last >= settings.FirstElement && parameters[last].AsParameterDeclaration().DotDotDotToken != nil {
+		return parameters[last]
+	}
+
+	return nil
+}
+
+// foreignType reports whether a value of a type belongs to code outside the
+// project: a type declared outside it whose type arguments are such types
+// too (a DOM node, a Date, a Response), or no object at all. Nothing in the
+// project relies on a condition of such a value.
+func (analyzer *Analyzer) foreignType(current *shimchecker.Type) bool {
+	switch {
+	case current == nil:
+		return false
+	case current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
+		return !slices.ContainsFunc(current.Types(), func(member *shimchecker.Type) bool {
+			return !analyzer.foreignType(member)
+		})
+	case current.Flags()&referenceFlags == noFlags:
+		return true
+	case current.Flags()&shimchecker.TypeFlagsObject == noFlags || analyzer.isArrayLike(current):
+		return false
+	default:
+		return analyzer.declaredOutside(current.Symbol()) &&
+			!slices.ContainsFunc(analyzer.typeArguments(current), func(argument *shimchecker.Type) bool {
+				return !analyzer.foreignType(argument)
+			})
+	}
+}
+
+func (analyzer *Analyzer) declaredOutside(symbol *shimast.Symbol) bool {
+	return symbol != nil && len(symbol.Declarations()) > settings.EmptyLength &&
+		!slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
+			return analyzer.isProjectFile(sourceFileOf(declaration))
+		})
+}
+
+// typeArguments are the type arguments of a generic object type.
+func (analyzer *Analyzer) typeArguments(current *shimchecker.Type) []*shimchecker.Type {
+	if current.ObjectFlags()&shimchecker.ObjectFlagsReference == noFlags {
+		return nil
+	}
+
+	return shimchecker.Checker_getTypeArguments(analyzer.checker, current)
+}

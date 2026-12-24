@@ -4,6 +4,36 @@
     "diagnostics": [
       {
         "code": "CP200",
+        "file": "src/object-assign-borrowed.ts",
+        "line": 8,
+        "contains": ["Contract not proven for parameter item.price of spoil when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-assign-borrowed.ts",
+        "line": 12,
+        "contains": ["Contract not proven for parameter item.price of lowered when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/object-assign-borrowed.ts",
+        "line": 16,
+        "contains": ["Contract not proven for parameter prices[] of spoilElements when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-set-borrowed.ts",
+        "line": 8,
+        "contains": ["Contract not proven for parameter item.price of spoil when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-set-borrowed.ts",
+        "line": 12,
+        "contains": ["Contract not proven for parameter item.price of lowered when it returns"]
+      },
+      {
+        "code": "CP200",
         "file": "src/structured-clone.ts",
         "line": 8,
         "contains": ["Contract not proven for return value of cloned"]

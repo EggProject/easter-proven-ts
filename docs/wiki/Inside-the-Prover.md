@@ -68,10 +68,10 @@ Tests: `TestReadonlyFieldIsTheSameValue` in [structures_test.go](https://github.
 Every object and array has an `identity`, shared by its copies and linked to the container it was read from. Stored in a place whose type does not keep its conditions (`preserves`), it is exposed. From the next epoch on nothing is known about it, about what it contains and about the containers around it (`stale`).
 
 - Such places are a typed variable, a parameter, a field, an element, a cast other than `as const` and a destructuring with a type. `delete` of a field exposes the object too, and so does an inner function that does more than read it.
-- `aliasedSince` marks an exposure by code the prover analyses. An exposure to other code (an unresolved call, the standard library, a spread argument, an inner function) goes through `exposeUnanalysed` and is no alias. Only an alias makes the function prove a borrowed parameter again [when it returns](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Ownership-Rules#what-the-caller-knows-after-a-call).
+- `aliasedSince` marks an exposure by code the prover analyses. An exposure to other code (an unresolved call, the standard library, a spread argument, an inner function) goes through `exposeUnanalysed` and is no alias. Only an alias makes the function prove a parameter again [when it returns, throws, awaits or yields](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Ownership-Rules#what-the-caller-knows-after-a-call).
 - A write through an array is proven against the declared type of the expression it is written through (`writtenElement`), so a write through a name without the condition is allowed and makes the facts unknown.
 
-[The ownership rules](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Ownership-Rules) exclude a second name for a parameter outside the function, except in [the cases they do not check](https://github.com/EggProject/easter-proven-ts/wiki/One-Owner-at-a-Time#what-is-not-checked).
+[The ownership rules](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Ownership-Rules) find a second name for a parameter outside the function, except in [the cases they do not check](https://github.com/EggProject/easter-proven-ts/wiki/One-Owner-at-a-Time#what-is-not-checked).
 
 Tests: the fixture [aliasing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/aliasing/src/main.ts), and `TestBorrowedParameterChangedThroughAnAliasIsUnprovenWhenItReturns` in [ownership_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/ownership_test.go).
 
@@ -113,7 +113,7 @@ Tests: [loops-proven](https://github.com/EggProject/easter-proven-ts/blob/main/t
 
 - `Promise<Type>` is understood as the declared return type of a function (`promisedType`): its returns are proven by the value they resolve to.
 - `settled` gives the value of an `await` for [the forms with a model](https://github.com/EggProject/easter-proven-ts/wiki/How-the-Proof-Works#what-is-understood) and for a value whose type has no `then` (`mayBeThenable`). Any other promise settles to an unknown value.
-- An `await` starts an epoch, and the borrowed parameters are proven there as at a return, because the caller runs again (`obligateBorrowedAt`).
+- An `await` starts an epoch, and the parameters are proven there as at a return, because the caller runs again (`obligateBorrowedAt`).
 - An `async` callback and a generator are never inlined: their expression is not their result.
 
 Tests: `TestModelledPromiseFormsAreProven`, `TestUnmodelledPromiseFormsAreUnproven` and `TestBorrowedParameterChangedThroughAnAliasIsUnprovenWhenItAwaits` in [promises_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/promises_test.go).

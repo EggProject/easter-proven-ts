@@ -1,9 +1,12 @@
 package analyze
 
 import (
+	"slices"
 	"strconv"
+	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -41,18 +44,124 @@ func (prover *prover) call(node *shimast.Node) value {
 	}
 
 	declaration := resolved.declaration
+	effects := prover.projectEffects(node, declaration)
 
-	lent := prover.lendingOf(node, declaration, arguments)
-	prover.obligateLent(lent, declaration, calleeName, argumentNodes, arguments)
-	prover.obligateArrayChange(node, callee, receiver, arguments)
-	prover.epoch++
-	prover.lend(lent)
-
-	if result, found := prover.callResult(node, declaration, calleeName, arguments); found {
-		return result
+	if !isErrorConstructor(declaration) {
+		prover.obligateBorrowedBefore(node, effects)
 	}
 
-	return prover.opaqueOf(node, nodeText(prover.file, node)+" (its declared type has no contract)")
+	lent := prover.lendingOf(node, declaration, effects, arguments)
+	prover.obligateLent(lent, declaration, calleeName, argumentNodes, arguments)
+	prover.obligateArrayChange(node, callee, receiver, arguments)
+	prover.libraryWrites(node, callee, declaration, receiver, arguments)
+
+	if effects == nil || !effects.changesNothing() {
+		prover.exposeLentParts(lent)
+		prover.epoch++
+		prover.lend(lent)
+	}
+
+	result, found := prover.callResult(node, declaration, calleeName, arguments)
+	if !found {
+		result = prover.opaqueOf(node, nodeText(prover.file, node)+" (its declared type has no contract)")
+	}
+
+	if effects != nil {
+		prover.aliasResults(node, declaration, effects, result, receiver, arguments)
+	}
+
+	return result
+}
+
+// isErrorConstructor reports whether a declaration makes an error of the
+// standard library: it runs no other code and does not throw.
+func isErrorConstructor(declaration *shimast.Node) bool {
+	return isStandardLibraryFile(sourceFileOf(declaration)) &&
+		strings.HasSuffix(standardFunctionOf(declaration).owner, "ErrorConstructor")
+}
+
+// projectEffects is what a call of a function of the project does, or nil
+// for a function declared outside it and without the ownership rules.
+func (prover *prover) projectEffects(node, declaration *shimast.Node) *functionEffects {
+	if !prover.analyzer.ownership || !prover.analyzer.isProjectFile(sourceFileOf(declaration)) {
+		return nil
+	}
+
+	return prover.analyzer.calledEffects(node, declaration)
+}
+
+// libraryWrites handles the functions of the standard library that write an
+// object without a proof: Object.assign and the functions like it write
+// their first argument, and a method of an array gives its elements to a
+// function whose parameter can have a weaker type.
+func (prover *prover) libraryWrites(
+	node, callee, declaration *shimast.Node, receiver value, arguments []value,
+) {
+	if !isStandardLibraryFile(sourceFileOf(declaration)) {
+		return
+	}
+
+	function := standardFunctionOf(declaration)
+	if slices.Contains(firstArgumentWriters()[function.owner], function.name) && len(arguments) > settings.EmptyLength {
+		prover.exposeValue(arguments[settings.FirstElement])
+	}
+
+	if receiver.array == nil || callee.Kind != shimast.KindPropertyAccessExpression {
+		return
+	}
+
+	for _, argument := range node.Arguments() {
+		for _, parameter := range prover.analyzer.callbackParameters(argument) {
+			prover.exposeElements(parameter, receiver.array)
+		}
+	}
+}
+
+// callbackParameters are the parameters of the function a value stands for
+// when the function can change what it gets.
+func (analyzer *Analyzer) callbackParameters(argument *shimast.Node) []*shimast.Node {
+	if !analyzer.isCallable(argument) {
+		return nil
+	}
+
+	signatures := shimchecker.Checker_getSignaturesOfType(
+		analyzer.checker, analyzer.checker.GetTypeAtLocation(argument), shimchecker.SignatureKindCall)
+
+	var parameters []*shimast.Node
+
+	for _, signature := range signatures {
+		declaration := signature.Declaration()
+		if declaration == nil {
+			continue
+		}
+
+		if function := analyzer.functionValue(argument); function == nil ||
+			analyzer.effectsOf(function).onAnyArgument().changed {
+			parameters = append(parameters, argumentParameters(declaration)...)
+		}
+	}
+
+	return parameters
+}
+
+// exposeElements exposes an array whose elements a function gets through a
+// parameter of a type that does not keep their conditions.
+func (prover *prover) exposeElements(parameter *shimast.Node, handle *arrayHandle) {
+	if handle.element == nil || !prover.analyzer.hasConditions(handle.element) {
+		return
+	}
+
+	declared := anythingShape()
+	if parameter.Type() != nil {
+		declared = prover.analyzer.shapeOf(parameter.Type())
+	}
+
+	if element, _ := optionalInner(handle.element); element.kind == shapeObject || element.kind == shapeArray {
+		if canBeSame(declared, element) && !prover.analyzer.preserves(declared, element) ||
+			declared.kind == shapeAnything {
+			prover.exposeValue(arrayOf(handle))
+		}
+	}
 }
 
 // obligateLent records the obligations of the arguments of an analysed
