@@ -30,9 +30,7 @@ flowchart TD
     D -->|yes| K(["merge the pull request"])
     D -->|no| L["go on with the work, or wait for the review and the CI"]
     L -->|"after the next commit, when the base branch has moved, or right before the merge"| A
-    B -->|"exit 1"| V{"Is it the branch of a version pull request?"}
-    V -->|yes| S(["follow the skill release, merge nothing into the branch"])
-    V -->|no| M["merge origin/base into the branch"]
+    B -->|"exit 1"| M["merge origin/base into the branch"]
     M --> C{"Conflict?"}
     C -->|yes| R["resolve it"]
     C -->|no| P["push"]
@@ -47,8 +45,8 @@ flowchart TD
 A pull request is merged only when its branch contains the newest commit of the base branch. Where the ruleset of the base branch demands it, GitHub refuses every other merge, also one without a conflict; this command then prints `true`: `gh api repos/<owner>/<repo>/rules/branches/<base> --jq '.[] | select(.type == "required_status_checks") | .parameters.strict_required_status_checks_policy'`.
 
 - After `git fetch origin`, `git merge-base --is-ancestor origin/<base> <head>` exits 0 when the branch contains the newest base branch, and 1 when it does not. `<head>` is `HEAD` in the checkout of the branch, or `origin/<branch>`. `gh pr view <n> --json mergeable` does not answer this: it reads `MERGEABLE` also for a branch that lacks the newest commit of the base branch.
-- On 1, merge `origin/<base>` into the branch, resolve a conflict when there is one, and push. `gh pr update-branch <n>` does the same on GitHub for a pull request without a conflict whose branch is not checked out. The branch of a version pull request is the exception: nobody works on it or merges anything into it, and the skill `release` says how it takes the base branch.
-- **Running work takes every new commit of the base branch at once,** the merge of a version (release) pull request included, and does not wait for its own end. Work is running from its first commit until its merge, also while its pull request waits for the review or the CI. Make the check after every commit, as soon as you learn that the base branch has moved, and right before the merge; commit what is not committed yet before the merge of the base branch, because Git refuses a merge that would overwrite uncommitted changes. After the push, run the tests of the part the work touches in the checkout, and repair a break before you go on, so that it shows during the work and not at its end.
+- On 1, merge `origin/<base>` into the branch, resolve a conflict when there is one, and push. `gh pr update-branch <n>` does the same on GitHub for a pull request without a conflict whose branch is not checked out.
+- **Running work takes every new commit of the base branch at once,** and does not wait for its own end. Work is running from its first commit until its merge, also while its pull request waits for the review or the CI. Make the check after every commit, as soon as you learn that the base branch has moved, and right before the merge; commit what is not committed yet before the merge of the base branch, because Git refuses a merge that would overwrite uncommitted changes. After the push, run the tests of the part the work touches in the checkout, and repair a break before you go on, so that it shows during the work and not at its end.
 - The CI of a pull request that is ready for review starts again on every new head. Only the merge waits for it: merge when the check exits 0 and the conditions of "Merge" hold for that head.
 
 ### Start from the current base branch
@@ -82,15 +80,15 @@ A pull request is merged only when its branch contains the newest commit of the 
 
 ### Merge
 
-- **Merge without asking when every check is green on the final head and the required reviews have accepted it.** This holds for the version (release) pull request too. The one exception is the pull request of a person outside the organization: the maintainer merges it, as the repository's `CONTRIBUTING.md` says.
+- **Merge without asking when every check is green on the final head and the required reviews have accepted it.** The one exception is the pull request of a person outside the organization: the maintainer merges it, as the repository's `CONTRIBUTING.md` says.
 - **Merge only a head that contains the newest commit of the base branch and has green CI on it.** Right before `gh pr merge <n>`:
   1. Require that the head contains the freshly fetched base branch: `git merge-base --is-ancestor origin/<base> origin/<branch>` exits 0 ("The base branch check").
   2. Require green CI on that head: every check of every CI run its files start, not only the ones a ruleset names.
 
   When the base branch has moved since, also without a conflict, bring it in as "The base branch check" says, and wait for green CI on the new head.
-- **An accepted review stays valid when only the base branch came into the branch after it, without a conflict.** Green CI on the new head is enough then, because it runs on both changes together. This is a deliberate exception from the principle `evidence-bound-to-the-exact-version` of the skill `engineering-principles`, and it covers only the review: the CI has to be green on exactly the head that is merged. After a resolved conflict, or any other change, the new head needs a new review. A version pull request is not covered: release-please writes its head again, and the skill `release` demands a review of that head.
-- After a pull request merges, check whether a version (release) pull request exists, and merge it too, under the same condition. Where release-please makes it, the skill `release` has the steps.
-- **Pull the base branch after every merge**, a release pull request's included, into the local checkout before starting new work.
+- **An accepted review stays valid when only the base branch came into the branch after it, without a conflict.** Green CI on the new head is enough then, because it runs on both changes together. This is a deliberate exception from the principle `evidence-bound-to-the-exact-version` of the skill `engineering-principles`, and it covers only the review: the CI has to be green on exactly the head that is merged. After a resolved conflict, or any other change, the new head needs a new review.
+- **After a pull request merges, wait until the workflow that releases has ended green,** where the repository has one. The skill `release` has the steps, also for a failed run.
+- **Pull the base branch after every merge** into the local checkout before starting new work.
 - **Clean up a pull request's branch and worktrees once it has merged**, right after pulling the base branch:
 
   ```mermaid
@@ -139,7 +137,7 @@ A pull request is merged only when its branch contains the newest commit of the 
 - **A CI job nobody requires:** the ruleset is a setting of the repository, so no file and no test shows that a new job is missing there, and a red job that no required check reads does not stop the merge. Compare the required checks with the jobs after the merge that adds one ("Checks").
 - **An own CodeQL workflow beside GitHub's default setup:** the two exclude each other. While the default setup is on, GitHub refuses the results of the workflow, and every one of its jobs ends red. Switch the default setup off in the settings of the repository before the first run of an own workflow ("Checks").
 - **Takarítás erőltetve:** a `git branch -D` és a `git worktree remove --force` nem használható, mert elvinné a pull requesten kívüli commitokat vagy a nem commitolt fájlokat; az ilyen branch vagy worktree marad, és blokkolóként jelented ("Merge").
-- **A local branch that differs from the merged head:** this is no proof of unmerged work, and a version pull request has no local branch at all. Fast-forward first; only a difference that remains is a blocker: commits that were not merged, or a file that stopped the fast-forward ("Merge").
+- **A local branch that differs from the merged head:** this is no proof of unmerged work. Fast-forward first; only a difference that remains is a blocker: commits that were not merged, or a file that stopped the fast-forward ("Merge").
 - **Pull request link egy másnak szóló üzenetben:** ha egy üzenet (chat, issue-komment) arra mutat, amit egy pull request hoz létre (skill, dokumentum, szkript), az olvasónak a merge utáni, tartós helye kell: a fájl linkje a base branchen (`https://github.com/<owner>/<repo>/blob/<base>/<path>`). A pull request egyszeri változás, amely a merge után lezárul. Ha még nincs mergelve, előbb merge, vagy az üzenet megmondja, hogy a merge után hol lesz.
 
 ## Ellenőrzés

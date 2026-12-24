@@ -1,6 +1,6 @@
 {
   "name": "@easter-proven-ts/plugin",
-  "version": "0.2.2",
+  "version": "0.0.0-development",
   "description": "ttsc (TypeScript 7) plugin that proves function contracts with z3 at compile time and emits the same checks at runtime.",
   "license": "MIT",
   "files": [
@@ -12,14 +12,14 @@
     "prepack": "node -e \"fs.copyFileSync('../../LICENSE', 'LICENSE')\""
   },
   "peerDependencies": {
-    "@easter-proven-ts/types": "0.2.2"
+    "@easter-proven-ts/types": "0.0.0-development"
   },
   "optionalDependencies": {
-    "@easter-proven-ts/z3-darwin-arm64": "0.2.2",
-    "@easter-proven-ts/z3-darwin-x64": "0.2.2",
-    "@easter-proven-ts/z3-linux-arm64": "0.2.2",
-    "@easter-proven-ts/z3-linux-x64": "0.2.2",
-    "@easter-proven-ts/z3-win32-x64": "0.2.2"
+    "@easter-proven-ts/z3-darwin-arm64": "0.0.0-development",
+    "@easter-proven-ts/z3-darwin-x64": "0.0.0-development",
+    "@easter-proven-ts/z3-linux-arm64": "0.0.0-development",
+    "@easter-proven-ts/z3-linux-x64": "0.0.0-development",
+    "@easter-proven-ts/z3-win32-x64": "0.0.0-development"
   },
   "engines": {
     "node": ">=26.15.1"

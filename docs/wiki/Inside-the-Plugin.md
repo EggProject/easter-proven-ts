@@ -40,7 +40,9 @@ A function whose signature has a `CP001` or `CP002` is not proven. A TypeScript 
 
 `main.go` and `analyze` import ttsc's `driver` packages, `analyze` also imports ttsc's shims of typescript-go (`shim/ast`, `shim/checker`, `shim/scanner`, `shim/stringutil`), `smt` imports `shim/stringutil`, and nothing imports TypeScript directly. ttsc brings the Go toolchain that builds the plugin. The tests use the same one: [go-environment.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/go-environment.mjs) finds it and writes a `go.work` with the modules of the installed ttsc. Git ignores that file.
 
-Every tool has an exact version: the npm packages in [package.json](https://github.com/EggProject/easter-proven-ts/blob/main/package.json); Node.js, golangci-lint and the Go version of `go.work` in [scripts/settings.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/settings.mjs); z3 in [binaries.json](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/solvers/binaries.json). The installed ttsc needs TypeScript 7.1 or newer.
+Every tool has an exact version: the npm packages in [package.json](https://github.com/EggProject/easter-proven-ts/blob/main/package.json); Node.js, golangci-lint and the Go version of `go.work` in [scripts/settings.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/settings.mjs); z3 in [binaries.json](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/solvers/binaries.json). The installed ttsc needs TypeScript 7.1 or newer. The tools that release a version and check the title of a pull request have their own [package.json](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/release/package.json) and lock file, because npm obeys `overrides` only in the `package.json` it installs from, and a change of the lock file in the root builds the cached plugin again in the CI.
+
+Our own packages, their lock files and the output of `plugin version` state `0.0.0-development` in every commit. The version of a release stands only in its Git tag, so the plugin cannot say which release it comes from: look at the tag or the commit of the clone.
 
 ## Settings
 
@@ -76,7 +78,7 @@ flowchart TD
   I -->|no| K["An entry in the list copies of tests/repeated-settings.mjs"]
 ```
 
-An entry of `versions` is a tool, by the name the documents use, and its central version. It is compared only in the files that `DOCUMENTS` in `settings.test.mjs` selects. An entry of `copies` in [repeated-settings.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/repeated-settings.mjs) is a file and the exact text it repeats. [release.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/release.test.mjs) compares the version of our packages.
+An entry of `versions` is a tool, by the name the documents use, and its central version. It is compared only in the files that `DOCUMENTS` in `settings.test.mjs` selects. An entry of `copies` in [repeated-settings.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/repeated-settings.mjs) is a file and the exact text it repeats. [release.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/release.test.mjs) fails when a place states another version for our packages than `0.0.0-development`.
 
 [settings.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/settings.test.mjs), which `npm test -- scripts` runs, has a check for each of these rules:
 

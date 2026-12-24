@@ -1,5 +1,7 @@
 # Changelog
 
+This file ends at 0.2.2. The [releases on GitHub](https://github.com/EggProject/easter-proven-ts/releases) list every version, also those published after it.
+
 ## [0.2.2](https://github.com/EggProject/easter-proven-ts/compare/v0.2.1...v0.2.2) (2026-12-24)
 
 

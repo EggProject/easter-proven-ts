@@ -18,9 +18,10 @@ const (
 	// LibraryPackage is the package of the library: only a contract declared
 	// in it is accepted.
 	LibraryPackage = NpmScope + "/types"
-	// PluginVersion is the version that "plugin version" prints. release-please
-	// writes it, together with the version of every package.json.
-	PluginVersion = "0.2.2" // x-release-please-version
+	// PluginVersion is the version that "plugin version" prints. It is a
+	// placeholder, the same as in every package.json: the version of a release
+	// stands only in its tag and its GitHub release.
+	PluginVersion = "0.0.0-development"
 )
 
 // The limits of the proofs. They are deterministic: none of them depends on

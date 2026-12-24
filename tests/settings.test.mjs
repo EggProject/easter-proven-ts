@@ -26,8 +26,8 @@ const DOCUMENTS = String.raw`^(?:AGENTS|README)\.md$|^Dockerfile$|^docs/wiki/|^\
 // The package.json files of the fixtures are the input of the plugin.
 const OUR_MANIFESTS = String.raw`^(?!tests/).*package\.json$`;
 const OUR_LOCKS = String.raw`^(?!tests/).*package-lock\.json$`;
-// The lists of dependencies in a package.json. They are taken out of its text before the versions are compared with the central ones, because a dependency of one example alone has no central version; differingDependencies compares them with each other.
-const DEPENDENCIES = /"\w*ependencies": \{[^}]*\}/gu;
+// The lists of dependencies in a package.json, and the packages it puts in the place of others. They are taken out of its text before the versions are compared with the central ones, because a dependency of one example alone has no central version; differingDependencies compares the dependencies with each other.
+const DEPENDENCIES = /"(?:\w*ependencies|overrides)": \{[^}]*\}/gu;
 
 const documents = matching(DOCUMENTS);
 const versioned = Object.fromEntries(
