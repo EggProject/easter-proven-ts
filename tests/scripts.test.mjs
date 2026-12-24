@@ -1,4 +1,4 @@
-// Tests of the build and test tooling: the workflow runs every test and every check, the lint configuration covers every rule of eslint-plugin-unicorn, every file of the repository is valid UTF-8, and the packages ship the licence of the repository.
+// Tests of the build and test tooling: the output of a child process is captured unchanged, the workflow runs every test and every check, the lint configuration covers every rule of eslint-plugin-unicorn, every file of the repository is valid UTF-8, and the packages ship the licence of the repository.
 import {
   OXLINT_CONFIGURATION_PATH,
   OXLINT_PATH,
@@ -47,6 +47,8 @@ const oxlintJson = async (commandArguments) => {
 const NOT_A_DRAFT = "github.event_name != 'pull_request' || !github.event.pull_request.draft";
 // The job that is green only when every other job succeeded.
 const FINAL_JOB = "test";
+// So many characters of two bytes that a pipe hands them over in several pieces.
+const SEVERAL_PIECES = 100_000;
 
 /**
  * Orders text by UTF-16 code units, like the default sort of an array.
@@ -83,6 +85,15 @@ const testSteps = async () => {
   );
   return steps;
 };
+
+await test("the captured output keeps a character of several bytes that arrives in two pieces", async () => {
+  // The single byte at the start puts the border of a piece inside a character.
+  const program = `process.stdout.write("a" + "é".repeat(${SEVERAL_PIECES}));`;
+  const { output, status } = await runCaptured(process.execPath, ["--eval", program], {});
+  assert.equal(status, SUCCESS);
+  // Not assert.equal, which would print both texts.
+  assert.ok(output === `a${"é".repeat(SEVERAL_PIECES)}`, "the output differs");
+});
 
 await test("the workflow runs every test step and every check exactly once", async () => {
   const jobs = await workflowJobs("ci.yml");

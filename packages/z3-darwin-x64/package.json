@@ -1,6 +1,6 @@
 {
   "name": "@easter-proven-ts/z3-darwin-x64",
-  "version": "0.2.2",
+  "version": "0.0.0-development",
   "description": "z3 5.5.0 for macOS x64, the solver binary @easter-proven-ts/plugin runs. Built by scripts/build-solver-packages.mjs from the z3-solver 5.5.0.0 wheel on PyPI; the plugin checks the SHA-256 of every file at every run.",
   "license": "MIT",
   "files": [

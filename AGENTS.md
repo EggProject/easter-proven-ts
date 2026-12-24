@@ -17,7 +17,7 @@ The rules for every task in this repository. How the code works stands in the wi
    | starting a run after an interrupted one, reporting work as done: removing what is left behind  | `clean`                  |
    | writing or changing a skill, or a problem was solved                                           | `skill-authoring`        |
    | changing what the plugin proves, reports or checks at run time, upgrading z3                   | `prover`                 |
-   | merging a change for users or a version pull request, adding a place that states the version   | `release`                |
+   | merging a pull request, a failed or missing release, adding a place that states the version    | `release`                |
    | writing or changing a page of `docs/wiki`, or behaviour that a page describes                  | `wiki`                   |
 
 2. **Templates** are in `.agents/templates/`:
@@ -116,6 +116,7 @@ flowchart TD
 ## General rules
 
 - **MANDATORY: a known defect is never left where it is.** Whoever learns of a defect, or that something does not meet these rules, repairs it in the same work and reports it. What cannot go into the same pull request gets its issue, with its proof, at once: a note, a page of the wiki or a probe alone is not enough. New behaviour is only proposed.
+- **MANDATORY: no workaround, ever.** A workaround only goes around the problem: the cause stays, a known hole stays open, or it works in our own tests and examples but not in a real code base. Nobody searches for one, proposes one or accepts one. Until the problem itself is solved and the solution is proven, it counts as unsolved.
 - `engineering-principles` is loaded first in every session, whatever the task is.
 - State your assumptions and name what is unclear before the work starts, and name the simpler solution when there is one. Nothing is built or invented that nobody asked for: no feature, abstraction, option, error handling, logic or rule.
 - **Never save on** the validation of what comes from outside, permissions, secrets, escaping, error handling around input and output, accessibility, and tests for logic.
@@ -124,8 +125,7 @@ flowchart TD
 - Search the web before a problem is measured: the search shows whether the measurement is needed.
 - Whoever presents a change says where each part of it comes from: a request, a decision, memory, or an idea of our own.
 - Before you write your own code, look in the repository, the standard library, the platform and the installed dependencies. A new dependency is the last resort: say which one and why.
-- A deliberately simpler solution is marked in the code with `SHORTCUT: <what>; <when to replace>`.
-- A comment explains why, and never repeats what the code does.
+- A comment explains why, and never repeats what the code does. A deliberately simpler solution is marked in the code with `SHORTCUT: <what>; <when to replace>`.
 - Program code comes with tests that run in the CI. In a test, a fake stands in for every external dependency. A test fails when a flag or an environment variable is missing from the help text.
 - Documentation follows the code in the same pull request. Where the program stops or waits for a human, it has the steps of the human.
 - Several sessions may work side by side: touch only your own files, and set a monitor while you wait.
@@ -143,7 +143,7 @@ flowchart TD
 - Every change that alters what the plugin proves (a construct newly proven, a new CP200 or CP100, a hole fixed or found) updates `docs/coverage.md` in the same commit: the status of the row, its probe and its planned approach or evidence. `tests/coverage.test.mjs` fails when the document and the probes disagree, so the document never goes stale.
 - Never quote the project owner. The owner's exact words appear in no GitHub issue, and in no pull request, comment, commit message, code comment or document either. Write down the decision in your own words, also where `engineering-principles` asks for the quotation.
 - Finished work is pushed at once, to its branch; everything reaches `main` only through a pull request.
-- Nobody asks before a merge. When every check is green on the final head and the required reviews have accepted it, the agent merges, the version pull request too. The pull request of a person outside the organization is merged as `CONTRIBUTING.md` says.
+- Nobody asks before a merge. When every check is green on the final head and the required reviews have accepted it, the agent merges. The pull request of a person outside the organization is merged as `CONTRIBUTING.md` says.
 - Flowcharts are mandatory. Every GitHub issue contains at least one Mermaid flowchart (the flow the issue changes, or the order of its work), also where the template names none. Documentation (`README.md`, `docs/`, the documents of the examples) contains a Mermaid flowchart wherever a flow, a decision or an order of steps is described; a change of such a flow updates its flowchart in the same commit.
 - Every issue asks where performance can be won, and its milestone fits what it is about. Nobody touches the issues #1 and #2: they are the owner's.
 - The examples are developed further with the plugin, because it is tested on them. A large code base is measured at the very end: a demo project, never a production one, and only its source.
@@ -196,4 +196,4 @@ The CI runs on GitHub Actions and only there. Every job is a check that `main` r
 
 ## Version and release
 
-Every merge that changes something for a user is followed by a version: release-please opens a version pull request, it is merged like any other one, and then the tag and the GitHub release are made. Nothing is published to npm. The version pull request is mandatory: merge it after every merge that opens or updates it, as the skill `release` says.
+Every merge that changes something for a user is followed by a version: semantic-release reads it from the titles on `main` and makes the tag and the GitHub release, without a pull request and without a commit. Nothing is published to npm. The title of a pull request names the type of its most far-reaching change, and whoever merges waits until the workflow `release` has ended green, as the skill `release` says.

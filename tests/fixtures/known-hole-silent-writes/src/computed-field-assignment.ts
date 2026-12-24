@@ -20,6 +20,10 @@ export function changedInParentheses(item: Item): void {
   item[("price")] = -1;
 }
 
+export function changedByAJoinedKey(open: { [name: string]: number; price: PositiveOrZeroNumber }): void {
+  open["pri" + "ce"] = -1;
+}
+
 export function returnedWithItsCondition(item: Item): PositiveOrZeroNumber {
   const name = "price";
   item[name] = -1;
