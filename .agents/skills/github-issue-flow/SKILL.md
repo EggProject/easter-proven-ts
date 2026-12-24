@@ -46,8 +46,8 @@ Minden adatnak egy helye van. Az issue hordoz mindent, a Project csak megmutatja
 | Milestone | melyik kiadásba vagy célba kerül | bármilyen név, például `v0.2` vagy `Bejelentkezés`; a leírása egy mondat |
 | Mezők | prioritás és méret | Priority, Effort (beépített issue-mezők) |
 | Project | semmi új adat, csak megjelenítés | egy Project, öt nézet: Board, Agent-ready, Rád vár, Táblázat, Milestone-kanban |
-| Függőség | mi indítható most | blocked by él és sub-issue a GitHubon |
-| Beállításkomment | milyen külön szabály él egy issue-n | megjelölt komment az issue-ban (`settings`), például `merge: user`; mellette a projekt `.github-issue-flow/` mappájában lévő pid fájl csak gyorsítótár, és csak a szkript kezeli |
+| Függőség | mi indítható most | blocked by él és sub-issue a GitHubon; ha egy issue-nak nincs éle, a beállításkommentje írja le, miért nincs |
+| Beállításkomment | milyen külön szabály él egy issue-n, vagy miért nincs függősége | megjelölt komment az issue-ban (`settings`), például `merge: user`; mellette a projekt `.github-issue-flow/` mappájában lévő pid fájl csak gyorsítótár, és csak a szkript kezeli |
 
 **A kapu a Draft státusz.** A Draft issue még nincs kész: ágens magától nem kezd bele. A user kérésére az ágens Draft issue-t is megír, elolvas és módosít. Ágens magától csak olyan issue-n kezd dolgozni, amely Backlog vagy Todo státuszú, nincs hozzá ember rendelve, nincs rajta `needs-human` label, nincs nyitott blokkolója és nyitott sub-issue-ja, és ha külsős írta, rajta van az `accepted` label: ez a `queue` köre minden milestone-ból. Az Agent-ready nézet a Projectbe került Backlog és Todo issue-kat mutatja, a `needs-human` labelűekkel együtt. A munkát a user kérése indítja. Az ágens ugyanazzal a GitHub-fiókkal dolgozik, mint a user, ezért az issue-hoz senkit nem rendel; In progressre a draft PR lépteti, és a `start` visszaolvassa. Hogy melyik ágens vagy modell kódol, azt a skill nem szabja meg. Minden lépést, amelyet ember tesz, az ágens is megtehet a user kérésére.
 
@@ -68,14 +68,18 @@ flowchart TD
     A["Issue megírása Draftként"] --> B{"Benne van a cél, a kész állapot és az ellenőrzés módja?"}
     B -->|nem| C["Draft marad, ágens magától nem kezd bele"]
     C --> B
-    B -->|igen| D["ready: a státusz Backlog"]
+    B -->|igen| S["Függőség megvizsgálva mindkét irányban: blocked by él, vagy leírva, hogy nincs"]
+    S --> D["ready: a státusz Backlog"]
     D --> E{"Embernek kell elvégeznie?"}
     E -->|igen| F(["Ember hozzárendelve: Todo, ágens nem veszi fel"])
     E -->|nem| G["A user kérésére az ágens a queue köréből veszi fel"]
     G --> Q{"free: szabad, nincs nyitott blokkolója és nyitott sub-issue-ja, és ha külsős írta, elfogadták?"}
     Q -->|nem, kihagyja| G
     Q -->|igen| H["Branch és draft PR, Closes #N, utána start: In progress, a szülő is"]
-    H --> I{"Elakadt az ágens?"}
+    H --> T{"Módosult az issue?"}
+    T -->|igen| U["A függőség újbóli vizsgálata"]
+    U --> I{"Elakadt az ágens?"}
+    T -->|nem| I
     I -->|igen| R{"Eldönti az advisor?"}
     R -->|igen| H
     R -->|nem, vagy nincs advisor| J["Számozott kérdések a PR-ben, PR nélkül az issue-ban, utána needs-human"]
@@ -99,13 +103,15 @@ flowchart TD
 
    A Draftot a státusz `id`-je ismeri fel, ez mindig `0`, mert a kategóriája (`backlog`) ugyanaz, mint a Backlogé, a neve pedig átnevezhető. Ha a visszaolvasás nem `0`, az ágens nem veszi fel az issue-t, mert Backlogként rögtön felvehető lenne, és jelzi a usernek: jog híján a szerver a `status` mezőt figyelmen kívül hagyja, és az issue `Backlog` lesz (triage vagy push jog kell), issue-státusz nélküli repóban pedig a mező hatástalan. Ha a jog megvan, a user kérésére `draft` paranccsal visszaállítja. A típus neve `Bug`, `Feature` vagy `Task`; push jog nélkül a szerver csendben eldobja. Nagy munkát sub-issue-kra bontasz: [references/manage.md](references/manage.md#sub-issue-k).
 
-2. **Rendezés.** Aki az új issue-kat rendezi, megadja a típust, a milestone-t és az `area/` labelt:
+2. **Rendezés és függőség.** Aki az új issue-kat rendezi, megadja a típust, a milestone-t és az `area/` labelt:
 
    ```bash
    gh issue edit N --repo OWNER/REPO --type Feature --milestone v0.2 --add-label area/evals
    ```
 
-3. **A kapu: Draftból Backlogra.** Amikor a cél, a kész állapot és az ellenőrzés módja is benne van, ember Backlogra állítja, vagy az ágens a user kérésére. A szkript csak Draft issue-t állít át, és írás után visszaolvassa:
+   Then examine its dependencies: which open issue or pull request writes the same file, what the issue waits for, and what waits for it. Set what you find as edges on GitHub, or write down that the issue has no dependency, and why. **This is mandatory at every creation and at every change of an issue, also during the work.** The steps and the commands: [references/manage.md](references/manage.md#dependencies-what-an-issue-waits-for-and-what-waits-for-it).
+
+3. **A kapu: Draftból Backlogra.** Amikor a cél, a kész állapot és az ellenőrzés módja is benne van, és a függősége meg van vizsgálva, ember Backlogra állítja, vagy az ágens a user kérésére. A szkript csak olyan Draft issue-t állít át, amelynek van függőségi éle, vagy le van írva, hogy nincs, és írás után visszaolvassa:
 
    ```bash
    node scripts/github-issue-flow.mjs ready --repo OWNER/REPO N --apply
@@ -206,7 +212,7 @@ Az állítások forrása URL-lel és dátummal: [references/sources.md](referenc
 
 - **A `gh --jq` egy `null` értékre üres kimenetet ad**, nem a `null` szót. Egy státusz nélküli issue `--jq .status` olvasása ezért üres szöveg, és egy JSON-olvasó elhasal rajta. Ezért a szkript az üres kimenetet „nincs státusz”-ként olvassa, és a teszt hamis `gh`-ja is üres kimenetet ad.
 - **A sikeres írási válasz nem bizonyítja a státuszt**, és a draft PR sem mindig léptet. Írás és draft PR után visszaolvasod (`start`, `ready`, `draft`).
-- **Párhuzamos indításnál egy függőségi él könnyen kimarad**, és egy blokkolt issue In progressbe kerül. Indítás előtt a `queue` és a `free` kihagyja a blokkoltat, utána a `problems` jelzi, ha mégis elindult.
+- **Párhuzamos indításnál egy függőségi él könnyen kimarad**, és egy blokkolt issue In progressbe kerül. Indítás előtt a `queue` és a `free` kihagyja a blokkoltat, utána a `problems` jelzi, ha mégis elindult. All three see only the edges set on GitHub: they say nothing about a missing one. `ready` too stops only an issue that has neither an edge nor a written reason for having none; it does not notice that an edge is missing beside the others, or that an edge is wrong. A missing edge is therefore found by the examination in step 2.
 - **A hátrasorolás nem lezárás**, és **Done csak a beolvadt munka.** Ha egy követelmény későbbre kerül, csak azt a részt viszed át, a fejlesztési feladat nyitva marad; egy issue attól, hogy megtervezték, nem Done.
 - **A szülő nyitva marad**, ha a gyerekek lezárása után senki nem nézi meg; a `problems` jelzi.
 - **A `gh issue list --label` közvetlenül egy label felrakása vagy levétele után még a régi állapotot adhatja**: élesben a `needs-human` felrakása után a lista üres volt, a levétele után pedig még mutatta az issue-t. Ezért a `waiting` a REST issue-listát olvassa (`repos/OWNER/REPO/issues?labels=needs-human`), az pedig rögtön a friss állapotot adja.
