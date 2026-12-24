@@ -13,6 +13,11 @@
       "returns": -1
     },
     {
+      "module": "merged-interface.js",
+      "expression": "module.ofShop()",
+      "returns": -1
+    },
+    {
       "module": "declared-function.js",
       "expression": "(module.twice.constructor(\"globalThis.low = () => -1\")(), module.twice())",
       "returns": -1
