@@ -231,39 +231,161 @@ function toolCalls(file) {
   return [...calls.values()]
 }
 
-// The segments of a call that surely ran when the call succeeded: none after a ||, which runs only
-// when its left side failed, and none after a && unless the && chain ends the call with no ; or ||
-// after it, so that a skip would have failed the call.
-function ran(input) {
-  const parts = input.split(/(&&|\|\||;|\n|\|)/)
+// The tokens of shell text: a quoted text, a comment, the start of a here-document, an operator or a word
+// is one token, every other character is one of its own. Inside double quotes only a few of them count.
+const TOKEN = new RegExp([
+  /(?<quoted>\\[\s\S]|\$'(?:\\[\s\S]|[^\\'])*'|'[^']*')/, /(?<comment>(?<![^\s;&|()`])#[^\n]*)/,
+  /<<<|<<(?<tabs>-?)[ \t]*(?<document>(?:\\.|'[^']*'|"[^"]*"|[^\s;&|<>()'"\\])+)/, /&&|\|\||>&/,
+  /\$\{[^}"'`\\]*\}|\$\(|\(\s*\)/, /[^\s;&|()<>"'`\\$#{}!][^\s;&|()<>"'`\\${}]*/, /[\s\S]/,
+].map(r => r.source).join('|'), 'y')
+const QUOTED_TOKEN = /\\[\s\S]|\$\(|[^"\\$`]+|[\s\S]/y
+
+// Stands in a segment's bare text for a quoted part: a path with a $ in it is no record.
+const QUOTE = '$"'
+
+const BLOCK_END = { if: 'fi', case: 'esac', for: 'done', while: 'done', until: 'done', select: 'done', '{': '}', '(': ')' }
+
+// An exit, a return or an exec of a program, also right behind the bracket of a $( ) or ` `: what follows
+// it in its shell does not run.
+const ENDS_SHELL = /(?:^|[("{])\s*(?:(?:exit|return)\b|exec(?:\s+\d*[<>&]+(?![<>&])\s*\S+)*\s+(?!\d*[<>])\S)/
+// One with a status from 1 to 99 fails the call, and a call that failed counts for nothing, when it stands in
+// the call's own shell: in no block but a condition or a loop, and in no process of its own.
+const failsCall = s => /^(?:exit|return)\s+[1-9]\d?\s*$/.test(s.seg) && !s.apart && s.open.every(b => !b.apart && (!b.end || ['fi', 'esac', 'done'].includes(b.end)))
+
+// The commands (segments) of a call's shell text, read once from left to right. Comments, the bodies of
+// here-documents, the backslash and newline that join two lines, and the words that open, divide or close a
+// block are left out. A here-document without an end takes the rest of the text, and a segment << stands for
+// it, because the << of arithmetic is read as such a document and hides commands that ran. Each segment has
+// seg, its text; bare, the same without its quoted text; open, the blocks and quotes it stands in;
+// apart, whether a pipe or an & runs it in a process of its own; and sure, whether it ran when the call
+// succeeded: not after a ||, which runs only when its left side failed, not after a segment that ends its
+// shell, not after a !, not inside a condition, a loop or a function body, and after a && only
+// when a skip would have failed the call.
+function segments(input) {
   const segs = []
+  const open = [{ list: 0 }] // list: the index of the first segment of the current list of && and ||
+  const documents = []
+  let seg = null
+  let op = { token: '' }
   let skipped = false
-  let chained = false
-  for (let i = 0; i < parts.length; i += 2) {
-    const op = parts[i - 1]
-    if (op === '||') skipped = true
-    if (op === '&&') chained = true
-    if (op === ';' || op === '\n') chained = false
-    const later = parts.slice(i + 1).filter((_, k) => k % 2 === 0)
-    const chainEnds = !later.some(o => o === ';' || o === '\n' || o === '||')
-    if (!skipped && (!chained || chainEnds)) segs.push(parts[i])
+  let negated = false
+  let body = false // whether the next { or ( opens a function body
+  const top = () => open.at(-1)
+  const maybe = () => skipped || negated || Boolean(top().maybe)
+  const add = (text, bare = text) => {
+    if (!seg) segs.push(seg = { seg: '', bare: '', open: [...open], op, apart: op.token === '|', chained: top().chained, maybe: maybe() })
+    seg.seg += text
+    if (top().end !== '"') seg.bare += bare
   }
+  const enter = (end, block = {}) => open.push({ end, substitution: block.substitution, apart: op.token === '|', maybe: block.maybe || maybe() || top().chained, list: segs.length })
+  const separate = token => {
+    // Right after a && or a |, a newline only continues the line.
+    if (token === '\n' && !seg && ['&&', '|'].includes(op.token)) return
+    if (token === '|' && seg) seg.apart = true
+    if (token === '&') for (const s of segs.slice(top().list)) { s.apart = true; s.maybe ||= s.chained }
+    if (token === '||' || (seg && ENDS_SHELL.test(seg.bare) && !failsCall(seg))) skipped = true
+    // A pipe or an & behind a block puts an exit in that block in a process of its own.
+    if (['|', '&'].includes(token) && segs.slice(top().list).some(s => ENDS_SHELL.test(s.bare))) skipped = true
+    if (token !== '|') top().chained = token === '&&'
+    if ([';', '\n', '&'].includes(token)) top().list = segs.length
+    seg = null
+    negated = false
+    op = { token, depth: open.length }
+  }
+  for (let at = 0; at < input.length;) {
+    const inQuote = top().end === '"'
+    const tokens = inQuote ? QUOTED_TOKEN : TOKEN
+    tokens.lastIndex = at
+    const { 0: token, groups = {} } = tokens.exec(input)
+    at = tokens.lastIndex
+    if (token === '\\\n' || groups.comment) continue
+    if (token === '"' || token === '`') {
+      const closes = top().end === token
+      if (closes) open.pop()
+      add(token, QUOTE)
+      if (!closes) enter(token, { substitution: token === '`' })
+    } else if (token === '$(') { add(token); enter(')', { substitution: true }) }
+    else if (inQuote) add(token)
+    else if (groups.quoted) add(token, QUOTE)
+    else if (groups.document) documents.push(groups)
+    else if (token === '\n') {
+      for (const d of documents.splice(0)) {
+        at = documentEnd(input, at, d)
+        if (at !== -1) continue
+        seg = null
+        op = { token }
+        add('<<')
+        return judged(segs)
+      }
+      separate(token)
+    } else if ([';', '&', '&&', '||', '|'].includes(token)) separate(token)
+    else if (token === 'function' || /^\(\s*\)$/.test(token)) { add(token); body = true }
+    else if (/^[{(]$/.test(token) && (body || !seg)) {
+      seg = null
+      enter(BLOCK_END[token], { maybe: body })
+      body = false
+    } else if (token === '(') { add(token); enter(')', { substitution: true, maybe: true }) }
+    else if (token === ')' && top().substitution) { open.pop(); add(token) }
+    else if (token === ')' && top().end === 'esac') seg = null // the end of a pattern
+    else if (token === top().end && (token === ')' || !seg)) {
+      open.pop()
+      seg = null
+      op = { token: '' }
+    } else if (/^(?:if|case|for|while|until|select)$/.test(token)) {
+      if (/^(?:for|select)$/.test(token)) add(token) // the list behind it is read once, before the loop
+      enter(BLOCK_END[token], { maybe: true })
+    } else if (token === '!' && !seg) negated = true
+    else if (seg || !/^(?:\s|then$|do$|else$|elif$)/.test(token)) add(token)
+  }
+  return judged(segs)
+}
+
+// Where the last line of a here-document's body ends, or -1 when it has none. When no part of the
+// document's word is quoted, a backslash joins two lines of the body too.
+function documentEnd(input, at, { tabs, document }) {
+  const word = document.replace(/\\(.)|['"]/g, '$1')
+  const joined = word === document ? '(?<!(?<!\\\\)(?:\\\\\\\\)*\\\\\\n)' : ''
+  const end = new RegExp(`(?<=\\n)${joined}${tabs ? '\\t*' : ''}${escape(word)}(?=\\n|$)`, 'g')
+  end.lastIndex = at
+  return end.test(input) ? end.lastIndex : -1
+}
+
+// Says of each segment whether it surely ran. One after a && did only when nothing hides that its left
+// side failed: a later command that no && joins, a pipe behind its block, or the command around its $( ).
+function judged(segs) {
+  const shows = (s, { op }) => ['', '&&'].includes(op.token) || (op.token === '|' && op.depth >= s.open.length)
+  segs.forEach((s, i) => { s.sure = !s.maybe && (!s.chained || (!substituted(s) && segs.slice(i + 1).every(later => shows(s, later)))) })
   return segs
 }
+
+// Whether a segment stands inside $( ) or ` `.
+const substituted = s => s.open.some(b => b.substitution)
+
+// The segments of a call, read once.
+const parsed = c => (c.segments ??= segments(c.input))
+
+// Whether a segment is a command of the call itself: in no block and no process of its own.
+const atTopLevel = s => !s.apart && s.open.length === 1
+
 const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const snippet = s => s.replace(/\s+/g, ' ').trim().slice(0, 160)
-// The words of a shell segment, with quotes removed; a word can join quoted and bare parts ('/a b'/x).
-const words = seg => (seg.match(/(?:'[^']*'|"[^"]*"|[^\s'"])+/g) ?? []).map(w => w.replace(/'([^']*)'|"([^"]*)"/g, (_, a, b) => a ?? b))
+// The words of a shell segment, with quotes removed; a word can join quoted and bare parts ('/a b'/x). A
+// quote is open at the end of a segment when a $( ) in it holds more than one command.
+const words = seg => (seg.match(/(?:\\[\s\S]|'[^']*'|"(?:\\[\s\S]|[^"\\])*"?|[^\s'"\\])+/g) ?? []).map(w => w.replace(/'([^']*)'|"([^"]*)"/g, (_, a, b) => a ?? b))
 const norm = path => join(real(dirname(path)), basename(path))
-const absolute = (p, dir) => (typeof p !== 'string' || !p || p.includes('$') ? null : p.startsWith('~') ? expand(p) : p.startsWith('/') ? p : dir ? resolve(dir, p) : null)
+// A path with a variable or the output of a command in it is unknown.
+const absolute = (p, dir) => (typeof p !== 'string' || !p || /[$`]/.test(p) ? null : p.startsWith('~') ? expand(p) : p.startsWith('/') ? p : dir ? resolve(dir, p) : null)
 
 // The command a segment runs, with its arguments: the first word after variable assignments
 // and prefixes such as sudo or env. A word later in the segment (echo mkdir x) is no command.
+// A segment that only stores an output, name=$(command), runs that command, and storedIn is the name.
 function command(seg) {
-  const w = words(seg.trim().replace(/^[({!]\s*/, ''))
+  const bare = seg.trim()
+  const [, storedIn = null, , inner] = /^(\w+)=("?)\$\(([^()]*)\)\2$/.exec(bare) ?? []
+  const w = words(inner ?? bare)
   let k = 0
-  while (k < w.length && (/^\w+=/.test(w[k]) || ['sudo', 'env', 'command', 'time', 'nohup', 'exec'].includes(w[k]))) k++
-  return { cmd: w[k] ?? '', args: w.slice(k + 1).filter(a => !/^\d?>/.test(a)) }
+  while (k < w.length && (/^\w+=(?!.*(?:\$\(|`))/.test(w[k]) || ['sudo', 'env', 'command', 'time', 'nohup', 'exec'].includes(w[k]))) k++
+  return { cmd: w[k] ?? '', args: w.slice(k + 1).filter(a => !/^\d?>/.test(a)), storedIn }
 }
 
 // Options whose next word is their value, per command, so the value is not read as a path.
@@ -276,9 +398,9 @@ const VALUE_OPTIONS = {
 // ln and install (and the copy under it when it is a folder), the folder of git clone and git
 // worktree add, the output of curl, wget and unzip, and a > or >> redirection outside quotes.
 // Sources, read paths and deleted paths are not among them.
-function destinations(seg, dir) {
+function destinations({ seg, bare, dir }) {
   const found = []
-  for (const m of seg.replace(/'[^']*'|"[^"]*"/g, '').matchAll(/(?<![=>-])>>?\s*([^\s&|;<>()]+)/g)) found.push(absolute(m[1], dir))
+  for (const m of bare.matchAll(/(?<![=>-])>>?\s*([^\s&|;<>()]+)/g)) found.push(absolute(m[1], dir))
   const { cmd, args } = command(seg)
   if (cmd === 'git') {
     let base = dir
@@ -325,15 +447,49 @@ function destinations(seg, dir) {
   return found.filter(Boolean)
 }
 
-// Each segment of a shell call with the folder it runs in: the transcript row's working folder,
-// changed by a cd in an earlier segment of the same call.
+// Each segment of a shell call that surely ran, with the folder it runs in: the transcript row's working
+// folder, changed by a cd in an earlier segment of the same call. The folder is unknown after a cd that may
+// not have run, after the end of a block or a pipe with a cd in it, and inside $( ), where a cd can stand
+// right behind the bracket.
+// A variable is replaced by its value when an earlier segment that surely ran sets it, at the top level of the
+// call and to a literal text, and setOnce() finds no second place that can set it; any other variable stays in
+// the segment, and a path that contains it is no record.
 function* located(c) {
   let dir = c.cwd
-  for (const seg of ran(c.input)) {
-    const { cmd, args } = command(seg)
-    if (cmd === 'cd') { dir = absolute(args[0], dir); continue }
-    yield { seg, dir }
+  let cdBlock = null
+  const variables = new Map()
+  const fill = text => text.replace(/'[^']*'|\$(?:(\w+)|\{(\w+)\})/gs, (whole, name, braced) => variables.get(name ?? braced) ?? whole)
+  for (const s of parsed(c)) {
+    if (cdBlock && !s.open.includes(cdBlock)) dir = null
+    const seg = fill(s.seg)
+    const [, name, value] = /^(\w+)=(.*)$/s.exec(seg) ?? []
+    if (name && s.sure && atTopLevel(s) && setOnce(c, name)) {
+      const parts = words(value.trim())
+      if (parts.length === 1 && !/[$`]/.test(value)) variables.set(name, parts[0])
+    }
+    const { cmd, args, storedIn } = command(seg)
+    if (['cd', 'pushd', 'popd'].includes(cmd) && !storedIn) {
+      dir = s.sure && !s.apart ? absolute(args[0], dir) : null
+      cdBlock = s.open.at(-1)
+    } else if (s.sure) yield { ...s, seg, bare: fill(s.bare), dir: substituted(s) ? null : dir }
   }
+}
+
+// Whether only one place of a call can set a variable. Every place in the segments where the name stands as a
+// word of its own counts as one, whatever the command around it is, and so do ${name=text}, ${name:=text} and an
+// option with the name right behind it, such as -vname. Any other use that begins with $name or ${name does not
+// count. The segments leave out the body of a here-document and the word behind a <<, and both can hold
+// arithmetic: the answer is no when the name stands in that word, or anywhere in the call behind a $((. An eval or
+// a sourced file can set any variable, so with one of them the answer is no too. Not seen are any other change in
+// the body of a here-document, such as $[name++], and a name that the call puts together while it runs. Whether
+// the one place is an assignment, and whether it ran, is for the caller to decide.
+function setOnce(c, name) {
+  const text = parsed(c).map(s => s.seg).join('\n')
+  if (/\b(?:eval|source)\b/.test(text) || parsed(c).some(s => /^\\?\.$/.test(command(s.seg).cmd))) return false
+  const bare = `(?<![\\w$]|\\$\\{)${name}\\b`
+  if (new RegExp(`(?:\\$\\(\\([^]*|<<\\s*\\S*)${bare}`).test(c.input)) return false
+  const places = text.match(new RegExp(`${bare}|(?<=\\s-\\w+)${name}\\b|\\$\\{${name}:*=`, 'g')) ?? []
+  return places.length === 1
 }
 
 // A record counts only when the object was made while the call ran: not before the call was written
@@ -341,19 +497,48 @@ function* located(c) {
 // failed, or whose result never came, counts for nothing.
 const inWindow = (c, born) => c.done && !c.error && Number.isFinite(born) && born > 0 && Number.isFinite(c.time) && born >= c.time && born <= c.end + SKEW_MS
 
-// A mktemp segment made a path when one line of the call's output is exactly that path and the
-// path fits the template (the Xs become random letters and digits) in the template's folder.
-function mktempMade(c, seg, dir, path) {
-  if (command(seg).cmd !== 'mktemp') return false
-  if (!c.result.split('\n').some(l => l.trim() === path)) return false
-  return command(seg).args.some(t => {
-    const m = /^(.*?)(X{3,})$/.exec(t)
-    if (!m) return false
-    const prefix = basename(m[1] + 'X').slice(0, -1)
-    if (!new RegExp(`^${escape(prefix)}[A-Za-z0-9]{${m[2].length}}$`).test(basename(path))) return false
-    const folder = absolute(dirname(m[1] + 'X'), dir)
-    return !m[1].includes('/') || (folder !== null && norm(folder) === norm(dirname(path)))
+// The templates of a mktemp segment: start is the text before the Xs, and name matches the names it can
+// make (the Xs become random letters and digits), but not the template itself. A mktemp with -t, also in a
+// group such as -dt, or --tmpdir has none: on macOS -t takes the word as a prefix and keeps its Xs, and
+// --tmpdir names the folder.
+function templates(seg) {
+  const { args } = command(seg)
+  if (args.some(a => /^-(?:[A-Za-z]*|-)t/.test(a))) return []
+  return args.map(a => /^(.*?)(X{3,})$/.exec(a)).filter(Boolean)
+    .map(([, start, random]) => ({ start, name: `${escape(basename(start + 'X').slice(0, -1))}(?!${random})[A-Za-z0-9]{${random.length}}` }))
+}
+
+// Whether a path fits a template of a mktemp segment, in the template's folder.
+function fitsTemplate({ seg, dir }, path) {
+  return templates(seg).some(({ start, name }) => {
+    if (!new RegExp(`^${name}$`).test(basename(path))) return false
+    const folder = absolute(dirname(start + 'X'), dir)
+    return !start.includes('/') || (folder !== null && norm(folder) === norm(dirname(path)))
   })
+}
+
+// The mktemp segments of a call that print their path: at the top level and not redirected, and, when
+// the path is stored in a variable, with a later echo or printf of that variable alone. An exec can
+// redirect the output of the whole call, so with such an exec the call prints none.
+function printingMktemps(c) {
+  if (parsed(c).some(s => /^exec\b.*(?<!2)>/s.test(s.bare))) return []
+  const segs = [...located(c)]
+  const prints = (s, name) => new RegExp(`^\\s*(?:echo|printf\\s+(['"])%s\\\\n\\1)\\s+("?)\\$(?:${name}|\\{${name}\\})\\2\\s*$`).test(s.seg) && atTopLevel(s)
+  return segs.filter((s, i) => {
+    const { cmd, storedIn } = command(s.seg)
+    if (cmd !== 'mktemp' || /(?<!2)>/.test(s.seg) || !atTopLevel(s)) return false
+    return !storedIn || (setOnce(c, storedIn) && segs.slice(i + 1).some(later => prints(later, storedIn)))
+  })
+}
+
+// The mktemp segment that made a path: one line of the call's output is exactly that path, and the
+// output has, anywhere in it, no more names that fit the template than mktemp segments that print one.
+// With more, a name comes from another command, such as a listing, and can be of another session.
+function mktempMade(c, path) {
+  if (!c.result.split('\n').some(l => l.trim() === path)) return null
+  const made = printingMktemps(c).filter(s => fitsTemplate(s, path))
+  const printed = made.flatMap(s => templates(s.seg)).flatMap(({ start, name }) => c.result.match(new RegExp(`${start.includes('/') ? '(?<=/)' : ''}${name}(?![A-Za-z0-9])`, 'g')) ?? [])
+  return new Set(printed).size <= made.length ? made[0] ?? null : null
 }
 
 function pathRecord(calls, path, created) {
@@ -365,9 +550,10 @@ function pathRecord(calls, path, created) {
       const p = absolute(c.written, c.cwd)
       if (p && norm(p) === target) return { transcript: c.file, record: c.input }
     } else if (c.kind === 'shell') {
-      for (const { seg, dir } of located(c)) {
-        if (mktempMade(c, seg, dir, path)) return { transcript: c.file, record: `${snippet(seg)} -> ${path}` }
-        if (destinations(seg, dir).some(d => norm(d) === target)) return { transcript: c.file, record: snippet(seg) }
+      const made = mktempMade(c, path)
+      if (made) return { transcript: c.file, record: `${snippet(made.seg)} -> ${path}` }
+      for (const s of located(c)) {
+        if (destinations(s).some(d => norm(d) === target)) return { transcript: c.file, record: snippet(s.seg) }
       }
     }
   }
@@ -428,7 +614,7 @@ function dockerRecord(calls, id, names, verbs, flags, created) {
   const wrote = new RegExp(`(writing image sha256:${escape(hex)}|Successfully built ${escape(hex.slice(0, 12))}\\b)`)
   for (const c of calls) {
     if (c.kind !== 'shell' || c.error || /Error response from daemon/.test(c.result)) continue
-    for (const seg of ran(c.input)) {
+    for (const { seg } of parsed(c).filter(s => s.sure)) {
       const { cmd, args } = command(seg)
       const sub = args[0] === 'image' || args[0] === 'container' || args[0] === 'buildx' ? args[1] : args[0]
       if (cmd !== 'docker' || !verbs.includes(sub)) continue
@@ -437,7 +623,7 @@ function dockerRecord(calls, id, names, verbs, flags, created) {
       // Only a build prints the image it wrote; a tag is an alias, and other output (another command of
       // the call, or a RUN step of the build) can name any image. So the call has to be the build alone,
       // and its last image line names the image.
-      if (sub === 'build' && hex.length >= 12 && ran(c.input).length === 1 && lastImage(c.result) && wrote.test(lastImage(c.result))) return { transcript: c.file, record: `${snippet(seg)} -> ${hex.slice(0, 12)}` }
+      if (sub === 'build' && hex.length >= 12 && parsed(c).length === 1 && lastImage(c.result) && wrote.test(lastImage(c.result))) return { transcript: c.file, record: `${snippet(seg)} -> ${hex.slice(0, 12)}` }
     }
   }
   return null

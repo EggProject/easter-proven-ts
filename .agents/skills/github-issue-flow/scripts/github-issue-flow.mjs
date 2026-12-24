@@ -185,7 +185,7 @@ const COMMANDS = {
   },
   'graph-html': {
     summary: 'graph-html --json FÁJL.json',
-    detail: 'A JSON-ból elkészíti a végrehajtási gráf HTML oldalát egy új ideiglenes mappába, graph.html néven, és kiírja az útvonalát. A GitHubot nem hívja. A köröket, az oszlopokat és a nyilakat maga számolja. Hibás JSON-nál (hiányzó vagy túl hosszú label, ismeretlen blokkoló, kétszer szereplő id, körkörös függőség) minden hibát kiír, HTML-t nem ír, és 1-gyel lép ki.',
+    detail: 'A JSON-ból elkészíti a végrehajtási gráf HTML oldalát egy új ideiglenes mappába, graph.html néven, és kiírja az útvonalát. A GitHubot nem hívja. A köröket, az oszlopokat és a nyilakat maga számolja. Hibás JSON-nál (például hiányzó vagy túl hosszú label, ismeretlen blokkoló, kétszer szereplő id) minden mező hibáját kiírja, HTML-t nem ír, és 1-gyel lép ki. A körkörös függőséget is jelzi, de ha több körnek közös issue-ja van, vagy egy id vagy blockedBy hibás, nem biztos, hogy mindegyiket kiírja.',
     options: { json: 'string' },
     required: ['json'],
     positionals: 0,

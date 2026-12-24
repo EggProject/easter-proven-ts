@@ -15,19 +15,26 @@ import { runCaptured } from "#scripts/child-process.mjs";
 import { test } from "node:test";
 
 const DOCKER_FAILED = 1;
+// It names another builder, so it says nothing about the one of the checkout.
+const FAILURE_TEXT = 'ERROR: no builder "another-builder" found';
 
-// Writes its arguments into the log, one call per line, and answers the lists: with the objects of FAKE_OBJECTS set, one container, two images (one listed twice), one volume and the builder of the checkout exist.
+// Writes its arguments into the log, one call per line, and answers as Docker does: with the objects of FAKE_OBJECTS set, one container, two images (one listed twice), one volume and the builder of the checkout exist. The builder cannot reach its container: buildx still describes it and succeeds, with the error in a line of the description.
 const FAKE_DOCKER = `#!/bin/sh
 printf '%s\\n' "$*" >>"$FAKE_LOG"
-if [ "$1 $2" = "$FAKE_FAILURE" ]; then exit ${DOCKER_FAILED}; fi
+if [ "$1 $2" = "$FAKE_FAILURE" ]; then
+  echo '${FAILURE_TEXT}' >&2
+  exit ${DOCKER_FAILED}
+fi
 if [ "$1" = run ]; then exit ${COMMAND_FAILED}; fi
-if [ "$1 $2" = "buildx ls" ]; then
-  echo default
-  echo another-builder
+if [ "$1 $2" = "buildx inspect" ]; then
+  if [ "$3" != "$FAKE_OBJECTS" ]; then
+    printf 'ERROR: no builder "%s" found\\n' "$3" >&2
+    exit ${DOCKER_FAILED}
+  fi
+  printf 'Name:   %s\\nDriver: docker-container\\nError:  failed to connect\\n' "$3"
 fi
 if [ -n "$FAKE_OBJECTS" ]; then
   case "$1 $2" in
-    "buildx ls") echo "$FAKE_OBJECTS" ;;
     "container ls") echo container1 ;;
     "image ls") printf 'image1\\nimage2\\nimage1\\n' ;;
     "volume ls") echo volume1 ;;
@@ -41,11 +48,16 @@ fi
  */
 
 /**
+ * What a run of the script did: its exit status, its output and the calls of Docker.
+ * @typedef {{ readonly status: number, readonly output: string, readonly calls: readonly string[] }} FakeRun
+ */
+
+/**
  * Runs scripts/container.mjs with the fake Docker of a directory.
  * @param {string} directory - An empty directory.
  * @param {readonly string[]} commandArguments - The arguments of the script.
  * @param {FakeAnswers} answers - What the fake answers.
- * @returns {Promise<{ readonly status: number, readonly calls: readonly string[] }>} The exit status and the calls of Docker.
+ * @returns {Promise<FakeRun>} What the run did.
  */
 const runWithFake = async (directory, commandArguments, answers) => {
   const log = path.join(directory, "log");
@@ -66,14 +78,14 @@ const runWithFake = async (directory, commandArguments, answers) => {
     environment,
   });
   const text = await readFile(log, "utf8");
-  return { calls: text.trimEnd().split("\n"), status: result.status };
+  return { calls: text.trimEnd().split("\n"), output: result.output, status: result.status };
 };
 
 /**
  * Runs scripts/container.mjs with a fake Docker in a directory of its own.
  * @param {readonly string[]} commandArguments - The arguments of the script.
  * @param {FakeAnswers} answers - What the fake answers.
- * @returns {Promise<{ readonly status: number, readonly calls: readonly string[] }>} The exit status and the calls of Docker.
+ * @returns {Promise<FakeRun>} What the run did.
  */
 const runContainer = async (commandArguments, answers) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-container-`));
@@ -100,7 +112,7 @@ const label = `${PROJECT_NAME}=${name}`;
 await test("run creates everything with the label and the name of the checkout and returns the status of the command", () => {
   assert.equal(first.status, COMMAND_FAILED);
   assert.deepEqual(first.calls, [
-    "buildx ls --format {{.Name}}",
+    `buildx inspect ${name}`,
     `buildx create --driver docker-container --name ${name}`,
     `buildx build --builder ${name} --load --label ${label} --tag ${name} ${REPOSITORY_ROOT}`,
     `volume create --label ${label} ${name}`,
@@ -145,7 +157,7 @@ await test("clean removes what carries the label of the checkout, the container 
     "image rm --force image1 image2",
     `volume ls --quiet --filter label=${label}`,
     "volume rm volume1",
-    "buildx ls --format {{.Name}}",
+    `buildx inspect ${name}`,
     `buildx rm ${name}`,
   ]);
 });
@@ -157,6 +169,33 @@ await test("clean removes nothing when nothing of the checkout exists", async ()
     calls.filter((call) => / rm /u.test(call)),
     [],
   );
+});
+
+await test("run and clean ask only for the builder of the checkout, because a list contacts every builder and context of the computer", async () => {
+  const runs = await Promise.all([
+    runContainer(["run"], {}),
+    runContainer(["run"], { objects: name }),
+    runContainer(["clean"], {}),
+    runContainer(["clean"], { objects: name }),
+  ]);
+  for (const { calls } of runs) {
+    assert.deepEqual(
+      calls.filter((call) => /^buildx (?:inspect|ls)/u.test(call)),
+      [`buildx inspect ${name}`],
+    );
+  }
+});
+
+await test("run and clean stop when Docker cannot tell whether the builder exists", async () => {
+  const runs = await Promise.all([
+    runContainer(["run"], { failure: "buildx inspect" }),
+    runContainer(["clean"], { failure: "buildx inspect" }),
+  ]);
+  for (const { calls, output, status } of runs) {
+    assert.notEqual(status, SUCCESS);
+    assert.ok(output.includes(FAILURE_TEXT), output);
+    assert.ok(calls.join("\n").endsWith(`buildx inspect ${name}`), calls.join("\n"));
+  }
 });
 
 await test("clean fails when Docker cannot list or remove", async () => {
