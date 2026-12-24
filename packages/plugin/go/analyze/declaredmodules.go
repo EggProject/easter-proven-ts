@@ -11,7 +11,6 @@ import (
 	shimtspath "github.com/microsoft/typescript-go/shim/tspath"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
-	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // checkImports reports each import of a file that runs JavaScript of the
@@ -57,7 +56,7 @@ func (analyzer *Analyzer) checkImport(file *shimast.SourceFile, specifier *shima
 	found := findModule(analyzer.program, file, specifier)
 
 	unread := analyzer.projectFiles.isUnreadJavaScript(found)
-	if !unread && !analyzer.describesJavaScript(found) || analyzer.importsOnlyTypes(specifier) {
+	if !unread && !analyzer.describesJavaScript(found) || importsOnlyTypes(specifier) {
 		return
 	}
 
@@ -118,13 +117,11 @@ func importsNoName(specifier *shimast.Node) bool {
 }
 
 // importsOnlyTypes reports whether an import or export says itself that it
-// brings only types, so that TypeScript leaves it out of the JavaScript, and a
-// compiler that reads one file at a time, such as that of Vite, does too:
-// import type, export type, the type import("module"), the JSDoc tag @import,
-// and an import or export with the word "type" before each of its names. What a
-// name without this word stands for does not count: the second kind of compiler
-// cannot know it and keeps some of these imports. With "verbatimModuleSyntax" the statement stays without its names.
-func (analyzer *Analyzer) importsOnlyTypes(specifier *shimast.Node) bool {
+// brings only types: import type, export type, the type import("module") and
+// the JSDoc tag @import. No compiler writes these into the JavaScript. Every
+// other form stays in the output of one of them: Vite keeps some names of types,
+// because it reads one file at a time, and Node.js keeps import { type Price }.
+func importsOnlyTypes(specifier *shimast.Node) bool {
 	statement := specifier.Parent
 
 	switch statement.Kind {
@@ -133,24 +130,14 @@ func (analyzer *Analyzer) importsOnlyTypes(specifier *shimast.Node) bool {
 	case shimast.KindExternalModuleReference:
 		return statement.Parent.IsTypeOnly()
 	case shimast.KindExportDeclaration:
-		return statement.IsTypeOnly() || analyzer.dropsNames(statement.AsExportDeclaration().ExportClause)
+		return statement.IsTypeOnly()
 	case shimast.KindImportDeclaration:
 		clause := statement.ImportClause()
 
-		return clause != nil && (clause.IsTypeOnly() ||
-			clause.Name() == nil && analyzer.dropsNames(clause.AsImportClause().NamedBindings))
+		return clause != nil && clause.IsTypeOnly()
 	default:
 		return false
 	}
-}
-
-// dropsNames reports whether a statement goes together with the names in its
-// braces: there is one at least, and each has the word "type" before it.
-func (analyzer *Analyzer) dropsNames(braces *shimast.Node) bool {
-	return braces != nil && (braces.Kind == shimast.KindNamedImports || braces.Kind == shimast.KindNamedExports) &&
-		len(braces.Elements()) > settings.EmptyLength &&
-		everyNode(braces.Elements(), (*shimast.Node).IsTypeOnly) &&
-		!analyzer.program.TSProgram.Options().VerbatimModuleSyntax.IsTrue()
 }
 
 // withoutAlias returns what an imported or exported name stands for.

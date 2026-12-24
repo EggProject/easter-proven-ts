@@ -738,15 +738,6 @@ func TestImportsThatAreGoneAtRunTime(test *testing.T) {
 		"import type that is exported again": {
 			file: mainFile, text: "import type { Price } from \"./types\";\nexport { Price };\n", options: nil,
 		},
-		"a type modifier": {file: mainFile, text: importOfType + useOfPrice, options: nil},
-		"a type modifier with isolatedModules": {
-			file: mainFile, text: importOfType + useOfPrice, options: map[string]any{isolatedOption: true},
-		},
-		"a type modifier at every name": {
-			file: mainFile, options: nil,
-			text: "import { type default as Price, type Shop } from \"./types\";\n" +
-				"export function valueOf(price: Price, shop: Shop): number { return price.value + shop.value; }\n",
-		},
 		"the type of a module": {
 			file: mainFile, options: nil,
 			text: "export function valueOf(price: import(\"./types\").Price): number { return price.value; }\n",
@@ -756,8 +747,7 @@ func TestImportsThatAreGoneAtRunTime(test *testing.T) {
 		"export type of a namespace": {
 			file: mainFile, text: "export type * as types from \"./types\";\n", options: nil,
 		},
-		"an exported type modifier": {file: mainFile, text: exportOfType, options: nil},
-		"a JSDoc import":            {file: javaScriptFile, text: documentation, options: checkedJavaScript()},
+		"a JSDoc import": {file: javaScriptFile, text: documentation, options: checkedJavaScript()},
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
@@ -774,11 +764,12 @@ func TestImportsThatStayAtRunTime(test *testing.T) {
 	test.Parallel()
 
 	for name, one := range map[string]importingFile{
-		"a type modifier with verbatimModuleSyntax": {
-			file: mainFile, text: importOfType + useOfPrice, options: verbatimModules(),
-		},
-		"an exported type modifier with verbatimModuleSyntax": {
-			file: mainFile, text: exportOfType, options: verbatimModules(),
+		"a type modifier":           {file: mainFile, text: importOfType + useOfPrice, options: nil},
+		"an exported type modifier": {file: mainFile, text: exportOfType, options: nil},
+		"a type modifier at every name": {
+			file: mainFile, options: nil,
+			text: "import { type default as Price, type Shop } from \"./types\";\n" +
+				"export function valueOf(price: Price, shop: Shop): number { return price.value + shop.value; }\n",
 		},
 		"a type modifier and a value": {
 			file: mainFile, text: "import { type Price, lowest } from \"./types\";\n" + useOfPrice +

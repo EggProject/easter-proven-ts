@@ -68,7 +68,7 @@ flowchart TD
   B -->|yes| P["The import passes"]
   B -->|no| C{"Is its real path outside every node_modules, or does the project name it by its path?"}
   C -->|no| P
-  C -->|yes| D{"Is it an import type or an export type, or, without verbatimModuleSyntax, an import or export with the word type before each name in its braces?"}
+  C -->|yes| D{"Is it an import type or an export type?"}
   D -->|yes| P
   D -->|no| E{"Does it describe a file that is no JavaScript, and is every value it exports plain data?"}
   E -->|yes| P
@@ -88,12 +88,16 @@ flowchart TD
 
 With both ways, build the JavaScript of the package from that source before the program runs. ttsc does not write it for a project under `references`, and nothing compares the two. Several settings, such as `paths`, or `types` in a `package.json`, can lead TypeScript to another module than the one that runs, see [Another module runs](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#another-module-runs).
 
-**These imports pass,** because they say themselves that they bring only types:
+**These imports pass,** because no compiler keeps them in the JavaScript: `import type`, `export type`, the type `import("./types").Price` and the JSDoc tag `@import`.
 
-- `import type` and `export type`, the type `import("./types").Price` and the JSDoc tag `@import`.
-- An import or export with the word `type` before each name in its braces, such as `import { type Price } from "./types"`. With [`verbatimModuleSyntax`](https://www.typescriptlang.org/tsconfig/verbatimModuleSyntax.html) TypeScript keeps such an import, so it is `CP200`: write `import type`. Node.js keeps it too when it runs [a TypeScript file itself](https://nodejs.org/api/typescript.html), and the plugin does not report that: for such a program set `verbatimModuleSyntax`, as Node.js recommends.
+**Every other import of a declaration file that describes JavaScript is `CP200`,** also when it names only types, because it depends on the compiler whether the import stays in the JavaScript:
 
-**A name without the word `type` does not pass,** also when it stands for a type: `import { Price } from "./types"` is `CP200`. TypeScript drops this import, but a compiler that reads one file at a time, such as that of Vite, [cannot know what the name stands for](https://www.typescriptlang.org/tsconfig/isolatedModules.html), and keeps the import when the file exports the name again. The import of a class or a `const enum` without the word is `CP200` too, and so is `import * as types from "./types"`, also when the file uses only types of it. Write `import type`. An import with empty braces brings nothing and is kept by some compilers: remove it. A `const enum` whose values the program uses has no form with `import type`: write it in TypeScript.
+| Import                                                                | Who keeps it                                                                                                                                                                                                                       | Write instead                          |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `import { type Price } from "./types"`                                | Node.js, when it runs [a TypeScript file itself](https://nodejs.org/api/typescript.html), and TypeScript with [`verbatimModuleSyntax`](https://www.typescriptlang.org/tsconfig/verbatimModuleSyntax.html)                          | `import type { Price } from "./types"` |
+| `import { Price } from "./types"`, where `Price` is a type or a class | a compiler that reads one file at a time, such as that of Vite, in some files, for example when they export `Price` again: it [cannot know what the name stands for](https://www.typescriptlang.org/tsconfig/isolatedModules.html) | `import type { Price } from "./types"` |
+| `import { Size } from "./size"`, where `Size` is a `const enum`       | the same compiler, whenever the program uses a value of the enum                                                                                                                                                                   | the enum in TypeScript                 |
+| `import {} from "./types"`                                            | Vite                                                                                                                                                                                                                               | nothing: remove the import             |
 
 **These imports run the JavaScript,** so they are `CP200` whatever the declaration file exports, also when it exports only types:
 
