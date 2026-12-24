@@ -1,4 +1,4 @@
-// Runs every test: Go unit tests (with the Go toolchain bundled with ttsc), the tests of the scripts, of the solver platform packages and of the skills, the tests of docs/wiki and docs/coverage, the fixture integration tests, the renaming test, the tests of the bundled solver and the example projects. The platform package of z3 for this platform is built first (scripts/build-solver-packages.mjs). A tool that is missing locally skips its tests with a notice; in continuous integration (CI or GITHUB_ACTIONS set) a missing tool fails the run. Arguments (vet, go, scripts, fixtures, renaming, solver, examples) select steps by name; an unknown name fails, so that a misspelled one never passes without a test. With --list it prints the name and the command of every step and runs nothing.
+// Runs every test: Go unit tests (with the Go toolchain bundled with ttsc), the tests of the scripts and of the solver platform packages, the tests of the scripts of every skill (a pattern finds them, so a new test file needs no change here), the tests of docs/wiki and docs/coverage, the fixture integration tests, the renaming test, the tests of the bundled solver and the example projects. The platform package of z3 for this platform is built first (scripts/build-solver-packages.mjs). A tool that is missing locally skips its tests with a notice; in continuous integration (CI or GITHUB_ACTIONS set) a missing tool fails the run. Arguments (vet, go, scripts, fixtures, renaming, solver, examples) select steps by name; an unknown name fails, so that a misspelled one never passes without a test. With --list it prints the name and the command of every step and runs nothing.
 import {
   ARGUMENTS_START,
   EMPTY_LENGTH,
@@ -43,8 +43,8 @@ const solverAvailable = async () => {
 };
 
 /**
- * A test step that runs one test file of the repository with the Node.js test runner.
- * @param {string} file - The test file, relative to the tests directory.
+ * A test step that runs test files of the repository with the Node.js test runner.
+ * @param {string} file - The test file, or a glob pattern of test files, relative to the tests directory.
  * @param {{ readonly label: string, readonly name: string, readonly needsZ3: boolean }} description - Its label, the name that selects it and whether it needs z3.
  * @returns {TestStep} The step.
  */
@@ -96,17 +96,12 @@ const testSteps = async () => {
       name: "scripts",
       needsZ3: false,
     }),
-    nodeTest("../.agents/skills/github-issue-flow/scripts/test/github-issue-flow.test.mjs", {
-      label: "issue flow skill tests",
+    nodeTest("../.agents/skills/*/scripts/test/*.test.mjs", {
+      label: "tests of the scripts of the skills",
       name: "scripts",
       needsZ3: false,
     }),
     nodeTest("release.test.mjs", { label: "release tests", name: "scripts", needsZ3: false }),
-    nodeTest("../.agents/skills/wiki/scripts/test/wiki-text-lint.test.mjs", {
-      label: "wiki skill tests",
-      name: "scripts",
-      needsZ3: false,
-    }),
     nodeTest("wiki.test.mjs", { label: "wiki test", name: "scripts", needsZ3: false }),
     nodeTest("coverage.test.mjs", { label: "coverage test", name: "scripts", needsZ3: false }),
     nodeTest("elements.test.mjs", { label: "elements test", name: "scripts", needsZ3: false }),
