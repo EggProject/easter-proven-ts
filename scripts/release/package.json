@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "@semantic-release/release-notes-generator": "15.0.1",
+    "conventional-changelog-conventionalcommits": "10.4.3",
+    "semantic-release": "26.0.3"
+  },
+  "overrides": {
+    "@semantic-release/npm": "npm:@semantic-release/error@4.0.0"
+  }
+}

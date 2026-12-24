@@ -102,6 +102,11 @@ const testSteps = async () => {
       needsZ3: false,
     }),
     nodeTest("release.test.mjs", { label: "release tests", name: "scripts", needsZ3: false }),
+    nodeTest("release-runs.test.mjs", {
+      label: "tests of the title and release workflows",
+      name: "scripts",
+      needsZ3: false,
+    }),
     nodeTest("wiki.test.mjs", { label: "wiki test", name: "scripts", needsZ3: false }),
     nodeTest("coverage.test.mjs", { label: "coverage test", name: "scripts", needsZ3: false }),
     nodeTest("elements.test.mjs", { label: "elements test", name: "scripts", needsZ3: false }),

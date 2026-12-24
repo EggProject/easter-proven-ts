@@ -1,4 +1,4 @@
-# After every merge: publishes the version pull request that was merged, and opens or updates the next one (AGENTS.md, "Version and release"). Nothing is published to npm.
+# After every merge: semantic-release reads the commits since the latest tag and, when one of them changes something for a user, pushes the tag of the next version and publishes the GitHub release with its notes (.releaserc.json; AGENTS.md, "Version and release"). With the tag it pushes a Git note of its own, refs/notes/semantic-release-v<version>, which starts no workflow. It commits nothing to main, and nothing is published to npm.
 name: release
 
 on:
@@ -6,36 +6,43 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# A run that finds a newer commit on main than its own releases nothing; the run of that commit releases both.
 concurrency:
   group: release-main
   cancel-in-progress: false
 
-# The job uses only the token of the application.
 permissions: {}
 
 jobs:
   release:
-    # Not in a fork, which has neither the variable nor the secret, and only for main when started by hand.
+    # Not in a fork, and only for main when started by hand.
     if: github.repository == 'EggProject/easter-proven-ts' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    # For the private key: the settings limit the environment to main, a repository secret is open to every branch.
-    environment: release
     timeout-minutes: 10
+    permissions:
+      # The tag and the release.
+      contents: write
     steps:
-      # The checks of a pull request of the token of an application start at once, those of GITHUB_TOKEN wait for an approval. Without owner and repositories the token is only for this repository; the action revokes it when the job ends.
-      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
-        id: app-token
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-          # The release branch, the tag and the release.
-          permission-contents: write
-          # The version pull request, its labels and its comment.
-          permission-pull-requests: write
+          # Every commit and every tag: the version follows from them.
+          fetch-depth: 0
+          persist-credentials: false
 
-      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          token: ${{ steps.app-token.outputs.token }}
-          target-branch: main
-          config-file: release-please-config.json
-          manifest-file: .release-please-manifest.json
+          node-version: 26.15.1
+
+      - name: Install the release tools
+        run: npm ci --ignore-scripts --prefix scripts/release
+
+      # A tag without a release means that an earlier run stopped between the two.
+      - name: Publish the missing release of the latest tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/publish-missing-release.mjs
+
+      - name: Tag and publish the next version
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: scripts/release/node_modules/.bin/semantic-release
