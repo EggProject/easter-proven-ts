@@ -67,6 +67,18 @@ const SHOWN_DIAGNOSTIC_LINES = 6;
 // How many characters of a line of code a finding of scripts/settings-checks.mjs shows: a whole line, because Oxfmt breaks a line at 100 characters where it can.
 const SHOWN_FINDING_LENGTH = 100;
 
+// The path of the home folder of a person: on macOS and Linux, on Windows with every way to write its separator, and with hyphens in the place of the separators, as Claude Code names the folder of a project. A name begins with a letter, a digit or an underscore, so a placeholder such as <name> or $USER is no finding. There is no list of exceptions: each one would be a way around the check. An address or a folder of the repository with the part home, followed by a name, is reported too (docs/wiki/Inside-the-Plugin.md, Paths of home folders).
+const HOME_FOLDER_NAME = String.raw`[\p{L}\p{N}_][\p{L}\p{N}._-]*`;
+const HOME_FOLDER = new RegExp(
+  [
+    String.raw`/(?:Users|home)/${HOME_FOLDER_NAME}`,
+    String.raw`(?i:[a-z]:(?:\\+|/)users(?:\\+|/))${HOME_FOLDER_NAME}`,
+    String.raw`-Users-${HOME_FOLDER_NAME}`,
+    String.raw`(?<![\p{L}\p{N}-])-home-${HOME_FOLDER_NAME}`,
+  ].join("|"),
+  "u",
+);
+
 // The paths of the repository.
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, "..");
 const PACKAGES_PATH = path.join(REPOSITORY_ROOT, "packages");
@@ -134,6 +146,7 @@ export {
   GO_LINT_CONFIGURATION_PATH,
   GO_VERSION,
   GO_WORK_PATH,
+  HOME_FOLDER,
   KNOWN_HOLE_PREFIX,
   NODE_DIRECTORY,
   NODE_LINUX_ARM64_SHA256,

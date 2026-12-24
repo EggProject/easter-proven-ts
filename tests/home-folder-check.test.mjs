@@ -1,0 +1,220 @@
+// Tests of scripts/home-folder-check.mjs on real repositories. tests/home-folder-places.test.mjs tests the workflows and the hooks that run it.
+import {
+  FOUND,
+  NOT_CHECKED,
+  PERSON,
+  SECRET,
+  check,
+  commit,
+  git,
+  stage,
+  withRepository,
+} from "./home-folder-repository.mjs";
+import { HOME_FOLDER, SUCCESS } from "#scripts/settings.mjs";
+import { rm, symlink, writeFile } from "node:fs/promises";
+import assert from "node:assert/strict";
+import path from "node:path";
+import { test } from "node:test";
+import { withDirectory } from "./setup-fakes.mjs";
+
+const BYTE_ORDER_MARK_CODE = 0xfe_ff;
+const BYTE_ORDER_MARK = String.fromCodePoint(BYTE_ORDER_MARK_CODE);
+
+/**
+ * Checks the commits after base and expects one finding.
+ * @param {string} directory - The repository.
+ * @param {string} place - The finding, without the words before it.
+ * @returns {Promise<void>} When it is compared.
+ */
+const expectFinding = async (directory, place) => {
+  const { output, status } = await check(directory, ["range", "base", "HEAD"]);
+  assert.equal(status, FOUND, output);
+  const findings = output.split("\n").filter((line) => line.startsWith("home folder in "));
+  assert.deepEqual(findings, [`home folder in ${place}`]);
+};
+
+await test("the pattern finds every form of the path of a home folder and no placeholder", () => {
+  const found = [
+    SECRET,
+    `file://${SECRET}`,
+    ["", "home", PERSON, "project"].join("/"),
+    ["", "home", "élise"].join("/"),
+    ["", "home", "_service"].join("/"),
+    ["C:", "Users", PERSON].join("\\"),
+    String.raw`c:\\users\\${PERSON}`,
+    ["C:", "Users", PERSON].join("/"),
+    SECRET.replaceAll("/", "-"),
+    ["~/.claude/projects/", "home", "person", "project"].join("-"),
+  ];
+  const allowed = [
+    "/Users/<name>/project",
+    "/home/$USER",
+    "/Users/",
+    "~/project",
+    "the-home-page",
+    "scripts/home-folder-check.mjs",
+  ];
+  assert.deepEqual(
+    found.filter((text) => !HOME_FOLDER.test(text)),
+    [],
+  );
+  assert.deepEqual(
+    allowed.filter((text) => HOME_FOLDER.test(text)),
+    [],
+  );
+});
+
+await test("range passes clean commits and says how many it read", async () => {
+  await withRepository(async (directory) => {
+    await commit(directory, "clean", { "new.txt": "new\n" });
+    await rm(path.join(directory, "kept.txt"));
+    await commit(directory, "delete a file");
+    const { output, status } = await check(directory, ["range", "base", "HEAD"]);
+    assert.equal(status, SUCCESS, output);
+    assert.match(output, /2 commits and 1 changed files/u);
+  });
+});
+
+await test("range finds the path in a message", async () => {
+  await withRepository(async (directory) => {
+    const name = await commit(directory, `title\n\nmeasured in ${SECRET}`);
+    await commit(directory, "clean");
+    await expectFinding(directory, `${name} the commit message`);
+  });
+});
+
+await test("range finds the path that a later commit removes", async () => {
+  await withRepository(async (directory) => {
+    const name = await commit(directory, "add", { "notes.md": SECRET });
+    await commit(directory, "remove", { "notes.md": "clean" });
+    await expectFinding(directory, `${name} "notes.md"`);
+  });
+});
+
+await test("range passes once the history is rewritten as the skill pull-requests says", async () => {
+  await withRepository(async (directory) => {
+    await commit(directory, SECRET, { "notes.md": SECRET });
+    await stage(directory, { "notes.md": "clean" });
+    await git(directory, ["reset", "--quiet", "--soft", "base"]);
+    await commit(directory, "clean");
+    const { output, status } = await check(directory, ["range", "base", "HEAD"]);
+    assert.equal(status, SUCCESS, output);
+    assert.match(output, /1 commits and 1 changed files/u);
+  });
+});
+
+await test("range finds the path that a merge commit writes", async () => {
+  await withRepository(async (directory) => {
+    await git(directory, ["switch", "--quiet", "--create", "side"]);
+    await commit(directory, "side", { "kept.txt": "side\n" });
+    await git(directory, ["switch", "--quiet", "main"]);
+    await commit(directory, "main", { "kept.txt": "main\n" });
+    await git(directory, ["merge", "--quiet", "--strategy=ours", "--no-commit", "side"]);
+    const name = await commit(directory, "merge", { "kept.txt": SECRET });
+    await expectFinding(directory, `${name} "kept.txt"`);
+  });
+});
+
+await test("range finds the path in content that a diff hides", async (context) => {
+  const text = `${BYTE_ORDER_MARK}${SECRET}`;
+  /**
+   * The files of each case.
+   * @type {Readonly<Record<string, Readonly<Record<string, string | Buffer>>>>}
+   */
+  const cases = {
+    "UTF-16, big endian": { "file.bin": Buffer.from(text, "utf16le").swap16() },
+    "UTF-16, little endian": { "file.bin": Buffer.from(text, "utf16le") },
+    "a NUL byte": { "file.bin": `\0${SECRET}` },
+    "the attribute -diff": { ".gitattributes": "file.bin -diff\n", "file.bin": SECRET },
+  };
+  await Promise.all(
+    Object.entries(cases).map(async ([title, files]) => {
+      await context.test(title, async () => {
+        await withRepository(async (directory) => {
+          const name = await commit(directory, "add", files);
+          await expectFinding(directory, `${name} "file.bin"`);
+        });
+      });
+    }),
+  );
+});
+
+await test("range finds the path in the target of a symbolic link", async () => {
+  await withRepository(async (directory) => {
+    await symlink(SECRET, path.join(directory, "link"));
+    const name = await commit(directory, "link");
+    await expectFinding(directory, `${name} "link"`);
+  });
+});
+
+await test("range finds the path in the name of a file and names its object instead", async () => {
+  await withRepository(async (directory) => {
+    const file = `saved${SECRET}`;
+    const name = await commit(directory, "name", { [file]: "clean" });
+    const object = await git(directory, ["rev-parse", `HEAD:${file}`]);
+    await expectFinding(directory, `${name} the name of the file with the object ${object}`);
+  });
+});
+
+await test("range does not pass what it cannot read", async () => {
+  await withRepository(async (directory) => {
+    await commit(directory, "second");
+    const clone = path.join(directory, "clone");
+    await git(directory, ["clone", "--quiet", "--depth=1", `file://${directory}`, clone]);
+    const shallow = await check(clone, ["range", "HEAD", "HEAD"]);
+    assert.equal(shallow.status, NOT_CHECKED, shallow.output);
+    assert.match(shallow.output, /history is shallow/u);
+    const missing = await check(directory, ["range", "missing", "HEAD"]);
+    assert.equal(missing.status, NOT_CHECKED, missing.output);
+  });
+});
+
+await test("staged reads the staged version and not the one in the folder", async () => {
+  await withRepository(async (directory) => {
+    await stage(directory, { "kept.txt": SECRET });
+    await writeFile(path.join(directory, "kept.txt"), "clean");
+    const dirty = await check(directory, ["staged"]);
+    assert.equal(dirty.status, FOUND, dirty.output);
+    assert.match(dirty.output, /^home folder in "kept\.txt"$/mu);
+    await stage(directory, {});
+    await writeFile(path.join(directory, "kept.txt"), SECRET);
+    const clean = await check(directory, ["staged"]);
+    assert.equal(clean.status, SUCCESS, clean.output);
+  });
+});
+
+await test("staged finds the path in the new name of a renamed file", async () => {
+  await withRepository(async (directory) => {
+    await rm(path.join(directory, "kept.txt"));
+    await stage(directory, { [`saved${SECRET}`]: "kept\n" });
+    const { output, status } = await check(directory, ["staged"]);
+    assert.equal(status, FOUND, output);
+    assert.match(output, /^home folder in the name of the file with the object [\da-f]+$/mu);
+  });
+});
+
+await test("text names the text and the line, and not the file, whose name can contain the path", async () => {
+  await withDirectory(async (directory) => {
+    await writeFile(path.join(directory, "clean"), "clean");
+    await writeFile(path.join(directory, PERSON), `clean\n${SECRET}\n`);
+    const { output, status } = await check(directory, ["text", "clean", PERSON]);
+    assert.equal(status, FOUND, output);
+    assert.match(output, /^home folder in text 2, line 2$/mu);
+    const clean = await check(directory, ["text", "clean"]);
+    assert.equal(clean.status, SUCCESS, clean.output);
+  });
+});
+
+await test("a wrong command does not pass", async () => {
+  await withDirectory(async (directory) => {
+    const results = await Promise.all(
+      [[], ["text"], ["range", "base"], ["staged", "file"], ["other"], ["text", "missing"]].map(
+        async (commandArguments) => check(directory, commandArguments),
+      ),
+    );
+    assert.deepEqual(
+      results.filter(({ status }) => status !== NOT_CHECKED),
+      [],
+    );
+  });
+});

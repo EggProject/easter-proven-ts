@@ -26,7 +26,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The whole history: the next step reads every commit of the pull request.
+          fetch-depth: 0
       - uses: ./.github/actions/setup
+      # The message and the changed files of each commit, also of a merge commit and of one whose change a later commit takes back: the history of a branch is public.
+      - name: Check every commit for the path of a home folder
+        env:
+          BASE: ${{ github.event_name == 'push' && github.event.before || 'origin/main' }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/home-folder-check.mjs range "$BASE" "$HEAD"
       - name: Check the formatting with the pinned Oxfmt 0.84.0
         run: npm run format:check
 

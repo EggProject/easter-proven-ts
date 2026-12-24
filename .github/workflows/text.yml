@@ -1,0 +1,58 @@
+# Finds the path of a home folder in an issue, a comment or a review, after it was sent: GitHub runs nothing before. The title and the description of a pull request are checked by the workflow title, its commits by the workflow ci.
+name: text
+
+on:
+  issues:
+    types: [opened, edited]
+  issue_comment:
+    types: [created, edited]
+  pull_request_review:
+    types: [submitted, edited]
+  pull_request_review_comment:
+    types: [created, edited]
+
+permissions: {}
+
+jobs:
+  text:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      # The default branch, because a review would otherwise run the script of its pull request with a token that writes.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.repository.default_branch }}
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.1
+
+      # Asks for the collaborators, which include every member of the organization: author_association says CONTRIBUTOR for a member whose membership is private. The text stays in the file of the event, so that the shell never reads it.
+      - name: Check the text of a member for the path of a home folder
+        env:
+          ADDRESS: ${{ github.event.comment.html_url || github.event.review.html_url || github.event.issue.html_url }}
+          AUTHOR: ${{ github.event.comment.user.login || github.event.review.user.login || github.event.issue.user.login }}
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+        run: |
+          if ! answer="$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$AUTHOR" 2>&1)"; then
+            if [[ "$answer" == *"HTTP 404"* ]]; then
+              echo "The author is no member of the organization: the text is not checked."
+              exit 0
+            fi
+            echo "$answer"
+            exit 1
+          fi
+          status=0
+          node scripts/home-folder-check.mjs event "$GITHUB_EVENT_PATH" || status=$?
+          # 3: the path of a home folder was found.
+          if [ "$status" = 3 ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/labels" --raw-field "labels[]=path-leak" --silent
+            gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" --silent --raw-field "body=$ADDRESS contains the path of a home folder. Remove the path and the earlier versions of the text that contain it, then the label path-leak (.agents/skills/github-issue-flow/SKILL.md)."
+          fi
+          exit "$status"

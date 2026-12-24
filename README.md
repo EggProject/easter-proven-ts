@@ -158,6 +158,8 @@ flowchart LR
   E --> F["npm run container:clean removes what was made for this checkout"]
 ```
 
+`npm ci` also installs the hooks of [`lefthook.yml`](lefthook.yml) into the Git folder, which all worktrees of the clone share. They stop a commit that contains the path of a home folder, in a file or in its message ([the wiki](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Plugin#paths-of-home-folders) says where else it is checked).
+
 Both linters report zero findings, the format check reports no file to format, and the CI on GitHub Actions fails otherwise. Their configurations (`.golangci.yml`, `.oxlintrc.json`) enable everything; a rule is turned off only where it contradicts a project rule or another enabled rule, with the reason next to it.
 
 [docs/coverage.md](docs/coverage.md) leads to the lists, one per topic, of every construct of TypeScript probed so far with its status (proven, CP200, checked at runtime only, or a known hole), a link to its probe and the planned approach; `npm test` fails when they disagree with the probes. Fixtures live in `tests/fixtures/<name>` with an `expect.json` (diagnostic codes and lines, exit codes, runtime calls against the emitted JavaScript). Example projects (plain TypeScript CLI, vanilla Vite, React, Next.js with a backend route) live in [`examples/`](examples/README.md); bundlers run the plugin through `@ttsc/unplugin`. [AGENTS.md](AGENTS.md) has the rules for work on this repository.

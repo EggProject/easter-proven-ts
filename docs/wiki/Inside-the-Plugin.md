@@ -94,6 +94,38 @@ The review has to find what can pass these checks: a repeated number under a new
 
 So search the repository for the old value before you change a setting, and for a number in both spellings: `70_000_000` in code, `70,000,000` in comments and documents. The number rules of the linters report a number without a name, and in JavaScript and TypeScript the name of a property is enough for them; [linters.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/linters.test.mjs) shows it for Go and for TypeScript.
 
+## Paths of home folders
+
+The path of a home folder names a person and their computer. A pushed commit, an issue and a comment are public at once, and a later change leaves the old version readable, so [home-folder-check.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/home-folder-check.mjs) looks for such a path in every text that leaves a computer:
+
+| Text                                                                           | Where it is checked                                                                                                                                                                                                                                                                                                              | What a finding does                                                                            |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| staged files and the message of a commit                                       | the hooks of [lefthook.yml](https://github.com/EggProject/easter-proven-ts/blob/main/lefthook.yml), on the computer                                                                                                                                                                                                              | the commit does not come into being                                                            |
+| every commit of a pull request: the message, the changed files and their names | the job `format` of [ci.yml](https://github.com/EggProject/easter-proven-ts/blob/main/.github/workflows/ci.yml), also after the merge                                                                                                                                                                                            | the required check is red                                                                      |
+| title and description of a pull request                                        | the job of [title.yml](https://github.com/EggProject/easter-proven-ts/blob/main/.github/workflows/title.yml), also after an edit                                                                                                                                                                                                 | the required check is red                                                                      |
+| issue, comment and review of a member of the organization                      | before it is sent, by the command in the skill [github-issue-flow](https://github.com/EggProject/easter-proven-ts/blob/main/.agents/skills/github-issue-flow/SKILL.md); after it, by [text.yml](https://github.com/EggProject/easter-proven-ts/blob/main/.github/workflows/text.yml), because GitHub starts a workflow only then | the run is red, and the issue gets the label `path-leak` and a comment with a link to the text |
+
+```mermaid
+flowchart TD
+  A["git commit"] --> B{"Do the hooks find the path?"}
+  B -->|yes| C["No commit: name the folder by its role"]
+  C --> A
+  B -->|no| D["Push"]
+  D --> E{"Does the job format find it in any commit?"}
+  E -->|no| F(["The check is green"])
+  E -->|yes| G["Rewrite the history of the branch: the skill pull-requests, Checks"]
+  G --> D
+```
+
+- **What counts as such a path** stands in `HOME_FOLDER` in [scripts/settings.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/settings.mjs): the forms of macOS, Linux and Windows, and the form with hyphens in place of the separators, in which Claude Code names the folder of a project ([its documentation](https://code.claude.com/docs/en/sessions.md#where-transcripts-are-stored)). There is no list of exceptions, so an invented name is found too: write a placeholder such as `<name>`, and in a test put the path together from parts, as `SECRET` in [home-folder-repository.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/home-folder-repository.mjs) does.
+- **It reads the objects of Git, not a diff.** A diff shows nothing of a merge commit, of a file with the attribute `-diff` and of a file with a NUL byte. [git-objects.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/scripts/git-objects.mjs) lists the changed files with `git diff-tree` and reads each object once with one `git cat-file --batch`.
+- **The output never contains the path,** because the log of a run is public: a finding names the commit and the file, and the object when the name of the file itself contains the path.
+- **What it cannot read does not pass:** with a shallow history or a missing commit it ends with 1. A finding ends with 3, because Node.js itself ends with 1 when it cannot start a script, and `text.yml` marks an issue only after a 3.
+- **`text.yml` asks GitHub whether the author is a collaborator,** which every member of the organization is. The field `author_association` of an event says `CONTRIBUTOR` for a member whose membership is private ([a report with the same finding](https://github.com/actions/github-script/issues/643)). It checks out `main`, so that a review does not run the script of its pull request with a token that writes. For a review of a pull request from a fork GitHub gives a token that only reads, so that run is red and sets no label.
+- **`npm ci` installs the hooks,** through the install script of lefthook, which `allowScripts` in [package.json](https://github.com/EggProject/easter-proven-ts/blob/main/package.json) allows. It installs none in the CI and none with `--ignore-scripts`. All worktrees of a repository share one folder of hooks, so the hooks work in each of them after one `npm ci`. When the program lefthook is missing, the commit stops (`assert_lefthook_installed`): run `npm ci` in the worktree. A branch without `lefthook.yml` commits without a check, and `git commit --no-verify` skips the hooks; the CI finds both.
+
+It does not find a path outside a home folder, the content of a compressed file, a text in a picture, the name of a branch or the message of a tag. A web address with `/home/` and a name after it is a false finding: write the address without that part. Tests: [home-folder-check.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/home-folder-check.test.mjs) for the script, [home-folder-places.test.mjs](https://github.com/EggProject/easter-proven-ts/blob/main/tests/home-folder-places.test.mjs) for the workflows and the hooks.
+
 ## A condition has one syntax tree
 
 ```mermaid
