@@ -28,7 +28,7 @@ A Draft az issue natív státusza, nem label.
 |---|---|
 | Mit jelent? | Az issue még nincs kész. Ágens magától nem kezd bele; a user kérésére megírja, elolvassa és módosítja. |
 | Mikor állítod Draftra? | Új issue-nál, amíg nincs benne a cél, az, hogy miből látszik, hogy kész, és hogy hogyan kell ellenőrizni. Akkor is, ha kérdés merül fel, amire még nincs válasz. |
-| Mikor veszed le? | Amikor mindhárom benne van. Ilyenkor Backlogra állítod (`ready`), és onnantól ágens felveheti. |
+| Mikor veszed le? | Amikor mindhárom benne van, és a függősége meg van vizsgálva. Ilyenkor Backlogra állítod (`ready`), és onnantól ágens felveheti. |
 | Ki állítja? | Ember, vagy ágens a user kérésére. Az ágens által létrehozott új issue Draftként indul. |
 
 - A felületen létrehozott új issue alapból Backlog státuszt kap, ezért létrehozáskor a Draftot választod ki.
@@ -55,6 +55,7 @@ A Draft az issue natív státusza, nem label.
 | `needs-human` fel | az ágens magától, amikor elakad, a kérdések megírása után | `needs-human` |
 | `needs-human` le | ember, vagy ágens a user kérésére, a válasz után | `answered` |
 | `area/<név>` | aki az új issue-kat rendezi | `gh issue edit N --add-label area/<név>` |
+| Függőség, vagy hogy nincs | aki az issue-t létrehozza, rendezi vagy módosítja | [manage.md](manage.md#függőség-mire-vár-és-mi-vár-rá) |
 | Független review | friss, csak olvasó futás, nem az, amelyik a kódot írta | `gh pr review` |
 | Merge | az ágens a független review után; ha a user mást kér (`merge=user`), a user | `gh pr merge` |
 | Issue-nkénti beállítás | az ágens, amikor a user egy issue-ra más szabályt kér | `settings` |

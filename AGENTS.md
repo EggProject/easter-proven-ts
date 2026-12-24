@@ -41,9 +41,9 @@ flowchart LR
   E --> F["clean: nothing is left behind"]
 ```
 
-## MANDATORY: what a problem taught goes into a skill
+## MANDATORY: every skill is written with `skill-authoring`, and what a problem taught goes into a skill
 
-**When a problem was met and solved, the owner corrected something, or a better way was found, load `skill-authoring` and write the lesson into a skill, in English: a new one or a patch, as its table says. Never into this file.**
+**A skill is created or changed only with `skill-authoring`, always: load it before the first edit and follow all of it. When a problem was met and solved, the owner corrected something, or a better way was found, write the lesson into a skill this way, in English: a new one or a patch, as its table says. Never into this file.**
 
 This file is no history: no old versions, no past problems, no rejected ideas, no dates of decisions. Only rules the owner gave or approved stand here, and none of them is taken out or weakened. What leaves this file is first examined by `skill-authoring`: does it belong into a skill? It stays under 200 lines.
 

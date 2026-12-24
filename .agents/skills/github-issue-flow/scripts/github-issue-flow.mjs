@@ -103,7 +103,7 @@ const COMMANDS = {
   },
   ready: {
     summary: 'ready --repo OWNER/REPO N [--apply]',
-    detail: 'A Draft státuszú (0 id-jű) issue-t Backlogra állítja: onnantól ágens felveheti. Ha az issue nem Draft, nem ír semmit, és 1-gyel lép ki.',
+    detail: 'A Draft státuszú (0 id-jű) issue-t Backlogra állítja: onnantól ágens felveheti. Ha az issue nem Draft, vagy a függősége nincs megvizsgálva (nincs blocked by vagy blocking éle, és a beállításkommentjében sincs dependencies sor), nem ír semmit, és 1-gyel lép ki.',
     options: { repo: 'string', apply: 'boolean' },
     required: ['repo'],
     positionals: 1,
@@ -173,7 +173,7 @@ const COMMANDS = {
   },
   settings: {
     summary: 'settings --repo OWNER/REPO N [--set KULCS=ÉRTÉK]... [--unset KULCS]... [--apply]',
-    detail: 'Az issue-nkénti beállítások (például merge=user: a user mergel; stuck=issue: elakadáskor rögtön az issue-ba kérdez). Kapcsoló nélkül csak olvas: kiírja az issue megjelölt beállításkommentjét, és frissíti a helyi pid fájlt. --set és --unset mellett a kommentet írja (ha nincs, létrehozza), --apply mellett utána a pid fájlt is. Ismert kulcsok: merge (agent, user), stuck (advisor, issue); más kisbetűs kulcs bármilyen egysoros értéket kaphat. --apply nélkül csak kiírja a parancsot.',
+    detail: 'Az issue-nkénti beállítások (például merge=user: a user mergel; stuck=issue: elakadáskor rögtön az issue-ba kérdez). Kapcsoló nélkül csak olvas: kiírja az issue megjelölt beállításkommentjét, és frissíti a helyi pid fájlt. --set és --unset mellett a kommentet írja (ha nincs, létrehozza), --apply mellett utána a pid fájlt is. Ismert kulcsok: merge (agent, user), stuck (advisor, issue), dependencies (miért nincs függősége az issue-nak); más kisbetűs kulcs bármilyen egysoros értéket kaphat. --apply nélkül csak kiírja a parancsot.',
     options: { repo: 'string', set: { type: 'string', multiple: true }, unset: { type: 'string', multiple: true }, apply: 'boolean' },
     required: ['repo'],
     positionals: 1,
@@ -629,13 +629,15 @@ function isDraft(status) {
 const matches = (status, wanted) => (wanted === DRAFT ? isDraft(status) : Boolean(status) && !isDraft(status) && status.category === wanted.category);
 const describe = wanted => (wanted === DRAFT ? `Draft (${DRAFT.id} id-jű státusz)` : `${wanted.category} kategóriájú státusz`);
 
-// from: the statuses the command may start from; refusal: why any other status writes nothing.
-function setStatus(o, issue, target, from, refusal) {
+// from: the statuses the command may start from; refusal: why any other status writes nothing;
+// check: what else has to hold, it throws a CheckError when it does not.
+function setStatus(o, issue, target, from, refusal, check = () => {}) {
   const number = positiveNumber(issue, 'az issue száma');
   const current = issueStatus(o.repo, number);
   if (!from.some(wanted => matches(current, wanted))) {
     throw new CheckError(`a #${number} státusza ${current?.name ?? 'nincs'}, ${refusal}: semmi nem íródott`);
   }
+  check(number);
   if (matches(current, target)) {
     print(`ok: a #${number} státusza már ${current.name}`);
     return 0;
@@ -651,6 +653,13 @@ function setStatus(o, issue, target, from, refusal) {
   if (after?.id !== status.id) throw new CheckError(`írás után a #${number} státusza ${after?.name ?? 'nincs'}, nem ${status.name}`);
   print(`ok: a #${number} státusza ${after.name}`);
   return 0;
+}
+
+// The queue sees only the edges set on GitHub, so an issue whose dependencies nobody examined would look free to start.
+function requireDependencies(repo, number) {
+  const edges = ghJson(['api', `repos/${repo}/issues/${number}`, '--jq', '.issue_dependencies_summary']);
+  if (edges.total_blocked_by || edges.total_blocking || readSettingsComment(repo, number)?.settings.dependencies) return;
+  throw new CheckError(`a #${number} függősége nincs megvizsgálva: nincs blocked by vagy blocking éle, és a beállításkommentjében sincs dependencies sor (settings --set 'dependencies=nincs, mert ...'): semmi nem íródott`);
 }
 
 function editLabels(o, issue, flags) {
@@ -1240,7 +1249,7 @@ const RUN = {
   install,
   'add-existing': addExisting,
   verify,
-  ready: (o, [n]) => setStatus(o, n, READY, [DRAFT], 'nem Draft'),
+  ready: (o, [n]) => setStatus(o, n, READY, [DRAFT], 'nem Draft', number => requireDependencies(o.repo, number)),
   draft: (o, [n]) => setStatus(o, n, DRAFT, [DRAFT, ...OPEN], `Draftra csak nyitott issue állítható (${OPEN.map(s => s.category).join(', ')} kategória)`),
   'needs-human': (o, [n]) => editLabels(o, n, ['--add-label', 'needs-human']),
   answered: (o, [n]) => editLabels(o, n, ['--remove-label', 'needs-human']),

@@ -5,6 +5,7 @@
 - [A szkript napi parancsai](#a-szkript-napi-parancsai)
 - [Új issue Draftként](#új-issue-draftként)
 - [Rendezés: típus, milestone, area label](#rendezés-típus-milestone-area-label)
+- [Függőség: mire vár, és mi vár rá](#függőség-mire-vár-és-mi-vár-rá)
 - [Sub-issue-k](#sub-issue-k)
 - [Issue átadása ágensnek: ready](#issue-átadása-ágensnek-ready)
 - [Vissza Draftba: draft](#vissza-draftba-draft)
@@ -28,7 +29,7 @@
 
 | Parancs | Mit csinál | Ki futtatja |
 |---|---|---|
-| `ready --repo OWNER/REPO N` | Draftból Backlogra állítja az issue-t | ember, vagy ágens a user kérésére |
+| `ready --repo OWNER/REPO N` | Draftból Backlogra állítja az issue-t, ha a függősége meg van vizsgálva | ember, vagy ágens a user kérésére |
 | `draft --repo OWNER/REPO N` | Draftra állítja az issue-t | ember, vagy ágens a user kérésére |
 | `needs-human --repo OWNER/REPO N` | felteszi a `needs-human` labelt | az ágens, amikor elakad, a kérdések megírása után |
 | `answered --repo OWNER/REPO N` | leveszi a `needs-human` labelt | ember, vagy ágens a user kérésére, a válasz után |
@@ -89,6 +90,34 @@ Ha egy munkát embernek kell elvégeznie, az ember magát rendeli hozzá az issu
 
 A Priority és az Effort beépített issue-mező, a Projectben oszlopként megjeleníthető. A `gh issue edit` súgójában nincs rájuk kapcsoló, és a szkript sem állítja őket.
 
+## Függőség: mire vár, és mi vár rá
+
+Minden issue létrehozásánál és minden módosításánál kötelező, munka közben is.
+
+1. **Ugyanaz a fájl.** Minden fájlra, amelyet az issue írni fog, megnézed, melyik nyitott issue nevezi meg, és melyik nyitott PR írja. A `FÁJLNÉV` a fájl neve, az `ÚTVONAL` a teljes útvonala a repóban:
+
+   ```bash
+   gh issue list --repo OWNER/REPO --state open --limit 100 --search '"FÁJLNÉV" in:body' --json number --jq '.[].number'
+   for pr in $(gh pr list --repo OWNER/REPO --state open --limit 100 --json number --jq '.[].number'); do
+     gh api --paginate "repos/OWNER/REPO/pulls/$pr/files?per_page=100" --jq ".[] | select(.filename == \"ÚTVONAL\") | \"#$pr\""
+   done
+   ```
+
+   A keresés csak azt az issue-t találja meg, amelynek a leírása megnevezi a fájlt. A többiről, amelynek közös az `area/` labelje, a szövege alapján döntesz (`list`, majd `read`).
+2. **Ami egymásra épül.** Megnézed, melyik nyitott issue eredményére vár ez az issue, és melyik vár az övére.
+3. **Az élek.** Mindkét irányt beállítod, és ami már nem igaz, leveszed (`--remove-blocked-by`, `--remove-blocking`). Ha két issue ugyanazt a fájlt írja, az vár, amelyik később indul. Utána visszaolvasod:
+
+   ```bash
+   gh issue edit N --repo OWNER/REPO --add-blocked-by 4,9 --add-blocking 12
+   gh issue view N --repo OWNER/REPO --json blockedBy,blocking --jq '{blockedBy: [.blockedBy.nodes[].number], blocking: [.blocking.nodes[].number]}'
+   ```
+
+4. **Ha nincs függősége,** ezt az okával együtt leírod az issue beállításkommentjébe ([settings](#issue-nkénti-beállítás-settings)). Ha később él kerül rá, a sort leveszed (`--unset dependencies`):
+
+   ```bash
+   node scripts/github-issue-flow.mjs settings --repo OWNER/REPO N --set 'dependencies=nincs, mert egyetlen nyitott issue és PR sem írja a fájljait, és egyik sem épül rá' --apply
+   ```
+
 ## Sub-issue-k
 
 Nagy munkát sub-issue-kra bontasz, ehhez nem kell külön típus. A szülő issue-hoz a már létező issue-kat szám szerint adod:
@@ -101,23 +130,24 @@ A sub-issue is issue: rá is a Draft kapu vonatkozik. Ágens magától csak olya
 
 ## Issue átadása ágensnek: ready
 
-A Draft issue-t Backlogra állítja; onnantól ágens felveheti. Ha az issue nem Draft, semmit nem ír, és 1-gyel kilép (`hiba: a #N státusza Todo, nem Draft: semmi nem íródott`). Írás után visszaolvassa a státuszt.
+A Draft issue-t Backlogra állítja; onnantól ágens felveheti. Ha az issue nem Draft, semmit nem ír, és 1-gyel kilép (`hiba: a #N státusza Todo, nem Draft: semmi nem íródott`). Ugyanígy kilép, ha a függősége nincs megvizsgálva: nincs blocked by vagy blocking éle, és a beállításkommentjében sincs `dependencies` sor. Írás után visszaolvassa a státuszt.
 
 ```bash
 node scripts/github-issue-flow.mjs ready --repo OWNER/REPO N --apply
 ```
 
-Nyers parancsok, sorrendben: az issue státusza (`{id, name, category}` vagy `null`; csak a státusz, a cím és a leírás nem), a választható státuszok (innen veszi a `backlog` kategóriájú, nem Draft státusz nevét), a módosítás, majd újra az első, és az új státusz `id`-jét hasonlítja. A többi státuszt a kategóriája alapján ismeri fel, mert a státusz neve változhat; a Draftot a `0` `id`-je alapján, mert a kategóriája (`backlog`) ugyanaz, mint a Backlogé.
+Nyers parancsok, sorrendben: az issue státusza (`{id, name, category}` vagy `null`; csak a státusz, a cím és a leírás nem), a függőségi élek száma (ha nincs él, utána a kommentek, a beállításkommentért), a választható státuszok (innen veszi a `backlog` kategóriájú, nem Draft státusz nevét), a módosítás, majd újra az első, és az új státusz `id`-jét hasonlítja. A többi státuszt a kategóriája alapján ismeri fel, mert a státusz neve változhat; a Draftot a `0` `id`-je alapján, mert a kategóriája (`backlog`) ugyanaz, mint a Backlogé.
 
 ```bash
 gh api repos/OWNER/REPO/issues/N --jq .status
+gh api repos/OWNER/REPO/issues/N --jq .issue_dependencies_summary
 gh api repos/OWNER/REPO/planning-statuses
 gh api -X PATCH repos/OWNER/REPO/issues/N -f status=Backlog --jq .status.name
 ```
 
 ## Vissza Draftba: draft
 
-Draftra állítja az issue-t, ugyanazzal a három hívással, a `0` `id`-jű státusz nevével (alapból `status=Draft`). Ha már Draft, nem ír semmit. Csak nyitott issue-n ír (`backlog`, `planned` vagy `started` kategória: Backlog, Todo, In progress, In review), mert egy lezárt issue Draftra állítása a lezárás okát írná felül; lezárt (Done, Not planned, Duplicate) vagy státusz nélküli issue-n semmit nem ír, és 1-gyel kilép (`hiba: a #N státusza Done, Draftra csak nyitott issue állítható (backlog, planned, started kategória): semmi nem íródott`).
+Draftra állítja az issue-t, ugyanazokkal a státuszhívásokkal, a `0` `id`-jű státusz nevével (alapból `status=Draft`). Ha már Draft, nem ír semmit. Csak nyitott issue-n ír (`backlog`, `planned` vagy `started` kategória: Backlog, Todo, In progress, In review), mert egy lezárt issue Draftra állítása a lezárás okát írná felül; lezárt (Done, Not planned, Duplicate) vagy státusz nélküli issue-n semmit nem ír, és 1-gyel kilép (`hiba: a #N státusza Done, Draftra csak nyitott issue állítható (backlog, planned, started kategória): semmi nem íródott`).
 
 ```bash
 node scripts/github-issue-flow.mjs draft --repo OWNER/REPO N --apply
@@ -350,6 +380,7 @@ Ha a user egy issue-ra más szabályt kér, az ágens azt követi, és a `settin
 |---|---|---|
 | `merge` | `agent`, `user` | ki mergel a független review után (alapból az ágens) |
 | `stuck` | `advisor`, `issue` | elakadáskor előbb az advisor dönt, vagy minden kérdés rögtön az issue-ba megy (alapból `advisor`) |
+| `dependencies` | egysoros szöveg | az issue-nak nincs függősége, és miért nincs ([Függőség](#függőség-mire-vár-és-mi-vár-rá)) |
 
 Más kisbetűs kulcs (`a-z`, `0-9`, `-`) bármilyen egysoros értéket kaphat, például egy lépésre vonatkozó külön szabályt. Kapcsoló nélkül csak olvas, és frissíti a helyi pid fájlt; `--set` és `--unset` mellett a kommentet írja (ha még nincs, létrehozza), `--apply` mellett utána a pid fájlt is:
 

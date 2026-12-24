@@ -16,7 +16,7 @@ Ez a fájl azt írja le, hogyan halad egy issue munkája. A parancsok részletei
 
 1. Minden feladathoz előbb issue készül, valódi, feladatra szabott és objektíven ellenőrizhető elfogadási kritériumokkal. A munka csak ezután indul: az issue addig Draft, amíg a cél, a kész állapot és az ellenőrzés módja nincs benne ([rules.md](rules.md#draft-mikor-és-mire)).
 2. Egy levél-issue egy munkaegység: egy ág, egy PR, önmagában ellenőrizhető. A nagyobb munka ilyen issue-kra bomlik, és a szülő és a gyerek kapcsolata a GitHubon is be van állítva ([manage.md](manage.md#sub-issue-k)).
-3. A függőség él a GitHub-issue-k között (blocked by), nem csak a szövegben. A gráf körmentes, és két párhuzamosan futó issue nem írja ugyanazt a fájlt.
+3. A függőség él a GitHub-issue-k között (blocked by), nem csak a szövegben. A gráf körmentes, és két párhuzamosan futó issue nem írja ugyanazt a fájlt. A vizsgálat lépései: [manage.md](manage.md#függőség-mire-vár-és-mi-vár-rá).
 4. **Kevés issue.** Ami összetartozik, egy issue-ba kerül. Új issue csak akkor nyílik, ha a változás nem mehet ugyanabba a PR-be; előtte átnézed a nyitott issue-kat (`list`), és leírod, miért nem.
 5. Ha a repónak van issue-sablonja, az issue szakaszai azt követik.
 
@@ -31,7 +31,7 @@ Ez a fájl azt írja le, hogyan halad egy issue munkája. A parancsok részletei
 
 ## Végrehajtás
 
-1. A munka az issue szövegét követi. Ha munka közben bármi eltér (döntés, terjedelem, bontás, blokkoló, halasztás), ugyanabban a lépésben javítod az issue-t: a kritériumokat és a bontást átírod, és kommentben leírod, mi változott, miért, és ki döntötte el.
+1. A munka az issue szövegét követi. Ha munka közben bármi eltér (döntés, terjedelem, bontás, blokkoló, halasztás), ugyanabban a lépésben javítod az issue-t: a kritériumokat és a bontást átírod, kommentben leírod, mi változott, miért, és ki döntötte el, és újra megvizsgálod a függőségét ([manage.md](manage.md#függőség-mire-vár-és-mi-vár-rá)).
 2. **Ami az issue munkája közben derül ki, abba az issue-ba tartozik.** Egy regresszió vagy hiba ugyanabban az issue-ban és PR-ben javul; új issue és kerülőút nincs.
 3. Az elfogadási kritériumot nem gyengíted és nem írod át azért, hogy egy részleges megvalósítás átmenjen.
 4. Egy futás jelentésének el nem végzett és nem ellenőrzött pontjai kommentként az issue-ba kerülnek.

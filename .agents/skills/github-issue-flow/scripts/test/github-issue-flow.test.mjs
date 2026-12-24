@@ -534,10 +534,13 @@ test('verify checks the name, layout, filter, column and group fields and visibl
 
 // gh --jq prints nothing for a null value.
 const status = value => (value === null ? '' : `${JSON.stringify(typeof value === 'string' ? statusObject(value) : value)}\n`);
+// The REST summary of the blocked-by and blocking edges of issue 12.
+const dependencySummary = ({ blockedBy = 0, blocking = 0 } = {}) => ['--jq .issue_dependencies_summary', { total_blocked_by: blockedBy, total_blocking: blocking }];
 const statusRules = (before, after = before, statuses = planningStatuses(allStatuses)) => [
   ['repos/o/r/issues/12 --jq .status', status(before), { once: true }],
   ['repos/o/r/issues/12 --jq .status', status(after)],
   ['repos/o/r/planning-statuses', statuses],
+  dependencySummary({ blockedBy: 1 }),
 ];
 
 test('ready sets a Draft issue to Backlog by the planning-statuses name and reads it back', () => {
@@ -560,6 +563,22 @@ test('ready refuses an issue that is not Draft and writes nothing', () => {
     assert.match(stderr, before === null ? /^hiba: a #12 státusza nincs, / : /^hiba: a #12 státusza .*, nem Draft/m);
     assert.doesNotMatch(stderr, /váratlan hiba/);
     assert.deepEqual(writes(records), []);
+  }
+});
+
+test('ready lets an issue pass only with a dependency edge, or with a settings comment of ours that says it has none', () => {
+  const ready = (summary, comments) => run(['ready', '--repo', 'o/r', '12', '--apply'], [dependencySummary(summary), ['issues/12/comments', [comments]], ...statusRules('Draft', 'Backlog')]);
+  const none = '- dependencies: nincs, mert egyetlen nyitott issue sem írja a fájljait';
+  for (const [summary, comments] of [[{ blockedBy: 1 }, []], [{ blocking: 1 }, []], [{}, [settingsComment(77, [none])]]]) {
+    const passed = ready(summary, comments);
+    assert.equal(passed.code, 0, passed.stderr);
+    assert.equal(writes(passed.records).length, 1);
+  }
+  for (const comments of [[], [settingsComment(77, ['- merge: user'])], [settingsComment(77, [none], 'NONE')]]) {
+    const refused = ready({}, comments);
+    assert.equal(refused.code, 1);
+    assert.match(refused.stderr, /^hiba: a #12 függősége nincs megvizsgálva: .*semmi nem íródott$/m);
+    assert.deepEqual(writes(refused.records), []);
   }
 });
 
