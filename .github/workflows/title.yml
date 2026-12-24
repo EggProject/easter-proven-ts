@@ -1,9 +1,14 @@
-# The title of a pull request becomes the commit on main, from which release-please reads the version and the changelog. It skips any other form without an error, so the change would be missing from both.
+# The title of a pull request becomes the commit on main, from which semantic-release reads the version and the notes of the release. It skips any other form without an error, so the change would be missing from both.
 name: title
 
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened, ready_for_review]
+
+# A draft has a group of its own: in a shared one, a run seen as a draft could cancel the run of the ready pull request.
+concurrency:
+  group: ${{ github.event.pull_request.draft && format('title-draft-{0}', github.run_id) || format('title-{0}', github.event.pull_request.number) }}
+  cancel-in-progress: true
 
 permissions: {}
 
@@ -12,13 +17,26 @@ jobs:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
-      - name: Require a Conventional Commit with a type of .agents/templates/git/commit.md
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.1
+
+      - name: Install the release tools
+        run: npm ci --ignore-scripts --prefix scripts/release
+
+      # Reads the current title, because a run that is started again keeps the title of its first event.
+      - name: Check the title as a commit message
         env:
-          TITLE: ${{ github.event.pull_request.title }}
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^()[:space:]]+\))?!?: [^[:space:]]'
-          if ! [[ $TITLE =~ $pattern ]]; then
-            echo "::error::The title must have the form <type>(<scope>): <subject>, for example: fix(prover): keep -0 out of a length"
-            exit 1
-          fi
+          title="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq .title)"
+          scripts/release/node_modules/.bin/commitlint --config scripts/release/title-rules.json --strict <<< "$title"

@@ -10,6 +10,8 @@ const BUILD_ACTION = ".github/actions/build-plugin/action.yml";
 const CACHES_ACTION = ".github/actions/caches/action.yml";
 const SETUP_ACTION = ".github/actions/setup/action.yml";
 const ENTRYPOINT = "scripts/container-entrypoint.sh";
+const RELEASE_WORKFLOW = ".github/workflows/release.yml";
+const TITLE_WORKFLOW = ".github/workflows/title.yml";
 const WIKI_WORKFLOW = ".github/workflows/wiki.yml";
 
 /**
@@ -66,6 +68,7 @@ const { LibraryPackage: libraryPackage, NpmScope: scope, PluginPackage: pluginPa
 const cache = inRepository(settings.DEFAULT_PLUGIN_CACHE_PATH);
 const fixtures = inRepository(settings.FIXTURES_PATH);
 const plugin = inRepository(settings.PLUGIN_GO_PATH);
+const releaseTools = inRepository(settings.RELEASE_TOOLS_PATH);
 const wiki = inRepository(settings.WIKI_PATH);
 const { REPOSITORY_ADDRESS: address } = settings;
 const { host, pathname } = new URL(address);
@@ -126,7 +129,6 @@ const copies = [
   { file: "README.md", text: `  ${names.GeneratedNamePrefix}` },
   { file: "README.md", text: `: ${names.ViolationPrefix}contract ` },
   { file: ".github/dependabot.yml", text: `"${scope}/*"` },
-  { file: "release-please-config.json", text: `'${scope}/'` },
   { file: "examples/react-vite/index.html", text: `<title>${PROJECT_NAME} ` },
   { file: "examples/vanilla-vite/index.html", text: `<title>${PROJECT_NAME} ` },
   ...exampleConfigurations.map((file) => ({ file, text: pluginEntry })),
@@ -137,7 +139,13 @@ const copies = [
     file: `${plugin}/go.mod`,
     text: `\t${settings.TTSC_MODULE} ${settings.BUNDLED_MODULE_VERSION}\n`,
   },
-  { file: ".github/workflows/release.yml", text: `github.repository == '${repository}'` },
+  { file: RELEASE_WORKFLOW, text: `npm ci --ignore-scripts --prefix ${releaseTools}\n` },
+  { file: RELEASE_WORKFLOW, text: `run: ${releaseTools}/node_modules/` },
+  { file: TITLE_WORKFLOW, text: `npm ci --ignore-scripts --prefix ${releaseTools}\n` },
+  { file: TITLE_WORKFLOW, text: ` ${releaseTools}/node_modules/` },
+  { file: TITLE_WORKFLOW, text: ` ${releaseTools}/title-rules.json ` },
+  { file: ".github/dependabot.yml", text: `- /${releaseTools}\n` },
+  { file: RELEASE_WORKFLOW, text: `github.repository == '${repository}'` },
   { file: WIKI_WORKFLOW, text: `github.repository == '${repository}'` },
   { file: ".github/ISSUE_TEMPLATE/1-bug.yml", text: `](${settings.FILES_ADDRESS}CONTRIBUTING.md)` },
   {
