@@ -12,8 +12,12 @@ import (
 // resultAlias is the result of a call that can be, hold or be a part of an
 // argument: from then on two references reach the same object.
 type resultAlias struct {
-	result   value
 	declared *shape
+	// own is the declared type of the argument, or nil when the value shows it,
+	// and node is its expression, or nil for a part of an argument.
+	own      *shape
+	node     *shimast.Node
+	result   value
 	argument value
 	// asserted is set when the function gives the argument another type with a
 	// type assertion: the declared types do not show which objects are shared.
@@ -22,6 +26,8 @@ type resultAlias struct {
 	// the argument or of something in it: both references allow the same
 	// writes.
 	sameType bool
+	// elements is set when the result is a new array whose elements are shared.
+	elements bool
 }
 
 // aliasResults handles the arguments the result of a call can share objects
@@ -39,16 +45,18 @@ func (prover *prover) aliasResults(
 	callee := calleeOf(node)
 	if disturbed := effects.disturbed.receiver; disturbed.returned && isMemberAccess(callee) {
 		prover.aliasResult(&resultAlias{
-			result: result, declared: declared, argument: receiver, asserted: disturbed.asserted,
-			sameType: prover.analyzer.typeOccursIn(node, callee.Expression()),
+			result: result, declared: declared, argument: receiver, own: nil, node: callee.Expression(),
+			asserted: disturbed.asserted,
+			sameType: prover.analyzer.typeOccursIn(node, callee.Expression()), elements: false,
 		})
 	}
 
 	for index, argument := range arguments {
 		if disturbed := effects.disturbed.at(index); disturbed.returned {
 			prover.aliasResult(&resultAlias{
-				result: result, declared: declared, argument: argument, asserted: disturbed.asserted,
-				sameType: prover.analyzer.typeOccursIn(node, node.Arguments()[index]),
+				result: result, declared: declared, argument: argument, own: nil, node: node.Arguments()[index],
+				asserted: disturbed.asserted,
+				sameType: prover.analyzer.typeOccursIn(node, node.Arguments()[index]), elements: false,
 			})
 		}
 	}
@@ -65,12 +73,18 @@ func (analyzer *Analyzer) returnedType(declaration *shimast.Node) *shimast.Node 
 }
 
 func (prover *prover) aliasResult(alias *resultAlias) {
-	if resultIdentity := identityOf(alias.result); resultIdentity != nil &&
-		resultIdentity == identityOf(alias.argument) {
+	resultIdentity, argumentIdentity := identityOf(alias.result), identityOf(alias.argument)
+	if resultIdentity != nil && resultIdentity == argumentIdentity {
 		return
 	}
 
-	own := ownShapeOf(alias.argument)
+	alias.link(resultIdentity, argumentIdentity)
+
+	own := alias.own
+	if own == nil {
+		own = ownShapeOf(alias.argument)
+	}
+
 	if own == nil {
 		prover.aliasLiteral(alias)
 
@@ -81,8 +95,29 @@ func (prover *prover) aliasResult(alias *resultAlias) {
 		prover.exposeAlias(alias, own)
 	}
 
-	prover.loosenValue(alias.result)
-	prover.loosenValue(alias.argument)
+	prover.loosenAlias(alias)
+}
+
+// link records what the result shares with the argument.
+func (alias *resultAlias) link(result, argument *identity) {
+	if alias.elements {
+		result.sharesElements(argument)
+	} else {
+		result.comesFrom(argument)
+	}
+}
+
+// loosenAlias records that a write through one reference reaches what the
+// other one has as readonly. A new array is no other reference to its source.
+func (prover *prover) loosenAlias(alias *resultAlias) {
+	switch {
+	case !alias.elements:
+		prover.loosenValue(alias.result)
+		prover.loosenValue(alias.argument)
+	case !alias.sameType || alias.asserted:
+		prover.loosenValue(alias.argument)
+	default:
+	}
 }
 
 // exposeAlias exposes the argument when the type of the result allows a write
@@ -100,8 +135,7 @@ func (prover *prover) exposeAlias(alias *resultAlias, own *shape) {
 }
 
 // aliasLiteral handles an argument without a declared type: the objects
-// inside a literal have one, any other value is not known, and the result is
-// known only as long as nothing is written.
+// inside a literal have one.
 func (prover *prover) aliasLiteral(alias *resultAlias) {
 	switch argument := alias.argument; {
 	case argument.object != nil && argument.object.merged != nil:
@@ -120,6 +154,27 @@ func (prover *prover) aliasLiteral(alias *resultAlias) {
 			prover.aliasPart(alias, argument.array.snapshot.parts[index].held())
 		}
 	default:
+		prover.aliasUnknown(alias)
+	}
+}
+
+// aliasUnknown handles an argument the prover does not know: the declared type
+// of its name shows what can be written through it, and without one the result
+// is known for as long as this function changes no object the argument shares.
+func (prover *prover) aliasUnknown(alias *resultAlias) {
+	if alias.node == nil || alias.sameType || alias.argument.isScalar() || !prover.analyzer.isReference(alias.node) {
+		return
+	}
+
+	breaks := false
+	if own := prover.declaredTypeOf(alias.node); own != nil && own.kind != shapeAnything {
+		breaks = prover.analyzer.canBreak(own, alias.declared)
+	} else if group := prover.valueGroups().groupOf(alias.node); group != nil {
+		breaks = group.root().changed && prover.analyzer.hasConditions(alias.declared)
+	}
+
+	if breaks {
+		prover.exposeValue(alias.result)
 	}
 }
 
@@ -129,7 +184,8 @@ func (prover *prover) aliasPart(alias *resultAlias, part value) {
 	}
 
 	prover.aliasResult(&resultAlias{
-		result: alias.result, declared: alias.declared, argument: part, asserted: alias.asserted, sameType: false,
+		result: alias.result, declared: alias.declared, argument: part, own: nil, node: nil,
+		asserted: alias.asserted, sameType: false, elements: alias.elements,
 	})
 }
 
@@ -270,9 +326,9 @@ func (prover *prover) loosenValue(current value) {
 		prover.loosenValue(objectOf(current.object.merged.whenTrue))
 		prover.loosenValue(objectOf(current.object.merged.whenFalse))
 	case current.object != nil:
-		current.object.identity.loose = true
+		current.object.identity.loosen()
 	case current.array != nil:
-		current.array.identity.loose = true
+		current.array.identity.loosen()
 	default:
 	}
 }
@@ -351,20 +407,15 @@ func (prover *prover) heldByWeaker(declared *shape, stored value, container *ide
 // isLoose reports whether another reference can write what the declared type
 // of the object, or of a container it was read from, has as readonly.
 func (current *identity) isLoose() bool {
-	for current != nil {
-		if current.loose {
-			return true
-		}
+	return current.reaches(func(reached *identity) bool { return reached.loose })
+}
 
-		switch {
-		case current.parentObject != nil:
-			current = current.parentObject.identity
-		case current.parentArray != nil:
-			current = current.parentArray.identity
-		default:
-			return false
-		}
+// loosen records that another reference can write what the declared type of
+// the object, or of one of its origins, has as readonly.
+func (current *identity) loosen() {
+	current.loose = true
+
+	for _, origin := range current.sources() {
+		origin.loosen()
 	}
-
-	return false
 }

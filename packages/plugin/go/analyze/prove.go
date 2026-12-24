@@ -62,6 +62,8 @@ type prover struct {
 	// epoch counts the calls and writes so far: a mutable field or array read
 	// in an earlier epoch could have changed since.
 	epoch int
+	// latestEpoch is the last epoch that was started: no epoch comes twice.
+	latestEpoch int
 	// unrolledPosition is the iteration bounded unrolling executes, or
 	// notUnrolling.
 	unrolledPosition int
@@ -113,7 +115,7 @@ func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope
 		lending:        nil,
 		readByIndex:    false,
 
-		exposingUnanalysed: false, resumed: firstEpoch,
+		exposingUnanalysed: false, resumed: firstEpoch, latestEpoch: firstEpoch,
 
 		unrolledPosition: notUnrolling,
 	}

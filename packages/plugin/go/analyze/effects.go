@@ -232,8 +232,11 @@ type effectsInference struct {
 	finished map[*shimast.Node]*functionEffects
 	// round are the effects the round before found, of the functions of the
 	// component being finished.
-	round  map[*shimast.Node]*functionEffects
-	visits map[*shimast.Node]*effectsVisit
+	round map[*shimast.Node]*functionEffects
+	// reached are the functions a round reaches that the search has not seen
+	// in the component.
+	reached []*shimast.Node
+	visits  map[*shimast.Node]*effectsVisit
 	// members are the functions of the project that a member can run; nil until
 	// the first call of a method.
 	members *memberIndex
@@ -262,7 +265,7 @@ type effectsVisit struct {
 func newEffectsInference() *effectsInference {
 	return &effectsInference{
 		finished: map[*shimast.Node]*functionEffects{}, round: map[*shimast.Node]*functionEffects{},
-		visits: map[*shimast.Node]*effectsVisit{}, members: nil, open: nil, walked: nil,
+		visits: map[*shimast.Node]*effectsVisit{}, members: nil, open: nil, walked: nil, reached: nil,
 		joined: map[memberKey]disturbance{}, joinedRound: map[memberKey]disturbance{},
 	}
 }
@@ -283,6 +286,16 @@ func (analyzer *Analyzer) effectsOf(declaration *shimast.Node) *functionEffects 
 		inference.finished[declaration] = invisibleEffects(declaration)
 
 		return inference.finished[declaration]
+	}
+
+	if len(inference.round) > settings.EmptyLength {
+		// Only an effect found in an earlier round leads here. The function
+		// belongs to the component from now on: it can call the functions whose
+		// effects are not final yet.
+		inference.round[declaration] = noEffects(declaration)
+		inference.reached = append(inference.reached, declaration)
+
+		return inference.round[declaration]
 	}
 
 	visit, open := inference.visits[declaration]
@@ -318,11 +331,21 @@ func (analyzer *Analyzer) visitEffects(declaration *shimast.Node) *effectsVisit 
 		return visit
 	}
 
-	component := slices.Clone(inference.open[position:])
+	component := make([]*shimast.Node, settings.EmptyLength, len(inference.open)-position)
+
+	for _, member := range inference.open[position:] {
+		delete(inference.visits, member.declaration)
+
+		// The rounds of another component can have reached and finished it.
+		if inference.finished[member.declaration] == nil {
+			component = append(component, member.declaration)
+		}
+	}
+
 	inference.open = inference.open[:position]
 
-	for _, member := range component {
-		delete(inference.visits, member.declaration)
+	if len(component) == settings.EmptyLength {
+		return visit
 	}
 
 	if len(component) == singleArgument && !visit.recursive {
@@ -337,13 +360,13 @@ func (analyzer *Analyzer) visitEffects(declaration *shimast.Node) *effectsVisit 
 // finishComponent walks the functions of a component until a round finds no
 // new effect. Every effect only grows and there are finitely many, so the
 // rounds end.
-func (analyzer *Analyzer) finishComponent(component []*effectsVisit) {
+func (analyzer *Analyzer) finishComponent(component []*shimast.Node) {
 	inference := analyzer.effects
 
-	// The component of a function called by a component being finished is
-	// finished itself, so there is only one round at a time.
+	// No function is visited during a round, so there is only one component in
+	// its rounds at a time (effectsOf).
 	for _, member := range component {
-		inference.round[member.declaration] = noEffects(member.declaration)
+		inference.round[member] = noEffects(member)
 	}
 
 	for changed := true; changed; {
@@ -351,12 +374,19 @@ func (analyzer *Analyzer) finishComponent(component []*effectsVisit) {
 		next := make(map[*shimast.Node]*functionEffects, len(component))
 
 		for _, member := range component {
-			before := inference.round[member.declaration]
-			next[member.declaration] = before.copied()
-			next[member.declaration].include(analyzer.walkedEffects(member.declaration))
-			changed = changed || !before.equal(next[member.declaration])
+			before := inference.round[member]
+			next[member] = before.copied()
+			next[member].include(analyzer.walkedEffects(member))
+			changed = changed || !before.equal(next[member])
 		}
 
+		for _, member := range inference.reached {
+			next[member] = inference.round[member]
+			component = append(component, member)
+			changed = true
+		}
+
+		inference.reached = nil
 		inference.round = next
 		clear(inference.joinedRound)
 	}

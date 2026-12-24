@@ -480,6 +480,110 @@
       },
       {
         "code": "CP100",
+        "file": "src/captured-indirectly-written.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/captured-indirectly-written.ts",
+        "line": 5,
+        "contains": [
+          "Contract violated: return value.price of checked can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/captured-indirectly-written.ts",
+        "line": 9,
+        "contains": ["Contract not proven for argument item.price of read in use"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/captured-indirectly-written.ts",
+        "line": 9,
+        "contains": [
+          "raw is passed to read, which runs code that can change raw, and parameter item of read has a condition that the type of raw does not keep: raw is not owned by this function"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/captured-module-written.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/captured-module-written.ts",
+        "line": 5,
+        "contains": [
+          "Contract violated: return value.price of checked can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/captured-module-written.ts",
+        "line": 8,
+        "contains": ["Contract not proven for argument item of read in use"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/captured-module-written.ts",
+        "line": 8,
+        "contains": [
+          "shared is passed to read, which runs code that can change shared, and parameter item of read has a condition that the type of shared does not keep: shared is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/captured-nested-written.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/captured-nested-written.ts",
+        "line": 5,
+        "contains": [
+          "Contract violated: return value.price of checked can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/captured-nested-written.ts",
+        "line": 8,
+        "contains": ["Contract not proven for argument item.price of read in use"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/captured-nested-written.ts",
+        "line": 8,
+        "contains": [
+          "raw is passed to read, which runs code that can change raw, and parameter item of read has a condition that the type of raw does not keep: raw is not owned by this function"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/captured-parameter-written.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/captured-parameter-written.ts",
+        "line": 7,
+        "contains": ["Contract not proven for argument item.price of read in use"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/captured-parameter-written.ts",
+        "line": 7,
+        "contains": [
+          "raw is passed to read, which runs code that can change raw, and parameter item of read has a condition that the type of raw does not keep: raw is not owned by this function"
+        ]
+      },
+      {
+        "code": "CP100",
         "file": "src/cast-class.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
@@ -539,12 +643,6 @@
         "file": "src/closure-then-assigned.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/closure-then-assigned.ts",
-        "line": 20,
-        "contains": ["Contract not proven for argument item.price of run in use"]
       },
       {
         "code": "CP200",
@@ -865,14 +963,6 @@
         "file": "src/constant-stored-in-argument.ts",
         "line": 4,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/constant-stored-in-argument.ts",
-        "line": 9,
-        "contains": [
-          "Contract not proven for parameter item.price of put when it calls box.item = item"
-        ]
       },
       {
         "code": "CP200",
@@ -1562,6 +1652,34 @@
       },
       {
         "code": "CP100",
+        "file": "src/kept-nullish-assignment.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/kept-nullish-assignment.ts",
+        "line": 8,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/kept-nullish-assignment.ts:8, which stores it at src/kept-nullish-assignment.ts:6"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/kept-or-assignment.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/kept-or-assignment.ts",
+        "line": 8,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/kept-or-assignment.ts:8, which stores it at src/kept-or-assignment.ts:6"
+        ]
+      },
+      {
+        "code": "CP100",
         "file": "src/label-block.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
@@ -1613,14 +1731,6 @@
         "file": "src/lie-any.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/lie-any.ts",
-        "line": 12,
-        "contains": [
-          "Contract not proven for parameter item.price of f when it calls back.price = 0"
-        ]
       },
       {
         "code": "CP200",
@@ -2180,6 +2290,20 @@
       },
       {
         "code": "CP100",
+        "file": "src/overriding-field.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/overriding-field.ts",
+        "line": 9,
+        "contains": [
+          "item is used after it was moved into parameter item of base.keep at src/overriding-field.ts:9, which stores it at src/overriding-field.ts:7"
+        ]
+      },
+      {
+        "code": "CP100",
         "file": "src/parameter-default.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
@@ -2583,6 +2707,30 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP401",
+        "file": "src/report-and-assign.ts",
+        "line": 16,
+        "contains": [
+          "item is used after it was moved into kept, a variable declared outside this function at src/report-and-assign.ts:15"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/report-and-assign.ts",
+        "line": 17,
+        "contains": [
+          "item is used after it was moved into kept, a variable declared outside this function at src/report-and-assign.ts:15"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/report-and-assign.ts",
+        "line": 18,
+        "contains": [
+          "item is used after it was moved into kept, a variable declared outside this function at src/report-and-assign.ts:15"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/report-and-assign.ts",
         "line": 18,
@@ -2657,6 +2805,22 @@
         "file": "src/report-coalesce.ts",
         "line": 19,
         "contains": ["Contract not proven for argument item of keep in use"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/report-coalesce.ts",
+        "line": 20,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/report-coalesce.ts:19, which stores it at src/report-coalesce.ts:10"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/report-coalesce.ts",
+        "line": 21,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/report-coalesce.ts:19, which stores it at src/report-coalesce.ts:10"
+        ]
       },
       {
         "code": "CP100",
@@ -2895,12 +3059,6 @@
         "file": "src/shorthand-stored.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/shorthand-stored.ts",
-        "line": 21,
-        "contains": ["Contract not proven for argument item.price of run in use"]
       },
       {
         "code": "CP403",

@@ -22,8 +22,8 @@ func implies(condition, consequence smt.Term) smt.Term {
 // mutable one gets a new snapshot after a call or a write.
 func (prover *prover) shapedArray(declared *shape, label string) *arrayHandle {
 	handle := &arrayHandle{
-		element: declared.element(), label: label, mutable: !declared.readonly, epoch: prover.epoch, snapshot: nil,
-		fresh: false, identity: newIdentity(),
+		element: declared.element(), given: nil, label: label, mutable: !declared.readonly, epoch: prover.epoch,
+		snapshot: nil, fresh: false, identity: newIdentity(),
 	}
 	handle.snapshot = prover.shapedSnapshot(handle, handle.element)
 
@@ -65,8 +65,8 @@ func lengthFact(length smt.Term) smt.Term {
 // unknownArray is an array whose length and elements are not known.
 func (prover *prover) unknownArray(label string) *arrayHandle {
 	return &arrayHandle{
-		element: nil, label: label, mutable: false, epoch: prover.epoch, snapshot: prover.unknownSnapshot(label),
-		fresh: false, identity: newIdentity(),
+		element: nil, given: nil, label: label, mutable: false, epoch: prover.epoch,
+		snapshot: prover.unknownSnapshot(label), fresh: false, identity: newIdentity(),
 	}
 }
 
@@ -136,8 +136,27 @@ func (prover *prover) elementWhen(
 	label string,
 	exists smt.Term,
 ) (value, []smt.Term) {
-	snapshot := prover.snapshotOf(handle)
+	return prover.elementOf(prover.snapshotOf(handle), node, label, exists)
+}
 
+// copiedElement is elementWhen for an array made from another one: copied is
+// what was known about source then. A number, a string or a boolean was copied
+// and has the facts of that time. An object is shared, and has the facts of
+// now.
+func (prover *prover) copiedElement(
+	source *arrayHandle, copied *arraySnapshot, node *shimast.Node, label string, exists smt.Term,
+) (value, []smt.Term) {
+	if source.element != nil && holdsNoObject(source.element) {
+		return prover.elementOf(copied, node, label, exists)
+	}
+
+	return prover.elementWhen(source, node, label, exists)
+}
+
+// elementOf is an arbitrary element of an array with a snapshot.
+func (prover *prover) elementOf(
+	snapshot *arraySnapshot, node *shimast.Node, label string, exists smt.Term,
+) (value, []smt.Term) {
 	elementOf := snapshot.element
 	if snapshot.literal {
 		elementOf = func(node *shimast.Node, label string, exists smt.Term) (value, []smt.Term) {
@@ -206,7 +225,7 @@ func (prover *prover) literalElement(
 			continue
 		}
 
-		element, elementFacts := prover.elementWhen(part.spread, node, label, exists)
+		element, elementFacts := prover.copiedElement(part.spread, part.copied, node, label, exists)
 		candidates = append(candidates, element)
 		facts = append(facts, elementFacts...)
 	}
@@ -353,7 +372,8 @@ func (prover *prover) arrayLiteral(node *shimast.Node) value {
 	}
 
 	return arrayOf(&arrayHandle{
-		element: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true, identity: newIdentity(),
+		element: nil, given: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true,
+		identity: newIdentity(),
 		snapshot: &arraySnapshot{
 			literal: true, parts: parts, length: length, element: nil, indexed: map[int]value{},
 			quantified: nil, read: nil,
@@ -366,16 +386,20 @@ func (prover *prover) arrayLiteral(node *shimast.Node) value {
 func (prover *prover) arrayLiteralPart(element *shimast.Node) (arrayPart, smt.Term, bool) {
 	switch element.Kind {
 	case shimast.KindOmittedExpression:
-		return arrayPart{spread: nil, value: absentValue()}, smt.Number(firstLength), false
+		return arrayPart{spread: nil, copied: nil, value: absentValue()}, smt.Number(firstLength), false
 	case shimast.KindSpreadElement:
 		spread := prover.value(element.Expression())
 		if spread.array == nil || spread.mayBeAbsent() {
-			return arrayPart{spread: nil, value: unknownValue()}, smt.Number(firstLength), false
+			return arrayPart{spread: nil, copied: nil, value: unknownValue()}, smt.Number(firstLength), false
 		}
 
-		return arrayPart{spread: spread.array, value: unknownValue()}, prover.snapshotOf(spread.array).length, true
+		copied := prover.snapshotOf(spread.array)
+
+		return arrayPart{spread: spread.array, copied: copied, value: unknownValue()}, copied.length, true
 	default:
-		return arrayPart{spread: nil, value: prover.stored(prover.value(element))}, smt.Number(firstLength), true
+		return arrayPart{
+			spread: nil, copied: nil, value: prover.stored(prover.value(element)),
+		}, smt.Number(firstLength), true
 	}
 }
 

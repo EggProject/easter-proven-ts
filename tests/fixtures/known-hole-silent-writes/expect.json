@@ -153,6 +153,16 @@
       "returns": -1
     },
     {
+      "module": "weaker-name-of-unknown-value.js",
+      "expression": "((item) => { module.readBySlice([item]); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "weaker-name-of-unknown-value.js",
+      "expression": "((item) => { module.readByConcat([item]); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
       "module": "captured-variable-write.js",
       "expression": "module.byAnArrowFunction()",
       "returns": -1

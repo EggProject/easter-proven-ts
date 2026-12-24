@@ -291,8 +291,7 @@ func (reader *groupReader) binary(node *shimast.Node) {
 	operator := expression.OperatorToken.Kind
 
 	switch {
-	case operator == shimast.KindEqualsToken, operator == shimast.KindAmpersandAmpersandEqualsToken,
-		operator == shimast.KindBarBarEqualsToken, operator == shimast.KindQuestionQuestionEqualsToken:
+	case operator == shimast.KindEqualsToken, isLogicalAssignment(operator):
 		reader.assign(expression.Left, reader.groupOf(expression.Right))
 
 		return
@@ -307,15 +306,9 @@ func (reader *groupReader) binary(node *shimast.Node) {
 	default:
 	}
 
-	if convertsOperands(operator) && !choosesOperand(operator) {
+	if convertsOperands(operator) {
 		reader.converted(expression.Left, expression.Right)
 	}
-}
-
-// choosesOperand reports whether an operator gives one of its operands.
-func choosesOperand(operator shimast.Kind) bool {
-	return operator == shimast.KindAmpersandAmpersandToken || operator == shimast.KindBarBarToken ||
-		operator == shimast.KindQuestionQuestionToken
 }
 
 func (reader *groupReader) unary(node *shimast.Node) {
@@ -398,7 +391,7 @@ func (reader *groupReader) assignPart(part *shimast.Node, group *valueGroup) {
 func (reader *groupReader) assignName(name *shimast.Node, group *valueGroup) {
 	held := reader.symbolGroup(reader.symbolOf(name))
 	if held == reader.outside {
-		reader.others = true
+		reader.rebinds = true
 	}
 
 	if group != nil {
@@ -545,15 +538,9 @@ func (reader *groupReader) element(node *shimast.Node) {
 // accessorsChange reports whether an accessor of the project does more than
 // read or write its object.
 func (analyzer *Analyzer) accessorsChange(kind memberKind) bool {
-	for key, functions := range analyzer.memberIndex().functions {
-		if key.kind == kind && slices.ContainsFunc(functions, func(member memberFunction) bool {
-			return member.declaration == nil || !analyzer.isPlainAccessor(member.declaration, kind)
-		}) {
-			return true
-		}
-	}
-
-	return false
+	return slices.ContainsFunc(analyzer.memberIndex().kinds[kind], func(member memberFunction) bool {
+		return member.declaration == nil || !analyzer.isPlainAccessor(member.declaration, kind)
+	})
 }
 
 func (analyzer *Analyzer) isPlainAccessor(declaration *shimast.Node, kind memberKind) bool {

@@ -237,10 +237,10 @@ func (walker *ownershipWalker) lentPair(together, calleeName string, first, seco
 		"pass values that do not contain each other")
 }
 
-// changedMeanwhile reports a variable declared outside the function that is
-// passed to a parameter with a readonly field, when code that writes the
-// variable can run during the call: the callee relies on the field staying as
-// it is.
+// changedMeanwhile reports a variable that is passed to a parameter when code
+// that writes the variable can run during the call, and the callee relies on
+// what that code can change: a readonly field, or a condition that the type of
+// the variable does not keep.
 func (walker *ownershipWalker) changedMeanwhile(node *shimast.Node, effects *functionEffects, lent []lentArgument) {
 	if walker.summary != nil {
 		return
@@ -254,29 +254,54 @@ func (walker *ownershipWalker) changedMeanwhile(node *shimast.Node, effects *fun
 func (walker *ownershipWalker) argumentMeanwhile(
 	node *shimast.Node, effects *functionEffects, argument *lentArgument,
 ) {
-	if argument.callback || argument.declared == nil || !fixesFields(argument.declared, map[*shape]bool{}) {
+	if argument.callback || argument.declared == nil {
 		return
 	}
 
 	calleeName := nodeText(walker.file, calleeOf(node))
 
 	for _, current := range argument.holders {
-		if canChangeDuring(effects, argument, current) {
-			walker.report(argument.node, diagnostic.SecondHolder,
-				nodeText(walker.file, argument.node)+" is passed to "+calleeName+", which runs code that can change "+
-					current.name+", and "+parameterOf(argument.parameter, calleeName)+
-					" has a readonly field"+reasonSeparator+current.reason(),
-				"pass a new object with the same fields")
+		relied := walker.reliedFrom(argument, current)
+		if relied == "" || !canChangeDuring(effects, argument, current) {
+			continue
 		}
+
+		walker.report(argument.node, diagnostic.SecondHolder,
+			nodeText(walker.file, argument.node)+" is passed to "+calleeName+", which runs code that can change "+
+				current.name+", and "+parameterOf(argument.parameter, calleeName)+relied+reasonSeparator+
+				current.reason(),
+			"pass a new object with the same fields")
+	}
+}
+
+// reliedFrom says what a callee relies on in an argument and a write through
+// its holder can change, or is empty when there is nothing.
+func (walker *ownershipWalker) reliedFrom(argument *lentArgument, current *holder) string {
+	written := current.declared
+	if written == nil {
+		written = anythingShape()
+	}
+
+	switch {
+	case fixesFields(argument.declared, map[*shape]bool{}):
+		return " has a readonly field"
+	case walker.analyzer.canBreak(written, argument.declared):
+		return " has a condition that the type of " + current.name + " does not keep"
+	default:
+		return ""
 	}
 }
 
 // canChangeDuring reports whether code that writes the variable an argument
-// comes from can run during the call.
+// comes from can run during the call: the callee writes it itself, or other
+// code can when the variable is declared outside this function.
 func canChangeDuring(effects *functionEffects, argument *lentArgument, current *holder) bool {
-	runs := effects.written[current.symbol] || effects.callsBack && effects.unknown || argument.effect.awaited != nil
+	if !current.mutable {
+		return false
+	}
 
-	return runs && current.kind == holderOuter && current.mutable
+	return effects.written[current.symbol] || current.kind == holderOuter &&
+		(effects.callsBack && effects.unknown || argument.effect.awaited != nil)
 }
 
 // fixesFields reports whether a type has a readonly field or readonly

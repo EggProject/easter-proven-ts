@@ -83,7 +83,7 @@ func (prover *prover) value(node *shimast.Node) value {
 	}
 
 	prover.walk(node)
-	prover.epoch++
+	prover.startEpoch()
 
 	return prover.opaqueOf(node, nodeText(prover.file, node))
 }
@@ -134,7 +134,7 @@ func (prover *prover) deleteExpression(node *shimast.Node) value {
 		prover.value(operand)
 	}
 
-	prover.epoch++
+	prover.startEpoch()
 
 	return prover.opaqueOf(node, nodeText(prover.file, node))
 }

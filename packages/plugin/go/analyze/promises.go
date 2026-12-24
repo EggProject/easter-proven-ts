@@ -79,7 +79,7 @@ func (analyzer *Analyzer) typeMayBeThenable(current *shimchecker.Type) bool {
 func (prover *prover) awaitExpression(node *shimast.Node) value {
 	result := prover.settled(node.Expression(), node)
 	prover.obligateBorrowedAt(node, diagnostic.WhenItAwaits)
-	prover.epoch++
+	prover.startEpoch()
 
 	return result
 }
@@ -90,7 +90,7 @@ func (prover *prover) awaitExpression(node *shimast.Node) value {
 func (prover *prover) yieldExpression(node *shimast.Node) value {
 	prover.walk(node)
 	prover.obligateBorrowedAt(node, diagnostic.WhenItYields)
-	prover.epoch++
+	prover.startEpoch()
 	prover.resumed = prover.epoch
 
 	return prover.opaqueOf(node, nodeText(prover.file, node))
@@ -151,9 +151,7 @@ func (prover *prover) settledCall(call, typed *shimast.Node) (value, bool) {
 	}
 
 	if declared, found := prover.thenResult(call); found {
-		prover.value(call)
-
-		return prover.declaredResult(declared, nodeText(prover.file, call), typed)
+		return prover.settledDeclared(call, typed, declared, nodeText(prover.file, call)), true
 	}
 
 	return prover.settledProjectCall(call, typed)
@@ -276,14 +274,39 @@ func (prover *prover) settledProjectCall(call, typed *shimast.Node) (value, bool
 		return unknownValue(), false
 	}
 
-	prover.value(call)
+	return prover.settledDeclared(call, typed, prover.analyzer.shapeOf(promised), calleeName+"(...)"), true
+}
 
-	declared := prover.analyzer.shapeOf(promised)
-	if declared.kind == shapeAnything {
-		return prover.unanalysedSettled(call, typed), true
+// settledDeclared evaluates a call and is what its promise resolves to, a
+// value of a declared type.
+func (prover *prover) settledDeclared(call, typed *shimast.Node, declared *shape, label string) value {
+	if call.AsCallExpression().QuestionDotToken != nil {
+		return prover.settledOptional(call, typed, declared, label)
 	}
 
-	return prover.declaredResult(declared, calleeName+"(...)", typed)
+	return prover.callGiving(call, func(*shimast.Node, []value) (value, bool) {
+		if declared.kind == shapeAnything {
+			return prover.unanalysedSettled(call, typed), true
+		}
+
+		return prover.declaredResult(declared, label, typed)
+	})
+}
+
+// settledOptional is settledDeclared for an optional call: undefined when
+// there is no function to call. The prover does not follow the arguments of
+// an optional call, so an object it resolves to can be one of them.
+func (prover *prover) settledOptional(call, typed *shimast.Node, declared *shape, label string) value {
+	prover.value(call)
+
+	if !holdsNoObject(declared) {
+		return prover.unanalysedSettled(call, typed)
+	}
+
+	result, _ := prover.declaredResult(declared, label, typed)
+	absent := prover.opaqueValue(smt.Boolean, label+" is undefined (an optional call)")
+
+	return result.withAbsent(absent.term)
 }
 
 // declaredResult is a value of a declared type: the facts of an object, an
@@ -311,11 +334,12 @@ func (prover *prover) declaredResult(declared *shape, label string, node *shimas
 func (prover *prover) listedArray(values []value, label string) *arrayHandle {
 	parts := make([]arrayPart, settings.EmptyLength, len(values))
 	for _, listed := range values {
-		parts = append(parts, arrayPart{spread: nil, value: prover.stored(listed)})
+		parts = append(parts, arrayPart{spread: nil, copied: nil, value: prover.stored(listed)})
 	}
 
 	return &arrayHandle{
-		element: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true, identity: newIdentity(),
+		element: nil, given: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true,
+		identity: newIdentity(),
 		snapshot: &arraySnapshot{
 			literal: true, parts: parts, length: smt.Number(float64(len(parts))), element: nil,
 			indexed: map[int]value{}, quantified: nil, read: nil,

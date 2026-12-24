@@ -11,6 +11,13 @@ import (
 // firstEpoch is the epoch a function starts in.
 const firstEpoch = 0
 
+// startEpoch starts a new epoch: what is known about fields and elements that
+// can be written holds only in the epoch it was read in.
+func (prover *prover) startEpoch() {
+	prover.latestEpoch++
+	prover.epoch = prover.latestEpoch
+}
+
 // assignMember stores a value in a field or an element: the declared type of
 // the field, or the element type of the array, has obligations for it. A
 // destructuring assignment makes its names unknown. Any of them can change a
@@ -26,7 +33,7 @@ func (prover *prover) assignMember(assigned *shimast.Node, stored value) {
 	default:
 	}
 
-	prover.epoch++
+	prover.startEpoch()
 }
 
 // assignProperty stores a value in object.name.

@@ -154,7 +154,11 @@ func unknownObject(label string) *objectValue { return shapedObject(nil, label) 
 type arrayHandle struct {
 	// element is the declared shape of the elements, or nil for an array
 	// literal.
-	element  *shape
+	element *shape
+	// given is the shape of the elements of an array that map, filter, flatMap
+	// or toSorted made, or nil. Other references can hold these elements, but
+	// not the array.
+	given    *shape
 	snapshot *arraySnapshot
 	// identity is the runtime array, shared by the copies of the value.
 	identity *identity
@@ -190,6 +194,8 @@ type arraySnapshot struct {
 // arrayPart is a listed element or a spread array of an array literal.
 type arrayPart struct {
 	spread *arrayHandle
+	// copied is what is known about the spread array when it was copied.
+	copied *arraySnapshot
 	value  value
 }
 

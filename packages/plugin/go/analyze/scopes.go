@@ -19,6 +19,26 @@ func isAssignmentOperator(kind shimast.Kind) bool {
 	return kind >= shimast.KindFirstAssignment && kind <= shimast.KindLastAssignment
 }
 
+// isLogicalAssignment reports whether an operator is &&=, ||= or ??=: it
+// stores the value on its right as it is, and only when the value on its left
+// decides so.
+func isLogicalAssignment(kind shimast.Kind) bool {
+	return kind == shimast.KindAmpersandAmpersandEqualsToken || kind == shimast.KindBarBarEqualsToken ||
+		kind == shimast.KindQuestionQuestionEqualsToken
+}
+
+// givesRight reports whether a binary expression is the value on its right.
+func givesRight(operator shimast.Kind) bool {
+	return operator == shimast.KindCommaToken || operator == shimast.KindEqualsToken
+}
+
+// givesEither reports whether a binary expression is the value on its left or
+// the one on its right.
+func givesEither(operator shimast.Kind) bool {
+	return operator == shimast.KindAmpersandAmpersandToken || operator == shimast.KindBarBarToken ||
+		operator == shimast.KindQuestionQuestionToken || isLogicalAssignment(operator)
+}
+
 // assignedNames returns the names of every identifier assigned in node
 // (=, compound assignments, ++ and --), outside nested functions.
 func assignedNames(node *shimast.Node) map[string]bool {

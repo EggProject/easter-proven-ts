@@ -100,7 +100,7 @@ func (prover *prover) statementLoop(
 	return &loopSpecification{
 		iteration:       func() bool { return prover.executeStatement(body) },
 		iterationLength: nil, node: statement, guard: guard, kind: kind, unrollReason: "",
-		carried: prover.carriedBy(statement), guardAfterBody: false,
+		carried: prover.carriedBy(statement), guardAfterBody: false, changes: false,
 	}
 }
 
@@ -292,7 +292,7 @@ func (prover *prover) forEachLoop(node, callee *shimast.Node, receiver value) va
 	specification := &loopSpecification{
 		iteration:       func() bool { return prover.forEachIteration(callback, receiver, label) },
 		iterationLength: nil, node: node, guard: nil, kind: "forEach loop", unrollReason: "",
-		carried: prover.carriedBy(callback), guardAfterBody: false,
+		carried: prover.carriedBy(callback), guardAfterBody: false, changes: false,
 	}
 	prover.iterate(specification, receiver)
 	prover.runLoop(specification)

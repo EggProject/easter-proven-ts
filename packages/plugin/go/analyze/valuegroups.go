@@ -130,6 +130,8 @@ type groupReader struct {
 	others bool
 	gives  bool
 	throws bool
+	// rebinds is set when a variable declared outside the scope gets a value.
+	rebinds bool
 }
 
 // groupsOf reads a function, or the top level of a file.
@@ -139,6 +141,7 @@ func (analyzer *Analyzer) groupsOf(scope *shimast.Node) *groupReader {
 		values: map[*shimast.Node]*valueGroup{}, results: map[*shimast.Node]*valueGroup{},
 		callbacks: map[*shimast.Node]bool{}, nested: nil, receiver: newValueGroup(), parameters: nil,
 		further: newValueGroup(), outside: newValueGroup(), readers: nil, others: false, gives: false, throws: false,
+		rebinds: false,
 	}
 	reader.outside.outside = true
 	reader.readers = reader.formReaders()
@@ -252,7 +255,7 @@ func (reader *groupReader) unknownArguments(function *shimast.Node) {
 func (reader *groupReader) disturbance() disturbance {
 	result := disturbance{
 		receiver: reader.disturbanceOf(reader.receiver), parameters: nil, further: reader.disturbanceOf(reader.further),
-		others: reader.others, gives: reader.gives, throws: reader.throws,
+		others: reader.others || reader.rebinds, gives: reader.gives, throws: reader.throws,
 	}
 	for _, group := range reader.parameters {
 		result.parameters = append(result.parameters, reader.disturbanceOf(group))
@@ -266,7 +269,7 @@ func (reader *groupReader) disturbanceOf(group *valueGroup) valueDisturbance {
 	value := group.disturbance()
 	value.held = value.held || group.outside
 	// Whoever holds it can write it when other code runs.
-	value.changed = value.changed || value.held && reader.others
+	value.changed = value.changed || value.held && (reader.others || reader.rebinds)
 
 	return value
 }
@@ -559,12 +562,10 @@ func (reader *groupReader) partGroup(node *shimast.Node) *valueGroup {
 }
 
 func (reader *groupReader) binaryGroup(expression *shimast.BinaryExpression) *valueGroup {
-	switch expression.OperatorToken.Kind {
-	case shimast.KindCommaToken, shimast.KindEqualsToken:
+	switch operator := expression.OperatorToken.Kind; {
+	case givesRight(operator):
 		return joinGroups(newValueGroup(), reader.groupOf(expression.Right))
-	case shimast.KindAmpersandAmpersandToken, shimast.KindBarBarToken, shimast.KindQuestionQuestionToken,
-		shimast.KindAmpersandAmpersandEqualsToken, shimast.KindBarBarEqualsToken,
-		shimast.KindQuestionQuestionEqualsToken:
+	case givesEither(operator):
 		return joinGroups(newValueGroup(), reader.groupOf(expression.Left), reader.groupOf(expression.Right))
 	default:
 		return reader.outside

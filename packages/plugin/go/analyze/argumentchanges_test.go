@@ -21,16 +21,26 @@ func newestLibrary() []string {
 	return []string{"copied-reversed", "copied-sorted", "copied-spliced", "copied-with-element", "using-declaration"}
 }
 
-// TestEachChangeOfAnArgumentIsFoundOnItsOwn verifies that every program of the
-// fixture argument-changes gets a diagnostic besides the one of its control
-// function when it is the whole project. In the fixture all of them are one
-// project, where a function of one program can be behind a member of another
-// one and hide that its own change is not found.
-func TestEachChangeOfAnArgumentIsFoundOnItsOwn(test *testing.T) {
+// correctProgram starts the name of a program whose only wrong function is
+// control.
+const correctProgram = "correct-"
+
+// TestEachProgramIsJudgedOnItsOwn verifies that every program of the fixtures
+// argument-changes and shared-results gets a diagnostic besides the one of its
+// control function when it is the whole project, and a correct one does not. In
+// a fixture all of them are one project, where a function of one program can be
+// behind a member of another one and hide that its own change is not found.
+func TestEachProgramIsJudgedOnItsOwn(test *testing.T) {
 	test.Parallel()
 
-	directory := os.DirFS(filepath.Join(
-		testenvironment.RepositoryRoot(), "tests", "fixtures", "argument-changes", "src"))
+	for _, fixture := range []string{"argument-changes", "shared-results"} {
+		expectEachJudged(test, os.DirFS(filepath.Join(
+			testenvironment.RepositoryRoot(), "tests", "fixtures", fixture, "src")))
+	}
+}
+
+func expectEachJudged(test *testing.T, directory fs.FS) {
+	test.Helper()
 
 	programs, globError := fs.Glob(directory, "*.ts")
 	if globError != nil || len(programs) == settings.EmptyLength {
@@ -45,14 +55,15 @@ func TestEachChangeOfAnArgumentIsFoundOnItsOwn(test *testing.T) {
 
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
-			expectUseReported(test, directory, program)
+			expectJudged(test, directory, program)
 		})
 	}
 }
 
-// expectUseReported analyses one program: its function control returns a
-// wrong value, and another diagnostic has to name what the program is about.
-func expectUseReported(test *testing.T, directory fs.FS, program string) {
+// expectJudged analyses one program: its function control returns a wrong
+// value, and unless the program is correct, another diagnostic has to name what
+// it is about.
+func expectJudged(test *testing.T, directory fs.FS, program string) {
 	test.Helper()
 
 	source, readError := fs.ReadFile(directory, program)
@@ -66,8 +77,53 @@ func expectUseReported(test *testing.T, directory fs.FS, program string) {
 	others := slices.DeleteFunc(slices.Clone(reported), func(current driver.Diagnostic) bool {
 		return strings.Contains(current.Message, "return value of control")
 	})
-	if len(others) == settings.EmptyLength || len(others) == len(reported) {
-		test.Errorf("%d of %d diagnostics are not of control, want some, but not all", len(others), len(reported))
+	if len(others) == len(reported) {
+		test.Error("the function control is not reported")
+	}
+
+	if correct := strings.HasPrefix(program, correctProgram); correct != (len(others) == settings.EmptyLength) {
+		test.Errorf("%d diagnostics are not of control, the program is correct: %t", len(others), correct)
+	}
+}
+
+// accessorsThatChange has getters that change something and reach each other
+// and themselves, also through functions that read every field of an object.
+const accessorsThatChange = `
+let count = 0;
+export interface Plain { depth: number }
+export function first(value: Plain, depth: number): number {
+  const { ...rest } = value;
+  return depth <= 0 ? rest.depth : second(value, depth - 1);
+}
+export function second(value: Plain, depth: number): number {
+  const copy = { ...value };
+  return depth <= 0 ? copy.depth : first(value, depth - 1);
+}
+export function use(): number { return first({ depth: 1 }, 3); }
+export class Alpha { get alpha(): number { count += 1; return 1; } }
+export class Beta { get beta(): number { count += 1; return count > 5 ? 1 : new Beta().beta; } }
+export class Gamma {
+  get gamma(): number { count += 1; return count > 5 ? 1 : first({ depth: 1 }, 2) + new Gamma().gamma; }
+}
+export class Delta { get delta(): number { count += 1; return count > 5 ? 1 : new Epsilon().epsilon; } }
+export class Epsilon { get epsilon(): number { count += 1; return count > 5 ? 1 : new Delta().delta; } }
+`
+
+// TestAccessorsThatReachEachOtherAreAnalysed verifies that what such accessors
+// do is found, whichever of them is reached first: the order was the one of a
+// Go map, and some orders ended the plugin.
+func TestAccessorsThatReachEachOtherAreAnalysed(test *testing.T) {
+	test.Parallel()
+
+	const runs = 10
+
+	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ResourceLimit}
+
+	for range runs {
+		reported := analyzeModule(test, accessorsThatChange, solver).Diagnostics
+		if len(reported) != settings.EmptyLength {
+			test.Fatalf("diagnostics: %v", reported)
+		}
 	}
 }
 

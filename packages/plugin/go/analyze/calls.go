@@ -9,6 +9,7 @@ import (
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
 // call evaluates a call or a new expression. Every argument passed to a
@@ -17,12 +18,23 @@ import (
 // generic callee mapped from its arguments, or an unanalysed value of its
 // type. A call can change any mutable field or array, so it starts a new epoch.
 func (prover *prover) call(node *shimast.Node) value {
+	return prover.callGiving(node, func(declaration *shimast.Node, arguments []value) (value, bool) {
+		return prover.callResult(node, declaration, nodeText(prover.file, skipOuter(node.Expression())), arguments)
+	})
+}
+
+// callGiving is call for a call whose result, or what its promise resolves to,
+// is the value resultOf makes after the call.
+func (prover *prover) callGiving(
+	node *shimast.Node, resultOf func(declaration *shimast.Node, arguments []value) (value, bool),
+) value {
 	callee := skipOuter(node.Expression())
 	if result, found := prover.specialCall(node, callee); found {
 		return result
 	}
 
-	receiver := prover.receiverOf(callee)
+	then, receiver := prover.calledOn(node, callee)
+
 	if result, found := prover.modelledArrayCall(node, callee, receiver); found {
 		return result
 	}
@@ -34,7 +46,7 @@ func (prover *prover) call(node *shimast.Node) value {
 	resolved := prover.analysedCallee(node, calleeName)
 	if resolved.declaration == nil {
 		prover.exposeUnanalysed(func() { prover.exposeArguments(arguments) })
-		prover.epoch++
+		prover.startEpoch()
 
 		return prover.opaqueOf(node, resolved.reason)
 	}
@@ -53,8 +65,9 @@ func (prover *prover) call(node *shimast.Node) value {
 
 	prover.exposeReceiver(node, effects, receiver)
 	prover.changedByCall(effects, lent)
+	prover.obligateSettled(then)
 
-	result, found := prover.callResult(node, declaration, calleeName, arguments)
+	result, found := resultOf(declaration, arguments)
 	if !found {
 		result = prover.opaqueOf(node, nodeText(prover.file, node)+" (its declared type has no contract)")
 	}
@@ -63,7 +76,37 @@ func (prover *prover) call(node *shimast.Node) value {
 		prover.aliasResults(node, declaration, effects, result, receiver, arguments)
 	}
 
-	return result
+	prover.aliasSettled(then, result)
+
+	return prover.resultOfChain(node, receiver, result)
+}
+
+// resultOfChain is the result of a call in an optional chain: undefined when
+// the object the method is called on is undefined or null.
+func (prover *prover) resultOfChain(node *shimast.Node, receiver, result value) value {
+	if node.Flags&shimast.NodeFlagsOptionalChain == noFlags {
+		return result
+	}
+
+	switch {
+	case receiver.mayBeAbsent():
+		return result.withAbsent(*receiver.absent)
+	case receiver.object != nil || receiver.array != nil:
+		return result
+	default:
+		return result.withAbsent(prover.opaqueValue(smt.Boolean,
+			nodeText(prover.file, node)+" is undefined (the object before ?. is not analysed)").term)
+	}
+}
+
+// calledOn is the value a method is called on, or the call of then whose
+// promise it is.
+func (prover *prover) calledOn(node, callee *shimast.Node) (*thenCall, value) {
+	if then := prover.thenCall(node); then != nil {
+		return then, unknownValue()
+	}
+
+	return nil, prover.receiverOf(callee)
 }
 
 // receiverOf is the value a method is called on, or an unknown value for any
@@ -83,7 +126,7 @@ func (prover *prover) changedByCall(effects *functionEffects, lent lending) {
 	}
 
 	prover.exposeLentParts(lent)
-	prover.epoch++
+	prover.startEpoch()
 	prover.lend(lent)
 }
 
@@ -264,7 +307,7 @@ func (prover *prover) values(nodes []*shimast.Node) []value {
 		if node.Kind == shimast.KindSpreadElement {
 			spread := prover.value(node.Expression())
 			prover.exposeUnanalysed(func() { prover.exposeTo(anythingShape(), spread) })
-			prover.epoch++
+			prover.startEpoch()
 			evaluated[index] = prover.opaqueOf(node, nodeText(prover.file, node))
 
 			continue
@@ -281,7 +324,7 @@ func (prover *prover) values(nodes []*shimast.Node) []value {
 func (prover *prover) specialCall(node, callee *shimast.Node) (value, bool) {
 	if node.Kind == shimast.KindCallExpression && node.AsCallExpression().QuestionDotToken != nil {
 		prover.walk(node)
-		prover.epoch++
+		prover.startEpoch()
 
 		return prover.opaqueOf(node, nodeText(prover.file, node)), true
 	}

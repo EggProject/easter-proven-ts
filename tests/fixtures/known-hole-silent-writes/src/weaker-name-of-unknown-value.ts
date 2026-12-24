@@ -50,3 +50,19 @@ export function readByObjectValues(shelf: { readonly first: Item }): void {
     plain.price = -1;
   }
 }
+
+export function readBySlice(items: Item[]): void {
+  const plains: Plain[] = items.slice();
+  const plain = plains[0];
+  if (plain !== undefined) {
+    plain.price = -1;
+  }
+}
+
+export function readByConcat(items: Item[]): void {
+  const plains: Plain[] = items.concat([]);
+  const plain = plains[0];
+  if (plain !== undefined) {
+    plain.price = -1;
+  }
+}

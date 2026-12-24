@@ -97,7 +97,7 @@ func (prover *prover) fold(node, callee *shimast.Node, receiver value) (value, b
 			return false
 		},
 		iterationLength: nil, node: node, guard: nil, kind: method + " loop", unrollReason: "",
-		carried: []*shimast.Symbol{symbol}, guardAfterBody: false,
+		carried: []*shimast.Symbol{symbol}, guardAfterBody: false, changes: false,
 	}
 
 	prover.iterate(specification, receiver)
@@ -191,7 +191,7 @@ func (prover *prover) permutation(node, callee *shimast.Node, receiver value) (v
 	if len(node.Arguments()) == singleArgument && !prover.obligateComparator(node, receiver, method) {
 		const why = " (the comparator does not declare the types of its two parameters and its result)"
 
-		prover.epoch++
+		prover.startEpoch()
 		unknown := prover.unknownArray(label)
 		unknown.snapshot = prover.unknownSnapshotBecause(label, why, why)
 
@@ -199,14 +199,17 @@ func (prover *prover) permutation(node, callee *shimast.Node, receiver value) (v
 	}
 
 	source := receiver.array
-	length := prover.snapshotOf(source).length
-	prover.epoch++
+	copied := prover.snapshotOf(source)
+	prover.startEpoch()
 	result := &arrayHandle{
-		element: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true, identity: newIdentity(),
+		element: nil, given: givenElement(source), label: label, mutable: false, epoch: prover.epoch, fresh: true,
+		identity: newIdentity(),
 		snapshot: &arraySnapshot{
-			length: length,
+			length: copied.length,
 			element: func(node *shimast.Node, elementLabel string, exists smt.Term) (value, []smt.Term) {
-				return prover.permutedElement(source, node, elementLabel, exists)
+				element, facts := prover.copiedElement(source, copied, node, elementLabel, exists)
+
+				return prover.unordered(element, elementLabel), facts
 			},
 			indexed: map[int]value{}, parts: nil, quantified: nil, read: nil, literal: false,
 		},
@@ -214,22 +217,11 @@ func (prover *prover) permutation(node, callee *shimast.Node, receiver value) (v
 
 	if method == sortMethod {
 		result.identity, result.mutable, result.element, result.fresh = source.identity, true, source.element, false
+	} else {
+		shareElements(result, source)
 	}
 
 	return arrayOf(result), true
-}
-
-// permutedElement is an element of a sorted array: an element of the source
-// whose position is not known.
-func (prover *prover) permutedElement(
-	source *arrayHandle,
-	node *shimast.Node,
-	label string,
-	exists smt.Term,
-) (value, []smt.Term) {
-	element, facts := prover.elementWhen(source, node, label, exists)
-
-	return prover.unordered(element, label), facts
 }
 
 // unorderedReason describes a value read from a sorted array.

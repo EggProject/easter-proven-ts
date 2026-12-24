@@ -419,10 +419,10 @@ func (walker *ownershipWalker) symbolHolders(symbol *shimast.Symbol) []*holder {
 }
 
 func (walker *ownershipWalker) binaryHolders(expression *shimast.BinaryExpression) []*holder {
-	switch expression.OperatorToken.Kind {
-	case shimast.KindAmpersandAmpersandToken, shimast.KindBarBarToken, shimast.KindQuestionQuestionToken:
+	switch operator := expression.OperatorToken.Kind; {
+	case givesEither(operator):
 		return unionOfHolders(walker.holdersOf(expression.Left), walker.holdersOf(expression.Right))
-	case shimast.KindCommaToken, shimast.KindEqualsToken:
+	case givesRight(operator):
 		return walker.holdersOf(expression.Right)
 	default:
 		return nil

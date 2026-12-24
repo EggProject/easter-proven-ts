@@ -27,8 +27,14 @@ type identity struct {
 	// object has that type and nothing else is known about it.
 	contract *shape
 	// contractCall names the call whose parameter type contract is.
-	contractCall  string
-	contractEpoch int
+	contractCall string
+	// origins are the objects it can be, hold or be a part of, although it was
+	// not read from them: the argument a function returned.
+	origins []*identity
+	// elementOrigins are the arrays a new array got its elements from. The new
+	// array itself is another object.
+	elementOrigins []*identity
+	contractEpoch  int
 	// exposedSince is the epoch in which a reference whose type does not
 	// carry the contract started to point to the object, or notExposed.
 	exposedSince int
@@ -46,8 +52,9 @@ type identity struct {
 
 func newIdentity() *identity {
 	return &identity{
-		parentObject: nil, parentArray: nil, contract: nil, contractEpoch: noEpoch, contractCall: "",
-		exposedSince: notExposed, aliasedSince: notExposed, loose: false, outer: false,
+		parentObject: nil, parentArray: nil, origins: nil, elementOrigins: nil, contract: nil,
+		contractEpoch: noEpoch, contractCall: "", exposedSince: notExposed, aliasedSince: notExposed,
+		loose: false, outer: false,
 	}
 }
 
@@ -69,10 +76,84 @@ func (current *identity) changedThroughAlias(epoch int) bool {
 }
 
 // stale reports whether the facts of a container are unknown in an epoch: a
-// reference without its contract points to it, and a write or a call came
-// after.
+// reference without its contract points to it, to a container it was read from
+// or to an origin of one of them, and a write or a call came after. Two parts
+// of a container can be the same object, so what is exposed for one of them
+// holds for all. What a callee guarantees about an origin is said about that
+// reference only.
 func (current *identity) stale(epoch int) bool {
-	return current.exposedSince != notExposed && epoch > current.exposedSince
+	return current.reaches(func(reached *identity) bool {
+		return reached.exposedSince != notExposed &&
+			(epoch > reached.exposedSince || reached.contractAt(epoch) != nil && !current.within(reached))
+	})
+}
+
+// within reports whether a value is container, or was read from it.
+func (current *identity) within(container *identity) bool {
+	for around := current; around != nil; around = around.parent() {
+		if around == container {
+			return true
+		}
+	}
+
+	return false
+}
+
+// parent is the container the value was read from, or nil.
+func (current *identity) parent() *identity {
+	switch {
+	case current.parentObject != nil:
+		return current.parentObject.identity
+	case current.parentArray != nil:
+		return current.parentArray.identity
+	default:
+		return nil
+	}
+}
+
+// reaches reports whether holds is true for the object, for a container it was
+// read from, or for an origin of one of them.
+func (current *identity) reaches(holds func(reached *identity) bool) bool {
+	originReaches := func(origin *identity) bool { return origin.reaches(holds) }
+
+	for container := current; container != nil; container = container.parent() {
+		if holds(container) || slices.ContainsFunc(container.origins, originReaches) ||
+			container != current && slices.ContainsFunc(container.elementOrigins, originReaches) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// sources are the origins of an object and of its elements.
+func (current *identity) sources() []*identity {
+	return slices.Concat(current.origins, current.elementOrigins)
+}
+
+// leadsTo reports whether another object is among the containers, the origins
+// and the origins of the elements of an object.
+func (current *identity) leadsTo(other *identity) bool {
+	return current.reaches(func(reached *identity) bool {
+		return reached == other || slices.ContainsFunc(reached.elementOrigins, func(origin *identity) bool {
+			return origin.leadsTo(other)
+		})
+	})
+}
+
+// comesFrom records an origin of an object.
+func (current *identity) comesFrom(origin *identity) {
+	if current != nil && origin != nil && !origin.leadsTo(current) && !slices.Contains(current.origins, origin) {
+		current.origins = append(current.origins, origin)
+	}
+}
+
+// sharesElements records an array that a new array got elements from.
+func (current *identity) sharesElements(origin *identity) {
+	if current != nil && origin != nil && !origin.leadsTo(current) &&
+		!slices.Contains(current.elementOrigins, origin) {
+		current.elementOrigins = append(current.elementOrigins, origin)
+	}
 }
 
 // adopt records that a value was read from a field of object or from an
@@ -159,6 +240,8 @@ func (prover *prover) exposeArrayTo(declared *shape, handle *arrayHandle) {
 		element = inner.element()
 	}
 
+	prover.exposeGivenTo(element, handle)
+
 	for _, part := range handle.snapshot.parts {
 		if part.spread == nil {
 			prover.heldByWeaker(element, part.value, handle.identity)
@@ -166,6 +249,14 @@ func (prover *prover) exposeArrayTo(declared *shape, handle *arrayHandle) {
 		} else {
 			prover.exposeArrayTo(declared, part.spread)
 		}
+	}
+}
+
+// exposeGivenTo is exposeTo for the elements of an array that a method of an
+// array made.
+func (prover *prover) exposeGivenTo(declared *shape, handle *arrayHandle) {
+	if handle.given != nil && !holdsNoObject(handle.given) && !prover.analyzer.preserves(declared, handle.given) {
+		prover.expose(handle.identity)
 	}
 }
 
@@ -177,18 +268,14 @@ func arrayShapeOf(handle *arrayHandle) *shape {
 	return arrayShape
 }
 
-// expose marks a container and every container it was read from.
+// expose marks a container, every container it was read from, and their
+// origins.
 func (prover *prover) expose(current *identity) {
-	for current != nil {
+	for ; current != nil; current = current.parent() {
 		prover.markExposed(current)
 
-		switch {
-		case current.parentObject != nil:
-			current = current.parentObject.identity
-		case current.parentArray != nil:
-			current = current.parentArray.identity
-		default:
-			current = nil
+		for _, origin := range current.sources() {
+			prover.expose(origin)
 		}
 	}
 }
@@ -244,10 +331,10 @@ func (prover *prover) exposeArrayParts(handle *arrayHandle) {
 func (prover *prover) exposeNested(current value) {
 	switch {
 	case current.object != nil && current.object.identity.exposedSince == notExposed:
-		prover.markExposed(current.object.identity)
+		prover.expose(current.object.identity)
 		prover.exposeObjectParts(current.object)
 	case current.array != nil && current.array.identity.exposedSince == notExposed:
-		prover.markExposed(current.array.identity)
+		prover.expose(current.array.identity)
 		prover.exposeArrayParts(current.array)
 	default:
 	}

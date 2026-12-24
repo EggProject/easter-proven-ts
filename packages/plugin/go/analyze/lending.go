@@ -267,24 +267,17 @@ func (prover *prover) valueGroups() *groupReader {
 }
 
 // isOuter reports whether a value is a constant declared outside the
-// function, or a part of one.
+// function, a part of one, or an array with elements of one.
 func isOuter(argument value) bool {
-	for current := identityOf(argument); current != nil; {
-		if current.outer {
-			return true
-		}
+	current := identityOf(argument)
 
-		switch {
-		case current.parentObject != nil:
-			current = current.parentObject.identity
-		case current.parentArray != nil:
-			current = current.parentArray.identity
-		default:
-			return false
-		}
-	}
+	return current != nil && current.hasOuter()
+}
 
-	return false
+func (current *identity) hasOuter() bool {
+	return current.reaches(func(reached *identity) bool {
+		return reached.outer || slices.ContainsFunc(reached.elementOrigins, (*identity).hasOuter)
+	})
 }
 
 // lendable reports whether an argument is an object or an array the prover
@@ -352,16 +345,22 @@ func ownShapeOf(current value) *shape {
 		return current.object.shape
 	case current.array != nil && current.array.element != nil:
 		return arrayShapeOf(current.array)
+	case current.array != nil && current.array.given != nil && !holdsNoObject(current.array.given):
+		return newShape(shapeArray, current.array.label, current.array.given)
 	default:
 		return nil
 	}
 }
 
 // exposeLentParts exposes, before a call, what is known inside the values it
-// changes through a weaker type.
+// changes through a weaker type, and the values that share an object with them.
 func (prover *prover) exposeLentParts(lent lending) {
 	for _, current := range lent.values {
 		if current.weaker {
+			for _, origin := range identityOf(current.value).sources() {
+				prover.expose(origin)
+			}
+
 			prover.exposeObjectOrArrayParts(current.value)
 		}
 	}

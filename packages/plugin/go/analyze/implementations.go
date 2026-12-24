@@ -40,6 +40,8 @@ type memberFunction struct {
 // order of the files.
 type memberIndex struct {
 	functions map[memberKey][]memberFunction
+	// kinds are the same functions by what runs them.
+	kinds map[memberKind][]memberFunction
 	// subclasses are the classes of the project that extend a class, also
 	// through another class.
 	subclasses map[*shimast.Node][]*shimast.Node
@@ -130,8 +132,8 @@ func (analyzer *Analyzer) effectsOfMember(key memberKey, declaration *shimast.No
 	result := analyzer.effectsOf(declaration).copied()
 	index := analyzer.memberIndex()
 
-	if isClassMember(declaration) {
-		for _, class := range index.subclasses[declaration.Parent] {
+	if class := classOfMember(declaration); class != nil {
+		for _, class := range index.subclasses[class] {
 			if override := index.declared[class][key]; override != nil {
 				result.include(analyzer.effectsOf(override))
 			}
@@ -149,8 +151,23 @@ func isNumbered(name string) bool {
 	return strings.Trim(name, "0123456789") == ""
 }
 
-func isClassMember(declaration *shimast.Node) bool {
-	return declaration.Parent != nil && isClass(declaration.Parent)
+// classOfMember is the class a function is a member of: a method, or a
+// function written into a field; nil for any other function.
+func classOfMember(declaration *shimast.Node) *shimast.Node {
+	member := declaration
+	if !shimast.IsFunctionLike(member) {
+		return nil
+	}
+
+	if placed := outerParent(member); placed.parent != nil && placed.parent.Kind == shimast.KindPropertyDeclaration {
+		member = placed.parent
+	}
+
+	if member.Parent == nil || !isClass(member.Parent) {
+		return nil
+	}
+
+	return member.Parent
 }
 
 // accessorEffects is what reading or writing a member runs: the accessors of
@@ -255,8 +272,9 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 	}
 
 	analyzer.effects.members = &memberIndex{
-		functions: map[memberKey][]memberFunction{}, subclasses: map[*shimast.Node][]*shimast.Node{},
-		declared: map[*shimast.Node]map[memberKey]*shimast.Node{}, given: map[*shimchecker.Type]bool{},
+		functions: map[memberKey][]memberFunction{}, kinds: map[memberKind][]memberFunction{},
+		subclasses: map[*shimast.Node][]*shimast.Node{},
+		declared:   map[*shimast.Node]map[memberKey]*shimast.Node{}, given: map[*shimchecker.Type]bool{},
 	}
 
 	for _, file := range analyzer.program.SourceFiles() {
@@ -295,6 +313,7 @@ func (index *memberIndex) add(name string, kind memberKind, member memberFunctio
 	key := memberKey{name: name, kind: kind}
 	if functions := index.functions[key]; member.declaration != nil || !slices.Contains(functions, member) {
 		index.functions[key] = append(functions, member)
+		index.kinds[kind] = append(index.kinds[kind], member)
 	}
 }
 

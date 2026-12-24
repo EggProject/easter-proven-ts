@@ -10,7 +10,7 @@ import (
 // arrayOperationKind is an array method the prover models: map, filter and
 // flatMap make new arrays; every, some, includes and find are quantifiers
 // over the elements, instantiated at the elements the function reads.
-type arrayOperationKind func(prover *prover, operation arrayOperation) value
+type arrayOperationKind func(prover *prover, operation *arrayOperation) value
 
 // arrayOperation is a call of a modelled array method.
 type arrayOperation struct {
@@ -18,12 +18,16 @@ type arrayOperation struct {
 	source   *arrayHandle
 	callback *shimast.Node
 	argument *shimast.Node
+	// copied is what is known about source when the method is called, and epoch
+	// is that time.
+	copied *arraySnapshot
 	// state is the bindings when the method is called: the callback runs
 	// then, also when the prover applies it to an element read later.
 	state  map[*shimast.Symbol]value
 	method string
 	// label names the result in messages: items.map(...).
 	label string
+	epoch int
 }
 
 // arrayOperations are the modelled array methods.
@@ -88,9 +92,10 @@ func (prover *prover) arrayOperation(node, callee *shimast.Node, receiver value)
 		return unknownValue(), false
 	}
 
-	return evaluate(prover, arrayOperation{
+	return evaluate(prover, &arrayOperation{
 		node: node, source: receiver.array, callback: callback, argument: argument, method: method,
 		label: nodeText(prover.file, callee) + "(...)", state: copyState(prover.state),
+		copied: prover.snapshotOf(receiver.array), epoch: prover.epoch,
 	}), true
 }
 
@@ -144,6 +149,33 @@ func callbackResult(callback *shimast.Node) *shimast.Node {
 // as a function of its own; here only its value matters. It returns false
 // when the callback cannot be inlined.
 func (prover *prover) inline(operation *arrayOperation, argument value) (value, bool) {
+	if operation.epoch < prover.resumed {
+		return unknownValue(), false
+	}
+
+	epoch := prover.epoch
+	if epoch == operation.epoch {
+		return prover.inlineNow(operation, argument)
+	}
+
+	// The callback ran when the method was called, and what it read can have
+	// been written since. In an epoch of its own every field that can be
+	// written is read again, so the result is not mixed up with what is known
+	// now.
+	prover.startEpoch()
+
+	then := prover.epoch
+
+	result, inlined := prover.inlineNow(operation, argument)
+	if prover.epoch == then {
+		prover.epoch = epoch
+	}
+
+	return result, inlined
+}
+
+// inlineNow is inline in the current epoch.
+func (prover *prover) inlineNow(operation *arrayOperation, argument value) (value, bool) {
 	result := callbackResult(operation.callback)
 	if result == nil {
 		return unknownValue(), false
@@ -184,7 +216,7 @@ func (prover *prover) predicate(operation *arrayOperation) func(element value) (
 
 // obligateCallbackParameter records that every element of the source is an
 // argument of the callback, whose parameter type has obligations.
-func (prover *prover) obligateCallbackParameter(operation arrayOperation) {
+func (prover *prover) obligateCallbackParameter(operation *arrayOperation) {
 	parameters := operation.callback.Parameters()
 	if len(parameters) != singleParameter || parameters[settings.FirstElement].Type() == nil {
 		return
@@ -213,14 +245,17 @@ func (prover *prover) callbackReturnShape(callback *shimast.Node) *shape {
 	return prover.analyzer.shapeOf(callback.Type())
 }
 
-// derivedArray is a new array whose elements element returns.
+// derivedArray is a new array whose elements element returns, of the shape
+// given.
 func (prover *prover) derivedArray(
-	operation arrayOperation,
+	operation *arrayOperation,
+	given *shape,
 	length smt.Term,
 	element func(node *shimast.Node, label string, exists smt.Term) (value, []smt.Term),
 ) value {
 	return arrayOf(&arrayHandle{
-		element: nil, label: operation.label, mutable: false, epoch: prover.epoch, fresh: true, identity: newIdentity(),
+		element: nil, given: given, label: operation.label, mutable: false, epoch: prover.epoch, fresh: true,
+		identity: newIdentity(),
 		snapshot: &arraySnapshot{
 			length: length, element: element, indexed: map[int]value{}, parts: nil, quantified: nil, read: nil,
 			literal: false,
@@ -232,46 +267,147 @@ func (prover *prover) derivedArray(
 // callback applied to the element of the source at the same position; when
 // the callback cannot be inlined, the element satisfies its declared return
 // type.
-func (prover *prover) arrayMap(operation arrayOperation) value {
+func (prover *prover) arrayMap(operation *arrayOperation) value {
 	prover.obligateCallbackParameter(operation)
 	returnShape := prover.callbackReturnShape(operation.callback)
 
-	return prover.derivedArray(
+	var result value
+
+	result = prover.derivedArray(
 		operation,
-		prover.snapshotOf(operation.source).length,
+		returnShape,
+		operation.copied.length,
 		func(node *shimast.Node, label string, exists smt.Term) (value, []smt.Term) {
-			source, facts := prover.elementWhen(operation.source, nil, operation.source.label+anyElementPath, exists)
-			if mapped, inlined := prover.inline(&operation, source); inlined &&
-				(mapped.isScalar() || mapped.object != nil || mapped.array != nil) {
-				return mapped, facts
+			mapped, facts, inlined := prover.mappedElement(operation, returnShape, exists)
+			if !inlined {
+				mapped, facts = prover.freshValue(returnShape, label, node)
 			}
 
-			mapped, mappedFacts := prover.freshValue(returnShape, label, node)
+			adopt(mapped, nil, result.array)
 
-			return mapped, append(facts, mappedFacts...)
+			return mapped, facts
 		},
 	)
+	prover.linkElements(operation, returnShape, result)
+
+	return result
+}
+
+// mappedElement is the callback of map applied to an element of the source,
+// and false when it cannot be inlined. An object the callback makes can be
+// changed through the array, so only its declared type is known after the next
+// write or call.
+func (prover *prover) mappedElement(
+	operation *arrayOperation, returnShape *shape, exists smt.Term,
+) (value, []smt.Term, bool) {
+	source, facts := prover.copiedElement(
+		operation.source, operation.copied, nil, operation.source.label+anyElementPath, exists)
+
+	mapped, inlined := prover.inline(operation, source)
+	if !inlined || !mapped.isScalar() && mapped.object == nil && mapped.array == nil {
+		return unknownValue(), nil, false
+	}
+
+	if mapped.object != nil && mapped.object.isLiteral || mapped.array != nil && mapped.array.snapshot.literal {
+		mapped = prover.changeable(mapped, returnShape, operation)
+	}
+
+	return mapped, facts, true
+}
+
+// changeable is an array or object literal that the callback of an operation
+// made. What is written in it is known only in the epoch of the call.
+func (prover *prover) changeable(made value, declared *shape, operation *arrayOperation) value {
+	changeable := prover.bound(made, declared, operation.label+anyElementPath)
+
+	if changeable.object != made.object {
+		changeable.object.epoch = operation.epoch
+	}
+
+	if changeable.array != made.array {
+		changeable.array.epoch = operation.epoch
+	}
+
+	return changeable
+}
+
+// linkElements records which objects the elements of an array that map or
+// flatMap made share with the elements of its source: where the type of one
+// reference allows a write that breaks a condition of the other, the facts of
+// the other are unknown after the next write or call.
+func (prover *prover) linkElements(operation *arrayOperation, declared *shape, result value) {
+	disturbed := prover.analyzer.effectsOf(operation.callback).disturbed.at(settings.FirstElement)
+	if !disturbed.returned || holdsNoObject(declared) {
+		return
+	}
+
+	sameType := prover.analyzer.typeOccursIn(operation.node, calleeOf(operation.node).Expression())
+
+	for _, source := range elementsHeld(operation.source, operation.copied) {
+		prover.aliasResult(&resultAlias{
+			result: result, declared: declared, argument: source.held, own: source.shape, node: nil,
+			asserted: disturbed.asserted, sameType: sameType, elements: true,
+		})
+	}
+}
+
+// heldElement is a value that holds elements of an array, and their shape:
+// the array itself, or an element written in an array literal.
+type heldElement struct {
+	shape *shape
+	held  value
+}
+
+// elementsHeld are the elements of an array that are objects.
+func elementsHeld(handle *arrayHandle, snapshot *arraySnapshot) []heldElement {
+	switch element := givenElement(handle); {
+	case element == nil:
+		return partsHeld(snapshot)
+	case holdsNoObject(element):
+		return nil
+	default:
+		return []heldElement{{held: arrayOf(handle), shape: element}}
+	}
+}
+
+func partsHeld(snapshot *arraySnapshot) []heldElement {
+	var held []heldElement
+
+	for index := range snapshot.parts {
+		part := &snapshot.parts[index]
+
+		switch {
+		case part.spread != nil:
+			held = append(held, elementsHeld(part.spread, part.copied)...)
+		case part.value.object != nil || part.value.array != nil:
+			held = append(held, heldElement{held: part.value, shape: nil})
+		default:
+		}
+	}
+
+	return held
 }
 
 // arrayFilter is values.filter(callback): every element of the result is an
 // element of the source that satisfies the callback, and the result is not
 // longer than the source.
-func (prover *prover) arrayFilter(operation arrayOperation) value {
+func (prover *prover) arrayFilter(operation *arrayOperation) value {
 	prover.obligateCallbackParameter(operation)
 
 	length := prover.freshVariable(smt.Float)
 	prover.assume([]smt.Term{
 		lengthFact(length),
-		smt.Compare(settings.LessOrEqual, length, prover.snapshotOf(operation.source).length),
+		smt.Compare(settings.LessOrEqual, length, operation.copied.length),
 	}, operation.label+".length: at most the length of the source")
 
-	holds := prover.predicate(&operation)
+	holds := prover.predicate(operation)
 
-	return prover.derivedArray(
+	result := prover.derivedArray(
 		operation,
+		givenElement(operation.source),
 		length,
 		func(node *shimast.Node, label string, exists smt.Term) (value, []smt.Term) {
-			element, facts := prover.elementWhen(operation.source, node, label, exists)
+			element, facts := prover.copiedElement(operation.source, operation.copied, node, label, exists)
 			if condition, known := holds(element); known {
 				facts = append(facts, condition)
 			}
@@ -279,20 +415,47 @@ func (prover *prover) arrayFilter(operation arrayOperation) value {
 			return element, facts
 		},
 	)
+	shareElements(result.array, operation.source)
+
+	return result
+}
+
+// givenElement is the shape of the elements of an array, or nil.
+func givenElement(handle *arrayHandle) *shape {
+	if handle.element != nil {
+		return handle.element
+	}
+
+	return handle.given
+}
+
+// shareElements records that a new array holds the objects of its source.
+func shareElements(result, source *arrayHandle) {
+	if element := givenElement(source); element == nil || !holdsNoObject(element) {
+		result.identity.sharesElements(source.identity)
+	}
 }
 
 // arrayFlatMap is values.flatMap(callback): every element of the result is
 // an element of an array the callback returns, so it satisfies the element
 // type of the callback's declared return type.
-func (prover *prover) arrayFlatMap(operation arrayOperation) value {
+func (prover *prover) arrayFlatMap(operation *arrayOperation) value {
 	prover.obligateCallbackParameter(operation)
 
 	returnShape := prover.callbackReturnShape(operation.callback)
 	length := prover.freshVariable(smt.Float)
 	prover.assume([]smt.Term{lengthFact(length)}, operation.label+".length: the length of an array")
 
-	return prover.derivedArray(
+	given := anythingShape()
+	if returnShape.kind == shapeArray {
+		given = returnShape.element()
+	}
+
+	var result value
+
+	result = prover.derivedArray(
 		operation,
+		given,
 		length,
 		func(node *shimast.Node, label string, _ smt.Term) (value, []smt.Term) {
 			if returnShape.kind != shapeArray {
@@ -302,9 +465,15 @@ func (prover *prover) arrayFlatMap(operation arrayOperation) value {
 				), nil
 			}
 
-			return prover.freshValue(returnShape.element(), label, node)
+			element, facts := prover.freshValue(given, label, node)
+			adopt(element, nil, result.array)
+
+			return element, facts
 		},
 	)
+	prover.linkElements(operation, given, result)
+
+	return result
 }
 
 // quantifierKind is every (universal) or some, find and includes
@@ -344,10 +513,10 @@ func existential() quantifierKind {
 // quantifier evaluates every, some and find. It returns the result, the
 // witness element of the opposite case, or false when the callback cannot
 // be inlined.
-func (prover *prover) quantifier(operation arrayOperation, kind quantifierKind) (smt.Term, value, bool) {
+func (prover *prover) quantifier(operation *arrayOperation, kind quantifierKind) (smt.Term, value, bool) {
 	prover.obligateCallbackParameter(operation)
 
-	holds := prover.predicate(&operation)
+	holds := prover.predicate(operation)
 	if callbackResult(operation.callback) == nil {
 		return smt.BooleanLiteral(false), unknownValue(), false
 	}
@@ -361,7 +530,7 @@ func (prover *prover) quantifier(operation arrayOperation, kind quantifierKind) 
 // source: when its guard holds, every element satisfies the expected
 // condition; otherwise a witness element shows the opposite.
 func (prover *prover) quantified(
-	operation arrayOperation,
+	operation *arrayOperation,
 	holds func(element value) (smt.Term, bool),
 	kind quantifierKind,
 ) (smt.Term, value) {
@@ -387,7 +556,7 @@ func (prover *prover) quantified(
 }
 
 // arrayEvery is values.every(callback).
-func (prover *prover) arrayEvery(operation arrayOperation) value {
+func (prover *prover) arrayEvery(operation *arrayOperation) value {
 	result, _, known := prover.quantifier(operation, universal())
 	if !known {
 		return prover.opaqueValue(smt.Boolean, nodeText(prover.file, operation.node)+notInlined)
@@ -397,7 +566,7 @@ func (prover *prover) arrayEvery(operation arrayOperation) value {
 }
 
 // arraySome is values.some(callback).
-func (prover *prover) arraySome(operation arrayOperation) value {
+func (prover *prover) arraySome(operation *arrayOperation) value {
 	result, _, known := prover.quantifier(operation, existential())
 	if !known {
 		return prover.opaqueValue(smt.Boolean, nodeText(prover.file, operation.node)+notInlined)
@@ -408,7 +577,7 @@ func (prover *prover) arraySome(operation arrayOperation) value {
 
 // arrayFind is values.find(callback): an element that satisfies the
 // callback when one does, and undefined otherwise.
-func (prover *prover) arrayFind(operation arrayOperation) value {
+func (prover *prover) arrayFind(operation *arrayOperation) value {
 	result, witness, known := prover.quantifier(operation, existential())
 	if !known {
 		return prover.opaqueOf(operation.node, nodeText(prover.file, operation.node)+notInlined)
@@ -419,7 +588,7 @@ func (prover *prover) arrayFind(operation arrayOperation) value {
 
 // arrayIncludes is values.includes(searched): some element is the same value
 // as searched (SameValueZero: NaN includes NaN, and 0 includes -0).
-func (prover *prover) arrayIncludes(operation arrayOperation) value {
+func (prover *prover) arrayIncludes(operation *arrayOperation) value {
 	searched := prover.value(operation.argument)
 	if !searched.isScalar() || searched.mayBeAbsent() {
 		return prover.opaqueValue(smt.Boolean, nodeText(prover.file, operation.node)+" (searched value not analysed)")

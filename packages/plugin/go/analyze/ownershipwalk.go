@@ -438,15 +438,20 @@ func (walker *ownershipWalker) alternatives(first, second *shimast.Node) {
 func (walker *ownershipWalker) binary(node *shimast.Node) {
 	expression := node.AsBinaryExpression()
 
-	switch operator := expression.OperatorToken.Kind; operator {
-	case shimast.KindEqualsToken:
+	switch operator := expression.OperatorToken.Kind; {
+	case operator == shimast.KindEqualsToken:
 		walker.expression(expression.Right)
 		walker.assigned(expression.Left, expression.Right)
-	case shimast.KindAmpersandAmpersandToken, shimast.KindBarBarToken, shimast.KindQuestionQuestionToken:
+	case givesEither(operator):
 		walker.expression(expression.Left)
 
 		before := walker.state.copied()
 		walker.expression(expression.Right)
+
+		if isLogicalAssignment(operator) {
+			walker.assignedTo(skipOuter(expression.Left), expression.Right)
+		}
+
 		walker.state = before.mergedWith(walker.state)
 	default:
 		walker.expression(expression.Left)
@@ -521,19 +526,30 @@ func (walker *ownershipWalker) assigned(target, value *shimast.Node) {
 
 	switch target.Kind {
 	case shimast.KindIdentifier:
-		walker.assignedName(target, value)
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
 		walker.expression(target.Expression())
 
 		if target.Kind == shimast.KindElementAccessExpression {
 			walker.expression(target.AsElementAccessExpression().ArgumentExpression)
 		}
+	default:
+		walker.expression(target)
+	}
 
+	walker.assignedTo(target, value)
+}
+
+// assignedTo stores value in the target of an assignment whose parts are
+// walked already.
+func (walker *ownershipWalker) assignedTo(target, value *shimast.Node) {
+	switch target.Kind {
+	case shimast.KindIdentifier:
+		walker.assignedName(target, value)
+	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
 		walker.written(target)
 		walker.accessed(target, setterMember, value)
 		walker.storedIn(value, target.Expression(), nodeText(walker.file, target))
 	default:
-		walker.expression(target)
 		walker.assignedPattern(target, value)
 	}
 }

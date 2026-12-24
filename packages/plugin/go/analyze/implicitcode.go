@@ -106,12 +106,11 @@ func (analyzer *Analyzer) conversionRuns(values ...*shimast.Node) bool {
 // or strings.
 func convertsOperands(operator shimast.Kind) bool {
 	switch operator {
-	case shimast.KindEqualsEqualsEqualsToken, shimast.KindExclamationEqualsEqualsToken, shimast.KindCommaToken,
-		shimast.KindInKeyword, shimast.KindInstanceOfKeyword, shimast.KindAmpersandAmpersandEqualsToken,
-		shimast.KindBarBarEqualsToken, shimast.KindQuestionQuestionEqualsToken:
+	case shimast.KindEqualsEqualsEqualsToken, shimast.KindExclamationEqualsEqualsToken, shimast.KindInKeyword,
+		shimast.KindInstanceOfKeyword:
 		return false
 	default:
-		return true
+		return !givesRight(operator) && !givesEither(operator)
 	}
 }
 
@@ -230,7 +229,7 @@ func (prover *prover) implicitRun(node *shimast.Node) {
 	}
 
 	prover.obligateBorrowedDuring(node, nodeText(prover.file, node), effects)
-	prover.epoch++
+	prover.startEpoch()
 }
 
 // implicitEffects is what evaluating an expression runs without a call, nil

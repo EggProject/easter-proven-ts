@@ -85,7 +85,7 @@ func (prover *prover) declarePattern(variable *shimast.VariableDeclaration, init
 
 	if prover.analyzer.ownership && prover.analyzer.patternRuns(variable.Name()) {
 		prover.obligateBorrowedDuring(variable.Name(), nodeText(prover.file, variable.Name()), nil)
-		prover.epoch++
+		prover.startEpoch()
 	}
 }
 
