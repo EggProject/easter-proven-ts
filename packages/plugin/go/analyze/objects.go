@@ -16,6 +16,10 @@ const (
 	longestLength  = 4294967295
 )
 
+// notFound is the position that a search in a text or a list returns when
+// nothing matches.
+const notFound = -1
+
 // freshValue is a new value that satisfies a declared shape: a parameter, a
 // field of a checked object, an element of a checked array, or the result of
 // a call with a declared return type. It returns the value and the facts the
@@ -228,7 +232,7 @@ func (prover *prover) shapedField(
 // or undefined for a field it does not have.
 func literalField(object *objectValue, name string) value {
 	index := slices.IndexFunc(object.literal, func(candidate objectField) bool { return candidate.name == name })
-	if index == settings.NotFound {
+	if index == notFound {
 		return absentValue()
 	}
 
@@ -303,7 +307,7 @@ func (prover *prover) stored(current value) value {
 // setField adds a field, replacing an earlier field of the same name.
 func setField(fields []objectField, next *objectField) []objectField {
 	index := slices.IndexFunc(fields, func(candidate objectField) bool { return candidate.name == next.name })
-	if index == settings.NotFound {
+	if index == notFound {
 		return append(fields, *next)
 	}
 

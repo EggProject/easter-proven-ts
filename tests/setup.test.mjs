@@ -89,8 +89,8 @@ await test("setup.sh replaces an older Node.js and an unfinished one", async () 
     await writeExecutable(path.join(checkout, `${NODE_DIRECTORY}.partial`, "unfinished"), "");
     const { output, status } = await setup({});
     assert.equal(status, SUCCESS, output);
-    assert.deepEqual(await readdir(path.join(checkout, TOOLS)), [NODE_NAME]);
-    assert.deepEqual(await readdir(path.join(checkout, NODE_DIRECTORY)), ["bin"]);
+    const found = new Set(await readdir(path.join(checkout, TOOLS), { recursive: true }));
+    assert.deepEqual(found, new Set([NODE_NAME, `${NODE_NAME}/bin`, `${NODE_NAME}/bin/node`]));
     assert.equal(await readFile(node, "utf8"), `#!/bin/sh\necho v${NODE_VERSION}\n`);
   });
 });

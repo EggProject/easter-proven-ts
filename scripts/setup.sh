@@ -3,7 +3,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-# Prints a constant of scripts/settings.mjs, where every setting stands. Node.js, which could import it, is what this script installs.
+# Prints a constant of scripts/settings.mjs, where the settings of the scripts stand. Node.js, which could import it, is what this script installs.
 setting() {
   value=$(sed -n "s/^const $1 = \"\(.*\)\";\$/\1/p" scripts/settings.mjs)
   if [ -z "$value" ]; then

@@ -92,7 +92,7 @@ func (resolver *packages) nameIn(directory string) string {
 // declaredPackageName returns the name in the package.json of directory, or
 // "" when there is none.
 func declaredPackageName(directory string) string {
-	data, readError := fs.ReadFile(os.DirFS(directory), "package.json")
+	data, readError := fs.ReadFile(os.DirFS(directory), settings.PackageFile)
 	if readError != nil {
 		return ""
 	}
@@ -120,7 +120,7 @@ func (resolver *packages) dependencyPackage(fileName string) string {
 	slash := filepath.ToSlash(fileName)
 
 	index := strings.LastIndex(slash, modulesDirectory)
-	if index == settings.NotFound {
+	if index == notFound {
 		return resolver.nameOf(fileName)
 	}
 

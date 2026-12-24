@@ -111,10 +111,10 @@ func compoundOperators() map[shimast.Kind]string {
 // comparison.
 func relationOperators() map[shimast.Kind]string {
 	return map[shimast.Kind]string{
-		shimast.KindLessThanToken:          "<",
-		shimast.KindLessThanEqualsToken:    "<=",
-		shimast.KindGreaterThanToken:       ">",
-		shimast.KindGreaterThanEqualsToken: ">=",
+		shimast.KindLessThanToken:          settings.LessThan,
+		shimast.KindLessThanEqualsToken:    settings.LessOrEqual,
+		shimast.KindGreaterThanToken:       settings.GreaterThan,
+		shimast.KindGreaterThanEqualsToken: settings.GreaterOrEqual,
 	}
 }
 

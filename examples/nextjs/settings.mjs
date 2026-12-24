@@ -1,4 +1,4 @@
-// Every setting of verify.mjs, the check of this example.
+// The settings of verify.mjs, the check of this example.
 
 // The server listens on a random port of this computer from 3000, the default of "next start", to 4999: two checks side by side choose the same one in 1 of 2,000 cases. Nobody checks that the port is free.
 const serverAddress = "http://127.0.0.1";

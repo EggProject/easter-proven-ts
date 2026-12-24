@@ -113,7 +113,7 @@ func (prover *prover) iterationFacts(current *loop, obligation *obligation, iter
 	position := prover.obligationIndex(obligation)
 
 	if position >= current.obligations.start && position < current.obligations.end {
-		return []smt.Term{smt.Compare(">", *current.iterationLength, count)}
+		return []smt.Term{smt.Compare(settings.GreaterThan, *current.iterationLength, count)}
 	}
 
 	return []smt.Term{smt.Compare("===", *current.iterationLength, count)}

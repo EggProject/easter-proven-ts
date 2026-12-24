@@ -1,8 +1,8 @@
-// Package settings holds every setting of the plugin and of its Go tests, and
-// constants that the packages share. The settings of the scripts stand in
-// scripts/settings.mjs. A project that uses the plugin can change none of them.
-// tests/settings.test.mjs finds a name or a text of them that other code
-// repeats; a repeated number under a new name is found only by the review.
+// Package settings holds the settings of the plugin and of its Go tests, and
+// the constants that more than one of their packages needs. A project that uses
+// the plugin can change none of them. The settings of the scripts stand in
+// scripts/settings.mjs. tests/settings.test.mjs finds a repeated name or text;
+// a repeated number under a new name is found only by the review.
 package settings
 
 // The names and the version of the packages.
@@ -131,22 +131,19 @@ const (
 	TestExecutableMode = 0o755
 )
 
-// Shared constants: no settings, but constants for more than one package of the
-// plugin or of its tests. A constant that only the files of one package need can
-// stand in that package, and one that belongs to a package, such as an error
-// code of package diagnostic, stands there also when other packages read it.
+// Shared constants: no settings, but constants that more than one package of the
+// plugin or of its tests needs. A constant that only one package needs stands in
+// that package, and one that belongs to a package, such as an error code of
+// package diagnostic, stands there also when other packages read it.
 const (
 	// EmptyLength is the length of an empty text or list.
 	EmptyLength = 0
 	// StartOfText and FirstElement are the first positions in a text and in a list.
 	StartOfText  = 0
 	FirstElement = 0
-	// FirstArgument and SecondArgument are positions in the arguments of a call.
+	// FirstArgument and SecondArgument are positions in a list of arguments.
 	FirstArgument  = 0
 	SecondArgument = 1
-	// NotFound is the position that a search in a text or a list returns when
-	// nothing matches.
-	NotFound = -1
 	// EveryMatch asks package regexp for every match, not a limited number of them.
 	EveryMatch = -1
 	// PositiveSign and NegativeSign select an infinity in math.IsInf and
@@ -155,9 +152,9 @@ const (
 	PositiveSign = 1
 	NegativeSign = -1
 	EitherSign   = 0
-	// Zero is the number 0 that a value is compared with.
+	// Zero is the number 0.
 	Zero = 0
-	// NoNumber is what a function returns beside the news that a text is no number.
+	// NoNumber stands where a number is asked for and there is none.
 	NoNumber = 0
 	// DoubleBits is the size of a JavaScript number in bits.
 	DoubleBits = 64

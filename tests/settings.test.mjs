@@ -1,4 +1,4 @@
-// Tests that no other file repeats a setting of a central file (CENTRAL_FILES in scripts/settings-checks.mjs), neither its name nor a text, a version, a web address or a digest, and that a file that has to repeat one states the same. A new setting under a new name and a repeated number are not found. After each check a test puts the fault in and expects the finding.
+// Tests that other code does not declare the name of a setting of a central file (CENTRAL_FILES in scripts/settings-checks.mjs) again, that it states neither the text of one nor a version, a web address or a digest, except in a comment, an import or a test, and that a file that has to repeat a setting states the central value. A repeated number under a new name is found only by the review, and so is a new setting under a new name in another file that is no version, web address or digest. Each check of scripts/settings-checks.mjs and scripts/settings-copies.mjs is also run on a fault that it has to find.
 import { copies, files, inRepository, matching, names } from "./repeated-settings.mjs";
 import {
   dependenciesOf,
@@ -38,11 +38,11 @@ const versioned = Object.fromEntries(
 );
 const { LibraryPackage: libraryPackage, NpmScope: scope, PluginPackage: pluginPackage } = names;
 const constants = Object.values(settings).filter((value) => typeof value === "string");
-// The texts that no other code states. A text in a list or in a map and those of the settings of an example are not among them.
+// The texts that other code may not state. A text in a list or in a map and those of the settings of an example are not among them.
 const texts = [
   ...Object.values(names),
   ...constants,
-  // A script can also name a path from the root of the repository. One of a single part, such as "scripts", is an ordinary word too.
+  // A script can also name a path from the root of the repository. One of a single part is left out, because "scripts" or "packages" is an ordinary word too.
   ...constants
     .filter((value) => value.startsWith(`${REPOSITORY_ROOT}/`))
     .map((value) => inRepository(value))

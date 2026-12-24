@@ -1,4 +1,4 @@
-// Every setting of the scripts, of the tests and of the container: versions, addresses, digests, limits, permissions, names and paths. A setting is a value that can change while the code stays correct. A new one is added here, with a comment that says why it has its value; the other central files, for the plugin and for the examples, are named by CENTRAL_FILES in scripts/settings-checks.mjs. tests/settings.test.mjs finds a repeated name or text; a repeated number and a new setting under a new name in another file are found only by the review (docs/wiki/Inside-the-Plugin.md, Settings).
+// The settings of the scripts, of the Node.js tests and of the container: versions, addresses, digests, limits, permissions, names and paths. A setting is a value that can change while the code stays correct. A new one is added here, with a comment that says why it has its value; the other central files, for the plugin and for the examples, are named by CENTRAL_FILES in scripts/settings-checks.mjs. tests/settings.test.mjs finds a repeated name or text; a repeated number under a new name is found only by the review, and so is a new setting under a new name in another file that is no version, web address or digest (docs/wiki/Inside-the-Plugin.md, Settings).
 //
 // It imports only what Node.js brings, because scripts/container.mjs imports it, and "npm run container" works without the installed packages (README.md, Development). scripts/setup.sh runs before Node.js exists and reads the constants it needs from the lines of this file: such a constant stands on one line, as const NAME = "value";.
 import path from "node:path";
@@ -95,7 +95,7 @@ const PLUGIN_CACHE_PATH = process.env.TTSC_CACHE_DIR ?? DEFAULT_PLUGIN_CACHE_PAT
 
 // Shared constants: no settings, but constants that more than one script or Node.js test needs.
 const SUCCESS = 0;
-// The status of the fakes that stand in for a command that fails.
+// The status with which the command given to a script fails in a test.
 const COMMAND_FAILED = 3;
 // The position of the first argument in process.argv, after Node.js and the script.
 const ARGUMENTS_START = 2;

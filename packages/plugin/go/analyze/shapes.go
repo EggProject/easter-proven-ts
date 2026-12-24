@@ -533,7 +533,7 @@ func (analyzer *Analyzer) declarationFields(declarations []*shimast.Node) []*fie
 func replaceFields(fields, added []*field) []*field {
 	for _, next := range added {
 		index := slices.IndexFunc(fields, func(earlier *field) bool { return earlier.name == next.name })
-		if index == settings.NotFound {
+		if index == notFound {
 			fields = append(fields, next)
 		} else {
 			fields[index] = next
