@@ -202,7 +202,8 @@ test('git status runs without optional locks, so it never takes index.lock in a 
   for (const call of statusCalls) assert.match(call, /^git --no-optional-locks -C /)
 })
 
-test('an entry or folder that cannot be read is listed with its error', t => {
+// Root reads a folder whatever its permissions are.
+test('an entry or folder that cannot be read is listed with its error', { skip: process.getuid?.() === 0 && 'root can read it' }, t => {
   const box = sandbox()
   const shut = join(box.root, 'shut')
   const sealed = join(box.root, 'sealed')
@@ -249,7 +250,8 @@ test('a transcript marks what its tool calls created, and nothing it only read o
     const transcript = join(s.root, 'session.jsonl')
     mkdirSync(join(s.temp, 'new-task.Zz11Yy'))
     writeFileSync(transcript, [
-      ...toolLines('t1', 'Bash', { command: `mktemp -d ${s.temp}/new-task.XXXXXX && mktemp -d ${s.temp}/old-task.XXXXXX` }, `${s.temp}/new-task.Zz11Yy\n${s.temp}/old-task.Ab12Cd\n`),
+      ...toolLines('t1', 'Bash', { command: `mktemp -d ${s.temp}/new-task.XXXXXX` }, `${s.temp}/new-task.Zz11Yy\n`),
+      ...toolLines('t8', 'Bash', { command: `mktemp -d ${s.temp}/old-task.XXXXXX` }, `${s.temp}/old-task.Ab12Cd\n`, new Date(Date.now() + 3_600_000).toISOString()),
       ...toolLines('t2', 'Bash', { command: `ls -la ${s.temp}/busy-task.Ef34Gh && echo done` }, 'x'),
       ...toolLines('t3', 'Bash', { command: `git -C ${s.repo} worktree add -b clean-branch ${s.wt('clean')}` }, ''),
       ...toolLines('t4', 'Bash', { command: `git -C ${s.repo} branch -d loose-branch` }, ''),
@@ -264,7 +266,7 @@ test('a transcript marks what its tool calls created, and nothing it only read o
     assert.equal(out.status, 0, out.stderr)
     const report = JSON.parse(out.stdout)
     const own = Object.fromEntries(report.dirs[0].entries.map(e => [e.path.split('/').pop(), Boolean(e.own)]))
-    // old-task was back-dated by the fixture (on macOS that moves its birth time too), so it predates the call.
+    // The call that names old-task was made an hour after its birth, so it did not make it.
     assert.deepEqual(own, { 'busy-task.Ef34Gh': false, 'new-task.Zz11Yy': true, 'note.txt': true, 'old-task.Ab12Cd': false })
     const wts = Object.fromEntries(report.repos[0].worktrees.map(w => [w.path.split('/').pop(), Boolean(w.own)]))
     // The call was written before the fixture made the worktree and its result came after, which is
