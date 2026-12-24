@@ -381,7 +381,7 @@ function marked(s, folders, commands) {
 test('a path in a variable counts when the call sets the variable once, to a literal text', () => {
   const s = sandbox()
   try {
-    const own = ['kept.A1b2C3', 'folder.D4e5F6', 'plain', 'braced', 'nested', 'after', 'grouped', 'closed', 'quoted', 'named', 'unread', 'written']
+    const own = ['kept.A1b2C3', 'folder.D4e5F6', 'plain', 'braced', 'nested', 'after', 'grouped', 'closed', 'quoted', 'named', 'unread', 'written', 'sum', 'uses']
     const unknown = ['inherited', 'changed', 'perhaps', 'maybe', 'looped', 'inside', 'stored', 'command', 'continued', 'single', 'escaped', 'direct', '`pwd`.A1b2C3']
     assert.deepEqual(marked(s, [...own, ...unknown], [
       [`D=$(mktemp -d "${s.temp}/kept.XXXXXX"); echo $D`, `${s.temp}/kept.A1b2C3`],
@@ -399,6 +399,9 @@ test('a path in a variable counts when the call sets the variable once, to a lit
       [`XT=/elsewhere; T=${s.temp}; echo "$T=" undefined=1; mkdir $T/named`],
       [`T=${s.temp}; echo > $T/written`],
       [`T=${s.temp}; cat <<EOF\nT=/elsewhere; eval x\nEOF\nmkdir $T/unread`],
+      // An arithmetic that does not name the variable, and a path or a text behind the name, change nothing.
+      [`T=${s.temp}; echo $((1+2)); mkdir $T/sum`],
+      [`T=${s.temp}; echo "\${T}/x" "\${T%/}" \${T[0]} $(($T+1)) <<< $T; mkdir $T/uses`],
       // The value is unknown: not set by the call, set again to an output, by a command that may not have run, or by a loop.
       ['mkdir $T/inherited'],
       [`T=${s.temp}; T=$(cat folder); mkdir $T/changed`],
@@ -433,12 +436,26 @@ test('a variable is unknown when another command of the call can set it', () => 
       then: 'if true; then . ./settings; fi', do: 'for i in 1; do . ./settings; done', else: 'if false; then true; else . ./settings; fi',
       elif: 'if false; then true; elif . ./settings; then true; fi', if: 'if . ./settings; then true; fi', while: 'while . ./settings; do break; done',
       until: 'until . ./settings; do true; done', group: '{ . ./settings; }', pattern: 'case x in x) . ./settings ;; esac', backslash: '\\. ./settings',
+      element: 'T[0]=/other', reference: 'typeset -n r=T; r=/other', attached: 'read -raT < file',
     }
+    // The variable is a number at the end of the path, or an empty text before it.
+    const numbers = {
+      increment: '((n++))', before: '((++n))', decrement: '((n--))', assigned: '((n = n + 1))', product: '((n *= 2))', remainder: '((m = 5%n++))',
+      argument: 'echo $((n++))', let: 'let n++', letText: 'let "n = 1"',
+      bracket: 'echo $[n++]', offset: 'echo ${HOME:n++}', index: 'echo ${m[n++]}', compared: '[[ n++ -eq 0 ]]',
+      shifted: '((m = 1 <<n++))', document: 'cat <<EOF\n$(( (1+(2)) + n++ ))\nEOF\ntrue',
+    }
+    const empty = { default: ': ${T:=/other}', always: ': ${T::=/other}' }
     const names = Object.keys(setters)
-    assert.deepEqual(marked(s, [...names, 'control'], [
+    const counted = Object.keys(numbers)
+    assert.deepEqual(marked(s, [...names, ...counted.map(name => `${name}0`), ...Object.keys(empty), 'control', 'number0', 'empty'], [
       ...names.map(name => [`T=${s.temp}; ${setters[name]}; mkdir "$T/${name}"`]),
+      ...counted.map(name => [`n=0; ${numbers[name]}; mkdir ${s.temp}/${name}$n`]),
+      ...Object.keys(empty).map(name => [`T=""; ${empty[name]}; mkdir "$T${s.temp}/${name}"`]),
       [`T=${s.temp}; printf '%s' "$T"; mkdir "$T/control"`],
-    ]), ['control'])
+      [`n=0; echo $((1+2)) $n; mkdir ${s.temp}/number$n`],
+      [`T=""; mkdir "$T${s.temp}/empty"`],
+    ]), ['control', 'empty', 'number0'])
   } finally { s.cleanup() }
 })
 
@@ -549,7 +566,7 @@ test('a command that the call skipped, or that is only text in it, is no record'
       'last-line': n => `cd ${s.temp} &&\nmkdir ${n} # note\n`, 'before-pipe': n => `cd ${s.temp} && mkdir ${n} | cat`, 'before-end': n => `(cd ${s.temp} && mkdir ${n}) && true`, 'before-file': n => `(cd ${s.temp} && mkdir ${n}) > /dev/null`,
       'two-lines': n => `mkdir \\\n${s.temp}/${n}`, 'after-errors': n => `cd ${s.temp} && ls 2>&1 && mkdir ${n}`, 'in-if': n => `if true; then true; fi; ${make(n)}`, 'after-group': n => `false && (true)\n${make(n)}\ntrue`, 'after-function': n => `f() { true; }; { ${make(n)}; }`,
       'after-exit': n => `test -d x && exit 1; ${make(n)}`, 'after-block': n => `if false; then exit 1; fi; ${make(n)}`, 'after-pipe': n => `test -d x && exit 1; true | cat; ${make(n)}`, 'after-loop': n => `for i in 1; do test -d x && exit 1; done; ${make(n)}`, 'after-return': n => `test -d x && return 12; ${make(n)}`, 'after-subshell': n => `(exit 1); ${make(n)}`, 'after-exec': n => `exec 2>&1 3>> "log" < /dev/null; ${make(n)}`, 'after-word': n => `echo exit exec true; ${make(n)}`, 'after-not': n => `! false; ${make(n)}`, 'not-equal': n => `[ a != b ] && ${make(n)}`, 'in-substitution': n => `D=$(true; ${make(n)} ; true)`, 'after-list': n => `true & ${make(n)}`, 'in-list': n => `${make(n)} & true`,
-      'before-list': n => `T=${s.temp}; true & mkdir $T/${n}`, 'before-group': n => `T=${s.temp} && (true & true); mkdir $T/${n}`,
+      'before-list': n => `T=${s.temp}; true & mkdir $T/${n}`, 'loop-list': n => `for i in $(ls > ${s.temp}/${n}); do true; done`, 'before-group': n => `T=${s.temp} && (true & true); mkdir $T/${n}`,
     }
     const all = { ...skipped, ...ran }
     assert.deepEqual(marked(s, Object.keys(all), Object.entries(all).map(([name, command]) => [command(name)])), Object.keys(ran).sort())

@@ -332,7 +332,7 @@ function segments(input) {
       seg = null
       op = { token: '' }
     } else if (/^(?:if|case|for|while|until|select)$/.test(token)) {
-      if (/^(?:for|select)$/.test(token)) add(token) // for setOnce()
+      if (/^(?:for|select)$/.test(token)) add(token) // the list behind it is read once, before the loop
       enter(BLOCK_END[token], { maybe: true })
     } else if (token === '!' && !seg) negated = true
     else if (seg || !/^(?:\s|then$|do$|else$|elif$)/.test(token)) add(token)
@@ -451,8 +451,9 @@ function destinations({ seg, bare, dir }) {
 // folder, changed by a cd in an earlier segment of the same call. The folder is unknown after a cd that may
 // not have run, after the end of a block or a pipe with a cd in it, and inside $( ), where a cd can stand
 // right behind the bracket.
-// A variable is replaced by its value when the call sets it once, earlier, at its top level and to a
-// literal text; any other variable stays in the segment, and a path that contains it is no record.
+// A variable is replaced by its value when an earlier segment that surely ran sets it, at the top level of the
+// call and to a literal text, and setOnce() finds no second place that can set it; any other variable stays in
+// the segment, and a path that contains it is no record.
 function* located(c) {
   let dir = c.cwd
   let cdBlock = null
@@ -474,13 +475,20 @@ function* located(c) {
   }
 }
 
-// Whether a call sets a variable in one place only: by an assignment, or by a command that takes its
-// name. An eval or a sourced file can set any variable, so with one of them the answer is no.
-// Whether that one place ran is for the caller to decide.
+// Whether only one place of a call can set a variable. Every place in the segments where the name stands as a
+// word of its own counts as one, whatever the command around it is, and so do ${name=text}, ${name:=text} and an
+// option with the name right behind it, such as -vname. Any other use that begins with $name or ${name does not
+// count. The segments leave out the body of a here-document and the word behind a <<, and both can hold
+// arithmetic: the answer is no when the name stands in that word, or anywhere in the call behind a $((. An eval or
+// a sourced file can set any variable, so with one of them the answer is no too. Not seen are any other change in
+// the body of a here-document, such as $[name++], and a name that the call puts together while it runs. Whether
+// the one place is an assignment, and whether it ran, is for the caller to decide.
 function setOnce(c, name) {
   const text = parsed(c).map(s => s.seg).join('\n')
   if (/\b(?:eval|source)\b/.test(text) || parsed(c).some(s => /^\\?\.$/.test(command(s.seg).cmd))) return false
-  const places = text.match(new RegExp(`(?<![\\w$])${name}\\+?=|\\bprintf\\s+-v\\s*${name}\\b|\\b(?:for|select|read|unset|getopts|mapfile|readarray)\\b[^;\\n]*\\b${name}\\b`, 'g')) ?? []
+  const bare = `(?<![\\w$]|\\$\\{)${name}\\b`
+  if (new RegExp(`(?:\\$\\(\\([^]*|<<\\s*\\S*)${bare}`).test(c.input)) return false
+  const places = text.match(new RegExp(`${bare}|(?<=\\s-\\w+)${name}\\b|\\$\\{${name}:*=`, 'g')) ?? []
   return places.length === 1
 }
 
