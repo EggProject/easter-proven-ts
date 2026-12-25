@@ -26,15 +26,15 @@ func TestIndependentParts(test *testing.T) {
 		start   = smt.Variable("variable1", smt.Float)
 		end     = smt.Variable("variable2", smt.Float)
 		text    = smt.Variable("variable3", smt.String)
-		zero    = smt.Number(settings.Zero)
+		limit   = smt.Number(settings.Zero)
 		empty   = smt.StringLiteral("")
 
-		aboutStart = smt.Compare(settings.LessOrEqual, start, zero)
+		aboutStart = smt.Compare(settings.LessOrEqual, start, limit)
 		aboutText  = smt.Equal(text, empty)
-		aboutEnd   = smt.Compare(settings.GreaterOrEqual, end, zero)
+		aboutEnd   = smt.Compare(settings.GreaterOrEqual, end, limit)
 		never      = smt.BooleanLiteral(false)
 
-		ofCounter       = candidate{term: smt.Compare(settings.LessOrEqual, counter, zero), text: "counter"}
+		ofCounter       = candidate{term: smt.Compare(settings.LessOrEqual, counter, limit), text: "counter"}
 		ofText          = candidate{term: smt.Not(smt.Equal(text, empty)), text: "text"}
 		ofCounterAndEnd = candidate{term: smt.Compare(settings.LessOrEqual, counter, end), text: "counter and end"}
 	)
