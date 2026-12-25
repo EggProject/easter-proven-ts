@@ -115,22 +115,10 @@
       {
         "code": "CP100",
         "file": "src/mutable-field-read-again.ts",
-        "line": 7,
-        "contains": ["Contract violated: return value of afterAWrite"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/mutable-field-read-again.ts",
         "line": 14,
         "contains": [
           "Contract violated: return value of afterAThrowingGuard can break PositiveOrZeroNumber"
         ]
-      },
-      {
-        "code": "CP100",
-        "file": "src/mutable-field-read-again.ts",
-        "line": 14,
-        "contains": ["Contract violated: return value of afterAThrowingGuard"]
       },
       {
         "code": "CP100",
@@ -143,22 +131,10 @@
       {
         "code": "CP100",
         "file": "src/mutable-field-read-again.ts",
-        "line": 20,
-        "contains": ["Contract violated: return value of afterAWriteToANewObject"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/mutable-field-read-again.ts",
         "line": 28,
         "contains": [
           "Contract violated: return value of afterATemplate can break PositiveOrZeroNumber"
         ]
-      },
-      {
-        "code": "CP100",
-        "file": "src/mutable-field-read-again.ts",
-        "line": 28,
-        "contains": ["Contract violated: return value of afterATemplate"]
       }
     ]
   }

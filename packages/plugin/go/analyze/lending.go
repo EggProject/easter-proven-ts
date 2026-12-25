@@ -138,12 +138,11 @@ func (prover *prover) lentAt(place *lentPlace, argument value, effects *function
 	}
 }
 
-// obligateUnknownLent leaves a call undecided that changes an argument the
-// prover does not know, such as a parameter of the function around a callback,
-// under a type that does not keep the conditions of the argument: whoever reads
-// the argument afterwards relies on them.
+// obligateUnknownLent leaves a call undecided that changes an object the prover
+// does not know, because the function captured it, under a type that does not
+// keep its conditions: the function around relies on them.
 func (prover *prover) obligateUnknownLent(lent *lentPlace, argument value) {
-	if !lent.disturbed.changed || argument.isKnown() {
+	if !lent.disturbed.changed || argument.isKnown() || !prover.isFromOutside(lent.node) {
 		return
 	}
 

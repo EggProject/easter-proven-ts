@@ -406,6 +406,7 @@ func (prover *prover) bindArrayElement(element *shimast.Node, position int, init
 		}
 	}
 
+	prover.standsIn(element.Initializer())
 	prover.state[symbol] = prover.destructured(name, initial)
 }
 

@@ -169,12 +169,12 @@ func (prover *prover) executeForOf(statement *shimast.Node) {
 // single new variable: for (order.price of prices), for (const [name] of names).
 func (prover *prover) bindLoopTarget(target *shimast.Node, iterable value, label string) {
 	if target.Kind == shimast.KindVariableDeclarationList {
-		prover.value(target)
+		prover.bindUnknownPattern(target)
 
 		return
 	}
 
-	element, facts := prover.iteratedElement(iterable, target, label)
+	element, facts := prover.iterationElement(iterable, target, label)
 	prover.path = append(appendTerm(prover.path), facts...)
 	prover.assign(target, element)
 }

@@ -617,6 +617,8 @@
         {
           "position": "instanceField"
         },
+        { "position": "staticField" },
+        { "position": "classExpression" },
         {
           "position": "constructorBody"
         },
@@ -1280,9 +1282,7 @@
         {
           "result": "arrayRest"
         },
-        {
-          "result": "assigned"
-        },
+        { "result": "assigned", "from": "promiseAll" },
         {
           "result": "assignedArray"
         },
