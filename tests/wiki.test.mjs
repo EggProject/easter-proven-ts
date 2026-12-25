@@ -1,4 +1,4 @@
-// Tests of docs/wiki, the source of the wiki, without the network: every link leads to a page, a heading or a file that exists, the sidebar and Home name every page, the error page has a heading for every code the plugin emits, every code example is part of a tested file, every message is one a fixture expects, the CI steps of Safeguards find a changed plugin entry, another package whose plugin ttsc loads and a tracked file in a folder node_modules, and the text has none of the marks the skill wiki forbids. After each check a test puts the fault in and expects the finding.
+// Tests of docs/wiki, the source of the wiki, without the network: every link leads to a page, a heading or a file that exists, the sidebar and Home name every page, the error page has a heading for every code the plugin emits, every code example is part of a tested file, every message is one a fixture expects, the CI steps of Safeguards find a changed plugin entry, another package whose plugin ttsc loads and a tracked file in a folder node_modules, no page links the probe of a known defect, and the text has none of the marks the skill wiki forbids. After each check a test puts the fault in and expects the finding.
 import {
   EXAMPLES_PATH,
   FIXTURES_PATH,
@@ -12,6 +12,7 @@ import {
 } from "#scripts/settings.mjs";
 import {
   brokenLinks,
+  defectLinks,
   undocumentedCodes,
   unknownBlocks,
   unlistedPages,
@@ -193,6 +194,18 @@ await test("a link that leads nowhere is found", async () => {
   assert.deepEqual(
     await brokenLinks({ ...pages, Home: links.join(" ") }),
     Object.entries(faults).map(([link, fault]) => `Home: ${link}: ${fault}`),
+  );
+});
+
+await test("no page collects known defects: none links the probe of one", () => {
+  assert.deepEqual(defectLinks(pages), []);
+});
+
+await test("a link to the probe of a known defect is found", () => {
+  const probe = `${REPOSITORY_ADDRESS}/blob/main/tests/fixtures/known-hole-silent-calls/src/this-argument.ts`;
+  assert.deepEqual(
+    defectLinks({ Home: `| [a \`this\` parameter](${probe}) | [a name](#name) |` }),
+    [`Home: ${probe}: link the issue of the defect, not its probe`],
   );
 });
 

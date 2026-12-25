@@ -10,7 +10,7 @@ flowchart TD
   A -->|"a build that printed [CPnnn]"| B["Reading an error: go to the heading of the code"]
   A -->|"code to write"| C["Types and conditions, then One owner at a time"]
   A -->|"input from a user, a file or a service"| D["Data from outside"]
-  A -->|"a green build and a wrong value"| E["What is proven: the known holes"]
+  A -->|"a green build and a wrong value"| E["What is proven: where the known holes are listed"]
   A -->|"the code of the plugin or a setting of the repository to change"| J["Inside the plugin, then the page of the part"]
   B --> F["Change the code and run npx ttsc check"]
   F --> G{"Exit code 0?"}

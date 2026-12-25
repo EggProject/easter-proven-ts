@@ -1,5 +1,10 @@
-// The tables of docs/coverage list every construct of TypeScript with its status and a link to the probe that shows it, one file per topic. This test fails when docs/coverage.md does not link every one of them, when the last cell of a row is empty or cut off in the middle of a sentence, when a row that starts with Evidence: lacks its sources or its attempt, when a linked probe is missing, when a probe of a coverage or known-hole fixture is not linked by exactly one row, or when the result the expect.json of its fixture records for the probe does not match the status of its row. tests/fixtures.test.mjs fails when an expect.json is not what the plugin does, so the two together compare every status with the actual result.
-import { FIXTURES_PATH, KNOWN_HOLE_PREFIX, REPOSITORY_ROOT } from "#scripts/settings.mjs";
+// The tables of docs/coverage list every construct of TypeScript with its status and a link to the probe that shows it, one file per topic. This test fails when docs/coverage.md does not link every one of them, when the last cell of a row is empty or cut off in the middle of a sentence, when a row that starts with Evidence: lacks its sources or its attempt, when the row of a known defect links no issue, when a linked probe is missing, when a probe of a coverage or known-hole fixture is not linked by exactly one row, or when the result the expect.json of its fixture records for the probe does not match the status of its row. tests/fixtures.test.mjs fails when an expect.json is not what the plugin does, so the two together compare every status with the actual result.
+import {
+  FIXTURES_PATH,
+  ISSUES_ADDRESS,
+  KNOWN_HOLE_PREFIX,
+  REPOSITORY_ROOT,
+} from "#scripts/settings.mjs";
 import { access, readFile, readdir } from "node:fs/promises";
 import { allProbes, cellsOf, compareText } from "./coverage-probes.mjs";
 import assert from "node:assert/strict";
@@ -25,6 +30,9 @@ const FALSE_VIOLATION_PREFIX = `${KNOWN_HOLE_PREFIX}false-violation-`;
 // CP401, CP402 and CP403: a value is used after it was moved, or has two holders whose types do not fit.
 const OWNERSHIP_CODES = "CP4";
 const HOLE_STATUSES = new Set(["BUG", "SILENT"]);
+const LINK_TARGET = /\]\((?<target>[^)\s]+)\)/gu;
+// A row says this when only a check at run time can find the wrong value, so there is nothing to repair.
+const BY_NATURE = /\bby nature\b/iu;
 const STATUSES = new Set([
   "PROVEN",
   "CP200",
@@ -101,6 +109,22 @@ const missingEvidence = (plan) => {
     ...(plan.includes("Tried:") ? [] : ["Tried:"]),
     ...(links.size >= required ? [] : [`${required} links`]),
   ];
+};
+
+/**
+ * Whether a row states a known defect without the issue that repairs it. The issue has the proof and the plan, and a list of defects without issues is work that nobody takes.
+ * @param {Pick<CoverageRow, "plan" | "status">} row - The row.
+ * @returns {boolean} True when the row needs an issue and links none.
+ */
+const isWithoutIssue = ({ plan, status }) => {
+  const isDefect =
+    HOLE_STATUSES.has(status) || (status === "RUNTIME-ONLY" && !BY_NATURE.test(plan));
+  const links = plan.matchAll(LINK_TARGET).map((match) => match.groups?.target ?? "");
+  const hasIssue = links.some((link) => {
+    const number = link.startsWith(ISSUES_ADDRESS) ? link.slice(ISSUES_ADDRESS.length) : "";
+    return /^[1-9]\d*(?:#|$)/u.test(number);
+  });
+  return isDefect && !hasIssue;
 };
 
 /**
@@ -188,6 +212,28 @@ await test("a row that starts with Evidence: names its sources and the attempt o
   assert.deepEqual(missingEvidence(`${EVIDENCE} ${sources} https://c.example Tried: x`), []);
   assert.deepEqual(missingEvidence(`${EVIDENCE} unverified. Tried: x`), ["1 links"]);
   assert.deepEqual(missingEvidence(`${EVIDENCE} unverified, ${sources}. Tried: x`), []);
+});
+
+await test("the row of every known defect links its issue", () => {
+  const withoutIssue = rows.filter((row) => isWithoutIssue(row)).map((row) => row.construct);
+  assert.deepEqual(withoutIssue, []);
+});
+
+await test("the row of a known defect without the link to an issue is found", () => {
+  const linked = `Planned: x. Issue: [#33](${ISSUES_ADDRESS}33).`;
+  for (const status of ["BUG", "RUNTIME-ONLY", "SILENT"]) {
+    assert.equal(isWithoutIssue({ plan: "Planned: x.", status }), true, status);
+    assert.equal(isWithoutIssue({ plan: "Planned: x, as in #33.", status }), true, status);
+    assert.equal(
+      isWithoutIssue({ plan: `Planned: [x](${ISSUES_ADDRESS}).`, status }),
+      true,
+      status,
+    );
+    assert.equal(isWithoutIssue({ plan: linked, status }), false, status);
+  }
+  assert.equal(isWithoutIssue({ plan: "By nature: x.", status: "SILENT" }), true);
+  assert.equal(isWithoutIssue({ plan: "By nature: x.", status: "RUNTIME-ONLY" }), false);
+  assert.equal(isWithoutIssue({ plan: "Planned: x.", status: "CP200" }), false);
 });
 
 await test("every row of docs/coverage has a known status, a planned approach or evidence, and an existing probe unless it is not probed", async () => {

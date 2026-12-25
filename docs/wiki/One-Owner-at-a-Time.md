@@ -34,7 +34,7 @@ flowchart TD
   H -->|no| J["5. Leave the build red and report"]
 ```
 
-1. **`readonly` all the way down.** Each field and each array has to be `readonly`, also inside. Nobody can change such a value through that name, so it may have many holders ([a mutable name of the same object](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass) can still change it). This function puts the item into a new cart, and the caller may go on using both:
+1. **`readonly` all the way down.** Each field and each array has to be `readonly`, also inside. Nobody can change such a value through that name, so it may have many holders (a mutable name of the same object can still change it, [#34](https://github.com/EggProject/easter-proven-ts/issues/34)). This function puts the item into a new cart, and the caller may go on using both:
 
    ```ts
    export function addItem(cart: Cart, item: Item): Cart {
@@ -102,6 +102,6 @@ What the plugin cannot decide counts as a change. A method is chosen when the pr
 
 ## What is not checked
 
-A name whose type lacks a condition lets a wrong value into an object. The plugin follows such a name in some forms and not in others: [eight forms that pass](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/known-hole-silent-writes/src/weaker-name-of-unknown-value.ts), and [three more](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/known-hole-silent-writes/src/weaker-second-name.ts). Give the second name the same type as the first.
+A name whose type lacks a condition lets a wrong value into an object. The plugin follows such a name in some forms and not in others ([#33](https://github.com/EggProject/easter-proven-ts/issues/33)). Give the second name the same type as the first.
 
 Sources: [each error](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/ownership-errors/src/main.ts), [the documented calls](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/ownership-inferred/src/documented.ts), [`this`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/ownership-receiver-wrong/src/main.ts), [functions that run later](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/ownership-captures-wrong/src/main.ts) and [their correct forms](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/ownership-captures-correct/src/main.ts), [`await`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/async-ownership-wrong/src/main.ts) and [its correct forms](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/async-ownership-correct/src/main.ts), [plain types](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/ownership-plain-types-correct/src/main.ts), [JSX attributes](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/ownership-inferred/src/attributes.tsx), [facts after a call](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/ownership-facts/src/main.ts), [the rules in the code](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/ownershipwalk.go), [their tests](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/effects_test.go).

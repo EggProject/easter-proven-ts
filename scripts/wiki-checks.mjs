@@ -1,5 +1,11 @@
 // The checks of docs/wiki, the source of the wiki, without the network. Each is a function of the pages that returns its findings, so that tests/wiki.test.mjs can put a fault in and expect the finding.
-import { DIRECTORIES_ADDRESS, FILES_ADDRESS, REPOSITORY_ROOT, WIKI_ADDRESS } from "./settings.mjs";
+import {
+  DIRECTORIES_ADDRESS,
+  FILES_ADDRESS,
+  KNOWN_HOLE_PREFIX,
+  REPOSITORY_ROOT,
+  WIKI_ADDRESS,
+} from "./settings.mjs";
 import { access, readFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -14,6 +20,7 @@ const HOME = "Home";
 const SIDEBAR = "_Sidebar";
 const NO_FAULT = "";
 const PARTS_OF_A_LINK = 2;
+const LINK_TARGET = /\]\((?<target>[^)\s]+)\)/gu;
 const FENCED_BLOCK = /^(?<indent> *)```(?<language>\w*)\n(?<body>[\s\S]*?)^ *```$/gmu;
 
 /**
@@ -37,7 +44,7 @@ const anchorsOf = (markdown) => {
  * @returns {string[]} The targets.
  */
 const linksOf = (markdown) => {
-  const links = markdown.replaceAll(FENCED_BLOCK, "").matchAll(/\]\((?<target>[^)\s]+)\)/gu);
+  const links = markdown.replaceAll(FENCED_BLOCK, "").matchAll(LINK_TARGET);
   return links.map((link) => link.groups?.target ?? "").toArray();
 };
 
@@ -150,4 +157,21 @@ const unknownBlocks = (pages, languages, texts) => {
   });
 };
 
-export { brokenLinks, undocumentedCodes, unknownBlocks, unlistedPages };
+/**
+ * The links to the probe of a known defect. A defect belongs to an issue, whose link a page names in its place: a list on a page has no status and no plan, so nobody takes work from it.
+ * @param {Pages} pages - The pages.
+ * @returns {string[]} One finding per link.
+ */
+const defectLinks = (pages) => {
+  const findings = Object.entries(pages).map(([name, text]) => {
+    const links = text.matchAll(LINK_TARGET);
+    return links
+      .map((link) => link.groups?.target ?? "")
+      .filter((target) => target.includes(`/${KNOWN_HOLE_PREFIX}`))
+      .map((probe) => `${name}: ${probe}: link the issue of the defect, not its probe`)
+      .toArray();
+  });
+  return findings.flat();
+};
+
+export { brokenLinks, defectLinks, undocumentedCodes, unknownBlocks, unlistedPages };
