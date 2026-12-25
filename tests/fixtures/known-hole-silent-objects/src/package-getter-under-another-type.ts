@@ -10,9 +10,9 @@ function lower(): number {
 
 export function price(): PositiveOrZeroNumber {
   shared.price = 5;
-  const socket: { readonly port: number } = runInNewContext("({ get port() { return lower(); } })", { lower });
+  const socket: { readonly opened: number } = runInNewContext("({ get opened() { return lower(); } })", { lower });
   if (shared.price !== 5) {
     return 0;
   }
-  return socket.port === 1 ? shared.price - 1 : 0;
+  return socket.opened === 1 ? shared.price - 1 : 0;
 }

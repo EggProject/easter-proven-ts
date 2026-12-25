@@ -118,6 +118,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/captured-part-under-another-type.ts",
+        "line": 20,
+        "contains": ["Contract not proven for return value.first.price of lowered"]
+      },
+      {
+        "code": "CP200",
         "file": "src/closure-writes-outer.ts",
         "line": 13,
         "contains": ["Contract not proven for return value of counted"]
@@ -682,6 +688,14 @@
       },
       {
         "code": "CP100",
+        "file": "src/target-that-runs-code.ts",
+        "line": 12,
+        "contains": [
+          "Contract violated: value assigned to ((next = -1), item).price in changedWrong"
+        ]
+      },
+      {
+        "code": "CP100",
         "file": "src/unknown-array-change.ts",
         "line": 6,
         "contains": ["Contract violated: value assigned to replaced[0] in writtenInAVariable"]
@@ -769,6 +783,14 @@
         "file": "src/variable-pattern-write.ts",
         "line": 71,
         "contains": ["Contract not proven for return value of patternOfALoopWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-in-a-callback.ts",
+        "line": 11,
+        "contains": [
+          "Contract not proven for parameter item.price of chosenInACallback when it returns"
+        ]
       },
       {
         "code": "CP200",

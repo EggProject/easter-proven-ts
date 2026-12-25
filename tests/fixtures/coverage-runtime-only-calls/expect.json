@@ -72,12 +72,6 @@
       "expression": "module.asserted()",
       "throws": "ContractViolation",
       "message": "violated at kept parameter price (src/function-type-of-parameter.ts:5): got -1"
-    },
-    {
-      "module": "tagged-template-wrong-argument.js",
-      "expression": "module.tagged()",
-      "throws": "ContractViolation",
-      "message": "violated at tag parameter price (src/tagged-template-wrong-argument.ts:3): got -1"
     }
   ]
 }

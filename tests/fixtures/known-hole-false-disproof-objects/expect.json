@@ -5,7 +5,7 @@
       {
         "code": "CP100",
         "file": "src/array-beside-an-iterator.ts",
-        "line": 24,
+        "line": 25,
         "contains": ["Contract violated: return value of last"]
       },
       {

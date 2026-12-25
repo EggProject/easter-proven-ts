@@ -322,6 +322,18 @@
       },
       {
         "code": "CP200",
+        "file": "src/spread-argument.ts",
+        "line": 8,
+        "contains": ["Contract not proven for argument second of total in spread"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/spread-before-an-argument.ts",
+        "line": 17,
+        "contains": ["Contract violated: argument amount of price in pricedWrong"]
+      },
+      {
+        "code": "CP200",
         "file": "src/tagged-template-argument.ts",
         "line": 7,
         "contains": ["Contract not proven for return value of tagged"]
@@ -331,6 +343,18 @@
         "file": "src/tagged-template-argument.ts",
         "line": 10,
         "contains": ["Contract not proven for return value of taggedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/tagged-template-argument.ts",
+        "line": 10,
+        "contains": ["Contract violated: argument price of tag in taggedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/tagged-template-wrong-argument.ts",
+        "line": 7,
+        "contains": ["Contract violated: argument price of tag in tagged"]
       },
       {
         "code": "CP200",

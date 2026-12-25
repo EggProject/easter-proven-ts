@@ -98,42 +98,6 @@
       }
     },
     {
-      "module": "written-under-a-key.js",
-      "expression": "module.inherited()",
-      "returns": {
-        "tea": {
-          "price": -1
-        }
-      }
-    },
-    {
-      "module": "written-under-a-key.js",
-      "expression": "module.inheritedFromRecord()",
-      "returns": {
-        "tea": {
-          "price": -1
-        }
-      }
-    },
-    {
-      "module": "written-under-a-key.js",
-      "expression": "module.secondSignature()",
-      "returns": {
-        "1": {
-          "price": -1
-        }
-      }
-    },
-    {
-      "module": "written-under-a-key.js",
-      "expression": "module.afterADot()",
-      "returns": {
-        "tea": {
-          "price": -1
-        }
-      }
-    },
-    {
       "module": "accessor-signature.js",
       "expression": "module.item().price",
       "returns": -1

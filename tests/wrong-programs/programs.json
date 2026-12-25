@@ -5976,6 +5976,182 @@
           "low": "negative"
         }
       ]
+    },
+    "value-at-the-place-of-its-parameter": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "class Taken { price: PositiveOrZeroNumber; constructor(count: number, price: PositiveOrZeroNumber) { this.price = count > 9 ? 0 : price; } }",
+        "class Shop { take(count: number, price: PositiveOrZeroNumber): PositiveOrZeroNumber { return count > 9 ? 0 : price; } }",
+        "function take(count: number, price: PositiveOrZeroNumber): PositiveOrZeroNumber { return count > 9 ? 0 : price; }",
+        "function takeAll(count: number, ...prices: PositiveOrZeroNumber[]): PositiveOrZeroNumber { return count > 9 || prices.length < 1 ? 0 : prices[0]; }",
+        "export function use(): PositiveOrZeroNumber { const one: [number] = [1]; const none: [] = []; const shop = new Shop(); return one.length + none.length > 9 ? shop.take(1, 1) : {call}; }",
+        ""
+      ],
+      "axes": {
+        "before": {
+          "plain": {
+            "before": "1"
+          },
+          "tuple": {
+            "before": "...one"
+          },
+          "emptyTuple": {
+            "before": "...none, 1"
+          },
+          "literal": {
+            "before": "...[1]"
+          },
+          "emptyBehind": {
+            "before": "1, ...none"
+          }
+        },
+        "callee": {
+          "function": {
+            "call": "take({before}, {low})"
+          },
+          "constructor": {
+            "call": "new Taken({before}, {low}).price"
+          },
+          "method": {
+            "call": "shop.take({before}, {low})"
+          },
+          "rest": {
+            "call": "takeAll({before}, {low})"
+          }
+        },
+        "low": {
+          "negative": {
+            "low": "-1",
+            "twinLow": "1"
+          }
+        }
+      },
+      "refused": [
+        {
+          "callee": "constructor"
+        }
+      ]
+    },
+    "code-that-runs-before-it-is-read": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "const NAME = \"price\";",
+        "function change(kind: number, box: { price: PositiveOrZeroNumber }): PositiveOrZeroNumber { let price = 1; {order} }",
+        "export function use(): PositiveOrZeroNumber { return change(5, { price: 1 }); }",
+        ""
+      ],
+      "axes": {
+        "order": {
+          "targetObject": {
+            "order": "((price = {low}), box).price = price; return kind > 9 ? 0 : box.price;"
+          },
+          "targetKey": {
+            "order": "box[((price = {low}), NAME)] = price; return kind > 9 ? 0 : box.price;"
+          },
+          "defaultFirst": {
+            "order": "switch (kind) { default: return price; case (price = {low}): return box.price; }"
+          },
+          "defaultBetween": {
+            "order": "switch (kind) { case 0: return box.price; default: return price; case (price = {low}): return 1; }"
+          },
+          "defaultFallsThrough": {
+            "order": "switch (kind) { case 0: return box.price; default: case (price = {low}): return price; }"
+          }
+        },
+        "low": {
+          "negative": {
+            "low": "-1",
+            "twinLow": "1"
+          }
+        }
+      },
+      "refused": [
+        {
+          "order": "defaultFirst"
+        },
+        {
+          "order": "defaultBetween"
+        }
+      ]
+    },
+    "object-that-a-callback-gets": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "type Item = { price: number };",
+        "type Good = { price: PositiveOrZeroNumber };",
+        "function change({parameter}): void { {call} }",
+        "export function use(): PositiveOrZeroNumber { const item: Good = { price: 1 }; change({argument}); return item.price; }",
+        ""
+      ],
+      "axes": {
+        "call": {
+          "map": {
+            "call": "{items}.map((one: {type}): number => { one.price = {low}; return 1; });"
+          },
+          "flatMap": {
+            "call": "{items}.flatMap((one: {type}): number[] => { one.price = {low}; return [1]; });"
+          },
+          "filter": {
+            "call": "{items}.filter((one: {type}): boolean => { one.price = {low}; return true; });"
+          },
+          "every": {
+            "call": "{items}.every((one: {type}): boolean => { one.price = {low}; return true; });"
+          },
+          "some": {
+            "call": "{items}.some((one: {type}): boolean => { one.price = {low}; return true; });"
+          },
+          "find": {
+            "call": "{items}.find((one: {type}): boolean => { one.price = {low}; return true; });"
+          },
+          "reduce": {
+            "call": "{items}.reduce((sum: number, one: {type}): number => { one.price = {low}; return sum; }, 0);"
+          },
+          "reduceRight": {
+            "call": "{items}.reduceRight((sum: number, one: {type}): number => { one.price = {low}; return sum; }, 0);"
+          },
+          "startValue": {
+            "call": "{items}.reduce((low: {type}, one: Good): {type} => { low.price = {low}; return low; }, {start});"
+          },
+          "startValueAsResult": {
+            "call": "const low = {items}.reduce((low: {type}, one: Good): {type} => low, {start}); low.price = {low};"
+          },
+          "elementAsResult": {
+            "call": "const low = {items}.reduce((low: {type}, one: Good): {type} => one, { price: 1 }); low.price = {low};"
+          }
+        },
+        "items": {
+          "literal": {
+            "items": "[item]",
+            "start": "item",
+            "parameter": "item: Good",
+            "argument": "item"
+          },
+          "parameter": {
+            "items": "items",
+            "start": "items[0]",
+            "parameter": "items: Good[]",
+            "argument": "[item]"
+          }
+        },
+        "type": {
+          "weaker": {
+            "type": "Item",
+            "low": "-1",
+            "twinType": "Good",
+            "twinLow": "1"
+          }
+        }
+      },
+      "refused": [
+        {
+          "call": "reduce",
+          "items": "literal"
+        },
+        {
+          "call": "reduceRight",
+          "items": "literal"
+        }
+      ]
     }
   }
 }

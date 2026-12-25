@@ -283,6 +283,11 @@
       "module": "computed-field-name.js",
       "expression": "module.stored()",
       "returns": -1
+    },
+    {
+      "module": "package-getter-under-another-type.js",
+      "expression": "module.price()",
+      "returns": -1
     }
   ]
 }

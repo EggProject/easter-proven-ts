@@ -233,12 +233,18 @@
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
+        "file": "src/methods-cross-border.ts",
+        "line": 46,
+        "contains": [
+          "Contract not proven for argument item.price of reader.tagged in throughTagged"
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/methods-cross-border.ts",
         "line": 47,
-        "contains": [
-          "Contract violated: return value of throughTagged can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract not proven for return value of throughTagged"]
       },
       {
         "code": "CP401",

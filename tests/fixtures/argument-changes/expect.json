@@ -445,10 +445,10 @@
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/bind-method.ts",
         "line": 15,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -567,10 +567,10 @@
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/call-method.ts",
         "line": 14,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -1687,10 +1687,10 @@
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/generator-next-direct.ts",
         "line": 17,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
