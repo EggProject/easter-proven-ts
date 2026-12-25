@@ -23,14 +23,15 @@ import (
 // that does not belong to the project, because the project cannot repair it. It
 // has to be called before Run.
 func (analyzer *Analyzer) TypeScriptDiagnostics() []driver.Diagnostic {
+	skipped := analyzer.skippedJavaScript()
 	hideAgain := analyzer.revealErrors()
 
 	// TypeScript checks the whole program before anything else queries types: a
 	// type query first leaves the checker without the JSX namespace of .tsx
 	// files (tests/fixtures/jsx-diagnostics-order).
-	found := analyzer.program.Diagnostics()
+	found := analyzer.withoutSkippedJavaScript(analyzer.program.Diagnostics(), skipped)
 	referenced := analyzer.referencedDiagnostics(found)
-	unnamed := analyzer.errorsAtImportsWithoutNames(found)
+	unnamed := analyzer.errorsAtImportsWithoutNames(slices.Concat(found, referenced))
 
 	hideAgain()
 
@@ -54,11 +55,56 @@ func (analyzer *Analyzer) TypeScriptDiagnostics() []driver.Diagnostic {
 	return reported
 }
 
+// skippedJavaScript returns the JavaScript that does not belong to the project
+// and that TypeScript leaves out because of an option of the project.
+func (analyzer *Analyzer) skippedJavaScript() []*shimast.SourceFile {
+	var files []*shimast.SourceFile
+
+	for _, file := range analyzer.program.TSProgram.SourceFiles() {
+		if isJavaScriptFile(file) && !analyzer.projectFiles.has(file) && analyzer.isSkipped(file) {
+			files = append(files, file)
+		}
+	}
+
+	return files
+}
+
+// isSkipped reports whether TypeScript leaves out a file when it checks types.
+func (analyzer *Analyzer) isSkipped(file *shimast.SourceFile) bool {
+	program := analyzer.program.TSProgram
+
+	return program.Options().ListFilesOnly.IsTrue() || program.SkipTypeChecking(file, false)
+}
+
+// withoutSkippedJavaScript leaves out the errors in the types of JavaScript that
+// TypeScript would have left out. TypeScript reports a syntax error in it with
+// every option.
+func (analyzer *Analyzer) withoutSkippedJavaScript(
+	found []driver.Diagnostic,
+	skipped []*shimast.SourceFile,
+) []driver.Diagnostic {
+	program := analyzer.program.TSProgram
+
+	for _, file := range skipped {
+		if !hasErrorIn(found, file) {
+			continue
+		}
+
+		syntax := typeScriptDiagnostics(program.GetSyntacticDiagnostics(context.Background(), file))
+		types := typeScriptDiagnostics(program.GetSemanticDiagnostics(context.Background(), file))
+		found = slices.DeleteFunc(found, func(one driver.Diagnostic) bool {
+			return containsError(types, &one) && !containsError(syntax, &one)
+		})
+	}
+
+	return found
+}
+
 // errorsAtImportsWithoutNames returns the errors that TypeScript finds in the
 // files of the project only with "noUncheckedSideEffectImports", when the
 // project has turned the option off. A checker keeps what it has found, so a new
 // one looks again. The files that do not belong to the project keep the option.
-func (analyzer *Analyzer) errorsAtImportsWithoutNames(found []driver.Diagnostic) []driver.Diagnostic {
+func (analyzer *Analyzer) errorsAtImportsWithoutNames(known []driver.Diagnostic) []driver.Diagnostic {
 	program := analyzer.program.TSProgram
 	compilerOptions := program.Options()
 
@@ -82,7 +128,7 @@ func (analyzer *Analyzer) errorsAtImportsWithoutNames(found []driver.Diagnostic)
 	hidden = slices.DeleteFunc(hidden, func(one *shimast.Diagnostic) bool { return !isAtImportWithoutNames(one) })
 
 	return slices.DeleteFunc(typeScriptDiagnostics(hidden), func(one driver.Diagnostic) bool {
-		return containsError(found, &one)
+		return containsError(known, &one)
 	})
 }
 
@@ -261,10 +307,11 @@ func (analyzer *Analyzer) revealErrors() func() {
 	for _, file := range program.SourceFiles() {
 		if analyzer.projectFiles.has(file) {
 			restore = append(restore, revealErrorsOf(file))
-		} else if onlyList.IsTrue() || program.SkipTypeChecking(file, false) {
+		} else if !isJavaScriptFile(file) && analyzer.isSkipped(file) {
 			// The options below hold for every file at once. A file of somebody else
 			// that TypeScript would leave out gets what @ts-nocheck gives a file, so
-			// installed packages cost no time and report nothing.
+			// installed packages cost no time and report nothing. JavaScript does not:
+			// TypeScript finds other syntax errors in JavaScript it does not check.
 			file.CheckJsDirective = new(shimast.CheckJsDirective)
 		}
 	}

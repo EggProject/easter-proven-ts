@@ -26,8 +26,14 @@ const (
 	unnamedTypeReport = "The inferred type of 'shown' cannot be named without a reference to 'Inner'"
 
 	listOnlyArgument = "--listFilesOnly"
+	noCheckArgument  = "--noCheck"
 	noEmitArgument   = "--noEmit"
 	sideEffectOption = "noUncheckedSideEffectImports"
+
+	scriptManifest = `{ "version": "1.0.0", "main": "index.js" }`
+	numberAsText   = "Type 'number' is not assignable to type 'string'"
+
+	excludedImport = "import \"" + excludedPackage + endOfImport
 
 	marketImport = "import { size } from \"market\";\nexport const wide: number = size;\n"
 )
@@ -260,7 +266,7 @@ func TestHarmlessErrorHidesNoDeclarationError(test *testing.T) {
 
 		expectMessages(
 			test, analyzeWithArguments(test, referencingProject(test, nil, files, "src/lowest.ts"), arguments...),
-			"Type 'number' is not assignable to type 'string'", unnamedTypeReport,
+			numberAsText, unnamedTypeReport,
 		)
 	})
 }
@@ -274,7 +280,7 @@ func TestDeclarationErrorOfAnExcludedPackage(test *testing.T) {
 
 	files := unnamedType(shopIndex)
 	files[mainFile] = "import { shown } from \"" + excludedPackage + "\";\nexport const wide: object = shown;\n"
-	files[shopPackage+manifestFile] = `{ "version": "1.0.0", "main": "index.js" }`
+	files[shopPackage+manifestFile] = scriptManifest
 
 	arguments := []string{noEmitArgument, "--declaration", "--allowJs"}
 	project := temporaryProject{
@@ -314,15 +320,15 @@ func TestOtherErrorAtAnImportWithoutNames(test *testing.T) {
 			test.Parallel()
 			expectMessages(test, analyzeProject(test, temporaryProject{
 				files: map[string]string{
-					mainFile:                   "import \"" + excludedPackage + endOfImport + one.main,
+					mainFile:                   excludedImport + one.main,
 					shopIndex:                  "import \"" + one.imported + endOfImport,
-					shopPackage + manifestFile: `{ "version": "1.0.0", "main": "index.js" }`,
+					shopPackage + manifestFile: scriptManifest,
 					shopPackage + "/side.js":   "export {};\n",
 				},
 				links: map[string]string{excludedLink: shopPackage},
 				options: map[string]any{
 					"composite": true, sideEffectOption: false,
-					allowJavaScriptOption: true, outputOption: "out",
+					allowJavaScriptOption: true, outputOption: outputFolder,
 				},
 				roots: []string{mainFile, shopIndex}, exclude: []string{excludedPackage},
 			}), one.want)
@@ -353,6 +359,72 @@ func TestOtherErrorAtAnImportWithoutNames(test *testing.T) {
 	}
 }
 
+// JavaScript that TypeScript does not check has errors of its own, such as a
+// decorator at a parameter, and with a syntax error TypeScript looks for no other
+// error in any file.
+func TestExcludedJavaScriptKeepsTheOptionsOfTheProject(test *testing.T) {
+	test.Parallel()
+
+	const excluded = shopPackage + "/index.js"
+
+	script := "class Size { constructor(@mark value) { this.value = value; } }\nfunction mark() {}\n" +
+		"missing();\nexports.size = 1;\n"
+
+	for name, one := range map[string]struct {
+		own       string
+		script    string
+		arguments []string
+		want      []string
+	}{
+		"noCheck":       {own: anyModule, script: script, arguments: []string{noCheckArgument}, want: nil},
+		"listFilesOnly": {own: anyModule, script: script, arguments: []string{listOnlyArgument}, want: nil},
+		"an error of the project": {
+			own: "export const text: string = 1;\n", script: script, arguments: []string{noCheckArgument},
+			want: []string{numberAsText},
+		},
+		"a syntax error": {
+			own: anyModule, script: "exports.size = ;\n", arguments: []string{noCheckArgument},
+			want: []string{"Expression expected"},
+		},
+		"without an option": {
+			own: anyModule, script: "missing();\nexports.size = 1;\n", arguments: nil,
+			want: []string{"Cannot find name 'missing'"},
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+			expectMessages(test, analyzeWithArguments(test, temporaryProject{
+				files: map[string]string{
+					shopPackage + manifestFile: scriptManifest,
+					excluded:                   one.script,
+					mainFile:                   excludedImport + one.own,
+				},
+				links: map[string]string{excludedLink: shopPackage},
+				options: map[string]any{
+					allowJavaScriptOption: true, checkJavaScriptOption: true, outputOption: outputFolder,
+				},
+				roots: []string{mainFile}, exclude: []string{excludedPackage},
+			}, one.arguments...), one.want...)
+		})
+	}
+}
+
+// The source of a project under "references" is asked for its errors twice when
+// the option is off.
+func TestErrorOfAReferencedProjectIsReportedOnce(test *testing.T) {
+	test.Parallel()
+
+	project := referencingProject(test, map[string]any{sideEffectOption: false}, map[string]string{
+		mainFile: "import { lowest } from \"" + importedShop + "\";\nexport const one: number = lowest();\n",
+		shopSource: "declare namespace Theme { import \"theme\"; }\n" +
+			"export function lowest(): number { return 1; }\n",
+	}, "src/lowest.ts")
+
+	expectMessages(
+		test, analyzeProject(test, project), "Import declarations in a namespace cannot reference a module",
+	)
+}
+
 // ttsc gives the plugin --noCheck for a dependency whose sources it builds, so
 // the option alone is no error of the project.
 func TestNoCheckHidesNoError(test *testing.T) {
@@ -366,7 +438,7 @@ func TestNoCheckHidesNoError(test *testing.T) {
 		"wrong code": {
 			source: "import { count } from \"./missing\";\nexport const text: string = 1;\n" +
 				"export const total: number = count;\n",
-			want: []string{"Cannot find module './missing'", "Type 'number' is not assignable to type 'string'"},
+			want: []string{"Cannot find module './missing'", numberAsText},
 		},
 	} {
 		test.Run(name, func(test *testing.T) {
@@ -374,7 +446,7 @@ func TestNoCheckHidesNoError(test *testing.T) {
 			expectMessages(test, analyzeWithArguments(test, temporaryProject{
 				files: map[string]string{mainFile: one.source}, links: nil, options: nil,
 				roots: []string{mainFile}, exclude: nil,
-			}, "--noCheck"), one.want...)
+			}, noCheckArgument), one.want...)
 		})
 	}
 }
@@ -435,7 +507,7 @@ func TestInstalledDeclarationsKeepTheOptionsOfTheProject(test *testing.T) {
 	missingReport := []string{"Cannot find name 'Missing'"}
 
 	for name, option := range map[string]hidingOption{
-		"noCheck":         {declarations: missingType, want: missingReport, arguments: []string{"--noCheck"}},
+		"noCheck":         {declarations: missingType, want: missingReport, arguments: []string{noCheckArgument}},
 		"listFilesOnly":   {declarations: missingType, want: missingReport, arguments: []string{listOnlyArgument}},
 		skipLibraryOption: {declarations: missingType, want: missingReport, arguments: []string{"--skipLibCheck"}},
 		sideEffectOption: {
