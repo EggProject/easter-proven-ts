@@ -130,7 +130,7 @@ const runCapturedBytes = async (command, commandArguments, options) => {
   child.stdin?.on("error", (error) => {
     chunks.errors.push(String(error));
   });
-  child.stdin?.end(options.input ?? "", "latin1");
+  child.stdin?.end(options.input, "latin1");
   const status = await exited;
   return { errors: chunks.errors.join(""), output: chunks.output.join(""), status };
 };

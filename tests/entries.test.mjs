@@ -40,7 +40,13 @@ await test("a field that the registry does not state fails", async (context) => 
   );
 });
 
-const STATED = { bin: "./index.js", engines: { node: ">=1" }, libc: ["glibc"], os: ["darwin"] };
+// The system of this computer, because npm refuses a package that cannot run here.
+const STATED = {
+  bin: "./index.js",
+  engines: { node: ">=1" },
+  libc: ["glibc"],
+  os: [process.platform],
+};
 
 await test("the fields that the registry states have to be there, as npm writes them", async () => {
   using registry = await startRegistry("high", MISSING, { [`tool@${VERSION}`]: STATED });
@@ -58,7 +64,7 @@ await test("the fields that the registry states have to be there, as npm writes 
   await withCheckout({ [LOCK_FILE]: lockFileWith("tool") }, async (root) => {
     const { lines, status } = await audit(root, registry.address);
     assert.equal(status, NOT_CHECKED);
-    const reason = 'node_modules/tool: the registry states os ["darwin"]';
+    const reason = `node_modules/tool: the registry states os ${JSON.stringify(STATED.os)}`;
     assert.ok(lines.join("\n").includes(reason), lines.join("\n"));
   });
 });

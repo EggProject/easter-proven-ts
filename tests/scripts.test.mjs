@@ -35,6 +35,7 @@ const oxlintJson = async (commandArguments) => {
 
 // So many characters of two bytes that a pipe hands them over in several pieces.
 const SEVERAL_PIECES = 100_000;
+const MANY_RUNS = 100;
 
 await test("the captured output keeps a character of several bytes that arrives in two pieces", async () => {
   // The single byte at the start puts the border of a piece inside a character.
@@ -52,6 +53,17 @@ await test("the captured bytes and the input have one character for each byte", 
     'process.stdin.on("data", (bytes) => { process.stderr.write(bytes.toString("hex")); process.stdout.write(bytes); });';
   const result = await runCapturedBytes(process.execPath, ["--eval", program], { input: text });
   assert.deepEqual(result, { errors: "e96cf6", output: text, status: SUCCESS });
+});
+
+// On Linux an empty text is written into the pipe too, and that fails when the program has already ended. Only some of many runs come so late.
+await test("a program without input that ends at once leaves no error of its pipe", async () => {
+  const runs = await Promise.all(
+    Array.from({ length: MANY_RUNS }, async () => runCapturedBytes("sh", ["-c", "exit 0"], {})),
+  );
+  assert.deepEqual(
+    runs.filter(({ errors }) => errors !== ""),
+    [],
+  );
 });
 
 await test("Oxlint runs every rule of eslint-plugin-unicorn, natively or as unicorn-js, unless turned off with a reason", async () => {
