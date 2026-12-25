@@ -17,7 +17,7 @@
   "include": [
     "scripts",
     "tests/*.mjs",
-    "packages/plugin/plugin.cjs",
+    "packages/plugin/*.cjs",
     "examples/*/verify.mjs",
     "examples/*/*.config.mjs",
     "examples/*/*.config.ts"

@@ -1,4 +1,4 @@
-// Tests of docs/wiki, the source of the wiki, without the network: every link leads to a page, a heading or a file that exists, the sidebar and Home name every page, the error page has a heading for every code the plugin emits, every code example is part of a tested file, every message is one a fixture expects, the CI step of Safeguards finds a changed plugin entry, and the text has none of the marks the skill wiki forbids. After each check a test puts the fault in and expects the finding.
+// Tests of docs/wiki, the source of the wiki, without the network: every link leads to a page, a heading or a file that exists, the sidebar and Home name every page, the error page has a heading for every code the plugin emits, every code example is part of a tested file, every message is one a fixture expects, the CI steps of Safeguards find a changed plugin entry, another package whose plugin ttsc loads and a tracked file in a folder node_modules, and the text has none of the marks the skill wiki forbids. After each check a test puts the fault in and expects the finding.
 import {
   EXAMPLES_PATH,
   FIXTURES_PATH,
@@ -96,6 +96,74 @@ const entryStepStatus = async (entry, reviewed) => {
     await rm(directory, { force: true, recursive: true });
   }
 };
+
+const pluginStep =
+  /```sh\n(?<command>node -e .+findPackageJSON.+)\n```/u.exec(pages.Safeguards)?.groups?.command ??
+  "exit 3";
+
+/**
+ * Writes a package.json into a folder, which it creates.
+ * @param {string} folder - The folder.
+ * @param {object} manifest - What the file holds.
+ */
+const writeManifest = async (folder, manifest) => {
+  await mkdir(folder, { recursive: true });
+  await writeFile(path.join(folder, "package.json"), JSON.stringify(manifest));
+};
+
+/**
+ * Runs the CI step of the page Safeguards that looks for other packages whose plugin ttsc loads.
+ * @param {object} manifest - The package.json of the package "helper", on which the project depends.
+ * @param {string} field - The field of the package.json of the project that lists it.
+ * @returns {Promise<number>} The exit status.
+ */
+const pluginStepStatus = async (manifest, field) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-plugins-`));
+  try {
+    const plugin = "@easter-proven-ts/plugin";
+    const installed = path.join(directory, "node_modules");
+    await writeManifest(path.join(installed, plugin), { name: plugin, ttsc: { plugin: {} } });
+    await writeManifest(path.join(installed, "helper"), manifest);
+    await writeManifest(directory, {
+      dependencies: { [plugin]: "1.0.0" },
+      [field]: { helper: "1.0.0" },
+    });
+    const result = await runCaptured("sh", ["-c", pluginStep], {
+      directory,
+      environment: process.env,
+    });
+    return result.status;
+  } finally {
+    await rm(directory, { force: true, recursive: true });
+  }
+};
+
+const trackedStep =
+  /```sh\n(?<command>files=.+)\n```/u.exec(pages.Safeguards)?.groups?.command ?? "exit 3";
+
+/**
+ * Runs the CI step of the page Safeguards that looks for tracked files in a folder node_modules.
+ * @param {string} file - The path of the only file that Git tracks.
+ * @returns {Promise<number>} The exit status.
+ */
+const trackedStepStatus = async (file) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-tracked-`));
+  try {
+    await mkdir(path.join(directory, path.dirname(file)), { recursive: true });
+    await writeFile(path.join(directory, file), "");
+    const options = { directory, environment: process.env };
+    const added = await runCaptured(
+      "sh",
+      ["-c", `git init --quiet && git add --force "${file}"`],
+      options,
+    );
+    assert.equal(added.status, SUCCESS, added.output);
+    const result = await runCaptured("sh", ["-c", trackedStep], options);
+    return result.status;
+  } finally {
+    await rm(directory, { force: true, recursive: true });
+  }
+};
 const registry = await readFile(path.join(PLUGIN_GO_PATH, "diagnostic", "diagnostic.go"), "utf8");
 const numbers = registry.matchAll(/^\s\w+\s+Code = (?<number>\d+)$/gmu);
 const emittedCodes = numbers
@@ -176,6 +244,22 @@ await test("the CI step of Safeguards accepts the entry on one line and rejects 
   assert.equal(await entryStepStatus(entry, `${line}\n`), SUCCESS);
   assert.notEqual(await entryStepStatus([], line), SUCCESS);
   assert.notEqual(await entryStepStatus(entry, line.replaceAll(",", ",\n")), SUCCESS);
+});
+
+await test("the CI step of Safeguards rejects another package whose plugin ttsc loads", async () => {
+  const helper = { name: "helper", ttsc: { plugin: { transform: "./plugin.cjs" } } };
+  assert.equal(await pluginStepStatus({ name: "helper" }, "devDependencies"), SUCCESS);
+  assert.notEqual(await pluginStepStatus(helper, "devDependencies"), SUCCESS);
+  // The plugin of a package that only this field lists is not loaded by ttsc.
+  assert.equal(await pluginStepStatus(helper, "optionalDependencies"), SUCCESS);
+});
+
+await test("the CI step of Safeguards rejects a tracked file in a folder node_modules", async () => {
+  assert.equal(await trackedStepStatus("src/shop.ts"), SUCCESS);
+  assert.notEqual(await trackedStepStatus("node_modules/shop/index.js"), SUCCESS);
+  assert.notEqual(await trackedStepStatus("src/node_modules/shop/index.ts"), SUCCESS);
+  // A link with this name is one tracked path, like this file.
+  assert.notEqual(await trackedStepStatus("src/node_modules"), SUCCESS);
 });
 
 // The linter has tests of its own in the skill, which show that it finds each fault.

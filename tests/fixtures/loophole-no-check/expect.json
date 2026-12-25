@@ -1,0 +1,16 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "TS2322",
+        "file": "src/nothing.ts",
+        "line": 2,
+        "contains": ["Type 'null' is not assignable to type 'string'"]
+      }
+    ]
+  },
+  "build": {
+    "exit": 2
+  }
+}

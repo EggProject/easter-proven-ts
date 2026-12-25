@@ -26,23 +26,6 @@
         "contains": [
           "[CP200] Contract not proven for field name \\ud835\\udcb4 in module top level.\n  at:          src/variable.ts:4\n  function:    module top level\n  obligation:  field name \\ud835\\udcb4\n  condition:   one spelling for each name\n  hypotheses:  (none)\n  reason:      the program also writes this name as 𝒴: TypeScript takes the two spellings for two names, and JavaScript has one, 𝒴\n  suggestion:  write the name without a line break between the two halves of a character"
         ]
-      },
-      {
-        "code": "CP200",
-        "file": "vendor/names-package/index.d.ts",
-        "line": 4,
-        "contains": [
-          "[CP200] Contract not proven for field name \\ud83d\\ude00 in module top level.\n  at:          vendor/names-package/index.d.ts:4\n  function:    module top level\n  obligation:  field name \\ud83d\\ude00\n  condition:   one spelling for each name\n  hypotheses:  (none)\n  reason:      the program also writes this name as 😀: TypeScript takes the two spellings for two names, and JavaScript has one, 😀\n  suggestion:  write the name without a line break between the two halves of a character"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "vendor/source-package/index.ts",
-        "line": 4,
-        "contains": [
-          "Contract not proven for field name \\ud83d\\ude03 in module top level",
-          "the program also writes this name as 😃"
-        ]
       }
     ]
   }

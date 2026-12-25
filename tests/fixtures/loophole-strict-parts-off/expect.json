@@ -1,0 +1,13 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP900",
+        "contains": [
+          "the TypeScript configuration switches off strictFunctionTypes, strictNullChecks; the proofs rely on what TypeScript checks with these options, so set \"strict\": true and remove what overrides it"
+        ]
+      }
+    ]
+  }
+}

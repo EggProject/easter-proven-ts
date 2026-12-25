@@ -1,6 +1,6 @@
-// The steps that run the plugin: one for each fixture, for each case of the renaming test and for each example, and the test of the bundled solver, each with what it reads.
+// The steps that run the plugin: one for each fixture, for each case of the renaming test and for each example, the test of the output folder and the test of the bundled solver, each with what it reads.
 import { FIXTURES, NODE_TEST, TEST_ENDING, join, moduleInputs, readText } from "./step-inputs.mjs";
-import { REPOSITORY_ROOT, TESTS_PATH } from "./settings.mjs";
+import { KNOWN_HOLE_PREFIX, REPOSITORY_ROOT, TESTS_PATH } from "./settings.mjs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -45,6 +45,16 @@ const EXAMPLE_DATA = {
   nextjs: [/^examples\/\.?browserslist(?:rc)?$/u],
   "react-vite": ABOVE_VITE,
   "vanilla-vite": ABOVE_VITE,
+};
+/**
+ * What a fixture reads besides its own folder and the plugin.
+ * @type {Readonly<Record<string, Inputs["files"]>>}
+ */
+const FIXTURE_DATA = {
+  // Its moduleSuffixes make TypeScript look for the declarations of the library under a second name.
+  [`${KNOWN_HOLE_PREFIX}silent-resolution-modules`]: [
+    /^packages\/types\/(?:index|internal)\.fake\.(?:d\.)?tsx?$/u,
+  ],
 };
 // What the renaming test copies of a fixture.
 const RENAMED_FILES = ["src/main.ts", "tsconfig.json"];
@@ -109,7 +119,7 @@ const fixtureStep = async (item, { dependencies, files, plugin }) => {
   const folder = `${FIXTURES}${item}/`;
   const own = files.filter((file) => file.startsWith(folder));
   const packages = await packagesImportedIn(own, dependencies);
-  const inputs = { files: [folder], packages };
+  const inputs = { files: [folder, ...(FIXTURE_DATA[item] ?? [])], packages };
   return oneTest({ inputs, item, name: "fixtures", title: `fixture ${item}` }, plugin);
 };
 
@@ -167,6 +177,24 @@ const solverStep = async ({ plugin }) => {
 };
 
 /**
+ * The step that runs the test of the folder into which ttsc writes. It makes its project itself.
+ * @param {Sources} sources - What the steps are made from.
+ * @returns {Promise<BareStep>} The step.
+ */
+const outputFolderStep = async ({ plugin }) => {
+  const file = `tests/output-folder${TEST_ENDING}`;
+  return {
+    command: [...NODE_TEST, file],
+    directory: REPOSITORY_ROOT,
+    inputs: join([plugin, await moduleInputs([file])]),
+    isParallel: true,
+    item: "output-folder",
+    name: "fixtures",
+    needsZ3: true,
+  };
+};
+
+/**
  * The steps that run the plugin.
  * @param {Sources} sources - What the steps are made from.
  * @returns {Promise<BareStep[]>} The steps.
@@ -177,6 +205,7 @@ const pluginSteps = async (sources) => {
   return Promise.all([
     ...foldersIn(files, FIXTURES).map(async (name) => fixtureStep(name, sources)),
     ...renamed.map(async (name) => renamingStep(name, sources)),
+    outputFolderStep(sources),
     solverStep(sources),
     ...foldersIn(files, EXAMPLES).map(async (name) => exampleStep(name, sources)),
   ]);

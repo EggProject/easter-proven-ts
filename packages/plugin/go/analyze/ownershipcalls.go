@@ -401,12 +401,17 @@ func (walker *ownershipWalker) isArrayMethodCall(call *shimast.Node) bool {
 	return receiver != nil && walker.analyzer.isArrayLike(receiver) && walker.declaredInStandardLibrary(call)
 }
 
-// excludedCallee reports whether a call calls into an excluded package.
+// excludedCallee reports whether a file of an excluded package declares the
+// function that a call calls. The types of @types for it are no such file.
 func (walker *ownershipWalker) excludedCallee(node *shimast.Node) bool {
 	signature := walker.analyzer.checker.GetResolvedSignature(node)
+	if signature == nil || signature.Declaration() == nil {
+		return false
+	}
 
-	return signature != nil && signature.Declaration() != nil &&
-		walker.analyzer.excludedPackage(signature.Declaration()) != ""
+	file := sourceFileOf(signature.Declaration())
+
+	return file != nil && walker.analyzer.isExcludedFile(file)
 }
 
 // projectCallee is the declaration of a function of the project a call

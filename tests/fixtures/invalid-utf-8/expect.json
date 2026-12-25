@@ -34,22 +34,6 @@
         "contains": [
           "[CP200] Contract not proven for source text in module top level.\n  at:          src/optional-field.ts:6\n  function:    module top level\n  obligation:  source text\n  condition:   valid UTF-8\n  hypotheses:  (none)\n  reason:      the byte 0xed is not valid UTF-8: the prover would read another text than the program that runs, where it becomes U+FFFD\n  suggestion:  save the file as UTF-8, and write a lone surrogate (half of a surrogate pair) as its escape, such as \\ud800"
         ]
-      },
-      {
-        "code": "CP200",
-        "file": "vendor/literal-package/index.d.ts",
-        "line": 3,
-        "contains": [
-          "[CP200] Contract not proven for source text in module top level.\n  at:          vendor/literal-package/index.d.ts:3\n  function:    module top level\n  obligation:  source text\n  condition:   valid UTF-8\n  hypotheses:  (none)\n  reason:      the byte 0xed is not valid UTF-8: the prover would read another text than the program that runs, where it becomes U+FFFD\n  suggestion:  save the file as UTF-8, and write a lone surrogate (half of a surrogate pair) as its escape, such as \\ud800"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "vendor/source-package/index.ts",
-        "line": 2,
-        "contains": [
-          "[CP200] Contract not proven for source text in module top level.\n  at:          vendor/source-package/index.ts:2\n  function:    module top level\n  obligation:  source text\n  condition:   valid UTF-8\n  hypotheses:  (none)\n  reason:      the byte 0xe9 is not valid UTF-8: the prover would read another text than the program that runs, where it becomes U+FFFD\n  suggestion:  save the file as UTF-8, and write a lone surrogate (half of a surrogate pair) as its escape, such as \\ud800"
-        ]
       }
     ]
   }

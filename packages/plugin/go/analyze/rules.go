@@ -149,13 +149,24 @@ func isThisParameter(parameter *shimast.Node) bool {
 const libraryContractNames = "PositiveInteger, PositiveOrZeroInteger, NegativeInteger, NegativeOrZeroInteger, " +
 	"PositiveNumber, PositiveOrZeroNumber, NegativeNumber, NegativeOrZeroNumber, NonEmptyString, Percent"
 
-// checkForeignContracts reports every use of the library's Contract helper
-// outside the library package (rule 2).
+// checkDeclaredContracts reports the conditions in the declaration files of the
+// project, such as a changed copy of the library: no proof would know them.
+func (analyzer *Analyzer) checkDeclaredContracts() {
+	for _, file := range analyzer.program.TSProgram.SourceFiles() {
+		if analyzer.projectFiles.declarations[file] && !analyzer.isLibraryFile(file) {
+			analyzer.checkForeignContracts(file)
+		}
+	}
+}
+
+// checkForeignContracts reports every use of the library's Contract helper, or
+// of a copy of it, outside the library package (rule 2).
 func (analyzer *Analyzer) checkForeignContracts(file *shimast.SourceFile) {
 	var visit func(node *shimast.Node)
 
 	visit = func(node *shimast.Node) {
-		if node.Kind == shimast.KindTypeReference && analyzer.isContractHelper(node) {
+		if node.Kind == shimast.KindTypeReference &&
+			(analyzer.isContractHelper(node) || analyzer.isCopiedHelper(node)) {
 			analyzer.report(
 				file,
 				node,

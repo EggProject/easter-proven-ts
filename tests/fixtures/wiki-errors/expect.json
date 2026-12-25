@@ -3,6 +3,12 @@
     "exit": 2,
     "diagnostics": [
       {
+        "code": "CP403",
+        "file": "src/shared-object.ts",
+        "line": 4,
+        "contains": ["[CP403] shared is returned: shared is declared outside this function."]
+      },
+      {
         "code": "CP402",
         "file": "src/after-await.ts",
         "line": 3,

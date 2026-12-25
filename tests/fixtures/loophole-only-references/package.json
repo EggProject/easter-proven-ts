@@ -1,0 +1,7 @@
+{
+  "name": "loophole-only-references",
+  "private": true,
+  "devDependencies": {
+    "@easter-proven-ts/plugin": "0.0.0-development"
+  }
+}

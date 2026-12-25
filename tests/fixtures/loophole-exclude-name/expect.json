@@ -1,0 +1,31 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 2,
+        "contains": [
+          "Contract not proven for import of \"../vendor/fake-math\"",
+          "the JavaScript does what vendor/fake-math/index.d.ts declares"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 11,
+        "contains": [
+          "depends on values the prover does not analyse: scale(value) (its declared type has no contract)",
+          "candidate:"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/main.ts",
+        "line": 17,
+        "contains": ["keep(item) is returned: item is a parameter without Owned"]
+      }
+    ]
+  }
+}

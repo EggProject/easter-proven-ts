@@ -1,0 +1,21 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "TS2882",
+        "file": "src/price.ts",
+        "line": 2,
+        "contains": ["Cannot find module or type declarations for side-effect import of '#patch'"]
+      },
+      {
+        "code": "TS2882",
+        "file": "src/price.ts",
+        "line": 3,
+        "contains": [
+          "Cannot find module or type declarations for side-effect import of './patch.data'"
+        ]
+      }
+    ]
+  }
+}
