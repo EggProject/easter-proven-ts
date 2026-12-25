@@ -39,7 +39,7 @@ flowchart LR
   A["Issue from its template, with its proof: Draft"] --> B["github-issue-flow: Backlog, then taken"]
   B --> C["engineering-principles: the change"]
   C --> D["pull-requests: commit and pull request from their templates"]
-  D --> E["Independent review and merge"]
+  D --> E["The reviews that are required, and merge"]
   E --> F["clean: nothing is left behind"]
 ```
 
@@ -63,7 +63,7 @@ This file is no history: no old versions, no past problems, no rejected ideas, n
 4. **What the search did not confirm is called unverified,** in exactly that word. It is never presented as a fact and never decides anything.
 5. **"Nobody has solved it" is not an end.** When the search finds no method, design one, try it and prove it correct. A construct stays `CP200` only when the search and our own attempt both failed, and both are written down: the sources, what was tried and where it failed.
 6. **Research does not replace a run, and only a finished solution is put before the owner:** with its proof, its sources and the output of a trial that was run. The statement that something is not possible or cannot be proven needs the same. A claim about this code base is proven by the output of a command or by a file that was read, never by a link; the search shows what is known about the problem and its solution.
-7. **A pull request without its sources is not finished.** The independent review opens the links, checks that they say what is claimed, and rejects the pull request when they are missing or do not support it.
+7. **A pull request without its sources is not finished.** The independent review opens the links, checks that they say what is claimed, and rejects the pull request when they are missing or do not support it. When no independent review is needed, the agent that merges does this before the merge.
 
 ```mermaid
 flowchart TD
@@ -77,7 +77,7 @@ flowchart TD
   F -- "no, nobody has a method" --> J["Design our own method, try it, prove it"]
   J --> D
   D --> H["Write the links down where the work is, only then propose the solution"]
-  H --> I["The review opens every link"]
+  H --> I["The review, or without one the agent that merges, opens every link"]
 ```
 
 ## MANDATORY: performance is monitored and improved all the time

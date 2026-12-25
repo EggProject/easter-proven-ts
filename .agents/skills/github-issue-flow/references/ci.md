@@ -9,7 +9,7 @@
 
 ## A szabály
 
-Ebben a folyamatban minden munka egy draft PR-rel indul, gyakran egy üres committal. A CI (GitHub Actions) ezért úgy van beállítva, hogy draft PR-re egyetlen job se fusson: a draft nem visz CI-percet, és a teljes ellenőrzés akkor indul, amikor a PR reviewra kész lesz. That happens only after the independent review has accepted the draft, so no repair of a review starts the CI.
+Ebben a folyamatban minden munka egy draft PR-rel indul, gyakran egy üres committal. A CI (GitHub Actions) ezért úgy van beállítva, hogy draft PR-re egyetlen job se fusson: a draft nem visz CI-percet, és a teljes ellenőrzés akkor indul, amikor a PR reviewra kész lesz. That happens only after the reviews that the draft needs have accepted it, so no repair of a review starts the CI.
 
 ## A beállítás
 

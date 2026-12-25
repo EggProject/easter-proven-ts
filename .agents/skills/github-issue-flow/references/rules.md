@@ -56,12 +56,12 @@ A Draft az issue natív státusza, nem label.
 | `needs-human` le | ember, vagy ágens a user kérésére, a válasz után | `answered` |
 | `area/<név>` | aki az új issue-kat rendezi | `gh issue edit N --add-label area/<név>` |
 | Függőség, vagy hogy nincs | aki az issue-t létrehozza, rendezi vagy módosítja | [manage.md](manage.md#dependencies-what-an-issue-waits-for-and-what-waits-for-it) |
-| Független review | a fresh run, not the one that wrote the code; it repairs only where the skill `pull-requests` lets the reviewer repair | `gh pr review` |
-| Merge | az ágens a független review után; ha a user mást kér (`merge=user`), a user | `gh pr merge` |
+| Független review | a fresh run, not the one that wrote the code; it repairs only where the skill `pull-requests` lets the reviewer repair, and that skill also says when no independent review is needed | `gh pr review` |
+| Merge | az ágens a szükséges review-k után; ha a user mást kér (`merge=user`), a user | `gh pr merge` |
 | Issue-nkénti beállítás | az ágens, amikor a user egy issue-ra más szabályt kér, vagy az issue-nak nincs függősége | `settings` |
 | Lezárás Not planned vagy Duplicate okkal | ember, vagy ágens a user kérésére | [manage.md](manage.md#lezárás-not-planned-vagy-duplicate-okkal) |
 
-Ember csak az első lépéseket (Draftként megírás, Backlogra állítás, a munka kérése) csinálja, vagy a kérésére az ágens; utána az ágens dolgozik a mergeig, a státuszt a GitHub lépteti, és a `start` visszaolvassa. A merge-et az ágens végzi a független review után, hacsak a user mást nem kér. A szkript nem tudja, ki futtatja: minden lépést, amelyet ember tesz, az ágens is megtehet a user kérésére. Magától az ágens csak a `queue` köréből vesz fel munkát.
+Ember csak az első lépéseket (Draftként megírás, Backlogra állítás, a munka kérése) csinálja, vagy a kérésére az ágens; utána az ágens dolgozik a mergeig, a státuszt a GitHub lépteti, és a `start` visszaolvassa. A merge-et az ágens végzi a szükséges review-k után, hacsak a user mást nem kér. A szkript nem tudja, ki futtatja: minden lépést, amelyet ember tesz, az ágens is megtehet a user kérésére. Magától az ágens csak a `queue` köréből vesz fel munkát.
 
 ## Típus
 

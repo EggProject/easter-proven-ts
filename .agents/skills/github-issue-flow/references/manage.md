@@ -492,7 +492,7 @@ Ha a user egy issue-ra más szabályt kér, az ágens azt követi, és a `settin
 
 | Kulcs | Értékek | Jelentése |
 |---|---|---|
-| `merge` | `agent`, `user` | ki mergel a független review után (alapból az ágens) |
+| `merge` | `agent`, `user` | ki mergel a szükséges review-k után (alapból az ágens) |
 | `stuck` | `advisor`, `issue` | elakadáskor előbb az advisor dönt, vagy minden kérdés rögtön az issue-ba megy (alapból `advisor`) |
 | `dependencies` | egysoros szöveg | az issue-nak nincs függősége, és miért nincs ([Függőség](#dependencies-what-an-issue-waits-for-and-what-waits-for-it)) |
 
