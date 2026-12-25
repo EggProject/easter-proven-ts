@@ -1,4 +1,4 @@
-# The checks of a commit before it exists. npm ci installs the hook, but not in the CI and not with --ignore-scripts. The hooks of Git belong to the repository, so one npm ci sets them for every worktree of it. docs/wiki/Inside-the-Plugin.md, Paths of home folders, says what is checked where, and which commits run no hook.
+# The checks of a commit before it exists. npm ci installs the hook, but not in the CI and not with --ignore-scripts. The hooks of Git belong to the repository, so one npm ci sets them for every worktree of it. docs/wiki/Inside-the-Plugin.md, Paths of home folders, says where such a path is looked for, and which commits run no hook. .agents/skills/pull-requests/references/evidence.md says which sources a change of the plugin needs.
 
 # Without it, a commit passes unchecked when the program lefthook is missing.
 assert_lefthook_installed: true
@@ -10,3 +10,6 @@ commit-msg:
       run: node scripts/home-folder-check.mjs staged
     - name: no path of a home folder in the commit message
       run: node scripts/home-folder-check.mjs message {1}
+    # A commit that changes the code of the plugin names what the web search found, or that it found nothing. The skill pull-requests, "Evidence in the texts", says how. The CI asks the description of the pull request for the same, not the commits.
+    - name: the sources of a change of the plugin
+      run: node scripts/evidence-check.mjs commit {1}

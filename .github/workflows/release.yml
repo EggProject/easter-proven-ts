@@ -13,6 +13,9 @@ concurrency:
 
 permissions: {}
 
+# As in ci.yml.
+cache-mode: read
+
 jobs:
   release:
     # Not in a fork, and only for main when started by hand.
@@ -32,6 +35,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26.15.1
+          package-manager-cache: false
 
       - name: Install the release tools
         run: npm ci --ignore-scripts --prefix scripts/release

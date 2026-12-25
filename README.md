@@ -159,7 +159,7 @@ flowchart LR
   E --> F["npm run container:clean removes what was made for this checkout"]
 ```
 
-`npm ci` also installs the hook of [`lefthook.yml`](lefthook.yml) into the Git folder, which all worktrees of the clone share. It stops a `git commit` whose staged changes or message contain the path of a home folder ([the wiki](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Plugin#paths-of-home-folders) says what it does not check, where else the path is looked for, and what to do when the hook does not find lefthook).
+`npm ci` also installs the hook of [`lefthook.yml`](lefthook.yml) into the Git folder, which all worktrees of the clone share. It stops a `git commit` that changes the code of the plugin when its message names no source of a web search (the message of the hook says what to add), and one whose staged changes or message contain the path of a home folder ([the wiki](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Plugin#paths-of-home-folders) says what it does not check, where else the path is looked for, and what to do when the hook does not find lefthook).
 
 `npm test` and the CI select the tests and the checks by the files that a change touches; [docs/ci.md](docs/ci.md) describes how, and how the CI proves the selection.
 
