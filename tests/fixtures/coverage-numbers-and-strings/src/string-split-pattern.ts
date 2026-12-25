@@ -39,3 +39,22 @@ export function groupOfUnionWrong(text: string, separator: string | RegExp): Pos
 export function characterCountWrong(text: string): PositiveOrZeroNumber {
   return text.split(/(?:)/u).length - 1;
 }
+
+export function firstWord(text: string): PositiveOrZeroNumber {
+  const [first] = text.split(/\s+/u);
+  return first === undefined ? -1 : 1;
+}
+
+export function firstLine(text: string): PositiveOrZeroNumber {
+  return text.split(/\r?\n/u)[0] === undefined ? -1 : 1;
+}
+
+export function firstCharacterWrong(text: string): PositiveOrZeroNumber {
+  const [first] = text.split(/x*/u);
+  return first === undefined ? -1 : 1;
+}
+
+export function firstAlternativeWrong(text: string): PositiveOrZeroNumber {
+  const [first] = text.split(/a|/u);
+  return first === undefined ? -1 : 1;
+}

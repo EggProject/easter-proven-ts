@@ -8,6 +8,16 @@
   },
   "runtime": [
     {
+      "module": "borrowed-in-callback.js",
+      "expression": "(() => { const item = { price: 1 }; module.spoil(item); return item.price; })()",
+      "returns": -1
+    },
+    {
+      "module": "borrowed-in-callback.js",
+      "expression": "(() => { const item = { price: 1 }; module.spoilWhileSorting(item); return item.price; })()",
+      "returns": -1
+    },
+    {
       "module": "object-assign-borrowed.js",
       "expression": "(() => { const item = { price: 1 }; module.spoil(item); return item.price; })()",
       "returns": -1

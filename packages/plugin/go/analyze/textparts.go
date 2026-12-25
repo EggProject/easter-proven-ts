@@ -87,7 +87,7 @@ func (prover *prover) split(call *textCallee) value {
 
 	limit, limitKnown := call.partsLimit()
 	if limitKnown {
-		facts = append(facts, call.partsFacts(length, limit)...)
+		facts = append(facts, call.partsFacts(length, limit, prover.isSplitByCharacters(call.node))...)
 		unknownLength.witness = call.partsWitness(length, limit)
 
 		separator, isText := call.argument(settings.FirstArgument, smt.String)
@@ -158,9 +158,22 @@ func (call *textCallee) partsLimit() (float64, bool) {
 	return limit, known && limit == math.Trunc(limit) && limit >= shortestLength && limit <= longestLength
 }
 
+// isSplitByCharacters reports whether the separator of split is a pattern that
+// cannot match the empty text, so that an empty text has one part, itself.
+func (prover *prover) isSplitByCharacters(split *shimast.Node) bool {
+	if len(split.Arguments()) == settings.EmptyLength {
+		return false
+	}
+
+	pattern := prover.analyzer.regularExpression(split.Arguments()[settings.FirstArgument])
+
+	return pattern != nil && matchesNoEmptyText(pattern.Text())
+}
+
 // partsFacts are the facts about the number of parts, which hold only for a text
-// that is present.
-func (call *textCallee) partsFacts(length smt.Term, limit float64) []smt.Term {
+// that is present. byCharacters says that the separator is a pattern that cannot
+// match the empty text.
+func (call *textCallee) partsFacts(length smt.Term, limit float64, byCharacters bool) []smt.Term {
 	present := smt.Not(call.absent)
 
 	if limit == shortestLength {
@@ -169,6 +182,10 @@ func (call *textCallee) partsFacts(length smt.Term, limit float64) []smt.Term {
 
 	hasPart := smt.Compare(settings.GreaterOrEqual, length, smt.Number(firstLength))
 	facts := []smt.Term{implies(smt.And(present, smt.IsNotEmpty(call.text)), hasPart)}
+
+	if byCharacters {
+		facts = []smt.Term{implies(present, hasPart)}
+	}
 
 	if limit < longestLength {
 		facts = append(facts, implies(present, smt.Compare(settings.LessOrEqual, length, smt.Number(limit))))

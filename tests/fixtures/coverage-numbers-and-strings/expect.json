@@ -1502,6 +1502,18 @@
         "contains": ["Contract not proven for return value of characterCountWrong"]
       },
       {
+        "code": "CP200",
+        "file": "src/string-split-pattern.ts",
+        "line": 54,
+        "contains": ["Contract not proven for return value of firstCharacterWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-split-pattern.ts",
+        "line": 59,
+        "contains": ["Contract not proven for return value of firstAlternativeWrong"]
+      },
+      {
         "code": "CP100",
         "file": "src/string-split.ts",
         "line": 8,
