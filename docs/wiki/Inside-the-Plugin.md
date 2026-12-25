@@ -17,7 +17,7 @@ flowchart TD
   G -->|no| I{"Command?"}
   I -->|check| J["No output; exit code 0, or 2 after a TypeScript error"]
   I -->|build| K["Emit the changed source text as JavaScript; the same exit codes"]
-  I -->|transform| L["Print the changed source text of every file as JSON for a bundler; the same exit codes"]
+  I -->|transform| L["Print the source text with the checks as JSON for a bundler, of every file except declaration files and files in node_modules; the same exit codes"]
 ```
 
 A function whose signature has a `CP001` or `CP002` is not proven. A TypeScript error does not stop `build` from writing unless the project sets `noEmitOnError`, and it ends the run with exit code 2 too.
