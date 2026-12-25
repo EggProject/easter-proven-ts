@@ -4,8 +4,10 @@ import { MEMBER, checkProject, lockFileWith, withCheckout } from "./audit-checko
 import { NOT_CHECKED, audit } from "#scripts/audit.mjs";
 import { VERSION, startRegistry } from "./audit-registry.mjs";
 import assert from "node:assert/strict";
+import path from "node:path";
 import { runCaptured } from "#scripts/child-process.mjs";
 import { test } from "node:test";
+import { writeFile } from "node:fs/promises";
 
 const [LOCK_FILE] = LOCK_FILES;
 const UNUSED_REGISTRY = "http://127.0.0.1/";
@@ -226,20 +228,21 @@ await test("a workspace that is not the path of a folder in Git fails", async (c
 });
 
 await test("a pattern in the lock file fails", async () => {
-  const text = lockFileWith("tool").replace(`["${MEMBER}"]`, '["mem*"]');
-  const { report, status } = await checkProject({
-    [LOCK_FILE]: text,
-    "package.json": JSON.stringify({ devDependencies: { tool: VERSION }, workspaces: [MEMBER] }),
+  const { report, status } = await checkProject({}, async (root) => {
+    await writeFile(
+      path.join(root, LOCK_FILE),
+      lockFileWith("tool").replace(`["${MEMBER}"]`, '["mem*"]'),
+    );
   });
   assert.equal(status, NOT_CHECKED, report);
-  assert.ok(report.includes("so another computer can find other folders: mem*"), report);
+  assert.ok(report.includes(`the package.json states workspaces ["${MEMBER}"]`), report);
 });
 
 await test("an entry for a folder that Git does not have fails, although no link leads to it", async () => {
   const others = { [`${MEMBER}/OTHER`]: { name: "other", version: VERSION } };
-  const { report, status } = await checkProject({
-    [LOCK_FILE]: lockFileWith("tool", {}, others),
-    [`${MEMBER}/other/package.json`]: "{}",
+  const files = { [`${MEMBER}/other/package.json`]: "{}" };
+  const { report, status } = await checkProject(files, async (root) => {
+    await writeFile(path.join(root, LOCK_FILE), lockFileWith("tool", {}, others));
   });
   assert.equal(status, NOT_CHECKED, report);
   assert.ok(report.includes(`Git has no file ${MEMBER}/OTHER/package.json`), report);

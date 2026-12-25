@@ -1,6 +1,6 @@
 // Tests of scripts/sources.mjs through scripts/audit.mjs: a text that says where a package comes from, and that another computer reads in another way.
 import { LOCK_FILES, SUCCESS } from "#scripts/settings.mjs";
-import { MEMBER, checkProject, entryOf, lockFileWith } from "./audit-checkout.mjs";
+import { MEMBER, checkProject, entryOf, fit, lockFileWith } from "./audit-checkout.mjs";
 import { realpath, writeFile } from "node:fs/promises";
 import { NOT_CHECKED } from "#scripts/audit.mjs";
 import { VERSION } from "./audit-registry.mjs";
@@ -127,7 +127,12 @@ await test("a folder that is not named from the package.json fails", async (cont
           const source = sourceOf(path.join(await realpath(root), MEMBER));
           sources.push(source);
           const project = { dependencies: { own: source }, devDependencies: { tool: VERSION } };
-          await writeFile(path.join(root, "package.json"), JSON.stringify(project));
+          const files = { [LOCK_FILE]: lockFile, "package.json": JSON.stringify(project) };
+          await Promise.all(
+            Object.entries(fit(LOCK_FILE, files)).map(async ([file, text]) =>
+              writeFile(path.join(root, file), text),
+            ),
+          );
         });
         assert.equal(status, NOT_CHECKED, report);
         assertRefused(report, sources.join(""), ROOT);

@@ -95,6 +95,7 @@ const auditSteps = [
   "audit-program",
   "entries",
   "lock-files",
+  "own-packages",
   "tracked-files",
   "installed-packages",
   "peer-dependencies",

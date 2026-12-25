@@ -1,5 +1,6 @@
 // Compares the entries of a lock file of npm with the registry, for scripts/audit.mjs: npm audit judges what an entry states, and the installation can bring something else.
 import { EMPTY_LENGTH, REGISTRY_TIMEOUT } from "./settings.mjs";
+import { findOwnDifferences, readOwnPackages } from "./own-packages.mjs";
 import { differencesOf } from "./entries.mjs";
 import { findReplacedPackages } from "./installed-packages.mjs";
 import { inspect } from "node:util";
@@ -14,12 +15,13 @@ import { refuseAmbiguousPaths } from "./tracked-files.mjs";
 
 /**
  * The content of a lock file, as far as it is read here. A lock file of npm 6 has no packages.
- * @typedef {{ readonly packages?: Readonly<Record<string, LockedPackage>> }} LockFile
+ * @typedef {{ readonly lockfileVersion?: number, readonly packages?: Readonly<Record<string, LockedPackage>> }} LockFile
  */
 
 /**
- * The entries of a lock file: those of the external packages, the folders of our own packages, and all entries for npm audit.
- * @typedef {{ readonly external: readonly (readonly [string, LockedPackage])[], readonly own: readonly string[], readonly packages: Readonly<Record<string, LockedPackage>> }} Entries
+ * The entries of a lock file: those of the external packages, of the folders of our own packages and of the links to them, and all entries for npm audit.
+ * @typedef {readonly (readonly [string, LockedPackage])[]} List
+ * @typedef {{ readonly external: List, readonly links: List, readonly own: List, readonly packages: Readonly<Record<string, LockedPackage>> }} Entries
  */
 
 /**
@@ -34,23 +36,19 @@ import { refuseAmbiguousPaths } from "./tracked-files.mjs";
  */
 
 /**
- * A package.json, as far as it is read here.
- * @typedef {{ readonly workspaces?: unknown }} Project
- */
-
-/**
- * Where the answers about a lock file come from: the files of the checkout, and the registry.
- * @typedef {{ readonly readJson: ReadJson, readonly registry: Registry }} Sources
+ * Where the answers about a lock file come from: the folders with a lock file and the files of the checkout, and the registry.
+ * @typedef {{ readonly lockFolders: readonly string[], readonly readJson: ReadJson, readonly registry: Registry }} Sources
  * @typedef {import("./tracked-files.mjs").ReadJson} ReadJson
  */
 
 // The folder that npm installs packages into, also inside a package.
 const PACKAGE_FOLDER = "node_modules/";
 const LAST = -1;
-// The way from the lock file to a linked folder that is not beside it.
-const PARENTS = /^(?:\.\.\/)+/u;
-// The path of a folder without a sign that a pattern has.
-const FOLDER = /^[\w-][\w.-]*(?:\/[\w-][\w.-]*)*$/u;
+// How the path of a folder outside of the project begins.
+const OUTSIDE = "../";
+// The version of the lock file that npm writes since npm 9, and its fields. The older versions also have the field dependencies, which npm 6 reads and a newer one does not.
+const LOCK_FILE_VERSION = 3;
+const LOCK_FILE_FIELDS = new Set(["name", "version", "lockfileVersion", "requires", "packages"]);
 // The registry of npm answers so when it does not know the version, or when the version is no version. Every other error says nothing about the package.
 const UNKNOWN_VERSION = /^40[45]$/u;
 
@@ -131,82 +129,73 @@ const objectionsTo = async (location, locked, registry) => {
 };
 
 /**
+ * Makes sure that every computer finds the packages of a lock file in the same folders, and that npm installs something there.
+ * @param {readonly string[]} locations - The keys of the entries.
+ * @throws {Error} When it is not so.
+ */
+const refuseWrongFolders = (locations) => {
+  const external = locations.filter((location) => location.includes(PACKAGE_FOLDER));
+  const outside = external.filter((location) => location.startsWith(OUTSIDE));
+  if (outside.length > EMPTY_LENGTH) {
+    throw new Error(
+      `npm installs nothing into a folder outside of the project, so these entries are wrong: ${outside.join(", ")}`,
+    );
+  }
+  refuseAmbiguousPaths(external);
+};
+
+/**
  * Prepares the entries of a lock file for npm audit. It asks about no package that a link leads to, so it gets no link. Then it would also ask about our own packages, to which these links lead, unless they have no version.
  * @param {Readonly<Record<string, LockedPackage>>} packages - The entries.
  * @returns {Entries} The sorted entries.
- * @throws {Error} When another computer can take the folder of a package for another one.
+ * @throws {Error} When an entry is outside of the project, or another computer can take the folder of a package for another one.
  */
 const sortEntries = (packages) => {
   const all = Object.entries(packages);
-  const locations = Object.keys(packages).filter((key) => key.includes(PACKAGE_FOLDER));
-  refuseAmbiguousPaths(locations.map((location) => location.replace(PARENTS, "")));
-  const links = all.flatMap(([, { link, resolved = "" }]) => ((link ?? false) ? [resolved] : []));
+  refuseWrongFolders(all.map(([location]) => location));
+  const links = all.filter(([, { link }]) => link ?? false);
   const entries = all.filter(([, { link }]) => !(link ?? false));
   const external = entries.filter(([location]) => location.includes(PACKAGE_FOLDER));
-  const folders = entries
-    .map(([location]) => location)
-    .filter((key) => !key.includes(PACKAGE_FOLDER));
-  // The program npm reads the package.json of each folder that a link leads to, whatever the path of the folder is. It also keeps the entry of a folder to which no link leads.
-  const own = new Set(Iterator.concat(links, folders));
+  const own = entries.filter(([location]) => !location.includes(PACKAGE_FOLDER));
   const prepared = entries.map(([location, locked]) => {
     const isExternal = location.includes(PACKAGE_FOLDER);
     return /** @type {const} */ ([location, isExternal ? locked : { ...locked, version: "" }]);
   });
-  return { external, own: [...own], packages: Object.fromEntries(prepared) };
+  return { external, links, own, packages: Object.fromEntries(prepared) };
 };
 
 /**
- * Finds the folders that a project names as workspaces. Which folders a pattern fits depends on the computer: npm ignores the case of the letters on macOS and Windows, and finds folders that Git does not have. So only the path of a folder is allowed.
- * @param {Project} project - The package.json, or what the lock file repeats of it.
- * @returns {readonly string[]} The folders.
- * @throws {Error} When something else is named.
- */
-const workspacesOf = ({ workspaces = [] }) => {
-  const names = [workspaces]
-    .flat()
-    .map((name) => (typeof name === "string" ? name : JSON.stringify(name)));
-  const others = names.filter((name) => !FOLDER.test(name));
-  if (others.length > EMPTY_LENGTH) {
-    throw new Error(
-      `These workspaces are not the path of a folder, such as packages/plugin, so another computer can find other folders: ${others.join(", ")}`,
-    );
-  }
-  return names;
-};
-
-/**
- * Makes sure that the package.json of each of our own packages can be read. For a missing one npm takes what the lock file states, and says nothing.
+ * Finds out why npm audit cannot judge the lock file.
  * @param {string} directory - The folder of the lock file.
  * @param {Entries} entries - Its entries.
- * @param {ReadJson} readJson - Reads a file that is the same on every computer.
- * @returns {Promise<void>} When it is sure.
- * @throws {Error} When one cannot be read.
+ * @param {Registry} registry - The registry.
+ * @returns {Promise<string[]>} The reasons; none when npm audit can judge it.
+ * @throws {Error} When the registry gives no usable answer, or npm cannot read a package.json.
  */
-const readOwnPackages = async (directory, { own, packages }, readJson) => {
-  /**
-   * Reads the package.json of a folder.
-   * @param {string} location - The folder, relative to the lock file.
-   * @returns {Promise<Project>} Its content.
-   */
-  const read = async (location) =>
-    /** @type {Project} */ (await readJson(path.resolve(directory, location, "package.json")));
-  const project = await read("");
-  const folders = [project, packages[""] ?? {}].flatMap((source) => workspacesOf(source));
-  await Promise.all([...own, ...folders].map(async (location) => read(location)));
+const findObjections = async (directory, entries, registry) => {
+  const [own, ...external] = await Promise.all([
+    findOwnDifferences(directory, entries),
+    ...entries.external.map(async ([location, locked]) => objectionsTo(location, locked, registry)),
+  ]);
+  return [...external.flat(), ...own];
 };
 
 /**
- * Finds out why npm audit cannot judge the external packages.
- * @param {Entries} entries - The entries of the lock file.
- * @param {Registry} registry - The registry.
- * @returns {Promise<string[]>} The reasons; none when npm audit can judge them.
- * @throws {Error} When the registry gives no usable answer.
+ * Makes sure that a lock file has the form that npm 9 and newer write.
+ * @param {LockFile} lockFile - The lock file.
+ * @returns {Readonly<Record<string, LockedPackage>>} Its entries.
+ * @throws {Error} When it has another form.
  */
-const findObjections = async ({ external }, registry) => {
-  const objections = await Promise.all(
-    external.map(async ([location, locked]) => objectionsTo(location, locked, registry)),
-  );
-  return objections.flat();
+const packagesOf = (lockFile) => {
+  const others = Object.keys(lockFile).filter((field) => !LOCK_FILE_FIELDS.has(field));
+  const { lockfileVersion, packages } = lockFile;
+  if (!packages || lockfileVersion !== LOCK_FILE_VERSION || others.length > EMPTY_LENGTH) {
+    const fields = [...LOCK_FILE_FIELDS].join(", ");
+    throw new Error(
+      `The lock file has to have the version ${LOCK_FILE_VERSION} and no other fields than ${fields}. Another version of npm reads other fields.`,
+    );
+  }
+  return packages;
 };
 
 /**
@@ -216,19 +205,17 @@ const findObjections = async ({ external }, registry) => {
  * @returns {Promise<{ readonly length: number, readonly lockFile: LockFile }>} The number of the external packages, and the content for npm audit.
  * @throws {Error} When a file cannot be read, the registry gives no usable answer, or npm audit cannot judge a package.
  */
-const readLockFile = async (file, { readJson, registry }) => {
-  const lockFile = /** @type {LockFile} */ (await readJson(file));
-  if (!lockFile.packages) {
-    throw new Error("The lock file has no field packages. npm 7 and newer write it.");
-  }
-  const entries = sortEntries(lockFile.packages);
-  await readOwnPackages(path.dirname(file), entries, readJson);
-  const objections = await findObjections(entries, registry);
+const readLockFile = async (file, sources) => {
+  const lockFile = /** @type {LockFile} */ (await sources.readJson(file));
+  const packages = packagesOf(lockFile);
+  const [directory, entries] = [path.dirname(file), sortEntries(packages)];
+  await readOwnPackages(directory, entries, sources);
+  const objections = await findObjections(directory, entries, sources.registry);
   // The program npm gives up at an entry that makes no sense, and does not name it.
   const lines =
     objections.length > EMPTY_LENGTH
       ? objections
-      : await findReplacedPackages(path.dirname(file), lockFile.packages, registry.address);
+      : await findReplacedPackages(directory, packages, sources.registry.address);
   if (lines.length > EMPTY_LENGTH) {
     throw new Error(`npm audit cannot judge these packages:\n${lines.join("\n")}`);
   }

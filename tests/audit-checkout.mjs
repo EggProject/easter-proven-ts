@@ -19,8 +19,24 @@ import { withDirectory } from "./setup-fakes.mjs";
  */
 
 const [LOCK_FILE] = LOCK_FILES;
-// How a lock file of a test begins.
-const WRITTEN = `{"`;
+// How a text of a test begins that is JSON; others are broken on purpose.
+const WRITTEN = /^\{["}]/u;
+// The fields of our own package.json that npm repeats in the lock file.
+const OWN_FIELDS = [
+  "acceptDependencies",
+  "bundleDependencies",
+  "cpu",
+  "dependencies",
+  "devDependencies",
+  "engines",
+  "name",
+  "optionalDependencies",
+  "os",
+  "peerDependencies",
+  "peerDependenciesMeta",
+  "version",
+  "workspaces",
+];
 // The folder of our second package.
 const MEMBER = "member";
 const LOCKFILE_VERSION = 3;
@@ -90,25 +106,50 @@ const lockFileWith = (tool, changes, others) => {
 };
 
 /**
- * The files of the projects whose lock files are given: the package.json that each lock file describes, and the one of its folder MEMBER.
- * @param {Readonly<Record<string, string>>} files - The text of each file, keyed by its path.
- * @returns {Readonly<Record<string, string>>} The text of each package.json.
+ * What npm writes into a lock file about a folder of our own.
+ * @param {string} location - The folder; the project itself has none.
+ * @param {Entry} project - Its package.json.
+ * @returns {Entry} The entry.
  */
-const projectsOf = (files) => {
-  const named = Object.entries(files).filter(([file]) => LOCK_FILES.includes(path.basename(file)));
-  /**
-   * The text of each package.json.
-   * @type {Record<string, string>}
-   */
-  const projects = {};
-  for (const [file, text] of named) {
-    const folder = path.dirname(file);
-    // A test can give a text that is no lock file.
-    const { packages } = text.startsWith(WRITTEN) ? /** @type {Project} */ (JSON.parse(text)) : {};
-    projects[path.join(folder, "package.json")] = JSON.stringify(packages?.[""] ?? {});
-    projects[path.join(folder, MEMBER, "package.json")] = "{}";
+const ownEntryOf = (location, project) => {
+  const fields = Object.entries(project).filter(([field, value]) => {
+    const isKnown = field !== "name" || value !== path.basename(location);
+    const isEmpty = ["[]", "{}"].includes(JSON.stringify(value));
+    return OWN_FIELDS.includes(field) && isKnown && !isEmpty;
+  });
+  return Object.fromEntries(fields);
+};
+
+/**
+ * Reads a text, if it is JSON of our own.
+ * @param {string} text - The text.
+ * @returns {Entry & Project} Its content; nothing for another text.
+ */
+const contentOf = (text) =>
+  /** @type {Entry & Project} */ (WRITTEN.test(text) ? JSON.parse(text) : {});
+
+/**
+ * Makes a lock file and the package.json files of our own fit each other, as npm does.
+ * @param {string} file - The path of the lock file.
+ * @param {Readonly<Record<string, string>>} files - The text of each file, keyed by its path. A package.json that is missing gets the content that the lock file states.
+ * @returns {Readonly<Record<string, string>>} The texts of the lock file and of each package.json.
+ */
+const fit = (file, files) => {
+  const lockFile = contentOf(files[file] ?? "");
+  if (!lockFile.packages) {
+    return { [path.join(path.dirname(file), "package.json")]: "{}" };
   }
-  return projects;
+  const entries = /** @type {Readonly<Record<string, Entry>>} */ (lockFile.packages);
+  const own = Object.entries(entries).filter(([location]) => !location.includes("node_modules"));
+  const projects = own.map(([location, entry]) => {
+    const project = path.join(path.dirname(file), location, "package.json");
+    const text = files[project] ?? JSON.stringify(entry);
+    return { entry: ownEntryOf(location, contentOf(text)), location, project, text };
+  });
+  const fitted = projects.map(({ entry, location }) => /** @type {const} */ ([location, entry]));
+  const packages = { ...entries, ...Object.fromEntries(fitted) };
+  const texts = projects.map(({ project, text }) => /** @type {const} */ ([project, text]));
+  return { ...Object.fromEntries(texts), [file]: JSON.stringify({ ...lockFile, packages }) };
 };
 
 /**
@@ -118,9 +159,12 @@ const projectsOf = (files) => {
  * @returns {Promise<void>} When the checkout is deleted.
  */
 const withCheckout = async (files, action) => {
+  const locked = Object.keys(files).filter((file) => LOCK_FILES.includes(path.basename(file)));
+  const parts = [files, ...locked.map((file) => fit(file, files))];
+  const texts = new Map(parts.flatMap((part) => Object.entries(part)));
   await withDirectory(async (root) => {
     await Promise.all(
-      Object.entries({ ...projectsOf(files), ...files }).map(async ([file, text]) => {
+      [...texts].map(async ([file, text]) => {
         await mkdir(path.dirname(path.join(root, file)), { recursive: true });
         await writeFile(path.join(root, file), text);
       }),
@@ -168,4 +212,4 @@ const checkProject = async (files, prepare) => {
   return results;
 };
 
-export { MEMBER, checkProject, entryOf, lockFileWith, publishedIn, withCheckout };
+export { MEMBER, OWN_FIELDS, checkProject, entryOf, fit, lockFileWith, publishedIn, withCheckout };

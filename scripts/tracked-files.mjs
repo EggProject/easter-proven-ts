@@ -17,8 +17,8 @@ import { runCapturedBytes } from "./child-process.mjs";
  */
 
 /**
- * The lock files that Git tracks, with paths relative to the checkout, and the way to read a file of it.
- * @typedef {{ readonly lockFiles: readonly string[], readonly readJson: ReadJson }} Checkout
+ * The lock files that Git tracks, with paths relative to the checkout, their folders with absolute paths, and the way to read a file of it.
+ * @typedef {{ readonly lockFiles: readonly string[], readonly lockFolders: readonly string[], readonly readJson: ReadJson }} Checkout
  */
 
 const FIRST = 0;
@@ -139,6 +139,7 @@ const openCheckout = async (root) => {
   );
   return {
     lockFiles: found,
+    lockFolders: found.map((file) => path.dirname(path.join(root, file))),
     readJson: async (file) => {
       if (!regular.has(file)) {
         throw new Error(

@@ -15,19 +15,24 @@ import path from "node:path";
  */
 
 /**
+ * The content of a package.json, as far as it is read here.
+ * @typedef {{ readonly _hasShrinkwrap?: unknown, readonly bundleDependencies?: unknown, readonly workspaces?: unknown }} Content
+ */
+
+/**
  * What the registry says about all versions of a package.
  * @typedef {{ readonly name: string }} Answer
  */
 
 /**
  * A package as Arborist keeps it. The first one is the root, and each other one has it as its parent.
- * @typedef {{ readonly integrity?: string, readonly name?: string, readonly parent?: Package, readonly path?: string, readonly pkg: unknown, readonly resolved?: string }} Package
+ * @typedef {{ readonly integrity?: string, readonly name?: string, readonly parent?: Package, readonly path?: string, readonly pkg: unknown, readonly resolved?: string, readonly root?: Package }} Package
  */
 
 /**
- * The parts of npm that are used here. The function metaFromNode works out the entry of a package for a lock file in a folder, and normalize writes the programs of a package in one way.
+ * The parts of npm that are used here. The function metaFromNode works out the entry of a package for a lock file in a folder, and normalize writes the programs of a package in one way. The function readPackage reads the package.json in a folder as an installation does.
  * @typedef {{ readonly Node: new (options: Package) => Package, readonly Shrinkwrap: { readonly metaFromNode: (node: Package, folder: string) => Readonly<Record<string, unknown>> } }} Classes
- * @typedef {{ readonly Arborist: Classes & (new (options: object) => { readonly buildIdealTree: () => Promise<import("./installed-packages.mjs").Tree> }), readonly normalize: (manifest: unknown) => unknown, readonly parser: Parser, readonly pick: (answer: Answer, versions: string) => unknown }} Npm
+ * @typedef {{ readonly Arborist: Classes & (new (options: object) => { readonly buildIdealTree: () => Promise<import("./installed-packages.mjs").Tree> }), readonly normalize: (manifest: unknown) => unknown, readonly parser: Parser, readonly pick: (answer: Answer, versions: string) => unknown, readonly readPackage: (folder: string) => Promise<{ readonly content: Content }> }} Npm
  */
 
 // The result of a comparison of two equal texts.
@@ -63,9 +68,16 @@ const loadNpm = async () => {
   }
   const Arborist = /** @type {Npm["Arborist"]} */ (load("@npmcli/arborist"));
   const { resolve } = /** @type {{ readonly resolve: Parser }} */ (load("npm-package-arg"));
-  const pick = /** @type {Npm["pick"]} */ (load("npm-pick-manifest"));
-  const normalize = /** @type {Npm["normalize"]} */ (load("npm-normalize-package-bin"));
-  return { Arborist, normalize, parser: resolve, pick };
+  const { normalize: readPackage } = /** @type {{ readonly normalize: Npm["readPackage"] }} */ (
+    load("@npmcli/package-json")
+  );
+  return {
+    Arborist,
+    normalize: /** @type {Npm["normalize"]} */ (load("npm-normalize-package-bin")),
+    parser: resolve,
+    pick: /** @type {Npm["pick"]} */ (load("npm-pick-manifest")),
+    readPackage,
+  };
 };
 
 /**

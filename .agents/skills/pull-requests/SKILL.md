@@ -109,11 +109,11 @@ A pull request is merged only when its branch contains the newest commit of the 
       A["The check audit is red"] --> B{"Does the report say NOT CHECKED, or is there none?"}
       B -->|yes| C{"What is the reason?"}
       C -->|"the registry gave no usable answer, npm audit did not report the vulnerable package, a step before the script failed, or the job was stopped"| K["Run the job again"]
-      C -->|"npm audit cannot judge these packages, or fetching packages of a type has been disabled"| N{"Does a line say about the package that it brings other packages with it?"}
+      C -->|"npm audit cannot judge these packages, or fetching packages of a type has been disabled"| N{"Does a line say about a package that it brings other packages with it?"}
       N -->|yes| F
       N -->|no| O{"Does a package.json of our own, also in its field overrides, ask for the package with an address, a repository, an archive or a tag?"}
       O -->|yes| P["State a version of the registry there, delete the entry of the package, and let npm write it again"]
-      O -->|no| L["Delete the entry that the line is about, and let npm write it again"]
+      O -->|no| L["Let npm write the entry again, as the text below says for the line"]
       L --> Y{"Is the line gone?"}
       Y -->|yes| G
       Y -->|no| F
@@ -142,6 +142,9 @@ A pull request is merged only when its branch contains the newest commit of the 
   One cause can give several lines, and lines about what npm installs appear only after every entry is right. Begin with a package that brings others with it: npm writes the entries of the packages inside its folder without an address, so their lines go away only together with it. The other lines:
 
   - `<location>: the registry ...`: the entry with this key does not state what npm writes for this package of the registry; the line names the field. When a `package.json` of our own asks for an address or a repository, npm wrote it that way.
+  - `<folder>: the package.json states ...`, where the folder is one of our own, or `the root project`: the lock file is older than the `package.json` there. `npm install --package-lock-only --ignore-scripts` in the folder of the lock file writes the entry again. When the line stays, delete the field that it names from the entry, and run the command again.
+  - `<location>: npm states ...`: the entry of a link has another field than npm writes. The same command repairs it.
+  - `<folder>: it brings other packages with it`, where the folder is one of our own: take `bundleDependencies` out of its `package.json`, and run the same command.
   - `<location>: the lock file has ..., and npm installs ...`: when the line ends with `because of "<source>" from <place>`, the place is the package that asks for the source; otherwise the lock file does not fit the `package.json`, and `npm install --package-lock-only --ignore-scripts` in the folder of the lock file writes what is missing and removes what is too much. This can also happen to a lock file that npm has just written, and the same command repairs it.
   - `npm installs without "<source>" from <place>`: npm could not get a peer dependency, also an optional one, and keeps the package that stands in its place.
   - `"<source>" from <place>: another computer can read it in another way`: the source has a character that a version, a range, a tag, `npm:<name>@<range>` or `file:<path from the package.json>` does not need, such as a backslash, or it is a path from the root folder or the home folder. Write it in one of these forms.
@@ -161,11 +164,17 @@ A pull request is merged only when its branch contains the newest commit of the 
 
   `These workspaces are not the path of a folder` names what stands in the field `workspaces` of a `package.json` or of the lock file. Name each folder there, such as `packages/plugin`, without a pattern, and let `npm install --package-lock-only --ignore-scripts` write the lock file again.
 
+  `npm does not read the lock files of these workspaces` names folders that have a lock file of their own, although a project above names them as workspaces. Delete the lock file in the folder: the one of the project counts.
+
+  `npm installs nothing into a folder outside of the project` names packages in the `node_modules` of a linked folder that is not below the folder of the lock file. When this folder is one of our own packages, make it a workspace of one project, whose lock file has its packages; otherwise take the dependency out of its `package.json`. Then write the lock file again.
+
+  `The lock file has to have the version 3` says that another version of npm wrote the lock file, or that it has a field that npm does not write. Delete such a field, and run `npm install --package-lock-only --ignore-scripts --lockfile-version=3` in its folder.
+
   A place with `node_modules/` is an entry of the lock file: the source stands in this entry, so delete this one, or in the field `overrides` of our `package.json`, which replaces what that package asks for. Every other place is a `package.json` of our own. The entry `""` of the lock file, and the entry of a folder of our own, repeat what the `package.json` there states: never delete them, npm writes them again from the `package.json`.
 
   When npm itself refuses the project, for example with `could not resolve`, `npm install --package-lock-only --ignore-scripts` in the folder of the lock file prints what does not fit together.
 
-  An entry that npm audit cannot judge is never edited, and none is deleted to make the check green: `npm install` would install the package all the same, and `npm ci` would refuse. Delete the entry only to have it written again, with `npm install --package-lock-only --ignore-scripts` in the folder of the lock file; without the deletion npm keeps most wrong entries.
+  An entry of an external package that npm audit cannot judge is never edited, and none is deleted to make the check green: `npm install` would install the package all the same, and `npm ci` would refuse. Delete the entry only to have it written again, with `npm install --package-lock-only --ignore-scripts` in the folder of the lock file; without the deletion npm keeps most wrong entries.
 
   For a vulnerability:
 

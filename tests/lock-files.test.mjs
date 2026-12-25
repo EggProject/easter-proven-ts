@@ -33,6 +33,7 @@ const changed = (reason, tool, changes) => {
   return { reason: `node_modules/${tool}: ${reason}`, text };
 };
 
+const OTHER_FORM = "has to have the version 3 and no other fields than name, version,";
 const NOT_KNOWN = "the registry answers 404 for this name and version";
 const TOOL_ADDRESS = `the registry states resolved "${addressOf("tool", VERSION)}"`;
 const CONTAINER = "it brings other packages with it";
@@ -45,8 +46,24 @@ const UNJUDGED_LOCK_FILES = {
     "tool",
     { integrity: digestOf(VULNERABLE, VERSION) },
   ),
-  "a lock file of npm 6": { reason: "has no field packages", text: "{}" },
+  "a lock file of npm 6": { reason: OTHER_FORM, text: "{}" },
   "a lock file that is no JSON": { reason: "SyntaxError", text: "{" },
+  "a lock file that npm 6 reads in another way": {
+    reason: OTHER_FORM,
+    text: JSON.stringify({ dependencies: {}, lockfileVersion: 3, packages: {} }),
+  },
+  "a lock file with a field of nobody": {
+    reason: OTHER_FORM,
+    text: JSON.stringify({ lockfileVersion: 3, other: {}, packages: {} }),
+  },
+  "a lock file with an older version": {
+    reason: OTHER_FORM,
+    text: JSON.stringify({ lockfileVersion: 2, packages: {} }),
+  },
+  "a lock file without entries": {
+    reason: OTHER_FORM,
+    text: JSON.stringify({ lockfileVersion: 3 }),
+  },
   "a name in other letters": changed(`the registry calls it ${VULNERABLE} ${VERSION}`, "tool", {
     name: OTHER_LETTERS,
     resolved: VULNERABLE_ADDRESS,
@@ -261,19 +278,18 @@ await test("a package whose folder another computer takes for another one fails"
   );
 });
 
-await test("a package inside a linked folder that is not beside the lock file passes", async () => {
+// The command `npm ci` installs nothing for a linked folder outside of the project. Two such folders can also be one for `npm audit`, which works in another folder, not as deep.
+await test("a package inside a linked folder outside of the project fails", async () => {
   const project = { dependencies: { own: "file:../own" }, name: "app" };
-  const own = { dependencies: { other: VERSION }, name: "own", version: VERSION };
   const packages = {
     "": project,
-    "../own": own,
+    "../own": { dependencies: { other: VERSION }, version: VERSION },
     "../own/node_modules/other": entryOf("other"),
     "node_modules/own": { link: true, resolved: "../own" },
   };
   const { report, status } = await checkProject({
     [`app/${LOCK_FILE}`]: JSON.stringify({ lockfileVersion: 3, name: "app", packages }),
-    "app/package.json": JSON.stringify(project),
-    "own/package.json": JSON.stringify(own),
   });
-  assert.equal(status, SUCCESS, report);
+  assert.equal(status, NOT_CHECKED, report);
+  assert.ok(report.includes("these entries are wrong: ../own/node_modules/other"), report);
 });

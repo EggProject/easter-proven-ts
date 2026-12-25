@@ -1,15 +1,23 @@
-// Compares an entry of a lock file with what npm writes for the same package of the registry, for scripts/lock-files.mjs. The command `npm ci` believes the entry: it installs no package that the entry marks for another system, and none that the entry says another package brings with it.
+// Compares an entry of a lock file with what npm writes for the same package, for scripts/lock-files.mjs. The command `npm ci` believes the entry: it installs no package that the entry marks for another system, and none that the entry says another package brings with it.
 import { EMPTY_LENGTH } from "./settings.mjs";
 import { isDeepStrictEqual } from "node:util";
 
 /**
  * What the registry says about a version of a package. The registry sends the packages that it contains in one of two spellings, as its author wrote it.
- * @typedef {{ readonly _hasShrinkwrap?: unknown, readonly bundleDependencies?: unknown, readonly bundledDependencies?: unknown, readonly dist: { readonly integrity?: string, readonly tarball: string }, readonly name: string, readonly version: string }} Manifest
+ * @typedef {Content & { readonly bundledDependencies?: unknown, readonly dist: { readonly integrity?: string, readonly tarball: string }, readonly name: string, readonly version: string }} Manifest
+ * @typedef {import("./npm-parts.mjs").Content} Content
+ */
+
+/**
+ * The parts of npm, an entry of a lock file, and its fields.
+ * @typedef {import("./npm-parts.mjs").Npm} Npm
+ * @typedef {import("./lock-files.mjs").LockedPackage} LockedPackage
+ * @typedef {Readonly<Record<string, unknown>>} Fields
  */
 
 /**
  * An entry of a lock file: the name of its folder, its content, and the name of the package.
- * @typedef {{ readonly folder: string, readonly locked: import("./lock-files.mjs").LockedPackage, readonly name: string }} Entry
+ * @typedef {{ readonly folder: string, readonly locked: LockedPackage, readonly name: string }} Entry
  */
 
 // The fields that decide nothing about the installed files. The first ones say why the package is there: npm works them out again from what the packages ask for, and the registry does not know them. The others are texts for people; the registry can change one later, and some versions of npm do not write it.
@@ -27,10 +35,13 @@ const NOTES = new Set([
 const LIBRARY = "libc";
 // The program npm calls the package.json of a package so.
 const CONTENT = "pkg";
+// The folder of the project in which npm works out an entry of the registry.
+const ROOT = "/";
+const BRINGS_PACKAGES = "it brings other packages with it";
 
 /**
  * Says whether a package brings other packages with it. They are installed whatever the lock file of the project says about them.
- * @param {Manifest} manifest - What the registry says about the package.
+ * @param {Content & { readonly bundledDependencies?: unknown }} content - What the registry says about the package, or its package.json.
  * @returns {boolean} Whether it does.
  */
 const hasPackages = ({ _hasShrinkwrap: hasLockFile, bundleDependencies, bundledDependencies }) => {
@@ -40,25 +51,29 @@ const hasPackages = ({ _hasShrinkwrap: hasLockFile, bundleDependencies, bundledD
 };
 
 /**
- * Lets npm work out the entry that it writes for a package of the registry.
- * @param {string} folder - The name of the folder that the package is installed in.
- * @param {Manifest} manifest - What the registry says about the package.
- * @param {Pick<import("./npm-parts.mjs").Npm, "Arborist" | "normalize">} npm - The parts of npm.
- * @returns {Readonly<Record<string, unknown>>} The entry.
+ * Compares an entry with the one that npm writes.
+ * @param {object} entry - The entry.
+ * @param {Fields} expected - What npm writes.
+ * @param {string} source - Where npm has it from.
+ * @returns {string[]} The differences.
  */
-const entryFor = (folder, manifest, { Arborist: { Node, Shrinkwrap }, normalize }) => {
-  const { integrity, tarball: resolved } = manifest.dist;
-  const parent = new Node({ [CONTENT]: {}, path: "/" });
-  const content = normalize(manifest);
-  const node = new Node({ [CONTENT]: content, integrity, name: folder, parent, resolved });
-  return Shrinkwrap.metaFromNode(node, "/");
+const compareFields = (entry, expected, source) => {
+  const locked = /** @type {Fields} */ (entry);
+  const fields = Object.keys({ ...expected, ...locked })
+    .filter((field) => !NOTES.has(field) && !isDeepStrictEqual(locked[field], expected[field]))
+    .filter((field) => field !== LIBRARY || Object.hasOwn(locked, field));
+  return fields.map((field) => {
+    const isStated = Object.hasOwn(expected, field);
+    const answer = isStated ? `${field} ${JSON.stringify(expected[field])}` : `no ${field}`;
+    return `${source} states ${answer}`;
+  });
 };
 
 /**
  * Compares the entry of a package with what the registry says about it.
  * @param {Entry} entry - The entry.
  * @param {Manifest} manifest - What the registry says.
- * @param {Pick<import("./npm-parts.mjs").Npm, "Arborist" | "normalize">} npm - The parts of npm.
+ * @param {Pick<Npm, "Arborist" | "normalize">} npm - The parts of npm.
  * @returns {string[]} The differences that let npm install something else than npm audit asks about; none when there is no such difference.
  */
 const differencesOf = ({ folder, locked, name }, manifest, npm) => {
@@ -66,18 +81,41 @@ const differencesOf = ({ folder, locked, name }, manifest, npm) => {
     return [`the registry calls it ${manifest.name} ${manifest.version}`];
   }
   if (hasPackages(manifest)) {
-    return ["it brings other packages with it"];
+    return [BRINGS_PACKAGES];
   }
-  const entry = /** @type {Readonly<Record<string, unknown>>} */ (locked);
-  const expected = entryFor(folder, manifest, npm);
-  const fields = Object.keys({ ...expected, ...entry })
-    .filter((field) => !NOTES.has(field) && !isDeepStrictEqual(entry[field], expected[field]))
-    .filter((field) => field !== LIBRARY || Object.hasOwn(entry, field));
-  return fields.map((field) => {
-    const isStated = Object.hasOwn(expected, field);
-    const answer = isStated ? `${field} ${JSON.stringify(expected[field])}` : `no ${field}`;
-    return `the registry states ${answer}`;
-  });
+  const { Node, Shrinkwrap } = npm.Arborist;
+  const { integrity, tarball: resolved } = manifest.dist;
+  const parent = new Node({ [CONTENT]: {}, path: ROOT });
+  const content = npm.normalize(manifest);
+  const node = new Node({ [CONTENT]: content, integrity, name: folder, parent, resolved });
+  return compareFields(locked, Shrinkwrap.metaFromNode(node, ROOT), "the registry");
 };
 
-export { differencesOf };
+/**
+ * Compares the entry of a folder of our own with its package.json. The command `npm ci` believes marks in the entry that no package.json has: with one of them it installs nothing that the package asks for, and says nothing.
+ * @param {{ readonly directory: string, readonly folder: string, readonly locked: LockedPackage }} entry - The folder of the lock file, the folder of the package, and the entry.
+ * @param {Pick<Npm, "Arborist" | "readPackage">} npm - The parts of npm.
+ * @returns {Promise<string[]>} The differences; none when there is no difference.
+ * @throws {Error} When npm cannot read the package.json. An installation then takes the entry in its place, and says nothing.
+ */
+const ownDifferencesOf = async ({ directory, folder, locked }, npm) => {
+  const { Node, Shrinkwrap } = npm.Arborist;
+  const { content } = await npm.readPackage(folder);
+  if (hasPackages(content)) {
+    return [BRINGS_PACKAGES];
+  }
+  // For the project itself npm always writes the name, for another folder only when the folder has a different one.
+  const root = folder === directory ? {} : { root: new Node({ [CONTENT]: {}, path: directory }) };
+  const node = new Node({ [CONTENT]: content, path: folder, ...root });
+  return compareFields(locked, Shrinkwrap.metaFromNode(node, directory), "the package.json");
+};
+
+/**
+ * Compares the entry of a link with the only fields that npm writes for it.
+ * @param {LockedPackage} locked - The entry.
+ * @returns {string[]} The differences; none when there is no difference.
+ */
+const linkDifferencesOf = (locked) =>
+  compareFields(locked, { link: true, resolved: locked.resolved }, "npm");
+
+export { differencesOf, linkDifferencesOf, ownDifferencesOf };

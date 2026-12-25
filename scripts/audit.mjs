@@ -198,8 +198,8 @@ const conclude = (statuses) => {
  * @returns {Promise<Audit>} The result.
  */
 const audit = async (root, address) => {
-  const { lockFiles, readJson } = await openCheckout(root);
-  const sources = { readJson, registry: connectTo(address) };
+  const { lockFiles, lockFolders, readJson } = await openCheckout(root);
+  const sources = { lockFolders, readJson, registry: connectTo(address) };
   const audits = await Promise.all(lockFiles.map(async (file) => tryLockFile(root, file, sources)));
   const { lines, status } = conclude(audits.map((result) => result.status));
   return { lines: [...audits.flatMap((result) => result.lines), ...lines], status };
