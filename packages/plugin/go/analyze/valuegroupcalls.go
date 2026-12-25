@@ -79,10 +79,12 @@ func (reader *groupReader) called(call *groupCall) {
 // projectCall applies what a function of the project can do.
 func (reader *groupReader) projectCall(call *groupCall, declaration *shimast.Node) {
 	analyzer := reader.analyzer
-	disturbed := &analyzer.calledEffects(call.node, declaration).disturbed
+	effects := analyzer.calledEffects(call.node, declaration)
+	disturbed := &effects.disturbed
 	function := analyzer.functionValue(call.callee)
 
 	reader.runs(call, function, disturbed)
+	reader.usedBy(call, effects)
 
 	if function == nil && !isMemberAccess(call.callee) && !analyzer.namesClass(call.callee) &&
 		call.callee.Kind != shimast.KindSuperKeyword {
@@ -91,8 +93,54 @@ func (reader *groupReader) projectCall(call *groupCall, declaration *shimast.Nod
 	}
 
 	joinGroups(call.result, reader.nestedClass(call.callee))
+	reader.copied(reader.nestedClass(call.callee), call.result)
 	joinGroups(append(reader.disturbedArguments(call, disturbed),
 		reader.disturbedBy(call, call.receiver, disturbed.receiver))...)
+}
+
+// usedBy records who has the receiver and the arguments of a call after it.
+func (reader *groupReader) usedBy(call *groupCall, effects *functionEffects) {
+	if call.receiver != call.result {
+		reader.usedValue(call, call.receiver, effects.receiver, call.callee)
+	}
+
+	spread := false
+
+	for index, argument := range call.arguments {
+		effect := effects.at(index + call.skipped)
+
+		if spread = spread || isSpread(argument); spread {
+			effect = effects.onAnyArgument()
+		}
+
+		reader.usedValue(call, reader.argumentGroup(argument), effect, argument)
+	}
+}
+
+func (reader *groupReader) usedValue(
+	call *groupCall, group *valueGroup, effect parameterEffect, place *shimast.Node,
+) {
+	if group == nil {
+		return
+	}
+
+	reader.applied(group, effect)
+
+	if effect.kept != nil {
+		group.lost(effect.kept)
+	}
+
+	if effect.awaited != nil && !settlesHere(reader.analyzer, call.node, reader.scope) {
+		group.lost(reader.heldAt(place))
+	}
+
+	if effect.returned {
+		reader.copied(group, call.result)
+	}
+
+	if effect.enclosed {
+		reader.flow(group, call.result, enclosedFlow, nil)
+	}
 }
 
 // runs applies what a function does to other values than its arguments. The
@@ -103,6 +151,7 @@ func (reader *groupReader) runs(call *groupCall, function *shimast.Node, disturb
 
 	if function != nil && function != reader.scope && reader.inScope(function) {
 		joinGroups(call.result, reader.resultGroup(function))
+		reader.copied(reader.resultGroup(function), call.result)
 
 		return
 	}
@@ -111,6 +160,7 @@ func (reader *groupReader) runs(call *groupCall, function *shimast.Node, disturb
 
 	if disturbed.gives {
 		joinGroups(call.result, reader.outside)
+		reader.copied(reader.outside, call.result)
 	}
 }
 
@@ -197,13 +247,28 @@ func (reader *groupReader) argumentGroup(argument *shimast.Node) *valueGroup {
 func (reader *groupReader) unseenCall(call *groupCall) {
 	reader.unseen(call.receiver, reader.groupOf(call.callee))
 	joinGroups(call.result, reader.outside)
+	reader.copied(reader.outside, call.result)
+	reader.copied(call.receiver, call.result)
 
 	for _, argument := range call.arguments {
 		if argument.Kind == shimast.KindSpreadElement ||
 			!reader.analyzer.outsideClass(reader.analyzer.checker.GetTypeAtLocation(argument)) {
 			reader.unseen(reader.argumentGroup(argument))
+
+			if !reader.heldWeakly(call, argument) {
+				reader.argumentGroup(argument).lost(invisiblePlace())
+			}
 		}
 	}
+}
+
+// heldWeakly reports whether an argument is the target or the token of a
+// FinalizationRegistry, which does not keep them.
+func (reader *groupReader) heldWeakly(call *groupCall, argument *shimast.Node) bool {
+	return reader.analyzer.declaredInStandardLibrary(call.node) &&
+		standardFunctionOf(reader.analyzer.checker.GetResolvedSignature(call.node).Declaration()).owner ==
+			finalizationRegistry && !slices.ContainsFunc(call.arguments, isSpread) &&
+		slices.Index(call.arguments, argument) != singleArgument
 }
 
 // standardCall applies what a function of the standard library does. A
@@ -230,6 +295,11 @@ func (reader *groupReader) standardCall(call *groupCall) {
 	given := reader.givenToStandard(call, effect)
 	if reader.analyzer.isReference(call.node) {
 		joinGroups(call.result, given)
+		reader.copied(given, call.result)
+	}
+
+	if effect == standardChanges {
+		reader.storedByStandard(call, function)
 	}
 
 	reader.runCallbacks(call, given)
@@ -261,7 +331,7 @@ func standardEffectOf(function standardFunction, node *shimast.Node) standardEff
 	case changesByName(function):
 		return standardChanges
 	case function.owner == reflectNamespace:
-		reads = slices.Contains(reflectReaders(), function.name)
+		reads = slices.Contains(reflectReaders(), function.name) || isFieldReader(function)
 	case function.owner == "":
 		reads = slices.Contains(readingFunctions(), function.name)
 	default:
@@ -296,6 +366,12 @@ func readingConstructors() []string {
 	}
 }
 
+// isFieldReader reports whether a function is Reflect.get, which runs no other
+// code of the project than a getter.
+func isFieldReader(function standardFunction) bool {
+	return function.owner == reflectNamespace && function.name == readingTrap
+}
+
 // reflectReaders are the functions of Reflect that run no function they get.
 func reflectReaders() []string {
 	return []string{"getOwnPropertyDescriptor", "getPrototypeOf", "has", "isExtensible", "ownKeys"}
@@ -324,12 +400,58 @@ func (reader *groupReader) changedByStandard(call *groupCall, function standardF
 	// The accessors of the target and of the sources run, too.
 	reader.unseenAccessors(call)
 
-	if len(call.arguments) > settings.EmptyLength {
-		if target := reader.argumentGroup(call.arguments[settings.FirstElement]); target != nil {
+	targets := writtenArguments(function, call.arguments).targets
+
+	for _, argument := range targets {
+		if target := reader.argumentGroup(argument); target != nil {
 			target.change()
 			target.root().asserted = true
 		}
 	}
+}
+
+// storedByStandard records what a function of the standard library stores in
+// its receiver, or in its first argument.
+func (reader *groupReader) storedByStandard(call *groupCall, function standardFunction) {
+	switch {
+	case len(firstArgumentWriters()[function.owner]) > settings.EmptyLength:
+		written := writtenArguments(function, call.arguments)
+		for _, target := range written.targets {
+			reader.storedInto(reader.argumentGroup(target), written.values)
+		}
+
+		if len(written.targets) == settings.EmptyLength {
+			reader.storedInto(nil, written.values)
+		}
+	case function.name == insertComputedMethod:
+		// What the callback returns is stored, and not the callback.
+		reader.stored(call.result, call.receiver, call.node)
+		reader.storedInto(call.receiver, call.arguments[:min(singleArgument, len(call.arguments))])
+	case storesArguments(call):
+		reader.storedInto(call.receiver, call.arguments)
+	default:
+	}
+}
+
+// storedInto records values that are stored in an object; one that is not known
+// can outlive the call.
+func (reader *groupReader) storedInto(container *valueGroup, values []*shimast.Node) {
+	for _, value := range values {
+		if group := reader.argumentGroup(value); container == nil {
+			group.lost(reader.unproven(value))
+		} else {
+			reader.stored(group, container, spreadValue(value))
+		}
+	}
+}
+
+// spreadValue is the value a spread argument spreads, or the argument itself.
+func spreadValue(argument *shimast.Node) *shimast.Node {
+	if isSpread(argument) {
+		return argument.Expression()
+	}
+
+	return argument
 }
 
 func (reader *groupReader) unseenAccessors(call *groupCall) {
@@ -348,13 +470,28 @@ func (reader *groupReader) unseenAccessors(call *groupCall) {
 func (reader *groupReader) standardRuns(call *groupCall, function standardFunction) {
 	reader.throws = reader.throws || !isArrayOwner(function.owner) && function.owner != mathObject
 
+	for _, run := range reader.analyzer.standardRunsOf(call.node, function) {
+		reader.implicitly(reader.groupOf(run.object), run.functions)
+	}
+
 	switch {
 	case function.owner == jsonObject:
 		reader.writtenAsText(call)
 	case call.node.Kind == shimast.KindNewExpression, slices.Contains(iteratingFunctions(), function.name):
 		reader.iteratedArguments(call)
-	case function.owner == objectConstructor, function.name == "structuredClone":
+	case function.owner == objectConstructor, function.name == cloneFunction, isFieldReader(function):
 		reader.unseenAccessors(call)
+	default:
+		reader.converts(call, function)
+	}
+}
+
+// converts handles what a function converts to a number or a text.
+func (reader *groupReader) converts(call *groupCall, function standardFunction) {
+	switch {
+	case function.owner == reflectNamespace:
+		// It converts the key only.
+		reader.convertedPositions(call)
 	case isArrayOwner(function.owner):
 		reader.convertedElements(call, function.name)
 	case !convertsNothing(function):
@@ -397,14 +534,16 @@ func convertsNothing(function standardFunction) bool {
 // writes.
 func (reader *groupReader) writtenAsText(call *groupCall) {
 	if reader.analyzer.hasMember(memberKey{name: "toJSON", kind: calledMember}) {
-		reader.unseenCall(call)
+		// What toJSON stores is known (standardRunsOf).
+		reader.unseen(reader.argumentGroups(call)...)
 	}
 
 	reader.unseenAccessors(call)
 }
 
 // convertedPositions handles the arguments of a method of an array that are
-// converted to a number (at, slice). An element is not converted.
+// converted to a number (at, slice), and the key that a function of Reflect
+// gets. An element and an object are not converted.
 func (reader *groupReader) convertedPositions(call *groupCall) {
 	for index, argument := range call.arguments {
 		parameter := reader.analyzer.parameterType(call.node, index)
@@ -476,6 +615,11 @@ func (reader *groupReader) overriddenStandard(call *groupCall, function standard
 	for index, argument := range call.arguments {
 		reader.disturbedBy(call, reader.argumentGroup(argument), disturbed.at(index))
 	}
+
+	receiver := reader.analyzer.checker.GetTypeAtLocation(call.callee.Expression())
+	for _, member := range reader.analyzer.fitting(key, receiver) {
+		reader.usedBy(call, reader.analyzer.effectsBehind(member))
+	}
 }
 
 // givenToStandard joins what a function of the standard library can put
@@ -487,7 +631,21 @@ func (reader *groupReader) givenToStandard(call *groupCall, effect standardEffec
 		return nil
 	}
 
-	groups := []*valueGroup{newValueGroup()}
+	given := newValueGroup()
+
+	for _, group := range reader.groupsGiven(call) {
+		joinGroups(given, group)
+		reader.partOf(group, given)
+		reader.copied(group, given)
+	}
+
+	return given
+}
+
+// groupsGiven are the receiver and the arguments that are values for a
+// function of the standard library, and no function it runs.
+func (reader *groupReader) groupsGiven(call *groupCall) []*valueGroup {
+	var groups []*valueGroup
 	if !reader.isNamespace(call.callee) {
 		groups = append(groups, call.receiver)
 	}
@@ -500,7 +658,7 @@ func (reader *groupReader) givenToStandard(call *groupCall, effect standardEffec
 		}
 	}
 
-	return joinGroups(groups...)
+	return groups
 }
 
 // isCallback reports whether an argument is a function: its type can be
@@ -548,8 +706,18 @@ func (reader *groupReader) runCallbacks(call *groupCall, given *valueGroup) {
 		}
 
 		if reader.analyzer.hidesByGuard(argument) {
-			joinGroups(reader.outside, given)
+			reader.hiddenByGuard(argument, given)
 		}
+	}
+}
+
+// hiddenByGuard handles a type guard that gives the values it lets through
+// another type.
+func (reader *groupReader) hiddenByGuard(guard *shimast.Node, given *valueGroup) {
+	joinGroups(reader.outside, given)
+
+	if !reader.analyzer.provesPredicate(reader.analyzer.functionValue(guard)) {
+		given.lost(reader.unproven(guard))
 	}
 }
 
@@ -558,6 +726,7 @@ func (reader *groupReader) holdCallbacks(call *groupCall) {
 	for _, argument := range call.arguments {
 		if group := reader.groupOf(argument); reader.isCallback(argument) && group != nil {
 			group.hold()
+			group.lost(reader.heldAt(argument))
 		}
 	}
 }
@@ -569,6 +738,11 @@ func (reader *groupReader) runCallback(call *groupCall, argument *shimast.Node, 
 	case function == nil:
 		reader.unseen(given, reader.argumentGroup(argument))
 		joinGroups(call.result, reader.outside)
+		reader.copied(reader.outside, call.result)
+
+		if !reader.analyzer.getsNoObject(argument) {
+			given.lost(invisiblePlace())
+		}
 	case function == skipOuter(argument):
 		reader.callbacks[function] = true
 
@@ -577,14 +751,17 @@ func (reader *groupReader) runCallback(call *groupCall, argument *shimast.Node, 
 		}
 
 		joinGroups(call.result, reader.resultGroup(function))
+		reader.copied(reader.resultGroup(function), call.result)
 	default:
 		reader.runNamedCallback(call, function, given)
 	}
 }
 
 func (reader *groupReader) runNamedCallback(call *groupCall, function *shimast.Node, given *valueGroup) {
-	disturbed := &reader.analyzer.effectsOf(function).disturbed
+	effects := reader.analyzer.effectsOf(function)
+	disturbed := &effects.disturbed
 	reader.runs(call, function, disturbed)
+	reader.usedValue(call, given, effects.onAnyArgument(), call.callee)
 	reader.disturbedBy(call, given, disturbed.from(settings.FirstElement))
 }
 

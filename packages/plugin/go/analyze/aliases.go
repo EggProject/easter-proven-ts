@@ -442,7 +442,9 @@ func (analyzer *Analyzer) preservesSeen(target, source *shape, seen map[shapePai
 	case shapeObject:
 		return analyzer.preservesFields(targetInner, sourceInner, seen)
 	case shapeArray:
-		element := &field{shape: targetInner.element(), name: "", optional: false, readonly: targetInner.readonly}
+		element := &field{
+			shape: targetInner.element(), name: "", optional: false, readonly: targetInner.readonly, method: false,
+		}
 
 		return analyzer.preservesSlot(element, sourceInner.element(), seen)
 	case shapeScalar:

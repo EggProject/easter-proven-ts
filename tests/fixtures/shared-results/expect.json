@@ -135,6 +135,14 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP403",
+        "file": "src/await-variable.ts",
+        "line": 6,
+        "contains": [
+          "checked(raw) is used after it was captured by the function at src/await-variable.ts:6, which can run after use returns"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/await-variable.ts",
         "line": 6,
@@ -803,6 +811,14 @@
         "file": "src/then-parameter-inline.ts",
         "line": 4,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/then-parameter-inline.ts",
+        "line": 7,
+        "contains": [
+          "Promise.resolve(raw) is used after it was captured by the function at src/then-parameter-inline.ts:7, which can run after use returns"
+        ]
       },
       {
         "code": "CP200",

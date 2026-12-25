@@ -132,12 +132,12 @@ func (analyzer *Analyzer) collectOverride(class *shimast.Node) {
 func (analyzer *Analyzer) collectOverridingMember(class *shimchecker.Type, member *shimast.Node) {
 	index := analyzer.effects.members
 	if member.Kind == shimast.KindConstructor && member.Body() != nil && analyzer.makesOwnKind(class) {
-		index.override(constructorMember, memberFunction{declaration: member})
+		index.override(constructorMember, projectMember(member))
 	}
 
 	name, _ := analyzer.nameWrittenIn(member)
 	if declaration, runs := analyzer.declaredFunction(member, name); runs && analyzer.overrides(class, name) {
-		index.override(name, memberFunction{declaration: declaration})
+		index.override(name, projectMember(declaration))
 	}
 }
 
@@ -170,7 +170,7 @@ func (analyzer *Analyzer) collectAssignedMembers(node *shimast.Node) {
 
 	for _, source := range node.Arguments()[singleArgument:] {
 		if analyzer.hidesType(source) {
-			analyzer.effects.members.override(anyName, memberFunction{declaration: nil})
+			analyzer.effects.members.override(anyName, unknownMember())
 		} else {
 			analyzer.collectCopiedMembers(target, analyzer.checker.GetTypeAtLocation(source))
 		}
@@ -184,7 +184,7 @@ func (analyzer *Analyzer) collectCopiedMembers(target, source *shimchecker.Type)
 		declaration := property.ValueDeclaration()
 		if declaration != nil && !isStandardLibraryFile(sourceFileOf(declaration)) &&
 			analyzer.overrides(target, property.Name()) {
-			analyzer.effects.members.override(property.Name(), memberFunction{declaration: nil})
+			analyzer.effects.members.override(property.Name(), unknownMember())
 		}
 	}
 }
@@ -229,10 +229,13 @@ func (analyzer *Analyzer) overriddenRuns(names []string) bool {
 	return !disturbed.changesNothing()
 }
 
+// toTextMethod is the method JSON.stringify runs of an object.
+const toTextMethod = "toJSON"
+
 // conversionMembers run when an object is converted to a number or a text.
 func conversionMembers() []string {
 	return []string{
-		"valueOf", "toString", "toLocaleString", "toISOString", "toJSON", "join", "name", "message",
+		"valueOf", "toString", "toLocaleString", "toISOString", toTextMethod, "join", "name", "message",
 		symbolNameSign + "toPrimitive", symbolNameSign + "toStringTag",
 	}
 }

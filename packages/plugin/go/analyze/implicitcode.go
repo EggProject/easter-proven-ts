@@ -23,19 +23,21 @@ func calleeOf(node *shimast.Node) *shimast.Node {
 // setter of the project can be behind its name. stored is the value a setter
 // gets, or nil.
 func (walker *ownershipWalker) accessed(node *shimast.Node, kind memberKind, stored *shimast.Node) {
-	if walker.summary == nil && stored == nil {
+	object := node.Expression()
+
+	if name, known := walker.analyzer.accessedName(node); !known {
+		walker.unnamedAccess(object, kind)
+	} else if effects := walker.analyzer.accessorEffects(node, name, kind); effects == nil {
 		return
+	} else {
+		walker.runs(effects)
 	}
 
-	name, known := walker.analyzer.accessedName(node)
-	if !known {
-		walker.unnamedAccess(node.Expression(), kind)
+	functions := walker.analyzer.accessorFunctions(node, kind)
+	walker.implicitly(object, functions, nodeText(walker.file, node))
 
-		return
-	}
-
-	if effects := walker.analyzer.accessorEffects(node, name, kind); effects != nil {
-		walker.accessorRuns(node, effects, stored)
+	if stored != nil {
+		walker.givenToSetter(node, stored, functions)
 	}
 }
 
@@ -45,6 +47,45 @@ func (walker *ownershipWalker) unnamedAccess(object *shimast.Node, kind memberKi
 	if walker.analyzer.unnamedRuns(object, kind) {
 		walker.unanalysedCall()
 	}
+}
+
+// implicitly applies what functions that run without a call do with the
+// object they belong to, like a call of them. what names in messages what runs
+// them.
+func (walker *ownershipWalker) implicitly(object *shimast.Node, functions []memberFunction, what string) {
+	walker.implicitlyHeld(object, walker.containerHolders(object), functions, what)
+}
+
+func (walker *ownershipWalker) implicitlyHeld(
+	node *shimast.Node, holders []*holder, functions []memberFunction, what string,
+) {
+	if len(functions) == settings.EmptyLength || len(holders) == settings.EmptyLength {
+		return
+	}
+
+	effect := walker.analyzer.implicitEffect(functions)
+	// The object a getter returns, or a part of it, is what the expression gives.
+	effect.kept = effect.escaped
+
+	walker.applyEffect(node, &lentArgument{
+		node: node, declared: nil, parameter: thisKeyword, holders: holders, effect: effect,
+		callback: false, callbackChanges: false, readonly: false, into: "parameter " + thisKeyword + " of " + what,
+	})
+}
+
+// givenToSetter gives a value to the setters that can be behind a member.
+func (walker *ownershipWalker) givenToSetter(node, stored *shimast.Node, functions []memberFunction) {
+	effect := noEffect()
+
+	for _, member := range functions {
+		effect = effect.joined(walker.analyzer.effectsBehind(member).at(settings.FirstElement))
+	}
+
+	walker.applyEffect(node, &lentArgument{
+		node: stored, declared: walker.analyzer.writtenType(node), parameter: "", holders: walker.holdersOf(stored),
+		effect: effect, callback: false, callbackChanges: false, readonly: false,
+		into: "the setter " + nodeText(walker.file, node),
+	})
 }
 
 // unnamedRuns reports whether reading or writing a member of a value under a
@@ -58,52 +99,46 @@ func (analyzer *Analyzer) unnamedRuns(object *shimast.Node, kind memberKind) boo
 	return analyzer.accessorsChange(kind)
 }
 
-// accessorRuns applies what the accessors behind a member do.
-func (walker *ownershipWalker) accessorRuns(node *shimast.Node, effects *functionEffects, stored *shimast.Node) {
-	walker.runs(effects)
-
-	object := node.Expression()
-
-	if effects.receiver.changed {
-		walker.writtenThrough(object)
-	}
-
-	if effects.receiver.kept != nil {
-		walker.keep(walker.containerHolders(object), effects.receiver.kept, nil)
-	}
-
-	if stored != nil && effects.at(settings.FirstElement).kept != nil {
-		walker.givenToSetter(node, stored, effects.at(settings.FirstElement).kept)
-	}
-}
-
-// givenToSetter moves a value into a setter that stores it.
-func (walker *ownershipWalker) givenToSetter(node, stored *shimast.Node, place *keptPlace) {
-	holders := walker.holdersOf(stored)
-	walker.keep(holders, place, walker.analyzer.writtenType(node))
-
-	record := moveRecord{
-		at: stored, into: "the setter " + nodeText(walker.file, node),
-		location: walker.analyzer.location(walker.file, stored), stores: walker.storesAt(place), later: false,
-		declared: walker.analyzer.writtenType(node), element: nil,
-	}
-
-	mutable := slices.DeleteFunc(holders, func(current *holder) bool { return !current.mutable })
-	walker.moveInto(stored, mutable, &record, "pass a new object with the same fields")
-}
-
 func (analyzer *Analyzer) isArrayLikeNode(node *shimast.Node) bool {
 	current := analyzer.checker.GetTypeAtLocation(node)
 
 	return current != nil && analyzer.isArrayLike(current)
 }
 
-// converted records in a summary that values are converted to a number or a
-// string, which runs valueOf, toString or Symbol.toPrimitive of an object.
+// converted handles values that are converted to a number or a string, which
+// runs valueOf, toString or Symbol.toPrimitive of an object.
 func (walker *ownershipWalker) converted(values ...*shimast.Node) {
 	if walker.summary != nil && walker.analyzer.conversionRuns(values...) {
 		walker.unanalysedCall()
 	}
+
+	for _, value := range values {
+		walker.implicitly(value, walker.analyzer.conversionFunctions(value),
+			"the conversion of "+nodeText(walker.file, value))
+	}
+}
+
+// testedInstance handles a value that instanceof tests, which
+// Symbol.hasInstance of the class gets as its argument.
+func (walker *ownershipWalker) testedInstance(expression *shimast.BinaryExpression) {
+	effect := noEffect()
+
+	for _, member := range walker.analyzer.instanceTests(expression.Right) {
+		effect = effect.joined(walker.analyzer.effectsBehind(member).at(settings.FirstElement))
+	}
+
+	walker.applyEffect(expression.AsNode(), &lentArgument{
+		node: expression.Left, declared: nil, parameter: "", holders: walker.holdersOf(expression.Left),
+		effect: effect, callback: false, callbackChanges: false, readonly: false,
+		into: "the test " + nodeText(walker.file, expression.AsNode()),
+	})
+}
+
+// instanceTests are the functions of the project that instanceof can run for a
+// class.
+func (analyzer *Analyzer) instanceTests(class *shimast.Node) []memberFunction {
+	return analyzer.fitting(memberKey{name: symbolNameSign + "hasInstance", kind: calledMember},
+		analyzer.checker.GetTypeAtLocation(class))
 }
 
 // conversionRuns reports whether converting one of the values to a number or
@@ -156,12 +191,15 @@ func templateValues(template *shimast.Node) []*shimast.Node {
 	return values
 }
 
-// iterated records in a summary that a value is iterated, which runs its
-// Symbol.iterator: code of the project unless the type comes from outside it.
+// iterated handles a value that is iterated, which runs its Symbol.iterator:
+// code of the project unless the type comes from outside it.
 func (walker *ownershipWalker) iterated(value *shimast.Node) {
 	if walker.summary != nil && walker.analyzer.iterationRuns(value) {
 		walker.unanalysedCall()
 	}
+
+	walker.implicitly(value, walker.analyzer.iterationFunctions(value),
+		"the iterator of "+nodeText(walker.file, value))
 }
 
 // iterationRuns reports whether iterating a value can run code of the
@@ -195,20 +233,28 @@ func (analyzer *Analyzer) iteratesOutside(current *shimchecker.Type) bool {
 // no code of the project. The iterator of any other type can be a generator of
 // the project.
 func standardIterables() []string {
-	return []string{
+	return append(typedArrays(),
 		mapTypeName, setTypeName, readonlyMapTypeName, readonlySetTypeName, stringTypeName,
 		"ArrayIterator", "MapIterator", "SetIterator", "StringIterator", "RegExpStringIterator",
+	)
+}
+
+func typedArrays() []string {
+	return []string{
 		"Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array",
 		"Float16Array", "Float32Array", "Float64Array", "BigInt64Array", "BigUint64Array",
 	}
 }
 
-// destructured records in a summary that a pattern reads a value: an array
+// destructured handles a pattern that reads the value of holders: an array
 // pattern iterates it, an object pattern can run a getter.
-func (walker *ownershipWalker) destructured(pattern *shimast.Node) {
+func (walker *ownershipWalker) destructured(pattern *shimast.Node, holders []*holder) {
 	if walker.summary != nil && walker.analyzer.patternRuns(pattern) {
 		walker.unanalysedCall()
 	}
+
+	walker.implicitlyHeld(pattern, holders, walker.analyzer.patternMembers(pattern),
+		"what "+nodeText(walker.file, pattern)+" reads")
 }
 
 // patternRuns reports whether reading a value into a pattern can run code of
@@ -234,11 +280,16 @@ func (analyzer *Analyzer) nestedPatternRuns(pattern *shimast.Node) bool {
 	})
 }
 
-// readFields records in a summary that every field of a value is read.
-func (walker *ownershipWalker) readFields(value *shimast.Node) {
+// readFields handles a spread of a value into an object, which reads every
+// field of the value.
+func (walker *ownershipWalker) readFields(spread *shimast.Node) {
+	value := spread.Expression()
 	if walker.summary != nil && walker.analyzer.fieldsRun(value) {
 		walker.unanalysedCall()
 	}
+
+	current := walker.analyzer.checker.GetTypeAtLocation(value)
+	walker.implicitly(value, walker.analyzer.everyAccessor(current, getterMember), nodeText(walker.file, spread))
 }
 
 // fieldsRun reports whether reading the fields of a value can run a getter of
@@ -314,61 +365,46 @@ func (analyzer *Analyzer) getterEffects(node *shimast.Node) (*functionEffects, b
 	return effects, effects != nil && !effects.disturbed.changesNothing()
 }
 
-// taggedCall applies what the function of a tagged template does with the
-// values between its texts.
-func (walker *ownershipWalker) taggedCall(node *shimast.Node) {
-	var values []*shimast.Node
-
-	if template := node.AsTaggedTemplateExpression().Template; template.Kind == shimast.KindTemplateExpression {
-		values = templateValues(template)
+// disposedNames are the names of a using declaration whose disposal does more
+// with the value than reading it.
+func (walker *ownershipWalker) disposedNames(list *shimast.Node) []*shimast.Node {
+	if list.Kind != shimast.KindVariableDeclarationList || list.Flags&shimast.NodeFlagsUsing == noFlags {
+		return nil
 	}
 
-	declaration := walker.analyzer.projectCallee(node)
-	if declaration == nil {
-		walker.outsideTag(node, values)
+	var names []*shimast.Node
 
-		return
-	}
-
-	effects := walker.analyzer.calledEffects(node, declaration)
-	parameters := argumentParameters(declaration)
-	lent := make([]lentArgument, settings.EmptyLength, len(values))
-
-	for index, value := range values {
-		// The first parameter gets the texts.
-		if parameter := parameterAt(parameters, index+singleArgument); parameter != nil {
-			lent = append(lent, walker.lentTemplateValue(value, parameter, effects.at(index+singleArgument)))
+	for _, declaration := range list.AsVariableDeclarationList().Declarations.Nodes {
+		effect := walker.analyzer.implicitEffect(walker.analyzer.disposingFunctions(declaration.Name()))
+		if effect.escaped != nil || effect.changed || effect.thrown {
+			names = append(names, declaration.Name())
 		}
 	}
 
-	walker.applyCall(node, effects, lent)
+	return names
 }
 
-// outsideTag gives the values of a tagged template to a function outside the
-// project.
-func (walker *ownershipWalker) outsideTag(node *shimast.Node, values []*shimast.Node) {
-	walker.unanalysedCall()
-
-	lent := make([]lentArgument, settings.EmptyLength, len(values))
-	for _, value := range values {
-		lent = append(lent, walker.lentOutside(value, nodeText(walker.file, value)))
+// disposal is the code that a using declaration runs at the end of its block
+// when it does more with the value than reading it, or nil.
+func (walker *ownershipWalker) disposal(statement *shimast.Node) *lastCode {
+	list := statement
+	if statement.Kind == shimast.KindVariableStatement {
+		list = statement.AsVariableStatement().DeclarationList
 	}
 
-	for index := range lent {
-		walker.applyEffect(node, &lent[index])
+	names := walker.disposedNames(list)
+	if len(names) == settings.EmptyLength {
+		return nil
 	}
-}
 
-func (walker *ownershipWalker) lentTemplateValue(
-	value, parameter *shimast.Node, effect parameterEffect,
-) lentArgument {
-	current := lentArgument{
-		node: value, declared: nil, parameter: declarationName(parameter), holders: nil, effect: effect,
-		callback: false, callbackChanges: false, readonly: walker.analyzer.readonlyParameter(parameter),
-	}
-	walker.lentHolders(&current)
+	return &lastCode{place: list, how: "the end of its block", walk: func() bool {
+		for _, name := range names {
+			walker.implicitly(name, walker.analyzer.disposingFunctions(name),
+				"the end of the block of "+nodeText(walker.file, name))
+		}
 
-	return current
+		return false
+	}}
 }
 
 // yieldExpression walks yield value: the code that runs through the generator

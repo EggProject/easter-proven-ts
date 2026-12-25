@@ -40,7 +40,7 @@ func TestCodeThatRunsWithoutACallEndsTheFacts(test *testing.T) {
 	test.Parallel()
 
 	statements := map[string]string{
-		"getter":                 "const read = trap.reading; if (read > 5) { return 0; }",
+		getterForm:               "const read = trap.reading; if (read > 5) { return 0; }",
 		"getter by a string":     `const read = trap["reading"]; if (read > 5) { return 0; }`,
 		"getter after ?.":        "const read = trap?.reading; if (read > 5) { return 0; }",
 		"getter in a pattern":    "const { reading } = trap; if (reading > 5) { return 0; }",

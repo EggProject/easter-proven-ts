@@ -79,7 +79,7 @@ function change_N(): void { new Box_N().run(); }`},
 function change_N(): void { Box_N.run(); }`},
 		{name: "constructor", source: `class Box_N { constructor() { CHANGE; } }
 function change_N(): void { new Box_N(); }`},
-		{name: "getter", source: `class Box_N { get run(): number { return CHANGE; } }
+		{name: getterForm, source: `class Box_N { get run(): number { return CHANGE; } }
 function change_N(): void { id(new Box_N().run); }`},
 		{name: "setter", source: `class Box_N { set run(value: number) { CHANGE; } }
 function change_N(): void { new Box_N().run = 1; }`},

@@ -31,7 +31,10 @@ func (analyzer *Analyzer) readonlyParameter(parameter *shimast.Node) bool {
 
 // deeplyReadonly reports whether no write through a reference of the shape
 // can change a value: every field is readonly and holds a deeply readonly
-// value, every array or tuple is readonly with deeply readonly elements.
+// value, every array or tuple is readonly with deeply readonly elements. A
+// method counts as readonly while the project writes no member under its name.
+// This says who can write a value, and not that it stays as it is: a method can
+// change the object it belongs to.
 func (analyzer *Analyzer) deeplyReadonly(declared *shape, seen map[*shape]bool) bool {
 	if seen[declared] {
 		return true
@@ -45,7 +48,7 @@ func (analyzer *Analyzer) deeplyReadonly(declared *shape, seen map[*shape]bool) 
 		return true
 	case shapeObject:
 		return !slices.ContainsFunc(declared.fields, func(current *field) bool {
-			return !current.readonly || !readonlyMember(current.shape)
+			return analyzer.isWritableField(current) || !current.method && !readonlyMember(current.shape)
 		})
 	case shapeArray, shapeTuple:
 		return declared.readonly && !slices.ContainsFunc(declared.members, func(member *shape) bool {
@@ -54,25 +57,31 @@ func (analyzer *Analyzer) deeplyReadonly(declared *shape, seen map[*shape]bool) 
 	case shapeUnion, shapeIntersection:
 		return !slices.ContainsFunc(declared.members, func(member *shape) bool { return !readonlyMember(member) })
 	default:
-		return false
+		return declared.fixed
 	}
+}
+
+// isWritableField reports whether something can write a field: a method only
+// counts as written when the project replaces a member of its name.
+func (analyzer *Analyzer) isWritableField(current *field) bool {
+	if current.method {
+		return analyzer.isMethodReplaced(current.name)
+	}
+
+	return !current.readonly
 }
 
 // call walks a call or a new expression: the callee, the arguments, then
 // what the callee does with them.
 func (walker *ownershipWalker) call(node *shimast.Node) {
-	walker.expression(node.Expression())
-
-	for _, argument := range node.Arguments() {
-		walker.expression(argument)
-	}
-
-	callee := skipOuter(node.Expression())
+	callee := walker.operands(node)
 
 	switch declaration := walker.analyzer.projectCallee(node); {
 	case declaration != nil:
 		effects := walker.analyzer.calledEffects(node, declaration)
+		walker.throwsCaptured(declaration)
 		walker.applyCall(node, effects, walker.lentTo(node, declaration, effects))
+		walker.rejects(node, declaration, effects)
 	case node.Kind == shimast.KindCallExpression && walker.isArrayMethodCall(node):
 		walker.arrayMethod(node, callee)
 	case walker.analyzer.declaredInStandardLibrary(node):
@@ -82,6 +91,36 @@ func (walker *ownershipWalker) call(node *shimast.Node) {
 	default:
 		walker.outsideCall(node)
 	}
+}
+
+// operands walks what a call evaluates before it runs its callee, and returns
+// the callee.
+func (walker *ownershipWalker) operands(node *shimast.Node) *shimast.Node {
+	callee := calleeOf(node)
+	moves := walker.moves
+
+	var operands []*shimast.Node
+	if isMemberAccess(callee) {
+		operands = append(operands, callee.Expression())
+	}
+
+	if node.Kind == shimast.KindTaggedTemplateExpression {
+		walker.expression(node.AsTaggedTemplateExpression().Tag)
+	} else {
+		walker.expression(node.Expression())
+	}
+
+	for _, argument := range argumentsOf(node) {
+		if argument != nil {
+			walker.expression(argument)
+
+			operands = append(operands, argument)
+		}
+	}
+
+	walker.operandsMoved(moves, operands)
+
+	return callee
 }
 
 // isDefaultConstructor reports whether a new expression makes an object of a
@@ -116,10 +155,8 @@ func (walker *ownershipWalker) initializers(class *shimast.Node) {
 		return
 	}
 
-	for _, member := range class.Members() {
-		if member.Kind == shimast.KindPropertyDeclaration && member.Initializer() != nil && !isStatic(member) {
-			walker.expression(member.Initializer())
-		}
+	for _, value := range initialValues(class) {
+		walker.expression(value)
 	}
 }
 
@@ -129,9 +166,12 @@ func (walker *ownershipWalker) initializers(class *shimast.Node) {
 func (walker *ownershipWalker) outsideCall(node *shimast.Node) {
 	walker.unanalysedCall()
 
-	lent := make([]lentArgument, settings.EmptyLength, len(node.Arguments()))
-	for index, argument := range node.Arguments() {
-		lent = append(lent, walker.lentOutside(argument, "argument "+strconv.Itoa(index+singleArgument)))
+	lent := make([]lentArgument, settings.EmptyLength, len(argumentsOf(node)))
+
+	for index, argument := range argumentsOf(node) {
+		if argument != nil {
+			lent = append(lent, walker.lentOutside(argument, "argument "+strconv.Itoa(index+singleArgument)))
+		}
 	}
 
 	for index := range lent {
@@ -145,11 +185,8 @@ func (walker *ownershipWalker) outsideCall(node *shimast.Node) {
 func (walker *ownershipWalker) lentOutside(argument *shimast.Node, name string) lentArgument {
 	lent := lentArgument{
 		node: argument, declared: nil, parameter: name, holders: nil,
-		effect: parameterEffect{
-			kept: &keptPlace{file: nil, node: nil}, awaited: nil, asserted: false, loosened: false,
-			changed: true, returned: true,
-		},
-		callback: false, callbackChanges: false, readonly: false,
+		effect:   anyEffect(),
+		callback: false, callbackChanges: false, readonly: false, into: "",
 	}
 
 	if argument.Kind != shimast.KindSpreadElement &&
@@ -167,6 +204,8 @@ func (walker *ownershipWalker) lentOutside(argument *shimast.Node, name string) 
 func (walker *ownershipWalker) arrayMethod(node, callee *shimast.Node) {
 	method := callee.AsPropertyAccessExpression().Name().Text()
 	first, stores := arrayChangeArguments()[method]
+
+	walker.runsForStandard(node, standardFunction{owner: arrayTypeName, name: method})
 
 	if slices.Contains(arrayWriters(), method) {
 		walker.writtenThrough(callee.Expression())
@@ -203,6 +242,8 @@ func (walker *ownershipWalker) callbacks(node *shimast.Node, elements []*holder)
 		}
 
 		function := walker.analyzer.functionValue(argument)
+		walker.furtherArguments(node, argument, function)
+
 		if function == skipOuter(argument) && walker.summary != nil {
 			continue
 		}
@@ -210,6 +251,31 @@ func (walker *ownershipWalker) callbacks(node *shimast.Node, elements []*holder)
 		walker.applyEffect(node, &lentArgument{
 			node: argument, declared: nil, parameter: "the elements", holders: elements,
 			effect: walker.callbackEffect(argument, function), callback: false, callbackChanges: false, readonly: false,
+			into: "",
+		})
+	}
+}
+
+// furtherArguments applies what a function that a method of an array, a Map or
+// a Set runs does with the arguments after it: it gets the first value of
+// reduce as an argument, and any other one as its this.
+func (walker *ownershipWalker) furtherArguments(node, callback, function *shimast.Node) {
+	effects := anyEffects()
+	if function != nil {
+		effects = walker.analyzer.effectsOf(function)
+	}
+
+	effect := effects.receiver.joined(effects.onAnyArgument())
+
+	for _, argument := range node.Arguments() {
+		if argument == callback || isSpread(argument) || walker.analyzer.isCallable(argument) {
+			continue
+		}
+
+		walker.applyEffect(node, &lentArgument{
+			node: argument, declared: nil, parameter: "", holders: walker.holdersOf(argument), effect: effect,
+			callback: false, callbackChanges: false, readonly: false,
+			into: "the function " + nodeText(walker.file, calleeOf(node)) + " runs",
 		})
 	}
 }
@@ -239,7 +305,7 @@ func (walker *ownershipWalker) callbackEffect(argument, function *shimast.Node) 
 
 	effect := effects.onAnyArgument()
 	if effect.kept == nil && effect.awaited != nil {
-		effect.kept = &keptPlace{file: sourceFileOf(function), node: effect.awaited}
+		effect.kept = &keptPlace{file: sourceFileOf(function), node: effect.awaited, unproven: false}
 	}
 
 	return effect
@@ -380,7 +446,20 @@ func (analyzer *Analyzer) projectCallee(node *shimast.Node) *shimast.Node {
 // holderReaders returns, for each expression whose holders are known, the
 // holders of the object it evaluates to.
 func (walker *ownershipWalker) holderReaders() map[shimast.Kind]func(expression *shimast.Node) []*holder {
-	part := func(expression *shimast.Node) []*holder { return walker.containerHolders(expression.Expression()) }
+	part := func(expression *shimast.Node) []*holder {
+		holders := walker.containerHolders(expression.Expression())
+		if walker.analyzer.carries(expression) {
+			return holders
+		}
+
+		// A function that is read from an object is no part of it.
+		return walker.enclosedAmong(holders)
+	}
+	// The value of these is no object of the function walked: a number, a text, a
+	// boolean, undefined, a new pattern, or import.meta. What a function or a
+	// class captured is moved where it is made (nested), and what a JSX element
+	// holds is moved into it (element).
+	none := func(*shimast.Node) []*holder { return nil }
 
 	return map[shimast.Kind]func(expression *shimast.Node) []*holder{
 		shimast.KindIdentifier:               walker.identifierHolders,
@@ -402,8 +481,21 @@ func (walker *ownershipWalker) holderReaders() map[shimast.Kind]func(expression 
 		shimast.KindObjectLiteralExpression: func(expression *shimast.Node) []*holder {
 			return walker.propertyHolders(expression.Properties())
 		},
-		shimast.KindCallExpression: walker.resultHolders,
-		shimast.KindNewExpression:  walker.resultHolders,
+		shimast.KindCallExpression:           walker.resultHolders,
+		shimast.KindNewExpression:            walker.resultHolders,
+		shimast.KindTaggedTemplateExpression: walker.resultHolders,
+		shimast.KindArrowFunction:            none,
+		shimast.KindFunctionExpression:       none,
+		shimast.KindClassExpression:          none,
+		shimast.KindJsxElement:               none,
+		shimast.KindJsxSelfClosingElement:    none,
+		shimast.KindJsxFragment:              none,
+		shimast.KindTemplateExpression:       none,
+		shimast.KindTypeOfExpression:         none,
+		shimast.KindVoidExpression:           none,
+		shimast.KindDeleteExpression:         none,
+		shimast.KindPrefixUnaryExpression:    none,
+		shimast.KindPostfixUnaryExpression:   none,
 		// await gives what its operand settles to: the holders of the value a
 		// call returns, of what Promise.resolve gets, of the elements of an
 		// array literal Promise.all gets.
@@ -431,7 +523,18 @@ func (walker *ownershipWalker) containerHolders(node *shimast.Node) []*holder {
 		return read(node)
 	}
 
-	return nil
+	// Any other form can give each of the objects written in it.
+	var holders []*holder
+
+	node.ForEachChild(func(child *shimast.Node) bool {
+		if !isTypeNode(child) {
+			holders = unionOfHolders(holders, walker.containerHolders(child))
+		}
+
+		return false
+	})
+
+	return holders
 }
 
 // receiverHolders are the holders of this. Unless the function declares a
@@ -447,8 +550,13 @@ func (walker *ownershipWalker) receiverHolders(node *shimast.Node) []*holder {
 	return []*holder{walker.receiver}
 }
 
-// identifierHolders are the holders of the value of a binding.
+// identifierHolders are the holders of the value of a binding, where the value
+// can be an object: a test before can show that it is a text.
 func (walker *ownershipWalker) identifierHolders(identifier *shimast.Node) []*holder {
+	if !walker.analyzer.isReference(identifier) && !walker.analyzer.isMisled(identifier) {
+		return nil
+	}
+
 	return walker.symbolHolders(walker.symbolOf(identifier))
 }
 
@@ -472,6 +580,7 @@ func (walker *ownershipWalker) binaryHolders(expression *shimast.BinaryExpressio
 	case givesRight(operator):
 		return walker.holdersOf(expression.Right)
 	default:
+		// Every other operator gives a number, a text or a boolean.
 		return nil
 	}
 }
@@ -495,11 +604,18 @@ func (walker *ownershipWalker) spreadOrValueHolders(node *shimast.Node) []*holde
 		return walker.holdersOf(node)
 	}
 
-	if !walker.analyzer.holdsReferences(node.Expression()) {
-		return nil
+	return walker.spreadHolders(node, nil)
+}
+
+// spreadHolders are the holders of the parts of a spread value that the
+// properties after it leave in the new object.
+func (walker *ownershipWalker) spreadHolders(spread *shimast.Node, after []*shimast.Node) []*holder {
+	holders := walker.containerHolders(spread.Expression())
+	if walker.analyzer.leavesParts(spread, after) {
+		return holders
 	}
 
-	return walker.containerHolders(node.Expression())
+	return walker.enclosedAmong(holders)
 }
 
 // propertyHolders are the holders of the values an object literal lists,
@@ -507,7 +623,7 @@ func (walker *ownershipWalker) spreadOrValueHolders(node *shimast.Node) []*holde
 func (walker *ownershipWalker) propertyHolders(properties []*shimast.Node) []*holder {
 	var holders []*holder
 
-	for _, property := range properties {
+	for index, property := range properties {
 		switch property.Kind {
 		case shimast.KindPropertyAssignment:
 			holders = unionOfHolders(holders, walker.holdersOf(property.Initializer()))
@@ -516,8 +632,9 @@ func (walker *ownershipWalker) propertyHolders(properties []*shimast.Node) []*ho
 				holders = unionOfHolders(holders, walker.symbolHolders(walker.symbolOf(property.Name())))
 			}
 		case shimast.KindSpreadAssignment:
-			holders = unionOfHolders(holders, walker.spreadOrValueHolders(property))
+			holders = unionOfHolders(holders, walker.spreadHolders(property, properties[index+singleArgument:]))
 		default:
+			// What a method or an accessor captured is moved into it.
 		}
 	}
 
@@ -533,18 +650,29 @@ func sameArrayMethods() []string { return []string{sortMethod, "reverse", fillMe
 // can hold it from then on. An array method returns the array or its
 // elements; any other call may return any of its arguments.
 func (walker *ownershipWalker) resultHolders(node *shimast.Node) []*holder {
-	callee := skipOuter(node.Expression())
+	callee := calleeOf(node)
 
 	switch declaration := walker.analyzer.projectCallee(node); {
 	case declaration != nil:
-		return walker.returnedHolders(node, declaration)
+		return unionOfHolders(walker.returnedHolders(node, declaration), walker.capturedResults(declaration))
 	case node.Kind == shimast.KindCallExpression && walker.isArrayMethodCall(node):
 		return walker.arrayResultHolders(node, callee)
 	case !walker.analyzer.holdsReferences(node) && !walker.analyzer.isObjectLike(node), walker.copiesValues(node):
 		return nil
 	default:
-		return walker.argumentHolders(node, callee)
+		return walker.keptBack(walker.argumentHolders(node, callee), node)
 	}
+}
+
+// keptBack are the holders among those of the arguments of a call that did not
+// lose their value to that call. What the call gives back is the only reference
+// this function has to a value that it did.
+func (walker *ownershipWalker) keptBack(holders []*holder, call *shimast.Node) []*holder {
+	return slices.DeleteFunc(slices.Clone(holders), func(current *holder) bool {
+		record, moved := walker.state.moved[current]
+
+		return moved && !record.later && record.at.Parent == call
+	})
 }
 
 // copyingConstructors make a new object that holds the elements of their
@@ -571,33 +699,59 @@ func (walker *ownershipWalker) returnedHolders(node, declaration *shimast.Node) 
 	effects := walker.analyzer.calledEffects(node, declaration)
 	lent := walker.lentTo(node, declaration, effects)
 
-	var holders, containers []*holder
+	var holders []*holder
+	for index := range lent {
+		holders = unionOfHolders(holders, walker.givenBack(&lent[index], isAsync(declaration)))
+	}
 
-	stored := false
+	storesGiven := slices.ContainsFunc(lent, func(current lentArgument) bool {
+		return current.isGiven() && current.effect.returned
+	})
 
 	for index := range lent {
-		current := &lent[index]
-
-		switch {
-		case current.isGiven():
-			stored = stored || current.effect.returned
-		case current.effect.kept != nil && walker.summary == nil:
-			// The argument was moved into the call. What the call gives back is
-			// the only reference this function has from then on.
-			holders = unionOfHolders(holders, walker.notGivenAway(current))
-		case current.effect.returned:
+		// The new object that comes back can be stored in this argument.
+		if current := &lent[index]; storesGiven && current.effect.changed && !walker.isLostByCall(current) {
 			holders = unionOfHolders(holders, current.holders)
-		case current.effect.changed:
-			containers = unionOfHolders(containers, current.holders)
-		default:
 		}
 	}
 
-	if stored {
-		return unionOfHolders(holders, containers)
+	return holders
+}
+
+// isLostByCall reports whether this function has no holder of an argument
+// after the call: a new object, and one that was moved into the call.
+func (walker *ownershipWalker) isLostByCall(lent *lentArgument) bool {
+	return lent.isGiven() || lent.effect.kept != nil && walker.summary == nil
+}
+
+// leftByCall are the holders this function has of an argument after the call.
+// What the call gives back or throws is the only reference to one that was
+// moved into it.
+func (walker *ownershipWalker) leftByCall(lent *lentArgument) []*holder {
+	if walker.isLostByCall(lent) {
+		return walker.notGivenAway(lent)
 	}
 
-	return holders
+	return lent.holders
+}
+
+// givenBack are the holders of an argument that the result of the call holds.
+// The promise of an async function holds what the function throws, too.
+func (walker *ownershipWalker) givenBack(lent *lentArgument, asynchronous bool) []*holder {
+	switch {
+	case lent.isGiven():
+		return nil
+	case walker.isLostByCall(lent):
+		return walker.leftByCall(lent)
+	case lent.effect.returned, lent.effect.thrown && asynchronous:
+		if lent.effect.enclosed {
+			walker.encloses(lent.holders)
+		}
+
+		return lent.holders
+	default:
+		return nil
+	}
 }
 
 // isGiven reports whether the body of the callee stores an argument at a
@@ -630,8 +784,8 @@ func (walker *ownershipWalker) arrayResultHolders(node, callee *shimast.Node) []
 	switch {
 	case slices.Contains(sameArrayMethods(), method):
 		return holders
-	case !walker.analyzer.holdsReferences(callee.Expression()):
-		return nil
+	case !walker.analyzer.holdsParts(callee.Expression()):
+		return walker.enclosedAmong(unionOfHolders(holders, walker.elementHolders(node.Arguments())))
 	default:
 		return unionOfHolders(holders, walker.elementHolders(node.Arguments()))
 	}
@@ -662,6 +816,8 @@ func (walker *ownershipWalker) callbackResultHolders(node, callee *shimast.Node)
 		if walker.analyzer.returnsArgument(argument) {
 			holders = unionOfHolders(holders, walker.containerHolders(callee.Expression()))
 		}
+
+		holders = unionOfHolders(holders, walker.capturedResults(walker.analyzer.functionValue(argument)))
 	}
 
 	return holders
@@ -679,15 +835,44 @@ func (analyzer *Analyzer) returnsArgument(argument *shimast.Node) bool {
 // call that may return any of them.
 func (walker *ownershipWalker) argumentHolders(node, callee *shimast.Node) []*holder {
 	var holders []*holder
-	if callee.Kind == shimast.KindPropertyAccessExpression {
+	if isMemberAccess(callee) {
 		holders = walker.holdersOf(callee.Expression())
 	}
 
-	for _, argument := range node.Arguments() {
-		holders = unionOfHolders(holders, walker.holdersOf(argument))
+	for _, argument := range argumentsOf(node) {
+		if argument != nil {
+			holders = unionOfHolders(holders, walker.spreadOrValueHolders(argument))
+		}
 	}
 
 	return holders
+}
+
+// rejects records that a call of an async function can give a promise that is
+// rejected with an argument, or with an error that holds one.
+func (walker *ownershipWalker) rejects(node, declaration *shimast.Node, effects *functionEffects) {
+	if !isAsync(declaration) {
+		return
+	}
+
+	for _, lent := range walker.lentTo(node, declaration, effects) {
+		if lent.effect.thrown {
+			for _, current := range lent.holders {
+				walker.rejected[current.ofBinding()] = true
+			}
+		}
+	}
+}
+
+// settles handles a promise that is awaited: it throws what it is rejected
+// with.
+func (walker *ownershipWalker) settles(promise *shimast.Node) {
+	if len(walker.rejected) > settings.EmptyLength {
+		walker.throws(slices.DeleteFunc(slices.Clone(walker.containerHolders(promise)),
+			func(current *holder) bool { return !walker.rejected[current.ofBinding()] }))
+	}
+
+	walker.implicitly(promise, walker.analyzer.settlingFunctions(promise), "then")
 }
 
 // referenceFlags are the types whose values can be objects.
@@ -731,20 +916,27 @@ func (analyzer *Analyzer) holdsReferences(node *shimast.Node) bool {
 }
 
 func (analyzer *Analyzer) typeHoldsReferences(current *shimchecker.Type) bool {
+	return analyzer.hasPartOf(current, analyzer.isReferenceType)
+}
+
+// hasPartOf reports whether an element of an array type or a field of an
+// object type can be a value of the types that are asked for.
+func (analyzer *Analyzer) hasPartOf(current *shimchecker.Type, asked func(part *shimchecker.Type) bool) bool {
 	switch {
 	case current == nil:
 		return true
 	case current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
-		return slices.ContainsFunc(current.Types(), analyzer.typeHoldsReferences)
+		return slices.ContainsFunc(current.Types(), func(member *shimchecker.Type) bool {
+			return analyzer.hasPartOf(member, asked)
+		})
 	case current.Flags()&shimchecker.TypeFlagsObject == noFlags:
 		return current.Flags()&referenceFlags != noFlags
 	case analyzer.isArrayLike(current):
-		return slices.ContainsFunc(shimchecker.Checker_getTypeArguments(analyzer.checker, current),
-			analyzer.isReferenceType)
+		return slices.ContainsFunc(shimchecker.Checker_getTypeArguments(analyzer.checker, current), asked)
 	default:
 		return slices.ContainsFunc(shimchecker.Checker_getPropertiesOfType(analyzer.checker, current),
 			func(property *shimast.Symbol) bool {
-				return analyzer.isReferenceType(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property))
+				return asked(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property))
 			})
 	}
 }

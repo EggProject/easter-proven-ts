@@ -134,6 +134,7 @@ func (reader *groupReader) unknownForm(node *shimast.Node) {
 	captured := newValueGroup()
 	reader.joinCaptured(captured, node)
 	reader.unseen(captured)
+	captured.lost(reader.unproven(node))
 }
 
 func (reader *groupReader) arrowFunction(node *shimast.Node) {
@@ -148,6 +149,10 @@ func (reader *groupReader) identifier(node *shimast.Node) {
 	if node.Text() == evalFunction && reader.symbolGroup(reader.symbolOf(node)) == reader.outside {
 		// The text it runs can use every name in sight.
 		reader.unseen(reader.entered()...)
+
+		for _, entry := range reader.entered() {
+			entry.lost(reader.unproven(node))
+		}
 	}
 }
 
@@ -169,7 +174,14 @@ func (reader *groupReader) declarationList(node *shimast.Node) {
 
 	// using runs Symbol.dispose at the end of the block.
 	for _, declaration := range node.AsVariableDeclarationList().Declarations.Nodes {
-		reader.unseen(reader.groupOf(declaration.Initializer()))
+		value := declaration.Initializer()
+		if value == nil {
+			// for (using value of values)
+			value = declaration.Name()
+		}
+
+		reader.unseen(reader.groupOf(value))
+		reader.implicitly(reader.groupOf(value), reader.analyzer.disposingFunctions(value))
 	}
 }
 
@@ -196,6 +208,7 @@ func (reader *groupReader) field(node *shimast.Node) {
 	group := reader.groupOf(node.Initializer())
 	if reader.scope.Kind == shimast.KindConstructor && node.Parent == reader.scope.Parent {
 		joinGroups(reader.receiver, group)
+		reader.stored(group, reader.receiver, node.Initializer())
 	} else if group != nil {
 		group.hold()
 	}
@@ -226,14 +239,13 @@ func (reader *groupReader) returnedBy(function, returned *shimast.Node) {
 		return
 	}
 
-	if function != reader.scope {
-		reader.results[function] = joinGroups(reader.resultGroup(function), group)
-
-		return
+	if function == reader.scope {
+		group.root().returned = true
+		reader.resultGroup(function).givenBack = true
 	}
 
-	group.root().returned = true
-	reader.results[function] = joinGroups(reader.resultGroup(function), group)
+	joinGroups(reader.resultGroup(function), group)
+	reader.copied(group, reader.resultGroup(function))
 }
 
 // resultGroup is the group of what a nested function returns.
@@ -250,15 +262,34 @@ func (reader *groupReader) resultGroup(function *shimast.Node) *valueGroup {
 func (reader *groupReader) throwStatement(node *shimast.Node) {
 	reader.throws = true
 
-	if group := reader.groupOf(node.AsThrowStatement().Expression); group != nil {
-		group.hold()
+	group := reader.groupOf(node.AsThrowStatement().Expression)
+	if group == nil {
+		return
+	}
+
+	group.hold()
+	reader.copied(group, reader.thrown)
+
+	if function := functionAround(node); isAsynchronous(function) {
+		// The promise it returns is rejected with the error.
+		reader.copied(group, reader.resultGroup(function))
 	}
 }
 
 func (reader *groupReader) catchClause(node *shimast.Node) {
 	if variable := node.AsCatchClause().VariableDeclaration; variable != nil {
 		reader.bind(variable.Name(), reader.outside)
+
+		for _, name := range boundNames(variable.Name()) {
+			reader.partOf(reader.thrown, reader.symbolGroup(reader.symbolOf(name)))
+		}
 	}
+}
+
+// isAsynchronous reports whether a function is declared with async.
+func isAsynchronous(function *shimast.Node) bool {
+	return function != nil && shimast.IsFunctionLike(function) &&
+		function.ModifierFlags()&shimast.ModifierFlagsAsync != noFlags
 }
 
 func (reader *groupReader) iteration(node *shimast.Node) {
@@ -267,10 +298,7 @@ func (reader *groupReader) iteration(node *shimast.Node) {
 	var group *valueGroup
 
 	if node.Kind == shimast.KindForOfStatement {
-		group = reader.groupOf(loop.Expression)
-		if reader.analyzer.iterationRuns(loop.Expression) {
-			reader.unseen(group)
-		}
+		group = reader.elementOf(loop.Expression)
 	}
 
 	if isForAwait(node) {
@@ -278,7 +306,7 @@ func (reader *groupReader) iteration(node *shimast.Node) {
 	}
 
 	if loop.Initializer.Kind != shimast.KindVariableDeclarationList {
-		reader.assign(loop.Initializer, group)
+		reader.assign(loop.Initializer, group, loop.Initializer)
 
 		return
 	}
@@ -288,18 +316,64 @@ func (reader *groupReader) iteration(node *shimast.Node) {
 	}
 }
 
+// elementOf is the group of what iterating a value gives.
+func (reader *groupReader) elementOf(value *shimast.Node) *valueGroup {
+	group := reader.groupOf(value)
+	runs := reader.analyzer.iterationRuns(value)
+
+	if runs {
+		reader.unseen(group)
+	}
+
+	if group == nil {
+		return nil
+	}
+
+	element := newValueGroup()
+	joinGroups(element, group)
+	reader.partOf(group, element)
+	reader.implicitly(group, reader.analyzer.iterationFunctions(value))
+
+	if runs {
+		// The iterator can give a value that comes from anywhere.
+		reader.copied(reader.outside, element)
+	}
+
+	return element
+}
+
+// implicitly applies what functions that run without a call do with the
+// object they belong to.
+func (reader *groupReader) implicitly(object *valueGroup, functions []memberFunction) {
+	if object != nil {
+		reader.applied(object, reader.analyzer.implicitEffect(functions))
+	}
+}
+
+// applied records who has a value after code that got it.
+func (reader *groupReader) applied(group *valueGroup, effect parameterEffect) {
+	if effect.escaped != nil {
+		group.lost(effect.escaped)
+	}
+
+	if effect.thrown {
+		reader.copied(group, reader.thrown)
+	}
+}
+
 func (reader *groupReader) binary(node *shimast.Node) {
 	expression := node.AsBinaryExpression()
 	operator := expression.OperatorToken.Kind
 
 	switch {
 	case operator == shimast.KindEqualsToken, isLogicalAssignment(operator):
-		reader.assign(expression.Left, reader.groupOf(expression.Right))
+		reader.assign(expression.Left, reader.groupOf(expression.Right), expression.Right)
 
 		return
 	case operator == shimast.KindInstanceOfKeyword:
 		if reader.analyzer.hasMember(memberKey{name: symbolNameSign + "hasInstance", kind: calledMember}) {
 			reader.unseen(reader.groupOf(expression.Left), reader.groupOf(expression.Right))
+			reader.testedInstance(expression)
 		}
 
 		return
@@ -310,6 +384,18 @@ func (reader *groupReader) binary(node *shimast.Node) {
 
 	if reader.analyzer.convertsOperands(expression) {
 		reader.converted(expression.Left, expression.Right)
+	}
+}
+
+// testedInstance applies what Symbol.hasInstance does with the value it
+// tests.
+func (reader *groupReader) testedInstance(expression *shimast.BinaryExpression) {
+	tested := reader.groupOf(expression.Left)
+
+	for _, member := range reader.analyzer.instanceTests(expression.Right) {
+		if tested != nil {
+			reader.applied(tested, reader.analyzer.effectsBehind(member).at(settings.FirstElement))
+		}
 	}
 }
 
@@ -332,72 +418,118 @@ func (reader *groupReader) converted(values ...*shimast.Node) {
 		if reader.analyzer.conversionRuns(value) {
 			reader.unseen(reader.groupOf(value))
 		}
+
+		reader.implicitly(reader.groupOf(value), reader.analyzer.conversionFunctions(value))
 	}
 }
 
-// assign handles a write of a value into a target.
-func (reader *groupReader) assign(target *shimast.Node, group *valueGroup) {
+// assign handles a write of a value, which is written at place, into a target.
+func (reader *groupReader) assign(target *shimast.Node, group *valueGroup, place *shimast.Node) {
 	target = skipOuter(target)
 
 	switch target.Kind {
 	case shimast.KindIdentifier:
-		reader.assignName(target, group)
+		reader.assignName(target, group, place)
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
 		reader.write(target)
-
-		if holder := reader.groupOf(target.Expression()); group != nil {
-			joinGroups(holder, group)
-		}
+		reader.assignMember(target, group, place)
 	case shimast.KindArrayLiteralExpression, shimast.KindObjectLiteralExpression:
 		if reader.analyzer.patternRuns(target) {
 			reader.unseen(group)
 		}
 
+		reader.implicitly(group, reader.analyzer.patternMembers(target))
+
+		if group != nil {
+			part := newValueGroup()
+			joinGroups(part, group)
+			reader.partOf(group, part)
+			group = part
+		}
+
 		target.ForEachChild(func(part *shimast.Node) bool {
-			reader.assignPart(part, group)
+			reader.assignPart(part, group, place)
 
 			return false
 		})
 	default:
-		reader.assignPart(target, group)
+		reader.assignPart(target, group, place)
+	}
+}
+
+// assignMember stores a value in the object a member belongs to.
+func (reader *groupReader) assignMember(target *shimast.Node, group *valueGroup, place *shimast.Node) {
+	if group == nil {
+		return
+	}
+
+	holder := reader.groupOf(target.Expression())
+	if holder == nil {
+		group.lost(reader.unproven(target))
+
+		return
+	}
+
+	joinGroups(holder, group)
+	reader.stored(group, holder, place)
+
+	name, known := reader.analyzer.accessedName(target)
+	if !known {
+		for _, member := range reader.analyzer.accessorFunctions(target, setterMember) {
+			reader.applied(group, reader.analyzer.effectsBehind(member).at(settings.FirstElement))
+		}
+	} else if effects := reader.analyzer.accessorEffects(target, name, setterMember); effects != nil {
+		reader.applied(group, effects.at(settings.FirstElement))
 	}
 }
 
 // assignPart handles a part of a pattern that is assigned to.
-func (reader *groupReader) assignPart(part *shimast.Node, group *valueGroup) {
+func (reader *groupReader) assignPart(part *shimast.Node, group *valueGroup, place *shimast.Node) {
 	switch part.Kind {
 	case shimast.KindOmittedExpression:
 	case shimast.KindPropertyAssignment:
-		reader.assign(part.Initializer(), group)
+		reader.assign(part.Initializer(), group, place)
 	case shimast.KindShorthandPropertyAssignment:
-		reader.assignName(part.Name(), group)
+		reader.assignName(part.Name(), group, place)
 
 		if value := part.AsShorthandPropertyAssignment().ObjectAssignmentInitializer; value != nil {
-			reader.assignName(part.Name(), reader.groupOf(value))
+			reader.assignName(part.Name(), reader.groupOf(value), value)
 		}
 	case shimast.KindSpreadAssignment, shimast.KindSpreadElement:
-		reader.assign(part.Expression(), group)
+		reader.assign(part.Expression(), group, place)
 	case shimast.KindBinaryExpression:
 		// target = value: the value is read as an assignment of its own.
-		reader.assign(part.AsBinaryExpression().Left, group)
+		reader.assign(part.AsBinaryExpression().Left, group, place)
 	case shimast.KindIdentifier, shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression,
 		shimast.KindArrayLiteralExpression, shimast.KindObjectLiteralExpression,
 		shimast.KindParenthesizedExpression, shimast.KindAsExpression, shimast.KindNonNullExpression,
 		shimast.KindSatisfiesExpression, shimast.KindTypeAssertionExpression:
-		reader.assign(part, group)
+		reader.assign(part, group, place)
 	default:
 		reader.unseen(group)
+		group.lost(reader.unproven(part))
 	}
 }
 
-func (reader *groupReader) assignName(name *shimast.Node, group *valueGroup) {
+func (reader *groupReader) assignName(name *shimast.Node, group *valueGroup, place *shimast.Node) {
 	held := reader.symbolGroup(reader.symbolOf(name))
 	if held == reader.outside {
 		reader.rebinds = true
 	}
 
-	if group != nil {
-		joinGroups(held, group)
+	if group == nil {
+		return
+	}
+
+	joinGroups(held, group)
+
+	switch {
+	case held == reader.outside:
+		reader.stored(group, held, place)
+	case reader.analyzer.isReference(name):
+		reader.copied(group, held)
+	default:
+		// The part a pattern reads into this name is no object.
 	}
 }
 
@@ -407,7 +539,7 @@ func (reader *groupReader) write(target *shimast.Node) {
 
 	switch target.Kind {
 	case shimast.KindIdentifier:
-		reader.assignName(target, nil)
+		reader.assignName(target, nil, target)
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
 		if holder := reader.groupOf(target.Expression()); holder != nil {
 			holder.change()
@@ -435,6 +567,8 @@ func (reader *groupReader) access(node *shimast.Node) {
 func (reader *groupReader) accessor(node *shimast.Node, kind memberKind) {
 	object := reader.groupOf(node.Expression())
 
+	reader.implicitly(object, reader.analyzer.accessorFunctions(node, kind))
+
 	name, known := reader.analyzer.accessedName(node)
 	if !known {
 		if reader.analyzer.unnamedRuns(node.Expression(), kind) {
@@ -446,6 +580,10 @@ func (reader *groupReader) accessor(node *shimast.Node, kind memberKind) {
 
 	if effects := reader.analyzer.accessorEffects(node, name, kind); effects != nil {
 		reader.ranAccessor(object, &effects.disturbed)
+
+		if effects.disturbed.gives && kind == getterMember {
+			reader.copied(reader.outside, reader.groupOf(node))
+		}
 	}
 }
 
@@ -475,12 +613,17 @@ func (reader *groupReader) spread(node *shimast.Node) {
 	if reader.analyzer.iterationRuns(node.Expression()) {
 		reader.unseen(reader.groupOf(node.Expression()))
 	}
+
+	reader.implicitly(reader.groupOf(node.Expression()), reader.analyzer.iterationFunctions(node.Expression()))
 }
 
 func (reader *groupReader) spreadFields(node *shimast.Node) {
 	if reader.analyzer.fieldsRun(node.Expression()) {
 		reader.unseen(reader.groupOf(node.Expression()))
 	}
+
+	reader.implicitly(reader.groupOf(node.Expression()), reader.analyzer.everyAccessor(
+		reader.analyzer.checker.GetTypeAtLocation(node.Expression()), getterMember))
 }
 
 func (reader *groupReader) await(node *shimast.Node) {
@@ -490,6 +633,8 @@ func (reader *groupReader) await(node *shimast.Node) {
 		!reader.analyzer.foreignType(reader.analyzer.checker.GetTypeAtLocation(node.Expression())) {
 		reader.unseen(reader.groupOf(node.Expression()))
 	}
+
+	reader.implicitly(reader.groupOf(node.Expression()), reader.analyzer.settlingFunctions(node.Expression()))
 }
 
 // suspend handles a place where other code runs before the function goes on:
@@ -503,6 +648,8 @@ func (reader *groupReader) suspend(node *shimast.Node) {
 			group.root().later = true
 		}
 
+		reader.awaits = append(reader.awaits, node)
+
 		return
 	}
 
@@ -510,6 +657,7 @@ func (reader *groupReader) suspend(node *shimast.Node) {
 		captured := newValueGroup()
 		reader.joinCaptured(captured, function)
 		captured.hold()
+		captured.lost(reader.heldAt(function))
 	}
 }
 
@@ -519,10 +667,12 @@ func (reader *groupReader) yield(node *shimast.Node) {
 	if yielded := node.AsYieldExpression().Expression; yielded != nil {
 		if group := reader.groupOf(yielded); group != nil {
 			group.hold()
+			reader.copied(group, reader.resultGroup(functionAround(node)))
 		}
 
 		if node.AsYieldExpression().AsteriskToken != nil {
 			reader.unseen(reader.groupOf(yielded))
+			reader.implicitly(reader.groupOf(yielded), reader.analyzer.iterationFunctions(yielded))
 		}
 	}
 }
@@ -532,6 +682,7 @@ func (reader *groupReader) yield(node *shimast.Node) {
 func (reader *groupReader) element(node *shimast.Node) {
 	if node.Expression() != nil {
 		reader.unseen(reader.groupOf(node.Expression()))
+		reader.groupOf(node.Expression()).lost(reader.heldAt(node.Expression()))
 	} else {
 		reader.unseen()
 	}

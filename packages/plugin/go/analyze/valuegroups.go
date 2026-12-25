@@ -15,20 +15,35 @@ const argumentsName = "arguments"
 type valueGroup struct {
 	// joinedTo is the group this one became a part of, or nil.
 	joinedTo *valueGroup
-	// entries is how many of the receiver and the parameters belong to it.
-	entries                                  int
+	// The fields from here to unknown belong to the one place the group was made
+	// for, and are not joined. usedAfter is the first await after which the
+	// function uses the place.
+	usedAfter *shimast.Node
+	// leaving and arriving are the ways its value leaves it and gets to it.
+	leaving, arriving []valueFlow
+	// keepers are the places that hold its value after the call.
+	keepers []*keptPlace
+	// givenBack and thrown mark the places of what the function returns and
+	// throws, and unknown one whose value only the caller of a nested function
+	// knows.
+	givenBack, thrown, unknown bool
+
+	// The fields from here on are joined.
 	changed, held, later, returned, asserted bool
 	// outside is set when a value of it can come from outside the function.
 	outside bool
 	// given is set when a value of it is a parameter of a nested function: only
 	// a call of that function shows what it is.
 	given bool
+	// entries is how many of the receiver and the parameters belong to it.
+	entries int
 }
 
 func newValueGroup() *valueGroup {
 	return &valueGroup{
 		joinedTo: nil, entries: settings.EmptyLength, changed: false, held: false, later: false, returned: false,
-		asserted: false, outside: false, given: false,
+		asserted: false, outside: false, given: false, leaving: nil, arriving: nil, keepers: nil, givenBack: false,
+		thrown: false, unknown: false, usedAfter: nil,
 	}
 }
 
@@ -45,22 +60,20 @@ func (group *valueGroup) root() *valueGroup {
 	return group
 }
 
-// joinGroups makes one group of all groups, and returns it: nil, which is
-// the group of a value that is no object, when there is none.
-func joinGroups(groups ...*valueGroup) *valueGroup {
+// joinGroups makes one group of all groups. nil is the group of a value that is
+// no object.
+func joinGroups(groups ...*valueGroup) {
 	var joined *valueGroup
 
 	for _, group := range groups {
 		switch {
 		case group == nil:
 		case joined == nil:
-			joined = group.root()
+			joined = group
 		default:
-			joined.take(group.root())
+			joined.root().take(group.root())
 		}
 	}
-
-	return joined
 }
 
 // take makes another group a part of this one.
@@ -121,9 +134,15 @@ type groupReader struct {
 	callbacks map[*shimast.Node]bool
 	readers   map[shimast.Kind]func(node *shimast.Node)
 
-	receiver   *valueGroup
-	further    *valueGroup
-	outside    *valueGroup
+	receiver *valueGroup
+	further  *valueGroup
+	outside  *valueGroup
+	// thrown is the place of what the code read throws.
+	thrown *valueGroup
+	// containers remembers objectsOf.
+	containers map[*valueGroup][]*valueGroup
+	// awaits are the awaits of the function read itself.
+	awaits     []*shimast.Node
 	parameters []*valueGroup
 	nested     []*shimast.Node
 
@@ -141,9 +160,10 @@ func (analyzer *Analyzer) groupsOf(scope *shimast.Node) *groupReader {
 		values: map[*shimast.Node]*valueGroup{}, results: map[*shimast.Node]*valueGroup{},
 		callbacks: map[*shimast.Node]bool{}, nested: nil, receiver: newValueGroup(), parameters: nil,
 		further: newValueGroup(), outside: newValueGroup(), readers: nil, others: false, gives: false, throws: false,
-		rebinds: false,
+		rebinds: false, thrown: newValueGroup(), containers: map[*valueGroup][]*valueGroup{}, awaits: nil,
 	}
 	reader.outside.outside = true
+	reader.thrown.thrown = true
 	reader.readers = reader.formReaders()
 
 	if !shimast.IsFunctionLike(scope) {
@@ -158,6 +178,7 @@ func (analyzer *Analyzer) groupsOf(scope *shimast.Node) *groupReader {
 	reader.bindParameters()
 	reader.readFunction()
 	reader.finish()
+	reader.usesAfterAwait(reader.awaits)
 
 	return reader
 }
@@ -210,6 +231,7 @@ func (reader *groupReader) bindParameters() {
 
 		if isParameterProperty(parameter) {
 			joinGroups(reader.receiver, group)
+			reader.stored(group, reader.receiver, parameter)
 		}
 	}
 }
@@ -225,6 +247,7 @@ func (reader *groupReader) heldByGenerator() {
 	for _, group := range reader.entered() {
 		group.root().returned = true
 		group.root().held = true
+		group.givenBack = true
 	}
 }
 
@@ -246,6 +269,7 @@ func (reader *groupReader) unknownArguments(function *shimast.Node) {
 		for _, name := range boundNames(parameter.Name()) {
 			if group := reader.symbolGroup(reader.symbolOf(name)); group != nil {
 				group.root().given = true
+				group.unknown = true
 			}
 		}
 	}
@@ -350,7 +374,9 @@ func (reader *groupReader) joinCaptured(group *valueGroup, function *shimast.Nod
 			return false
 		}
 
-		joinGroups(group, reader.capturedGroup(node, function))
+		captured := reader.capturedGroup(node, function)
+		joinGroups(group, captured)
+		reader.captured(captured, group, function)
 		node.ForEachChild(join)
 
 		return false
@@ -417,15 +443,33 @@ func boundNames(name *shimast.Node) []*shimast.Node {
 	return names
 }
 
+// bindOne gives one variable of a name or a pattern its part of the value.
+func (reader *groupReader) bindOne(name, identifier *shimast.Node, group *valueGroup) {
+	bound := reader.symbolGroup(reader.symbolOf(identifier))
+	joinGroups(bound, group)
+
+	if name == identifier {
+		reader.copied(group, bound)
+	} else {
+		reader.readFrom(group, bound, identifier)
+	}
+}
+
 // bind gives the variables of a name or a pattern a value of a group.
 func (reader *groupReader) bind(name *shimast.Node, group *valueGroup) {
 	for _, identifier := range boundNames(name) {
 		if reader.analyzer.isReference(identifier) {
-			joinGroups(reader.symbolGroup(reader.symbolOf(identifier)), group)
+			reader.bindOne(name, identifier, group)
 		}
 	}
 
-	if name.Kind != shimast.KindIdentifier && reader.analyzer.patternRuns(name) {
+	if name.Kind == shimast.KindIdentifier {
+		return
+	}
+
+	reader.implicitly(group, reader.analyzer.patternMembers(name))
+
+	if reader.analyzer.patternRuns(name) {
 		reader.unseen(group)
 	}
 }
@@ -462,6 +506,7 @@ func (reader *groupReader) addGroupOf(node *shimast.Node) *valueGroup {
 
 	if reader.analyzer.hidesObject(node) || reader.analyzer.hidesType(node) {
 		joinGroups(reader.outside, group)
+		reader.losesSight(node, group)
 	}
 
 	return group
@@ -488,6 +533,7 @@ func (reader *groupReader) assertedGroup(node *shimast.Node) *valueGroup {
 	if !reader.analyzer.isReference(node) {
 		if group != nil && reader.analyzer.isReference(node.Expression()) {
 			reader.unseen(group)
+			group.lost(reader.unproven(node))
 		}
 
 		return nil
@@ -519,7 +565,7 @@ func (reader *groupReader) newGroupOf(node *shimast.Node) *valueGroup {
 	case shimast.KindConditionalExpression:
 		conditional := node.AsConditionalExpression()
 
-		return joinGroups(newValueGroup(), reader.groupOf(conditional.WhenTrue), reader.groupOf(conditional.WhenFalse))
+		return reader.either(reader.groupOf(conditional.WhenTrue), reader.groupOf(conditional.WhenFalse))
 	case shimast.KindBinaryExpression:
 		return reader.binaryGroup(node.AsBinaryExpression())
 	case shimast.KindCallExpression, shimast.KindNewExpression, shimast.KindTaggedTemplateExpression:
@@ -548,7 +594,13 @@ func (reader *groupReader) madeGroup(node *shimast.Node) *valueGroup {
 
 func (reader *groupReader) identifierGroup(node *shimast.Node) *valueGroup {
 	if node.Text() == argumentsName {
-		return joinGroups(append([]*valueGroup{reader.further}, reader.parameters...)...)
+		arguments := newValueGroup()
+		for _, group := range append([]*valueGroup{reader.further}, reader.parameters...) {
+			joinGroups(arguments, group)
+			reader.stored(group, arguments, node)
+		}
+
+		return arguments
 	}
 
 	return reader.symbolGroup(reader.symbolOf(node))
@@ -558,19 +610,19 @@ func (reader *groupReader) identifierGroup(node *shimast.Node) *valueGroup {
 // read from. A part of a value that is no object is new.
 func (reader *groupReader) partGroup(node *shimast.Node) *valueGroup {
 	group := reader.groupOf(node.Expression())
-	if group == nil {
-		return newValueGroup()
-	}
+	part := newValueGroup()
+	joinGroups(part, group)
+	reader.readFrom(group, part, node)
 
-	return group
+	return part
 }
 
 func (reader *groupReader) binaryGroup(expression *shimast.BinaryExpression) *valueGroup {
 	switch operator := expression.OperatorToken.Kind; {
 	case givesRight(operator):
-		return joinGroups(newValueGroup(), reader.groupOf(expression.Right))
+		return reader.either(reader.groupOf(expression.Right))
 	case givesEither(operator):
-		return joinGroups(newValueGroup(), reader.groupOf(expression.Left), reader.groupOf(expression.Right))
+		return reader.either(reader.groupOf(expression.Left), reader.groupOf(expression.Right))
 	default:
 		return reader.outside
 	}
@@ -588,23 +640,45 @@ func (reader *groupReader) literalGroup(node *shimast.Node) *valueGroup {
 		parts = node.Elements()
 	}
 
-	for _, part := range parts {
+	hold := func(value *shimast.Node) {
+		held := reader.groupOf(value)
+		joinGroups(group, held)
+		reader.stored(held, group, value)
+	}
+
+	for index, part := range parts {
 		switch part.Kind {
 		case shimast.KindOmittedExpression:
 		case shimast.KindPropertyAssignment:
-			joinGroups(group, reader.groupOf(part.Initializer()))
+			hold(part.Initializer())
 		case shimast.KindShorthandPropertyAssignment:
-			joinGroups(group, reader.groupOf(part.Name()))
+			hold(part.Name())
 		case shimast.KindSpreadAssignment, shimast.KindSpreadElement:
-			if reader.analyzer.holdsReferences(part.Expression()) {
-				joinGroups(group, reader.groupOf(part.Expression()))
-			}
+			reader.spreadIn(group, part, parts[index+singleArgument:])
 		case shimast.KindMethodDeclaration, shimast.KindGetAccessor, shimast.KindSetAccessor:
 			reader.joinCaptured(group, part)
 		default:
-			joinGroups(group, reader.groupOf(part))
+			hold(part)
 		}
 	}
 
 	return group
+}
+
+// spreadIn puts the parts of a spread value into a literal, without those that
+// the properties after it replace.
+func (reader *groupReader) spreadIn(group *valueGroup, spread *shimast.Node, after []*shimast.Node) {
+	if reader.analyzer.holdsReferences(spread.Expression()) {
+		held := reader.groupOf(spread.Expression())
+		joinGroups(group, held)
+
+		if reader.analyzer.leavesParts(spread, after) {
+			reader.stored(held, group, spread)
+		} else {
+			// The functions among the parts hold what they captured.
+			functions := newValueGroup()
+			reader.flow(held, functions, functionFlow, nil)
+			reader.stored(functions, group, spread)
+		}
+	}
 }

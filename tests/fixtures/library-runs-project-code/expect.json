@@ -273,6 +273,14 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP401",
+        "file": "src/narrowed-by-predicate.ts",
+        "line": 11,
+        "contains": [
+          "box is used after it was moved into parameter value of lower at src/narrowed-by-predicate.ts:10, which is not proven to let it go: the analysis cannot follow it at src/narrowed-by-predicate.ts:6"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/narrowed-by-predicate.ts",
         "line": 11,
@@ -285,10 +293,18 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP200",
+        "code": "CP402",
+        "file": "src/narrowed-constant.ts",
+        "line": 13,
+        "contains": [
+          "shared cannot be moved into parameter value of lower, which is not proven to let it go: the analysis cannot follow it at src/narrowed-constant.ts:7: shared is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP100",
         "file": "src/narrowed-constant.ts",
         "line": 14,
-        "contains": ["Contract not proven for return value of use"]
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",

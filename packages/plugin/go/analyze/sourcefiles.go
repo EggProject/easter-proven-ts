@@ -22,6 +22,9 @@ func (analyzer *Analyzer) isLibraryFile(file *shimast.SourceFile) bool {
 	return file != nil && analyzer.packageResolver.nameOf(string(file.FileName())) == settings.LibraryPackage
 }
 
+// packageDirectory is the part of a path that only the files of packages have.
+const packageDirectory = "/node_modules/"
+
 // isProjectFile reports whether file is application source: not a
 // declaration file, not under node_modules and not the contract library.
 func (analyzer *Analyzer) isProjectFile(file *shimast.SourceFile) bool {
@@ -30,7 +33,7 @@ func (analyzer *Analyzer) isProjectFile(file *shimast.SourceFile) bool {
 	}
 
 	name := filepath.ToSlash(string(file.FileName()))
-	if strings.Contains(name, "/node_modules/") || strings.HasPrefix(name, "bundled:") {
+	if strings.Contains(name, packageDirectory) || strings.HasPrefix(name, "bundled:") {
 		return false
 	}
 

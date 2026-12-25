@@ -1,8 +1,12 @@
 package analyze
 
 import (
+	"slices"
+
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // A type guard can say of an object that it is a number: instanceof is false
@@ -33,12 +37,122 @@ func (analyzer *Analyzer) collectGuard(call *shimast.Node) {
 		return
 	}
 
+	proven := analyzer.provesPredicate(declaration)
+
 	if callee := calleeOf(call); isMemberAccess(callee) {
 		analyzer.collectNarrowed(callee.Expression())
+		analyzer.collectMisled(callee.Expression(), proven)
 	}
 
 	for _, argument := range call.Arguments() {
 		analyzer.collectNarrowed(argument)
+		analyzer.collectMisled(argument, proven)
+	}
+}
+
+// prototypeMember is the member of a class whose type is the type of its objects.
+const prototypeMember = "prototype"
+
+// hasOnlyOwnObjects reports whether every object of the type of a class was made
+// by the class or a subclass, so that instanceof never says no of one: it has a
+// private or protected member, which no other object can have.
+func (analyzer *Analyzer) hasOnlyOwnObjects(class *shimast.Node) bool {
+	made := analyzer.checker.GetPropertyOfType(analyzer.checker.GetTypeAtLocation(class), prototypeMember)
+	if made == nil {
+		return false
+	}
+
+	prototype := shimchecker.Checker_getTypeOfSymbol(analyzer.checker, made)
+
+	return slices.ContainsFunc(shimchecker.Checker_getPropertiesOfType(analyzer.checker, prototype),
+		func(member *shimast.Symbol) bool {
+			return member.ValueDeclaration() != nil && isHiddenMember(member.ValueDeclaration())
+		})
+}
+
+// collectMisled records a name that instanceof or a type predicate gives another
+// type without a proof.
+func (analyzer *Analyzer) collectMisled(node *shimast.Node, proven bool) {
+	node = skipOuter(node)
+
+	switch {
+	case proven:
+	case node.Kind == shimast.KindIdentifier:
+		analyzer.effects.members.misled[analyzer.valueSymbol(node)] = true
+	case node.Kind == shimast.KindPropertyAccessExpression:
+		analyzer.effects.members.misled[analyzer.valueSymbol(node.Name())] = true
+	default:
+	}
+}
+
+// provesPredicate reports whether the body of a type predicate for a number, a
+// text or another value that is no object shows that it is right: it returns
+// typeof value === "string".
+func (analyzer *Analyzer) provesPredicate(function *shimast.Node) bool {
+	predicate := predicateOf(function)
+	if predicate == nil || predicate.AsTypePredicateNode().Type == nil || function.Body() == nil {
+		return false
+	}
+
+	tested := testedTypeOf(returnedExpression(function.Body()))
+	if tested == nil || tested.value.Kind != shimast.KindIdentifier || tested.name.Kind != shimast.KindStringLiteral {
+		return false
+	}
+
+	promised := analyzer.checker.GetTypeAtLocation(predicate.AsTypePredicateNode().Type)
+
+	return tested.value.Text() == predicate.AsTypePredicateNode().ParameterName.Text() &&
+		analyzer.checker.TypeToString(promised) == tested.name.Text()
+}
+
+// typeTest are the value and the text of typeof value === text.
+type typeTest struct {
+	value *shimast.Node
+	name  *shimast.Node
+}
+
+// testedTypeOf reads a comparison as a typeTest, or gives nil.
+func testedTypeOf(test *shimast.Node) *typeTest {
+	if test == nil || test.Kind != shimast.KindBinaryExpression ||
+		test.AsBinaryExpression().OperatorToken.Kind != shimast.KindEqualsEqualsEqualsToken {
+		return nil
+	}
+
+	tested := skipOuter(test.AsBinaryExpression().Left)
+	if tested.Kind != shimast.KindTypeOfExpression {
+		return nil
+	}
+
+	return &typeTest{value: skipOuter(tested.Expression()), name: skipOuter(test.AsBinaryExpression().Right)}
+}
+
+// returnedExpression is what a body that only returns gives, or nil.
+func returnedExpression(body *shimast.Node) *shimast.Node {
+	if body.Kind != shimast.KindBlock {
+		return skipOuter(body)
+	}
+
+	statements := body.AsBlock().Statements.Nodes
+	if len(statements) != singleArgument || statements[settings.FirstElement].Kind != shimast.KindReturnStatement ||
+		statements[settings.FirstElement].AsReturnStatement().Expression == nil {
+		return nil
+	}
+
+	return skipOuter(statements[settings.FirstElement].AsReturnStatement().Expression)
+}
+
+// isMisled reports whether an expression names a value that instanceof or a
+// type predicate can have given its type without a proof.
+func (analyzer *Analyzer) isMisled(node *shimast.Node) bool {
+	node = skipOuter(node)
+
+	switch node.Kind {
+	case shimast.KindIdentifier:
+		return analyzer.memberIndex().misled[analyzer.valueSymbol(node)]
+	case shimast.KindPropertyAccessExpression:
+		return analyzer.memberIndex().misled[analyzer.valueSymbol(node.Name())]
+	default:
+		return false
 	}
 }
 

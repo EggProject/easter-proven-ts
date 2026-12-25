@@ -12,13 +12,14 @@ import (
 // The functions of the standard library that write a member under a name they
 // get, and where they get its value.
 const (
-	definePropertyMethod   = "defineProperty"
-	definePropertiesMethod = "defineProperties"
-	fromEntriesMethod      = "fromEntries"
-	setPrototypeMethod     = "setPrototypeOf"
-	proxyClass             = "Proxy"
-	revocableMethod        = "revocable"
-	descriptorPosition     = 2
+	definePropertyMethod    = "defineProperty"
+	definePropertiesMethod  = "defineProperties"
+	fromEntriesMethod       = "fromEntries"
+	setPrototypeMethod      = "setPrototypeOf"
+	proxyClass              = "Proxy"
+	preventExtensionsMethod = "preventExtensions"
+	revocableMethod         = "revocable"
+	descriptorPosition      = 2
 )
 
 // superName is the name under which the constructor that super(...) runs can
@@ -48,6 +49,14 @@ func codeMakers() []string {
 	return []string{evalFunction, "Function"}
 }
 
+// collectUnknownWrite handles a function nobody knows with the name of one
+// that writes members.
+func (analyzer *Analyzer) collectUnknownWrite(name string, node *shimast.Node) {
+	if name != setMethod && name != fromEntriesMethod && analyzer.projectCallee(node) == nil {
+		analyzer.addUnderAnyName()
+	}
+}
+
 // collectLibraryWrite adds the functions that a function of the standard
 // library puts in the place of a member under a name it gets. What
 // Object.assign, Object.create and a changed prototype give an object is
@@ -55,14 +64,12 @@ func codeMakers() []string {
 // changes the constructor super(...) runs.
 func (analyzer *Analyzer) collectLibraryWrite(node *shimast.Node) {
 	name := writerName(calleeOf(node))
-	if !slices.Contains(memberWriters(), name) {
+	if !slices.Contains(memberWriters(), name) || analyzer.isForwarded(node) {
 		return
 	}
 
 	if !analyzer.declaredInStandardLibrary(node) {
-		if name != setMethod && name != fromEntriesMethod && analyzer.projectCallee(node) == nil {
-			analyzer.addUnderAnyName()
-		}
+		analyzer.collectUnknownWrite(name, node)
 
 		return
 	}
@@ -76,17 +83,31 @@ func (analyzer *Analyzer) collectLibraryWrite(node *shimast.Node) {
 // collectWrites adds what a call of a function of memberWriters writes.
 func (analyzer *Analyzer) collectWrites(name string, node *shimast.Node) {
 	arguments := node.Arguments()
-
-	switch {
-	case slices.ContainsFunc(arguments, isSpread):
+	if slices.ContainsFunc(arguments, isSpread) {
 		analyzer.addUnderAnyName()
+
+		return
+	}
+
+	if name != fromEntriesMethod && len(arguments) > settings.EmptyLength &&
+		!analyzer.hidesType(arguments[settings.FirstElement]) {
+		analyzer.effects.members.target = analyzer.checker.GetTypeAtLocation(arguments[settings.FirstElement])
+
+		defer func() { analyzer.effects.members.target = nil }()
+	}
+
+	analyzer.collectWritten(name, node, arguments)
+}
+
+func (analyzer *Analyzer) collectWritten(name string, node *shimast.Node, arguments []*shimast.Node) {
+	switch {
 	case name == proxyClass, name == revocableMethod:
 		analyzer.collectTraps(arguments)
 	case name == setPrototypeMethod:
-		analyzer.effects.members.add(superName, calledMember, memberFunction{declaration: nil})
+		analyzer.effects.members.add(superName, calledMember, unknownMember())
 	case name == fromEntriesMethod:
 		if analyzer.holdsCallable(node) {
-			analyzer.effects.members.add(anyName, calledMember, memberFunction{declaration: nil})
+			analyzer.effects.members.add(anyName, calledMember, unknownMember())
 		}
 	case name == definePropertiesMethod:
 		analyzer.collectDescriptors(arguments)
@@ -166,92 +187,37 @@ func (analyzer *Analyzer) showsWriter(identifier *shimast.Node) bool {
 
 // isCalled reports whether an expression is the callee of a call or of new.
 func isCalled(node *shimast.Node) bool {
-	placed := outerParent(node)
+	call := callOf(node)
 
-	return placed.parent != nil &&
-		(placed.parent.Kind == shimast.KindCallExpression || placed.parent.Kind == shimast.KindNewExpression) &&
-		placed.parent.Expression() == placed.child
+	return call != nil && call.Kind != shimast.KindTaggedTemplateExpression
 }
 
-// collectGiven marks the members of an object that code outside the project
-// gets: it can put a function of its own in their place.
-func (analyzer *Analyzer) collectGiven(node *shimast.Node) {
-	if analyzer.declaredInStandardLibrary(node) || node.Expression().Kind == shimast.KindSuperKeyword {
-		return
+// callOf is the call whose callee (calleeOf) an expression is, or nil.
+func callOf(node *shimast.Node) *shimast.Node {
+	parent := node.Parent
+	for parent != nil && skipOuter(parent) == node {
+		parent = parent.Parent
 	}
 
-	declaration := analyzer.projectCallee(node)
-	if declaration != nil && (declaration.Kind != shimast.KindFunctionDeclaration || declaration.Body() != nil) {
-		return
+	if parent != nil && isCallKind(parent.Kind) && calleeOf(parent) == node {
+		return parent
 	}
 
-	for _, argument := range node.Arguments() {
-		analyzer.givenType(analyzer.checker.GetTypeAtLocation(argument))
-	}
+	return nil
 }
 
-// givenType marks every member that can be called and is reached through a
-// type. A type is searched once for the whole project; a search that does not
-// end within settings.MaximumSearchedTypes marks every member.
-func (analyzer *Analyzer) givenType(given *shimchecker.Type) {
-	index := analyzer.effects.members
-	open := []*shimchecker.Type{given}
-	searched := settings.EmptyLength
-
-	for len(open) > settings.EmptyLength {
-		current := open[settings.FirstElement]
-		open = open[singleArgument:]
-
-		if current == nil || index.given[current] || !analyzer.isReferenceType(current) {
-			continue
-		}
-
-		searched++
-		if searched > settings.MaximumSearchedTypes {
-			index.add(anyName, calledMember, memberFunction{declaration: nil})
-
-			return
-		}
-
-		index.given[current] = true
-		open = append(open, analyzer.givenParts(current)...)
-	}
-}
-
-// givenParts marks the members of a type of the project that can be called,
-// and returns the types of what else a value of the type holds.
-func (analyzer *Analyzer) givenParts(current *shimchecker.Type) []*shimchecker.Type {
-	if current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags {
-		return current.Types()
-	}
-
-	parts := slices.Clone(analyzer.typeArguments(current))
-
-	for _, property := range shimchecker.Checker_getPropertiesOfType(analyzer.checker, current) {
-		// The property prototype of a class has no declaration.
-		declaration := property.ValueDeclaration()
-		if declaration != nil && !analyzer.isProjectFile(sourceFileOf(declaration)) {
-			continue
-		}
-
-		part := shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property)
-		if analyzer.canTypeBeCalled(part) {
-			analyzer.effects.members.add(property.Name(), calledMember, memberFunction{declaration: nil})
-		} else {
-			parts = append(parts, part)
-		}
-	}
-
-	return parts
+func isCallKind(kind shimast.Kind) bool {
+	return kind == shimast.KindCallExpression || kind == shimast.KindNewExpression ||
+		kind == shimast.KindTaggedTemplateExpression
 }
 
 // addUnderAnyName adds a function nobody knows, which every member can run.
 func (analyzer *Analyzer) addUnderAnyName() {
 	for _, kind := range []memberKind{calledMember, getterMember, setterMember} {
-		analyzer.effects.members.add(anyName, kind, memberFunction{declaration: nil})
+		analyzer.effects.members.add(anyName, kind, unknownMember())
 	}
 
-	analyzer.effects.members.override(anyName, memberFunction{declaration: nil})
+	analyzer.effects.members.override(anyName, unknownMember())
 }
 
 // holdsCallable reports whether an object that has members of any name can
@@ -267,24 +233,11 @@ func (analyzer *Analyzer) holdsCallable(node *shimast.Node) bool {
 	return len(members) == settings.EmptyLength
 }
 
-// collectTraps adds the functions of the handler a Proxy gets: they run where
-// a member of any name is used.
-func (analyzer *Analyzer) collectTraps(arguments []*shimast.Node) {
-	if len(arguments) <= singleArgument {
-		return
-	}
-
-	handler := skipOuter(arguments[singleArgument])
-	if handler.Kind != shimast.KindObjectLiteralExpression || len(handler.Properties()) > settings.EmptyLength {
-		analyzer.addUnderAnyName()
-	}
-}
-
 // collectDescribedOverride adds what a property descriptor puts in the place of
 // a member of an object of the standard library.
 func (analyzer *Analyzer) collectDescribedOverride(object *shimast.Node, name string) {
 	if analyzer.overrides(analyzer.checker.GetTypeAtLocation(object), name) {
-		analyzer.effects.members.override(name, memberFunction{declaration: nil})
+		analyzer.effects.members.override(name, unknownMember())
 	}
 }
 
@@ -322,7 +275,7 @@ func (analyzer *Analyzer) collectDescriptor(name string, descriptor *shimast.Nod
 
 	if descriptor.Kind != shimast.KindObjectLiteralExpression {
 		for _, kind := range descriptorKinds() {
-			analyzer.effects.members.add(name, kind, memberFunction{declaration: nil})
+			analyzer.effects.members.add(name, kind, unknownMember())
 		}
 
 		return
@@ -351,15 +304,15 @@ func (analyzer *Analyzer) collectDescribed(name string, kind memberKind, propert
 	case shimast.KindShorthandPropertyAssignment:
 		analyzer.collectValue(name, kind, property.Name())
 	case shimast.KindMethodDeclaration:
-		analyzer.effects.members.add(name, kind, memberFunction{declaration: property})
+		analyzer.effects.members.add(name, kind, projectMember(property))
 	default:
-		analyzer.effects.members.add(name, kind, memberFunction{declaration: nil})
+		analyzer.effects.members.add(name, kind, unknownMember())
 	}
 }
 
 // collectValue adds the function a member gets as its value.
 func (analyzer *Analyzer) collectValue(name string, kind memberKind, value *shimast.Node) {
 	if analyzer.canRun(value, name) {
-		analyzer.effects.members.add(name, kind, memberFunction{declaration: analyzer.functionValue(value)})
+		analyzer.effects.members.add(name, kind, projectMember(analyzer.functionValue(value)))
 	}
 }

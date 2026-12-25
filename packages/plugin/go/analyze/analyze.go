@@ -88,14 +88,17 @@ type Analyzer struct {
 	// bindingTypes those through which variables and parameters are written.
 	classShapes  map[*shimast.Node]*shape
 	bindingTypes map[*shimast.Symbol]*shape
-	conditions   map[*shape]bool
-	reported     map[string]bool
+	// readonlyTypes remembers readonlyThroughout.
+	readonlyTypes map[*shimchecker.Type]bool
+	conditions    map[*shape]bool
+	reported      map[string]bool
 	// effects finds what a call of each function does with its arguments.
 	effects *effectsInference
-	// escapingFunctions remembers whether a local function binding is used other
-	// than by calling it. A function is walked again in every round of
-	// effectsInference and to report, and the answer is the same each time.
-	escapingFunctions map[localFunction]bool
+	// escapingFunctions remembers for each function walked the bindings that are
+	// used in it other than by calling them. A function is walked again in every
+	// round of effectsInference and to report, and the answer is the same each
+	// time.
+	escapingFunctions map[*shimast.Node]map[*shimast.Symbol]bool
 	// trusted remembers for each constant of a module whether its declared type
 	// always holds (trustedConstant).
 	trusted map[*shimast.Symbol]bool
@@ -134,10 +137,11 @@ func New(
 		scalarShapes:      map[string]*shape{},
 		classShapes:       map[*shimast.Node]*shape{},
 		bindingTypes:      map[*shimast.Symbol]*shape{},
+		readonlyTypes:     map[*shimchecker.Type]bool{},
 		conditions:        map[*shape]bool{},
 		reported:          map[string]bool{},
 		effects:           newEffectsInference(),
-		escapingFunctions: map[localFunction]bool{},
+		escapingFunctions: map[*shimast.Node]map[*shimast.Symbol]bool{},
 		trusted:           map[*shimast.Symbol]bool{},
 		constants:         nil,
 		reportedPlaces:    map[*shimast.Node]map[*shimast.Node]bool{},
@@ -196,6 +200,8 @@ func (analyzer *Analyzer) visit(edits *fileEdits, file *shimast.SourceFile, node
 		analyzer.proveStatements(file, "class static block", node, node.Body().AsBlock().Statements.Nodes)
 	case node.Kind == shimast.KindPropertyDeclaration && node.Initializer() != nil:
 		analyzer.proveInitializer(file, node)
+	case isClass(node):
+		analyzer.checkFieldOwnership(file, node)
 	default:
 	}
 

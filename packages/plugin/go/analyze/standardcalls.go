@@ -51,12 +51,15 @@ const (
 	arrayConstructor  = "ArrayConstructor"
 	dateConstructor   = "DateConstructor"
 	jsonObject        = "JSON"
+	cloneFunction     = "structuredClone"
 	mapConstructor    = "MapConstructor"
 	numberConstructor = "NumberConstructor"
 	proxyConstructor  = "ProxyConstructor"
 	objectTypeName    = "Object"
 	stringTypeName    = "String"
 	weakMapTypeName   = "WeakMap"
+	// finalizationRegistry holds its targets only weakly.
+	finalizationRegistry = "FinalizationRegistry"
 )
 
 // collections are the collections of the standard library.
@@ -81,7 +84,7 @@ func readingOwners() []string {
 // read what they get; structuredClone copies it.
 func readingFunctions() []string {
 	return []string{
-		"structuredClone", "isNaN", "isFinite", "parseInt", "parseFloat", stringTypeName, "Number", "Boolean",
+		cloneFunction, "isNaN", "isFinite", "parseInt", "parseFloat", stringTypeName, "Number", "Boolean",
 	}
 }
 
@@ -112,21 +115,146 @@ func standardFunctionOf(declaration *shimast.Node) standardFunction {
 func (walker *ownershipWalker) standardCall(node, callee *shimast.Node) {
 	function := standardFunctionOf(walker.analyzer.checker.GetResolvedSignature(node).Declaration())
 
+	walker.runsForStandard(node, function)
+
 	switch {
-	case node.Kind == shimast.KindNewExpression && function.owner != proxyConstructor,
+	case node.Kind == shimast.KindNewExpression && walker.analyzer.holdsInItself(node, function),
 		function.owner == mathObject, function.owner == numberConstructor:
 		return
 	case slices.Contains(firstArgumentWriters()[function.owner], function.name):
-		walker.writesFirstArgument(node)
-	case function.owner == "FinalizationRegistry":
+		walker.writesArguments(node, function)
+	case function.owner == finalizationRegistry:
 		walker.registersValue(node, callee, function.name)
 	case slices.Contains(collections(), function.owner) && slices.Contains(collectionWriters(), function.name):
 		walker.writesCollection(node, callee, function.name)
-	case isReading(function):
+	case isReading(function) && !resumesCode(function):
 		walker.readsArguments(node, callee)
 	default:
 		walker.outsideCall(node)
 	}
+}
+
+// holdsInItself reports whether a new object of the standard library is the only
+// thing that holds what its constructor gets: a collection, or an object that
+// reads what it needs from its arguments. An object of any other class can give
+// them to something that lives on, as a Proxy gives its target to its handler.
+func (analyzer *Analyzer) holdsInItself(node *shimast.Node, function standardFunction) bool {
+	if slices.Contains(readingConstructors(), function.owner) {
+		return true
+	}
+
+	made := analyzer.checker.GetTypeAtLocation(node)
+
+	return made != nil && made.Symbol() != nil && analyzer.declaredOutside(made.Symbol()) &&
+		slices.Contains(readingClasses(), made.Symbol().Name())
+}
+
+// readingClasses are further classes of the standard library whose
+// constructors copy what they need from their arguments, or hold them only in
+// the new object: ECMAScript (TypedArray, ArrayBuffer, DataView, AggregateError),
+// ECMA-402 (Intl), and the standards of URL, Fetch, File API, DOM and Encoding.
+func readingClasses() []string {
+	return append(
+		typedArrays(), "ArrayBuffer", "SharedArrayBuffer", "DataView", "AggregateError", "EvalError", "URIError",
+		"ReferenceError", "NumberFormat", "DateTimeFormat", "Collator", "PluralRules", "RelativeTimeFormat",
+		"ListFormat", "DisplayNames", "Segmenter", "Locale", "DurationFormat", "URL", "URLSearchParams", "Headers",
+		"Request", "Response", "Blob", "File", "FormData", "TextEncoder", "TextDecoder", "Event", "CustomEvent",
+		"DOMException", "AbortController",
+	)
+}
+
+// runsForStandard handles the code of the project that a function of the
+// standard library runs without getting it as a function.
+func (walker *ownershipWalker) runsForStandard(node *shimast.Node, function standardFunction) {
+	for _, run := range walker.analyzer.standardRunsOf(node, function) {
+		walker.implicitly(run.object, run.functions, nodeText(walker.file, calleeOf(node)))
+	}
+}
+
+// standardRun are functions of the project that a function of the standard
+// library can run for one object it gets.
+type standardRun struct {
+	object    *shimast.Node
+	functions []memberFunction
+}
+
+// standardRunsOf are the getters, the setters, the iterators and the
+// conversions a call of a function of the standard library can run.
+func (analyzer *Analyzer) standardRunsOf(node *shimast.Node, function standardFunction) []standardRun {
+	var runs []standardRun
+
+	if callee := calleeOf(node); isArrayOwner(function.owner) && isMemberAccess(callee) &&
+		convertsElements(function.name, len(node.Arguments())) {
+		runs = append(runs, standardRun{
+			object: callee.Expression(), functions: analyzer.elementConversions(callee.Expression()),
+		})
+	}
+
+	for _, argument := range argumentsOf(node) {
+		if argument != nil && !isSpread(argument) && !analyzer.isCallable(argument) {
+			runs = append(runs, standardRun{
+				object: argument, functions: analyzer.runForArgument(argument, node, function),
+			})
+		}
+	}
+
+	return append(runs, analyzer.settersOf(node, function)...)
+}
+
+// settersOf are the setters of the objects that a function of the standard
+// library writes.
+func (analyzer *Analyzer) settersOf(node *shimast.Node, function standardFunction) []standardRun {
+	if !slices.Contains(firstArgumentWriters()[function.owner], function.name) {
+		return nil
+	}
+
+	var runs []standardRun
+
+	for _, target := range writtenArguments(function, node.Arguments()).targets {
+		current := analyzer.checker.GetTypeAtLocation(target)
+		runs = append(runs, standardRun{object: target, functions: analyzer.everyAccessor(current, setterMember)})
+	}
+
+	return runs
+}
+
+// runForArgument are the functions that a function of the standard library can
+// run for one of its arguments.
+func (analyzer *Analyzer) runForArgument(
+	argument, node *shimast.Node, function standardFunction,
+) []memberFunction {
+	current := analyzer.checker.GetTypeAtLocation(argument)
+
+	switch {
+	case function.owner == jsonObject:
+		return slices.Concat(analyzer.memberIndex().functions[memberKey{name: toTextMethod, kind: calledMember}],
+			analyzer.everyAccessor(current, getterMember))
+	case node.Kind == shimast.KindNewExpression, slices.Contains(iteratingFunctions(), function.name):
+		return analyzer.iterationFunctions(argument)
+	case function.owner == objectConstructor, function.owner == reflectNamespace, function.name == cloneFunction:
+		return analyzer.everyAccessor(current, getterMember)
+	case isArrayOwner(function.owner), convertsNothing(function):
+		return nil
+	default:
+		return analyzer.conversionFunctions(argument)
+	}
+}
+
+// elementConversions are the functions that converting the elements of an array
+// to texts can run.
+func (analyzer *Analyzer) elementConversions(array *shimast.Node) []memberFunction {
+	var functions []memberFunction
+
+	current := analyzer.checker.GetTypeAtLocation(array)
+	if current == nil {
+		return nil
+	}
+
+	for _, element := range analyzer.typeArguments(current) {
+		functions = append(functions, analyzer.implicitMembers(element, calledMember, conversionMembers()...)...)
+	}
+
+	return functions
 }
 
 // isReading reports whether a function of the standard library belongs to
@@ -134,6 +262,15 @@ func (walker *ownershipWalker) standardCall(node, callee *shimast.Node) {
 func isReading(function standardFunction) bool {
 	return !changesByName(function) && (slices.Contains(readingOwners(), function.owner) ||
 		function.owner == "" && slices.Contains(readingFunctions(), function.name))
+}
+
+// resumesCode reports whether a function gives its arguments to code of the
+// project that the call does not show: the body of a generator gets what next
+// is called with, and Reflect.apply runs any function.
+func resumesCode(function standardFunction) bool {
+	return slices.Contains(runningOwners(), function.owner) ||
+		function.owner == reflectNamespace && !slices.Contains(reflectReaders(), function.name) &&
+			!isFieldReader(function) && function.name != preventExtensionsMethod
 }
 
 // runsCallbacks reports whether a call calls a function of the standard
@@ -180,24 +317,47 @@ func (analyzer *Analyzer) runsBeforeReturn(call *shimast.Node) bool {
 	return slices.Contains(immediateCallers()[function.owner], function.name)
 }
 
-// writesFirstArgument handles Object.assign and the functions like it.
-func (walker *ownershipWalker) writesFirstArgument(node *shimast.Node) {
+// writesArguments handles Object.assign and the functions like it.
+func (walker *ownershipWalker) writesArguments(node *shimast.Node, function standardFunction) {
 	walker.unanalysedCall()
 
-	arguments := node.Arguments()
-	if len(arguments) == settings.EmptyLength || arguments[settings.FirstElement].Kind == shimast.KindSpreadElement {
-		return
+	written := writtenArguments(function, node.Arguments())
+
+	for _, target := range written.targets {
+		walker.writtenThrough(target)
+
+		for _, value := range written.values {
+			walker.storedIn(spreadValue(value), target, nodeText(walker.file, target), nil)
+		}
+	}
+}
+
+// argumentWrite is what a function of firstArgumentWriters does with its
+// arguments: it writes the targets, and stores the values there.
+type argumentWrite struct {
+	targets []*shimast.Node
+	values  []*shimast.Node
+}
+
+// writtenArguments divides the arguments of such a function. Reflect.set
+// stores its third argument, in the fourth one when there is one, which a
+// setter behind the member gets.
+func writtenArguments(function standardFunction, arguments []*shimast.Node) argumentWrite {
+	if len(arguments) == settings.EmptyLength || isSpread(arguments[settings.FirstElement]) {
+		return argumentWrite{targets: nil, values: arguments}
 	}
 
-	target := arguments[settings.FirstElement]
-	walker.writtenThrough(target)
+	written := argumentWrite{targets: arguments[:singleArgument], values: arguments[singleArgument:]}
+	if function.owner != reflectNamespace || function.name != setMethod ||
+		slices.ContainsFunc(written.values, isSpread) || len(arguments) <= descriptorPosition {
+		return written
+	}
 
-	for _, argument := range arguments[singleArgument:] {
-		if argument.Kind == shimast.KindSpreadElement {
-			argument = argument.Expression()
-		}
+	receivers := arguments[descriptorPosition+singleArgument:]
 
-		walker.storedIn(argument, target, nodeText(walker.file, target), nil)
+	return argumentWrite{
+		targets: slices.Concat(written.targets, receivers),
+		values:  arguments[descriptorPosition : descriptorPosition+singleArgument],
 	}
 }
 
@@ -267,6 +427,11 @@ func (walker *ownershipWalker) registersValue(node, callee *shimast.Node, method
 // arguments and of the object it is called on.
 func (walker *ownershipWalker) readsArguments(node, callee *shimast.Node) {
 	walker.unanalysedCall()
+
+	if node.Kind == shimast.KindTaggedTemplateExpression {
+		return
+	}
+
 	walker.callbacks(node, walker.argumentHolders(node, callee))
 	walker.settledTogether(node)
 }

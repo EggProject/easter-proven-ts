@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 
@@ -15,6 +16,9 @@ import (
 type keptPlace struct {
 	file *shimast.SourceFile
 	node *shimast.Node
+	// unproven is set when the place does not store the value: it is where the
+	// analysis can no longer follow it.
+	unproven bool
 }
 
 // parameterEffect is what a call of a function does with the argument of one
@@ -22,6 +26,9 @@ type keptPlace struct {
 type parameterEffect struct {
 	// kept is where the value is stored so that it outlives the call, or nil.
 	kept *keptPlace
+	// escaped is where something other than the result of the call holds the
+	// value afterwards, or nil: kept is also set for a result that holds it.
+	escaped *keptPlace
 	// awaited is the first await after which the function still uses the value,
 	// or nil: the part after it runs when the call has returned its promise.
 	awaited *shimast.Node
@@ -36,20 +43,30 @@ type parameterEffect struct {
 	// returned is set when the result of the call can be the value, hold it or
 	// be a part of it.
 	returned bool
+	// thrown is set when the call can throw the value, or an error that holds
+	// it.
+	thrown bool
+	// enclosed is set when the result can be, or hold, a function that captured
+	// the value.
+	enclosed bool
 }
+
+// invisiblePlace is the place of a value given to a body that is not visible.
+func invisiblePlace() *keptPlace { return &keptPlace{file: nil, node: nil, unproven: false} }
 
 // noEffect is the effect on an argument that is only read.
 func noEffect() parameterEffect {
 	return parameterEffect{
 		kept: nil, awaited: nil, asserted: false, loosened: false, changed: false, returned: false,
+		escaped: nil, thrown: false, enclosed: false,
 	}
 }
 
 // anyEffect is the effect of code that is not visible: it can do everything.
 func anyEffect() parameterEffect {
 	return parameterEffect{
-		kept: &keptPlace{file: nil, node: nil}, awaited: nil, asserted: false, loosened: false,
-		changed: true, returned: true,
+		kept: invisiblePlace(), escaped: invisiblePlace(), awaited: nil, asserted: false, loosened: false,
+		changed: true, returned: true, thrown: true, enclosed: true,
 	}
 }
 
@@ -61,6 +78,9 @@ type functionEffects struct {
 	// change.
 	written  map[*shimast.Symbol]bool
 	receiver parameterEffect
+	// surrounding is what the call does with the values that its body names and
+	// that the code around the function declares.
+	surrounding parameterEffect
 	// further is the effect on every argument after parameters: a rest
 	// parameter gets it, or the object arguments.
 	further parameterEffect
@@ -87,6 +107,8 @@ func noEffects(declaration *shimast.Node) *functionEffects {
 		unknown:    false,
 		callsBack:  false,
 		disturbed:  noDisturbance(),
+
+		surrounding: noEffect(),
 	}
 }
 
@@ -152,32 +174,50 @@ func (effects *functionEffects) onAnyArgument() parameterEffect {
 // the message does not depend on the order in which effects are joined.
 func (effect parameterEffect) joined(other parameterEffect) parameterEffect {
 	effect.kept = firstPlace(effect.kept, other.kept)
+	effect.escaped = firstPlace(effect.escaped, other.escaped)
 
-	if effect.awaited == nil || other.awaited != nil && comesBefore(other.awaited, effect.awaited) {
-		effect.awaited = other.awaited
-	}
-
+	effect.awaited = firstNamed(effect.awaited, other.awaited)
 	effect.asserted = effect.asserted || other.asserted
 	effect.loosened = effect.loosened || other.loosened
 	effect.changed = effect.changed || other.changed
 	effect.returned = effect.returned || other.returned
+	effect.thrown = effect.thrown || other.thrown
+	effect.enclosed = effect.enclosed || other.enclosed
 
 	return effect
 }
 
 // firstPlace is the place that comes first by the path of its file and its
-// position in it. A place that is known comes before one that is not visible.
+// position in it. A place that stores the value comes before one where the
+// analysis loses sight of it, and that before a body that is not visible.
 func firstPlace(first, second *keptPlace) *keptPlace {
 	switch {
 	case first == nil:
 		return second
 	case second == nil || second.node == nil:
 		return first
-	case first.node == nil || comesBefore(second.node, first.node):
+	case first.node == nil:
+		return second
+	case first.unproven != second.unproven:
+		if first.unproven {
+			return second
+		}
+
+		return first
+	case comesBefore(second.node, first.node):
 		return second
 	default:
 		return first
 	}
+}
+
+// firstNamed is the first of two nodes in the project; either can be nil.
+func firstNamed(node, other *shimast.Node) *shimast.Node {
+	if node == nil || other != nil && comesBefore(other, node) {
+		return other
+	}
+
+	return node
 }
 
 // comesBefore reports whether a node stands before another one, by the path
@@ -205,6 +245,7 @@ func (effects *functionEffects) include(other *functionEffects) {
 
 	effects.further = effects.further.joined(other.further)
 	effects.receiver = effects.receiver.joined(other.receiver)
+	effects.surrounding = effects.surrounding.joined(other.surrounding)
 	effects.unknown = effects.unknown || other.unknown
 	effects.callsBack = effects.callsBack || other.callsBack
 	effects.disturbed = effects.disturbed.joined(&other.disturbed)
@@ -221,6 +262,7 @@ func (effects *functionEffects) copied() *functionEffects {
 
 func (effects *functionEffects) equal(other *functionEffects) bool {
 	return effects.receiver == other.receiver && effects.further == other.further &&
+		effects.surrounding == other.surrounding &&
 		slices.Equal(effects.parameters, other.parameters) &&
 		effects.unknown == other.unknown && effects.callsBack == other.callsBack &&
 		effects.disturbed.equal(&other.disturbed) &&
@@ -439,9 +481,44 @@ func (analyzer *Analyzer) walkedEffects(declaration *shimast.Node) *functionEffe
 	}
 
 	walker.walkFunction(declaration)
-	walker.summary.disturbed = analyzer.groupsOf(declaration).disturbance()
+	reader := analyzer.groupsOf(declaration)
+	walker.summary.disturbed = reader.disturbance()
+	walker.followed(reader)
 
 	return walker.summary
+}
+
+// meets adds the fate of a value to the effect on it.
+func (walker *ownershipWalker) meets(effect *parameterEffect, fate valueFate) {
+	effect.returned = effect.returned || fate.returned
+	effect.thrown = effect.thrown || fate.thrown
+	effect.enclosed = effect.enclosed || fate.enclosed
+	effect.awaited = cmp.Or(effect.awaited, fate.awaited)
+
+	for _, place := range fate.keepers {
+		// The walk knows the type of the places it saw.
+		effect.loosened = effect.loosened || place.node != nil && !walker.stores[place.node]
+		effect.kept = firstPlace(effect.kept, place)
+		effect.escaped = firstPlace(effect.escaped, place)
+	}
+}
+
+// followed adds what the ways of the receiver and of the arguments through the
+// body show (fateOf). The walk names only the places it has a rule for; the
+// groups count everything they do not know, so a value none of both sees stored
+// is proven to be let go.
+func (walker *ownershipWalker) followed(reader *groupReader) {
+	walker.meets(&walker.summary.receiver, reader.fateOf(reader.receiver))
+	walker.meets(&walker.summary.further, reader.fateOf(reader.further))
+
+	for index, group := range reader.parameters {
+		walker.meets(walker.summary.on(index), reader.fateOf(group))
+	}
+
+	around := reader.fateOf(reader.outside)
+	walker.summary.surrounding.returned = around.returned
+	walker.summary.surrounding.thrown = around.thrown
+	walker.summary.surrounding.enclosed = around.enclosed
 }
 
 // isGenerator reports whether a function is declared with function*.
@@ -455,11 +532,25 @@ func isGenerator(function *shimast.Node) bool {
 // code. A readonly parameter is no exception: TypeScript accepts a function
 // with a mutable parameter in the place of one with a readonly parameter.
 func invisibleEffects(declaration *shimast.Node) *functionEffects {
-	effects := noEffects(declaration)
-	effects.unknown, effects.callsBack = true, true
-	effects.disturbed = anyDisturbance()
+	return anyEffects().withParameters(singleParameters(declaration))
+}
+
+// anyEffects are the effects of a function nobody knows.
+func anyEffects() *functionEffects {
+	effects := &functionEffects{
+		written: map[*shimast.Symbol]bool{}, receiver: noEffect(), further: anyEffect(), parameters: nil,
+		disturbed: anyDisturbance(), unknown: true, callsBack: true, surrounding: noEffect(),
+	}
 	effects.receiver.changed = true
-	effects.onEveryArgument(anyEffect())
+
+	return effects
+}
+
+// withParameters gives a number of parameters the effect on every argument.
+func (effects *functionEffects) withParameters(count int) *functionEffects {
+	for range count {
+		effects.parameters = append(effects.parameters, effects.further)
+	}
 
 	return effects
 }

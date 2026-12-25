@@ -89,6 +89,14 @@
         "contains": ["item is returned: item is declared outside this function"]
       },
       {
+        "code": "CP401",
+        "file": "src/computed.ts",
+        "line": 6,
+        "contains": [
+          "item is used after it was moved into parameter item of store at src/computed.ts:6, which stores it at src/computed.ts:5"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/computed.ts",
         "line": 6,
@@ -271,6 +279,14 @@
         "file": "src/facts-helper.ts",
         "line": 5,
         "contains": ["item is returned: item is declared outside this function"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/facts-helper.ts",
+        "line": 6,
+        "contains": [
+          "item is used after it was moved into parameter item of store at src/facts-helper.ts:6, which stores it at src/facts-helper.ts:5"
+        ]
       },
       {
         "code": "CP100",
@@ -761,6 +777,14 @@
         "file": "src/raw-computed.ts",
         "line": 5,
         "contains": ["item is returned: item is declared outside this function"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/raw-computed.ts",
+        "line": 6,
+        "contains": [
+          "item is used after it was moved into parameter item of store at src/raw-computed.ts:6, which stores it at src/raw-computed.ts:5"
+        ]
       },
       {
         "code": "CP100",

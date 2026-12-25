@@ -9,6 +9,22 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP401",
+        "file": "src/any-assigned-member.ts",
+        "line": 14,
+        "contains": [
+          "box is used after it was moved into the setter box.n at src/any-assigned-member.ts:13, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/any-assigned-member.ts",
+        "line": 19,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/any-assigned-member.ts:18, which can store it, because its body is not visible"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/any-assigned-member.ts",
         "line": 19,
@@ -19,6 +35,14 @@
         "file": "src/any-awaited.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/any-awaited.ts",
+        "line": 16,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/any-awaited.ts:15, which is not proven to let it go: the analysis cannot follow it at src/any-awaited.ts:10"
+        ]
       },
       {
         "code": "CP200",
@@ -43,6 +67,14 @@
         "file": "src/any-element.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/any-element.ts",
+        "line": 16,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/any-element.ts:15, which stores it at src/array-subclass.ts:11"
+        ]
       },
       {
         "code": "CP200",
@@ -81,6 +113,14 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP401",
+        "file": "src/any-returned-as-number.ts",
+        "line": 19,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/any-returned-as-number.ts:18, which is not proven to let it go: the analysis cannot follow it at src/any-returned-as-number.ts:10"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/any-returned-as-number.ts",
         "line": 19,
@@ -97,6 +137,14 @@
         "file": "src/any-returned-inside.ts",
         "line": 11,
         "contains": ["a is returned: item is declared outside this function"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/any-returned-inside.ts",
+        "line": 18,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/any-returned-inside.ts:17, which is not proven to let it go: the analysis cannot follow it at src/any-returned-inside.ts:11"
+        ]
       },
       {
         "code": "CP200",
@@ -121,6 +169,14 @@
         "file": "src/any-to-number-parameter.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/any-to-number-parameter.ts",
+        "line": 18,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/any-to-number-parameter.ts:17, which is not proven to let it go: the analysis cannot follow it at src/any-to-number-parameter.ts:13"
+        ]
       },
       {
         "code": "CP100",
@@ -257,6 +313,14 @@
         "contains": ["Contract not proven for initial value of variable loud in module top level"]
       },
       {
+        "code": "CP401",
+        "file": "src/array-override.ts",
+        "line": 22,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/array-override.ts:21, which can store it, because its body is not visible"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/array-override.ts",
         "line": 22,
@@ -305,6 +369,14 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP401",
+        "file": "src/assert-lie.ts",
+        "line": 20,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/assert-lie.ts:19, which is not proven to let it go: the analysis cannot follow it at src/assert-lie.ts:15"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/assert-lie.ts",
         "line": 20,
@@ -315,6 +387,14 @@
         "file": "src/asserted-object-literal.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/asserted-object-literal.ts",
+        "line": 20,
+        "contains": [
+          "item is used after it was moved into parameter item of handler.handle at src/asserted-object-literal.ts:19, which can store it, because its body is not visible"
+        ]
       },
       {
         "code": "CP200",
@@ -339,14 +419,6 @@
         "file": "src/bind-method.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP401",
-        "file": "src/bind-method.ts",
-        "line": 14,
-        "contains": [
-          "bound is used after it was moved into parameter argument 2 of lower.bind at src/bind-method.ts:13, which can store it, because its body is not visible"
-        ]
       },
       {
         "code": "CP401",
@@ -411,6 +483,14 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP401",
+        "file": "src/bivariant.ts",
+        "line": 29,
+        "contains": [
+          "animal is used after it was moved into parameter animal of taker.take at src/bivariant.ts:28, which can store it, because its body is not visible"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/bivariant.ts",
         "line": 29,
@@ -421,14 +501,6 @@
         "file": "src/bound-field.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP401",
-        "file": "src/bound-field.ts",
-        "line": 16,
-        "contains": [
-          "run is used after it was moved into parameter argument 1 of o.clear.bind at src/bound-field.ts:15, which can store it, because its body is not visible"
-        ]
       },
       {
         "code": "CP401",
@@ -595,10 +667,18 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP401",
         "file": "src/cast-class.ts",
         "line": 22,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": [
+          "item is used after it was moved into parameter item of t.step at src/cast-class.ts:21, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/cast-class.ts",
+        "line": 22,
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -649,6 +729,22 @@
         "file": "src/closure-then-assigned.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/closure-then-assigned.ts",
+        "line": 20,
+        "contains": [
+          "item is used after it was captured by the function at src/closure-then-assigned.ts:16, which can run after use returns"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/closure-then-assigned.ts",
+        "line": 21,
+        "contains": [
+          "item is used after it was captured by the function at src/closure-then-assigned.ts:16, which can run after use returns"
+        ]
       },
       {
         "code": "CP200",
@@ -707,6 +803,14 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP401",
+        "file": "src/concatenated-array.ts",
+        "line": 15,
+        "contains": [
+          "item is used after it was moved into parameter items of f at src/concatenated-array.ts:14, which can store it, because its body is not visible"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/concatenated-array.ts",
         "line": 15,
@@ -717,6 +821,14 @@
         "file": "src/const-named-member.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/const-named-member.ts",
+        "line": 21,
+        "contains": [
+          "item is used after it was moved into parameter item of t.step at src/const-named-member.ts:20, which can store it, because its body is not visible"
+        ]
       },
       {
         "code": "CP200",
@@ -1105,6 +1217,14 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP401",
+        "file": "src/copied-with-element.ts",
+        "line": 15,
+        "contains": [
+          "item is used after it was moved into parameter items of f at src/copied-with-element.ts:14, which can store it, because its body is not visible"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/copied-with-element.ts",
         "line": 15,
@@ -1141,10 +1261,18 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP401",
         "file": "src/define-member.ts",
         "line": 19,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": [
+          "item is used after it was moved into parameter item of t.step at src/define-member.ts:18, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/define-member.ts",
+        "line": 19,
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -1165,10 +1293,18 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP401",
         "file": "src/descriptors-object.ts",
         "line": 20,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": [
+          "item is used after it was moved into parameter item of t.step at src/descriptors-object.ts:19, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/descriptors-object.ts",
+        "line": 20,
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -1177,10 +1313,18 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP401",
         "file": "src/descriptors.ts",
         "line": 19,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": [
+          "item is used after it was moved into parameter item of t.step at src/descriptors.ts:18, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/descriptors.ts",
+        "line": 19,
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -1225,10 +1369,18 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP401",
         "file": "src/evaluated-text.ts",
         "line": 19,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": [
+          "item is used after it was moved into parameter item of t.step at src/evaluated-text.ts:18, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/evaluated-text.ts",
+        "line": 19,
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -1289,6 +1441,30 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP401",
+        "file": "src/for-of-target.ts",
+        "line": 10,
+        "contains": [
+          "list is used after it was moved into the setter list[0] at src/for-of-target.ts:10 in an earlier iteration of the loop, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/for-of-target.ts",
+        "line": 11,
+        "contains": [
+          "list is used after it was moved into the setter list[0] at src/for-of-target.ts:10, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/for-of-target.ts",
+        "line": 17,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/for-of-target.ts:16, which can store it, because its body is not visible"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/for-of-target.ts",
         "line": 17,
@@ -1301,10 +1477,18 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP401",
         "file": "src/from-entries.ts",
         "line": 21,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": [
+          "item is used after it was moved into parameter item of t.step at src/from-entries.ts:20, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/from-entries.ts",
+        "line": 21,
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -1357,7 +1541,7 @@
         "file": "src/function-property.ts",
         "line": 17,
         "contains": [
-          "item is used after it was moved into parameter item of keep at src/function-property.ts:16, which stores it at src/function-property.ts:9"
+          "item is used after it was moved into parameter item of keep at src/function-property.ts:16, which can store it, because its body is not visible"
         ]
       },
       {
@@ -1365,7 +1549,7 @@
         "file": "src/function-property.ts",
         "line": 18,
         "contains": [
-          "item is used after it was moved into parameter item of keep at src/function-property.ts:16, which stores it at src/function-property.ts:9"
+          "item is used after it was moved into parameter item of keep at src/function-property.ts:16, which can store it, because its body is not visible"
         ]
       },
       {
@@ -1421,6 +1605,14 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP401",
+        "file": "src/generator-next-direct.ts",
+        "line": 17,
+        "contains": [
+          "item is used after it was moved into parameter argument 1 of run.next at src/generator-next-direct.ts:16, which can store it, because its body is not visible"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/generator-next-direct.ts",
         "line": 17,
@@ -1431,6 +1623,14 @@
         "file": "src/generator-next.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/generator-next.ts",
+        "line": 20,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/generator-next.ts:19, which can store it, because its body is not visible"
+        ]
       },
       {
         "code": "CP100",
@@ -1585,6 +1785,14 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP401",
+        "file": "src/guard-lie-direct.ts",
+        "line": 23,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/guard-lie-direct.ts:22, which is not proven to let it go: the analysis cannot follow it at src/guard-lie-direct.ts:17"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/guard-lie-direct.ts",
         "line": 23,
@@ -1595,6 +1803,14 @@
         "file": "src/guard-lie.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/guard-lie.ts",
+        "line": 21,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/guard-lie.ts:20, which is not proven to let it go: the analysis cannot follow it at src/guard-lie.ts:14"
+        ]
       },
       {
         "code": "CP200",
@@ -1619,6 +1835,14 @@
         "file": "src/instanceof-hook.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/instanceof-hook.ts",
+        "line": 22,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/instanceof-hook.ts:16, which can store it, because its body is not visible"
+        ]
       },
       {
         "code": "CP100",
@@ -1729,10 +1953,18 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP401",
         "file": "src/lacking-class.ts",
         "line": 21,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": [
+          "item is used after it was moved into parameter item of t.step at src/lacking-class.ts:20, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/lacking-class.ts",
+        "line": 21,
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -1759,6 +1991,14 @@
         "contains": ["Contract not proven for parameter item.price of f when it returns"]
       },
       {
+        "code": "CP401",
+        "file": "src/lie-any.ts",
+        "line": 17,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/lie-any.ts:16, which is not proven to let it go: the analysis cannot follow it at src/lie-any.ts:10"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/lie-any.ts",
         "line": 17,
@@ -1777,6 +2017,14 @@
         "contains": ["Contract not proven for parameter item.price of f when it returns"]
       },
       {
+        "code": "CP401",
+        "file": "src/lie-field.ts",
+        "line": 16,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/lie-field.ts:15, which is not proven to let it go: the analysis cannot follow it at src/lie-field.ts:9"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/lie-field.ts",
         "line": 16,
@@ -1793,6 +2041,14 @@
         "file": "src/lie-variable.ts",
         "line": 10,
         "contains": ["Contract not proven for parameter item.price of f when it returns"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/lie-variable.ts",
+        "line": 15,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/lie-variable.ts:14, which is not proven to let it go: the analysis cannot follow it at src/lie-variable.ts:9"
+        ]
       },
       {
         "code": "CP200",
@@ -1891,6 +2147,14 @@
         "contains": ["item is returned: item is declared outside this function"]
       },
       {
+        "code": "CP401",
+        "file": "src/map-captured.ts",
+        "line": 15,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/map-captured.ts:14, which can store it, because its body is not visible"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/map-captured.ts",
         "line": 15,
@@ -1935,6 +2199,14 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP401",
+        "file": "src/map-values.ts",
+        "line": 18,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/map-values.ts:17, which can store it, because its body is not visible"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/map-values.ts",
         "line": 18,
@@ -1945,6 +2217,14 @@
         "file": "src/module-alias.ts",
         "line": 7,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/module-alias.ts",
+        "line": 22,
+        "contains": [
+          "shared is passed to f, which runs code that can change shared, and parameter item of f has a readonly field: shared is declared outside this function"
+        ]
       },
       {
         "code": "CP200",
@@ -1977,6 +2257,22 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP401",
+        "file": "src/moved-then-assigned.ts",
+        "line": 20,
+        "contains": [
+          "old is used after it was moved into parameter item of keep at src/moved-then-assigned.ts:18, which stores it at src/moved-then-assigned.ts:10"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/moved-then-assigned.ts",
+        "line": 21,
+        "contains": [
+          "old is used after it was moved into parameter item of keep at src/moved-then-assigned.ts:18, which stores it at src/moved-then-assigned.ts:10"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/moved-then-assigned.ts",
         "line": 21,
@@ -2001,7 +2297,7 @@
         "file": "src/namespace-member.ts",
         "line": 21,
         "contains": [
-          "item is used after it was moved into parameter item of Low.keep at src/namespace-member.ts:19, which stores it at src/namespace-member.ts:11"
+          "item is used after it was moved into parameter item of Low.touch at src/namespace-member.ts:20, which can store it, because its body is not visible"
         ]
       },
       {
@@ -2015,6 +2311,14 @@
         "file": "src/narrowed-to-another-class.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/narrowed-to-another-class.ts",
+        "line": 22,
+        "contains": [
+          "item is used after it was moved into parameter item of plain.applied at src/narrowed-to-another-class.ts:20, which can store it, because its body is not visible"
+        ]
       },
       {
         "code": "CP100",
@@ -2039,6 +2343,14 @@
         "file": "src/never-type.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/never-type.ts",
+        "line": 15,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/never-type.ts:14, which is not proven to let it go: the analysis cannot follow it at src/never-type.ts:9"
+        ]
       },
       {
         "code": "CP100",
@@ -2089,6 +2401,14 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP401",
+        "file": "src/object-element-literal.ts",
+        "line": 17,
+        "contains": [
+          "item is used after it was moved into parameter given of table.a at src/object-element-literal.ts:16, which can store it, because its body is not visible"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/object-element-literal.ts",
         "line": 17,
@@ -2099,6 +2419,14 @@
         "file": "src/object-element.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/object-element.ts",
+        "line": 17,
+        "contains": [
+          "item is used after it was moved into parameter given of table.a at src/object-element.ts:16, which can store it, because its body is not visible"
+        ]
       },
       {
         "code": "CP100",
@@ -2237,10 +2565,18 @@
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP401",
         "file": "src/outside-given-any.ts",
         "line": 20,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": [
+          "item is used after it was moved into parameter item of t.step at src/outside-given-any.ts:19, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/outside-given-any.ts",
+        "line": 20,
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -2249,10 +2585,18 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP401",
         "file": "src/outside-given-class.ts",
         "line": 20,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": [
+          "item is used after it was moved into parameter item of t.step at src/outside-given-class.ts:19, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/outside-given-class.ts",
+        "line": 20,
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -2269,10 +2613,18 @@
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP401",
         "file": "src/outside-given-nested.ts",
         "line": 20,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": [
+          "item is used after it was moved into parameter item of t.step at src/outside-given-nested.ts:19, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/outside-given-nested.ts",
+        "line": 20,
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -2289,16 +2641,32 @@
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP401",
         "file": "src/outside-given.ts",
         "line": 20,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": [
+          "item is used after it was moved into parameter item of t.step at src/outside-given.ts:19, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/outside-given.ts",
+        "line": 20,
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
         "file": "src/overridden-in-brackets.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/overridden-in-brackets.ts",
+        "line": 20,
+        "contains": [
+          "item is used after it was moved into parameter item of named.named at src/overridden-in-brackets.ts:19, which can store it, because its body is not visible"
+        ]
       },
       {
         "code": "CP100",
@@ -2319,6 +2687,14 @@
         "contains": ["Contract not proven for parameter item.price of Template.run when it returns"]
       },
       {
+        "code": "CP401",
+        "file": "src/overridden-method.ts",
+        "line": 23,
+        "contains": [
+          "item is used after it was moved into parameter item of template.run at src/overridden-method.ts:22, which can store it, because its body is not visible"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/overridden-method.ts",
         "line": 23,
@@ -2329,6 +2705,14 @@
         "file": "src/overridden-with-rest-parameter.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/overridden-with-rest-parameter.ts",
+        "line": 21,
+        "contains": [
+          "item is used after it was moved into parameter second of user.two at src/overridden-with-rest-parameter.ts:20, which can store it, because its body is not visible"
+        ]
       },
       {
         "code": "CP100",
@@ -2503,10 +2887,18 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP401",
         "file": "src/pattern-member.ts",
         "line": 19,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": [
+          "item is used after it was moved into parameter item of t.step at src/pattern-member.ts:18, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/pattern-member.ts",
+        "line": 19,
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -2583,10 +2975,18 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP401",
         "file": "src/prototype-set.ts",
         "line": 21,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": [
+          "item is used after it was moved into parameter item of t.step at src/prototype-set.ts:20, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/prototype-set.ts",
+        "line": 21,
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -2595,10 +2995,18 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP401",
         "file": "src/proxy-handler.ts",
         "line": 22,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": [
+          "item is used after it was moved into parameter item of t.step at src/proxy-handler.ts:21, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/proxy-handler.ts",
+        "line": 22,
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -2611,7 +3019,7 @@
         "file": "src/push-by-string.ts",
         "line": 15,
         "contains": [
-          "item is used after it was moved into parameter item of f at src/push-by-string.ts:14, which can store it, because its body is not visible"
+          "item is used after it was moved into parameter item of f at src/push-by-string.ts:14, which stores it at src/array-subclass.ts:11"
         ]
       },
       {
@@ -2631,7 +3039,7 @@
         "file": "src/pushed-closure.ts",
         "line": 25,
         "contains": [
-          "item is used after it was moved into parameter item of f at src/pushed-closure.ts:24, which stores it at src/pushed-closure.ts:12"
+          "item is used after it was moved into parameter item of f at src/pushed-closure.ts:24, which stores it at src/array-subclass.ts:11"
         ]
       },
       {
@@ -2639,7 +3047,7 @@
         "file": "src/pushed-closure.ts",
         "line": 26,
         "contains": [
-          "item is used after it was moved into parameter item of f at src/pushed-closure.ts:24, which stores it at src/pushed-closure.ts:12"
+          "item is used after it was moved into parameter item of f at src/pushed-closure.ts:24, which stores it at src/array-subclass.ts:11"
         ]
       },
       {
@@ -2719,6 +3127,30 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP401",
+        "file": "src/receiver-stored-by-interface.ts",
+        "line": 31,
+        "contains": [
+          "shelf is used after it was moved into parameter this of shelf.keep at src/receiver-stored-by-interface.ts:30, which stores it at src/receiver-stored-by-interface.ts:21"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/receiver-stored-by-interface.ts",
+        "line": 34,
+        "contains": [
+          "shelf is used after it was moved into parameter this of shelf.keep at src/receiver-stored-by-interface.ts:30, which stores it at src/receiver-stored-by-interface.ts:21"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/receiver-stored-by-interface.ts",
+        "line": 35,
+        "contains": [
+          "shelf is used after it was moved into parameter this of shelf.keep at src/receiver-stored-by-interface.ts:30, which stores it at src/receiver-stored-by-interface.ts:21"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/receiver-stored-by-interface.ts",
         "line": 35,
@@ -2743,6 +3175,14 @@
         "contains": ["item is returned: item is declared outside this function"]
       },
       {
+        "code": "CP401",
+        "file": "src/reduce-captured.ts",
+        "line": 15,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/reduce-captured.ts:14, which can store it, because its body is not visible"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/reduce-captured.ts",
         "line": 15,
@@ -2753,6 +3193,14 @@
         "file": "src/reflect-apply.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/reflect-apply.ts",
+        "line": 17,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/reflect-apply.ts:16, which can store it, because its body is not visible"
+        ]
       },
       {
         "code": "CP100",
@@ -2767,10 +3215,18 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP401",
         "file": "src/reflect-member.ts",
         "line": 19,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": [
+          "item is used after it was moved into parameter item of t.step at src/reflect-member.ts:18, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reflect-member.ts",
+        "line": 19,
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -3089,6 +3545,14 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP401",
+        "file": "src/shorthand-function-called.ts",
+        "line": 15,
+        "contains": [
+          "item is used after it was moved into parameter item of all.later at src/shorthand-function-called.ts:14, which can store it, because its body is not visible"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/shorthand-function-called.ts",
         "line": 15,
@@ -3139,7 +3603,7 @@
         "file": "src/shorthand-function-stored.ts",
         "line": 24,
         "contains": [
-          "item is used after it was moved into parameter item of make at src/shorthand-function-stored.ts:23, which stores it at src/shorthand-function-stored.ts:16"
+          "item is used after it was moved into parameter item of make at src/shorthand-function-stored.ts:23, which stores it at src/array-subclass.ts:11"
         ]
       },
       {
@@ -3199,6 +3663,14 @@
         "file": "src/spread-into-object.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/spread-into-object.ts",
+        "line": 21,
+        "contains": [
+          "item is used after it was moved into parameter item of handler.handle at src/spread-into-object.ts:20, which can store it, because its body is not visible"
+        ]
       },
       {
         "code": "CP100",
@@ -3299,6 +3771,20 @@
         "file": "src/super-call.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/super-call.ts",
+        "line": 17,
+        "contains": ["Contract not proven for parameter item.price of Lower.run when it returns"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/super-call.ts",
+        "line": 24,
+        "contains": [
+          "item is used after it was moved into parameter item of new Lower().run at src/super-call.ts:23, which can store it, because its body is not visible"
+        ]
       },
       {
         "code": "CP100",
@@ -3453,7 +3939,7 @@
         "file": "src/timeout.ts",
         "line": 23,
         "contains": [
-          "item is used after it was moved into parameter item of f at src/timeout.ts:22, which stores it at src/timeout.ts:13"
+          "item is used after it was moved into parameter item of f at src/timeout.ts:22, which stores it at src/timeout.ts:10"
         ]
       },
       {
@@ -3461,7 +3947,7 @@
         "file": "src/timeout.ts",
         "line": 24,
         "contains": [
-          "item is used after it was moved into parameter item of f at src/timeout.ts:22, which stores it at src/timeout.ts:13"
+          "item is used after it was moved into parameter item of f at src/timeout.ts:22, which stores it at src/timeout.ts:10"
         ]
       },
       {
@@ -3609,6 +4095,14 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP401",
+        "file": "src/weaker-override-any.ts",
+        "line": 25,
+        "contains": [
+          "item is used after it was moved into parameter item of t.step at src/weaker-override-any.ts:24, which can store it, because its body is not visible"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/weaker-override-any.ts",
         "line": 25,
@@ -3625,6 +4119,14 @@
         "file": "src/weaker-override-array.ts",
         "line": 13,
         "contains": ["Contract not proven for value assigned to items.length in T.step"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/weaker-override-array.ts",
+        "line": 25,
+        "contains": [
+          "items is used after it was moved into parameter items of t.step at src/weaker-override-array.ts:24, which can store it, because its body is not visible"
+        ]
       },
       {
         "code": "CP200",
@@ -3645,6 +4147,14 @@
         "contains": ["Contract not proven for argument item.price of t.step in use"]
       },
       {
+        "code": "CP401",
+        "file": "src/weaker-override-part.ts",
+        "line": 28,
+        "contains": [
+          "cart is used after it was moved into parameter item of t.step at src/weaker-override-part.ts:27, which can store it, because its body is not visible"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/weaker-override-part.ts",
         "line": 28,
@@ -3655,6 +4165,14 @@
         "file": "src/weaker-override-rest.ts",
         "line": 9,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/weaker-override-rest.ts",
+        "line": 27,
+        "contains": [
+          "item is used after it was moved into parameter item of t.step at src/weaker-override-rest.ts:26, which can store it, because its body is not visible"
+        ]
       },
       {
         "code": "CP200",
@@ -3689,6 +4207,14 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP401",
+        "file": "src/weaker-override-through-this.ts",
+        "line": 18,
+        "contains": [
+          "item is used after it was moved into parameter item of this.step at src/weaker-override-through-this.ts:17, which can store it, because its body is not visible"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/weaker-override-through-this.ts",
         "line": 18,
@@ -3701,6 +4227,14 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP401",
+        "file": "src/weaker-override.ts",
+        "line": 25,
+        "contains": [
+          "item is used after it was moved into parameter item of t.step at src/weaker-override.ts:24, which can store it, because its body is not visible"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/weaker-override.ts",
         "line": 25,
@@ -3713,6 +4247,14 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP401",
+        "file": "src/weaker-structural-class.ts",
+        "line": 25,
+        "contains": [
+          "item is used after it was moved into parameter item of t.step at src/weaker-structural-class.ts:24, which can store it, because its body is not visible"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/weaker-structural-class.ts",
         "line": 25,
@@ -3723,6 +4265,14 @@
         "file": "src/weaker-structural-literal.ts",
         "line": 9,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/weaker-structural-literal.ts",
+        "line": 24,
+        "contains": [
+          "item is used after it was moved into parameter item of t.step at src/weaker-structural-literal.ts:23, which can store it, because its body is not visible"
+        ]
       },
       {
         "code": "CP200",
@@ -3851,10 +4401,18 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP401",
         "file": "src/writer-alias.ts",
         "line": 20,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": [
+          "item is used after it was moved into parameter item of t.step at src/writer-alias.ts:19, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/writer-alias.ts",
+        "line": 20,
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -3871,10 +4429,18 @@
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP401",
         "file": "src/writer-any-set.ts",
         "line": 19,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": [
+          "item is used after it was moved into parameter item of t.step at src/writer-any-set.ts:18, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/writer-any-set.ts",
+        "line": 19,
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -3891,10 +4457,18 @@
         ]
       },
       {
-        "code": "CP100",
+        "code": "CP401",
         "file": "src/writer-any.ts",
         "line": 19,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": [
+          "item is used after it was moved into parameter item of t.step at src/writer-any.ts:18, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/writer-any.ts",
+        "line": 19,
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -3903,10 +4477,18 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP401",
         "file": "src/writer-assign-alias.ts",
         "line": 20,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": [
+          "item is used after it was moved into parameter item of t.step at src/writer-assign-alias.ts:19, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/writer-assign-alias.ts",
+        "line": 20,
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -3915,10 +4497,18 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP401",
         "file": "src/writer-brackets.ts",
         "line": 19,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": [
+          "item is used after it was moved into parameter item of t.step at src/writer-brackets.ts:18, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/writer-brackets.ts",
+        "line": 19,
+        "contains": ["Contract not proven for return value of use"]
       },
       {
         "code": "CP100",
@@ -3927,10 +4517,18 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP100",
+        "code": "CP401",
         "file": "src/writer-pattern.ts",
         "line": 20,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+        "contains": [
+          "item is used after it was moved into parameter item of t.step at src/writer-pattern.ts:19, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/writer-pattern.ts",
+        "line": 20,
+        "contains": ["Contract not proven for return value of use"]
       }
     ]
   }

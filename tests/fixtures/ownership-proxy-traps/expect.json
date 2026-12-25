@@ -1,0 +1,29 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/proxy-trap-stores-target.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP402",
+        "file": "src/proxy-trap-stores-target.ts",
+        "line": 15,
+        "contains": [
+          "one cannot be moved into parameter this of one.amount, which stores it at src/proxy-trap-stores-target.ts:21: amounts is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/proxy-trap-stores-target.ts",
+        "line": 29,
+        "contains": [
+          "order is used after it was moved into parameter this of order.pieces at src/proxy-trap-stores-target.ts:27, which stores it at src/proxy-trap-stores-target.ts:21"
+        ]
+      }
+    ]
+  }
+}

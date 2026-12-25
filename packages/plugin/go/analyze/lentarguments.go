@@ -17,10 +17,12 @@ type lentArgument struct {
 	// declared is the declared type of the parameter, or nil when it is not
 	// known.
 	declared *shape
-	effect   parameterEffect
 	// parameter names the parameter in messages.
 	parameter string
-	holders   []*holder
+	// into names the place the argument goes to when no parameter does.
+	into    string
+	effect  parameterEffect
+	holders []*holder
 	// callback marks a function written as the argument: its holders are what
 	// it captures.
 	callback bool
@@ -33,6 +35,7 @@ type lentArgument struct {
 // records it in a summary.
 func (walker *ownershipWalker) applyCall(node *shimast.Node, effects *functionEffects, lent []lentArgument) {
 	walker.runs(effects)
+	walker.writesMeanwhile(node, effects)
 	walker.lentTogether(node, lent)
 	walker.changedMeanwhile(node, effects, lent)
 
@@ -56,6 +59,26 @@ func (walker *ownershipWalker) runs(effects *functionEffects) {
 	}
 }
 
+// writesMeanwhile checks the variables a callee writes besides its arguments.
+func (walker *ownershipWalker) writesMeanwhile(node *shimast.Node, effects *functionEffects) {
+	if walker.summary != nil {
+		return
+	}
+
+	for symbol := range effects.written {
+		walker.changesLent(node, walker.symbolHolders(symbol), walker.analyzer.bindingType(symbol))
+	}
+}
+
+// changesLent checks the values a call changes through a type.
+func (walker *ownershipWalker) changesLent(node *shimast.Node, holders []*holder, declared *shape) {
+	if !walker.isStartedElement(node) {
+		walker.disturbsStarted(node, holders)
+	}
+
+	walker.changesPending(node, holders, declared)
+}
+
 // applyEffect applies what a callee does to one argument.
 func (walker *ownershipWalker) applyEffect(node *shimast.Node, lent *lentArgument) {
 	if lent.callback {
@@ -66,15 +89,24 @@ func (walker *ownershipWalker) applyEffect(node *shimast.Node, lent *lentArgumen
 		walker.assertedHolders(lent.holders)
 	}
 
-	if lent.effect.changed && walker.summary != nil && len(lent.holders) > settings.EmptyLength {
+	if lent.effect.changed && len(lent.holders) > settings.EmptyLength {
 		walker.changedHolders(lent.holders)
+		walker.changesLent(node, lent.holders, lent.placed())
 	}
 
-	calleeName := nodeText(walker.file, calleeOf(node))
+	if lent.effect.thrown {
+		walker.throws(walker.leftByCall(lent))
+	}
+
+	into := lent.into
+	if into == "" {
+		into = parameterOf(lent.parameter, nodeText(walker.file, calleeOf(node)))
+	}
+
 	record := moveRecord{
-		at: lent.node, into: parameterOf(lent.parameter, calleeName),
+		at: lent.node, into: into,
 		location: walker.analyzer.location(walker.file, lent.node), stores: "", later: false,
-		declared: lent.placed(), element: nil,
+		declared: lent.placed(), element: nil, by: nil,
 	}
 
 	switch {
@@ -120,6 +152,11 @@ func (walker *ownershipWalker) storesAt(place *keptPlace) string {
 		return ", which can store it, because its body is not visible"
 	}
 
+	if place.unproven {
+		return ", which is not proven to let it go: the analysis cannot follow it at " +
+			walker.analyzer.location(place.file, place.node)
+	}
+
 	return ", which stores it at " + walker.analyzer.location(place.file, place.node)
 }
 
@@ -153,6 +190,8 @@ func (walker *ownershipWalker) heldUntilSettled(node *shimast.Node, lent *lentAr
 				effect.awaited = lent.effect.awaited
 			}
 		}
+
+		walker.starts(node, lent)
 
 		return
 	}
@@ -367,30 +406,45 @@ func (walker *ownershipWalker) lentTo(
 		lent = append(lent, receiver)
 	}
 
-	for index, argument := range node.Arguments() {
-		current := lentArgument{
-			node: argument, declared: nil, parameter: "", holders: nil, effect: effects.at(index), callback: false,
-			callbackChanges: false, readonly: false,
+	for index, argument := range argumentsOf(node) {
+		// An argument without a parameter gets into the function in arguments only.
+		if parameter := parameterAt(parameters, index); argument != nil && parameter != nil {
+			lent = append(lent, walker.lentThrough(argument, parameter, effects.at(index)))
 		}
-
-		parameter := parameterAt(parameters, index)
-		if parameter == nil {
-			// The function gets it in arguments only.
-			continue
-		}
-
-		current.parameter = declarationName(parameter)
-		current.readonly = walker.analyzer.readonlyParameter(parameter)
-
-		if parameter.Type() != nil && parameter.AsParameterDeclaration().DotDotDotToken == nil {
-			current.declared = walker.analyzer.shapeOf(parameter.Type())
-		}
-
-		walker.lentHolders(&current)
-		lent = append(lent, current)
 	}
 
 	return lent
+}
+
+// lentThrough is an argument with its holders that a parameter gets.
+func (walker *ownershipWalker) lentThrough(argument, parameter *shimast.Node, effect parameterEffect) lentArgument {
+	lent := lentArgument{
+		node: argument, declared: nil, parameter: declarationName(parameter), holders: nil, effect: effect,
+		callback: false, callbackChanges: false, readonly: walker.analyzer.readonlyParameter(parameter), into: "",
+	}
+
+	if parameter.Type() != nil && parameter.AsParameterDeclaration().DotDotDotToken == nil {
+		lent.declared = walker.analyzer.shapeOf(parameter.Type())
+	}
+
+	walker.lentHolders(&lent)
+
+	return lent
+}
+
+// argumentsOf are the arguments of a call. The first one of a tagged template
+// is nil: it gets the texts between the values, a new array.
+func argumentsOf(node *shimast.Node) []*shimast.Node {
+	if node.Kind != shimast.KindTaggedTemplateExpression {
+		return node.Arguments()
+	}
+
+	arguments := []*shimast.Node{nil}
+	if template := node.AsTaggedTemplateExpression().Template; template.Kind == shimast.KindTemplateExpression {
+		arguments = append(arguments, templateValues(template)...)
+	}
+
+	return arguments
 }
 
 // parameterOf names a parameter of a callee in messages.
@@ -403,16 +457,16 @@ func parameterOf(parameter, calleeName string) string {
 func (walker *ownershipWalker) lentReceiver(
 	node, declaration *shimast.Node, effects *functionEffects,
 ) (lentArgument, bool) {
-	callee := skipOuter(node.Expression())
+	callee := calleeOf(node)
 	parameter := thisParameterOf(declaration)
 	lent := lentArgument{
 		node: nil, declared: nil, parameter: thisKeyword, holders: nil, effect: effects.receiver, callback: false,
-		callbackChanges: false, readonly: false,
+		callbackChanges: false, readonly: false, into: "",
 	}
 
-	if node.Kind != shimast.KindCallExpression ||
+	if node.Kind == shimast.KindNewExpression ||
 		callee.Kind != shimast.KindPropertyAccessExpression && callee.Kind != shimast.KindElementAccessExpression ||
-		parameter == nil && declaration.Kind != shimast.KindMethodDeclaration &&
+		parameter == nil && effects.receiver.escaped == nil && declaration.Kind != shimast.KindMethodDeclaration &&
 			declaration.Kind != shimast.KindMethodSignature {
 		return lent, false
 	}
@@ -448,11 +502,7 @@ func (walker *ownershipWalker) lentHolders(lent *lentArgument) {
 
 	lent.callback = true
 
-	for _, identifier := range walker.captures(function) {
-		if walker.analyzer.isReference(identifier) {
-			lent.holders = unionOfHolders(lent.holders, walker.capturedHolders(identifier))
-		}
-	}
+	lent.holders = walker.capturedObjects(function)
 
 	if len(lent.holders) > settings.EmptyLength && walker.summary == nil {
 		lent.callbackChanges = walker.changesCaptured(function, lent.holders)

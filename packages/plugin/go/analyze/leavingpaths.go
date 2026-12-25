@@ -1,8 +1,13 @@
 package analyze
 
 import (
+	"cmp"
+	"maps"
+	"slices"
+
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
@@ -47,12 +52,61 @@ func (paths *leavingPaths) all() *ownershipState {
 	return joined
 }
 
-// exit records the state at a return or a throw, and where a binding forgets
-// the value that code in front of it, which can have thrown, left there.
+// exit records the state at a return or a throw.
 func (walker *ownershipWalker) exit() {
 	if walker.collecting > settings.EmptyLength {
-		walker.leaving.exits = joinedStates(walker.leaving.exits, walker.state.copied())
+		walker.leaving.exitsWith(walker.state)
 	}
+}
+
+// exitsWith joins a state into those that leave. The joined state belongs to
+// the paths alone, so it is changed in place: a copy for each of n statements
+// that leave would make the walk of a function quadratic.
+func (paths *leavingPaths) exitsWith(state *ownershipState) {
+	if paths.exits == nil {
+		paths.exits = state.copied()
+	} else {
+		paths.exits.add(state)
+	}
+}
+
+// unnamedValue makes a name for a value that has none in the code. It is no
+// symbol of TypeScript: nothing may be asked of it.
+func (walker *ownershipWalker) unnamedValue() *shimast.Symbol {
+	symbol := new(shimast.Symbol)
+	walker.unnamed[symbol] = true
+
+	return symbol
+}
+
+// leavesWith records the holders of the value a binding had before it got
+// another one.
+func (walker *ownershipWalker) leavesWith(symbol *shimast.Symbol, holders []*holder) {
+	if walker.collecting == settings.EmptyLength {
+		return
+	}
+
+	if walker.leaving.exits == nil {
+		walker.leaving.exits = newOwnershipState()
+	}
+
+	walker.leaving.exits.addHolders(symbol, holders)
+}
+
+// exitWith records the state at a return or a throw of a value. The value is
+// still in use while the finally blocks around the statement run.
+func (walker *ownershipWalker) exitWith(value *shimast.Node) {
+	if walker.collecting > settings.EmptyLength {
+		symbol, found := walker.pending[value]
+		if !found {
+			symbol = walker.unnamedValue()
+			walker.pending[value] = symbol
+		}
+
+		walker.state.holders[symbol] = walker.holdersOf(value)
+	}
+
+	walker.exit()
 }
 
 // jumps records a break or a continue.
@@ -177,7 +231,7 @@ func (walker *ownershipWalker) walkNested(function *shimast.Node) {
 	walker.state = joinedStates(before.mergedWith(walker.state), paths.exits)
 
 	for symbol := range walker.state.holders {
-		if _, known := before.holders[symbol]; !known && declaredInside(symbol, function) {
+		if _, known := before.holders[symbol]; !known && (walker.unnamed[symbol] || declaredInside(symbol, function)) {
 			delete(walker.state.holders, symbol)
 		}
 	}
@@ -194,8 +248,8 @@ func declaredInside(symbol *shimast.Symbol, function *shimast.Node) bool {
 // passOn adds the paths that leave an inner statement to those that leave the
 // statement around it.
 func (walker *ownershipWalker) passOn(paths leavingPaths) {
-	if walker.collecting > settings.EmptyLength {
-		walker.leaving.exits = joinedStates(walker.leaving.exits, paths.exits)
+	if walker.collecting > settings.EmptyLength && paths.exits != nil {
+		walker.leaving.exitsWith(paths.exits)
 	}
 
 	walker.leaving.jumps = append(walker.leaving.jumps, paths.jumps...)
@@ -206,31 +260,66 @@ func (walker *ownershipWalker) passOn(paths leavingPaths) {
 // it.
 func (walker *ownershipWalker) tryStatement(node *shimast.Node) bool {
 	statement := node.AsTryStatement()
+
+	var caught *shimast.CatchClause
+	if statement.CatchClause != nil {
+		caught = statement.CatchClause.AsCatchClause()
+	}
+
+	var last *lastCode
+	if block := statement.FinallyBlock; block != nil {
+		last = &lastCode{place: block, how: "the finally block", walk: func() bool { return walker.statement(block) }}
+	}
+
+	return walker.guarded(func() bool { return walker.statement(statement.TryBlock) }, caught, last)
+}
+
+// lastCode is code that runs however the code before it ends: a finally block,
+// or what disposes the value of a using declaration.
+type lastCode struct {
+	walk func() bool
+	// place is the node the code stands in, and how names the code in messages.
+	place *shimast.Node
+	how   string
+}
+
+// guarded walks code, the catch clause that gets what it throws, and the code
+// that runs at last; caught and last can be nil.
+func (walker *ownershipWalker) guarded(walk func() bool, caught *shimast.CatchClause, last *lastCode) bool {
+	outer := walker.state.holders[walker.thrown]
+	delete(walker.state.holders, walker.thrown)
+
 	entered := walker.state.copied()
 	stopped := false
-
-	paths := walker.collected(func() {
-		stopped = walker.statement(statement.TryBlock)
-	})
+	paths := walker.collected(func() { stopped = walk() })
 	thrown := joinedStates(entered.mergedWith(walker.state), paths.all())
 
-	if statement.CatchClause != nil {
+	if caught != nil {
 		after := walker.state
+		values := thrown.holders[walker.thrown]
+		walker.forgetThrown(&paths, thrown, after)
+
 		walker.state = thrown.copied()
 
 		var caughtStopped bool
 
-		caught := walker.collected(func() {
-			caughtStopped = walker.catchClause(statement.CatchClause.AsCatchClause())
-		})
-		thrown = joinedStates(thrown.mergedWith(walker.state), caught.all())
-		paths.exits = joinedStates(paths.exits, caught.exits)
-		paths.jumps = append(paths.jumps, caught.jumps...)
+		inner := walker.collected(func() { caughtStopped = walker.catchClause(caught, values) })
+		thrown = joinedStates(thrown.mergedWith(walker.state), inner.all())
+
+		if inner.exits != nil {
+			paths.exitsWith(inner.exits)
+		}
+
+		paths.jumps = append(paths.jumps, inner.jumps...)
 		stopped = walker.either(stopped, after, caughtStopped)
 	}
 
-	if statement.FinallyBlock != nil {
-		stopped = walker.finally(statement.FinallyBlock, &paths, thrown) || stopped
+	if last != nil {
+		stopped = walker.finally(last, &paths, thrown) || stopped
+	}
+
+	if escaping := unionOfHolders(outer, thrown.holders[walker.thrown]); len(escaping) > settings.EmptyLength {
+		walker.state.holders[walker.thrown] = escaping
 	}
 
 	walker.passOn(paths)
@@ -238,9 +327,33 @@ func (walker *ownershipWalker) tryStatement(node *shimast.Node) bool {
 	return stopped
 }
 
-func (walker *ownershipWalker) catchClause(clause *shimast.CatchClause) bool {
+// forgetThrown takes away what a catch clause has got: it does not leave the
+// statement.
+func (walker *ownershipWalker) forgetThrown(paths *leavingPaths, states ...*ownershipState) {
+	if paths.exits != nil {
+		states = append(states, paths.exits)
+	}
+
+	for _, current := range paths.jumps {
+		states = append(states, current.state)
+	}
+
+	for _, state := range states {
+		delete(state.holders, walker.thrown)
+	}
+}
+
+// throws records what code can throw: the catch clause around it gets the
+// value, or an error that holds it.
+func (walker *ownershipWalker) throws(holders []*holder) {
+	if len(holders) > settings.EmptyLength {
+		walker.state.addHolders(walker.thrown, holders)
+	}
+}
+
+func (walker *ownershipWalker) catchClause(clause *shimast.CatchClause, values []*holder) bool {
 	if clause.VariableDeclaration != nil {
-		walker.bindTo(clause.VariableDeclaration.Name(), nil)
+		walker.bindTo(clause.VariableDeclaration.Name(), values)
 	}
 
 	return walker.statement(clause.Block)
@@ -249,17 +362,35 @@ func (walker *ownershipWalker) catchClause(clause *shimast.CatchClause) bool {
 // finally walks a finally block for the path that goes on after it, for the
 // paths that jump out of the statement and for those that leave the function.
 // The three are kept apart: what a path that returns stored is not stored in
-// the code after the statement.
-func (walker *ownershipWalker) finally(block *shimast.Node, paths *leavingPaths, thrown *ownershipState) bool {
+// the code after the statement. Inside another finally block they are joined
+// and the block is walked once: apart, every level would multiply the walks of
+// the levels inside it.
+func (walker *ownershipWalker) finally(last *lastCode, paths *leavingPaths, thrown *ownershipState) bool {
 	after := walker.state
+	nested := walker.finishing > settings.EmptyLength
+
+	walker.finishing++
+	defer func() { walker.finishing-- }()
 
 	walker.state = thrown.copied()
-	stopped := walker.statement(block)
+
+	stopped := walker.walksLast(last)
 	paths.exits = walker.state
+
+	if nested {
+		for index := range paths.jumps {
+			paths.jumps[index].state = paths.exits.copied()
+		}
+
+		walker.state = paths.exits.copied()
+
+		return stopped
+	}
 
 	if len(paths.jumps) > settings.EmptyLength {
 		walker.state = (&leavingPaths{exits: nil, jumps: paths.jumps}).all().copied()
-		walker.statement(block)
+
+		last.walk()
 
 		for index := range paths.jumps {
 			paths.jumps[index].state = walker.state.copied()
@@ -267,9 +398,99 @@ func (walker *ownershipWalker) finally(block *shimast.Node, paths *leavingPaths,
 	}
 
 	walker.state = after
-	walker.statement(block)
+
+	last.walk()
 
 	return stopped
+}
+
+// walksLast walks the code that runs at last and decides what a return or a
+// throw before it still gives.
+func (walker *ownershipWalker) walksLast(last *lastCode) bool {
+	if last.walk() {
+		walker.dropsPending(last)
+
+		return true
+	}
+
+	walker.checksPending(last)
+
+	return false
+}
+
+// checksPending reports the values a return or a throw gives that the code
+// which runs at last moves: the caller gets them, too.
+func (walker *ownershipWalker) checksPending(last *lastCode) {
+	for _, value := range slices.SortedFunc(maps.Keys(walker.pending), byPosition) {
+		holders := walker.state.holders[walker.pending[value]]
+		index := slices.IndexFunc(holders, func(current *holder) bool {
+			record, moved := walker.state.moved[current]
+
+			return moved && inside(record.at, last.place)
+		})
+
+		if index >= settings.FirstElement && !inside(value, last.place) {
+			record := walker.state.moved[holders[index]]
+			walker.reportPending(value, last, &record)
+		}
+	}
+}
+
+// dropsPending forgets those values when no path through the code that runs at
+// last goes on: its own return or throw takes the place of the others.
+func (walker *ownershipWalker) dropsPending(last *lastCode) {
+	for value, symbol := range walker.pending {
+		if !inside(value, last.place) {
+			delete(walker.state.holders, symbol)
+		}
+	}
+}
+
+func byPosition(first, second *shimast.Node) int { return cmp.Compare(first.Pos(), second.Pos()) }
+
+func (walker *ownershipWalker) reportPending(value *shimast.Node, last *lastCode, record *moveRecord) {
+	if walker.reported[value] || walker.summary != nil {
+		return
+	}
+
+	walker.reported[value] = true
+	walker.report(value, diagnostic.UsedAfterMove,
+		nodeText(walker.file, value)+" leaves the function, and "+last.how+", which runs after that, moves it into "+
+			record.into+" at "+record.location+record.stores,
+		"let "+last.how+" have a new object with the same fields")
+}
+
+// changesPending reports a value a return gives that the code which runs at last
+// changes through a type that does not keep its conditions: the proof of the
+// returned value was made before.
+func (walker *ownershipWalker) changesPending(node *shimast.Node, holders []*holder, declared *shape) {
+	if walker.finishing == settings.EmptyLength || walker.summary != nil || walker.function == nil {
+		return
+	}
+
+	promised := walker.analyzer.returnedType(walker.function)
+	if promised == nil || walker.analyzer.keepsConditions(declared, walker.analyzer.shapeOf(promised)) {
+		return
+	}
+
+	for _, value := range slices.SortedFunc(maps.Keys(walker.pending), byPosition) {
+		if sharesHolder(walker.state.holders[walker.pending[value]], holders) {
+			walker.reportChangedPending(value, node)
+		}
+	}
+}
+
+func (walker *ownershipWalker) reportChangedPending(value, node *shimast.Node) {
+	if walker.reported[value] || value.Parent.Kind != shimast.KindReturnStatement || inside(node, value.Parent) {
+		return
+	}
+
+	walker.reported[value] = true
+	walker.report(value, diagnostic.SecondHolder,
+		nodeText(walker.file, value)+" is returned, and "+nodeText(walker.file, node)+" at "+
+			walker.analyzer.location(walker.file, node)+
+			", which runs after that, can change it in a way the type of the result does not allow",
+		"change the object before it is returned, or return a new object with the same fields")
 }
 
 // either joins the current state with the state of another path, without the

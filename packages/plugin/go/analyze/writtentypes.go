@@ -196,6 +196,7 @@ func (analyzer *Analyzer) classShape(class *shimast.Node) *shape {
 		if isInstanceField(member) && member.Name().Kind == shimast.KindPrivateIdentifier {
 			resolved.fields = append(resolved.fields, &field{
 				name: member.Name().Text(), shape: analyzer.shapeOf(member.Type()), optional: false, readonly: false,
+				method: false,
 			})
 		}
 	}
@@ -228,7 +229,7 @@ func (analyzer *Analyzer) writeBreaks(target, relied *shape) bool {
 			return analyzer.weakerName(target, source)
 		})
 	default:
-		return !target.outside
+		return !target.outside && !target.fixed
 	}
 }
 
@@ -251,7 +252,7 @@ func writesReadonly(held, given *shape, seen map[shapePair]bool) bool {
 	givenInner, _ := optionalInner(given)
 
 	if heldInner.kind == shapeAnything {
-		return !heldInner.outside
+		return !heldInner.outside && !heldInner.fixed
 	}
 
 	return heldInner.kind == givenInner.kind && writesReadonlyParts(heldInner, givenInner, seen)

@@ -60,6 +60,9 @@ type shape struct {
 	// outside marks a class declared outside the project (outsideClass), whose
 	// structure is not read.
 	outside bool
+	// fixed marks a type whose structure is not read, and that TypeScript shows
+	// as readonly all the way down (readonlyThroughout).
+	fixed bool
 }
 
 // field is one field of an object shape.
@@ -68,6 +71,8 @@ type field struct {
 	name     string
 	optional bool
 	readonly bool
+	// method marks a method: no declaration can make it readonly.
+	method bool
 }
 
 // The positions of the members of a Map shape and of the element of an array
@@ -98,7 +103,7 @@ func anythingShape() *shape { return newShape(shapeAnything, "unknown") }
 func newShape(kind shapeKind, name string, members ...*shape) *shape {
 	return &shape{
 		kind: kind, name: name, members: members, contract: nil, declaration: nil, literal: "",
-		fields: nil, readonly: false, outside: false,
+		fields: nil, readonly: false, outside: false, fixed: false,
 	}
 }
 
@@ -116,6 +121,10 @@ func (analyzer *Analyzer) shapeOf(typeNode *shimast.Node) *shape {
 	}
 
 	resolved := analyzer.resolveShape(typeNode)
+	if resolved.kind == shapeAnything || resolved.kind == shapeUnsupported {
+		resolved.fixed = analyzer.readonlyThroughout(analyzer.checker.GetTypeAtLocation(typeNode))
+	}
+
 	analyzer.shapes[typeNode] = resolved
 
 	return resolved
@@ -646,6 +655,7 @@ func (analyzer *Analyzer) memberFields(members []*shimast.Node) []*field {
 				shape:    newShape(shapeUnsupported, nodeText(sourceFileOf(member), member)),
 				optional: false,
 				readonly: true,
+				method:   false,
 			})
 		default:
 			if memberField, isField := analyzer.memberField(member); isField {
@@ -682,6 +692,7 @@ func (analyzer *Analyzer) memberField(member *shimast.Node) (*field, bool) {
 		shape:    memberShape,
 		optional: member.QuestionToken() != nil,
 		readonly: member.ModifierFlags()&shimast.ModifierFlagsReadonly != noFlags,
+		method:   member.Kind == shimast.KindMethodSignature || member.Kind == shimast.KindMethodDeclaration,
 	}, true
 }
 
@@ -715,6 +726,7 @@ func (analyzer *Analyzer) parameterPropertyFields(constructor *shimast.Node) []*
 			shape:    analyzer.shapeOf(parameter.Type()),
 			optional: parameter.QuestionToken() != nil,
 			readonly: flags&shimast.ModifierFlagsReadonly != noFlags,
+			method:   false,
 		})
 	}
 
