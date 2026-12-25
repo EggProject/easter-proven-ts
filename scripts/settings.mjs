@@ -47,6 +47,16 @@ const GOLANGCI_LINT_ARCHIVES = new Map([
   ],
 ]);
 
+// The check for known vulnerabilities (scripts/audit.mjs): the registry that npm asks, how many milliseconds one answer of it may take, the names a lock file of npm has, the name of the settings of npm in a project, the severities that do not fail the check, the oldest npm that knows the options allow-file, allow-git and allow-remote, and a package that the registry has to report each time. This version contains malware, so nobody repairs or withdraws its advisory; it is only asked about, never installed.
+const REGISTRY_ADDRESS = "https://registry.npmjs.org/";
+const REGISTRY_TIMEOUT = 30_000;
+const LOCK_FILES = ["package-lock.json", "npm-shrinkwrap.json"];
+const NPM_SETTINGS_FILE = ".npmrc";
+const GIT_ATTRIBUTES_FILE = ".gitattributes";
+const TOLERATED_SEVERITIES = /^(?:info|low|moderate)$/u;
+const OLDEST_NPM = "11.14.0";
+const VULNERABLE_PACKAGE = { name: "flatmap-stream", version: "0.1.1" };
+
 // The container of the Dockerfile. The label marks what belongs to a checkout, and the digits of a digest tell the checkouts apart: 12, as many as Docker shows of an identifier.
 const CONTAINER_LABEL = PROJECT_NAME;
 const CONTAINER_DIGEST_LENGTH = 12;
@@ -147,6 +157,7 @@ export {
   FILES_ADDRESS,
   FILE_MODE,
   FIXTURES_PATH,
+  GIT_ATTRIBUTES_FILE,
   GOLANGCI_LINT_ADDRESS,
   GOLANGCI_LINT_ARCHIVES,
   GOLANGCI_LINT_PATH,
@@ -157,6 +168,7 @@ export {
   GO_WORK_PATH,
   HOME_FOLDER,
   KNOWN_HOLE_PREFIX,
+  LOCK_FILES,
   MAIN_BRANCH,
   MILLISECONDS_IN_SECOND,
   NODE_DIRECTORY,
@@ -166,13 +178,17 @@ export {
   NODE_RELEASES_ADDRESS,
   NODE_VERSION,
   NOT_FOUND,
+  NPM_SETTINGS_FILE,
   NO_LINE,
+  OLDEST_NPM,
   OXLINT_CONFIGURATION_PATH,
   OXLINT_PATH,
   PACKAGES_PATH,
   PLUGIN_CACHE_PATH,
   PLUGIN_GO_PATH,
   PROJECT_NAME,
+  REGISTRY_ADDRESS,
+  REGISTRY_TIMEOUT,
   RELEASE_TOOLS_PATH,
   REPOSITORY_ADDRESS,
   REPOSITORY_ROOT,
@@ -182,9 +198,11 @@ export {
   SHOWN_LINES,
   SUCCESS,
   TESTS_PATH,
+  TOLERATED_SEVERITIES,
   TTSC_MODULE,
   TTSC_PACKAGE_PATH,
   TTSC_PATH,
+  VULNERABLE_PACKAGE,
   WIKI_ADDRESS,
   WIKI_PATH,
   WORKFLOWS_PATH,

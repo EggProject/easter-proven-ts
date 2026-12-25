@@ -83,10 +83,12 @@ A function that calls code the plugin does not analyse, for example `console.log
 ## What is not checked
 
 - An object held by a variable of the module may be passed to a function that changes it, or be captured by a function that runs later. No `CP401`, `CP402` or `CP403` comes. The prover does not know the object, so passing it to a parameter with a condition is `CP200` ([both calls](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/module-object.ts)).
+- An object held by a variable of another module may be [returned](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/imported-object.ts), stored and moved in a file that imports the variable. No `CP402` or `CP403` comes. In the module that declares the variable, [the same `return` is `CP403`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/shared-object.ts).
 - A callback with an `Owned` parameter that an array method calls with the elements of a borrowed array gives no error.
 - A getter or a setter that runs code is not seen when the plugin decides what a called function changes.
 - JSX attributes are not looked at: a borrowed object passed as a property gives no error.
-- Calls into a package of `exclude` and into the standard library need no `Owned`.
+- What a call into the standard library or into a package does with an object is not looked at: `held.set("tea", cart)` on a `Map` and `register(cart)` of a package give no error for a borrowed `cart`, although both can keep it. `push`, `unshift`, `splice` and `fill` of an array are looked at: they store the object in the array, which is `CP403` when the array belongs to a parameter, to `this` or to the module, or is returned.
+- The result of such a call can be the object that it got, so `return Object.freeze(cart)` and `return keep(cart)` are `CP403`. When the package is in [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude) and brings its own types, `return keep(cart)` gives no error; [when its types come from `@types`](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/exclusions_test.go), it is `CP403`.
 
 ## Correct code that fails
 

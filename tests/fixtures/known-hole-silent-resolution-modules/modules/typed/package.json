@@ -1,0 +1,4 @@
+{
+  "main": "./wrong.js",
+  "types": "./right.ts"
+}

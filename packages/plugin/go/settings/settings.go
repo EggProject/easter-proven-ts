@@ -25,6 +25,15 @@ const (
 	PluginVersion = "0.0.0-development"
 )
 
+// The SHA-256 digests of the files of the library. The plugin knows the library
+// by its content, because a project can write a file with any name and any
+// package.json beside it. A change of packages/types changes them too;
+// TestLibraryDigests in package analyze prints the new ones.
+const (
+	LibraryIndexDigest    = "bc8cf09f315c161f4c6fa88280c92603dd0aba50787426afa47e44f297fd8833"
+	LibraryInternalDigest = "0cd8e7fdb1c1412bc27647410d046fcdd824abc1397d216bdc8a4cd47c537e21"
+)
+
 // The limits of the proofs. They are deterministic: none of them depends on
 // the time or on the load of the machine.
 const (
@@ -103,6 +112,33 @@ const (
 	// ViolationPrefix starts the message of a violated contract, so that the
 	// reader sees where it comes from.
 	ViolationPrefix = "[" + ProjectName + "] "
+)
+
+// The codes of the errors in a declaration file that make no proof false: right
+// code can write openly all that a declaration with such an error does. Tools
+// write declarations with these errors in every project, right ones too, and
+// hide them. An error that a right project does not have is not here, such as a
+// name that nothing declares: its cause can be repaired.
+const (
+	// UnknownNamespace and MisspelledNamespace: nothing declares the namespace of
+	// a type. The type is any, or is left out of an "extends". Next.js writes
+	// JSX.Element, and the types of React 19 have no global JSX.
+	UnknownNamespace    = 2503
+	MisspelledNamespace = 2833
+	// ExportInAugmentation is an export that names something in "declare global"
+	// or in an addition to a module. It adds a name, as a declaration there does;
+	// a name that exists outside of this block keeps its type. unimport writes it.
+	// Only an "export type" is harmless: "export =" takes the place of the whole
+	// module.
+	ExportInAugmentation = 2666
+	// StatementInDeclarations is a statement where only declarations can stand.
+	// It declares no type and nothing runs it. unimport writes import('vue').
+	StatementInDeclarations = 1036
+	// UnprovenKey is a key that TypeScript cannot know a type to have, because one
+	// of the two is a type parameter. Where the type has the key, the result is
+	// the type of its value, as with "infer", and unknown where not. Vue Router
+	// writes it.
+	UnprovenKey = 2536
 )
 
 // The settings of the Go tests.

@@ -399,7 +399,7 @@ func (analyzer *Analyzer) referenceShape(typeNode *shimast.Node) *shape {
 		return analyzer.standardLibraryShape(typeNode, symbol.Name())
 	}
 
-	if !analyzer.isProjectFile(file) || typeNode.TypeArguments() != nil {
+	if !analyzer.projectFiles.has(file) || typeNode.TypeArguments() != nil {
 		return analyzer.notStructural(typeNode)
 	}
 
@@ -586,22 +586,13 @@ func (analyzer *Analyzer) heritageShape(base *shimast.Node) *shape {
 		return anythingShape()
 	}
 
-	name := base
-	switch base.Kind {
-	case shimast.KindExpressionWithTypeArguments:
-		name = base.Expression()
-	case shimast.KindTypeReference:
-		name = base.AsTypeReferenceNode().TypeName
-	default:
-	}
-
-	symbol := resolveTypeSymbol(analyzer.checker, name)
+	symbol := resolveTypeSymbol(analyzer.checker, heritageName(base))
 	if symbol == nil || len(symbol.Declarations()) == settings.EmptyLength {
 		return anythingShape()
 	}
 
 	declaration := symbol.Declarations()[settings.FirstElement]
-	if !analyzer.isProjectFile(sourceFileOf(declaration)) {
+	if !analyzer.projectFiles.has(sourceFileOf(declaration)) {
 		return anythingShape()
 	}
 
@@ -615,6 +606,18 @@ func (analyzer *Analyzer) heritageShape(base *shimast.Node) *shape {
 	resolved.fields = analyzer.declarationFields(symbol.Declarations())
 
 	return resolved
+}
+
+// heritageName returns the name in a type an interface or class extends.
+func heritageName(base *shimast.Node) *shimast.Node {
+	switch base.Kind {
+	case shimast.KindExpressionWithTypeArguments:
+		return base.Expression()
+	case shimast.KindTypeReference:
+		return base.AsTypeReferenceNode().TypeName
+	default:
+		return base
+	}
 }
 
 // memberFields returns the fields of the members of an object type,

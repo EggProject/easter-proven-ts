@@ -120,7 +120,7 @@ These give no error and no check: an object type with a condition in a generic t
 
 ## A condition the library does not have
 
-Application code cannot declare a condition of its own; that is `CP020`. Take the nearest type of the library and test the rest where the value is used:
+Application code cannot declare a condition of its own: the internal helper `Contract` of the library, or a copy of it, is `CP020` where its name is used, also in a declaration file of the project, and gives [no error and no check](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass) behind the type `import("...")`. Take the nearest type of the library and test the rest where the value is used:
 
 ```ts
 import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";

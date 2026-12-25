@@ -433,7 +433,7 @@
       "files": [
         "scripts/**",
         "tests/*.mjs",
-        "packages/plugin/plugin.cjs",
+        "packages/plugin/*.cjs",
         "examples/*/verify.mjs",
         "examples/*/*.config.mjs",
         "examples/*/*.config.ts",
@@ -453,8 +453,8 @@
       }
     },
     {
-      // The plugin descriptor is the CommonJS module ttsc loads (package.json main).
-      "files": ["packages/plugin/plugin.cjs"],
+      // The plugin descriptors are the CommonJS modules ttsc loads (package.json main and ttsc.plugin).
+      "files": ["packages/plugin/*.cjs"],
       "rules": {
         "import/no-commonjs": "off",
         "import/unambiguous": "off",

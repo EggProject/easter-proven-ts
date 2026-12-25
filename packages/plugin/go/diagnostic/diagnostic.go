@@ -64,7 +64,7 @@ func All() []Information {
 			Code:    MisplacedOwned,
 			Summary: "Owned is written somewhere other than the type annotation of a parameter",
 		},
-		{Code: Configuration, Summary: "invalid plugin configuration or z3 solver unavailable"},
+		{Code: Configuration, Summary: "a configuration, a library or a solver the proofs cannot rely on"},
 	}
 }
 

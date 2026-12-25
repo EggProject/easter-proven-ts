@@ -1,0 +1,17 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP900",
+        "contains": [
+          "the TypeScript configuration names no source to prove; ttsc checks one project at a time, so check each project under \"references\" by itself, in the folder of this configuration: ttsc check -p tsconfig.app.json, ttsc check -p tsconfig.node.json"
+        ]
+      }
+    ]
+  },
+  "build": {
+    "exit": 2,
+    "notWritten": ["lowest.js"]
+  }
+}

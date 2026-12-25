@@ -1,0 +1,13 @@
+{
+  "name": "shop",
+  "type": "module",
+  "browser": {
+    "effect": "./own/effect.mjs"
+  },
+  "imports": {
+    "#react": {
+      "browser": "./own/react",
+      "default": "react"
+    }
+  }
+}

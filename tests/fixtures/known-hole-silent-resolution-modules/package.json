@@ -1,0 +1,20 @@
+{
+  "name": "shop",
+  "imports": {
+    "#lowest": {
+      "types": "./modules/right.ts",
+      "default": "./modules/wrong.js"
+    }
+  },
+  "exports": {
+    "./paths": "./modules/wrong.js",
+    "./types": {
+      "types": "./modules/right.ts",
+      "default": "./modules/wrong.js"
+    },
+    "./condition": {
+      "source": "./modules/right.ts",
+      "default": "./modules/wrong.js"
+    }
+  }
+}
