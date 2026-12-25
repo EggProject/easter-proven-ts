@@ -60,11 +60,17 @@ type disturbance struct {
 	gives bool
 	// throws is set when the call can end with an exception.
 	throws bool
+	// closes is set when a variable of a function around it can get a value.
+	closes bool
+	// hands is set when the function runs one it gets as an argument and what
+	// that does is not in the other parts.
+	hands bool
 }
 
 func noDisturbance() disturbance {
 	return disturbance{
 		receiver: undisturbed(), parameters: nil, further: undisturbed(), others: false, gives: false, throws: false,
+		closes: false, hands: false,
 	}
 }
 
@@ -72,7 +78,10 @@ func noDisturbance() disturbance {
 func anyDisturbance() disturbance {
 	value := valueDisturbance{changed: true, held: true, later: true, returned: true, asserted: false, linked: true}
 
-	return disturbance{receiver: value, parameters: nil, further: value, others: true, gives: true, throws: true}
+	return disturbance{
+		receiver: value, parameters: nil, further: value, others: true, gives: true, throws: true, closes: true,
+		hands: true,
+	}
 }
 
 // at is what a call can do to the argument at index.
@@ -104,13 +113,23 @@ func (current *disturbance) joined(other *disturbance) disturbance {
 		receiver: current.receiver.joined(other.receiver), parameters: parameters,
 		further: current.further.joined(other.further), others: current.others || other.others,
 		gives: current.gives || other.gives, throws: current.throws || other.throws,
+		closes: current.closes || other.closes, hands: current.hands || other.hands,
 	}
 }
 
 func (current *disturbance) equal(other *disturbance) bool {
 	return current.receiver == other.receiver && current.further == other.further &&
 		current.others == other.others && current.gives == other.gives && current.throws == other.throws &&
+		current.closes == other.closes && current.hands == other.hands &&
 		slices.Equal(current.parameters, other.parameters)
+}
+
+// withoutValues is the disturbance without what happens to the values the call gets.
+func (current *disturbance) withoutValues() disturbance {
+	result := *current
+	result.receiver, result.parameters, result.further = undisturbed(), nil, undisturbed()
+
+	return result
 }
 
 // changesNothing reports whether a call is proven to change no object that

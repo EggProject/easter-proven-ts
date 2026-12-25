@@ -71,9 +71,6 @@ func (analyzer *Analyzer) collectTraps(arguments []*shimast.Node) {
 		return
 	}
 
-	// What a trap gives in the place of a member is not known.
-	index.override(anyName, unknownMember())
-
 	hidden := trapMember(nil)
 	if shown {
 		hidden = givenMember()

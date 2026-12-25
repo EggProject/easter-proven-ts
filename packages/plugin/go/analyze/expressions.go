@@ -120,7 +120,11 @@ func (prover *prover) expressionEvaluators() map[shimast.Kind]func(node *shimast
 		shimast.KindYieldExpression:          prover.yieldExpression,
 		shimast.KindArrowFunction:            ownFunction,
 		shimast.KindFunctionExpression:       ownFunction,
-		shimast.KindClassExpression:          ownFunction,
+		shimast.KindClassExpression: func(node *shimast.Node) value {
+			prover.evaluatedClass(node)
+
+			return unknownValue()
+		},
 	}
 }
 

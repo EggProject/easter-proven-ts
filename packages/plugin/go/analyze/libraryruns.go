@@ -1,0 +1,395 @@
+package analyze
+
+import (
+	"slices"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// The language and the standard library run code of the project without a call
+// that shows it: the conversion of an object to a text runs its toString, a
+// loop runs its iterator, JSON its toJSON. The type of a value is no proof that
+// it has none: a class that extends Date has the type Date, TypeScript compares
+// types by their structure, and an assertion gives any type. So the names
+// decide, as for a call of a member (effectsOfMember): every function of the
+// project that stands under a name the language or the library uses there can
+// run. Only a value that TypeScript calls a number, a text or a boolean is
+// believed to have none.
+//
+// The names are the well-known symbols and the names the abstract operations
+// of the language read (ECMAScript 2026, https://tc39.es/ecma262/2026/):
+//   - ToPrimitive, OrdinaryToPrimitive, ToPropertyKey, Array.prototype.join,
+//     Object.prototype.toString, Error.prototype.toString,
+//     get RegExp.prototype.flags: conversionNames and conversionGetters;
+//   - GetIterator, IteratorNext, IteratorClose, IteratorComplete,
+//     IteratorValue: iteratorNames, nextNames and stepGetters;
+//   - GetSetRecord: setNames; PromiseResolve: promiseNames;
+//   - SerializeJSONProperty: toJSON; InstanceofOperator: hasInstance;
+//   - IsConcatSpreadable; ArraySpeciesCreate and SpeciesConstructor: species;
+//   - GetMethod in the methods of a text, RegExpExec: matchNames.
+
+const (
+	iteratorSymbol      = symbolNameSign + "iterator"
+	asyncIteratorSymbol = symbolNameSign + "asyncIterator"
+	speciesSymbol       = symbolNameSign + "species"
+	hasInstanceSymbol   = symbolNameSign + "hasInstance"
+	spreadableSymbol    = symbolNameSign + "isConcatSpreadable"
+	lengthName          = "length"
+	thenName            = "then"
+	constructorMember   = "constructor"
+	// toTextMethod is the method JSON.stringify runs of an object.
+	toTextMethod = "toJSON"
+)
+
+func conversionNames() []string {
+	return []string{
+		symbolNameSign + "toPrimitive", "toString", "valueOf", "toLocaleString", "toISOString", "join",
+	}
+}
+
+func conversionGetters() []string {
+	return []string{
+		symbolNameSign + "toStringTag", "name", "message", lengthName, constructorMember, "source", "flags",
+		"hasIndices", "global", "ignoreCase", "multiline", "dotAll", "unicode", "unicodeSets", "sticky",
+	}
+}
+
+func iteratorNames() []string { return []string{iteratorSymbol, asyncIteratorSymbol} }
+
+func nextNames() []string { return []string{"next", "return", "throw"} }
+
+func stepGetters() []string { return []string{"done", "value", lengthName} }
+
+func setNames() []string { return []string{"has", "keys", "size"} }
+
+func promiseNames() []string { return []string{thenName, "catch", "finally"} }
+
+func matchNames() []string {
+	return []string{
+		symbolNameSign + "match", symbolNameSign + "matchAll", symbolNameSign + "replace",
+		symbolNameSign + "search", symbolNameSign + "split", "exec",
+	}
+}
+
+func matchGetters() []string { return []string{"flags", "lastIndex", "source"} }
+
+// runMembers are the functions of the project that the library can run for a
+// key of one of its kinds.
+func (analyzer *Analyzer) runMembers(key memberKey) []memberFunction {
+	index := analyzer.memberIndex()
+	if known, found := index.runs[key]; found {
+		return known
+	}
+
+	index.runs[key] = distinct(append(
+		index.membersOfRun(key),
+		append(slices.Clone(index.functions[memberKey{name: anyName, kind: calledMember}]),
+			index.functions[memberKey{name: anyName, kind: getterMember}]...)...))
+
+	return index.runs[key]
+}
+
+func distinct(members []memberFunction) []memberFunction {
+	seen := map[*shimast.Node]bool{}
+
+	return slices.DeleteFunc(members, func(member memberFunction) bool {
+		found := seen[member.declaration]
+		seen[member.declaration] = true
+
+		return found
+	})
+}
+
+func (index *memberIndex) membersOfRun(key memberKey) []memberFunction {
+	if members, listed := index.namedRuns(key.name)[key.kind]; listed {
+		return members()
+	}
+
+	return nil
+}
+
+// namedRuns are the members behind each kind of run.
+func (index *memberIndex) namedRuns(name string) map[memberKind]func() []memberFunction {
+	either := func(called, read []string) func() []memberFunction {
+		return func() []memberFunction { return append(index.callable(called...), index.getters(read...)...) }
+	}
+
+	return map[memberKind]func() []memberFunction{
+		libraryMember: either([]string{name}, nil),
+		placedMember: func() []memberFunction {
+			return slices.DeleteFunc(index.callable(name), func(member memberFunction) bool {
+				return !index.reachesLibrary(member)
+			})
+		},
+		convertedMember: func() []memberFunction {
+			// The text of an array is that of its elements.
+			return append(either(conversionNames(), conversionGetters())(), index.numbered()...)
+		},
+		iteratorMember: either(iteratorNames(), nil),
+		nextMember: func() []memberFunction {
+			return append(index.steps(), index.getters(stepGetters()...)...)
+		},
+		elementsMember: func() []memberFunction { return append(index.numbered(), index.getters(lengthName)...) },
+		readMember:     func() []memberFunction { return slices.Clone(index.kinds[getterMember]) },
+		writeMember:    func() []memberFunction { return slices.Clone(index.kinds[setterMember]) },
+		jsonMember:     either([]string{toTextMethod}, nil),
+		promiseMember:  either(promiseNames(), nil),
+		setMember:      either(setNames(), nil),
+		matchMember:    either(matchNames(), matchGetters()),
+		instanceMember: either([]string{hasInstanceSymbol}, []string{"prototype"}),
+		spreadableMember: func() []memberFunction {
+			return append(index.getters(spreadableSymbol, lengthName), index.numbered()...)
+		},
+		speciesMember: index.species,
+	}
+}
+
+// callable are the functions that the library runs when it calls a member
+// under one of the names. A value whose type cannot be called makes the call
+// fail, unless a function of the project can have such a type (hidesFunctions).
+func (index *memberIndex) callable(names ...string) []memberFunction {
+	var found []memberFunction
+
+	for _, name := range names {
+		for _, member := range index.functions[memberKey{name: name, kind: calledMember}] {
+			if !member.uncallable || index.callsHidden() {
+				found = append(found, member)
+			}
+		}
+	}
+
+	return append(found, index.getters(names...)...)
+}
+
+func (index *memberIndex) getters(names ...string) []memberFunction {
+	var found []memberFunction
+	for _, name := range names {
+		found = append(found, index.functions[memberKey{name: name, kind: getterMember}]...)
+	}
+
+	return found
+}
+
+// steps are the functions that go on with an iterator. One of a class that
+// iterates nothing is never reached by a loop: that takes an iterator of the
+// project, a class that extends one of the library, or a function put into an
+// object of the library.
+func (index *memberIndex) steps() []memberFunction {
+	own := len(index.callable(append(iteratorNames(), anyName)...)) > settings.EmptyLength
+
+	return slices.DeleteFunc(index.callable(nextNames()...), func(member memberFunction) bool {
+		return !own && !member.inherits && !index.reachesLibrary(member)
+	})
+}
+
+// reachesLibrary reports whether a function can stand in an object that the
+// library made, without a class that extends one of the library.
+func (index *memberIndex) reachesLibrary(member memberFunction) bool {
+	return member.placed || member.written || index.moves
+}
+
+// numbered are the getters of the elements of an array.
+func (index *memberIndex) numbered() []memberFunction {
+	var found []memberFunction
+
+	for _, name := range index.names {
+		if name != anyName && isNumbered(name) {
+			found = append(found, index.getters(name)...)
+		}
+	}
+
+	return found
+}
+
+// species are the constructors the library runs for the result of a method:
+// of the classes that extend one of the library, and whatever a member of the
+// project names instead of them.
+func (index *memberIndex) species() []memberFunction {
+	found := slices.Clone(index.inheriting)
+	if len(index.callable(speciesSymbol, constructorMember)) > settings.EmptyLength {
+		found = append(found, unknownMember())
+	}
+
+	return found
+}
+
+// disturbedByLibrary is what the code of the project does that the language or
+// the library runs for some values. What it does to a value it gets stands in
+// the receiver.
+func (analyzer *Analyzer) disturbedByLibrary(values []*shimast.Node, kinds ...memberKind) disturbance {
+	result := noDisturbance()
+
+	values = slices.DeleteFunc(slices.Clone(values), func(value *shimast.Node) bool {
+		return !analyzer.canBeObject(value)
+	})
+	if len(values) == settings.EmptyLength {
+		return result
+	}
+
+	for _, kind := range kinds {
+		disturbed := analyzer.disturbanceByName(memberKey{name: anyName, kind: kind})
+		disturbed.others = disturbed.others || disturbed.hands && kind.givesValues()
+		result = result.joined(&disturbed)
+	}
+
+	if result.closes && slices.ContainsFunc(values, analyzer.holdsMembers) {
+		result.others = true
+	}
+
+	result.receiver = result.receiver.joined(result.from(settings.FirstElement))
+
+	return result
+}
+
+// givesValues reports whether the members of a kind can get a value the project
+// made, which can be a function: an element of a set, the value a setter gets,
+// the one that instanceof asks about.
+func (kind memberKind) givesValues() bool {
+	return slices.Contains(
+		[]memberKind{setMember, matchMember, instanceMember, writeMember, speciesMember, proxyMember}, kind)
+}
+
+// canBeObject reports whether a value can be an object: its own type says so,
+// or that of the value an assertion hides.
+func (analyzer *Analyzer) canBeObject(value *shimast.Node) bool {
+	if isSpread(value) {
+		return analyzer.holdsReferences(value.Expression()) || analyzer.hidesType(value.Expression()) ||
+			analyzer.holdsReferences(skipOuter(value.Expression()))
+	}
+
+	return analyzer.isReference(value) || analyzer.hidesObject(value) || analyzer.isReference(skipOuter(value))
+}
+
+// madeByLibrary reports whether a type is that of an object of the standard
+// library that runs no function of the project by itself, and whose parts are
+// such objects, too, or no objects.
+func (analyzer *Analyzer) madeByLibrary(current *shimchecker.Type) bool {
+	switch {
+	case current == nil:
+		return false
+	case current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
+		return all(current.Types(), analyzer.madeByLibrary)
+	case current.Flags()&shimchecker.TypeFlagsNever != noFlags:
+		// An assertion can give every value this type.
+		return false
+	case current.Flags()&referenceFlags == noFlags:
+		return true
+	case current.Flags()&shimchecker.TypeFlagsObject == noFlags || !analyzer.isLibraryObject(current):
+		return false
+	default:
+		return all(analyzer.typeArguments(current), analyzer.madeByLibrary)
+	}
+}
+
+// isLibraryObject reports whether a type is an array or an interface of the
+// standard library for objects only the library makes.
+func (analyzer *Analyzer) isLibraryObject(current *shimchecker.Type) bool {
+	symbol := current.Symbol()
+
+	return analyzer.isArrayLike(current) || inStandardLibrary(symbol) &&
+		symbol.Flags()&shimast.SymbolFlagsInterface != noFlags && !slices.Contains(sharedInterfaces(), symbol.Name()) &&
+		!analyzer.isCallableType(current)
+}
+
+// sharedInterfaces are the interfaces of the standard library that objects of
+// the project are meant to have.
+func sharedInterfaces() []string {
+	return append(runningOwners(),
+		"Iterable", "IterableIterator", "AsyncIterable", "AsyncIterableIterator", "AsyncIteratorObject", "ArrayLike",
+		promiseLikeName, "ReadonlySetLike", objectTypeName)
+}
+
+// inStandardLibrary reports whether a symbol is declared only in the standard
+// library.
+func inStandardLibrary(symbol *shimast.Symbol) bool {
+	return symbol != nil && len(symbol.Declarations()) > settings.EmptyLength &&
+		all(symbol.Declarations(), func(declaration *shimast.Node) bool {
+			return isStandardLibraryFile(sourceFileOf(declaration))
+		})
+}
+
+// holdsMembers reports whether the outermost function around a node has a
+// function written into a member of an object or a class. Only then can code
+// that the library runs there write a variable of a function around the node:
+// everywhere else the variable belongs to the object that has the function,
+// and what a call does to that object stands in its receiver (changesOwner).
+func (analyzer *Analyzer) holdsMembers(node *shimast.Node) bool {
+	outermost := outermostFunction(node)
+	if outermost == nil {
+		return false
+	}
+
+	index := analyzer.memberIndex()
+	if _, known := index.holders[outermost]; !known {
+		index.holders[outermost] = outermost.ForEachChild(analyzer.isOrHoldsMember)
+	}
+
+	return index.holders[outermost]
+}
+
+func outermostFunction(node *shimast.Node) *shimast.Node {
+	var outermost *shimast.Node
+
+	for current := node; current != nil; current = current.Parent {
+		if shimast.IsFunctionLike(current) {
+			outermost = current
+		}
+	}
+
+	return outermost
+}
+
+func (analyzer *Analyzer) isOrHoldsMember(node *shimast.Node) bool {
+	name, _ := analyzer.nameWrittenIn(node)
+	_, runs := analyzer.declaredFunction(node, name)
+
+	return runs || node.ForEachChild(analyzer.isOrHoldsMember)
+}
+
+// collectDisguise finds an assertion that gives a function a type that cannot
+// be called, or an object of the project the type of an object of the library,
+// also as a part of such an object.
+func (analyzer *Analyzer) collectDisguise(assertion *shimast.Node) {
+	inner := analyzer.checker.GetTypeAtLocation(skipOuter(assertion))
+	outer := analyzer.checker.GetTypeAtLocation(assertion)
+
+	if inner == nil || outer == nil || inner.Flags()&shimchecker.TypeFlagsObject == noFlags ||
+		!analyzer.isReferenceType(outer) {
+		return
+	}
+
+	if analyzer.isCallableType(inner) && !analyzer.canTypeBeCalled(outer) || analyzer.hidesProjectObject(inner, outer) {
+		analyzer.effects.members.disguised = true
+	}
+}
+
+// hidesProjectObject reports whether an assertion from one type to another
+// gives an object of the project, or a part of an object, the type of an
+// object of the library.
+func (analyzer *Analyzer) hidesProjectObject(inner, outer *shimchecker.Type) bool {
+	return analyzer.madeByLibrary(outer) && !analyzer.madeByLibrary(inner) ||
+		outer.Flags()&shimchecker.TypeFlagsObject != noFlags && analyzer.isLibraryObject(outer) &&
+			!analyzer.isLibraryObject(inner)
+}
+
+// replacesMethod reports whether the method a callee names can be one the
+// project puts in the place of that of the library.
+func (analyzer *Analyzer) replacesMethod(callee *shimast.Node) bool {
+	name, known := analyzer.accessedName(callee)
+
+	return !known || analyzer.methodOverridden(name)
+}
+
+// methodOverridden reports whether a method of an array can be another one than
+// that of the library: a class that extends Array has its own, or one is put
+// into an array.
+func (analyzer *Analyzer) methodOverridden(name string) bool {
+	index := analyzer.memberIndex()
+
+	return slices.ContainsFunc(index.callable(name), func(member memberFunction) bool {
+		return index.disguised || member.inherits || member.placed
+	})
+}

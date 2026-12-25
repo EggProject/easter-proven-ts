@@ -11,10 +11,6 @@ export function offered(offer: Offer): number {
   return price;
 }
 
-export function keyed(): object {
-  return { [need(-1)]: 1 };
-}
-
 function baseOf(price: PositiveOrZeroNumber): new () => object {
   return price === 0 ? Object : Array;
 }

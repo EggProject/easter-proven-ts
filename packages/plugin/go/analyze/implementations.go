@@ -3,6 +3,7 @@ package analyze
 import (
 	"slices"
 	"strings"
+	"sync"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
@@ -17,7 +18,32 @@ const (
 	calledMember memberKind = iota
 	getterMember
 	setterMember
+	// The kinds below are the code of the project that the language or the
+	// standard library runs (runMembers): a call of a member under one name, the
+	// same where only a function put into an object of the library counts, and
+	// all members that an operation can run.
+	libraryMember
+	placedMember
+	convertedMember
+	iteratorMember
+	nextMember
+	elementsMember
+	readMember
+	writeMember
+	jsonMember
+	promiseMember
+	setMember
+	matchMember
+	instanceMember
+	spreadableMember
+	speciesMember
+	// proxyMember is a member that only a Proxy runs.
+	proxyMember
 )
+
+// isRunByLibrary reports whether the language or the standard library runs the
+// members of a kind.
+func (kind memberKind) isRunByLibrary() bool { return kind >= libraryMember }
 
 // memberKey is what an expression shows of the member it runs.
 type memberKey struct {
@@ -45,6 +71,19 @@ type memberFunction struct {
 	// trap marks a trap of a Proxy, or every trap of a handler that does not
 	// show its functions when there is no declaration.
 	trap bool
+	// uncallable is set when the type of the value the member gets cannot be
+	// called.
+	uncallable bool
+	// placed is set when the function is put into an object of the standard
+	// library, or one whose type is hidden.
+	placed bool
+	// written is set when a function is put into an object that is not proven to
+	// be one of the project (isOwnPlace). Its type does not prove that: an
+	// object of the library fits every type whose members it has.
+	written bool
+	// inherits is set for a member of a class that extends one from outside the
+	// project.
+	inherits bool
 }
 
 // unknownMember is a function nobody knows in the place of a member.
@@ -53,17 +92,26 @@ func unknownMember() memberFunction { return projectMember(nil) }
 // projectMember is a function of the project in the place of a member whose
 // owner is not known, or one nobody knows when it is nil.
 func projectMember(declaration *shimast.Node) memberFunction {
-	return memberFunction{declaration: declaration, owner: nil, given: false, trap: false}
+	return memberFunction{
+		declaration: declaration, owner: nil, given: false, trap: false, uncallable: false, placed: false,
+		written: false, inherits: false,
+	}
 }
 
 // givenMember is a function that the project gives the standard library.
 func givenMember() memberFunction {
-	return memberFunction{declaration: nil, owner: nil, given: true, trap: false}
+	member := unknownMember()
+	member.given = true
+
+	return member
 }
 
 // trapMember is a trap of a Proxy, or one nobody knows when it is nil.
 func trapMember(declaration *shimast.Node) memberFunction {
-	return memberFunction{declaration: declaration, owner: nil, given: false, trap: true}
+	member := projectMember(declaration)
+	member.trap = true
+
+	return member
 }
 
 // memberIndex are the functions of the project that a member can run, in the
@@ -77,9 +125,16 @@ type memberIndex struct {
 	subclasses map[*shimast.Node][]*shimast.Node
 	// declared are the functions a class declares.
 	declared map[*shimast.Node]map[memberKey]*shimast.Node
-	// overriding are the functions that can be in the place of a member of an
-	// object of the standard library, by the name of the member.
-	overriding map[string][]memberFunction
+	// names are the names of the members, in the order they are found.
+	names []string
+	// runs are the functions the library can run, by the kind (runMembers).
+	runs map[memberKey][]memberFunction
+	// inheriting are the constructors of the classes that extend one from
+	// outside the project, or the class where it has only fields.
+	inheriting []memberFunction
+	// holders are the outermost functions looked at, and whether a member is
+	// written in them.
+	holders map[*shimast.Node]bool
 	// narrowed are the names a type guard gives another type without a proof
 	// (collectNarrowed).
 	narrowed map[*shimast.Symbol]bool
@@ -104,12 +159,18 @@ type memberIndex struct {
 	// target is the type of the object whose member is being collected, when
 	// the function that writes it shows it.
 	target *shimchecker.Type
+	// callsHidden reports whether a function can have a type that cannot be
+	// called (hidesFunctions).
+	callsHidden func() bool
 	// errorClasses are the types of the errors the project declares.
 	errorClasses []*shimchecker.Type
 	// typedCalls are the calls that show only the type of the function they run.
 	typedCalls []*shimast.Node
 	// thisUsers are the functions of namesThis in the order of the files.
 	thisUsers []*shimast.Node
+	// disguised is set when an assertion hides a function, or an object of the
+	// project, under the type of an object of the library (collectDisguise).
+	disguised bool
 	// elementNarrowed is set when a type guard gives an element another type
 	// without a proof.
 	elementNarrowed bool
@@ -117,6 +178,11 @@ type memberIndex struct {
 	givesErrors bool
 	// bringsFunctions is set when the project gets a function from outside.
 	bringsFunctions bool
+	// generates is set when the project has a generator.
+	generates bool
+	// moves is set when the project gives an object the members of another one,
+	// as its own or through the prototype (collectMove).
+	moves bool
 }
 
 // calledEffects is what a call of a function of the project does. The
@@ -126,18 +192,13 @@ type memberIndex struct {
 // that can be in its place, and any other value counts as a function whose
 // body is not visible.
 func (analyzer *Analyzer) calledEffects(node, declaration *shimast.Node) *functionEffects {
-	callee := calleeOf(node)
-
-	switch callee.Kind {
-	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
-		return analyzer.memberEffects(callee, declaration)
-	case shimast.KindSuperKeyword:
-		return analyzer.constructorEffects(declaration)
-	default:
+	if made := analyzer.constructionOf(node); made != nil {
+		return analyzer.constructionEffects(made, declaration)
 	}
 
-	if node.Kind == shimast.KindNewExpression && analyzer.namesClass(callee) {
-		return analyzer.constructorEffects(declaration)
+	callee := calleeOf(node)
+	if isMemberAccess(callee) {
+		return analyzer.memberEffects(callee, declaration)
 	}
 
 	if function := analyzer.functionValue(callee); function != nil {
@@ -145,21 +206,6 @@ func (analyzer *Analyzer) calledEffects(node, declaration *shimast.Node) *functi
 	}
 
 	return invisibleEffects(declaration)
-}
-
-// constructorEffects is what a constructor does. Another one can be in the
-// place of an inherited one when the prototype of a class is changed.
-func (analyzer *Analyzer) constructorEffects(declaration *shimast.Node) *functionEffects {
-	key := memberKey{name: superName, kind: calledMember}
-	if !analyzer.hasMember(key) {
-		return analyzer.effectsOf(declaration)
-	}
-
-	result := analyzer.effectsOf(declaration).copied()
-	named := analyzer.disturbanceByName(key)
-	result.disturbed = result.disturbed.joined(&named)
-
-	return result
 }
 
 // namesClass reports whether an expression is the name of a class
@@ -295,7 +341,8 @@ func (analyzer *Analyzer) accessorEffects(node *shimast.Node, name string, kind 
 
 	result := &functionEffects{
 		written: map[*shimast.Symbol]bool{}, receiver: noEffect(), parameters: nil, further: noEffect(),
-		unknown: false, callsBack: false, disturbed: noDisturbance(), surrounding: noEffect(),
+		unknown: false, callsBack: false, disturbed: noDisturbance(), byLibrary: noDisturbance(),
+		surrounding: noEffect(),
 	}
 	analyzer.includeFitting(result, key, nil, receiver)
 
@@ -345,8 +392,18 @@ func (analyzer *Analyzer) disturbanceByName(key memberKey) disturbance {
 		return known
 	}
 
+	inRound := len(inference.round) > settings.EmptyLength
+	if inRound {
+		inference.asked(effectsAsker{function: nil, name: key})
+	}
+
 	if known, found := inference.joinedRound[key]; found {
 		return known
+	}
+
+	if inRound {
+		inference.asking = append(inference.asking, effectsAsker{function: nil, name: key})
+		defer func() { inference.asking = inference.asking[:len(inference.asking)-singleArgument] }()
 	}
 
 	if first, joining := inference.joining[key]; joining {
@@ -376,11 +433,14 @@ func (analyzer *Analyzer) joinedByName(key memberKey) disturbance {
 	inference := analyzer.effects
 	result, finished := noDisturbance(), true
 
-	for _, member := range slices.Concat(
-		analyzer.memberIndex().functions[key],
-		analyzer.memberIndex().functions[memberKey{name: anyName, kind: key.kind}],
-	) {
-		disturbed, known := analyzer.disturbanceOfMember(member)
+	members := analyzer.runMembers(key)
+	if !key.kind.isRunByLibrary() {
+		members = slices.Concat(analyzer.memberIndex().functions[key],
+			analyzer.memberIndex().functions[memberKey{name: anyName, kind: key.kind}])
+	}
+
+	for _, member := range members {
+		disturbed, known := analyzer.disturbanceOfMember(member, key.kind)
 		result, finished = result.joined(&disturbed), finished && known
 	}
 
@@ -395,15 +455,23 @@ func (analyzer *Analyzer) joinedByName(key memberKey) disturbance {
 
 // disturbanceOfMember is what a function behind a member does not leave as it
 // is, and whether that is final.
-func (analyzer *Analyzer) disturbanceOfMember(member memberFunction) (disturbance, bool) {
+func (analyzer *Analyzer) disturbanceOfMember(member memberFunction, kind memberKind) (disturbance, bool) {
 	if member.declaration == nil {
 		return anyDisturbance(), true
 	}
 
-	disturbed := analyzer.effectsOf(member.declaration).disturbed
+	effects := analyzer.effectsOf(member.declaration)
 	_, finished := analyzer.effects.finished[member.declaration]
 
-	return disturbed, finished
+	switch {
+	case !kind.isRunByLibrary():
+		return effects.disturbed, finished
+	case kind == speciesMember:
+		// A constructor writes the fields of the object it makes.
+		return effects.byLibrary.withoutValues(), finished
+	default:
+		return effects.byLibrary, finished
+	}
 }
 
 // memberIndex are the functions of the project that a member can run.
@@ -415,8 +483,10 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 	analyzer.effects.members = &memberIndex{
 		functions: map[memberKey][]memberFunction{}, kinds: map[memberKind][]memberFunction{},
 		subclasses: map[*shimast.Node][]*shimast.Node{},
-		declared:   map[*shimast.Node]map[memberKey]*shimast.Node{},
-		overriding: map[string][]memberFunction{}, narrowed: map[*shimast.Symbol]bool{}, elementNarrowed: false,
+		declared:   map[*shimast.Node]map[memberKey]*shimast.Node{}, names: nil,
+		runs: map[memberKey][]memberFunction{}, inheriting: nil, holders: map[*shimast.Node]bool{},
+		disguised: false, generates: false, moves: false, callsHidden: sync.OnceValue(analyzer.hidesFunctions),
+		narrowed: map[*shimast.Symbol]bool{}, elementNarrowed: false,
 		misled: map[*shimast.Symbol]bool{}, loose: map[*shimast.Symbol]bool{}, target: nil,
 		fitting: map[fittingKey][]memberFunction{}, replaced: map[string]bool{}, errorClasses: nil, givesErrors: false,
 		crossed: map[crossing]bool{}, typedCalls: nil, bringsFunctions: false,
@@ -447,34 +517,49 @@ func (analyzer *Analyzer) collectMembers(node *shimast.Node) {
 	analyzer.collectDeclaredMember(node)
 	analyzer.collectLoose(node)
 	analyzer.collectCrossing(node)
-
-	switch {
-	case isClass(node):
-		analyzer.collectSubclass(node)
-		analyzer.collectOverride(node)
-	case node.Kind == shimast.KindCallExpression, node.Kind == shimast.KindNewExpression:
-		analyzer.collectLibraryWrite(node)
-		analyzer.collectAssignedMembers(node)
-		analyzer.collectGuard(node)
-	case node.Kind == shimast.KindIdentifier:
-		analyzer.collectWriterUse(node)
-	case node.Kind == shimast.KindThisKeyword:
-		analyzer.collectThisUser(node)
-	case node.Kind == shimast.KindObjectBindingPattern:
-		analyzer.collectTakenByPattern(node)
-	case node.Kind == shimast.KindPropertyAccessExpression, node.Kind == shimast.KindElementAccessExpression:
-		analyzer.collectTakenMember(node)
-		analyzer.collectWrittenMember(node)
-	case node.Kind == shimast.KindBinaryExpression:
-		analyzer.collectInstanceTest(node.AsBinaryExpression())
-	default:
-	}
-
+	analyzer.collectUse(node)
 	node.ForEachChild(func(child *shimast.Node) bool {
 		analyzer.collectMembers(child)
 
 		return false
 	})
+}
+
+// collectUse adds what a node other than the declaration of a member shows.
+func (analyzer *Analyzer) collectUse(node *shimast.Node) {
+	switch {
+	case shimast.IsFunctionLike(node):
+		analyzer.effects.members.generates = analyzer.effects.members.generates ||
+			node.Body() != nil && isGenerator(node)
+	case isClass(node):
+		analyzer.collectSubclass(node)
+		analyzer.collectInheriting(node)
+	case assertedType(node) != nil:
+		analyzer.collectDisguise(node)
+	default:
+		analyzer.collectExpression(node)
+	}
+}
+
+func (analyzer *Analyzer) collectExpression(node *shimast.Node) {
+	switch node.Kind {
+	case shimast.KindCallExpression, shimast.KindNewExpression:
+		analyzer.collectLibraryWrite(node)
+		analyzer.collectMove(node)
+		analyzer.collectGuard(node)
+	case shimast.KindIdentifier:
+		analyzer.collectWriterUse(node)
+	case shimast.KindThisKeyword:
+		analyzer.collectThisUser(node)
+	case shimast.KindObjectBindingPattern:
+		analyzer.collectTakenByPattern(node)
+	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
+		analyzer.collectTakenMember(node)
+		analyzer.collectWrittenMember(node)
+	case shimast.KindBinaryExpression:
+		analyzer.collectInstanceTest(node.AsBinaryExpression())
+	default:
+	}
 }
 
 // add adds a function that code of the project, or code outside it, puts in
@@ -494,6 +579,10 @@ func (index *memberIndex) declareFunction(name string, kind memberKind, member m
 	}
 
 	key := memberKey{name: name, kind: kind}
+	if len(index.functions[key]) == settings.EmptyLength && !slices.Contains(index.names, name) {
+		index.names = append(index.names, name)
+	}
+
 	if functions := index.functions[key]; member.declaration != nil || !slices.Contains(functions, member) {
 		index.functions[key] = append(functions, member)
 		index.kinds[kind] = append(index.kinds[kind], member)
@@ -575,6 +664,7 @@ func (analyzer *Analyzer) collectWrittenMember(target *shimast.Node) {
 	name, known := analyzer.accessedName(target)
 	if known && name == prototypeName {
 		analyzer.effects.members.add(superName, calledMember, unknownMember())
+		analyzer.effects.members.moves = true
 
 		return
 	}
@@ -588,12 +678,12 @@ func (analyzer *Analyzer) collectWrittenMember(target *shimast.Node) {
 		source = value
 	}
 
-	if analyzer.canRun(source, name) && analyzer.overridesByWrite(target, name) {
-		analyzer.effects.members.override(name, member)
-	}
+	member.uncallable = !analyzer.holdsFunction(source)
+	member.placed = analyzer.isPlacedIn(target.Expression())
+	member.written = !analyzer.isOwnPlace(target.Expression())
 
 	switch {
-	case !analyzer.canRun(source, name):
+	case !analyzer.canRun(source, name), !known && analyzer.isPosition(target):
 	case known:
 		analyzer.effects.members.add(name, calledMember, member)
 	default:
@@ -727,12 +817,39 @@ func (analyzer *Analyzer) collectDeclaredMember(node *shimast.Node) {
 		kind = kindOfMember(node)
 	}
 
-	analyzer.effects.members.declareFunction(name, kind, memberFunction{
-		declaration: declaration, owner: analyzer.ownerOf(node), given: false, trap: false,
-	})
+	member := projectMember(declaration)
+	member.owner = analyzer.ownerOf(node)
+	member.uncallable = analyzer.isUncallable(node)
+	member.inherits = isClass(node.Parent) && analyzer.leavesProject(node.Parent)
+	analyzer.addDeclared(node, memberKey{name: name, kind: kind}, member)
 
 	if isClass(node.Parent) && known && declaration != nil && !isStatic(node) {
 		analyzer.effects.members.declare(node.Parent, memberKey{name: name, kind: kind}, declaration)
+	}
+}
+
+// addDeclared adds a member, and what a call of it runs when it is a getter
+// that gives a function.
+func (analyzer *Analyzer) addDeclared(node *shimast.Node, key memberKey, member memberFunction) {
+	analyzer.effects.members.declareFunction(key.name, key.kind, member)
+
+	if key.kind == getterMember && analyzer.givesFunction(node) {
+		given := unknownMember()
+		given.owner = member.owner
+		analyzer.effects.members.declareFunction(key.name, calledMember, given)
+	}
+}
+
+// isUncallable reports whether a field gets a value whose type cannot be
+// called.
+func (analyzer *Analyzer) isUncallable(member *shimast.Node) bool {
+	switch member.Kind {
+	case shimast.KindPropertyDeclaration, shimast.KindPropertyAssignment:
+		return !analyzer.holdsFunction(member.Initializer())
+	case shimast.KindShorthandPropertyAssignment:
+		return !analyzer.holdsFunction(member.Name())
+	default:
+		return false
 	}
 }
 
@@ -753,6 +870,43 @@ func (analyzer *Analyzer) declaredFunction(node *shimast.Node, name string) (*sh
 	default:
 		return nil, false
 	}
+}
+
+// holdsFunction reports whether the type of a value, or of what an assertion
+// hides, can be called.
+func (analyzer *Analyzer) holdsFunction(value *shimast.Node) bool {
+	return analyzer.canTypeBeCalled(analyzer.checker.GetTypeAtLocation(value)) ||
+		analyzer.canTypeBeCalled(analyzer.checker.GetTypeAtLocation(skipOuter(value)))
+}
+
+// givesFunction reports whether a function can return one: what a getter gives
+// runs when the member is called.
+func (analyzer *Analyzer) givesFunction(function *shimast.Node) bool {
+	signature := analyzer.checker.GetSignatureFromDeclaration(function)
+
+	return signature == nil ||
+		analyzer.canTypeBeCalled(shimchecker.Checker_getReturnTypeOfSignature(analyzer.checker, signature))
+}
+
+// isPlacedIn reports whether an object that gets a member can be one the
+// standard library made.
+func (analyzer *Analyzer) isPlacedIn(object *shimast.Node) bool {
+	current := analyzer.checker.GetTypeAtLocation(object)
+
+	return current == nil || current.Flags()&shimchecker.TypeFlagsObject == noFlags ||
+		analyzer.isLibraryObject(current) || inStandardLibrary(current.Symbol())
+}
+
+// isPosition reports whether a member is accessed by a number: an element of
+// an array is a value the library hands on, and never runs.
+func (analyzer *Analyzer) isPosition(target *shimast.Node) bool {
+	if target.Kind != shimast.KindElementAccessExpression || !analyzer.isArrayLikeNode(target.Expression()) {
+		return false
+	}
+
+	key := analyzer.checker.GetTypeAtLocation(target.AsElementAccessExpression().ArgumentExpression)
+
+	return key != nil && key.Flags()&shimchecker.TypeFlagsNumberLike != noFlags
 }
 
 func kindOfMember(declaration *shimast.Node) memberKind {

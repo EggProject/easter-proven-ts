@@ -98,8 +98,24 @@ func (prover *prover) arrayOperation(node, callee *shimast.Node, receiver value)
 		copied: prover.snapshotOf(receiver.array), epoch: prover.epoch,
 	})
 	prover.ranCallback(callback)
+	prover.ranMembers(callee, method)
 
 	return result, true
+}
+
+// ranMembers starts a new epoch after a method of an array when functions of
+// the project that change something can run in it: one in the place of the
+// method, the getter of an element, the constructor of the result.
+func (prover *prover) ranMembers(callee *shimast.Node, method string) {
+	if !prover.analyzer.ownership {
+		return
+	}
+
+	disturbed := prover.analyzer.disturbedByMethod(callee, method)
+	if !disturbed.changesNothing() ||
+		prover.analyzer.libraryRuns([]*shimast.Node{callee.Expression()}, elementsMember, speciesMember) {
+		prover.startEpoch()
+	}
 }
 
 // ranCallback starts a new epoch after a method of an array ran a callback that

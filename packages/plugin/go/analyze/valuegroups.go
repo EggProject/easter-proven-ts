@@ -35,6 +35,9 @@ type valueGroup struct {
 	// given is set when a value of it is a parameter of a nested function: only
 	// a call of that function shows what it is.
 	given bool
+	// handed is set when a value of it goes to a function the function read gets
+	// as an argument.
+	handed bool
 	// entries is how many of the receiver and the parameters belong to it.
 	entries int
 }
@@ -42,8 +45,8 @@ type valueGroup struct {
 func newValueGroup() *valueGroup {
 	return &valueGroup{
 		joinedTo: nil, entries: settings.EmptyLength, changed: false, held: false, later: false, returned: false,
-		asserted: false, outside: false, given: false, leaving: nil, arriving: nil, keepers: nil, givenBack: false,
-		thrown: false, unknown: false, usedAfter: nil,
+		asserted: false, outside: false, given: false, handed: false, leaving: nil, arriving: nil, keepers: nil,
+		givenBack: false, thrown: false, unknown: false, usedAfter: nil,
 	}
 }
 
@@ -62,7 +65,7 @@ func (group *valueGroup) root() *valueGroup {
 
 // joinGroups makes one group of all groups. nil is the group of a value that is
 // no object.
-func joinGroups(groups ...*valueGroup) {
+func joinGroups(groups ...*valueGroup) *valueGroup {
 	var joined *valueGroup
 
 	for _, group := range groups {
@@ -74,6 +77,8 @@ func joinGroups(groups ...*valueGroup) {
 			joined.root().take(group.root())
 		}
 	}
+
+	return joined
 }
 
 // take makes another group a part of this one.
@@ -88,6 +93,7 @@ func (group *valueGroup) take(other *valueGroup) {
 	group.returned = group.returned || other.returned
 	group.outside = group.outside || other.outside
 	group.given = group.given || other.given
+	group.handed = group.handed || other.handed
 }
 
 // disturb records what a call can do to the values of a group.
@@ -149,8 +155,16 @@ type groupReader struct {
 	others bool
 	gives  bool
 	throws bool
-	// rebinds is set when a variable declared outside the scope gets a value.
+	// rebinds is set when a variable declared outside the scope gets a value,
+	// and closes when that is one of a function around it.
 	rebinds bool
+	closes  bool
+	// yields is set when the caller runs in the middle of the body.
+	yields bool
+	// hands is set when the body runs a function it gets as an argument, and
+	// reassigns when a parameter can stand for another value than the argument.
+	hands     bool
+	reassigns bool
 }
 
 // groupsOf reads a function, or the top level of a file.
@@ -161,10 +175,19 @@ func (analyzer *Analyzer) groupsOf(scope *shimast.Node) *groupReader {
 		callbacks: map[*shimast.Node]bool{}, nested: nil, receiver: newValueGroup(), parameters: nil,
 		further: newValueGroup(), outside: newValueGroup(), readers: nil, others: false, gives: false, throws: false,
 		rebinds: false, thrown: newValueGroup(), containers: map[*valueGroup][]*valueGroup{}, awaits: nil,
+		closes: false, yields: false, hands: false, reassigns: false,
 	}
 	reader.outside.outside = true
 	reader.thrown.thrown = true
 	reader.readers = reader.formReaders()
+
+	if isClass(scope) {
+		reader.receiver.entries = singleArgument
+		reader.readFields(scope)
+		reader.finish()
+
+		return reader
+	}
 
 	if !shimast.IsFunctionLike(scope) {
 		reader.receiver.outside = true
@@ -181,6 +204,18 @@ func (analyzer *Analyzer) groupsOf(scope *shimast.Node) *groupReader {
 	reader.usesAfterAwait(reader.awaits)
 
 	return reader
+}
+
+// constructedClass is the class whose object the function read makes, or nil.
+func (reader *groupReader) constructedClass() *shimast.Node {
+	switch {
+	case isClass(reader.scope):
+		return reader.scope
+	case reader.scope.Kind == shimast.KindConstructor:
+		return reader.scope.Parent
+	default:
+		return nil
+	}
 }
 
 func (reader *groupReader) readFunction() {
@@ -277,15 +312,64 @@ func (reader *groupReader) unknownArguments(function *shimast.Node) {
 
 // disturbance is what a call of the function can do.
 func (reader *groupReader) disturbance() disturbance {
+	result := reader.seenDisturbance()
+	result.others = result.others || result.closes || reader.hands
+
+	entered := append([]*valueGroup{reader.receiver, reader.further}, reader.parameters...)
+	for index, value := range append([]*valueDisturbance{&result.receiver, &result.further}, on(result.parameters)...) {
+		handed := entered[index].root().handed
+		value.held = value.held || handed
+		// Whoever holds it can write it when other code runs.
+		value.changed = value.changed || handed || value.held && (result.others || reader.yields)
+	}
+
+	reader.changesOwner(&result)
+
+	return result
+}
+
+// byLibrary is what the function does when the standard library runs it. What
+// a function does that it gets as an argument is left out, and a variable of a
+// function around it is named apart: it shows only to who reaches that function.
+func (reader *groupReader) byLibrary() disturbance {
+	if reader.hands && reader.reassigns {
+		return reader.disturbance()
+	}
+
+	return reader.seenDisturbance()
+}
+
+func (reader *groupReader) seenDisturbance() disturbance {
 	result := disturbance{
 		receiver: reader.disturbanceOf(reader.receiver), parameters: nil, further: reader.disturbanceOf(reader.further),
-		others: reader.others || reader.rebinds, gives: reader.gives, throws: reader.throws,
+		others: reader.others || reader.rebinds, gives: reader.gives, throws: reader.throws, closes: reader.closes,
+		hands: reader.hands,
 	}
 	for _, group := range reader.parameters {
 		result.parameters = append(result.parameters, reader.disturbanceOf(group))
 	}
 
+	reader.changesOwner(&result)
+
 	return result
+}
+
+// changesOwner records that a function written inside another one changes the
+// object it belongs to when it changes something it did not get: that can be
+// what it shares with the object, a variable or an object of the function
+// around it.
+func (reader *groupReader) changesOwner(result *disturbance) {
+	result.receiver.changed = result.receiver.changed ||
+		(result.others || result.closes) && outermostFunction(reader.scope.Parent) != nil
+}
+
+func on(values []valueDisturbance) []*valueDisturbance {
+	places := make([]*valueDisturbance, len(values))
+	for index := range values {
+		places[index] = &values[index]
+	}
+
+	return places
 }
 
 func (reader *groupReader) disturbanceOf(group *valueGroup) valueDisturbance {
@@ -418,8 +502,7 @@ func within(node, around *shimast.Node) bool {
 // thisGroup is the group of this and super.
 func (reader *groupReader) thisGroup(node *shimast.Node) *valueGroup {
 	owner := thisOwner(node)
-	if owner == reader.scope || owner != nil && reader.scope.Kind == shimast.KindConstructor &&
-		owner.Parent == reader.scope.Parent && isInstanceField(owner) {
+	if owner == reader.scope || owner != nil && isInstanceField(owner) && owner.Parent == reader.constructedClass() {
 		return reader.receiver
 	}
 

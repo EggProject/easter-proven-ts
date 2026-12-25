@@ -1,0 +1,49 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/correct-class-extends-iterator.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/correct-console-log-replaced.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/correct-iterator-as-prototype.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/correct-iterator-of-the-library.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/correct-map-set-replaced.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/correct-set-add-replaced.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/correct-step-given-to-generator.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      }
+    ]
+  }
+}

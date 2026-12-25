@@ -36,17 +36,19 @@ func (analyzer *Analyzer) fitting(key memberKey, receiver *shimchecker.Type) []m
 
 func (analyzer *Analyzer) membersThatFit(key memberKey, receiver *shimchecker.Type) []memberFunction {
 	index := analyzer.memberIndex()
-
-	if key.kind != calledMember && receiver != nil && analyzer.isArrayLike(receiver) {
-		// An array has an accessor only where the project defines one for it.
-		return slices.Concat(index.overriding[key.name], index.overriding[anyName])
-	}
-
 	named := slices.Concat(index.functions[key], index.functions[memberKey{name: anyName, kind: key.kind}])
+	// An array has an accessor only where the project defines one for it.
+	ofArray := key.kind != calledMember && receiver != nil && analyzer.isArrayLike(receiver)
 
 	return slices.DeleteFunc(named, func(member memberFunction) bool {
-		return member.given || !analyzer.fits(member.owner, receiver)
+		return member.given || ofArray && !index.standsInArray(member) || !analyzer.fits(member.owner, receiver)
 	})
+}
+
+// standsInArray reports whether an accessor of the project can belong to an
+// array.
+func (index *memberIndex) standsInArray(member memberFunction) bool {
+	return member.declaration == nil || member.trap || member.inherits || index.reachesLibrary(member)
 }
 
 // fits reports whether an object of the type of an owner can be a value of
@@ -174,15 +176,17 @@ func (analyzer *Analyzer) implicitMembers(
 }
 
 func (analyzer *Analyzer) conversionFunctions(value *shimast.Node) []memberFunction {
-	return analyzer.implicitMembers(analyzer.checker.GetTypeAtLocation(value), calledMember, conversionMembers()...)
+	return analyzer.implicitMembers(analyzer.checker.GetTypeAtLocation(value), calledMember, conversionNames()...)
 }
 
+func iterationMethods() []string { return append(iteratorNames(), nextNames()...) }
+
 func (analyzer *Analyzer) iterationFunctions(value *shimast.Node) []memberFunction {
-	return analyzer.implicitMembers(analyzer.checker.GetTypeAtLocation(value), calledMember, iterationMembers()...)
+	return analyzer.implicitMembers(analyzer.checker.GetTypeAtLocation(value), calledMember, iterationMethods()...)
 }
 
 func (analyzer *Analyzer) settlingFunctions(value *shimast.Node) []memberFunction {
-	return analyzer.implicitMembers(analyzer.checker.GetTypeAtLocation(value), calledMember, "then")
+	return analyzer.implicitMembers(analyzer.checker.GetTypeAtLocation(value), calledMember, thenName)
 }
 
 // disposingFunctions run at the end of the block of a using declaration.
@@ -227,7 +231,7 @@ func (analyzer *Analyzer) patternMembers(pattern *shimast.Node) []memberFunction
 
 	switch pattern.Kind {
 	case shimast.KindArrayBindingPattern, shimast.KindArrayLiteralExpression:
-		return analyzer.implicitMembers(current, calledMember, iterationMembers()...)
+		return analyzer.implicitMembers(current, calledMember, iterationMethods()...)
 	case shimast.KindObjectLiteralExpression:
 		return analyzer.everyAccessor(current, getterMember)
 	case shimast.KindObjectBindingPattern:

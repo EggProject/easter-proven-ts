@@ -152,6 +152,22 @@
       },
       {
         "code": "CP200",
+        "file": "src/lost-sight.ts",
+        "line": 11,
+        "contains": [
+          "[CP200] Contract not proven for parameter item.price of show when it returns.\n  at:          src/lost-sight.ts:11\n  function:    show\n  obligation:  parameter item.price when it returns\n  condition:   PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: item.price (may have been changed through a reference whose type has no contract)\n  candidate:   => leaves item.price = -4.029876833639909e-276\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/lost-sight.ts",
+        "line": 17,
+        "contains": [
+          "[CP401] item is used after it was moved into parameter item of show at src/lost-sight.ts:16, which is not proven to let it go: the analysis cannot follow it at src/lost-sight.ts:10.\n  at:          src/lost-sight.ts:17\n  function:    shownPrice\n  suggestion:  read what you need before the move, or pass a new object with the same fields"
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/map-get.ts",
         "line": 8,
         "contains": [

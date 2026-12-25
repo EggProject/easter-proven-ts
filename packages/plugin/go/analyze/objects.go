@@ -275,6 +275,10 @@ func (prover *prover) objectLiteral(node *shimast.Node) value {
 // objectLiteralProperty evaluates one property of an object literal and
 // returns the fields it writes, or false when they are not known.
 func (prover *prover) objectLiteralProperty(property *shimast.Node) ([]objectField, bool) {
+	if name := property.Name(); name != nil && name.Kind == shimast.KindComputedPropertyName {
+		prover.value(name.Expression())
+	}
+
 	switch property.Kind {
 	case shimast.KindSpreadAssignment:
 		return prover.spreadFields(prover.value(property.Expression()))

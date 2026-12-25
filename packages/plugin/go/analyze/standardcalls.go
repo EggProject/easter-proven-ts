@@ -48,16 +48,19 @@ func collectionWriters() []string {
 
 // The constructors and types of the standard library several rules name.
 const (
-	arrayConstructor  = "ArrayConstructor"
-	dateConstructor   = "DateConstructor"
-	jsonObject        = "JSON"
-	cloneFunction     = "structuredClone"
-	mapConstructor    = "MapConstructor"
-	numberConstructor = "NumberConstructor"
-	proxyConstructor  = "ProxyConstructor"
-	objectTypeName    = "Object"
-	stringTypeName    = "String"
-	weakMapTypeName   = "WeakMap"
+	arrayConstructor      = "ArrayConstructor"
+	dateConstructor       = "DateConstructor"
+	jsonObject            = "JSON"
+	cloneFunction         = "structuredClone"
+	mapConstructor        = "MapConstructor"
+	numberConstructor     = "NumberConstructor"
+	proxyConstructor      = "ProxyConstructor"
+	promiseConstructor    = "PromiseConstructor"
+	promiseLikeName       = "PromiseLike"
+	regularExpressionName = "RegExp"
+	objectTypeName        = "Object"
+	stringTypeName        = "String"
+	weakMapTypeName       = "WeakMap"
 	// finalizationRegistry holds its targets only weakly.
 	finalizationRegistry = "FinalizationRegistry"
 )
@@ -74,8 +77,8 @@ func readingOwners() []string {
 		"Array", arrayConstructor, "AsyncGenerator", "AsyncIterator", "BigInt", "BigIntConstructor", "Boolean",
 		"Console", "Date", dateConstructor, "Error", "ErrorConstructor", "Generator", "Iterator", "IteratorObject",
 		jsonObject, mapTypeName, readonlyMapTypeName, mapConstructor, mathObject, numberObject, numberConstructor,
-		objectTypeName, objectConstructor, promiseTypeName, "PromiseConstructor", "PromiseLike", reflectNamespace,
-		"RegExp", setTypeName, readonlySetTypeName, stringTypeName, "StringConstructor", "Symbol",
+		objectTypeName, objectConstructor, promiseTypeName, promiseConstructor, promiseLikeName, reflectNamespace,
+		regularExpressionName, setTypeName, readonlySetTypeName, stringTypeName, "StringConstructor", "Symbol",
 		"SymbolConstructor", weakMapTypeName, "WeakRef", "WeakSet",
 	}
 }
@@ -184,7 +187,7 @@ func (analyzer *Analyzer) standardRunsOf(node *shimast.Node, function standardFu
 	var runs []standardRun
 
 	if callee := calleeOf(node); isArrayOwner(function.owner) && isMemberAccess(callee) &&
-		convertsElements(function.name, len(node.Arguments())) {
+		convertsElements(function, len(node.Arguments())) {
 		runs = append(runs, standardRun{
 			object: callee.Expression(), functions: analyzer.elementConversions(callee.Expression()),
 		})
@@ -229,7 +232,7 @@ func (analyzer *Analyzer) runForArgument(
 	case function.owner == jsonObject:
 		return slices.Concat(analyzer.memberIndex().functions[memberKey{name: toTextMethod, kind: calledMember}],
 			analyzer.everyAccessor(current, getterMember))
-	case node.Kind == shimast.KindNewExpression, slices.Contains(iteratingFunctions(), function.name):
+	case iterates(node, function):
 		return analyzer.iterationFunctions(argument)
 	case function.owner == objectConstructor, function.owner == reflectNamespace, function.name == cloneFunction:
 		return analyzer.everyAccessor(current, getterMember)
@@ -251,7 +254,7 @@ func (analyzer *Analyzer) elementConversions(array *shimast.Node) []memberFuncti
 	}
 
 	for _, element := range analyzer.typeArguments(current) {
-		functions = append(functions, analyzer.implicitMembers(element, calledMember, conversionMembers()...)...)
+		functions = append(functions, analyzer.implicitMembers(element, calledMember, conversionNames()...)...)
 	}
 
 	return functions

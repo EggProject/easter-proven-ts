@@ -15,6 +15,7 @@ const (
 	definePropertyMethod    = "defineProperty"
 	definePropertiesMethod  = "defineProperties"
 	fromEntriesMethod       = "fromEntries"
+	createMethod            = "create"
 	setPrototypeMethod      = "setPrototypeOf"
 	proxyClass              = "Proxy"
 	preventExtensionsMethod = "preventExtensions"
@@ -31,12 +32,20 @@ const (
 	evalFunction  = "eval"
 )
 
+// memberWriters are the functions that write a member under a name they get or
+// change the prototype: the functions of Object and Reflect that reach
+// DefinePropertyOrThrow, CreateDataPropertyOrThrow or [[SetPrototypeOf]] with
+// a name or a prototype of the caller, the class Proxy, and the accessors of
+// Annex B of ECMAScript, which TypeScript does not declare.
 func memberWriters() []string {
-	return []string{
-		definePropertyMethod, definePropertiesMethod, fromEntriesMethod, setPrototypeMethod, setMethod, proxyClass,
-		revocableMethod,
-	}
+	return append(sharedWriters(),
+		definePropertyMethod, definePropertiesMethod, setPrototypeMethod, proxyClass, revocableMethod,
+		"__defineGetter__", "__defineSetter__")
 }
+
+// sharedWriters are the functions of memberWriters whose names functions of
+// packages often have: such a name alone shows no writer.
+func sharedWriters() []string { return []string{fromEntriesMethod, setMethod, createMethod} }
 
 // writerOwners are the objects of the standard library that have the functions
 // of memberWriters.
@@ -47,14 +56,6 @@ func writerOwners() []string {
 // codeMakers run a text as code, which can do everything.
 func codeMakers() []string {
 	return []string{evalFunction, "Function"}
-}
-
-// collectUnknownWrite handles a function nobody knows with the name of one
-// that writes members.
-func (analyzer *Analyzer) collectUnknownWrite(name string, node *shimast.Node) {
-	if name != setMethod && name != fromEntriesMethod && analyzer.projectCallee(node) == nil {
-		analyzer.addUnderAnyName()
-	}
 }
 
 // collectLibraryWrite adds the functions that a function of the standard
@@ -80,6 +81,27 @@ func (analyzer *Analyzer) collectLibraryWrite(node *shimast.Node) {
 	}
 }
 
+// collectUnknownWrite handles a function nobody knows with the name of one
+// that writes members.
+func (analyzer *Analyzer) collectUnknownWrite(name string, node *shimast.Node) {
+	if analyzer.projectCallee(node) == nil &&
+		(!slices.Contains(sharedWriters(), name) || isCalledOnWriter(calleeOf(node))) {
+		analyzer.addUnderAnyName()
+	}
+}
+
+// isCalledOnWriter reports whether a function is a member of an object of
+// writerOwners, whatever type an assertion gives it.
+func isCalledOnWriter(callee *shimast.Node) bool {
+	if !isMemberAccess(callee) {
+		return false
+	}
+
+	owner := skipOuter(callee.Expression())
+
+	return owner.Kind == shimast.KindIdentifier && slices.Contains(writerOwners(), owner.Text())
+}
+
 // collectWrites adds what a call of a function of memberWriters writes.
 func (analyzer *Analyzer) collectWrites(name string, node *shimast.Node) {
 	arguments := node.Arguments()
@@ -89,7 +111,7 @@ func (analyzer *Analyzer) collectWrites(name string, node *shimast.Node) {
 		return
 	}
 
-	if name != fromEntriesMethod && len(arguments) > settings.EmptyLength &&
+	if name != fromEntriesMethod && name != createMethod && len(arguments) > settings.EmptyLength &&
 		!analyzer.hidesType(arguments[settings.FirstElement]) {
 		analyzer.effects.members.target = analyzer.checker.GetTypeAtLocation(arguments[settings.FirstElement])
 
@@ -109,7 +131,8 @@ func (analyzer *Analyzer) collectWritten(name string, node *shimast.Node, argume
 		if analyzer.holdsCallable(node) {
 			analyzer.effects.members.add(anyName, calledMember, unknownMember())
 		}
-	case name == definePropertiesMethod:
+	case name == createMethod && len(arguments) <= singleArgument:
+	case name == definePropertiesMethod, name == createMethod:
 		analyzer.collectDescriptors(arguments)
 	case len(arguments) > descriptorPosition:
 		analyzer.collectNamedWrite(name, arguments)
@@ -128,12 +151,71 @@ func (analyzer *Analyzer) collectNamedWrite(writer string, arguments []*shimast.
 		name = anyName
 	}
 
-	analyzer.collectDescribedOverride(arguments[settings.FirstElement], name)
+	target := analyzer.writtenInto(arguments[settings.FirstElement], name)
 
 	if writer == definePropertyMethod {
-		analyzer.collectDescriptor(name, arguments[descriptorPosition])
+		analyzer.collectDescriptor(target, arguments[descriptorPosition])
 	} else {
-		analyzer.collectValue(name, calledMember, arguments[descriptorPosition])
+		analyzer.collectValue(target, calledMember, arguments[descriptorPosition])
+	}
+}
+
+// writtenMember is a member that a function of the library writes.
+type writtenMember struct {
+	name string
+	// placed is set when the object can be one the library made.
+	placed bool
+	// written is set when the object is not proven to be one of the project.
+	written bool
+}
+
+func (analyzer *Analyzer) writtenInto(object *shimast.Node, name string) writtenMember {
+	return writtenMember{name: name, placed: analyzer.isPlacedIn(object), written: !analyzer.isOwnPlace(object)}
+}
+
+// isOwnPlace reports whether an expression is proven to be an object the
+// project made: a literal, or the instance of a class that extends none from
+// outside the project.
+func (analyzer *Analyzer) isOwnPlace(object *shimast.Node) bool {
+	object = skipOuter(object)
+
+	switch object.Kind {
+	case shimast.KindObjectLiteralExpression:
+		return true
+	case shimast.KindThisKeyword:
+		member := functionAround(object)
+		for member != nil && member.Kind == shimast.KindArrowFunction {
+			member = functionAround(member)
+		}
+
+		return member != nil && isClass(member.Parent) && !isStatic(member) && !analyzer.leavesProject(member.Parent)
+	default:
+		return false
+	}
+}
+
+// collectMove finds a function of the library that gives an object the
+// members of another one, so that a function written into a class or a literal
+// can stand in an object of the library.
+func (analyzer *Analyzer) collectMove(node *shimast.Node) {
+	analyzer.effects.members.moves = analyzer.effects.members.moves ||
+		isCalledOnWriter(calleeOf(node)) && analyzer.movesMembers(writerName(calleeOf(node)), node.Arguments())
+}
+
+func (analyzer *Analyzer) movesMembers(writer string, arguments []*shimast.Node) bool {
+	switch writer {
+	case setPrototypeMethod:
+		return true
+	case createMethod:
+		return len(arguments) > settings.EmptyLength &&
+			skipOuter(arguments[settings.FirstElement]).Kind != shimast.KindNullKeyword
+	case assignMethod:
+		return len(arguments) > settings.EmptyLength && !analyzer.isOwnPlace(arguments[settings.FirstElement])
+	case "construct":
+		// The third argument has the prototype of the object.
+		return len(arguments) > descriptorPosition || slices.ContainsFunc(arguments, isSpread)
+	default:
+		return false
 	}
 }
 
@@ -216,8 +298,6 @@ func (analyzer *Analyzer) addUnderAnyName() {
 	for _, kind := range []memberKind{calledMember, getterMember, setterMember} {
 		analyzer.effects.members.add(anyName, kind, unknownMember())
 	}
-
-	analyzer.effects.members.override(anyName, unknownMember())
 }
 
 // holdsCallable reports whether an object that has members of any name can
@@ -233,16 +313,8 @@ func (analyzer *Analyzer) holdsCallable(node *shimast.Node) bool {
 	return len(members) == settings.EmptyLength
 }
 
-// collectDescribedOverride adds what a property descriptor puts in the place of
-// a member of an object of the standard library.
-func (analyzer *Analyzer) collectDescribedOverride(object *shimast.Node, name string) {
-	if analyzer.overrides(analyzer.checker.GetTypeAtLocation(object), name) {
-		analyzer.effects.members.override(name, unknownMember())
-	}
-}
-
 // collectDescriptors adds the members the second argument of
-// Object.defineProperties describes.
+// Object.defineProperties or Object.create describes.
 func (analyzer *Analyzer) collectDescriptors(arguments []*shimast.Node) {
 	if len(arguments) <= singleArgument ||
 		skipOuter(arguments[singleArgument]).Kind != shimast.KindObjectLiteralExpression {
@@ -263,19 +335,19 @@ func (analyzer *Analyzer) collectDescriptors(arguments []*shimast.Node) {
 			return
 		}
 
-		analyzer.collectDescribedOverride(arguments[settings.FirstElement], name)
-		analyzer.collectDescriptor(name, property.Initializer())
+		analyzer.collectDescriptor(
+			analyzer.writtenInto(arguments[settings.FirstElement], name), property.Initializer())
 	}
 }
 
 // collectDescriptor adds what a property descriptor makes of a member: { get,
 // set } makes accessors, { value } a value.
-func (analyzer *Analyzer) collectDescriptor(name string, descriptor *shimast.Node) {
+func (analyzer *Analyzer) collectDescriptor(target writtenMember, descriptor *shimast.Node) {
 	descriptor = skipOuter(descriptor)
 
 	if descriptor.Kind != shimast.KindObjectLiteralExpression {
 		for _, kind := range descriptorKinds() {
-			analyzer.effects.members.add(name, kind, unknownMember())
+			analyzer.addWritten(target, kind, unknownMember())
 		}
 
 		return
@@ -283,9 +355,9 @@ func (analyzer *Analyzer) collectDescriptor(name string, descriptor *shimast.Nod
 
 	for _, property := range descriptor.Properties() {
 		if property.Kind == shimast.KindSpreadAssignment {
-			analyzer.collectDescriptor(name, property)
+			analyzer.collectDescriptor(target, property)
 		} else if kind, found := descriptorKinds()[nameOfMember(property)]; found {
-			analyzer.collectDescribed(name, kind, property)
+			analyzer.collectDescribed(target, kind, property)
 		}
 	}
 }
@@ -297,22 +369,40 @@ func descriptorKinds() map[string]memberKind {
 }
 
 // collectDescribed adds what one field of a property descriptor holds.
-func (analyzer *Analyzer) collectDescribed(name string, kind memberKind, property *shimast.Node) {
+func (analyzer *Analyzer) collectDescribed(target writtenMember, kind memberKind, property *shimast.Node) {
 	switch property.Kind {
 	case shimast.KindPropertyAssignment:
-		analyzer.collectValue(name, kind, property.Initializer())
+		analyzer.collectValue(target, kind, property.Initializer())
 	case shimast.KindShorthandPropertyAssignment:
-		analyzer.collectValue(name, kind, property.Name())
+		analyzer.collectValue(target, kind, property.Name())
 	case shimast.KindMethodDeclaration:
-		analyzer.effects.members.add(name, kind, projectMember(property))
+		analyzer.addWritten(target, kind, projectMember(property))
 	default:
-		analyzer.effects.members.add(name, kind, unknownMember())
+		analyzer.addWritten(target, kind, unknownMember())
 	}
 }
 
 // collectValue adds the function a member gets as its value.
-func (analyzer *Analyzer) collectValue(name string, kind memberKind, value *shimast.Node) {
-	if analyzer.canRun(value, name) {
-		analyzer.effects.members.add(name, kind, projectMember(analyzer.functionValue(value)))
+func (analyzer *Analyzer) collectValue(target writtenMember, kind memberKind, value *shimast.Node) {
+	if !analyzer.canRun(value, target.name) {
+		return
+	}
+
+	member := projectMember(analyzer.functionValue(value))
+	member.uncallable = !analyzer.holdsFunction(value)
+	analyzer.addWritten(target, kind, member)
+}
+
+// addWritten adds a function that a function of the library puts into a
+// member. What a getter gives runs when the member is called.
+func (analyzer *Analyzer) addWritten(target writtenMember, kind memberKind, member memberFunction) {
+	member.placed, member.written = target.placed, target.written
+	analyzer.effects.members.add(target.name, kind, member)
+
+	if kind == getterMember && target.name != anyName &&
+		(member.declaration == nil || analyzer.givesFunction(member.declaration)) {
+		given := unknownMember()
+		given.placed, given.written = target.placed, target.written
+		analyzer.effects.members.add(target.name, calledMember, given)
 	}
 }

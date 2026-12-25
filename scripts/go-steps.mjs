@@ -1,5 +1,5 @@
 // The steps that run the Go toolchain on each package of the plugin, and what a package is compiled from: its files, those it embeds, and the packages of the plugin it imports. The Go files are read here, because "go list" needs what "npm ci" installs; the trace of a step compares the result with what Go reads (scripts/trace.mjs).
-import { EMPTY_LENGTH, PLUGIN_GO_PATH, REPOSITORY_ROOT } from "./settings.mjs";
+import { EMPTY_LENGTH, FIXTURES_PATH, PLUGIN_GO_PATH, REPOSITORY_ROOT } from "./settings.mjs";
 import { join, readText } from "./step-inputs.mjs";
 import { currentPlatform } from "./build-solver-packages.mjs";
 import path from "node:path";
@@ -35,13 +35,37 @@ const Z3_PACKAGE = `packages/z3-${currentPlatform()}/package.json`;
 // Node.js looks for the package of z3 from the package of the plugin.
 const Z3_PLACE = ["packages/plugin/package.json", Z3_PACKAGE];
 
+// The fixtures whose programs a Go test analyses one by one (TestEachProgramIsJudgedOnItsOwn).
+const JUDGED_FIXTURES = [
+  "argument-changes",
+  "library-members-replaced-harmlessly",
+  "library-runs-by-name",
+  "library-runs-hidden-function",
+  "library-runs-nothing-harmful",
+  "library-runs-project-code",
+  "ownership-hidden-calls-wrong",
+  "ownership-holders-wrong",
+  "ownership-left-early",
+  "ownership-library-callbacks",
+  "ownership-method-taken",
+  "ownership-proxy-traps",
+  "ownership-stored-parts",
+  "shared-results",
+].map((name) => `${path.relative(REPOSITORY_ROOT, path.join(FIXTURES_PATH, name))}/src/`);
+
 /**
  * What the Go tests of a package read besides the Go files.
  * @type {Readonly<Partial<Record<string, readonly string[]>>>}
  */
 const TEST_DATA = {
   // The folder tests/go-virtual-project/ is that of a project that the test makes up; it has no files, but the program looks for them.
-  analyze: ["packages/types/", "tests/go-virtual-project/", ...Z3_PLACE],
+  analyze: [
+    "packages/types/",
+    "tests/go-virtual-project/",
+    "tests/library-runs/programs.json",
+    ...JUDGED_FIXTURES,
+    ...Z3_PLACE,
+  ],
   diagnostic: ["README.md"],
   predicate: ["packages/types/index.d.ts"],
   smt: Z3_PLACE,

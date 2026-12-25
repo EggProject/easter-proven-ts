@@ -90,6 +90,10 @@ type functionEffects struct {
 	// disturbed is what the body does not prove to stay as it is: the prover
 	// keeps a fact over a call only when it is not disturbed.
 	disturbed disturbance
+	// byLibrary is the same when the standard library runs the function: it is
+	// asked for where the functions the library hands to it are read, too, so
+	// what those do is left out.
+	byLibrary disturbance
 	// unknown is set when the function runs code the analysis does not see, or
 	// changes an object of which it does not know whose it is.
 	unknown bool
@@ -107,6 +111,7 @@ func noEffects(declaration *shimast.Node) *functionEffects {
 		unknown:    false,
 		callsBack:  false,
 		disturbed:  noDisturbance(),
+		byLibrary:  noDisturbance(),
 
 		surrounding: noEffect(),
 	}
@@ -115,6 +120,11 @@ func noEffects(declaration *shimast.Node) *functionEffects {
 // singleParameters is how many parameters of a function get one argument:
 // all of them but a rest parameter.
 func singleParameters(declaration *shimast.Node) int {
+	if declaration == nil || isClass(declaration) {
+		// The fields of a class get no arguments.
+		return settings.EmptyLength
+	}
+
 	parameters := argumentParameters(declaration)
 	if last := len(parameters) - singleArgument; last >= settings.FirstElement && isRest(parameters[last]) {
 		return last
@@ -249,6 +259,7 @@ func (effects *functionEffects) include(other *functionEffects) {
 	effects.unknown = effects.unknown || other.unknown
 	effects.callsBack = effects.callsBack || other.callsBack
 	effects.disturbed = effects.disturbed.joined(&other.disturbed)
+	effects.byLibrary = effects.byLibrary.joined(&other.byLibrary)
 }
 
 func (effects *functionEffects) copied() *functionEffects {
@@ -256,6 +267,7 @@ func (effects *functionEffects) copied() *functionEffects {
 	result.written = maps.Clone(effects.written)
 	result.parameters = slices.Clone(effects.parameters)
 	result.disturbed.parameters = slices.Clone(effects.disturbed.parameters)
+	result.byLibrary.parameters = slices.Clone(effects.byLibrary.parameters)
 
 	return &result
 }
@@ -265,7 +277,7 @@ func (effects *functionEffects) equal(other *functionEffects) bool {
 		effects.surrounding == other.surrounding &&
 		slices.Equal(effects.parameters, other.parameters) &&
 		effects.unknown == other.unknown && effects.callsBack == other.callsBack &&
-		effects.disturbed.equal(&other.disturbed) &&
+		effects.disturbed.equal(&other.disturbed) && effects.byLibrary.equal(&other.byLibrary) &&
 		maps.Equal(effects.written, other.written)
 }
 
@@ -292,6 +304,11 @@ type effectsInference struct {
 	// alone: of finished functions, and with the effects of the round before.
 	joined      map[memberKey]disturbance
 	joinedRound map[memberKey]disturbance
+	// asking are the functions, and the names, whose result is being found in a
+	// round, each asked for by the one before it. askers are who asked for the
+	// effects of a function, or for a name, in the rounds of a component.
+	asking []effectsAsker
+	askers map[effectsAsker]map[effectsAsker]bool
 	// joining are the names whose functions are being joined, with the function
 	// that asked for each.
 	joining map[memberKey]*effectsVisit
@@ -300,6 +317,43 @@ type effectsInference struct {
 	// walked are the functions whose bodies are being walked, each called by
 	// the one before it.
 	walked []*effectsVisit
+}
+
+// effectsAsker is who uses an effect of the round before: a function whose body
+// is walked, or a name whose functions are joined.
+type effectsAsker struct {
+	function *shimast.Node
+	name     memberKey
+}
+
+func functionAsker(function *shimast.Node) effectsAsker {
+	return effectsAsker{function: function, name: memberKey{name: anyName, kind: calledMember}}
+}
+
+// asked records in a round who uses the effects of a function or of a name.
+func (inference *effectsInference) asked(source effectsAsker) {
+	if len(inference.asking) == settings.EmptyLength {
+		return
+	}
+
+	if inference.askers[source] == nil {
+		inference.askers[source] = map[effectsAsker]bool{}
+	}
+
+	inference.askers[source][inference.asking[len(inference.asking)-singleArgument]] = true
+}
+
+// askersOf are the functions that use an effect that has changed, directly or
+// through a name, whose joined result is dropped.
+func (inference *effectsInference) askersOf(changed effectsAsker, found map[*shimast.Node]bool) {
+	for asker := range inference.askers[changed] {
+		if asker.function != nil {
+			found[asker.function] = true
+		} else if _, joined := inference.joinedRound[asker.name]; joined {
+			delete(inference.joinedRound, asker.name)
+			inference.askersOf(asker, found)
+		}
+	}
 }
 
 // effectsVisit is a function the search has reached and whose component is
@@ -318,7 +372,7 @@ func newEffectsInference() *effectsInference {
 		finished: map[*shimast.Node]*functionEffects{}, round: map[*shimast.Node]*functionEffects{},
 		visits: map[*shimast.Node]*effectsVisit{}, members: nil, open: nil, walked: nil, reached: nil,
 		joined: map[memberKey]disturbance{}, joinedRound: map[memberKey]disturbance{},
-		joining: map[memberKey]*effectsVisit{},
+		joining: map[memberKey]*effectsVisit{}, asking: nil, askers: map[effectsAsker]map[effectsAsker]bool{},
 	}
 }
 
@@ -331,6 +385,8 @@ func (analyzer *Analyzer) effectsOf(declaration *shimast.Node) *functionEffects 
 	}
 
 	if known, found := inference.round[declaration]; found {
+		inference.asked(functionAsker(declaration))
+
 		return known
 	}
 
@@ -346,6 +402,7 @@ func (analyzer *Analyzer) effectsOf(declaration *shimast.Node) *functionEffects 
 		// effects are not final yet.
 		inference.round[declaration] = noEffects(declaration)
 		inference.reached = append(inference.reached, declaration)
+		inference.asked(functionAsker(declaration))
 
 		return inference.round[declaration]
 	}
@@ -411,7 +468,9 @@ func (analyzer *Analyzer) visitEffects(declaration *shimast.Node) *effectsVisit 
 
 // finishComponent walks the functions of a component until a round finds no
 // new effect. Every effect only grows and there are finitely many, so the
-// rounds end.
+// rounds end. A round walks only the functions that use an effect the round
+// before changed: the walk of another one would find the same again, because
+// nothing it reads is new.
 func (analyzer *Analyzer) finishComponent(component []*shimast.Node) {
 	inference := analyzer.effects
 
@@ -421,38 +480,82 @@ func (analyzer *Analyzer) finishComponent(component []*shimast.Node) {
 		inference.round[member] = noEffects(member)
 	}
 
-	for changed := true; changed; {
-		changed = false
-		next := make(map[*shimast.Node]*functionEffects, len(component))
-
-		for _, member := range component {
-			before := inference.round[member]
-			next[member] = before.copied()
-			next[member].include(analyzer.walkedEffects(member))
-			changed = changed || !before.equal(next[member])
-		}
-
-		for _, member := range inference.reached {
-			next[member] = inference.round[member]
-			component = append(component, member)
-			changed = true
-		}
-
-		inference.reached = nil
-		inference.round = next
-		clear(inference.joinedRound)
+	for open := component; len(open) > settings.EmptyLength; {
+		open = analyzer.effectsRound(open)
 	}
 
 	maps.Copy(inference.finished, inference.round)
 	inference.round = map[*shimast.Node]*functionEffects{}
 	clear(inference.joinedRound)
+	clear(inference.askers)
+}
+
+// effectsRound walks some functions with the effects of the round before, and
+// returns the functions the next round has to walk.
+func (analyzer *Analyzer) effectsRound(open []*shimast.Node) []*shimast.Node {
+	inference := analyzer.effects
+	changed := map[*shimast.Node]*functionEffects{}
+
+	for _, member := range open {
+		before := inference.round[member]
+		next := before.copied()
+
+		inference.asking = append(inference.asking, functionAsker(member))
+
+		next.include(analyzer.walkedEffects(member))
+
+		inference.asking = inference.asking[:len(inference.asking)-singleArgument]
+
+		if !before.equal(next) {
+			changed[member] = next
+		}
+	}
+
+	next := map[*shimast.Node]bool{}
+
+	// The effects take part only now: a round reads those of the round before.
+	for member, effects := range changed {
+		inference.round[member] = effects
+		inference.askersOf(functionAsker(member), next)
+	}
+
+	for _, member := range inference.reached {
+		next[member] = true
+	}
+
+	inference.reached = nil
+
+	return slices.SortedFunc(maps.Keys(next), func(first, second *shimast.Node) int {
+		if comesBefore(first, second) {
+			return -singleArgument
+		}
+
+		return singleArgument
+	})
 }
 
 // visibleBody reports whether the body of a function of the project is
 // known. A decorator can put another function in its place.
 func (analyzer *Analyzer) visibleBody(declaration *shimast.Node) bool {
+	if isClass(declaration) || declaration.Kind == shimast.KindConstructor {
+		// A class stands for the values of its fields.
+		class := classOrOwn(declaration)
+
+		return analyzer.isProjectFile(sourceFileOf(class)) && !hasDecorator(class) &&
+			(class == declaration || declaration.Body() != nil)
+	}
+
 	return shimast.IsFunctionLike(declaration) && declaration.Body() != nil && !isDecorated(declaration) &&
 		analyzer.isProjectFile(sourceFileOf(declaration))
+}
+
+// classOrOwn is the class a constructor belongs to, or the class itself.
+func classOrOwn(declaration *shimast.Node) *shimast.Node {
+	if isClass(declaration) {
+		return declaration
+	}
+
+	return declaration.Parent
 }
 
 // isDecorated reports whether a decorator is written on a member of a class
@@ -465,6 +568,10 @@ func isDecorated(member *shimast.Node) bool {
 // walkedEffects reads the effects of a function from its body, with the
 // effects known so far of the functions it calls.
 func (analyzer *Analyzer) walkedEffects(declaration *shimast.Node) *functionEffects {
+	if isClass(declaration) {
+		return analyzer.fieldEffects(declaration)
+	}
+
 	walker := analyzer.newOwnershipWalker(sourceFileOf(declaration), declaration)
 	walker.summary = noEffects(declaration)
 
@@ -482,7 +589,20 @@ func (analyzer *Analyzer) walkedEffects(declaration *shimast.Node) *functionEffe
 
 	walker.walkFunction(declaration)
 	reader := analyzer.groupsOf(declaration)
-	walker.summary.disturbed = reader.disturbance()
+	walker.summary.disturbed, walker.summary.byLibrary = reader.disturbance(), reader.byLibrary()
+	walker.followed(reader)
+
+	return walker.summary
+}
+
+// fieldEffects are the effects of the values a class writes into its fields.
+func (analyzer *Analyzer) fieldEffects(class *shimast.Node) *functionEffects {
+	walker := analyzer.newOwnershipWalker(sourceFileOf(class), nil)
+	walker.function, walker.summary = class, noEffects(class)
+	walker.initializers(class)
+
+	reader := analyzer.groupsOf(class)
+	walker.summary.disturbed, walker.summary.byLibrary = reader.disturbance(), reader.byLibrary()
 	walker.followed(reader)
 
 	return walker.summary
@@ -539,7 +659,8 @@ func invisibleEffects(declaration *shimast.Node) *functionEffects {
 func anyEffects() *functionEffects {
 	effects := &functionEffects{
 		written: map[*shimast.Symbol]bool{}, receiver: noEffect(), further: anyEffect(), parameters: nil,
-		disturbed: anyDisturbance(), unknown: true, callsBack: true, surrounding: noEffect(),
+		disturbed: anyDisturbance(), byLibrary: anyDisturbance(), unknown: true, callsBack: true,
+		surrounding: noEffect(),
 	}
 	effects.receiver.changed = true
 

@@ -31,6 +31,8 @@ func TestEachProgramIsJudgedOnItsOwn(test *testing.T) {
 		"argument-changes", "shared-results", "ownership-left-early", "ownership-library-callbacks",
 		"ownership-stored-parts", "library-runs-project-code", "ownership-holders-wrong",
 		"ownership-hidden-calls-wrong", "ownership-method-taken", "ownership-proxy-traps",
+		"library-runs-by-name", "library-runs-nothing-harmful", "library-members-replaced-harmlessly",
+		"library-runs-hidden-function",
 	} {
 		expectEachJudged(test, os.DirFS(filepath.Join(
 			testenvironment.RepositoryRoot(), "tests", "fixtures", fixture, "src")))
