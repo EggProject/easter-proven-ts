@@ -34,7 +34,7 @@ import { parseArgs as parseArguments } from "node:util";
 const PULL_REQUEST = "pull_request";
 // The lock file and package.json: scripts/changes.mjs judges them by what changed in them. A step that reads their text states them all the same.
 const JUDGED_FILES = new Set(["package-lock.json", "package.json"]);
-// Files that only the general steps read, because no program and no test uses them: texts for people and agents, the forms of GitHub, and what only an editor or Git reads.
+// Files that need no step of their own: texts for people and agents, the forms of GitHub, and what an editor or Git reads. A change of one selects only the steps that state it.
 const UNTESTED_FILES = [
   /\.md$/u,
   /^\.agents\/(?:skills\/[^/]+\/(?:agents|references|source)|templates)\//u,
