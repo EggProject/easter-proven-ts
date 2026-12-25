@@ -203,18 +203,25 @@ func (analyzer *Analyzer) shapesWithin(scopes []*typeScope, annotation *shimast.
 // the type arguments written in the call for those of the callee. It reports
 // false when the object is one that the plugin does not follow.
 func (prover *prover) callScopes(call, callee *shimast.Node) ([]*typeScope, bool) {
-	known := true
+	if callee.Kind == shimast.KindConstructor {
+		return []*typeScope{prover.constructorScope(call, callee)}, true
+	}
 
 	scopes := prover.methodScopes(call, callee)
+
+	known := len(scopes) > settings.EmptyLength || !prover.isMemberOfGeneric(skipOuter(call.Expression()), callee)
 	if len(scopes) == settings.EmptyLength {
-		accessed := skipOuter(call.Expression())
-		known = !isMemberAccess(accessed) || !prover.isMemberOfGeneric(accessed, callee)
 		scopes = []*typeScope{nil}
 	}
 
-	if call.Kind != shimast.KindCallExpression || len(call.TypeArguments()) == settings.EmptyLength ||
-		len(callee.TypeParameters()) < len(call.TypeArguments()) {
-		return scopes, known
+	return prover.withWrittenArguments(call, callee, scopes), known
+}
+
+// withWrittenArguments are the scopes with the type arguments that are written
+// in a call.
+func (prover *prover) withWrittenArguments(call, callee *shimast.Node, scopes []*typeScope) []*typeScope {
+	if len(call.TypeArguments()) == settings.EmptyLength || len(callee.TypeParameters()) < len(call.TypeArguments()) {
+		return scopes
 	}
 
 	written := prover.analyzer.scopeOfUse(call, callee)
@@ -226,13 +233,31 @@ func (prover *prover) callScopes(call, callee *shimast.Node) ([]*typeScope, bool
 		maps.Copy(scopes[index].open, written.open)
 	}
 
-	return scopes, known
+	return scopes
+}
+
+// constructorScope is what the type parameters of a class stand for where an
+// object of it is made, or nil when nothing written says it: TypeScript infers
+// them from the arguments then, and no condition is among them.
+func (prover *prover) constructorScope(call, constructor *shimast.Node) *typeScope {
+	use := call
+	if call.Kind == shimast.KindCallExpression {
+		use = extendedNode(call)
+	}
+
+	if use == nil || len(use.TypeArguments()) == settings.EmptyLength {
+		return nil
+	}
+
+	return prover.analyzer.scopeOfUse(use, constructor.Parent)
 }
 
 // isMemberOfGeneric reports whether a method belongs to a generic type of the
-// project, and is not called on this.
+// project, and is not called on this. A static method knows nothing of the type
+// parameters of its class.
 func (prover *prover) isMemberOfGeneric(accessed, callee *shimast.Node) bool {
-	if skipOuter(accessed.Expression()).Kind == shimast.KindThisKeyword ||
+	if !isMemberAccess(accessed) || skipOuter(accessed.Expression()).Kind == shimast.KindThisKeyword ||
+		callee.ModifierFlags()&shimast.ModifierFlagsStatic != noFlags ||
 		!prover.analyzer.projectFiles.has(sourceFileOf(callee)) {
 		return false
 	}

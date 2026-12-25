@@ -40,6 +40,8 @@ type prover struct {
 	// obligating holds the object shapes whose obligations are being recorded,
 	// so that a recursive type ends.
 	obligating map[*shape]bool
+	// objectTypes are the declared types of the objects whose fields are accessed.
+	objectTypes map[*shimast.Node]*shape
 	// lending holds the arguments of the call being evaluated whose facts the
 	// callee's parameter types give after the call: passing them does not
 	// expose them.
@@ -132,6 +134,7 @@ func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope
 		newestEpoch:    firstEpoch,
 		past:           false,
 		obligating:     map[*shape]bool{},
+		objectTypes:    map[*shimast.Node]*shape{},
 		expressions:    nil,
 		statements:     nil,
 		loops:          nil,

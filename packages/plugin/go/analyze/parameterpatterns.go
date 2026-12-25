@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -71,7 +72,7 @@ func (analyzer *Analyzer) boundPart(pattern *shimast.Node, index int, declared *
 
 	bound := patternName{name: element.Name(), declared: part, fallback: element.Initializer(), isMissable: false}
 	if bound.fallback != nil {
-		bound.declared = analyzer.withoutUndefined(part)
+		bound.declared = analyzer.defaultedShape(part, bound.fallback)
 	} else {
 		bound.isMissable = pattern.Kind == shimast.KindArrayBindingPattern && declared.kind == shapeArray &&
 			!isRestElement(element)
@@ -178,10 +179,30 @@ func isPattern(name *shimast.Node) bool {
 func (analyzer *Analyzer) destructuredShape(parameter *shimast.Node) *shape {
 	declared := analyzer.shapeOf(parameter.Type())
 	if parameter.Initializer() != nil {
-		return analyzer.withoutUndefined(declared)
+		return analyzer.defaultedShape(declared, parameter.Initializer())
 	}
 
 	return declared
+}
+
+// defaultedShape is a declared type where a default value takes the place of
+// undefined, unless the default value can be undefined itself.
+func (analyzer *Analyzer) defaultedShape(declared *shape, fallback *shimast.Node) *shape {
+	if mayBeUndefined(analyzer.checker.GetTypeAtLocation(fallback)) {
+		return analyzer.unionOf([]*shape{declared, literalShape(undefinedText)})
+	}
+
+	return analyzer.withoutUndefined(declared)
+}
+
+func mayBeUndefined(current *shimchecker.Type) bool {
+	const undefinedFlags = shimchecker.TypeFlagsUndefined | shimchecker.TypeFlagsVoid
+
+	if current.Flags()&shimchecker.TypeFlagsUnion != noFlags {
+		return slices.ContainsFunc(current.Types(), mayBeUndefined)
+	}
+
+	return current.Flags()&undefinedFlags != noFlags
 }
 
 // patternChecks renders the checks of the names of a destructured parameter.

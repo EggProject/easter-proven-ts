@@ -30,7 +30,7 @@ func (prover *prover) fieldType(name *shimast.Node) *shape {
 		}
 	}
 
-	return prover.writtenType(name)
+	return prover.writtenType(name, prover.symbolOf(name))
 }
 
 // typeUnderKey is the type of what is written under a key that is computed: that
@@ -38,7 +38,7 @@ func (prover *prover) fieldType(name *shimast.Node) *shape {
 func (prover *prover) typeUnderKey(key *shimast.Node) *shape {
 	container := prover.objectType(key.Parent.Expression())
 	if container == nil {
-		return anythingShape()
+		return prover.writtenTypeUnder(key)
 	}
 
 	names, known := namesOfType(prover.analyzer.checker.GetTypeAtLocation(key))
@@ -52,6 +52,31 @@ func (prover *prover) typeUnderKey(key *shimast.Node) *shape {
 		if member := prover.memberOf(container, name); member != nil {
 			declared = append(declared, member)
 		}
+	}
+
+	return prover.analyzer.intersectionOf(declared)
+}
+
+// writtenTypeUnder is what typeUnderKey is for this, and for an object that is
+// not followed: the declarations of the fields say it, and it is nil when they
+// do not.
+func (prover *prover) writtenTypeUnder(key *shimast.Node) *shape {
+	names, known := namesOfType(prover.analyzer.checker.GetTypeAtLocation(key))
+	declared := []*shape{anythingShape()}
+
+	for _, property := range prover.analyzer.checker.GetPropertiesOfType(
+		prover.analyzer.checker.GetApparentType(prover.analyzer.checker.GetTypeAtLocation(key.Parent.Expression())),
+	) {
+		if known && !slices.Contains(names, property.Name()) {
+			continue
+		}
+
+		written := prover.writtenType(key, property)
+		if written == nil {
+			return nil
+		}
+
+		declared = append(declared, written)
 	}
 
 	return prover.analyzer.intersectionOf(declared)
@@ -130,8 +155,7 @@ func isLiteralKey(key *shimast.Node) bool {
 
 // writtenType is the type that the declarations of a field say, or nil when that
 // is not the type it has in the object.
-func (prover *prover) writtenType(name *shimast.Node) *shape {
-	symbol := prover.symbolOf(name)
+func (prover *prover) writtenType(name *shimast.Node, symbol *shimast.Symbol) *shape {
 	if symbol == nil {
 		return anythingShape()
 	}
@@ -247,8 +271,20 @@ func (prover *prover) memberOf(container *shape, name string) *shape {
 }
 
 // objectType is the declared type of an expression whose fields are accessed,
-// or nil when the plugin does not follow where the object comes from.
+// or nil when the plugin does not follow where the object comes from. While it is
+// worked out it is nil too, so that a const that is made of itself ends.
 func (prover *prover) objectType(expression *shimast.Node) *shape {
+	if known, found := prover.objectTypes[expression]; found {
+		return known
+	}
+
+	prover.objectTypes[expression] = nil
+	prover.objectTypes[expression] = prover.typeOfObject(expression)
+
+	return prover.objectTypes[expression]
+}
+
+func (prover *prover) typeOfObject(expression *shimast.Node) *shape {
 	if assertion := outerAssertion(expression); assertion != nil {
 		return prover.analyzer.shapeOf(assertedType(assertion))
 	}
@@ -260,11 +296,40 @@ func (prover *prover) objectType(expression *shimast.Node) *shape {
 		return prover.instanceType(expression)
 	case shimast.KindCallExpression:
 		return prover.returnedType(expression)
+	case shimast.KindSuperKeyword:
+		return prover.extendedType(expression)
 	case shimast.KindAwaitExpression:
 		return prover.awaitedType(skipOuter(expression.Expression()))
 	default:
 		return prover.readType(expression)
 	}
+}
+
+// extendedType is the type that the class around super extends.
+func (prover *prover) extendedType(expression *shimast.Node) *shape {
+	extended := extendedNode(expression)
+	if extended == nil {
+		return nil
+	}
+
+	return prover.analyzer.shapeOf(extended)
+}
+
+// extendedNode is the type in the extends clause of the class around super.
+func extendedNode(expression *shimast.Node) *shimast.Node {
+	for outer := expression.Parent; outer != nil; outer = outer.Parent {
+		if !isClassLike(outer) {
+			continue
+		}
+
+		if extended := extendedBy(outer); len(extended) > settings.EmptyLength {
+			return extended[settings.FirstElement]
+		}
+
+		return nil
+	}
+
+	return nil
 }
 
 // readType is the type of an object that is read from where it stands already.

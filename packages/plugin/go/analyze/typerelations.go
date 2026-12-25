@@ -168,7 +168,7 @@ func primitiveFits(source, target *shape) bool {
 	case shapeLiteral:
 		// undefined is a void, but void is no undefined.
 		return source.kind == target.kind && source.literal == target.literal &&
-			(source.name != voidName || target.name == voidName)
+			(!source.void || target.void)
 	case shapeTypeof:
 		return primitiveOf(source) == target.literal
 	default:

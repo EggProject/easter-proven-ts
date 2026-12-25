@@ -104,8 +104,14 @@ func (prover *prover) writtenElement(expression *shimast.Node, handle *arrayHand
 	}
 
 	inner, _ := optionalInner(declared)
-	if inner.kind == shapeArray {
+
+	switch inner.kind {
+	case shapeArray:
 		return inner.element()
+	case shapeUnsupported:
+		// The object that has the array is not followed.
+		return inner
+	default:
 	}
 
 	return prover.analyzer.commonElement(inner)

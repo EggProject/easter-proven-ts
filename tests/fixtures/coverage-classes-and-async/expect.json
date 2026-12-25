@@ -683,6 +683,14 @@
         "file": "src/promise-field.ts",
         "line": 7,
         "contains": ["Contract not proven for return value of ordered"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/generic-class.ts",
+        "line": 10,
+        "contains": [
+          "Contract violated: argument value of Box in boxedWrong can break PositiveOrZeroNumber"
+        ]
       }
     ]
   }

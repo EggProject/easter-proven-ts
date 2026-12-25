@@ -380,7 +380,7 @@ func (analyzer *Analyzer) identityOf(current *shape) string {
 		}
 
 		return strconv.Itoa(int(current.kind)) + strconv.FormatBool(current.readonly) +
-			strconv.FormatBool(current.enumerated) + current.literal +
+			strconv.FormatBool(current.enumerated) + strconv.FormatBool(current.void) + current.literal +
 			"(" + strings.Join(parts, argumentSeparator) + ")"
 	case shapeNever, shapeNonNullish, shapeNonPrimitive, shapeAnything:
 		return strconv.Itoa(int(current.kind)) + strconv.FormatBool(current.unresolved)

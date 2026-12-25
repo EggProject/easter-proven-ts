@@ -77,6 +77,9 @@ type shape struct {
 	// enumerated marks the value of a member of an enum, which TypeScript tells
 	// from the same literal or number written out, and from other enums.
 	enumerated bool
+	// void marks the type void: its values are those of undefined, but it does not
+	// extend undefined.
+	void bool
 }
 
 // field is one field of an object shape.
@@ -122,7 +125,7 @@ func newShape(kind shapeKind, name string, members ...*shape) *shape {
 	return &shape{
 		kind: kind, name: name, members: members, contract: nil, declaration: nil, literal: "",
 		fields: nil, signature: nil, scope: nil, readonly: false, unresolved: false, open: false,
-		enumerated: false,
+		enumerated: false, void: false,
 	}
 }
 
@@ -197,6 +200,7 @@ func (analyzer *Analyzer) shapeResolvers() map[shimast.Kind]func(typeNode *shima
 	voidShape := func(*shimast.Node) *shape {
 		resolved := literalShape(undefinedText)
 		resolved.name = voidName
+		resolved.void = true
 
 		return resolved
 	}
@@ -842,10 +846,9 @@ func (analyzer *Analyzer) memberField(member *shimast.Node) (*field, bool) {
 		name:     name,
 		shape:    memberShape,
 		optional: member.QuestionToken() != nil,
-		readonly: member.ModifierFlags()&shimast.ModifierFlagsReadonly != noFlags ||
-			member.Kind == shimast.KindGetAccessor,
-		private: isPrivate(member),
-		numeric: member.Name().Kind == shimast.KindNumericLiteral,
+		readonly: member.ModifierFlags()&shimast.ModifierFlagsReadonly != noFlags,
+		private:  isPrivate(member),
+		numeric:  member.Name().Kind == shimast.KindNumericLiteral,
 	}, true
 }
 
@@ -854,22 +857,54 @@ func (analyzer *Analyzer) memberField(member *shimast.Node) (*field, bool) {
 func (analyzer *Analyzer) memberShape(member *shimast.Node, name string) (*shape, bool) {
 	switch member.Kind {
 	case shimast.KindPropertySignature, shimast.KindPropertyDeclaration:
-		if member.Type() == nil {
-			return unresolvedShape(), true
-		}
-
-		return analyzer.shapeOf(member.Type()), true
+		return analyzer.propertyShape(member, name), true
 	case shimast.KindGetAccessor:
 		// A getter of a class has its own check where it returns.
-		return analyzer.shapeOf(member.Type()), !isClassLike(member.Parent)
+		return analyzer.accessorShape(member, name), !isClassLike(member.Parent)
 	case shimast.KindMethodSignature, shimast.KindMethodDeclaration:
-		resolved := analyzer.signatureShape(member, member)
-		resolved.name = name
-
-		return resolved, true
+		return analyzer.methodShape(member, name), true
 	default:
 		return nil, false
 	}
+}
+
+// propertyShape is the shape of a property. The type of a function that is
+// written as the value of the property says what the property takes and returns.
+func (analyzer *Analyzer) propertyShape(member *shimast.Node, name string) *shape {
+	switch {
+	case member.Type() != nil:
+		return analyzer.shapeOf(member.Type())
+	case member.Initializer() != nil && isFunctionExpression(member.Initializer()):
+		return analyzer.methodShape(member.Initializer(), name)
+	default:
+		return unresolvedShape()
+	}
+}
+
+func (analyzer *Analyzer) methodShape(signature *shimast.Node, name string) *shape {
+	resolved := analyzer.signatureShape(signature, signature)
+	resolved.name = name
+
+	return resolved
+}
+
+// accessorShape is the shape of a property that is declared with get. When its
+// set takes another type than the get gives, no shape is that of the property.
+func (analyzer *Analyzer) accessorShape(getter *shimast.Node, name string) *shape {
+	given := analyzer.shapeOf(getter.Type())
+
+	if slices.ContainsFunc(getter.Parent.Members(), func(member *shimast.Node) bool {
+		setterName, _ := fieldName(member)
+
+		return member.Kind == shimast.KindSetAccessor && setterName == name &&
+			slices.ContainsFunc(member.Parameters(), func(parameter *shimast.Node) bool {
+				return analyzer.identityOf(analyzer.shapeOf(parameter.Type())) != analyzer.identityOf(given)
+			})
+	}) {
+		return analyzer.notStructural(getter.Type())
+	}
+
+	return given
 }
 
 func isPrivate(member *shimast.Node) bool {

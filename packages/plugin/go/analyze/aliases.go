@@ -309,7 +309,10 @@ func (analyzer *Analyzer) preservesSeen(target, source *shape, seen map[shapePai
 			private: false, numeric: false,
 		}
 
-		return analyzer.preservesSlot(element, sourceInner.element(), seen)
+		held := *element
+		held.shape = sourceInner.element()
+
+		return analyzer.preservesSlot(element, &held, seen)
 	case shapeScalar:
 		return sameContract(targetInner, sourceInner)
 	default:
@@ -326,7 +329,7 @@ func (analyzer *Analyzer) preservesFields(target, source *shape, seen map[shapeP
 		}
 
 		targetField, found := target.field(sourceField.name)
-		if !found || !analyzer.preservesSlot(targetField, sourceField.shape, seen) {
+		if !found || !analyzer.preservesSlot(targetField, sourceField, seen) {
 			return false
 		}
 	}
@@ -337,14 +340,21 @@ func (analyzer *Analyzer) preservesFields(target, source *shape, seen map[shapeP
 // preservesSlot reports whether a field or element slot of target keeps the
 // condition of what it holds in source. A readonly slot keeps a number,
 // string or boolean, which a reference cannot replace; an object or array in
-// a readonly slot can still be changed.
-func (analyzer *Analyzer) preservesSlot(target *field, source *shape, seen map[shapePair]bool) bool {
-	if inner, _ := optionalInner(source); target.readonly && inner.kind == shapeScalar {
+// a readonly slot can still be changed. A slot that can be written keeps nothing
+// when it takes undefined and the one in source, does not.
+func (analyzer *Analyzer) preservesSlot(target, source *field, seen map[shapePair]bool) bool {
+	if inner, _ := optionalInner(source.shape); target.readonly && inner.kind == shapeScalar {
 		return true
 	}
 
-	return analyzer.preservesSeen(target.shape, source, seen)
+	if !target.readonly && mayBeMissing(target) && !mayBeMissing(source) {
+		return false
+	}
+
+	return analyzer.preservesSeen(target.shape, source.shape, seen)
 }
+
+func mayBeMissing(slot *field) bool { return slot.optional || acceptsUndefined(slot.shape) }
 
 // sameContract reports whether two scalar shapes carry the same condition.
 func sameContract(target, source *shape) bool {
