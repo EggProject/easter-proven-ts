@@ -53,6 +53,12 @@ const (
 	// makes a new type at every step. An ended search counts as the strict
 	// answer: no fact is kept.
 	MaximumSearchedTypes = 100
+	// MaximumBroughtTypes ends the search in the types of the objects that the
+	// packages of a project give it, all together. An ended search counts as the
+	// strict answer: every member can be a getter of such an object. The clients
+	// of eslint and of undici have 89 and 78 types, and the 10,000 types of
+	// TestGetterInALargeTypeIsRead take 0.2 s.
+	MaximumBroughtTypes = 10_000
 	// MaximumPathSteps is how deep inside a new object the ownership rules
 	// follow where a value is. A value deeper inside can be anywhere in it.
 	MaximumPathSteps = 8

@@ -204,6 +204,8 @@ type memberIndex struct {
 	generates bool
 	// sends is set when code outside the project gets an object of the project.
 	sends bool
+	// bringsAll is set when the search for the types of readsBrought did not end.
+	bringsAll bool
 	// moves is set when the project gives an object the members of another one,
 	// as its own or through the prototype (collectMove).
 	moves bool
@@ -516,7 +518,7 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		crossed: map[crossing]bool{}, typedCalls: nil, bringsFunctions: false,
 		thisUsers: nil, namesThis: map[*shimast.Node]bool{}, taken: map[takenMember]bool{},
 		detached: map[*shimast.Node]bool{}, brought: map[string][]*shimchecker.Type{},
-		readsBrought: map[*shimchecker.Type]bool{}, sends: false,
+		readsBrought: map[*shimchecker.Type]bool{}, sends: false, bringsAll: false,
 	}
 
 	for _, file := range analyzer.program.SourceFiles() {

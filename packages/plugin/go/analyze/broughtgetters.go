@@ -31,21 +31,23 @@ func (analyzer *Analyzer) collectBrought(call *shimast.Node) {
 }
 
 // bringsGetters records the members of a type, and of the types of its parts,
-// that are declared outside the project.
+// that are declared outside the project. A search that does not end within
+// settings.MaximumBroughtTypes counts every member as one of them.
 func (analyzer *Analyzer) bringsGetters(brought *shimchecker.Type) {
 	index := analyzer.effects.members
 	open := []*shimchecker.Type{brought}
 
-	for searched := settings.EmptyLength; len(open) > settings.EmptyLength; searched++ {
+	for len(open) > settings.EmptyLength && !index.bringsAll {
 		current := open[settings.FirstElement]
 		open = open[singleArgument:]
 
-		if _, known := index.readsBrought[current]; known || searched > settings.MaximumSearchedTypes ||
-			hidesObject(current) || !analyzer.isReferenceType(current) {
+		if index.readsBrought[current] || hidesObject(current) || !analyzer.isReferenceType(current) {
 			continue
 		}
 
 		index.readsBrought[current] = true
+		index.bringsAll = len(index.readsBrought) > settings.MaximumBroughtTypes
+
 		open = append(open, analyzer.broughtValues(current)...)
 	}
 }
@@ -92,14 +94,14 @@ func (analyzer *Analyzer) broughtProperties(current *shimchecker.Type) []*shimas
 // code outside the project made.
 func (analyzer *Analyzer) isBrought(value *shimast.Node, name string) bool {
 	index := analyzer.memberIndex()
-	if !index.sends || len(index.brought[name]) == settings.EmptyLength {
+	if !index.sends || !index.bringsAll && len(index.brought[name]) == settings.EmptyLength {
 		return false
 	}
 
 	receiver := analyzer.checker.GetTypeAtLocation(value)
 
-	return analyzer.isReferenceType(receiver) && slices.ContainsFunc(index.brought[name],
-		func(owner *shimchecker.Type) bool { return analyzer.fits(owner, receiver) })
+	return analyzer.isReferenceType(receiver) && (index.bringsAll || slices.ContainsFunc(index.brought[name],
+		func(owner *shimchecker.Type) bool { return analyzer.fits(owner, receiver) }))
 }
 
 // readsBrought reports whether reading every member of a value can read one of
@@ -108,13 +110,15 @@ func (analyzer *Analyzer) readsBrought(value *shimast.Node) bool {
 	index := analyzer.memberIndex()
 
 	receiver := analyzer.checker.GetTypeAtLocation(spreadValue(value))
-	if !index.sends || len(index.brought) == settings.EmptyLength || !analyzer.isReferenceType(receiver) ||
-		analyzer.isArrayLike(receiver) || analyzer.runsNothing(value) {
+	if !index.sends || !index.bringsAll && len(index.brought) == settings.EmptyLength ||
+		!analyzer.isReferenceType(receiver) || analyzer.isArrayLike(receiver) || analyzer.runsNothing(value) {
 		return false
 	}
 
 	known, found := index.readsBrought[receiver]
 	if !found {
+		known = index.bringsAll
+
 		for name := range index.brought {
 			known = known || slices.ContainsFunc(index.brought[name],
 				func(owner *shimchecker.Type) bool { return analyzer.fits(owner, receiver) })

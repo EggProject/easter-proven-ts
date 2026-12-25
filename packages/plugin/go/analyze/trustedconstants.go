@@ -144,7 +144,7 @@ func (analyzer *Analyzer) collectUses(node *shimast.Node) {
 		uses.collectName(node, analyzer)
 	}
 
-	uses.namespaces = uses.namespaces || takesModule(node)
+	uses.namespaces = uses.namespaces || analyzer.takesModule(node)
 
 	node.ForEachChild(func(child *shimast.Node) bool {
 		analyzer.collectUses(child)
@@ -173,15 +173,32 @@ func (uses *constantUses) collectName(name *shimast.Node, analyzer *Analyzer) {
 
 // takesModule reports whether a node gives a module of the project as an
 // object.
-func takesModule(node *shimast.Node) bool {
+func (analyzer *Analyzer) takesModule(node *shimast.Node) bool {
 	switch node.Kind {
-	case shimast.KindNamespaceImport, shimast.KindNamespaceExport, shimast.KindExternalModuleReference:
-		return true
+	case shimast.KindNamespaceImport:
+		return analyzer.namesProjectModule(node.Parent.Parent.AsImportDeclaration().ModuleSpecifier)
+	case shimast.KindNamespaceExport:
+		return analyzer.namesProjectModule(node.Parent.AsExportDeclaration().ModuleSpecifier)
+	case shimast.KindExternalModuleReference:
+		return analyzer.namesProjectModule(node.Expression())
 	case shimast.KindCallExpression:
-		return node.Expression().Kind == shimast.KindImportKeyword
+		return node.Expression().Kind == shimast.KindImportKeyword &&
+			(len(node.Arguments()) == settings.EmptyLength ||
+				analyzer.namesProjectModule(node.Arguments()[settings.FirstElement]))
 	default:
 		return false
 	}
+}
+
+// namesProjectModule reports whether a module specifier can name a module of the
+// project: a module that is not found counts as one.
+func (analyzer *Analyzer) namesProjectModule(specifier *shimast.Node) bool {
+	symbol := analyzer.checker.GetSymbolAtLocation(specifier)
+
+	return symbol == nil || len(symbol.Declarations()) == settings.EmptyLength ||
+		slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
+			return analyzer.isProjectFile(sourceFileOf(declaration))
+		})
 }
 
 // useKeeps reports whether a place that names a constant keeps its type.

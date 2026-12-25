@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"cmp"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -451,7 +452,7 @@ func (analyzer *Analyzer) declaredShape(
 		analyzer.aliasShape(resolved, declaration)
 	case shimast.KindInterfaceDeclaration, shimast.KindClassDeclaration:
 		resolved.fields = analyzer.declarationFields(symbol.Declarations())
-		resolved.indexed = analyzer.indexedShape(declaration.Members())
+		resolved.indexed = analyzer.inheritedIndex(symbol.Declarations())
 	default:
 		*resolved = *analyzer.notStructural(typeNode)
 	}
@@ -576,8 +577,8 @@ func replaceFields(fields, added []*field) []*field {
 	return fields
 }
 
-// baseShapes returns the object shapes an interface or class extends.
-func (analyzer *Analyzer) baseShapes(declaration *shimast.Node) []*shape {
+// basesOf returns the types an interface or class extends.
+func basesOf(declaration *shimast.Node) []*shimast.Node {
 	var clauses *shimast.NodeList
 	if declaration.Kind == shimast.KindInterfaceDeclaration {
 		clauses = declaration.AsInterfaceDeclaration().HeritageClauses
@@ -589,9 +590,14 @@ func (analyzer *Analyzer) baseShapes(declaration *shimast.Node) []*shape {
 		return nil
 	}
 
+	return extendedTypes(clauses.Nodes)
+}
+
+// baseShapes returns the object shapes an interface or class extends.
+func (analyzer *Analyzer) baseShapes(declaration *shimast.Node) []*shape {
 	var bases []*shape
 
-	for _, base := range extendedTypes(clauses.Nodes) {
+	for _, base := range basesOf(declaration) {
 		if resolved := analyzer.heritageShape(base); resolved.kind == shapeObject {
 			bases = append(bases, resolved)
 		}
@@ -637,6 +643,7 @@ func (analyzer *Analyzer) heritageShape(base *shimast.Node) *shape {
 	resolved.declaration = declaration
 	analyzer.declaredShapes[declaration] = resolved
 	resolved.fields = analyzer.declarationFields(symbol.Declarations())
+	resolved.indexed = analyzer.inheritedIndex(symbol.Declarations())
 
 	return resolved
 }
@@ -689,6 +696,46 @@ func (analyzer *Analyzer) indexedShape(members []*shimast.Node) *shape {
 	for _, member := range members {
 		if member.Kind == shimast.KindIndexSignature {
 			return analyzer.shapeOf(member.Type())
+		}
+	}
+
+	return nil
+}
+
+// inheritedIndex is the type of the values under the keys of an interface or a
+// class: of its own index signature, or of one of a type it extends.
+func (analyzer *Analyzer) inheritedIndex(declarations []*shimast.Node) *shape {
+	var inherited *shape
+
+	for _, declaration := range declarations {
+		if declaration.Kind != shimast.KindInterfaceDeclaration && declaration.Kind != shimast.KindClassDeclaration {
+			continue
+		}
+
+		if own := analyzer.indexedShape(declaration.Members()); own != nil {
+			return own
+		}
+
+		inherited = cmp.Or(inherited, analyzer.indexOfBases(basesOf(declaration)))
+	}
+
+	return inherited
+}
+
+// indexOfBases is the type of the values under the keys of the first extended
+// type that has an index signature or is a Record, or nil.
+func (analyzer *Analyzer) indexOfBases(bases []*shimast.Node) *shape {
+	for _, base := range bases {
+		resolved := analyzer.heritageShape(base)
+
+		name := heritageName(base)
+		if name.Kind == shimast.KindIdentifier && name.Text() == recordTypeName && base.TypeArguments() != nil &&
+			inStandardLibrary(resolveTypeSymbol(analyzer.checker, name)) {
+			resolved = analyzer.standardLibraryShape(base, recordTypeName)
+		}
+
+		if resolved.indexed != nil {
+			return resolved.indexed
 		}
 	}
 
