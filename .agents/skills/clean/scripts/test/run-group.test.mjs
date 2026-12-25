@@ -76,3 +76,10 @@ test('a command that cannot be started gives the reason and 127, a wrong call th
     assert.match(result.stderr, /usage: node run-group\.mjs <seconds> <command>/)
   }
 })
+
+test('the reason why a command cannot be started waits for a full pipe', () => {
+  // 65536 bytes fill the pipe, and nobody reads it before the script had the time to write its message.
+  const shell = '(head -c 65536 /dev/zero; "$0" "$1" 30 no-such-command-of-this-test 2>&1; echo $?) | (sleep 2; tr -d "\\0")'
+  const result = spawnSync('sh', ['-c', shell, process.execPath, SCRIPT], { encoding: 'utf8', timeout: LONGEST_RUN_MS, killSignal: 'SIGKILL' })
+  assert.match(result.stdout, /no-such-command-of-this-test ENOENT\n127\n$/)
+})

@@ -29,7 +29,9 @@ function lead([seconds, command, ...commandArguments]) {
   for (const signal of Object.keys(constants.signals)) if (!NOT_HANDLED.includes(signal)) process.on(signal, () => {})
   createReadStream(null, { fd: PIPE }).on('data', () => {}).on('end', () => end(NO_STATUS)).on('error', () => end(NO_STATUS))
   setTimeout(() => end(TIME_OVER), Number(seconds) * MILLISECONDS)
-  spawn(command, commandArguments, { stdio: 'inherit' }).on('error', error => { console.error(error.message); end(NOT_STARTED) }).on('exit', code => end(code ?? ENDED_BY_SIGNAL))
+  // The end waits until the message is written: a full pipe takes it only when somebody reads.
+  const notStarted = error => process.stderr.write(`${error.message}\n`, () => end(NOT_STARTED))
+  spawn(command, commandArguments, { stdio: 'inherit' }).on('error', notStarted).on('exit', code => end(code ?? ENDED_BY_SIGNAL))
 }
 
 function start(seconds, command) {
