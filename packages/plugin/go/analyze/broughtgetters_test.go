@@ -117,6 +117,8 @@ func TestTypeThatGrowsEndsTheFacts(test *testing.T) {
   Value extends [readonly unknown[]] ? [[...Value[0], number]] : [[number]]> }`,
 		"a union of texts": "interface Box<Value> { readonly value: Value; " +
 			"readonly next: Box<Value extends string ? Value | `a${Value}` : \"a\"> }",
+		"a type that doubles": `type Box<Value> = { readonly next: Box<
+  Value extends unknown ? [Value] | { a: Value } : never> }`,
 		"a union": `interface Box<Value> { readonly value: Value; readonly next: Box<Value | Value[]> }`,
 	} {
 		test.Run(name, func(test *testing.T) {

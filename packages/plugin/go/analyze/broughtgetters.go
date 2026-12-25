@@ -31,39 +31,58 @@ func (analyzer *Analyzer) collectBrought(call *shimast.Node) {
 }
 
 // bringsGetters records the members of a type, and of the types of its parts,
-// that are declared outside the project, one step deeper after the other. A
-// search that does not end within settings.MaximumBroughtTypes and
-// settings.MaximumBroughtSteps counts every member as one of them: also the one
+// that are declared outside the project. A search that does not end within
+// settings.MaximumBroughtTypes counts every member as one of them: also the one
 // in interface Box<Value> with a member of type Box<Box<Value>>, which gives a
 // new type at every step.
 func (analyzer *Analyzer) bringsGetters(brought *shimchecker.Type) {
 	index := analyzer.effects.members
 	open := []*shimchecker.Type{brought}
 
-	for step := settings.EmptyLength; len(open) > settings.EmptyLength && !index.bringsAll; step++ {
-		var parts []*shimchecker.Type
+	for len(open) > settings.EmptyLength && !index.bringsAll {
+		current := open[settings.FirstElement]
+		open = open[singleArgument:]
 
-		for _, current := range open {
-			parts = append(parts, analyzer.unseenParts(current)...)
+		if index.readsBrought[current] || hidesObject(current) || !analyzer.isReferenceType(current) {
+			continue
 		}
 
-		index.bringsAll = step > settings.MaximumBroughtSteps ||
-			len(index.readsBrought) > settings.MaximumBroughtTypes
-		open = parts
+		index.readsBrought[current] = true
+
+		parts := analyzer.broughtValues(current)
+		index.broughtParts += len(parts)
+
+		analyzer.countParts(current)
+
+		index.bringsAll = len(index.readsBrought) > settings.MaximumBroughtTypes ||
+			index.broughtParts > settings.MaximumBroughtParts
+
+		open = append(open, parts...)
 	}
 }
 
-// unseenParts records the members of a type that was not looked at before, and
-// returns the types of its parts.
-func (analyzer *Analyzer) unseenParts(current *shimchecker.Type) []*shimchecker.Type {
+// countParts adds the parts of a type to the size of the search, each type
+// once: its members, the types of a union, and the type arguments with their
+// own parts. An argument that is longer at every step is counted here, because
+// the search visits none that is no object, and none of an alias.
+func (analyzer *Analyzer) countParts(current *shimchecker.Type) {
 	index := analyzer.effects.members
-	if index.readsBrought[current] || hidesObject(current) || !analyzer.isReferenceType(current) {
-		return nil
+	if index.counted[current] || index.broughtParts > settings.MaximumBroughtParts {
+		return
 	}
 
-	index.readsBrought[current] = true
+	index.counted[current] = true
 
-	return analyzer.broughtValues(current)
+	parts := slices.Concat(analyzer.typeArguments(current), current.Alias().TypeArguments())
+	if current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags {
+		parts = append(parts, current.Types()...)
+	}
+
+	index.broughtParts += incrementStep + len(parts)
+
+	for _, part := range parts {
+		analyzer.countParts(part)
+	}
 }
 
 // broughtValues records the members of one type, and returns the types of its

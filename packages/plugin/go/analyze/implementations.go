@@ -178,6 +178,8 @@ type memberIndex struct {
 	// (broughtgetters.go). readsBrought remembers the types that fit one.
 	brought      map[string][]*shimchecker.Type
 	readsBrought map[*shimchecker.Type]bool
+	// counted are the types whose size the search has added (countParts).
+	counted map[*shimchecker.Type]bool
 	// target is the type of the object whose member is being collected, when
 	// the function that writes it shows it.
 	target *shimchecker.Type
@@ -190,6 +192,8 @@ type memberIndex struct {
 	typedCalls []*shimast.Node
 	// thisUsers are the functions of namesThis in the order of the files.
 	thisUsers []*shimast.Node
+	// broughtParts is the size of the types searched for readsBrought.
+	broughtParts int
 	// disguised is set when an assertion hides a function, or an object of the
 	// project, under the type of an object of the library (collectDisguise).
 	disguised bool
@@ -204,7 +208,8 @@ type memberIndex struct {
 	generates bool
 	// sends is set when code outside the project gets an object of the project.
 	sends bool
-	// bringsAll is set when the search for the types of readsBrought did not end.
+	// bringsAll is set when the types of readsBrought were too many or too
+	// large to end the search.
 	bringsAll bool
 	// moves is set when the project gives an object the members of another one,
 	// as its own or through the prototype (collectMove).
@@ -518,7 +523,8 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		crossed: map[crossing]bool{}, typedCalls: nil, bringsFunctions: false,
 		thisUsers: nil, namesThis: map[*shimast.Node]bool{}, taken: map[takenMember]bool{},
 		detached: map[*shimast.Node]bool{}, brought: map[string][]*shimchecker.Type{},
-		readsBrought: map[*shimchecker.Type]bool{}, sends: false, bringsAll: false,
+		readsBrought: map[*shimchecker.Type]bool{}, counted: map[*shimchecker.Type]bool{},
+		sends: false, bringsAll: false, broughtParts: settings.EmptyLength,
 	}
 
 	for _, file := range analyzer.program.SourceFiles() {
