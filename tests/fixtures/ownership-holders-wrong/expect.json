@@ -295,6 +295,14 @@
         ]
       },
       {
+        "code": "CP403",
+        "file": "src/return-before-finally.ts",
+        "line": 25,
+        "contains": [
+          "item goes into parameter item of keep, and the result of made at src/return-before-finally.ts:23 holds it, too"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/setter-stores-object.ts",
         "line": 3,

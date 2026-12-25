@@ -170,6 +170,11 @@ type memberIndex struct {
 	namesThis map[*shimast.Node]bool
 	taken     map[takenMember]bool
 	detached  map[*shimast.Node]bool
+	// brought are the types of the objects that code outside the project made, by
+	// the members that hold a value: a getter of that code can be behind each
+	// (broughtgetters.go). readsBrought remembers the types that fit one.
+	brought      map[string][]*shimchecker.Type
+	readsBrought map[*shimchecker.Type]bool
 	// target is the type of the object whose member is being collected, when
 	// the function that writes it shows it.
 	target *shimchecker.Type
@@ -194,11 +199,6 @@ type memberIndex struct {
 	bringsFunctions bool
 	// generates is set when the project has a generator.
 	generates bool
-	// brought are the types of the objects that code outside the project made, by
-	// the members that hold a value: a getter of that code can be behind each
-	// (broughtgetters.go). readsBrought remembers the types that fit one.
-	brought      map[string][]*shimchecker.Type
-	readsBrought map[*shimchecker.Type]bool
 	// sends is set when code outside the project gets an object of the project.
 	sends bool
 	// moves is set when the project gives an object the members of another one,

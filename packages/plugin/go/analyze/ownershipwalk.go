@@ -760,12 +760,7 @@ func (walker *ownershipWalker) storedIn(value, container *shimast.Node, place st
 	}
 
 	if slices.ContainsFunc(containers, func(current *holder) bool { return current.kind != holderLocal }) {
-		walker.keep(slices.DeleteFunc(slices.Clone(added), func(current *holder) bool {
-			return slices.Contains(containers, current) && !walker.isLoosened(current, declared)
-		}), walker.placeOf(value), declared)
-		walker.places(slices.DeleteFunc(slices.Clone(added), func(current *holder) bool {
-			return slices.Contains(containers, current)
-		}), placedValue{declared: declared, at: value, into: place})
+		walker.keptInside(containers, added, placedValue{declared: declared, at: value, into: place})
 	}
 
 	if name := skipOuter(container); name.Kind == shimast.KindIdentifier {
@@ -774,6 +769,16 @@ func (walker *ownershipWalker) storedIn(value, container *shimast.Node, place st
 	}
 
 	walker.state.stores(containers, added)
+}
+
+// keptInside records that a container that lives on holds a value.
+func (walker *ownershipWalker) keptInside(containers, added []*holder, place placedValue) {
+	walker.keep(slices.DeleteFunc(slices.Clone(added), func(current *holder) bool {
+		return slices.Contains(containers, current) && !walker.isLoosened(current, place.declared)
+	}), walker.placeOf(place.at), place.declared)
+	walker.places(slices.DeleteFunc(slices.Clone(added), func(current *holder) bool {
+		return slices.Contains(containers, current)
+	}), place)
 }
 
 // namesItself reports whether a constructor stores the new object in itself,
@@ -1175,22 +1180,23 @@ func (walker *ownershipWalker) goesOnLater(function *shimast.Node) bool {
 // function calls it where its iterator is run to its end: for (const value of
 // values()), [...values()], yield* values().
 func (walker *ownershipWalker) isIteratedHere(function *shimast.Node) bool {
+	placed := outerParent(function)
+	if placed.parent != nil && placed.parent.Kind == shimast.KindCallExpression &&
+		placed.parent.Expression() == placed.child {
+		return isIterated(placed.parent)
+	}
+
 	name := function.Name()
-
-	if placed := outerParent(function); placed.parent != nil {
-		if placed.parent.Kind == shimast.KindCallExpression && placed.parent.Expression() == placed.child {
-			return isIterated(placed.parent)
-		}
-
-		if placed.parent.Kind == shimast.KindVariableDeclaration && isConstantDeclaration(placed.parent) {
-			name = placed.parent.Name()
-		}
+	if placed.parent != nil && placed.parent.Kind == shimast.KindVariableDeclaration &&
+		isConstantDeclaration(placed.parent) {
+		name = placed.parent.Name()
 	}
 
-	if name == nil || name.Kind != shimast.KindIdentifier || function.Kind == shimast.KindMethodDeclaration {
-		return false
-	}
+	return name != nil && name.Kind == shimast.KindIdentifier && function.Kind != shimast.KindMethodDeclaration &&
+		walker.isIteratedByName(name)
+}
 
+func (walker *ownershipWalker) isIteratedByName(name *shimast.Node) bool {
 	symbol, scope := walker.symbolOf(name), walker.function
 	if scope == nil {
 		scope = walker.file.AsNode()

@@ -149,11 +149,13 @@ func (index *memberIndex) namedRuns(name string) map[memberKind]func() []memberF
 		readMember:     func() []memberFunction { return slices.Clone(index.kinds[getterMember]) },
 		writeMember:    func() []memberFunction { return slices.Clone(index.kinds[setterMember]) },
 		jsonMember:     either([]string{toTextMethod}, nil),
-		promiseMember:  func() []memberFunction { return append(index.callable(promiseNames()...), index.resolvers()...) },
-		listMember:     index.ofList,
-		globalMember:   either(nil, []string{name}),
-		flagsMember:    either(nil, flagGetters()),
-		stackMember:    either([]string{"prepareStackTrace"}, []string{"name", "message"}),
+		promiseMember: func() []memberFunction {
+			return append(index.callable(promiseNames()...), index.resolvers()...)
+		},
+		listMember:   index.ofList,
+		globalMember: either(nil, []string{name}),
+		flagsMember:  either(nil, flagGetters()),
+		stackMember:  either([]string{"prepareStackTrace"}, []string{"name", "message"}),
 		streamMember: func() []memberFunction {
 			return slices.DeleteFunc(index.callable("write"), func(member memberFunction) bool {
 				return !index.reachesLibrary(member)
@@ -289,28 +291,35 @@ func (analyzer *Analyzer) disturbedByLibrary(values []*shimast.Node, kinds ...me
 // have only the functions put into an object of the library, and the conversion
 // of a value that is no object runs none (ECMAScript, ToPrimitive).
 func (analyzer *Analyzer) kindsRunFor(values []*shimast.Node, kinds []memberKind) []memberKind {
-	made, plain := false, false
-
-	for _, value := range values {
-		switch {
-		case !analyzer.canBeObject(value):
-			plain = true
-		case analyzer.runsNothing(value), analyzer.functionValue(value) != nil && !analyzer.returnsObject(value):
-			made = true
-		default:
-			return kinds
-		}
+	objects := slices.DeleteFunc(slices.Clone(values), func(value *shimast.Node) bool {
+		return !analyzer.canBeObject(value)
+	})
+	if !all(objects, analyzer.isMadeInPlace) {
+		return kinds
 	}
 
-	var run []memberKind
+	run := slices.Clone(kinds)
 
-	for _, kind := range kinds {
-		if made || plain && !slices.Contains([]memberKind{convertedMember, readMember, elementsMember}, kind) {
-			run = append(run, kind|onlyPlaced)
-		}
+	switch {
+	case len(values) == settings.EmptyLength:
+		return nil
+	case len(objects) == settings.EmptyLength:
+		run = slices.DeleteFunc(run, func(kind memberKind) bool {
+			return kind == convertedMember || kind == readMember || kind == elementsMember
+		})
+	default:
+	}
+
+	for index := range run {
+		run[index] |= onlyPlaced
 	}
 
 	return run
+}
+
+// isMadeInPlace reports whether a value has only the members the library gave it.
+func (analyzer *Analyzer) isMadeInPlace(value *shimast.Node) bool {
+	return analyzer.runsNothing(value) || analyzer.functionValue(value) != nil && !analyzer.returnsObject(value)
 }
 
 // givesValues reports whether the members of a kind can get a value the project

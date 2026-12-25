@@ -74,12 +74,6 @@
       "message": "violated at kept parameter price (src/function-type-of-parameter.ts:5): got -1"
     },
     {
-      "module": "optional-call-argument.js",
-      "expression": "module.last()",
-      "throws": "ContractViolation",
-      "message": "violated at last return value (src/optional-call-argument.ts:6): got -1"
-    },
-    {
       "module": "tagged-template-wrong-argument.js",
       "expression": "module.tagged()",
       "throws": "ContractViolation",

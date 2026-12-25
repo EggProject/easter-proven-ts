@@ -541,16 +541,23 @@ func (reader *groupReader) standardRuns(call *groupCall, function standardFuncti
 
 	values := reader.libraryValues(call)
 	reader.goneThrough(call, function, values)
-	reader.ranByLibrary(values, runKinds(function)...)
+	reader.ranByLibrary(values, reader.kindsOfCall(call, function)...)
+}
+
+// kindsOfCall are the kinds of members that a call of the standard library runs.
+func (reader *groupReader) kindsOfCall(call *groupCall, function standardFunction) []memberKind {
+	kinds := slices.Clone(runKinds(function))
 
 	if isConstructorOwner(function.owner) && isMemberAccess(call.callee) && !reader.isNamespace(call.callee) {
 		// A static method makes its result with the class it is called on.
-		reader.ranByLibrary(values, speciesMember)
+		kinds = append(kinds, speciesMember)
 	}
 
 	if convertsElements(function, len(call.arguments)) {
-		reader.ranByLibrary(values, convertedMember)
+		kinds = append(kinds, convertedMember)
 	}
+
+	return kinds
 }
 
 // goneThrough handles the iterators that a function of the standard library

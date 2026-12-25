@@ -225,6 +225,16 @@ func (prover *prover) executeUnknown(statement *shimast.Node) {
 	prover.executeUnknownBecause(statement, "assigned in a loop or another statement the prover does not analyse")
 }
 
+// executeUnknownPart executes a part of such a statement, or assigns the target
+// of a loop.
+func (prover *prover) executeUnknownPart(part *shimast.Node, why string) {
+	if isLoopTarget(part) {
+		prover.assign(part, prover.opaqueOf(part, nodeText(prover.file, part)+" ("+why+")"))
+	} else {
+		prover.executePart(part)
+	}
+}
+
 // executeUnknownBecause is executeUnknown with the reason the bindings the
 // statement assigns are unknown.
 func (prover *prover) executeUnknownBecause(statement *shimast.Node, why string) {
@@ -243,11 +253,7 @@ func (prover *prover) executeUnknownBecause(statement *shimast.Node, why string)
 				clause.ForEachChild(prover.executePart)
 			}
 		default:
-			if isLoopTarget(child) {
-				prover.assign(child, prover.opaqueOf(child, nodeText(prover.file, child)+" ("+why+")"))
-			} else {
-				prover.executePart(child)
-			}
+			prover.executeUnknownPart(child, why)
 		}
 
 		return false

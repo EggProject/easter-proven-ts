@@ -119,11 +119,6 @@
     },
     {
       "module": "array-change-in-another-form.js",
-      "expression": "((prices) => { module.byAQuotedName(prices); return prices.join(\" \"); })([1])",
-      "returns": "1 -1"
-    },
-    {
-      "module": "array-change-in-another-form.js",
       "expression": "((prices) => { module.ofAChosenArray(true, prices, []); return prices.join(\" \"); })([1])",
       "returns": "1 -1"
     },

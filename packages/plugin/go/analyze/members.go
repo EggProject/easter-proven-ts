@@ -166,19 +166,24 @@ func (prover *prover) assignPattern(pattern *shimast.Node) {
 	}
 
 	for _, property := range pattern.Properties() {
-		switch property.Kind {
-		case shimast.KindShorthandPropertyAssignment:
-			prover.standsIn(property.AsShorthandPropertyAssignment().ObjectAssignmentInitializer)
-			prover.assignPart(property.Name())
-		case shimast.KindPropertyAssignment:
-			if name := property.Name(); name.Kind == shimast.KindComputedPropertyName {
-				prover.value(name.Expression())
-			}
+		prover.assignPropertyPart(property)
+	}
+}
 
-			prover.assignPart(property.Initializer())
-		default:
-			prover.assignPart(property.Expression())
+// assignPropertyPart does it for the target of one property.
+func (prover *prover) assignPropertyPart(property *shimast.Node) {
+	switch property.Kind {
+	case shimast.KindShorthandPropertyAssignment:
+		prover.standsIn(property.AsShorthandPropertyAssignment().ObjectAssignmentInitializer)
+		prover.assignPart(property.Name())
+	case shimast.KindPropertyAssignment:
+		if name := property.Name(); name.Kind == shimast.KindComputedPropertyName {
+			prover.value(name.Expression())
 		}
+
+		prover.assignPart(property.Initializer())
+	default:
+		prover.assignPart(property.Expression())
 	}
 }
 
@@ -279,28 +284,10 @@ func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver v
 
 	calleeName := nodeText(prover.file, callee)
 
-	method, known := prover.analyzer.accessedName(callee)
-	first, found := arrayChangeArguments()[method]
-
-	if !known {
-		// Any of the methods that add elements can have the name.
-		first = settings.FirstElement
-	} else if !found {
-		return
-	}
-
-	if method == fillMethod {
-		arguments = arguments[:min(len(arguments), singleArgument)]
-	}
-
-	if spread := slices.IndexFunc(node.Arguments(), isSpread); spread >= settings.FirstElement {
-		// The elements of a spread argument have positions that are not known.
-		first = min(first, spread)
-	}
-
-	for index := first; index < len(arguments); index++ {
+	added := prover.addedArguments(node, callee)
+	for index := added.first; index < added.end; index++ {
 		argumentNode := node.Arguments()[index]
-		position := "items[" + strconv.Itoa(index-first) + "]"
+		position := "items[" + strconv.Itoa(index-added.first) + "]"
 		where := place{
 			node:      argumentNode,
 			target:    target("argument "+position, " of "+calleeName, "passes "+position, equalsText),
@@ -322,6 +309,39 @@ func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver v
 		prover.heldByWeaker(element, arguments[index], receiver.array.identity)
 		prover.obligateShape(element, arguments[index], where)
 	}
+}
+
+// argumentRange are the arguments of a call from first to the one before end.
+type argumentRange struct {
+	first int
+	end   int
+}
+
+// addedArguments are the arguments that a method adds to its array.
+func (prover *prover) addedArguments(node, callee *shimast.Node) argumentRange {
+	end := len(node.Arguments())
+
+	method, known := prover.analyzer.accessedName(callee)
+	if !known {
+		// Any of the methods that add elements can have the name.
+		return argumentRange{first: settings.FirstElement, end: end}
+	}
+
+	first, found := arrayChangeArguments()[method]
+	if !found {
+		return argumentRange{first: end, end: end}
+	}
+
+	if method == fillMethod {
+		end = min(end, singleArgument)
+	}
+
+	if spread := slices.IndexFunc(node.Arguments(), isSpread); spread >= settings.FirstElement {
+		// The elements of a spread argument have positions that are not known.
+		first = min(first, spread)
+	}
+
+	return argumentRange{first: first, end: end}
 }
 
 // isUndefinedIdentifier reports whether an identifier is the global undefined.

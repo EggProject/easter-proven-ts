@@ -139,10 +139,12 @@ func (walker *ownershipWalker) standardCall(node, callee *shimast.Node) {
 
 	walker.runsForStandard(node, function)
 
-	switch {
-	case node.Kind == shimast.KindNewExpression && walker.analyzer.holdsInItself(node, function),
-		function.owner == mathObject, function.owner == numberConstructor:
+	if node.Kind == shimast.KindNewExpression && walker.analyzer.holdsInItself(node, function) ||
+		function.owner == mathObject || function.owner == numberConstructor {
 		return
+	}
+
+	switch {
 	case slices.Contains(firstArgumentWriters()[function.owner], function.name):
 		walker.writesArguments(node, function)
 	case function.owner == finalizationRegistry:
@@ -151,13 +153,19 @@ func (walker *ownershipWalker) standardCall(node, callee *shimast.Node) {
 		walker.writesCollection(node, callee, function.name)
 	case isReading(function) && !resumesCode(function):
 		walker.readsArguments(node, callee)
-	case slices.Contains(runningOwners(), function.owner):
+	default:
+		walker.runsOutside(node, callee, function)
+	}
+}
+
+// runsOutside handles a function of the library that is not described further.
+func (walker *ownershipWalker) runsOutside(node, callee *shimast.Node, function standardFunction) {
+	if slices.Contains(runningOwners(), function.owner) {
 		// values.values().forEach(keep) gives keep the values of the iterator.
 		walker.callbacks(node, walker.argumentHolders(node, callee))
-		walker.outsideCall(node)
-	default:
-		walker.outsideCall(node)
 	}
+
+	walker.outsideCall(node)
 }
 
 // holdsInItself reports whether a new object of the standard library is the only

@@ -1117,11 +1117,9 @@ func (walker *ownershipWalker) usedHolders(identifier *shimast.Node, holders []*
 
 			return
 		}
-
-		if change, loosened := walker.state.loosened[current]; loosened {
-			walker.usedLoosened(identifier, change)
-		}
 	}
+
+	walker.usedLoosened(identifier, holders)
 }
 
 // usedAfterAwait records in a summary that the function still uses an

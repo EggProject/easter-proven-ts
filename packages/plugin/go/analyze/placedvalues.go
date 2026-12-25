@@ -34,25 +34,24 @@ func (walker *ownershipWalker) places(holders []*holder, place placedValue) {
 	}
 
 	for _, current := range holders {
-		if !current.mutable {
-			continue
-		}
-
-		known := walker.state.placed[current]
-
-		if other := slices.IndexFunc(known, func(other placedValue) bool {
-			return other.at != place.at && !walker.analyzer.canShare(other.declared, place.declared, current.declared)
-		}); other >= settings.FirstElement {
-			walker.reportSecondPlace(place, known[other])
-		}
-
-		if !slices.Contains(known, place) {
-			walker.state.placed[current] = append(slices.Clone(known), place)
+		if current.mutable {
+			walker.reportSecondPlace(current, place)
+			walker.state.addPlaced(map[*holder][]placedValue{current: {place}})
 		}
 	}
 }
 
-func (walker *ownershipWalker) reportSecondPlace(place, other placedValue) {
+func (walker *ownershipWalker) reportSecondPlace(current *holder, place placedValue) {
+	known := walker.state.placed[current]
+
+	index := slices.IndexFunc(known, func(other placedValue) bool {
+		return other.at != place.at && !walker.analyzer.canShare(other.declared, place.declared, current.declared)
+	})
+	if index < settings.FirstElement {
+		return
+	}
+
+	other := known[index]
 	if walker.reported[place.at] || walker.reported[other.at] {
 		return
 	}
@@ -184,21 +183,16 @@ func (walker *ownershipWalker) sharesParts(pattern *shimast.Node, names []*shima
 		return
 	}
 
-	names = slices.DeleteFunc(slices.Clone(names), func(name *shimast.Node) bool {
+	mutable := slices.DeleteFunc(slices.Clone(names), func(name *shimast.Node) bool {
 		own := walker.holderOf(walker.symbolOf(name))
 
 		return own == nil || !own.mutable
 	})
-
-	var sharing []*shimast.Node
-
-	for _, name := range names {
-		if slices.ContainsFunc(names, func(other *shimast.Node) bool {
+	sharing := slices.DeleteFunc(slices.Clone(mutable), func(name *shimast.Node) bool {
+		return !slices.ContainsFunc(mutable, func(other *shimast.Node) bool {
 			return other != name && walker.canBeOne(name, other)
-		}) {
-			sharing = append(sharing, name)
-		}
-	}
+		})
+	})
 
 	if len(sharing) == settings.EmptyLength {
 		return
@@ -273,11 +267,19 @@ func (walker *ownershipWalker) loosens(node *shimast.Node, holders []*holder, de
 
 // usedLoosened reports a name of a pattern that is used after its value can
 // have been changed through another one in a way its type does not allow.
-func (walker *ownershipWalker) usedLoosened(identifier *shimast.Node, change looseChange) {
+func (walker *ownershipWalker) usedLoosened(identifier *shimast.Node, holders []*holder) {
 	own := walker.holderOf(walker.symbolOf(identifier))
-	if own == nil || walker.analyzer.keepsConditions(change.declared, own.declared) {
+
+	index := slices.IndexFunc(holders, func(current *holder) bool {
+		change, loosened := walker.state.loosened[current]
+
+		return loosened && own != nil && !walker.analyzer.keepsConditions(change.declared, own.declared)
+	})
+	if index < settings.FirstElement {
 		return
 	}
+
+	change := walker.state.loosened[holders[index]]
 
 	walker.reported[identifier] = true
 	walker.report(identifier, diagnostic.SecondHolder,
@@ -326,7 +328,7 @@ func patternTargets(target *shimast.Node) []*shimast.Node {
 }
 
 func targetsOfAll(parts []*shimast.Node) []*shimast.Node {
-	var targets []*shimast.Node
+	targets := make([]*shimast.Node, settings.EmptyLength, len(parts))
 	for _, part := range parts {
 		targets = append(targets, patternTargets(part)...)
 	}

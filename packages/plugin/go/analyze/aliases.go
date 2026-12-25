@@ -122,7 +122,7 @@ func (current *identity) reaches(holds func(reached *identity) bool) bool {
 
 	search := identitySearch{holds: holds, seen: nil, elements: false}
 
-	return search.finds(current, false)
+	return search.finds(current)
 }
 
 // identitySearch goes through the containers and the origins of an object. They
@@ -143,8 +143,8 @@ type reachedIdentity struct {
 	elements bool
 }
 
-func (search *identitySearch) finds(current *identity, isContainer bool) bool {
-	for ; current != nil; current, isContainer = current.parent(), true {
+func (search *identitySearch) finds(current *identity) bool {
+	for isContainer := false; current != nil; current, isContainer = current.parent(), true {
 		reached := reachedIdentity{identity: current, elements: isContainer || search.elements}
 		if slices.Contains(search.seen, reached) {
 			return false
@@ -166,7 +166,7 @@ func (search *identitySearch) findsAt(reached reachedIdentity) bool {
 		reached.elements && slices.ContainsFunc(reached.identity.elementOrigins, search.findsOrigin)
 }
 
-func (search *identitySearch) findsOrigin(origin *identity) bool { return search.finds(origin, false) }
+func (search *identitySearch) findsOrigin(origin *identity) bool { return search.finds(origin) }
 
 // sources are the origins of an object and of its elements.
 func (current *identity) sources() []*identity {
@@ -178,7 +178,7 @@ func (current *identity) sources() []*identity {
 func (current *identity) leadsTo(other *identity) bool {
 	search := identitySearch{holds: func(reached *identity) bool { return reached == other }, seen: nil, elements: true}
 
-	return search.finds(current, false)
+	return search.finds(current)
 }
 
 // comesFrom records an origin of an object.
@@ -324,7 +324,7 @@ func (prover *prover) expose(current *identity) {
 		return false
 	}, seen: nil, elements: true}
 
-	search.finds(current, false)
+	search.finds(current)
 }
 
 // markExposed records the epoch a container is first exposed in, and the

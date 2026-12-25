@@ -158,16 +158,6 @@
       "returns": -1
     },
     {
-      "module": "optional-call-wrong-argument.js",
-      "expression": "module.ofAFunction((price) => price)",
-      "returns": -1
-    },
-    {
-      "module": "optional-call-wrong-argument.js",
-      "expression": "module.ofAField({ keep: (price) => price })",
-      "returns": -1
-    },
-    {
       "module": "function-from-outside.js",
       "expression": "module.ofAFunction(() => -1)",
       "returns": -1

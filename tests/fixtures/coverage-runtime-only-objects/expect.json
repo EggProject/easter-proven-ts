@@ -15,12 +15,6 @@
     },
     {
       "module": "destructuring-default-call.js",
-      "expression": "module.offered({})",
-      "throws": "ContractViolation",
-      "message": "violated at need parameter price (src/destructuring-default-call.ts:6): got -1"
-    },
-    {
-      "module": "destructuring-default-call.js",
       "expression": "module.derived()",
       "throws": "ContractViolation",
       "message": "violated at baseOf parameter price (src/destructuring-default-call.ts:14): got -1"

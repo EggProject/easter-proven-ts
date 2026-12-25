@@ -277,7 +277,7 @@ func isOuter(argument value) bool {
 func (current *identity) hasOuter() bool {
 	search := identitySearch{holds: func(reached *identity) bool { return reached.outer }, seen: nil, elements: true}
 
-	return search.finds(current, false)
+	return search.finds(current)
 }
 
 // lendable reports whether an argument is an object or an array the prover

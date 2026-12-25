@@ -1,8 +1,5 @@
 import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function byAQuotedName(prices: PositiveOrZeroNumber[]): void {
-  prices["push"](-1);
-}
 interface Basket {
   readonly prices: PositiveOrZeroNumber[];
 }

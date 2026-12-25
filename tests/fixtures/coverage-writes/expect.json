@@ -150,6 +150,18 @@
       },
       {
         "code": "CP200",
+        "file": "src/destructuring-assignment-default.ts",
+        "line": 6,
+        "contains": ["Contract not proven for return value of changed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/destructuring-assignment-in-loop.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of changed"]
+      },
+      {
+        "code": "CP200",
         "file": "src/exponent-assignment.ts",
         "line": 6,
         "contains": ["Contract not proven for return value of changed"]
@@ -227,6 +239,22 @@
         "file": "src/outer-function-variable.ts",
         "line": 9,
         "contains": ["Contract not proven for return value of changed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/pattern-default-write.ts",
+        "line": 9,
+        "contains": [
+          "Contract not proven for value assigned to item.price in inTheDefaultOfAPattern"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/pattern-default-write.ts",
+        "line": 14,
+        "contains": [
+          "Contract not proven for value assigned to item.price in inTheDefaultOfAnElement"
+        ]
       },
       {
         "code": "CP200",

@@ -69,7 +69,8 @@ func (walker *ownershipWalker) implicitlyHeld(
 
 	walker.applyEffect(node, &lentArgument{
 		node: node, declared: nil, parameter: thisKeyword, holders: holders, effect: effect,
-		callback: false, callbackChanges: false, readonly: false, into: "parameter " + thisKeyword + " of " + what,
+		callback: false, callbackChanges: false, readonly: false, promised: false,
+		into: "parameter " + thisKeyword + " of " + what,
 	})
 }
 
@@ -83,7 +84,7 @@ func (walker *ownershipWalker) givenToSetter(node, stored *shimast.Node, functio
 
 	walker.applyEffect(node, &lentArgument{
 		node: stored, declared: walker.analyzer.writtenType(node), parameter: "", holders: walker.holdersOf(stored),
-		effect: effect, callback: false, callbackChanges: false, readonly: false,
+		effect: effect, callback: false, callbackChanges: false, readonly: false, promised: false,
 		into: "the setter " + nodeText(walker.file, node),
 	})
 }
@@ -150,7 +151,7 @@ func (walker *ownershipWalker) testedInstance(expression *shimast.BinaryExpressi
 
 	walker.applyEffect(expression.AsNode(), &lentArgument{
 		node: expression.Left, declared: nil, parameter: "", holders: walker.holdersOf(expression.Left),
-		effect: effect, callback: false, callbackChanges: false, readonly: false,
+		effect: effect, callback: false, callbackChanges: false, readonly: false, promised: false,
 		into: "the test " + nodeText(walker.file, expression.AsNode()),
 	})
 }

@@ -65,11 +65,7 @@ func (analyzer *Analyzer) broughtValues(current *shimchecker.Type) []*shimchecke
 		return parts
 	}
 
-	for _, property := range shimchecker.Checker_getPropertiesOfType(analyzer.checker, current) {
-		if isDeclaredByStandard(property) || property.ValueDeclaration() != nil && !analyzer.comesFromOutside(property) {
-			continue
-		}
-
+	for _, property := range analyzer.broughtProperties(current) {
 		part := shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property)
 		if !analyzer.isCallableType(part) {
 			index.brought[property.Name()] = append(index.brought[property.Name()], current)
@@ -79,6 +75,17 @@ func (analyzer *Analyzer) broughtValues(current *shimchecker.Type) []*shimchecke
 	}
 
 	return parts
+}
+
+// broughtProperties are the members of a type that neither the standard library
+// nor the project declares.
+func (analyzer *Analyzer) broughtProperties(current *shimchecker.Type) []*shimast.Symbol {
+	properties := slices.Clone(shimchecker.Checker_getPropertiesOfType(analyzer.checker, current))
+
+	return slices.DeleteFunc(properties, func(property *shimast.Symbol) bool {
+		return isDeclaredByStandard(property) ||
+			property.ValueDeclaration() != nil && !analyzer.comesFromOutside(property)
+	})
 }
 
 // isBrought reports whether a member of a value can be one of an object that

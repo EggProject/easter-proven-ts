@@ -253,31 +253,33 @@ func (walker *ownershipWalker) runsArguments(call *shimast.Node) bool {
 // written there is part of a summary already (summarizeNested).
 func (walker *ownershipWalker) callbacks(node *shimast.Node, elements []*holder) {
 	for _, argument := range node.Arguments() {
-		if !walker.analyzer.takesFunction(node, argument) {
-			continue
+		if walker.analyzer.takesFunction(node, argument) {
+			walker.callback(node, argument, elements)
 		}
-
-		function := walker.analyzer.functionValue(argument)
-		if function == skipOuter(argument) && walker.summary != nil {
-			walker.furtherArguments(node, argument, function, nil)
-
-			continue
-		}
-
-		effect := walker.callbackEffect(argument, function)
-		if effect.kept == nil {
-			walker.furtherArguments(node, argument, function, nil)
-		} else {
-			walker.furtherArguments(node, argument, function, elements)
-		}
-
-		walker.applyEffect(node, &lentArgument{
-			node: argument, declared: nil, parameter: "the elements", holders: elements,
-			effect: effect, callback: false, callbackChanges: false, readonly: false,
-			promised: false,
-			into:     "",
-		})
 	}
+}
+
+func (walker *ownershipWalker) callback(node, argument *shimast.Node, elements []*holder) {
+	function := walker.analyzer.functionValue(argument)
+	if function == skipOuter(argument) && walker.summary != nil {
+		walker.furtherArguments(node, argument, function, nil)
+
+		return
+	}
+
+	effect := walker.callbackEffect(argument, function)
+	if effect.kept == nil {
+		walker.furtherArguments(node, argument, function, nil)
+	} else {
+		walker.furtherArguments(node, argument, function, elements)
+	}
+
+	walker.applyEffect(node, &lentArgument{
+		node: argument, declared: nil, parameter: "the elements", holders: elements,
+		effect: effect, callback: false, callbackChanges: false, readonly: false,
+		promised: false,
+		into:     "",
+	})
 }
 
 // furtherArguments applies what a function that a method of an array, a Map or
