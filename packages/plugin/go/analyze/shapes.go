@@ -68,6 +68,8 @@ type shape struct {
 	// fixed marks a type whose structure is not read, and that TypeScript shows
 	// as readonly all the way down (readonlyThroughout).
 	fixed bool
+	// partlyIndexed is set when indexed is only for the names of signatures.
+	partlyIndexed bool
 }
 
 // field is one field of an object shape.
@@ -99,6 +101,8 @@ const (
 	mapTypeName           = "Map"
 	readonlyMapTypeName   = "ReadonlyMap"
 	recordTypeName        = "Record"
+	unionSeparator        = " | "
+	intersectionSeparator = " & "
 	setTypeName           = "Set"
 	readonlySetTypeName   = "ReadonlySet"
 )
@@ -109,7 +113,7 @@ func anythingShape() *shape { return newShape(shapeAnything, "unknown") }
 func newShape(kind shapeKind, name string, members ...*shape) *shape {
 	return &shape{
 		kind: kind, name: name, members: members, contract: nil, declaration: nil, literal: "",
-		fields: nil, indexed: nil, signatures: nil, readonly: false, outside: false, fixed: false,
+		fields: nil, indexed: nil, signatures: nil, partlyIndexed: false, readonly: false, outside: false, fixed: false,
 	}
 }
 
@@ -312,11 +316,12 @@ func fixedTupleElement(element *shimast.Node) (*shimast.Node, bool) {
 }
 
 func (analyzer *Analyzer) unionShape(typeNode *shimast.Node) *shape {
-	return analyzer.combinedShape(shapeUnion, typeNode.AsUnionTypeNode().Types.Nodes, " | ")
+	return analyzer.combinedShape(shapeUnion, typeNode.AsUnionTypeNode().Types.Nodes, unionSeparator)
 }
 
 func (analyzer *Analyzer) intersectionShape(typeNode *shimast.Node) *shape {
-	return analyzer.combinedShape(shapeIntersection, typeNode.AsIntersectionTypeNode().Types.Nodes, " & ")
+	return analyzer.combinedShape(
+		shapeIntersection, typeNode.AsIntersectionTypeNode().Types.Nodes, intersectionSeparator)
 }
 
 // combinedShape resolves a union or an intersection. A union with a member
@@ -326,7 +331,7 @@ func (analyzer *Analyzer) combinedShape(kind shapeKind, typeNodes []*shimast.Nod
 	members := make([]*shape, settings.EmptyLength, len(typeNodes))
 	names := make([]string, settings.EmptyLength, len(typeNodes))
 
-	var indexed *shape
+	var indexed []*shape
 
 	for _, typeNode := range typeNodes {
 		member := analyzer.shapeOf(typeNode)
@@ -340,12 +345,32 @@ func (analyzer *Analyzer) combinedShape(kind shapeKind, typeNodes []*shimast.Nod
 		case kind == shapeUnion:
 			return anythingShape()
 		case member.indexed != nil:
-			indexed = member.indexed
+			indexed = append(indexed, member.indexed)
 		default:
 		}
 	}
 
-	return analyzer.withIndex(joinedShape(kind, strings.Join(names, separator), members), indexed)
+	return analyzer.withIndex(joinedShape(kind, strings.Join(names, separator), members), allShapes(indexed))
+}
+
+// allShapes is the type of a value that has to satisfy several types, or nil
+// when there is none.
+func allShapes(members []*shape) *shape {
+	if len(members) == settings.EmptyLength {
+		return nil
+	}
+
+	return joinedShape(shapeIntersection, joinedNames(members, intersectionSeparator), members)
+}
+
+// joinedNames is the name of a type made of several.
+func joinedNames(members []*shape, separator string) string {
+	names := make([]string, len(members))
+	for index, member := range members {
+		names[index] = member.name
+	}
+
+	return strings.Join(names, separator)
 }
 
 // joinedShape is a union or an intersection of the members that ask for
@@ -796,17 +821,31 @@ func (analyzer *Analyzer) addIndexes(resolved *shape, members []*shimast.Node) {
 
 		key := member.Parameters()[settings.FirstElement].Type()
 		if key.Kind == shimast.KindStringKeyword {
-			resolved.indexed = analyzer.shapeOf(member.Type())
+			resolved.indexed, resolved.partlyIndexed = analyzer.shapeOf(member.Type()), false
 		} else {
 			resolved.signatures = append(resolved.signatures,
 				&signatureShape{key: key, shape: analyzer.shapeOf(member.Type())})
 		}
 	}
 
-	// A signature that stands alone is the one for every key the object has.
-	if resolved.indexed == nil && len(resolved.signatures) != settings.EmptyLength {
-		resolved.indexed = resolved.signatures[settings.FirstElement].shape
+	if resolved.indexed == nil || resolved.partlyIndexed {
+		resolved.indexed = resolved.underSignatures()
+		resolved.partlyIndexed = resolved.indexed != nil
 	}
+}
+
+// underSignatures is the type of a value under a key that is not known, when no
+// signature is for every name: that of one of the others.
+func (current *shape) underSignatures() *shape {
+	values := make([]*shape, settings.EmptyLength, len(current.signatures))
+
+	for _, signature := range current.signatures {
+		if !slices.Contains(values, signature.shape) {
+			values = append(values, signature.shape)
+		}
+	}
+
+	return eitherShape(values)
 }
 
 // addDeclaredIndexes does it for an interface or a class with all its
@@ -816,16 +855,20 @@ func (analyzer *Analyzer) addDeclaredIndexes(resolved *shape, declarations []*sh
 
 	for _, declaration := range typed {
 		for _, base := range analyzer.baseShapes(declaration) {
-			resolved.signatures = append(resolved.signatures, base.signatures...)
-
-			if resolved.indexed == nil {
-				resolved.indexed = base.indexed
-			}
+			resolved.inheritIndexes(base)
 		}
 	}
 
 	for _, declaration := range typed {
 		analyzer.addIndexes(resolved, declaration.Members())
+	}
+}
+
+func (current *shape) inheritIndexes(base *shape) {
+	current.signatures = append(current.signatures, base.signatures...)
+
+	if current.indexed == nil && !base.partlyIndexed {
+		current.indexed = base.indexed
 	}
 }
 

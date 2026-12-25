@@ -176,9 +176,9 @@ type ownershipState struct {
 	placed map[*holder][]placedValue
 	// parts are the values that a variable got as parts of its value.
 	parts map[*shimast.Symbol][]heldPart
-	// loosened are the holders of a pattern whose value was changed through a
-	// type that does not keep every condition.
-	loosened map[*holder]looseChange
+	// loosened are the changes of the value that the names of a pattern share,
+	// one for each type it was changed through.
+	loosened map[*holder][]looseChange
 	// awaited is the first await on a path to this point, or nil: the code
 	// from here on can run after the function returned its promise.
 	awaited *shimast.Node
@@ -194,7 +194,7 @@ func newOwnershipState() *ownershipState {
 		started:  map[*holder]startedUse{},
 		placed:   map[*holder][]placedValue{},
 		parts:    map[*shimast.Symbol][]heldPart{},
-		loosened: map[*holder]looseChange{},
+		loosened: map[*holder][]looseChange{},
 		awaited:  nil,
 	}
 }
@@ -246,7 +246,7 @@ func (state *ownershipState) addCaptured(other *ownershipState) bool {
 	grown = addMissing(state.released, other.released) || grown
 	grown = state.addPlaced(other.placed) || grown
 	grown = state.addParts(other.parts) || grown
-	grown = addMissing(state.loosened, other.loosened) || grown
+	grown = state.addLoosened(other.loosened) || grown
 
 	return addMissing(state.started, other.started) || grown
 }

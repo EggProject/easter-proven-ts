@@ -55,10 +55,10 @@ func (prover *prover) havoc(node *shimast.Node, why string) {
 	}
 }
 
-// inDeclarationOrder returns the bindings of state ordered by the position of
+// inDeclarationOrder returns the bindings of a map ordered by the position of
 // their declaration. Renaming an identifier does not change this order.
-func inDeclarationOrder(state map[*shimast.Symbol]value) []*shimast.Symbol {
-	return slices.SortedFunc(maps.Keys(state), func(left, right *shimast.Symbol) int {
+func inDeclarationOrder[Value any](bindings map[*shimast.Symbol]Value) []*shimast.Symbol {
+	return slices.SortedFunc(maps.Keys(bindings), func(left, right *shimast.Symbol) int {
 		return cmp.Compare(declarationPosition(left), declarationPosition(right))
 	})
 }

@@ -53,19 +53,30 @@ func isDeclared(declared *shape) bool { return declared.kind != shapeAnything }
 // valuesUnder are the types that the index signatures of an object state for
 // the value under a key, of which the names are given when they are known: one
 // for some keys only when the key can be one of them. An object of a union or an
-// intersection has those of every part.
+// intersection has those of every part. What a type the plugin does not analyse
+// asks for is not known.
 func valuesUnder(written *shape, names []string) []*shape {
 	if written == nil {
 		return nil
 	}
 
 	inner, _ := optionalInner(written)
-	found := inner.valuesOf(names)
+	if inner.kind == shapeUnsupported && inner.indexed == nil {
+		return []*shape{inner}
+	}
 
-	if inner.kind == shapeUnion || inner.kind == shapeIntersection {
-		for _, part := range inner.members {
-			found = append(found, valuesUnder(part, names)...)
-		}
+	return append(inner.valuesOf(names), inner.valuesOfParts(names)...)
+}
+
+// valuesOfParts is valuesUnder for the parts of a union or an intersection.
+func (current *shape) valuesOfParts(names []string) []*shape {
+	if current.kind != shapeUnion && current.kind != shapeIntersection {
+		return nil
+	}
+
+	var found []*shape
+	for _, part := range current.members {
+		found = append(found, valuesUnder(part, names)...)
 	}
 
 	return found
@@ -75,7 +86,8 @@ func valuesUnder(written *shape, names []string) []*shape {
 func (current *shape) valuesOf(names []string) []*shape {
 	var found []*shape
 
-	if current.indexed != nil && (len(current.signatures) == settings.EmptyLength || !areSymbolNames(names)) {
+	if current.indexed != nil && !current.partlyIndexed &&
+		(len(current.signatures) == settings.EmptyLength || !areSymbolNames(names)) {
 		found = append(found, current.indexed)
 	}
 

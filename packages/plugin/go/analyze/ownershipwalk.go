@@ -10,8 +10,8 @@ import (
 )
 
 // statementWalkers walks each statement the ownership rules look into and
-// reports whether every path through it stopped. Any other statement
-// (switch, try, labels) is walked as parts that may or may not run.
+// reports whether every path through it stopped. Any other statement is walked
+// as parts that may or may not run.
 func (walker *ownershipWalker) statementWalkers() map[shimast.Kind]func(statement *shimast.Node) bool {
 	noEffect := func(*shimast.Node) bool { return false }
 	loop := func(statement *shimast.Node) bool {

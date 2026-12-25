@@ -1,12 +1,20 @@
 {
   "outsideTypes": [
+    "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+    "type Good = { price: PositiveOrZeroNumber };",
+    "type Item = { price: number };",
     "export declare class Outer { constructor(run: () => void); readonly size: number; go(): void }",
     "export declare function runs(run: () => void): void;",
     "export declare function holdsOn(value: { price: number }): void;",
     "export declare function spoilsHeld(): void;",
     "export declare function computed(compute: () => number): { readonly value: number };",
     "export declare function calledLater(run: () => void): void;",
-    "export declare function turn(): void;"
+    "export declare function turn(): void;",
+    "export declare function strictOrWeaker(): { kind: \"a\"; item: Good } | { kind: \"b\"; item: Item };",
+    "export declare function weakerOrStrict(): { kind: \"b\"; item: Item } | { kind: \"a\"; item: Good };",
+    "export declare function strictOrStrict(): { kind: \"a\"; item: Good } | { kind: \"b\"; item: Good };",
+    "export declare function oneTwice(): { first: Item; second: Good };",
+    "export declare function twoGood(): { first: Good; second: Good };"
   ],
   "outsideCode": [
     "class Outer { #run; constructor(run) { this.#run = run; } get size() { this.#run(); return 1; } go() { this.#run(); } }",
@@ -16,7 +24,13 @@
     "function computed(compute) { return { get value() { return compute(); } }; }",
     "let later = () => {}; function calledLater(run) { later = run; }",
     "function turn() { later(); }",
-    "Object.assign(exports, { Outer, runs, holdsOn, spoilsHeld, computed, calledLater, turn });"
+    "function strictOrWeaker() { return { kind: \"b\", item: { price: -1 } }; }",
+    "const weakerOrStrict = strictOrWeaker;",
+    "function strictOrStrict() { return { kind: \"b\", item: { price: 1 } }; }",
+    "function oneTwice() { const one = { price: 1 }; return { first: one, second: one }; }",
+    "const twoGood = oneTwice;",
+    "Object.assign(exports, { Outer, runs, holdsOn, spoilsHeld, computed, calledLater, turn });",
+    "Object.assign(exports, { strictOrWeaker, weakerOrStrict, strictOrStrict, oneTwice, twoGood });"
   ],
   "shop": [
     "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
@@ -6616,6 +6630,124 @@
           "way": "default"
         }
       ]
+    },
+    "value-read-through-a-union": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "import { {given} } from \"./outside\";",
+        "type Good = { price: PositiveOrZeroNumber };",
+        "function put(box: { item: Good }): void { {way} }",
+        "export function use(): PositiveOrZeroNumber { const box: { item: Good } = { item: { price: 1 } }; put(box); return box.item.price; }",
+        ""
+      ],
+      "axes": {
+        "way": {
+          "field": {
+            "way": "box.item = {given}().item;"
+          },
+          "constant": {
+            "way": "const one = {given}(); box.item = one.item;"
+          },
+          "twice": {
+            "way": "const one = {given}(); const item = one.item; box.item = item;"
+          },
+          "pattern": {
+            "way": "const { item } = {given}(); box.item = item;"
+          },
+          "key": {
+            "way": "const one = {given}(); box.item = one[\"item\"];"
+          },
+          "choice": {
+            "way": "const one = {given}(); box.item = one.kind === \"b\" ? one.item : { price: 1 };"
+          },
+          "list": {
+            "way": "const list: Good[] = []; list.push({given}().item); box.item = list[0] ?? { price: 1 };"
+          },
+          "boxKey": {
+            "way": "const one = {given}(); box[\"item\"] = one.item;"
+          }
+        },
+        "given": {
+          "strictFirst": {
+            "given": "strictOrWeaker",
+            "twinGiven": "strictOrStrict"
+          },
+          "weakerFirst": {
+            "given": "weakerOrStrict",
+            "twinGiven": "strictOrStrict"
+          }
+        }
+      },
+      "refused": [
+        {
+          "way": "pattern"
+        },
+        {
+          "way": "key"
+        },
+        {
+          "way": "choice"
+        },
+        {
+          "way": "list"
+        }
+      ]
+    },
+    "object-changed-twice-under-two-names": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "import { {given} } from \"./outside\";",
+        "function set(item: { price: {type} }, price: {type}): void { item.price = price; }",
+        "export function use(): PositiveOrZeroNumber { const { {names} } = {given}(); {change} return second.price; }",
+        ""
+      ],
+      "axes": {
+        "change": {
+          "after": {
+            "change": "second.price = 1; first.price = {low};"
+          },
+          "branch": {
+            "change": "if (second.price > 3) { second.price = 2; } first.price = {low};"
+          },
+          "nested": {
+            "change": "const both = (): void => { second.price = 1; first.price = {low}; }; both();"
+          },
+          "twoFunctions": {
+            "change": "const good = (): void => { second.price = 1; }; const low = (): void => { first.price = {low}; }; good(); low();"
+          },
+          "loop": {
+            "change": "for (let index = 0; index < 2; index += 1) { second.price = 1; first.price = {low}; }"
+          },
+          "lent": {
+            "change": "set(second, 1); set(first, {low});"
+          },
+          "key": {
+            "change": "second[\"price\"] = 1; first[\"price\"] = {low};"
+          },
+          "tried": {
+            "change": "try { second.price = 1; } finally { first.price = {low}; }"
+          }
+        },
+        "names": {
+          "weakerFirst": {
+            "names": "first, second"
+          },
+          "strictFirst": {
+            "names": "second, first"
+          }
+        },
+        "given": {
+          "one": {
+            "given": "oneTwice",
+            "twinGiven": "twoGood",
+            "low": "-1",
+            "twinLow": "2",
+            "type": "number",
+            "twinType": "PositiveOrZeroNumber"
+          }
+        }
+      },
+      "refused": []
     }
   }
 }

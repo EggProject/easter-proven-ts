@@ -232,23 +232,49 @@ func (analyzer *Analyzer) memberType(symbol *shimast.Symbol) *shape {
 	}
 }
 
-// annotatedType is the type a field is declared with, or nil.
+// annotatedType is the type a field is declared with, or nil. The field of a
+// union of objects has a declaration in each of them, and its value can have the
+// type of any: one without a type leaves it unknown.
 func (analyzer *Analyzer) annotatedType(symbol *shimast.Symbol) *shape {
 	if symbol == nil {
 		return nil
 	}
 
+	var declared []*shape
+
 	for _, declaration := range symbol.Declarations() {
-		switch declaration.Kind {
-		case shimast.KindPropertySignature, shimast.KindPropertyDeclaration, shimast.KindParameter:
-			if declaration.Type() != nil {
-				return analyzer.shapeOf(declaration.Type())
-			}
-		default:
+		if !isAnnotatedField(declaration) {
+			return nil
+		}
+
+		if current := analyzer.shapeOf(declaration.Type()); !slices.Contains(declared, current) {
+			declared = append(declared, current)
 		}
 	}
 
-	return nil
+	return eitherShape(declared)
+}
+
+func isAnnotatedField(declaration *shimast.Node) bool {
+	switch declaration.Kind {
+	case shimast.KindPropertySignature, shimast.KindPropertyDeclaration, shimast.KindParameter:
+		return declaration.Type() != nil
+	default:
+		return false
+	}
+}
+
+// eitherShape is the type of a value that has one of some types, or nil when
+// there is none.
+func eitherShape(members []*shape) *shape {
+	switch len(members) {
+	case settings.EmptyLength:
+		return nil
+	case singleMember:
+		return members[settings.FirstElement]
+	default:
+		return newShape(shapeUnion, joinedNames(members, unionSeparator), members...)
+	}
 }
 
 // bindingType is the type of a variable or a parameter: the declared one, or

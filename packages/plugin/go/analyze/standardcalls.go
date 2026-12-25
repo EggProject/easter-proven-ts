@@ -276,7 +276,8 @@ func (analyzer *Analyzer) runForArgument(
 		return slices.Concat(analyzer.memberIndex().functions[memberKey{name: toTextMethod, kind: calledMember}],
 			analyzer.copiedAccessors(current))
 	case iterates(node, function):
-		return analyzer.iterationFunctions(argument)
+		return append(analyzer.constructorConversions(argument, node, function),
+			analyzer.iterationFunctions(argument)...)
 	case function.owner == objectConstructor &&
 		slices.Contains([]string{assignMethod, entriesMethod, valuesMethod}, function.name):
 		return analyzer.copiedAccessors(current)
@@ -287,6 +288,18 @@ func (analyzer *Analyzer) runForArgument(
 	default:
 		return analyzer.conversionFunctions(argument)
 	}
+}
+
+// constructorConversions are the functions that a constructor of the standard
+// library runs to convert its argument to a number or a text.
+func (analyzer *Analyzer) constructorConversions(
+	argument, node *shimast.Node, function standardFunction,
+) []memberFunction {
+	if node.Kind != shimast.KindNewExpression || convertsNothing(function) {
+		return nil
+	}
+
+	return analyzer.conversionFunctions(argument)
 }
 
 // elementConversions are the functions that converting the elements of an array

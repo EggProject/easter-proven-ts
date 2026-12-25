@@ -110,6 +110,21 @@ interface N {
 export function f(s: N): void {
   s["good-tea"] = { price: -1 };
 }
+=== a name that the second of two template signatures is for
+type N = {
+  [k: ` + backtick + `loss-${string}` + backtick + `]: Plain;
+  [k: ` + backtick + `good-${string}` + backtick + `]: Item;
+};
+export function f(s: N): void {
+  s["good-tea"] = { price: -1 };
+}
+=== an element of a list that is one of two
+interface N {
+  [name: string]: Item;
+}
+export function f(s: N, lists: { items: Item[] } | { items: Plain[] }): void {
+  s["tea"] = lists.items[0];
+}
 === a negative number and a signature for numbers
 interface N {
   [name: string]: Plain;
@@ -166,6 +181,17 @@ interface N {
 }
 export function f(s: N): void {
   s["tea"] = { price: -1 };
+  s["good-tea"] = { price: 1 };
+}
+=== a name that the second of two template signatures is for, without a condition
+type N = {
+  [k: ` + backtick + `good-${string}` + backtick + `]: Item;
+  [k: ` + backtick + `loss-${string}` + backtick + `]: Plain;
+};
+declare function given(): N;
+export function f(): void {
+  const s = given();
+  s["loss-tea"] = { price: -1 };
   s["good-tea"] = { price: 1 };
 }
 === a value under a symbol

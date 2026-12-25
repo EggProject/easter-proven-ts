@@ -737,6 +737,12 @@
         "contains": ["Contract not proven for value assigned to box.item in withoutATypeWrong."]
       },
       {
+        "code": "CP200",
+        "file": "src/unproven-value-stored.ts",
+        "line": 30,
+        "contains": ["Contract not proven for value assigned to box.item in throughAUnionWrong."]
+      },
+      {
         "code": "CP100",
         "file": "src/variable-assignment.ts",
         "line": 11,

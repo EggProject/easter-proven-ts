@@ -72,7 +72,7 @@ func (walker *ownershipWalker) writesMeanwhile(node *shimast.Node, effects *func
 		return
 	}
 
-	for symbol := range effects.written {
+	for _, symbol := range inDeclarationOrder(effects.written) {
 		walker.changesLent(node, walker.symbolHolders(symbol), walker.analyzer.bindingType(symbol))
 	}
 }
