@@ -221,9 +221,13 @@ func (prover *prover) callScopes(call, callee *shimast.Node) ([]*typeScope, bool
 }
 
 // withWrittenArguments are the scopes with the type arguments that are written
-// in a call.
+// in a call. What a constructor of a package takes, such as the Iterable of a
+// Map, is not proven
+// (https://github.com/EggProject/easter-proven-ts/issues/36).
 func (prover *prover) withWrittenArguments(call, callee *shimast.Node, scopes []*typeScope) []*typeScope {
-	if len(call.TypeArguments()) == settings.EmptyLength || len(callee.TypeParameters()) < len(call.TypeArguments()) {
+	if len(call.TypeArguments()) == settings.EmptyLength ||
+		len(callee.TypeParameters()) < len(call.TypeArguments()) ||
+		call.Kind == shimast.KindNewExpression && !prover.analyzer.projectFiles.has(sourceFileOf(callee)) {
 		return scopes
 	}
 
