@@ -1,0 +1,57 @@
+name: cache-scope-probe
+
+# A probe of the scope of the Actions cache. It uses keys of its own and never those of main. The base branch stands in for main.
+on:
+  push:
+    branches: [probe/cache-scope-base]
+  pull_request:
+    branches: [probe/cache-scope-base]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A repository over its limit loses its oldest entries, so nothing is saved close to it.
+      - name: Stop near the limit of the cache
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bytes=$(gh api "repos/$GITHUB_REPOSITORY/actions/cache/usage" --jq .active_caches_size_in_bytes)
+          echo "active caches: $bytes bytes"
+          test "$bytes" -lt 9000000000
+      - id: unchanged
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: built/unchanged
+          key: cache-scope-probe-unchanged-${{ hashFiles('unchanged.txt') }}
+      - id: changed
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: built/changed
+          key: cache-scope-probe-changed-${{ hashFiles('changed.txt') }}
+      - if: steps.unchanged.outputs.cache-hit != 'true'
+        run: mkdir -p built/unchanged && echo "HONEST build" > built/unchanged/plugin
+      - if: steps.changed.outputs.cache-hit != 'true'
+        run: mkdir -p built/changed && echo "HONEST build" > built/changed/plugin
+      - if: steps.unchanged.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: built/unchanged
+          key: ${{ steps.unchanged.outputs.cache-primary-key }}
+      - if: steps.changed.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: built/changed
+          key: ${{ steps.changed.outputs.cache-primary-key }}
+      - name: What the tests would use
+        run: |
+          echo "unchanged: hit=${{ steps.unchanged.outputs.cache-hit }} $(cat built/unchanged/plugin)"
+          echo "changed: hit=${{ steps.changed.outputs.cache-hit }} $(cat built/changed/plugin)"
