@@ -43,6 +43,8 @@ import { withEmptyDirectory } from "./npm-program.mjs";
  * @typedef {{ readonly inventory: Collection<Installed> & { readonly get: (location: string) => Installed | undefined }, readonly meta: { readonly commit: () => unknown, readonly data: { readonly packages: Packages } }, readonly package: { readonly overrides?: import("./sources.mjs").Overrides } }} Tree
  */
 
+// The path of a folder outside of the project. Nothing is installed for what it asks for.
+const OUTSIDE = /^\.\.(?:\/|$)/u;
 // The option of npm that allows no package of a kind.
 const NOWHERE = "none";
 
@@ -174,9 +176,10 @@ const isDoubtful = ({ fetchSpec, name, registry }, answers, pick) => {
  */
 const findDoubts = ({ inventory }, answers, { parser, pick }) => {
   const edges = inventory.values().flatMap(({ edgesOut }) => edgesOut.values());
-  const doubts = edges.filter(({ name, spec, valid }) => {
+  const doubts = edges.filter(({ from, name, spec, valid }) => {
     const source = parser(name, spec);
-    return !valid && isDoubtful(source.subSpec ?? source, answers, pick);
+    const isAsked = !valid && !OUTSIDE.test(from.location);
+    return isAsked && isDoubtful(source.subSpec ?? source, answers, pick);
   });
   return doubts
     .map(({ from, spec }) => `  npm installs without "${spec}" from ${placeOf(from.location)}`)

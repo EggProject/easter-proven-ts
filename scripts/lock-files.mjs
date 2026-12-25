@@ -46,6 +46,9 @@ const PACKAGE_FOLDER = "node_modules/";
 const LAST = -1;
 // How the path of a folder outside of the project begins.
 const OUTSIDE = "../";
+// Where npm installs a package: in the project or in a folder of our own, also inside other packages.
+const PLACE =
+  /^(?:(?<folder>.+?)\/)??node_modules\/(?:@[^/]+\/)?[^/]+(?:\/node_modules\/(?:@[^/]+\/)?[^/]+)*$/u;
 // The version of the lock file that npm writes since npm 9, and its fields. The older versions also have the field dependencies, which npm 6 reads and a newer one does not.
 const LOCK_FILE_VERSION = 3;
 const LOCK_FILE_FIELDS = new Set(["name", "version", "lockfileVersion", "requires", "packages"]);
@@ -129,34 +132,49 @@ const objectionsTo = async (location, locked, registry) => {
 };
 
 /**
+ * Says whether npm installs a package into the folder that an entry names. It looks into the project and into each folder of our own, but not into one that is inside another one: it leaves out those packages, and says nothing.
+ * @param {string} location - The key of the entry.
+ * @param {readonly string[]} own - The folders of our own packages.
+ * @returns {boolean} Whether it does.
+ */
+const isPlace = (location, own) => {
+  const { folder = "" } = PLACE.exec(location)?.groups ?? { folder: location };
+  const isInside = own.some((other) => other !== "" && folder.startsWith(`${other}/`));
+  return own.includes(folder) && !folder.startsWith(OUTSIDE) && !isInside;
+};
+
+/**
  * Makes sure that every computer finds the packages of a lock file in the same folders, and that npm installs something there.
- * @param {readonly string[]} locations - The keys of the entries.
+ * @param {readonly string[]} locations - The keys of the entries of external packages and of links.
+ * @param {readonly string[]} own - The keys of the entries of our own packages.
  * @throws {Error} When it is not so.
  */
-const refuseWrongFolders = (locations) => {
-  const external = locations.filter((location) => location.includes(PACKAGE_FOLDER));
-  const outside = external.filter((location) => location.startsWith(OUTSIDE));
-  if (outside.length > EMPTY_LENGTH) {
+const refuseWrongFolders = (locations, own) => {
+  const wrong = locations.filter((location) => !isPlace(location, own));
+  if (wrong.length > EMPTY_LENGTH) {
     throw new Error(
-      `npm installs nothing into a folder outside of the project, so these entries are wrong: ${outside.join(", ")}`,
+      `npm installs packages only into the folder node_modules of the project and of each folder of our own that is inside the project and not inside another one of them. It installs nothing for these entries: ${wrong.join(", ")}`,
     );
   }
-  refuseAmbiguousPaths(external);
+  refuseAmbiguousPaths(locations);
 };
 
 /**
  * Prepares the entries of a lock file for npm audit. It asks about no package that a link leads to, so it gets no link. Then it would also ask about our own packages, to which these links lead, unless they have no version.
  * @param {Readonly<Record<string, LockedPackage>>} packages - The entries.
  * @returns {Entries} The sorted entries.
- * @throws {Error} When an entry is outside of the project, or another computer can take the folder of a package for another one.
+ * @throws {Error} When npm installs nothing for an entry, or another computer can take the folder of a package for another one.
  */
 const sortEntries = (packages) => {
   const all = Object.entries(packages);
-  refuseWrongFolders(all.map(([location]) => location));
   const links = all.filter(([, { link }]) => link ?? false);
   const entries = all.filter(([, { link }]) => !(link ?? false));
   const external = entries.filter(([location]) => location.includes(PACKAGE_FOLDER));
   const own = entries.filter(([location]) => !location.includes(PACKAGE_FOLDER));
+  refuseWrongFolders(
+    [...external, ...links].map(([location]) => location),
+    own.map(([location]) => location),
+  );
   const prepared = entries.map(([location, locked]) => {
     const isExternal = location.includes(PACKAGE_FOLDER);
     return /** @type {const} */ ([location, isExternal ? locked : { ...locked, version: "" }]);

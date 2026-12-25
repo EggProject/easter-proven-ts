@@ -108,7 +108,10 @@ await test("a peer dependency on another version passes, as npm installs it", as
 });
 
 await test("a folder outside of the project passes, because npm asks for nothing in it", async () => {
-  const text = JSON.stringify({ peerDependencies: { absent: VERSION } });
+  const text = JSON.stringify({
+    dependencies: { another: "file:../another", tool: REPAIRED },
+    peerDependencies: { absent: VERSION },
+  });
   const link = { link: true, resolved: "../outside" };
   const others = { "../outside": {}, "node_modules/outside": link };
   const { report, status } = await checkProject({

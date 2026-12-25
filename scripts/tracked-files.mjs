@@ -146,7 +146,14 @@ const openCheckout = async (root) => {
           `Git has no file ${path.relative(root, file)}, or a symbolic link stands in its path. Another computer can find something else there.`,
         );
       }
-      return /** @type {unknown} */ (JSON.parse(await readFile(file, "utf8")));
+      const text = await readFile(file, "utf8");
+      try {
+        return /** @type {unknown} */ (JSON.parse(text));
+      } catch (error) {
+        throw new Error(`The file ${path.relative(root, file)} is not JSON: ${String(error)}`, {
+          cause: error,
+        });
+      }
     },
   };
 };

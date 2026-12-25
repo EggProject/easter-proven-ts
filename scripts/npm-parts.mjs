@@ -16,7 +16,7 @@ import path from "node:path";
 
 /**
  * The content of a package.json, as far as it is read here.
- * @typedef {{ readonly _hasShrinkwrap?: unknown, readonly bundleDependencies?: unknown, readonly workspaces?: unknown }} Content
+ * @typedef {{ readonly _hasShrinkwrap?: unknown, readonly bundleDependencies?: unknown, readonly name?: string, readonly workspaces?: unknown }} Content
  */
 
 /**

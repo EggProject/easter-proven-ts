@@ -162,11 +162,14 @@ A pull request is merged only when its branch contains the newest commit of the 
 
   `Git has only the address of these repositories` names submodules. Remove the submodule with `git rm <path>`, and use what it holds as a package of the registry.
 
-  `These workspaces are not the path of a folder` names what stands in the field `workspaces` of a `package.json` or of the lock file. Name each folder there, such as `packages/plugin`, without a pattern, and let `npm install --package-lock-only --ignore-scripts` write the lock file again.
+  `These workspaces are not the path of a folder` names what stands in the field `workspaces` of a `package.json`. Name each folder there, such as `packages/plugin`, without a pattern, and let `npm install --package-lock-only --ignore-scripts` write the lock file again.
 
   `npm does not read the lock files of these workspaces` names folders that have a lock file of their own, although a project above names them as workspaces. Delete the lock file in the folder: the one of the project counts.
 
-  `npm installs nothing into a folder outside of the project` names packages in the `node_modules` of a linked folder that is not below the folder of the lock file. When this folder is one of our own packages, make it a workspace of one project, whose lock file has its packages; otherwise take the dependency out of its `package.json`. Then write the lock file again.
+  `It installs nothing for these entries` names entries in a place that `npm ci` passes over. The part of the key before the first `node_modules/` is the folder; what it is decides the repair. Delete the named entries, repair the cause, and let `npm install --package-lock-only --ignore-scripts` write the lock file again:
+  - a folder that starts with `../`: when it is one of our own packages, make it a workspace of one project, whose lock file has its packages; otherwise take the dependency out of its `package.json`;
+  - a folder of our own inside another one of our own: ask in both for versions that fit together, so that npm needs one package only, or move the inner folder out of the other one, and delete the entry of its old place too;
+  - a folder that has no entry, or none at all: nothing else to repair.
 
   `The lock file has to have the version 3` says that another version of npm wrote the lock file, or that it has a field that npm does not write. Delete such a field, and run `npm install --package-lock-only --ignore-scripts --lockfile-version=3` in its folder.
 

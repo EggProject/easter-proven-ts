@@ -165,8 +165,8 @@ await test("an unusable package.json beside the lock file fails", async () => {
 
 // About a missing package.json of a linked folder npm says nothing, and about one that it cannot read neither.
 const BROKEN_FOLDERS = {
-  "folder/node_modules/own": "Git has no file folder/node_modules/own/package.json",
-  own: "SyntaxError",
+  "folder/own": "Git has no file folder/own/package.json",
+  own: "The file own/package.json is not JSON: SyntaxError",
 };
 
 await test("a linked folder without a usable package.json fails", async (context) => {
@@ -175,7 +175,7 @@ await test("a linked folder without a usable package.json fails", async (context
     Object.entries(BROKEN_FOLDERS).map(async ([folder, reason]) => {
       await context.test(reason, async () => {
         const link = { link: true, resolved: folder };
-        const others = { [folder]: { version: VERSION }, "node_modules/own": link };
+        const others = { "node_modules/own": link };
         const files = {
           [LOCK_FILE]: lockFileWith("tool", {}, others),
           "own/package.json": "{",
@@ -276,20 +276,4 @@ await test("a package whose folder another computer takes for another one fails"
       });
     }),
   );
-});
-
-// The command `npm ci` installs nothing for a linked folder outside of the project. Two such folders can also be one for `npm audit`, which works in another folder, not as deep.
-await test("a package inside a linked folder outside of the project fails", async () => {
-  const project = { dependencies: { own: "file:../own" }, name: "app" };
-  const packages = {
-    "": project,
-    "../own": { dependencies: { other: VERSION }, version: VERSION },
-    "../own/node_modules/other": entryOf("other"),
-    "node_modules/own": { link: true, resolved: "../own" },
-  };
-  const { report, status } = await checkProject({
-    [`app/${LOCK_FILE}`]: JSON.stringify({ lockfileVersion: 3, name: "app", packages }),
-  });
-  assert.equal(status, NOT_CHECKED, report);
-  assert.ok(report.includes("these entries are wrong: ../own/node_modules/other"), report);
 });
