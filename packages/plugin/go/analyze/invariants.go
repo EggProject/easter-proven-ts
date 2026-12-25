@@ -252,22 +252,17 @@ func (prover *prover) isAboutState(current smt.Term, about *loop) bool {
 	return mentionsOnly(smt.Substitute(current, older), about.stateEnd)
 }
 
-// holding are the candidates that hold after the replacements, assuming the
-// hypotheses at the known positions and a path. z3 checks the conjunction of the remaining candidates, and
+// partHolding are the candidates of an independent part that hold after the
+// replacements. z3 checks the conjunction of the remaining candidates, and
 // every candidate its counterexample makes false is dropped, until the
 // conjunction is proven. When a counterexample makes none false, or z3
 // answers unknown, each remaining candidate is checked alone.
-func (prover *prover) holding(
-	known []int,
-	path []smt.Term,
-	candidates []candidate,
-	replacements map[string]smt.Term,
-) []candidate {
-	remaining := candidates
+func (prover *prover) partHolding(part *independentPart, replacements map[string]smt.Term) []candidate {
+	remaining := part.candidates
 	for len(remaining) > settings.EmptyLength {
-		falsified, decided := prover.falsified(known, path, remaining, replacements)
+		falsified, decided := prover.falsified(part.known, part.path, remaining, replacements)
 		if !decided {
-			return prover.eachHolding(known, path, remaining, replacements)
+			return prover.eachHolding(part.known, part.path, remaining, replacements)
 		}
 
 		if len(falsified) == settings.EmptyLength {
