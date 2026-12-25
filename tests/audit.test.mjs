@@ -31,6 +31,8 @@ const [LOCK_FILE, SHRINKWRAP] = LOCK_FILES;
 const FIRST = 0;
 const LAST = -1;
 const PACKAGE_FOLDER = "node_modules/";
+// More folders than the path of the one for temporary files has, in which npm audit runs.
+const DEPTH = 20;
 // The registry answers as it does without a failure.
 const { MISSING } = /** @type {Readonly<Record<string, undefined>>} */ ({});
 
@@ -183,6 +185,18 @@ await test("every tracked lock file is checked, and no other one", async () => {
       new Set(registry.asked),
       new Set(["older-tool", "tool", VULNERABLE, VULNERABLE_PACKAGE.name]),
     );
+  });
+});
+
+await test("a project in a deep folder is checked together with its link to a folder above", async () => {
+  using registry = await startRegistry("high");
+  const resolved = `${"../".repeat(DEPTH)}own`;
+  const others = { "node_modules/own": { link: true, resolved }, [resolved]: {} };
+  const file = `${"deep/".repeat(DEPTH)}${LOCK_FILE}`;
+  await withCheckout({ [file]: lockFileWith(VULNERABLE, {}, others) }, async (root) => {
+    const { lines, status } = await audit(root, registry.address);
+    assert.equal(status, FOUND, lines.join("\n"));
+    assert.equal(lines.at(FIRST), `${file}: 1 packages, 1 with a known vulnerability`);
   });
 });
 
