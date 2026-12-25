@@ -116,7 +116,10 @@ await suite("how a package is named", async () => {
     assertSelected(await selection(), ["lint-typescript"]);
   });
 
-  const imports = ["import type { ReactNode } from 'react';", 'await import("react/jsx-runtime");'];
+  const imports = [
+    "import type { ReactNode } from 'react';",
+    'type Runtime = typeof import("react/jsx-runtime");',
+  ];
   await Promise.all(
     imports.map(async (text) => {
       await test(`a fixture uses the package that it names in ${text}`, async () => {
