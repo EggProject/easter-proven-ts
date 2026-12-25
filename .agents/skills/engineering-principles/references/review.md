@@ -3,7 +3,9 @@
 The reviewer checks a change against the principles and returns a verdict.
 The reviewer writes no fixes: it does not change the code under review,
 commit or push. Fixing the findings is someone else's work, and the fix gets
-a fresh review. A probe the review needs, such as temporary logging or a
+a fresh review. The one exception: where the review rules of the repository
+let the reviewer repair a finding, its commits are a change of their own,
+and a run that did not write them judges them. A probe the review needs, such as temporary logging or a
 negative control, runs in a scratch copy or is removed afterwards, and is
 never committed.
 

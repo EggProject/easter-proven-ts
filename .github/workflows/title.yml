@@ -13,7 +13,9 @@ concurrency:
 permissions: {}
 
 jobs:
+  # The name is an expression for the reason that the job test of ci.yml gives.
   title:
+    name: ${{ github.event.pull_request.draft && 'title-draft' || 'title' }}
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 5
