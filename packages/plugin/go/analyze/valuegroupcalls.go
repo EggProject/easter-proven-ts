@@ -724,7 +724,7 @@ func (reader *groupReader) argumentGroups(call *groupCall) []*valueGroup {
 // convertsNothing reports whether a function of the standard library
 // converts none of its arguments to a number or a text.
 func convertsNothing(function standardFunction) bool {
-	return function.owner == "Console" || function.owner == promiseTypeName ||
+	return function.owner == "Console" || function.owner == promiseTypeName || function.owner == promiseConstructor ||
 		slices.Contains(collections(), function.owner)
 }
 
@@ -764,7 +764,7 @@ func (reader *groupReader) iteratedArguments(call *groupCall) {
 func convertsElements(function standardFunction, arguments int) bool {
 	name := function.name
 
-	return isArrayOwner(function.owner) && (name == "join" || name == "toString" || name == "toLocaleString" ||
+	return isArrayOwner(function.owner) && (name == joinMethod || name == "toString" || name == "toLocaleString" ||
 		(name == sortMethod || name == toSortedMethod) && arguments == settings.EmptyLength)
 }
 
@@ -803,7 +803,7 @@ func (reader *groupReader) ranByMembers(call *groupCall, name string) {
 // and the arguments that can be the member a call names.
 func (reader *groupReader) usedByMembers(call *groupCall, name string) {
 	receiver := reader.analyzer.checker.GetTypeAtLocation(call.callee.Expression())
-	for _, member := range reader.analyzer.fitting(memberKey{name: name, kind: calledMember}, receiver) {
+	for _, member := range reader.analyzer.named(memberKey{name: name, kind: calledMember}, receiver) {
 		reader.usedBy(call, reader.analyzer.effectsBehind(member))
 	}
 }

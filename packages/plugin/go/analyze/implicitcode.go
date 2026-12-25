@@ -146,7 +146,7 @@ func (walker *ownershipWalker) converted(values ...*shimast.Node) {
 func (walker *ownershipWalker) testedInstance(expression *shimast.BinaryExpression) {
 	effect := noEffect()
 
-	for _, member := range walker.analyzer.instanceTests(expression.Right) {
+	for _, member := range walker.analyzer.instanceTests() {
 		effect = effect.joined(walker.analyzer.effectsBehind(member).at(settings.FirstElement))
 	}
 
@@ -157,11 +157,9 @@ func (walker *ownershipWalker) testedInstance(expression *shimast.BinaryExpressi
 	})
 }
 
-// instanceTests are the functions of the project that instanceof can run for a
-// class.
-func (analyzer *Analyzer) instanceTests(class *shimast.Node) []memberFunction {
-	return analyzer.fitting(memberKey{name: symbolNameSign + "hasInstance", kind: calledMember},
-		analyzer.checker.GetTypeAtLocation(class))
+// instanceTests are the functions of the project that instanceof can run.
+func (analyzer *Analyzer) instanceTests() []memberFunction {
+	return analyzer.named(memberKey{name: symbolNameSign + "hasInstance", kind: calledMember}, nil)
 }
 
 // conversionRuns reports whether converting one of the values to a number or
@@ -252,7 +250,7 @@ func (analyzer *Analyzer) madeByIterable(value *shimast.Node) bool {
 	function := standardFunctionOf(analyzer.checker.GetResolvedSignature(value).Declaration())
 
 	return analyzer.namesLibrary(calleeOf(value)) && !analyzer.methodOverridden(function.name) &&
-		slices.Contains([]string{"entries", "keys", "values", "matchAll", iteratorSymbol}, function.name)
+		slices.Contains([]string{entriesMethod, "keys", valuesMethod, "matchAll", iteratorSymbol}, function.name)
 }
 
 // disturbedByIterator is what the iterators do that the names of the project
@@ -397,7 +395,7 @@ func (walker *ownershipWalker) readFields(spread *shimast.Node) {
 	}
 
 	current := walker.analyzer.checker.GetTypeAtLocation(value)
-	walker.implicitly(value, walker.analyzer.everyAccessor(current, getterMember), nodeText(walker.file, spread))
+	walker.implicitly(value, walker.analyzer.copiedAccessors(current), nodeText(walker.file, spread))
 }
 
 // fieldsRun reports whether reading the fields of a value can run a getter of

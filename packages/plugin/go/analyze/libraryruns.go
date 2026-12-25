@@ -44,11 +44,13 @@ const (
 	constructorMember   = "constructor"
 	// toTextMethod is the method JSON.stringify runs of an object.
 	toTextMethod = "toJSON"
+	// joinMethod is the method that converting an array to a string runs.
+	joinMethod = "join"
 )
 
 func conversionNames() []string {
 	return []string{
-		symbolNameSign + "toPrimitive", "toString", "valueOf", "toLocaleString", "toISOString", "join",
+		symbolNameSign + "toPrimitive", "toString", "valueOf", "toLocaleString", "toISOString", joinMethod,
 	}
 }
 

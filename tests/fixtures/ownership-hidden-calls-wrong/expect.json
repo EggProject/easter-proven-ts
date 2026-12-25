@@ -31,6 +31,12 @@
         ]
       },
       {
+        "code": "CP200",
+        "file": "src/generator-gets-object.ts",
+        "line": 26,
+        "contains": ["Contract not proven for return value of sent."]
+      },
+      {
         "code": "CP100",
         "file": "src/getter-not-known.ts",
         "line": 3,
@@ -426,6 +432,46 @@
       },
       {
         "code": "CP100",
+        "file": "src/receiver-stored-by-interface.ts",
+        "line": 6,
+        "contains": [
+          "Contract violated: return value of control can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/receiver-stored-by-interface.ts",
+        "line": 31,
+        "contains": [
+          "shelf is used after it was moved into parameter this of shelf.keep at src/receiver-stored-by-interface.ts:30, which stores it at src/receiver-stored-by-interface.ts:21."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/receiver-stored-by-interface.ts",
+        "line": 34,
+        "contains": [
+          "shelf is used after it was moved into parameter this of shelf.keep at src/receiver-stored-by-interface.ts:30, which stores it at src/receiver-stored-by-interface.ts:21."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/receiver-stored-by-interface.ts",
+        "line": 35,
+        "contains": [
+          "shelf is used after it was moved into parameter this of shelf.keep at src/receiver-stored-by-interface.ts:30, which stores it at src/receiver-stored-by-interface.ts:21."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/receiver-stored-by-interface.ts",
+        "line": 35,
+        "contains": [
+          "Contract violated: return value of use can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
         "file": "src/reflect-runs-function.ts",
         "line": 3,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
@@ -467,12 +513,30 @@
         ]
       },
       {
+        "code": "CP200",
+        "file": "src/this-argument.ts",
+        "line": 32,
+        "contains": ["Contract not proven for parameter item.price of first when it calls spoil."]
+      },
+      {
         "code": "CP401",
         "file": "src/this-argument.ts",
         "line": 33,
         "contains": [
           "item is used after it was moved into the function [1, 2].reduce runs at src/this-argument.ts:31, which stores it at src/this-argument.ts:29"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/this-argument.ts",
+        "line": 33,
+        "contains": ["Contract not proven for parameter item.price of first when it returns."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/this-argument.ts",
+        "line": 33,
+        "contains": ["Contract not proven for return value of first."]
       }
     ]
   }

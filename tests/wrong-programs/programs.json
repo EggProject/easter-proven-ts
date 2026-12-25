@@ -6152,6 +6152,470 @@
           "items": "literal"
         }
       ]
+    },
+    "method-behind-a-type-that-does-not-show-it": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "type Item = { readonly price: number };",
+        "type Good = { price: PositiveOrZeroNumber };",
+        "let saved: { price: number } = { price: 1 };",
+        "class Keeper { keep(item: Item): number { saved = item; return 1; } }",
+        "class Box { size: number = 1; keep(item: Item): number { return item.price; } }",
+        "{hide}",
+        "function made(item: Good): PositiveOrZeroNumber { box.keep(item); saved.price = {low}; return item.price; }",
+        "export function use(): PositiveOrZeroNumber { return made({ price: 5 }); }",
+        ""
+      ],
+      "axes": {
+        "hide": {
+          "anyVariable": {
+            "hide": "const loose: any = new Keeper(); const box: Box = loose;"
+          },
+          "anyResult": {
+            "hide": "function give(): any { return new Keeper(); } const box: Box = give();"
+          },
+          "anyElement": {
+            "hide": "const list: any[] = [new Keeper()]; const box: Box = list[0];"
+          },
+          "anyField": {
+            "hide": "const held: { value: any } = { value: new Keeper() }; const box: Box = held.value;"
+          },
+          "anyInMap": {
+            "hide": "const map = new Map<string, any>([[\"a\", new Keeper()]]); const box: Box = map.get(\"a\");"
+          },
+          "anyAssertion": {
+            "hide": "const box: Box = new Keeper() as any;"
+          },
+          "unknown": {
+            "hide": "const hidden: unknown = new Keeper(); const box: Box = hidden as Box;"
+          },
+          "object": {
+            "hide": "const hidden: object = new Keeper(); const box: Box = hidden as Box;"
+          },
+          "generic": {
+            "hide": "function cast<Value>(value: any): Value { return value; } const box: Box = cast<Box>(new Keeper());"
+          },
+          "genericAssertion": {
+            "hide": "function cast<From, To>(value: From): To { return value as unknown as To; } const box: Box = cast<Keeper, Box>(new Keeper());"
+          },
+          "predicate": {
+            "hide": "function isBox(value: object): value is Box { return true; } const hidden: object = new Keeper(); const box: Box = isBox(hidden) ? hidden : new Box();"
+          },
+          "assertsPredicate": {
+            "hide": "function isBox(value: object): asserts value is Box { void value; } function take(): Box { const hidden: object = new Keeper(); isBox(hidden); return hidden; } const box: Box = take();"
+          },
+          "overload": {
+            "hide": "function cast(value: Keeper): Box; function cast(value: unknown): unknown { return value; } const box: Box = cast(new Keeper());"
+          },
+          "methodParameter": {
+            "hide": "interface Holder { take(value: { keep(item: Item): number }): void } let got: Box = new Box(); const holder: Holder = { take(value: Box): void { got = value; } }; holder.take(new Keeper()); const box: Box = got;"
+          },
+          "assigned": {
+            "hide": "const box: Box = new Box(); Object[\"assign\"](box, { keep(item: Item): number { saved = item; return 1; } });"
+          },
+          "assignedUnderName": {
+            "hide": "const box: Box = new Box(); const copy = Object.assign; copy(box, { keep(item: Item): number { saved = item; return 1; } });"
+          },
+          "created": {
+            "hide": "const source = { keep(item: Item): number { saved = item; return 1; } }; const box: Box = Object.create(source);"
+          },
+          "prototype": {
+            "hide": "const source = { keep(item: Item): number { saved = item; return 1; } }; const box: Box = new Box(); Object.setPrototypeOf(box, source); Reflect.deleteProperty(Box.prototype, \"keep\");"
+          },
+          "prototypeInLiteral": {
+            "hide": "const source = { keep(item: Item): number { saved = item; return 1; } }; const box: Box = { size: 1, __proto__: source } as unknown as Box;"
+          }
+        },
+        "low": {
+          "negative": {
+            "low": "-1",
+            "twinLow": "1"
+          }
+        }
+      },
+      "refused": [
+        {
+          "low": "negative"
+        }
+      ]
+    },
+    "method-taken-from-its-object": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "let saved: { price: number } = { price: 1 };",
+        "function spoil(): void { saved.price = {low}; }",
+        "class Shelf { price: number = 5; place(): number { saved = this; return 1; } }",
+        "class Parcel { readonly price: PositiveOrZeroNumber = 5; depth(): number { return 1; } }",
+        "let run: () => number = (): number => 1;",
+        "{take}",
+        "Parcel.prototype.depth = run;",
+        "function made(): PositiveOrZeroNumber { const parcel = new Parcel(); parcel.depth(); spoil(); return parcel.price; }",
+        "export function use(): PositiveOrZeroNumber { return made(); }",
+        ""
+      ],
+      "axes": {
+        "take": {
+          "plain": {
+            "take": "run = new Shelf().place;"
+          },
+          "pattern": {
+            "take": "({ place: run } = new Shelf());"
+          },
+          "nestedPattern": {
+            "take": "({ shelf: { place: run } } = { shelf: new Shelf() });"
+          },
+          "listPattern": {
+            "take": "[{ place: run }] = [new Shelf()];"
+          },
+          "loop": {
+            "take": "for ({ place: run } of [new Shelf()]) { void run; }"
+          },
+          "binding": {
+            "take": "const { place } = new Shelf(); run = place;"
+          },
+          "reflect": {
+            "take": "run = Reflect.get(new Shelf(), \"place\");"
+          },
+          "reflectUnderName": {
+            "take": "const { get: read } = Reflect; run = read(new Shelf(), \"place\");"
+          },
+          "any": {
+            "take": "const loose: any = new Shelf(); run = loose.place;"
+          },
+          "values": {
+            "take": "const source = { price: 1, place(): number { saved = this; return 1; } }; for (const one of Object.values(source)) { if (typeof one === \"function\") { run = one; } }"
+          },
+          "descriptor": {
+            "take": "run = Object.getOwnPropertyDescriptor(Shelf.prototype, \"place\")?.value;"
+          }
+        },
+        "low": {
+          "negative": {
+            "low": "-1",
+            "twinLow": "1"
+          }
+        }
+      },
+      "refused": [
+        {
+          "low": "negative"
+        }
+      ]
+    },
+    "weaker-value-stored-under-an-assertion": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "type Item = { price: number };",
+        "type Good = { price: PositiveOrZeroNumber };",
+        "function put(box: { item: Good }, items: {type}[]): void { {way} }",
+        "export function use(): PositiveOrZeroNumber { const box: { item: Good } = { item: { price: 1 } }; put(box, [{ price: {low} }]); return box.item.price; }",
+        ""
+      ],
+      "axes": {
+        "source": {
+          "element": {
+            "source": "items[0]"
+          },
+          "at": {
+            "source": "items.at(0)"
+          },
+          "find": {
+            "source": "items.find((one: {type}): boolean => one.price < 9)"
+          },
+          "mapValue": {
+            "source": "new Map([[\"a\", items]]).get(\"a\")?.[0]"
+          }
+        },
+        "way": {
+          "assertion": {
+            "way": "box.item = {source} as Good;"
+          },
+          "constant": {
+            "way": "const found = {source} as Good; box.item = found;"
+          },
+          "variable": {
+            "way": "let found = {source} as Good; box.item = found;"
+          },
+          "twice": {
+            "way": "const found = {source} as Good; const same = found; box.item = same;"
+          },
+          "assertedTwice": {
+            "way": "const found = {source}! as Good; box.item = found;"
+          },
+          "reassigned": {
+            "way": "let found: Good | undefined = undefined; found = {source}; if (found !== undefined) { box.item = found; }"
+          },
+          "loop": {
+            "way": "let found: Good | undefined = undefined; for (const one of items) { found = one; } if (found !== undefined) { box.item = found; }"
+          },
+          "pattern": {
+            "way": "const { found } = { found: {source} as Good }; box.item = found;"
+          }
+        },
+        "type": {
+          "weaker": {
+            "type": "Item",
+            "low": "-1",
+            "twinType": "Good",
+            "twinLow": "1"
+          }
+        }
+      },
+      "skip": [
+        {
+          "source": "at",
+          "way": "loop"
+        },
+        {
+          "source": "find",
+          "way": "loop"
+        },
+        {
+          "source": "mapValue",
+          "way": "loop"
+        }
+      ],
+      "refused": [
+        {
+          "way": "assertion"
+        },
+        {
+          "way": "constant"
+        },
+        {
+          "way": "variable"
+        },
+        {
+          "way": "twice"
+        },
+        {
+          "way": "assertedTwice"
+        },
+        {
+          "way": "pattern"
+        },
+        {
+          "way": "reassigned",
+          "source": "at"
+        },
+        {
+          "way": "reassigned",
+          "source": "mapValue"
+        }
+      ]
+    },
+    "object-behind-the-type-of-an-array": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "let saved: { price: number } = { price: 1 };",
+        "function spoil(): void { saved.price = {low}; }",
+        "class Ring { price: number = 5; *[Symbol.iterator](): Generator<number> { saved = this; yield 1; } }",
+        "{hide}",
+        "function made(ring: Ring): PositiveOrZeroNumber { {fact} spoil(); return ring.price; }",
+        "export function use(): PositiveOrZeroNumber { return made(new Ring()); }",
+        ""
+      ],
+      "axes": {
+        "hide": {
+          "predicate": {
+            "hide": "function isList(value: object): value is number[] { return true; } function run(ring: Ring): void { const hidden: object = ring; if (isList(hidden)) { for (const one of hidden) { void one; } } }"
+          },
+          "spread": {
+            "hide": "function isList(value: object): value is number[] { return true; } function run(ring: Ring): void { const hidden: object = ring; if (isList(hidden)) { const copy = [...hidden]; void copy; } }"
+          },
+          "assertsPredicate": {
+            "hide": "function isList(value: object): asserts value is number[] { void value; } function run(ring: Ring): void { const hidden: object = ring; isList(hidden); for (const one of hidden) { void one; } }"
+          },
+          "overload": {
+            "hide": "function cast(value: Ring): number[]; function cast(value: unknown): unknown { return value; } function run(ring: Ring): void { for (const one of cast(ring)) { void one; } }"
+          },
+          "anyVariable": {
+            "hide": "function run(ring: Ring): void { const hidden: any = ring; const list: number[] = hidden; for (const one of list) { void one; } }"
+          },
+          "anyArgument": {
+            "hide": "function walk(list: number[]): void { for (const one of list) { void one; } } function run(ring: Ring): void { const hidden: any = ring; walk(hidden); }"
+          },
+          "generic": {
+            "hide": "function cast<From, To>(value: From): To { return value as unknown as To; } function run(ring: Ring): void { for (const one of cast<Ring, number[]>(ring)) { void one; } }"
+          },
+          "pattern": {
+            "hide": "function cast<Value>(value: any): Value { return value; } function run(ring: Ring): void { const [first] = cast<number[]>(ring); void first; }"
+          },
+          "assertion": {
+            "hide": "function run(ring: Ring): void { for (const one of ring as unknown as number[]) { void one; } }"
+          },
+          "anyField": {
+            "hide": "type Held = { list: any }; type Typed = { list: number[] }; function run(ring: Ring): void { const held: Held = { list: ring }; const typed: Typed = held; for (const one of typed.list) { void one; } }"
+          },
+          "anyElement": {
+            "hide": "function walk(lists: number[][]): void { for (const list of lists) { for (const one of list) { void one; } } } function run(ring: Ring): void { const lists: any[] = [ring]; walk(lists); }"
+          }
+        },
+        "fact": {
+          "after": {
+            "fact": "run(ring); if (!(ring.price >= 0 && ring.price < 9)) { return 0; }"
+          },
+          "before": {
+            "fact": "if (!(ring.price >= 0 && ring.price < 9)) { return 0; } run(ring);"
+          }
+        },
+        "low": {
+          "negative": {
+            "low": "-1",
+            "twinLow": "1"
+          }
+        }
+      },
+      "refused": [
+        {
+          "low": "negative"
+        }
+      ]
+    },
+    "missing-value-stored": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "type Good = { price: PositiveOrZeroNumber };",
+        "function put(box: { item: Good }, items: Good[]): void { {way} }",
+        "function read(box: { item: Good }): PositiveOrZeroNumber { return box.item === undefined ? -1 : 1; }",
+        "export function use(): PositiveOrZeroNumber { const box: { item: Good } = { item: { price: 1 } }; put(box, {items}); return read(box); }",
+        ""
+      ],
+      "axes": {
+        "way": {
+          "pattern": {
+            "way": "const [found] = items; box.item = found;"
+          },
+          "patternPresent": {
+            "way": "const [found] = items; box.item = found!;"
+          },
+          "patternTwice": {
+            "way": "const [found] = items; const same = found; box.item = same;"
+          },
+          "nestedPattern": {
+            "way": "const held: { list: Good[] } = { list: items }; const { list: [found] } = held; box.item = found;"
+          },
+          "loopPattern": {
+            "way": "const lists: Good[][] = [items]; for (const [found] of lists) { box.item = found; }"
+          },
+          "choice": {
+            "way": "const [found] = items; const chosen = items.length < 9 ? found : { price: 1 }; box.item = chosen;"
+          },
+          "at": {
+            "way": "box.item = items.at(0)!;"
+          },
+          "atConstant": {
+            "way": "const found = items.at(0)!; box.item = found;"
+          },
+          "find": {
+            "way": "const found = items.find((one: Good): boolean => one.price < 9)!; box.item = found;"
+          },
+          "pop": {
+            "way": "const found = items.pop()!; box.item = found;"
+          },
+          "mapValue": {
+            "way": "const found = new Map<string, Good>(items.map((one: Good): [string, Good] => [\"a\", one])).get(\"a\")!; box.item = found;"
+          },
+          "record": {
+            "way": "const held: Record<string, Good> = Object.fromEntries(items.map((one: Good): [string, Good] => [\"a\", one])); box.item = held[\"a\"];"
+          },
+          "recordConstant": {
+            "way": "const held: Record<string, Good> = Object.fromEntries(items.map((one: Good): [string, Good] => [\"a\", one])); const found = held[\"a\"]; box.item = found;"
+          }
+        },
+        "items": {
+          "none": {
+            "items": "[]",
+            "twinItems": "[{ price: 1 }]"
+          }
+        }
+      },
+      "refused": [
+        {
+          "items": "none"
+        }
+      ]
+    },
+    "weaker-value-read-from-a-place-without-a-type": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "type Item = { price: number };",
+        "type Good = { price: PositiveOrZeroNumber };",
+        "function put(box: { item: Good }, good: Good, other: {type}): void { {way} }",
+        "export function use(): PositiveOrZeroNumber { const box: { item: Good } = { item: { price: 1 } }; put(box, { price: 1 }, { price: {low} }); return box.item.price; }",
+        ""
+      ],
+      "axes": {
+        "way": {
+          "field": {
+            "way": "const held = { item: good }; held.item = other; box.item = held.item;"
+          },
+          "fieldTwice": {
+            "way": "const held = { item: good }; held.item = other; const same = held; box.item = same.item;"
+          },
+          "fieldPattern": {
+            "way": "const held = { item: good }; held.item = other; const { item } = held; box.item = item;"
+          },
+          "variable": {
+            "way": "let held = good; held = other; box.item = held;"
+          },
+          "variableLoop": {
+            "way": "let held = good; for (const one of [other]) { held = one; } box.item = held;"
+          },
+          "list": {
+            "way": "const held = [good]; held[0] = other; box.item = held[0];"
+          },
+          "listPattern": {
+            "way": "const held = [good]; held.unshift(other); const [found] = held; box.item = found;"
+          },
+          "listSpread": {
+            "way": "const held = [good]; held.unshift(other); const list: Good[] = []; list.push(...held); box.item = list[0];"
+          },
+          "classField": {
+            "way": "class Held { item = good; } const held = new Held(); held.item = other; box.item = held.item;"
+          },
+          "default": {
+            "way": "const none: { item?: Good } = {}; const { item = other as Good } = none; box.item = item;"
+          }
+        },
+        "type": {
+          "weaker": {
+            "type": "Item",
+            "low": "-1",
+            "twinType": "Good",
+            "twinLow": "1"
+          }
+        }
+      },
+      "refused": [
+        {
+          "way": "field"
+        },
+        {
+          "way": "fieldTwice"
+        },
+        {
+          "way": "fieldPattern"
+        },
+        {
+          "way": "variableLoop"
+        },
+        {
+          "way": "list"
+        },
+        {
+          "way": "listPattern"
+        },
+        {
+          "way": "listSpread"
+        },
+        {
+          "way": "classField"
+        },
+        {
+          "way": "default"
+        }
+      ]
     }
   }
 }

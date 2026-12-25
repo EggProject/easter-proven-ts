@@ -6,7 +6,6 @@ import (
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
-	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -330,9 +329,9 @@ type effectsInference struct {
 // of a type, with the declaration TypeScript resolves.
 type joinedKey struct {
 	resolved *shimast.Node
-	receiver *shimchecker.Type
 	member   memberKey
 	byName   bool
+	ofArray  bool
 }
 
 // effectsAsker is who uses an effect of the round before: a function whose body
@@ -344,7 +343,7 @@ type effectsAsker struct {
 
 func functionAsker(function *shimast.Node) effectsAsker {
 	return effectsAsker{function: function, member: joinedKey{
-		resolved: nil, receiver: nil, member: memberKey{name: anyName, kind: calledMember}, byName: false,
+		resolved: nil, member: memberKey{name: anyName, kind: calledMember}, byName: false, ofArray: false,
 	}}
 }
 

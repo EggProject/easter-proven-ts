@@ -3252,42 +3252,6 @@
       },
       {
         "code": "CP100",
-        "file": "src/receiver-stored-by-interface.ts",
-        "line": 6,
-        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP401",
-        "file": "src/receiver-stored-by-interface.ts",
-        "line": 31,
-        "contains": [
-          "shelf is used after it was moved into parameter this of shelf.keep at src/receiver-stored-by-interface.ts:30, which stores it at src/receiver-stored-by-interface.ts:21"
-        ]
-      },
-      {
-        "code": "CP401",
-        "file": "src/receiver-stored-by-interface.ts",
-        "line": 34,
-        "contains": [
-          "shelf is used after it was moved into parameter this of shelf.keep at src/receiver-stored-by-interface.ts:30, which stores it at src/receiver-stored-by-interface.ts:21"
-        ]
-      },
-      {
-        "code": "CP401",
-        "file": "src/receiver-stored-by-interface.ts",
-        "line": 35,
-        "contains": [
-          "shelf is used after it was moved into parameter this of shelf.keep at src/receiver-stored-by-interface.ts:30, which stores it at src/receiver-stored-by-interface.ts:21"
-        ]
-      },
-      {
-        "code": "CP100",
-        "file": "src/receiver-stored-by-interface.ts",
-        "line": 35,
-        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
-      },
-      {
-        "code": "CP100",
         "file": "src/reduce-captured.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]

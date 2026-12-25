@@ -274,9 +274,12 @@ func (analyzer *Analyzer) runForArgument(
 	switch {
 	case function.owner == jsonObject:
 		return slices.Concat(analyzer.memberIndex().functions[memberKey{name: toTextMethod, kind: calledMember}],
-			analyzer.everyAccessor(current, getterMember))
+			analyzer.copiedAccessors(current))
 	case iterates(node, function):
 		return analyzer.iterationFunctions(argument)
+	case function.owner == objectConstructor &&
+		slices.Contains([]string{assignMethod, entriesMethod, valuesMethod}, function.name):
+		return analyzer.copiedAccessors(current)
 	case function.owner == objectConstructor, function.owner == reflectNamespace, function.name == cloneFunction:
 		return analyzer.everyAccessor(current, getterMember)
 	case isArrayOwner(function.owner), convertsNothing(function):
@@ -297,7 +300,7 @@ func (analyzer *Analyzer) elementConversions(array *shimast.Node) []memberFuncti
 	}
 
 	for _, element := range analyzer.typeArguments(current) {
-		functions = append(functions, analyzer.implicitMembers(element, calledMember, conversionNames()...)...)
+		functions = append(functions, analyzer.conversionsOf(element)...)
 	}
 
 	return functions

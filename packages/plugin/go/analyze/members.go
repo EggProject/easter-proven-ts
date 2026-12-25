@@ -340,6 +340,8 @@ const (
 	pushMethod    = "push"
 	unshiftMethod = "unshift"
 	popMethod     = "pop"
+	valuesMethod  = "values"
+	entriesMethod = "entries"
 	shiftMethod   = "shift"
 	fillMethod    = "fill"
 	spliceMethod  = "splice"
@@ -462,9 +464,9 @@ func (prover *prover) keepsWritten(declared *shape, expression *shimast.Node, ar
 
 	switch {
 	case expression.Kind == shimast.KindSpreadElement:
-		written = prover.analyzer.spreadType(expression.Expression())
+		written = prover.analyzer.checkedElements(expression.Expression())
 	case !argument.isKnown():
-		written = prover.analyzer.writtenType(expression)
+		written = prover.analyzer.checkedType(expression)
 	default:
 	}
 
@@ -482,24 +484,27 @@ func (analyzer *Analyzer) fulfils(written, declared *shape, seen map[shapePair]b
 
 	seen[pair] = true
 
-	inner, _ := optionalInner(written)
-	asked, _ := optionalInner(declared)
+	switch {
+	case written.kind == shapeUnion:
+		return all(written.members, func(member *shape) bool { return analyzer.fulfils(member, declared, seen) })
+	case written.kind == shapeLiteral && written.literal == undefinedText:
+		return acceptsUndefined(declared)
+	default:
+		asked, _ := optionalInner(declared)
 
-	if inner.kind == shapeUnion {
-		return all(inner.members, func(member *shape) bool { return analyzer.fulfils(member, asked, seen) })
+		return written.kind == asked.kind && analyzer.fulfilsKind(written, asked, seen)
 	}
+}
 
-	if inner.kind != asked.kind {
-		return false
-	}
-
-	switch asked.kind {
+// fulfilsKind is fulfils for two types of one kind.
+func (analyzer *Analyzer) fulfilsKind(written, declared *shape, seen map[shapePair]bool) bool {
+	switch declared.kind {
 	case shapeObject:
-		return analyzer.fulfilsFields(inner, asked, seen)
+		return analyzer.fulfilsFields(written, declared, seen)
 	case shapeArray:
-		return analyzer.fulfils(inner.element(), asked.element(), seen)
+		return analyzer.fulfils(written.element(), declared.element(), seen)
 	case shapeScalar:
-		return sameContract(inner, asked)
+		return sameContract(written, declared)
 	default:
 		return false
 	}

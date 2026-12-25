@@ -404,7 +404,7 @@ func (reader *groupReader) binary(node *shimast.Node) {
 func (reader *groupReader) testedInstance(expression *shimast.BinaryExpression) {
 	tested := reader.groupOf(expression.Left)
 
-	for _, member := range reader.analyzer.instanceTests(expression.Right) {
+	for _, member := range reader.analyzer.instanceTests() {
 		if tested != nil {
 			reader.applied(tested, reader.analyzer.effectsBehind(member).at(settings.FirstElement))
 		}
@@ -686,8 +686,8 @@ func (reader *groupReader) spread(node *shimast.Node) {
 func (reader *groupReader) spreadFields(node *shimast.Node) {
 	reader.ranByLibrary(
 		[]*shimast.Node{node.Expression()}, reader.analyzer.unnamedMembers(node.Expression(), getterMember))
-	reader.implicitly(reader.groupOf(node.Expression()), reader.analyzer.everyAccessor(
-		reader.analyzer.checker.GetTypeAtLocation(node.Expression()), getterMember))
+	reader.implicitly(reader.groupOf(node.Expression()), reader.analyzer.copiedAccessors(
+		reader.analyzer.checker.GetTypeAtLocation(node.Expression())))
 }
 
 func (reader *groupReader) await(node *shimast.Node) {

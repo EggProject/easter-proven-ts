@@ -714,7 +714,7 @@ func sameArrayMethods() []string { return []string{sortMethod, "reverse", fillMe
 func elementMethods() []string {
 	return []string{
 		filterMethod, "slice", "concat", toSortedMethod, "toReversed", "toSpliced", "with", findMethod, "findLast",
-		"at", "flat", popMethod, shiftMethod, spliceMethod, "values",
+		"at", "flat", popMethod, shiftMethod, spliceMethod, valuesMethod,
 	}
 }
 

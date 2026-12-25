@@ -77,9 +77,6 @@ type memberFunction struct {
 	// declaration is the function, or nil when the member gets a value that
 	// is not a function written in the project under a name.
 	declaration *shimast.Node
-	// owner is the type of the objects that have the member, or nil when it is
-	// not known.
-	owner *shimchecker.Type
 	// given marks a member that code outside the project can replace because it
 	// got the object: the project has lost that object with all it holds, so
 	// for the question who holds a value the member does not count. The value a
@@ -106,11 +103,11 @@ type memberFunction struct {
 // unknownMember is a function nobody knows in the place of a member.
 func unknownMember() memberFunction { return projectMember(nil) }
 
-// projectMember is a function of the project in the place of a member whose
-// owner is not known, or one nobody knows when it is nil.
+// projectMember is a function of the project in the place of a member, or one
+// nobody knows when it is nil.
 func projectMember(declaration *shimast.Node) memberFunction {
 	return memberFunction{
-		declaration: declaration, owner: nil, given: false, trap: false, uncallable: false, placed: false,
+		declaration: declaration, given: false, trap: false, uncallable: false, placed: false,
 		written: false, inherits: false,
 	}
 }
@@ -159,8 +156,8 @@ type memberIndex struct {
 	misled map[*shimast.Symbol]bool
 	// loose are the objects whose members other objects can get (collectLoose).
 	loose map[*shimast.Symbol]bool
-	// fitting remembers the functions behind a member of a type.
-	fitting map[fittingKey][]memberFunction
+	// named remembers the functions behind a member with a name.
+	named map[askedMember][]memberFunction
 	// replaced are the names under which the project writes a member after its
 	// object was made, or code that is not visible can do so (collectCrossing).
 	replaced map[string]bool
@@ -180,9 +177,6 @@ type memberIndex struct {
 	readsBrought map[*shimchecker.Type]bool
 	// counted are the types whose size the search has added (countParts).
 	counted map[*shimchecker.Type]bool
-	// target is the type of the object whose member is being collected, when
-	// the function that writes it shows it.
-	target *shimchecker.Type
 	// callsHidden reports whether a function can have a type that cannot be
 	// called (hidesFunctions).
 	callsHidden func() bool
@@ -295,24 +289,21 @@ func memberNameOf(access *shimast.Node) *shimast.Node {
 }
 
 // effectsOfMember joins what the member TypeScript resolves, its overrides and
-// the functions do that an object of the type of the receiver can have in its
-// place (fitting); without a declaration it resolves none. A function that can
-// be in its place by its name alone adds only what it can disturb: the types do
-// not show every object that can have them, because TypeScript gives an object
-// more members (Object.assign, a spread), narrows them, and an assertion gives
-// any type. So a type is no proof that a function is not reached, and a name is
-// no proof that it is. Every call of the member gets the same result, so nobody
-// may change it.
+// every function with its name do (named); without a declaration it resolves
+// none. Every call of the member gets the same result, so nobody may change it.
 func (analyzer *Analyzer) effectsOfMember(
 	key memberKey, declaration *shimast.Node, receiver *shimchecker.Type,
 ) *functionEffects {
-	asked := joinedKey{member: key, resolved: declaration, receiver: receiver, byName: false}
+	asked := joinedKey{
+		member: key, resolved: declaration, byName: false,
+		ofArray: receiver != nil && analyzer.isArrayLike(receiver),
+	}
 
 	return analyzer.effects.joinedOnce(asked, func() *functionEffects {
 		result := noEffects(declaration)
 		analyzer.includeResolved(result, key, declaration)
 
-		for _, member := range analyzer.membersThatFit(key, receiver) {
+		for _, member := range analyzer.named(key, receiver) {
 			if member.declaration == nil || member.declaration != declaration {
 				result.include(analyzer.effectsBehind(member))
 			}
@@ -468,7 +459,7 @@ func isAccessor(declaration *shimast.Node, kind memberKind) bool {
 // disturbanceByName is what the functions of the project that a member with a
 // name can run do not leave as it is.
 func (analyzer *Analyzer) disturbanceByName(key memberKey) disturbance {
-	asked := joinedKey{member: key, resolved: nil, receiver: nil, byName: true}
+	asked := joinedKey{member: key, resolved: nil, byName: true, ofArray: false}
 
 	return analyzer.effects.joinedOnce(asked, func() *functionEffects {
 		result := noEffects(nil)
@@ -521,8 +512,8 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		runs: map[memberKey][]memberFunction{}, inheriting: nil, holders: map[*shimast.Node]bool{},
 		disguised: false, generates: false, moves: false, callsHidden: sync.OnceValue(analyzer.hidesFunctions),
 		narrowed: map[*shimast.Symbol]bool{}, elementNarrowed: false,
-		misled: map[*shimast.Symbol]bool{}, loose: map[*shimast.Symbol]bool{}, target: nil,
-		fitting: map[fittingKey][]memberFunction{}, replaced: map[string]bool{}, errorClasses: nil, givesErrors: false,
+		misled: map[*shimast.Symbol]bool{}, loose: map[*shimast.Symbol]bool{},
+		named: map[askedMember][]memberFunction{}, replaced: map[string]bool{}, errorClasses: nil, givesErrors: false,
 		crossed: map[crossing]bool{}, typedCalls: nil, bringsFunctions: false,
 		thisUsers: nil, namesThis: map[*shimast.Node]bool{}, taken: map[takenMember]bool{},
 		detached: map[*shimast.Node]bool{}, brought: map[string][]*shimchecker.Type{},
@@ -587,7 +578,7 @@ func (analyzer *Analyzer) collectExpression(node *shimast.Node) {
 		analyzer.collectWriterUse(node)
 	case shimast.KindThisKeyword:
 		analyzer.collectThisUser(node)
-	case shimast.KindObjectBindingPattern:
+	case shimast.KindObjectBindingPattern, shimast.KindObjectLiteralExpression:
 		analyzer.collectTakenByPattern(node)
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
 		analyzer.collectTakenMember(node)
@@ -610,10 +601,6 @@ func (index *memberIndex) add(name string, kind memberKind, member memberFunctio
 
 // declareFunction adds a function that a member has from the start.
 func (index *memberIndex) declareFunction(name string, kind memberKind, member memberFunction) {
-	if member.owner == nil {
-		member.owner = index.target
-	}
-
 	key := memberKey{name: name, kind: kind}
 	if len(index.functions[key]) == settings.EmptyLength && !slices.Contains(index.names, name) {
 		index.names = append(index.names, name)
@@ -706,7 +693,6 @@ func (analyzer *Analyzer) collectWrittenMember(target *shimast.Node) {
 	}
 
 	member := unknownMember()
-	member.owner = analyzer.writtenOwner(target)
 	source := target
 
 	if value != nil {
@@ -725,16 +711,6 @@ func (analyzer *Analyzer) collectWrittenMember(target *shimast.Node) {
 	default:
 		analyzer.addToEveryName(analyzer.checker.GetTypeAtLocation(target.Expression()), member)
 	}
-}
-
-// writtenOwner is the type of the object an assignment writes a member of, or
-// nil when it hides what it is.
-func (analyzer *Analyzer) writtenOwner(target *shimast.Node) *shimchecker.Type {
-	if analyzer.hidesType(target.Expression()) {
-		return nil
-	}
-
-	return analyzer.checker.GetTypeAtLocation(target.Expression())
 }
 
 // addToEveryName adds a function under every name of a type, because the name
@@ -854,7 +830,6 @@ func (analyzer *Analyzer) collectDeclaredMember(node *shimast.Node) {
 	}
 
 	member := projectMember(declaration)
-	member.owner = analyzer.ownerOf(node)
 	member.uncallable = analyzer.isUncallable(node)
 	member.inherits = isClass(node.Parent) && analyzer.leavesProject(node.Parent)
 	analyzer.addDeclared(node, memberKey{name: name, kind: kind}, member)
@@ -870,9 +845,7 @@ func (analyzer *Analyzer) addDeclared(node *shimast.Node, key memberKey, member 
 	analyzer.effects.members.declareFunction(key.name, key.kind, member)
 
 	if key.kind == getterMember && analyzer.givesFunction(node) {
-		given := unknownMember()
-		given.owner = member.owner
-		analyzer.effects.members.declareFunction(key.name, calledMember, given)
+		analyzer.effects.members.declareFunction(key.name, calledMember, unknownMember())
 	}
 }
 

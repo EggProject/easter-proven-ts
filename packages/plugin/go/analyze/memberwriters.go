@@ -111,13 +111,6 @@ func (analyzer *Analyzer) collectWrites(name string, node *shimast.Node) {
 		return
 	}
 
-	if name != fromEntriesMethod && name != createMethod && len(arguments) > settings.EmptyLength &&
-		!analyzer.hidesType(arguments[settings.FirstElement]) {
-		analyzer.effects.members.target = analyzer.checker.GetTypeAtLocation(arguments[settings.FirstElement])
-
-		defer func() { analyzer.effects.members.target = nil }()
-	}
-
 	analyzer.collectWritten(name, node, arguments)
 }
 
@@ -141,7 +134,11 @@ func (analyzer *Analyzer) collectWritten(name string, node *shimast.Node, argume
 	}
 }
 
-func isSpread(argument *shimast.Node) bool { return argument.Kind == shimast.KindSpreadElement }
+// isSpread reports whether an argument is spread. The texts of a tagged template
+// are an argument without a node.
+func isSpread(argument *shimast.Node) bool {
+	return argument != nil && argument.Kind == shimast.KindSpreadElement
+}
 
 // collectNamedWrite adds what Object.defineProperty, Reflect.defineProperty and
 // Reflect.set write.

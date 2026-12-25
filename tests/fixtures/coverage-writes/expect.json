@@ -719,6 +719,24 @@
         "contains": ["Contract violated: value assigned to prices[0] in lower"]
       },
       {
+        "code": "CP200",
+        "file": "src/unproven-value-stored.ts",
+        "line": 11,
+        "contains": ["Contract not proven for value assigned to box.item in missingWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/unproven-value-stored.ts",
+        "line": 15,
+        "contains": ["Contract not proven for value assigned to box.item in assertedWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/unproven-value-stored.ts",
+        "line": 21,
+        "contains": ["Contract not proven for value assigned to box.item in withoutATypeWrong."]
+      },
+      {
         "code": "CP100",
         "file": "src/variable-assignment.ts",
         "line": 11,

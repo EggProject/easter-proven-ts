@@ -97,6 +97,8 @@ type Analyzer struct {
 	// bindingTypes those through which variables and parameters are written.
 	classShapes  map[*shimast.Node]*shape
 	bindingTypes map[*shimast.Symbol]*shape
+	// typeTrusts are what is known of the values of names without an assertion.
+	typeTrusts map[*shimast.Symbol]typeTrust
 	// eitherShapes are the unions made for a value that is one of several, by
 	// their first member.
 	eitherShapes map[*shape][]*shape
@@ -155,6 +157,7 @@ func New(
 		scalarShapes:      map[string]*shape{},
 		classShapes:       map[*shimast.Node]*shape{},
 		bindingTypes:      map[*shimast.Symbol]*shape{},
+		typeTrusts:        map[*shimast.Symbol]typeTrust{},
 		eitherShapes:      map[*shape][]*shape{},
 		readonlyTypes:     map[*shimchecker.Type]bool{},
 		conditions:        map[*shape]bool{},

@@ -57,6 +57,22 @@
         "contains": ["Contract not proven for return value of changedWrong"]
       },
       {
+        "code": "CP401",
+        "file": "src/method-of-the-same-name.ts",
+        "line": 27,
+        "contains": [
+          "item is used after it was moved into parameter item of reader.keep at src/method-of-the-same-name.ts:25, which stores it at src/method-of-the-same-name.ts:12."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/method-of-the-same-name.ts",
+        "line": 32,
+        "contains": [
+          "item is used after it was moved into parameter item of new Reader().keep at src/method-of-the-same-name.ts:30, which stores it at src/method-of-the-same-name.ts:12."
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/module-constant-held.ts",
         "line": 13,

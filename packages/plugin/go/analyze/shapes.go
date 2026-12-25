@@ -716,7 +716,8 @@ func (analyzer *Analyzer) heritageShape(base *shimast.Node) *shape {
 	}
 
 	declaration := symbol.Declarations()[settings.FirstElement]
-	if isStandardLibraryFile(sourceFileOf(declaration)) && symbol.Name() == recordTypeName {
+	if isStandardLibraryFile(sourceFileOf(declaration)) && symbol.Name() == recordTypeName &&
+		len(base.TypeArguments()) > valueMember {
 		resolved := newShape(shapeObject, symbol.Name())
 		resolved.indexed = analyzer.shapeOf(base.TypeArguments()[valueMember])
 
