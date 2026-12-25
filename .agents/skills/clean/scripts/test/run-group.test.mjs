@@ -70,6 +70,9 @@ test('a command that cannot be started gives the reason and 127, a wrong call th
   const notStarted = run('30', 'no-such-command-of-this-test')
   assert.equal(notStarted.status, 127)
   assert.match(notStarted.stderr, /no-such-command-of-this-test ENOENT/)
+  const inFile = run('30', `${SCRIPT}/command`) // Node throws here, and sends no event
+  assert.equal(inFile.status, 127)
+  assert.match(inFile.stderr, /^spawn ENOTDIR\n$/)
   for (const wrong of [[], ['30'], ['sh', 'ls'], ['0', 'true'], ['2147484', 'true']]) {
     const result = run(...wrong)
     assert.equal(result.status, 2)
@@ -77,9 +80,12 @@ test('a command that cannot be started gives the reason and 127, a wrong call th
   }
 })
 
-test('the reason why a command cannot be started waits for a full pipe', () => {
-  // 65536 bytes fill the pipe, and nobody reads it before the script had the time to write its message.
-  const shell = '(head -c 65536 /dev/zero; "$0" "$1" 30 no-such-command-of-this-test 2>&1; echo $?) | (sleep 2; tr -d "\\0")'
-  const result = spawnSync('sh', ['-c', shell, process.execPath, SCRIPT], { encoding: 'utf8', timeout: LONGEST_RUN_MS, killSignal: 'SIGKILL' })
-  assert.match(result.stdout, /no-such-command-of-this-test ENOENT\n127\n$/)
+test('a full pipe holds back neither the reason why a command cannot be started nor the end of the leader', () => {
+  // 65536 bytes fill the pipe. It is read only after the processes are listed.
+  const command = `no-such-command-${process.pid}`
+  const shell = '(head -c 65536 /dev/zero; "$0" "$1" 30 "$2" 2>&1; echo $?) | (sleep 2; ps -axwwo command; tr -d "\\0")'
+  const result = spawnSync('sh', ['-c', shell, process.execPath, SCRIPT, command], { encoding: 'utf8', timeout: LONGEST_RUN_MS, killSignal: 'SIGKILL' })
+  assert.ok(result.stdout.includes(`${SCRIPT} 30 ${command}\n`), 'the script has to wait for the pipe when the processes are listed')
+  assert.ok(!result.stdout.includes(`--leader 30 ${command}`))
+  assert.match(result.stdout, /no-such-command-\d+ ENOENT\n127\n$/)
 })
