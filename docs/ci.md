@@ -35,7 +35,11 @@ Some tests read files of every kind, for example the one that looks for a repeat
 
 A change of what runs the steps (`scripts/test.mjs` and its modules, `.github/workflows/ci.yml`, `.github/actions/`) runs all of them. So does a `.gitattributes` in any folder, because Git can write other files differently by it, and no trace shows that.
 
-The changed program decides that itself, and a defect that selects too little would leave out its own test too. So the job `format` runs [tests/affected.test.mjs](../tests/affected.test.mjs) for every pull request without asking the selection.
+The changed program decides that itself, so a defect in it could leave out its own test, and every job would be green without a test. Three things prevent that:
+
+- The job `format` tests what selects, runs and traces the steps, and the workflows, for every pull request and without asking the selection: `tests/affected.test.mjs`, `tests/run.test.mjs`, `tests/steps.test.mjs`, `tests/trace.test.mjs` and `tests/workflows.test.mjs`.
+- A job leaves out its steps only when the answer of the selection is the text `false`. When the answer does not arrive, the job runs.
+- In the CI a selected step that did not run fails the run, whatever left it out.
 
 ## An example
 

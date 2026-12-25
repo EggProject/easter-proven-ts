@@ -24,19 +24,9 @@ import {
   write,
 } from "./affected-repository.mjs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { SUCCESS } from "#scripts/settings.mjs";
 import assert from "node:assert/strict";
 import { git } from "./home-folder-repository.mjs";
 import path from "node:path";
-import { runCaptured } from "#scripts/child-process.mjs";
-
-// How "npm test" begins the output of a step that it ran.
-const RAN = /^=== (?<label>.+) \([\d.]+ s\)$/gmu;
-// The folders of programs without those of the npm packages, which the disposable repository does not have.
-const FOLDERS = (process.env.PATH ?? "").split(path.delimiter);
-const WITHOUT_PACKAGES = FOLDERS.filter((folder) => !folder.includes("node_modules")).join(
-  path.delimiter,
-);
 
 /**
  * Sorts names as the selection does.
@@ -246,26 +236,6 @@ await suite("npm test and the CI", async () => {
     await runScript(["scripts/affected.mjs", "vet", "examples"], variables);
     await runScript(["scripts/affected.mjs", "vet", "go"], variables);
     assert.equal(await readFile(answers, "utf8"), "affected=true\naffected=false\n");
-  });
-});
-
-await suite("a run of npm test", async () => {
-  beforeEach(reset);
-  await test("it runs every selected step that it is asked for, and fails when one of them fails", async () => {
-    await write("docs/performance.md");
-    const names = ["format", "scripts"];
-    const list = await runScript(["scripts/test.mjs", "--list", ...names]);
-    const asked = /** @type {{ name: string, item: string }[]} */ (JSON.parse(list));
-    // Without the npm packages the steps fail here, which is what this test needs.
-    const { output, status } = await runCaptured(process.execPath, ["scripts/test.mjs", ...names], {
-      directory,
-      environment: { PATH: WITHOUT_PACKAGES },
-    });
-    const ran = Array.from(output.matchAll(RAN), ({ groups }) => groups?.label ?? "");
-    const labels = asked.map(({ item, name }) => `${name} ${item}`.trim());
-    assert.deepEqual(sorted(ran), sorted(labels));
-    assert.notEqual(status, SUCCESS);
-    assert.match(output, /^Failed: .*\bformat\b/mu);
   });
 });
 

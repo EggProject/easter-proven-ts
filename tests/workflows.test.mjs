@@ -1,4 +1,4 @@
-// Tests of the workflows: the CI runs every test and every check exactly once, a job leaves its steps out only when the change affects nothing that it runs, and no failure is ignored.
+// Tests of the workflows: the jobs of the CI run every test and every check, each in one job, a job leaves its steps out only when the change affects nothing that it runs, and no failure is ignored.
 import { EMPTY_LENGTH, REPOSITORY_ROOT, TESTS_PATH, WORKFLOWS_PATH } from "#scripts/settings.mjs";
 import { readFile, readdir } from "node:fs/promises";
 import { allSteps } from "#scripts/steps.mjs";
@@ -45,9 +45,13 @@ const nameOutsideOfDrafts = (name) =>
 const FINAL_NAME = nameOutsideOfDrafts(FINAL_JOB);
 // The job that runs without the selection: it also checks every commit of the pull request.
 const UNSELECTED_JOB = "format";
+// A defect in what they test could leave out its own test, and then every job would be green without a test.
+const UNSELECTED_TESTS = ["affected", "run", "steps", "trace", "workflows"].map(
+  (name) => `tests/${name}.test.mjs`,
+);
 const SHARED_JOB = "build-plugin";
 const SELECTION = "./.github/actions/affected";
-const WHEN_AFFECTED = "steps.affected.outputs.affected == 'true'";
+const WHEN_AFFECTED = "steps.affected.outputs.affected != 'false'";
 const CHECKOUT = "actions/checkout";
 const WHOLE_HISTORY = 0;
 
@@ -74,7 +78,7 @@ const namesRunBy = ({ steps }) => {
 const { jobs, on } = await readWorkflow("ci.yml");
 const repositorySteps = await allSteps(await repositoryFiles());
 
-await test("the CI runs every step of the repository exactly once, each under the trace", () => {
+await test("the selected steps of the CI are those of the repository, each in one job and under the trace", () => {
   const names = new Set(repositorySteps.map(({ name }) => name));
   assert.deepEqual(
     Object.values(jobs)
@@ -140,21 +144,34 @@ await test("the last job accepts nothing but success", () => {
   );
 });
 
-await test("the test of the selection runs without asking the selection", () => {
-  const command = "node --test tests/affected.test.mjs";
+await test("what selects, runs and traces the steps is tested without asking the selection", () => {
+  const command = `node --test ${UNSELECTED_TESTS.join(" ")}`;
   const step = jobs[UNSELECTED_JOB].steps.find(({ run }) => run === command);
   assert.ok(step, `${UNSELECTED_JOB} runs ${command}`);
   assert.ok(!("if" in step) && !("continue-on-error" in step));
 });
 
-await test("a selection that fails makes its job fail", async () => {
+await test("the answer of the selection reaches the job, and a selection that fails makes its job fail", async () => {
   const file = path.join(REPOSITORY_ROOT, SELECTION, "action.yml");
-  const { runs } = /** @type {{ runs: { steps: readonly JobStep[] } }} */ (
-    parse(await readFile(file, "utf8"))
+  const { outputs, runs } =
+    /** @type {{ outputs: Readonly<Record<string, { value: string }>>, runs: { steps: readonly JobStep[] } }} */ (
+      parse(await readFile(file, "utf8"))
+    );
+  const [selection, ...others] = runs.steps.filter(({ run = "" }) => run !== "");
+  assert.deepEqual(others, []);
+  assert.equal(selection.run, "node scripts/affected.mjs $STEPS");
+  assert.equal(
+    outputs.affected.value,
+    ["$", `{{ steps.${selection.id ?? ""}.outputs.affected }}`].join(""),
   );
-  const commands = runs.steps.flatMap(({ run = "" }) => (run === "" ? [] : [run]));
-  assert.deepEqual(commands, ["node scripts/affected.mjs $STEPS"]);
-  assert.ok(runs.steps.every((step) => !("continue-on-error" in step)));
+  assert.ok(runs.steps.every((step) => !("if" in step) && !("continue-on-error" in step)));
+});
+
+await test("npm test is the program that runs the steps, and nothing hides its exit status", async () => {
+  const manifest = /** @type {{ scripts: Readonly<Record<string, string>> }} */ (
+    JSON.parse(await readFile(path.join(REPOSITORY_ROOT, "package.json"), "utf8"))
+  );
+  assert.equal(manifest.scripts.test, "node scripts/test.mjs");
 });
 
 await test("a skipped run of a draft does not count as the check title", async () => {

@@ -1,4 +1,4 @@
-// The disposable repository of tests/affected.test.mjs, whose main branch has one commit. It has the scripts, the tests and the npm packages of this one, and a few made-up files in place of the others, so that a change of a document or of a fixture here does not have to run these tests. The selection runs in the test itself, from the scripts of the copy, because a process for each case would cost more than the selection.
+// The disposable repository of tests/affected.test.mjs and tests/run.test.mjs, whose main branch has one commit. It has the scripts, the tests and the npm packages of this one, and a few made-up files in place of the others, so that a change of a document or of a fixture here does not have to run these tests. The selection runs in the test itself, from the scripts of the copy, because a process for each case would cost more than the selection.
 import { FILES_ADDRESS, PROJECT_NAME, REPOSITORY_ROOT, SUCCESS } from "#scripts/settings.mjs";
 import { appendFile, cp, glob, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
@@ -62,7 +62,7 @@ const MADE_UP = {
   [`${GO}/solvers/solvers_test.go`]: TEST_ENVIRONMENT,
   "packages/types/index.d.ts": "",
   "scripts/setup.sh": "",
-  // Empty, because this test runs steps there: with a defect in the selection it would start itself again without an end.
+  // Empty, as tests/run.test.mjs below: both start steps here, and with a defect in the selection they would start themselves again without an end.
   "tests/affected.test.mjs": "",
   "tests/fixtures/config-disabled/src/discount.ts": "",
   "tests/fixtures/config-disabled/tsconfig.json": "",
@@ -71,6 +71,7 @@ const MADE_UP = {
     'import type { ReactNode } from "react";\n',
   "tests/fixtures/loops-wrong/src/main.ts": "",
   "tests/fixtures/steel-thread-buggy/src/discount.ts": "",
+  "tests/run.test.mjs": "",
 };
 
 const directory = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-affected-`));

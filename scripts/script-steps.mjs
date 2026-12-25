@@ -34,16 +34,17 @@ const PROBE_RESULTS = new RegExp(
 const TEXT_FILES = /\.(?:[cm]?js|go|html|json|md|mod|sh|tsx?|yml)$|^(?:\.gitignore|Dockerfile)$/u;
 const VERSIONED_FILES = /\.(?:json|md|mjs|cjs|go|yml)$/u;
 const EVERY_FILE = /^/u;
+// Two tests copy these modules into a repository of their own.
+const COPIED_REPOSITORY = {
+  files: [/^(?:scripts|tests)\/[^/]+\.mjs$/u, "package.json", "package-lock.json"],
+};
 
 /**
  * What a test of tests/ or of the scripts of a skill reads besides its modules.
  * @type {Readonly<Record<string, Partial<Inputs> & { readonly isGeneral?: boolean }>>}
  */
 const TEST_DATA = {
-  // It copies these modules into a repository of its own.
-  "affected.test.mjs": {
-    files: [/^(?:scripts|tests)\/[^/]+\.mjs$/u, "package.json", "package-lock.json"],
-  },
+  "affected.test.mjs": COPIED_REPOSITORY,
   "container.test.mjs": { files: ["scripts/"] },
   "coverage.test.mjs": { files: ["docs/coverage.md", "docs/coverage/", PROBES, PROBE_RESULTS] },
   "elements.test.mjs": { files: ["docs/coverage-elements/", PROBES] },
@@ -81,6 +82,7 @@ const TEST_DATA = {
     ],
   },
   "release.test.mjs": { files: [VERSIONED_FILES, ".releaserc.json"], isGeneral: true },
+  "run.test.mjs": COPIED_REPOSITORY,
   "scripts.test.mjs": {
     files: [
       // Oxlint names its rules only after it has looked into the folders that it would lint.

@@ -22,20 +22,14 @@ const isContinuousIntegration =
 
 /**
  * Builds the z3 platform package of this platform, which the plugin and the tests use.
- * @returns {Promise<boolean>} True when it is built; false when it is unavailable locally.
- * @throws {Error} When it is unavailable in continuous integration.
+ * @returns {Promise<boolean>} True when it is built; false when it is unavailable.
  */
 const solverAvailable = async () => {
   try {
     await buildSolverPackages([currentPlatform()]);
     return true;
   } catch (error) {
-    if (isContinuousIntegration) {
-      throw new Error("z3 is required in continuous integration", { cause: error });
-    }
-    console.warn(
-      `NOTICE: z3 unavailable (${String(error)}); solver tests skip locally and fail in CI.`,
-    );
+    console.warn(`NOTICE: z3 unavailable (${String(error)}).`);
     return false;
   }
 };
@@ -93,6 +87,22 @@ const runSteps = async (steps, limit, runCommand) => {
 };
 
 /**
+ * Says which steps do not run.
+ * @param {readonly Step[]} skipped - The steps.
+ * @returns {void}
+ * @throws {Error} In continuous integration, whatever left them out: a step that did not run must never look like one that passed.
+ */
+const reportSkipped = (skipped) => {
+  const names = skipped.map((step) => labelOf(step)).join(", ");
+  if (isContinuousIntegration && names !== "") {
+    throw new Error(`did not run, although the CI needs them: ${names}`);
+  }
+  if (names !== "") {
+    console.warn(`Skipped without z3: ${names}.`);
+  }
+};
+
+/**
  * Prepares what steps need besides the installed packages.
  * @param {readonly Step[]} steps - The steps.
  * @returns {Promise<Step[]>} Those that can run here: without z3 the others are skipped locally.
@@ -102,12 +112,10 @@ const prepare = async (steps) => {
     await writeGoWork();
   }
   const isAsked = steps.some(({ needsZ3 = false, usesZ3 = false }) => needsZ3 || usesZ3);
-  if (!isAsked || (await solverAvailable())) {
-    return [...steps];
-  }
-  const skipped = steps.filter(({ needsZ3 = false }) => needsZ3);
-  console.warn(`Skipped without z3: ${skipped.map((step) => labelOf(step)).join(", ")}.`);
-  return steps.filter((step) => !skipped.includes(step));
+  const isMissing = isAsked && !(await solverAvailable());
+  const runnable = steps.filter(({ needsZ3 = false }) => !(isMissing && needsZ3));
+  reportSkipped(steps.filter((step) => !runnable.includes(step)));
+  return runnable;
 };
 
 /**

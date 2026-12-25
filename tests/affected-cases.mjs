@@ -76,7 +76,7 @@ const cases = [
   },
   {
     file: "tests/setup.test.mjs",
-    selects: [VERSIONED, "lint-typescript", "scripts affected", "scripts setup"],
+    selects: [VERSIONED, "lint-typescript", "scripts affected", "scripts run", "scripts setup"],
   },
   { file: ".golangci.yml", selects: [VERSIONED, "lint-go", "scripts linters"] },
   {
@@ -169,7 +169,7 @@ const unjudged = [
 ];
 
 // These read the text of the lock file, so a new version of any package selects them.
-const LOCKED = ["scripts affected", VERSIONED];
+const LOCKED = ["scripts affected", "scripts run", VERSIONED];
 // The linter for TypeScript and the test that runs both linters.
 const LINTED = ["lint-typescript", "scripts linters"];
 
