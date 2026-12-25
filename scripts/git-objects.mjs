@@ -2,8 +2,10 @@
 import { EMPTY_LENGTH, NOT_FOUND, SUCCESS } from "./settings.mjs";
 import { runCapturedBytes } from "./child-process.mjs";
 
-// The arguments of Git that list changed files with the names of their objects, one file per record. Without the last one, the configuration and the file .gitmodules can hide a submodule.
-const RAW_CHANGES = ["--raw", "--no-renames", "--no-abbrev", "-z", "--ignore-submodules=none"];
+// Without it, the configuration and the file .gitmodules can hide a submodule.
+const ALL_SUBMODULES = "--ignore-submodules=none";
+// The arguments of Git that list changed files with the names of their objects, one file per record.
+const RAW_CHANGES = ["--raw", "--no-renames", "--no-abbrev", "-z", ALL_SUBMODULES];
 // The mode of a submodule, whose object stands in another repository.
 const SUBMODULE = "160000";
 const NO_OBJECT = /^0+$/u;
@@ -130,7 +132,15 @@ const stagedChanges = async () => {
  * @returns {Promise<string[]>} The names.
  */
 const changedNames = async (compared) => {
-  const output = await git(["diff", "--name-only", "--no-renames", "-z", ...compared, "--"]);
+  const output = await git([
+    "diff",
+    "--name-only",
+    "--no-renames",
+    "-z",
+    ALL_SUBMODULES,
+    ...compared,
+    "--",
+  ]);
   return output
     .split(NUL)
     .filter((name) => name !== "")

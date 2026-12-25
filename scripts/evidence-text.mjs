@@ -1,9 +1,9 @@
 // Reads what somebody wrote into a commit message, an issue or the description of a pull request: the text below a heading, the values of named lines, and whether a link leads out of this repository. scripts/evidence-check.mjs says what has to stand there.
 import { REPOSITORY_ADDRESS } from "./settings.mjs";
 
-// A code block and a comment: GitHub does not show it, or it only quotes an example. As in CommonMark, a line with more backticks after the first ones opens no block, a block without an end goes to the end of the text, and a comment within a paragraph ends in it. Code within a line comes first, because no comment begins there; it stays.
+// A code block and a comment: GitHub does not show it, or it only quotes an example. The fence of a block can stand behind the mark of a list. As in CommonMark, a line with more backticks after the first ones opens no block, a block without an end goes to the end of the text, and a comment within a paragraph ends in it. Code within a line comes first, because no comment begins there; it stays.
 const NOT_SHOWN =
-  /^ {0,3}(?<fence>`{3,}(?!.*`)|~{3,})[^]*?(?:^ {0,3}\k<fence>[`~]*[ \t]*$|$(?![^]))|(?<line>(?<!`)(?<code>`+)(?!`)(?:(?!\n(?:[ \t]*\n| {0,3}(?:`{3}|~{3})))[^])*?(?<!`)\k<code>(?!`))|^ {0,3}<!--[^]*?(?:-->|$(?![^]))|<!--(?:(?!\n[ \t]*\n)[^])*?-->/gmu;
+  /^[ \t]*(?:(?:[*+-]|\d+[.)])[ \t]+)*(?<fence>`{3,}(?!.*`)|~{3,})[^]*?(?:^[ \t]*\k<fence>[`~]*[ \t]*$|$(?![^]))|(?<line>(?<!`)(?<code>`+)(?!`)(?:(?!\n(?:[ \t]*\n|[ \t]*(?:(?:[*+-]|\d+[.)])[ \t]+)*(?:`{3}|~{3})))[^])*?(?<!`)\k<code>(?!`))|^ {0,3}<!--[^]*?(?:-->|$(?![^]))|<!--(?:(?!\n[ \t]*\n)[^])*?-->/gmu;
 // What a form has in the place of the words that somebody has to write, and a tag of HTML, which is no word either. A link in angle brackets stays.
 const PLACEHOLDER = /\{\{.*?\}\}|<(?![^<>\n]*https?:)[^<>\n]*>/gu;
 const { pathname: OWN_PATH } = new URL(`${REPOSITORY_ADDRESS}/`.toLowerCase());

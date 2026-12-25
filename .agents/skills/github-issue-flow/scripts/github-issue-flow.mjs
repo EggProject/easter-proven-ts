@@ -683,11 +683,11 @@ function requireDependencies(repo, number) {
   throw new CheckError(`a #${number} függősége nincs megvizsgálva: nincs blocked by vagy blocking éle, és a beállításkommentjében sincs dependencies sor (settings --set 'dependencies=nincs, mert ...'): semmi nem íródott`);
 }
 
-// A code block and a comment: GitHub does not show it, or it only quotes an example. As in
+// A code block and a comment: GitHub does not show it, or it only quotes an example. The fence of a block can stand behind the mark of a list. As in
 // CommonMark, a line with more backticks after the first ones opens no block, a block without an end goes to the end of
 // the text, and a comment within a paragraph ends in it. Code within a line comes first, because no comment begins there;
 // it stays.
-const NOT_SHOWN = /^ {0,3}(?<fence>`{3,}(?!.*`)|~{3,})[^]*?(?:^ {0,3}\k<fence>[`~]*[ \t]*$|$(?![^]))|(?<line>(?<!`)(?<code>`+)(?!`)(?:(?!\n(?:[ \t]*\n| {0,3}(?:`{3}|~{3})))[^])*?(?<!`)\k<code>(?!`))|^ {0,3}<!--[^]*?(?:-->|$(?![^]))|<!--(?:(?!\n[ \t]*\n)[^])*?-->/gmu;
+const NOT_SHOWN = /^[ \t]*(?:(?:[*+-]|\d+[.)])[ \t]+)*(?<fence>`{3,}(?!.*`)|~{3,})[^]*?(?:^[ \t]*\k<fence>[`~]*[ \t]*$|$(?![^]))|(?<line>(?<!`)(?<code>`+)(?!`)(?:(?!\n(?:[ \t]*\n|[ \t]*(?:(?:[*+-]|\d+[.)])[ \t]+)*(?:`{3}|~{3})))[^])*?(?<!`)\k<code>(?!`))|^ {0,3}<!--[^]*?(?:-->|$(?![^]))|<!--(?:(?!\n[ \t]*\n)[^])*?-->/gmu;
 // What a form has in the place of the words that somebody has to write, and a tag of HTML. A link in angle brackets stays.
 const PLACEHOLDER = /\{\{.*?\}\}|<(?![^<>\n]*https?:)[^<>\n]*>/gu;
 const RESEARCH_HEADING = /^Kutatás[ \t]*#*[ \t]*(?:\n|$)/;

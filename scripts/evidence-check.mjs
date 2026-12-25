@@ -14,6 +14,8 @@ Exit status: 0 nothing is missing, 1 the check could not run, 3 something is mis
 // Node.js itself ends with 1 when it cannot run a script, so a finding has a status of its own.
 const NOT_CHECKED = 1;
 const FOUND = 3;
+// How many issues one description can name, because GitHub is asked about all of them at once, and anyone can write a description.
+const MOST_ISSUES = 20;
 // One line about moved defects.
 const SINGLE = 1;
 // The code of the plugin is everything in packages/ except what an update of a dependency changes, and texts for people.
@@ -202,6 +204,9 @@ Add this section to the issue, or to a comment there when the issue existed befo
  * @returns {Promise<{ readonly failures: string[], readonly missing: string[] }>} What GitHub did not answer, and what is missing.
  */
 const missingInIssues = async (issues, pullRequest) => {
+  if (issues.length > MOST_ISSUES) {
+    return { failures: [`the description names more than ${MOST_ISSUES} issues.`], missing: [] };
+  }
   const answers = await Promise.allSettled(
     issues.map(async (issue) => missingInIssue(issue, pullRequest)),
   );
@@ -223,7 +228,7 @@ const missingInSection = (section) => {
   if (lines.length === EMPTY_LENGTH) {
     return [
       `the description does not say which defects were found and moved to an issue.
-Fill in this section of the description in exactly this form, without emphasis and outside of a code block, with one line for each issue; a second line of a reason begins with two spaces:
+Fill in this section of the description in exactly this form, without emphasis and outside of a code block, with one line for each issue; a reason begins on the line of its issue, and a second line of it with two spaces:
 ${DEFECTS_FORM}
 When there is none, write "- None".`,
     ];

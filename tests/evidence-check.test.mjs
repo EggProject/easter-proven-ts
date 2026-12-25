@@ -169,6 +169,10 @@ await test("a description names the sources of a change of the plugin", async ()
         [`\`\`\`foo\`\`\` is dropped.\n\n${SOURCES}`, SUCCESS],
         [`text\n\n ${SOURCES.replace("Sources", "Sources ##")}`, SUCCESS],
         [
+          `## How\n- \`\`\`sh\n  npm test\n  \`\`\`\n\n## Sources\n- Searched: x\n- Found: ${LINK}`,
+          SUCCESS,
+        ],
+        [
           `One \` here:\n\`\`\`sh\necho \`date\`\n\`\`\`\n\n## Sources\n- Searched: x\n- Found: ${LINK}`,
           SUCCESS,
         ],

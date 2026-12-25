@@ -131,6 +131,16 @@ await test("an issue that GitHub does not return ends as not checked", async () 
   assert.equal(status, NOT_CHECKED, output);
 });
 
+await test("a description with too many issues asks GitHub about none", async () => {
+  // One more than the program accepts.
+  const tooMany = 21;
+  const lines = Array.from({ length: tooMany }, (_none, index) => `- #${index}: it is large`);
+  const description = `${SOURCES}\n## Defects moved to an issue\n${lines.join("\n")}`;
+  const { calls, output, status } = await runTitle(description);
+  assert.equal(status, NOT_CHECKED, output);
+  assert.doesNotMatch(calls, /\/issues\//u);
+});
+
 await test("an issue in a list below a reason took no defect", async () => {
   const description = `${SOURCES}\n${MOVED}:\n  - #13: it has the solver`;
   const { calls, output, status } = await runTitle(description, { issue: ISSUE_REASON });
