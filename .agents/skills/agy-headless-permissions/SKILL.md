@@ -37,11 +37,11 @@ ilyen, a briefet az Auto mód nélküli szabályok szerint írod. Auto módban, 
   nélkül megy, ha a fájl egy verziókezelt repositoryban van, vagy a változás csak új tartalmat ad hozzá. A
   `touchedFiles` ezt nem mutatja, ezért a brief megtiltja a `--cd`-n kívüli írást.
 - **Az Auto mód nélküli futásra** az engedélylista érvényes: az erre szóló lépések és buktatók korábbi futásokból
-  valók, és ezt a címük jelzi.
+  valók, és ezt a címük vagy a szövegük jelzi.
 - **A relay `--read-only` kapcsolója** nem Auto módot kér, hanem a `--sandbox` mellett a
   `--dangerously-skip-permissions` kapcsolót adja át, ezért a tulajdonos kifejezett engedélye kell hozzá. Engedély
-  nélkül egy review író futásként indul, a briefben szerkesztési tilalommal, és utána a `git status` mutatja, hogy a
-  munkafa nem változott.
+  nélkül egy review író futásként indul, a briefben szerkesztési tilalommal, tiszta munkafán, és utána a `git status`
+  mutatja, hogy a munkafa nem változott.
 
 ## Eljárás
 
