@@ -48,11 +48,29 @@ func (analyzer *Analyzer) bringsGetters(brought *shimchecker.Type) {
 		}
 
 		index.readsBrought[current] = true
-		index.bringsAll = len(index.readsBrought) > settings.MaximumBroughtTypes ||
-			len(analyzer.typeArguments(current)) > settings.MaximumSearchedTypes
 
-		open = append(open, analyzer.broughtValues(current)...)
+		parts := analyzer.broughtValues(current)
+		index.broughtParts += len(parts) + analyzer.aliasParts(current)
+		index.bringsAll = len(index.readsBrought) > settings.MaximumBroughtTypes ||
+			index.broughtParts > settings.MaximumBroughtParts
+
+		open = append(open, parts...)
 	}
+}
+
+// aliasParts are the parts of the type arguments of an alias, which the search
+// does not visit: a tuple there can be longer at every step.
+func (analyzer *Analyzer) aliasParts(current *shimchecker.Type) int {
+	parts := settings.EmptyLength
+
+	for _, argument := range current.Alias().TypeArguments() {
+		parts += len(analyzer.typeArguments(argument))
+		if argument.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags {
+			parts += len(argument.Types())
+		}
+	}
+
+	return parts
 }
 
 // broughtValues records the members of one type, and returns the types of its

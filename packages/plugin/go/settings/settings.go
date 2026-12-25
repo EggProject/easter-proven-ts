@@ -55,12 +55,13 @@ const (
 	MaximumSearchedTypes = 100
 	// MaximumBroughtTypes ends the search in the types of the objects that the
 	// packages of a project give it, all together. An ended search counts as the
-	// strict answer: every member can be a getter of such an object. The clients
-	// of eslint and of undici have 89 and 78 types, and the 10,000 types of
-	// TestGetterInALargeTypeIsRead take 0.2 s. A tuple type with more than
-	// MaximumSearchedTypes elements ends the search, too: one that is longer at
-	// every step took 4 GB.
+	// strict answer: every member can be a getter of such an object. Two calls
+	// of react bring 544 types with 15,022 parts, one of effect 513 types.
 	MaximumBroughtTypes = 10_000
+	// MaximumBroughtParts ends the same search. It counts the members of these
+	// types, their type arguments and the types of a union, because one that is
+	// longer at every step took 4 GB before it was the 10,000th type.
+	MaximumBroughtParts = 300_000
 	// MaximumPathSteps is how deep inside a new object the ownership rules
 	// follow where a value is. A value deeper inside can be anywhere in it.
 	MaximumPathSteps = 8
