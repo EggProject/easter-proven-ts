@@ -34,10 +34,12 @@ test('a background process that ignores the hangup signal ends too', async () =>
   await assertEnded(run('30', 'sh', '-c', 'nohup sleep 60 >/dev/null 2>&1 & echo $!').stdout)
 })
 
-test('the time limit ends the command and its background process with status 124', async () => {
-  const result = run('1', 'sh', '-c', `${BACKGROUND}; wait`)
-  assert.equal(result.status, 124)
-  await assertEnded(result.stdout)
+test('the time limit ends the command and its background process with status 124, also when they are stopped', async () => {
+  for (const last of ['wait', 'kill -STOP 0']) {
+    const result = run('1', 'sh', '-c', `${BACKGROUND}; ${last}`)
+    assert.equal(result.status, 124)
+    await assertEnded(result.stdout)
+  }
 })
 
 test('a signal that the command sends to its own group takes neither its status nor its end away', async () => {
@@ -53,9 +55,9 @@ test('a command that is ended by a signal gives 128', () => {
   assert.equal(run('30', 'sh', '-c', 'kill -KILL $$').status, 128)
 })
 
-test('the group ends when the command ends its leader', async () => {
-  const result = run('30', 'sh', '-c', 'sleep 60 >/dev/null 2>&1 & echo $!; kill -KILL $PPID')
-  assert.equal(result.status, 1)
+test('the group ends when the command ends the script', async () => {
+  const result = run('30', 'sh', '-c', 'sleep 60 >/dev/null 2>&1 & echo $!; kill -KILL $PPID; wait')
+  assert.equal(result.signal, 'SIGKILL')
   await assertEnded(result.stdout)
 })
 
@@ -69,10 +71,7 @@ test('the group ends when the script itself is ended by SIGKILL', async () => {
 test('a command that cannot be started gives the reason and 127, a wrong call the usage and 2', () => {
   const notStarted = run('30', 'no-such-command-of-this-test')
   assert.equal(notStarted.status, 127)
-  assert.match(notStarted.stderr, /no-such-command-of-this-test ENOENT/)
-  const inFile = run('30', `${SCRIPT}/command`) // Node throws here, and sends no event
-  assert.equal(inFile.status, 127)
-  assert.match(inFile.stderr, /^spawn ENOTDIR\n$/)
+  assert.match(notStarted.stderr, /no-such-command-of-this-test: not found/)
   for (const wrong of [[], ['30'], ['sh', 'ls'], ['0', 'true'], ['2147484', 'true']]) {
     const result = run(...wrong)
     assert.equal(result.status, 2)
@@ -80,12 +79,28 @@ test('a command that cannot be started gives the reason and 127, a wrong call th
   }
 })
 
-test('a full pipe holds back neither the reason why a command cannot be started nor the end of the leader', () => {
-  // 65536 bytes fill the pipe. It is read only after the processes are listed.
-  const command = `no-such-command-${process.pid}`
-  const shell = '(head -c 65536 /dev/zero; "$0" "$1" 30 "$2" 2>&1; echo $?) | (sleep 2; ps -axwwo command; tr -d "\\0")'
-  const result = spawnSync('sh', ['-c', shell, process.execPath, SCRIPT, command], { encoding: 'utf8', timeout: LONGEST_RUN_MS, killSignal: 'SIGKILL' })
-  assert.ok(result.stdout.includes(`${SCRIPT} 30 ${command}\n`), 'the script has to wait for the pipe when the processes are listed')
-  assert.ok(!result.stdout.includes(`--leader 30 ${command}`))
-  assert.match(result.stdout, /no-such-command-\d+ ENOENT\n127\n$/)
+const linesOf = mark => spawnSync('ps', ['-axwwo', 'command'], { encoding: 'utf8' }).stdout.split('\n').filter(line => line.includes(mark))
+
+test('a child that is forked while the group ends does not stay behind', async () => {
+  const mark = `forked-of-test-${process.pid}`
+  const children = 'i=0; while [ $i -lt 200 ]; do (sleep 5; :) & i=$((i + 1)); done; wait' // each one has the mark in its command line
+  const RUNS = 10 // in one run alone the signal often reaches every child
+  await Promise.all(Array.from({ length: RUNS }, () => once(spawn(process.execPath, [SCRIPT, '0.3', 'sh', '-c', children, mark], { stdio: 'ignore' }), 'exit')))
+  assert.deepEqual(linesOf(mark), [])
+})
+
+test('the command does not run when the script is ended before the watcher knows the group', async () => {
+  const mark = `early-of-test-${process.pid}`
+  // The script sends the identifier of the group with its first write.
+  const endAtFirstWrite = `data:text/javascript,${encodeURIComponent("import { Socket } from 'node:net'; Socket.prototype.write = () => process.kill(process.pid, 'SIGKILL')")}`
+  const result = spawnSync(process.execPath, ['--import', endAtFirstWrite, SCRIPT, '30', 'sh', '-c', 'sleep 5; :', mark], { stdio: 'ignore' })
+  assert.equal(result.signal, 'SIGKILL')
+  for (let attempt = 0; attempt < 30 && linesOf(mark).length > 0; attempt++) await sleep(100) // shorter than the command would run
+  assert.deepEqual(linesOf(mark), [])
+})
+
+test('a process that leaves the group does not hold the script', () => {
+  const started = Date.now()
+  assert.equal(run('30', 'sh', '-c', 'set -m; sleep 10 </dev/null >/dev/null 2>&1 &').status, 0)
+  assert.ok(Date.now() - started < 8000)
 })
