@@ -1,0 +1,41 @@
+// node run-group.mjs <seconds> <command> [arguments...]
+// Runs a command in a process group of its own and ends the whole group when the command ends, when the time is over or
+// when this program itself is ended, also by SIGKILL. A process that leaves the group is not reached.
+import { spawn } from 'node:child_process'
+import { createReadStream, writeSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+const LEADER = '--leader'
+const PIPE = 3 // the first file descriptor behind the standard ones
+const MILLISECONDS = 1000
+const NO_STATUS = 1
+const TIME_OVER = 124 // as timeout of the GNU coreutils
+const NOT_STARTED = 127 // as a shell
+const ENDED_BY_SIGNAL = 128
+
+const [role, ...rest] = process.argv.slice(2)
+
+// The leader of the group starts the command. Its pipe to the outer program closes when that one ends in any way.
+function lead([seconds, command, ...commandArguments]) {
+  const end = status => {
+    try { writeSync(PIPE, String(status)) } catch { /* the outer program is gone, the group has to end all the same */ }
+    process.kill(0, 'SIGKILL') // 0 is the group of the sender: no identifier is named, so none can be a reused one
+  }
+  createReadStream(null, { fd: PIPE }).on('data', () => {}).on('end', () => end(NO_STATUS)).on('error', () => end(NO_STATUS))
+  setTimeout(() => end(TIME_OVER), Number(seconds) * MILLISECONDS)
+  spawn(command, commandArguments, { stdio: 'inherit' }).on('error', () => end(NOT_STARTED)).on('exit', code => end(code ?? ENDED_BY_SIGNAL))
+}
+
+function start(seconds, command) {
+  const leader = spawn(process.execPath, [fileURLToPath(import.meta.url), LEADER, seconds, ...command], { detached: true, stdio: ['inherit', 'inherit', 'inherit', 'pipe'] })
+  let status = ''
+  leader.stdio[PIPE].on('data', data => { status += data })
+  leader.on('close', () => { process.exitCode = status === '' ? NO_STATUS : Number(status) })
+}
+
+if (role === LEADER) lead(rest)
+else if (Number(role) > 0 && rest.length > 0) start(role, rest)
+else {
+  console.error('usage: node run-group.mjs <seconds> <command> [arguments...]')
+  process.exitCode = 2
+}
