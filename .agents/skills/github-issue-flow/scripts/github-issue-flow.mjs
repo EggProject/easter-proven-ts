@@ -704,7 +704,7 @@ function isSource(repo, link) {
 
 // Whether one text says what was searched on the web, and what was found or that nothing was. A result can have several paragraphs.
 function hasResearch(repo, text) {
-  const written = text.replaceAll('\r\n', '\n').replace(COMMENT, '').replace(PLACEHOLDER, '');
+  const written = text.replaceAll('\r\n', '\n').replace(COMMENT, ' ').replace(PLACEHOLDER, ' ');
   return written.split(/^ {0,3}##?[ \t]+/m).slice(1).some(section => RESEARCH_HEADING.test(section) && SEARCHED.test(section)
     && (section.match(RESULT) ?? []).some(result => NO_RESULT.test(result) || (result.match(/https?:\/\/[^\s<>()[\]]+/g) ?? []).some(link => isSource(repo, link))));
 }

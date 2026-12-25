@@ -3,7 +3,7 @@ import { REPOSITORY_ADDRESS } from "./settings.mjs";
 
 // A comment that begins a line; without an end it goes to the end of the text, as on GitHub. A code block counts as written text: where one ends depends on the lists and quotations around it, and a wrong guess would hide a section that stands there.
 const COMMENT = /^ {0,3}<!--[^]*?(?:-->|$(?![^]))/gmu;
-// What a form has in the place of the words that somebody has to write, and a tag of HTML, which is no word either. A link in angle brackets stays, but not in a comment.
+// What a form has in the place of the words that somebody has to write, and a tag of HTML, which is no word either. A link in angle brackets stays, but not in a comment. A space takes its place, because the texts on both sides must not become one word or one sign.
 const PLACEHOLDER = /\{\{[^{}\n]*\}\}|<(?!(?!!--)[^<>\n]*https?:)[^<>\n]*>/gu;
 const { pathname: OWN_PATH } = new URL(`${REPOSITORY_ADDRESS}/`.toLowerCase());
 // Where GitHub shows the content of a repository; api.github.com puts one more folder before its path.
@@ -29,7 +29,7 @@ const DEFECT_LINE =
  * @returns {string} The text that counts, with the line ends of Linux.
  */
 const writtenText = (text) =>
-  text.replaceAll("\r\n", "\n").replaceAll(COMMENT, "").replaceAll(PLACEHOLDER, "");
+  text.replaceAll("\r\n", "\n").replaceAll(COMMENT, " ").replaceAll(PLACEHOLDER, " ");
 
 /**
  * What stands below a heading of the first or the second level, up to the next one. The same heading can stand in several comments.
@@ -75,7 +75,7 @@ const hasSource = (text) => {
 const valuesOf = (text, name) => {
   const line = new RegExp(`${ITEM}${name}:(?<value>.*)$`, "gmu");
   return Array.from(
-    text.replaceAll(PLACEHOLDER, "").matchAll(line),
+    text.replaceAll(PLACEHOLDER, " ").matchAll(line),
     ({ groups }) => groups?.value.trim() ?? "",
   );
 };

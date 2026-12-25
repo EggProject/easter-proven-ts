@@ -160,6 +160,7 @@ await test("a description names the sources of a change of the plugin", async ()
         [`## Sources\n- Searched:\n- Found: ${LINK}`, FOUND],
         [`## Sources\n<details>\n\n- Found: ${LINK}\n- Searched:\n\n</details>`, FOUND],
         ["## Sources\n- Searched: types\n- Found: a method", FOUND],
+        ["## Sources\n- Searched: types\n- Found: ht<b>tps://example.com/a", FOUND],
         [`## Sources\n- Searched: types\n- Found: ${REPOSITORY_ADDRESS}`, FOUND],
         [`## Sources\n- Searched: types\n## Why\n- Found: ${LINK}`, FOUND],
         [`<!--\n${SOURCES}\n-->`, FOUND],
