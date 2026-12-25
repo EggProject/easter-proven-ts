@@ -231,9 +231,9 @@ The proofs also rest on four foundations. TypeScript checks two of them: that a 
 flowchart TD
     A["revealErrors: the comments and options that hide errors lose their effect"] --> B["TypeScript checks the program"]
     B --> C["referencedDiagnostics: the errors in the source of projects under references"]
-    C --> S["withoutForeignSideEffects: with noUncheckedSideEffectImports off, each TS2882 in a file of somebody else is left out"]
-    S --> D["The comments and options get their effect back, except noCheck"]
-    D --> E{"Has a file of the project a reported error or a comment @ts-expect-error?"}
+    C --> D["The comments and options get their effect back, except noCheck"]
+    D --> S["withoutForeignSideEffects: when noUncheckedSideEffectImports is off, leave out each TS2882 in a file that does not belong to the project"]
+    S --> E{"Has a file of the project a reported error or a comment @ts-expect-error?"}
     E -->|no| F["Nothing changes for this file"]
     F --> H
     G --> H{"Were there errors, and is none left?"}
