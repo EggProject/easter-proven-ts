@@ -13,7 +13,7 @@ It does not show:
 - the values of JSX attributes, see [Use it in your project](https://github.com/EggProject/easter-proven-ts/wiki/Use-It-in-Your-Project#code-that-the-frameworks-ask-for).
 - that a declaration file of an installed package is right. The plugin believes it, also for a folder that somebody wrote into `node_modules`, see [A package](https://github.com/EggProject/easter-proven-ts/wiki/Data-from-Outside#a-package).
 - that a value in a declaration file for another kind of file, such as `styles.d.css.ts`, has the declared type ([#36](https://github.com/EggProject/easter-proven-ts/issues/36)). Nothing compares the two, and a guard such as `value >= 0` also accepts the text `"5"`, see [A declaration file of the project](https://github.com/EggProject/easter-proven-ts/wiki/Data-from-Outside#a-declaration-file-of-the-project).
-- that the module which runs is the one that was proven, when a setting such as `paths` or a field of a `package.json` such as `types` makes TypeScript and Node.js choose different files, see [Another module runs](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#another-module-runs).
+- that the module which runs is the one TypeScript reads, with which the plugin proves. A setting such as `paths` can make another one run, see [Another module runs](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#another-module-runs).
 - anything about [the wrong programs that pass](#wrong-programs-that-pass) and [the ones that only the emitted check stops](#found-only-at-run-time).
 
 ## Wrong programs that pass
