@@ -98,7 +98,7 @@ const cases = [
     file: ".agents/skills/engineering-principles/SKILL.md",
     selects: [VERSIONED, "scripts skill engineering-principles"],
   },
-  { file: ".github/workflows/codeql.yml", selects: [VERSIONED] },
+  { file: ".github/workflows/codeql.yml", selects: [VERSIONED, "scripts caches"] },
 ];
 
 /**
