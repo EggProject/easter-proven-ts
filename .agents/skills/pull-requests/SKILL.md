@@ -300,8 +300,9 @@ These grounds hold for every review outside the wiki, also in the plugin. Only t
 4. A false statement that makes an agent decide wrongly.
 5. A broken rule of the repository, named by its text.
 6. Changed logic without a test that catches its failure.
+7. A known defect without an issue: the change, its documents or its description names a defect that it does not repair, and no open issue has it with its proof. A page of the wiki, a probe or a row in a list is no issue. The run that finds this opens the issue, or adds the defect to an open one that fits; this rejects the change only until the issue is linked.
 
-Everything else is a remark. A remark that is a real defect is repaired too, but it rejects nothing and causes no new review of the whole change: only its repair is read. A defect that the base branch has too, and that the change neither claims to solve nor makes worse, is a remark, also in the plugin; so is a rare case outside the plugin. When the repair of a remark cannot go into the same pull request, it gets an issue with its proof.
+Everything else is a remark. A remark that is a real defect is repaired too, but it rejects nothing and causes no new review of the whole change: only its repair is read. A defect that the base branch has too, and that the change neither claims to solve nor makes worse, is a remark, also in the plugin; so is a rare case outside the plugin. When the repair of a remark cannot go into the same pull request, it gets an issue with its proof before the merge.
 
 **The prompt of every review outside the wiki contains this list and the paragraph after it word for word, and adds no ground of its own.** From the second round on it also contains the findings of the earlier rounds and the range of commits since the last one.
 
