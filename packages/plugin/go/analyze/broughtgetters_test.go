@@ -107,12 +107,19 @@ export function kept(prices: Item[], list: number[]): PositiveOrZeroNumber {
 func TestTypeThatGrowsEndsTheFacts(test *testing.T) {
 	test.Parallel()
 
-	messages := strings.Join(projectMessages(test, []moduleFile{
-		{name: outsideModule, text: `
-export interface Box<Value> { readonly value: Value; readonly next: Box<Box<Value>> }
+	for name, declared := range map[string]string{
+		"itself": `interface Box<Value> { readonly value: Value; readonly next: Box<Box<Value>> }`,
+		"a tuple": `interface Box<Value> { readonly value: Value; readonly next: Box<
+  Value extends readonly unknown[] ? [...Value, number] : [number]> }`,
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			messages := strings.Join(projectMessages(test, []moduleFile{
+				{name: outsideModule, text: declared + `
 export declare function box(compute: () => number): Box<number>;
 `},
-		{name: mainModule, text: libraryImport + `
+				{name: mainModule, text: libraryImport + `
 import { box } from "./outside";
 interface Item { price: number }
 const shared: Item = { price: 5 };
@@ -124,8 +131,10 @@ export function kept(product: Item): PositiveOrZeroNumber {
 	return price === 0 ? 0 : product.price - 5;
 }
 `},
-	}), lineEnd)
-	if !strings.Contains(messages, "return value of kept") {
-		test.Errorf("the search did not end: %s", messages)
+			}), lineEnd)
+			if !strings.Contains(messages, "return value of kept") {
+				test.Errorf("the search did not end: %s", messages)
+			}
+		})
 	}
 }
