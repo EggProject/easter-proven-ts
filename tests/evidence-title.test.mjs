@@ -1,6 +1,6 @@
 // Tests of the step of title.yml that runs scripts/evidence-check.mjs, as on GitHub.
 import { FOUND, NOT_CHECKED } from "./home-folder-repository.mjs";
-import { REPOSITORY_ADDRESS, SUCCESS } from "#scripts/settings.mjs";
+import { MOST_ISSUES, REPOSITORY_ADDRESS, SUCCESS } from "#scripts/settings.mjs";
 import { SOURCES, STEP, runTitle } from "./evidence-title.mjs";
 import { expression, readWorkflow } from "./home-folder-workflows.mjs";
 import assert from "node:assert/strict";
@@ -132,9 +132,8 @@ await test("an issue that GitHub does not return ends as not checked", async () 
 });
 
 await test("a description with too many issues asks GitHub about none", async () => {
-  // One more than the program accepts.
-  const tooMany = 21;
-  const lines = Array.from({ length: tooMany }, (_none, index) => `- #${index}: it is large`);
+  const issues = [...Array.from({ length: MOST_ISSUES }).keys(), MOST_ISSUES];
+  const lines = issues.map((issue) => `- #${issue}: it is large`);
   const description = `${SOURCES}\n## Defects moved to an issue\n${lines.join("\n")}`;
   const { calls, output, status } = await runTitle(description);
   assert.equal(status, NOT_CHECKED, output);

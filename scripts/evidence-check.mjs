@@ -1,5 +1,5 @@
 // Checks that a text names its evidence: the message of a commit and the description of a pull request that change the code of the plugin name what the web search found or that it found nothing, and a defect that was moved to an issue has the reason why it was not repaired in the same pull request, there and in the issue. It finds a missing text, not a wrong one: whether a source supports the change and a reason is good, the review judges.
-import { ARGUMENTS_START, EMPTY_LENGTH, SUCCESS } from "./settings.mjs";
+import { ARGUMENTS_START, EMPTY_LENGTH, MOST_ISSUES, SUCCESS } from "./settings.mjs";
 import { ITEM, defectLines, entriesOf, hasSource, sectionOf, valuesOf } from "./evidence-text.mjs";
 import { changedNames, decode, isMerging, keptMessage } from "./git-objects.mjs";
 import { readFile } from "node:fs/promises";
@@ -14,8 +14,6 @@ Exit status: 0 nothing is missing, 1 the check could not run, 3 something is mis
 // Node.js itself ends with 1 when it cannot run a script, so a finding has a status of its own.
 const NOT_CHECKED = 1;
 const FOUND = 3;
-// How many issues one description can name, because GitHub is asked about all of them at once, and anyone can write a description.
-const MOST_ISSUES = 20;
 // One line about moved defects.
 const SINGLE = 1;
 // The code of the plugin is everything in packages/ except what an update of a dependency changes, and texts for people.
