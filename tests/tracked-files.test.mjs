@@ -2,9 +2,9 @@
 import { LOCK_FILES, SUCCESS } from "#scripts/settings.mjs";
 import { MEMBER, checkProject, lockFileWith, withCheckout } from "./audit-checkout.mjs";
 import { NOT_CHECKED, audit } from "#scripts/audit.mjs";
+import { VERSION, startRegistry } from "./audit-registry.mjs";
 import assert from "node:assert/strict";
 import { runCaptured } from "#scripts/child-process.mjs";
-import { startRegistry } from "./audit-registry.mjs";
 import { test } from "node:test";
 
 const [LOCK_FILE] = LOCK_FILES;
@@ -128,6 +128,95 @@ await test("a file that is not the same on every computer fails", async (context
 await test("a file that can be executed is a file", async () => {
   const { report, status } = await checkProject({}, async (root) => {
     await runScript(root, `git update-index --chmod=+x ${MEMBER}/package.json`);
+  });
+  assert.equal(status, SUCCESS, report);
+});
+
+// The content of a file that has an attribute depends on the programs of the computer, for example on the encodings that its iconv knows.
+const ATTRIBUTE_FILES = [".gitattributes", "folder/.gitattributes", ".GitAttributes"];
+
+await test("a file with attributes of Git fails", async (context) => {
+  await Promise.all(
+    ATTRIBUTE_FILES.map(async (name) => {
+      await context.test(name, async () => {
+        await withCheckout({ [LOCK_FILE]: lockFileWith("tool") }, async (root) => {
+          await track(root, name);
+          await assert.rejects(audit(root, UNUSED_REGISTRY), (error) => {
+            assert.ok(String(error).endsWith(`attributes of Git, so none is allowed: ${name}`));
+            return true;
+          });
+        });
+      });
+    }),
+  );
+});
+
+// The name in other letters is the path of a folder, but Git has no such folder. The computers that ignore the case of the letters find one.
+/**
+ * What a project names as workspaces, and the reason that the check gives.
+ * @type {Readonly<Record<string, readonly [unknown, string]>>}
+ */
+const OTHER_WORKSPACES = {
+  "a folder in other letters": [["MEMBER"], "Git has no file MEMBER/package.json"],
+  "a folder outside": [["../member"], "so another computer can find other folders: ../member"],
+  "a list in an object": [
+    { packages: [MEMBER] },
+    'so another computer can find other folders: {"packages":["member"]}',
+  ],
+  "a pattern": [[MEMBER, "mem*"], "so another computer can find other folders: mem*"],
+  "a pattern with a path that Git can have": [
+    ["[member]"],
+    "so another computer can find other folders: [member]",
+  ],
+  "an exception": [[MEMBER, "!other"], "so another computer can find other folders: !other"],
+};
+
+await test("a workspace that is not the path of a folder in Git fails", async (context) => {
+  await Promise.all(
+    Object.entries(OTHER_WORKSPACES).map(async ([name, [workspaces, reason]]) => {
+      await context.test(name, async () => {
+        const project = { devDependencies: { tool: VERSION }, workspaces };
+        const { report, status } = await checkProject({ "package.json": JSON.stringify(project) });
+        assert.equal(status, NOT_CHECKED, report);
+        assert.ok(report.includes(reason), report);
+      });
+    }),
+  );
+});
+
+await test("a pattern in the lock file fails", async () => {
+  const text = lockFileWith("tool").replace(`["${MEMBER}"]`, '["mem*"]');
+  const { report, status } = await checkProject({
+    [LOCK_FILE]: text,
+    "package.json": JSON.stringify({ devDependencies: { tool: VERSION }, workspaces: [MEMBER] }),
+  });
+  assert.equal(status, NOT_CHECKED, report);
+  assert.ok(report.includes("so another computer can find other folders: mem*"), report);
+});
+
+await test("an entry for a folder that Git does not have fails, although no link leads to it", async () => {
+  const others = { [`${MEMBER}/OTHER`]: { name: "other", version: VERSION } };
+  const { report, status } = await checkProject({
+    [LOCK_FILE]: lockFileWith("tool", {}, others),
+    [`${MEMBER}/other/package.json`]: "{}",
+  });
+  assert.equal(status, NOT_CHECKED, report);
+  assert.ok(report.includes(`Git has no file ${MEMBER}/OTHER/package.json`), report);
+});
+
+await test("a workspace in a folder of another folder passes", async () => {
+  const folder = "area/second-tool.1";
+  const others = {
+    [folder]: { version: VERSION },
+    "node_modules/second-tool.1": { link: true, resolved: folder },
+  };
+  const { report, status } = await checkProject({
+    [LOCK_FILE]: lockFileWith("tool", {}, others),
+    [`${folder}/package.json`]: "{}",
+    "package.json": JSON.stringify({
+      devDependencies: { tool: VERSION },
+      workspaces: [MEMBER, folder],
+    }),
   });
   assert.equal(status, SUCCESS, report);
 });

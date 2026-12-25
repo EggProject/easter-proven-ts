@@ -161,8 +161,7 @@ await test("a lock file that npm would write in another way fails", async (conte
     ],
     "a separator of Windows": [
       { [LOCK_FILE]: lockFileWith("tool", {}, { "node_modules\\other": entryOf("other") }) },
-      String.raw`node_modules\other: the lock file has a folder, and npm installs nothing`,
-      "node_modules/other: the lock file has nothing, and npm installs {",
+      String.raw`Git has no file node_modules\other/package.json`,
     ],
   };
   await Promise.all(

@@ -52,6 +52,7 @@ const REGISTRY_ADDRESS = "https://registry.npmjs.org/";
 const REGISTRY_TIMEOUT = 30_000;
 const LOCK_FILES = ["package-lock.json", "npm-shrinkwrap.json"];
 const NPM_SETTINGS_FILE = ".npmrc";
+const GIT_ATTRIBUTES_FILE = ".gitattributes";
 const TOLERATED_SEVERITIES = /^(?:info|low|moderate)$/u;
 const OLDEST_NPM = "11.14.0";
 const VULNERABLE_PACKAGE = { name: "flatmap-stream", version: "0.1.1" };
@@ -153,6 +154,7 @@ export {
   FILES_ADDRESS,
   FILE_MODE,
   FIXTURES_PATH,
+  GIT_ATTRIBUTES_FILE,
   GOLANGCI_LINT_ADDRESS,
   GOLANGCI_LINT_ARCHIVES,
   GOLANGCI_LINT_PATH,

@@ -6,7 +6,7 @@ import path from "node:path";
 
 /**
  * An entry of a lock file: a package, or a link to a folder. npm accepts every value that JavaScript takes for true as the value of link and of both spellings of hasShrinkwrap.
- * @typedef {{ readonly _hasShrinkwrap?: unknown, readonly hasShrinkwrap?: unknown, readonly integrity?: string, readonly link?: boolean, readonly name?: string, readonly resolved?: string, readonly version?: string }} LockedPackage
+ * @typedef {{ readonly _hasShrinkwrap?: unknown, readonly hasShrinkwrap?: unknown, readonly integrity?: string, readonly link?: boolean, readonly name?: string, readonly resolved?: string, readonly version?: string, readonly workspaces?: unknown }} LockedPackage
  */
 
 /**
@@ -35,6 +35,11 @@ import path from "node:path";
  */
 
 /**
+ * A package.json, as far as it is read here.
+ * @typedef {{ readonly workspaces?: unknown }} Project
+ */
+
+/**
  * Where the answers about a lock file come from: the files of the checkout, and the registry.
  * @typedef {{ readonly readJson: ReadJson, readonly registry: Registry }} Sources
  * @typedef {import("./tracked-files.mjs").ReadJson} ReadJson
@@ -43,6 +48,8 @@ import path from "node:path";
 // The folder that npm installs packages into, also inside a package.
 const PACKAGE_FOLDER = "node_modules/";
 const LAST = -1;
+// The path of a folder without a sign that a pattern has.
+const FOLDER = /^[\w-][\w.-]*(?:\/[\w-][\w.-]*)*$/u;
 // The registry of npm answers so when it does not know the version, or when the version is no version. Every other error says nothing about the package.
 const UNKNOWN_VERSION = /^40[45]$/u;
 
@@ -165,13 +172,35 @@ const sortEntries = (packages) => {
   const links = all.flatMap(([, { link, resolved = "" }]) => ((link ?? false) ? [resolved] : []));
   const entries = all.filter(([, { link }]) => !(link ?? false));
   const external = entries.filter(([location]) => location.includes(PACKAGE_FOLDER));
-  // The program npm reads the package.json of each folder that a link leads to, whatever the path of the folder is.
-  const own = new Set(["", ...links]);
+  const folders = entries
+    .map(([location]) => location)
+    .filter((key) => !key.includes(PACKAGE_FOLDER));
+  // The program npm reads the package.json of each folder that a link leads to, whatever the path of the folder is. It also keeps the entry of a folder to which no link leads.
+  const own = new Set(Iterator.concat(links, folders));
   const prepared = entries.map(([location, locked]) => {
     const isExternal = location.includes(PACKAGE_FOLDER);
     return /** @type {const} */ ([location, isExternal ? locked : { ...locked, version: "" }]);
   });
   return { external, own: [...own], packages: Object.fromEntries(prepared) };
+};
+
+/**
+ * Finds the folders that a project names as workspaces. Which folders a pattern fits depends on the computer: npm ignores the case of the letters on macOS and Windows, and finds folders that Git does not have. So only the path of a folder is allowed.
+ * @param {Project} project - The package.json, or what the lock file repeats of it.
+ * @returns {readonly string[]} The folders.
+ * @throws {Error} When something else is named.
+ */
+const workspacesOf = ({ workspaces = [] }) => {
+  const names = [workspaces]
+    .flat()
+    .map((name) => (typeof name === "string" ? name : JSON.stringify(name)));
+  const others = names.filter((name) => !FOLDER.test(name));
+  if (others.length > EMPTY_LENGTH) {
+    throw new Error(
+      `These workspaces are not the path of a folder, such as packages/plugin, so another computer can find other folders: ${others.join(", ")}`,
+    );
+  }
+  return names;
 };
 
 /**
@@ -182,10 +211,17 @@ const sortEntries = (packages) => {
  * @returns {Promise<void>} When it is sure.
  * @throws {Error} When one cannot be read.
  */
-const readOwnPackages = async (directory, { own }, readJson) => {
-  await Promise.all(
-    own.map(async (location) => readJson(path.resolve(directory, location, "package.json"))),
-  );
+const readOwnPackages = async (directory, { own, packages }, readJson) => {
+  /**
+   * Reads the package.json of a folder.
+   * @param {string} location - The folder, relative to the lock file.
+   * @returns {Promise<Project>} Its content.
+   */
+  const read = async (location) =>
+    /** @type {Project} */ (await readJson(path.resolve(directory, location, "package.json")));
+  const project = await read("");
+  const folders = [project, packages[""] ?? {}].flatMap((source) => workspacesOf(source));
+  await Promise.all([...own, ...folders].map(async (location) => read(location)));
 };
 
 /**

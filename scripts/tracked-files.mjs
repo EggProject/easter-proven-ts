@@ -1,5 +1,11 @@
 // Lists the files of npm that Git tracks and reads them, for scripts/audit.mjs, and refuses what another computer can read differently.
-import { EMPTY_LENGTH, LOCK_FILES, NPM_SETTINGS_FILE, SUCCESS } from "./settings.mjs";
+import {
+  EMPTY_LENGTH,
+  GIT_ATTRIBUTES_FILE,
+  LOCK_FILES,
+  NPM_SETTINGS_FILE,
+  SUCCESS,
+} from "./settings.mjs";
 import { decode } from "./git-objects.mjs";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
@@ -48,10 +54,29 @@ const findAmbiguousPaths = (files) => {
 };
 
 /**
+ * Makes sure that another computer finds every file under its path and with its content. An attribute of Git can change the content with a program that only one computer has: a converter of another encoding, or a filter.
+ * @param {readonly string[]} files - The paths that Git tracks.
+ * @throws {Error} When a path is ambiguous, or a file sets attributes.
+ */
+const refuseDifferences = (files) => {
+  const reasons = {
+    "Another computer can get another content through the attributes of Git, so none is allowed":
+      files.filter((file) => path.posix.basename(file).toLowerCase() === GIT_ATTRIBUTES_FILE),
+    "Another computer can take these paths for others": findAmbiguousPaths(files),
+  };
+  const lines = Object.entries(reasons)
+    .filter(([, found]) => found.length > EMPTY_LENGTH)
+    .map(([reason, found]) => `${reason}: ${found.join(", ")}`);
+  if (lines.length > EMPTY_LENGTH) {
+    throw new Error(lines.join("\n"));
+  }
+};
+
+/**
  * Lists what Git tracks.
  * @param {string} root - The checkout.
  * @returns {Promise<Record<string, string>>} The mode of each file, keyed by its path.
- * @throws {Error} When Git fails, or a path is ambiguous.
+ * @throws {Error} When Git fails, a path is ambiguous, or a file sets attributes.
  */
 const listModes = async (root) => {
   const { errors, output, status } = await runCapturedBytes("git", LIST_FILES, { directory: root });
@@ -63,11 +88,7 @@ const listModes = async (root) => {
     const { file = "", mode = "" } = RECORD.exec(record)?.groups ?? {};
     return /** @type {const} */ ([file, mode]);
   });
-  const ambiguous = findAmbiguousPaths(files.map(([file]) => file));
-  if (ambiguous.length > EMPTY_LENGTH) {
-    const reason = "Another computer can take these paths for others";
-    throw new Error(`${reason}: ${ambiguous.join(", ")}`);
-  }
+  refuseDifferences(files.map(([file]) => file));
   return Object.fromEntries(files);
 };
 
@@ -79,10 +100,8 @@ const listModes = async (root) => {
  */
 const openCheckout = async (root) => {
   const modes = await listModes(root);
-  const lockFiles = Object.keys(modes).filter((file) =>
-    LOCK_FILES.includes(path.posix.basename(file)),
-  );
-  if (lockFiles.length === EMPTY_LENGTH) {
+  const found = Object.keys(modes).filter((file) => LOCK_FILES.includes(path.posix.basename(file)));
+  if (found.length === EMPTY_LENGTH) {
     throw new Error("Git tracks no lock file.");
   }
   const regular = new Set(
@@ -91,7 +110,7 @@ const openCheckout = async (root) => {
       .map(([file]) => path.join(root, file)),
   );
   return {
-    lockFiles,
+    lockFiles: found,
     readJson: async (file) => {
       if (!regular.has(file)) {
         throw new Error(
