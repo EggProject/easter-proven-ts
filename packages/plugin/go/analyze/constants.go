@@ -49,7 +49,7 @@ func (analyzer *Analyzer) isUnchanged(symbol *shimast.Symbol) bool {
 
 	visit = func(node *shimast.Node) bool {
 		if node.Kind == shimast.KindIdentifier && node.Text() == symbol.Name() &&
-			analyzer.canName(node, symbol) && !analyzer.isHarmless(node) {
+			analyzer.canName(node, symbol) && !analyzer.keepsObject(node) {
 			unchanged = false
 		}
 
@@ -73,10 +73,10 @@ func (analyzer *Analyzer) canName(identifier *shimast.Node, symbol *shimast.Symb
 	}
 }
 
-// isHarmless reports whether a mention of a constant cannot change its object:
+// keepsObject reports whether a mention of a constant cannot change its object:
 // its declaration without export, the receiver of a call of a method that
 // changes nothing, or an argument of a method of a text.
-func (analyzer *Analyzer) isHarmless(identifier *shimast.Node) bool {
+func (analyzer *Analyzer) keepsObject(identifier *shimast.Node) bool {
 	parent := identifier.Parent
 
 	switch parent.Kind {
