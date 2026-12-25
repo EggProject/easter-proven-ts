@@ -56,12 +56,13 @@ const (
 	// MaximumBroughtTypes ends the search in the types of the objects that the
 	// packages of a project give it, all together. An ended search counts as the
 	// strict answer: every member can be a getter of such an object. Two calls
-	// of react bring 544 types with 15,022 parts, one of effect 513 types.
+	// of react bring 544 types, one of effect 513.
 	MaximumBroughtTypes = 10_000
-	// MaximumBroughtParts ends the same search. It counts the members of these
-	// types, their type arguments and the types of a union, because one that is
-	// longer at every step took 4 GB before it was the 10,000th type.
-	MaximumBroughtParts = 300_000
+	// MaximumBroughtSteps ends the same search at a type this many steps inside
+	// another one. A tuple or a union that is longer at every step took 4 GB
+	// before it was the 10,000th type. The
+	// types of react and of effect need 11 steps.
+	MaximumBroughtSteps = 100
 	// MaximumPathSteps is how deep inside a new object the ownership rules
 	// follow where a value is. A value deeper inside can be anywhere in it.
 	MaximumPathSteps = 8

@@ -31,46 +31,39 @@ func (analyzer *Analyzer) collectBrought(call *shimast.Node) {
 }
 
 // bringsGetters records the members of a type, and of the types of its parts,
-// that are declared outside the project. A search that does not end within
-// settings.MaximumBroughtTypes counts every member as one of them: also the one
+// that are declared outside the project, one step deeper after the other. A
+// search that does not end within settings.MaximumBroughtTypes and
+// settings.MaximumBroughtSteps counts every member as one of them: also the one
 // in interface Box<Value> with a member of type Box<Box<Value>>, which gives a
 // new type at every step.
 func (analyzer *Analyzer) bringsGetters(brought *shimchecker.Type) {
 	index := analyzer.effects.members
 	open := []*shimchecker.Type{brought}
 
-	for len(open) > settings.EmptyLength && !index.bringsAll {
-		current := open[settings.FirstElement]
-		open = open[singleArgument:]
+	for step := settings.EmptyLength; len(open) > settings.EmptyLength && !index.bringsAll; step++ {
+		var parts []*shimchecker.Type
 
-		if index.readsBrought[current] || hidesObject(current) || !analyzer.isReferenceType(current) {
-			continue
+		for _, current := range open {
+			parts = append(parts, analyzer.unseenParts(current)...)
 		}
 
-		index.readsBrought[current] = true
-
-		parts := analyzer.broughtValues(current)
-		index.broughtParts += len(parts) + analyzer.aliasParts(current)
-		index.bringsAll = len(index.readsBrought) > settings.MaximumBroughtTypes ||
-			index.broughtParts > settings.MaximumBroughtParts
-
-		open = append(open, parts...)
+		index.bringsAll = step > settings.MaximumBroughtSteps ||
+			len(index.readsBrought) > settings.MaximumBroughtTypes
+		open = parts
 	}
 }
 
-// aliasParts are the parts of the type arguments of an alias, which the search
-// does not visit: a tuple there can be longer at every step.
-func (analyzer *Analyzer) aliasParts(current *shimchecker.Type) int {
-	parts := settings.EmptyLength
-
-	for _, argument := range current.Alias().TypeArguments() {
-		parts += len(analyzer.typeArguments(argument))
-		if argument.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags {
-			parts += len(argument.Types())
-		}
+// unseenParts records the members of a type that was not looked at before, and
+// returns the types of its parts.
+func (analyzer *Analyzer) unseenParts(current *shimchecker.Type) []*shimchecker.Type {
+	index := analyzer.effects.members
+	if index.readsBrought[current] || hidesObject(current) || !analyzer.isReferenceType(current) {
+		return nil
 	}
 
-	return parts
+	index.readsBrought[current] = true
+
+	return analyzer.broughtValues(current)
 }
 
 // broughtValues records the members of one type, and returns the types of its
