@@ -23,7 +23,7 @@ func implies(condition, consequence smt.Term) smt.Term {
 func (prover *prover) shapedArray(declared *shape, label string) *arrayHandle {
 	handle := &arrayHandle{
 		element: declared.element(), label: label, mutable: !declared.readonly, epoch: prover.epoch, snapshot: nil,
-		fresh: false, identity: newIdentity(),
+		fresh: false, identity: newIdentity(), split: nil,
 	}
 	handle.snapshot = prover.shapedSnapshot(handle, handle.element)
 
@@ -66,13 +66,24 @@ func lengthFact(length smt.Term) smt.Term {
 func (prover *prover) unknownArray(label string) *arrayHandle {
 	return &arrayHandle{
 		element: nil, label: label, mutable: false, epoch: prover.epoch, snapshot: prover.unknownSnapshot(label),
-		fresh: false, identity: newIdentity(),
+		fresh: false, identity: newIdentity(), split: nil,
 	}
 }
 
 // snapshotOf returns what the prover knows about an array now: a mutable
-// array read after a call or a write gets a new snapshot.
+// array read after a call or a write gets a new snapshot. The parts of split
+// that a new one describes can be undefined like those before.
 func (prover *prover) snapshotOf(handle *arrayHandle) *arraySnapshot {
+	known := handle.snapshot
+	if current := prover.currentSnapshot(handle); current != known {
+		prover.keepGroups(handle)
+	}
+
+	return handle.snapshot
+}
+
+// currentSnapshot is snapshotOf for the elements of the declared type.
+func (prover *prover) currentSnapshot(handle *arrayHandle) *arraySnapshot {
 	if handle.identity.stale(prover.epoch) && (handle.element != nil || !handle.mutable || handle.snapshot.literal) {
 		// From now on the array is an array the prover knows nothing about.
 		handle.element, handle.mutable, handle.epoch = nil, true, prover.epoch
@@ -325,19 +336,18 @@ func (prover *prover) symbolicIndexRead(handle *arrayHandle, index value, node *
 	return element
 }
 
-// literalIndexRead reads a literal index of an array literal.
+// literalIndexRead reads a literal index of an array literal. An index behind a
+// spread array, or behind the end, is an unanalysed value.
 func (prover *prover) literalIndexRead(snapshot *arraySnapshot, index int, node *shimast.Node) value {
-	if index >= len(snapshot.parts) {
-		return prover.opaqueOf(node, nodeText(prover.file, node)+" (index not proven in bounds)")
+	if index < len(snapshot.parts) && !hasSpread(snapshot.parts[:index+singleArgument]) {
+		return snapshot.parts[index].value
 	}
 
-	for _, part := range snapshot.parts[:index+singleArgument] {
-		if part.spread != nil {
-			return prover.opaqueOf(node, nodeText(prover.file, node)+" (index not proven in bounds)")
-		}
-	}
+	text := nodeText(prover.file, node)
 
-	return snapshot.parts[index].value
+	return prover.withGroup(
+		prover.opaqueOf(node, text+" (index not proven in bounds)"), spreadSplit(snapshot.parts), text,
+	)
 }
 
 // arrayLiteral evaluates [a, b, ...rest]. A hole or a spread of something
@@ -367,6 +377,7 @@ func (prover *prover) arrayLiteral(node *shimast.Node) value {
 
 	return arrayOf(&arrayHandle{
 		element: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true, identity: newIdentity(),
+		split: spreadSplit(parts),
 		snapshot: &arraySnapshot{
 			literal: true, parts: parts, length: length, element: nil, indexed: map[int]value{},
 			quantified: nil, read: nil, at: nil,
@@ -390,6 +401,18 @@ func (prover *prover) arrayLiteralPart(element *shimast.Node) (arrayPart, smt.Te
 	default:
 		return arrayPart{spread: nil, value: prover.stored(prover.value(element))}, smt.Number(firstLength), true
 	}
+}
+
+// spreadSplit is a result of split with groups whose parts an array literal
+// copies, or nil.
+func spreadSplit(parts []arrayPart) *splitResult {
+	for _, part := range parts {
+		if part.spread != nil && part.spread.split != nil && part.spread.split.hasGroup {
+			return part.spread.split
+		}
+	}
+
+	return nil
 }
 
 func hasSpread(parts []arrayPart) bool {

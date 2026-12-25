@@ -139,10 +139,7 @@ func namesAssignedAnywhere(scope []*shimast.Node) map[string]bool {
 	var visit func(node *shimast.Node) bool
 
 	visit = func(node *shimast.Node) bool {
-		if target := assignedExpression(node); target != nil {
-			addTargets(names, target)
-		}
-
+		addAssignedNames(names, node)
 		node.ForEachChild(visit)
 
 		return false
@@ -155,30 +152,4 @@ func namesAssignedAnywhere(scope []*shimast.Node) map[string]bool {
 	}
 
 	return names
-}
-
-// addTargets adds the names of the variables that an assignment to target
-// writes.
-func addTargets(names map[string]bool, target *shimast.Node) {
-	target = skipOuter(target)
-
-	switch target.Kind {
-	case shimast.KindIdentifier:
-		names[target.Text()] = true
-	case shimast.KindShorthandPropertyAssignment:
-		names[target.Name().Text()] = true
-	case shimast.KindPropertyAssignment:
-		addTargets(names, target.Initializer())
-	case shimast.KindBinaryExpression:
-		addTargets(names, target.AsBinaryExpression().Left)
-	case shimast.KindSpreadElement, shimast.KindSpreadAssignment:
-		addTargets(names, target.Expression())
-	case shimast.KindArrayLiteralExpression, shimast.KindObjectLiteralExpression:
-		target.ForEachChild(func(child *shimast.Node) bool {
-			addTargets(names, child)
-
-			return false
-		})
-	default:
-	}
 }

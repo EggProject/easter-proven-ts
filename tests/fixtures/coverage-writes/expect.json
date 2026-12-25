@@ -150,6 +150,18 @@
       },
       {
         "code": "CP200",
+        "file": "src/destructuring-assignment-default.ts",
+        "line": 6,
+        "contains": ["Contract not proven for return value of changed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/destructuring-assignment-in-loop.ts",
+        "line": 8,
+        "contains": ["Contract not proven for return value of changed"]
+      },
+      {
+        "code": "CP200",
         "file": "src/exponent-assignment.ts",
         "line": 6,
         "contains": ["Contract not proven for return value of changed"]
@@ -159,6 +171,144 @@
         "file": "src/frozen-object-write.ts",
         "line": 6,
         "contains": ["Contract not proven for return value of changed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 22,
+        "contains": ["Contract not proven for return value of arrayPatternWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 27,
+        "contains": ["Contract not proven for return value of objectPatternWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 32,
+        "contains": ["Contract not proven for return value of nestedPatternWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 37,
+        "contains": ["Contract not proven for return value of restPatternWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 42,
+        "contains": ["Contract not proven for return value of defaultInAPatternWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 48,
+        "contains": ["Contract not proven for return value of loopTargetWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 54,
+        "contains": ["Contract not proven for return value of patternAsLoopTargetWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 60,
+        "contains": ["Contract not proven for return value of targetOfForInWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 67,
+        "contains": ["Contract not proven for return value of targetOfALoopWithBreakWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 72,
+        "contains": ["Contract not proven for return value of methodByNameWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 77,
+        "contains": ["Contract not proven for return value of methodInParenthesesWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 82,
+        "contains": ["Contract not proven for return value of methodWithAnAssertionWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 87,
+        "contains": ["Contract not proven for return value of assertedElementWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 92,
+        "contains": ["Contract not proven for return value of nonNullElementWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 97,
+        "contains": ["Contract not proven for return value of callbackOfMapWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 102,
+        "contains": ["Contract not proven for return value of callInACallbackWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 107,
+        "contains": ["Contract not proven for return value of restOfACallbackWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 115,
+        "contains": ["Contract not proven for return value of argumentsOfACallbackWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 123,
+        "contains": ["Contract not proven for return value of arrayOfReduceWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 128,
+        "contains": ["Contract not proven for return value of resultOfMapWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 133,
+        "contains": ["Contract not proven for return value of fieldWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 139,
+        "contains": ["Contract not proven for return value of fieldAsLoopTargetWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 147,
+        "contains": ["Contract not proven for return value of testedPartWrong"]
       },
       {
         "code": "CP200",
@@ -189,6 +339,12 @@
         "file": "src/object-assign-result.ts",
         "line": 16,
         "contains": ["Contract not proven for return value of mergedPrice"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/object-destructuring-assignment.ts",
+        "line": 11,
+        "contains": ["Contract violated: return value of changedWrong"]
       },
       {
         "code": "CP200",
@@ -231,6 +387,66 @@
         "file": "src/swapped-variables.ts",
         "line": 9,
         "contains": ["Contract not proven for return value of swapped"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/variable-pattern-write.ts",
+        "line": 16,
+        "contains": ["Contract violated: return value of shorthandWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/variable-pattern-write.ts",
+        "line": 20,
+        "contains": ["Contract violated: value assigned to price in conditionWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/variable-pattern-write.ts",
+        "line": 21,
+        "contains": ["Contract violated: return value of conditionWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/variable-pattern-write.ts",
+        "line": 26,
+        "contains": ["Contract not proven for return value of defaultWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/variable-pattern-write.ts",
+        "line": 31,
+        "contains": ["Contract not proven for return value of defaultOfAFieldWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/variable-pattern-write.ts",
+        "line": 38,
+        "contains": ["Contract not proven for return value of inALoopWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/variable-pattern-write.ts",
+        "line": 46,
+        "contains": ["Contract not proven for return value of inTryWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/variable-pattern-write.ts",
+        "line": 55,
+        "contains": ["Contract not proven for return value of inAFunctionWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/variable-pattern-write.ts",
+        "line": 65,
+        "contains": ["Contract not proven for return value of inASwitchWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/variable-pattern-write.ts",
+        "line": 71,
+        "contains": ["Contract not proven for return value of patternOfALoopWrong"]
       }
     ]
   }

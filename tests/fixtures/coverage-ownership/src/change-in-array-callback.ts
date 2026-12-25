@@ -49,3 +49,17 @@ export function changed(): readonly number[] {
   const count: PositiveInteger = kept.length;
   return [price, count];
 }
+
+export function unchanged(names: readonly string[]): readonly number[] {
+  const item: Item = { price: 1 };
+  const kept: number[] = [1, 2];
+  names.map((name: string): string => name.trim());
+  names.filter((name: string): boolean => name.includes("a"));
+  names.every((name: string): boolean => {
+    const short = name.slice(0, 1);
+    return short === name;
+  });
+  const price: PositiveOrZeroNumber = item.price;
+  const count: PositiveInteger = kept.length;
+  return [price, count];
+}

@@ -1,6 +1,8 @@
 package analyze
 
 import (
+	"slices"
+
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -110,10 +112,41 @@ func (analyzer *Analyzer) callsStandardLibrary(node *shimast.Node) bool {
 }
 
 // isCallback reports whether node is a function or arrow expression with at
-// most one parameter.
+// most one parameter, which gets the element and nothing to change the array with.
 func isCallback(node *shimast.Node) bool {
-	return (node.Kind == shimast.KindArrowFunction || node.Kind == shimast.KindFunctionExpression) &&
-		len(node.Parameters()) <= singleParameter
+	return isFunctionExpression(node) && len(node.Parameters()) <= singleParameter && !getsAllArguments(node)
+}
+
+// isFunctionExpression reports whether node is a function or arrow expression.
+func isFunctionExpression(node *shimast.Node) bool {
+	return node.Kind == shimast.KindArrowFunction || node.Kind == shimast.KindFunctionExpression
+}
+
+// getsAllArguments reports whether a function can read every argument it gets,
+// for a callback the array too: through a rest parameter or through arguments.
+func getsAllArguments(function *shimast.Node) bool {
+	return slices.ContainsFunc(function.Parameters(), func(parameter *shimast.Node) bool {
+		return parameter.AsParameterDeclaration().DotDotDotToken != nil
+	}) || function.Kind == shimast.KindFunctionExpression && mentionsArguments(function)
+}
+
+// mentionsArguments reports whether code names the object arguments.
+func mentionsArguments(code *shimast.Node) bool {
+	const argumentsObject = "arguments"
+
+	if code.Kind == shimast.KindIdentifier && code.Text() == argumentsObject {
+		return true
+	}
+
+	found := false
+
+	code.ForEachChild(func(part *shimast.Node) bool {
+		found = mentionsArguments(part)
+
+		return found
+	})
+
+	return found
 }
 
 // callbackResult returns the expression a callback returns: its expression
@@ -221,6 +254,7 @@ func (prover *prover) derivedArray(
 ) value {
 	return arrayOf(&arrayHandle{
 		element: nil, label: operation.label, mutable: false, epoch: prover.epoch, fresh: true, identity: newIdentity(),
+		split: nil,
 		snapshot: &arraySnapshot{
 			length: length, element: element, indexed: map[int]value{}, parts: nil, quantified: nil, read: nil, at: nil,
 			literal: false,

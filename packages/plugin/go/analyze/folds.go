@@ -17,6 +17,9 @@ const (
 	// foldParameters is the number of parameters of a reduce callback the
 	// prover inlines: the accumulator and the element.
 	foldParameters = 2
+	// foldParametersWithIndex adds the index. The parameter behind it is the
+	// array itself.
+	foldParametersWithIndex = 3
 	// initialValueArgument is the position of the initial value of reduce.
 	initialValueArgument = 1
 )
@@ -47,13 +50,25 @@ func foldCallback(node *shimast.Node) *shimast.Node {
 	}
 
 	callback := skipOuter(node.Arguments()[settings.FirstElement])
-	if callback.Kind != shimast.KindArrowFunction && callback.Kind != shimast.KindFunctionExpression ||
-		len(callback.Parameters()) != foldParameters || !hasIdentifierParameters(callback) ||
-		!isPlainFunction(callback) {
+	if !isFunctionExpression(callback) || len(callback.Parameters()) != foldParameters ||
+		!hasIdentifierParameters(callback) || getsAllArguments(callback) || !isPlainFunction(callback) {
 		return nil
 	}
 
 	return callback
+}
+
+// isFoldWithoutArray reports whether the callback of reduce or reduceRight is
+// written in the call and has no parameter for the array.
+func isFoldWithoutArray(call *shimast.Node) bool {
+	if len(call.Arguments()) == settings.EmptyLength {
+		return false
+	}
+
+	callback := skipOuter(call.Arguments()[settings.FirstElement])
+
+	return isFunctionExpression(callback) && len(callback.Parameters()) <= foldParametersWithIndex &&
+		!getsAllArguments(callback)
 }
 
 // fold runs values.reduce(callback, initial) and reduceRight as a loop over
@@ -203,6 +218,7 @@ func (prover *prover) permutation(node, callee *shimast.Node, receiver value) (v
 	prover.epoch++
 	result := &arrayHandle{
 		element: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true, identity: newIdentity(),
+		split: nil,
 		snapshot: &arraySnapshot{
 			length: length,
 			element: func(node *shimast.Node, elementLabel string, exists smt.Term) (value, []smt.Term) {
@@ -214,6 +230,7 @@ func (prover *prover) permutation(node, callee *shimast.Node, receiver value) (v
 
 	if method == sortMethod {
 		result.identity, result.mutable, result.element, result.fresh = source.identity, true, source.element, false
+		result.split = source.split
 	}
 
 	return arrayOf(result), true
@@ -273,8 +290,8 @@ const comparatorParameters = 2
 // is an argument of it. It reports false when the comparator does not.
 func (prover *prover) obligateComparator(node *shimast.Node, receiver value, method string) bool {
 	comparator := skipOuter(node.Arguments()[settings.FirstElement])
-	if comparator.Kind != shimast.KindArrowFunction && comparator.Kind != shimast.KindFunctionExpression ||
-		len(comparator.Parameters()) != comparatorParameters || comparator.Type() == nil {
+	if !isFunctionExpression(comparator) || len(comparator.Parameters()) != comparatorParameters ||
+		comparator.Type() == nil {
 		return false
 	}
 

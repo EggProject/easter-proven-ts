@@ -8,9 +8,17 @@ import (
 
 // The operations of this file have no exact term that z3 decides within its
 // limit, or no exact value in ECMAScript. Each one is described for a result
-// that is a constant of its own: the facts hold for every operand, and the
-// witness is a condition under which the constant is the very value JavaScript
-// gives, so that a counterexample that satisfies it is real.
+// that is a constant of its own: the facts are what the proof takes as true for
+// every operand, and the witness is a condition under which the constant is the
+// very value JavaScript gives, so that a counterexample that satisfies it is
+// real.
+//
+// For ** and the logarithms some facts are an assumption about the engines and
+// not a rule of ECMAScript. The standard calls these results
+// implementation-approximated (Terms and Definitions): it recommends the exact
+// value as the ideal and leaves the result to the implementation, its sign and
+// its finiteness too. TestDescribedOperationsMatchNode compares the facts with
+// Node.js.
 
 // Approximation describes the result of an operation.
 type Approximation struct {
@@ -49,8 +57,11 @@ func Remainder(dividend, divisor, result Term) Approximation {
 
 // Power describes the JavaScript operator ** (ECMAScript,
 // Number::exponentiate). The standard states the result for a base or an
-// exponent that is zero, infinite or NaN, and leaves every other one to the
-// implementation as an approximation of the exact power, which keeps its sign.
+// exponent that is zero, infinite or NaN, and that a negative base with a finite
+// exponent that is no integer gives NaN. It leaves every other result to the
+// implementation: that this result is not NaN and has the sign of the exact
+// power is an assumption about the engines, and so is the overflow of the
+// witness.
 func Power(base, exponent, result Term) Approximation {
 	const (
 		one = 1
@@ -121,10 +132,10 @@ func logarithms() map[string]logarithm {
 }
 
 // Logarithm describes Math.log, Math.log2, Math.log10 and Math.log1p. The
-// standard states the result for the pole, the root, Infinity and NaN, and
-// leaves every other one to the implementation as an approximation of the
-// exact logarithm, which is not negative above the root and not positive
-// below it.
+// standard states the result for the pole, the root, Infinity, NaN and an
+// argument below the pole, and leaves every other one to the implementation:
+// that this result is finite, not negative above the root and not positive
+// below it is an assumption about the engines.
 func Logarithm(name string, argument, result Term) (Approximation, bool) {
 	var none Approximation
 

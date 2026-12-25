@@ -22,6 +22,12 @@ type value struct {
 // isScalar reports whether the value is a known number, string or boolean.
 func (current *value) isScalar() bool { return current.term.Text != "" }
 
+// isKnown reports whether the prover has a term, an object or an array for the
+// value.
+func (current *value) isKnown() bool {
+	return current.isScalar() || current.object != nil || current.array != nil
+}
+
 func scalarValue(term smt.Term) value {
 	var known value
 
@@ -158,9 +164,12 @@ type arrayHandle struct {
 	snapshot *arraySnapshot
 	// identity is the runtime array, shared by the copies of the value.
 	identity *identity
-	label    string
-	epoch    int
-	mutable  bool
+	// split is set for the result of split, and for an array that holds its
+	// parts.
+	split   *splitResult
+	label   string
+	epoch   int
+	mutable bool
 	// fresh marks a new array no other reference points to yet: an array
 	// literal, or the result of map, filter or flatMap.
 	fresh bool

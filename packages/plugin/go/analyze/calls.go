@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"slices"
 	"strconv"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -22,6 +23,7 @@ func (prover *prover) call(node *shimast.Node) value {
 	receiver := unknownValue()
 	if callee.Kind == shimast.KindPropertyAccessExpression || callee.Kind == shimast.KindElementAccessExpression {
 		receiver = prover.value(callee.Expression())
+		prover.recordChainStart(callee, receiver)
 	}
 
 	if result, found := prover.modelledCall(node, callee, receiver); found {
@@ -49,7 +51,7 @@ func (prover *prover) call(node *shimast.Node) value {
 	prover.lend(lent)
 
 	if result, found := prover.callResult(node, declaration, calleeName, arguments); found {
-		return result
+		return prover.withSplit(result, prover.resultSplit(node, callee, receiver))
 	}
 
 	return prover.opaqueOf(node, nodeText(prover.file, node)+" (its declared type has no contract)")
@@ -79,7 +81,9 @@ func (prover *prover) obligateLent(
 
 // modelledCall evaluates a call of a method the prover models: forEach, reduce
 // and reduceRight as loops, sort and toSorted as permutations, the methods of
-// arrayOperations and of textMethods, and format of Intl.NumberFormat.
+// arrayOperations and of textMethods, and format of Intl.NumberFormat. The
+// callback of such a method runs in the call: what it changes is unknown from
+// then on.
 func (prover *prover) modelledCall(node, callee *shimast.Node, receiver value) (value, bool) {
 	if prover.analyzer.isInlinedForEach(node) {
 		return prover.forEachLoop(node, callee, receiver), true
@@ -89,6 +93,10 @@ func (prover *prover) modelledCall(node, callee *shimast.Node, receiver value) (
 		prover.fold, prover.permutation, prover.arrayOperation, prover.textCall, prover.numberFormat,
 	} {
 		if result, found := model(node, callee, receiver); found {
+			if slices.ContainsFunc(node.Arguments(), prover.changesInCallback) {
+				prover.epoch++
+			}
+
 			return result, true
 		}
 	}
@@ -145,6 +153,7 @@ func (prover *prover) values(nodes []*shimast.Node) []value {
 // builtin.
 func (prover *prover) specialCall(node, callee *shimast.Node) (value, bool) {
 	if node.Kind == shimast.KindCallExpression && node.AsCallExpression().QuestionDotToken != nil {
+		prover.recordChainStart(node, unknownValue())
 		prover.walk(node)
 		prover.epoch++
 

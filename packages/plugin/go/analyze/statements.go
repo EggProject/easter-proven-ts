@@ -229,13 +229,17 @@ func (prover *prover) executeUnknownBecause(statement *shimast.Node, why string)
 	statement.ForEachChild(func(child *shimast.Node) bool {
 		prover.state, prover.path = copyState(before), path
 
-		switch child.Kind {
-		case shimast.KindVariableDeclarationList:
-		case shimast.KindCaseBlock:
+		switch {
+		case child.Kind == shimast.KindVariableDeclarationList:
+		case assignedExpression(statement) == child:
+			// The value it gets is known behind the expression the loop runs over.
+		case child.Kind == shimast.KindCaseBlock:
 			for _, clause := range child.AsCaseBlock().Clauses.Nodes {
 				prover.state, prover.path = copyState(before), path
 				clause.ForEachChild(prover.executePart)
 			}
+		case isIterated(statement, child):
+			prover.assignLoopTarget(statement.AsForInOrOfStatement(), prover.value(child))
 		default:
 			prover.executePart(child)
 		}
@@ -244,4 +248,28 @@ func (prover *prover) executeUnknownBecause(statement *shimast.Node, why string)
 	})
 
 	prover.state, prover.path = before, path
+}
+
+// isIterated reports whether part is the expression a for...in or for...of
+// statement runs over.
+func isIterated(statement, part *shimast.Node) bool {
+	return (statement.Kind == shimast.KindForInStatement || statement.Kind == shimast.KindForOfStatement) &&
+		statement.AsForInOrOfStatement().Expression == part
+}
+
+// assignLoopTarget writes a value of a for...in or for...of loop that the prover
+// does not run into the variable, field, element or pattern the loop assigns.
+func (prover *prover) assignLoopTarget(loop *shimast.ForInOrOfStatement, iterable value) {
+	target := loop.Initializer
+	if target.Kind == shimast.KindVariableDeclarationList {
+		return
+	}
+
+	if loop.Kind == shimast.KindForInStatement || loop.AwaitModifier != nil {
+		iterable = unknownValue()
+	}
+
+	element, facts := prover.iteratedElement(iterable, target, "element of "+nodeText(prover.file, loop.Expression))
+	prover.path = append(appendTerm(prover.path), facts...)
+	prover.assign(target, element)
 }

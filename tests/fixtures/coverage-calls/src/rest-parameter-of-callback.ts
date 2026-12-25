@@ -38,3 +38,13 @@ export function ofForEach(item: Item, rows: readonly (readonly number[])[]): voi
     }
   });
 }
+
+export function ofEveryWithAName(item: Item, rows: readonly (readonly number[])[]): void {
+  const row = rows[0];
+  if (row === undefined || !rows.every((cells: readonly number[]): boolean => cells.length === 3)) {
+    return;
+  }
+  if (row.length !== 3) {
+    item.price = -1;
+  }
+}

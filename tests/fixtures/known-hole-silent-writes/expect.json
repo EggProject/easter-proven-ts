@@ -89,11 +89,6 @@
     },
     {
       "module": "pattern-write.js",
-      "expression": "module.changed()",
-      "returns": -1
-    },
-    {
-      "module": "pattern-write.js",
       "expression": "module.declaredWithAType()",
       "returns": -1
     },

@@ -76,6 +76,10 @@ func (prover *prover) value(node *shimast.Node) value {
 
 	node = skipOuter(node)
 	if evaluate, found := prover.expressions[node.Kind]; found {
+		if isWholeChain(node) {
+			return prover.chain(node, evaluate)
+		}
+
 		return evaluate(node)
 	}
 
@@ -146,12 +150,18 @@ func (prover *prover) numericLiteral(node *shimast.Node) value {
 	return scalarValue(smt.Number(number))
 }
 
+// postfixUnary evaluates value++ and value--, whose result is the number the old
+// value converts to, NaN for undefined (ECMAScript, Postfix Increment Operator).
 func (prover *prover) postfixUnary(node *shimast.Node) value {
 	unary := node.AsPostfixUnaryExpression()
 	old := prover.value(unary.Operand)
 	prover.increment(unary.Operand, unary.Operator, old)
 
-	return old
+	if !old.isScalar() || old.term.Sort != smt.Float {
+		return prover.opaqueOf(node, nodeText(prover.file, node))
+	}
+
+	return scalarValue(operandOf(old))
 }
 
 // walk evaluates every child expression of a construct the prover does not
@@ -248,6 +258,8 @@ func (prover *prover) propertyAccess(node *shimast.Node) value {
 	access := node.AsPropertyAccessExpression()
 
 	object := prover.value(access.Expression)
+	prover.recordChainStart(node, object)
+
 	if access.QuestionDotToken != nil || access.Name() == nil {
 		return prover.opaqueOf(node, nodeText(prover.file, node))
 	}
@@ -286,6 +298,8 @@ const lengthProperty = "length"
 func (prover *prover) elementAccess(node *shimast.Node) value {
 	access := node.AsElementAccessExpression()
 	object := prover.value(access.Expression)
+	prover.recordChainStart(node, object)
+
 	index := skipOuter(access.ArgumentExpression)
 
 	if access.QuestionDotToken == nil && object.object != nil && index.Kind == shimast.KindStringLiteral {

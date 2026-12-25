@@ -346,8 +346,8 @@ func (prover *prover) spreadFields(spread value) ([]objectField, bool) {
 }
 
 // bindPattern binds the names of a destructuring pattern. A name taken from
-// a field of a known object without a default value gets the field; every
-// other name is an unanalysed value.
+// a field of a known object, or from a part of split, without a default value
+// gets that value; every other name is an unanalysed value.
 func (prover *prover) bindPattern(pattern *shimast.Node, initial value) {
 	if pattern.Kind == shimast.KindObjectBindingPattern && initial.object != nil && !initial.mayBeAbsent() {
 		for _, element := range pattern.Elements() {
@@ -357,7 +357,40 @@ func (prover *prover) bindPattern(pattern *shimast.Node, initial value) {
 		return
 	}
 
+	if pattern.Kind == shimast.KindArrayBindingPattern {
+		for position, element := range pattern.Elements() {
+			prover.bindArrayElement(element, position, initial)
+		}
+
+		return
+	}
+
 	prover.bindUnknownPattern(pattern)
+}
+
+// bindArrayElement binds one element of an array destructuring pattern.
+func (prover *prover) bindArrayElement(element *shimast.Node, position int, initial value) {
+	name := element.Name()
+	if name == nil || name.Kind != shimast.KindIdentifier {
+		prover.bindUnknownPattern(element)
+
+		return
+	}
+
+	symbol := prover.symbolOf(name)
+	if symbol == nil {
+		return
+	}
+
+	if element.AsBindingElement().DotDotDotToken == nil && element.Initializer() == nil {
+		if taken, known := prover.takenPart(initial, position, name); known {
+			prover.state[symbol] = taken
+
+			return
+		}
+	}
+
+	prover.state[symbol] = prover.destructured(name, initial)
 }
 
 // bindObjectElement binds one element of an object destructuring pattern.

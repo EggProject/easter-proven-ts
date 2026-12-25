@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"math"
+	"slices"
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -32,6 +33,42 @@ type textParts struct {
 	exists []smt.Term
 	// limit is the largest number of parts.
 	limit float64
+}
+
+// splitResult is what an array that holds the parts of a split text keeps when
+// it changes or is copied.
+type splitResult struct {
+	// hasGroup says that the pattern has a group. A group that takes no part in
+	// the match is undefined in the result, although the declared type of a part
+	// is string.
+	hasGroup bool
+}
+
+// withGroup is an element of an array that holds the parts of a split text: it
+// can be undefined when the pattern has a group.
+func (prover *prover) withGroup(element value, result *splitResult, label string) value {
+	if result == nil || !result.hasGroup || element.mayBeAbsent() {
+		return element
+	}
+
+	return element.withAbsent(
+		prover.opaqueValue(smt.Boolean, label+" === undefined (a group of the pattern)").term,
+	)
+}
+
+// keepGroups makes the elements of an array that holds the parts of a split text
+// possibly undefined, whatever its type says.
+func (prover *prover) keepGroups(handle *arrayHandle) {
+	if handle.split == nil || handle.snapshot.element == nil {
+		return
+	}
+
+	elementOf, result := handle.snapshot.element, handle.split
+	handle.snapshot.element = func(node *shimast.Node, label string, exists smt.Term) (value, []smt.Term) {
+		element, facts := elementOf(node, label, exists)
+
+		return prover.withGroup(element, result, label), facts
+	}
 }
 
 // split is text.split(separator, limit): the parts of the text between the
@@ -65,14 +102,31 @@ func (prover *prover) split(call *textCallee) value {
 
 	prover.assume(facts, label+".length: the number of parts of a text")
 
-	return arrayOf(&arrayHandle{
+	hasGroup := prover.analyzer.hasCapturingSeparator(call.node)
+	if hasGroup {
+		partAt = func(position int) (value, []smt.Term, bool) { return prover.beforeGroups(label, position) }
+	}
+
+	return prover.arrayOfParts(label, length, &splitResult{hasGroup: hasGroup}, partAt)
+}
+
+// arrayOfParts is an array of parts of a split text whose content is not known,
+// apart from the parts that partAt gives when it is not nil.
+func (prover *prover) arrayOfParts(
+	label string, length smt.Term, result *splitResult, partAt func(position int) (value, []smt.Term, bool),
+) value {
+	handle := &arrayHandle{
 		element: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true, identity: newIdentity(),
+		split: result,
 		snapshot: &arraySnapshot{
 			length:  length,
-			element: prover.partOfText(call.node),
+			element: prover.partOfText,
 			indexed: map[int]value{}, parts: nil, quantified: nil, read: nil, at: partAt, literal: false,
 		},
-	})
+	}
+	prover.keepGroups(handle)
+
+	return arrayOf(handle)
 }
 
 // isSplitByObject reports whether a call is text.split(separator) of the
@@ -81,12 +135,11 @@ func (prover *prover) split(call *textCallee) value {
 // (ECMAScript, RegExp.prototype [ @@split ]), although the declared type of a
 // part is string.
 func (prover *prover) isSplitByObject(node *shimast.Node) bool {
-	callee := skipOuter(node.Expression())
-	if callee.Kind != shimast.KindPropertyAccessExpression || len(node.Arguments()) == settings.EmptyLength {
+	name := accessedName(skipOuter(node.Expression()))
+	if name == nil || len(node.Arguments()) == settings.EmptyLength {
 		return false
 	}
 
-	name := callee.AsPropertyAccessExpression().Name()
 	sort, found := prover.analyzer.sortOfType(node.Arguments()[settings.FirstArgument])
 
 	return name.Text() == splitMethod && prover.analyzer.isGlobalLibrary(name) && (!found || sort != smt.String)
@@ -212,22 +265,91 @@ func (parts *textParts) readNext() {
 	))
 }
 
-// partOfText is a part of a text whose content is not known. With a group in the
-// pattern it can be undefined: that is what a group gives that takes no part in
-// the match.
-func (prover *prover) partOfText(node *shimast.Node) func(*shimast.Node, string, smt.Term) (value, []smt.Term) {
-	hasGroup := prover.analyzer.hasCapturingSeparator(node)
-
-	return func(_ *shimast.Node, label string, _ smt.Term) (value, []smt.Term) {
-		part := prover.opaqueValue(smt.String, label+" (a part of a text)")
-
-		if hasGroup {
-			absent := prover.opaqueValue(smt.Boolean, label+" === undefined (a group of the pattern)").term
-			part.absent = &absent
-		}
-
-		return part, nil
+// beforeGroups is the first part of a text split by a pattern with a group: the
+// texts of the groups stand behind it, so it is no group.
+func (prover *prover) beforeGroups(label string, position int) (value, []smt.Term, bool) {
+	if position != settings.FirstElement {
+		return unknownValue(), nil, false
 	}
+
+	part, facts := prover.partOfText(nil, label+"[0]", smt.BooleanLiteral(true))
+
+	return part, facts, true
+}
+
+// partOfText is a part of a text whose content is not known.
+func (prover *prover) partOfText(_ *shimast.Node, label string, _ smt.Term) (value, []smt.Term) {
+	return prover.opaqueValue(smt.String, label+" (a part of a text)"), nil
+}
+
+// resultSplit is the result of split whose parts the result of a call holds, or
+// nil. The call is split itself, or a method of an array with such parts
+// that returns the array or its elements.
+func (prover *prover) resultSplit(node, callee *shimast.Node, receiver value) *splitResult {
+	if prover.isSplitByObject(node) {
+		return &splitResult{hasGroup: true}
+	}
+
+	name := accessedName(callee)
+	if name == nil || receiver.array == nil || !prover.analyzer.isGlobalLibrary(name) ||
+		!slices.Contains(sameArrayMethods(), name.Text()) && !slices.Contains(elementMethods(), name.Text()) {
+		return nil
+	}
+
+	return receiver.array.split
+}
+
+// withSplit is the result of a call as an array that holds the parts of a split
+// text, or the result itself when there are none.
+func (prover *prover) withSplit(result value, parts *splitResult) value {
+	if result.array != nil && parts != nil {
+		result.array.split = parts
+		prover.keepGroups(result.array)
+	}
+
+	return result
+}
+
+// chosen is the unknown value of an expression that gives one of two values. An
+// array can hold the parts of a split text when one of the two does.
+func (prover *prover) chosen(node *shimast.Node, first, second value) value {
+	label := nodeText(prover.file, node)
+	if holdsGroups(first) {
+		return prover.partsOrOpaque(node, first, label)
+	}
+
+	return prover.partsOrOpaque(node, second, label)
+}
+
+// destructured is the unknown value that a target of a pattern takes from the
+// value stored. A rest of the parts of a split text holds such parts too.
+func (prover *prover) destructured(target *shimast.Node, stored value) value {
+	return prover.partsOrOpaque(target, stored, nodeText(prover.file, target)+" (destructured)")
+}
+
+// partsOrOpaque is an unknown value of the type of node: an array with groups
+// when source holds some and node is no number, text or boolean.
+func (prover *prover) partsOrOpaque(node *shimast.Node, source value, label string) value {
+	if _, isScalar := prover.analyzer.sortOfType(node); !isScalar && holdsGroups(source) {
+		return prover.partsWithGroups(label)
+	}
+
+	return prover.opaqueOf(node, label)
+}
+
+// holdsGroups reports whether a value is an array with the parts of a text split
+// by a pattern with a group.
+func holdsGroups(current value) bool {
+	return current.array != nil && current.array.split != nil && current.array.split.hasGroup
+}
+
+// partsWithGroups is an array about which only this is known, that a part of it
+// can be a group and so undefined.
+func (prover *prover) partsWithGroups(label string) value {
+	length := prover.opaqueValue(smt.Float, label+".length").term
+	prover.assume([]smt.Term{lengthFact(length)}, label+".length: the length of an array")
+
+	return prover.arrayOfParts(label, length, &splitResult{hasGroup: true}, nil)
 }
 
 // hasCapturingSeparator reports whether the pattern a text is split by can have

@@ -80,7 +80,7 @@ func (prover *prover) assign(assigned *shimast.Node, stored value) {
 		return
 	}
 
-	symbol := prover.symbolOf(assigned)
+	symbol := prover.assignedSymbol(assigned)
 	if symbol == nil {
 		return
 	}
@@ -102,6 +102,16 @@ func (prover *prover) assign(assigned *shimast.Node, stored value) {
 		prover.state[symbol] = prover.bound(stored, declared, assigned.Text())
 		prover.escape(assigned.Text(), stored)
 	}
+}
+
+// assignedSymbol is the variable an identifier names where it is assigned. A
+// shorthand property { name } of a pattern names a property too.
+func (prover *prover) assignedSymbol(identifier *shimast.Node) *shimast.Symbol {
+	if property := identifier.Parent; property != nil && property.Kind == shimast.KindShorthandPropertyAssignment {
+		return prover.analyzer.checker.GetShorthandAssignmentValueSymbol(property)
+	}
+
+	return prover.symbolOf(identifier)
 }
 
 // arithmeticOperators maps the JavaScript arithmetic operators to their
@@ -203,7 +213,7 @@ func (prover *prover) operation(node *shimast.Node) value {
 	}
 
 	if !left.isScalar() || !right.isScalar() {
-		return prover.opaqueOf(node, nodeText(prover.file, node))
+		return prover.chosen(node, left, right)
 	}
 
 	if operation, found := arithmeticOperators()[operator]; found {
@@ -221,7 +231,7 @@ func (prover *prover) operation(node *shimast.Node) value {
 		return scalarValue(equality(left, right))
 	}
 
-	return prover.opaqueOf(node, nodeText(prover.file, node))
+	return prover.coalesced(node, left, right)
 }
 
 // undefinedComparison evaluates value === undefined and value !== undefined
@@ -233,8 +243,7 @@ func undefinedComparison(operator shimast.Kind, left, right value) (smt.Term, bo
 		left, right = right, left
 	}
 
-	isKnown := left.isScalar() || left.object != nil || left.array != nil
-	if !isUndefined(right) || !isKnown {
+	if !isUndefined(right) || !left.isKnown() {
 		return none, false
 	}
 
@@ -326,20 +335,25 @@ func (prover *prover) arithmetic(node *shimast.Node, operation string, left, rig
 }
 
 // logical evaluates && and ||. The right operand runs only when the left one
-// lets it, so its obligations get that guard.
+// lets it, so its obligations get that guard. The left operand decides by its
+// boolean, which is false for undefined, and the result is the operand itself,
+// which can still be undefined (ECMAScript, Binary Logical Operators).
 func (prover *prover) logical(node *shimast.Node) value {
 	expression := node.AsBinaryExpression()
 	and := expression.OperatorToken.Kind == shimast.KindAmpersandAmpersandToken
 	left := prover.value(expression.Left)
 	path := prover.path
+	isCondition := left.isScalar() && left.term.Sort == smt.Boolean
 
-	if left.isScalar() && left.term.Sort == smt.Boolean {
-		guard := left.term
-		if !and {
-			guard = smt.Not(guard)
+	var decided smt.Term
+
+	if isCondition {
+		decided = operandOf(left)
+		if and {
+			prover.path = appendTerm(path, decided)
+		} else {
+			prover.path = appendTerm(path, smt.Not(decided))
 		}
-
-		prover.path = appendTerm(path, guard)
 	}
 
 	before := copyState(prover.state)
@@ -347,25 +361,70 @@ func (prover *prover) logical(node *shimast.Node) value {
 	after := prover.state
 
 	prover.path = path
-	if !left.isScalar() || left.term.Sort != smt.Boolean || !right.isScalar() || right.term.Sort != smt.Boolean {
-		prover.state = mergeState(
-			prover.opaqueValue(smt.Boolean, "whether "+nodeText(prover.file, expression.Right)+" ran").term,
-			after,
-			before,
-		)
+	if !isCondition || !right.isScalar() || right.term.Sort != smt.Boolean {
+		ran := prover.opaqueValue(smt.Boolean, "whether "+nodeText(prover.file, expression.Right)+" ran").term
+		prover.state = mergeState(ran, after, before)
 
-		return prover.opaqueOf(node, nodeText(prover.file, node))
+		return prover.unknownOperand(node, left, right, ran)
 	}
 
 	if and {
-		prover.state = mergeState(left.term, after, before)
+		prover.state = mergeState(decided, after, before)
 
-		return scalarValue(smt.And(left.term, right.term))
+		return withAbsentOperand(scalarValue(smt.And(decided, right.term)), left, right, decided)
 	}
 
-	prover.state = mergeState(left.term, before, after)
+	prover.state = mergeState(decided, before, after)
 
-	return scalarValue(smt.Or(left.term, right.term))
+	return withAbsentOperand(scalarValue(smt.Or(decided, right.term)), unknownValue(), right, smt.Not(decided))
+}
+
+// unknownOperand is the result of && or || on operands whose boolean the prover
+// does not follow. ran is the condition under which the right one ran.
+func (prover *prover) unknownOperand(node *shimast.Node, left, right value, ran smt.Term) value {
+	result := prover.chosen(node, left, right)
+	if !result.isScalar() {
+		return result
+	}
+
+	if node.AsBinaryExpression().OperatorToken.Kind == shimast.KindBarBarToken {
+		// A left operand that is undefined is never the result of ||.
+		left = unknownValue()
+	}
+
+	return withAbsentOperand(result, left, right, ran)
+}
+
+// withAbsentOperand is the result of a logical operator, undefined when the
+// operand it stands for is: the left one, or the right one when it ran.
+func withAbsentOperand(result, left, right value, ran smt.Term) value {
+	if left.mayBeAbsent() {
+		result = result.withAbsent(*left.absent)
+	}
+
+	if right.mayBeAbsent() {
+		result = result.withAbsent(smt.And(ran, *right.absent))
+	}
+
+	return result
+}
+
+// coalesced is left ?? right, an unknown value that is undefined only when both
+// operands are. Another operator gives an unknown value.
+func (prover *prover) coalesced(node *shimast.Node, left, right value) value {
+	expression := node.AsBinaryExpression()
+
+	result := prover.chosen(node, left, right)
+	if expression.OperatorToken.Kind != shimast.KindQuestionQuestionToken || !result.isScalar() {
+		return result
+	}
+
+	ran := absentTerm(left)
+	if !left.isKnown() {
+		ran = prover.opaqueValue(smt.Boolean, "whether "+nodeText(prover.file, expression.Right)+" ran").term
+	}
+
+	return withAbsentOperand(result, unknownValue(), right, ran)
 }
 
 func (prover *prover) conditional(node *shimast.Node) value {
@@ -383,7 +442,7 @@ func (prover *prover) conditional(node *shimast.Node) value {
 		return mergeValue(condition, whenTrue, whenFalse)
 	}
 
-	return prover.opaqueOf(node, nodeText(prover.file, node))
+	return prover.chosen(node, whenTrue, whenFalse)
 }
 
 // calculation encodes the arithmetic and bitwise operators on two numbers.

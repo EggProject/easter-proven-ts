@@ -304,6 +304,7 @@ func (prover *prover) listedArray(values []value, label string) *arrayHandle {
 
 	return &arrayHandle{
 		element: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true, identity: newIdentity(),
+		split: nil,
 		snapshot: &arraySnapshot{
 			literal: true, parts: parts, length: smt.Number(float64(len(parts))), element: nil,
 			indexed: map[int]value{}, quantified: nil, read: nil, at: nil,

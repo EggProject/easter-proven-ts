@@ -60,15 +60,31 @@ func (prover *prover) textCall(node, callee *shimast.Node, receiver value) (valu
 
 // textMethod is the model of the method of a text that a callee names.
 func (prover *prover) textMethod(callee *shimast.Node) (func(call *textCallee) value, bool) {
-	if callee.Kind != shimast.KindPropertyAccessExpression ||
-		callee.AsPropertyAccessExpression().QuestionDotToken != nil {
+	name := accessedName(callee)
+	if name == nil || isChainStart(callee) {
 		return nil, false
 	}
 
-	name := callee.AsPropertyAccessExpression().Name()
 	model, found := prover.textMethods()[name.Text()]
 
 	return model, found && prover.analyzer.isGlobalLibrary(name)
+}
+
+// accessedName is the name in object.name and in object["name"], or nil for any
+// other node.
+func accessedName(access *shimast.Node) *shimast.Node {
+	switch access.Kind {
+	case shimast.KindPropertyAccessExpression:
+		return access.AsPropertyAccessExpression().Name()
+	case shimast.KindElementAccessExpression:
+		name := skipOuter(access.AsElementAccessExpression().ArgumentExpression)
+		if name.Kind == shimast.KindStringLiteral || name.Kind == shimast.KindNoSubstitutionTemplateLiteral {
+			return name
+		}
+	default:
+	}
+
+	return nil
 }
 
 // plainArguments evaluates the arguments of a method of a text. Every method

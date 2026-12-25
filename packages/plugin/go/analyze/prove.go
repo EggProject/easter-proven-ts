@@ -71,7 +71,10 @@ type prover struct {
 	// borrowed are the parameters the function borrows, which must have their
 	// declared types where it returns.
 	borrowed []borrowedParameter
-	fresh    int
+	// chainStops are the conditions under which the optional chain being
+	// evaluated stops at one of its ?.
+	chainStops []smt.Term
+	fresh      int
 	// epoch counts the calls and writes so far: a mutable field or array read
 	// in an earlier epoch could have changed since.
 	epoch int
@@ -127,6 +130,7 @@ func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope
 		borrowed:       nil,
 		lending:        nil,
 		readByIndex:    false,
+		chainStops:     nil,
 
 		exposingUnanalysed: false,
 

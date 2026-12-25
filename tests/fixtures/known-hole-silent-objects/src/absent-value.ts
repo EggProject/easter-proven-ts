@@ -57,8 +57,45 @@ export function ofObjectFromEntries(item: Item): void {
     item.price = -1;
   }
 }
-export function ofAnOptionalRow(item: Item, rows: readonly (readonly number[])[]): void {
-  if (rows[0]?.[5] === undefined) {
+export function ofSplitThroughCall(item: Item, text: string): void {
+  const parts = String.prototype.split.call(text, /(a)?,/u);
+  if (parts.length > 2 && parts[1] === undefined) {
+    item.price = -1;
+  }
+}
+export function ofSplitThroughThePattern(item: Item, text: string): void {
+  const parts = /(a)?,/u[Symbol.split](text);
+  if (parts.length > 2 && parts[1] === undefined) {
+    item.price = -1;
+  }
+}
+export function ofSplitFlattened(item: Item, text: string): void {
+  const parts = [text.split(/(a)?,/u)].flat();
+  if (parts.length > 2 && parts[1] === undefined) {
+    item.price = -1;
+  }
+}
+export function ofSplitCopiedByFrom(item: Item, text: string): void {
+  const parts = Array.from(text.split(/(a)?,/u));
+  if (parts.length > 2 && parts[1] === undefined) {
+    item.price = -1;
+  }
+}
+export function ofSplitInABranch(item: Item, text: string): void {
+  let parts = [""];
+  if (text !== "") {
+    parts = text.split(/(a)?,/u);
+  }
+  if (parts.length > 2 && parts[1] === undefined) {
+    item.price = -1;
+  }
+}
+export function ofSplitInALoop(item: Item, text: string): void {
+  let parts = [""];
+  for (const line of [text]) {
+    parts = line.split(/(a)?,/u);
+  }
+  if (parts.length > 2 && parts[1] === undefined) {
     item.price = -1;
   }
 }

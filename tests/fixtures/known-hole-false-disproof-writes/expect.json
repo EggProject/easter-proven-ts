@@ -133,12 +133,6 @@
         "file": "src/mutable-field-read-again.ts",
         "line": 39,
         "contains": ["Contract violated: return value of afterATemplate"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/object-destructuring-assignment.ts",
-        "line": 6,
-        "contains": ["Contract violated: return value of changed"]
       }
     ]
   }

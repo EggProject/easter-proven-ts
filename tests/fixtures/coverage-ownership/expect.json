@@ -4,6 +4,18 @@
     "diagnostics": [
       {
         "code": "CP200",
+        "file": "src/change-in-array-callback.ts",
+        "line": 48,
+        "contains": ["Contract not proven for initial value of variable price in changed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/change-in-array-callback.ts",
+        "line": 49,
+        "contains": ["Contract not proven for initial value of variable count in changed"]
+      },
+      {
+        "code": "CP200",
         "file": "src/structured-clone.ts",
         "line": 8,
         "contains": ["Contract not proven for return value of cloned"]

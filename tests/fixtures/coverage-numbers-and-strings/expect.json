@@ -1238,6 +1238,18 @@
         "contains": ["Contract violated: return value of unsignedWrong"]
       },
       {
+        "code": "CP200",
+        "file": "src/string-length-difference.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of whiteSpaceCount"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/string-length-difference.ts",
+        "line": 8,
+        "contains": ["Contract violated: return value of whiteSpaceCountWrong"]
+      },
+      {
         "code": "CP100",
         "file": "src/string-length-in-loop.ts",
         "line": 16,
@@ -1320,6 +1332,96 @@
         "file": "src/string-slice.ts",
         "line": 20,
         "contains": ["Contract violated: return value of withoutFirstWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-split-copies.ts",
+        "line": 15,
+        "contains": ["Contract not proven for return value of pushedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-split-copies.ts",
+        "line": 20,
+        "contains": ["Contract not proven for return value of declaredWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-split-copies.ts",
+        "line": 24,
+        "contains": ["Contract not proven for return value of spreadWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-split-copies.ts",
+        "line": 28,
+        "contains": ["Contract not proven for return value of sortedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-split-copies.ts",
+        "line": 32,
+        "contains": ["Contract not proven for return value of reversedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-split-copies.ts",
+        "line": 36,
+        "contains": ["Contract not proven for return value of slicedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-split-copies.ts",
+        "line": 40,
+        "contains": ["Contract not proven for return value of concatenatedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-split-copies.ts",
+        "line": 44,
+        "contains": ["Contract not proven for return value of calledByNameWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-split-copies.ts",
+        "line": 48,
+        "contains": ["Contract not proven for return value of ofAParameterWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-split-copies.ts",
+        "line": 52,
+        "contains": ["Contract not proven for return value of restWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-split-copies.ts",
+        "line": 56,
+        "contains": ["Contract not proven for return value of chosenWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-split-copies.ts",
+        "line": 60,
+        "contains": ["Contract not proven for return value of fallbackWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/string-split-destructured.ts",
+        "line": 21,
+        "contains": ["Contract violated: return value of secondWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-split-destructured.ts",
+        "line": 25,
+        "contains": ["Contract not proven for return value of knownPartWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/string-split-destructured.ts",
+        "line": 30,
+        "contains": ["Contract violated: return value of assignedWrong"]
       },
       {
         "code": "CP100",
