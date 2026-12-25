@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { constants } from 'node:buffer'
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, truncateSync, utimesSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
@@ -1343,6 +1344,86 @@ test('a very long call is read, but nothing in it that needs the certain text', 
   try {
     const long = length => `cat <<E\n${'a\n'.repeat(length / 2)}E\n`
     assertOwn(s, { written: n => `${long(16_000_000)}mkdir ${s.temp}/${n}`, short1: () => `n=1; ${long(1_000)}mkdir ${s.temp}/short$n` }, { long1: () => `n=1; ${long(16_000_000)}mkdir ${s.temp}/long$n` })
+  } finally { s.cleanup() }
+})
+
+// A hole at the end of a file: it reads as NUL bytes without a newline, and takes no place on the disk.
+const addHole = (file, bytes) => truncateSync(file, statSync(file).size + bytes)
+const ownNames = out => JSON.parse(out.stdout).dirs[0].entries.filter(e => e.own).map(e => basename(e.path))
+
+test('a transcript longer than the longest text is read to its last line', () => {
+  const s = sandbox()
+  try {
+    const transcript = join(s.root, 'long.jsonl')
+    writeFileSync(transcript, '')
+    const LINES = 9
+    for (let line = 0; line < LINES; line++) {
+      addHole(transcript, Math.ceil(constants.MAX_STRING_LENGTH / (LINES - 1)))
+      appendFileSync(transcript, '\n')
+    }
+    mkdirSync(join(s.temp, 'behind'))
+    // The last line has no newline.
+    appendFileSync(transcript, toolLines('t1', 'Bash', { command: `mkdir ${s.temp}/behind` }).join('\n'))
+    const out = s.runInventory('--dir', s.temp, '--transcript', transcript, '--json')
+    assert.equal(out.status, 0, out.stderr)
+    assert.equal(out.stderr, '')
+    assert.deepEqual(ownNames(out), ['behind'])
+  } finally { s.cleanup() }
+})
+
+test('a line longer than the longest text is named, and the lines around it are read', () => {
+  const s = sandbox()
+  try {
+    const transcript = join(s.root, 'line.jsonl')
+    for (const name of ['before', 'inside', 'behind']) mkdirSync(join(s.temp, name))
+    const [script, scriptEnd] = toolLines('t2', 'REPL', { code: 'run()' })
+    writeFileSync(transcript, [...toolLines('t1', 'Bash', { command: `mkdir ${s.temp}/before` }), script, scriptEnd, ''].join('\n'))
+    addHole(transcript, constants.MAX_STRING_LENGTH + 1)
+    // The start of the script that ran this command can stand in the line that was not read. Its row is a second
+    // younger than the folder, because a folder made in the millisecond of the row counts as made by the call.
+    const virtual = toolLines('t3', 'Bash', { command: `mkdir ${s.temp}/inside` }, '', new Date(Date.now() + 1000).toISOString()).map(line => JSON.stringify({ ...JSON.parse(line), isVirtual: true }))
+    appendFileSync(transcript, ['', ...virtual, ...toolLines('t4', 'Bash', { command: `mkdir ${s.temp}/behind` }), ''].join('\n'))
+    const out = s.runInventory('--dir', s.temp, '--transcript', transcript, '--json')
+    assert.equal(out.status, 0, out.stderr)
+    assert.equal(out.stderr, `${transcript}:5 is longer than ${constants.MAX_STRING_LENGTH} bytes and was not read: what its calls created has own=no\n`)
+    assert.deepEqual(ownNames(out).sort(), ['before', 'behind'])
+  } finally { s.cleanup() }
+})
+
+test('a line ends only at a newline, and a character on the edge of two chunks stays whole', () => {
+  const s = sandbox()
+  try {
+    const transcript = join(s.root, 'signs.jsonl')
+    const names = ['a\u2028b', 'ű€😀']
+    for (const name of names) mkdirSync(join(s.temp, name))
+    // Longer than a chunk of the script, so that each of the four shifts puts another byte of a character on an edge.
+    const wide = '😀'.repeat(600_000)
+    writeFileSync(transcript, [0, 1, 2, 3].flatMap(shift => [
+      ...toolLines(`w${shift}`, 'Bash', { command: `: ${'x'.repeat(shift)}${wide}` }),
+      ...toolLines(`m${shift}`, 'Bash', { command: `mktemp -d ${s.temp}/${shift}.XXXXXX` }, `${wide}\n${s.temp}/${shift}.Zz11Yy\n`),
+    ]).concat(names.flatMap((name, index) => toolLines(`t${index}`, 'Bash', { command: `mkdir '${s.temp}/${name}'` }))).join('\n'))
+    for (const shift of [0, 1, 2, 3]) mkdirSync(join(s.temp, `${shift}.Zz11Yy`))
+    const out = s.runInventory('--dir', s.temp, '--transcript', transcript, '--json')
+    assert.equal(out.status, 0, out.stderr)
+    assert.ok(readFileSync(transcript, 'utf8').includes('\u2028'), 'JSON.stringify writes the sign as it is')
+    assert.deepEqual(ownNames(out).sort(), [...names, '0.Zz11Yy', '1.Zz11Yy', '2.Zz11Yy', '3.Zz11Yy'].sort())
+  } finally { s.cleanup() }
+})
+
+test('the outputs that no record needs are not kept in memory', () => {
+  const s = sandbox()
+  try {
+    const transcript = join(s.root, 'outputs.jsonl')
+    mkdirSync(join(s.temp, 'behind'))
+    const output = 'x'.repeat(4_000_000)
+    const OUTPUTS = 100
+    const HEAP_MEGABYTES = 200 // half of what the outputs take together
+    writeFileSync(transcript, '')
+    for (let index = 0; index < OUTPUTS; index++) appendFileSync(transcript, toolLines(`o${index}`, 'Bash', { command: 'ls' }, output).join('\n') + '\n')
+    appendFileSync(transcript, toolLines('t1', 'Bash', { command: `mkdir ${s.temp}/behind` }).join('\n') + '\n')
+    const out = spawnSync(process.execPath, [`--max-old-space-size=${HEAP_MEGABYTES}`, script, '--dir', s.temp, '--transcript', transcript, '--json'], { encoding: 'utf8', env: s.env, timeout: LONGEST_RUN_MS })
+    assert.equal(out.status, 0, out.stderr)
+    assert.deepEqual(ownNames(out), ['behind'])
   } finally { s.cleanup() }
 })
 
