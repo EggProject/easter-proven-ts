@@ -40,16 +40,6 @@
       "returns": 5
     },
     {
-      "module": "string-length.js",
-      "expression": "module.characterCount('tea')",
-      "returns": 3
-    },
-    {
-      "module": "string-length.js",
-      "expression": "module.size('tea')",
-      "returns": 3
-    },
-    {
       "module": "json.js",
       "expression": "module.readItem('{\"name\":\"tea\",\"price\":2}')",
       "returns": {
@@ -92,16 +82,6 @@
       "message": "invalid amount"
     },
     {
-      "module": "word-count.js",
-      "expression": "module.spaceCount('')",
-      "returns": 0
-    },
-    {
-      "module": "word-count.js",
-      "expression": "module.spaceCount('green tea')",
-      "returns": 1
-    },
-    {
       "module": "switch-assignment.js",
       "expression": "module.priceOf('tea')",
       "returns": 2
@@ -112,9 +92,9 @@
       "returns": "untitled"
     },
     {
-      "module": "remainder.js",
-      "expression": "module.lastDigit(27)",
-      "returns": 7
+      "module": "repeated-call.js",
+      "expression": "module.height(-1)",
+      "returns": 0
     },
     {
       "module": "record-key.js",
@@ -789,16 +769,6 @@
       "module": "plain-statements.js",
       "expression": "module.keptInATry(5)",
       "returns": 5
-    },
-    {
-      "module": "string-length.js",
-      "expression": "module.nextPosition('tea')",
-      "returns": 4
-    },
-    {
-      "module": "string-length.js",
-      "expression": "module.shortSize('tea')",
-      "returns": 3
     }
   ]
 }

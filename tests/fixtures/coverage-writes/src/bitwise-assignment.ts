@@ -7,3 +7,9 @@ export function changed(value: PositiveOrZeroNumber): PositiveOrZeroNumber {
   count ^= 2;
   return count;
 }
+
+export function changedWrong(value: PositiveOrZeroNumber): PositiveOrZeroNumber {
+  let count: number = value;
+  count |= 1;
+  return count;
+}

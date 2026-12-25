@@ -198,12 +198,13 @@ type abstraction struct {
 
 // abstractionOf builds the abstraction of a loop for an obligation: every
 // candidate Houdini dropped, and the goal when it is a predicate over the
-// state. The candidates Houdini kept are invariants already, and the step
+// state, also with the length of a text of the state. The candidates Houdini kept are invariants already, and the step
 // clause assumes them.
 func (prover *prover) abstractionOf(current *loop, goal smt.Term) abstraction {
 	predicates := candidateTerms(current.dropped)
-	if mentionsOnly(goal, current.stateEnd) {
-		predicates = append(predicates, goal)
+
+	if overState := prover.overState(goal, current); prover.isAboutState(overState, current) {
+		predicates = append(predicates, overState)
 	}
 
 	result := abstraction{predicates: predicates, booleans: nil, declarations: slices.Clone(prover.declarations)}
@@ -274,8 +275,9 @@ func (prover *prover) hornQuery(current *loop, obligation *obligation) *smt.Horn
 		sorts[index] = smt.Boolean
 	}
 
-	start := slices.Concat(prover.hypotheses[:current.hypothesesBefore], current.entryPath)
-	step := slices.Concat(prover.hypotheses[:current.bodyHypotheses], candidateTerms(current.kept), current.endPath,
+	start := slices.Concat(prover.cheapHypotheses(prover.knownAtStart(current)), current.entryPath)
+	step := slices.Concat(prover.cheapHypotheses(positionsBefore(current.bodyHypotheses)),
+		candidateTerms(current.kept), current.endPath,
 		abstracted.definitions(current, ""), abstracted.definitions(current, nextSuffix))
 
 	for index := range current.slots {
@@ -285,8 +287,8 @@ func (prover *prover) hornQuery(current *loop, obligation *obligation) *smt.Horn
 	}
 
 	now, next := abstracted.application(current, ""), abstracted.application(current, nextSuffix)
-	query := slices.Concat(prover.hypotheses, obligation.path, abstracted.definitions(current, ""),
-		[]smt.Term{smt.Not(obligation.goal)})
+	query := slices.Concat(prover.cheapHypotheses(prover.allPositions()), obligation.path,
+		abstracted.definitions(current, ""), []smt.Term{smt.Not(obligation.goal)})
 
 	return &smt.HornQuery{
 		Declarations: abstracted.declarations,

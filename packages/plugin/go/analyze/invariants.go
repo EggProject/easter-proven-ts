@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -57,13 +58,31 @@ func (prover *prover) loopCandidates(current *loop) []candidate {
 
 	for index := range candidates {
 		found := &candidates[index]
-		if !seen[found.term.Text] && !isTrivial(found.term) && mentionsOnly(found.term, current.stateEnd) {
+		found.term = prover.overState(found.term, current)
+
+		if !seen[found.term.Text] && !isTrivial(found.term) && prover.isAboutState(found.term, current) {
 			seen[found.term.Text] = true
 			kept = append(kept, *found)
 		}
 	}
 
 	return kept
+}
+
+// overState is a term in which the length of a text that a loop changes is
+// calculated from the text, and what is read from a text that can be undefined
+// is what it is when the text is present: only this mentions the state of the
+// loop alone. The two can differ, and only what is proven of the result is used.
+func (prover *prover) overState(current smt.Term, about *loop) smt.Term {
+	current = prover.whilePresent(current)
+
+	for _, length := range prover.lengths {
+		if !length.isOlderThan(about) {
+			current = smt.WithLength(current, length.number, length.text, slices.Sorted(maps.Keys(length.thresholds)))
+		}
+	}
+
+	return current
 }
 
 // isTrivial reports whether a candidate is true by its text alone.
@@ -198,25 +217,52 @@ func (prover *prover) initiated(current *loop, candidates []candidate) []candida
 		start[current.slots[index].state.Text] = current.slots[index].initial
 	}
 
-	return prover.holding(slices.Concat(prover.hypotheses[:current.hypothesesBefore], current.entryPath), candidates,
-		start)
+	return prover.holding(prover.knownAtStart(current), current.entryPath, candidates, start)
 }
 
-// holding are the candidates that hold after the replacements, assuming
-// hypotheses. z3 checks the conjunction of the remaining candidates, and
+// knownAtStart are the positions of the hypotheses that hold when a loop starts:
+// those made before it, and the facts about the length of a text from before the
+// loop that the loop is the first to read.
+func (prover *prover) knownAtStart(current *loop) []int {
+	known := positionsBefore(current.hypothesesBefore)
+
+	for _, length := range prover.lengths {
+		if length.isOlderThan(current) {
+			known = append(known, length.facts...)
+		}
+	}
+
+	slices.Sort(known)
+
+	return slices.Compact(known)
+}
+
+// isAboutState reports whether a term mentions only the state of a loop and
+// values from before the loop, also the length of a text from before it that the
+// loop is the first to read.
+func (prover *prover) isAboutState(current smt.Term, about *loop) bool {
+	older := map[string]smt.Term{}
+
+	for _, length := range prover.lengths {
+		if length.isOlderThan(about) {
+			older[length.number.Text] = smt.Number(settings.Zero)
+		}
+	}
+
+	return mentionsOnly(smt.Substitute(current, older), about.stateEnd)
+}
+
+// partHolding are the candidates of an independent part that hold after the
+// replacements. z3 checks the conjunction of the remaining candidates, and
 // every candidate its counterexample makes false is dropped, until the
 // conjunction is proven. When a counterexample makes none false, or z3
 // answers unknown, each remaining candidate is checked alone.
-func (prover *prover) holding(
-	hypotheses []smt.Term,
-	candidates []candidate,
-	replacements map[string]smt.Term,
-) []candidate {
-	remaining := candidates
+func (prover *prover) partHolding(part *independentPart, replacements map[string]smt.Term) []candidate {
+	remaining := part.candidates
 	for len(remaining) > settings.EmptyLength {
-		falsified, decided := prover.falsified(hypotheses, remaining, replacements)
+		falsified, decided := prover.falsified(part.known, part.path, remaining, replacements)
 		if !decided {
-			return prover.eachHolding(hypotheses, remaining, replacements)
+			return prover.eachHolding(part.known, part.path, remaining, replacements)
 		}
 
 		if len(falsified) == settings.EmptyLength {
@@ -233,7 +279,8 @@ func (prover *prover) holding(
 // candidates its counterexample makes false: none when the conjunction is
 // proven. It reports false when z3 decides nothing that drops a candidate.
 func (prover *prover) falsified(
-	hypotheses []smt.Term,
+	known []int,
+	path []smt.Term,
 	candidates []candidate,
 	replacements map[string]smt.Term,
 ) ([]candidate, bool) {
@@ -246,8 +293,10 @@ func (prover *prover) falsified(
 		observed = append(observed, smt.Observed{Label: strconv.Itoa(index), Term: goal})
 	}
 
-	result, solveError := prover.analyzer.solver.Check(&smt.Query{
-		Declarations: prover.declarations, Hypotheses: hypotheses, Goal: smt.And(goals...), Observe: observed,
+	goal := smt.And(goals...)
+
+	result, solveError := prover.decide(&question{
+		replacements: nil, known: known, path: path, observe: observed, goal: goal, shown: goal,
 	})
 	if solveError != nil || result.Status == smt.Unknown {
 		return nil, false
@@ -275,14 +324,15 @@ func falseIn(model []smt.Value, candidates []candidate) []candidate {
 
 // eachHolding checks each candidate alone.
 func (prover *prover) eachHolding(
-	hypotheses []smt.Term,
+	known []int,
+	path []smt.Term,
 	candidates []candidate,
 	replacements map[string]smt.Term,
 ) []candidate {
 	var holding []candidate
 
 	for index := range candidates {
-		if prover.proves(hypotheses, smt.Substitute(candidates[index].term, replacements)) {
+		if prover.proves(known, path, smt.Substitute(candidates[index].term, replacements)) {
 			holding = append(holding, candidates[index])
 		}
 	}
@@ -298,13 +348,16 @@ func (prover *prover) consecutive(current *loop, alive []candidate) []candidate 
 		end[current.slots[index].state.Text] = current.slots[index].next
 	}
 
-	return prover.holding(slices.Concat(prover.hypotheses, current.endPath, candidateTerms(alive)), alive, end)
+	return prover.holding(
+		prover.allPositions(), slices.Concat(current.endPath, candidateTerms(alive)), alive, end,
+	)
 }
 
-// proves reports whether z3 proves goal from hypotheses.
-func (prover *prover) proves(hypotheses []smt.Term, goal smt.Term) bool {
-	result, solveError := prover.analyzer.solver.Check(&smt.Query{
-		Declarations: prover.declarations, Hypotheses: hypotheses, Goal: goal, Observe: nil,
+// proves reports whether z3 proves goal from the hypotheses at the known
+// positions and a path.
+func (prover *prover) proves(known []int, path []smt.Term, goal smt.Term) bool {
+	result, solveError := prover.decide(&question{
+		replacements: nil, known: known, path: path, observe: nil, goal: goal, shown: goal,
 	})
 
 	return solveError == nil && result.Status == smt.Proved

@@ -11,6 +11,24 @@
           "the proof depends on values the prover does not analyse: lowestPrice (declared outside this function)",
           "candidate:"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 23,
+        "contains": ["Contract not proven for return value of textOfCosine"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 28,
+        "contains": ["Contract not proven for return value of addedTextOfCosine"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 41,
+        "contains": ["Contract not proven for return value of neverLowered"]
       }
     ]
   }

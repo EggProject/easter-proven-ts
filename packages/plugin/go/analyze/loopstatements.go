@@ -142,9 +142,16 @@ func (prover *prover) executeForOf(statement *shimast.Node) {
 	prover.iterate(specification, iterable)
 	specification.iteration = func() bool {
 		name := loopVariable(loop.Initializer)
-		if name == nil {
+
+		switch {
+		case name == nil && loop.Initializer.Kind == shimast.KindVariableDeclarationList:
 			prover.value(loop.Initializer)
-		} else {
+			prover.bindUnknownPattern(loop.Initializer)
+		case name == nil:
+			element, facts := prover.iterationElement(iterable, loop.Initializer, label)
+			prover.path = append(appendTerm(prover.path), facts...)
+			prover.assign(loop.Initializer, element)
+		default:
 			element, facts := prover.iterationElement(iterable, name, label)
 			prover.path = append(appendTerm(prover.path), facts...)
 			prover.observeValue(label, element)

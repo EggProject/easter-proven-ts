@@ -14,8 +14,12 @@ import (
 // without a contract, a property read, a variable assigned in a loop. A
 // disproof that depends on one is CP200, not CP100.
 type opaqueValue struct {
-	name string
-	what string
+	// witness is a condition under which the constant is the value JavaScript
+	// gives, or nil when none is known: a counterexample that satisfies the
+	// witness of every such value it depends on is real.
+	witness *smt.Term
+	name    string
+	what    string
 }
 
 // prover symbolically executes one function body (or the top level of a
@@ -45,21 +49,44 @@ type prover struct {
 	observe        []smt.Observed
 	hypothesisText []string
 	hypotheses     []smt.Term
-	path           []smt.Term
-	obligations    []obligation
-	declarations   []smt.Declaration
+	// definitions are the positions of the hypotheses that cost z3 many steps
+	// (textLength).
+	definitions map[int]bool
+	// guarded are the values read from a text that can be undefined, in order.
+	guarded []guardedValue
+	// lengths are the lengths of texts read so far, in order.
+	lengths []*textLength
+	// results are the results of operations read so far, by operation and
+	// operands: the same operation on the same operands has one result.
+	results map[string]value
+	// assigned are the names of the variables the scope assigns anywhere.
+	assigned map[string]bool
+	// bigIntegers are the parameters of the type bigint that nothing assigns.
+	bigIntegers  map[*shimast.Symbol]string
+	path         []smt.Term
+	obligations  []obligation
+	declarations []smt.Declaration
 	// loops are the loops executed so far, in order.
 	loops []*loop
 	// borrowed are the parameters the function borrows, which must have their
 	// declared types where it returns.
 	borrowed []borrowedParameter
-	fresh    int
+	// chainStops are the conditions under which the optional chain being
+	// evaluated stops at one of its ?.
+	chainStops []smt.Term
+	fresh      int
 	// epoch counts the calls and writes so far: a mutable field or array read
 	// in an earlier epoch could have changed since.
 	epoch int
+	// newestEpoch is the last epoch that started. No two epochs share a number,
+	// also when an earlier one is current again (see at).
+	newestEpoch int
 	// unrolledPosition is the iteration bounded unrolling executes, or
 	// notUnrolling.
 	unrolledPosition int
+	// past is set while epoch is an earlier one: what is read then is kept beside
+	// what is known now.
+	past bool
 	// readByIndex is set when an element is read at an index that is not a
 	// literal.
 	readByIndex bool
@@ -72,7 +99,8 @@ type prover struct {
 	resolves bool
 }
 
-func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope *shimast.Node) *prover {
+// newProver makes the prover of the code in scope, whose nodes can be nil.
+func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope ...*shimast.Node) *prover {
 	names := scanScope(scope, analyzer.isInlinedForEachCallback)
 	prover := &prover{
 		analyzer:       analyzer,
@@ -92,9 +120,17 @@ func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope
 		observe:        nil,
 		hypothesisText: nil,
 		hypotheses:     nil,
+		definitions:    map[int]bool{},
+		guarded:        nil,
+		lengths:        nil,
+		results:        map[string]value{},
+		assigned:       namesAssignedAnywhere(scope),
+		bigIntegers:    map[*shimast.Symbol]string{},
 		path:           nil,
 		fresh:          noVariables,
 		epoch:          firstEpoch,
+		newestEpoch:    firstEpoch,
+		past:           false,
 		obligating:     map[*shape]bool{},
 		expressions:    nil,
 		statements:     nil,
@@ -102,6 +138,7 @@ func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope
 		borrowed:       nil,
 		lending:        nil,
 		readByIndex:    false,
+		chainStops:     nil,
 
 		exposingUnanalysed: false,
 
@@ -139,7 +176,7 @@ func (prover *prover) opaqueOf(node *shimast.Node, what string) value {
 
 func (prover *prover) opaqueValue(sort smt.Sort, what string) value {
 	term := prover.freshVariable(sort)
-	prover.opaque = append(prover.opaque, opaqueValue{name: term.Text, what: what})
+	prover.opaque = append(prover.opaque, opaqueValue{name: term.Text, what: what, witness: nil})
 
 	return scalarValue(term)
 }
@@ -191,7 +228,7 @@ func (analyzer *Analyzer) proveFunction(file *shimast.SourceFile, function *shim
 		return
 	}
 
-	prover := analyzer.newProver(file, functionName(function), function.Body())
+	prover := analyzer.newProver(file, functionName(function), append(parameterCode(function), function.Body())...)
 
 	prover.returnShape, prover.resolves = returns.shape, returns.resolves
 	for _, parameter := range function.Parameters() {
@@ -255,6 +292,7 @@ func (prover *prover) bindParameter(parameter *shimast.Node) {
 	}
 
 	symbol := prover.symbolOf(name)
+	prover.bindBigInteger(declaration, symbol, name.Text())
 
 	declared := prover.analyzer.shapeOf(declaration.Type)
 	if symbol == nil || declared.kind == shapeAnything ||

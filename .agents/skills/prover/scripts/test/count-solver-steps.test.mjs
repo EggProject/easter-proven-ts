@@ -340,6 +340,7 @@ process.exitCode = status;
   const answers = { a: 'unsat\n(:reason-unknown "")\n(:rlimit 12)\n', b: 'unknown\n(:reason-unknown "max. resource limit exceeded")\n(:rlimit 700)\n' };
   fixture("proven", { a: 'unsat\n(:reason-unknown "")\n(error "no model")\n(:rlimit 12)\n' });
   fixture("wrong", answers, { check: wrong, output: reported.replace("error", "\u{1B}[31merror\u{1B}[0m") });
+  fixture("memory", { m: '(error "out of memory")\n' });
   fixture("crashing", {}, { check: { crashes: "panic: nil", exit: 2 }, output: "panic: nil" });
   write("tests/fixtures/markers/marked.txt", "a{{ED A0 80}}b");
   fixture("markers", {}, { check: { crashes: "61eda08062", exit: 0 }, hasByteMarkers: true });
@@ -349,7 +350,7 @@ process.exitCode = status;
   assert.equal(counted.version, "5.5.0");
   assert.deepEqual(
     counted.queries.map((found) => `${found.fixture} ${found.digest} ${found.steps} ${found.answer}`).toSorted(),
-    ["proven a 12 unsat", "wrong a 12 unsat", "wrong b 700 unknown"],
+    ["memory m 0 unknown", "proven a 12 unsat", "wrong a 12 unsat", "wrong b 700 unknown"],
   );
   // Each of these has asked only a part of its queries, most of them with the expected status.
   const { a } = answers;
@@ -403,6 +404,9 @@ func runScriptUnrecorded(path, script string) (string, error) {
 	if !strings.HasSuffix(script, "\\n(get-info :rlimit)\\n") {
 		return "not asked", nil
 	}
+	if strings.HasPrefix(script, "(memory)") {
+		return "(error \\"out of memory\\")", nil
+	}
 	return "sat\\n((text \\"(:rlimit 7)\\"))\\n(:rlimit 42)\\n", nil
 }
 
@@ -420,7 +424,7 @@ import (
 )
 
 func main() {
-	for _, question := range [][2]string{{"z3", "(first)\\n"}, {"z3", "(second)\\n"}, {"", "(third)\\n"}} {
+	for _, question := range [][2]string{{"z3", "(first)\\n"}, {"z3", "(second)\\n"}, {"z3", "(memory)\\n"}, {"", "(third)\\n"}} {
 		fmt.Println(smt.Ask(question[0], question[1]))
 	}
 }
@@ -434,9 +438,11 @@ func main() {
   });
   assert.equal(done.status, 0, done.stderr);
   const answer = 'sat\n((text "(:rlimit 7)"))\n';
-  assert.equal(done.stdout, `${answer} <nil>\n${answer} <nil>\n no solver\n`);
+  assert.equal(done.stdout, `${answer} <nil>\n${answer} <nil>\n(error "out of memory") <nil>\n no solver\n`);
   const digests = ["(first)\n", "(second)\n"].map((text) => createHash("sha256").update(text).digest("hex"));
-  assert.deepEqual(readdirSync(recorded).toSorted(), digests.toSorted());
+  const outOfMemory = createHash("sha256").update("(memory)\n").digest("hex");
+  assert.deepEqual(readdirSync(recorded).toSorted(), [...digests, outOfMemory].toSorted());
+  assert.equal(readFileSync(path.join(recorded, outOfMemory), "utf8"), '(error "out of memory")');
   for (const digest of digests) {
     assert.equal(readFileSync(path.join(recorded, digest), "utf8"), `${answer}(:rlimit 42)\n`);
   }

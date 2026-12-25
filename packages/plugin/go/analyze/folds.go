@@ -1,6 +1,8 @@
 package analyze
 
 import (
+	"slices"
+
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -17,6 +19,9 @@ const (
 	// foldParameters is the number of parameters of a reduce callback the
 	// prover inlines: the accumulator and the element.
 	foldParameters = 2
+	// foldParametersWithIndex adds the index. The parameter behind it is the
+	// array itself.
+	foldParametersWithIndex = 3
 	// initialValueArgument is the position of the initial value of reduce.
 	initialValueArgument = 1
 )
@@ -47,13 +52,25 @@ func foldCallback(node *shimast.Node) *shimast.Node {
 	}
 
 	callback := skipOuter(node.Arguments()[settings.FirstElement])
-	if callback.Kind != shimast.KindArrowFunction && callback.Kind != shimast.KindFunctionExpression ||
-		len(callback.Parameters()) != foldParameters || !hasIdentifierParameters(callback) ||
-		!isPlainFunction(callback) {
+	if !isFunctionExpression(callback) || len(callback.Parameters()) != foldParameters ||
+		!hasIdentifierParameters(callback) || getsAllArguments(callback) || !isPlainFunction(callback) {
 		return nil
 	}
 
 	return callback
+}
+
+// isFoldWithoutArray reports whether the callback of reduce or reduceRight is
+// written in the call and has no parameter for the array.
+func isFoldWithoutArray(call *shimast.Node) bool {
+	if len(call.Arguments()) == settings.EmptyLength {
+		return false
+	}
+
+	callback := skipOuter(call.Arguments()[settings.FirstElement])
+
+	return isFunctionExpression(callback) && len(callback.Parameters()) <= foldParametersWithIndex &&
+		!getsAllArguments(callback)
 }
 
 // fold runs values.reduce(callback, initial) and reduceRight as a loop over
@@ -191,7 +208,7 @@ func (prover *prover) permutation(node, callee *shimast.Node, receiver value) (v
 	if len(node.Arguments()) == singleArgument && !prover.obligateComparator(node, receiver, method) {
 		const why = " (the comparator does not declare the types of its two parameters and its result)"
 
-		prover.epoch++
+		prover.nextEpoch()
 		unknown := prover.unknownArray(label)
 		unknown.snapshot = prover.unknownSnapshotBecause(label, why, why)
 
@@ -199,35 +216,43 @@ func (prover *prover) permutation(node, callee *shimast.Node, receiver value) (v
 	}
 
 	source := receiver.array
-	length := prover.snapshotOf(source).length
-	prover.epoch++
+	length, called := prover.snapshotOf(source).length, prover.epoch
+
+	if method == sortMethod || !prover.analyzer.changesNothing(node) ||
+		slices.ContainsFunc(node.Arguments(), prover.analyzer.changesInCallback) {
+		prover.nextEpoch()
+	}
+
 	result := &arrayHandle{
 		element: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true, identity: newIdentity(),
+		split: groupsOf(source),
 		snapshot: &arraySnapshot{
 			length: length,
 			element: func(node *shimast.Node, elementLabel string, exists smt.Term) (value, []smt.Term) {
-				return prover.permutedElement(source, node, elementLabel, exists)
+				return prover.permutedElement(called, source, node, elementLabel, exists)
 			},
-			indexed: map[int]value{}, parts: nil, quantified: nil, read: nil, literal: false,
+			indexed: map[int]value{}, parts: nil, quantified: nil, read: nil, at: nil, literal: false,
 		},
 	}
 
 	if method == sortMethod {
 		result.identity, result.mutable, result.element, result.fresh = source.identity, true, source.element, false
+		result.split = source.split
 	}
 
 	return arrayOf(result), true
 }
 
 // permutedElement is an element of a sorted array: an element of the source
-// whose position is not known.
+// at the time of the call whose position is not known.
 func (prover *prover) permutedElement(
+	called int,
 	source *arrayHandle,
 	node *shimast.Node,
 	label string,
 	exists smt.Term,
 ) (value, []smt.Term) {
-	element, facts := prover.elementWhen(source, node, label, exists)
+	element, facts := prover.elementAsOf(called, source, node, label, exists)
 
 	return prover.unordered(element, label), facts
 }
@@ -273,8 +298,8 @@ const comparatorParameters = 2
 // is an argument of it. It reports false when the comparator does not.
 func (prover *prover) obligateComparator(node *shimast.Node, receiver value, method string) bool {
 	comparator := skipOuter(node.Arguments()[settings.FirstElement])
-	if comparator.Kind != shimast.KindArrowFunction && comparator.Kind != shimast.KindFunctionExpression ||
-		len(comparator.Parameters()) != comparatorParameters || comparator.Type() == nil {
+	if !isFunctionExpression(comparator) || len(comparator.Parameters()) != comparatorParameters ||
+		comparator.Type() == nil {
 		return false
 	}
 
@@ -284,15 +309,21 @@ func (prover *prover) obligateComparator(node *shimast.Node, receiver value, met
 		}
 	}
 
+	// The array is read once, before the first call of the comparator, but a call
+	// can change the fields of an element that a later one gets.
+	called := prover.callbackEpoch(comparator)
+
 	for _, parameter := range comparator.Parameters() {
 		name := declarationName(parameter)
 		element, facts := prover.anyElement(receiver.array, parameter.Name(), receiver.array.label+anyElementPath)
-		prover.obligateShape(prover.analyzer.shapeOf(parameter.Type()), element, place{
-			node:      node.Arguments()[settings.FirstElement],
-			target:    target("argument "+name, " of the "+method+" comparator", "passes "+name, equalsText),
-			path:      "",
-			condition: facts,
-			optional:  false,
+		prover.at(called, func() {
+			prover.obligateShape(prover.analyzer.shapeOf(parameter.Type()), element, place{
+				node:      node.Arguments()[settings.FirstElement],
+				target:    target("argument "+name, " of the "+method+" comparator", "passes "+name, equalsText),
+				path:      "",
+				condition: facts,
+				optional:  false,
+			})
 		})
 	}
 

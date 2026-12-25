@@ -1,7 +1,6 @@
 import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 type Item = { price: number };
-type Priced = { readonly price: PositiveOrZeroNumber };
 
 export function afterAWrite(item: Item): PositiveOrZeroNumber {
   item.price = 5;
@@ -13,16 +12,6 @@ export function afterAThrowingGuard(item: Item): PositiveOrZeroNumber {
     throw new RangeError("invalid price");
   }
   return item.price;
-}
-
-function doubled(priced: Priced): number {
-  return priced.price * 2;
-}
-
-export function afterACall(item: { price: PositiveOrZeroNumber }, other: Priced): PositiveOrZeroNumber {
-  const before = item.price;
-  doubled(other);
-  return before - item.price;
 }
 
 export function afterAWriteToANewObject(): PositiveOrZeroNumber {

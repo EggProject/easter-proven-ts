@@ -26,6 +26,8 @@ type identity struct {
 	// object as: when the callee returns, in the epoch contractEpoch, the
 	// object has that type and nothing else is known about it.
 	contract *shape
+	// snapshots are what was known about an array in earlier epochs.
+	snapshots map[int]*arraySnapshot
 	// contractCall names the call whose parameter type contract is.
 	contractCall  string
 	contractEpoch int
@@ -41,7 +43,7 @@ type identity struct {
 func newIdentity() *identity {
 	return &identity{
 		parentObject: nil, parentArray: nil, contract: nil, contractEpoch: noEpoch, contractCall: "",
-		exposedSince: notExposed, aliasedSince: notExposed,
+		exposedSince: notExposed, aliasedSince: notExposed, snapshots: map[int]*arraySnapshot{},
 	}
 }
 
@@ -209,7 +211,9 @@ func (prover *prover) exposeValue(current value) {
 // exposeObjectParts marks the fields of an object read or written so far.
 func (prover *prover) exposeObjectParts(object *objectValue) {
 	for _, name := range slices.Sorted(maps.Keys(object.cache)) {
-		prover.exposeNested(object.cache[name].value)
+		for _, cached := range object.cache[name] {
+			prover.exposeNested(cached.value)
+		}
 	}
 
 	for _, literalField := range object.literal {

@@ -92,8 +92,7 @@ const addQuantity = (quantity: PositiveInteger, more: PositiveInteger): Positive
  */
 const lineLabel = (name: NonEmptyString, quantity: PositiveInteger): NonEmptyString => {
   const singleItem = 1;
-  // oxlint-disable-next-line eslint/prefer-template -- the prover models + on strings, not template literals (docs/wiki/How-the-Proof-Works.md)
-  return quantity > singleItem ? name + " (multiple)" : name;
+  return quantity > singleItem ? `${name} (multiple)` : name;
 };
 
 /**
@@ -124,9 +123,7 @@ const lookupPrice = async (answer: Readonly<Promise<number>>): Promise<PositiveO
  */
 const parseQuantity = (value: number): PositiveInteger => {
   const noItems = 0;
-  const largestSafeInteger = 9_007_199_254_740_991;
-  // oxlint-disable-next-line unicorn-js/prefer-number-is-safe-integer -- the prover models Number.isInteger, not Number.isSafeInteger (docs/wiki/How-the-Proof-Works.md)
-  if (!Number.isInteger(value) || value <= noItems || value > largestSafeInteger) {
+  if (!Number.isSafeInteger(value) || value <= noItems) {
     throw new RangeError(`invalid quantity: ${String(value)}`);
   }
   return value;
