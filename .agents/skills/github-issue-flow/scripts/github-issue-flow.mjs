@@ -108,7 +108,7 @@ const COMMANDS = {
   },
   ready: {
     summary: 'ready --repo OWNER/REPO N [--apply]',
-    detail: 'A Draft státuszú (0 id-jű) issue-t Backlogra állítja: onnantól ágens felveheti. Ha az issue nem Draft, a GitHub nem adja vissza a függőségi éleit, vagy a függősége nincs megvizsgálva (nincs blocked by vagy blocking éle, és a beállításkommentjében sincs dependencies sor), vagy a „## Kutatás” szakasza nincs kitöltve (egy „Keresve:” sor a keresett szavakkal, és egy a repón kívülre mutató link vagy a „Találat: nincs” sor), nem ír semmit, és 1-gyel lép ki.',
+    detail: 'A Draft státuszú (0 id-jű) issue-t Backlogra állítja: onnantól ágens felveheti. Ha az issue nem Draft, a GitHub nem adja vissza a függőségi éleit, vagy a függősége nincs megvizsgálva (nincs blocked by vagy blocking éle, és a beállításkommentjében sincs dependencies sor), vagy a „## Kutatás” szakasza nincs kitöltve (egy „Keresve:” sor a keresett szavakkal, és egy „Találat:” sor, alatta vagy benne a repón kívülre mutató linkkel, vagy „Találat: nincs”), nem ír semmit, és 1-gyel lép ki.',
     options: { repo: 'string', apply: 'boolean' },
     required: ['repo'],
     positionals: 1,
@@ -684,10 +684,10 @@ function requireDependencies(repo, number) {
 }
 
 // A code block, a comment and what nobody has filled in yet: GitHub does not show it, or it only quotes an example. As in
-// CommonMark, a block without an end goes to the end of the text, and a comment within a paragraph ends in it. Code within
+// CommonMark, a line with more backticks after the first ones opens no block, a block without an end goes to the end of the text, and a comment within a paragraph ends in it. Code within
 // a line comes first, because no comment begins there; it stays.
-const NOT_WRITTEN = /^[ \t]*(?<fence>`{3,}|~{3,})[^]*?(?:^[ \t]*\k<fence>[`~]*[ \t]*$|$(?![^]))|(?<line>(?<!`)(?<code>`+)(?!`)(?:(?!\n[ \t]*\n)[^])*?(?<!`)\k<code>(?!`))|^ {0,3}<!--[^]*?(?:-->|$(?![^]))|<!--(?:(?!\n[ \t]*\n)[^])*?-->|\{\{.*?\}\}/gmu;
-const RESEARCH_HEADING = /^Kutatás[ \t]*(?:\n|$)/;
+const NOT_WRITTEN = /^ {0,3}(?<fence>`{3,}(?!.*`)|~{3,})[^]*?(?:^ {0,3}\k<fence>[`~]*[ \t]*$|$(?![^]))|(?<line>(?<!`)(?<code>`+)(?!`)(?:(?!\n[ \t]*\n)[^])*?(?<!`)\k<code>(?!`))|^ {0,3}<!--[^]*?(?:-->|$(?![^]))|<!--(?:(?!\n[ \t]*\n)[^])*?-->|\{\{.*?\}\}/gmu;
+const RESEARCH_HEADING = /^Kutatás[ \t]*#*[ \t]*(?:\n|$)/;
 const SEARCHED = /^[ \t]*(?:[*-][ \t]+)?Keresve:.*[\p{L}\p{N}]/mu;
 const RESULT = /^[ \t]*(?:[*-][ \t]+)?Találat:[^]*?(?=^[ \t]*(?:[*-][ \t]+)?(?:Keresve|Nem igazolt|Találat):|$(?![^]))/gmu;
 const NO_RESULT = /Találat:[ \t]*nincs\.?[ \t]*$/mu;
@@ -697,13 +697,14 @@ function isSource(repo, link) {
   const address = link.replace(/[.,;:!?'"*_`]+$/, '');
   if (!URL.canParse(address)) return false;
   const { hostname, pathname } = new URL(address);
-  return hostname.replace(/^www\./, '') !== 'github.com' || !`${pathname}/`.toLowerCase().startsWith(`/${repo}/`.toLowerCase());
+  const place = `${pathname.replace(/^\/repos\//, '/')}/`;
+  return !/^(?:(?:api\.|www\.)?github\.com|raw\.githubusercontent\.com)$/.test(hostname) || !place.toLowerCase().startsWith(`/${repo}/`.toLowerCase());
 }
 
 // Whether one text says what was searched on the web, and what was found or that nothing was. A result can have several paragraphs.
 function hasResearch(repo, text) {
   const written = text.replaceAll('\r\n', '\n').replace(NOT_WRITTEN, '$<line>');
-  return written.split(/^##?[ \t]+/m).some(section => RESEARCH_HEADING.test(section) && SEARCHED.test(section)
+  return written.split(/^ {0,3}##?[ \t]+/m).some(section => RESEARCH_HEADING.test(section) && SEARCHED.test(section)
     && (section.match(RESULT) ?? []).some(result => NO_RESULT.test(result) || (result.match(/https?:\/\/[^\s<>()[\]]+/g) ?? []).some(link => isSource(repo, link))));
 }
 

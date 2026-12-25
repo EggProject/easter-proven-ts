@@ -123,33 +123,16 @@ const stagedChanges = async () => {
 };
 
 /**
- * The names in a list of Git.
- * @param {string} output - The list, with a NUL byte after each name.
- * @returns {string[]} The names.
- */
-const namesIn = (output) => {
-  const names = output.split(NUL).filter((name) => name !== "");
-  return names.map((name) => decode(name));
-};
-
-/**
  * The names of the files that differ, also of the deleted ones. A renamed file counts with both names.
  * @param {readonly string[]} compared - What Git compares: "--cached" for the staged files, or a range.
  * @returns {Promise<string[]>} The names.
  */
 const changedNames = async (compared) => {
   const output = await git(["diff", "--name-only", "--no-renames", "-z", ...compared, "--"]);
-  return namesIn(output);
-};
-
-/**
- * The names of the files that the last commit changed, as changedNames gives them. A merge commit changes none.
- * @returns {Promise<string[]>} The names.
- */
-const lastChangedNames = async () => {
-  const list = ["--name-only", "--no-renames", "--no-commit-id", "-r", "-z"];
-  const output = await git(["diff-tree", "--root", ...list, "HEAD"]);
-  return namesIn(output);
+  return output
+    .split(NUL)
+    .filter((name) => name !== "")
+    .map((name) => decode(name));
 };
 
 /**
@@ -215,6 +198,5 @@ export {
   findObjects,
   isMerging,
   keptMessage,
-  lastChangedNames,
   stagedChanges,
 };

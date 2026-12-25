@@ -1,7 +1,7 @@
 // Checks that a text names its evidence: the message of a commit and the description of a pull request that change the code of the plugin name what the web search found or that it found nothing, and a defect that was moved to an issue has the reason why it was not repaired in the same pull request, there and in the issue. It finds a missing text, not a wrong one: whether a source supports the change and a reason is good, the review judges.
 import { ARGUMENTS_START, EMPTY_LENGTH, SUCCESS } from "./settings.mjs";
-import { ITEM, hasSource, sectionOf, valuesOf } from "./evidence-text.mjs";
-import { changedNames, decode, isMerging, keptMessage, lastChangedNames } from "./git-objects.mjs";
+import { ITEM, hasSource, outerLines, resultsOf, sectionOf, valuesOf } from "./evidence-text.mjs";
+import { changedNames, decode, isMerging, keptMessage } from "./git-objects.mjs";
 import { readFile } from "node:fs/promises";
 import { runCaptured } from "./child-process.mjs";
 
@@ -20,11 +20,9 @@ const PLUGIN_CODE = /^packages\/(?!(?:.*\/)?(?:package(?:-lock)?\.json|LICENSE\.
 const NO_EDITOR = ":";
 const WORD = /[\p{L}\p{N}]/u;
 const SEARCHED_IN_VAIN = /^ *searched (?<words>.+), nothing found\.?$/u;
-const FOUND_NOTHING = /^ *nothing\.?$/iu;
+const FOUND_NOTHING = /^ *nothing\.?[ \t]*(?:\n|$)/iu;
 const LETTER = /\p{L}/u;
 const NO_DEFECT = new RegExp(String.raw`${ITEM}None\.?[ \t]*$`, "mu");
-// A line of a list, or one that begins with the number of an issue or says that there is none.
-const DEFECT_LINE = /^[ \t]*(?:[*-][ \t]+\S|\[?#\d|None\.?[ \t]*$).*$/gmu;
 // The number of an issue or of a pull request, also as a link, and the reason after the colon.
 const REASON = new RegExp(
   String.raw`${ITEM}\[?#(?<number>\d+)(?:\]\([^)\s]*\))?:(?<reason>.*)$`,
@@ -75,24 +73,14 @@ const readMessage = async (file) => {
 };
 
 /**
- * The changed files of the plugin in the commit that Git is about to make. Without a staged change it is an edit of the message of the last commit, whose files count then. Git does not tell a hook about an edit that also changes files.
- * @returns {Promise<string[]>} Their names.
- */
-const committedPluginCode = async () => {
-  const staged = await changedNames(["--cached"]);
-  const names = staged.length === EMPTY_LENGTH ? await lastChangedNames() : staged;
-  return names.filter((name) => PLUGIN_CODE.test(name));
-};
-
-/**
- * Checks the message of a commit that Git is about to make. A merge brings in commits that have their own messages.
+ * Checks the message of a commit that Git is about to make. A merge brings in commits that have their own messages. Git does not tell the hook that a commit replaces the last one, so an amend is judged by its staged files alone.
  * @param {string} file - The file with the message.
  * @returns {Promise<number>} The exit status.
  */
 const checkCommit = async (file) => {
   const [message, names, merging] = await Promise.all([
     readMessage(file),
-    committedPluginCode(),
+    changedPluginCode(["--cached"]),
     isMerging(),
   ]);
   if (merging || names.length === EMPTY_LENGTH) {
@@ -131,8 +119,8 @@ const checkSources = async (base, head, file) => {
   const [firstName] = names;
   const section = sectionOf(text, SOURCES_HEADING);
   const isSearched = valuesOf(section, "Searched").some((words) => WORD.test(words));
-  const isAnswered = valuesOf(section, "Found").some(
-    (source) => hasSource(source) || FOUND_NOTHING.test(source),
+  const isAnswered = resultsOf(section).some(
+    (result) => hasSource(result) || FOUND_NOTHING.test(result),
   );
   const missing = `the pull request changes the code of the plugin (${JSON.stringify(firstName)}), and its description does not say what the web search found.
 Fill in this section of the description, outside of a code block:
@@ -144,13 +132,12 @@ When the search found nothing, write "- Found: nothing". A link into this reposi
 };
 
 /**
- * The reasons below a heading.
- * @param {string} text - The text.
- * @param {string} heading - The heading.
+ * The reasons in a section.
+ * @param {string} section - The section.
  * @returns {{ readonly number: string, readonly hasReason: boolean }[]} The number of each line, and whether a reason follows it.
  */
-const reasonsIn = (text, heading) => {
-  const lines = sectionOf(text, heading).matchAll(REASON);
+const reasonsIn = (section) => {
+  const lines = section.matchAll(REASON);
   return Array.from(lines, ({ groups }) => {
     const { number = "", reason = "" } = groups ?? {};
     return { hasReason: LETTER.test(reason), number };
@@ -196,7 +183,7 @@ const missingInIssue = async (issue, pullRequest) => {
   // One line for each text, because a text that ends within a code block must not hide the next one.
   const bodies = texts.join("\n").split("\n").filter(Boolean);
   const reasons = bodies.flatMap((body) =>
-    reasonsIn(/** @type {string | null} */ (JSON.parse(body)) ?? "", ISSUE_HEADING),
+    reasonsIn(sectionOf(/** @type {string | null} */ (JSON.parse(body)) ?? "", ISSUE_HEADING)),
   );
   return reasons.some(({ hasReason, number }) => hasReason && number === pullRequest)
     ? []
@@ -232,7 +219,7 @@ const missingInIssues = async (issues, pullRequest) => {
  * @returns {string[]} One text for each.
  */
 const missingInSection = (section) => {
-  const lines = section.match(DEFECT_LINE) ?? [];
+  const lines = outerLines(section);
   if (lines.length === EMPTY_LENGTH) {
     return [
       `the description does not say which defects were found and moved to an issue.
@@ -257,11 +244,12 @@ When there is none, write "- None".`,
  */
 const checkMovedDefects = async (pullRequest, file) => {
   const text = await readFile(file, "utf8");
-  const numbers = reasonsIn(text, DEFECTS_HEADING).map(({ number }) => number);
+  const section = sectionOf(text, DEFECTS_HEADING);
+  const numbers = reasonsIn(outerLines(section).join("\n")).map(({ number }) => number);
   const issues = [...new Set(numbers)];
   const { failures, missing } = await missingInIssues(issues, pullRequest);
   const status = report(
-    [...missingInSection(sectionOf(text, DEFECTS_HEADING)), ...missing, ...failures],
+    [...missingInSection(section), ...missing, ...failures],
     `Every defect that was moved to an issue has its reason: ${issues.length} issues.`,
   );
   return failures.length === EMPTY_LENGTH ? status : NOT_CHECKED;

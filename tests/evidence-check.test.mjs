@@ -74,6 +74,14 @@ await test("a commit that changes the code of the plugin needs a source or the w
         [`fix: repair it\n\nResearch: ${REPOSITORY_ADDRESS}.`, FOUND],
         [`fix: repair it\n\nResearch: ${REPOSITORY_ADDRESS.replace("https", "http")}/a`, FOUND],
         [`fix: repair it\n\nResearch: ${REPOSITORY_ADDRESS.replace("//", "//www.")}/a`, FOUND],
+        [
+          "fix: repair it\n\nResearch: https://api.github.com/repos/eggproject/easter-proven-ts",
+          FOUND,
+        ],
+        [
+          "fix: repair it\n\nResearch: https://raw.githubusercontent.com/EggProject/easter-proven-ts/main/a",
+          FOUND,
+        ],
         [`fix: repair it\n\nResearch: ${REPOSITORY_ADDRESS}-examples/issues/1`, SUCCESS],
       ],
     );
@@ -122,19 +130,10 @@ await test("a deleted and a moved file of the plugin count as a change", async (
   });
 });
 
-await test("an edit of the message of the last commit needs the sources of its files", async () => {
+await test("a commit without a staged change needs no source, also after a change of the plugin", async () => {
   await withRepository(async (directory) => {
     await commit(directory, "add", { [PLUGIN_FILE]: "content\n" });
-    await expectStatuses(
-      directory,
-      ["commit"],
-      [
-        ["fix: repair it", FOUND],
-        [`fix: repair it\n\nResearch: ${LINK}`, SUCCESS],
-      ],
-    );
-    await commit(directory, "other", { "docs/file.md": "content\n" });
-    await expectStatuses(directory, ["commit"], [["docs: say it", SUCCESS]]);
+    await expectStatuses(directory, ["commit"], [["chore: start the work", SUCCESS]]);
   });
 });
 
@@ -157,6 +156,11 @@ await test("a description names the sources of a change of the plugin", async ()
         [`\`\`\`md\n${SOURCES}`, FOUND],
         [`text\n\n<!--\n\n${SOURCES}`, FOUND],
         [SOURCES, SUCCESS],
+        [`\`\`\`foo\`\`\` is dropped.\n\n${SOURCES}`, SUCCESS],
+        [`text\n\n ${SOURCES.replace("Sources", "Sources ##")}`, SUCCESS],
+        [`## Sources\n- Searched: types\n- Found:\n  - a method:\n    ${LINK}`, SUCCESS],
+        [`## Sources\n- Found:\n- Searched: ${LINK}`, FOUND],
+        [`## Sources\n- Searched: types\n- Found:\n- Unverified: ${LINK}`, FOUND],
         [`It drops \`<!--\` in a text.\n\n${SOURCES}\n\nA --> B`, SUCCESS],
         [`It drops <!-- in a text.\n\n${SOURCES}\n\nA --> B`, SUCCESS],
         [SOURCES.replaceAll("\n", "\r\n"), SUCCESS],

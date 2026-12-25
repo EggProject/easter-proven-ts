@@ -28,6 +28,12 @@ const MOVED_DEFECTS = {
     [],
     SUCCESS,
   ],
+  "a list below the reason": [
+    `${MOVED}:\n  - the solver has no such theory`,
+    ISSUE_REASON,
+    [],
+    SUCCESS,
+  ],
   "an open code block in an earlier comment": [
     MOVED,
     "text",
@@ -96,6 +102,13 @@ await test("a moved defect needs its reason in the description and in the issue"
 await test("an issue that GitHub does not return ends as not checked", async () => {
   const { output, status } = await runTitle(`${SOURCES}\n${MOVED}`, { outage: "issues/12" });
   assert.equal(status, NOT_CHECKED, output);
+});
+
+await test("an issue in a list below a reason took no defect", async () => {
+  const description = `${SOURCES}\n${MOVED}:\n  - #13: it has the solver`;
+  const { calls, output, status } = await runTitle(description, { issue: ISSUE_REASON });
+  assert.equal(status, SUCCESS, output);
+  assert.doesNotMatch(calls, /issues\/13/u);
 });
 
 await test("an issue that GitHub does not return hides nothing else that is missing", async () => {
