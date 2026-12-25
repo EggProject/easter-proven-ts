@@ -102,6 +102,93 @@ A pull request is merged only when its branch contains the newest commit of the 
   4. Report to the user which commit contained the path: GitHub can still show a rewritten commit under its hash ([GitHub Docs](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)).
 
   When the title or the description of the pull request contains it, edit it and delete the earlier version of the description, as the skill `github-issue-flow` says.
+- **A red check `audit`, or a red run of the workflow `daily-audit` on `main`, is repaired, never switched off,** in a repository that has `scripts/audit.mjs`. `node scripts/audit.mjs` prints the same report on the computer, and installs nothing:
+
+  ```mermaid
+  flowchart TD
+      A["The check audit is red"] --> B{"Does the report say NOT CHECKED, or is there none?"}
+      B -->|yes| C{"What is the reason?"}
+      C -->|"the registry gave no usable answer, npm audit did not report the vulnerable package, a step before the script failed, or the job was stopped"| K["Run the job again"]
+      C -->|"npm audit cannot judge these packages, or fetching packages of a type has been disabled"| N{"Does a line say about a package that is not our own that it brings other packages with it?"}
+      N -->|yes| F
+      N -->|no| O{"Does a package.json of our own, also in its field overrides, ask for the package with an address, a repository, an archive or a tag?"}
+      O -->|yes| P["State a version of the registry there, delete the entry of the package, and let npm write it again"]
+      O -->|no| L["Let npm write the entry again, as the text below says for the line"]
+      L --> Y{"Is the line gone?"}
+      Y -->|yes| G
+      Y -->|no| F
+      P -->|"the registry does not have the package"| F
+      P --> G
+      C -->|"another one"| M["Repair what the reason names: the lock file, a package.json, an .npmrc or the spelling of a path"]
+      K --> G
+      M --> G
+      B -->|no| D{"Does a new version repair it?"}
+      D -->|yes| E["Raise it"]
+      D -->|no| F["Replace the package that brings it in, or do without it"]
+      E --> Z{"Is the vulnerability gone from the report?"}
+      Z -->|yes| G{"Is the whole CI green?"}
+      Z -->|no| F
+      F --> G
+      G -->|yes| H(["Merge"])
+      G -->|"no, audit is red for a new reason"| B
+      G -->|"no, audit is red for the same reason"| J
+      G -->|"no, another check is red"| I["Adapt our code to the change"]
+      I --> G
+      F -->|"not possible"| J(["Report it to the owner, who alone allows an exception"])
+  ```
+
+  A vulnerability makes the check red only when its severity is high, critical or a word that npm does not know; the report lists the others too. It can say both, `NOT CHECKED` for one lock file and a vulnerability in another: repair both.
+
+  One cause can give several lines, and lines about what npm installs appear only after every entry is right. Begin with a package that brings others with it: npm writes the entries of the packages inside its folder without an address, so their lines go away only together with it. The other lines:
+
+  - `<location>: the registry ...`: the entry with this key does not state what npm writes for this package of the registry; the line names the field. When a `package.json` of our own asks for an address or a repository, npm wrote it that way.
+  - `<folder>: the package.json states ...`, where the folder is one of our own, or `the root project`: the lock file is older than the `package.json` there. `npm install --package-lock-only --ignore-scripts` in the folder of the lock file writes the entry again. When the line stays, delete the field that it names from the entry, and run the command again.
+  - `<location>: npm states ...`: the entry of a link has another field than npm writes. The same command repairs it.
+  - `<folder>: it brings other packages with it`, where the folder is one of our own: take `bundleDependencies` out of its `package.json`, and run the same command.
+  - `<location>: the lock file has ..., and npm installs ...`: the lock file does not fit what the packages ask for. `npm install --package-lock-only --ignore-scripts` in the folder of the lock file writes what is missing and removes what is too much. This can also happen to a lock file that npm has just written, and the same command repairs it. When the line ends with `because of "<source>" from <place>`, the place is the package that asks for the source; when the line stays after the command, repair the source there.
+  - `npm installs without "<source>" from <place>`: npm could not get a peer dependency, also an optional one, and keeps the package that stands in its place.
+  - `"<source>" from <place>: another computer can read it in another way`: the source has a character that a version, a range, a tag, `npm:<name>@<range>` or `file:<path from the package.json>` does not need, such as a backslash, or it is a path from the root folder or the home folder. Write it in one of these forms.
+  - `"<source>" from the field overrides: npm can link another folder`: take the folder out of `overrides`, and name it as a dependency in the `package.json` that needs it.
+
+  The reason `npm cannot get what <place> asks for` names at its end what is asked for. When it says that fetching packages of a type has been `disabled`, the place asks for a repository (`git`), a web address (`remote`) or an archive (`file`), and the check fetches nothing from there. Otherwise the registry did not answer, or it has no such version. The reason `The registry gave npm no usable answer` lists the questions that failed: run the check again, and when the same question fails again, open its address, because the package may no longer exist.
+
+  `Another computer can take these paths for others` names paths that macOS or Windows can read as the path of another file. Rename them: a path has only the letters A to Z, digits and `. _ - + @ ( ) [ ]`, no name in it ends with a period, two paths differ in more than the case of letters, and the files of npm are written as npm writes them. A path with `node_modules/` is the folder of a package in the lock file: give the dependency another name in the `package.json` that asks for it.
+
+  `Git has no file <path>, or a symbolic link stands in its path` names a lock file or a `package.json` that another computer can fail to read. Put an ordinary file there and `git add` it. When the path leads out of the repository, make our own `package.json` ask for a folder inside of it. When only the lock file names the folder, delete its entry there.
+
+  `Another computer can get another content through the attributes of Git` names a `.gitattributes`. Delete it.
+
+  `No lock file names what Git has in the folders of npm` names files in a folder `node_modules`. Take them out of Git with `git rm -r --cached <folder>`, and let the `package.json` ask the registry for the package.
+
+  `Git has only the address of these repositories` names submodules. Remove the submodule with `git rm <path>`, and use what it holds as a package of the registry.
+
+  `These workspaces are not the path of a folder` names what stands in the field `workspaces` of a `package.json`. Name each folder there, such as `packages/plugin`, without a pattern, and let `npm install --package-lock-only --ignore-scripts` write the lock file again.
+
+  `npm does not read the lock files of these workspaces` names folders that have a lock file of their own, although a project above names them as workspaces. Delete the lock file in the folder: the one of the project counts.
+
+  `It installs nothing for these entries` names entries in a place that `npm ci` passes over. The part of the key before the first `node_modules/` is the folder; what it is decides the repair. Delete the named entries, repair the cause, and let `npm install --package-lock-only --ignore-scripts` write the lock file again:
+  - a folder that starts with `../`: when it is one of our own packages, make it a workspace of one project, whose lock file has its packages; otherwise take the dependency out of its `package.json`;
+  - a folder of our own inside another one of our own: ask in both for versions that fit together, so that npm needs one package only, or move the inner folder out of the other one, and delete the entry of its old place too;
+  - a folder that has no entry, or none at all: nothing else to repair.
+
+  `The lock file has to have the version 3` says that another version of npm wrote the lock file, or that it has a field that npm does not write. Delete such a field, and run `npm install --package-lock-only --ignore-scripts --lockfile-version=3` in its folder.
+
+  A place with `node_modules/` is an entry of the lock file: the source stands in this entry, so delete this one, or in the field `overrides` of our `package.json`, which replaces what that package asks for. Every other place is a `package.json` of our own. The entry `""` of the lock file, and the entry of a folder of our own, repeat what the `package.json` there states: never delete them, npm writes them again from the `package.json`.
+
+  When npm itself refuses the project, for example with `could not resolve`, `npm install --package-lock-only --ignore-scripts` in the folder of the lock file prints what does not fit together.
+
+  An entry of an external package that npm audit cannot judge is never edited, and none is deleted to make the check green: `npm install` would install the package all the same, and `npm ci` would refuse. Delete the entry only to have it written again, with `npm install --package-lock-only --ignore-scripts` in the folder of the lock file; without the deletion npm keeps most wrong entries.
+
+  For a vulnerability:
+
+  1. **Read the advisory** that the report links. Also when our code does not reach the vulnerable part, the repair comes first, because it costs less than an exception.
+  2. **Does a new version repair it?** The package that the report names is often a dependency of a dependency. The line `repair` of the report says what npm proposes; run its command in the folder of the lock file, with `--ignore-scripts`:
+     - `npm audit fix --package-lock-only`: only the lock file changes.
+     - `install <package> <version>`: raise this dependency in the `package.json`, then run `npm install --package-lock-only --ignore-scripts`. Compare the version with the installed one first: npm also proposes an older major version, and that is no repair.
+     - `none is known to npm`, or an older version: raise the package that has the advisory with `overrides` in the `package.json` of that folder, then run `npm install --package-lock-only --ignore-scripts`. When no repaired version exists, or the package is bundled into another one, which `overrides` does not reach, replace the package that brings it in, or do without it.
+  3. **Does it break our code?** The repair goes in a pull request of its own, with the whole CI green. When the finding came with your own pull request, repair it there.
+
+  When none of this helps, for a vulnerability or for a lock file that stays `NOT CHECKED`, report the finding, what was tried and why it failed to the owner: only the owner allows an exception, and until then the check stays red.
 - **CI runs on the final head of a pull request.** The last commit sent to an open pull request carries no GitHub Actions skip marker and no skip-checks trailer in its message. A skip explicitly requested for intermediate work does not extend to the final verification, and a restriction on local CLI or model execution is no permission to skip CI. Keep the repository's normal CI enabled on the final head and report its actual results for that commit.
 
 ### The author's own review

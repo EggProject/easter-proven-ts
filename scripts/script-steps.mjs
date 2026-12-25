@@ -1,5 +1,12 @@
 // The steps that run the test files of tests/, except those of the plugin (scripts/plugin-steps.mjs), and the tests of the scripts of the skills, each with what it reads.
-import { BINARIES_PATH, RELEASE_TOOLS_PATH, REPOSITORY_ROOT, WORKFLOWS_PATH } from "./settings.mjs";
+import {
+  BINARIES_PATH,
+  LOCK_FILES,
+  NPM_SETTINGS_FILE,
+  RELEASE_TOOLS_PATH,
+  REPOSITORY_ROOT,
+  WORKFLOWS_PATH,
+} from "./settings.mjs";
 import {
   FIXTURES,
   NODE_TEST,
@@ -34,6 +41,11 @@ const PROBE_RESULTS = new RegExp(
 const TEXT_FILES = /\.(?:[cm]?js|go|html|json|md|mod|sh|tsx?|yml)$|^(?:\.gitignore|Dockerfile)$/u;
 const VERSIONED_FILES = /\.(?:json|md|mjs|cjs|go|yml)$/u;
 const EVERY_FILE = /^/u;
+// What npm reads of each project of the repository, besides the one at its root.
+const NPM_FILES = new RegExp(
+  `^(?:examples|packages|scripts)/[^/]+/(?:${["package.json", ...LOCK_FILES, NPM_SETTINGS_FILE].map((name) => RegExp.escape(name)).join("|")})$`,
+  "u",
+);
 // Two tests copy these modules into a repository of their own.
 const COPIED_REPOSITORY = {
   files: [/^(?:scripts|tests)\/[^/]+\.mjs$/u, "package.json", "package-lock.json"],
@@ -45,6 +57,17 @@ const COPIED_REPOSITORY = {
  */
 const TEST_DATA = {
   "affected.test.mjs": COPIED_REPOSITORY,
+  // It checks this repository, with a fake npm.
+  "audit-program.test.mjs": {
+    files: [
+      `${WORKFLOWS}audit.yml`,
+      `${WORKFLOWS}daily-audit.yml`,
+      "package.json",
+      "package-lock.json",
+      NPM_FILES,
+    ],
+  },
+  "audit.test.mjs": { files: ["package.json", "package-lock.json"] },
   "container.test.mjs": { files: ["scripts/"] },
   "coverage.test.mjs": { files: ["docs/coverage.md", "docs/coverage/", PROBES, PROBE_RESULTS] },
   "elements.test.mjs": { files: ["docs/coverage-elements/", PROBES] },

@@ -68,7 +68,7 @@ const cases = [
   },
   {
     file: "examples/node-cli/package-lock.json",
-    selects: [VERSIONED, "examples node-cli", "lint-typescript"],
+    selects: ["scripts audit-program", VERSIONED, "examples node-cli", "lint-typescript"],
   },
   {
     file: "packages/plugin/go/analyze/new_test.go",
@@ -169,7 +169,13 @@ const unjudged = [
 ];
 
 // These read the text of the lock file, so a new version of any package selects them.
-const LOCKED = ["scripts affected", "scripts run", VERSIONED];
+const LOCKED = [
+  "scripts affected",
+  "scripts audit",
+  "scripts audit-program",
+  "scripts run",
+  VERSIONED,
+];
 // The linter for TypeScript and the test that runs both linters.
 const LINTED = ["lint-typescript", "scripts linters"];
 

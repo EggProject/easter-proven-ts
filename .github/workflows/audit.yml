@@ -1,0 +1,37 @@
+# Compares every package of every lock file with the published vulnerabilities (scripts/audit.mjs), on every pull request. It installs nothing. daily-audit.yml does the same on main once a day.
+name: audit
+
+on:
+  pull_request:
+    # A change of the base branch starts no run. Without a run the check that main requires is missing, and the merge waits.
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+# A draft has a group of its own: in a shared one, a run seen as a draft could cancel the run of the ready pull request.
+concurrency:
+  group: ${{ github.event.pull_request.draft && format('audit-draft-{0}', github.run_id) || format('audit-{0}', github.event.pull_request.number) }}
+  cancel-in-progress: true
+
+# The ruleset of main requires the job by its name.
+jobs:
+  # The name is an expression for the reason that the job test of ci.yml gives.
+  audit:
+    name: ${{ github.event.pull_request.draft && 'audit-draft' || 'audit' }}
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.1
+
+      - name: Check the packages for known vulnerabilities
+        run: node scripts/audit.mjs
