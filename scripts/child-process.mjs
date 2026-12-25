@@ -61,6 +61,24 @@ const start = (command, commandArguments, options) => {
 };
 
 /**
+ * The standard input of a child process, as far as it is used here.
+ * @typedef {{ readonly end: () => unknown, readonly write: (text: string, encoding: BufferEncoding) => unknown }} Input
+ */
+
+/**
+ * Hands a child process its input and closes the pipe. An empty text is no input: on Linux it would be written too, and that fails when the process has already ended.
+ * @param {Input | null} stream - Its standard input.
+ * @param {string} text - The input.
+ * @param {BufferEncoding} encoding - The encoding in which the process gets it.
+ */
+const writeInput = (stream, text, encoding) => {
+  if (text !== "") {
+    stream?.write(text, encoding);
+  }
+  stream?.end();
+};
+
+/**
  * Runs a command with the standard streams of this process and returns its exit status.
  * @param {string} command - The program.
  * @param {readonly string[]} commandArguments - Its arguments.
@@ -99,7 +117,7 @@ const runCaptured = async (command, commandArguments, options) => {
   child.stdin?.on("error", (error) => {
     chunks.push(String(error));
   });
-  child.stdin?.end(options.input);
+  writeInput(child.stdin, options.input ?? "", "utf8");
   const status = await exited;
   return { output: chunks.join(""), status };
 };
@@ -130,7 +148,7 @@ const runCapturedBytes = async (command, commandArguments, options) => {
   child.stdin?.on("error", (error) => {
     chunks.errors.push(String(error));
   });
-  child.stdin?.end(options.input, "latin1");
+  writeInput(child.stdin, options.input ?? "", "latin1");
   const status = await exited;
   return { errors: chunks.errors.join(""), output: chunks.output.join(""), status };
 };

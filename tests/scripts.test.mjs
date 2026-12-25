@@ -56,13 +56,24 @@ await test("the captured bytes and the input have one character for each byte", 
 });
 
 // On Linux an empty text is written into the pipe too, and that fails when the program has already ended. Only some of many runs come so late.
-await test("a program without input that ends at once leaves no error of its pipe", async () => {
-  const runs = await Promise.all(
-    Array.from({ length: MANY_RUNS }, async () => runCapturedBytes("sh", ["-c", "exit 0"], {})),
-  );
-  assert.deepEqual(
-    runs.filter(({ errors }) => errors !== ""),
-    [],
+await test("a program without input that ends at once leaves no error of its pipe", async (context) => {
+  const cases = { "an empty input": { input: "" }, "no input": {} };
+  await Promise.all(
+    Object.entries(cases).map(async ([name, options]) => {
+      await context.test(name, async () => {
+        const runs = await Promise.all(
+          Array.from({ length: MANY_RUNS }, async () => {
+            const { errors } = await runCapturedBytes("sh", ["-c", "exit 0"], options);
+            const { output } = await runCaptured("sh", ["-c", "exit 0"], options);
+            return `${errors}${output}`;
+          }),
+        );
+        assert.deepEqual(
+          runs.filter((text) => text !== ""),
+          [],
+        );
+      });
+    }),
   );
 });
 
