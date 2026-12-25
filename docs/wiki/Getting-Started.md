@@ -6,7 +6,7 @@ The packages are not on npm. A project uses them from a clone of the repository,
 
 ## Configure
 
-One entry in `compilerOptions.plugins` of `tsconfig.json` starts the plugin:
+ttsc starts the plugin by itself when the nearest `package.json` lists it in `dependencies` or `devDependencies`. Write the entry in `compilerOptions.plugins` of `tsconfig.json` all the same: it holds the option `exclude`, and with it ttsc stops with an error when the plugin is not installed:
 
 ```json
 {
@@ -17,7 +17,7 @@ One entry in `compilerOptions.plugins` of `tsconfig.json` starts the plugin:
 }
 ```
 
-The only option of the plugin is `exclude`, a list of package names. [Safeguards](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude) says what it does and why it is no repair.
+`strict` has to be on, with all of its options: the proofs rely on them, and a project without them gets [CP900](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#cp900), or `TS5108` of TypeScript for `"alwaysStrict": false`. The only option of the plugin is `exclude`, a list of package names. [Safeguards](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude) says what it does, and which single error it repairs.
 
 ## Run
 
@@ -30,6 +30,13 @@ npx ttsc build --emit     # also writes JavaScript with the runtime checks
 | --------- | --------------------------------------------------------------- |
 | 0         | no TypeScript error and no `CP` error                           |
 | 2         | at least one error; after a `CP` error no JavaScript is written |
+
+ttsc checks one project at a time. The `tsconfig.json` of [the Vite template for React](https://github.com/vitejs/vite/blob/main/packages/create-vite/template-react-ts/tsconfig.json) names no source, only two projects under `references`, so checking it is [CP900](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#cp900). Write the entry into both of these projects and check each one:
+
+```sh
+npx ttsc check -p tsconfig.app.json
+npx ttsc check -p tsconfig.node.json
+```
 
 The first run compiles the plugin from its Go source, so it takes longer than the next ones. Let it finish.
 
@@ -70,6 +77,6 @@ export function applyDiscount(
 }
 ```
 
-If the wrong function passes, the entry in `tsconfig.json` is missing or has `"enabled": false`, the file is not in the `include` of that `tsconfig.json`, or another command than `ttsc` ran.
+If the wrong function passes, look for one of these causes first: neither an active entry in `tsconfig.json` nor `package.json` names the plugin, `ttsc` ran with `--no-plugins`, another plugin of ttsc took its place, the file is not in the `include` of that `tsconfig.json`, or another command than `ttsc` ran. [When the plugin runs](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#when-the-plugin-runs) names the known cases in which ttsc does not run the plugin.
 
-Sources: [the wrong function](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/steel-thread-buggy/src/discount.ts) with [its message](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/steel-thread-buggy/expect.json), [the repaired one](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/steel-thread-fixed/src/discount.ts), [the disabled entry](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/config-disabled/tsconfig.json), [the exit codes](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/main.go).
+Sources: [the wrong function](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/steel-thread-buggy/src/discount.ts) with [its message](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/steel-thread-buggy/expect.json), [the repaired one](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/steel-thread-fixed/src/discount.ts), [only `references`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loophole-only-references/expect.json), [the exit codes](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/main.go).

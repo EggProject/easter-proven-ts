@@ -16,7 +16,7 @@ func projectMessages(test *testing.T, modules []moduleFile) []string {
 
 	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ResourceLimit}
 
-	diagnostics := analyzeProject(test, modules, solver).Diagnostics
+	diagnostics := analyzeModules(test, modules, solver).Diagnostics
 	messages := make([]string, settings.EmptyLength, len(diagnostics))
 
 	for _, reported := range diagnostics {

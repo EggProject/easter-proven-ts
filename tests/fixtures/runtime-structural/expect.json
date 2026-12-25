@@ -8,6 +8,17 @@
   },
   "runtime": [
     {
+      "module": "declared-type.js",
+      "expression": "module.weightOf({ weight: 1 })",
+      "returns": 1
+    },
+    {
+      "module": "declared-type.js",
+      "expression": "module.weightOf({ weight: -1 })",
+      "throws": "ContractViolation",
+      "message": "contract PositiveOrZeroNumber (Number.isFinite(value) && value >= 0) violated at weightOf parameter parcel.weight (src/declared-type.ts:3): got -1"
+    },
+    {
       "module": "main.js",
       "expression": "module.itemCount({customer: {name: \"Ann\", discount: 10}, items: [{sku: \"tea\", price: 4.5, quantity: 2}], status: \"open\", coupons: new Map([[\"WINTER\", 15]]), labels: new Set([\"gift\"]), position: [1, 2], onChange: () => {}})",
       "returns": 1

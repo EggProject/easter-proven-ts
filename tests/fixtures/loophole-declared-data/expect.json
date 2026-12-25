@@ -1,0 +1,19 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/price.ts",
+        "line": 2,
+        "contains": [
+          "[CP200] Contract not proven for import of \"./lowest.data\" in module top level.\n  at:          src/price.ts:2\n  function:    module top level\n  obligation:  import of \"./lowest.data\"\n  condition:   the JavaScript does what src/lowest.d.data.ts declares"
+        ]
+      }
+    ]
+  },
+  "build": {
+    "exit": 2,
+    "notWritten": ["price.js"]
+  }
+}

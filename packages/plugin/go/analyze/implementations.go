@@ -49,6 +49,9 @@ const (
 	streamMember
 	// globalMember is the getter behind a name of the global object.
 	globalMember
+	// detachedMember is any function of the project that can be called on an
+	// object it is not a member of (detachedReceiver).
+	detachedMember
 )
 
 // onlyPlaced, joined to one of the kinds above, leaves out the members that
@@ -283,41 +286,53 @@ func memberNameOf(access *shimast.Node) *shimast.Node {
 
 // effectsOfMember joins what the member TypeScript resolves, its overrides and
 // the functions do that an object of the type of the receiver can have in its
-// place (fitting). A function that can be in its place by its name alone adds
-// only what it can disturb: the types do not show every object that can have
-// them, because TypeScript gives an object more members (Object.assign, a
-// spread), narrows them, and an assertion gives any type. So a type is no proof
-// that a function is not reached, and a name is no proof that it is.
+// place (fitting); without a declaration it resolves none. A function that can
+// be in its place by its name alone adds only what it can disturb: the types do
+// not show every object that can have them, because TypeScript gives an object
+// more members (Object.assign, a spread), narrows them, and an assertion gives
+// any type. So a type is no proof that a function is not reached, and a name is
+// no proof that it is. Every call of the member gets the same result, so nobody
+// may change it.
 func (analyzer *Analyzer) effectsOfMember(
 	key memberKey, declaration *shimast.Node, receiver *shimchecker.Type,
 ) *functionEffects {
-	result := analyzer.effectsOf(declaration).copied()
-	index := analyzer.memberIndex()
+	asked := joinedKey{member: key, resolved: declaration, receiver: receiver, byName: false}
 
-	if class := classOfMember(declaration); class != nil {
-		for _, class := range index.subclasses[class] {
-			if override := index.declared[class][key]; override != nil {
-				result.include(analyzer.effectsOf(override))
+	return analyzer.effects.joinedOnce(asked, func() *functionEffects {
+		result := noEffects(declaration)
+		analyzer.includeResolved(result, key, declaration)
+
+		for _, member := range analyzer.membersThatFit(key, receiver) {
+			if member.declaration == nil || member.declaration != declaration {
+				result.include(analyzer.effectsBehind(member))
 			}
 		}
-	}
 
-	analyzer.includeFitting(result, key, declaration, receiver)
+		named := analyzer.disturbanceByName(key)
+		result.disturbed = result.disturbed.joined(&named)
 
-	named := analyzer.disturbanceByName(key)
-	result.disturbed = result.disturbed.joined(&named)
-
-	return result
+		return result
+	})
 }
 
-// includeFitting adds what the functions do that a member of a value of a type
-// can run besides the one TypeScript resolves.
-func (analyzer *Analyzer) includeFitting(
-	result *functionEffects, key memberKey, resolved *shimast.Node, receiver *shimchecker.Type,
-) {
-	for _, member := range analyzer.fitting(key, receiver) {
-		if member.declaration == nil || member.declaration != resolved {
-			result.include(analyzer.effectsBehind(member))
+// includeResolved adds what the member does that TypeScript resolves, and the
+// functions that stand in its place in the classes that extend its class.
+func (analyzer *Analyzer) includeResolved(result *functionEffects, key memberKey, declaration *shimast.Node) {
+	if declaration == nil {
+		return
+	}
+
+	result.include(analyzer.effectsOf(declaration))
+
+	class := classOfMember(declaration)
+	if class == nil {
+		return
+	}
+
+	index := analyzer.memberIndex()
+	for _, class := range index.subclasses[class] {
+		if override := index.declared[class][key]; override != nil {
+			result.include(analyzer.effectsOf(override))
 		}
 	}
 }
@@ -357,20 +372,13 @@ func (analyzer *Analyzer) accessorEffects(node *shimast.Node, name string, kind 
 		return nil
 	}
 
-	receiver := analyzer.checker.GetTypeAtLocation(node.Expression())
-	if declaration := analyzer.declaredAccessor(node, name, kind); declaration != nil {
-		return analyzer.effectsOfMember(key, declaration, receiver)
+	effects := analyzer.effectsOfMember(key, analyzer.declaredAccessor(node, name, kind),
+		analyzer.checker.GetTypeAtLocation(node.Expression()))
+	if behind.changesNothing() {
+		return effects
 	}
 
-	result := &functionEffects{
-		written: map[*shimast.Symbol]bool{}, receiver: noEffect(), parameters: nil, further: noEffect(),
-		unknown: false, callsBack: false, disturbed: noDisturbance(), byLibrary: noDisturbance(),
-		surrounding: noEffect(),
-	}
-	analyzer.includeFitting(result, key, nil, receiver)
-
-	named := analyzer.disturbanceByName(key)
-	result.disturbed = result.disturbed.joined(&named)
+	result := effects.copied()
 	result.disturbed = result.disturbed.joined(&behind)
 
 	return result
@@ -448,93 +456,45 @@ func isAccessor(declaration *shimast.Node, kind memberKind) bool {
 }
 
 // disturbanceByName is what the functions of the project that a member with a
-// name can run do not leave as it is. While one of them is not finished, the
-// result is that of the round before and is asked again.
+// name can run do not leave as it is.
 func (analyzer *Analyzer) disturbanceByName(key memberKey) disturbance {
-	inference := analyzer.effects
-	if known, found := inference.joined[key]; found {
-		return known
-	}
+	asked := joinedKey{member: key, resolved: nil, receiver: nil, byName: true}
 
-	inRound := len(inference.round) > settings.EmptyLength
-	if inRound {
-		inference.asked(effectsAsker{function: nil, name: key})
-	}
+	return analyzer.effects.joinedOnce(asked, func() *functionEffects {
+		result := noEffects(nil)
 
-	if known, found := inference.joinedRound[key]; found {
-		return known
-	}
+		members := analyzer.runMembers(key)
+		if !key.kind.isRunByLibrary() {
+			members = slices.Concat(analyzer.memberIndex().functions[key],
+				analyzer.memberIndex().functions[memberKey{name: anyName, kind: key.kind}])
+		}
 
-	if inRound {
-		inference.asking = append(inference.asking, effectsAsker{function: nil, name: key})
-		defer func() { inference.asking = inference.asking[:len(inference.asking)-singleArgument] }()
-	}
+		for _, member := range members {
+			disturbed := analyzer.disturbanceOfMember(member, key.kind)
+			result.disturbed = result.disturbed.joined(&disturbed)
+		}
 
-	if first, joining := inference.joining[key]; joining {
-		inference.belongsTo(first)
-
-		return noDisturbance()
-	}
-
-	if len(inference.walked) > settings.EmptyLength {
-		inference.joining[key] = inference.walked[len(inference.walked)-singleArgument]
-		defer delete(inference.joining, key)
-	}
-
-	return analyzer.joinedByName(key)
-}
-
-// belongsTo records that the function walked now asks for a name while it is
-// being joined for an earlier one: it belongs to the component of that one,
-// which is walked again when all of its functions are visited.
-func (inference *effectsInference) belongsTo(first *effectsVisit) {
-	caller := inference.walked[len(inference.walked)-singleArgument]
-	caller.lowest = min(caller.lowest, first.position)
-	caller.recursive = true
-}
-
-func (analyzer *Analyzer) joinedByName(key memberKey) disturbance {
-	inference := analyzer.effects
-	result, finished := noDisturbance(), true
-
-	members := analyzer.runMembers(key)
-	if !key.kind.isRunByLibrary() {
-		members = slices.Concat(analyzer.memberIndex().functions[key],
-			analyzer.memberIndex().functions[memberKey{name: anyName, kind: key.kind}])
-	}
-
-	for _, member := range members {
-		disturbed, known := analyzer.disturbanceOfMember(member, key.kind)
-		result, finished = result.joined(&disturbed), finished && known
-	}
-
-	if finished {
-		inference.joined[key] = result
-	} else if len(inference.round) > settings.EmptyLength {
-		inference.joinedRound[key] = result
-	}
-
-	return result
+		return result
+	}).disturbed
 }
 
 // disturbanceOfMember is what a function behind a member does not leave as it
-// is, and whether that is final.
-func (analyzer *Analyzer) disturbanceOfMember(member memberFunction, kind memberKind) (disturbance, bool) {
+// is.
+func (analyzer *Analyzer) disturbanceOfMember(member memberFunction, kind memberKind) disturbance {
 	if member.declaration == nil {
-		return anyDisturbance(), true
+		return anyDisturbance()
 	}
 
 	effects := analyzer.effectsOf(member.declaration)
-	_, finished := analyzer.effects.finished[member.declaration]
 
 	switch {
 	case !kind.isRunByLibrary():
-		return effects.disturbed, finished
+		return effects.disturbed
 	case kind&^onlyPlaced == speciesMember:
 		// A constructor writes the fields of the object it makes.
-		return effects.byLibrary.withoutValues(), finished
+		return effects.byLibrary.withoutValues()
 	default:
-		return effects.byLibrary, finished
+		return effects.byLibrary
 	}
 }
 
@@ -1203,13 +1163,4 @@ func (analyzer *Analyzer) functionInConstant(declaration *shimast.Node) *shimast
 	}
 
 	return nil
-}
-
-// withoutAlias is the symbol an import names.
-func (analyzer *Analyzer) withoutAlias(symbol *shimast.Symbol) *shimast.Symbol {
-	if symbol != nil && symbol.Flags()&shimast.SymbolFlagsAlias != noFlags {
-		return analyzer.checker.SkipAlias(symbol)
-	}
-
-	return symbol
 }

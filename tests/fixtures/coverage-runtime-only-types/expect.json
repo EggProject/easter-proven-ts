@@ -50,12 +50,6 @@
       "message": "violated at name return value (src/plain-string.ts:3): got 5"
     },
     {
-      "module": "suppressed-type-error.js",
-      "expression": "module.amount()",
-      "throws": "ContractViolation",
-      "message": "violated at amount return value (src/suppressed-type-error.ts:3): got \"text\""
-    },
-    {
       "module": "symbol-type.js",
       "expression": "module.described(\"text\")",
       "throws": "ContractViolation",

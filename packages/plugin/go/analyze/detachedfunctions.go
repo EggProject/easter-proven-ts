@@ -113,15 +113,21 @@ func (analyzer *Analyzer) isTakenBy(function *shimast.Node, taken takenMember) b
 // that can be called on another object. The types of the two say nothing: an
 // object can have more than its type shows.
 func (analyzer *Analyzer) detachedReceiver() parameterEffect {
-	result := noEffect()
-
-	for _, user := range analyzer.memberIndex().thisUsers {
-		if analyzer.isDetached(user) {
-			result = result.joined(analyzer.effectsOf(user).receiver)
-		}
+	asked := joinedKey{
+		member: memberKey{name: anyName, kind: detachedMember}, resolved: nil, receiver: nil, byName: true,
 	}
 
-	return result
+	return analyzer.effects.joinedOnce(asked, func() *functionEffects {
+		result := noEffects(nil)
+
+		for _, user := range analyzer.memberIndex().thisUsers {
+			if analyzer.isDetached(user) {
+				result.receiver = result.receiver.joined(analyzer.effectsOf(user).receiver)
+			}
+		}
+
+		return result
+	}).receiver
 }
 
 // unknownEffects are the effects of a member that runs a function nobody knows.

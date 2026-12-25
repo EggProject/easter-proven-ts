@@ -1,0 +1,9 @@
+{
+  "name": "side-effect-import",
+  "private": true,
+  "imports": {
+    "#patch": {
+      "node-addons": "./src/patch.js"
+    }
+  }
+}

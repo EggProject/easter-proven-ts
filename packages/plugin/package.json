@@ -4,6 +4,7 @@
   "description": "ttsc (TypeScript 7) plugin that proves function contracts with z3 at compile time and emits the same checks at runtime.",
   "license": "MIT",
   "files": [
+    "automatic.cjs",
     "plugin.cjs",
     "go"
   ],
@@ -23,5 +24,10 @@
   },
   "engines": {
     "node": ">=26.15.1"
+  },
+  "ttsc": {
+    "plugin": {
+      "transform": "./automatic.cjs"
+    }
   }
 }

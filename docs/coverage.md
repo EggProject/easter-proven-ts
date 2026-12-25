@@ -37,7 +37,7 @@ flowchart TD
 
 ## Statuses
 
-- PROVEN: a wrong program is CP100 and the correct one passes. The probe has a function of each kind.
+- PROVEN: a wrong program is CP100, or fails with the type error that a comment hides, and the correct one passes. The probe has a function of each kind.
 - CP200: the build fails with CP200 on a correct program, or gives CP200 instead of CP100 for a wrong one; the construct is not proven yet. The checker of typescript-go already provides narrowing, conditional type resolution, overload resolution and the control-flow graph, which most planned approaches use.
 - CP200-BY-DESIGN: the value comes from outside the analysed program and needs a guard (`if (!(Number.isFinite(value) && value >= 0)) throw ...`). The build fails with CP200 until the guard is there. Two rows are without a value from outside, and no guard helps there: for "Text that is not valid UTF-8" the bytes have to be [repaired](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#the-reason-is-the-byte--is-not-valid-utf-8), and for "Field name in two spellings, one of them with split surrogates" the name has to be written in one way.
 - RUNTIME-ONLY: the build passes and the emitted runtime check stops the wrong value of the probe where it is returned or passed as a type with a condition. The same wrong value that does not reach such a place passes, also at run time.

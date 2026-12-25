@@ -25,7 +25,7 @@ A TypeScript error alone also ends with exit code 2, but `build --emit` [writes 
 ## What is known at the start of a function
 
 - Each parameter has the condition of its declared type, each field and element of it too. A bare `number` can be any number, also `NaN`. A parameter written with `?` or destructured in the signature is unknown: write `Type | undefined`, and destructure in the body.
-- The result of a call has the declared return type of the called function. The body of that function is not used. Two exceptions: a callback written in place for an array method, and a generic function whose return type is its own type parameter, which returns [one of its arguments](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/propagation-proven/src/main.ts).
+- The result of a call has the declared return type of the called function. The body of that function is not used. Other rules hold for a callback written in place for an array method, for a generic function whose return type is its own type parameter, which returns [one of its arguments](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/propagation-proven/src/main.ts), and for a function of a package in [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude), whose result is unknown.
 - A variable declared outside the function is unknown, also a `const` with a number. A callback whose return type has a condition is proven on its own, so the variables of the function around it are unknown there.
 
 ## What is understood

@@ -2,8 +2,13 @@
 //
 // It uses only what Node.js brings, because in the CI it runs before "npm ci".
 import { FIXTURES, PLUGIN_GO, inRepository, join, moduleInputs, readText } from "./step-inputs.mjs";
+import {
+  GIT_ATTRIBUTES_FILE,
+  NPM_SETTINGS_FILE,
+  REPOSITORY_ROOT,
+  WORKFLOWS_PATH,
+} from "./settings.mjs";
 import { GO, GO_MODULE_FILES, Z3_PACKAGE, goPackages, goSteps } from "./go-steps.mjs";
-import { REPOSITORY_ROOT, WORKFLOWS_PATH } from "./settings.mjs";
 import { pluginSteps } from "./plugin-steps.mjs";
 import { scriptSteps } from "./script-steps.mjs";
 
@@ -34,7 +39,7 @@ const SOLVER_PACKAGES = "scripts/build-solver-packages.mjs";
 const RUN_BY = [
   `${inRepository(WORKFLOWS_PATH)}/ci.yml`,
   ".github/actions/",
-  /(?:^|\/)\.gitattributes$/u,
+  new RegExp(String.raw`(?:^|/)${RegExp.escape(GIT_ATTRIBUTES_FILE)}$`, "u"),
 ];
 // What ttsc builds the plugin from. It reads the whole folder to tell whether it has to build again.
 const PLUGIN = /^packages\/plugin\/(?!.*_test\.go$)/u;
@@ -59,7 +64,10 @@ const LINT_SETTINGS = [
 ];
 // What the type-aware rules read besides: the settings of TypeScript, how the packages of an example are installed, the package that a module belongs to, and a module by a name without an ending, which is how an example imports it.
 const LINT_CONTEXT = [
-  /^examples\/[^/]+\/(?:.+\/)?(?:example\.json|\.npmrc|npm-shrinkwrap\.json|package(?:-lock)?\.json|yarn\.lock)$/u,
+  new RegExp(
+    String.raw`^examples/[^/]+/(?:.+/)?(?:example\.json|${RegExp.escape(NPM_SETTINGS_FILE)}|npm-shrinkwrap\.json|package(?:-lock)?\.json|yarn\.lock)$`,
+    "u",
+  ),
   /^(?:examples\/[^/]+|packages\/(?:plugin|types))\/(?:.+\/)?binding\.gyp$/u,
   /^(?:examples|packages\/(?:plugin|types)|scripts)\/(?:.+\/)?(?:[jt]sconfig\.json|\.?browsers?list(?:rc)?)$/u,
   /^(?:packages\/plugin|scripts)\/package\.json$/u,

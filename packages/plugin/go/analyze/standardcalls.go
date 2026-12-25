@@ -139,8 +139,7 @@ func (walker *ownershipWalker) standardCall(node, callee *shimast.Node) {
 
 	walker.runsForStandard(node, function)
 
-	if node.Kind == shimast.KindNewExpression && walker.analyzer.holdsInItself(node, function) ||
-		function.owner == mathObject || function.owner == numberConstructor {
+	if walker.analyzer.keepsNoArgument(node, function) {
 		return
 	}
 
@@ -156,6 +155,13 @@ func (walker *ownershipWalker) standardCall(node, callee *shimast.Node) {
 	default:
 		walker.runsOutside(node, callee, function)
 	}
+}
+
+// keepsNoArgument reports whether a call of the standard library leaves
+// everything it gets as it is: a calculation, or an object that alone holds it.
+func (analyzer *Analyzer) keepsNoArgument(node *shimast.Node, function standardFunction) bool {
+	return function.owner == mathObject || function.owner == numberConstructor ||
+		node.Kind == shimast.KindNewExpression && analyzer.holdsInItself(node, function)
 }
 
 // runsOutside handles a function of the library that is not described further.

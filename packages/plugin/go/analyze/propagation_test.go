@@ -68,7 +68,7 @@ func withoutOwnership(analyzer *analyze.Analyzer) *analyze.Analyzer {
 func analyzeModule(test *testing.T, module string, solver *smt.Solver, adjustments ...adjustment) *analyze.Result {
 	test.Helper()
 
-	return analyzeProject(test, []moduleFile{{name: "main.ts", text: module}}, solver, adjustments...)
+	return analyzeModules(test, []moduleFile{{name: "main.ts", text: module}}, solver, adjustments...)
 }
 
 // moduleFile is a file in the source folder of a virtual project.
@@ -98,9 +98,9 @@ func (folder virtualFolder) DirectoryExists(path tspath.RootedDirectoryPath) boo
 //nolint:gochecknoglobals // the tests of the package share it on purpose
 var parsedFiles = shimcompiler.NewParsedFileCache()
 
-// analyzeProject analyses the modules of a virtual project, listed in its
+// analyzeModules analyses the modules of a virtual project, listed in its
 // configuration in the order given.
-func analyzeProject(
+func analyzeModules(
 	test *testing.T, modules []moduleFile, solver *smt.Solver, adjustments ...adjustment,
 ) *analyze.Result {
 	test.Helper()

@@ -1,54 +1,93 @@
 package analyze
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"path/filepath"
 	"strings"
 	"unicode/utf8"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimcore "github.com/microsoft/typescript-go/shim/core"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
-// isStandardLibraryFile reports whether file is one of TypeScript's lib.*.d.ts files.
+// bundledPrefix starts the name of each file that is compiled into TypeScript
+// itself. No file on a disk has such a name.
+const bundledPrefix = "bundled:"
+
+// isStandardLibraryFile reports whether file is one of the lib.*.d.ts files
+// that are compiled into TypeScript. A file of the project with such a name
+// is not one.
 func isStandardLibraryFile(file *shimast.SourceFile) bool {
-	return file != nil && file.IsDeclarationFile && strings.HasPrefix(filepath.Base(string(file.FileName())), "lib.")
+	return file != nil && file.IsDeclarationFile && strings.HasPrefix(string(file.FileName()), bundledPrefix)
 }
 
+// libraryDigests are the digests of the files of the library by their names.
+func libraryDigests() map[string]string {
+	return map[string]string{
+		"index.d.ts":    settings.LibraryIndexDigest,
+		"internal.d.ts": settings.LibraryInternalDigest,
+	}
+}
+
+// LibraryDigest is the SHA-256 digest of the text of a file of the library.
+func LibraryDigest(text string) string {
+	digest := sha256.Sum256([]byte(text))
+
+	return hex.EncodeToString(digest[:])
+}
+
+// isLibraryFile reports whether file is a file of the library this plugin was
+// built with. Its content decides, not its place: the library may be a
+// symbolic link, a package of a workspace or a copy, but a file with other
+// contracts is not the library, whatever its package.json says.
 func (analyzer *Analyzer) isLibraryFile(file *shimast.SourceFile) bool {
-	return file != nil && analyzer.packageResolver.nameOf(string(file.FileName())) == settings.LibraryPackage
+	if file == nil || !file.IsDeclarationFile {
+		return false
+	}
+
+	expected, named := libraryDigests()[filepath.Base(string(file.FileName()))]
+	if !named {
+		return false
+	}
+
+	if known, found := analyzer.libraryFiles[file]; found {
+		return known
+	}
+
+	analyzer.libraryFiles[file] = LibraryDigest(file.Text()) == expected
+
+	return analyzer.libraryFiles[file]
 }
 
-// packageDirectory is the part of a path that only the files of packages have.
-const packageDirectory = "/node_modules/"
+// isJavaScriptFile reports whether file is written in JavaScript.
+func isJavaScriptFile(file *shimast.SourceFile) bool {
+	return file.ScriptKind == shimcore.ScriptKindJS || file.ScriptKind == shimcore.ScriptKindJSX
+}
 
-// isProjectFile reports whether file is application source: not a
-// declaration file, not under node_modules and not the contract library.
+// isProjectFile reports whether the plugin analyses file.
 func (analyzer *Analyzer) isProjectFile(file *shimast.SourceFile) bool {
-	if file == nil || file.IsDeclarationFile {
-		return false
-	}
-
-	name := filepath.ToSlash(string(file.FileName()))
-	if strings.Contains(name, packageDirectory) || strings.HasPrefix(name, "bundled:") {
-		return false
-	}
-
-	return !analyzer.isLibraryFile(file)
+	return analyzer.projectFiles.sources[file]
 }
 
 // mayRead reports whether checkEncodings and checkFieldNames look into a file.
 // exclude is the way out for a package about which the plugin is wrong, so it
-// hides their errors too, in the declaration files and in the files under
-// node_modules of the package. The conditions declared there still apply to a
-// write to one of its fields. The TypeScript source of a workspace package
-// outside node_modules is a file of the project, also when exclude names the
-// package.
+// hides their errors too, in every file of the package that is not analysed. The
+// conditions declared there still apply to a write to one of its fields. The
+// TypeScript source of a linked package outside node_modules is a file of the
+// project, also when exclude names the package.
 func (analyzer *Analyzer) mayRead(file *shimast.SourceFile) bool {
-	return analyzer.isProjectFile(file) || analyzer.excludedPackage(file.AsNode()) == ""
+	return analyzer.isProjectFile(file) || !analyzer.isExcludedFile(file)
+}
+
+// isExcludedFile reports whether a file stands in an excluded package.
+func (analyzer *Analyzer) isExcludedFile(file *shimast.SourceFile) bool {
+	return !isStandardLibraryFile(file) && analyzer.projectFiles.exclusions.packageOf(file.FileName()) != ""
 }
 
 // checkEncodings reports a CP200 for every file in which invalidByte finds a

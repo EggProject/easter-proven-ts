@@ -1,0 +1,10 @@
+{
+  "main": "./lowest.js",
+  "typesVersions": {
+    "*": {
+      "*": [
+        "right/*"
+      ]
+    }
+  }
+}

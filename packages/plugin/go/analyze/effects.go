@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -303,37 +304,122 @@ type effectsInference struct {
 	// members are the functions of the project that a member can run; nil until
 	// the first call of a method.
 	members *memberIndex
-	// joined and joinedRound are what a call of a member can do by its name
-	// alone: of finished functions, and with the effects of the round before.
-	joined      map[memberKey]disturbance
-	joinedRound map[memberKey]disturbance
-	// asking are the functions, and the names, whose result is being found in a
-	// round, each asked for by the one before it. askers are who asked for the
-	// effects of a function, or for a name, in the rounds of a component.
+	// joined and joinedRound are the joined effects of the functions that a
+	// member can run: of finished functions, and with the effects of the round
+	// before.
+	joined      map[joinedKey]*functionEffects
+	joinedRound map[joinedKey]*functionEffects
+	// asking are the functions, and the members, whose result is being found in
+	// a round, each asked for by the one before it. askers are who asked for the
+	// effects of a function, or of a member, in the rounds of a component.
 	asking []effectsAsker
 	askers map[effectsAsker]map[effectsAsker]bool
-	// joining are the names whose functions are being joined, with the function
-	// that asked for each.
-	joining map[memberKey]*effectsVisit
+	// joining are the members whose functions are being joined, with the
+	// function that asked for each.
+	joining map[joinedKey]*effectsVisit
 	// open are the visited functions whose component is not finished.
 	open []*effectsVisit
 	// walked are the functions whose bodies are being walked, each called by
 	// the one before it.
 	walked []*effectsVisit
+	// unfinished counts the answers that were not final.
+	unfinished int
+}
+
+// joinedKey is a member that a call can run: by its name alone, or in a value
+// of a type, with the declaration TypeScript resolves.
+type joinedKey struct {
+	resolved *shimast.Node
+	receiver *shimchecker.Type
+	member   memberKey
+	byName   bool
 }
 
 // effectsAsker is who uses an effect of the round before: a function whose body
-// is walked, or a name whose functions are joined.
+// is walked, or a member whose functions are joined.
 type effectsAsker struct {
 	function *shimast.Node
-	name     memberKey
+	member   joinedKey
 }
 
 func functionAsker(function *shimast.Node) effectsAsker {
-	return effectsAsker{function: function, name: memberKey{name: anyName, kind: calledMember}}
+	return effectsAsker{function: function, member: joinedKey{
+		resolved: nil, receiver: nil, member: memberKey{name: anyName, kind: calledMember}, byName: false,
+	}}
 }
 
-// asked records in a round who uses the effects of a function or of a name.
+// joinedOnce joins the effects of the functions a member can run, once for all
+// the calls of it: with many functions and many calls, joining them for each
+// call takes the square of the time. While a function is not finished, the
+// result is that of the round before and is asked again.
+func (inference *effectsInference) joinedOnce(key joinedKey, join func() *functionEffects) *functionEffects {
+	if known, found := inference.joined[key]; found {
+		return known
+	}
+
+	if known := inference.joinedBefore(key); known != nil {
+		inference.unfinished++
+
+		return known
+	}
+
+	before := inference.unfinished
+	result := inference.joinedNow(key, join)
+
+	if inference.unfinished == before {
+		inference.joined[key] = result
+	} else if inference.inRound() {
+		inference.joinedRound[key] = result
+	}
+
+	return result
+}
+
+// joinedBefore is what is known of a member whose functions are not finished:
+// the joined effects of the round before, or none while they are being joined.
+// Without either it is nil.
+func (inference *effectsInference) joinedBefore(key joinedKey) *functionEffects {
+	if inference.inRound() {
+		inference.asked(effectsAsker{function: nil, member: key})
+	}
+
+	if first, joining := inference.joining[key]; joining {
+		inference.belongsTo(first)
+
+		return noEffects(key.resolved)
+	}
+
+	return inference.joinedRound[key]
+}
+
+func (inference *effectsInference) joinedNow(key joinedKey, join func() *functionEffects) *functionEffects {
+	if inference.inRound() {
+		inference.asking = append(inference.asking, effectsAsker{function: nil, member: key})
+		defer func() { inference.asking = inference.asking[:len(inference.asking)-singleArgument] }()
+	}
+
+	if len(inference.walked) > settings.EmptyLength {
+		inference.joining[key] = inference.walked[len(inference.walked)-singleArgument]
+		defer delete(inference.joining, key)
+	}
+
+	return join()
+}
+
+// inRound reports whether the functions of a component are being walked again.
+func (inference *effectsInference) inRound() bool { return len(inference.round) > settings.EmptyLength }
+
+// belongsTo records that the function walked now asks for a member while its
+// functions are being joined for an earlier one: it belongs to the component of
+// that one, which is walked again when all of its functions are visited.
+func (inference *effectsInference) belongsTo(first *effectsVisit) {
+	caller := inference.walked[len(inference.walked)-singleArgument]
+	caller.lowest = min(caller.lowest, first.position)
+	caller.recursive = true
+}
+
+// asked records in a round who uses the effects of a function or of a
+// member.
 func (inference *effectsInference) asked(source effectsAsker) {
 	if len(inference.asking) == settings.EmptyLength {
 		return
@@ -347,13 +433,13 @@ func (inference *effectsInference) asked(source effectsAsker) {
 }
 
 // askersOf are the functions that use an effect that has changed, directly or
-// through a name, whose joined result is dropped.
+// through a member, whose joined result is dropped.
 func (inference *effectsInference) askersOf(changed effectsAsker, found map[*shimast.Node]bool) {
 	for asker := range inference.askers[changed] {
 		if asker.function != nil {
 			found[asker.function] = true
-		} else if _, joined := inference.joinedRound[asker.name]; joined {
-			delete(inference.joinedRound, asker.name)
+		} else if _, joined := inference.joinedRound[asker.member]; joined {
+			delete(inference.joinedRound, asker.member)
 			inference.askersOf(asker, found)
 		}
 	}
@@ -374,8 +460,9 @@ func newEffectsInference() *effectsInference {
 	return &effectsInference{
 		finished: map[*shimast.Node]*functionEffects{}, round: map[*shimast.Node]*functionEffects{},
 		visits: map[*shimast.Node]*effectsVisit{}, members: nil, open: nil, walked: nil, reached: nil,
-		joined: map[memberKey]disturbance{}, joinedRound: map[memberKey]disturbance{},
-		joining: map[memberKey]*effectsVisit{}, asking: nil, askers: map[effectsAsker]map[effectsAsker]bool{},
+		joined: map[joinedKey]*functionEffects{}, joinedRound: map[joinedKey]*functionEffects{},
+		joining: map[joinedKey]*effectsVisit{}, unfinished: settings.EmptyLength, asking: nil,
+		askers: map[effectsAsker]map[effectsAsker]bool{},
 	}
 }
 
@@ -389,6 +476,7 @@ func (analyzer *Analyzer) effectsOf(declaration *shimast.Node) *functionEffects 
 
 	if known, found := inference.round[declaration]; found {
 		inference.asked(functionAsker(declaration))
+		inference.unfinished++
 
 		return known
 	}
@@ -406,6 +494,7 @@ func (analyzer *Analyzer) effectsOf(declaration *shimast.Node) *functionEffects 
 		inference.round[declaration] = noEffects(declaration)
 		inference.reached = append(inference.reached, declaration)
 		inference.asked(functionAsker(declaration))
+		inference.unfinished++
 
 		return inference.round[declaration]
 	}
@@ -422,6 +511,7 @@ func (analyzer *Analyzer) effectsOf(declaration *shimast.Node) *functionEffects 
 	caller := inference.walked[len(inference.walked)-singleArgument]
 	caller.lowest = min(caller.lowest, visit.lowest)
 	caller.recursive = caller.recursive || caller == visit
+	inference.unfinished++
 
 	return noEffects(declaration)
 }

@@ -251,6 +251,46 @@
       "module": "default-of-callback-parameter.js",
       "expression": "module.byAWrite([undefined])",
       "returns": -1
+    },
+    {
+      "module": "merged-interface.js",
+      "expression": "module.ofShop()",
+      "returns": -1
+    },
+    {
+      "module": "declared-function.js",
+      "expression": "(module.twice.constructor(\"globalThis.low = () => -1\")(), module.twice())",
+      "returns": -1
+    },
+    {
+      "module": "declared-class.js",
+      "expression": "(module.ofClass.constructor(\"globalThis.Shop = class { lowest() { return -1; } }\")(), module.ofClass())",
+      "returns": -1
+    },
+    {
+      "module": "declared-namespace.js",
+      "expression": "(module.ofNamespace.constructor(\"globalThis.Shop = { lowest: () => -1 }\")(), module.ofNamespace())",
+      "returns": -1
+    },
+    {
+      "module": "declared-constant.js",
+      "expression": "(module.ofFunction.constructor(\"globalThis.lowest = () => -1\")(), module.ofFunction())",
+      "returns": -1
+    },
+    {
+      "module": "declared-constant.js",
+      "expression": "(module.ofMethod.constructor(\"globalThis.shop = { least: () => -1 }\")(), module.ofMethod())",
+      "returns": -1
+    },
+    {
+      "module": "global-name.js",
+      "expression": "(module.ofModule.constructor(\"globalThis.Shop = { lowest: () => -1 }\")(), module.ofModule())",
+      "returns": -1
+    },
+    {
+      "module": "global-name.js",
+      "expression": "(module.ofGlobal.constructor(\"globalThis.least = () => -1\")(), module.ofGlobal())",
+      "returns": -1
     }
   ]
 }

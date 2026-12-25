@@ -1,9 +1,7 @@
 package analyze
 
 import (
-	"path/filepath"
 	"slices"
-	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
@@ -541,6 +539,7 @@ func isDeclaredByPackage(declaration *shimast.Node) bool {
 	}
 
 	file := sourceFileOf(declaration)
+	_, installed := installedPackage(string(file.FileName()))
 
-	return isStandardLibraryFile(file) || strings.Contains(filepath.ToSlash(string(file.FileName())), packageDirectory)
+	return installed || isStandardLibraryFile(file)
 }

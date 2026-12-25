@@ -69,21 +69,27 @@ const moduleTopLevel = "module top level"
 
 // Result is the outcome of analysing a Program.
 type Result struct {
-	Rewritten   map[string]string
+	Rewritten map[string]string
+	// Files are the analysed files.
+	Files       []*shimast.SourceFile
 	Diagnostics []driver.Diagnostic
 	Proved      int
 }
 
 // Analyzer holds per-run state.
 type Analyzer struct {
-	program         *driver.Program
-	checker         *shimchecker.Checker
-	solver          *smt.Solver
-	packageResolver *packages
-	contracts       map[*shimast.Node]*Contract
-	shapes          map[*shimast.Node]*shape
-	declaredShapes  map[*shimast.Node]*shape
-	scalarShapes    map[string]*shape
+	program *driver.Program
+	checker *shimchecker.Checker
+	solver  *smt.Solver
+	// libraryFiles remembers for each file with the name of a library file
+	// whether it is one (isLibraryFile).
+	libraryFiles map[*shimast.SourceFile]bool
+	// projectFiles are the files that belong to the project itself.
+	projectFiles   *projectFiles
+	contracts      map[*shimast.Node]*Contract
+	shapes         map[*shimast.Node]*shape
+	declaredShapes map[*shimast.Node]*shape
+	scalarShapes   map[string]*shape
 	// classShapes are the types of this in the classes of the project, and
 	// bindingTypes those through which variables and parameters are written.
 	classShapes  map[*shimast.Node]*shape
@@ -130,7 +136,8 @@ func New(
 		workingDirectory:  workingDirectory,
 		options:           options,
 		solver:            solver,
-		packageResolver:   newPackages(),
+		libraryFiles:      map[*shimast.SourceFile]bool{},
+		projectFiles:      findProjectFiles(program, options),
 		contracts:         map[*shimast.Node]*Contract{},
 		shapes:            map[*shimast.Node]*shape{},
 		declaredShapes:    map[*shimast.Node]*shape{},
@@ -163,7 +170,13 @@ func (analyzer *Analyzer) WithoutOwnership() *Analyzer {
 
 // Run analyses every project file.
 func (analyzer *Analyzer) Run() *Result {
-	result := &Result{Rewritten: map[string]string{}, Diagnostics: nil, Proved: noneProved}
+	result := &Result{Rewritten: map[string]string{}, Files: nil, Diagnostics: nil, Proved: noneProved}
+
+	analyzer.checkSources()
+	analyzer.checkCompilerOptions()
+	analyzer.checkLibrary()
+	analyzer.checkDeclaredContracts()
+	analyzer.checkMergedPackages()
 
 	analyzer.checkEncodings()
 	analyzer.checkFieldNames()
@@ -172,6 +185,11 @@ func (analyzer *Analyzer) Run() *Result {
 		if !analyzer.isProjectFile(file) {
 			continue
 		}
+
+		result.Files = append(result.Files, file)
+
+		analyzer.checkJavaScript(file)
+		analyzer.checkImports(file)
 
 		edits := newFileEdits(file)
 		analyzer.checkForeignContracts(file)
@@ -290,16 +308,25 @@ func (analyzer *Analyzer) location(file *shimast.SourceFile, node *shimast.Node)
 // locationAt is the file and line of a position, "src/main.ts:4".
 func (analyzer *Analyzer) locationAt(file *shimast.SourceFile, position int) string {
 	line, _ := shimscanner.GetECMALineAndByteOffsetOfPosition(file, position)
-	// Always relative to the project directory: the site string ends up in
-	// bundles, which must not carry absolute paths of the build machine.
-	name := string(file.FileName())
 
+	return fmt.Sprintf("%s:%d", analyzer.relativeName(file), line+firstLineNumber)
+}
+
+// relativeName is the name of a file relative to the project directory, always:
+// the site string ends up in bundles, which must not carry absolute paths of
+// the build machine.
+func (analyzer *Analyzer) relativeName(file *shimast.SourceFile) string {
+	return analyzer.relativePath(string(file.FileName()))
+}
+
+// relativePath is relativeName for a file that is not in the program.
+func (analyzer *Analyzer) relativePath(name string) string {
 	relative, relativeError := filepath.Rel(analyzer.workingDirectory, name)
 	if relativeError == nil {
-		name = filepath.ToSlash(relative)
+		return filepath.ToSlash(relative)
 	}
 
-	return fmt.Sprintf("%s:%d", name, line+firstLineNumber)
+	return name
 }
 
 // isGlobalLibrary reports whether an identifier resolves to the TypeScript
@@ -311,13 +338,7 @@ func (analyzer *Analyzer) isGlobalLibrary(identifier *shimast.Node) bool {
 	}
 
 	for _, declaration := range symbol.Declarations() {
-		file := sourceFileOf(declaration)
-		if file == nil || !file.IsDeclarationFile {
-			return false
-		}
-
-		base := filepath.Base(string(file.FileName()))
-		if !strings.HasPrefix(base, "lib.") {
+		if !isStandardLibraryFile(sourceFileOf(declaration)) {
 			return false
 		}
 	}

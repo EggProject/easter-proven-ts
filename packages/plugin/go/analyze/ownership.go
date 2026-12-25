@@ -708,9 +708,11 @@ func inside(node, container *shimast.Node) bool {
 }
 
 // holderOf is the holder a binding stands for, or nil for a symbol that is
-// not a variable or a parameter of the project. A variable of the standard
-// library or of a package (document, window) belongs to code the plugin does
-// not analyse, like the values such code returns.
+// not a variable or a parameter in a source the plugin analyses. A variable
+// declared in another file, such as the standard library (document, window) or
+// a declaration file, belongs to code the plugin does not analyse, like the
+// values such code returns. An imported variable has no holder either: its name
+// in the importing file is a symbol of its own without a value declaration.
 func (walker *ownershipWalker) holderOf(symbol *shimast.Symbol) *holder {
 	symbol = walker.analyzer.withoutAlias(symbol)
 	if symbol == nil || symbol.ValueDeclaration() == nil {

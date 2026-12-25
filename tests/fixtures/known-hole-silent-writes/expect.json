@@ -8,6 +8,11 @@
   },
   "runtime": [
     {
+      "module": "code-from-text.js",
+      "expression": "module.storedAfterText(5)",
+      "returns": -1
+    },
+    {
       "module": "module-variable-write.js",
       "expression": "(module.subtract(1), module.current())",
       "returns": -2

@@ -28,7 +28,7 @@ func (walker *ownershipWalker) captures(node *shimast.Node) []capturedName {
 	walker.reached(node, nil, map[*shimast.Node]bool{node: true}, func(function, at *shimast.Node) {
 		for _, name := range walker.namesIn(function).bindings {
 			if isThisOrSuper(name) || walker.isDeclaredAround(walker.symbolOf(name), node) {
-				found = append(found, capturedName{name: name, at: firstNode(at, name)})
+				found = append(found, capturedName{name: name, at: eitherNode(at, name)})
 			}
 		}
 	})
@@ -104,7 +104,7 @@ func (walker *ownershipWalker) reached(
 	for _, local := range walker.namesIn(function).functions {
 		if !seen[local.function] {
 			seen[local.function] = true
-			walker.reached(local.function, firstNode(through, local.name), seen, visit)
+			walker.reached(local.function, eitherNode(through, local.name), seen, visit)
 		}
 	}
 }
@@ -113,8 +113,8 @@ func isThisOrSuper(node *shimast.Node) bool {
 	return node.Kind == shimast.KindThisKeyword || node.Kind == shimast.KindSuperKeyword
 }
 
-// firstNode is the first of two nodes that is there.
-func firstNode(first, second *shimast.Node) *shimast.Node {
+// eitherNode is the first of two nodes that is there.
+func eitherNode(first, second *shimast.Node) *shimast.Node {
 	if first != nil {
 		return first
 	}

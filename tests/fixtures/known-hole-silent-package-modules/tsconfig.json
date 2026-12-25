@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "nodenext",
+    "strict": true,
+    "types": [],
+    "lib": ["ESNext", "DOM"],
+    "rootDir": ".",
+    "outDir": "dist",
+    "plugins": [{ "transform": "@easter-proven-ts/plugin" }]
+  },
+  "include": ["src", "nearer"]
+}

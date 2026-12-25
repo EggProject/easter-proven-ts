@@ -877,7 +877,7 @@ func (walker *ownershipWalker) capturedInside(node, place *shimast.Node) {
 
 	for _, reached := range walker.reachedInside(node) {
 		for _, function := range walker.laterInside(reached).later {
-			walker.capturedByLaterFunction(function, firstNode(place, function), walker.captures(function))
+			walker.capturedByLaterFunction(function, eitherNode(place, function), walker.captures(function))
 		}
 	}
 }

@@ -339,7 +339,7 @@ func reportedForms(test *testing.T, modules []moduleFile) [][]string {
 	solver := &smt.Solver{Path: "", Rlimit: settings.ResourceLimit}
 	reported := make([][]string, len(modules))
 
-	for _, found := range analyzeProject(test, modules, solver).Diagnostics {
+	for _, found := range analyzeModules(test, modules, solver).Diagnostics {
 		number := slices.IndexFunc(modules, func(module moduleFile) bool {
 			return strings.HasSuffix(found.File, "/"+module.name)
 		})

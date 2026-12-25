@@ -36,13 +36,22 @@ func (analyzer *Analyzer) fitting(key memberKey, receiver *shimchecker.Type) []m
 
 func (analyzer *Analyzer) membersThatFit(key memberKey, receiver *shimchecker.Type) []memberFunction {
 	index := analyzer.memberIndex()
-	named := slices.Concat(index.functions[key], index.functions[memberKey{name: anyName, kind: key.kind}])
 	// An array has an accessor only where the project defines one for it.
 	ofArray := key.kind != calledMember && receiver != nil && analyzer.isArrayLike(receiver)
 
-	return slices.DeleteFunc(named, func(member memberFunction) bool {
-		return member.given || ofArray && !index.standsInArray(member) || !analyzer.fits(member.owner, receiver)
-	})
+	named := slices.Concat(index.functions[key], index.functions[memberKey{name: anyName, kind: key.kind}])
+
+	// The result is remembered, so it must not hold the memory of all that is
+	// named the same.
+	var fitting []memberFunction
+
+	for _, member := range named {
+		if !member.given && (!ofArray || index.standsInArray(member)) && analyzer.fits(member.owner, receiver) {
+			fitting = append(fitting, member)
+		}
+	}
+
+	return fitting
 }
 
 // standsInArray reports whether an accessor of the project can belong to an
@@ -259,7 +268,7 @@ func (analyzer *Analyzer) patternMembers(pattern *shimast.Node) []memberFunction
 // nameOfElement is the name of the member that an element of an object pattern
 // reads, or anyName.
 func (analyzer *Analyzer) nameOfElement(element *shimast.Node) string {
-	name, known := analyzer.nameWritten(firstNode(element.PropertyName(), element.Name()))
+	name, known := analyzer.nameWritten(eitherNode(element.PropertyName(), element.Name()))
 	if !known || element.AsBindingElement().DotDotDotToken != nil {
 		return anyName
 	}

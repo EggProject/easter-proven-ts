@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "commonjs",
+    "strict": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "./own",
+    "rootDir": "src",
+    "outDir": "dist",
+    "plugins": [{ "transform": "@easter-proven-ts/plugin" }]
+  },
+  "include": ["src"]
+}

@@ -288,7 +288,7 @@ func (analyzer *Analyzer) iteratesItself() bool {
 				return true
 			}
 
-			disturbed, _ := analyzer.disturbanceOfMember(iterator, iteratorMember)
+			disturbed := analyzer.disturbanceOfMember(iterator, iteratorMember)
 
 			return !isGenerator(iterator.declaration) && disturbed.receiver.returned
 		},

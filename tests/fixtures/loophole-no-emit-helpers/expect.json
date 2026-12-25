@@ -1,0 +1,17 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP900",
+        "contains": [
+          "the TypeScript configuration sets \"noEmitHelpers\": true, so the JavaScript calls helper functions such as __exportStar that TypeScript does not write into it; nobody proves the ones the program calls in their place, so remove the option"
+        ]
+      }
+    ]
+  },
+  "build": {
+    "exit": 2,
+    "notWritten": ["price.js"]
+  }
+}

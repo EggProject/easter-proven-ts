@@ -2,9 +2,6 @@ package analyze
 
 import (
 	"cmp"
-	"encoding/json"
-	"io/fs"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -55,83 +52,39 @@ func (contract *Contract) Label() string {
 	return contract.Name + " (" + contract.Predicate.Format() + ")"
 }
 
-// packages resolves the npm package that owns a file.
-type packages struct {
-	byDirectory map[string]string
+// modulesDirectory is the folder of installed packages in a path.
+const modulesDirectory = "/" + settings.NodeModules + "/"
+
+// installedPackage returns the package of a file under node_modules: the path
+// after the last node_modules names it. It reports false for any other file.
+func installedPackage(fileName string) (string, bool) {
+	folder, installed := installedFolder(fileName)
+	if !installed {
+		return "", false
+	}
+
+	return folder[strings.LastIndex(folder, modulesDirectory)+len(modulesDirectory):], true
 }
 
-func newPackages() *packages { return &packages{byDirectory: map[string]string{}} }
-
-// nameOf returns the name in the nearest package.json above fileName, or "".
-func (resolver *packages) nameOf(fileName string) string {
-	if strings.HasPrefix(fileName, "bundled:") {
-		return ""
-	}
-
-	return resolver.nameIn(filepath.Dir(fileName))
-}
-
-// nameIn returns the package name of a directory, remembered for every
-// directory it looks at: the name its package.json declares, or else the
-// name of its parent directory, or "" above the root.
-func (resolver *packages) nameIn(directory string) string {
-	if name, found := resolver.byDirectory[directory]; found {
-		return name
-	}
-
-	name := declaredPackageName(directory)
-	if parent := filepath.Dir(directory); name == "" && parent != directory {
-		name = resolver.nameIn(parent)
-	}
-
-	resolver.byDirectory[directory] = name
-
-	return name
-}
-
-// declaredPackageName returns the name in the package.json of directory, or
-// "" when there is none.
-func declaredPackageName(directory string) string {
-	data, readError := fs.ReadFile(os.DirFS(directory), settings.PackageFile)
-	if readError != nil {
-		return ""
-	}
-
-	var manifest struct {
-		Name string `json:"name"`
-	}
-
-	decodeError := json.Unmarshal(data, &manifest)
-	if decodeError != nil {
-		return ""
-	}
-
-	return manifest.Name
-}
-
-// dependencyPackage returns the package of a file under node_modules, or ""
-// for a project file. The path segment after the last node_modules decides,
-// so symlinked workspace packages are recognised by their package.json.
-func (resolver *packages) dependencyPackage(fileName string) string {
-	const separator = "/"
-
-	const modulesDirectory = separator + settings.NodeModules + separator
-
+// installedFolder returns the folder of the package of a file under
+// node_modules. It reports false for any other file.
+func installedFolder(fileName string) (string, bool) {
 	slash := filepath.ToSlash(fileName)
 
 	index := strings.LastIndex(slash, modulesDirectory)
 	if index == notFound {
-		return resolver.nameOf(fileName)
+		return "", false
 	}
 
-	first, rest, nested := strings.Cut(slash[index+len(modulesDirectory):], separator)
-	if !strings.HasPrefix(first, "@") || !nested {
-		return first
+	start := index + len(modulesDirectory)
+
+	name, rest, nested := strings.Cut(slash[start:], separator)
+	if strings.HasPrefix(name, "@") && nested {
+		inScope, _, _ := strings.Cut(rest, separator)
+		name += separator + inScope
 	}
 
-	name, _, _ := strings.Cut(rest, separator)
-
-	return first + separator + name
+	return slash[:start] + name, true
 }
 
 func sourceFileOf(node *shimast.Node) *shimast.SourceFile {
@@ -175,6 +128,13 @@ func typeAliasDeclaration(symbol *shimast.Symbol) *shimast.Node {
 	return nil
 }
 
+// The helper of the library that ties a condition to a type:
+// type Contract<Base, Condition> = Base.
+const (
+	contractHelperName       = "Contract"
+	contractHelperParameters = 2
+)
+
 // isContractHelper reports whether a type reference names the library's
 // internal Contract helper.
 func (analyzer *Analyzer) isContractHelper(reference *shimast.Node) bool {
@@ -184,8 +144,26 @@ func (analyzer *Analyzer) isContractHelper(reference *shimast.Node) bool {
 
 	declaration := typeAliasDeclaration(resolveTypeSymbol(analyzer.checker, reference.AsTypeReferenceNode().TypeName))
 
-	return declaration != nil && declaration.Name() != nil && declaration.Name().Text() == "Contract" &&
+	return declaration != nil && declaration.Name() != nil && declaration.Name().Text() == contractHelperName &&
 		analyzer.isLibraryFile(sourceFileOf(declaration))
+}
+
+// isCopiedHelper reports whether a type reference names a copy of the Contract
+// helper: a type alias with its name that stands for its first type parameter
+// and does nothing with the text in the second. A changed copy of the library
+// can bring one, and the plugin knows no condition written with it.
+func (analyzer *Analyzer) isCopiedHelper(reference *shimast.Node) bool {
+	declaration := typeAliasDeclaration(resolveTypeSymbol(analyzer.checker, reference.AsTypeReferenceNode().TypeName))
+	if declaration == nil || declaration.Name().Text() != contractHelperName ||
+		len(declaration.TypeParameters()) != contractHelperParameters ||
+		declaration.Type().Kind != shimast.KindTypeReference {
+		return false
+	}
+
+	base := declaration.TypeParameters()[settings.FirstElement]
+	named := analyzer.checker.GetSymbolAtLocation(declaration.Type().AsTypeReferenceNode().TypeName)
+
+	return named != nil && named == base.Symbol()
 }
 
 // contractOf resolves a type annotation to a library contract, following

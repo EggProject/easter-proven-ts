@@ -66,7 +66,7 @@ func All() []Information {
 				"stored or returned, a value lent together with a part of it, or a value used after a function " +
 				"that can run later captured it",
 		},
-		{Code: Configuration, Summary: "invalid plugin configuration or z3 solver unavailable"},
+		{Code: Configuration, Summary: "a configuration, a library or a solver the proofs cannot rely on"},
 	}
 }
 
