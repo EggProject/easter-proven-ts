@@ -61,6 +61,9 @@ const TEST_DATA = {
       `${WORKFLOWS}title.yml`,
     ],
   },
+  "home-folder-reviews.test.mjs": {
+    files: ["scripts/home-folder-check.mjs", `${WORKFLOWS}reviews.yml`, `${WORKFLOWS}text.yml`],
+  },
   "home-folder-submodules.test.mjs": { files: ["scripts/home-folder-check.mjs"] },
   "linters.test.mjs": {
     files: [".golangci.yml", ".oxlintrc.json"],

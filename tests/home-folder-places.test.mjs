@@ -1,91 +1,29 @@
-// Tests of the places that run scripts/home-folder-check.mjs: the steps of the workflows, which run here as on GitHub. tests/home-folder-hooks.test.mjs tests the hooks.
-import {
-  EMPTY_LENGTH,
-  EXECUTABLE_MODE,
-  REPOSITORY_ROOT,
-  SCRIPTS_PATH,
-  SUCCESS,
-  WORKFLOWS_PATH,
-} from "#scripts/settings.mjs";
+// Tests of the places that run scripts/home-folder-check.mjs: the steps of the workflows, which run here as on GitHub. tests/home-folder-reviews.test.mjs tests the daily look at the reviews, and tests/home-folder-hooks.test.mjs the hooks.
+import { EMPTY_LENGTH, SCRIPTS_PATH, SUCCESS, WORKFLOWS_PATH } from "#scripts/settings.mjs";
 import {
   ENVIRONMENT,
   FOUND,
   NOT_CHECKED,
-  PERSON,
   SECRET,
   commit,
   withRepository,
 } from "./home-folder-repository.mjs";
-import { readFile, symlink, writeFile } from "node:fs/promises";
+import { expression, readWorkflow, runWithGitHub } from "./home-folder-workflows.mjs";
+import { readFile, symlink } from "node:fs/promises";
 import { runStep, stepsOf } from "./release-history.mjs";
 import assert from "node:assert/strict";
 import { parse } from "yaml";
 import path from "node:path";
 import { test } from "node:test";
-import { withDirectory } from "./setup-fakes.mjs";
 
 /**
  * What a command printed, and its exit status.
  * @typedef {import("#scripts/child-process.mjs").CapturedRun} CapturedRun
  */
 
-/**
- * The workflow text, as far as the tests read it.
- * @typedef {{ readonly on: unknown, readonly permissions: unknown, readonly jobs: { readonly text: { readonly permissions: unknown, readonly steps: readonly import("./release-history.mjs").WorkflowStep[] } } }} TextWorkflow
- */
-
-// Answers as GitHub does: what the call asks for of the title and the description of the pull request 17. It logs every call.
-const FAKE_GH = `#!/bin/sh
-echo "$*" >>"$FAKE_CALLS"
-case "$*" in
-  *"pulls/17 --jq .title, .body") printf '%s\\n' "$FAKE_TITLE" "$FAKE_DESCRIPTION" ;;
-  *"pulls/17 --jq .title") printf '%s\\n' "$FAKE_TITLE" ;;
-  *"pulls/17 --jq .body") printf '%s\\n' "$FAKE_DESCRIPTION" ;;
-esac
-`;
-
-/**
- * Runs a step that asks GitHub.
- * @param {string} workflow - The workflow.
- * @param {string} name - The step.
- * @param {{ readonly event?: unknown, readonly variables: Readonly<Record<string, string>> }} input - The event and the variables of the step.
- * @returns {Promise<CapturedRun & { readonly calls: string }>} What it prints, its exit status, and what it asked GitHub.
- */
-const runWithGitHub = async (workflow, name, { event, variables }) => {
-  const result = await withDirectory(async (directory) => {
-    const calls = path.join(directory, "calls");
-    const eventFile = path.join(directory, "event.json");
-    await writeFile(calls, "");
-    await writeFile(eventFile, JSON.stringify(event ?? {}));
-    await writeFile(path.join(directory, "gh"), FAKE_GH, { mode: EXECUTABLE_MODE });
-    const { output, status } = await runStep(workflow, name, {
-      directory: REPOSITORY_ROOT,
-      environment: {
-        ...ENVIRONMENT,
-        FAKE_CALLS: calls,
-        GITHUB_EVENT_PATH: eventFile,
-        GITHUB_REPOSITORY: "owner/repository",
-        PATH: [directory, path.dirname(process.execPath), ENVIRONMENT.PATH].join(path.delimiter),
-        RUNNER_TEMP: directory,
-        ...variables,
-      },
-    });
-    return { calls: await readFile(calls, "utf8"), output, status };
-  });
-  assert.ok(!`${result.output}${result.calls}`.includes(PERSON), "the path is written again");
-  return result;
-};
-
 const RANGE_STEP = "Check every commit for the path of a home folder";
 const TITLE_STEP = "Check the title and the description for the path of a home folder";
 const TEXT_STEP = "Check the text for the path of a home folder";
-
-/**
- * An expression as a workflow writes it.
- * @param {string} text - The expression.
- * @returns {string} The expression in its brackets.
- */
-const expression = (text) => ["$", "{{ ", text, " }}"].join("");
 
 /**
  * Runs the step of the job format.
@@ -181,9 +119,8 @@ const runText = async (event) => {
 };
 
 await test("the workflow text starts for every new and edited text, runs the script of the default branch, and reads each value from every kind of event", async () => {
-  const workflow = /** @type {TextWorkflow} */ (
-    parse(await readFile(path.join(WORKFLOWS_PATH, "text.yml"), "utf8"))
-  );
+  const workflow = await readWorkflow("text");
+  // No schedule: GitHub can switch off a workflow that has one, and then this check could stop too (docs/wiki/Inside-the-Plugin.md, Paths of home folders).
   assert.deepEqual(workflow.on, {
     issue_comment: { types: ["created", "edited"] },
     issues: { types: ["opened", "edited"] },

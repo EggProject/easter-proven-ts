@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test, { after } from 'node:test'
 import { INSTRUCTION_FILE_NAME, descriptionValue, extractReferences, linkTargets, lintSkill, readMarkdown, skillBody } from '../skill-lint.mjs'
+import { lintText } from '../text-lint.mjs'
 
 const fixtures = fileURLToPath(new URL('./fixtures/skill-lint/', import.meta.url))
 const cli = fileURLToPath(new URL('../skill-lint.mjs', import.meta.url))
@@ -924,18 +925,22 @@ test('spaced dot-slash paths follow workspace and climbing rules, and carried ta
   }
 })
 
-// Work on 4N may cost at most 8 times the work on N: linear work costs 4 times as much, quadratic work 16 times.
+// Work on 4N may cost at most 64 times the work on N/4. Between these sizes linear work costs 16 times as much and
+// quadratic work 256 times, so the limit is a factor of 4 away from both. With N and 4N the distance is only a factor
+// of 2, which the disturbance uses up. Measured with 12 copies of this file side by side on four cores and with 16 on
+// two: the ratio of linear work was at most 42 and that of quadratic work at least 170.
 const SIZE_FACTOR = 4
-const LARGEST_RATIO = 8
+const LARGEST_RATIO = 64
 const WARM_UP_SIZE = 64
-// Measured with four copies of this file side by side on four cores: after three rounds the ratio of linear work
-// was at most 7.5 and that of quadratic work at least 13. Only a ratio that is still too large takes more rounds.
+// Only a ratio that is still too large takes more rounds.
 const FEWEST_ROUNDS = 3
 const MOST_ROUNDS = 5
 
 // The processor time of this process in milliseconds; the runner gives each test file a process of its own. A clock
 // on the wall also counts the time in which the operating system runs other processes, so the result would depend on
-// the load of the machine. process.threadCpuUsage() is no choice: on Linux it moves in steps of a millisecond.
+// the load of the machine. This time still contains the helper threads of V8 (garbage collector, compiler): with them
+// it reached three times the time of the thread that runs the linter. process.threadCpuUsage() leaves them out, but on
+// Linux it moves in steps of a millisecond.
 function processorTime(run) {
   const before = process.cpuUsage()
   run()
@@ -944,19 +949,19 @@ function processorTime(run) {
 }
 
 // measure(size) returns the processor time of the work on an input of that size. A disturbance only adds time,
-// so the smallest of the rounds is the closest to the cost of the work itself. N is cheap, so each round measures
-// it before and after 4N: a disturbed N would make the ratio too small and let quadratic work pass.
+// so the smallest of the rounds is the closest to the cost of the work itself. N/4 is cheap, so each round measures
+// it before and after 4N: a disturbed N/4 would make the ratio too small and let quadratic work pass.
 function assertLinear(label, measure, n) {
   measure(WARM_UP_SIZE)
   let small = Infinity
   let large = Infinity
   for (let round = 1; round <= MOST_ROUNDS; round++) {
-    small = Math.min(small, measure(n))
-    large = Math.min(large, measure(SIZE_FACTOR * n))
-    small = Math.min(small, measure(n))
+    small = Math.min(small, measure(n / SIZE_FACTOR))
+    large = Math.min(large, measure(n * SIZE_FACTOR))
+    small = Math.min(small, measure(n / SIZE_FACTOR))
     if (round >= FEWEST_ROUNDS && large <= LARGEST_RATIO * small) return
   }
-  assert.fail(`${label}: ${SIZE_FACTOR}N (${large.toFixed(1)} ms) exceeded ${LARGEST_RATIO} * N (${small.toFixed(1)} ms) at N=${n}`)
+  assert.fail(`${label}: ${SIZE_FACTOR}N (${large.toFixed(1)} ms) exceeded ${LARGEST_RATIO} * N/${SIZE_FACTOR} (${small.toFixed(1)} ms) at N=${n}`)
 }
 
 test('assertLinear rejects quadratic work', () => {
@@ -965,7 +970,7 @@ test('assertLinear rejects quadratic work', () => {
     for (let i = 0; i < size; i++) for (let j = 0; j < size; j++) sum = (sum + i * j) | 0
     return sum
   }
-  assert.throws(() => assertLinear('quadratic', (k) => processorTime(() => quadratic(k)), 2000), /quadratic: 4N .* exceeded 8 \* N/)
+  assert.throws(() => assertLinear('quadratic', (k) => processorTime(() => quadratic(k)), 2000), /quadratic: 4N .* exceeded 64 \* N\/4/)
 })
 
 function assertLinearSkill(label, buildMd, n) {
@@ -995,9 +1000,9 @@ for (const [label, n, buildMd] of [
   ['innerQuotes unclosed quote with repeated medial apostrophes', 10000, (k) => `---\nname: x\n---\n\n"' ${"a'b ".repeat(k)}"\n`],
   ['closedLater repeated unclosed placeholder lines', 4000, (k) => `---\nname: x\n---\n\n${`<x>${SAMPLE_PLACEHOLDER_PATH}\n`.repeat(k)}`],
   ['bareDestinationEnd repeated unmatched link openers in lintSkill', 20000, (k) => `---\nname: x\n---\n\n${'[a]('.repeat(k)}\n`],
-  ['readInline repeated unclosed HTML comments', 16000, (k) => `---\nname: x\n---\n\n${'a <!-- x '.repeat(k)}\n`],
-  ['readInline repeated unclosed processing instructions', 16000, (k) => `---\nname: x\n---\n\n${'a <? x '.repeat(k)}\n`],
-  ['readInline repeated unclosed CDATA sections', 16000, (k) => `---\nname: x\n---\n\n${'a <![CDATA[ x '.repeat(k)}\n`],
+  ['readInline repeated unclosed HTML comments', 16000, (k) => `---\nname: x\n---\n\n${'a <!-- x '.repeat(k)}>\n`],
+  ['readInline repeated unclosed processing instructions', 16000, (k) => `---\nname: x\n---\n\n${'a <? x '.repeat(k)}>\n`],
+  ['readInline repeated unclosed CDATA sections', 16000, (k) => `---\nname: x\n---\n\n${'a <![CDATA[ x '.repeat(k)}>\n`],
   ['plainScriptPaths repeated ../ segments without script extension', 40000, (k) => `---\nname: x\n---\n\n${'../'.repeat(k)}\n`],
   ['readMarkdown deeply nested list markers on one line', 24000, (k) => `---\nname: x\n---\n\n${'- '.repeat(k)}a\n`],
   ['bareDestinationEnd long chunks before )', 1500, (k) => `---\nname: x\n---\n\n${('[a](' + 'x'.repeat(65)).repeat(k)})\n\n${('[a](' + 'x'.repeat(65) + ' ').repeat(k)})\n`],
@@ -1029,3 +1034,23 @@ test('linear time: extractReferences and linkTargets on repeated unmatched [a]('
   assertLinear('extractReferences [a](', (k) => processorTime(() => extractReferences('[a]('.repeat(k))), 40000)
   assertLinear('linkTargets [a](', (k) => processorTime(() => linkTargets('[a]('.repeat(k))), 40000)
 })
+
+// text-lint reads the addresses of a text that has a finding, so each of these texts has one.
+for (const [label, n, build] of [
+  ['openers of a link', 2000, (k) => `${'[a]('.repeat(k)})`],
+  ['openers of a link in angle brackets', 8000, (k) => `${'[a](<'.repeat(k)}>)`],
+  ['opening brackets', 20000, (k) => '['.repeat(k)],
+  ['opening and closing brackets', 10000, (k) => `${'['.repeat(k)}${']'.repeat(k)}`],
+  ['opening parentheses in an address', 20000, (k) => `[a](${'('.repeat(k)}`],
+  ['pairs of parentheses in an address', 20000, (k) => `[a](${'()'.repeat(k)}`],
+  ['nested parentheses in an address', 20000, (k) => `[a](${'('.repeat(k)}${')'.repeat(k)}`],
+  ['openers of an automatic link', 20000, (k) => `${'<a:'.repeat(k)}>`],
+  ['definitions', 5000, (k) => '[a]: b\n'.repeat(k)],
+  ['links', 5000, (k) => '[a](b) '.repeat(k)],
+  ['dashes in prose', 2000, (k) => 'a -- b\n'.repeat(k)],
+  ['dashes beside links', 2000, (k) => '[a](b) x -- y '.repeat(k)],
+]) {
+  test(`linear time: lintText on ${label}`, () => {
+    assertLinear(label, (k) => processorTime(() => lintText(`x -- y ${build(k)}\n\n${build(k)}`, 'sample.md')), n)
+  })
+}

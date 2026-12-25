@@ -32,6 +32,8 @@ The rules for every task in this repository. How the code works stands in the wi
 
 3. **An issue is accepted only with a proof, derived step by step,** whoever reports it. What the proof of a bug and of a proposal has to show stands in the forms of `.github/ISSUE_TEMPLATE/`.
 
+4. **Every use of a Gemini model goes through the skill `agy-delegate`, and `agy-headless-permissions` is always loaded with it.** `agy-delegate` is installed on the owner's computer, not in this repository, and is not changed. **Gemini gets the work that can be described exactly and that a test or a linter shows to be right,** such as writing tests, scripts, documentation and searching the code. Claude keeps the core of the prover, everything about security and every decision, and reviews all work of Gemini. The model is `gemini-4-neon-high` for coding, debugging and review, `gemini-4-carbon-high` for a long run and for what Neon could not solve, and `gemini-helium-high` for a small, clearly described task and for searching the code. When the quota of Gemini is used up (`RESOURCE_EXHAUSTED` in `agy.log`), stop that run, check its unfinished edits, and go on at once with a Claude model, without a question.
+
 ```mermaid
 flowchart LR
   A["Issue from its template, with its proof: Draft"] --> B["github-issue-flow: Backlog, then taken"]
@@ -49,9 +51,7 @@ This file is no history: no old versions, no past problems, no rejected ideas, n
 
 ## MANDATORY: use the GitHub wiki
 
-**The [wiki](https://github.com/EggProject/easter-proven-ts/wiki) is where the knowledge about the code is stored. Read the page of the part before you work on it, and write new or changed knowledge there in the same pull request.**
-
-A change of behaviour changes its page in the same pull request. There are no Discussions.
+**The [wiki](https://github.com/EggProject/easter-proven-ts/wiki) is where the knowledge about the code is stored. Read the page of the part before you work on it, and write new or changed knowledge there in the same pull request.** A change of behaviour changes its page in the same pull request. There are no Discussions.
 
 ## MANDATORY: web research for everything
 
@@ -189,10 +189,10 @@ npm run format         # npm run format:check only checks
 
 ## Continuous integration
 
-The CI runs on GitHub Actions and only there. Every job is a check that `main` requires by its name, and a pull request is merged only when all of them are green on its final head.
+The CI runs on GitHub Actions and only there. Every job that runs on a pull request is a check that `main` requires by its name. A job that runs only on a comment, a review, an issue or a schedule is none: it does not run on every head, so it would stop every pull request. A pull request is merged only when everything is green on its final head; the skill `pull-requests` lists what that covers.
 
 - **The CI and the tests run only what depends on a change,** and the CI proves that it is neither more nor less. A change of documents alone starts no full CI. [docs/ci.md](docs/ci.md) says how, and what to do when a step reads something that it does not state.
-- **A new job** goes into the ruleset of `main`; the skill `pull-requests` has the steps.
+- **A new job that runs on a pull request** goes into the ruleset of `main`; the skill `pull-requests` has the steps.
 
 ## Version and release
 
