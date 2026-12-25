@@ -99,7 +99,7 @@ flowchart TD
     J --> K["list vagy waiting: ember ugyanott válaszol, answered"]
     K --> H
     I -->|nem| M{"Független review a draft PR-en: elfogadva?"}
-    M -->|nem, változás kell| Y["A new run repairs it in the same pull request, or solves the common cause after the third round with the same class of defect"]
+    M -->|nem, változás kell| Y["It is repaired in the same pull request, by the rules of the skill pull-requests"]
     Y --> I
     M -->|igen| L["gh pr ready: In review, the CI starts"]
     L --> Z{"What does the CI say?"}
@@ -190,7 +190,7 @@ node scripts/github-issue-flow.mjs graph-html --json /a/kiírt/útvonal/graph.js
    node scripts/github-issue-flow.mjs answered --repo OWNER/REPO N --apply
    ```
 
-7. **Independent review, on the draft.** Every pull request gets a fresh, read-only review, not from the run that wrote the code. It stays a draft for the whole review, so that no repair starts the whole CI, and the issue stays In progress. When a change is needed, a new run repairs it in the same pull request, and the new head gets a new review. When the third round finds the same class of defect again, the repairs stop: the common cause is found and solved at once.
+7. **Independent review, on the draft.** Every pull request gets a fresh review, not from the run that wrote the code. It stays a draft for the whole review, so that no repair starts the whole CI, and the issue stays In progress. Who repairs a finding, what rejects a change, who looks at the repair and when the repairs stop stands in "Review rounds" of the skill `pull-requests`.
 
    ```bash
    gh pr review PR --repo OWNER/REPO --request-changes --body-file review.md

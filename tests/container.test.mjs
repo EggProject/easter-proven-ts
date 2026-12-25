@@ -69,7 +69,11 @@ const runWithFake = async (directory, commandArguments, answers) => {
     PATH: `${directory}${path.delimiter}${process.env.PATH ?? ""}`,
   };
   if (answers.isCopy === true) {
-    await cp(SCRIPTS_PATH, path.join(directory, "scripts"), { recursive: true });
+    // Without the installed packages: another test installs them again at the same time.
+    await cp(SCRIPTS_PATH, path.join(directory, "scripts"), {
+      filter: (source) => path.basename(source) !== "node_modules",
+      recursive: true,
+    });
   }
   const checkout = answers.isCopy === true ? directory : REPOSITORY_ROOT;
   const script = path.join(checkout, "scripts", "container.mjs");

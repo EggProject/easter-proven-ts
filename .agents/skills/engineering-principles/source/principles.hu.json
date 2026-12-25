@@ -31,6 +31,12 @@
       "group": "elvek-korlat",
       "applies_to": "one-paved-road-enforced-in-code",
       "text": "🧭 **A kommentszabály hatóköre:** a magyarázó kódkomment tilalma, így a „Mikor sérül?” oszlop „Új magyarázó komment a kódban” tétele is, egyelőre csak egyetlen privát repóra vonatkozik, a többi repóra nem, hogy egy upstreamet követő repóban a kommentek törlése ne okozzon ütközést az upstream változásainak átvételekor."
+    },
+    {
+      "key": "bizonyitek-review-scope",
+      "group": "elvek-bizonyitek",
+      "applies_to": "proof-gives-authority-not-role",
+      "text": "🧭 **Az átnéző javításának hatóköre:** ahol a repó review-szabálya megengedi, hogy az átnéző kijavítsa, amit talált, ott az ítélő is írhat a változásba. A saját commitjait nem ő ítéli meg: az a „Mikor sérül?” oszlop „az átnéző javítást pushol, és azt új ítélet nélkül fogadják el” tétele szerint sértés maradna."
     }
   ],
   "principles": [
