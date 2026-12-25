@@ -76,7 +76,7 @@ flowchart TD
    }
    ```
 
-   `[...items]` copies the array and not the objects in it. If these are mutable, the copy still holds them.
+   `[...items]` copies the array and not the objects in it. If these are mutable, the copy still holds them. `structuredClone(item)` copies them too: the original stays usable after the copy is stored ([correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/ownership-library-forms-correct/src/cloned.ts)), but nothing is proven about the fields of the copy.
 
 5. **No way fits:** leave the build red. Report the code, the `file:line` and what you tried.
 

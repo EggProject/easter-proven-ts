@@ -1,0 +1,75 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/clone-replaced.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/clone-replaced.ts",
+        "line": 18,
+        "contains": ["own is used after it was moved into kept at src/clone-replaced.ts:17"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/cloned.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/cloned.ts",
+        "line": 18,
+        "contains": ["copy is used after it was moved into saved at src/cloned.ts:17"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/cloned.ts",
+        "line": 23,
+        "contains": ["own is used after it was moved into saved at src/cloned.ts:22"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/stored-in-another-form.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/stored-in-another-form.ts",
+        "line": 26,
+        "contains": [
+          "own is used after it was moved into saved, a variable declared outside this function at src/stored-in-another-form.ts:25"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/stored-in-another-form.ts",
+        "line": 31,
+        "contains": [
+          "own is used after it was moved into parameter item of byText at src/stored-in-another-form.ts:30, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/stored-in-another-form.ts",
+        "line": 35,
+        "contains": [
+          "saved cannot be moved into parameter list of byCall, which can store it, because its body is not visible: saved is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/stored-in-another-form.ts",
+        "line": 36,
+        "contains": [
+          "own is used after it was moved into parameter item of byCall at src/stored-in-another-form.ts:35, which can store it, because its body is not visible"
+        ]
+      }
+    ]
+  }
+}

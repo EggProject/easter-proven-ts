@@ -91,6 +91,25 @@ func readingFunctions() []string {
 	}
 }
 
+// copiesArgument reports whether a call is structuredClone(value): the result
+// shares no object with the value (HTML Standard, StructuredSerializeInternal
+// and StructuredDeserialize). With the option transfer it takes memory of the
+// value over. The copy of a SharedArrayBuffer has the same memory, whose
+// elements are unknown values everywhere. A variable with the type of the
+// function can hold any other one, and the project can put its own function in
+// the place of the global one.
+func (analyzer *Analyzer) copiesArgument(node *shimast.Node) bool {
+	if node.Kind != shimast.KindCallExpression || len(node.Arguments()) != singleArgument ||
+		isSpread(node.Arguments()[settings.FirstElement]) {
+		return false
+	}
+
+	callee := skipOuter(node.Expression())
+
+	return callee.Kind == shimast.KindIdentifier && callee.Text() == cloneFunction &&
+		analyzer.declaredInStandardLibrary(node) && analyzer.isLibraryName(callee)
+}
+
 // standardFunction is a function of the standard library: the object, class
 // or namespace it belongs to, or "" for a global function, and its name.
 type standardFunction struct {

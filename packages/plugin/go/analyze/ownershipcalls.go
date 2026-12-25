@@ -657,7 +657,8 @@ func (walker *ownershipWalker) resultHolders(node *shimast.Node) []*holder {
 		return unionOfHolders(walker.returnedHolders(node, declaration), walker.capturedResults(declaration))
 	case node.Kind == shimast.KindCallExpression && walker.isArrayMethodCall(node):
 		return walker.arrayResultHolders(node, callee)
-	case !walker.analyzer.holdsReferences(node) && !walker.analyzer.isObjectLike(node), walker.copiesValues(node):
+	case !walker.analyzer.holdsReferences(node) && !walker.analyzer.isObjectLike(node), walker.copiesValues(node),
+		walker.analyzer.copiesArgument(node):
 		return nil
 	default:
 		return walker.keptBack(walker.argumentHolders(node, callee), node)

@@ -366,7 +366,7 @@ func (reader *groupReader) standardCall(call *groupCall) {
 	reader.overriddenStandard(call, function)
 
 	given := reader.givenToStandard(call, effect)
-	if reader.analyzer.isReference(call.node) {
+	if reader.analyzer.isReference(call.node) && !reader.analyzer.copiesArgument(call.node) {
 		joinGroups(call.result, given)
 		reader.copied(given, call.result)
 	}
