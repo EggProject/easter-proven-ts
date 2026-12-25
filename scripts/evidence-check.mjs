@@ -126,7 +126,7 @@ const checkSources = async (base, head, file) => {
     (result) => hasSource(result) || FOUND_NOTHING.test(result),
   );
   const missing = `the pull request changes the code of the plugin (${JSON.stringify(firstName)}), and its description does not say what the web search found.
-Fill in this section of the description in exactly this form, without emphasis and outside of a code block:
+Fill in this section of the description in exactly this form, without emphasis:
 ## ${SOURCES_HEADING}
 - Searched: <the words>
 - Found: <claim>: <primary link>, <confirmation>, <confirmation>
@@ -183,7 +183,7 @@ const missingInIssue = async (issue, pullRequest) => {
     askGitHub([address, "--jq", ".body | @json"]),
     askGitHub(["--paginate", `${address}/comments?per_page=100`, "--jq", ".[].body | @json"]),
   ]);
-  // One line for each text, because a text that ends within a code block must not hide the next one.
+  // One line for each text, because a text that ends within a comment must not hide the next one.
   const bodies = texts.join("\n").split("\n").filter(Boolean);
   const reasons = bodies.flatMap((body) =>
     reasonsIn(sectionOf(/** @type {string | null} */ (JSON.parse(body)) ?? "", ISSUE_HEADING)),
@@ -229,7 +229,7 @@ const missingInSection = (section) => {
   if (lines.length === EMPTY_LENGTH) {
     return [
       `the description does not say which defects were found and moved to an issue.
-Fill in this section of the description in exactly this form, without emphasis and outside of a code block, with one line for each issue; a reason begins on the line of its issue, and a second line of it with two spaces:
+Fill in this section of the description in exactly this form, without emphasis, with one line for each issue; a reason begins on the line of its issue, and a second line of it with two spaces:
 ${DEFECTS_FORM}
 When there is none, write "- None".`,
     ];
@@ -237,7 +237,7 @@ When there is none, write "- None".`,
   const everyLine = defectLines(section.replaceAll(/^[ \t]+/gmu, ""));
   if (everyLine.length > SINGLE && lines.some((line) => NO_DEFECT.test(line))) {
     return [
-      `the description says that no defect was moved, and more in the same section. Let "- None" stand alone, or delete it and give each issue a line of its own:\n${DEFECTS_FORM}`,
+      `the description says that no defect was moved, and more in the same section. Let "- None" stand alone, or delete it and give each issue a line of its own:\n${DEFECTS_FORM}\nThese lines count:\n${everyLine.join("\n")}`,
     ];
   }
   return lines

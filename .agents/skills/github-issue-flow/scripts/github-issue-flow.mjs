@@ -683,11 +683,9 @@ function requireDependencies(repo, number) {
   throw new CheckError(`a #${number} függősége nincs megvizsgálva: nincs blocked by vagy blocking éle, és a beállításkommentjében sincs dependencies sor (settings --set 'dependencies=nincs, mert ...'): semmi nem íródott`);
 }
 
-// A code block and a comment: GitHub does not show it, or it only quotes an example. The fence of a block can stand behind the mark of a list. As in
-// CommonMark, a line with more backticks after the first ones opens no block, and a comment within a paragraph ends in it.
-// Code within a line comes first, because no comment begins there; it stays. A fence without an end hides nothing: where such
-// a block ends depends on the list around it, and a wrong guess would hide a section that stands there.
-const NOT_SHOWN = /^[ \t]*(?:(?:[*+-]|\d+[.)])[ \t]+)*(?<fence>`{3,}(?!`)(?!.*`)|~{3,})[^]*?^[ \t]*\k<fence>[`~]*[ \t]*$|(?<line>(?<!`)(?<code>`+)(?!`)(?:(?!\n(?:[ \t]*\n|[ \t]*(?:(?:[*+-]|\d+[.)])[ \t]+)*(?:`{3}|~{3})))[^])*?(?<!`)\k<code>(?!`))|^ {0,3}<!--[^]*?(?:-->|$(?![^]))|<!--(?:(?!\n[ \t]*\n)[^])*?-->/gmu;
+// A comment that begins a line; without an end it goes to the end of the text, as on GitHub. A code block counts as written
+// text: where one ends depends on the lists and quotations around it, and a wrong guess would hide a section that stands there.
+const COMMENT = /^ {0,3}<!--[^]*?(?:-->|$(?![^]))/gmu;
 // What a form has in the place of the words that somebody has to write, and a tag of HTML. A link in angle brackets stays.
 const PLACEHOLDER = /\{\{[^{}\n]*\}\}|<(?![^<>\n]*https?:)[^<>\n]*>/gu;
 const RESEARCH_HEADING = /^Kutatás[ \t]*#*[ \t]*(?:\n|$)/;
@@ -706,7 +704,7 @@ function isSource(repo, link) {
 
 // Whether one text says what was searched on the web, and what was found or that nothing was. A result can have several paragraphs.
 function hasResearch(repo, text) {
-  const written = text.replaceAll('\r\n', '\n').replace(NOT_SHOWN, '$<line>').replace(PLACEHOLDER, '');
+  const written = text.replaceAll('\r\n', '\n').replace(COMMENT, '').replace(PLACEHOLDER, '');
   return written.split(/^ {0,3}##?[ \t]+/m).slice(1).some(section => RESEARCH_HEADING.test(section) && SEARCHED.test(section)
     && (section.match(RESULT) ?? []).some(result => NO_RESULT.test(result) || (result.match(/https?:\/\/[^\s<>()[\]]+/g) ?? []).some(link => isSource(repo, link))));
 }

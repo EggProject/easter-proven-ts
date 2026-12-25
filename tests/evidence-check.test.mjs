@@ -162,7 +162,6 @@ await test("a description names the sources of a change of the plugin", async ()
         [`## Sources\n- Searched: types\n- Found: ${REPOSITORY_ADDRESS}`, FOUND],
         [`## Sources\n- Searched: types\n## Why\n- Found: ${LINK}`, FOUND],
         [`<!--\n${SOURCES}\n-->`, FOUND],
-        [`\`\`\`md\n${SOURCES}\n\`\`\``, FOUND],
         [`text\n\n<!--\n\n${SOURCES}`, FOUND],
         [SOURCES, SUCCESS],
         [`\`\`\`foo\`\`\` is dropped.\n\n${SOURCES}`, SUCCESS],
@@ -181,7 +180,6 @@ await test("a description names the sources of a change of the plugin", async ()
         [`## Sources\n- Searched: types\n- Found: a method\n\n### Notes\n${LINK}`, FOUND],
         [`## Sources\n- Found:\n- Searched: ${LINK}`, FOUND],
         [`Sources\n- Searched: types\n- Found: ${LINK}`, FOUND],
-        [`- run:\n  \`\`\`sh\n  x\n\n## Sources\n- Searched: types\n- Found: ${LINK}`, SUCCESS],
         [
           `## Sources\n- Searched: types\n- Found: a method\n\n🤖 Generated with [x](${LINK})`,
           FOUND,

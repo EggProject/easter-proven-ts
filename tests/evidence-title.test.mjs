@@ -58,10 +58,10 @@ const MOVED_DEFECTS = {
     [],
     FOUND,
   ],
-  "an open code block in an earlier comment": [
+  "an open comment sign in an earlier comment": [
     MOVED,
     "text",
-    ["```\ntext", ISSUE_REASON, "```\ntext\n```"],
+    ["<!--\ntext", ISSUE_REASON, "text -->"],
     SUCCESS,
   ],
   "an open section in an earlier comment": [
