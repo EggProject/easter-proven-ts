@@ -418,9 +418,10 @@ const foldersOf = path => path.split('/').flatMap((_, index, parts) => {
     return [stat, ...foldersOf(target.startsWith('/') ? target : `${real(dirname(folder))}/${target}`)]
   } catch { return [null] }
 })
-// Whether the folders of a path are the same as when the call used it. One that is gone can have been a link, and
-// through a link that is not older than the call, the call can have made its file before the link.
-const isSteady = (path, { time }) => foldersOf(path).every(stat => stat && (!stat.isSymbolicLink() || stat.birthtimeMs < time))
+// Whether a path names the same folder as when the call used it: the one question for the folder of a cd, of a path and of
+// a branch. Every folder and link of the path has to be older than the call, because a newer one can stand in the place of
+// an old one, or have been missing. The /. asks whether the last one is a folder that a cd can enter.
+const isUnchanged = (path, { time }) => foldersOf(`${path}/.`).every(stat => stat?.birthtimeMs < time)
 // A path with a variable, the output of a command, a backslash or a { in it is unknown, and so is one with a < or a >,
 // where a redirection begins right behind the word. One that begins with a ~ is unknown because valueOf() has already
 // replaced each ~ that a shell expands, and one with a = because zsh looks for a program of that name. A .. stays in
@@ -813,16 +814,9 @@ function* locate(call) {
     if (first === 'cd') {
       const to = words.length === 2 && isSure && !segment.apart ? value(words[1]) : null
       const next = isFollowed && to && !/^[-+]/.test(to) ? absolute(to, folder) : null
-      // A cd to a folder that is not there failed, and the call may have gone on in the old one. A cd takes a .. out of
-      // the text, and bash looks at the folder before it too.
-      const isThere = next && [next, resolve(next)].every(path => existsSync(`${path}/.`) && isSteady(path, call))
-      // Joined to the end of the call with an &&, a cd that failed would have failed the call. Any other one counts only
-      // for a folder that was there before the call, and so does one with a .. that leads to another folder as a path than
-      // as a text: bash takes the path when the text names no folder. (Behind an && no command is sure in a call that is
-      // not read to its end.)
-      const isShown = isThere && real(next) === real(resolve(next)) && parsed(call).slice(parsed(call).indexOf(segment) + 1).every(({ chained }) => chained)
-      const isOld = isThere && [next, resolve(next)].every(path => foldersOf(path).every(stat => stat?.birthtimeMs < call.time))
-      folder = isThere && !CHANGES_FOLDERS.test(call.input) && (isShown || isOld) ? resolve(next) : null
+      // A cd takes a .. out of the text, but bash looks at the folder before it too. Whether the folder without the .. is
+      // unchanged is asked where a command uses it.
+      folder = next && !CHANGES_FOLDERS.test(call.input) && isUnchanged(next, call) ? resolve(next) : null
     } else if (segment.sure && (plain.storedIn || !['cd', 'pushd', 'popd'].includes(plain.name))) {
       const [, , , printed, braced] = /^(?:echo|printf\s+(['"])%s\\n\1)\s+("?)\$(?:(\w+)|\{(\w+)\})\2$/.exec(text) ?? []
       yield Object.assign(placed, { prints: isSure && !segment.apart ? variables.get(printed ?? braced) : null })
@@ -887,7 +881,7 @@ function pathRecord(calls, path, created) {
       const made = mktempMade(c, path)
       if (made) return { transcript: c.file, record: `${snippet(made.seg)} -> ${path}` }
       for (const s of located(c)) {
-        if (destinations(s).some(d => norm(d) === target && isSteady(dirname(d), c))) return { transcript: c.file, record: snippet(s.seg) }
+        if (destinations(s).some(d => norm(d) === target && isUnchanged(dirname(d), c))) return { transcript: c.file, record: snippet(s.seg) }
       }
     }
   }
@@ -905,14 +899,14 @@ function branchCreated(repo, name) {
 // A git command made a branch of this repository when it ran in the checkout or one of its
 // worktrees (by git -C, a cd or the row's working folder) and the branch was made meanwhile.
 function branchRecord(calls, name, folders, created) {
-  const inRepo = d => { if (!d) return false; const r = norm(d); return folders.some(f => r === f || r.startsWith(f + '/')) }
+  // The checkout or worktree that git finds from a folder: the nearest one above it, which can be another repository.
+  const root = folder => (existsSync(join(folder, '.git')) || folder === '/' ? folder : root(dirname(folder)))
   for (const c of calls) {
     if (c.kind !== 'shell' || c.error || !inWindow(c, created)) continue
     for (const { seg, command, folder: start } of located(c)) {
       const { verb, folder, options, operands } = (command.name === 'git' && !command.isUnread ? readGit(command.args, start) : null) ?? {}
       const made = verb === 'branch' ? operands[0] === name : ['worktree add', 'switch', 'checkout'].includes(verb) && options.filter(([option]) => option !== '--reason').map(([, value]) => value).join('\n') === name
-      // The shell stood in its working folder before the call.
-      if (made && inRepo(folder) && (folder === c.cwd || isSteady(folder, c))) return { transcript: c.file, record: snippet(seg) }
+      if (made && folder && isUnchanged(folder, c) && folders.includes(root(real(folder)))) return { transcript: c.file, record: snippet(seg) }
     }
   }
   return null

@@ -13,8 +13,22 @@ const LONGEST_RUN_MS = 60_000
 
 const gitEnv = { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.invalid', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.invalid', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }
 
+// The calls of a test begin when the folders of its sandbox stand, so these are older than the calls. The worktrees, the
+// branches, note.txt and the images of the sandbox, and what the test makes, are not. The calls are later than the sandbox by more than the rounding of a time to a millisecond, and
+// earlier than the rest by more than the clock of a file system can be behind.
+const ROUNDING_MS = 2
+const FILE_CLOCK_DELAY_MS = 20
+let callStart = null
+function beginCalls() {
+  callStart = Date.now() + ROUNDING_MS
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, FILE_CLOCK_DELAY_MS)
+}
+
+// A reflog and Docker hold whole seconds, so what a call makes there is dated at the first one after the start.
+const firstSecond = () => Math.ceil(callStart / 1000) * 1000
 function git(cwd, ...args) {
-  const out = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', env: { ...process.env, ...gitEnv } })
+  const date = callStart === null ? {} : { GIT_COMMITTER_DATE: `@${firstSecond() / 1000} +0000` }
+  const out = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', env: { ...process.env, ...gitEnv, ...date } })
   assert.equal(out.status, 0, out.stderr)
   return out.stdout
 }
@@ -29,6 +43,7 @@ function which(name) {
 const dockerAt = ms => new Date(ms).toISOString().replace('T', ' ').slice(0, 19) + ' +0000 UTC'
 
 function sandbox({ fakes = true } = {}) {
+  callStart = null
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'clean-inventory-test-')))
   const repo = join(root, 'repo')
   mkdirSync(repo)
@@ -36,7 +51,15 @@ function sandbox({ fakes = true } = {}) {
   writeFileSync(join(repo, 'a.txt'), 'a\n')
   git(repo, 'add', 'a.txt')
   git(repo, 'commit', '-q', '-m', 'init')
+  mkdirSync(join(root, 'worktrees'))
   const wt = name => join(root, 'worktrees', name)
+  const temp = join(root, 'temp')
+  mkdirSync(join(temp, 'old-task.Ab12Cd'), { recursive: true })
+  mkdirSync(join(temp, 'busy-task.Ef34Gh'))
+  const old = (Date.now() - 10.5 * DAY_MS) / 1000
+  utimesSync(join(temp, 'old-task.Ab12Cd'), old, old)
+
+  beginCalls()
   git(repo, 'worktree', 'add', '-q', '-b', 'clean-branch', wt('clean'))
   git(repo, 'worktree', 'add', '-q', '-b', 'dirty-branch', wt('dirty'))
   git(repo, 'worktree', 'add', '-q', '-b', 'locked-branch', wt('locked'))
@@ -45,23 +68,17 @@ function sandbox({ fakes = true } = {}) {
   writeFileSync(join(wt('dirty'), 'a.txt'), 'changed\n')
   mkdirSync(join(wt('dirty'), 'sub'))
   writeFileSync(join(wt('dirty'), 'sub', 'new.txt'), 'new\n')
-
-  const temp = join(root, 'temp')
-  mkdirSync(join(temp, 'old-task.Ab12Cd'), { recursive: true })
-  mkdirSync(join(temp, 'busy-task.Ef34Gh'))
   writeFileSync(join(temp, 'note.txt'), 'x\n')
-  const old = (Date.now() - 10.5 * DAY_MS) / 1000
-  utimesSync(join(temp, 'old-task.Ab12Cd'), old, old)
 
   const bin = join(root, 'bin')
   mkdirSync(bin)
   const lsofOut = join(root, 'lsof.txt')
   writeFileSync(lsofOut, ['p42', 'fcwd', 'n' + join(wt('dirty'), 'sub'), 'p7', 'fcwd', 'n' + join(temp, 'busy-task.Ef34Gh'), 'p8', 'fcwd', 'n' + wt('clean') + '-other', ''].join('\n'))
   const images = [{ ID: 'sha256:img1', CreatedAt: '2026-01-01 10:00:00 +0100 CET', Size: '3.99GB', Containers: '1', Repository: '<none>', Tag: '<none>' }]
-  const tagged = [{ ID: 'sha256:img2', CreatedAt: dockerAt(Date.now()), Size: '120MB', Containers: '0', Repository: 'own-build', Tag: 'ci' }]
+  const tagged = [{ ID: 'sha256:img2', CreatedAt: dockerAt(firstSecond()), Size: '120MB', Containers: '0', Repository: 'own-build', Tag: 'ci' }]
   const containers = [
     { ID: 'c-running', Names: 'up', State: 'running', CreatedAt: 'x', Image: 'img' },
-    { ID: 'c-created', Names: 'never', State: 'created', CreatedAt: dockerAt(Date.now()), Image: 'sha256:img1' },
+    { ID: 'c-created', Names: 'never', State: 'created', CreatedAt: dockerAt(firstSecond()), Image: 'sha256:img1' },
     { ID: 'c-exited', Names: 'done', State: 'exited', CreatedAt: 'z', Image: 'img' },
   ]
   const dockerImages = join(root, 'images.jsonl')
@@ -234,10 +251,8 @@ test('a listing that fails exits 1 with its message and no stack trace', t => {
 })
 
 // A Claude Code transcript line pair: an assistant tool call and the user message with its result.
-// The tool calls of a test are written as made when the test file loaded, so every fixture object
-// a sandbox makes is born after them, as an object a call makes is.
-const TEST_START = new Date(Date.now() - 1000).toISOString()
-function toolLines(id, name, input, result = '', timestamp = TEST_START, isError = false, ended = timestamp === TEST_START ? new Date().toISOString() : timestamp) {
+const startOfCalls = () => new Date(callStart).toISOString()
+function toolLines(id, name, input, result = '', timestamp = startOfCalls(), isError = false, ended = timestamp === startOfCalls() ? new Date().toISOString() : timestamp) {
   return [
     JSON.stringify({ type: 'assistant', timestamp, message: { role: 'assistant', content: [{ type: 'tool_use', id, name, input }] } }),
     // The result comes when the test writes the transcript, after the fixture objects were made.
@@ -373,16 +388,12 @@ test('mktemp counts by an output line that is exactly the path, read from the sh
 
 // The entries of the given folders marked as own when each [command, output] is one call of the transcript, and make()
 // makes what the calls make: all of it is born while every call runs. The calls begin after everything that stands in
-// the sandbox by then: behind it by more than the rounding of a time to a millisecond, and before make() by more than
-// the clock of a file system can be behind.
-const ROUNDING_MS = 2
-const FILE_CLOCK_DELAY_MS = 20
+// the sandbox by then.
 function ownEntries(s, make, commands, folders) {
-  const start = new Date(Date.now() + ROUNDING_MS).toISOString()
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, FILE_CLOCK_DELAY_MS)
+  beginCalls()
   make()
   const transcript = join(s.root, 't.jsonl')
-  writeFileSync(transcript, commands.flatMap(([command, output], i) => toolLines(`t${i}`, 'Bash', { command }, output, start, false, new Date().toISOString())).join('\n') + '\n')
+  writeFileSync(transcript, commands.flatMap(([command, output], i) => toolLines(`t${i}`, 'Bash', { command }, output)).join('\n') + '\n')
   const out = s.runInventory(...folders.flatMap(folder => ['--dir', folder]), '--transcript', transcript, '--json')
   assert.equal(out.status, 0, out.stderr)
   return JSON.parse(out.stdout).dirs.flatMap(({ entries }) => entries).filter(e => e.own).map(e => e.path)
@@ -1083,7 +1094,7 @@ test('a folder or a link that the call can have made or replaced behind its use 
   const s = sandbox()
   try {
     const at = name => join(s.temp, name)
-    for (const name of ['real', 'other', 'sub', 'closed', 'owned', 'inner', 'real/folder', 'real/late', 'real/turning']) mkdirSync(at(name))
+    for (const name of ['real', 'other', 'sub', 'closed', 'owned', 'inner', 'dotted', 'real/folder', 'real/late', 'real/turning', 'real/raised']) mkdirSync(at(name))
     symlinkSync(at('real'), at('old-link'))
     symlinkSync(at('real/folder'), at('deep-link'))
     symlinkSync('target', at('early-link'))
@@ -1100,19 +1111,22 @@ test('a folder or a link that the call can have made or replaced behind its use 
       // Behind a link a .. of a cd is another folder for the shell than for the operating system.
       'late/logical': `T=${s.temp}; cd $T/deep-link/../late; mkdir logical; mkdir $T/late`, 'turning/across': `T=${s.temp}; cd $T/deep-link/../turning && ln -sfn $T/other $T/turning && mkdir across`,
       'late/fallen': `T=${s.temp}; cd $T/deep-link/../late && mkdir fallen && mkdir $T/late`, 'sub/above': `T=${s.temp}; cd $T/new-folder/../sub; mkdir above; mkdir $T/new-folder`,
+      'raised/across': `T=${s.temp}; cd $T/up-link/../raised && mkdir across && mkdir $T/raised && ln -sfn $T/other $T/up-link`, 'dotted/kept': `T=${s.temp}; cd $T/sub/../dotted && mkdir kept`,
+      // A new folder can stand where an old link was.
+      'replaced/direct': `T=${s.temp}; mkdir $T/replaced/direct; rm $T/replaced; mkdir $T/replaced`, 'replaced/inside': `T=${s.temp}; cd $T/replaced && mkdir inside && rm $T/replaced && mkdir $T/replaced`,
       // An old link can name a folder or a link that is new.
       'target/joined': `T=${s.temp}; mkdir $T/target && cd $T/early-link && mkdir joined`, 'target/early': `T=${s.temp}; cd $T/early-link; mkdir early; mkdir $T/target`,
       'new-link/chained': `T=${s.temp}; cd $T/chain && ln -sfn $T/other $T/new-link && mkdir chained`, 'new-link/behind': `T=${s.temp}; mkdir $T/chain/behind; ln -sfn $T/other $T/new-link`,
     }
     // The calls made the link and the folder too, or put them in the place of others.
     const make = () => {
-      for (const name of ['new-link', 'turning']) symlinkSync(at('other'), at(name))
-      for (const name of ['new-folder', 'late', 'target']) mkdirSync(at(name))
+      for (const name of ['new-link', 'turning', 'up-link']) symlinkSync(at('other'), at(name))
+      for (const name of ['new-folder', 'late', 'target', 'raised', 'replaced']) mkdirSync(at(name))
       renameSync(at('inner'), at('new-folder/inner'))
       for (const path of Object.keys(calls)) mkdirSync(at(path))
     }
-    const own = ownEntries(s, make, Object.values(calls).map(command => [command]), ['sub', 'old-link', 'new-folder', 'closed', 'new-link', 'owned', 'new-folder/inner', 'late', 'turning', 'target'].map(at))
-    assert.deepEqual(own, ['sub/kept', 'old-link/linked', 'new-folder/joined', 'target/joined'].map(at))
+    const own = ownEntries(s, make, Object.values(calls).map(command => [command]), ['sub', 'old-link', 'new-folder', 'closed', 'new-link', 'owned', 'new-folder/inner', 'late', 'turning', 'target', 'raised', 'replaced', 'dotted'].map(at))
+    assert.deepEqual(own, ['sub/kept', 'old-link/linked', 'dotted/kept'].map(at))
   } finally { s.cleanup() }
 })
 
@@ -1140,10 +1154,10 @@ test('a source without a name, an empty target and a name that a program reads i
     // The coreutils refuse a second template, and then the printed path comes from the listing.
     const paths = ['one.Ab12Cd', 'two.Ab12Cd'].map(name => join(s.temp, name))
     assert.deepEqual(marked(s, paths.map(path => basename(path)), [[`T=${s.temp}; mktemp -d $T/one.XXXXXX`, paths[0]], [`T=${s.temp}; mktemp -d -q $T/two.XXXXXX $T/b.XXXXXX; ls -d $T/two.*`, paths[1]]]), ['one.Ab12Cd'])
-    // Through the link that the command made, the names .. and . lead to a folder that somebody else made meanwhile.
+    // Through the link that the command made, the names .. and . lead to another folder.
     const at = name => join(s.temp, name)
+    mkdirSync(at('others/folder'), { recursive: true })
     const make = () => {
-      mkdirSync(at('others/folder'), { recursive: true })
       symlinkSync('..', at('others/folder/up'))
       symlinkSync('.', at('others/folder/here'))
     }
@@ -1163,19 +1177,24 @@ test('zsh runs the command behind an empty one only when the left side of the &&
   } finally { s.cleanup() }
 })
 
-test('a branch is no record when the command names two, or stands behind a link that the call can have turned', () => {
+test('a branch is no record when the command names two, or can stand in another repository', () => {
   const s = sandbox()
   try {
-    const names = { one: name => `git -C ${s.repo} switch -c ${name}`, first: name => `git -C ${s.repo} switch -c ${name} -c other`, second: name => `git -C ${s.repo} checkout -b other -b ${name}`, third: name => `git -C ${s.repo} worktree add -b ${name} -b other ${s.temp}/tree`, reason: name => `git -C ${s.repo} worktree add --lock --reason ${name} ../tree`, moved: name => `git -C ${s.repo} -C ../other branch ${name}`, turned: name => `cd ${s.temp}/link/repo && ln -sfn ${s.root} ${s.temp}/link && git branch ${name}`, linked: name => `git -C ${s.temp}/link/repo branch ${name}; ln -sfn ${s.root} ${s.temp}/link` }
+    const names = { one: name => `git -C ${s.repo} switch -c ${name}`, first: name => `git -C ${s.repo} switch -c ${name} -c other`, second: name => `git -C ${s.repo} checkout -b other -b ${name}`, third: name => `git -C ${s.repo} worktree add -b ${name} -b other ${s.temp}/tree`, reason: name => `git -C ${s.repo} worktree add --lock --reason ${name} ../tree`, moved: name => `git -C ${s.repo} -C ../other branch ${name}`, turned: name => `cd ${s.temp}/link/repo && ln -sfn ${s.root} ${s.temp}/link && git branch ${name}`, linked: name => `git -C ${s.temp}/link/repo branch ${name}; ln -sfn ${s.root} ${s.temp}/link`, nested: name => `git -C ${s.repo}/nested branch ${name}`, outside: name => `git -C ${s.repo}/out branch ${name}`, nowhere: name => `git -C ${s.temp} branch ${name}`, inside: name => `git -C ${s.repo}/sub branch ${name}` }
+    for (const folder of ['sub', 'nested']) mkdirSync(join(s.repo, folder))
+    mkdirSync(join(s.root, 'other/inner'), { recursive: true })
+    for (const folder of [join(s.repo, 'nested'), join(s.root, 'other')]) git(folder, 'init', '-q')
+    symlinkSync(join(s.root, 'other/inner'), join(s.repo, 'out'))
+    beginCalls()
     symlinkSync(s.root, join(s.temp, 'link'))
-    for (const name of [...Object.keys(names), 'stayed']) git(s.repo, 'branch', name)
+    for (const name of [...Object.keys(names), 'gone', 'turned-folder']) git(s.repo, 'branch', name)
     const transcript = join(s.root, 't.jsonl')
-    // The working folder of a call counts also when it is gone today.
-    const stayed = toolLines('stayed', 'Bash', { command: 'git branch stayed' }).map(row => JSON.stringify({ ...JSON.parse(row), cwd: join(s.repo, 'gone') }))
-    writeFileSync(transcript, [...Object.entries(names).flatMap(([name, command]) => toolLines(name, 'Bash', { command: command(name) })), ...stayed].join('\n') + '\n')
+    // The working folder of a call has to be the same folder today too.
+    const placed = Object.entries({ gone: join(s.repo, 'gone'), 'turned-folder': join(s.temp, 'link/repo') }).flatMap(([name, cwd]) => toolLines(name, 'Bash', { command: `git branch ${name}` }).map(row => JSON.stringify({ ...JSON.parse(row), cwd })))
+    writeFileSync(transcript, [...Object.entries(names).flatMap(([name, command]) => toolLines(name, 'Bash', { command: command(name) })), ...placed].join('\n') + '\n')
     const out = s.runInventory('--repo', s.repo, '--transcript', transcript, '--json')
     assert.equal(out.status, 0, out.stderr)
-    assert.deepEqual(JSON.parse(out.stdout).repos[0].branches.filter(branch => branch.own).map(branch => branch.name), ['one', 'stayed'])
+    assert.deepEqual(JSON.parse(out.stdout).repos[0].branches.filter(branch => branch.own).map(branch => branch.name), ['inside', 'one'])
   } finally { s.cleanup() }
 })
 
@@ -1186,13 +1205,11 @@ test('a branch is no record behind a cd whose folder is missing as its text name
     for (const name of ['deep', 'sub']) mkdirSync(join(s.temp, name))
     symlinkSync(join(s.temp, 'deep'), join(s.repo, 'up'))
     mkdirSync(join(s.repo, 'inner'))
-    // The calls begin behind the link, and a reflog holds whole seconds.
-    const start = Date.now() + ROUNDING_MS
-    const made = Math.ceil(start / 1000) * 1000
+    beginCalls()
     const calls = { inside: `cd ${s.repo}/inner && git branch inside`, beside: `cd ${s.repo}/up/../sub && git branch beside`, file: `cd ${s.repo}/a.txt; git branch file; true` }
-    for (const name of Object.keys(calls)) git(s.repo, '-c', `alias.dated=!GIT_COMMITTER_DATE='@${made / 1000} +0000' git branch`, 'dated', name)
+    for (const name of Object.keys(calls)) git(s.repo, 'branch', name)
     const transcript = join(s.root, 't.jsonl')
-    writeFileSync(transcript, Object.entries(calls).flatMap(([name, command]) => toolLines(name, 'Bash', { command }, '', new Date(start).toISOString(), false, new Date(made).toISOString())).join('\n') + '\n')
+    writeFileSync(transcript, Object.entries(calls).flatMap(([name, command]) => toolLines(name, 'Bash', { command })).join('\n') + '\n')
     const out = s.runInventory('--repo', s.repo, '--transcript', transcript, '--json')
     assert.equal(out.status, 0, out.stderr)
     assert.deepEqual(JSON.parse(out.stdout).repos[0].branches.filter(branch => branch.own).map(branch => branch.name), ['inside'])
@@ -1525,7 +1542,7 @@ test('an image that only the output names counts when the build is the whole cal
     }
     const names = Object.keys(builds)
     const id = name => String(names.indexOf(name) + 1).repeat(64)
-    writeFileSync(join(s.root, 'tagged.jsonl'), names.map(name => JSON.stringify({ ID: `sha256:${id(name)}`, Repository: name, Tag: 'x', CreatedAt: dockerAt(Date.now()), Size: '1MB', Containers: '0' })).join('\n') + '\n')
+    writeFileSync(join(s.root, 'tagged.jsonl'), names.map(name => JSON.stringify({ ID: `sha256:${id(name)}`, Repository: name, Tag: 'x', CreatedAt: dockerAt(firstSecond()), Size: '1MB', Containers: '0' })).join('\n') + '\n')
     const transcript = join(s.root, 't.jsonl')
     writeFileSync(transcript, names.flatMap(name => toolLines(name, 'Bash', { command: builds[name] }, `#5 writing image sha256:${id(name)}`)).join('\n') + '\n')
     const out = s.runInventory('--docker', '--transcript', transcript, '--json')
@@ -1554,7 +1571,7 @@ test('sources, failed calls, pre-existing paths, other repositories and other fo
       // A build whose RUN step prints another image's id before the real last image line.
       ...toolLines('t11', 'Bash', { command: 'docker build .' }, `#5 writing image sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n#6 writing image sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb`),
       // A call whose result never came.
-      JSON.stringify({ type: 'assistant', timestamp: TEST_START, message: { role: 'assistant', content: [{ type: 'tool_use', id: 't9', name: 'Bash', input: { command: `touch ${s.temp}/note.txt` } }] } }),
+      JSON.stringify({ type: 'assistant', timestamp: startOfCalls(), message: { role: 'assistant', content: [{ type: 'tool_use', id: 't9', name: 'Bash', input: { command: `touch ${s.temp}/note.txt` } }] } }),
     ].join('\n') + '\n')
     const sessionDir = join(s.root, 'shared', 'sess-1', 'scratchpad')
     mkdirSync(join(sessionDir, 'x'), { recursive: true })
