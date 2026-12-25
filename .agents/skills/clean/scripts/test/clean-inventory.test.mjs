@@ -107,7 +107,7 @@ test('help names every long option the script reads', () => {
   const out = spawnSync(process.execPath, [script, '--help'], { encoding: 'utf8' })
   assert.equal(out.status, 0)
   const source = readFileSync(script, 'utf8')
-  const options = new Set([...source.matchAll(/'(--[a-z-]+)'/g)].map(m => m[1]).filter(o => !o.startsWith('--no-') && !['--all', '--filter', '--format', '--porcelain', '--untracked-files=all', '--mode', '--date', '--reference', '--suffix', '--owner', '--group', '--reason', '--output', '--name', '--create', '--force-create', '--tag'].includes(o)))
+  const options = new Set([...source.matchAll(/'(--[a-z-]+)'/g)].map(m => m[1]).filter(o => !o.startsWith('--no-') && !['--all', '--filter', '--format', '--porcelain', '--untracked-files=all', '--git-common-dir', '--mode', '--date', '--reference', '--suffix', '--owner', '--group', '--reason', '--output', '--name', '--create', '--force-create', '--tag'].includes(o)))
   for (const option of options) assert.match(out.stdout, new RegExp('\\s' + option + '\\s'), option)
 })
 
@@ -1180,10 +1180,11 @@ test('zsh runs the command behind an empty one only when the left side of the &&
 test('a branch is no record when the command names two, or can stand in another repository', () => {
   const s = sandbox()
   try {
-    const names = { one: name => `git -C ${s.repo} switch -c ${name}`, first: name => `git -C ${s.repo} switch -c ${name} -c other`, second: name => `git -C ${s.repo} checkout -b other -b ${name}`, third: name => `git -C ${s.repo} worktree add -b ${name} -b other ${s.temp}/tree`, reason: name => `git -C ${s.repo} worktree add --lock --reason ${name} ../tree`, moved: name => `git -C ${s.repo} -C ../other branch ${name}`, turned: name => `cd ${s.temp}/link/repo && ln -sfn ${s.root} ${s.temp}/link && git branch ${name}`, linked: name => `git -C ${s.temp}/link/repo branch ${name}; ln -sfn ${s.root} ${s.temp}/link`, nested: name => `git -C ${s.repo}/nested branch ${name}`, outside: name => `git -C ${s.repo}/out branch ${name}`, nowhere: name => `git -C ${s.temp} branch ${name}`, inside: name => `git -C ${s.repo}/sub branch ${name}` }
+    const names = { one: name => `git -C ${s.repo} switch -c ${name}`, first: name => `git -C ${s.repo} switch -c ${name} -c other`, second: name => `git -C ${s.repo} checkout -b other -b ${name}`, third: name => `git -C ${s.repo} worktree add -b ${name} -b other ${s.temp}/tree`, reason: name => `git -C ${s.repo} worktree add --lock --reason ${name} ../tree`, moved: name => `git -C ${s.repo} -C ../other branch ${name}`, turned: name => `cd ${s.temp}/link/repo && ln -sfn ${s.root} ${s.temp}/link && git branch ${name}`, linked: name => `git -C ${s.temp}/link/repo branch ${name}; ln -sfn ${s.root} ${s.temp}/link`, nested: name => `git -C ${s.repo}/nested branch ${name}`, bare: name => `git -C ${s.repo}/bare.git branch ${name}`, outside: name => `git -C ${s.repo}/out branch ${name}`, nowhere: name => `git -C ${s.temp} branch ${name}`, inside: name => `git -C ${s.repo}/sub branch ${name}`, tree: name => `git -C ${s.wt('clean')} branch ${name}` }
     for (const folder of ['sub', 'nested']) mkdirSync(join(s.repo, folder))
     mkdirSync(join(s.root, 'other/inner'), { recursive: true })
     for (const folder of [join(s.repo, 'nested'), join(s.root, 'other')]) git(folder, 'init', '-q')
+    git(s.repo, 'init', '-q', '--bare', 'bare.git')
     symlinkSync(join(s.root, 'other/inner'), join(s.repo, 'out'))
     beginCalls()
     symlinkSync(s.root, join(s.temp, 'link'))
@@ -1194,7 +1195,7 @@ test('a branch is no record when the command names two, or can stand in another 
     writeFileSync(transcript, [...Object.entries(names).flatMap(([name, command]) => toolLines(name, 'Bash', { command: command(name) })), ...placed].join('\n') + '\n')
     const out = s.runInventory('--repo', s.repo, '--transcript', transcript, '--json')
     assert.equal(out.status, 0, out.stderr)
-    assert.deepEqual(JSON.parse(out.stdout).repos[0].branches.filter(branch => branch.own).map(branch => branch.name), ['inside', 'one'])
+    assert.deepEqual(JSON.parse(out.stdout).repos[0].branches.filter(branch => branch.own).map(branch => branch.name), ['inside', 'one', 'tree'])
   } finally { s.cleanup() }
 })
 

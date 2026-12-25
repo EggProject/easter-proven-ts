@@ -896,17 +896,19 @@ function branchCreated(repo, name) {
   return ts ? Number(ts) * 1000 : NaN
 }
 
+// The folder in which the repository that git finds from a folder keeps its branches, the same text for all of its
+// worktrees, or an empty text. Only git knows it: a repository can stand in another one, also a bare one without a .git.
+const branchFolder = folder => run('git', ['-C', folder, 'rev-parse', '--path-format=absolute', '--git-common-dir']).stdout
+
 // A git command made a branch of this repository when it ran in the checkout or one of its
 // worktrees (by git -C, a cd or the row's working folder) and the branch was made meanwhile.
-function branchRecord(calls, name, folders, created) {
-  // The checkout or worktree that git finds from a folder: the nearest one above it, which can be another repository.
-  const root = folder => (existsSync(join(folder, '.git')) || folder === '/' ? folder : root(dirname(folder)))
+function branchRecord(calls, name, repository, created) {
   for (const c of calls) {
     if (c.kind !== 'shell' || c.error || !inWindow(c, created)) continue
     for (const { seg, command, folder: start } of located(c)) {
       const { verb, folder, options, operands } = (command.name === 'git' && !command.isUnread ? readGit(command.args, start) : null) ?? {}
       const made = verb === 'branch' ? operands[0] === name : ['worktree add', 'switch', 'checkout'].includes(verb) && options.filter(([option]) => option !== '--reason').map(([, value]) => value).join('\n') === name
-      if (made && folder && isUnchanged(folder, c) && folders.includes(root(real(folder)))) return { transcript: c.file, record: snippet(seg) }
+      if (made && folder && isUnchanged(folder, c) && branchFolder(folder) === repository) return { transcript: c.file, record: snippet(seg) }
     }
   }
   return null
@@ -963,9 +965,9 @@ function birth(path) {
 function markOwnership(report, files, sessions) {
   const calls = files.flatMap(toolCalls)
   for (const r of report.repos) {
-    const folders = [r.repo, ...r.worktrees.map(w => w.path)].map(p => real(p))
+    const repository = branchFolder(r.repo)
     for (const w of r.worktrees) w.own = sessionFolder(sessions, w.path) ?? pathRecord(calls, w.path, birth(w.path))
-    for (const b of r.branches) b.own = branchRecord(calls, b.name, folders, branchCreated(r.repo, b.name))
+    for (const b of r.branches) b.own = branchRecord(calls, b.name, repository, branchCreated(r.repo, b.name))
   }
   for (const d of report.dirs) for (const e of d.entries) if (!e.error) e.own = sessionFolder(sessions, e.path) ?? pathRecord(calls, e.path, e.created)
   if (report.docker?.available) {
