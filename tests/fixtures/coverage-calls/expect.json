@@ -262,6 +262,24 @@
       },
       {
         "code": "CP200",
+        "file": "src/rest-parameter-of-callback.ts",
+        "line": 53,
+        "contains": ["Contract not proven for return value of ofReduce"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rest-parameter-of-callback.ts",
+        "line": 62,
+        "contains": ["Contract not proven for return value of ofArguments"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/rest-parameter-of-callback.ts",
+        "line": 71,
+        "contains": ["Contract not proven for return value of ofArgumentsInReduce"]
+      },
+      {
+        "code": "CP200",
         "file": "src/rest-parameter-tuple.ts",
         "line": 4,
         "contains": ["Contract not proven for return value of first"]

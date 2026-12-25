@@ -246,7 +246,8 @@ func (prover *prover) callbackReturnShape(callback *shimast.Node) *shape {
 	return prover.analyzer.shapeOf(callback.Type())
 }
 
-// derivedArray is a new array whose elements element returns.
+// derivedArray is a new array whose elements element returns. A callback can
+// return the part of a split text it gets.
 func (prover *prover) derivedArray(
 	operation arrayOperation,
 	length smt.Term,
@@ -254,7 +255,7 @@ func (prover *prover) derivedArray(
 ) value {
 	return arrayOf(&arrayHandle{
 		element: nil, label: operation.label, mutable: false, epoch: prover.epoch, fresh: true, identity: newIdentity(),
-		split: nil,
+		split: groupsOf(operation.source),
 		snapshot: &arraySnapshot{
 			length: length, element: element, indexed: map[int]value{}, parts: nil, quantified: nil, read: nil, at: nil,
 			literal: false,

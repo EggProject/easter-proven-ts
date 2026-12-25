@@ -156,6 +156,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/destructuring-assignment-default.ts",
+        "line": 12,
+        "contains": ["return value of ofAFieldWrong"]
+      },
+      {
+        "code": "CP200",
         "file": "src/destructuring-assignment-in-loop.ts",
         "line": 8,
         "contains": ["Contract not proven for return value of changed"]
@@ -345,6 +351,12 @@
         "file": "src/object-destructuring-assignment.ts",
         "line": 11,
         "contains": ["Contract violated: return value of changedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/object-destructuring-assignment.ts",
+        "line": 21,
+        "contains": ["return value of ofAPresentObjectWrong"]
       },
       {
         "code": "CP200",

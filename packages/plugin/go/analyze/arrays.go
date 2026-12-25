@@ -407,7 +407,7 @@ func (prover *prover) arrayLiteralPart(element *shimast.Node) (arrayPart, smt.Te
 // copies, or nil.
 func spreadSplit(parts []arrayPart) *splitResult {
 	for _, part := range parts {
-		if part.spread != nil && part.spread.split != nil && part.spread.split.hasGroup {
+		if part.spread != nil && groupsOf(part.spread) != nil {
 			return part.spread.split
 		}
 	}

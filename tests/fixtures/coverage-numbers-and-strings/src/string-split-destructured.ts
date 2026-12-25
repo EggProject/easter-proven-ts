@@ -29,3 +29,13 @@ export function assignedWrong(text: string): PositiveOrZeroNumber {
   [, second] = text.split(",");
   return second === undefined ? -1 : 1;
 }
+export function ofAPresentText(text: string | undefined): PositiveOrZeroNumber {
+  let first = "";
+  const parts = text?.split(",");
+  [first] = parts!;
+  return first === undefined ? -1 : 1;
+}
+export function ofASortedTextWrong(text: string): PositiveOrZeroNumber {
+  const [, second] = text.split(",").sort();
+  return second === undefined ? -1 : 1;
+}

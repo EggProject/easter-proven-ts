@@ -56,6 +56,16 @@ func (prover *prover) withGroup(element value, result *splitResult, label string
 	)
 }
 
+// groupsOf is the result of split whose parts can be groups in an array, or nil
+// for an array without such parts.
+func groupsOf(handle *arrayHandle) *splitResult {
+	if handle.split == nil || !handle.split.hasGroup {
+		return nil
+	}
+
+	return handle.split
+}
+
 // keepGroups makes the elements of an array that holds the parts of a split text
 // possibly undefined, whatever its type says.
 func (prover *prover) keepGroups(handle *arrayHandle) {
@@ -87,7 +97,7 @@ func (prover *prover) split(call *textCallee) value {
 
 	limit, limitKnown := call.partsLimit()
 	if limitKnown {
-		facts = append(facts, call.partsFacts(length, limit, prover.isSplitByCharacters(call.node))...)
+		facts = append(facts, prover.partsFacts(call, length, limit)...)
 		unknownLength.witness = call.partsWitness(length, limit)
 
 		separator, isText := call.argument(settings.FirstArgument, smt.String)
@@ -171,9 +181,8 @@ func (prover *prover) isSplitByCharacters(split *shimast.Node) bool {
 }
 
 // partsFacts are the facts about the number of parts, which hold only for a text
-// that is present. byCharacters says that the separator is a pattern that cannot
-// match the empty text.
-func (call *textCallee) partsFacts(length smt.Term, limit float64, byCharacters bool) []smt.Term {
+// that is present.
+func (prover *prover) partsFacts(call *textCallee, length smt.Term, limit float64) []smt.Term {
 	present := smt.Not(call.absent)
 
 	if limit == shortestLength {
@@ -183,7 +192,7 @@ func (call *textCallee) partsFacts(length smt.Term, limit float64, byCharacters 
 	hasPart := smt.Compare(settings.GreaterOrEqual, length, smt.Number(firstLength))
 	facts := []smt.Term{implies(smt.And(present, smt.IsNotEmpty(call.text)), hasPart)}
 
-	if byCharacters {
+	if prover.isSplitByCharacters(call.node) {
 		facts = []smt.Term{implies(present, hasPart)}
 	}
 
@@ -357,7 +366,7 @@ func (prover *prover) partsOrOpaque(node *shimast.Node, source value, label stri
 // holdsGroups reports whether a value is an array with the parts of a text split
 // by a pattern with a group.
 func holdsGroups(current value) bool {
-	return current.array != nil && current.array.split != nil && current.array.split.hasGroup
+	return current.array != nil && groupsOf(current.array) != nil
 }
 
 // partsWithGroups is an array about which only this is known, that a part of it

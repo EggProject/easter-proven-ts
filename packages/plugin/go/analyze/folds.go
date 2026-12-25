@@ -218,7 +218,7 @@ func (prover *prover) permutation(node, callee *shimast.Node, receiver value) (v
 	prover.epoch++
 	result := &arrayHandle{
 		element: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true, identity: newIdentity(),
-		split: nil,
+		split: groupsOf(source),
 		snapshot: &arraySnapshot{
 			length: length,
 			element: func(node *shimast.Node, elementLabel string, exists smt.Term) (value, []smt.Term) {

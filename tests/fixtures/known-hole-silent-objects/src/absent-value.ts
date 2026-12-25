@@ -99,6 +99,26 @@ export function ofSplitInALoop(item: Item, text: string): void {
     item.price = -1;
   }
 }
+export function ofSplitCloned(item: Item, text: string): void {
+  const parts = structuredClone(text.split(/(a)?,/u));
+  if (parts.length > 2 && parts[1] === undefined) {
+    item.price = -1;
+  }
+}
+export function ofSplitReturned(item: Item, text: string): void {
+  const cut = (value: string): string[] => value.split(/(a)?,/u);
+  const parts = cut(text);
+  if (parts.length > 2 && parts[1] === undefined) {
+    item.price = -1;
+  }
+}
+export function ofSplitEntries(item: Item, text: string): void {
+  for (const [, part] of text.split(/(a)?,/u).entries()) {
+    if (part === undefined) {
+      item.price = -1;
+    }
+  }
+}
 const kept: readonly number[] = [1];
 export function ofAModuleArray(item: Item): void {
   if (kept[5] === undefined) {

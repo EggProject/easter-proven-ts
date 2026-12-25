@@ -63,3 +63,39 @@ export function unchanged(names: readonly string[]): readonly number[] {
   const count: PositiveInteger = kept.length;
   return [price, count];
 }
+
+function lower(item: Item): number {
+  item.price = -1;
+  return item.price;
+}
+function lowerIn(parts: readonly string[], item: Item): number {
+  item.price = -1;
+  return parts.length;
+}
+
+export function changedByACall(): PositiveOrZeroNumber {
+  const item: Item = { price: 1 };
+  [0].map((step: number): number => {
+    lower(item);
+    return step;
+  });
+  return item.price;
+}
+
+export function changedByATemplate(): PositiveOrZeroNumber {
+  const item: Item = { price: 1 };
+  [0].map((step: number): number => {
+    lowerIn`${item}`;
+    return step;
+  });
+  return item.price;
+}
+
+export function changedByANamedCallback(): PositiveOrZeroNumber {
+  const item: Item = { price: 1 };
+  [0].map((step: number): number => {
+    [item].map(lower);
+    return step;
+  });
+  return item.price;
+}

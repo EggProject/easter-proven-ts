@@ -16,6 +16,24 @@
       },
       {
         "code": "CP200",
+        "file": "src/change-in-array-callback.ts",
+        "line": 82,
+        "contains": ["Contract not proven for return value of changedByACall"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/change-in-array-callback.ts",
+        "line": 91,
+        "contains": ["Contract not proven for return value of changedByATemplate"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/change-in-array-callback.ts",
+        "line": 100,
+        "contains": ["Contract not proven for return value of changedByANamedCallback"]
+      },
+      {
+        "code": "CP200",
         "file": "src/structured-clone.ts",
         "line": 8,
         "contains": ["Contract not proven for return value of cloned"]

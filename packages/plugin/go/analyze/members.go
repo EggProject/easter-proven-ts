@@ -179,7 +179,7 @@ func (prover *prover) takenValue(part *shimast.Node, position int, stored value)
 	}
 
 	name, named := literalPropertyName(written.property)
-	if !named || stored.object == nil || stored.mayBeAbsent() {
+	if !named || stored.object == nil {
 		return unknownValue(), false
 	}
 
@@ -221,7 +221,7 @@ func patternTargetOf(part *shimast.Node) (patternTarget, bool) {
 // takenPart is the element an array pattern takes from the result of split, which
 // is undefined for a position behind the last part.
 func (prover *prover) takenPart(stored value, position int, target *shimast.Node) (value, bool) {
-	if stored.array == nil || stored.array.split == nil || stored.mayBeAbsent() {
+	if stored.array == nil || stored.array.split == nil {
 		return unknownValue(), false
 	}
 

@@ -63,3 +63,29 @@ export function chosenLength(text: string, first: boolean): PositiveOrZeroNumber
   const parts = first ? text.split(/(a)?,/u) : [];
   return parts.length;
 }
+export function sortedAndPushedWrong(text: string): PositiveOrZeroNumber {
+  const parts = text.split(/(a)?,/u).sort();
+  parts.push("x");
+  return parts.length > 3 && parts[2] === undefined ? -1 : 1;
+}
+export function sortedCopyAndPushedWrong(text: string): PositiveOrZeroNumber {
+  const parts = text.split(/(a)?,/u).toSorted();
+  parts.push("x");
+  return parts.length > 3 && parts[2] === undefined ? -1 : 1;
+}
+export function filteredAndPushedWrong(text: string): PositiveOrZeroNumber {
+  const parts = text.split(/(a)?,/u).filter((part: string): boolean => part !== "q");
+  parts.push("x");
+  return parts.length > 3 && parts[1] === undefined ? -1 : 1;
+}
+export function mappedAndPushedWrong(text: string): PositiveOrZeroNumber {
+  const parts = text.split(/(a)?,/u).map((part: string): string => part);
+  parts.push("x");
+  return parts.length > 3 && parts[1] === undefined ? -1 : 1;
+}
+export function mappedWithoutAGroup(text: string): PositiveOrZeroNumber {
+  const lengths = text.split(/,/u).map((part: string): number => part.length);
+  lengths.push(1);
+  const [first] = lengths;
+  return first === undefined ? -1 : 1;
+}

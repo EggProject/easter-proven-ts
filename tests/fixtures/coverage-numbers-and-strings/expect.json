@@ -1406,6 +1406,30 @@
         "contains": ["Contract not proven for return value of fallbackWrong"]
       },
       {
+        "code": "CP200",
+        "file": "src/string-split-copies.ts",
+        "line": 69,
+        "contains": ["return value of sortedAndPushedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-split-copies.ts",
+        "line": 74,
+        "contains": ["return value of sortedCopyAndPushedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-split-copies.ts",
+        "line": 79,
+        "contains": ["return value of filteredAndPushedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/string-split-copies.ts",
+        "line": 84,
+        "contains": ["return value of mappedAndPushedWrong"]
+      },
+      {
         "code": "CP100",
         "file": "src/string-split-destructured.ts",
         "line": 21,
@@ -1422,6 +1446,12 @@
         "file": "src/string-split-destructured.ts",
         "line": 30,
         "contains": ["Contract violated: return value of assignedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/string-split-destructured.ts",
+        "line": 40,
+        "contains": ["return value of ofASortedTextWrong"]
       },
       {
         "code": "CP100",

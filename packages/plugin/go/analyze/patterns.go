@@ -19,9 +19,9 @@ var (
 )
 
 // matchesNoEmptyText reports whether the text of a regular expression literal is
-// a pattern that can match only a text with a character. The answer is false for every form that is not read:
-// alternatives, a pattern that starts with a group or an assertion, and the flag
-// v, with which a class can hold an empty text.
+// a pattern that can match only a text with a character. The answer is false for
+// every form that is not read: alternatives, a pattern that starts with a group
+// or an assertion, and the flag v, with which a class can hold an empty text.
 func matchesNoEmptyText(literal string) bool {
 	const delimiter, alternative, setsFlag = "/", "|", "v"
 
