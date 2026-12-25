@@ -31,7 +31,7 @@ import { test } from "node:test";
 // The condition of every job: only a draft starts none.
 const NOT_A_DRAFT = "github.event_name != 'pull_request' || !github.event.pull_request.draft";
 // The workflows whose jobs the ruleset of main requires.
-const CHECKS = ["ci.yml", "codeql.yml", "title.yml"];
+const CHECKS = ["audit.yml", "ci.yml", "codeql.yml", "title.yml"];
 // The job that is green only when every other job succeeded.
 const FINAL_JOB = "test";
 /**
@@ -174,11 +174,14 @@ await test("npm test is the program that runs the steps, and nothing hides its e
   assert.equal(manifest.scripts.test, "node scripts/test.mjs");
 });
 
-await test("a skipped run of a draft does not count as the check title", async () => {
-  const { jobs: titleJobs } = await readWorkflow("title.yml");
+await test("a skipped run of a draft does not count as the checks audit and title", async () => {
+  const workflows = await Promise.all(
+    ["audit.yml", "title.yml"].map(async (file) => readWorkflow(file)),
+  );
+  const entries = workflows.flatMap((workflow) => Object.entries(workflow.jobs));
   assert.deepEqual(
-    Object.entries(titleJobs).map(([name, job]) => [name, job.name]),
-    [["title", nameOutsideOfDrafts("title")]],
+    entries.map(([name, job]) => [name, job.name]),
+    ["audit", "title"].map((name) => [name, nameOutsideOfDrafts(name)]),
   );
 });
 
