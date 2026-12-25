@@ -243,7 +243,7 @@ func (prover *prover) obligateArgument(
 	argumentNodes []*shimast.Node,
 	arguments []value,
 ) bool {
-	declared := prover.analyzer.shapeOf(parameter.Type())
+	declared := prover.analyzer.argumentShape(parameter, argumentNodes[settings.FirstElement].Parent)
 	if parameter.AsParameterDeclaration().DotDotDotToken != nil {
 		prover.obligateRest(declared, declarationName(parameter), calleeName, argumentNodes, arguments)
 
@@ -282,6 +282,16 @@ func (prover *prover) obligateRest(
 	arguments []value,
 ) {
 	if declared.kind != shapeArray {
+		if prover.analyzer.hasConditions(declared) {
+			prover.obligateUnknown(declared, place{
+				node:      argumentNodes[settings.FirstElement],
+				target:    target("argument "+name, " of "+calleeName, "passes "+name, equalsText),
+				path:      "",
+				condition: nil,
+				optional:  false,
+			}, "the arguments of "+name)
+		}
+
 		return
 	}
 

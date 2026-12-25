@@ -418,7 +418,14 @@ func (analyzer *Analyzer) checkParameterContract(file *shimast.SourceFile, name 
 		analyzer.reportInvalidDefinition(file, parameterDeclaration.Type, contract)
 	}
 
-	if part := unsupportedPart(analyzer.shapeOf(parameterDeclaration.Type)); part != nil {
+	part := unsupportedPart(analyzer.shapeOf(parameterDeclaration.Type))
+	if part == nil && isPattern(parameter.Name()) {
+		if _, known := analyzer.patternNames(parameter.Name(), analyzer.destructuredShape(parameter)); !known {
+			part = newShape(shapeUnsupported, nodeText(file, parameter.Name()))
+		}
+	}
+
+	if part != nil {
 		analyzer.reportUnproven(file, parameterDeclaration.Type, &diagnostic.UnprovenReport{
 			Location:   analyzer.location(file, parameter),
 			Function:   name,

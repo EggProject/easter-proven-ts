@@ -97,7 +97,7 @@ func (analyzer *Analyzer) declaresContract(declaration *shimast.Node, seen map[*
 // methods and the functions among them take and return is no part of a value.
 func declaredTypes(declaration *shimast.Node) []*shimast.Node {
 	switch declaration.Kind {
-	case shimast.KindTypeAliasDeclaration:
+	case shimast.KindTypeAliasDeclaration, shimast.KindJSTypeAliasDeclaration:
 		return []*shimast.Node{declaration.Type()}
 	case shimast.KindTypeParameter:
 		parameter := declaration.AsTypeParameterDeclaration()

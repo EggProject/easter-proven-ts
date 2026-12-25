@@ -179,6 +179,12 @@ func (analyzer *Analyzer) entryChecks(edits *fileEdits, functionNode *shimast.No
 	var entry []string
 
 	for _, parameter := range functionNode.Parameters() {
+		if isPattern(parameter.Name()) && parameter.Type() != nil {
+			entry = append(entry, analyzer.patternChecks(edits, parameter, name)...)
+
+			continue
+		}
+
 		if call, checked := analyzer.entryCheck(edits, parameter, name); checked {
 			entry = append(entry, call)
 		}
@@ -192,8 +198,7 @@ func (analyzer *Analyzer) entryChecks(edits *fileEdits, functionNode *shimast.No
 func (analyzer *Analyzer) entryCheck(edits *fileEdits, parameter *shimast.Node, name string) (string, bool) {
 	parameterDeclaration := parameter.AsParameterDeclaration()
 	if parameterDeclaration.Type == nil || parameter.Name() == nil ||
-		parameter.Name().Kind != shimast.KindIdentifier ||
-		isThisParameter(parameter) {
+		parameter.Name().Kind != shimast.KindIdentifier {
 		return "", false
 	}
 

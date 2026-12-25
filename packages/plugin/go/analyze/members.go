@@ -252,17 +252,24 @@ func (prover *prover) declaredShapeOf(name *shimast.Node) *shape {
 		return anythingShape()
 	}
 
+	// A field of an intersection has the types of all its declarations.
+	var declared []*shape
+
 	for _, declaration := range symbol.Declarations() {
 		switch declaration.Kind {
 		case shimast.KindPropertySignature, shimast.KindPropertyDeclaration, shimast.KindParameter:
 			if declaration.Type() != nil {
-				return prover.analyzer.shapeOf(declaration.Type())
+				declared = appendNew(declared, prover.analyzer.shapeOf(declaration.Type()))
 			}
 		default:
 		}
 	}
 
-	return anythingShape()
+	if len(declared) == settings.EmptyLength {
+		return anythingShape()
+	}
+
+	return prover.analyzer.intersectionOf(declared)
 }
 
 // The array methods that add elements to an array.

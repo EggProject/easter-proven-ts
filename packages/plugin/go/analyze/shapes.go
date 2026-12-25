@@ -472,7 +472,7 @@ func (analyzer *Analyzer) referenceShape(typeNode *shimast.Node) *shape {
 	default:
 	}
 
-	if !analyzer.projectFiles.has(file) || declaration.Kind != shimast.KindTypeAliasDeclaration &&
+	if !analyzer.projectFiles.has(file) || !isTypeAlias(declaration) &&
 		declaration.Kind != shimast.KindInterfaceDeclaration && !isClassLike(declaration) {
 		return analyzer.notStructural(typeNode)
 	}
@@ -504,7 +504,7 @@ func (analyzer *Analyzer) declaredShape(symbol *shimast.Symbol, declaration *shi
 func (analyzer *Analyzer) fillDeclared(resolved *shape, symbol *shimast.Symbol, declaration *shimast.Node) {
 	analyzer.incomplete[resolved] = true
 
-	if declaration.Kind == shimast.KindTypeAliasDeclaration {
+	if isTypeAlias(declaration) {
 		analyzer.aliasShape(resolved, declaration)
 
 		return
@@ -544,7 +544,7 @@ func (analyzer *Analyzer) standardLibraryShape(
 	symbol *shimast.Symbol,
 	declaration *shimast.Node,
 ) *shape {
-	if declaration.Kind == shimast.KindTypeAliasDeclaration &&
+	if isTypeAlias(declaration) &&
 		len(declaration.TypeParameters()) > settings.EmptyLength {
 		return analyzer.usedShape(typeNode, symbol, declaration)
 	}

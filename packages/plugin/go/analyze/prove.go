@@ -287,6 +287,12 @@ func (prover *prover) bindParameter(parameter *shimast.Node) {
 	declaration := parameter.AsParameterDeclaration()
 
 	name := parameter.Name()
+	if isPattern(name) && declaration.Type != nil {
+		prover.bindParameterPattern(parameter)
+
+		return
+	}
+
 	if name == nil || name.Kind != shimast.KindIdentifier || declaration.Type == nil {
 		return
 	}
@@ -300,7 +306,7 @@ func (prover *prover) bindParameter(parameter *shimast.Node) {
 		return
 	}
 
-	prover.obligateDefault(declaration, declared, name.Text())
+	prover.obligateDefault(declaration.Initializer, declared, name.Text())
 
 	if declaration.QuestionToken != nil {
 		return
@@ -328,14 +334,15 @@ func (prover *prover) recordBorrowed(
 	}
 }
 
-// obligateDefault records the obligations of the default value of a parameter.
-func (prover *prover) obligateDefault(declaration *shimast.ParameterDeclaration, declared *shape, name string) {
-	if declaration.Initializer == nil {
+// obligateDefault records the obligations of the default value of a parameter,
+// or of a name in the pattern of one.
+func (prover *prover) obligateDefault(fallback *shimast.Node, declared *shape, name string) {
+	if fallback == nil {
 		return
 	}
 
-	prover.obligateShape(declared, prover.value(declaration.Initializer), place{
-		node:      declaration.Initializer,
+	prover.obligateShape(declared, prover.value(fallback), place{
+		node:      fallback,
 		target:    target("default value of parameter "+name, "", "defaults to", ""),
 		path:      "",
 		condition: nil,

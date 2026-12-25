@@ -120,7 +120,7 @@ func typeAliasDeclaration(symbol *shimast.Symbol) *shimast.Node {
 	}
 
 	for _, declaration := range symbol.Declarations() {
-		if declaration.Kind == shimast.KindTypeAliasDeclaration {
+		if isTypeAlias(declaration) {
 			return declaration
 		}
 	}

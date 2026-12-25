@@ -173,3 +173,15 @@ func mentionsTypeParameter(analyzer *Analyzer, typeNode *shimast.Node, typeParam
 
 	return found
 }
+
+// argumentShape is the declared type of a parameter at a call: the type
+// arguments written in the call stand for the type parameters of the callee.
+func (analyzer *Analyzer) argumentShape(parameter, call *shimast.Node) *shape {
+	callee := parameter.Parent
+	if call == nil || call.Kind != shimast.KindCallExpression || len(call.TypeArguments()) == settings.EmptyLength ||
+		len(callee.TypeParameters()) < len(call.TypeArguments()) {
+		return analyzer.shapeOf(parameter.Type())
+	}
+
+	return analyzer.shapeWithin(analyzer.scopeOfUse(call, callee), parameter.Type())
+}

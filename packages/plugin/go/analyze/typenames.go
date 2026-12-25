@@ -79,3 +79,10 @@ func positionText(position int) string { return strconv.Itoa(position) }
 func isClassLike(node *shimast.Node) bool {
 	return node.Kind == shimast.KindClassDeclaration || node.Kind == shimast.KindClassExpression
 }
+
+// isTypeAlias reports whether a declaration is a type alias, written in
+// TypeScript or as @typedef in a comment of a JavaScript file.
+func isTypeAlias(declaration *shimast.Node) bool {
+	return declaration.Kind == shimast.KindTypeAliasDeclaration ||
+		declaration.Kind == shimast.KindJSTypeAliasDeclaration
+}
