@@ -160,3 +160,123 @@ export function filled(builder: Builder<PositiveNumber>): void { builder` + chai
 `,
 	})
 }
+
+// Nothing written at the call or the write says what the type parameter stands
+// for: the plugin finds it, or reports that it does not know it.
+func TestWrongValuesOfInheritedMembers(test *testing.T) {
+	test.Parallel()
+	expectWrongPrograms(test, map[string]wrongProgram{
+		"an argument of an inherited constructor": {want: isViolated(), source: boxClass + `
+export class PriceBox extends Box<PositiveNumber> {}
+export function wrong(): number { const box = new PriceBox(-1); return box.value; }
+`},
+		"an argument of an inherited constructor of a class with type parameters of its own": {
+			want: isViolated(), source: boxClass + `
+export class Two<First, Second> extends Box<Second> { first?: First; }
+export function wrong(): number { const box = new Two<number, PositiveNumber>(-1); return box.value; }
+`,
+		},
+		"an argument of the constructor behind the class that is extended": {want: isViolated(), source: boxClass + `
+export class PriceBox extends Box<PositiveNumber> {}
+export class TeaBox extends PriceBox { constructor() { super(-1); } }
+`},
+		"an inherited field of this": {want: isViolated(), source: boxClass + `
+export class PriceBox extends Box<PositiveNumber> { lower(): void { this.value = -1; } }
+`},
+		"an inherited field of this under a computed key": {want: isViolated(), source: boxClass + `
+export class PriceBox extends Box<PositiveNumber> { lower(key: "value"): void { this[key] = -1; } }
+`},
+		"an argument of an inherited method of this": {want: isViolated(), source: boxClass + `
+export class PriceBox extends Box<PositiveNumber> { lower(): number { return this.set(-1); } }
+`},
+	})
+}
+
+func TestWrongValuesOfFunctionsWithATypeOfTheirOwn(test *testing.T) {
+	test.Parallel()
+	expectWrongPrograms(test, map[string]wrongProgram{
+		"an argument of a parameter of a generic function type": {want: isViolated(), source: `
+type Setter<Type> = (value: Type) => void;
+export function wrong(set: Setter<PositiveNumber>): void { set(-1); }
+`},
+		"an argument of a method that is taken out of an object": {want: isViolated(), source: `
+interface Box<Type> { set: (value: Type) => void }
+export function wrong(box: Box<PositiveNumber>): void { const { set } = box; set(-1); }
+`},
+		"an argument of a function that a generic function returns": {want: isViolated(), source: `
+declare function setter<Type>(): (value: Type) => void;
+export function wrong(): void { setter<PositiveNumber>()(-1); }
+`},
+		"an argument of an interface with a call signature": {want: isUndecided(), source: `
+interface Setter<Type> { (value: Type): void }
+export function wrong(set: Setter<PositiveNumber>): void { set(-1); }
+`},
+	})
+}
+
+func TestWrongValuesOfArraysOfThePlatform(test *testing.T) {
+	test.Parallel()
+	expectWrongPrograms(test, map[string]wrongProgram{
+		"a field under a computed key of what concat returns": {want: isViolated(), source: `
+interface Item { price: PositiveNumber; size: number }
+export function wrong(items: Item[], more: Item[], key: keyof Item): void {
+  const item = items.concat(more)[0]!;
+  item[key] = -1;
+}
+`},
+		"a field under a computed key of what a WeakMap returns": {want: []string{unprovenCode, "[CP100]"}, source: `
+interface Item { price: PositiveNumber; size: number }
+export function wrong(items: WeakMap<object, Item>, owner: object, key: keyof Item): void {
+  items.get(owner)![key] = -1;
+}
+`},
+		"a field of an object made from what concat returns": {want: isUnfollowed(), source: `
+interface Item { price: PositiveNumber }
+interface Box<Type> { value: Type }
+declare function boxed<Type>(value: Type): Box<Type>;
+export function wrong(items: Item[], more: Item[]): void {
+  const box = boxed(items.concat(more));
+  box.value = [{ price: -1 }];
+}
+`},
+		"a field that a mapped type of a narrowed union has": {want: isUnfollowed(), source: `
+type Shape<Size> = { kind: "circle"; size: Size } | { kind: "point"; size: number };
+export function wrong(shape: Shape<PositiveNumber>): void { if (shape.kind === "circle") { shape.size = -1; } }
+`},
+	})
+}
+
+func TestCorrectValuesOfNarrowedTypes(test *testing.T) {
+	test.Parallel()
+	expectCorrectPrograms(test, map[string]string{
+		"a field of a narrowed union": `
+type Shape = { kind: "circle"; size: PositiveNumber } | { kind: "point"; size: number };
+export function reset(shape: Shape): void { if (shape.kind === "point") { shape.size = 0; } }
+`,
+		"a field of a narrowed union of a generic type": `
+type Shape<Size> = { kind: "circle"; size: Size } | { kind: "point"; size: number };
+export function reset(shape: Shape<PositiveNumber>): void { if (shape.kind === "point") { shape.size = 0; } }
+`,
+		"a tuple whose elements have undefined, without optional elements": `
+export function show(pair: Required<[PositiveNumber | undefined, number]>): number { return pair.length; }
+`,
+		"a copy that a generic class makes of itself": boxClass + `
+export class CopiedBox<Type> {
+  constructor(public value: Type) {}
+  copy(): CopiedBox<Type> { return new CopiedBox<Type>(this.value); }
+  other(): Box<Type> { return new Box(this.value); }
+}
+`,
+		"a local function of a generic function": `
+export function kept<Type>(value: Type): number {
+  const isKept = (one: Type): boolean => one === value;
+  function count(one: Type): number { return isKept(one) ? 1 : 0; }
+  return count(value);
+}
+`,
+		"an inherited constructor": boxClass + `
+export class PriceBox extends Box<PositiveNumber> {}
+export function made(): void { const box = new PriceBox(1); box.set(2); }
+`,
+	})
+}

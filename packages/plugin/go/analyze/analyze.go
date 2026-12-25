@@ -104,10 +104,13 @@ type Analyzer struct {
 	// are filled after them.
 	incomplete map[*shape]bool
 	// agreements remember which shapes the types of the checker confirm, and
-	// confirming are the shapes that are being compared.
-	agreements map[comparedType]bool
-	confirming map[*shape]bool
-	waiting    []waitingShape
+	// confirming are the positions of the shapes that are being compared.
+	agreements map[comparedType]agreement
+	confirming map[*shape]int
+	// assumed are the comparisons whose agreement holds only when a shape that is
+	// still being compared agrees too.
+	assumed []comparedType
+	waiting []waitingShape
 	// comparing are the types that are being compared with each other, and
 	// identifying those whose identity is being built.
 	comparing   map[shapePair]bool
@@ -130,6 +133,9 @@ type Analyzer struct {
 	// depth is how many annotations are being resolved inside of one another.
 	depth  int
 	proved int
+	// assumedFrom is the position of the outermost shape whose agreement the
+	// comparison that runs assumes.
+	assumedFrom int
 	// ownership applies the ownership rules and lets the prover rely on them.
 	ownership bool
 }
@@ -159,8 +165,10 @@ func New(
 		identities:           map[*shape]int{},
 		incomplete:           map[*shape]bool{},
 		depth:                settings.EmptyLength,
-		agreements:           map[comparedType]bool{},
-		confirming:           map[*shape]bool{},
+		agreements:           map[comparedType]agreement{},
+		confirming:           map[*shape]int{},
+		assumed:              nil,
+		assumedFrom:          nothingAssumed,
 		waiting:              nil,
 		comparing:            map[shapePair]bool{},
 		identifying:          map[*shape]bool{},

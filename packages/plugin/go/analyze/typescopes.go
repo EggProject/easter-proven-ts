@@ -198,14 +198,23 @@ func (analyzer *Analyzer) constraintShape(declaration *shimast.Node) *shape {
 }
 
 // isOpen reports whether an annotation depends on a type argument that is not
-// known here.
+// known here. A type parameter that typeNode declares itself is no question from
+// outside.
 func (analyzer *Analyzer) isOpen(typeNode *shimast.Node) bool {
+	return analyzer.namesOpen(typeNode, func(declaration *shimast.Node) bool {
+		return !isInside(declaration, typeNode)
+	})
+}
+
+// namesOpen reports whether an annotation names a type parameter whose argument
+// is not known here, and whose declarations are all from outside.
+func (analyzer *Analyzer) namesOpen(typeNode *shimast.Node, isOutside func(declaration *shimast.Node) bool) bool {
 	open := false
 
 	var visit func(node *shimast.Node) bool
 
 	visit = func(node *shimast.Node) bool {
-		open = open || analyzer.isOpenName(referencedName(node), typeNode)
+		open = open || analyzer.isOpenName(referencedName(node), isOutside)
 
 		return open || node.ForEachChild(visit)
 	}
@@ -214,26 +223,19 @@ func (analyzer *Analyzer) isOpen(typeNode *shimast.Node) bool {
 	return open
 }
 
-// isOpenName reports whether a name in typeNode is a type parameter whose
-// argument is not known. The name can be nil.
-func (analyzer *Analyzer) isOpenName(name, typeNode *shimast.Node) bool {
+// isOpenName reports whether a name is a type parameter whose argument is not
+// known. The name can be nil.
+func (analyzer *Analyzer) isOpenName(name *shimast.Node, isOutside func(declaration *shimast.Node) bool) bool {
 	if name == nil {
 		return false
 	}
 
 	symbol := resolveTypeSymbol(analyzer.checker, name)
-
-	return symbol != nil && symbol.Flags()&shimast.SymbolFlagsTypeParameter != noFlags &&
-		analyzer.isOpenParameter(symbol, typeNode)
-}
-
-// isOpenParameter reports whether the argument of a type parameter is not
-// known. One that typeNode declares itself is no question from outside.
-func (analyzer *Analyzer) isOpenParameter(symbol *shimast.Symbol, typeNode *shimast.Node) bool {
-	for _, declaration := range symbol.Declarations() {
-		if isInside(declaration, typeNode) {
-			return false
-		}
+	if symbol == nil || symbol.Flags()&shimast.SymbolFlagsTypeParameter == noFlags ||
+		slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
+			return !isOutside(declaration)
+		}) {
+		return false
 	}
 
 	if analyzer.scope == nil {

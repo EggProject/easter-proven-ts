@@ -54,7 +54,7 @@ func distributed(checked *shape) []*shape {
 		return nil
 	case checked.kind == shapeUnion:
 		var members []*shape
-		for _, member := range checked.members {
+		for _, member := range flattened(checked) {
 			members = append(members, distributed(member)...)
 		}
 
@@ -64,6 +64,20 @@ func distributed(checked *shape) []*shape {
 	default:
 		return []*shape{checked}
 	}
+}
+
+// flattened are the members of a union and of the unions inside of it.
+func flattened(current *shape) []*shape {
+	if current.kind != shapeUnion {
+		return []*shape{current}
+	}
+
+	members := make([]*shape, settings.EmptyLength, len(current.members))
+	for _, member := range current.members {
+		members = append(members, flattened(member)...)
+	}
+
+	return members
 }
 
 // chosenBranch is the type a conditional type stands for, or false when the

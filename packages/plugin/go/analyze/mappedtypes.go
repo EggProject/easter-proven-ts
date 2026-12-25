@@ -218,7 +218,7 @@ func (analyzer *Analyzer) withoutUndefined(current *shape) *shape {
 // withoutMembers is a union without some of its members, also of the unions
 // inside of it.
 func (analyzer *Analyzer) withoutMembers(current *shape, isLeftOut func(member *shape) bool) *shape {
-	members := distributed(current)
+	members := flattened(current)
 	if current.kind != shapeUnion || !slices.ContainsFunc(members, isLeftOut) {
 		return current
 	}
@@ -307,7 +307,7 @@ func (analyzer *Analyzer) mappedElements(typeNode *shimast.Node, source *shape, 
 	resolved.declaration = nil
 
 	for _, key := range keys {
-		resolved.members = append(resolved.members, analyzer.mappedElement(mapped, key))
+		resolved.members = append(resolved.members, analyzer.mappedElement(mapped, source, key))
 	}
 
 	if source.kind == shapeArray {
@@ -320,15 +320,16 @@ func (analyzer *Analyzer) mappedElements(typeNode *shimast.Node, source *shape, 
 	return &resolved
 }
 
-// mappedElement maps one element of an array or a tuple.
-func (analyzer *Analyzer) mappedElement(mapped *shimast.MappedTypeNode, key *shape) *shape {
+// mappedElement maps one element of an array or a tuple. An element of a tuple
+// that cannot be missing keeps its undefined under -?.
+func (analyzer *Analyzer) mappedElement(mapped *shimast.MappedTypeNode, source, key *shape) *shape {
 	element := analyzer.shapeWithin(analyzer.scope.inner(mapped.TypeParameter.Symbol(), key), mapped.Type)
 
 	switch {
-	case mapped.QuestionToken == nil:
-		return element
 	case isModified(mapped.QuestionToken, false):
 		return optionalShape(analyzer.withoutUndefined(element))
+	case mapped.QuestionToken == nil || source.kind == shapeTuple:
+		return element
 	default:
 		return analyzer.withoutUndefined(element)
 	}

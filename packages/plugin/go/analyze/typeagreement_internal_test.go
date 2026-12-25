@@ -3,6 +3,7 @@ package analyze
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -121,4 +122,40 @@ func programOf(test *testing.T, directory, source string) *driver.Program {
 
 func mainFile(program *driver.Program, directory string) *shimast.SourceFile {
 	return program.SourceFile(filepath.Join(directory, "main.ts"))
+}
+
+// A type agrees inside of itself only when the whole type does. What was found out
+// about its parts on that assumption does not outlive it.
+func TestAnAssumedAgreementEndsWithTheAssumption(test *testing.T) {
+	test.Parallel()
+
+	directory := test.TempDir()
+	program := programOf(test, directory, `
+interface First { second: Second; broken: number }
+interface Second { first: First }
+type Both = [First, Second];
+export {};
+`)
+	solver := &smt.Solver{Path: "", Rlimit: settings.ResourceLimit}
+	analyzer := New(program, directory, configuration.Options{Exclude: nil}, solver)
+
+	statements := mainFile(program, directory).Statements.Nodes
+	both := statements[slices.IndexFunc(statements, isTypeAlias)].Type()
+
+	members := analyzer.resolveShape(both).members
+	first, second := members[keyMember], members[valueMember]
+	fieldNamed(first.fields, "broken").shape = literalShape(undefinedText)
+
+	clear(analyzer.agreements)
+
+	types := both.Elements()
+
+	for _, compared := range []comparedType{
+		{resolved: first, declared: analyzer.checker.GetTypeAtLocation(types[keyMember]), optional: false},
+		{resolved: second, declared: analyzer.checker.GetTypeAtLocation(types[valueMember]), optional: false},
+	} {
+		if analyzer.agrees(compared) {
+			test.Errorf("%s agrees", compared.resolved.name)
+		}
+	}
 }

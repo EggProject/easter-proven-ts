@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 
@@ -24,62 +25,56 @@ func (prover *prover) fieldType(name *shimast.Node) *shape {
 		return prover.typeUnderKey(name)
 	}
 
-	if isMemberAccess(name.Parent) {
-		if declared := prover.memberOf(prover.objectType(name.Parent.Expression()), name.Text()); declared != nil {
-			return declared
-		}
+	return prover.typeOfField(name, prover.symbolOf(name), name.Text())
+}
+
+// typeOfField is the type of one field that a name or a key can stand for. The
+// symbol is that of the type to which TypeScript has narrowed the object, so its
+// declarations are asked first.
+func (prover *prover) typeOfField(name *shimast.Node, symbol *shimast.Symbol, text string) *shape {
+	if declared := prover.writtenType(name, symbol); declared != nil || !isMemberAccess(name.Parent) {
+		return declared
 	}
 
-	return prover.writtenType(name, prover.symbolOf(name))
+	return prover.memberOf(prover.objectType(name.Parent.Expression()), text)
 }
 
 // typeUnderKey is the type of what is written under a key that is computed: that
-// of every field, or of every position of a tuple, that the key can name.
+// of every field, or of every position of a tuple, that the key can name. It is
+// nil when one of them is not known.
 func (prover *prover) typeUnderKey(key *shimast.Node) *shape {
-	container := prover.objectType(key.Parent.Expression())
-	if container == nil {
-		return prover.writtenTypeUnder(key)
-	}
-
-	names, known := namesOfType(prover.analyzer.checker.GetTypeAtLocation(key))
-	if !known {
-		names = prover.analyzer.namesIn(container)
-	}
-
+	properties := prover.analyzer.propertiesOf(prover.analyzer.checker.GetTypeAtLocation(key.Parent.Expression()))
 	declared := []*shape{anythingShape()}
 
-	for _, name := range names {
-		if member := prover.memberOf(container, name); member != nil {
-			declared = append(declared, member)
+	for _, name := range namesUnder(
+		prover.analyzer.checker.GetTypeAtLocation(key), slices.Sorted(maps.Keys(properties)),
+	) {
+		field := prover.typeOfField(key, properties[name], name)
+		if field == nil {
+			return nil
 		}
+
+		declared = append(declared, field)
 	}
 
 	return prover.analyzer.intersectionOf(declared)
 }
 
-// writtenTypeUnder is what typeUnderKey is for this, and for an object that is
-// not followed: the declarations of the fields say it, and it is nil when they
-// do not.
-func (prover *prover) writtenTypeUnder(key *shimast.Node) *shape {
-	names, known := namesOfType(prover.analyzer.checker.GetTypeAtLocation(key))
-	declared := []*shape{anythingShape()}
+// namesUnder are those of all names that a key of a type can name.
+func namesUnder(key *shimchecker.Type, all []string) []string {
+	named, isKnown := namesOfType(key)
+	isNumber := key.Flags()&shimchecker.TypeFlagsNumberLike != noFlags
 
-	for _, property := range prover.analyzer.checker.GetPropertiesOfType(
-		prover.analyzer.checker.GetApparentType(prover.analyzer.checker.GetTypeAtLocation(key.Parent.Expression())),
-	) {
-		if known && !slices.Contains(names, property.Name()) {
-			continue
-		}
+	return slices.DeleteFunc(all, func(name string) bool {
+		return isKnown && !slices.Contains(named, name) || isNumber && !isPosition(name)
+	})
+}
 
-		written := prover.writtenType(key, property)
-		if written == nil {
-			return nil
-		}
+// isPosition reports whether a key is that of an element of an array or a tuple.
+func isPosition(name string) bool {
+	_, parseError := strconv.Atoi(name)
 
-		declared = append(declared, written)
-	}
-
-	return prover.analyzer.intersectionOf(declared)
+	return parseError == nil
 }
 
 // namesOfType are the names that the type of a key says, or false when it can be
@@ -108,43 +103,6 @@ func namesOfType(key *shimchecker.Type) ([]string, bool) {
 	}
 
 	return names, true
-}
-
-// namesIn are the names of all fields of a type, and of the positions of a tuple.
-func (analyzer *Analyzer) namesIn(container *shape) []string {
-	var names []string
-
-	for _, member := range distributed(container) {
-		names = append(names, positionNames(member)...)
-
-		for _, declared := range analyzer.knownFields(member) {
-			names = append(names, declared.name)
-		}
-	}
-
-	return names
-}
-
-func positionNames(current *shape) []string {
-	if current.kind != shapeTuple {
-		return nil
-	}
-
-	names := make([]string, settings.EmptyLength, len(current.members))
-	for position := range current.members {
-		names = append(names, strconv.Itoa(position))
-	}
-
-	return names
-}
-
-// knownFields are the fields of a type, also when it can have more of them.
-func (analyzer *Analyzer) knownFields(current *shape) []*field {
-	if fields, known := analyzer.objectFields(current); known {
-		return fields
-	}
-
-	return current.fields
 }
 
 // isLiteralKey reports whether the key of an element access is written out.
@@ -199,25 +157,60 @@ func isMappedField(name *shimast.Node, symbol *shimast.Symbol) bool {
 // stands for itself. What a package declares is not resolved at all.
 func (prover *prover) dependsOnObject(name, declaration *shimast.Node) bool {
 	return isMemberAccess(name.Parent) &&
-		skipOuter(name.Parent.Expression()).Kind != shimast.KindThisKeyword &&
 		prover.analyzer.projectFiles.has(sourceFileOf(declaration)) &&
-		prover.analyzer.isOpen(declaration.Type())
+		prover.analyzer.isOpen(declaration.Type()) &&
+		classOfThis(skipOuter(name.Parent.Expression())) != classAround(declaration)
+}
+
+// classOfThis is the class whose object a this is, or nil.
+func classOfThis(expression *shimast.Node) *shimast.Node {
+	if expression.Kind != shimast.KindThisKeyword {
+		return nil
+	}
+
+	owner := thisOwner(expression)
+	if owner == nil || !isClassLike(owner.Parent) || owner.ModifierFlags()&shimast.ModifierFlagsStatic != noFlags {
+		return nil
+	}
+
+	return owner.Parent
+}
+
+// classAround is the class or the interface that a member, or a parameter that
+// makes one, stands in.
+func classAround(declaration *shimast.Node) *shimast.Node {
+	if declaration.Kind == shimast.KindParameter {
+		return declaration.Parent.Parent
+	}
+
+	return declaration.Parent
 }
 
 func isMemberAccess(node *shimast.Node) bool {
 	return node.Kind == shimast.KindPropertyAccessExpression || node.Kind == shimast.KindElementAccessExpression
 }
 
-// methodScopes are what the type parameters around a method stand for at a call
-// of it, one for each type that the object can have. There is none when the type
-// of the object does not tell.
-func (prover *prover) methodScopes(call, callee *shimast.Node) []*typeScope {
-	accessed := skipOuter(call.Expression())
-	if accessed.Kind != shimast.KindPropertyAccessExpression {
-		return nil
+// calleeType is the type of what is called: a method of an object, or a function
+// that a name or an expression gives.
+func (prover *prover) calleeType(callee *shimast.Node) *shape {
+	switch {
+	case callee.Kind == shimast.KindPropertyAccessExpression:
+		return prover.memberOf(prover.objectType(callee.Expression()), callee.Name().Text())
+	case callee.Kind == shimast.KindElementAccessExpression &&
+		isLiteralKey(callee.AsElementAccessExpression().ArgumentExpression):
+		return prover.memberOf(
+			prover.objectType(callee.Expression()), callee.AsElementAccessExpression().ArgumentExpression.Text(),
+		)
+	default:
+		return prover.objectType(callee)
 	}
+}
 
-	method := prover.memberOf(prover.objectType(accessed.Expression()), accessed.Name().Text())
+// methodScopes are what the type parameters around a callee stand for at a call
+// of it, one for each type that the callee can have. There is none when the type
+// of the callee, or of the object it is a method of, does not tell.
+func (prover *prover) methodScopes(call, callee *shimast.Node) []*typeScope {
+	method := prover.calleeType(skipOuter(call.Expression()))
 	if method == nil {
 		return nil
 	}
@@ -279,9 +272,30 @@ func (prover *prover) objectType(expression *shimast.Node) *shape {
 	}
 
 	prover.objectTypes[expression] = nil
-	prover.objectTypes[expression] = prover.typeOfObject(expression)
+	prover.objectTypes[expression] = prover.narrowed(prover.typeOfObject(expression), expression)
 
 	return prover.objectTypes[expression]
+}
+
+// narrowed is a union without the members that TypeScript has excluded where an
+// expression stands. Those that differ only in a condition stay together.
+func (prover *prover) narrowed(declared *shape, expression *shimast.Node) *shape {
+	if declared == nil || declared.kind != shapeUnion {
+		return declared
+	}
+
+	types := typeParts(prover.analyzer.checker.GetTypeAtLocation(expression))
+
+	kept := slices.DeleteFunc(flattened(declared), func(member *shape) bool {
+		return !slices.ContainsFunc(types, func(one *shimchecker.Type) bool {
+			return prover.analyzer.partsAgree([]*shape{member}, []*shimchecker.Type{one})
+		})
+	})
+	if len(kept) == settings.EmptyLength {
+		return declared
+	}
+
+	return prover.analyzer.unionOf(kept)
 }
 
 func (prover *prover) typeOfObject(expression *shimast.Node) *shape {
@@ -296,6 +310,8 @@ func (prover *prover) typeOfObject(expression *shimast.Node) *shape {
 		return prover.instanceType(expression)
 	case shimast.KindCallExpression:
 		return prover.returnedType(expression)
+	case shimast.KindThisKeyword:
+		return prover.ownType(classOfThis(expression))
 	case shimast.KindSuperKeyword:
 		return prover.extendedType(expression)
 	case shimast.KindAwaitExpression:
@@ -303,6 +319,15 @@ func (prover *prover) typeOfObject(expression *shimast.Node) *shape {
 	default:
 		return prover.readType(expression)
 	}
+}
+
+// ownType is the type of the objects of a class inside of it.
+func (prover *prover) ownType(class *shimast.Node) *shape {
+	if class == nil || class.Symbol() == nil {
+		return nil
+	}
+
+	return prover.analyzer.whole(func() *shape { return prover.analyzer.declaredShape(class.Symbol(), class) })
 }
 
 // extendedType is the type that the class around super extends.
@@ -322,11 +347,16 @@ func extendedNode(expression *shimast.Node) *shimast.Node {
 			continue
 		}
 
-		if extended := extendedBy(outer); len(extended) > settings.EmptyLength {
-			return extended[settings.FirstElement]
-		}
+		return extendedOf(outer)
+	}
 
-		return nil
+	return nil
+}
+
+// extendedOf is the type in the extends clause of a class, or nil.
+func extendedOf(class *shimast.Node) *shimast.Node {
+	if extended := extendedBy(class); len(extended) > settings.EmptyLength {
+		return extended[settings.FirstElement]
 	}
 
 	return nil
@@ -474,23 +504,34 @@ func (prover *prover) takenType(element *shimast.Node) *shape {
 
 // instanceType is the type of what new Box<Item>() makes.
 func (prover *prover) instanceType(call *shimast.Node) *shape {
-	symbol := prover.symbolOf(skipOuter(call.Expression()))
-	if symbol == nil || len(symbol.Declarations()) == settings.EmptyLength {
-		return nil
-	}
-
-	class := symbol.Declarations()[settings.FirstElement]
+	class := prover.analyzer.classNamed(skipOuter(call.Expression()))
 
 	switch {
-	case !isClassLike(class):
+	case class == nil || class.Symbol() == nil:
 		return nil
 	case len(class.TypeParameters()) == settings.EmptyLength:
-		return prover.analyzer.whole(func() *shape { return prover.analyzer.declaredShape(symbol, class) })
+		return prover.ownType(class)
 	case !prover.tellsTypeArguments(call):
 		return nil
 	default:
-		return prover.analyzer.whole(func() *shape { return prover.analyzer.usedShape(call, symbol, class) })
+		return prover.analyzer.whole(func() *shape { return prover.analyzer.usedShape(call, class.Symbol(), class) })
 	}
+}
+
+// classNamed is the class that an expression names, also one that is imported,
+// or nil.
+func (analyzer *Analyzer) classNamed(expression *shimast.Node) *shimast.Node {
+	symbol := resolveTypeSymbol(analyzer.checker, expression)
+	if symbol == nil {
+		return nil
+	}
+
+	index := slices.IndexFunc(symbol.Declarations(), isClassLike)
+	if index == notFound {
+		return nil
+	}
+
+	return symbol.Declarations()[index]
 }
 
 // tellsTypeArguments reports whether what a call makes has no condition that
@@ -568,7 +609,8 @@ func (prover *prover) typeAtCall(call, callee, annotation *shimast.Node) *shape 
 	}
 
 	scopes, known := prover.callScopes(call, callee)
-	if !known || len(callee.TypeParameters()) > settings.EmptyLength && !prover.tellsTypeArguments(call) {
+	if !known && prover.isUnexplained(call, callee, annotation) ||
+		len(callee.TypeParameters()) > settings.EmptyLength && !prover.tellsTypeArguments(call) {
 		return nil
 	}
 

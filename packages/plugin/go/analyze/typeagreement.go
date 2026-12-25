@@ -3,6 +3,7 @@ package analyze
 import (
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 
@@ -62,18 +63,66 @@ func (analyzer *Analyzer) agrees(compared comparedType) bool {
 	}
 
 	if known, found := analyzer.agreements[compared]; found {
-		return known
+		analyzer.assumedFrom = min(analyzer.assumedFrom, known.assumedFrom)
+
+		return known.holds
 	}
 
-	if analyzer.confirming[compared.resolved] {
+	if position, found := analyzer.confirming[compared.resolved]; found {
+		analyzer.assumedFrom = min(analyzer.assumedFrom, position)
+
 		return true
 	}
 
-	analyzer.agreements[compared] = true
-	analyzer.confirming[compared.resolved] = true
-	result := analyzer.partsAgree(compared.parts(), analyzer.typesOf(compared))
-	delete(analyzer.confirming, compared.resolved)
+	outerAssumedFrom := analyzer.assumedFrom
+	result := analyzer.compare(compared)
 	analyzer.agreements[compared] = result
+	analyzer.assumedFrom = min(outerAssumedFrom, result.assumedFrom)
+
+	return result.holds
+}
+
+// agreement is the result of a comparison, and the position of the outermost
+// shape whose agreement it assumes.
+type agreement struct {
+	holds       bool
+	assumedFrom int
+}
+
+// nothingAssumed is the position of an agreement that holds by itself.
+const nothingAssumed = math.MaxInt
+
+// compare compares a shape with a type part by part. What the parts assumed
+// about the shape is settled with it: they agree when it does, and are compared
+// again when it does not.
+func (analyzer *Analyzer) compare(compared comparedType) agreement {
+	position, before := len(analyzer.confirming), len(analyzer.assumed)
+	analyzer.confirming[compared.resolved] = position
+	analyzer.assumedFrom = nothingAssumed
+
+	result := agreement{
+		holds:       analyzer.partsAgree(compared.parts(), analyzer.typesOf(compared)),
+		assumedFrom: nothingAssumed,
+	}
+
+	delete(analyzer.confirming, compared.resolved)
+
+	if result.holds && analyzer.assumedFrom < position {
+		result.assumedFrom = analyzer.assumedFrom
+		analyzer.assumed = append(analyzer.assumed, compared)
+
+		return result
+	}
+
+	for _, part := range analyzer.assumed[before:] {
+		if result.holds {
+			analyzer.agreements[part] = result
+		} else {
+			delete(analyzer.agreements, part)
+		}
+	}
+
+	analyzer.assumed = analyzer.assumed[:before]
 
 	return result
 }

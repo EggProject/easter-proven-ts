@@ -181,7 +181,8 @@ func mentionsTypeParameter(analyzer *Analyzer, typeNode *shimast.Node, typeParam
 // every type it can be when the object has one of several types.
 func (prover *prover) argumentShape(parameter, call *shimast.Node) *shape {
 	scopes, known := prover.callScopes(call, parameter.Parent)
-	if !known && prover.analyzer.isOpen(parameter.Type()) {
+	if !known && prover.analyzer.projectFiles.has(sourceFileOf(parameter)) &&
+		prover.isUnexplained(call, parameter.Parent, parameter.Type()) {
 		return newShape(shapeUnsupported, nodeText(sourceFileOf(parameter), parameter.Type()))
 	}
 
@@ -201,16 +202,18 @@ func (analyzer *Analyzer) shapesWithin(scopes []*typeScope, annotation *shimast.
 // callScopes are what the type parameters stand for in the declaration of a
 // callee at a call: the type of the object says it for those around a method, and
 // the type arguments written in the call for those of the callee. It reports
-// false when the object is one that the plugin does not follow.
+// false when nothing that the plugin follows says it.
 func (prover *prover) callScopes(call, callee *shimast.Node) ([]*typeScope, bool) {
 	if callee.Kind == shimast.KindConstructor {
-		return []*typeScope{prover.constructorScope(call, callee)}, true
+		scope, known := prover.constructorScope(call, callee)
+
+		return []*typeScope{scope}, known
 	}
 
 	scopes := prover.methodScopes(call, callee)
 
-	known := len(scopes) > settings.EmptyLength || !prover.isMemberOfGeneric(skipOuter(call.Expression()), callee)
-	if len(scopes) == settings.EmptyLength {
+	known := len(scopes) > settings.EmptyLength
+	if !known {
 		scopes = []*typeScope{nil}
 	}
 
@@ -237,37 +240,49 @@ func (prover *prover) withWrittenArguments(call, callee *shimast.Node, scopes []
 }
 
 // constructorScope is what the type parameters of a class stand for where an
-// object of it is made, or nil when nothing written says it: TypeScript infers
-// them from the arguments then, and no condition is among them.
-func (prover *prover) constructorScope(call, constructor *shimast.Node) *typeScope {
+// object of it, or of a class that extends it, is made. TypeScript infers those
+// that are not written from the arguments, and no condition is among them. It
+// reports false when it does not find the way from one class to the other.
+func (prover *prover) constructorScope(call, constructor *shimast.Node) (*typeScope, bool) {
 	use := call
 	if call.Kind == shimast.KindCallExpression {
 		use = extendedNode(call)
 	}
 
-	if use == nil || len(use.TypeArguments()) == settings.EmptyLength {
-		return nil
-	}
-
-	return prover.analyzer.scopeOfUse(use, constructor.Parent)
+	return prover.analyzer.scopeOfClass(use, constructor.Parent, nil)
 }
 
-// isMemberOfGeneric reports whether a method belongs to a generic type of the
-// project, and is not called on this. A static method knows nothing of the type
-// parameters of its class.
-func (prover *prover) isMemberOfGeneric(accessed, callee *shimast.Node) bool {
-	if !isMemberAccess(accessed) || skipOuter(accessed.Expression()).Kind == shimast.KindThisKeyword ||
-		callee.ModifierFlags()&shimast.ModifierFlagsStatic != noFlags ||
-		!prover.analyzer.projectFiles.has(sourceFileOf(callee)) {
-		return false
+// scopeOfClass is what the type parameters of a class stand for at a use of it,
+// or of a class that extends it. The use can be nil, and stands in the scope outer.
+func (analyzer *Analyzer) scopeOfClass(use, wanted *shimast.Node, outer *typeScope) (*typeScope, bool) {
+	if use == nil {
+		return nil, false
 	}
 
-	for outer := callee.Parent; outer != nil; outer = outer.Parent {
-		if (isClassLike(outer) || isTypeAlias(outer) || outer.Kind == shimast.KindInterfaceDeclaration) &&
-			len(outer.TypeParameters()) > settings.EmptyLength {
-			return true
-		}
+	class := analyzer.classNamed(skipOuter(use.Expression()))
+	if class == nil || outer.uses(class) > settings.EmptyLength {
+		return nil, false
 	}
 
-	return false
+	var scope *typeScope
+
+	analyzer.within(outer, func() { scope = analyzer.scopeOfUse(use, class) })
+
+	if class == wanted {
+		return scope, true
+	}
+
+	return analyzer.scopeOfClass(extendedOf(class), wanted, scope)
+}
+
+// isUnexplained reports whether an annotation of a callee names a type parameter
+// of something around the callee, and nothing at the call says what it stands
+// for. Inside of its own declaration it stands for itself.
+func (prover *prover) isUnexplained(call, callee, annotation *shimast.Node) bool {
+	accessed := skipOuter(call.Expression())
+	isOfAnotherObject := isMemberAccess(accessed) && skipOuter(accessed.Expression()).Kind != shimast.KindThisKeyword
+
+	return prover.analyzer.namesOpen(annotation, func(declaration *shimast.Node) bool {
+		return !isInside(declaration, callee) && (isOfAnotherObject || !isInside(call, declaration.Parent))
+	})
 }

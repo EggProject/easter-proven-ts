@@ -12,11 +12,11 @@ import (
 // shapeKind is what a declared type asks of a value at runtime and in proofs.
 type shapeKind int
 
-// The kinds of shapes. shapeAnything has no check: any, unknown, type
-// parameters, and types declared outside the project. shapeUnsupported is a
-// type that mentions a library contract where the plugin cannot check it
-// (Promise<PositiveOrZeroNumber>, a generic type of the project): the obligations of
-// such a value are CP200.
+// The kinds of shapes. shapeAnything has no check: any, unknown, a type
+// parameter inside of its own declaration, and types declared outside the
+// project. shapeUnsupported is a type that mentions a library contract where the
+// plugin cannot check it, such as Promise<PositiveOrZeroNumber>: the obligations
+// of such a value are CP200.
 const (
 	shapeAnything shapeKind = iota
 	shapeScalar
@@ -775,8 +775,9 @@ func extendedTypes(clauses []*shimast.Node) []*shimast.Node {
 
 // memberFields returns the fields of the members of an object type,
 // interface or class: properties with their declared types, methods as
-// functions, and the parameter properties of a constructor. Static members,
-// accessors, private names, computed names and index signatures are not
+// functions, the get accessors of a type that is no class, and the parameter
+// properties of a constructor. Static members, private names, names that are
+// computed from something else than a literal, and index signatures are not
 // fields.
 func (analyzer *Analyzer) memberFields(members []*shimast.Node) []*field {
 	var fields []*field
