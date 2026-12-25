@@ -26,8 +26,6 @@ const FIRST_PLACE = 1;
 // Stands in an error for each path, because the message of an error can name a file.
 const PLACEHOLDER = "<home folder>";
 const EVERY_HOME_FOLDER = new RegExp(HOME_FOLDER, "gu");
-// What the variable GIT_EDITOR has in a hook when Git opens no editor (https://git-scm.com/docs/githooks).
-const NO_EDITOR = ":";
 const NUL = "\0";
 const LINE_FEED = "\n";
 
@@ -179,8 +177,7 @@ const checkText = async (files, select = (bytes) => bytes) => {
  * @param {string} file - The file with the message.
  * @returns {Promise<number>} The exit status.
  */
-const checkMessage = async (file) =>
-  process.env.GIT_EDITOR === NO_EDITOR ? checkText([file]) : checkText([file], keptMessage);
+const checkMessage = async (file) => checkText([file], keptMessage);
 
 /**
  * What the event of a workflow has of an issue, a review or a comment.

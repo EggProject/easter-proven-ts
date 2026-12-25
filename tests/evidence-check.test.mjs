@@ -1,4 +1,5 @@
 // Tests of scripts/evidence-check.mjs. tests/evidence-title.test.mjs tests the step of title.yml that runs it, and tests/home-folder-hooks.test.mjs the hook.
+import { EMPTY_LENGTH, REPOSITORY_ADDRESS, SCRIPTS_PATH, SUCCESS } from "#scripts/settings.mjs";
 import {
   ENVIRONMENT,
   FOUND,
@@ -9,7 +10,6 @@ import {
   withRepository,
 } from "./home-folder-repository.mjs";
 import { LINK, PLUGIN_FILE, SOURCES } from "./evidence-title.mjs";
-import { REPOSITORY_ADDRESS, SCRIPTS_PATH, SUCCESS } from "#scripts/settings.mjs";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { runCaptured } from "#scripts/child-process.mjs";
@@ -49,7 +49,7 @@ const expectStatuses = async (directory, commandArguments, cases) => {
   const [text, expected] = next;
   const { output, status } = await check(directory, commandArguments, text);
   assert.equal(status, expected, `${text}\n${output}`);
-  if (rest.length > SUCCESS) {
+  if (rest.length > EMPTY_LENGTH) {
     await expectStatuses(directory, commandArguments, rest);
   }
 };
@@ -74,6 +74,8 @@ await test("a commit that changes the code of the plugin needs a source or the w
         [`fix: repair it\n\nResearch: ${REPOSITORY_ADDRESS}.`, FOUND],
         [`fix: repair it\n\nResearch: ${REPOSITORY_ADDRESS.replace("https", "http")}/a`, FOUND],
         [`fix: repair it\n\nResearch: ${REPOSITORY_ADDRESS.replace("//", "//www.")}/a`, FOUND],
+        ['fix: repair it\n\nResearch: searched "<the words>", nothing found', FOUND],
+        ['fix: repair it\n\nResearch: searched "{{words}}", nothing found', FOUND],
         [`fix: repair it\n\nResearch: ${REPOSITORY_ADDRESS}.git`, FOUND],
         [`fix: repair it\n\nResearch: ${REPOSITORY_ADDRESS.replace("com/", "com//")}`, FOUND],
         [

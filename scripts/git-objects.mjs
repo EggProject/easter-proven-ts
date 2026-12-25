@@ -9,6 +9,8 @@ const SUBMODULE = "160000";
 const NO_OBJECT = /^0+$/u;
 // The line that Git writes below a message in the editor when it shows a diff. The character for a comment before it can be configured.
 const BELOW_SCISSORS = /^\S+ -{24} >8 -{24}\n[^]*/mu;
+// What the variable GIT_EDITOR has in a hook when Git opens no editor (https://git-scm.com/docs/githooks).
+const NO_EDITOR = ":";
 const RECORD_START = /^(?<parents>:+)/u;
 const OBJECT_HEADER = /^[\da-f]+ [a-z]+ (?<size>\d+)$/u;
 const NUL = "\0";
@@ -181,11 +183,14 @@ const findObjects = async (objects, isWanted) => {
 };
 
 /**
- * What Git keeps of a commit message that was written in an editor: nothing from the line with the scissors on, and no comment. The settings that make Git keep more, such as commit.cleanup, are not read.
+ * What Git keeps of the message that a hook gets: the whole text when no editor was open, otherwise nothing from the line with the scissors on, and no comment. The settings that make Git keep more, such as commit.cleanup, are not read.
  * @param {string} message - The message, one character for each byte.
  * @returns {Promise<string>} What it keeps.
  */
 const keptMessage = async (message) => {
+  if (process.env.GIT_EDITOR === NO_EDITOR) {
+    return message;
+  }
   const kept = await git(["stripspace", "--strip-comments"], message.replace(BELOW_SCISSORS, ""));
   return kept;
 };

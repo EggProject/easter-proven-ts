@@ -3,7 +3,7 @@ import { REPOSITORY_ADDRESS } from "./settings.mjs";
 
 // A code block, a comment and what nobody has filled in yet: GitHub does not show it, or it only quotes an example. As in CommonMark, a line with more backticks after the first ones opens no block, a block without an end goes to the end of the text, and a comment within a paragraph ends in it. Code within a line comes first, because no comment begins there; it stays.
 const NOT_WRITTEN =
-  /^ {0,3}(?<fence>`{3,}(?!.*`)|~{3,})[^]*?(?:^ {0,3}\k<fence>[`~]*[ \t]*$|$(?![^]))|(?<line>(?<!`)(?<code>`+)(?!`)(?:(?!\n[ \t]*\n)[^])*?(?<!`)\k<code>(?!`))|^ {0,3}<!--[^]*?(?:-->|$(?![^]))|<!--(?:(?!\n[ \t]*\n)[^])*?-->|\{\{.*?\}\}/gmu;
+  /^ {0,3}(?<fence>`{3,}(?!.*`)|~{3,})[^]*?(?:^ {0,3}\k<fence>[`~]*[ \t]*$|$(?![^]))|(?<line>(?<!`)(?<code>`+)(?!`)(?:(?!\n[ \t]*\n)[^])*?(?<!`)\k<code>(?!`))|^ {0,3}<!--[^]*?(?:-->|$(?![^]))|<!--(?:(?!\n[ \t]*\n)[^])*?-->|\{\{.*?\}\}|<(?:the words|what exactly prevents [^>\n]*)>/gmu;
 const { pathname: OWN_PATH } = new URL(`${REPOSITORY_ADDRESS}/`.toLowerCase());
 // Where GitHub shows the content of a repository; api.github.com puts one more folder before its path.
 const GITHUB = /^(?:(?:api\.|codeload\.|www\.)?github\.com|raw\.githubusercontent\.com)$/u;
@@ -13,8 +13,9 @@ const LINK = /https?:\/\/[^\s<>()[\]]+/gu;
 const ITEM = String.raw`^[ \t]*(?:[*-][ \t]+)?`;
 // Where the text of a line with a name ends: at the next such line, at a heading or at the end of the text.
 const END_OF_ENTRY = String.raw`(?=${ITEM}(?:Found|Searched|Unverified):|^ {0,3}#{1,6}[ \t]|$(?![^]))`;
-// A line of a list, or one that begins with the number of an issue or says that there is none.
-const DEFECT_LINE = /^(?<indentation>[ \t]*)(?<item>(?:[*-][ \t]+\S|\[?#\d|None\.?[ \t]*$).*)$/gimu;
+// A line that says something about moved defects: an item of a list, the word None, or any line that names an issue. A line with two or more spaces before it belongs to the line above it.
+const DEFECT_LINE =
+  /^ ?(?![ \t])(?<item>(?:(?:[*+-]|\d+[.)])[ \t]|None\.?[ \t]*$|.*(?:#|\/issues\/)\d).*)$/gimu;
 
 /**
  * The text that somebody wrote, without what is not shown, quoted or not filled in.
@@ -66,7 +67,7 @@ const hasSource = (text) => {
  */
 const valuesOf = (text, name) => {
   const line = new RegExp(`${ITEM}${name}:(?<value>.*)$`, "gmu");
-  return Array.from(text.matchAll(line), ({ groups }) => groups?.value.trim() ?? "");
+  return Array.from(writtenText(text).matchAll(line), ({ groups }) => groups?.value.trim() ?? "");
 };
 
 /**
@@ -81,17 +82,11 @@ const entriesOf = (section, name) => {
 };
 
 /**
- * The lines about moved defects. A list below such a line belongs to its reason.
+ * The lines about moved defects.
  * @param {string} section - The section.
- * @returns {string[]} The lines with the smallest indentation, without it.
+ * @returns {string[]} The lines, without the lines that belong to them.
  */
-const outerLines = (section) => {
-  const lines = Array.from(section.matchAll(DEFECT_LINE), ({ groups }) => {
-    const { indentation = "", item = "" } = groups ?? {};
-    return { indentation: indentation.length, item };
-  });
-  const smallest = Math.min(...lines.map(({ indentation }) => indentation));
-  return lines.filter(({ indentation }) => indentation === smallest).map(({ item }) => item);
-};
+const defectLines = (section) =>
+  Array.from(section.matchAll(DEFECT_LINE), ({ groups }) => groups?.item ?? "");
 
-export { ITEM, entriesOf, hasSource, outerLines, sectionOf, valuesOf };
+export { ITEM, entriesOf, hasSource, defectLines, sectionOf, valuesOf };

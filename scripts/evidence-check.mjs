@@ -1,6 +1,6 @@
 // Checks that a text names its evidence: the message of a commit and the description of a pull request that change the code of the plugin name what the web search found or that it found nothing, and a defect that was moved to an issue has the reason why it was not repaired in the same pull request, there and in the issue. It finds a missing text, not a wrong one: whether a source supports the change and a reason is good, the review judges.
 import { ARGUMENTS_START, EMPTY_LENGTH, SUCCESS } from "./settings.mjs";
-import { ITEM, entriesOf, hasSource, outerLines, sectionOf, valuesOf } from "./evidence-text.mjs";
+import { ITEM, defectLines, entriesOf, hasSource, sectionOf, valuesOf } from "./evidence-text.mjs";
 import { changedNames, decode, isMerging, keptMessage } from "./git-objects.mjs";
 import { readFile } from "node:fs/promises";
 import { runCapturedBytes } from "./child-process.mjs";
@@ -14,14 +14,13 @@ Exit status: 0 nothing is missing, 1 the check could not run, 3 something is mis
 // Node.js itself ends with 1 when it cannot run a script, so a finding has a status of its own.
 const NOT_CHECKED = 1;
 const FOUND = 3;
+// One line about moved defects.
+const SINGLE = 1;
 // The code of the plugin is everything in packages/ except what an update of a dependency changes, and texts for people.
 const PLUGIN_CODE = /^packages\/(?!(?:.*\/)?(?:package(?:-lock)?\.json|LICENSE\.txt|[^/]*\.md)$)/u;
-// What Git says in GIT_EDITOR when it opens no editor (https://git-scm.com/docs/githooks).
-const NO_EDITOR = ":";
 const WORD = /[\p{L}\p{N}]/u;
 const SEARCHED_IN_VAIN = /^ *searched (?<words>.+), nothing found\.?$/u;
 const FOUND_NOTHING = /^ *nothing\.?[ \t]*(?:\n|$)/iu;
-const ISSUE_NUMBER = /#\d/u;
 const LETTER = /\p{L}/u;
 const NO_DEFECT = new RegExp(String.raw`${ITEM}None\.?[ \t]*$`, "imu");
 // The number of an issue or of a pull request, also as a link, and the reason after the colon.
@@ -70,7 +69,7 @@ const report = (missing, complete) => {
  */
 const readMessage = async (file) => {
   const message = await readFile(file, "latin1");
-  return decode(process.env.GIT_EDITOR === NO_EDITOR ? message : await keptMessage(message));
+  return decode(await keptMessage(message));
 };
 
 /**
@@ -220,7 +219,7 @@ const missingInIssues = async (issues, pullRequest) => {
  * @returns {string[]} One text for each.
  */
 const missingInSection = (section) => {
-  const lines = outerLines(section);
+  const lines = defectLines(section);
   if (lines.length === EMPTY_LENGTH) {
     return [
       `the description does not say which defects were found and moved to an issue.
@@ -229,9 +228,9 @@ ${DEFECTS_FORM}
 When there is none, write "- None".`,
     ];
   }
-  if (lines.some((line) => NO_DEFECT.test(line)) && ISSUE_NUMBER.test(section)) {
+  if (lines.length > SINGLE && lines.some((line) => NO_DEFECT.test(line))) {
     return [
-      `the description says that no defect was moved, and names an issue in the same section. Delete "None", and give each issue a line of its own:\n${DEFECTS_FORM}`,
+      `the description says that no defect was moved, and more in the same section. Let "- None" stand alone, or delete it and give each issue a line of its own:\n${DEFECTS_FORM}`,
     ];
   }
   return lines
@@ -251,7 +250,7 @@ When there is none, write "- None".`,
 const checkMovedDefects = async (pullRequest, file) => {
   const text = await readFile(file, "utf8");
   const section = sectionOf(text, DEFECTS_HEADING);
-  const numbers = reasonsIn(outerLines(section).join("\n")).map(({ number }) => number);
+  const numbers = reasonsIn(defectLines(section).join("\n")).map(({ number }) => number);
   const issues = [...new Set(numbers)];
   const { failures, missing } = await missingInIssues(issues, pullRequest);
   const status = report(

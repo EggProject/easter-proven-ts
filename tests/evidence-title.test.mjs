@@ -34,6 +34,12 @@ const MOVED_DEFECTS = {
     [],
     SUCCESS,
   ],
+  "an address beside none": [
+    `## Defects moved to an issue\n- None\n\nMoved to ${REPOSITORY_ADDRESS}/issues/12`,
+    ISSUE_REASON,
+    [],
+    FOUND,
+  ],
   "an open code block in an earlier comment": [
     MOVED,
     "text",
@@ -46,6 +52,9 @@ const MOVED_DEFECTS = {
     ["## Miért külön issue", "- #17: it needs the solver"],
     FOUND,
   ],
+  "another item with a numbered mark": [`${MOVED}\n1. #13`, ISSUE_REASON, [], FOUND],
+  "another item with a plus": [`${MOVED}\n+ #13`, ISSUE_REASON, [], FOUND],
+  "another item with a space before it": [`${MOVED}\n - #13`, ISSUE_REASON, [], FOUND],
   "both reasons": [MOVED, ISSUE_REASON, [], SUCCESS],
   "no reason in the description": ["## Defects moved to an issue\n- #12", ISSUE_REASON, [], FOUND],
   "no reason in the issue": [MOVED, "## Miért külön issue\n- #17:", [], FOUND],
