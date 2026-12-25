@@ -18,14 +18,11 @@ import (
 // "noUncheckedSideEffectImports", and in the source of a project under
 // "references". A hidden error makes a proof false: a field that is proven to
 // keep its value because it is readonly is written after all. Only a hidden
-// error that makes no proof false stays hidden (isHarmless). It has to be
-// called before Run.
+// error that makes no proof false stays hidden (isHarmless), and one in a file
+// that does not belong to the project, because the project cannot repair it. It
+// has to be called before Run.
 func (analyzer *Analyzer) TypeScriptDiagnostics() []driver.Diagnostic {
-	// ttsc gives the plugin --noCheck when it builds a dependency from its sources
-	// or has checked the program already. The option stays off for the analysis,
-	// because TypeScript looks at it also while it finds the types.
-	analyzer.program.TSProgram.Options().NoCheck = shimcore.TSFalse
-
+	hidesSideEffects := analyzer.program.TSProgram.Options().NoUncheckedSideEffectImports.IsFalse()
 	hideAgain := analyzer.revealErrors()
 
 	// TypeScript checks the whole program before anything else queries types: a
@@ -37,6 +34,10 @@ func (analyzer *Analyzer) TypeScriptDiagnostics() []driver.Diagnostic {
 	hideAgain()
 
 	found := len(reported)
+
+	if hidesSideEffects {
+		reported = analyzer.withoutForeignSideEffects(reported)
+	}
 
 	for _, file := range analyzer.filesToAskAgain(reported) {
 		shown := typeScriptDiagnostics(analyzer.program.TSProgram.GetSemanticDiagnostics(context.Background(), file))
@@ -52,6 +53,23 @@ func (analyzer *Analyzer) TypeScriptDiagnostics() []driver.Diagnostic {
 	}
 
 	return reported
+}
+
+// withoutForeignSideEffects leaves out the errors for an import without names
+// in the files that do not belong to the project. The option that hides them
+// holds for every file at once.
+func (analyzer *Analyzer) withoutForeignSideEffects(reported []driver.Diagnostic) []driver.Diagnostic {
+	own := map[string]bool{}
+
+	for _, file := range analyzer.program.TSProgram.SourceFiles() {
+		if analyzer.projectFiles.has(file) {
+			own[string(file.FileName())] = true
+		}
+	}
+
+	return slices.DeleteFunc(reported, func(one driver.Diagnostic) bool {
+		return one.Code == settings.UnknownSideEffectImport && !own[one.File]
+	})
 }
 
 // declarationErrors returns the errors of the declaration files that TypeScript
@@ -174,7 +192,10 @@ func containsError(list []driver.Diagnostic, one *driver.Diagnostic) bool {
 }
 
 // revealErrors takes the effect from the comments and options that hide
-// errors. The function it returns gives the effect back.
+// errors. The function it returns gives the effect back, except to "noCheck":
+// ttsc gives the plugin that option when it builds a dependency from its
+// sources or has checked the program already, and TypeScript looks at it also
+// while it finds the types.
 func (analyzer *Analyzer) revealErrors() func() {
 	program := analyzer.program.TSProgram
 	compilerOptions := program.Options()
@@ -186,14 +207,15 @@ func (analyzer *Analyzer) revealErrors() func() {
 	for _, file := range program.SourceFiles() {
 		if analyzer.projectFiles.has(file) {
 			restore = append(restore, revealErrorsOf(file))
-		} else if file.IsDeclarationFile && program.SkipTypeChecking(file, true) {
-			// The two options below hold for every declaration file at once. The
-			// others that TypeScript would leave out get what @ts-nocheck gives a
-			// file, so installed declarations cost no time and report nothing.
+		} else if onlyList.IsTrue() || program.SkipTypeChecking(file, false) {
+			// The options below hold for every file at once. A file of somebody else
+			// that TypeScript would leave out gets what @ts-nocheck gives a file, so
+			// installed packages cost no time and report nothing.
 			file.CheckJsDirective = new(shimast.CheckJsDirective)
 		}
 	}
 
+	compilerOptions.NoCheck = shimcore.TSFalse
 	compilerOptions.SkipLibCheck = shimcore.TSFalse
 	compilerOptions.SkipDefaultLibCheck = shimcore.TSFalse
 	compilerOptions.ListFilesOnly = shimcore.TSFalse

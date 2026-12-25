@@ -236,3 +236,65 @@ func TestNoCheckHidesNoError(test *testing.T) {
 		})
 	}
 }
+
+// The plugin asks TypeScript for errors that project options hide, so files of
+// the project cannot escape them. Installed declaration files keep those
+// options, so errors hidden there stay hidden.
+func TestInstalledDeclarationsKeepTheOptionsOfTheProject(test *testing.T) {
+	test.Parallel()
+
+	const (
+		manifest        = `{ "version": "1.0.0", "types": "index.d.ts" }`
+		ownDeclarations = "src/own.d.ts"
+		optionDisabled  = "false"
+		installedCase   = "installed"
+		sizeDeclaration = "export declare const size: number;\n"
+		missingType     = sizeDeclaration + "export declare const other: Missing;\n"
+		missingReport   = "Cannot find name 'Missing'"
+		installedMain   = "import { size } from \"market\";\nexport const wide: number = size;\n"
+	)
+
+	for name, one := range map[string]struct {
+		declarations string
+		arguments    []string
+		want         string
+	}{
+		"noCheck":         {declarations: missingType, arguments: []string{"--noCheck"}, want: missingReport},
+		"listFilesOnly":   {declarations: missingType, arguments: []string{"--listFilesOnly"}, want: missingReport},
+		skipLibraryOption: {declarations: missingType, arguments: []string{"--skipLibCheck"}, want: missingReport},
+		"noUncheckedSideEffectImports": {
+			declarations: "import \"./styles.css\";\n" + sizeDeclaration,
+			arguments:    []string{"--noUncheckedSideEffectImports", optionDisabled},
+			want:         "side-effect import of './styles.css'",
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			installed := temporaryProject{
+				files: map[string]string{
+					marketFolder + manifestFile:        manifest,
+					marketFolder + indexOfDeclarations: one.declarations,
+					mainFile:                           installedMain,
+				},
+				links: nil, options: nil, roots: []string{mainFile}, exclude: nil,
+			}
+
+			test.Run(installedCase, func(test *testing.T) {
+				test.Parallel()
+				expectMessages(test, analyzeWithArguments(test, installed, one.arguments...))
+			})
+			test.Run("installed without the option", func(test *testing.T) {
+				test.Parallel()
+				expectMessages(test, analyzeWithArguments(test, installed), one.want)
+			})
+			test.Run("own file", func(test *testing.T) {
+				test.Parallel()
+				expectMessages(test, analyzeWithArguments(test, temporaryProject{
+					files: map[string]string{ownDeclarations: one.declarations, mainFile: anyModule},
+					links: nil, options: nil, roots: []string{ownDeclarations, mainFile}, exclude: nil,
+				}, one.arguments...), one.want)
+			})
+		})
+	}
+}

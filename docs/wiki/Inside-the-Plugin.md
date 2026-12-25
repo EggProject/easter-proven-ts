@@ -225,14 +225,21 @@ The proofs also rest on four foundations. TypeScript checks two of them: that a 
 flowchart TD
     A["revealErrors: the comments and options that hide errors lose their effect"] --> B["TypeScript checks the program"]
     B --> C["referencedDiagnostics: the errors in the source of projects under references"]
-    C --> D["The comments and options get their effect back"]
+    C --> S["withoutForeignSideEffects: with noUncheckedSideEffectImports off, each TS2882 in a file of somebody else is left out"]
+    S --> D["The comments and options get their effect back, except noCheck"]
     D --> E{"Has a file of the project a reported error or a comment @ts-expect-error?"}
     E -->|no| F["Nothing changes for this file"]
+    F --> H
+    G --> H{"Were there errors, and is none left?"}
+    H -->|no| I["Report what is left"]
+    H -->|yes| J["declarationErrors: with noEmit and declaration, ask for the errors of the declaration files TypeScript would write"]
     E -->|yes| G["Ask TypeScript again for this file: add each TS2578, and leave out each hidden error that isHarmless accepts"]
 ```
 
 - In the analysed files and in the declaration files of the project, `revealErrors` empties `CommentDirectives` (`@ts-ignore` and `@ts-expect-error`), clears a `CheckJsDirective` that stands for `@ts-nocheck`, and empties the ranges in which a content mapper (a program that gives TypeScript the text of a file with another extension) hides errors.
-- For the whole program it switches `skipLibCheck`, `skipDefaultLibCheck` and `listFilesOnly` off and `noUncheckedSideEffectImports` on. Every other declaration file that TypeScript would have skipped gets the directive of `@ts-nocheck`, so installed declarations are still not checked.
+- For the whole program it switches `noCheck`, `skipLibCheck`, `skipDefaultLibCheck` and `listFilesOnly` off and `noUncheckedSideEffectImports` on. `noCheck` stays off for the whole analysis, because TypeScript looks at it also while it finds the types.
+- A file that does not belong to the project keeps the options of the project, because the project cannot repair it: a file that TypeScript would not have checked gets the directive of `@ts-nocheck`, and `withoutForeignSideEffects` leaves out its `TS2882`. `TestInstalledDeclarationsKeepTheOptionsOfTheProject` in [hiddenerrors_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/hiddenerrors_test.go) has a case for each option.
+- TypeScript looks for the errors of the declaration files it would write [only when it has found no other error](https://github.com/microsoft/typescript-go/blob/main/internal/compiler/program.go). When all errors it found stay hidden, `declarationErrors` asks for them (`TestHarmlessErrorHidesNoDeclarationError`).
 - TypeScript skips the source of a project under `references` [whatever the options are](https://github.com/microsoft/typescript-go/blob/main/internal/compiler/program.go), so [referencederrors.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/referencederrors.go) asks the checker for the errors in it.
 - `isHarmless` accepts the errors that make no proof false: an unused name or label, the unused left side of a comma operator, unreachable code, the errors of a declaration file whose codes stand in settings.go (`TS2666` only at an `export type`), and an error in a value of a declaration file for another kind of file. `TestHarmlessErrorsProveNoMoreThanRightCode` in [hiddenerrors_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/hiddenerrors_test.go) compares a declaration with such an error with correct code. Before you add a code, add its case there.
 

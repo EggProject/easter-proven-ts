@@ -241,4 +241,7 @@ const (
 	// UnusedExpectedError is the code of the error TypeScript reports for a
 	// comment @ts-expect-error above a line without an error.
 	UnusedExpectedError = 2578
+	// UnknownSideEffectImport is the code of the error TypeScript reports for an
+	// import without names whose file it does not find.
+	UnknownSideEffectImport = 2882
 )
