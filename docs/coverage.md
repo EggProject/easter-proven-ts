@@ -1,6 +1,6 @@
 # Coverage of TypeScript
 
-The main goal (AGENTS.md, Rules) is to prove every construct of TypeScript at build time. The lists below hold every construct of the language and of its built-in library with its status, the probe that shows it and the planned approach, or the evidence that no known method proves it. They are maintained with the code: every change that alters what the plugin proves updates them in the same commit, and `tests/coverage.test.mjs` (part of `npm test`) fails when a linked probe is missing, when a probe is not linked, when the last cell of a row is empty or cut off in the middle of a sentence, or when the result a probe records is not the status of its row.
+The main goal (AGENTS.md, Rules) is to prove every construct of TypeScript at build time. The lists below hold every construct of the language and of its built-in library with its status, the probe that shows it and the planned approach, or the evidence that no known method proves it. They are maintained with the code: every change that alters what the plugin proves updates them in the same commit, and `tests/coverage.test.mjs` (part of `npm test`) fails when a linked probe is missing, when a probe is not linked, when the last cell of a row is empty or cut off in the middle of a sentence, when the result a probe records is not the status of its row, or when the row of a known defect links no issue.
 
 [Elements of the language and their probes](coverage-elements.md) shows that nothing was left out: it goes through the syntax kinds of the parser, the built-in functions and values, the clauses of ECMAScript and the sections of the TypeScript handbook, and names a probe or a reason for each. `tests/elements.test.mjs` fails when a new version of TypeScript or of Node.js brings an element that is missing there.
 
@@ -46,6 +46,8 @@ flowchart TD
 - NOT PROBED: no probe yet.
 
 A status holds for the forms its probe shows, because no list of programs is complete. Another form of the same construct can have another result, and a row can point to the row of such a hole. The rows with the status SILENT or BUG are the list of the known holes. A new one goes into the row of its cause, with a function in its probe, or into a row of its own when no row has that cause.
+
+A known defect belongs to an issue. A row with the status SILENT or BUG therefore links its issue in the last cell, and so does a row with the status RUNTIME-ONLY, unless it says that the result is so by nature, because no build can see the caller or the code. The proof and the plan of the repair stand in the issue. Rows with the same cause link the same issue. The wiki has no list of the defects.
 
 A row that stays CP200 after the web search and an attempt of our own starts with `Evidence:`. It links the primary source and two confirmations independent of it, or says what was searched and calls the claim `unverified`, and after `Tried:` it says what the attempt was and where it failed.
 

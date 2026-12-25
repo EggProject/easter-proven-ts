@@ -118,4 +118,4 @@ node --test scripts/test/     # when the script or the word list changed
 npx --yes @mermaid-lint/cli@0.53.1 --no-semantic <project>/docs/wiki/*.md     # the syntax of the diagrams
 ```
 
-The project's own test checks the links, the sidebar, that the error codes are complete, and that every code example and message stands in a test (`npm test -- scripts`); `npm run format:check` checks the formatting. The work is done when these are clean and both accepting verdicts stand in the pull request with the hash of the final commit, or of the commit after which only a merge of the base branch without a conflict came in.
+The project's own test checks the links, that no page links the probe of a known defect, the sidebar, that the error codes are complete, and that every code example and message stands in a test (`npm test -- scripts`); `npm run format:check` checks the formatting. The work is done when these are clean and both accepting verdicts stand in the pull request with the hash of the final commit, or of the commit after which only a merge of the base branch without a conflict came in.

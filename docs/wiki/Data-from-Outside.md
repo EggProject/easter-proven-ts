@@ -37,7 +37,7 @@ export async function parsedPrice(read: () => Promise<number>): Promise<Positive
 }
 ```
 
-If the parameter is declared as `() => Promise<PositiveOrZeroNumber>`, the plugin believes the declaration at build time. A callback that breaks it is found only when the program runs, by the check of the return value, and only when that function promises the condition: a function that returns the value as `number` [passes it on](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
+If the parameter is declared as `() => Promise<PositiveOrZeroNumber>`, the plugin believes the declaration at build time. A callback that breaks it is found only when the program runs, by the check of the return value, and only when that function promises the condition: a function that returns the value as `number` passes it on ([#35](https://github.com/EggProject/easter-proven-ts/issues/35)).
 
 ## A package
 
@@ -77,7 +77,7 @@ flowchart TD
   E -->|no| X["CP200: write the module in TypeScript; for a file that is no JavaScript, name the file itself and declare only plain data"]
 ```
 
-A declaration such as `declare module "shop"`, `declare function` or `declare global` gives a function without such an import. The plugin believes it, also when it stands in a declaration file of the project ([#36](https://github.com/EggProject/easter-proven-ts/issues/36)); [What is proven](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass) has the forms.
+A declaration such as `declare module "shop"`, `declare function` or `declare global` gives a function without such an import. The plugin believes it, also when it stands in a declaration file of the project ([#36](https://github.com/EggProject/easter-proven-ts/issues/36)).
 
 **A type in a declaration file of the project** has its conditions proven and checked at run time as if it stood in a source.
 
@@ -90,7 +90,7 @@ A declaration such as `declare module "shop"`, `declare function` or `declare gl
 
 With both ways, build the JavaScript of the package from that source before the program runs. ttsc does not write it for a project under `references`, and nothing compares the two. Another module than the one TypeScript reads can also run for other reasons, such as the setting `paths`: see [Another module runs](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#another-module-runs).
 
-**These imports pass,** because no compiler keeps them in the JavaScript: `import type`, `export type`, the type `import("./types").Price` and the JSDoc tag `@import`. Write `import type { Price } from "./types"` rather than `import("./types").Price`: a condition behind the second form is neither proven nor checked, see [What is proven](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
+**These imports pass,** because no compiler keeps them in the JavaScript: `import type`, `export type`, the type `import("./types").Price` and the JSDoc tag `@import`. Write `import type { Price } from "./types"` rather than `import("./types").Price`: a condition behind the second form is neither proven nor checked ([#33](https://github.com/EggProject/easter-proven-ts/issues/33)).
 
 **These imports of a declaration file that describes JavaScript are `CP200`,** also when they name only types, because it depends on the compiler whether the import stays in the JavaScript:
 
@@ -110,7 +110,7 @@ With both ways, build the JavaScript of the package from that source before the 
 
 **JavaScript without a declaration file** belongs to the project by the same rule. An import that runs it, such as `import "./setup.js"`, is `CP900` when TypeScript does not read the file; when TypeScript reads the file and does not check its types, the `CP900` stands in the JavaScript file itself. Only the import of `createElement` is `CP200`. See [CP900](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#cp900).
 
-**JavaScript of the project can also run without an error,** for example by `import(("./setup.js"))`, with its name in parentheses, or by `import "./setup.js?run"` with `declare module "*?run"`. [What is proven](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass) has the forms that were run.
+**JavaScript of the project can also run without an error,** for example by `import(("./setup.js"))`, with its name in parentheses, or by `import "./setup.js?run"` with `declare module "*?run"`. These forms are part of [#115](https://github.com/EggProject/easter-proven-ts/issues/115) and [#36](https://github.com/EggProject/easter-proven-ts/issues/36).
 
 **JavaScript with the types of another package.** For a package without types of its own TypeScript [looks in `@types`](https://www.typescriptlang.org/docs/handbook/modules/reference.html#node_modules-package-lookups), and in the folders `node_modules` further up. When the import runs a package of the project that `exclude` does not name, such as a package of the workspace, nothing compares those types with its JavaScript, so [the import is `CP900`](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/loadedpackages_test.go), with every setting of `allowJs`. [Some forms](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#another-module-runs) still pass without a message ([#154](https://github.com/EggProject/easter-proven-ts/issues/154)). The plugin looks for the package as Node.js does:
 
@@ -174,6 +174,6 @@ contract PositiveOrZeroNumber (Number.isFinite(value) && value >= 0) violated at
 
 A `catch` that answers every `RangeError` with "bad input" also hides these violations. Compare `error.name`, or throw another kind of `Error` from your own functions.
 
-Not every type is checked at run time: [What is proven](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass) lists the forms without a check, such as a destructured parameter. A value of a type such as `Request` or `URLSearchParams` is not checked either: read plain strings from it and test those, as [the route handler of the Next.js example](https://github.com/EggProject/easter-proven-ts/blob/main/examples/nextjs/app/api/total/route.ts) does. [A package](https://github.com/EggProject/easter-proven-ts/wiki/Data-from-Outside#a-package) names types of an installed package that are not checked.
+Not every type is checked at run time: a destructured parameter, for example, gets no check ([#33](https://github.com/EggProject/easter-proven-ts/issues/33)), and [What is proven](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass) says where the others are listed. A value of a type such as `Request` or `URLSearchParams` is not checked either: read plain strings from it and test those, as [the route handler of the Next.js example](https://github.com/EggProject/easter-proven-ts/blob/main/examples/nextjs/app/api/total/route.ts) does. [A package](https://github.com/EggProject/easter-proven-ts/wiki/Data-from-Outside#a-package) names types of an installed package that are not checked.
 
 Sources: [parsePrice](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/parse-price/src/main.ts), [parseInt](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-numbers-and-strings/src/parse-int.ts), [Infinity through a filter](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/array-operations-wrong/src/main.ts), [JSON with a test after the cast](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-objects/src/json-parse.ts), [promises](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/async-proven/src/main.ts) with [their runtime calls](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/async-proven/expect.json), [the runtime message](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/runtime-structural/expect.json), [the emitted error](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/checks.go), [the types that are checked](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/shapes.go).
