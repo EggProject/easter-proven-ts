@@ -1,6 +1,6 @@
 // The steps that run the plugin: one for each fixture, for each case of the renaming test and for each example, the test of the output folder and the test of the bundled solver, each with what it reads.
 import { FIXTURES, NODE_TEST, TEST_ENDING, join, moduleInputs, readText } from "./step-inputs.mjs";
-import { REPOSITORY_ROOT, TESTS_PATH } from "./settings.mjs";
+import { KNOWN_HOLE_PREFIX, REPOSITORY_ROOT, TESTS_PATH } from "./settings.mjs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -52,7 +52,7 @@ const EXAMPLE_DATA = {
  */
 const FIXTURE_DATA = {
   // Its moduleSuffixes make TypeScript look for the declarations of the library under a second name.
-  "known-hole-silent-resolution-modules": [
+  [`${KNOWN_HOLE_PREFIX}silent-resolution-modules`]: [
     /^packages\/types\/(?:index|internal)\.fake\.(?:d\.)?tsx?$/u,
   ],
 };

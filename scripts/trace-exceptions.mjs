@@ -1,5 +1,8 @@
 // Where a traced step may differ from what scripts/steps.mjs states, each with the reason. scripts/trace.mjs applies them.
 import { FIXTURES, PLUGIN_GO } from "./step-inputs.mjs";
+import { KNOWN_HOLE_PREFIX } from "./settings.mjs";
+
+const PACKAGE_MODULES = `${KNOWN_HOLE_PREFIX}silent-package-modules`;
 
 /**
  * What a step reads, of the repository or of an npm package, although a change of it cannot change its result: every step, or those that the entry names.
@@ -72,8 +75,8 @@ const STATED_WITHOUT_USE = [
   {
     reason:
       "a bundler would use it in place of the package, and the fixture shows that the plugin does not see that",
-    step: /^fixtures known-hole-silent-package-modules$/u,
-    used: new RegExp(String.raw`^${FIXTURES}known-hole-silent-package-modules/own/.+\.mjs$`, "u"),
+    step: new RegExp(`^fixtures ${PACKAGE_MODULES}$`, "u"),
+    used: new RegExp(String.raw`^${FIXTURES}${PACKAGE_MODULES}/own/.+\.mjs$`, "u"),
   },
   {
     reason:
@@ -83,7 +86,7 @@ const STATED_WITHOUT_USE = [
   },
   {
     reason: "it is compiled and does not run, so only the types of the package are read",
-    step: /^fixtures (?:coverage-jsx-and-packages|known-hole-silent-package-modules)$/u,
+    step: new RegExp(`^fixtures (?:coverage-jsx-and-packages|${PACKAGE_MODULES})$`, "u"),
     used: /^react$/u,
   },
 ];
