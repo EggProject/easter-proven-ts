@@ -139,7 +139,7 @@ const objectionsTo = async (location, locked, registry) => {
  */
 const isPlace = (location, own) => {
   const { folder = "" } = PLACE.exec(location)?.groups ?? { folder: location };
-  const isInside = own.some((other) => other !== "" && folder.startsWith(`${other}/`));
+  const isInside = own.some((other) => folder.startsWith(`${other}/`));
   return own.includes(folder) && !folder.startsWith(OUTSIDE) && !isInside;
 };
 

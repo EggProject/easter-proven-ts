@@ -1,9 +1,9 @@
 // Tests of scripts/own-packages.mjs through scripts/audit.mjs: what a lock file states about the folders of our own packages. The command `npm ci` believes some of it, without a look into the package.json.
 import { LOCK_FILES, SUCCESS } from "#scripts/settings.mjs";
 import { MEMBER, checkProject, entryOf, lockFileWith } from "./audit-checkout.mjs";
+import { REPAIRED, VERSION, addressOf, digestOf } from "./audit-registry.mjs";
 import { readFile, writeFile } from "node:fs/promises";
 import { NOT_CHECKED } from "#scripts/audit.mjs";
-import { VERSION } from "./audit-registry.mjs";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
@@ -98,6 +98,20 @@ const checkExample = async (name) => {
   });
 };
 
+// For the project itself npm always writes the name.
+await test("an entry of the project without its name fails", async () => {
+  const { report, status } = await checkProject({}, async (root) => {
+    const file = path.join(root, LOCK_FILE);
+    const text = await readFile(file, "utf8");
+    await writeFile(
+      file,
+      text.replace('"name":"project","workspaces"', () => '"workspaces"'),
+    );
+  });
+  assert.equal(status, NOT_CHECKED, report);
+  assert.ok(report.includes('the package.json states name "project"'), report);
+});
+
 await test("the name of the folder of the checkout decides nothing", async (context) => {
   await Promise.all(
     Object.entries(NAMES).map(async ([title, name]) => {
@@ -148,6 +162,29 @@ await test("a workspace with a lock file of its own fails, because npm does not 
   assert.equal(status, NOT_CHECKED, report);
   const reason = `npm does not read the lock files of these workspaces: ${MEMBER}`;
   assert.ok(report.includes(reason), report);
+});
+
+await test("an entry of our own without the name that its folder does not have fails", async () => {
+  const { report, status } = await checkProject({}, async (root) => {
+    await writeFile(path.join(root, OWN_PACKAGE), JSON.stringify({ ...OWN, name: "own" }));
+  });
+  assert.equal(status, NOT_CHECKED, report);
+  assert.ok(report.includes(`  ${MEMBER}: the package.json states name "own"`), report);
+});
+
+// The path of the second folder begins like the one of the first, and is not inside of it.
+await test("a package in a folder of our own passes", async () => {
+  const second = `${MEMBER}-second`;
+  const [integrity, resolved] = [digestOf("tool", REPAIRED), addressOf("tool", REPAIRED)];
+  const entries = {
+    [second]: { dependencies: { tool: REPAIRED }, version: VERSION },
+    [`${second}/node_modules/tool`]: { integrity, resolved, version: REPAIRED },
+    [`node_modules/${second}`]: { link: true, resolved: second },
+  };
+  const { report, status } = await checkProject({
+    [LOCK_FILE]: lockFileWith("tool", {}, entries),
+  });
+  assert.equal(status, SUCCESS, report);
 });
 
 await test("our own packages pass as npm writes them", async (context) => {
