@@ -8,6 +8,9 @@ on:
 
 permissions: {}
 
+# As in ci.yml.
+cache-mode: read
+
 jobs:
   reviews:
     runs-on: ubuntu-24.04

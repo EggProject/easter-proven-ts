@@ -8,6 +8,9 @@ on:
 
 permissions: {}
 
+# As in ci.yml.
+cache-mode: read
+
 jobs:
   # Not the name of the check that main requires: a run on main would stand for that check.
   daily-audit:

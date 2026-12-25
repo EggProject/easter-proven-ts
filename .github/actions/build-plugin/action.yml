@@ -1,4 +1,4 @@
-# Builds what several jobs need and no cache holds yet: the z3 packages, the compiled Go packages and the plugin. When every entry exists it installs nothing and ends within seconds.
+# Builds what several jobs of a pull request need and no cache holds yet: the z3 packages, the compiled Go packages and the plugin. When every entry exists it installs nothing and ends within seconds. Only main.yml calls it, because only the caches of main are trusted (../cache-trust/action.yml).
 name: Build plugin
 description: Builds and caches the z3 platform packages, the compiled Go packages and the plugin, each only when its inputs changed.
 
@@ -17,17 +17,11 @@ runs:
     - if: steps.existing.outputs.solvers-hit != 'true' || steps.existing.outputs.go-objects-hit != 'true' || steps.existing.outputs.plugin-hit != 'true'
       uses: ./.github/actions/setup
 
-    - name: Restore what the missing ones are built from
-      id: restored
+    - name: Build the missing z3 packages and restore what the Go packages are compiled from
       uses: ./.github/actions/caches
       with:
+        solvers: ${{ steps.existing.outputs.solvers-hit != 'true' }}
         go-objects: ${{ steps.existing.outputs.go-objects-hit != 'true' }}
-        plugin-objects: ${{ steps.existing.outputs.plugin-hit != 'true' }}
-
-    - name: Build the z3 5.5.0 platform packages from the pinned wheels (SHA-256 verified)
-      if: steps.existing.outputs.solvers-hit != 'true'
-      shell: bash
-      run: npm run solvers:build
 
     - if: steps.existing.outputs.solvers-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -49,10 +43,12 @@ runs:
           ~/.cache/go-build
         key: ${{ steps.existing.outputs.go-objects-key }}
 
-    - name: Build the plugin
-      if: steps.existing.outputs.plugin-hit != 'true'
-      shell: bash
-      run: npm run plugin:build
+    # After the others are saved: a plugin that cannot be built loses nothing of them.
+    - name: Build the plugin when it is missing
+      id: plugin
+      uses: ./.github/actions/caches
+      with:
+        plugin: ${{ steps.existing.outputs.plugin-hit != 'true' }}
 
     - if: steps.existing.outputs.plugin-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -60,8 +56,9 @@ runs:
         path: node_modules/.cache/ttsc/plugins
         key: ${{ steps.existing.outputs.plugin-key }}
 
-    - if: steps.existing.outputs.plugin-hit != 'true' && steps.restored.outputs.plugin-objects-hit != 'true'
+    # There is no key when a merge at the same time has saved the plugin.
+    - if: steps.plugin.outputs.plugin-objects-key != '' && steps.plugin.outputs.plugin-objects-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: node_modules/.cache/ttsc/go-build
-        key: ${{ steps.restored.outputs.plugin-objects-key }}
+        key: ${{ steps.plugin.outputs.plugin-objects-key }}

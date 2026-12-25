@@ -10,6 +10,9 @@ on:
 permissions:
   contents: read
 
+# As in ci.yml.
+cache-mode: read
+
 # One run after the other: two at the same time could push over each other.
 concurrency:
   group: wiki
