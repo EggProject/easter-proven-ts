@@ -119,7 +119,7 @@ The builds of the linked examples are green, and the function `stored` of each r
 | [the field `browser` of a `package.json`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/known-hole-silent-package-modules/src/browser-field.ts), as in `"browser": { "effect": "./own/effect.mjs" }`                                                                           | Vite, and Rolldown for the platform `browser`: the field [replaces modules](https://github.com/defunctzombie/package-browser-field-spec)                 |
 | [`paths` in a second `tsconfig.json`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/known-hole-silent-package-modules/src/nearer-configuration.ts) that stands nearer to the source than the one of the check                                                                  | Rolldown, which reads [the nearest `tsconfig.json`](https://rolldown.rs/options/tsconfig)                                                                |
 
-The check of each linked example is green, and the function `stored` of its bundle returns `-1`. Write a file that replaces a package in TypeScript, inside `include`, and import it by its path.
+The check of each linked example is green, and the function `stored` of its bundle returns `-1`. The check is also green when [`resolve.alias`](https://vite.dev/config/shared-options.html#resolve-alias) in the configuration of Vite puts a file of the project in the place of the package, and [the bundle of Vite runs that file](https://github.com/EggProject/easter-proven-ts/issues/154#issuecomment-8058042108). Write a file that replaces a package in TypeScript, inside `include`, and import it by its path.
 
 ## exclude
 
