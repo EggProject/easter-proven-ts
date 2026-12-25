@@ -25,7 +25,8 @@ const FOUND = 3;
 // One line about moved defects.
 const SINGLE = 1;
 // The code of the plugin is everything in packages/ except what an update of a dependency changes, and texts for people.
-const PLUGIN_CODE = /^packages\/(?!(?:.*\/)?(?:package(?:-lock)?\.json|LICENSE\.txt|[^/]*\.md)$)/u;
+const PLUGIN_CODE =
+  /^packages\/(?!(?:.*\/)?(?:package(?:-lock)?\.json|LICENSE(?:\.txt)?|[^/]*\.md)$)/u;
 const WORD = /[\p{L}\p{N}]/u;
 const SEARCHED_IN_VAIN = /^ *searched (?<words>.+), nothing found\.?$/u;
 const FOUND_NOTHING = /^ *nothing\.?[ \t]*(?:\n|$)/iu;

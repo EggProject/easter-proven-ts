@@ -686,8 +686,8 @@ function requireDependencies(repo, number) {
 // A comment that begins a line; without an end it goes to the end of the text, as on GitHub. A code block counts as written
 // text: where one ends depends on the lists and quotations around it, and a wrong guess would hide a section that stands there.
 const COMMENT = /^ {0,3}<!--[^]*?(?:-->|$(?![^]))/gmu;
-// What a form has in the place of the words that somebody has to write, and a tag of HTML. A link in angle brackets stays.
-const PLACEHOLDER = /\{\{[^{}\n]*\}\}|<(?![^<>\n]*https?:)[^<>\n]*>/gu;
+// What a form has in the place of the words that somebody has to write, and a tag of HTML. A link in angle brackets stays, but not in a comment.
+const PLACEHOLDER = /\{\{[^{}\n]*\}\}|<(?!(?!!--)[^<>\n]*https?:)[^<>\n]*>/gu;
 const RESEARCH_HEADING = /^Kutatás[ \t]*#*[ \t]*(?:\n|$)/;
 const SEARCHED = /^[ \t]*(?:[*-][ \t]+)?Keresve:.*[\p{L}\p{N}]/mu;
 const RESULT = /^[ \t]*(?:[*-][ \t]+)?Találat:[^]*?(?=^[ \t]*(?:[*-][ \t]+)?(?:Keresve|Nem igazolt|Találat):|^ {0,3}#{1,6}[ \t]|^🤖|$(?![^]))/gmu;

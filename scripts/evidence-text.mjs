@@ -3,8 +3,8 @@ import { REPOSITORY_ADDRESS } from "./settings.mjs";
 
 // A comment that begins a line; without an end it goes to the end of the text, as on GitHub. A code block counts as written text: where one ends depends on the lists and quotations around it, and a wrong guess would hide a section that stands there.
 const COMMENT = /^ {0,3}<!--[^]*?(?:-->|$(?![^]))/gmu;
-// What a form has in the place of the words that somebody has to write, and a tag of HTML, which is no word either. A link in angle brackets stays.
-const PLACEHOLDER = /\{\{[^{}\n]*\}\}|<(?![^<>\n]*https?:)[^<>\n]*>/gu;
+// What a form has in the place of the words that somebody has to write, and a tag of HTML, which is no word either. A link in angle brackets stays, but not in a comment.
+const PLACEHOLDER = /\{\{[^{}\n]*\}\}|<(?!(?!!--)[^<>\n]*https?:)[^<>\n]*>/gu;
 const { pathname: OWN_PATH } = new URL(`${REPOSITORY_ADDRESS}/`.toLowerCase());
 // Where GitHub shows the content of a repository; api.github.com puts one more folder before its path.
 const GITHUB = /^(?:(?:api\.|codeload\.|www\.)?github\.com|raw\.githubusercontent\.com)$/u;

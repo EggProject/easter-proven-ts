@@ -109,6 +109,7 @@ await test("only the code of the plugin asks a commit for its sources", async (c
   const cases = {
     "docs/packages/file.go": SUCCESS,
     "package-lock.json": SUCCESS,
+    "packages/plugin/LICENSE": SUCCESS,
     "packages/plugin/README.md": SUCCESS,
     "packages/plugin/go/solvers/binaries.json": FOUND,
     "packages/plugin/package.json": SUCCESS,
@@ -162,6 +163,7 @@ await test("a description names the sources of a change of the plugin", async ()
         [`## Sources\n- Searched: types\n- Found: ${REPOSITORY_ADDRESS}`, FOUND],
         [`## Sources\n- Searched: types\n## Why\n- Found: ${LINK}`, FOUND],
         [`<!--\n${SOURCES}\n-->`, FOUND],
+        [`## Sources\n- Searched: types\n- Found: a method <!-- ${LINK} -->`, FOUND],
         [`text\n\n<!--\n\n${SOURCES}`, FOUND],
         [SOURCES, SUCCESS],
         [`\`\`\`foo\`\`\` is dropped.\n\n${SOURCES}`, SUCCESS],
