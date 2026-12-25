@@ -8,11 +8,12 @@ function lower(): number {
   return 1;
 }
 
-export function price(): PositiveOrZeroNumber {
+export function price(): number {
   shared.price = 5;
   const socket: { readonly opened: number } = runInNewContext("({ get opened() { return lower(); } })", { lower });
   if (shared.price !== 5) {
     return 0;
   }
-  return socket.opened === 1 ? shared.price - 1 : 0;
+  const item: { price: PositiveOrZeroNumber } = { price: socket.opened === 1 ? shared.price - 1 : 0 };
+  return item.price;
 }

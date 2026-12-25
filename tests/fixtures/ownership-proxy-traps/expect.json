@@ -11,9 +11,25 @@
       {
         "code": "CP402",
         "file": "src/proxy-trap-stores-target.ts",
+        "line": 14,
+        "contains": [
+          "amounts cannot be moved into parameter this of the iterator of amounts, which stores it at src/proxy-trap-stores-target.ts:21: amounts is declared outside this function."
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/proxy-trap-stores-target.ts",
         "line": 15,
         "contains": [
           "one cannot be moved into parameter this of one.amount, which stores it at src/proxy-trap-stores-target.ts:21: amounts is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/proxy-trap-stores-target.ts",
+        "line": 21,
+        "contains": [
+          "amounts cannot be moved into parameter this of amounts.push, which stores it at src/proxy-trap-stores-target.ts:21: amounts is declared outside this function."
         ]
       },
       {
