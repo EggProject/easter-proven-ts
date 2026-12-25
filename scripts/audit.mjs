@@ -7,10 +7,10 @@ import {
   TOLERATED_SEVERITIES,
   VULNERABLE_PACKAGE,
 } from "./settings.mjs";
-import { mkdir, writeFile } from "node:fs/promises";
 import { runNpm, withEmptyDirectory } from "./npm-program.mjs";
 import { openCheckout } from "./tracked-files.mjs";
 import path from "node:path";
+import { writeFile } from "node:fs/promises";
 
 /**
  * An advisory about a package.
@@ -81,24 +81,21 @@ const describe = ({ fixAvailable, name, nodes, range, severity, via }) => {
 };
 
 /**
- * Runs npm audit over a lock file. The file stands alone in a directory, because it has one more entry than the one in the checkout.
- * @param {string} folder - The folder of the lock file, relative to the checkout. The copy lies in a folder with the same path below the directory. In one that is less deep, the path of a link could lead out of the topmost folder of the computer, and npm audit would fail.
+ * Runs npm audit over a lock file. The file stands alone in a directory, because its entries are prepared for npm audit and differ from those in the checkout.
  * @param {string} text - The content of the lock file.
  * @param {string} registry - The address of the registry.
  * @returns {Promise<{ readonly errors: string, readonly output: string }>} What npm prints.
  */
-const runAudit = async (folder, text, registry) => {
+const runAudit = async (text, registry) => {
   const answer = await withEmptyDirectory(async (directory) => {
-    const project = path.join(directory, folder);
-    await mkdir(project, { recursive: true });
-    await writeFile(path.join(project, "package-lock.json"), text);
-    return runNpm(project, [
+    await writeFile(path.join(directory, "package-lock.json"), text);
+    return runNpm(directory, [
       "audit",
       "--json",
       "--package-lock-only",
       `--registry=${registry}`,
       // Without it npm looks for the project in the directories above.
-      `--prefix=${project}`,
+      `--prefix=${directory}`,
     ]);
   });
   return answer;
@@ -120,18 +117,16 @@ const readVulnerabilities = (output) => {
 
 /**
  * Asks the registry about the packages of a lock file, and about one more that is known to be vulnerable: without it, an answer that says nothing would look like one without a vulnerability.
- * @param {string} folder - The folder of the lock file, relative to the checkout.
  * @param {import("./lock-files.mjs").LockFile} lockFile - The content of the lock file.
  * @param {string} registry - The address of the registry.
  * @returns {Promise<Vulnerability[]>} The vulnerable packages of the lock file.
  * @throws {Error} When npm does not report the package that is known to be vulnerable.
  */
-const findVulnerabilities = async (folder, lockFile, registry) => {
+const findVulnerabilities = async (lockFile, registry) => {
   // No entry of the lock file has this name. In a UUID npm replaces the digits by asterisks.
   const control = `${PACKAGE_FOLDER}${crypto.getRandomValues(new Uint8Array(CONTROL_BYTES)).toHex()}`;
   const packages = { ...lockFile.packages, [control]: VULNERABLE_PACKAGE };
-  const text = JSON.stringify({ ...lockFile, packages });
-  const { errors, output } = await runAudit(folder, text, registry);
+  const { errors, output } = await runAudit(JSON.stringify({ ...lockFile, packages }), registry);
   const found = readVulnerabilities(output);
   if (found.every(({ nodes }) => !nodes.includes(control))) {
     const { name, version } = VULNERABLE_PACKAGE;
@@ -151,8 +146,7 @@ const findVulnerabilities = async (folder, lockFile, registry) => {
  */
 const auditLockFile = async (root, file, sources) => {
   const { length, lockFile } = await readLockFile(path.join(root, file), sources);
-  const { address } = sources.registry;
-  const vulnerable = await findVulnerabilities(path.dirname(file), lockFile, address);
+  const vulnerable = await findVulnerabilities(lockFile, sources.registry.address);
   const isTolerated = vulnerable
     .flatMap((found) => severitiesOf(found))
     .every((severity) => TOLERATED_SEVERITIES.test(severity));

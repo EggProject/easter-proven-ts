@@ -246,7 +246,7 @@ await test("an entry for a folder that npm installs nothing into fails", async (
   );
 });
 
-// The command `npm ci` installs nothing for a linked folder outside of the project.
+// The command `npm ci` installs nothing for a linked folder outside of the project. Two such folders can also be one for `npm audit`, which works in another folder, not as deep.
 await test("a package inside a linked folder outside of the project fails", async () => {
   const project = { dependencies: { own: "file:../own" }, name: "app" };
   const packages = {
