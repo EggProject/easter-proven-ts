@@ -38,7 +38,7 @@ case "$*" in
     ;;
   *"pulls/17 --jq .title, .body") printf '%s\\n' "$FAKE_TITLE" "$FAKE_DESCRIPTION" ;;
   *"pulls/17 --jq .title") printf '%s\\n' "$FAKE_TITLE" ;;
-  *"/issues/"*" --jq .body") printf '%s\\n' "$FAKE_ISSUE" ;;
+  *"/issues/"*" --jq .body | @json") printf '%s' "$FAKE_ISSUE" | jq --raw-input --slurp . --compact-output ;;
   *"pulls/17 --jq .body") printf '%s\\n' "$FAKE_DESCRIPTION" ;;
 esac
 `;

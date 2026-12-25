@@ -1,6 +1,7 @@
 // Checks that a text names its evidence: the message of a commit and the description of a pull request that change the code of the plugin name what the web search found or that it found nothing, and a defect that was moved to an issue has the reason why it was not repaired in the same pull request, there and in the issue. It finds a missing text, not a wrong one: whether a source supports the change and a reason is good, the review judges.
-import { ARGUMENTS_START, EMPTY_LENGTH, REPOSITORY_ADDRESS, SUCCESS } from "./settings.mjs";
-import { changedNames, isMerging } from "./git-objects.mjs";
+import { ARGUMENTS_START, EMPTY_LENGTH, SUCCESS } from "./settings.mjs";
+import { ITEM, hasSource, sectionOf, valuesOf } from "./evidence-text.mjs";
+import { changedNames, decode, isMerging, keptMessage, lastChangedNames } from "./git-objects.mjs";
 import { readFile } from "node:fs/promises";
 import { runCaptured } from "./child-process.mjs";
 
@@ -15,65 +16,26 @@ const NOT_CHECKED = 1;
 const FOUND = 3;
 // The code of the plugin is everything in packages/ except what an update of a dependency changes, and texts for people.
 const PLUGIN_CODE = /^packages\/(?!(?:.*\/)?(?:package(?:-lock)?\.json|LICENSE\.txt|[^/]*\.md)$)/u;
-// What GitHub does not show, what only quotes an example, and what nobody has filled in yet.
-const NOT_WRITTEN = /<!--[^]*?-->|^ *(?<fence>`{3,}|~{3,})[^]*?^ *\k<fence>|\{\{[^]*?\}\}/gmu;
-const LINK = /https?:\/\/[^\s<>()[\]]+/gu;
+// What Git says in GIT_EDITOR when it opens no editor (https://git-scm.com/docs/githooks).
+const NO_EDITOR = ":";
 const WORD = /[\p{L}\p{N}]/u;
-const ITEM = String.raw`^[ \t]*(?:[*-][ \t]+)?`;
 const SEARCHED_IN_VAIN = /^ *searched (?<words>.+), nothing found\.?$/u;
 const FOUND_NOTHING = /^ *nothing\.?$/iu;
+const LETTER = /\p{L}/u;
 const NO_DEFECT = new RegExp(String.raw`${ITEM}None\.?[ \t]*$`, "mu");
-// The number of an issue or of a pull request, also as a link, and the reason after it.
+// A line of a list, or one that begins with the number of an issue or says that there is none.
+const DEFECT_LINE = /^[ \t]*(?:[*-][ \t]+\S|\[?#\d|None\.?[ \t]*$).*$/gmu;
+// The number of an issue or of a pull request, also as a link, and the reason after the colon.
 const REASON = new RegExp(
-  String.raw`${ITEM}\[?#(?<number>\d+)(?:\]\([^)\s]*\))?(?<reason>.*)$`,
+  String.raw`${ITEM}\[?#(?<number>\d+)(?:\]\([^)\s]*\))?:(?<reason>.*)$`,
   "gmu",
 );
 const SOURCES_HEADING = "Sources";
 const DEFECTS_HEADING = "Defects moved to an issue";
+const DEFECTS_FORM = `## ${DEFECTS_HEADING}
+- #<issue>: <what exactly prevents the repair in this pull request>`;
 // The heading of the issue template, which is Hungarian (.agents/templates/issue/base/issue.md).
 const ISSUE_HEADING = "Miért külön issue";
-
-/**
- * The text that somebody wrote, without what is not shown, quoted or not filled in.
- * @param {string} text - The text, as GitHub gives it.
- * @returns {string} The text that counts, with the line ends of Linux.
- */
-const writtenText = (text) => text.replaceAll("\r\n", "\n").replaceAll(NOT_WRITTEN, "");
-
-/**
- * What stands below a heading of the first or the second level, up to the next one. The same heading can stand in several comments.
- * @param {string} text - The text.
- * @param {string} heading - The heading.
- * @returns {string} The sections; an empty text when there is none.
- */
-const sectionOf = (text, heading) => {
-  const sections = writtenText(text).split(/^##?[ \t]+/mu);
-  const firstLine = new RegExp(String.raw`^${heading}[ \t]*(?:\n|$)`, "u");
-  const wanted = sections.filter((section) => firstLine.test(section));
-  return wanted.map((section) => section.slice(heading.length)).join("\n");
-};
-
-/**
- * Whether a text has a link that leads out of this repository.
- * @param {string} text - The text.
- * @returns {boolean} True when it does.
- */
-const hasSource = (text) => {
-  const own = REPOSITORY_ADDRESS.toLowerCase();
-  const links = text.match(LINK) ?? [];
-  return links.some((link) => URL.canParse(link) && !link.toLowerCase().startsWith(own));
-};
-
-/**
- * What the lines with a name have after it.
- * @param {string} text - The text.
- * @param {string} name - The name, which a colon follows.
- * @returns {string[]} One text per line.
- */
-const valuesOf = (text, name) => {
-  const line = new RegExp(`${ITEM}${name}:(?<value>.*)$`, "gmu");
-  return Array.from(text.matchAll(line), ({ groups }) => groups?.value.trim() ?? "");
-};
 
 /**
  * The changed files that are code of the plugin.
@@ -103,14 +65,34 @@ const report = (missing, complete) => {
 };
 
 /**
+ * The message that a commit gets. Below a message in an editor Git shows a diff with --verbose, which is no part of it.
+ * @param {string} file - The file with the message.
+ * @returns {Promise<string>} The message.
+ */
+const readMessage = async (file) => {
+  const message = await readFile(file, "latin1");
+  return decode(process.env.GIT_EDITOR === NO_EDITOR ? message : await keptMessage(message));
+};
+
+/**
+ * The changed files of the plugin in the commit that Git is about to make. Without a staged change it is an edit of the message of the last commit, whose files count then. Git does not tell a hook about an edit that also changes files.
+ * @returns {Promise<string[]>} Their names.
+ */
+const committedPluginCode = async () => {
+  const staged = await changedNames(["--cached"]);
+  const names = staged.length === EMPTY_LENGTH ? await lastChangedNames() : staged;
+  return names.filter((name) => PLUGIN_CODE.test(name));
+};
+
+/**
  * Checks the message of a commit that Git is about to make. A merge brings in commits that have their own messages.
  * @param {string} file - The file with the message.
  * @returns {Promise<number>} The exit status.
  */
 const checkCommit = async (file) => {
   const [message, names, merging] = await Promise.all([
-    readFile(file, "utf8"),
-    changedPluginCode(["--cached"]),
+    readMessage(file),
+    committedPluginCode(),
     isMerging(),
   ]);
   if (merging || names.length === EMPTY_LENGTH) {
@@ -171,8 +153,18 @@ const reasonsIn = (text, heading) => {
   const lines = sectionOf(text, heading).matchAll(REASON);
   return Array.from(lines, ({ groups }) => {
     const { number = "", reason = "" } = groups ?? {};
-    return { hasReason: WORD.test(reason), number };
+    return { hasReason: LETTER.test(reason), number };
   });
+};
+
+/**
+ * Whether a line names one issue and a reason.
+ * @param {string} line - The line.
+ * @returns {boolean} True when it does.
+ */
+const hasReasonForOne = (line) => {
+  const reasons = Array.from(line.matchAll(REASON), ({ groups }) => groups?.reason ?? "");
+  return reasons.some((reason) => LETTER.test(reason));
 };
 
 /**
@@ -198,18 +190,63 @@ const askGitHub = async (commandArguments) => {
 const missingInIssue = async (issue, pullRequest) => {
   const address = ["repos/{owner}/{repo}/issues", issue].join("/");
   const texts = await Promise.all([
-    askGitHub([address, "--jq", ".body"]),
-    askGitHub(["--paginate", `${address}/comments?per_page=100`, "--jq", ".[].body"]),
+    askGitHub([address, "--jq", ".body | @json"]),
+    askGitHub(["--paginate", `${address}/comments?per_page=100`, "--jq", ".[].body | @json"]),
   ]);
-  const reasons = texts.flatMap((text) => reasonsIn(text, ISSUE_HEADING));
+  // One line for each text, because a text that ends within a code block must not hide the next one.
+  const bodies = texts.join("\n").split("\n").filter(Boolean);
+  const reasons = bodies.flatMap((body) =>
+    reasonsIn(/** @type {string | null} */ (JSON.parse(body)) ?? "", ISSUE_HEADING),
+  );
   return reasons.some(({ hasReason, number }) => hasReason && number === pullRequest)
     ? []
     : [
         `the issue #${issue} does not say why its defect was not repaired in the pull request #${pullRequest}.
-Add this section to the issue, or to a comment there when the issue existed before. An edit of the issue starts no check: start the failed run again after it.
+Add this section to the issue, or to a comment there when the issue existed before. On an issue with the label needs-human write no comment, because it counts as an answer: add the section to its description. An edit of the issue starts no check: start the failed run again after it.
 ## ${ISSUE_HEADING}
 - #${pullRequest}: <what exactly prevents the repair there>`,
       ];
+};
+
+/**
+ * What is missing in the issues that took a defect. An issue that GitHub does not return hides nothing about the others.
+ * @param {readonly string[]} issues - Their numbers.
+ * @param {string} pullRequest - The number of the pull request.
+ * @returns {Promise<{ readonly failures: string[], readonly missing: string[] }>} What GitHub did not answer, and what is missing.
+ */
+const missingInIssues = async (issues, pullRequest) => {
+  const answers = await Promise.allSettled(
+    issues.map(async (issue) => missingInIssue(issue, pullRequest)),
+  );
+  return {
+    failures: answers.flatMap((answer) =>
+      answer.status === "rejected" ? [String(answer.reason)] : [],
+    ),
+    missing: answers.flatMap((answer) => (answer.status === "fulfilled" ? answer.value : [])),
+  };
+};
+
+/**
+ * What is missing in the section of the description about the moved defects.
+ * @param {string} section - The section.
+ * @returns {string[]} One text for each.
+ */
+const missingInSection = (section) => {
+  const lines = section.match(DEFECT_LINE) ?? [];
+  if (lines.length === EMPTY_LENGTH) {
+    return [
+      `the description does not say which defects were found and moved to an issue.
+Fill in this section of the description, outside of a code block, with one line for each issue:
+${DEFECTS_FORM}
+When there is none, write "- None".`,
+    ];
+  }
+  return lines
+    .filter((line) => !NO_DEFECT.test(line) && !hasReasonForOne(line))
+    .map(
+      (line) =>
+        `this line of the description does not name one issue and the reason why its defect is not repaired here: ${line.trim()}\n${DEFECTS_FORM}`,
+    );
 };
 
 /**
@@ -220,30 +257,14 @@ Add this section to the issue, or to a comment there when the issue existed befo
  */
 const checkMovedDefects = async (pullRequest, file) => {
   const text = await readFile(file, "utf8");
-  const reasons = reasonsIn(text, DEFECTS_HEADING);
-  const form = `## ${DEFECTS_HEADING}
-- #<issue>: <what exactly prevents the repair in this pull request>`;
-  if (reasons.length === EMPTY_LENGTH && !NO_DEFECT.test(sectionOf(text, DEFECTS_HEADING))) {
-    const missing = `the description does not say which defects were found and moved to an issue.
-Fill in this section of the description, outside of a code block, with one line for each issue:
-${form}
-When there is none, write "- None".`;
-    return report([missing], "");
-  }
-  const unexplained = reasons
-    .filter(({ hasReason }) => !hasReason)
-    .map(
-      ({ number }) =>
-        `the description names the issue #${number} without the reason why its defect is not repaired here.\n${form}`,
-    );
-  const issues = [...new Set(reasons.map(({ number }) => number))];
-  const inIssues = await Promise.all(
-    issues.map(async (issue) => missingInIssue(issue, pullRequest)),
-  );
-  return report(
-    [...unexplained, ...inIssues.flat()],
+  const numbers = reasonsIn(text, DEFECTS_HEADING).map(({ number }) => number);
+  const issues = [...new Set(numbers)];
+  const { failures, missing } = await missingInIssues(issues, pullRequest);
+  const status = report(
+    [...missingInSection(sectionOf(text, DEFECTS_HEADING)), ...missing, ...failures],
     `Every defect that was moved to an issue has its reason: ${issues.length} issues.`,
   );
+  return failures.length === EMPTY_LENGTH ? status : NOT_CHECKED;
 };
 
 /**

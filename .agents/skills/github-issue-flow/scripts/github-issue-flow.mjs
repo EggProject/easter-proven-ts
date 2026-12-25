@@ -683,22 +683,28 @@ function requireDependencies(repo, number) {
   throw new CheckError(`a #${number} függősége nincs megvizsgálva: nincs blocked by vagy blocking éle, és a beállításkommentjében sincs dependencies sor (settings --set 'dependencies=nincs, mert ...'): semmi nem íródott`);
 }
 
-// What GitHub does not show, what only quotes an example, and what nobody has filled in yet.
-const NOT_WRITTEN = /<!--[^]*?-->|^ *(`{3,}|~{3,})[^]*?^ *\1|\{\{[^]*?\}\}/gm;
+// A code block, a comment and what nobody has filled in yet: GitHub does not show it, or it only quotes an example. As in
+// CommonMark, a block without an end goes to the end of the text, and a comment within a paragraph ends in it. Code within
+// a line comes first, because no comment begins there; it stays.
+const NOT_WRITTEN = /^[ \t]*(?<fence>`{3,}|~{3,})[^]*?(?:^[ \t]*\k<fence>[`~]*[ \t]*$|$(?![^]))|(?<line>(?<!`)(?<code>`+)(?!`)(?:(?!\n[ \t]*\n)[^])*?(?<!`)\k<code>(?!`))|^ {0,3}<!--[^]*?(?:-->|$(?![^]))|<!--(?:(?!\n[ \t]*\n)[^])*?-->|\{\{.*?\}\}/gmu;
 const RESEARCH_HEADING = /^Kutatás[ \t]*(?:\n|$)/;
 const SEARCHED = /^[ \t]*(?:[*-][ \t]+)?Keresve:.*[\p{L}\p{N}]/mu;
-const FOUND_NOTHING = /^[ \t]*(?:[*-][ \t]+)?Találat:[ \t]*nincs\.?[ \t]*$/mu;
+const RESULT = /^[ \t]*(?:[*-][ \t]+)?Találat:[^]*?(?=^[ \t]*(?:[*-][ \t]+)?(?:Keresve|Nem igazolt|Találat):|$(?![^]))/gmu;
+const NO_RESULT = /Találat:[ \t]*nincs\.?[ \t]*$/mu;
 
-// Whether one text says what was searched on the web, and what was found or that nothing was.
+// Whether a link leads out of the repository.
+function isSource(repo, link) {
+  const address = link.replace(/[.,;:!?'"*_`]+$/, '');
+  if (!URL.canParse(address)) return false;
+  const { hostname, pathname } = new URL(address);
+  return hostname.replace(/^www\./, '') !== 'github.com' || !`${pathname}/`.toLowerCase().startsWith(`/${repo}/`.toLowerCase());
+}
+
+// Whether one text says what was searched on the web, and what was found or that nothing was. A result can have several paragraphs.
 function hasResearch(repo, text) {
-  const own = `https://github.com/${repo}`.toLowerCase();
-  const isSource = link => {
-    const address = link.toLowerCase();
-    return URL.canParse(link) && address !== own && !address.startsWith(`${own}/`);
-  };
-  const sections = text.replaceAll('\r\n', '\n').replace(NOT_WRITTEN, '').split(/^##?[ \t]+/m);
-  return sections.some(section => RESEARCH_HEADING.test(section) && SEARCHED.test(section)
-    && (FOUND_NOTHING.test(section) || (section.match(/https?:\/\/[^\s<>()[\]]+/g) ?? []).some(isSource)));
+  const written = text.replaceAll('\r\n', '\n').replace(NOT_WRITTEN, '$<line>');
+  return written.split(/^##?[ \t]+/m).some(section => RESEARCH_HEADING.test(section) && SEARCHED.test(section)
+    && (section.match(RESULT) ?? []).some(result => NO_RESULT.test(result) || (result.match(/https?:\/\/[^\s<>()[\]]+/g) ?? []).some(link => isSource(repo, link))));
 }
 
 // The text of an outsider does not count: a member writes the section into a comment there.

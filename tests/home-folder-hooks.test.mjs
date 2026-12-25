@@ -261,6 +261,18 @@ await test("the hooks ask a change of the plugin for its sources, and a merge fo
   });
 });
 
+await test("the hooks find no source in the diff below a message, and none that an amend took out", async () => {
+  await withHooks(async (directory, run) => {
+    const source = "Research: https://example.invalid/paper";
+    const missing = "its message names no source";
+    await stage(directory, { "packages/plugin/file.go": "changed\n" });
+    const inDiff = editorThatWrites(`clean\\n\\n${SCISSORS}\\n ${source}`);
+    await expectStop(run, [...inDiff, "commit"], missing);
+    await expectCommit(run, ["commit", "--message", `clean\n\n${source}`]);
+    await expectStop(run, ["commit", "--amend", "--message", "clean"], missing);
+  });
+});
+
 await test("npm ci may run the install script of lefthook, which installs the hooks", async () => {
   const text = await readFile(path.join(REPOSITORY_ROOT, "package.json"), "utf8");
   const { allowScripts } =
