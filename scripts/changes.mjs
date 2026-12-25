@@ -21,6 +21,11 @@ import { runCapturedBytes } from "./child-process.mjs";
  * @typedef {{ readonly files: readonly string[], readonly packages: readonly string[], readonly everything: string }} Changes
  */
 
+/**
+ * What the change of a file that every step reads affects.
+ * @typedef {Pick<Changes, "packages" | "everything">} Judgement
+ */
+
 // How a lock file begins the folder of each package.
 const PACKAGE_FOLDER = "node_modules/";
 // The last package that the folder of an installed one names, with the slash before it.
@@ -28,10 +33,10 @@ const LAST_PACKAGE = /(?:^|\/)node_modules\/(?:@[^/]+\/)?[^/]+$/u;
 const LOCK_FILE = "package-lock.json";
 const MANIFEST = "package.json";
 // The fields of package.json that name packages: a change of them is judged package by package.
-const DEPENDENCY_FIELDS = new Set(["dependencies", "devDependencies", "optionalDependencies"]);
+const DEPENDENCY_FIELDS = ["dependencies", "devDependencies", "optionalDependencies"];
 /**
  * What an unchanged file affects.
- * @type {Pick<Changes, "packages" | "everything">}
+ * @type {Judgement}
  */
 const NOTHING = { everything: "", packages: [] };
 
@@ -135,7 +140,7 @@ const rootDependencies = (packages) => {
  * Compares two lock files package by package.
  * @param {LockedPackages} before - The entries before the change.
  * @param {LockedPackages} after - The entries after it.
- * @returns {Pick<Changes, "packages" | "everything">} The dependencies of the root for which something else is installed, and the reason to run everything: entries that belong to none of them, and a package that the root gains or loses.
+ * @returns {Judgement} The dependencies of the root for which something else is installed, and the reason to run everything: entries that belong to none of them, and a package that the root gains or loses.
  */
 const comparePackages = (before, after) => {
   const locations = new Set([before, after].flatMap((packages) => Object.keys(packages)));
@@ -164,35 +169,65 @@ const comparePackages = (before, after) => {
 };
 
 /**
- * Splits a package.json into the packages that it names and the rest.
+ * Splits a package.json into the fields that name packages and the rest.
  * @param {string} text - The text of the file.
- * @returns {{ readonly others: string, readonly packages: ReadonlyMap<string, string> }} The other fields, and for each package the field that names it with the version it asks for.
+ * @returns {{ readonly others: string, readonly fields: readonly Readonly<Record<string, string>>[] }} The other fields, and for each one that names packages the versions it asks for.
  */
 const parseManifest = (text) => {
   const manifest = /** @type {Record<string, unknown>} */ (JSON.parse(text));
-  const [named = [], others = []] = [true, false].map((isNamed) =>
-    Object.entries(manifest).filter(([field]) => DEPENDENCY_FIELDS.has(field) === isNamed),
-  );
-  const packages = named.flatMap(([field, versions]) => {
-    const asked = Object.entries(/** @type {Record<string, string>} */ (versions));
-    return asked.map(([name, version]) => /** @type {const} */ ([name, `${field} ${version}`]));
-  });
-  return { others: JSON.stringify(others), packages: new Map(packages) };
+  const others = Object.entries(manifest).filter(([field]) => !DEPENDENCY_FIELDS.includes(field));
+  const fields = DEPENDENCY_FIELDS.map((field) => manifest[field] ?? {});
+  return {
+    fields: /** @type {Readonly<Record<string, string>>[]} */ (fields),
+    others: JSON.stringify(others),
+  };
 };
 
 /**
  * Compares two package.json.
  * @param {string} before - The text before the change.
  * @param {string} after - The text after it.
- * @returns {Pick<Changes, "packages" | "everything">} The packages that are named otherwise, also when the lock file installs the same for them, and the reason to run everything.
+ * @returns {Judgement} The packages that are named otherwise, also when the lock file installs the same for them, and the reason to run everything.
  */
 const compareManifests = (before, after) => {
   const [first, second] = [parseManifest(before), parseManifest(after)];
-  const names = new Set(Iterator.concat(first.packages.keys(), second.packages.keys()));
+  const names = new Set(
+    [...first.fields, ...second.fields].flatMap((versions) => Object.keys(versions)),
+  );
   return {
     everything:
       first.others === second.others ? "" : `${MANIFEST} changes more than its dependencies`,
-    packages: [...names].filter((name) => first.packages.get(name) !== second.packages.get(name)),
+    packages: [...names].filter((name) =>
+      first.fields.some((versions, index) => versions[name] !== second.fields[index][name]),
+    ),
+  };
+};
+
+/**
+ * What a lock file says beside the packages that npm installs: its own fields, and the entries of our own packages. The entry of the root is left out, because it repeats package.json, and "npm ci" installs nothing when its dependencies are others.
+ * @param {string} text - The text of the file.
+ * @returns {string} The fields and the entries.
+ */
+const othersInLockFile = (text) => {
+  const { packages, ...fields } = /** @type {{ packages: LockedPackages }} */ (JSON.parse(text));
+  const own = Object.entries(packages).filter(
+    ([location]) => location !== "" && !location.includes(PACKAGE_FOLDER),
+  );
+  return JSON.stringify([fields, own]);
+};
+
+/**
+ * Compares two lock files.
+ * @param {string} before - The text before the change.
+ * @param {string} after - The text after it.
+ * @returns {Judgement} The packages for which something else is installed, and the reason to run everything.
+ */
+const compareLockFiles = (before, after) => {
+  const { everything, packages } = comparePackages(parseLockFile(before), parseLockFile(after));
+  const isSame = othersInLockFile(before) === othersInLockFile(after);
+  return {
+    everything: isSame ? everything : `${LOCK_FILE} changes more than the installed packages`,
+    packages,
   };
 };
 
@@ -213,7 +248,7 @@ const bothTexts = async (base, file) => {
  * Judges the change of package.json and of the lock file of the root, which every step reads, by what changed in them.
  * @param {string} base - The commit to compare with.
  * @param {readonly string[]} files - The changed files.
- * @returns {Promise<Pick<Changes, "packages" | "everything">>} The packages, and the reason to run everything.
+ * @returns {Promise<Judgement>} The packages, and the reason to run everything.
  */
 const judgeRootFiles = async (base, files) => {
   const [manifests, locks] = await Promise.all(
@@ -224,9 +259,7 @@ const judgeRootFiles = async (base, files) => {
   const named =
     manifests.length === EMPTY_LENGTH ? NOTHING : compareManifests(manifestBefore, manifestAfter);
   const installed =
-    locks.length === EMPTY_LENGTH
-      ? NOTHING
-      : comparePackages(parseLockFile(lockBefore), parseLockFile(lockAfter));
+    locks.length === EMPTY_LENGTH ? NOTHING : compareLockFiles(lockBefore, lockAfter);
   return {
     everything: named.everything === "" ? installed.everything : named.everything,
     packages: [...new Set(Iterator.concat(named.packages, installed.packages))],

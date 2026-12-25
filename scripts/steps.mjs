@@ -30,8 +30,12 @@ import { scriptSteps } from "./script-steps.mjs";
 // What the runner uses only for a step with the Go toolchain, and only for one that needs z3.
 const GO_ENVIRONMENT = "scripts/go-environment.mjs";
 const SOLVER_PACKAGES = "scripts/build-solver-packages.mjs";
-// How the CI runs the steps. No step reads these files, but a change of them can break the run of each one.
-const RUN_BY = [`${inRepository(WORKFLOWS_PATH)}/ci.yml`, ".github/actions/"];
+// How the CI runs the steps, and how Git writes the files that they read: .gitattributes can change the line ends of every file in its folder. No step reads these files, so no trace shows them, but a change of them can break the run of each one.
+const RUN_BY = [
+  `${inRepository(WORKFLOWS_PATH)}/ci.yml`,
+  ".github/actions/",
+  /(?:^|\/)\.gitattributes$/u,
+];
 // What ttsc builds the plugin from. It reads the whole folder to tell whether it has to build again.
 const PLUGIN = /^packages\/plugin\/(?!.*_test\.go$)/u;
 // The declarations of the library, by every name under which TypeScript looks for them.

@@ -47,7 +47,7 @@ const UNTESTED_FILES = [
   /^\.agents\/skills\/skill-authoring\/scripts\/test\/support\/record-/u,
   // The image of the container for local runs, and the configuration of the formatter, whose check reads every file.
   /^(?:Dockerfile|\.oxfmtrc\.json)$/u,
-  /^(?:LICENSE|\.gitattributes|\.gitignore|\.editorconfig)$/u,
+  /^(?:LICENSE|\.gitignore|\.editorconfig)$/u,
 ];
 
 /**

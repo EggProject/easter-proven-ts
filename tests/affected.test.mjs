@@ -12,6 +12,7 @@ import {
 } from "./affected-cases.mjs";
 import { beforeEach, suite, test } from "node:test";
 import {
+  changeJson,
   directory,
   remove,
   reset,
@@ -106,7 +107,29 @@ await suite("the npm packages", async () => {
   );
 });
 
-await suite("the change of a branch", async () => {
+await suite("how a package is named", async () => {
+  beforeEach(reset);
+  await test("a package that package.json names twice counts by each of its fields", async () => {
+    // The field that comes first, as npm writes it.
+    const dependencies = { oxlint: "0.0.1" };
+    await changeJson("package.json", (content) => ({ dependencies, ...content }));
+    assertSelected(await selection(), ["lint-typescript"]);
+  });
+
+  const imports = ["import type { ReactNode } from 'react';", 'await import("react/jsx-runtime");'];
+  await Promise.all(
+    imports.map(async (text) => {
+      await test(`a fixture uses the package that it names in ${text}`, async () => {
+        await writeFile(path.join(directory, FIXTURE_SOURCE), text);
+        await git(directory, ["commit", "--all", "--quiet", "--message", "import"]);
+        await upgrade("react");
+        assertSelected(await selection({ base: "HEAD" }), ["fixtures config-disabled"]);
+      });
+    }),
+  );
+});
+
+await suite("a change of what the plugin is made from", async () => {
   beforeEach(reset);
   await test("a change of a package of the plugin selects what is compiled from it", async () => {
     await write("packages/plugin/go/predicate/syntax.go");
@@ -115,11 +138,31 @@ await suite("the change of a branch", async () => {
     assert.ok(!selected.includes("go solvers"), "solvers does not depend on predicate");
   });
 
+  await test("a change of the helpers for tests selects the tests that use them, and the plugin, whose whole folder ttsc reads", async () => {
+    await write("packages/plugin/go/internal/testenvironment/testenvironment.go");
+    const selected = await selection();
+    assertSelected(selected, [...PLUGIN, "go solvers", "vet solvers", "lint-go"]);
+    assert.ok(!selected.includes("go predicate"), "predicate does not import them here");
+  });
+
+  await test("a change of go.mod selects everything that uses the Go toolchain or the plugin", async () => {
+    await write("packages/plugin/go/go.mod");
+    assertSelected(await selection(), [...PLUGIN, "go", "vet", "lint-go"]);
+  });
+
+  await test("a change of the pinned solvers selects what runs the plugin and what embeds them", async () => {
+    await write("packages/plugin/go/solvers/binaries.json");
+    assertSelected(await selection(), [...PLUGIN, "go solvers", "vet solvers"]);
+  });
+
   await test("a change of the library selects what runs the plugin and what reads the declarations", async () => {
     await write("packages/types/index.d.ts");
     assertSelected(await selection(), [...PLUGIN, "go analyze", "go predicate", "lint-typescript"]);
   });
+});
 
+await suite("the change of a branch", async () => {
+  beforeEach(reset);
   await test("the check of the format runs for every kind of file, because Oxfmt formats more of them than the ones here", async () => {
     await write("examples/node-cli/src/added.css");
     assertSelected(await selection(), ["examples node-cli", "format"]);
@@ -128,6 +171,12 @@ await suite("the change of a branch", async () => {
   await test("a deleted file selects what read it", async () => {
     await rm(path.join(directory, FIXTURE_SOURCE));
     assertSelected(await selection(), ["fixtures config-disabled"]);
+  });
+
+  await test("a renamed file selects also what read it under its old name", async () => {
+    const renamed = "tests/fixtures/loops-wrong/src/moved.ts";
+    await git(directory, ["mv", FIXTURE_SOURCE, renamed]);
+    assertSelected(await selection(), ["fixtures config-disabled", "fixtures loops-wrong"]);
   });
 
   await test("a tag with the name of the branch of main does not take its place", async () => {

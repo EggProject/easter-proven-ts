@@ -30,6 +30,8 @@ import { test } from "node:test";
 
 // The condition of every job: only a draft starts none.
 const NOT_A_DRAFT = "github.event_name != 'pull_request' || !github.event.pull_request.draft";
+// The workflows whose jobs the ruleset of main requires.
+const CHECKS = ["ci.yml", "codeql.yml", "title.yml"];
 // The job that is green only when every other job succeeded.
 const FINAL_JOB = "test";
 /**
@@ -130,6 +132,24 @@ await test("the last job needs every other one and runs also when one of them fa
   assert.deepEqual(final.needs, others);
 });
 
+// The words themselves, because a run would need jq on every computer.
+await test("the last job accepts nothing but success", () => {
+  assert.deepEqual(
+    jobs[FINAL_JOB].steps.map(({ run }) => run),
+    [`jq --exit-status 'map_values(.result) | debug | all(. == "success")' <<< "$RESULTS"`],
+  );
+});
+
+await test("a selection that fails makes its job fail", async () => {
+  const file = path.join(REPOSITORY_ROOT, SELECTION, "action.yml");
+  const { runs } = /** @type {{ runs: { steps: readonly JobStep[] } }} */ (
+    parse(await readFile(file, "utf8"))
+  );
+  const commands = runs.steps.flatMap(({ run = "" }) => (run === "" ? [] : [run]));
+  assert.deepEqual(commands, ["node scripts/affected.mjs $STEPS"]);
+  assert.ok(runs.steps.every((step) => !("continue-on-error" in step)));
+});
+
 await test("a skipped run of a draft does not count as the check title", async () => {
   const { jobs: titleJobs } = await readWorkflow("title.yml");
   assert.deepEqual(
@@ -139,8 +159,7 @@ await test("a skipped run of a draft does not count as the check title", async (
 });
 
 await test("only a draft skips a job, and no failure is ignored", async () => {
-  const files = ["ci.yml", "codeql.yml", "title.yml"];
-  const workflows = await Promise.all(files.map(async (file) => readWorkflow(file)));
+  const workflows = await Promise.all(CHECKS.map(async (file) => readWorkflow(file)));
   const entries = workflows.flatMap((workflow) => Object.entries(workflow.jobs));
   for (const [name, job] of entries) {
     assert.ok(name === FINAL_JOB || job.if === NOT_A_DRAFT, `the condition of ${name}`);
@@ -195,8 +214,10 @@ await test("a merge tests nothing again, and saves the caches for the next pull 
   const steps = Object.values(merged.jobs).flatMap((job) => job.steps);
   assert.ok(steps.some(({ uses }) => uses === "./.github/actions/build-plugin"));
   // A run on main with the name of a required check would stand for that check.
+  const checks = await Promise.all(CHECKS.map(async (file) => readWorkflow(file)));
+  const required = new Set(checks.flatMap((workflow) => Object.keys(workflow.jobs)));
   assert.deepEqual(
-    Object.keys(merged.jobs).filter((name) => Object.hasOwn(jobs, name)),
+    Object.keys(merged.jobs).filter((name) => required.has(name)),
     [],
   );
 });

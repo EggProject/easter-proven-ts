@@ -20,6 +20,8 @@ const PACKAGE_FOLDER = "node_modules/";
 const COPIED = [LOCK_FILE, "package.json", "scripts/*.mjs", "tests/*.mjs"];
 const GO = "packages/plugin/go";
 const PREDICATE = `import "example.invalid/${GO}/predicate"\n`;
+const TEST_ENVIRONMENT = `import "example.invalid/${GO}/internal/testenvironment"\n`;
+const EMBEDDED = "//go:embed binaries.json\n";
 /**
  * The made-up files with their content.
  * @type {Readonly<Record<string, string>>}
@@ -30,6 +32,8 @@ const MADE_UP = {
   ".agents/skills/clean/scripts/test/clean-inventory.test.mjs": "",
   ".agents/skills/engineering-principles/SKILL.md": "",
   ".agents/skills/engineering-principles/scripts/test/sync-principles.test.mjs": "",
+  ".agents/skills/wiki/scripts/test/wiki-text-lint.test.mjs": "",
+  ".agents/skills/wiki/scripts/wiki-text-lint.mjs": "",
   ".github/actions/setup/action.yml": "",
   ".github/workflows/ci.yml": "",
   ".github/workflows/codeql.yml": "",
@@ -41,6 +45,7 @@ const MADE_UP = {
   "docs/coverage.md": "",
   "docs/performance.md": "",
   "docs/wiki/Home.md": `[The measurements](${FILES_ADDRESS}docs/performance.md)`,
+  "examples/node-cli/example.json": "",
   "examples/node-cli/package-lock.json": "",
   "examples/node-cli/src/cart.ts": "",
   "examples/other/src/main.ts": "",
@@ -48,10 +53,13 @@ const MADE_UP = {
   [`${GO}/analyze/analyze_test.go`]: "",
   [`${GO}/diagnostic/diagnostic.go`]: "",
   [`${GO}/diagnostic/diagnostic_test.go`]: "",
+  [`${GO}/go.mod`]: "",
+  [`${GO}/internal/testenvironment/testenvironment.go`]: "",
   [`${GO}/predicate/predicate_test.go`]: "",
   [`${GO}/predicate/syntax.go`]: "",
-  [`${GO}/solvers/solvers.go`]: "",
-  [`${GO}/solvers/solvers_test.go`]: "",
+  [`${GO}/solvers/binaries.json`]: "",
+  [`${GO}/solvers/solvers.go`]: EMBEDDED,
+  [`${GO}/solvers/solvers_test.go`]: TEST_ENVIRONMENT,
   "packages/types/index.d.ts": "",
   "scripts/setup.sh": "",
   "tests/fixtures/config-disabled/src/discount.ts": "",
@@ -59,6 +67,7 @@ const MADE_UP = {
   "tests/fixtures/coverage-calls/src/recursion.ts": "",
   "tests/fixtures/coverage-jsx-and-packages/src/main.tsx":
     'import type { ReactNode } from "react";\n',
+  "tests/fixtures/loops-wrong/src/main.ts": "",
   "tests/fixtures/steel-thread-buggy/src/discount.ts": "",
 };
 

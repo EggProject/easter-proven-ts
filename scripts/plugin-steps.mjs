@@ -83,16 +83,18 @@ const foldersIn = (files, folder) => {
 };
 
 /**
- * The packages of the root that the sources of a fixture import, with the packages that hold their types.
+ * The packages of the root that the files of a fixture name, with the packages that hold their types.
  * @param {readonly string[]} files - The files of the fixture.
  * @param {readonly string[]} dependencies - The packages that the root depends on.
  * @returns {Promise<string[]>} Their names.
  */
 const packagesImportedIn = async (files, dependencies) => {
   const texts = await Promise.all(files.map(async (file) => readText(file)));
-  const imported = dependencies.filter((name) =>
-    texts.some((text) => text.includes(`from "${name}"`) || text.includes(`from "${name}/`)),
-  );
+  const imported = dependencies.filter((name) => {
+    // The name in any quotation marks, alone or with a file of the package after it: no formatter changes a fixture, and tsconfig.json can name a package too.
+    const quoted = new RegExp(`["'\`]${RegExp.escape(name)}["'\`/]`, "u");
+    return texts.some((text) => quoted.test(text));
+  });
   const types = imported.map((name) => `@types/${name}`);
   return [...imported, ...types.filter((name) => dependencies.includes(name))];
 };

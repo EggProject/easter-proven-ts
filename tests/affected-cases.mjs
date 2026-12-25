@@ -24,6 +24,8 @@ const ALWAYS = [
 // This one reads every file that can state our version.
 const VERSIONED = "scripts release";
 const PLUGIN = ["examples", "fixtures", "renaming", "solver"];
+// Those of them that take the compiler from the root.
+const COMPILED = PLUGIN.filter((name) => name !== "examples");
 const GO_NAMES = ["go", "vet"];
 const CHECKS = ["format", "lint-go", "lint-typescript"];
 const EVERYTHING = [...CHECKS, ...GO_NAMES, ...PLUGIN, "scripts"];
@@ -52,8 +54,17 @@ const cases = [
     selects: ["fixtures coverage-calls", "scripts coverage", "scripts elements"],
   },
   {
+    file: "tests/fixtures/loops-wrong/src/main.ts",
+    selects: ["fixtures loops-wrong", "renaming loops-wrong"],
+  },
+  {
     file: EXAMPLE_SOURCE,
     selects: ["examples node-cli", "lint-typescript"],
+  },
+  // The test of the examples reads the description of every one.
+  {
+    file: "examples/node-cli/example.json",
+    selects: [VERSIONED, "examples", "lint-typescript"],
   },
   {
     file: "examples/node-cli/package-lock.json",
@@ -80,6 +91,10 @@ const cases = [
   },
   { file: ".agents/skills/clean/SKILL.md", selects: [VERSIONED] },
   {
+    file: ".agents/skills/wiki/scripts/wiki-text-lint.mjs",
+    selects: [VERSIONED, "scripts skill wiki"],
+  },
+  {
     file: ".agents/skills/engineering-principles/SKILL.md",
     selects: [VERSIONED, "scripts skill engineering-principles"],
   },
@@ -91,8 +106,11 @@ const cases = [
  * @type {readonly string[]}
  */
 const readByEverything = [
+  // Git applies it to other files when it checks them out, in the folder where it stands.
+  ".gitattributes",
   ".github/actions/setup/action.yml",
   ".github/workflows/ci.yml",
+  "examples/node-cli/.gitattributes",
   "scripts/affected.mjs",
   "scripts/test.mjs",
 ];
@@ -116,6 +134,21 @@ const unjudged = [
       });
     },
     title: "the solver packages in another field of package.json",
+  },
+  {
+    make: async () => {
+      await changeJson("package-lock.json", (content) => ({ ...content, lockfileVersion: 1 }));
+    },
+    title: "a field of the lock file that is no package",
+  },
+  {
+    make: async () => {
+      await changeJson("package-lock.json", (content) => {
+        const locked = /** @type {object} */ (content.packages);
+        return { ...content, packages: { ...locked, "packages/types": { license: "none" } } };
+      });
+    },
+    title: "the entry of a package of ours in the lock file",
   },
   { make: async () => upgrade("nobody-needs-this"), title: "a package that nothing needs" },
   {
@@ -145,7 +178,9 @@ const packages = [
   { isPlugin: false, name: "oxlint", selects: ["lint-typescript", "scripts linters"] },
   // The linter needs it, and the root does not name it.
   { isPlugin: false, name: "@oxlint-tsgolint/linux-x64", selects: ["lint-typescript"] },
-  { isPlugin: true, name: "ttsc", selects: [...GO_NAMES, "lint-go"] },
+  { isPlugin: true, name: "ttsc", selects: [...GO_NAMES, ...COMPILED, "lint-go"] },
+  // The examples have a TypeScript of their own, and the Go steps use none.
+  { isPlugin: true, name: "typescript", selects: [...COMPILED, "lint-typescript"] },
 ];
 
 export {
