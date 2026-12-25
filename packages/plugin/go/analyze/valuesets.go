@@ -1,0 +1,204 @@
+package analyze
+
+import (
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// The types whose values are a list or a pattern: an enum, a template literal
+// type, and the classes of the standard library that are checked by name.
+
+// enumShape is the union of the values of the members of an enum. A member
+// whose value the compiler does not compute can be any number.
+func (analyzer *Analyzer) enumShape(symbol *shimast.Symbol, declaration *shimast.Node) *shape {
+	if known, found := analyzer.declaredShapes[declaration]; found {
+		return known
+	}
+
+	var literals []*shape
+
+	for _, part := range symbol.Declarations() {
+		if part.Kind != shimast.KindEnumDeclaration {
+			continue
+		}
+
+		for _, member := range part.Members() {
+			literals = append(literals, analyzer.enumMemberShape(member))
+		}
+	}
+
+	resolved := unionOf(literals)
+	if index := slices.IndexFunc(literals, func(literal *shape) bool { return literal.kind == shapeScalar }); index !=
+		notFound {
+		resolved = literals[index]
+	} else {
+		named := *resolved
+		named.name = symbol.Name()
+		named.declaration = declaration
+		resolved = &named
+	}
+
+	analyzer.declaredShapes[declaration] = resolved
+
+	return resolved
+}
+
+// enumMemberShape is the literal type of a member of an enum.
+func (analyzer *Analyzer) enumMemberShape(member *shimast.Node) *shape {
+	switch constant := analyzer.checker.GetConstantValue(member).(type) {
+	case string:
+		return literalShape(javaScriptString(constant))
+	case fmt.Stringer:
+		if literal, isFinite := finiteLiteral(constant.String()); isFinite {
+			return literal
+		}
+	default:
+	}
+
+	contract, _ := primitiveCondition(shimast.KindNumberKeyword)
+
+	return analyzer.scalarShape(contract)
+}
+
+// readersOfClasses are the classes of the standard library that are checked by
+// name, with a function that only reads an object of the class: it throws for
+// anything else, also for an object that only has the prototype of the class.
+// Unlike instanceof, it accepts a Date of another realm, such as a frame.
+func readersOfClasses() map[string]string {
+	return map[string]string{
+		"Date":   "Date.prototype.getTime",
+		"RegExp": "Object.getOwnPropertyDescriptor(RegExp.prototype, \"source\")!.get!",
+	}
+}
+
+// classCondition renders the check of a class of the standard library.
+func (edits *fileEdits) classCondition(current *shape) string {
+	edits.classes[current.literal] = true
+
+	return edits.prefix + readableHelper + settings.OpenParenthesis + edits.prefix + readerPrefix + current.literal +
+		", checked)"
+}
+
+// classCaptures are the statements that keep what the checks of classes call
+// as it was when the module loaded, so that a method replaced later cannot
+// weaken them.
+func (edits *fileEdits) classCaptures() string {
+	if len(edits.classes) == settings.EmptyLength {
+		return ""
+	}
+
+	captures := "const " + edits.prefix + applyHelper + " = Reflect.apply; "
+	for _, class := range slices.Sorted(maps.Keys(edits.classes)) {
+		captures += "const " + edits.prefix + readerPrefix + class + " = " + readersOfClasses()[class] + "; "
+	}
+
+	return captures
+}
+
+// readableHelperSource generates the test whether a reader of a class accepts
+// a value.
+func (edits *fileEdits) readableHelperSource() string {
+	return functionKeyword + edits.prefix + readableHelper +
+		"(read: (...values: any) => unknown, value: unknown): boolean { " +
+		"try { " + edits.prefix + applyHelper + "(read, value, []); return true; } catch { return false; } } "
+}
+
+// classOfLibraryShape resolves a type of the standard library that is checked
+// by its name: Date, RegExp and Function.
+func classOfLibraryShape(name string) (*shape, bool) {
+	if name == "Function" {
+		return newShape(shapeFunction, name), true
+	}
+
+	if _, found := readersOfClasses()[name]; !found {
+		return nil, false
+	}
+
+	resolved := newShape(shapeInstance, name)
+	resolved.literal = name
+
+	return resolved, true
+}
+
+// patternShape resolves a template literal type with places for any string or
+// number: `item-${string}`. The texts between the places stand in literal, as
+// a JavaScript array, and the places in members.
+func (analyzer *Analyzer) patternShape(typeNode *shimast.Node) (*shape, bool) {
+	template := typeNode.AsTemplateLiteralTypeNode()
+	texts := []string{template.Head.Text()}
+
+	var places []*shape
+
+	for _, span := range template.TemplateSpans.Nodes {
+		part := span.AsTemplateLiteralTypeSpan()
+		place := analyzer.shapeOf(part.Type)
+		text, isText := literalText(place)
+
+		switch {
+		case isText:
+			texts[len(texts)-singleMember] += text + part.Literal.Text()
+		case place.kind == shapeScalar && place.contract.Predicate == nil &&
+			place.contract.Primitive != primitiveBoolean:
+			texts = append(texts, part.Literal.Text())
+			places = append(places, place)
+		default:
+			return nil, false
+		}
+	}
+
+	quoted := make([]string, settings.EmptyLength, len(texts))
+	for _, text := range texts {
+		quoted = append(quoted, javaScriptString(text))
+	}
+
+	resolved := newShape(shapePattern, nodeText(sourceFileOf(typeNode), typeNode), places...)
+	resolved.literal = "[" + strings.Join(quoted, argumentSeparator) + "]"
+
+	return resolved, true
+}
+
+// patternCondition renders the check of a template literal type.
+func (edits *fileEdits) patternCondition(current *shape) string {
+	edits.checksPatterns = true
+
+	kinds := make([]string, settings.EmptyLength, len(current.members))
+	for _, place := range current.members {
+		kinds = append(kinds, javaScriptString(place.contract.Primitive))
+	}
+
+	return "typeof checked === \"string\" && " + edits.prefix + patternHelper + "(checked, " + current.literal +
+		", [" + strings.Join(kinds, argumentSeparator) + "])"
+}
+
+// patternHelpersSource generates the match of a text with the texts and places
+// of a template literal type, as the compiler does it: a place takes as little
+// as it can, at least one character when no text follows it, and a number is
+// what JavaScript reads as a finite one. It calls no method of a string,
+// because code that runs later can replace it.
+func (edits *fileEdits) patternHelpersSource() string {
+	standsAt := edits.prefix + standsAtHelper
+
+	return functionKeyword + standsAt + "(text: string, part: string, position: number): boolean { " +
+		"for (let index = 0; index < part.length; index++) { " +
+		"if (text[position + index] !== part[index]) { return false; } } return true; } " +
+		functionKeyword + edits.prefix + patternHelper +
+		"(text: string, parts: readonly string[], places: readonly string[]): boolean { " +
+		"const end = text.length - parts[places.length]!.length; let position = parts[0]!.length; " +
+		"if (end < position || !" + standsAt + "(text, parts[0]!, 0) || !" + standsAt +
+		"(text, parts[places.length]!, end)) { return false; } " +
+		"for (let index = 0; index < places.length; index++) { " +
+		"const isLast = index + 1 === places.length; const next = isLast ? \"\" : parts[index + 1]!; " +
+		"let stop = isLast ? end : next === \"\" ? position + 1 : position; " +
+		"while (next !== \"\" && stop + next.length <= end && !" + standsAt + "(text, next, stop)) { stop++; } " +
+		"if (stop + next.length > end) { return false; } " +
+		"if (places[index] === \"number\") { let digits = \"\"; " +
+		"for (let place = position; place < stop; place++) { digits += text[place]; } " +
+		"const read = +digits; if (digits === \"\" || read - read !== 0) { return false; } } " +
+		"position = stop + next.length; } return true; } "
+}

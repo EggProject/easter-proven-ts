@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -21,6 +22,11 @@ const (
 	describeHelper = "_describe"
 	isArrayHelper  = "_isArray"
 	resolvedHelper = "_checkResolved"
+	patternHelper  = "_matches"
+	readableHelper = "_isReadable"
+	applyHelper    = "_apply"
+	standsAtHelper = "_standsAt"
+	readerPrefix   = "_read"
 )
 
 // The pieces of generated JavaScript used more than twice.
@@ -81,8 +87,10 @@ func (edits *fileEdits) uniqueName(base string, current *shape) string {
 }
 
 func isSharedHelper(name string) bool {
-	return name == checkHelper || name == failureHelper || name == describeHelper || name == isArrayHelper ||
-		name == resolvedHelper
+	return slices.Contains([]string{
+		checkHelper, failureHelper, describeHelper, isArrayHelper, resolvedHelper, patternHelper, standsAtHelper,
+		readableHelper, applyHelper,
+	}, name) || strings.HasPrefix(name, readerPrefix)
 }
 
 // helperBaseName names the helper of a shape after its type: the contract or
@@ -90,7 +98,10 @@ func isSharedHelper(name string) bool {
 // ItemOrUndefined).
 func helperBaseName(current *shape) string {
 	if current.declaration != nil {
-		return current.name
+		// A generic type is named with its type arguments: Box<Item>.
+		name, _, _ := strings.Cut(current.name, "<")
+
+		return name
 	}
 
 	if name, found := helperBaseNames()[current.kind]; found {
@@ -122,6 +133,10 @@ func helperBaseNames() map[shapeKind]func(current *shape) string {
 		shapeSet:          func(current *shape) string { return "SetOf" + helperBaseName(current.element()) },
 		shapeFunction:     fixed("Function"),
 		shapeNonPrimitive: fixed("Object"),
+		shapeNonNullish:   fixed("NonNullable"),
+		shapeNever:        fixed("Never"),
+		shapeInstance:     func(current *shape) string { return current.literal },
+		shapePattern:      fixed("Pattern"),
 	}
 }
 
@@ -163,6 +178,14 @@ func (edits *fileEdits) sharedHelpersSource() string {
 		"path: string, location: string): any { const failure = check(value, path, location); " +
 		"if (failure !== \"\") { const violation = new RangeError(\"" + settings.ViolationPrefix + "\" + failure); " +
 		"violation.name = \"ContractViolation\"; throw violation; } return value; } "
+
+	if len(edits.classes) > settings.EmptyLength {
+		failure += edits.readableHelperSource()
+	}
+
+	if edits.checksPatterns {
+		failure += edits.patternHelpersSource()
+	}
 
 	if !edits.checksResolved {
 		return check + describe + failure
@@ -257,10 +280,16 @@ func (edits *fileEdits) checkBodies() map[shapeKind]func(current *shape) string 
 		}),
 		shapeFunction:     condition(func(*shape) string { return "typeof checked === \"function\"" }),
 		shapeNonPrimitive: condition(func(*shape) string { return isObjectCondition }),
-		shapeObject:       edits.objectCheckBody,
-		shapeArray:        edits.arrayCheckBody,
-		shapeTuple:        edits.tupleCheckBody,
-		shapeUnion:        edits.unionCheckBody,
+		shapeNonNullish: condition(func(*shape) string {
+			return "checked !== undefined && checked !== null"
+		}),
+		shapeNever:    condition(func(*shape) string { return settings.FalseText }),
+		shapeInstance: condition(edits.classCondition),
+		shapePattern:  condition(edits.patternCondition),
+		shapeObject:   edits.objectCheckBody,
+		shapeArray:    edits.arrayCheckBody,
+		shapeTuple:    edits.tupleCheckBody,
+		shapeUnion:    edits.unionCheckBody,
 		shapeIntersection: func(current *shape) string {
 			return edits.firstFailure(edits.memberChecks(current, checkedValue, "path"))
 		},

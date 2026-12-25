@@ -183,7 +183,7 @@ func (analyzer *Analyzer) contractThrough(typeNode *shimast.Node, seen map[*shim
 	switch typeNode.Kind {
 	case shimast.KindParenthesizedType:
 		return analyzer.contractThrough(typeNode.AsParenthesizedTypeNode().Type, seen)
-	case shimast.KindTypeReference:
+	case shimast.KindTypeReference, shimast.KindImportType:
 		if inner := analyzer.ownedInner(typeNode); inner != nil {
 			return analyzer.contractThrough(inner, seen)
 		}
@@ -238,7 +238,12 @@ func (analyzer *Analyzer) isOwnedMarker(typeNode *shimast.Node) bool {
 // referencedContract is the library contract a type reference names,
 // directly or through user type aliases, or nil.
 func (analyzer *Analyzer) referencedContract(reference *shimast.Node, seen map[*shimast.Node]bool) *Contract {
-	declaration := typeAliasDeclaration(resolveTypeSymbol(analyzer.checker, reference.AsTypeReferenceNode().TypeName))
+	name := referencedName(reference)
+	if name == nil {
+		return nil
+	}
+
+	declaration := typeAliasDeclaration(resolveTypeSymbol(analyzer.checker, name))
 	if declaration == nil || seen[declaration] {
 		return nil
 	}

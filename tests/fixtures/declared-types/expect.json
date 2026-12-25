@@ -1,0 +1,384 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "correct.js",
+      "expression": "typeof module.partial()",
+      "returns": "object"
+    },
+    {
+      "module": "correct.js",
+      "expression": "typeof module.emptyPartial()",
+      "returns": "object"
+    },
+    {
+      "module": "correct.js",
+      "expression": "typeof module.required()",
+      "returns": "object"
+    },
+    {
+      "module": "correct.js",
+      "expression": "typeof module.readonly()",
+      "returns": "object"
+    },
+    {
+      "module": "correct.js",
+      "expression": "typeof module.picked()",
+      "returns": "object"
+    },
+    {
+      "module": "correct.js",
+      "expression": "typeof module.omitted()",
+      "returns": "object"
+    },
+    {
+      "module": "correct.js",
+      "expression": "typeof module.omittedFromAnIntersection()",
+      "returns": "object"
+    },
+    {
+      "module": "correct.js",
+      "expression": "typeof module.recorded()",
+      "returns": "object"
+    },
+    {
+      "module": "correct.js",
+      "expression": "typeof module.element()",
+      "returns": "object"
+    },
+    {
+      "module": "correct.js",
+      "expression": "typeof module.boxed()",
+      "returns": "object"
+    },
+    {
+      "module": "correct.js",
+      "expression": "typeof module.boxedText()",
+      "returns": "object"
+    },
+    {
+      "module": "correct.js",
+      "expression": "typeof module.tree()",
+      "returns": "object"
+    },
+    {
+      "module": "correct.js",
+      "expression": "typeof module.deep()",
+      "returns": "object"
+    },
+    {
+      "module": "correct.js",
+      "expression": "typeof module.stored()",
+      "returns": "object"
+    },
+    {
+      "module": "correct.js",
+      "expression": "typeof module.family()",
+      "returns": "object"
+    },
+    {
+      "module": "correct.js",
+      "expression": "typeof module.linked()",
+      "returns": "object"
+    },
+    {
+      "module": "correct.js",
+      "expression": "typeof module.used()",
+      "returns": "number"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.tier(1)",
+      "returns": "number"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.tier(2)",
+      "returns": "number"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.tier(7)",
+      "throws": "ContractViolation",
+      "message": "Tier"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.tier(\"1\")",
+      "throws": "ContractViolation",
+      "message": "Tier"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.premium(2)",
+      "returns": "number"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.premium(1)",
+      "throws": "ContractViolation",
+      "message": "2"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.size(\"small\")",
+      "returns": "string"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.size(\"huge\")",
+      "throws": "ContractViolation",
+      "message": "Size"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.mixed(0)",
+      "returns": "number"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.mixed(\"all\")",
+      "returns": "string"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.mixed(1)",
+      "throws": "ContractViolation",
+      "message": "Mixed"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.key(\"price\")",
+      "returns": "string"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.key(5)",
+      "returns": "number"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.key(\"5\")",
+      "returns": "string"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.key(\"name\")",
+      "throws": "ContractViolation",
+      "message": "violated at key"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.five(5n)",
+      "returns": "bigint"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.five(-7n)",
+      "returns": "bigint"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.five(6n)",
+      "throws": "ContractViolation",
+      "message": "5n"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.five(5)",
+      "throws": "ContractViolation",
+      "message": "5n"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.date(new Date(0))",
+      "returns": "object"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.date(\"2026\")",
+      "throws": "ContractViolation",
+      "message": "Date"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.date({})",
+      "throws": "ContractViolation",
+      "message": "Date"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.pattern(/a/u)",
+      "returns": "object"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.pattern(\"a\")",
+      "throws": "ContractViolation",
+      "message": "RegExp"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.callable(() => 1)",
+      "returns": "function"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.callable({})",
+      "throws": "ContractViolation",
+      "message": "Function"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.changedCase(\"TEA\")",
+      "returns": "string"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.changedCase(\"Milk\")",
+      "returns": "string"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.changedCase(\"tea\")",
+      "throws": "ContractViolation",
+      "message": "Uppercase"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.item(\"item-\")",
+      "returns": "string"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.item(\"item-1\")",
+      "returns": "string"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.item(\"items\")",
+      "throws": "ContractViolation",
+      "message": "item-"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.item(1)",
+      "throws": "ContractViolation",
+      "message": "item-"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.area(\"1x2\")",
+      "returns": "string"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.area(\"-1.5x2e3\")",
+      "returns": "string"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.area(\"x\")",
+      "throws": "ContractViolation",
+      "message": "number"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.area(\"1x\")",
+      "throws": "ContractViolation",
+      "message": "number"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.area(\"x2\")",
+      "throws": "ContractViolation",
+      "message": "number"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.area(\"1y2\")",
+      "throws": "ContractViolation",
+      "message": "number"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.area(\"1xx2\")",
+      "throws": "ContractViolation",
+      "message": "number"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.area(\"1x2x3\")",
+      "throws": "ContractViolation",
+      "message": "number"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.area(\"NaNx1\")",
+      "throws": "ContractViolation",
+      "message": "number"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.area(\"1xInfinity\")",
+      "throws": "ContractViolation",
+      "message": "number"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.side(\"left-1\")",
+      "returns": "string"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.side(\"left-3\")",
+      "throws": "ContractViolation",
+      "message": "violated at side"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.pair(\"a\")",
+      "returns": "string"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.pair(\"\")",
+      "throws": "ContractViolation",
+      "message": "violated at pair"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.impossible(1)",
+      "throws": "ContractViolation",
+      "message": "never"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.dateOrText(\"a\")",
+      "returns": "string"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.dateOrText(new Date(0))",
+      "returns": "object"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.dateOrText(1)",
+      "throws": "ContractViolation",
+      "message": "Date | string"
+    },
+    {
+      "module": "values.js",
+      "expression": "module.item(undefined)",
+      "throws": "ContractViolation",
+      "message": "item-"
+    }
+  ]
+}

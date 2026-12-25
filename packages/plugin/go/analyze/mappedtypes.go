@@ -1,0 +1,284 @@
+package analyze
+
+import (
+	"slices"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// mappedShape resolves a mapped type: { readonly [Key in keyof Item]?: Item[Key] }.
+// Partial, Required, Readonly, Pick, Record and Omit are declared this way in
+// the standard library.
+func (analyzer *Analyzer) mappedShape(typeNode *shimast.Node) *shape {
+	mapped := typeNode.AsMappedTypeNode()
+	if mapped.Type == nil || analyzer.isOpen(typeNode) {
+		return analyzer.notStructural(typeNode)
+	}
+
+	source := analyzer.mappedSource(typeNode)
+	if source == nil || !analyzer.incomplete[source] {
+		return analyzer.mappedFrom(typeNode, source)
+	}
+
+	if source.declaration == nil || source.declaration.Kind == shimast.KindTypeAliasDeclaration {
+		return analyzer.notStructural(typeNode)
+	}
+
+	// The type refers to itself through the mapped type. Its fields are not
+	// known yet, but it is an object.
+	resolved := newShape(shapeObject, nodeText(sourceFileOf(typeNode), typeNode))
+	analyzer.fillAfter(resolved, source, func() { *resolved = *analyzer.mappedFrom(typeNode, source) })
+
+	return resolved
+}
+
+// mappedSource is the type whose fields keep their modifiers in a mapped type:
+// Item in [Key in keyof Item], also when a type parameter stands for keyof
+// Item, as in Pick. It is nil when there is none.
+func (analyzer *Analyzer) mappedSource(typeNode *shimast.Node) *shape {
+	constraint := mappedConstraint(typeNode)
+	if isKeyof(constraint) {
+		return analyzer.shapeOf(constraint.AsTypeOperatorNode().Type)
+	}
+
+	if constraint.Kind != shimast.KindTypeReference {
+		return nil
+	}
+
+	symbol := resolveTypeSymbol(analyzer.checker, constraint.AsTypeReferenceNode().TypeName)
+	if symbol == nil || symbol.Flags()&shimast.SymbolFlagsTypeParameter == noFlags {
+		return nil
+	}
+
+	declaration := symbol.Declarations()[settings.FirstElement].AsTypeParameterDeclaration()
+	if declaration.Constraint == nil || !isKeyof(declaration.Constraint) {
+		return nil
+	}
+
+	return analyzer.shapeOf(declaration.Constraint.AsTypeOperatorNode().Type)
+}
+
+// mappedConstraint is what the key of a mapped type goes through.
+func mappedConstraint(typeNode *shimast.Node) *shimast.Node {
+	return typeNode.AsMappedTypeNode().TypeParameter.AsTypeParameterDeclaration().Constraint
+}
+
+func isKeyof(typeNode *shimast.Node) bool {
+	return typeNode.Kind == shimast.KindTypeOperator &&
+		typeNode.AsTypeOperatorNode().Operator == shimast.KindKeyOfKeyword
+}
+
+// mappedFrom resolves a mapped type whose source is resolved.
+func (analyzer *Analyzer) mappedFrom(typeNode *shimast.Node, source *shape) *shape {
+	if source != nil && isKeyof(mappedConstraint(typeNode)) {
+		if resolved, found := analyzer.mappedEach(typeNode, source); found {
+			return resolved
+		}
+	}
+
+	names, known := analyzer.mappedNames(typeNode, source)
+	if !known {
+		return analyzer.notStructural(typeNode)
+	}
+
+	var sourceFields []*field
+	if source != nil {
+		sourceFields, _ = analyzer.objectFields(source)
+	}
+
+	resolved := newShape(shapeObject, nodeText(sourceFileOf(typeNode), typeNode))
+
+	for _, name := range names {
+		fields, isKnown := analyzer.mappedFields(typeNode, name, sourceFields)
+		if !isKnown {
+			return analyzer.notStructural(typeNode)
+		}
+
+		resolved.fields = replaceFields(resolved.fields, fields)
+	}
+
+	if len(resolved.fields) == settings.EmptyLength {
+		return newShape(shapeNonNullish, "{}")
+	}
+
+	return resolved
+}
+
+// mappedNames are the keys of a mapped type before they are renamed.
+func (analyzer *Analyzer) mappedNames(typeNode *shimast.Node, source *shape) ([]string, bool) {
+	constraint := mappedConstraint(typeNode)
+	if isKeyof(constraint) && source != nil {
+		return propertyNames(analyzer.keysOf(constraint, source))
+	}
+
+	return propertyNames(analyzer.shapeOf(constraint))
+}
+
+// mappedFields are the fields a mapped type makes of one key: one, or as many
+// as the type after "as" gives names.
+func (analyzer *Analyzer) mappedFields(typeNode *shimast.Node, name string, sources []*field) ([]*field, bool) {
+	mapped := typeNode.AsMappedTypeNode()
+	scope := analyzer.scope.inner(mapped.TypeParameter.Symbol(), literalShape(javaScriptString(name)))
+	names := []string{name}
+
+	if mapped.NameType != nil {
+		renamed, known := propertyNames(analyzer.shapeWithin(scope, mapped.NameType))
+		if !known {
+			return nil, false
+		}
+
+		names = renamed
+	}
+
+	var origin *field
+	if index := slices.IndexFunc(sources, func(declared *field) bool { return declared.name == name }); index != notFound {
+		origin = sources[index]
+	}
+
+	result := field{
+		name:     name,
+		shape:    analyzer.shapeWithin(scope, mapped.Type),
+		optional: isModified(mapped.QuestionToken, origin != nil && origin.optional),
+		readonly: isModified(mapped.ReadonlyToken, origin != nil && origin.readonly),
+		private:  false,
+	}
+	if result.optional || origin != nil && origin.optional {
+		result.shape = withoutUndefined(result.shape)
+	}
+
+	fields := make([]*field, settings.EmptyLength, len(names))
+
+	for _, renamed := range names {
+		next := result
+		next.name = renamed
+		fields = append(fields, &next)
+	}
+
+	return fields, true
+}
+
+// isModified is whether a field of a mapped type is optional or readonly: +?
+// and ? add it, -? takes it away, and without a token the field keeps what it
+// has in the source.
+func isModified(token *shimast.Node, origin bool) bool {
+	if token == nil {
+		return origin
+	}
+
+	return token.Kind != shimast.KindMinusToken
+}
+
+// withoutUndefined is a shape without the member undefined. A field that is not
+// there reads as undefined, so an optional field allows it anyway.
+func withoutUndefined(current *shape) *shape {
+	if current.kind != shapeUnion || !slices.ContainsFunc(current.members, isUndefinedLiteral) {
+		return current
+	}
+
+	return unionOf(slices.DeleteFunc(slices.Clone(current.members), isUndefinedLiteral))
+}
+
+func isUndefinedLiteral(current *shape) bool {
+	return current.kind == shapeLiteral && current.literal == undefinedText
+}
+
+// mappedEach resolves a mapped type over the keys of a type parameter that
+// stands for a union, an array, a tuple or a primitive type: the compiler maps
+// each member or element, and leaves a primitive type as it is.
+func (analyzer *Analyzer) mappedEach(typeNode *shimast.Node, source *shape) (*shape, bool) {
+	parameter := analyzer.boundParameter(mappedConstraint(typeNode).AsTypeOperatorNode().Type)
+	if parameter == nil || typeNode.AsMappedTypeNode().NameType != nil {
+		return nil, false
+	}
+
+	switch source.kind {
+	case shapeScalar, shapeLiteral, shapeTypeof, shapePattern, shapeNever:
+		return source, true
+	case shapeUnion:
+		return eachMember(source.members, func(member *shape) (*shape, bool) {
+			var mapped *shape
+
+			analyzer.within(analyzer.scope.inner(parameter, member), func() {
+				mapped = analyzer.mappedFrom(typeNode, member)
+			})
+
+			return mapped, true
+		})
+	case shapeArray:
+		return analyzer.mappedElements(typeNode, source, []string{settings.NumberName}), true
+	case shapeTuple:
+		names := make([]string, settings.EmptyLength, len(source.members))
+		for index := range source.members {
+			names = append(names, positionText(index))
+		}
+
+		return analyzer.mappedElements(typeNode, source, names), true
+	default:
+		return nil, false
+	}
+}
+
+// boundParameter is the type parameter that a written type names, when it
+// stands for something in the scope, or nil.
+func (analyzer *Analyzer) boundParameter(typeNode *shimast.Node) *shimast.Symbol {
+	if typeNode.Kind == shimast.KindParenthesizedType {
+		return analyzer.boundParameter(typeNode.AsParenthesizedTypeNode().Type)
+	}
+
+	if analyzer.scope == nil || typeNode.Kind != shimast.KindTypeReference {
+		return nil
+	}
+
+	symbol := resolveTypeSymbol(analyzer.checker, typeNode.AsTypeReferenceNode().TypeName)
+	if _, found := analyzer.scope.parameters[symbol]; !found {
+		return nil
+	}
+
+	return symbol
+}
+
+// mappedElements maps the element of an array, under the key number, or the
+// elements of a tuple, under their positions.
+func (analyzer *Analyzer) mappedElements(typeNode *shimast.Node, source *shape, names []string) *shape {
+	mapped := typeNode.AsMappedTypeNode()
+	resolved := *source
+	resolved.members = make([]*shape, settings.EmptyLength, len(names))
+	resolved.readonly = isModified(mapped.ReadonlyToken, source.readonly)
+	resolved.declaration = nil
+
+	for _, name := range names {
+		key := literalShape(javaScriptString(name))
+
+		if source.kind == shapeArray {
+			contract, _ := primitiveCondition(shimast.KindNumberKeyword)
+			key = analyzer.scalarShape(contract)
+		}
+
+		element := analyzer.shapeWithin(analyzer.scope.inner(mapped.TypeParameter.Symbol(), key), mapped.Type)
+		if mapped.QuestionToken != nil {
+			element = withoutUndefined(element)
+
+			if mapped.QuestionToken.Kind != shimast.KindMinusToken {
+				element = optionalShape(element)
+			}
+		}
+
+		if source.kind == shapeTuple && isModified(mapped.QuestionToken, false) {
+			// Its elements can be missing, and such a tuple is not checked.
+			return analyzer.notStructural(typeNode)
+		}
+
+		resolved.members = append(resolved.members, element)
+	}
+
+	if source.kind == shapeArray {
+		resolved.name = arrayShape(resolved.element()).name
+		if resolved.readonly {
+			resolved.name = readonlyPrefix + resolved.name
+		}
+	}
+
+	return &resolved
+}

@@ -93,7 +93,23 @@ type Analyzer struct {
 	declaredShapes map[*shimast.Node]*shape
 	scalarShapes   map[string]*shape
 	conditions     map[*shape]bool
-	reported       map[string]bool
+	// scope is what the type parameters stand for in the generic declaration
+	// that is being resolved, or nil outside of one.
+	scope *typeScope
+	// usedShapes are the generic types by their type arguments, and identities
+	// numbers the shapes in those.
+	usedShapes map[typeUse]*shape
+	identities map[*shape]int
+	// incomplete are the shapes that are being resolved, and waiting those that
+	// are filled after them.
+	incomplete map[*shape]bool
+	waiting    []waitingShape
+	// comparing are the object types whose fields are being compared.
+	comparing map[*shape]bool
+	// contractDeclarations remembers for each declaration whether a library
+	// contract is in it (declaresContract).
+	contractDeclarations map[*shimast.Node]bool
+	reported             map[string]bool
 	// summaries remembers for each function whether a call of it can change
 	// only its arguments for mutable parameters (changesOnlyItsParameters).
 	summaries map[*shimast.Node]bool
@@ -118,25 +134,32 @@ func New(
 	solver *smt.Solver,
 ) *Analyzer {
 	return &Analyzer{
-		program:          program,
-		checker:          program.Checker,
-		workingDirectory: workingDirectory,
-		options:          options,
-		solver:           solver,
-		libraryFiles:     map[*shimast.SourceFile]bool{},
-		projectFiles:     findProjectFiles(program, options),
-		contracts:        map[*shimast.Node]*Contract{},
-		shapes:           map[*shimast.Node]*shape{},
-		declaredShapes:   map[*shimast.Node]*shape{},
-		scalarShapes:     map[string]*shape{},
-		conditions:       map[*shape]bool{},
-		reported:         map[string]bool{},
-		summaries:        map[*shimast.Node]bool{},
-		unchanged:        map[*shimast.Symbol]bool{},
-		ownership:        true,
-		library:          nil,
-		diagnostics:      nil,
-		proved:           noneProved,
+		program:              program,
+		checker:              program.Checker,
+		workingDirectory:     workingDirectory,
+		options:              options,
+		solver:               solver,
+		libraryFiles:         map[*shimast.SourceFile]bool{},
+		projectFiles:         findProjectFiles(program, options),
+		contracts:            map[*shimast.Node]*Contract{},
+		shapes:               map[*shimast.Node]*shape{},
+		declaredShapes:       map[*shimast.Node]*shape{},
+		scalarShapes:         map[string]*shape{},
+		conditions:           map[*shape]bool{},
+		scope:                nil,
+		usedShapes:           map[typeUse]*shape{},
+		identities:           map[*shape]int{},
+		incomplete:           map[*shape]bool{},
+		waiting:              nil,
+		comparing:            map[*shape]bool{},
+		contractDeclarations: map[*shimast.Node]bool{},
+		reported:             map[string]bool{},
+		summaries:            map[*shimast.Node]bool{},
+		unchanged:            map[*shimast.Symbol]bool{},
+		ownership:            true,
+		library:              nil,
+		diagnostics:          nil,
+		proved:               noneProved,
 	}
 }
 

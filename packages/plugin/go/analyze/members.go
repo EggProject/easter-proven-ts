@@ -48,7 +48,23 @@ func (prover *prover) assignProperty(assigned *shimast.Node, stored value) {
 		return
 	}
 
-	prover.obligateShape(prover.declaredShapeOf(name), stored, where)
+	prover.obligateShape(prover.writtenFieldShape(object, name), stored, where)
+}
+
+// writtenFieldShape is the declared type of the field a write goes to. In a
+// generic type the declaration of the field names a type parameter, and only
+// the type of the object says what it stands for.
+func (prover *prover) writtenFieldShape(object value, name *shimast.Node) *shape {
+	declared := prover.declaredShapeOf(name)
+	if declared.kind != shapeAnything || !declared.unresolved || object.object == nil || object.object.shape == nil {
+		return declared
+	}
+
+	if written, found := object.object.shape.field(name.Text()); found {
+		return written.shape
+	}
+
+	return declared
 }
 
 // assignLength stores a new length: a longer length leaves holes, which are

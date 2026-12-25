@@ -38,6 +38,10 @@ type fileEdits struct {
 	// checksResolved is set when a function returns a Promise whose resolved
 	// value is checked, which needs the checkResolved helper.
 	checksResolved bool
+	// checksPatterns is set when a helper checks a template literal type.
+	checksPatterns bool
+	// classes are the classes of the standard library the helpers check.
+	classes map[string]bool
 }
 
 func newFileEdits(file *shimast.SourceFile) *fileEdits {
@@ -52,6 +56,8 @@ func newFileEdits(file *shimast.SourceFile) *fileEdits {
 
 		checksArrays:   false,
 		checksResolved: false,
+		checksPatterns: false,
+		classes:        map[string]bool{},
 	}
 }
 
@@ -352,18 +358,25 @@ func (edits *fileEdits) render() string {
 
 	var helpers strings.Builder
 	if len(names) > settings.EmptyLength {
+		var checks strings.Builder
+		for _, helperName := range names {
+			checks.WriteString(edits.shapeHelperSource(helperName, edits.helpers[helperName]))
+		}
+
+		// The checks tell which shared helpers they need.
 		helpers.WriteString(newline)
 		helpers.WriteString(edits.sharedHelpersSource())
-
-		for _, helperName := range names {
-			helpers.WriteString(edits.shapeHelperSource(helperName, edits.helpers[helperName]))
-		}
+		helpers.WriteString(checks.String())
 
 		helpers.WriteString(newline)
 	}
 
 	if edits.checksArrays {
 		edits.insert(edits.firstStatementPosition(), "const "+edits.prefix+isArrayHelper+" = Array.isArray; ")
+	}
+
+	if captures := edits.classCaptures(); captures != "" {
+		edits.insert(edits.firstStatementPosition(), captures)
 	}
 
 	slices.SortFunc(edits.edits, func(first, second edit) int {

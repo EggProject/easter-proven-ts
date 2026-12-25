@@ -433,6 +433,12 @@ func literalPropertyName(name *shimast.Node) (string, bool) {
 	switch name.Kind {
 	case shimast.KindIdentifier, shimast.KindStringLiteral, shimast.KindNumericLiteral:
 		return nameText(name), true
+	case shimast.KindComputedPropertyName:
+		if text := name.Expression(); text.Kind == shimast.KindStringLiteral || text.Kind == shimast.KindNumericLiteral {
+			return nameText(text), true
+		}
+
+		return "", false
 	default:
 		return "", false
 	}

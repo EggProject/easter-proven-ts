@@ -72,14 +72,25 @@ func (analyzer *Analyzer) hasConditions(declared *shape) bool {
 		return known
 	}
 
-	analyzer.conditions[declared] = false
-	found := declared.kind == shapeUnsupported ||
-		declared.kind == shapeScalar && declared.contract.Predicate != nil ||
-		slices.ContainsFunc(declared.members, analyzer.hasConditions) ||
-		slices.ContainsFunc(declared.fields, func(current *field) bool { return analyzer.hasConditions(current.shape) })
+	seen := map[*shape]bool{}
+	found := findPart(declared, hasCondition, seen) != nil
 	analyzer.conditions[declared] = found
 
+	if !found {
+		// Nothing in the shape has a condition, so none of its parts has one.
+		for part := range seen {
+			analyzer.conditions[part] = false
+		}
+	}
+
 	return found
+}
+
+// hasCondition reports whether a shape itself, without its parts, can be
+// broken by a value TypeScript allows.
+func hasCondition(declared *shape) bool {
+	return declared.kind == shapeUnsupported ||
+		declared.kind == shapeScalar && declared.contract.Predicate != nil
 }
 
 // obligateShape records that a value stored in a place satisfies the shape
@@ -115,7 +126,7 @@ func (prover *prover) obligateShape(declared *shape, stored value, where place) 
 // member.
 func acceptsUndefined(declared *shape) bool {
 	switch declared.kind {
-	case shapeAnything:
+	case shapeAnything, shapeNever:
 		return true
 	case shapeLiteral:
 		return declared.literal == undefinedText
