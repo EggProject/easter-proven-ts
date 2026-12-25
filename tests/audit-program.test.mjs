@@ -10,6 +10,11 @@ import { pathToFileURL } from "node:url";
 import { runCaptured } from "#scripts/child-process.mjs";
 import { test } from "node:test";
 
+/**
+ * A workflow, as far as the test below reads it.
+ * @typedef {{ readonly jobs: Readonly<Record<string, { readonly permissions: unknown, readonly steps: readonly { readonly run?: string }[] }>>, readonly on: Readonly<Record<string, unknown>> }} Workflow
+ */
+
 // The workflow and the skill pull-requests tell the results apart by these numbers.
 const NOT_CHECKED = 1;
 const FOUND = 3;
@@ -228,20 +233,28 @@ await test("a list of lock files from a Git that fails is not used", async () =>
   assert.deepEqual(calls, []);
 });
 
-await test("the workflow checks every pull request, and main every day", async () => {
-  const source = await readFile(path.join(WORKFLOWS_PATH, "audit.yml"), "utf8");
-  const { jobs, on: events } =
-    /** @type {{ readonly jobs: { readonly audit: { readonly permissions: unknown, readonly steps: readonly { readonly run?: string }[] } }, readonly on: Readonly<Record<string, unknown>> }} */ (
-      parse(source)
-    );
-  // Without paths and branches: a required check that does not start blocks the merge for ever.
-  assert.deepEqual(events.pull_request, {
-    types: ["opened", "synchronize", "reopened", "ready_for_review"],
-  });
-  assert.deepEqual(events.schedule, [{ cron: "41 3 * * *" }]);
-  assert.deepEqual(jobs.audit.permissions, { contents: "read" });
-  assert.deepEqual(
-    jobs.audit.steps.flatMap(({ run }) => run ?? []),
-    ["node scripts/audit.mjs"],
+await test("a workflow checks every pull request, and another one main every day", async () => {
+  const [check, daily] = await Promise.all(
+    ["audit.yml", "daily-audit.yml"].map(async (file) => {
+      const source = await readFile(path.join(WORKFLOWS_PATH, file), "utf8");
+      return /** @type {Workflow} */ (parse(source));
+    }),
   );
+  // Without paths: a required check that does not start blocks the merge for ever.
+  assert.deepEqual(check.on, {
+    pull_request: {
+      branches: ["main"],
+      types: ["opened", "synchronize", "reopened", "ready_for_review"],
+    },
+  });
+  assert.deepEqual(daily.on.schedule, [{ cron: "41 3 * * *" }]);
+  assert.deepEqual(Object.keys(daily.on), ["schedule", "workflow_dispatch"]);
+  // The daily run has another name, because a run on main would stand for the check that main requires.
+  for (const job of [check.jobs.audit, daily.jobs["daily-audit"]]) {
+    assert.deepEqual(job.permissions, { contents: "read" });
+    assert.deepEqual(
+      job.steps.flatMap(({ run }) => run ?? []),
+      ["node scripts/audit.mjs"],
+    );
+  }
 });

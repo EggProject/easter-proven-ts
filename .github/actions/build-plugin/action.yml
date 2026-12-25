@@ -38,7 +38,8 @@ runs:
     - name: Compile the Go packages
       if: steps.existing.outputs.go-objects-hit != 'true'
       shell: bash
-      run: npm test -- vet
+      # Every package, also when the change affects only some of them: the entry serves later changes too.
+      run: npm test -- --all vet
 
     - if: steps.existing.outputs.go-objects-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

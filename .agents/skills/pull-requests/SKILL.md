@@ -46,15 +46,15 @@ flowchart TD
 
 A pull request is merged only when its branch contains the newest commit of the base branch. Where the ruleset of the base branch demands it, GitHub refuses every other merge, also one without a conflict; this command then prints `true`: `gh api repos/<owner>/<repo>/rules/branches/<base> --jq '.[] | select(.type == "required_status_checks") | .parameters.strict_required_status_checks_policy'`.
 
-- After `git fetch origin`, `git merge-base --is-ancestor origin/<base> <head>` exits 0 when the branch contains the newest base branch, and 1 when it does not. `<head>` is `HEAD` in the checkout of the branch, or `origin/<branch>`. `gh pr view <n> --json mergeable` does not answer this: it reads `MERGEABLE` also for a branch that lacks the newest commit of the base branch.
+- After `git fetch origin`, `git merge-base --is-ancestor refs/remotes/origin/<base> <head>` exits 0 when the branch contains the newest base branch, and 1 when it does not. `<head>` is `HEAD` in the checkout of the branch, or `origin/<branch>`. `gh pr view <n> --json mergeable` does not answer this: it reads `MERGEABLE` also for a branch that lacks the newest commit of the base branch.
 - On 1, at one of the three occasions below, merge `origin/<base>` into the branch, resolve a conflict when there is one, and push. `gh pr update-branch <n>` does the same on GitHub for a pull request without a conflict whose branch is not checked out.
 - **Running work takes the base branch on three occasions, and on no other,** because every merge of it needs a push and the tests of the part again, and starts the CI of a pull request that is ready once more:
   1. right before a review starts, so that the review reads the state that is going to be merged;
   2. right before `gh pr ready`, and right before the merge when the base branch has moved again;
-  3. as soon as you learn that the base branch changed the part the work touches: the same file, or something the work builds on, such as a function it calls or a rule it follows. After `git fetch origin`, this command lists the files that both sides changed; for the rest read `git diff --stat HEAD...origin/<base>`:
+  3. as soon as you learn that the base branch changed the part the work touches: the same file, or something the work builds on, such as a function it calls or a rule it follows. After `git fetch origin`, this command lists the files that both sides changed; for the rest read `git diff --stat HEAD...refs/remotes/origin/<base>`:
 
      ```bash
-     comm -12 <(git diff --name-only HEAD...origin/<base> | sort) <(git diff --name-only origin/<base>...HEAD | sort)
+     comm -12 <(git diff --name-only HEAD...refs/remotes/origin/<base> | sort) <(git diff --name-only refs/remotes/origin/<base>...HEAD | sort)
      ```
 
   Commit what is not committed yet before the merge of the base branch, because Git refuses a merge that would overwrite uncommitted changes. After the push, run the tests of the part the work touches in the checkout, and repair a break before you go on.
@@ -64,9 +64,9 @@ A pull request is merged only when its branch contains the newest commit of the 
 
 - **Work only from the base branch, freshly fetched from GitHub, and update the local base branch first.** That way nothing starts from an old state; no cached or offline fallback stands in for the fetch. Every step is required.
   1. Before new work or branch creation, run `git fetch origin` against the repository on GitHub and require exit code 0.
-  2. Fast-forward the local base branch checkout to the freshly fetched `origin/<base>`: `git pull --ff-only origin <base>`, or, while on the base branch, a successful `git fetch origin` followed by `git merge --ff-only origin/<base>`.
+  2. Fast-forward the local base branch checkout to the freshly fetched `origin/<base>`: `git pull --ff-only origin <base>`, or, while on the base branch, a successful `git fetch origin` followed by `git merge --ff-only refs/remotes/origin/<base>`.
   3. Verify that the local base branch equals the freshly fetched `origin/<base>`, and create the work branch from that commit. An existing work branch takes the freshly fetched base branch on the occasions that "The base branch check" names.
-  4. A worktree goes into the worktree folder that the task gives, never inside a repository: `git worktree add <worktree folder>/<name> -b <branch> origin/<base>`. A tool that puts its worktrees into the checkout by default is not used for it.
+  4. A worktree goes into the worktree folder that the task gives, never inside a repository: `git worktree add <worktree folder>/<name> -b <branch> refs/remotes/origin/<base>`. A tool that puts its worktrees into the checkout by default is not used for it.
   5. Preserve uncommitted work: use a separate checkout of the base branch when needed; never stash, reset or discard it. A dirty or divergent base branch that cannot be updated is a blocker, not permission to start from an older commit.
   6. When the fetch fails, diagnose the actual error, retry the connection and, when available, check through the authenticated GitHub CLI; one failed attempt does not establish that GitHub is unavailable. A failed fetch gives no permission to proceed from the local base branch, a cached remote-tracking ref, or a local clone of an older checkout.
   7. If a fresh copy of the base branch still cannot be fetched, stop before branch creation or implementation and report the exact failed command, its error and the unresolved blocker. Do not substitute a cached commit, do not continue offline quietly, and do not claim that the remote or the local base branch is up to date without successful checks.
@@ -76,7 +76,7 @@ A pull request is merged only when its branch contains the newest commit of the 
 
 - **Every change goes through a branch and a pull request**; nothing is committed to the base branch directly. A unit that changes a script in the workspace's own repository, with its tests, goes through a draft pull request there, as in a project repository, and through CI there once that repository has one.
 - **A change to the rules of a project repository reaches its default branch at once and waits for nothing.** The rules are its agent instruction files and its `.agents/`, and the change is a rule, a command, a process step or a fact about a tool or API the repository is built on. It goes in a pull request of its own, typed `docs`, opened and reviewed at once and merged as soon as the checks below allow, never left on a branch beside other work. It waits for no other pull request and no plan step. Every session and every harness reads these files from the default branch, so a rule left on a branch is a rule nobody follows. Text that describes code a branch adds or changes, such as the layout entry of a new file or a new CI job's description, goes with that code in its pull request, because the rules on the default branch describe the code on the default branch.
-- **A pull request stays a draft until its reviews have accepted it, where the CI skips drafts.** Then no commit of a repair starts the whole CI. `gh pr create --draft` opens it. During the work, the reviews and the repairs only the tests of the part the change touches run, on the author's machine. After the last accepted review, bring in the base branch ("The base branch check") and run `gh pr ready <n>` (or "Ready for review"): it starts the full run on the current head within seconds; sometimes that run does not come, and step 2 of "Merge" says what to do then. The CI decides, and no full local run comes before it. When the CI is red, or a defect is found later, take the pull request back with `gh pr ready <n> --undo`, repair it, have the new head reviewed, and mark it ready again. Where the CI runs on a draft too (its pull-request jobs carry no `if:` that skips a draft), a draft saves no CI time: open the pull request ready (`gh pr create` without `--draft`), and as a draft only while the work is not mergeable yet. How the CI treats a draft, a later push and `workflow_dispatch` stands in its workflow file. Merge only a ready pull request whose head has green CI; GitHub refuses to merge a draft. In a private repository on GitHub Free, branch protection, rulesets and required status checks are unavailable (the API answers 403, "Upgrade to GitHub Pro"): draft status is the only gate GitHub enforces, and a label or a job could block nothing. A workflow with a required check uses neither `paths` nor `paths-ignore`: a check that never starts stays pending and blocks the merge for ever. Every CI rule in this skill is binding, and together they keep CI from running where it adds nothing.
+- **A pull request stays a draft until its reviews have accepted it, where the CI skips drafts.** Then no commit of a repair starts the whole CI. `gh pr create --draft` opens it. During the work, the reviews and the repairs only the tests of the part the change touches run, on the author's machine. After the last accepted review, bring in the base branch ("The base branch check"). When that brought a conflict, the resolved conflict needs a new review first. When it brought none, run `gh pr ready <n>` (or "Ready for review"): it starts the full run on the current head within seconds; sometimes that run does not come, and step 2 of "Merge" says what to do then. The CI decides, and no full local run comes before it. When the CI is red, or a defect is found later, take the pull request back with `gh pr ready <n> --undo`, repair it, have the new head reviewed, and mark it ready again. Where the CI runs on a draft too (its pull-request jobs carry no `if:` that skips a draft), a draft saves no CI time: open the pull request ready (`gh pr create` without `--draft`), and as a draft only while the work is not mergeable yet. How the CI treats a draft, a later push and `workflow_dispatch` stands in its workflow file. Merge only a ready pull request whose head has green CI; GitHub refuses to merge a draft. In a private repository on GitHub Free, branch protection, rulesets and required status checks are unavailable (the API answers 403, "Upgrade to GitHub Pro"): draft status is the only gate GitHub enforces, and a label or a job could block nothing. A workflow with a required check uses neither `paths` nor `paths-ignore`: a check that never starts stays pending and blocks the merge for ever. Every CI rule in this skill is binding, and together they keep CI from running where it adds nothing.
 
 ### Commit and pull request text
 
@@ -87,22 +87,22 @@ A pull request is merged only when its branch contains the newest commit of the 
 
 - **The CI runs only on GitHub Actions, and a push waits for no local run.** While working, the coder runs the tests of the part the change touches, with the project's own test commands; a changed workflow file gets `actionlint` (`https://github.com/rhysd/actionlint`, a static checker for workflow files). That run counts only by the harness's own record of it. A test whose tool is missing on the author's machine may be skipped there; in CI a missing tool fails the test. The cause of a red CI run is found and fixed before the next push; a test that fails only in CI is fixed at its cause, never skipped there.
 - **A new CI job is required only after two changes,** and only a job that runs on every head of a pull request is made required: one that runs only on a comment, a review, an issue or a schedule would stop every pull request, because its check is missing on most heads. The two changes: its name stands in the `needs` of the job that reads the results of all others, where the workflow has one, and among the required checks in the ruleset of the base branch. After the merge, this command has to print the name: `gh api repos/<owner>/<repo>/rules/branches/<base> --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context'`.
-- **A path of a home folder in a commit is removed from the history, not by a further commit,** because every pushed commit stays readable. When the CI step "Check every commit for the path of a home folder" is red, or `node scripts/home-folder-check.mjs range origin/<base> HEAD` ends with 3, in a repository that has this script:
+- **A path of a home folder in a commit is removed from the history, not by a further commit,** because every pushed commit stays readable. When the CI step "Check every commit for the path of a home folder" is red, or `node scripts/home-folder-check.mjs range refs/remotes/origin/<base> HEAD` ends with 3, in a repository that has this script:
   1. Correct the files the finding names: a folder is named by its role.
   2. Put all commits of the branch into one, whose message does not contain the path either:
 
      ```bash
      git fetch origin
-     git reset --soft "$(git merge-base origin/<base> HEAD)"
+     git reset --soft "$(git merge-base refs/remotes/origin/<base> HEAD)"
      git add --all
      git commit
      ```
 
-  3. Run the command above again. When it ends with 0, push: `git push --force-with-lease --force-if-includes`. The second option is needed because the `git fetch` of step 2 renews the lease, so the first one alone overwrites a commit that somebody else pushed ([git push](https://git-scm.com/docs/git-push)). When Git refuses the push, the branch on GitHub has a commit that was never in this branch: run `git merge origin/<branch>`. When the merge stops, at a conflict or because the hook finds the path that it brings back, correct the files and finish it with `git add --all` and `git commit`, because Git refuses the `git reset --soft` of step 2 in the middle of a merge. Then begin again with step 1. This is the one case in which the history of a pushed branch is rewritten; only the person who works on the branch does it.
+  3. Run the command above again. When it ends with 0, push: `git push --force-with-lease --force-if-includes`. The second option is needed because the `git fetch` of step 2 renews the lease, so the first one alone overwrites a commit that somebody else pushed ([git push](https://git-scm.com/docs/git-push)). When Git refuses the push, the branch on GitHub has a commit that was never in this branch: run `git merge refs/remotes/origin/<branch>`. When the merge stops, at a conflict or because the hook finds the path that it brings back, correct the files and finish it with `git add --all` and `git commit`, because Git refuses the `git reset --soft` of step 2 in the middle of a merge. Then begin again with step 1. This is the one case in which the history of a pushed branch is rewritten; only the person who works on the branch does it.
   4. Report to the user which commit contained the path: GitHub can still show a rewritten commit under its hash ([GitHub Docs](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)).
 
   When the title or the description of the pull request contains it, edit it and delete the earlier version of the description, as the skill `github-issue-flow` says.
-- **A red check `audit` is repaired, never switched off,** in a repository that has `scripts/audit.mjs`. `node scripts/audit.mjs` prints the same report on the computer, and installs nothing:
+- **A red check `audit`, or a red run of the workflow `daily-audit` on `main`, is repaired, never switched off,** in a repository that has `scripts/audit.mjs`. `node scripts/audit.mjs` prints the same report on the computer, and installs nothing:
 
   ```mermaid
   flowchart TD
@@ -213,10 +213,10 @@ flowchart TD
 - **The author of a change of code runs the skill `code-review` of Claude Code before the independent review.** It takes no review away: the independent review and the reviews of the wiki stay. The number of changed lines decides the level, and nothing else does: more than 100 is `medium`, 1 to 100 is `low`, and with 0 it does not run. This command, run in the root of the repository, counts the added and the deleted lines without documents, tests and lock files:
 
   ```bash
-  git diff --numstat origin/<base>...HEAD -- . ':(exclude)*.md' ':(exclude)*package-lock.json' ':(exclude)*go.sum' ':(exclude,glob)**/test/**' ':(exclude,glob)**/tests/**' ':(exclude,glob)**/testdata/**' ':(exclude)*_test.go' ':(exclude)*.test.*' | awk '{ lines += $1 + $2 } END { print lines + 0 }'
+  git diff --numstat refs/remotes/origin/<base>...HEAD -- . ':(exclude)*.md' ':(exclude)*package-lock.json' ':(exclude)*go.sum' ':(exclude,glob)**/test/**' ':(exclude,glob)**/tests/**' ':(exclude,glob)**/testdata/**' ':(exclude)*_test.go' ':(exclude)*.test.*' | awk '{ lines += $1 + $2 } END { print lines + 0 }'
   ```
 
-  The call names the level and the target: `/code-review medium origin/<base>...HEAD`. When a repair of its findings changed code, it runs once more at the same level, and never a third time.
+  The call names the level and the target: `/code-review medium refs/remotes/origin/<base>...HEAD`. When the repair of a finding, of this skill or of `security-review`, changed code after its first run, it runs once more at the same level, and never a third time.
 - **The author repairs the findings, without the option `--fix`,** because a repair by `--fix` can open a new hole while every test stays green. The author verifies each finding, writes a test that fails, and then repairs it. A finding that is not true changes nothing; write down why.
 - **The skill `security-review` runs once, in the same place, when the change touches one of these parts, and otherwise not at all:** a workflow, a permission or a secret; the reading of text from outside (an issue, a comment, an event, a package); the start of an external program or a shell; a download, a new dependency or an install script; a script that deletes, pushes or publishes. The number of lines does not matter here, because a new dependency can change nothing but a lock file. When only documents or tests changed, it does not run.
 
@@ -225,14 +225,22 @@ flowchart TD
 ```mermaid
 flowchart TD
     P["The pull request is a draft: bring in the base branch, and resolve a conflict"] --> S{"Does the change outside the wiki need a review?"}
-    S -->|yes| A["Review everything outside the wiki"]
-    A --> B{"Accepted?"}
-    B -->|yes| P
-    B -->|no| C{"Is this at least the third round, and does it find the same class of defect again?"}
-    C -->|no| D["A new run repairs the findings"]
-    C -->|yes| E["Stop the repairs, find the common cause in the findings of all rounds, and solve it in all places at once"]
-    D --> P
+    S -->|yes| A["Review everything outside the wiki, by the list of grounds"]
+    A --> B{"Was a real defect found?"}
+    B -->|no| P
+    B -->|yes| C{"Do the repairs have to stop?"}
+    C -->|"yes: the same class of defect in a third round, or outside the plugin a third run with a ground for a rejection"| E["Find the common cause in the findings of all rounds, and solve it in all places at once"]
     E --> P
+    C -->|"no, but it is a remark whose repair cannot go into the same pull request, or a remark of the third run outside the plugin"| M["Each of these defects gets an issue with its proof"]
+    M --> P
+    C -->|no| R{"Which file does the repair change?"}
+    R -->|"one outside the plugin and the wiki"| H["The reviewer repairs it in the same run"]
+    R -->|"one of the plugin or of the wiki"| D["A new run repairs it"]
+    D --> K{"Was it a ground for a rejection?"}
+    K -->|"yes, or a file of the wiki"| P
+    K -->|"no, a remark"| I
+    H --> I["Another fresh run reads only the commits of the repair"]
+    I --> B
     S -->|no| W{"Does the change of the wiki need its two reviews?"}
     W -->|yes| X["The two reviews of the wiki"]
     X --> Y{"Did both accept?"}
@@ -242,7 +250,10 @@ flowchart TD
     G --> N{"What comes out of the steps of Merge?"}
     N -->|"the CI is green, and the head contains the newest base branch"| Z(["Merge"])
     N -->|"a file has to change"| U["gh pr ready --undo"]
-    U --> D
+    U --> Q["A run repairs it"]
+    Q --> O{"Which file did the repair change?"}
+    O -->|"one of the plugin or of the wiki"| P
+    O -->|"only others"| I
     N -->|"the base branch moved and brings a conflict"| V["gh pr ready --undo"]
     V --> P
     N -->|"the base branch moved without a conflict"| T["Bring it in, and wait for the CI"]
@@ -252,13 +263,41 @@ flowchart TD
 - **A change needs no review when an accepted one is still valid for it;** "Merge" says when that is so. After a resolved conflict none is valid any more. A pull request that changes only the wiki begins with the reviews of the wiki.
 - **The same class of defect in a third round of review stops the repairs.** This holds for every review, also for those of the wiki. Findings are of one class when they come from the same cause, also in another file or sentence. The next step is then no further repair of the single finding: read the findings of all rounds together, name the cause they share, and remove it at once in every place that has it. Then the next review starts.
 - **The reviews of the wiki start only after the review of everything else has accepted it,** because the review of a page is wasted when the code it describes is rejected.
-- **From the second round on, a review of the text reads only what changed since the last round.** An old sentence stops the work only when it is false or misleading. The review of the truth stays complete in every round. A text that changes an instruction of a skill is reviewed as a whole too, because an agent acts on it.
+- **From the second round on, the review of the text of the wiki reads only what changed since the last round.** An old sentence stops the work only when it is false or misleading. The review of the truth stays complete in every round.
+
+#### Who repairs a finding
+
+| Files | Who repairs | Who looks at the repair |
+| --- | --- | --- |
+| The plugin and what proves it: `packages/`, `tests/fixtures/`, everything whose path begins with `docs/coverage`, and the files in `tests/` whose name begins with `coverage`, `elements`, `fixtures`, `renaming` or `solver` | a new run | a fresh review of the whole change; for a remark, a fresh run that reads only the repair |
+| `docs/wiki/` | a new run | the two reviews of the wiki |
+| Everything else | the reviewer, in the same run | another fresh run, which reads only the commits of the repair |
+
+- **A pull request with files of several kinds gets one review for everything outside the wiki.** The reviewer repairs what stands outside the plugin and reports the rest. A repair that has to change both follows the rule of the plugin.
+- **The reviewer repairs the cause, not the single case,** and commits and pushes the repair to the branch of the pull request. A repair of code comes with a test that fails without it.
+- **Nobody accepts a repair of their own.** The run that reads a repair is the review that "Merge" asks for on the new head. When it finds something in a file outside the plugin, it repairs that too, and the next fresh run reads its commits; in the plugin it only reports.
+- **Outside the plugin a change gets at most three runs:** the review, and two that read a repair. When the third still finds a ground for a rejection, the single repairs stop, as after a third round with the same class of defect: the common cause is solved, and a new review begins. A remark of the third run gets an issue with its proof.
+
+#### What rejects a change
+
+These grounds hold for every review outside the wiki, also in the plugin. Only they reject:
+
+1. A wrong result. In the plugin this is every wrong program that passes without a message, however rare, and correct code that is refused. Elsewhere it is a case that the tools in use or an ordinary edit can produce.
+2. The change is worse than the base branch.
+3. An acceptance criterion of the issue is not met.
+4. A false statement that makes an agent decide wrongly.
+5. A broken rule of the repository, named by its text.
+6. Changed logic without a test that catches its failure.
+
+Everything else is a remark. A remark that is a real defect is repaired too, but it rejects nothing and causes no new review of the whole change: only its repair is read. A defect that the base branch has too, and that the change neither claims to solve nor makes worse, is a remark, also in the plugin; so is a rare case outside the plugin. When the repair of a remark cannot go into the same pull request, it gets an issue with its proof.
+
+**The prompt of every review outside the wiki contains this list and the paragraph after it word for word, and adds no ground of its own.** From the second round on it also contains the findings of the earlier rounds and the range of commits since the last one.
 
 ### Merge
 
 - **Merge without asking when every check is green on the final head and the required reviews have accepted it.** The one exception is the pull request of a person outside the organization: the maintainer merges it, as the repository's `CONTRIBUTING.md` says.
 - **Merge only a head that contains the newest commit of the base branch and has green CI on it, and only a pull request without the label `path-leak`.** Right before `gh pr merge <n>`:
-  1. Require that the head contains the freshly fetched base branch: `git merge-base --is-ancestor origin/<base> origin/<branch>` exits 0 ("The base branch check").
+  1. Require that the head contains the freshly fetched base branch: `git merge-base --is-ancestor refs/remotes/origin/<base> refs/remotes/origin/<branch>` exits 0 ("The base branch check").
   2. Require green CI on that head: every check of every CI run its files start, not only the ones a ruleset names. `gh pr checks` does not show all of them, because GitHub evaluates for a pull request only [the checks of some events](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks). So list what is not green on the head, with its result, name and address. `<commit>` is the full hash that `gh pr view <n> --json headRefOid --jq .headRefOid` prints, never `HEAD`, which the API reads as the newest commit of the default branch:
 
      ```bash
@@ -312,12 +351,13 @@ flowchart TD
 
   When the base branch has moved since, also without a conflict, bring it in as "The base branch check" says, and wait for green CI on the new head. When it brings a conflict, run `gh pr ready <n> --undo` first, because the resolved conflict needs a new review.
 - **An accepted review stays valid when only the base branch came into the branch after it, without a conflict.** Green CI on the new head is enough then, because it runs on both changes together. This is a deliberate exception from the principle `evidence-bound-to-the-exact-version` of the skill `engineering-principles`, and it covers only the review: the CI has to be green on exactly the head that is merged. After a resolved conflict, or any other change, the new head needs a new review.
-- **An accepted review of the code also stays valid when only the wiki changed after it.** Then only the reviews of the wiki run again. The proof is that no merge of the base branch since then had a conflict, and that this command, run in the root of the repository, prints nothing; `<commit>` is the commit whose code was accepted. It lists the files of the own commits since then, and says nothing about the merges:
+- **An accepted review of the code also stays valid when only the wiki changed after it.** Then only the reviews of the wiki run again. The proof is that these two commands, run in the root of the repository, print nothing; `<commit>` is the commit whose code was accepted. The first lists the files of the own commits since then, and the second shows every merge since then that had a conflict or in which something was changed by hand:
 
   ```bash
   git log --first-parent --no-merges --format= --name-only <commit>..HEAD -- . ':(exclude)docs/wiki'
+  git log --first-parent --merges --format= --remerge-diff <commit>..HEAD
   ```
-- **After a pull request merges, wait until the workflow that releases has ended green,** where the repository has one. The skill `release` has the steps, also for a failed run.
+- **After a pull request merges, wait until every workflow run that the merge started has ended, and report the work as done only when all of them are green.** What runs only after a merge, such as the release or the publication of a wiki, does not show in the checks of the pull request, and an unstable test can end red although the same files were green before the merge. The commands of step 2 show what has not ended and what is not green, with the commit that `gh pr view <n> --json mergeCommit --jq .mergeCommit.oid` prints. A run for an issue or a comment (event `issues` or `issue_comment`) can stand on the same commit, but the merge did not start it. A red run is handled as "Checks" says. For a workflow that releases, the skill `release` has the steps, also for a failed run.
 - **Pull the base branch after every merge** into the local checkout before starting new work.
 - **Clean up a pull request's branch and worktrees once it has merged**, right after pulling the base branch, with [scripts/clean-merged.mjs](scripts/clean-merged.mjs). Run it in a checkout of the repository, outside of the worktree that goes:
 
@@ -358,6 +398,8 @@ flowchart TD
 - **A green summary of the checks:** `gh pr checks` and the field `statusCheckRollup` leave out the runs of some events altogether, and `gh pr checks` keeps [only the newest run](https://github.com/cli/cli/blob/402901daf95f1035868ff9b3ca73ed4e5a9c9e5c/pkg/cmd/pr/checks/aggregate.go) for each name, workflow and event. Nothing says that a red run is missing. A run that ended before it had a job stands only in the list of the workflow runs. So read all three lists: the check runs, the workflow runs and the commit statuses ("Merge").
 - **A pull request that is ready, but whose CI skipped everything:** after `gh pr ready` sometimes no run comes that is not `skipped`, seen when a commit was pushed only seconds before. The head then has only the skipped checks of the draft. The GraphQL field `statusCheckRollup.state` reads `SUCCESS`, and of the three commands of "Merge" only the second one shows it, so its `skipped` lines are never passed over.
 - **The title or the description edited right before the merge:** where a required check runs on the event `edited`, the edit starts that check again on the same head. Until it ends, the merge is blocked, although every check was green before, and `gh pr merge` stops with "the base branch policy prohibits the merge". Edit first, then wait for the checks, then merge ("Merge").
+- **A schedule in a workflow that a pull request needs:** in a public repository GitHub switches a workflow with a `schedule` off after 60 days without activity, for its other events too. A required check in that file then never starts, and nothing can be merged. A schedule stands in a workflow file of its own ("Checks").
+- **The short name of a branch in a script that decides something:** Git takes a tag with the name `origin/main` before the remote-tracking branch, prints only a warning and exits with 0 ([gitrevisions](https://git-scm.com/docs/gitrevisions)). A program that compares a pull request with its base branch names it in full, `refs/remotes/origin/<base>` ("The base branch check").
 - **An own CodeQL workflow beside GitHub's default setup:** the two exclude each other. While the default setup is on, GitHub refuses the results of the workflow, and every one of its jobs ends red. Switch the default setup off in the settings of the repository before the first run of an own workflow ("Checks").
 - **Takarítás erőltetve:** a `git branch -D` és a `git worktree remove --force` nem használható, mert elvinné a pull requesten kívüli commitokat vagy a nem commitolt fájlokat; az ilyen branch vagy worktree marad, és blokkolóként jelented ("Merge").
 - **Cleaning up by hand:** a squash merge puts a new commit on the base branch, so neither `git branch --merged` nor `git branch -d` on a branch that follows the base branch recognizes merged work, and a local branch that only lacks the last commits looks like unmerged work. The script compares the commits with the merged pull request instead ("Merge").
@@ -368,7 +410,7 @@ flowchart TD
 ## Ellenőrzés
 
 - A helyi alapbranch egyezik a frissen fetch-elt `origin/<base>`-zel, mielőtt a munkabranchet létrehozod.
-- Merge előtt a friss `git fetch origin` után a `git merge-base --is-ancestor origin/<base> origin/<branch>` 0-val lép ki, a fejen zöld a CI, és a szükséges review-k elfogadták.
+- Merge előtt a friss `git fetch origin` után a `git merge-base --is-ancestor refs/remotes/origin/<base> refs/remotes/origin/<branch>` 0-val lép ki, a fejen zöld a CI, és a szükséges review-k elfogadták.
 - Before a merge, `gh pr view <n> --json labels --jq '.labels[].name'` does not print `path-leak`.
 - The script of the clean-up after a merge exits with 0, or its output stands in the report as a blocker.
 - After a change of the script its tests pass, from the folder of the skill: `node --test scripts/test/` ([scripts/test/clean-merged.test.mjs](scripts/test/clean-merged.test.mjs)).

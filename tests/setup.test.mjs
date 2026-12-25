@@ -152,11 +152,11 @@ await test("setup.sh stops on a system without a pinned Node.js", async () => {
  */
 const logged = (name, status) => `#!/bin/sh\necho "${name} $*" >>"$FAKE_LOG"\nexit ${status}\n`;
 
-// Logs its arguments and stops at the lock of the file it would write, as the real one does.
+// The locks that killed runs have left. The fake stops at each, as Git does at its own and ttsc at that of the build.
+const LOCKS = [".cache/ttsc/plugins/key.lock.v3/owner", ".git/config.lock", ".git/index.lock"];
 const FAKE_GIT = `#!/bin/sh
 echo "git $*" >>"$FAKE_LOG"
-if [ "$1" = init ]; then lock=config.lock; else lock=index.lock; fi
-if [ -e ".git/$lock" ]; then exit ${GIT_FAILED}; fi
+for lock in ${LOCKS.join(" ")}; do if [ -e "$lock" ]; then exit ${GIT_FAILED}; fi; done
 `;
 
 /**
@@ -173,9 +173,7 @@ const writeEntrypoint = async (directory) => {
     "container-entrypoint.sh": copy,
     "fakes/git": FAKE_GIT,
     "fakes/rsync": logged("rsync", SUCCESS),
-    // Runs that were killed have left the locks.
-    "workspace/.git/config.lock": "",
-    "workspace/.git/index.lock": "",
+    ...Object.fromEntries(LOCKS.map((lock) => [`workspace/${lock}`, ""])),
     // The given command stands where setup.sh installs Node.js.
     [`workspace/${NODE_DIRECTORY}/bin/given-command`]: logged("given-command", COMMAND_FAILED),
     "workspace/scripts/setup.sh": logged("setup.sh", SUCCESS),
@@ -192,9 +190,10 @@ await test("container-entrypoint.sh copies the checkout, prepares it and runs th
   await withDirectory(async (directory) => {
     const entrypoint = await writeEntrypoint(directory);
     const log = path.join(directory, "log");
+    const variables = { FAKE_LOG: log, TTSC_CACHE_DIR: ".cache/ttsc" };
     const { output, status } = await runCaptured(entrypoint, ["given-command", "an argument"], {
       directory: path.join(directory, "workspace"),
-      environment: { FAKE_LOG: log, PATH: pathWith(path.join(directory, "fakes")) },
+      environment: { ...variables, PATH: pathWith(path.join(directory, "fakes")) },
     });
     assert.equal(status, COMMAND_FAILED, output);
     assert.deepEqual(await takeCalls(log), [

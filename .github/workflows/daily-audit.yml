@@ -1,0 +1,29 @@
+# Compares every package of every lock file on main with the published vulnerabilities once a day, because a vulnerability can be published for a package that is already there. It stands in a file of its own, because GitHub switches off a workflow with a schedule after 60 days without activity, and then the check that main requires (audit.yml) would stop too.
+name: daily-audit
+
+on:
+  schedule:
+    - cron: "41 3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  # Not the name of the check that main requires: a run on main would stand for that check.
+  daily-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.1
+          package-manager-cache: false
+
+      - name: Check the packages for known vulnerabilities
+        run: node scripts/audit.mjs

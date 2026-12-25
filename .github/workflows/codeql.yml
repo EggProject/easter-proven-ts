@@ -3,11 +3,11 @@ name: codeql
 # GitHub's default setup leaves out the pull requests of forks, and it cannot build the Go code, whose modules npm installs. The default setup has to be off: while it is on, GitHub rejects the results of this workflow.
 on:
   pull_request:
+    # As in ci.yml: a result against another base branch must not count for main.
+    branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
-  schedule:
-    - cron: "17 4 * * 1"
   workflow_dispatch:
 
 permissions: {}

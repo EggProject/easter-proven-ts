@@ -138,7 +138,8 @@
           { "from": "package", "package": "react", "name": ["ChangeEvent", "ReactNode"] },
           { "from": "package", "package": "ttsc", "name": ["ITtscPluginFactoryContext"] },
           { "from": "package", "package": "@types/node", "name": ["Buffer"] },
-          { "from": "lib", "name": ["Request"] }
+          // The library's own read-only forms of a map and of a set.
+          { "from": "lib", "name": ["ReadonlyMap", "ReadonlySet", "Request"] }
         ]
       }
     ],
