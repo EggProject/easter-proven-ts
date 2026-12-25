@@ -19,8 +19,13 @@ import { test } from "node:test";
  */
 
 /**
+ * What starts a workflow for one event; null when nothing narrows the event.
+ * @typedef {{ readonly branches?: readonly string[], readonly types?: readonly string[] } | null} Trigger
+ */
+
+/**
  * A workflow, as far as the tests below read it.
- * @typedef {{ readonly on: Readonly<Record<string, unknown>>, readonly jobs: Readonly<Record<string, WorkflowJob>> }} Workflow
+ * @typedef {{ readonly on: Readonly<Record<string, Trigger>>, readonly jobs: Readonly<Record<string, WorkflowJob>> }} Workflow
  */
 
 // The condition of every job: only a draft starts none.
@@ -167,6 +172,20 @@ await test("no workflow that checks a pull request has a schedule", async () => 
     checks.filter(({ events }) => events.includes("schedule")).map(({ file }) => file),
     [],
   );
+});
+
+// The checks of a pull request run on its merge with its base branch, and a new base branch starts only a workflow with the activity "edited". Without this rule, checks that ran against another branch would count for main.
+await test("no check that ran against another base branch counts for main", async () => {
+  const files = await readdir(WORKFLOWS_PATH);
+  const workflows = await Promise.all(files.map(async (file) => readWorkflow(file)));
+  const triggers = workflows.flatMap((workflow) =>
+    Object.hasOwn(workflow.on, "pull_request") ? [workflow.on.pull_request] : [],
+  );
+  assert.notEqual(triggers.length, EMPTY_LENGTH);
+  for (const trigger of triggers) {
+    const isStartedAgain = trigger?.types?.includes("edited") === true;
+    assert.ok(isStartedAgain || trigger?.branches?.join(",") === "main");
+  }
 });
 
 await test("a merge tests nothing again, and saves the caches for the next pull requests", async () => {

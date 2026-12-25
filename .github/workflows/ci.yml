@@ -5,6 +5,8 @@ name: ci
 # A job first looks whether the change affects anything that it runs, and leaves out its other steps when nothing is (docs/ci.md). The job itself always runs, so a job that is skipped is never taken for one that has nothing to do. A run that somebody starts by hand runs everything.
 on:
   pull_request:
+    # Another base branch would give these files other results, and a change of the base branch starts no run. Without a run the checks that main requires are missing, and the merge waits.
+    branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
