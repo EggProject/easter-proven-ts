@@ -1,6 +1,9 @@
 package analyze_test
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // These tests hold which hidden errors of a declaration file stay hidden,
 // because they make no proof false (the codes in settings.go), and which are
@@ -20,6 +23,10 @@ const (
 	refusedExport     = "Exports and export assignments are not permitted in module augmentations"
 	unprovenResult    = "Contract not proven for return value of result"
 	violatedResult    = "Contract violated: return value of result"
+	unnamedTypeReport = "The inferred type of 'shown' cannot be named without a reference to 'Inner'"
+
+	listOnlyArgument = "--listFilesOnly"
+	noEmitArgument   = "--noEmit"
 )
 
 // analyzeGenerated analyses a project with a declaration file that a tool wrote.
@@ -186,29 +193,107 @@ func TestHarmlessCodesThatAreReported(test *testing.T) {
 	})
 }
 
+// unnamedType returns two installed packages, and with them a source whose
+// declaration file TypeScript cannot write: it would have to name a type of
+// the package inner, which only the package market reaches.
+func unnamedType(source string) map[string]string {
+	const (
+		innerFolder = marketFolder + "/node_modules/inner"
+		description = `{ "version": "1.0.0", "types": "index.d.ts" }`
+	)
+
+	return map[string]string{
+		source:                             "import { value } from \"market\";\nexport const shown = value;\n",
+		marketFolder + manifestFile:        description,
+		marketFolder + indexOfDeclarations: "import { Inner } from \"inner\";\nexport declare const value: Inner;\n",
+		innerFolder + manifestFile:         description,
+		innerFolder + indexOfDeclarations:  "export interface Inner { readonly price: number }\n",
+	}
+}
+
 // TypeScript looks for the errors of the declaration files it would write only
 // when it has found no other error. A hidden error that stays hidden must not
 // keep it from looking.
 func TestHarmlessErrorHidesNoDeclarationError(test *testing.T) {
 	test.Parallel()
 
-	const (
-		innerFolder = marketFolder + "/node_modules/inner"
-		description = `{ "version": "1.0.0", "types": "index.d.ts" }`
-	)
+	harmless := "export function count(): number {\n" + ignoredLine + "  const unused = 1;\n  return 2;\n}\n"
+	arguments := []string{noEmitArgument, "--declaration", "--noUnusedLocals"}
+
+	alone := unnamedType(mainFile)
+	alone[mainFile] += harmless
+
+	test.Run("alone", func(test *testing.T) {
+		test.Parallel()
+
+		project := temporaryProject{
+			files: alone, links: nil, options: nil, roots: []string{mainFile}, exclude: nil,
+		}
+
+		expectMessages(test, analyzeWithArguments(test, project, arguments...), unnamedTypeReport)
+		expectMessages(test, analyzeWithArguments(
+			test, project, slices.Concat(arguments, []string{listOnlyArgument})...,
+		), unnamedTypeReport)
+	})
+	// TypeScript does not look for the errors of a project under "references".
+	test.Run("beside an error of a referenced project", func(test *testing.T) {
+		test.Parallel()
+
+		files := unnamedType(mainFile)
+		files[mainFile] += harmless + "export { lowest } from \"" + importedShop + "\";\n"
+		files[shopSource] = "export const lowest: string = 1;\n"
+
+		expectMessages(
+			test, analyzeWithArguments(test, referencingProject(test, nil, files, "src/lowest.ts"), arguments...),
+			"Type 'number' is not assignable to type 'string'", unnamedTypeReport,
+		)
+	})
+}
+
+// With "listFilesOnly" TypeScript does not look for the errors of declaration
+// files. The project cannot repair those of an excluded package.
+func TestDeclarationErrorOfAnExcludedPackage(test *testing.T) {
+	test.Parallel()
+
+	const shopIndex = shopPackage + "/index.js"
+
+	files := unnamedType(shopIndex)
+	files[mainFile] = "import { shown } from \"" + excludedPackage + "\";\nexport const wide: object = shown;\n"
+	files[shopPackage+manifestFile] = `{ "version": "1.0.0", "main": "index.js" }`
+
+	arguments := []string{noEmitArgument, "--declaration", "--allowJs"}
+	project := temporaryProject{
+		files: files, links: map[string]string{excludedLink: shopPackage}, options: nil,
+		roots: []string{mainFile, shopIndex}, exclude: []string{excludedPackage},
+	}
+
+	expectMessages(test, analyzeWithArguments(test, project, arguments...), unnamedTypeReport)
+	expectMessages(test, analyzeWithArguments(
+		test, project, slices.Concat(arguments, []string{listOnlyArgument})...,
+	))
+}
+
+// The option hides only what TypeScript looks for at such an import because of
+// it. That a "composite" project does not list the imported file is an error
+// with the option and without it.
+func TestOtherErrorAtAnImportWithoutNames(test *testing.T) {
+	test.Parallel()
+
+	const shopIndex = shopPackage + "/index.js"
 
 	expectMessages(test, analyzeProject(test, temporaryProject{
 		files: map[string]string{
-			mainFile: "import { value } from \"market\";\nexport const shown = value;\n" +
-				"export function count(): number {\n" + ignoredLine + "  const unused = 1;\n  return 2;\n}\n",
-			marketFolder + "/package.json": description,
-			marketFolder + "/index.d.ts":   "import { Inner } from \"inner\";\nexport declare const value: Inner;\n",
-			innerFolder + "/package.json":  description,
-			innerFolder + "/index.d.ts":    "export interface Inner { readonly price: number }\n",
+			mainFile:                   "import \"" + excludedPackage + endOfImport + anyModule,
+			shopIndex:                  "import \"./side" + endOfImport,
+			shopPackage + manifestFile: `{ "version": "1.0.0", "main": "index.js" }`,
+			shopPackage + "/side.js":   "export {};\n",
 		},
-		links: nil, options: map[string]any{noEmitOption: true, "declaration": true, unusedNamesOption: true},
-		roots: []string{mainFile}, exclude: nil,
-	}), "The inferred type of 'shown' cannot be named without a reference to 'Inner'")
+		links: map[string]string{excludedLink: shopPackage},
+		options: map[string]any{
+			"composite": true, allowJavaScriptOption: true, outputOption: "out", "noUncheckedSideEffectImports": false,
+		},
+		roots: []string{mainFile, shopIndex}, exclude: []string{excludedPackage},
+	}), "side.js' is not listed within the file list of project")
 }
 
 // ttsc gives the plugin --noCheck for a dependency whose sources it builds, so
@@ -240,7 +325,7 @@ func TestNoCheckHidesNoError(test *testing.T) {
 // An option of the project that hides an error in a declaration file.
 type hidingOption struct {
 	declarations string
-	want         string
+	want         []string
 	arguments    []string
 }
 
@@ -265,14 +350,14 @@ func (option hidingOption) expectHiddenInPackages(test *testing.T) {
 	})
 	test.Run("installed without the option", func(test *testing.T) {
 		test.Parallel()
-		expectMessages(test, analyzeWithArguments(test, installed), option.want)
+		expectMessages(test, analyzeWithArguments(test, installed), option.want...)
 	})
 	test.Run("own file", func(test *testing.T) {
 		test.Parallel()
 		expectMessages(test, analyzeWithArguments(test, temporaryProject{
 			files: map[string]string{ownDeclarations: option.declarations, mainFile: anyModule},
 			links: nil, options: nil, roots: []string{ownDeclarations, mainFile}, exclude: nil,
-		}, option.arguments...), option.want)
+		}, option.arguments...), option.want...)
 	})
 }
 
@@ -285,18 +370,26 @@ func TestInstalledDeclarationsKeepTheOptionsOfTheProject(test *testing.T) {
 	const (
 		sizeDeclaration = "export declare const size: number;\n"
 		missingType     = sizeDeclaration + "export declare const other: Missing;\n"
-		missingReport   = "Cannot find name 'Missing'"
 		switchedOff     = "false"
 	)
 
+	missingReport := []string{"Cannot find name 'Missing'"}
+
 	for name, option := range map[string]hidingOption{
 		"noCheck":         {declarations: missingType, want: missingReport, arguments: []string{"--noCheck"}},
-		"listFilesOnly":   {declarations: missingType, want: missingReport, arguments: []string{"--listFilesOnly"}},
+		"listFilesOnly":   {declarations: missingType, want: missingReport, arguments: []string{listOnlyArgument}},
 		skipLibraryOption: {declarations: missingType, want: missingReport, arguments: []string{"--skipLibCheck"}},
 		"noUncheckedSideEffectImports": {
 			declarations: "import \"./styles.css\";\n" + sizeDeclaration,
-			want:         "side-effect import of './styles.css'",
+			want:         []string{"side-effect import of './styles.css'"},
 			arguments:    []string{"--noUncheckedSideEffectImports", switchedOff},
+		},
+		"noUncheckedSideEffectImports and a name TypeScript refuses": {
+			declarations: "import \"@types/styles\";\n" + sizeDeclaration,
+			want: []string{
+				"side-effect import of '@types/styles'", "Cannot import type declaration files",
+			},
+			arguments: []string{"--noUncheckedSideEffectImports", switchedOff},
 		},
 	} {
 		test.Run(name, func(test *testing.T) {

@@ -22,22 +22,17 @@ import (
 // that does not belong to the project, because the project cannot repair it. It
 // has to be called before Run.
 func (analyzer *Analyzer) TypeScriptDiagnostics() []driver.Diagnostic {
-	hidesSideEffects := analyzer.program.TSProgram.Options().NoUncheckedSideEffectImports.IsFalse()
 	hideAgain := analyzer.revealErrors()
 
 	// TypeScript checks the whole program before anything else queries types: a
 	// type query first leaves the checker without the JSX namespace of .tsx
 	// files (tests/fixtures/jsx-diagnostics-order).
-	reported := analyzer.program.Diagnostics()
-	reported = append(reported, analyzer.referencedDiagnostics(reported)...)
+	found := analyzer.program.Diagnostics()
+	referenced := analyzer.referencedDiagnostics(found)
 
 	hideAgain()
 
-	found := len(reported)
-
-	if hidesSideEffects {
-		reported = analyzer.withoutForeignSideEffects(reported)
-	}
+	reported := analyzer.withoutForeignErrors(slices.Concat(found, referenced))
 
 	for _, file := range analyzer.filesToAskAgain(reported) {
 		shown := typeScriptDiagnostics(analyzer.program.TSProgram.GetSemanticDiagnostics(context.Background(), file))
@@ -48,27 +43,77 @@ func (analyzer *Analyzer) TypeScriptDiagnostics() []driver.Diagnostic {
 		}), unusedExpectations(shown)...)
 	}
 
-	if len(reported) == settings.EmptyLength && found > settings.EmptyLength {
-		return analyzer.declarationErrors()
+	leftOver := slices.ContainsFunc(reported, func(one driver.Diagnostic) bool {
+		return !containsError(referenced, &one)
+	})
+
+	if len(found) > settings.EmptyLength && !leftOver {
+		reported = append(reported, analyzer.withoutForeignErrors(analyzer.declarationErrors())...)
 	}
 
 	return reported
 }
 
-// withoutForeignSideEffects leaves out the errors for an import without names
-// in the files that do not belong to the project. The option that hides them
-// holds for every file at once.
-func (analyzer *Analyzer) withoutForeignSideEffects(reported []driver.Diagnostic) []driver.Diagnostic {
-	own := map[string]bool{}
-
+// withoutForeignErrors leaves out the errors that an option of the project hides
+// in the files that do not belong to it, and that revealErrors cannot keep
+// hidden in one file alone.
+func (analyzer *Analyzer) withoutForeignErrors(reported []driver.Diagnostic) []driver.Diagnostic {
 	for _, file := range analyzer.program.TSProgram.SourceFiles() {
-		if analyzer.projectFiles.has(file) {
-			own[string(file.FileName())] = true
+		if !analyzer.projectFiles.has(file) && hasErrorIn(reported, file) {
+			hidden := analyzer.hiddenForeignErrors(file, reported)
+			reported = slices.DeleteFunc(reported, func(one driver.Diagnostic) bool {
+				return containsError(hidden, &one)
+			})
 		}
 	}
 
-	return slices.DeleteFunc(reported, func(one driver.Diagnostic) bool {
-		return one.Code == settings.UnknownSideEffectImport && !own[one.File]
+	return reported
+}
+
+// hiddenForeignErrors returns the errors in a file that @ts-nocheck does not
+// hide and an option does: at an import without names, and in the declaration
+// file TypeScript would write, for which it does not look with "listFilesOnly".
+func (analyzer *Analyzer) hiddenForeignErrors(
+	file *shimast.SourceFile,
+	reported []driver.Diagnostic,
+) []driver.Diagnostic {
+	program := analyzer.program.TSProgram
+
+	var hidden []driver.Diagnostic
+
+	if program.Options().NoUncheckedSideEffectImports.IsFalse() {
+		// That a "composite" project does not list the imported file is an error
+		// with the option and without it.
+		others := typeScriptDiagnostics(program.GetIncludeProcessorDiagnostics(file))
+		hidden = slices.DeleteFunc(slices.Clone(reported), func(one driver.Diagnostic) bool {
+			return !isAtImportWithoutNames(file, &one) || containsError(others, &one)
+		})
+	}
+
+	if program.Options().ListFilesOnly.IsTrue() {
+		declarations := program.GetDeclarationDiagnostics(context.Background(), file)
+		hidden = append(hidden, typeScriptDiagnostics(declarations)...)
+	}
+
+	return hidden
+}
+
+// isAtImportWithoutNames reports whether an error stands in a file, at the name
+// of the module of an import such as import "./styles.css".
+func isAtImportWithoutNames(file *shimast.SourceFile, one *driver.Diagnostic) bool {
+	if one.File != string(file.FileName()) || one.Start == nil {
+		return false
+	}
+
+	return slices.ContainsFunc(file.Imports(), func(specifier *shimast.Node) bool {
+		return specifier.Pos() <= *one.Start && *one.Start < specifier.End() && importsNoName(specifier)
+	})
+}
+
+// hasErrorIn reports whether one of the errors stands in a file.
+func hasErrorIn(reported []driver.Diagnostic, file *shimast.SourceFile) bool {
+	return slices.ContainsFunc(reported, func(one driver.Diagnostic) bool {
+		return one.File == string(file.FileName())
 	})
 }
 
@@ -93,8 +138,7 @@ func (analyzer *Analyzer) filesToAskAgain(reported []driver.Diagnostic) []*shima
 	var files []*shimast.SourceFile
 
 	for _, file := range analyzer.program.TSProgram.SourceFiles() {
-		hasError := func(one driver.Diagnostic) bool { return one.File == string(file.FileName()) }
-		if analyzer.projectFiles.has(file) && (expectsError(file) || slices.ContainsFunc(reported, hasError)) {
+		if analyzer.projectFiles.has(file) && (expectsError(file) || hasErrorIn(reported, file)) {
 			files = append(files, file)
 		}
 	}

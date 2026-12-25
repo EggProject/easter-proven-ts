@@ -679,7 +679,7 @@ func TestPackageBesideTheOutput(test *testing.T) {
 		"that nobody writes until the command line says so": {
 			links:     map[string]string{linkedInOut: ownShop},
 			options:   map[string]any{outputOption: written, noEmitOption: true},
-			arguments: []string{"--noEmit", "false"}, want: runs,
+			arguments: []string{noEmitArgument, "false"}, want: runs,
 		},
 		"beside the source": {
 			links: map[string]string{linkedInOut: ownShop}, options: map[string]any{outputOption: outputFolder},
