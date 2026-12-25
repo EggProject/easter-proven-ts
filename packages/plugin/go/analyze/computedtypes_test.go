@@ -46,7 +46,10 @@ func isViolated() []string { return []string{"[CP100]"} }
 
 // isUndecided are the reports of a returned value whose type the plugin cannot
 // work out: one for the type and one for the value.
-func isUndecided() []string { return []string{"[CP200]", "[CP200]"} }
+func isUndecided() []string { return []string{unprovenCode, unprovenCode} }
+
+// unprovenCode begins the report of something that is not proven.
+const unprovenCode = "[CP200]"
 
 // The declaration of a field or a method names a type parameter, and only the
 // type of the object says what it stands for.

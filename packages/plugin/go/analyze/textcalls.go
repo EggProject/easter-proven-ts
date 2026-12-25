@@ -27,7 +27,7 @@ func (prover *prover) textMethods() map[string]func(call *textCallee) value {
 	return map[string]func(call *textCallee) value{
 		"padStart":  prover.padStart,
 		"search":    prover.search,
-		"slice":     prover.slice,
+		sliceMethod: prover.slice,
 		splitMethod: prover.split,
 		"trim":      prover.trim,
 	}

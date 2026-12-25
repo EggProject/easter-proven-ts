@@ -28,7 +28,7 @@ func (analyzer *Analyzer) conditionalShape(typeNode *shimast.Node) *shape {
 		return analyzer.notStructural(typeNode)
 	}
 
-	resolved, known := eachMember(distributed(checked), func(member *shape) (*shape, bool) {
+	resolved, known := analyzer.eachMember(distributed(checked), func(member *shape) (*shape, bool) {
 		var chosen *shape
 
 		found := false
@@ -196,7 +196,7 @@ func (analyzer *Analyzer) elementRelatesTo(
 	case source.readonly && !target.readonly:
 		return notRelated
 	default:
-		return analyzer.relatesTo(unionOf(source.members), target.element, inferred)
+		return analyzer.relatesTo(analyzer.unionOf(source.members), target.element, inferred)
 	}
 }
 
@@ -244,6 +244,10 @@ func (analyzer *Analyzer) fieldRelatesTo(
 	}
 
 	declared := fieldNamed(fields, name)
+	if declared == nil && analyzer.isMemberOfObject(name) {
+		return undecidedRelation
+	}
+
 	if declared == nil || declared.optional || declared.private {
 		return notRelated
 	}

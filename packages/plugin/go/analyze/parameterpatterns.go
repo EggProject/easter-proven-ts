@@ -22,7 +22,8 @@ type patternName struct {
 }
 
 // patternNames are the names a pattern binds with their declared types. It
-// reports false when the type of a part is not known and can have a condition.
+// reports false when the type of a part is not known and can have a condition. A
+// pattern in the pattern stands before its names when it has a default value.
 func (analyzer *Analyzer) patternNames(pattern *shimast.Node, declared *shape) ([]patternName, bool) {
 	var names []patternName
 
@@ -34,17 +35,27 @@ func (analyzer *Analyzer) patternNames(pattern *shimast.Node, declared *shape) (
 		}
 
 		bound, found := analyzer.boundPart(pattern, index, declared)
-		added, addedKnown := []patternName{bound}, true
-
-		if isPattern(bound.name) {
-			added, addedKnown = analyzer.patternNames(bound.name, bound.declared)
-		}
+		added, addedKnown := analyzer.namesOfPart(bound)
 
 		names = append(names, added...)
 		isKnown = isKnown && found && addedKnown
 	}
 
 	return names, isKnown
+}
+
+// namesOfPart are the names that one element of a pattern binds.
+func (analyzer *Analyzer) namesOfPart(bound patternName) ([]patternName, bool) {
+	if !isPattern(bound.name) {
+		return []patternName{bound}, true
+	}
+
+	names, isKnown := analyzer.patternNames(bound.name, bound.declared)
+	if bound.fallback == nil {
+		return names, isKnown
+	}
+
+	return append([]patternName{bound}, names...), isKnown
 }
 
 // boundPart is what one element of a pattern binds: a name, or a pattern that
@@ -60,7 +71,7 @@ func (analyzer *Analyzer) boundPart(pattern *shimast.Node, index int, declared *
 
 	bound := patternName{name: element.Name(), declared: part, fallback: element.Initializer(), isMissable: false}
 	if bound.fallback != nil {
-		bound.declared = withoutUndefined(part)
+		bound.declared = analyzer.withoutUndefined(part)
 	} else {
 		bound.isMissable = pattern.Kind == shimast.KindArrayBindingPattern && declared.kind == shapeArray &&
 			!isRestElement(element)
@@ -167,7 +178,7 @@ func isPattern(name *shimast.Node) bool {
 func (analyzer *Analyzer) destructuredShape(parameter *shimast.Node) *shape {
 	declared := analyzer.shapeOf(parameter.Type())
 	if parameter.Initializer() != nil {
-		return withoutUndefined(declared)
+		return analyzer.withoutUndefined(declared)
 	}
 
 	return declared
@@ -181,6 +192,10 @@ func (analyzer *Analyzer) patternChecks(edits *fileEdits, parameter *shimast.Nod
 	var checks []string
 
 	for _, bound := range names {
+		if isPattern(bound.name) {
+			continue
+		}
+
 		text := bound.name.Text()
 
 		call := edits.checkCall(bound.declared, text, functionText+" parameter "+text, location)
@@ -208,21 +223,28 @@ func (prover *prover) bindParameterPattern(parameter *shimast.Node) {
 
 	names, _ := prover.analyzer.patternNames(parameter.Name(), declared)
 	for _, bound := range names {
-		text := bound.name.Text()
+		text := nodeText(prover.file, bound.name)
 		prover.obligateDefault(bound.fallback, bound.declared, text)
 
-		part := bound.declared
-		if bound.isMissable {
-			part = optionalShape(part)
+		if !isPattern(bound.name) {
+			prover.assumeBound(bound, text)
 		}
-
-		symbol := prover.symbolOf(bound.name)
-		if inner, _ := optionalInner(part); symbol == nil || inner.kind != shapeScalar ||
-			inner.contract.DefinitionError != nil {
-			continue
-		}
-
-		prover.state[symbol] = prover.assumeFresh(part, text, bound.name)
-		prover.observeValue(text, prover.state[symbol])
 	}
+}
+
+// assumeBound gives a name of a destructured parameter what its check proves.
+func (prover *prover) assumeBound(bound patternName, text string) {
+	part := bound.declared
+	if bound.isMissable {
+		part = optionalShape(part)
+	}
+
+	symbol := prover.symbolOf(bound.name)
+	if inner, _ := optionalInner(part); symbol == nil || inner.kind != shapeScalar ||
+		inner.contract.DefinitionError != nil {
+		return
+	}
+
+	prover.state[symbol] = prover.assumeFresh(part, text, bound.name)
+	prover.observeValue(text, prover.state[symbol])
 }

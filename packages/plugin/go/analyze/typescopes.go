@@ -322,7 +322,8 @@ func (analyzer *Analyzer) argumentWithin(scope *typeScope, argument, parameter *
 	}
 
 	demanded := analyzer.shapeWithin(scope, constraint)
-	if analyzer.incomplete[demanded] || analyzer.incomplete[stands] || analyzer.preserves(stands, demanded) {
+	if analyzer.identityOf(stands) == analyzer.identityOf(demanded) ||
+		len(analyzer.incomplete) == settings.EmptyLength && analyzer.preserves(stands, demanded) {
 		return stands
 	}
 

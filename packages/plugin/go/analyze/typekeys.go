@@ -83,7 +83,7 @@ func (analyzer *Analyzer) keysOf(typeNode *shimast.Node, current *shape) *shape 
 		}
 	}
 
-	return unionOf(names)
+	return analyzer.unionOf(names)
 }
 
 // keyLiterals are the literal types of a union that can name fields: "price" and
@@ -186,12 +186,12 @@ func (analyzer *Analyzer) valueAt(container, keys *shape) (*shape, bool) {
 	case analyzer.incomplete[container]:
 		return nil, false
 	case container.kind == shapeUnion:
-		return eachMember(container.members, func(member *shape) (*shape, bool) {
+		return analyzer.eachMember(container.members, func(member *shape) (*shape, bool) {
 			return analyzer.valueAt(member, keys)
 		})
 	case keys.kind == shapeScalar && keys.contract.Primitive == settings.NumberName:
 		if container.kind == shapeArray || container.kind == shapeTuple {
-			return unionOf(container.members), true
+			return analyzer.unionOf(container.members), true
 		}
 
 		return nil, false
@@ -202,7 +202,7 @@ func (analyzer *Analyzer) valueAt(container, keys *shape) (*shape, bool) {
 		return nil, false
 	}
 
-	return eachMember(literals, func(literal *shape) (*shape, bool) {
+	return analyzer.eachMember(literals, func(literal *shape) (*shape, bool) {
 		name, _ := literalText(literal)
 
 		return analyzer.valueUnder(container, name)
@@ -244,7 +244,7 @@ func (analyzer *Analyzer) fieldUnder(container *shape, name string) (*shape, boo
 	}
 
 	if declared.optional {
-		return unionOf([]*shape{declared.shape, literalShape(undefinedText)}), true
+		return analyzer.unionOf([]*shape{declared.shape, literalShape(undefinedText)}), true
 	}
 
 	return declared.shape, true
@@ -252,7 +252,7 @@ func (analyzer *Analyzer) fieldUnder(container *shape, name string) (*shape, boo
 
 // eachMember is the union of what resolve gives for each member, or false when
 // one of them is not known.
-func eachMember(members []*shape, resolve func(member *shape) (*shape, bool)) (*shape, bool) {
+func (analyzer *Analyzer) eachMember(members []*shape, resolve func(member *shape) (*shape, bool)) (*shape, bool) {
 	results := make([]*shape, settings.EmptyLength, len(members))
 
 	for _, member := range members {
@@ -264,7 +264,7 @@ func eachMember(members []*shape, resolve func(member *shape) (*shape, bool)) (*
 		results = append(results, resolved)
 	}
 
-	return unionOf(results), true
+	return analyzer.unionOf(results), true
 }
 
 // templateShape resolves a template literal type whose parts are literal types:
@@ -284,7 +284,7 @@ func (analyzer *Analyzer) templateShape(typeNode *shimast.Node) *shape {
 		texts = joinedTexts(texts, names, part.Literal.Text())
 	}
 
-	return textUnion(texts)
+	return analyzer.textUnion(texts)
 }
 
 // templateWithPlaces resolves a template literal type whose texts cannot be
@@ -310,13 +310,13 @@ func joinedTexts(texts, names []string, after string) []string {
 	return joined
 }
 
-func textUnion(texts []string) *shape {
+func (analyzer *Analyzer) textUnion(texts []string) *shape {
 	literals := make([]*shape, settings.EmptyLength, len(texts))
 	for _, text := range texts {
 		literals = append(literals, literalShape(javaScriptString(text)))
 	}
 
-	return unionOf(literals)
+	return analyzer.unionOf(literals)
 }
 
 // intrinsicShape resolves the types of the standard library that the compiler
@@ -343,7 +343,7 @@ func (analyzer *Analyzer) intrinsicShape(typeNode, declaration *shimast.Node) *s
 		names[index] = change(name)
 	}
 
-	return textUnion(names)
+	return analyzer.textUnion(names)
 }
 
 // textChanges are the types that change the case of a text.

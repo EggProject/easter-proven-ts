@@ -140,16 +140,23 @@ func (analyzer *Analyzer) shapeOf(typeNode *shimast.Node) *shape {
 		return known
 	}
 
+	resolved := analyzer.whole(func() *shape { return analyzer.resolveShape(typeNode) })
+	resolved = analyzer.confirmed(typeNode, resolved)
+	resolvedAnnotations[typeNode] = resolved
+
+	return resolved
+}
+
+// whole runs resolve, and ends the shapes that still wait for one another after
+// the outermost one.
+func (analyzer *Analyzer) whole(resolve func() *shape) *shape {
 	analyzer.depth++
-	resolved := analyzer.resolveShape(typeNode)
+	resolved := resolve()
 	analyzer.depth--
 
 	if analyzer.depth == settings.EmptyLength {
 		analyzer.giveUpWaiting()
 	}
-
-	resolved = analyzer.confirmed(typeNode, resolved)
-	resolvedAnnotations[typeNode] = resolved
 
 	return resolved
 }
@@ -382,23 +389,10 @@ func (analyzer *Analyzer) combinedShape(kind shapeKind, typeNodes []*shimast.Nod
 
 // namedUnion is the union of the members of a written union.
 func (analyzer *Analyzer) namedUnion(members []*shape, name string) *shape {
-	isUnresolved := func(member *shape) bool { return member.unresolved }
-	hasCondition := func(member *shape) bool { return analyzer.mayHaveConditions(member, map[*shape]bool{}) }
-
-	resolved := unionOf(members)
-	if resolved.kind != shapeUnion {
-		return resolved
+	resolved := analyzer.unionOf(members)
+	if resolved.kind == shapeUnion || resolved.kind == shapeUnsupported && !slices.Contains(members, resolved) {
+		resolved.name = name
 	}
-
-	if slices.ContainsFunc(resolved.members, isUnresolved) {
-		if slices.ContainsFunc(resolved.members, hasCondition) {
-			return newShape(shapeUnsupported, name)
-		}
-
-		return unresolvedShape()
-	}
-
-	resolved.name = name
 
 	return resolved
 }

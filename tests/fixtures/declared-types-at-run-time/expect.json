@@ -21,6 +21,14 @@
       "expression": "module.sizeOf({ size: -1 })",
       "throws": "ContractViolation",
       "message": "violated at sizeOf parameter thing.size (src/main.ts:41): got -1"
+    },
+    { "module": "main.js", "expression": "module.opened({ url: {} })", "returns": "one" },
+    { "module": "main.js", "expression": "module.flagsOf(/a/g)", "returns": "g" },
+    {
+      "module": "main.js",
+      "expression": "module.flagsOf(RegExp.prototype)",
+      "throws": "ContractViolation",
+      "message": "violated at flagsOf parameter value (src/main.ts:49): got object"
     }
   ]
 }

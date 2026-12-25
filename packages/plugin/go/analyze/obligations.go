@@ -6,6 +6,7 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
@@ -74,6 +75,12 @@ func (analyzer *Analyzer) hasConditions(declared *shape) bool {
 
 	seen := map[*shape]bool{}
 	found := findPart(declared, hasCondition, seen) != nil
+
+	if !found && len(analyzer.incomplete) > settings.EmptyLength {
+		// A part that is not filled yet can still get a condition.
+		return false
+	}
+
 	analyzer.conditions[declared] = found
 
 	if !found {

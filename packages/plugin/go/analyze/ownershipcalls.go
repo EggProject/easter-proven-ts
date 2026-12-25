@@ -335,12 +335,12 @@ func (walker *ownershipWalker) arrayMethod(node, callee *shimast.Node) {
 func arrayWriters() []string {
 	return []string{
 		pushMethod,
-		"pop",
-		"shift",
+		popMethod,
+		shiftMethod,
 		unshiftMethod,
 		spliceMethod,
 		sortMethod,
-		"reverse",
+		reverseMethod,
 		fillMethod,
 		"copyWithin",
 	}
@@ -570,14 +570,16 @@ func (walker *ownershipWalker) propertyHolders(properties []*shimast.Node) []*ho
 }
 
 // sameArrayMethods return the array they are called on.
-func sameArrayMethods() []string { return []string{sortMethod, "reverse", fillMethod, "copyWithin"} }
+func sameArrayMethods() []string {
+	return []string{sortMethod, reverseMethod, fillMethod, "copyWithin"}
+}
 
 // elementMethods return an element of the array or a new array of its
 // elements.
 func elementMethods() []string {
 	return []string{
-		filterMethod, "slice", "concat", toSortedMethod, "toReversed", "toSpliced", "with", findMethod, "findLast",
-		"at", "flat", "pop", "shift", spliceMethod, "values",
+		filterMethod, sliceMethod, "concat", toSortedMethod, "toReversed", "toSpliced", "with", findMethod, "findLast",
+		"at", "flat", popMethod, shiftMethod, spliceMethod, valuesMethod,
 	}
 }
 

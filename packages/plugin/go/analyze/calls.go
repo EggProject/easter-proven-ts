@@ -325,17 +325,29 @@ func (prover *prover) callResult(
 		return unknownValue(), false
 	}
 
-	declared := prover.analyzer.shapeOf(returnType)
-	if declared.kind == shapeArray && prover.isSplitByObject(node) {
-		declared = arrayShape(optionalShape(declared.element()))
+	// One of the arguments tells more than the condition of its type.
+	if result, found := prover.genericResult(node, declaration, calleeName, arguments); found {
+		return result, true
 	}
 
+	declared := prover.returnedShape(node, returnType)
 	if inner, _ := optionalInner(declared); inner.kind == shapeObject || inner.kind == shapeArray ||
 		inner.kind == shapeScalar && inner.contract.Predicate != nil {
 		return prover.assumeFresh(declared, calleeName+"(...)", node), true
 	}
 
-	return prover.genericResult(node, declaration, calleeName, arguments)
+	return unknownValue(), false
+}
+
+// returnedShape is the declared type of what a call returns. The text of a split by
+// an object can have parts that are undefined.
+func (prover *prover) returnedShape(call, returnType *shimast.Node) *shape {
+	declared := prover.analyzer.shapeOf(returnType)
+	if declared.kind == shapeArray && prover.isSplitByObject(call) {
+		return arrayShape(optionalShape(declared.element()))
+	}
+
+	return declared
 }
 
 // declarationName is the name of a declaration, read from its own file.

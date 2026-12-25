@@ -35,6 +35,7 @@ func otherTypes() []string {
 		"{ inner: { name?: string } }", "{ [key: string]: number }", "Map<string, number>", "Set<number>",
 		"Item", "Hidden", "Accessor", "Private", "Protected", "Empty", "Tree", "Forest", "Json", "First",
 		"{ sizeOf(): number }", "{ sizeOf: () => number }", "number & { brand: true }",
+		"{ toString(): string }", "{ valueOf?: () => Object }", "{ constructor: Function; size: number }",
 	}
 }
 

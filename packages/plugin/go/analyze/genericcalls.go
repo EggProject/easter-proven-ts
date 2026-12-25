@@ -176,22 +176,73 @@ func mentionsTypeParameter(analyzer *Analyzer, typeNode *shimast.Node, typeParam
 	return found
 }
 
-// argumentShape is the declared type of a parameter at a call: the type of the
-// object says what the type parameters around a method stand for, and the type
-// arguments written in the call stand for those of the callee.
+// argumentShape is the declared type of a parameter at a call. It is no type the
+// plugin can check when it depends on an object that is not followed, and it is
+// every type it can be when the object has one of several types.
 func (prover *prover) argumentShape(parameter, call *shimast.Node) *shape {
-	callee := parameter.Parent
-	scope := prover.methodScope(call, callee)
-
-	if call.Kind == shimast.KindCallExpression && len(call.TypeArguments()) > settings.EmptyLength &&
-		len(callee.TypeParameters()) >= len(call.TypeArguments()) {
-		written := prover.analyzer.scopeOfUse(call, callee)
-		for symbol, stands := range written.parameters {
-			scope = scope.inner(symbol, stands)
-		}
-
-		maps.Copy(scope.open, written.open)
+	scopes, known := prover.callScopes(call, parameter.Parent)
+	if !known && prover.analyzer.isOpen(parameter.Type()) {
+		return newShape(shapeUnsupported, nodeText(sourceFileOf(parameter), parameter.Type()))
 	}
 
-	return prover.analyzer.shapeWithin(scope, parameter.Type())
+	return prover.analyzer.intersectionOf(prover.analyzer.shapesWithin(scopes, parameter.Type()))
+}
+
+// shapesWithin are the shapes of an annotation in each of the scopes.
+func (analyzer *Analyzer) shapesWithin(scopes []*typeScope, annotation *shimast.Node) []*shape {
+	var shapes []*shape
+	for _, scope := range scopes {
+		shapes = analyzer.appendAlike(shapes, analyzer.shapeWithin(scope, annotation))
+	}
+
+	return shapes
+}
+
+// callScopes are what the type parameters stand for in the declaration of a
+// callee at a call: the type of the object says it for those around a method, and
+// the type arguments written in the call for those of the callee. It reports
+// false when the object is one that the plugin does not follow.
+func (prover *prover) callScopes(call, callee *shimast.Node) ([]*typeScope, bool) {
+	known := true
+
+	scopes := prover.methodScopes(call, callee)
+	if len(scopes) == settings.EmptyLength {
+		accessed := skipOuter(call.Expression())
+		known = !isMemberAccess(accessed) || !prover.isMemberOfGeneric(accessed, callee)
+		scopes = []*typeScope{nil}
+	}
+
+	if call.Kind != shimast.KindCallExpression || len(call.TypeArguments()) == settings.EmptyLength ||
+		len(callee.TypeParameters()) < len(call.TypeArguments()) {
+		return scopes, known
+	}
+
+	written := prover.analyzer.scopeOfUse(call, callee)
+	for index := range scopes {
+		for symbol, stands := range written.parameters {
+			scopes[index] = scopes[index].inner(symbol, stands)
+		}
+
+		maps.Copy(scopes[index].open, written.open)
+	}
+
+	return scopes, known
+}
+
+// isMemberOfGeneric reports whether a method belongs to a generic type of the
+// project, and is not called on this.
+func (prover *prover) isMemberOfGeneric(accessed, callee *shimast.Node) bool {
+	if skipOuter(accessed.Expression()).Kind == shimast.KindThisKeyword ||
+		!prover.analyzer.projectFiles.has(sourceFileOf(callee)) {
+		return false
+	}
+
+	for outer := callee.Parent; outer != nil; outer = outer.Parent {
+		if (isClassLike(outer) || isTypeAlias(outer) || outer.Kind == shimast.KindInterfaceDeclaration) &&
+			len(outer.TypeParameters()) > settings.EmptyLength {
+			return true
+		}
+	}
+
+	return false
 }

@@ -12,3 +12,7 @@ export function lowered(both: Both): number {
   return both["\uD83D\
 \uDE00"];
 }
+
+export function raised(both: Both): void {
+  both[key] = 2;
+}

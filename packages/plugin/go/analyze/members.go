@@ -249,28 +249,15 @@ func (prover *prover) takenPart(stored value, position int, target *shimast.Node
 	return prover.indexRead(stored.array, position, target), true
 }
 
-// declaredShapeOf is the declared type of the field a name refers to, or a
-// shape without checks.
+// declaredShapeOf is the declared type of the field a name refers to, a shape
+// without checks, or one that cannot be checked when the object that has the
+// field is not followed.
 func (prover *prover) declaredShapeOf(name *shimast.Node) *shape {
-	symbol := prover.symbolOf(name)
-	if symbol == nil {
-		return anythingShape()
+	if declared := prover.fieldType(name); declared != nil {
+		return declared
 	}
 
-	// A field of an intersection has the types of all its declarations.
-	var declared []*shape
-
-	for _, declaration := range symbol.Declarations() {
-		if declaresField(declaration) && declaration.Type() != nil {
-			declared = prover.analyzer.appendAlike(declared, prover.fieldTypeAt(name, declaration.Type()))
-		}
-	}
-
-	if len(declared) == settings.EmptyLength {
-		return anythingShape()
-	}
-
-	return prover.analyzer.intersectionOf(declared)
+	return newShape(shapeUnsupported, "the type of "+nodeText(prover.file, name.Parent))
 }
 
 // declaresField reports whether a declaration makes a field: a parameter of a

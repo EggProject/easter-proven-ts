@@ -26,7 +26,7 @@ func unresolvedShape() *shape {
 
 // unionOf is the union of shapes: a member that is a union itself is taken
 // apart, a member that stands there twice is left out, and never adds nothing.
-func unionOf(members []*shape) *shape {
+func (analyzer *Analyzer) unionOf(members []*shape) *shape {
 	if index := slices.IndexFunc(members, absorbsUnion); index != notFound {
 		return members[index]
 	}
@@ -44,9 +44,25 @@ func unionOf(members []*shape) *shape {
 	case singleMember:
 		return parts[elementMember]
 	default:
-		return newShape(shapeUnion, joinedNames(parts, unionSeparator), parts...)
+		return analyzer.knownWhole(newShape(shapeUnion, joinedNames(parts, unionSeparator), parts...))
 	}
 }
+
+// knownWhole is a union or an intersection, unless the plugin does not know one
+// of its types. Then nothing can be said about a value, so that it cannot be
+// checked when another part has a condition.
+func (analyzer *Analyzer) knownWhole(whole *shape) *shape {
+	switch {
+	case !slices.ContainsFunc(whole.members, isUnresolved):
+		return whole
+	case analyzer.mayHaveConditions(whole, map[*shape]bool{}):
+		return newShape(shapeUnsupported, whole.name)
+	default:
+		return unresolvedShape()
+	}
+}
+
+func isUnresolved(current *shape) bool { return current.unresolved }
 
 // withoutNarrower leaves out a contract of a union in which every number, or
 // every text, is allowed: number | PositiveNumber is number.
@@ -128,6 +144,10 @@ func (analyzer *Analyzer) intersectionOf(members []*shape) *shape {
 		return members[index]
 	}
 
+	if slices.ContainsFunc(members, isUnresolved) {
+		return analyzer.partlyKnownIntersection(members)
+	}
+
 	var parts []*shape
 	for _, member := range members {
 		parts = appendNew(parts, member)
@@ -147,6 +167,26 @@ func (analyzer *Analyzer) intersectionOf(members []*shape) *shape {
 	default:
 		return analyzer.distributedIntersection(parts)
 	}
+}
+
+// partlyKnownIntersection is an intersection with a type that the plugin does not
+// know. An object keeps the fields that are known, and has more of them.
+func (analyzer *Analyzer) partlyKnownIntersection(members []*shape) *shape {
+	known := slices.DeleteFunc(slices.Clone(members), isUnresolved)
+	if len(known) == settings.EmptyLength {
+		return members[elementMember]
+	}
+
+	resolved := analyzer.intersectionOf(known)
+	if resolved.kind != shapeObject || analyzer.incomplete[resolved] {
+		return analyzer.knownWhole(
+			newShape(shapeIntersection, joinedNames(members, intersectionSeparator), members...))
+	}
+
+	open := *resolved
+	open.open = true
+
+	return &open
 }
 
 // distributedIntersection takes the first union of an intersection apart.
@@ -171,7 +211,7 @@ func (analyzer *Analyzer) distributedIntersection(parts []*shape) *shape {
 		either = append(either, analyzer.intersectionOf(one))
 	}
 
-	return unionOf(either)
+	return analyzer.unionOf(either)
 }
 
 // isEmptyIntersection reports whether no value can be of all types: null and

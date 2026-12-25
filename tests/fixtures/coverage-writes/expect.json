@@ -673,6 +673,70 @@
         "file": "src/split-name-constant-key-returned.ts",
         "line": 12,
         "contains": ["Contract not proven for return value of returnedWithItsCondition"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/computed-field-assignment.ts",
+        "line": 7,
+        "contains": [
+          "Contract violated: value assigned to item[name] in changed can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/computed-field-assignment.ts",
+        "line": 12,
+        "contains": [
+          "Contract violated: value assigned to item[name] in changedByAConstant can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/computed-field-assignment.ts",
+        "line": 16,
+        "contains": [
+          "Contract violated: value assigned to item[name] in changedByAKey can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/computed-field-assignment.ts",
+        "line": 20,
+        "contains": [
+          "Contract violated: value assigned to item[(\"price\")] in changedInParentheses can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/computed-field-assignment.ts",
+        "line": 24,
+        "contains": [
+          "Contract violated: value assigned to open[\"pri\" + \"ce\"] in changedByAJoinedKey can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/computed-field-assignment.ts",
+        "line": 29,
+        "contains": [
+          "Contract violated: value assigned to item[name] in returnedWithItsCondition can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/split-name-constant-key-returned.ts",
+        "line": 11,
+        "contains": [
+          "Contract violated: value assigned to both[key] in returnedWithItsCondition can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/split-name-constant-key.ts",
+        "line": 11,
+        "contains": [
+          "Contract violated: value assigned to both[key] in lowered can break PositiveOrZeroNumber"
+        ]
       }
     ]
   }

@@ -34,7 +34,7 @@ func (analyzer *Analyzer) enumShape(symbol *shimast.Symbol, declaration *shimast
 		}
 	}
 
-	resolved := unionOf(literals)
+	resolved := analyzer.unionOf(literals)
 	if index := slices.IndexFunc(literals, func(literal *shape) bool { return literal.kind == shapeScalar }); index !=
 		notFound {
 		resolved = literals[index]
@@ -119,11 +119,13 @@ func combinedValues(members []*shape) string {
 // readersOfClasses are the classes of the standard library that are checked by
 // name, with a function that only reads an object of the class: it throws for
 // anything else, also for an object that only has the prototype of the class.
-// Unlike instanceof, it accepts a Date of another realm, such as a frame.
+// Unlike instanceof, it accepts a Date of another realm, such as a frame. The
+// getter global gives undefined for RegExp.prototype, which is no regular
+// expression, where source gives a text.
 func readersOfClasses() map[string]string {
 	return map[string]string{
 		"Date":   "Date.prototype.getTime",
-		"RegExp": "Object.getOwnPropertyDescriptor(RegExp.prototype, \"source\")!.get!",
+		"RegExp": "Object.getOwnPropertyDescriptor(RegExp.prototype, \"global\")!.get!",
 	}
 }
 
@@ -159,7 +161,7 @@ func (edits *fileEdits) classCaptures() string {
 func (edits *fileEdits) readableHelperSource() string {
 	return functionKeyword + edits.prefix + readableHelper +
 		"(read: (...values: any) => unknown, value: unknown): boolean { " +
-		"try { " + edits.prefix + applyHelper + "(read, value, []); return true; } catch { return false; } } "
+		"try { return " + edits.prefix + applyHelper + "(read, value, []) !== undefined; } catch { return false; } } "
 }
 
 // classOfLibraryShape resolves a type of the standard library that is checked

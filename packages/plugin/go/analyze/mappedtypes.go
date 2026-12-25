@@ -106,7 +106,7 @@ func (analyzer *Analyzer) mappedObject(typeNode *shimast.Node, source *shape) (*
 			return nil, false
 		}
 
-		resolved.fields = withSameNames(resolved.fields, fields)
+		resolved.fields = analyzer.withSameNames(resolved.fields, fields)
 	}
 
 	if len(resolved.fields) == settings.EmptyLength {
@@ -118,7 +118,7 @@ func (analyzer *Analyzer) mappedObject(typeNode *shimast.Node, source *shape) (*
 
 // withSameNames adds fields to those of a mapped type. Two keys that the type
 // after "as" gives the same name make one field, which has the type of either.
-func withSameNames(fields, added []*field) []*field {
+func (analyzer *Analyzer) withSameNames(fields, added []*field) []*field {
 	for _, next := range added {
 		earlier := fieldNamed(fields, next.name)
 		if earlier == nil {
@@ -128,7 +128,7 @@ func withSameNames(fields, added []*field) []*field {
 		}
 
 		either := *earlier
-		either.shape = unionOf([]*shape{earlier.shape, next.shape})
+		either.shape = analyzer.unionOf([]*shape{earlier.shape, next.shape})
 		fields = replaceFields(fields, []*field{&either})
 	}
 
@@ -173,7 +173,7 @@ func (analyzer *Analyzer) mappedFields(typeNode *shimast.Node, key *shape, sourc
 	}
 
 	if result.optional || origin.optional {
-		result.shape = withoutUndefined(result.shape)
+		result.shape = analyzer.withoutUndefined(result.shape)
 	}
 
 	fields := make([]*field, settings.EmptyLength, len(names))
@@ -211,19 +211,19 @@ func isModified(token *shimast.Node, origin bool) bool {
 
 // withoutUndefined is a shape without the member undefined. A field that is not
 // there reads as undefined, so an optional field allows it anyway.
-func withoutUndefined(current *shape) *shape {
-	return withoutMembers(current, isUndefinedLiteral)
+func (analyzer *Analyzer) withoutUndefined(current *shape) *shape {
+	return analyzer.withoutMembers(current, isUndefinedLiteral)
 }
 
 // withoutMembers is a union without some of its members, also of the unions
 // inside of it.
-func withoutMembers(current *shape, isLeftOut func(member *shape) bool) *shape {
+func (analyzer *Analyzer) withoutMembers(current *shape, isLeftOut func(member *shape) bool) *shape {
 	members := distributed(current)
 	if current.kind != shapeUnion || !slices.ContainsFunc(members, isLeftOut) {
 		return current
 	}
 
-	return unionOf(slices.DeleteFunc(members, isLeftOut))
+	return analyzer.unionOf(slices.DeleteFunc(members, isLeftOut))
 }
 
 func isUndefinedLiteral(current *shape) bool {
@@ -243,7 +243,7 @@ func (analyzer *Analyzer) mappedEach(typeNode *shimast.Node, source *shape) (*sh
 	case shapeScalar, shapeLiteral, shapeTypeof, shapePattern, shapeNever:
 		return source, true
 	case shapeUnion:
-		return eachMember(source.members, func(member *shape) (*shape, bool) {
+		return analyzer.eachMember(source.members, func(member *shape) (*shape, bool) {
 			var mapped *shape
 
 			analyzer.within(analyzer.scope.inner(parameter, member), func() {
@@ -328,8 +328,8 @@ func (analyzer *Analyzer) mappedElement(mapped *shimast.MappedTypeNode, key *sha
 	case mapped.QuestionToken == nil:
 		return element
 	case isModified(mapped.QuestionToken, false):
-		return optionalShape(withoutUndefined(element))
+		return optionalShape(analyzer.withoutUndefined(element))
 	default:
-		return withoutUndefined(element)
+		return analyzer.withoutUndefined(element)
 	}
 }

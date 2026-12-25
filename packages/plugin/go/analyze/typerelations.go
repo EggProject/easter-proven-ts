@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
@@ -235,7 +237,7 @@ func (analyzer *Analyzer) elementsRelate(source, target *shape) relation {
 		return notRelated
 	}
 
-	return analyzer.relates(unionOf(source.members), target.element())
+	return analyzer.relates(analyzer.unionOf(source.members), target.element())
 }
 
 // isObjectIntersection reports whether an intersection is an object type with
@@ -293,21 +295,48 @@ func hasNothingInCommon(source, target []*field) bool {
 		!slices.ContainsFunc(target, isRequired) && !slices.ContainsFunc(target, isShared)
 }
 
+// isMemberOfObject reports whether every object has a member of this name, also
+// when its type does not say so, such as toString: the global type Object has it.
+func (analyzer *Analyzer) isMemberOfObject(name string) bool {
+	object := analyzer.checker.GetGlobalSymbol("Object", shimast.SymbolFlagsInterface, nil)
+	if object == nil {
+		return true
+	}
+
+	return slices.ContainsFunc(object.Declarations(), func(declaration *shimast.Node) bool {
+		return declaration.Kind == shimast.KindInterfaceDeclaration &&
+			slices.ContainsFunc(declaration.Members(), func(member *shimast.Node) bool {
+				declared, named := fieldName(member)
+
+				return named && declared == name
+			})
+	})
+}
+
 // fieldRelates compares a field with the one of the same name, which is nil
 // when there is none.
 func (analyzer *Analyzer) fieldRelates(source, target *field) relation {
 	switch {
-	case target.private:
+	case target.private, source == nil && analyzer.isMemberOfObject(target.name):
 		return undecidedRelation
-	case source == nil && target.optional:
-		return related
-	case source == nil || source.private || source.optional && !target.optional:
+	case source == nil:
+		return missingRelates(target)
+	case source.private || source.optional && !target.optional:
 		return notRelated
 	case target.optional:
 		return analyzer.optionalRelates(source, target)
 	default:
 		return analyzer.relates(source.shape, target.shape)
 	}
+}
+
+// missingRelates compares an object that lacks a field with one that has it.
+func missingRelates(target *field) relation {
+	if target.optional {
+		return related
+	}
+
+	return notRelated
 }
 
 // optionalRelates compares a field with an optional one, which can be undefined

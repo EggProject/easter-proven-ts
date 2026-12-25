@@ -41,3 +41,11 @@ interface _readonlyThing {
 export function sizeOf(thing: _readonlyThing): PositiveNumber {
   return thing.size;
 }
+
+export function opened({ url }: { url?: URL }): string {
+  return url === undefined ? "none" : "one";
+}
+
+export function flagsOf(value: RegExp): string {
+  return value.flags;
+}
