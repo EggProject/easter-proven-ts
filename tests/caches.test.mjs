@@ -15,7 +15,7 @@ import { test } from "node:test";
 
 /**
  * An action or a workflow, by its path, with every step in it.
- * @typedef {{ readonly file: string, readonly mode?: string, readonly events: readonly string[], readonly steps: readonly Step[] }} StepsFile
+ * @typedef {{ readonly file: string, readonly modes: readonly (string | undefined)[], readonly events: readonly string[], readonly steps: readonly Step[] }} StepsFile
  */
 
 /**
@@ -30,6 +30,7 @@ const TRUSTED = "steps.caches.outputs.trusted == 'true'";
 const RESTORE = "actions/cache/restore@";
 const SAVE = "actions/cache/save@";
 const MAIN = "refs/heads/main";
+const QUESTION = "api --method GET repos/owner/repository/actions/caches --raw-field ref=";
 const PULL_REQUEST = "refs/pull/17/merge";
 // Logs its arguments, and answers with FAKE_ANSWER. With FAKE_OUTAGE set, GitHub gives no answer.
 const FAKE_GH = `#!/bin/sh
@@ -48,7 +49,7 @@ const readAction = async (name) => {
   const { runs } = /** @type {{ runs: { steps: readonly Step[] } }} */ (
     parse(await readFile(path.join(REPOSITORY_ROOT, file), "utf8"))
   );
-  return { events: [], file, steps: runs.steps };
+  return { events: [], file, modes: [], steps: runs.steps };
 };
 
 /**
@@ -59,14 +60,17 @@ const readAction = async (name) => {
 const readWorkflow = async (name) => {
   const file = path.join(WORKFLOWS, name);
   const workflow =
-    /** @type {{ on: Readonly<Record<string, unknown>>, "cache-mode"?: string, jobs: Readonly<Record<string, { steps: readonly Step[] }>> }} */ (
+    /** @type {{ on: Readonly<Record<string, unknown>>, "cache-mode"?: string, jobs: Readonly<Record<string, { "cache-mode"?: string, steps: readonly Step[] }>> }} */ (
       parse(await readFile(path.join(REPOSITORY_ROOT, file), "utf8"))
     );
+  const { "cache-mode": mode } = workflow;
+  const jobs = Object.values(workflow.jobs);
   return {
     events: Object.keys(workflow.on),
     file,
-    mode: workflow["cache-mode"],
-    steps: Object.values(workflow.jobs).flatMap(({ steps }) => steps),
+    // The mode of a job counts more than the one of its workflow.
+    modes: jobs.map((job) => job["cache-mode"] ?? mode),
+    steps: jobs.flatMap(({ steps }) => steps),
   };
 };
 
@@ -135,8 +139,15 @@ await test("a run on main trusts the caches of main, and a pull request without 
   assert.deepEqual(await askTrust({ reference: MAIN }), { answer: "trusted=true\n", calls: "" });
   assert.deepEqual(await askTrust({ answer: "0", reference: PULL_REQUEST }), {
     answer: "trusted=true\n",
-    calls: `api repos/owner/repository/actions/caches?ref=${PULL_REQUEST} --jq .total_count\n`,
+    calls: `${QUESTION}${PULL_REQUEST} --jq .total_count\n`,
   });
+});
+
+await test("a branch is asked for by its whole name, whatever characters it has", async () => {
+  const reference = "refs/heads/fix/a#1&key=b+c%20d";
+  const { calls } = await askTrust({ answer: "0", reference });
+  // As a field of its own: in the address, the program gh would leave the characters as they are.
+  assert.equal(calls, `${QUESTION}${reference} --jq .total_count\n`);
 });
 
 await test("a run trusts no cache when its pull request has saved one, or when GitHub does not say so", async () => {
@@ -169,13 +180,31 @@ await test("no cache is restored without that trust", () => {
   for (const { file, steps } of restoring) {
     const [first, ...rest] = steps;
     assert.deepEqual(first, { id: "caches", uses: TRUST }, file);
-    for (const { if: condition = "", uses = "", with: inputs = {} } of rest) {
+    for (const { if: condition = "", uses = "" } of rest) {
       const isTrusted = condition.split(" && ").includes(TRUSTED) && !condition.includes("||");
       assert.ok(!uses.startsWith(RESTORE) || isTrusted, `${file}: ${condition}`);
-      const npm = ["$", `{{ ${TRUSTED} && 'npm' || '' }}`].join("");
-      assert.equal(inputs.cache ?? npm, npm, file);
     }
   }
+});
+
+await test("the packages of npm come from a cache only with that trust", () => {
+  const inputs = everyFile.flatMap(({ steps }) => steps.map(({ with: values = {} }) => values));
+  const caching = inputs.filter((values) => "cache" in values);
+  assert.deepEqual(
+    caching.map((values) => [values.cache, values["package-manager-cache"]]),
+    // Without the second input, setup-node can restore a cache that nobody asked for.
+    [[["$", `{{ ${TRUSTED} && 'npm' || '' }}`].join(""), false]],
+  );
+});
+
+await test("CodeQL restores no cache of its own", async () => {
+  const text = await readFile(path.join(WORKFLOWS_PATH, "codeql.yml"), "utf8");
+  const { env } = /** @type {{ env: unknown }} */ (parse(text));
+  assert.deepEqual(env, { CODEQL_OVERLAY_DATABASE_MODE: "none" });
+  const { steps } = await readWorkflow("codeql.yml");
+  const starts = steps.filter(({ uses = "" }) => uses.startsWith("github/codeql-action/init@"));
+  assert.notEqual(starts.length, EMPTY_LENGTH);
+  assert.ok(starts.every(({ with: inputs = {} }) => inputs["trap-caching"] === false));
 });
 
 await test("what no trusted cache holds is built", async () => {
@@ -196,7 +225,7 @@ await test("only main saves caches", () => {
   const checks = workflows.filter(({ events }) => events.includes("pull_request"));
   assert.notEqual(checks.length, EMPTY_LENGTH);
   assert.deepEqual(
-    checks.filter(({ mode }) => mode !== "read").map(({ file }) => file),
+    checks.filter(({ modes }) => modes.some((mode) => mode !== "read")).map(({ file }) => file),
     [],
   );
 });

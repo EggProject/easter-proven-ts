@@ -15,11 +15,11 @@ runs:
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
-      # Without an answer nothing is trusted: the job then builds everything itself, which takes longer and is still right.
+      # The name of a branch can have characters with a meaning in an address, so gh writes the reference into it. Without an answer nothing is trusted: the job then builds everything itself, which takes longer and is still right.
       run: |
         trusted=true
         if [ "$GITHUB_REF" != refs/heads/main ]; then
-          entries=$(gh api "repos/$GITHUB_REPOSITORY/actions/caches?ref=$GITHUB_REF" --jq .total_count) || entries=unknown
+          entries=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/caches" --raw-field "ref=$GITHUB_REF" --jq .total_count) || entries=unknown
           if [ "$entries" != 0 ]; then
             trusted=false
             echo "::notice::No cache is used: $GITHUB_REF has its own cache entries ($entries), and only those of main are trusted."

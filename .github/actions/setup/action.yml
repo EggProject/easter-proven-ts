@@ -11,6 +11,8 @@ runs:
       with:
         node-version: 26.15.1
         cache: ${{ steps.caches.outputs.trusted == 'true' && 'npm' || '' }}
+        # Otherwise it restores a cache without being asked when package.json names its package manager.
+        package-manager-cache: false
 
     - name: Install the pinned packages
       shell: bash

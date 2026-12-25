@@ -17,13 +17,11 @@ runs:
     - if: steps.existing.outputs.solvers-hit != 'true' || steps.existing.outputs.go-objects-hit != 'true' || steps.existing.outputs.plugin-hit != 'true'
       uses: ./.github/actions/setup
 
-    - name: Build what is missing
-      id: built
+    - name: Build the missing z3 packages and restore what the Go packages are compiled from
       uses: ./.github/actions/caches
       with:
         solvers: ${{ steps.existing.outputs.solvers-hit != 'true' }}
         go-objects: ${{ steps.existing.outputs.go-objects-hit != 'true' }}
-        plugin: ${{ steps.existing.outputs.plugin-hit != 'true' }}
 
     - if: steps.existing.outputs.solvers-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -45,14 +43,21 @@ runs:
           ~/.cache/go-build
         key: ${{ steps.existing.outputs.go-objects-key }}
 
+    # After the others are saved: a plugin that cannot be built loses nothing of them.
+    - name: Build the plugin when it is missing
+      id: plugin
+      uses: ./.github/actions/caches
+      with:
+        plugin: ${{ steps.existing.outputs.plugin-hit != 'true' }}
+
     - if: steps.existing.outputs.plugin-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: node_modules/.cache/ttsc/plugins
         key: ${{ steps.existing.outputs.plugin-key }}
 
-    - if: steps.existing.outputs.plugin-hit != 'true' && steps.built.outputs.plugin-objects-hit != 'true'
+    - if: steps.existing.outputs.plugin-hit != 'true' && steps.plugin.outputs.plugin-objects-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: node_modules/.cache/ttsc/go-build
-        key: ${{ steps.built.outputs.plugin-objects-key }}
+        key: ${{ steps.plugin.outputs.plugin-objects-key }}
