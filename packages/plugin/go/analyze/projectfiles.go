@@ -109,12 +109,17 @@ func (files *projectFiles) isInstalled(name shimtspath.RootedFilePath) bool {
 	return installed
 }
 
+// fileNamingTypes is the file TypeScript takes for the one that names the
+// entries of "types" in tsconfig.json (InferredTypesContainingFile in
+// module/util.go of its source); no such file exists.
+const fileNamingTypes = "__inferred type names__.ts"
+
 // addTypes adds the files that "types" of tsconfig.json names by their paths.
 // TypeScript resolves the entries as if a file in the folder of tsconfig.json
 // named them.
 func (files *projectFiles) addTypes() {
 	program := files.program.TSProgram
-	naming := program.CommandLine().BaseDirectory().ResolveFile(settings.FileNamingTypes).AsPath()
+	naming := program.CommandLine().BaseDirectory().ResolveFile(fileNamingTypes).AsPath()
 	entries := program.GetResolvedTypeReferenceDirectives()[program.CaseSensitivity().PathKey(naming)]
 
 	for entry, resolved := range entries {

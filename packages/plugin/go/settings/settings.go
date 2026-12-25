@@ -234,11 +234,4 @@ const (
 	// file that describes a package.
 	NodeModules = "node_modules"
 	PackageFile = "package.json"
-	// FileNamingTypes is the file TypeScript takes for the one that names the
-	// entries of "types" in tsconfig.json (InferredTypesContainingFile in
-	// module/util.go of its source); no such file exists.
-	FileNamingTypes = "__inferred type names__.ts"
-	// UnusedExpectedError is the code of the error TypeScript reports for a
-	// comment @ts-expect-error above a line without an error.
-	UnusedExpectedError = 2578
 )

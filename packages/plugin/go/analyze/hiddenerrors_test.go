@@ -27,6 +27,9 @@ const (
 
 	listOnlyArgument = "--listFilesOnly"
 	noEmitArgument   = "--noEmit"
+	sideEffectOption = "noUncheckedSideEffectImports"
+
+	marketImport = "import { size } from \"market\";\nexport const wide: number = size;\n"
 )
 
 // analyzeGenerated analyses a project with a declaration file that a tool wrote.
@@ -235,6 +238,18 @@ func TestHarmlessErrorHidesNoDeclarationError(test *testing.T) {
 			test, project, slices.Concat(arguments, []string{listOnlyArgument})...,
 		), unnamedTypeReport)
 	})
+	// ttsc leaves out the error for the unused type parameters of the first line.
+	test.Run("beside an error that ttsc leaves out", func(test *testing.T) {
+		test.Parallel()
+
+		files := unnamedType(mainFile)
+		files[mainFile] += "export function pick<First, Second>(text: string): string;\n" +
+			"export function pick(text: string): string { return text; }\n"
+
+		expectMessages(test, analyzeWithArguments(test, temporaryProject{
+			files: files, links: nil, options: nil, roots: []string{mainFile}, exclude: nil,
+		}, slices.Concat(arguments, []string{"--noUnusedParameters"})...), unnamedTypeReport)
+	})
 	// TypeScript does not look for the errors of a project under "references".
 	test.Run("beside an error of a referenced project", func(test *testing.T) {
 		test.Parallel()
@@ -275,25 +290,67 @@ func TestDeclarationErrorOfAnExcludedPackage(test *testing.T) {
 
 // The option hides only what TypeScript looks for at such an import because of
 // it. That a "composite" project does not list the imported file is an error
-// with the option and without it.
+// with the option and without it. So is a wrong escape sequence in the name, a
+// syntax error: TypeScript then looks for no other error in any file, so without
+// it the wrong source of the project would pass.
 func TestOtherErrorAtAnImportWithoutNames(test *testing.T) {
 	test.Parallel()
 
 	const shopIndex = shopPackage + "/index.js"
 
-	expectMessages(test, analyzeProject(test, temporaryProject{
-		files: map[string]string{
-			mainFile:                   "import \"" + excludedPackage + endOfImport + anyModule,
-			shopIndex:                  "import \"./side" + endOfImport,
-			shopPackage + manifestFile: `{ "version": "1.0.0", "main": "index.js" }`,
-			shopPackage + "/side.js":   "export {};\n",
+	for name, one := range map[string]struct {
+		imported string
+		main     string
+		want     string
+	}{
+		"a file that is not listed": {
+			imported: "./side", main: anyModule, want: "side.js' is not listed within the file list of project",
 		},
-		links: map[string]string{excludedLink: shopPackage},
-		options: map[string]any{
-			"composite": true, allowJavaScriptOption: true, outputOption: "out", "noUncheckedSideEffectImports": false,
+		"a syntax error": {
+			imported: `./\xzz`, main: "export const text: string = 1;\n", want: "Hexadecimal digit expected",
 		},
-		roots: []string{mainFile, shopIndex}, exclude: []string{excludedPackage},
-	}), "side.js' is not listed within the file list of project")
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+			expectMessages(test, analyzeProject(test, temporaryProject{
+				files: map[string]string{
+					mainFile:                   "import \"" + excludedPackage + endOfImport + one.main,
+					shopIndex:                  "import \"" + one.imported + endOfImport,
+					shopPackage + manifestFile: `{ "version": "1.0.0", "main": "index.js" }`,
+					shopPackage + "/side.js":   "export {};\n",
+				},
+				links: map[string]string{excludedLink: shopPackage},
+				options: map[string]any{
+					"composite": true, sideEffectOption: false,
+					allowJavaScriptOption: true, outputOption: "out",
+				},
+				roots: []string{mainFile, shopIndex}, exclude: []string{excludedPackage},
+			}), one.want)
+		})
+	}
+
+	for name, one := range map[string]struct{ declarations, want string }{
+		"an import in a namespace": {
+			declarations: "declare namespace Theme { import \"theme\"; }\n",
+			want:         "Import declarations in a namespace cannot reference a module",
+		},
+		"an unused @ts-expect-error": {
+			declarations: "// @ts-expect-error\nimport \"./theme.css\";\n",
+			want:         "Unused '@ts-expect-error' directive",
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+			expectMessages(test, analyzeProject(test, temporaryProject{
+				files: map[string]string{
+					marketFolder + manifestFile:        `{ "version": "1.0.0", "types": "index.d.ts" }`,
+					marketFolder + indexOfDeclarations: one.declarations + "export declare const size: number;\n",
+					mainFile:                           marketImport,
+				},
+				links: nil, options: map[string]any{sideEffectOption: false}, roots: []string{mainFile}, exclude: nil,
+			}), one.want)
+		})
+	}
 }
 
 // ttsc gives the plugin --noCheck for a dependency whose sources it builds, so
@@ -339,7 +396,7 @@ func (option hidingOption) expectHiddenInPackages(test *testing.T) {
 		files: map[string]string{
 			marketFolder + manifestFile:        `{ "version": "1.0.0", "types": "index.d.ts" }`,
 			marketFolder + indexOfDeclarations: option.declarations,
-			mainFile:                           "import { size } from \"market\";\nexport const wide: number = size;\n",
+			mainFile:                           marketImport,
 		},
 		links: nil, options: nil, roots: []string{mainFile}, exclude: nil,
 	}
@@ -371,6 +428,8 @@ func TestInstalledDeclarationsKeepTheOptionsOfTheProject(test *testing.T) {
 		sizeDeclaration = "export declare const size: number;\n"
 		missingType     = sizeDeclaration + "export declare const other: Missing;\n"
 		switchedOff     = "false"
+
+		sideEffectArgument = "--" + sideEffectOption
 	)
 
 	missingReport := []string{"Cannot find name 'Missing'"}
@@ -379,17 +438,22 @@ func TestInstalledDeclarationsKeepTheOptionsOfTheProject(test *testing.T) {
 		"noCheck":         {declarations: missingType, want: missingReport, arguments: []string{"--noCheck"}},
 		"listFilesOnly":   {declarations: missingType, want: missingReport, arguments: []string{listOnlyArgument}},
 		skipLibraryOption: {declarations: missingType, want: missingReport, arguments: []string{"--skipLibCheck"}},
-		"noUncheckedSideEffectImports": {
+		sideEffectOption: {
 			declarations: "import \"./styles.css\";\n" + sizeDeclaration,
 			want:         []string{"side-effect import of './styles.css'"},
-			arguments:    []string{"--noUncheckedSideEffectImports", switchedOff},
+			arguments:    []string{sideEffectArgument, switchedOff},
 		},
 		"noUncheckedSideEffectImports and a name TypeScript refuses": {
 			declarations: "import \"@types/styles\";\n" + sizeDeclaration,
 			want: []string{
 				"side-effect import of '@types/styles'", "Cannot import type declaration files",
 			},
-			arguments: []string{"--noUncheckedSideEffectImports", switchedOff},
+			arguments: []string{sideEffectArgument, switchedOff},
+		},
+		"noUncheckedSideEffectImports in a module that a file describes": {
+			declarations: "declare module \"styles\" { import \"theme\"; }\n" + sizeDeclaration,
+			want:         []string{"side-effect import of 'theme'"},
+			arguments:    []string{sideEffectArgument, switchedOff},
 		},
 	} {
 		test.Run(name, func(test *testing.T) {

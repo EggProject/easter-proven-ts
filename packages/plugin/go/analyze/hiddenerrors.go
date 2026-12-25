@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 	shimcore "github.com/microsoft/typescript-go/shim/core"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
 
@@ -29,10 +30,11 @@ func (analyzer *Analyzer) TypeScriptDiagnostics() []driver.Diagnostic {
 	// files (tests/fixtures/jsx-diagnostics-order).
 	found := analyzer.program.Diagnostics()
 	referenced := analyzer.referencedDiagnostics(found)
+	unnamed := analyzer.errorsAtImportsWithoutNames(found)
 
 	hideAgain()
 
-	reported := analyzer.withoutForeignErrors(slices.Concat(found, referenced))
+	reported := slices.Concat(analyzer.withoutForeignDeclarations(found), referenced, unnamed)
 
 	for _, file := range analyzer.filesToAskAgain(reported) {
 		shown := typeScriptDiagnostics(analyzer.program.TSProgram.GetSemanticDiagnostics(context.Background(), file))
@@ -43,24 +45,68 @@ func (analyzer *Analyzer) TypeScriptDiagnostics() []driver.Diagnostic {
 		}), unusedExpectations(shown)...)
 	}
 
-	leftOver := slices.ContainsFunc(reported, func(one driver.Diagnostic) bool {
-		return !containsError(referenced, &one)
-	})
+	leftOver := slices.ContainsFunc(reported, func(one driver.Diagnostic) bool { return containsError(found, &one) })
 
-	if len(found) > settings.EmptyLength && !leftOver {
-		reported = append(reported, analyzer.withoutForeignErrors(analyzer.declarationErrors())...)
+	if !leftOver {
+		reported = append(reported, analyzer.withoutForeignDeclarations(analyzer.declarationErrors())...)
 	}
 
 	return reported
 }
 
-// withoutForeignErrors leaves out the errors that an option of the project hides
-// in the files that do not belong to it, and that revealErrors cannot keep
-// hidden in one file alone.
-func (analyzer *Analyzer) withoutForeignErrors(reported []driver.Diagnostic) []driver.Diagnostic {
-	for _, file := range analyzer.program.TSProgram.SourceFiles() {
+// errorsAtImportsWithoutNames returns the errors that TypeScript finds in the
+// files of the project only with "noUncheckedSideEffectImports", when the
+// project has turned the option off. A checker keeps what it has found, so a new
+// one looks again. The files that do not belong to the project keep the option.
+func (analyzer *Analyzer) errorsAtImportsWithoutNames(found []driver.Diagnostic) []driver.Diagnostic {
+	program := analyzer.program.TSProgram
+	compilerOptions := program.Options()
+
+	if !compilerOptions.NoUncheckedSideEffectImports.IsFalse() {
+		return nil
+	}
+
+	compilerOptions.NoUncheckedSideEffectImports = shimcore.TSTrue
+	defer func() { compilerOptions.NoUncheckedSideEffectImports = shimcore.TSFalse }()
+
+	var hidden []*shimast.Diagnostic
+
+	checker, _ := shimchecker.NewChecker(program, nil)
+
+	for _, file := range program.SourceFiles() {
+		if analyzer.projectFiles.has(file) && analyzer.hasCheckedTypes(file) {
+			hidden = append(hidden, checker.GetDiagnostics(context.Background(), file)...)
+		}
+	}
+
+	hidden = slices.DeleteFunc(hidden, func(one *shimast.Diagnostic) bool { return !isAtImportWithoutNames(one) })
+
+	return slices.DeleteFunc(typeScriptDiagnostics(hidden), func(one driver.Diagnostic) bool {
+		return containsError(found, &one)
+	})
+}
+
+// isAtImportWithoutNames reports whether an error stands at an import such as
+// import "./styles.css".
+func isAtImportWithoutNames(found *shimast.Diagnostic) bool {
+	node := shimast.GetNodeAtPosition(found.File(), found.Pos(), false)
+
+	return node.Kind == shimast.KindImportDeclaration && node.ImportClause() == nil
+}
+
+// withoutForeignDeclarations leaves out the errors of the declaration files that
+// TypeScript would write for the files that do not belong to the project, when
+// "listFilesOnly" keeps it from looking for them. The comment @ts-nocheck, which
+// revealErrors gives such a file, does not hide them.
+func (analyzer *Analyzer) withoutForeignDeclarations(reported []driver.Diagnostic) []driver.Diagnostic {
+	program := analyzer.program.TSProgram
+	if !program.Options().ListFilesOnly.IsTrue() {
+		return reported
+	}
+
+	for _, file := range program.SourceFiles() {
 		if !analyzer.projectFiles.has(file) && hasErrorIn(reported, file) {
-			hidden := analyzer.hiddenForeignErrors(file, reported)
+			hidden := typeScriptDiagnostics(program.GetDeclarationDiagnostics(context.Background(), file))
 			reported = slices.DeleteFunc(reported, func(one driver.Diagnostic) bool {
 				return containsError(hidden, &one)
 			})
@@ -68,46 +114,6 @@ func (analyzer *Analyzer) withoutForeignErrors(reported []driver.Diagnostic) []d
 	}
 
 	return reported
-}
-
-// hiddenForeignErrors returns the errors in a file that @ts-nocheck does not
-// hide and an option does: at an import without names, and in the declaration
-// file TypeScript would write, for which it does not look with "listFilesOnly".
-func (analyzer *Analyzer) hiddenForeignErrors(
-	file *shimast.SourceFile,
-	reported []driver.Diagnostic,
-) []driver.Diagnostic {
-	program := analyzer.program.TSProgram
-
-	var hidden []driver.Diagnostic
-
-	if program.Options().NoUncheckedSideEffectImports.IsFalse() {
-		// That a "composite" project does not list the imported file is an error
-		// with the option and without it.
-		others := typeScriptDiagnostics(program.GetIncludeProcessorDiagnostics(file))
-		hidden = slices.DeleteFunc(slices.Clone(reported), func(one driver.Diagnostic) bool {
-			return !isAtImportWithoutNames(file, &one) || containsError(others, &one)
-		})
-	}
-
-	if program.Options().ListFilesOnly.IsTrue() {
-		declarations := program.GetDeclarationDiagnostics(context.Background(), file)
-		hidden = append(hidden, typeScriptDiagnostics(declarations)...)
-	}
-
-	return hidden
-}
-
-// isAtImportWithoutNames reports whether an error stands in a file, at the name
-// of the module of an import such as import "./styles.css".
-func isAtImportWithoutNames(file *shimast.SourceFile, one *driver.Diagnostic) bool {
-	if one.File != string(file.FileName()) || one.Start == nil {
-		return false
-	}
-
-	return slices.ContainsFunc(file.Imports(), func(specifier *shimast.Node) bool {
-		return specifier.Pos() <= *one.Start && *one.Start < specifier.End() && importsNoName(specifier)
-	})
 }
 
 // hasErrorIn reports whether one of the errors stands in a file.
@@ -160,13 +166,17 @@ func (analyzer *Analyzer) hiddenHarmlessErrors(
 	})
 }
 
+// unusedExpectedError is the code of the error TypeScript reports for a comment
+// @ts-expect-error above a line without an error.
+const unusedExpectedError = 2578
+
 // unusedExpectations returns the errors for a comment @ts-expect-error above a
 // line without an error: such a comment says that right code is wrong.
 func unusedExpectations(shown []driver.Diagnostic) []driver.Diagnostic {
 	var unused []driver.Diagnostic
 
 	for _, one := range shown {
-		if one.Code == settings.UnusedExpectedError {
+		if one.Code == unusedExpectedError {
 			unused = append(unused, one)
 		}
 	}
@@ -244,7 +254,7 @@ func (analyzer *Analyzer) revealErrors() func() {
 	program := analyzer.program.TSProgram
 	compilerOptions := program.Options()
 	skipLibrary, skipStandardLibrary := compilerOptions.SkipLibCheck, compilerOptions.SkipDefaultLibCheck
-	onlyList, sideEffects := compilerOptions.ListFilesOnly, compilerOptions.NoUncheckedSideEffectImports
+	onlyList := compilerOptions.ListFilesOnly
 
 	var restore []func()
 
@@ -263,13 +273,11 @@ func (analyzer *Analyzer) revealErrors() func() {
 	compilerOptions.SkipLibCheck = shimcore.TSFalse
 	compilerOptions.SkipDefaultLibCheck = shimcore.TSFalse
 	compilerOptions.ListFilesOnly = shimcore.TSFalse
-	compilerOptions.NoUncheckedSideEffectImports = shimcore.TSTrue
 
 	return func() {
 		compilerOptions.SkipLibCheck = skipLibrary
 		compilerOptions.SkipDefaultLibCheck = skipStandardLibrary
 		compilerOptions.ListFilesOnly = onlyList
-		compilerOptions.NoUncheckedSideEffectImports = sideEffects
 
 		for _, restoreFile := range restore {
 			restoreFile()
