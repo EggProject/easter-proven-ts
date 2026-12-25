@@ -142,11 +142,11 @@ func (prover *prover) unanalysedSettled(node, typed *shimast.Node) value {
 // settledCall is the value a call that returns a promise settles to, or
 // false when the call is not one of the modelled forms.
 func (prover *prover) settledCall(call, typed *shimast.Node) (value, bool) {
-	if arguments, found := prover.promiseMethod(call, resolveMethod); found {
+	if arguments, found := prover.analyzer.promiseMethod(call, resolveMethod); found {
 		return prover.settledResolve(arguments)
 	}
 
-	if arguments, found := prover.promiseMethod(call, allMethod); found {
+	if arguments, found := prover.analyzer.promiseMethod(call, allMethod); found {
 		return prover.settledAll(arguments)
 	}
 
@@ -172,7 +172,7 @@ func (prover *prover) settledResolve(arguments []*shimast.Node) (value, bool) {
 
 // promiseMethod returns the arguments of a call of a static method of the
 // global Promise of the standard library, or false.
-func (prover *prover) promiseMethod(call *shimast.Node, method string) ([]*shimast.Node, bool) {
+func (analyzer *Analyzer) promiseMethod(call *shimast.Node, method string) ([]*shimast.Node, bool) {
 	callee := skipOuter(call.Expression())
 	if callee.Kind != shimast.KindPropertyAccessExpression || callee.Name() == nil ||
 		callee.Name().Text() != method || call.AsCallExpression().QuestionDotToken != nil {
@@ -181,7 +181,7 @@ func (prover *prover) promiseMethod(call *shimast.Node, method string) ([]*shima
 
 	object := skipOuter(callee.Expression())
 	if object.Kind != shimast.KindIdentifier || object.Text() != promiseTypeName ||
-		!prover.analyzer.isGlobalLibrary(object) {
+		!analyzer.isGlobalLibrary(object) {
 		return nil, false
 	}
 

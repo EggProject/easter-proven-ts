@@ -27,7 +27,12 @@ type separateNames struct {
 // givesSeparate reports whether two names of a pattern get two objects that
 // share no part, whatever function the call runs whose result the pattern reads.
 func (analyzer *Analyzer) givesSeparate(pattern, first, second *shimast.Node) bool {
-	functions := analyzer.functionsRead(sourceOfPattern(pattern))
+	source := sourceOfPattern(pattern)
+	if analyzer.madeApart(source, pattern, first, second) {
+		return true
+	}
+
+	functions := analyzer.functionsRead(source)
 
 	return len(functions) > settings.EmptyLength && !slices.ContainsFunc(functions, func(function *shimast.Node) bool {
 		return !analyzer.returnsSeparate(function, pattern, first, second)
@@ -51,6 +56,101 @@ func sourceOfPattern(pattern *shimast.Node) *shimast.Node {
 		return parent.AsBinaryExpression().Right
 	default:
 		return nil
+	}
+}
+
+// madeApart reports whether two names of a pattern read what two expressions of
+// one list give, each of them a value of its own, as two constants would be:
+//
+//	const [items, names] = await Promise.all([loadItems(), loadNames()]);
+func (analyzer *Analyzer) madeApart(source, pattern, first, second *shimast.Node) bool {
+	list := analyzer.listAwaited(source)
+	if list == nil || pattern.Kind != shimast.KindArrayBindingPattern &&
+		pattern.Kind != shimast.KindArrayLiteralExpression {
+		return false
+	}
+
+	read, others := valuesReadBy(pattern, list, first), valuesReadBy(pattern, list, second)
+
+	return len(read) > settings.EmptyLength && len(others) > settings.EmptyLength &&
+		all(slices.Concat(read, others), makesValue) &&
+		!slices.ContainsFunc(read, func(value *shimast.Node) bool { return slices.Contains(others, value) })
+}
+
+// listAwaited is the list in brackets whose values an expression gives, also
+// through Promise.all, or nil.
+func (analyzer *Analyzer) listAwaited(source *shimast.Node) *shimast.Node {
+	if source == nil {
+		return nil
+	}
+
+	source = skipOuter(source)
+	if source.Kind == shimast.KindAwaitExpression {
+		source = analyzer.listOfPromises(skipOuter(source.Expression()))
+	}
+
+	if source == nil || source.Kind != shimast.KindArrayLiteralExpression ||
+		slices.ContainsFunc(source.Elements(), isSpread) {
+		return nil
+	}
+
+	return source
+}
+
+// listOfPromises is what a call of Promise.all gets, or nil for another
+// expression.
+func (analyzer *Analyzer) listOfPromises(call *shimast.Node) *shimast.Node {
+	if call.Kind != shimast.KindCallExpression {
+		return nil
+	}
+
+	arguments, found := analyzer.promiseMethod(call, allMethod)
+	if !found || len(arguments) != singleArgument {
+		return nil
+	}
+
+	return skipOuter(arguments[settings.FirstElement])
+}
+
+// valuesReadBy are the elements of a list that the part of a pattern with a name
+// in it reads: one, or with a rest all that are left.
+func valuesReadBy(pattern, list, name *shimast.Node) []*shimast.Node {
+	values := list.Elements()
+
+	for index, part := range pattern.Elements() {
+		if index >= len(values) {
+			return nil
+		}
+
+		isRest := isSpread(part) ||
+			part.Kind == shimast.KindBindingElement && part.AsBindingElement().DotDotDotToken != nil
+
+		switch {
+		case !within(name, part):
+		case isRest:
+			return values[index:]
+		default:
+			return []*shimast.Node{values[index]}
+		}
+	}
+
+	return nil
+}
+
+// makesValue reports whether an expression is a call or a literal: what it gives
+// is no other name of a variable, whose holders the pattern would have.
+func makesValue(expression *shimast.Node) bool {
+	expression = skipOuter(expression)
+	if expression.Kind == shimast.KindAwaitExpression {
+		expression = skipOuter(expression.Expression())
+	}
+
+	switch expression.Kind {
+	case shimast.KindCallExpression, shimast.KindNewExpression, shimast.KindArrayLiteralExpression,
+		shimast.KindObjectLiteralExpression:
+		return true
+	default:
+		return false
 	}
 }
 

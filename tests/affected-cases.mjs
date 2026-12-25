@@ -200,6 +200,7 @@ const packages = [
       "lint-go",
       "scripts elements",
       "scripts scripts",
+      "scripts wrong-programs",
     ],
   },
 ];

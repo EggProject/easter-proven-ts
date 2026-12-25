@@ -42,6 +42,27 @@ export function use(): PositiveOrZeroNumber {
 export async function use(): Promise<PositiveOrZeroNumber> {
   const { product, draft } = await new Shop().load(); draft.price = -1; return product.price;
 }`,
+		"two calls awaited together": `
+async function loadItems(): Promise<Item[]> { return []; }
+async function loadDrafts(): Promise<Draft[]> { return []; }
+export async function use(): Promise<number> {
+  const [items, drafts] = await Promise.all([loadItems(), loadDrafts()]);
+  drafts.push({ price: -1 }); return items.length;
+}`,
+		"parts of two calls awaited together": `
+interface Page { drafts: Draft[]; total: number }
+async function loadPage(): Promise<Page> { return { drafts: [], total: 1 }; }
+async function loadItems(): Promise<Item[]> { return []; }
+export async function use(): Promise<number> {
+  const [{ drafts, total }, ...items] = await Promise.all([loadPage(), loadItems(), loadItems()]);
+  drafts.push({ price: -1 }); return items.length + total;
+}`,
+		"two calls in a list": `
+function makeItem(): Item { return { price: 1 }; }
+function makeDraft(): Draft { return { price: 1 }; }
+export function use(): number {
+  const [item, draft] = [makeItem(), makeDraft()]; draft.price = -1; return item.price;
+}`,
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
@@ -67,6 +88,12 @@ func TestPartsOfAResultCanBeOneObject(test *testing.T) {
 		"under another name": `function load(early: boolean): Pair {
   const draft: Item = { price: 1 }; const other: Item = draft; return { product: other, draft };
 }` + readsBoth,
+		"beside another call": `
+async function load(): Promise<Pair> { const item: Item = { price: 1 }; return { product: item, draft: item }; }
+export async function use(): Promise<PositiveOrZeroNumber> {
+  const [{ product, draft }, other] = await Promise.all([load(), load()]);
+  draft.price = -1; return product.price + other.product.price;
+}`,
 		"in an override": `class Shop { load(): Pair { return { product: { price: 1 }, draft: { price: 1 } }; } }
 class Lower extends Shop {
   override load(): Pair { const item: Item = { price: 1 }; return { product: item, draft: item }; }
