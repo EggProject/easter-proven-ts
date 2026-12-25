@@ -39,7 +39,7 @@ Ez a fájl azt írja le, hogyan halad egy issue munkája. A parancsok részletei
 ## Végrehajtás
 
 1. A munka az issue szövegét követi. Ha munka közben bármi eltér (döntés, terjedelem, bontás, blokkoló, halasztás), ugyanabban a lépésben javítod az issue-t: a kritériumokat és a bontást átírod, kommentben leírod, mi változott, miért, és ki döntötte el, és újra megvizsgálod a függőségét ([manage.md](manage.md#dependencies-what-an-issue-waits-for-and-what-waits-for-it)).
-2. **Ami az issue munkája közben derül ki, abba az issue-ba tartozik.** Egy regresszió vagy hiba ugyanabban az issue-ban és PR-ben javul; új issue és kerülőút nincs.
+2. **Ami az issue munkája közben derül ki, abba az issue-ba tartozik.** Egy regresszió vagy hiba ugyanabban az issue-ban és PR-ben javul; kerülőút nincs. A defect whose repair cannot go into the same pull request gets an issue with its proof at once, or goes into an open one that fits ([item 4 above](#az-issue-előkészítése)).
 3. Az elfogadási kritériumot nem gyengíted és nem írod át azért, hogy egy részleges megvalósítás átmenjen.
 4. Egy futás jelentésének el nem végzett és nem ellenőrzött pontjai kommentként az issue-ba kerülnek.
 
