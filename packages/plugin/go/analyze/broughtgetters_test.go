@@ -64,6 +64,7 @@ func TestGetterInALargeTypeIsRead(test *testing.T) {
 		"within the search": {part: alone, last: many},
 		"beyond the search": {part: alone, last: settings.MaximumBroughtTypes + many},
 		"inside arrays":     {part: inArrays, last: many},
+		"inside an alias":   {part: "Readonly<Part%d>", last: many},
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
@@ -101,17 +102,33 @@ export function kept(prices: Item[], list: number[]): PositiveOrZeroNumber {
 	}), func(message string) bool { return strings.Contains(message, `import of "./outside"`) }))
 }
 
+// growingTypes are the declarations of a type Box that gives a new type at every
+// step.
+func growingTypes() map[string]string {
+	return map[string]string{
+		"itself":   `interface Box<Value> { readonly value: Value; readonly next: Box<Box<Value>> }`,
+		"an array": `interface Box<Value> { readonly value: Value; readonly next: Box<Value[]> }`,
+		"a union":  `interface Box<Value> { readonly value: Value; readonly next: Box<Box<Value> | number> }`,
+		"an alias": `type Box<Value> = { readonly value: Value; readonly next: Box<Box<Value>> }`,
+		"two of them": `interface Box<Value> { readonly value: Value; readonly next: Lid<Box<Value>> }
+interface Lid<Value> { readonly value: Value; readonly next: Box<Lid<Value>> }`,
+	}
+}
+
 // TestTypeThatGrowsKeepsOtherFacts verifies that a type of a package with a new
 // type at every step does not end the facts about the objects of the project.
 func TestTypeThatGrowsKeepsOtherFacts(test *testing.T) {
 	test.Parallel()
 
-	expectMessages(test, slices.DeleteFunc(projectMessages(test, []moduleFile{
-		{name: outsideModule, text: `
-export interface Box<Value> { readonly value: Value; readonly next: Box<Box<Value>> }
+	for name, declared := range growingTypes() {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			expectMessages(test, slices.DeleteFunc(projectMessages(test, []moduleFile{
+				{name: outsideModule, text: declared + `
 export declare function box(compute: () => number): Box<number>;
 `},
-		{name: mainModule, text: libraryImport + `
+				{name: mainModule, text: libraryImport + `
 import { box } from "./outside";
 interface Item { price: number }
 const shared: Item = { price: 5 };
@@ -123,5 +140,7 @@ export function kept(product: Item): PositiveOrZeroNumber {
 	return price === 0 ? 0 : product.price - 5;
 }
 `},
-	}), func(message string) bool { return strings.Contains(message, `import of "./outside"`) }))
+			}), func(message string) bool { return strings.Contains(message, `import of "./outside"`) }))
+		})
+	}
 }

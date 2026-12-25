@@ -144,6 +144,12 @@ func TestChangeOfAConstantIsProvenWhereItIsTrusted(test *testing.T) {
 	}
 }
 
+const (
+	// sharedFile holds the constant, and holderFile a module that can name it.
+	sharedFile = "src/shared.ts"
+	holderFile = "src/holder.ts"
+)
+
 // constantModule holds a constant that other files name.
 func constantModule() moduleFile {
 	return moduleFile{name: "shared.ts", text: libraryImport + `
@@ -200,18 +206,36 @@ func TestConstantIsHeldByADeclaredModule(test *testing.T) {
 
 			messages := strings.Join(analyzeProject(test, temporaryProject{
 				files: map[string]string{
-					"src/shared.ts": constantModule().text,
-					holder.name:     holder.text,
-					"src/holder.ts": `import * as all from "` + specifier + `";
+					sharedFile:  constantModule().text,
+					holder.name: holder.text,
+					holderFile: `import * as all from "` + specifier + `";
 const held: { shared: { price: number } } = all; export function change(): void { held.shared.price = -1; }`,
 				},
-				links: nil, options: nil, roots: []string{"src/shared.ts", "src/holder.ts"}, exclude: nil,
+				links: nil, options: nil, roots: []string{sharedFile, holderFile}, exclude: nil,
 			}), lineEnd)
 			if !strings.Contains(messages, "Contract not proven for return value of read") {
 				test.Errorf("the value of the constant is trusted: %s", messages)
 			}
 		})
 	}
+}
+
+// TestConstantBesideAnAugmentedPackage verifies that a package that exports a
+// type the project adds to holds no constant of the project.
+func TestConstantBesideAnAugmentedPackage(test *testing.T) {
+	test.Parallel()
+
+	expectMessages(test, analyzeProject(test, temporaryProject{
+		files: map[string]string{
+			sharedFile:                         constantModule().text,
+			"node_modules/linked/index.d.ts":   `export { Options } from "./options";`,
+			"node_modules/linked/options.d.ts": `export interface Options { size: number }`,
+			holderFile: `import * as all from "linked";
+declare module "linked/options" { interface Options { color: string } }
+export type Colors = all.Options;`,
+		},
+		links: nil, options: nil, roots: []string{sharedFile, holderFile}, exclude: nil,
+	}))
 }
 
 // TestConstantIsReadByAnotherFile verifies that a constant stays trusted when

@@ -205,7 +205,9 @@ func (analyzer *Analyzer) namesProjectModule(specifier *shimast.Node) bool {
 		slices.ContainsFunc(
 			shimchecker.Checker_getExportsOfModule(analyzer.checker, module),
 			func(exported *shimast.Symbol) bool {
-				return analyzer.isOfProject(analyzer.checker.SkipAlias(exported))
+				value := analyzer.withoutAlias(exported)
+
+				return analyzer.isValue(value) && analyzer.isOfProject(value)
 			})
 }
 
