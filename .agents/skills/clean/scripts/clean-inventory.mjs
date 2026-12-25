@@ -237,7 +237,7 @@ function toolCalls(file) {
 // is one token, every other character is one of its own. Inside double quotes only a few of them count.
 const TOKEN = new RegExp([
   /(?<quoted>\\[\s\S]|\$'(?:\\[\s\S]|[^\\'])*'|'[^']*')/, /(?<comment>(?<![^\s;&|()`])#[^\n]*)/,
-  /<<<|<<(?<tabs>-?)[ \t]*(?<document>(?:\\[^]|'[^']*'|"[^"]*"|[^\s;&|<>()'"\\])*)/, /&&|\|\||>&/,
+  /<<<|<<(?<tabs>-?)[ \t]*(?<document>(?:\\[^]|'[^']*'|"[^"]*"|[^\s;&|<>()'"\\])*)/, /&&|\|\||>&|&>/,
   /\$\{[^}"'`\\]*\}|\$\(|\(\s*\)/, /[^\s;&|()<>"'`\\$#{}!][^\s;&|()<>"'`\\${}]*/, /[\s\S]/,
 ].map(r => r.source).join('|'), 'y')
 const QUOTED_TOKEN = /\\[\s\S]|\$\(|[^"\\$`]+|[\s\S]/y
@@ -380,15 +380,10 @@ function documentEnd(input, at, { tabs, document }) {
 }
 
 // Says of each segment whether it surely ran. One after a && did only when nothing hides that its left
-// side failed: a later command that no && joins, a pipe behind its block, or the command around its $( ). isDecisive
-// says that nothing hides a failure of the segment itself either, so it did not fail when the call succeeded.
+// side failed: a later command that no && joins, a pipe behind its block, or the command around its $( ).
 function judged(segs) {
   const shows = (s, { op }) => ['', '&&'].includes(op.token) || (op.token === '|' && op.depth >= s.open.length)
-  segs.forEach((s, i) => {
-    const isShown = !substituted(s) && segs.slice(i + 1).every(later => shows(s, later))
-    s.sure = !s.maybe && (!s.chained || isShown)
-    s.isDecisive = s.sure && isShown && !s.apart
-  })
+  segs.forEach((s, i) => { s.sure = !s.maybe && (!s.chained || (!substituted(s) && segs.slice(i + 1).every(later => shows(s, later)))) })
   return segs
 }
 
@@ -436,7 +431,7 @@ function command({ seg, bare }) {
   const [, storedIn = null, , inner] = /^(\w+)=("?)\$\(([^()]*)\)\2$/.exec(text) ?? []
   const { name, args } = withoutPrefixes(words(inner ?? text))
   const written = [...bare.matchAll(/(?<![=>-])>>?\s*([^\s&|;<>()]+)/g)].map(([, path]) => path).filter(path => !/[*?[]/.test(path))
-  return { name, args: args.filter(word => !/^\d?>/.test(word)), storedIn, written, isUnread: /[$`*?[]|\\$/.test(seg) || PROGRAM_LIKE_ASSIGNMENT.test(seg) }
+  return { name, args: args.filter(word => !/^\d?>/.test(word)), storedIn, written, isUnread: /[$`*?[]|\\$|&>/.test(seg) || PROGRAM_LIKE_ASSIGNMENT.test(seg) }
 }
 
 // The options of each command that change nothing about which paths it makes: the letters, other names, and the
@@ -469,9 +464,9 @@ function readArguments(name, args) {
       if (name === 'git') return { options, operands: args.slice(index) }
       operands.push(argument)
     } else if (!flag || (operands.length && isOrdered(name))) return null
-    else if (argument === '--') return { options, operands: [...operands, ...args.slice(index + 1)] }
+    else if (argument === '--' && name !== 'git') return { options, operands: [...operands, ...args.slice(index + 1)] }
     else if (values.includes(argument) && index + 1 < args.length) options.push([argument, args[++index]])
-    else if (values.includes(long)) options.push([long, value])
+    else if (values.includes(long) && name !== 'curl') options.push([long, value]) // curl reads the value only from the next word
     else if (!flag.test(argument)) return null
   }
   return { options, operands }
@@ -490,7 +485,8 @@ function readGit(args, folder) {
 // under it when it is a folder), the folder of git clone and git worktree add, the output of curl, wget and unzip, and
 // a > or >> redirection outside quotes. Sources, read paths and deleted paths are not among them.
 function destinations({ command: { name, args, written, isUnread }, folder }) {
-  const found = written.map(path => absolute(path, folder))
+  const file = path => (/(?:^|\/)\.{0,2}$/.test(path) ? null : absolute(path, folder)) // a path that ends in a / or a . names no file
+  const found = written.map(file)
   const git = !isUnread && name === 'git' ? readGit(args, folder) : null
   const { options, operands } = git ?? (isUnread || name === 'git' ? null : readArguments(name, args)) ?? { options: [], operands: [] }
   const value = (...names) => options.find(([option]) => names.includes(option))?.[1]
@@ -500,8 +496,11 @@ function destinations({ command: { name, args, written, isUnread }, folder }) {
     // Without a second operand the folder has the name of the source. That counts only where the call's folder is known.
     const [source = '', target = folder && /(?:^|\/)(?!\.{0,2}(?:\.git)?\/*$)([\w.-]+?)(?:\.git)?\/*$/.exec(source)?.[1]] = operands
     if (operands.length < 3 && !/\.bundle$/.test(target)) found.push(absolute(target, git.folder))
-  } else if (['curl', 'wget', 'unzip'].includes(name)) found.push(absolute({ curl: value('-o', '--output'), wget: value('-O'), unzip: value('-d') }[name], folder))
-  else if (['mkdir', 'touch'].includes(name)) found.push(...operands.map(path => absolute(path, folder)))
+  } else if (['curl', 'wget', 'unzip'].includes(name)) {
+    const target = { curl: value('-o', '--output'), wget: value('-O'), unzip: value('-d') }[name]
+    found.push(name === 'unzip' ? absolute(target, folder) : target === '-' ? null : file(target)) // a - is the standard output
+  } else if (name === 'touch') found.push(...operands.map(file))
+  else if (name === 'mkdir') found.push(...operands.map(path => absolute(path, folder)))
   else if (['cp', 'mv', 'ln', 'install'].includes(name)) {
     if (value('-t')) found.push(...under(value('-t')).map(path => absolute(path, folder)))
     else if (operands.length >= 2) {
@@ -514,10 +513,12 @@ function destinations({ command: { name, args, written, isUnread }, folder }) {
 
 // --- The certain text of a call ----------------------------------------------------------
 // A variable, a ~ and the folder of a cd are used only in the certain text of a call: from its start up to the first
-// form that is not written down here. bash and zsh read these forms the same way, and none of them changes a variable
-// or the folder except as locate() follows it. A form that is written down here wrongly can still make a value wrong, so
-// two more rules look at the text in another way: the certain text ends where segments() reads another command, and a
-// variable that two places of the call can set, or a folder beside a cd that locate() did not follow, is unknown.
+// form that is not written down here. Written down are simple commands, one behind the other: with a ; a newline, an &&
+// or a | between them. bash and zsh read them the same way, and none of them changes a variable or the folder except as
+// locate() follows it. A block, a || or an & is not written down: whether a command in it or behind it ran depends on
+// too much. Two more rules look at the text in another way: the certain text ends where segments() reads another
+// command, and a variable that two places of the call can set, or a folder beside a cd that locate() did not follow, is
+// unknown.
 
 // The parts of a word. ${name=text} and $name[text] are none, because they can set a variable. A $( ) changes
 // nothing outside, whatever command it holds, but a bracket, a comment, a << or a case in it can hide its end. Behind a
@@ -533,22 +534,19 @@ const quoted = inner => String.raw`[^"\\$${'`'}]|\\[^\n]|\$(?=[\s"|)])|${variabl
 const substitution = inner => String.raw`\$\((?!case\b)(?:${CHARACTER}|(?:[\s;|&>]|<(?!<))(?!case\b)|${SINGLE}|"(?:${quoted(inner)})*"|${VARIABLE}|${inner})*\)`
 const SUBSTITUTION = substitution(substitution('(?!)'))
 const DOUBLE = `"(?:${quoted(SUBSTITUTION)})*"`
-const CALCULATION = String.raw`\$\(\((?:[\d\s+*<>-]|\$\w+(?!\w)|\$\{\w+\})*\)\)`
-const WORD = String.raw`(?![{}](?:[\s;|&)]|$))(?:${[CHARACTER, SINGLE, DOUBLE, VARIABLE, SUBSTITUTION, CALCULATION, BACKTICK].join('|')})+`
+const WORD = String.raw`(?![{}](?:[\s;|&)]|$))(?:${[CHARACTER, SINGLE, DOUBLE, VARIABLE, SUBSTITUTION, BACKTICK].join('|')})+`
 
-// What stands around the words. A backslash and newline is a blank only behind a blank.
+// What stands around the words. A backslash and newline is a blank only behind a blank. A redirection names 1, 2 or no
+// number: another one can stand for nothing that is open, and zsh reads one with two digits as a word.
 const BLANK = String.raw`(?:[ \t]|(?<=(?<!\\)[ \t])\\\n)`
-const REDIRECTION = String.raw`(?<!\})(?:\d*>&\d(?![^\s;|&)])|(?:\d*(?:>>?|<<<|<)|&>)(?!!)[ \t]*${WORD})`
-const DOCUMENT = String.raw`(?<!\})\d*<<-?[ \t]*(?:\w+|'\w+'|"\w+")(?![^\s;|&)<>])`
+const REDIRECTION = String.raw`(?<!\})(?:(?:2>&1|1?>&2)(?![^\s;|&)])|(?:[12]?>>?|&>|<)(?!!)[ \t]*${WORD})`
+const DOCUMENT = String.raw`(?<!\})<<-?[ \t]*(?:\w+|'\w+'|"\w+")(?![^\s;|&)<>])`
 const FORMS = Object.fromEntries(Object.entries({
   blanks: String.raw`${BLANK}*(?:(?<=^|[ \t]\\\n|(?<!\\)[\s;|&(])#[^\n]*)?`,
-  opening: String.raw`(?:if|then|else|elif|while|until|do|!|\{)(?=\s)|\((?!\s*\)|\()|case${BLANK}+${WORD}${BLANK}+in(?=\s)`,
-  closing: String.raw`(?:fi|done|esac|\})(?![^\s;|&)])`, pattern: String.raw`\s*\(?${BLANK}*${WORD}(?:${BLANK}*\|${BLANK}*${WORD})*${BLANK}*\)${BLANK}*`,
-  command: String.raw`(?!\d*[<>])${WORD}(?:${BLANK}*(?:${REDIRECTION}|${DOCUMENT})|${BLANK}+${WORD})*`, redirections: `(?:${BLANK}*(?:${REDIRECTION}|${DOCUMENT}))+`,
-  separator: String.raw`&&|\|\||;;|;(?![&|])|\n|\|(?!&)|&(?![>|!])|\)`,
+  command: String.raw`(?!\d*[<>])${WORD}(?:${BLANK}*(?:${REDIRECTION}|${DOCUMENT})|${BLANK}+(?!\d+[<>])${WORD})*`,
+  separator: String.raw`&&|;(?![;&|])|\n|\|(?![&|])`,
 }).map(([name, form]) => [name, new RegExp(form, 'y')]))
 const PARTS = new RegExp(`(?<redirection>${REDIRECTION})|(?<document>${DOCUMENT})|${WORD}`, 'g')
-const WORDS = new RegExp(WORD, 'g')
 const DOCUMENT_TEXT = new RegExp(`^(?:"|${quoted(SUBSTITUTION)})*$`)
 
 const oneOf = (flags, ...lists) => new RegExp(`^(?:${lists.map(list => list.source).join('|')})$`, flags)
@@ -567,10 +565,11 @@ const SHELL_WORD = oneOf('',
 )
 
 // The commands of that list, with their words, that change no variable, no folder and not how the text behind them is
-// read. Those from chgrp to sync are programs as long as no zmodload loads the module with a builtin of that name.
+// read, and do not end the shell. Those from chgrp to sync are programs as long as no zmodload loads the module with a
+// builtin of that name.
 const OPERAND = String.raw`(?:[\w./:@%+,-]|\$[?#]|${SINGLE}|${DOUBLE})+`
 const HARMLESS = oneOf('s',
-  /(?::|echo|false|pwd|true|chgrp|chmod|chown|ln|mkdir|mv|rm|rmdir|stat|sync)(?: .*)?|(?:break|continue|umask)(?: \d+)?|(?:exit|return)(?: (?:\d+|\$\?))?/,
+  /(?::|echo|false|pwd|true|chgrp|chmod|chown|ln|mkdir|mv|rm|rmdir|stat|sync)(?: .*)?|umask(?: \d+)?/,
   new RegExp(String.raw`(?:test|\[) (?:! )?(?:-[a-suw-zA-QS-Z] ${OPERAND}|${OPERAND}(?: (?:[!=]?=|-[a-z]{2}) ${OPERAND})?)(?: \])?`),
   /printf (?:'(?!-)(?:[^%'\\]|\\[^%]|%%|%[-\d.]*[bs])*'|"(?!-)(?:[^%"\\$`]|\\[^%]|%%|%[-\d.]*[bs])*")(?: .*)?/,
   /wait(?: (?:\d+|\$!))*|kill(?: -\w+)?(?: (?:\d+|\$!))+|set(?: [-+](?:[eux]+|[eux]*o pipefail))+|(?:type|whence|where|which)(?: [\w./+-]+)+/,
@@ -593,31 +592,33 @@ const SHELL_VARIABLE = oneOf('i',
 // the expressions here need more memory than the engine gives them, which ends the script with an error.
 const CERTAIN_TEXT_LIMIT = 100_000
 
-// Whether a command is known: a program with a plain name, or a SHELL_WORD that HARMLESS holds with its words. Or it is
-// what locate() follows, with no word before it: a program in a folder that a variable names, a cd, or an assignment,
-// an export or a for that sets no SHELL_VARIABLE.
-function isKnown(text, parts, words) {
-  const first = words.findIndex(word => !/^\w+=/.test(word) && word !== 'time')
+// Whether a word assigns a variable, and whether it names one that the script can follow.
+const isAssignment = word => /^\w+=/.test(word)
+const assignedText = word => word.slice(word.indexOf('=') + 1)
+const isFree = word => /^\w+(?:=|$)/.test(word) && !SHELL_VARIABLE.test(word.split('=')[0])
+
+// A redirection that cannot fail. Behind another one the command may not have run.
+const isSafe = redirection => /^(?:2>&1|1?>&2|(?:[12]?>>?|&>|<)[ \t]*\/dev\/null)$/.test(redirection)
+
+// Whether a command is known: a program with a plain name or in a folder that a variable names, a SHELL_WORD that
+// HARMLESS holds with its words, or what locate() follows: a cd, or an assignment or an export that sets no
+// SHELL_VARIABLE. An assignment before a program holds only for that program.
+function isKnown({ words, redirections }) {
+  const first = words.findIndex(word => !isAssignment(word))
   const [name, ...rest] = words.slice(first)
-  const isFree = word => /^\w+(?:=|$)/.test(word) && !SHELL_VARIABLE.test(word.split('=')[0])
-  if (first === -1) return parts.length === 1 && isFree(name)
+  if (first === -1) return words.length === 1 && !redirections.length && isFree(words[0])
   if (first === 0) {
-    // A redirection can fail, and then the command does not run.
-    if (/^(?:cd|export)$/.test(name) && /[<>](?!&[12]|\s*\/dev\/null(?![^\s)]))/.test(text)) return false
-    if (name === 'cd' || /^(?:\$\w+|\$\{\w+\}|"\$\w+|"\$\{\w+\})\/[\w./+-]*"?$/.test(name)) return true
-    if (name === 'for') return isFree(rest[0] ?? '') && !rest[0].includes('=') && rest[1] === 'in'
-    if (name === 'export') return rest.every(isFree)
+    if (name === 'cd') return redirections.every(isSafe)
+    if (name === 'export') return !redirections.length && rest.every(isFree)
+    if (/^(?:\$\w+|\$\{\w+\}|"\$\w+|"\$\{\w+\})\/[\w./+-]*"?$/.test(name)) return true
   }
   return (/^[\w./:][\w./+-]*$/.test(name) && !SHELL_WORD.test(name)) || HARMLESS.test([name, ...rest].join(' '))
 }
 
-// The certain text of a call: its commands with their words and redirections, and whether each is in the condition of a
-// while or an until; choices, the words and patterns of each case; end, where it ends, always behind a whole command;
-// and outside, the call with blanks in the place of its here-documents.
+// The certain text of a call: its commands with their words and redirections; end, where it ends, always behind a whole
+// command; and outside, the call with blanks in the place of its here-documents.
 function certainText(input) {
   const commands = []
-  const choices = []
-  let inCondition = false
   const documents = []
   let at = 0
   let end = 0
@@ -628,29 +629,21 @@ function certainText(input) {
     at += found.length
     return found
   }
-  // What can stand next: a command, the pattern of a case, or only what stands behind a closed block.
-  reading: for (let state = 'command'; input.length <= CERTAIN_TEXT_LIMIT;) {
+  reading: while (input.length <= CERTAIN_TEXT_LIMIT) {
     next('blanks')
-    const pattern = state === 'pattern' ? next('pattern') : ''
-    if (pattern) state = 'command'
-    const opening = state === 'command' ? next('opening') : ''
-    if (inCondition && opening && !/^(?:!|do)$/.test(opening)) break
-    if (pattern || opening.startsWith('case')) choices.push({ words: (pattern || opening).match(WORDS), start: at - (pattern || opening).length })
-    if (opening) inCondition = /^(?:while|until)$/.test(opening) || (inCondition && opening === '!')
-    if (opening.startsWith('case')) state = 'pattern'
-    if (opening) continue
-    if (state !== 'closed' && next('closing')) state = 'closed'
-    const text = state === 'pattern' ? '' : next(state === 'command' ? 'command' : 'redirections')
+    const start = at
+    const text = next('command')
     const parts = [...text.matchAll(PARTS)]
-    const words = parts.filter(({ groups }) => !groups.redirection && !groups.document).map(([word]) => word)
-    if (state === 'command' && text && (!isKnown(text, parts, words) || (inCondition && words[0] === 'for'))) break
-    if (text) commands.push({ text, words, redirections: parts.map(({ groups }) => groups.redirection).filter(Boolean), start: at - text.trimStart().length, end: at, inCondition })
+    const command = {
+      text, start, end: at, redirections: parts.map(({ groups }) => groups.redirection).filter(Boolean),
+      words: parts.filter(({ groups }) => !groups.redirection && !groups.document).map(([word]) => word),
+    }
     documents.push(...parts.map(({ groups }) => groups.document).filter(Boolean))
-    if (documents.length && text.includes('\n')) break
+    if ((text && !isKnown(command)) || (documents.length && text.includes('\n'))) break
+    if (text) commands.push(command)
     next('blanks')
     const separator = next('separator')
-    if (!separator && at === input.length && !documents.length) end = at
-    if (!separator) break
+    if (!separator && (at < input.length || documents.length)) break
     for (const document of separator === '\n' ? documents.splice(0) : []) {
       const [, tabs, quote, word] = /<<(-?)\s*(['"]?)(\w+)/.exec(document)
       const last = new RegExp(`^${tabs && '\\t*'}${word}(?:\\n|$(?![^]))`, 'gm')
@@ -660,10 +653,10 @@ function certainText(input) {
       outside = outside.slice(0, at) + ' '.repeat(last.lastIndex - at) + input.slice(last.lastIndex)
       at = last.lastIndex
     }
-    state = { ')': 'closed', ';;': 'pattern' }[separator] ?? 'command'
     if (!documents.length) end = at
+    if (!separator) break
   }
-  return { commands: commands.filter(command => command.end <= end), choices, end, outside }
+  return { commands: commands.filter(command => command.end <= end), end, outside }
 }
 
 // A value that every shell reads as itself, also without quotes around it, and one that they read so between double quotes.
@@ -674,7 +667,7 @@ const PLAIN_IN_QUOTES = /^[\w./,:@%+ -]*$/
 // letter outside ASCII is unknown, because zsh reads more than the name there, and so is a pattern, a brace, and a ~ or
 // = that a shell can replace. Only a ~ at the start of a word or of an assigned value is the home folder.
 const KNOWN_VARIABLE = String.raw`\$(?:(?<name>\w+)(?![\w[:\u0080-\uffff])|\{(?<braced>\w+)\})`
-const OPEN_PIECE = new RegExp([String.raw`(?<text>(?!^=)[\w./:@%+,#=-]+)`, String.raw`\\(?<escaped>[^])`, `'(?<single>[^']*)'`, `"(?<double>(?:${quoted(SUBSTITUTION)})*)"`, KNOWN_VARIABLE, String.raw`(?<home>^~(?=/|$))`, `(?<output>${[VARIABLE, SUBSTITUTION, CALCULATION, BACKTICK].join('|')})`, String.raw`(?<pattern>[*?[])`, '[^]'].join('|'), 'g')
+const OPEN_PIECE = new RegExp([String.raw`(?<text>(?!^=)[\w./:@%+,#=-]+)`, String.raw`\\(?<escaped>[^])`, `'(?<single>[^']*)'`, `"(?<double>(?:${quoted(SUBSTITUTION)})*)"`, KNOWN_VARIABLE, String.raw`(?<home>^~(?=/|$))`, `(?<output>${[VARIABLE, SUBSTITUTION, BACKTICK].join('|')})`, String.raw`(?<pattern>[*?[])`, '[^]'].join('|'), 'g')
 const DOUBLE_PIECE = new RegExp([String.raw`(?<text>[^\\$${'`'}]+)`, String.raw`\\(?<escaped>[\\$"${'`'}])`, String.raw`(?<backslash>\\)`, KNOWN_VARIABLE, '[^]'].join('|'), 'g')
 function valueOf(word, variables, home, pieces = OPEN_PIECE) {
   if (/^[\w./:@%+,-]*$/.test(word)) return word
@@ -687,25 +680,6 @@ function valueOf(word, variables, home, pieces = OPEN_PIECE) {
   }
   return value
 }
-
-// Whether a command calculates something that can fail or change a variable. When a calculation fails, bash goes on in
-// the next line, and the call fails only when there is none. So one that can fail is no doubt in the last line, as long
-// as it holds only numbers, or begins with a /, which is an error in both shells.
-const CALCULATIONS = new RegExp(CALCULATION, 'g')
-const isDoubtful = (text, variables, isLastLine) => (text.match(CALCULATIONS) ?? [])
-  .map(calculation => calculation.replace(/\$\{?(\w+)\}?/g, (whole, name) => (typeof variables.get(name) === 'string' ? variables.get(name) : whole)))
-  .some(calculation => !/^\$\(\(\s*(?:0|[1-9]\d*)(?:\s*[+*-]\s*(?:0|[1-9]\d*))*\s*\)\)$/.test(calculation) && !(isLastLine && /^\$\(\((?:\/|[\d\s+*<>-]*\)\)$)/.test(calculation)))
-
-// Whether a shell can report an error for a word: zsh for a ~name or =name that it does not find, both for a calculation,
-// and after a set -u for a variable that is not set. Such an error ends the call with a failure, with two exceptions.
-// In a case, an export, or the condition of a while or an until, zsh ends the call with success. And when the word is a
-// redirection, or an assignment before a program, only that command does not run.
-const HIDDEN = new RegExp(`${SINGLE}|"(?:${quoted(SUBSTITUTION)})*"|\\\\[^]|${SUBSTITUTION}|${BACKTICK}`, 'g')
-const canStop = (word, variables, isStrict) => /~[^/]|(?:^|[=:])=./.test(word.replace(HIDDEN, '"')) || isDoubtful(word, variables, false) ||
-  (isStrict && [...word.replace(OUTPUTS, '').matchAll(/\$(?:(\w+)|\{(\w+)\}|[{@*!])/g)].some(([, name, braced]) => !variables.get(name ?? braced)))
-
-// Whether a [ in a word begins no [ab]. As the pattern of a case it is such an error for zsh too.
-const hasOpenBracket = word => word.replace(HIDDEN, '"').replace(/\[!?(?:\[:\w+:\]|[\w.,:@%+-])+\]/g, '').includes('[')
 
 // A text as it stands and as a shell reads it, with the lines joined that end in a backslash. A name or a word that
 // stands over two lines shows only in the second one, and what a quote keeps apart only in the first.
@@ -728,7 +702,6 @@ function agreed(segmentList, { commands, end }) {
   const found = new Map()
   let index = 0
   for (const command of commands) {
-    while (segmentList[index]?.end <= command.start) index++ // the word and the patterns of a case
     const first = segmentList[index]
     while (segmentList[index + 1]?.start < command.end && substituted(segmentList[index + 1])) index++
     if (first?.start !== command.start || segmentList[index].end !== command.end) return { found, end: command.start }
@@ -738,106 +711,75 @@ function agreed(segmentList, { commands, end }) {
   return { found, end }
 }
 
-// The command that a command of the certain text runs, as command() gives it. name=$(command) runs the one in the $( ).
-// A command does not run when one of its redirections fails, and zsh runs none with a pattern that no file fits. So
-// with a pattern nothing is known, and neither behind a redirection that can fail, unless its failure would have shown.
-const canFail = redirection => !/^\d*(?:>&|<<<)|\/dev\/null$/.test(redirection)
-const isUnsureRedirection = (redirection, variables, isStrict, isDecisive = false) => (canFail(redirection) && !isDecisive) || canStop(redirection.replace(/^[\d&<>\s]+/, ''), variables, isStrict)
-const hasPattern = word => /[*?[]/.test(word) && [...word.matchAll(OPEN_PIECE)].some(({ groups }) => groups.pattern)
-function knownCommand({ words, redirections }, variables, home, isStrict, isDecisive) {
+// The command that a command of the certain text runs, as command() gives it, or null when an assignment before it can be
+// an error. name=$(command) runs the command in the $( ). Behind an assignment, sudo, env or nohup another program can
+// stand than it seems, so there the name is null. Nothing is known of the paths among the words with an unknown word,
+// with a pattern, because zsh runs no command with one that no file fits, and with a redirection that can fail.
+function knownCommand({ words, redirections }, value) {
   const [, storedIn = null, , inner] = /^(\w+)=("?)\$\(([^()]*)\)\2$/s.exec(words.length === 1 ? words[0] : '') ?? []
   const stored = inner === undefined ? null : certainText(inner)
-  if (stored?.commands.length === 1 && stored.commands[0].text.trim() === inner.trim()) return { ...knownCommand(stored.commands[0], variables, home, isStrict), storedIn }
-  const value = word => valueOf(word, variables, home)
-  const isPattern = words.some(hasPattern)
+  if (stored?.commands.length === 1 && stored.commands[0].text === inner.trim()) {
+    const known = knownCommand(stored.commands[0], value)
+    return known && { ...known, storedIn }
+  }
+  const isPrefixed = isAssignment(words[0]) || ['sudo', 'env', 'nohup'].includes(words[0])
+  if (words.slice(0, words.findIndex(word => !isAssignment(word))).some(word => value(assignedText(word)) === null)) return null
+  const isPattern = words.some(word => /[*?[]/.test(word) && [...word.matchAll(OPEN_PIECE)].some(({ groups }) => groups.pattern))
   // Without quotes, an empty value is no word.
-  const first = words.findIndex(word => !/^\w+=/.test(word))
-  const isStopped = words.slice(0, Math.max(first, 0)).some(word => canStop(word, variables, isStrict))
-  const read = words.slice(first).map(word => ({ word, text: value(word) })).filter(({ word, text }) => text !== '' || /['"]/.test(word))
-  const { name, args } = withoutPrefixes(read.map(({ text }) => text))
-  const failing = redirections.findIndex(redirection => isUnsureRedirection(redirection, variables, isStrict, isDecisive))
-  const opened = isPattern || isStopped ? [] : redirections.slice(0, failing === -1 ? undefined : failing + 1)
+  const [name, ...args] = words.map(word => ({ word, text: value(word) })).filter(({ word, text }) => text !== '' || /['"]/.test(word)).map(({ text }) => text)
+  const failing = redirections.findIndex(redirection => !isSafe(redirection))
+  const opened = isPattern ? [] : redirections.slice(0, failing === -1 ? undefined : failing + 1)
   return {
-    name, args, storedIn: null, isUnread: args.includes(null) || failing !== -1 || isPattern || isStopped,
-    written: opened.map(redirection => /^(?:\d*|&)>>?(?!&)\s*([^]+)$/.exec(redirection)?.[1]).filter(Boolean).map(value),
+    name: isPrefixed ? null : name, args, storedIn: null, isUnread: args.includes(null) || failing !== -1,
+    written: opened.map(redirection => /^[12&]?>>?(?!&)\s*([^]+)$/.exec(redirection)?.[1]).filter(Boolean).map(value),
   }
 }
 
-// Whether the shell of a segment surely came to it. A process of its own can end before, by an error or after a set -e,
-// while the call goes on and succeeds, so there the segment is the first one, or only && stand before it: then sure
-// says that the call fails without it. When the call's own shell ends so, the call fails, except as canStop() says.
-const isOwnProcess = block => block.apart || block.substitution || block.end === ')'
-function isReached(segmentList, index) {
-  const process = segmentList[index].open.find(isOwnProcess)
-  let first = index
-  while (process && segmentList[first - 1]?.open.includes(process)) if (segmentList[first--].op.token !== '&&') return false
-  return true
-}
-
 // Each segment of a shell call that surely ran, with the command it runs and the folder it runs in: the transcript row's
-// working folder, changed by the cd commands before it. The folder is unknown outside the certain text, in a process of
-// its own, after a cd that may not have run or may have failed, and after the end of a block with a cd in it. A variable
-// is known in the same places, when only one place of the call can set it, and that place surely gave it a plain value
-// at the top level of the call, or stored the output of a mktemp segment in it. prints is that segment when a command
-// prints the variable alone.
+// working folder, changed by the cd commands before it. The folder is unknown outside the certain text and after a cd
+// that may not have run or may have failed. A variable is known in the same places, when only one place of the call can
+// set it, and that place surely gave it a plain value, or stored the output of a mktemp segment in it. prints is that
+// segment when a command prints the variable alone.
 function* locate(call) {
   const certain = certainText(call.input)
   let { found, end } = agreed(parsed(call), certain)
+  // Behind an && a command ran only when nothing hides that its left side failed, and text that is not read can hide it.
+  const isWhole = end === call.input.length
   const variables = new Map()
-  const home = homedir()
+  const value = word => valueOf(word, variables, homedir())
+  // A word without an error has a value when each output and each variable that the call sets has one.
+  const canStop = word => valueOf(assignedText(word).replace(OUTPUTS, 'x'), new Map([...variables].map(([name, text]) => [name, typeof text === 'string' ? text : 'x'])), homedir()) === null
   const isFollowed = movesOnly([...found.values()].filter(({ words }) => words[0] === 'cd').length, certain.outside.slice(0, end))
-  const isStrict = certain.commands.some(({ words }) => words[0] === 'set' && words.slice(1).some(word => /^-\w*u/.test(word)))
-  // The blocks that may not have run, because a redirection behind them can fail or is not read. A block without an end
-  // is one too: zsh ends it also at a } that is an argument for bash.
-  const isUnsure = ({ redirections }) => redirections.some(redirection => isUnsureRedirection(redirection, variables, isStrict))
-  const unsureBlocks = parsed(call).filter(segment => segment.behind && (!found.has(segment) || isUnsure(found.get(segment)))).map(({ behind }) => behind)
   let folder = isFollowed ? call.cwd : null
-  let cdBlock = null
-  let isAssumed = false
-  for (const [index, segment] of parsed(call).entries()) {
-    const { text, words = [], inCondition } = found.get(segment) ?? {}
-    while (certain.choices[0]?.start < segment.start) {
-      const choice = certain.choices.shift()
-      if (choice.words.some(word => canStop(word, variables, isStrict) || hasOpenBracket(word))) end = Math.min(end, choice.start)
-    }
-    if ((inCondition || words[0] === 'export') && words.some(word => canStop(word, variables, isStrict) || (inCondition && word !== '[' && hasPattern(word)))) end = Math.min(end, segment.start)
-    const isApart = segment.apart || segment.open.some(isOwnProcess)
-    const isUnknownProgram = /^"?\$/.test(words[0]) && valueOf(words[0], variables, home) === null
-    if (text && (isUnknownProgram || isDoubtful(text, variables, !isApart && !call.input.includes('\n', segment.start)))) end = Math.min(end, segment.start)
-    if (segment.start >= end || (cdBlock && !segment.open.includes(cdBlock)) || (isAssumed && segment.op.token !== '&&')) folder = null
-    const isCertain = segment.start < end && found.has(segment)
-    const isSure = isCertain && segment.sure && atTopLevel(segment)
-    const isKnownPlace = isCertain && isReached(parsed(call), index) && !segment.open.some(block => block.isOpen || unsureBlocks.includes(block))
-    const exact = isKnownPlace ? knownCommand(found.get(segment), variables, home, isStrict, segment.isDecisive) : null
-    const isExact = exact && !(isApart && exact.args.includes(null))
+  for (const segment of parsed(call)) {
+    const { text, words = [] } = found.get(segment) ?? {}
+    const [first] = words
+    const assigned = first === 'export' ? words.slice(1).filter(isAssignment) : words.length === 1 && isAssignment(first) ? words : []
+    const values = new Map(assigned.map(word => [word.split('=', 1)[0], value(assignedText(word))])) // an export reads all of its words before it sets a variable
+    // A program is unknown in an unknown folder, and an export with an error in a word ends the call with success in zsh.
+    if ((/^"?\$/.test(first) && value(first) === null) || (first === 'export' && assigned.some(canStop))) end = Math.min(end, segment.start)
+    const isSure = segment.start < end && found.has(segment) && segment.sure && (!segment.chained || isWhole)
+    const exact = isSure ? knownCommand(found.get(segment), value) : null
     const plain = command(segment)
-    // The plain reading also sees an output that a command inside a $( ) of this one redirects.
-    const both = isExact ? { ...exact, written: [...exact.written, ...plain.written.filter(path => path.startsWith('/'))] } : plain
-    const placed = { ...segment, command: both, folder: isExact ? folder : null }
-    if (isCertain) {
-      // With another word behind it, an assignment holds for one command.
-      const behind = words.findIndex(word => !/^\w+=/.test(word))
-      const changed = words[0] === 'for' ? [words[1]] : words[0] === 'export' ? words.slice(1).filter(word => word.includes('=')) : behind === -1 ? words : words.slice(0, behind)
-      const before = new Map(variables) // an export reads all of its words before it sets a variable
-      for (const word of changed) {
-        const [, name, assigned] = /^(\w+)(?:=(.*))?$/s.exec(word)
-        const isAssigned = isSure && assigned !== undefined && (behind === -1 || words[0] === 'export')
-        const value = isAssigned ? valueOf(assigned, before, home) : null
-        const kept = isAssigned && placed.command.name === 'mktemp' ? placed : PLAIN_IN_QUOTES.test(value ?? '$') ? value : null
-        variables.set(name, !variables.has(name) && setOnce(name, certain.outside) ? kept : null)
-      }
+    // In a pipe an error in a word ends only that command. The plain reading also sees an output that a command inside a
+    // $( ) of this one redirects.
+    const isExact = exact && !(segment.apart && exact.args.includes(null))
+    const written = isExact ? [...exact.written.map(path => absolute(path, folder)), ...plain.written.filter(path => path.startsWith('/'))] : plain.written
+    const isNamed = isExact && exact.name !== null
+    const placed = { ...segment, command: { ...(isNamed ? exact : plain), written }, folder: isNamed ? folder : null }
+    for (const [name, text] of values) {
+      const kept = !isSure || segment.apart ? null : isExact && exact.storedIn && exact.name === 'mktemp' ? placed : PLAIN_IN_QUOTES.test(text ?? '$') ? text : null
+      variables.set(name, setOnce(name, certain.outside) ? kept : null)
     }
-    if (words[0] === 'cd' && isCertain) {
-      const to = words.length === 2 ? valueOf(words[1], variables, home) : null
-      const next = isFollowed && segment.sure && isKnownPlace && !segment.apart && to && !/^[-+]/.test(to) ? absolute(to, folder) : null
-      // A cd to a folder that is not there failed, and the call may have gone on in the old one, but not behind an &&. A
-      // cd takes a .. out of the text, and bash looks at the folder before it too.
-      isAssumed = Boolean(next) && ![next, resolve(next)].every(path => existsSync(`${path}/.`))
-      folder = next && !(isAssumed && next.split('/').includes('..')) ? resolve(next) : null
-      cdBlock = segment.open.at(-1)
+    if (first === 'cd') {
+      const to = words.length === 2 && isSure && !segment.apart ? value(words[1]) : null
+      const next = isFollowed && to && !/^[-+]/.test(to) ? absolute(to, folder) : null
+      // A cd to a folder that is not there failed, and the call may have gone on in the old one. A cd takes a .. out of
+      // the text, and bash looks at the folder before it too.
+      folder = next && [next, resolve(next)].every(path => existsSync(`${path}/.`)) ? resolve(next) : null
     } else if (segment.sure && (plain.storedIn || !['cd', 'pushd', 'popd'].includes(plain.name))) {
       const [, , , printed, braced] = /^(?:echo|printf\s+(['"])%s\\n\1)\s+("?)\$(?:(\w+)|\{(\w+)\})\2$/.exec(text) ?? []
-      yield Object.assign(placed, { prints: isSure ? variables.get(printed ?? braced) : null })
+      yield Object.assign(placed, { prints: isSure && !segment.apart ? variables.get(printed ?? braced) : null })
     }
   }
 }

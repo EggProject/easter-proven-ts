@@ -385,8 +385,8 @@ function marked(s, folders, commands) {
 test('a path in a variable counts when the call sets the variable once, to a literal text', () => {
   const s = sandbox()
   try {
-    const own = ['kept.A1b2C3', 'folder.D4e5F6', 'plain', 'braced', 'nested', 'after', 'grouped', 'closed', 'quoted', 'named', 'unread', 'written', 'sum', 'uses']
-    const unknown = ['inherited', 'changed', 'perhaps', 'maybe', 'looped', 'inside', 'stored', 'command', 'continued', 'single', 'escaped', 'direct', '`pwd`.A1b2C3']
+    const own = ['kept.A1b2C3', 'folder.D4e5F6', 'plain', 'braced', 'nested', 'after', 'quoted', 'named', 'unread', 'written', 'text']
+    const unknown = ['inherited', 'changed', 'perhaps', 'maybe', 'looped', 'inside', 'stored', 'command', 'continued', 'single', 'escaped', 'direct', '`pwd`.A1b2C3', 'grouped', 'closed', 'sum', 'uses']
     assert.deepEqual(marked(s, [...own, ...unknown], [
       [`D=$(mktemp -d "${s.temp}/kept.XXXXXX"); echo $D`, `${s.temp}/kept.A1b2C3`],
       [`T=${s.temp}\nD="$(mktemp -d "$T/folder.XXXXXX")"\necho "$D"`, `${s.temp}/folder.D4e5F6`],
@@ -395,17 +395,19 @@ test('a path in a variable counts when the call sets the variable once, to a lit
       [`T=${s.temp}; W=$T/nested; mkdir $W`],
       // A cd inside $( ) does not change the folder of the later commands.
       [`cd ${s.temp}; D=$(cd /); mkdir after`],
+      // Nothing is known in a block or behind one.
       [`cd ${s.temp}; { D=$(cd /); mkdir grouped; }`],
-      // A block that is closed again, and block words in a quote, a comment or after a backslash, open nothing.
       [`for i in 1 2; do echo $i; done; case x in x) echo x ;; esac; echo \`date\` a-if for.txt; T=${s.temp}; mkdir $T/closed`],
+      // Block words in a quote, a comment or after a backslash open nothing.
       [`echo "it's (if" \\( 'case "' # don't {\nT=${s.temp}; mkdir $T/quoted`],
       // Another name that ends in T, a text $T= and a here-document set nothing.
       [`XT=/elsewhere; T=${s.temp}; echo "$T=" undefined=1; mkdir $T/named`],
       [`T=${s.temp}; echo > $T/written`],
       [`T=${s.temp}; cat <<EOF\nT=/elsewhere; eval x\nEOF\nmkdir $T/unread`],
-      // An arithmetic that does not name the variable, and a path or a text behind the name, change nothing.
+      // A path or a text behind the name changes nothing. The script knows no calculation and no <<<.
+      [`T=${s.temp}; echo "\${T}/x" "\${T%/}" \${T[0]}; mkdir $T/text`],
       [`T=${s.temp}; echo $((1+2)); mkdir $T/sum`],
-      [`T=${s.temp}; echo "\${T}/x" "\${T%/}" \${T[0]} $(($T+1)) <<< $T; mkdir $T/uses`],
+      [`T=${s.temp}; echo <<< $T; mkdir $T/uses`],
       // The value is unknown: not set by the call, set again to an output, by a command that may not have run, or by a loop.
       ['mkdir $T/inherited'],
       [`T=${s.temp}; T=$(cat folder); mkdir $T/changed`],
@@ -457,7 +459,7 @@ test('a variable is unknown when another command of the call can set it', () => 
       ...counted.map(name => [`n=0; ${numbers[name]}; mkdir ${s.temp}/${name}$n`]),
       ...Object.keys(empty).map(name => [`T=""; ${empty[name]}; mkdir "$T${s.temp}/${name}"`]),
       [`T=${s.temp}; printf '%s' "$T"; mkdir "$T/control"`],
-      [`n=0; echo $((1+2)) $n; mkdir ${s.temp}/number$n`],
+      [`n=0; echo $n; mkdir ${s.temp}/number$n`],
       [`T=""; mkdir "$T${s.temp}/empty"`],
     ]), ['control', 'empty', 'number0'])
   } finally { s.cleanup() }
@@ -472,7 +474,7 @@ test('a folder with the name of the variable, in its own value or in another pat
       last: n => `T=${s.temp}; mkdir $T/${n}`, 'last-double': n => `T="${s.temp}" && mkdir "$T/${n}"`, 'last-single': n => `T='${s.temp}' # note\nmkdir $T/${n}`,
       middle: n => `T=${s.temp}/${n}; mkdir $T`, 'middle-double': n => `T="${s.temp}/${n}"; mkdir $T`, 'middle-single': n => `T='${s.temp}/${n}'; mkdir $T`,
       twice: n => `T=${s.temp}/T; mkdir $T/../${n}`, elsewhere: n => `T=""; mkdir "$T${s.temp}/${n}"`, hidden: n => `T=${s.temp}; ls ${s.temp}/.hidden; mkdir $T/${n}`,
-      sum: n => `T=${s.temp}; echo $((1+2)); ls ${s.temp}/other; mkdir $T/${n}`,
+      sum: n => `T=${s.temp}; echo 1+2; ls ${s.temp}/other; mkdir $T/${n}`,
     }
     mkdirSync(join(s.temp, 'T'))
     const stored = 'stored.A1b2C3'
@@ -526,14 +528,14 @@ test('a name in the text that the shell evaluates counts, also where the script 
     const changes = {
       comment: '((m = #a, n++))', 'comment-sum': 'echo $((m = #a, n++))', 'comment-bracket': 'echo $[ #a, n++ ]', 'comment-element': 'm[ #a, n++ ]=1', 'comment-nested': '(( (1+(2)) + #a, n++ ))',
       word: '((m=1<<"2 + n++"))', 'word-bracket': 'echo $[1<<"2 + n++"]', lines: '((m=1<<2))\nn=7\n2', eval: '((m=1<<2))\neval "$x"\n2',
-      // These change nothing. But a calculation can fail, so the line behind it is unknown, and so is a <<\E.
-      'note-after': 'echo $((1+2)) ${m[1]} # n++', backslash: 'cat <<\\E\n${m[n++]}\nE',
+      // These change nothing, but a calculation, a block and a <<\E are not written down in the script.
+      'note-after': 'echo $((1+2)) ${m[1]} # n++', 'note-group': '( true # n\n)', 'note-nested': '( (true # n\n) )', backslash: 'cat <<\\E\n${m[n++]}\nE',
       body: 'cat <<E\n$[n++]\nE', 'body-sum': 'cat <<-E\n\t$((n++))\n\tE', 'body-index': 'cat <<E\n${m[n++]}\nE', 'body-name': 'cat <<E\n$m[n++]\nE', 'body-offset': 'cat <<E\n${HOME:n++:1}\nE',
       'body-default': 'cat <<E\n${n:=7}\nE', 'body-joined': 'cat <<E\\\nF\n$[n++]\nEF', 'body-line': 'cat <<E\n$[\\\nn++]\nE', element: ': ${n[0]:=7}',
     }
     // No shell evaluates the name in these.
     const reads = {
-      note: '# n and $n, eval', 'note-group': '( true # n\n)', 'note-nested': '( (true # n\n) )', 'note-test': '[ -d x ] # n', plain: 'cat <<E\nn=7 $n $(true)\nE',
+      note: '# n and $n, eval', 'note-test': '[ -d x ] # n', plain: 'cat <<E\nn=7 $n $(true)\nE',
       single: "cat <<'E'\n$((n++)) ${n:=7} source\nE", double: 'cat <<"E"\n$[n++]\nE', before: 'cat <<E\nn ${x}\nE',
     }
     // The name of the variable goes over two lines.
@@ -558,7 +560,7 @@ test('the word behind a << always counts, and a here-document or a comment does 
       'text-closed': 'echo ]; echo $[1<<2]\nn=5\n2]', 'text-quoted': 'echo $[ "]", 1<<2 ]\nn=5\n2', 'text-default': 'echo ${m:-"a"\n#n}', 'text-class': 'echo x | sed s/[^]]//; (\\\n(m=1<<2))\nn=5\n2',
       'text-index': 'echo ${m[$[1]+(1<<2)]}\nn=5\n2)]}', 'text-loop': 'for ((;m<1<<2;)); do break; done\nn=5\n2',
       // These change nothing, but hold a form that the script does not know.
-      'document-class': "[[ $x == [a-z] ]]; cat <<'E'\nn=5 $((n++))\nE", 'document-joined': "cat << \\\n 'E'\n\nn=5\nE",
+      'document-group': "(cat <<'E')\nn=5\nE", 'document-class': "[[ $x == [a-z] ]]; cat <<'E'\nn=5 $((n++))\nE", 'document-joined': "cat << \\\n 'E'\n\nn=5\nE",
       number: 'let m=36\\\n#n,n++', 'number-output': 'let m=$(echo 36)#n,n++', output: 'echo $(true)#b; n=5', backtick: 'echo `true # x`; n=5', glob: '[[ a == (#i)A ]]; n=5', 'joined-comment': '((m = #a, n\\\n++))',
       ended: 'echo $(cat <<E); true\nn=5\nE', 'ended-backtick': 'echo `cat <<E`; true\nn=5\nE', 'ended-later': "echo $(cat <<'E'\nx\n)\nn=5\nE", printed: "let \"$(cat <<'E'\nn=5\nE\n)\"",
       // For zsh these change n in a here-document too.
@@ -567,9 +569,9 @@ test('the word behind a << always counts, and a here-document or a comment does 
     // The name of the variable goes over two lines of a comment in an arithmetic.
     const split = name => `xy=1; ((m = #a, x\\\ny++))\nmkdir ${s.temp}/${name.slice(0, -1)}$xy`
     const reads = {
-      'note-brackets': '[ "$x" = "${m[1]}" ]; echo $((1+2)) ${x#a} # n', 'document-note': "# it's $((\ncat <<'E'\nn=5\nE",
+      'note-brackets': '[ "$x" = "${m[1]}" ]; echo ${x#a} # n', 'document-note': "# it's $((\ncat <<'E'\nn=5\nE",
       'note-class': 'echo x | sed "s/[^a]//" # n', 'note-single': "[ 'a' = 'b' ]; true # n", 'note-operator': 'true;# n', 'note-plain': 'echo ${x} "$(true)" # n',
-      'document-group': "(cat <<'E')\nn=5\nE", 'document-document': "cat <<'E'\n$((\nE\ncat <<'E'\nn=5\nE", 'document-name': 'cat <<E\n${x} n=5\nE',
+      'document-document': "cat <<'E'\n$((\nE\ncat <<'E'\nn=5\nE", 'document-name': 'cat <<E\n${x} n=5\nE',
     }
     assertOwn(s, calls(line, reads), { ...calls(call, words), ...calls(line, lines), split1: split })
   } finally { s.cleanup() }
@@ -641,15 +643,15 @@ test('only a command eval, source or . takes the value from every variable, not 
     const home = command => n => `${command}; ${make(n)}`
     const words = {
       behind: 'echo source', second: 'grep -rn eval .', quoted: 'git commit -m "read the source of eval"', shell: "bash -c 'eval x; . ./settings'", part: 'touch /elsewhere/x-source.a source.txt eval/x', option: 'npm run --silent source',
-      timed: 'time grep source x', assigned: 'X="a b" grep eval x', test: '[ "$x" = eval ]', looped: 'for x in eval source; do true; done', dot: 'find . -name x', output: 'x=$(ls -A . | wc -l)', folder: 'cd .', inside: 'x=$(grep source x)',
+      assigned: 'X="a b" grep eval x', test: '[ "$x" = eval ]', dot: 'find . -name x', output: 'x=$(ls -A . | wc -l)', folder: 'cd .', inside: 'x=$(grep source x)',
     }
     const commands = {
       eval: 'eval "$x"', source: 'source ./settings', dot: '. ./settings', builtin: 'builtin eval "$x"', command: 'command . ./settings', twice: 'command builtin source ./settings', option: 'command -p eval "$x"', time: 'time eval "$x"', noglob: 'noglob eval "$x"',
       assigned: 'X=1 eval "$x"', spaced: 'X="a b" . ./settings', output: 'X="$(true)" eval "$x"', outputs: 'X="$(true; true)" eval "$x"', redirected: '>/dev/null eval "$x"', escaped: '\\eval "$x"', quoted: "'eval' \"$x\"", empty: '$x eval "$y"',
       then: 'if true; then eval "$x"; fi', not: '! . ./settings', group: '{ source ./settings; }', body: 'f() { eval "$x"; }; f', test: 'if [[ 1 == 1 ]] eval "$x"', list: 'for x (1) eval "$x"', repeat: 'repeat 1 eval "$x"',
       trap: "trap 'eval \"$x\"' DEBUG", 'trap-second': "trap 'true && eval \"$x\"' DEBUG", 'trap-dot': "trap '. ./settings' DEBUG", 'trap-builtin': "builtin trap 'source ./settings' DEBUG", emulate: 'emulate sh -c \'eval "$x"\'', mapfile: 'mapfile -C eval -c 1 x < file', readarray: 'readarray -C eval -c 1 x < file', 'trap-escaped': "\\trap 'eval \"$x\"' DEBUG", foreach: 'foreach x (1) eval "$x"; end', alias: "alias e='source ./settings'\ne",
-      // These change nothing, but the script knows no command with a backslash and no function.
-      'other-escaped': '\\grep -rn source .', 'other-beside': 'f() { true; }; f x-source source.txt eval/x',
+      // These change nothing, but the script knows no time, no loop, no command with a backslash and no function.
+      timed: 'time grep source x', looped: 'for x in eval source; do true; done', 'other-escaped': '\\grep -rn source .', 'other-beside': 'f() { true; }; f x-source source.txt eval/x',
       // A command that runs the words it is given, and a command whose name is a value.
       runner: 'run() { "$@"; }; run eval "$x"', keyword: 'function run { "$@"; }; run source ./settings', words: 'set -- source ./settings; "$@"', value: 'x=eval; $x "$y"', 'runner-trap': "run () { trap \"$1\" DEBUG; }; run 'eval \"$x\"'", 'keyword-trap': "function run { trap \"$1\" DEBUG; }; run 'source ./settings'",
       arithmetic: '((m=1<<2))\neval "$x"\n2\ntrue', 'arithmetic-dot': '((m=1<<2))\nif true; then . ./settings; fi\n2\ntrue',
@@ -721,14 +723,15 @@ test('the words of a $( ) or ` `, and a word that a shell reads otherwise, are n
 test('the folder is unknown after a cd that can go elsewhere than its text says', () => {
   const s = sandbox()
   try {
+    mkdirSync(join(s.temp, '-'))
     assertOwn(s, {
-      relative: n => `cd ${s.root}; cd temp; mkdir ${n}`, inner: n => `cd ${s.temp}; D=$(cd /; pwd); mkdir ${n}`, 'inner-pipe': n => `cd ${s.temp}; D=$( cd / && pwd); mkdir ${n}`, path: n => `cd ${s.temp}; ls /cd/x cd.txt a-cd; mkdir ${n}`, later: n => `cd ${s.temp}; mkdir ${n}; eval "$x"; cd /`, output: n => `cd ${s.temp} 2>/dev/null; mkdir ${n}`, 'output-first': n => `cd / ; cd 2>/dev/null ${s.temp}; mkdir ${n}`,
+      relative: n => `cd ${s.root}; cd temp; mkdir ${n}`, inner: n => `cd ${s.temp}; D=$(cd /; pwd); mkdir ${n}`, 'inner-pipe': n => `cd ${s.temp}; D=$( cd / && pwd); mkdir ${n}`, path: n => `cd ${s.temp}; ls /cd/x cd.txt a-cd; mkdir ${n}`, later: n => `cd ${s.temp}; mkdir ${n}; eval "$x"; cd /`, 'later-error': n => `cd ${s.temp}; mkdir ${n}; {>&-`, output: n => `cd ${s.temp} 2>/dev/null; mkdir ${n}`, 'output-first': n => `cd / ; cd 2>/dev/null ${s.temp}; mkdir ${n}`,
     }, {
       // The folder is right, but the word cd stands at a place where the script follows none.
       word: n => `cd ${s.temp}; echo cd /; mkdir ${n}`, quoted: n => `cd ${s.temp}; bash -c "cd /"; mkdir ${n}`, 'word-behind': n => `echo pushd; cd ${s.temp}; mkdir ${n}`,
       // The folder is right, but another form than a plain cd stands before the use.
       builtin: n => `cd /; builtin cd ${s.temp}; mkdir ${n}`, 'after-eval': n => `eval "cd /"; cd ${s.temp}; mkdir ${n}`, 'escaped-to': n => `cd /; \\cd ${s.temp}; mkdir ${n}`, pushed: n => `cd /; pushd ${s.temp}; mkdir ${n}`, trapped: n => `cd ${s.temp}; trap 'rm file' EXIT; mkdir ${n}`, whole: n => `CDPATH=/elsewhere; cd ${s.temp}; mkdir ${n}`,
-      back: n => `cd ${s.temp}; cd -; cd ..; mkdir ${n}`, option: n => `cd ${s.temp}; cd -P /; cd ..; mkdir ${n}`, stack: n => `cd ${s.temp}; pushd +1; cd ..; mkdir ${n}`,
+      back: n => `cd ${s.temp}; cd -; cd ..; mkdir ${n}`, 'back-name': n => `cd ${s.temp}; cd -; mkdir ../${n}`, option: n => `cd ${s.temp}; cd -P /; cd ..; mkdir ${n}`, stack: n => `cd ${s.temp}; pushd +1; cd ..; mkdir ${n}`,
       // Only zsh knows chdir, noglob and nocorrect, command cd is a program for it, and env and sudo change no folder of the call.
       ...Object.fromEntries(['chdir', 'env cd', 'sudo cd', 'command cd', 'nohup cd', 'noglob cd', 'nocorrect cd', 'time cd', 'repeat 1 cd', '>/dev/null cd', "trap 'true && cd /elsewhere' DEBUG; echo", 'if [[ 1 == 1 ]] cd', 'run() { "$@"; }; run cd'].flatMap((cd, i) => [[`to-${i}`, n => `cd /; ${cd} ${s.temp}; mkdir ${n}`], [`from-${i}`, n => `cd ${s.temp}; ${cd} /; mkdir ${n}`]])), 'builtin-away': n => `cd ${s.temp}; builtin cd /; mkdir ${n}`, escaped: n => `cd ${s.temp}; \\cd /; mkdir ${n}`,
       // Outside the certain text a cd gives no path at all.
@@ -769,6 +772,8 @@ test('a variable and the folder of a cd are unknown behind a form that the scrip
       ...calls(folders, (name, command) => [name, n => `cd ${s.temp}; ${command}; mkdir ${n}`]),
       ...calls(missing, (name, command) => [name, n => `cd ${s.temp}; ${command}; mkdir temp/${n}`]),
       ...calls(missing, (name, command) => [`${name}-here`, n => `cd ${s.temp}; ${command}; mkdir ${n}`]),
+      // The here-document has no end.
+      'document-open': n => `cd ${s.temp}; cat <<E; mkdir ${n}`,
       'failed-to': n => `cd /; cd ${s.temp} 2>/none/x; mkdir ${n}`, 'numbered-to': n => `cd /; cd ${s.temp} 2; mkdir ${n}`, blank: n => `cd ${s.temp}; mkdir \${X##a ${n} b}`, '~nobody': n => `cd ${s.temp}; mkdir ${n}`,
       ...calls(missing, (name, command) => [`${name}-inside`, n => `cd ${s.temp}; ${command.replace('cd ..', `cd ${s.temp}/none; cd ..`)}; mkdir ${n}`]),
     })
@@ -779,15 +784,25 @@ test('a variable and the folder of a cd stay known behind every form that both s
   const s = sandbox()
   try {
     const forms = {
-      program: '$T/build.sh a', 'quoted-program': '"${T}/build.sh" a', exported: 'export X=1', 'exported-names': 'export X=1 Y Z=$T', set: 'set -euo pipefail; set +e', timed: 'time npm test', waited: 'npm test & wait $!; wait', tested: 'if [ -d "$T" ] && [ "$(ls | wc -l)" = 0 ]; then echo x; fi',
-      printed: "printf '%s\\n' \"$T\" a", loop: 'for x in 1 2; do echo $x; done', condition: 'while test -n ""; do echo x; done', chosen: 'case x in x) echo a ;; *) echo b ;; esac', 'chosen-lines': 'case x in\nx | y)\n  echo a\n  ;;\n(z) echo b ;;\nesac', group: '{ echo a; } > /dev/null; ( echo b | cat )', negated: '! false',
-      document: "cat <<'E'\n$(( ` n=1\nE\ncat <<-E\n\tn $T $(echo a)\n\tE\ntrue", comment: "true # it's (\ntrue", 'comment-first': "true\n# it's (\ntrue", joined: 'echo a \\\n  b', 'joined-comment': "echo a \\\n#it's (\ntrue", prefixed: 'X=/elsewhere true', redirected: 'npm test >/dev/null 2>&1 <<< a', output: 'X=$(echo "a $(echo ")")")', text: 'echo ${X:-1} ${T##*/} ${#T} ${#1} ${1:-x} ${X//a} $? "$@"', sum: 'echo $((1+2))',
+      program: '$T/build.sh a', 'quoted-program': '"${T}/build.sh" a', exported: 'export X=1', 'exported-names': 'export X=1 Y Z=$T', set: 'set -euo pipefail; set +e', waited: 'wait $!; wait', tested: '[ -d "$T" ] && [ "$(ls | wc -l)" = 0 ]; true', piped: 'npm test 2>&1 | tail -5',
+      printed: "printf '%s\\n' \"$T\" a",
+      document: "cat <<'E'\n$(( ` n=1\nE\ncat <<-E\n\tn $T $(echo a)\n\tE\ntrue", comment: "true # it's (\ntrue", 'comment-first': "true\n# it's (\ntrue", joined: 'echo a \\\n  b', 'joined-comment': "echo a \\\n#it's (\ntrue", prefixed: 'X=/elsewhere true', redirected: 'npm test >/dev/null 2>&1', written: 'npm test >log 2>errors <list', output: 'X=$(echo "a $(echo ")")")', text: 'echo ${X:-1} ${T##*/} ${#T} ${#1} ${1:-x} ${X//a} $? "$@"',
     }
-    const calls = (kind, make) => Object.fromEntries(Object.entries(forms).map(([name, command]) => [`${kind}-${name}`, make(command)]))
+    // Whether a command in them or behind them ran depends on too much, or they can end the call without a failure.
+    const unknown = {
+      timed: 'time npm test', background: 'npm test & wait $!', either: 'npm test || true', negated: '! false', group: '{ echo a; }', parentheses: '( echo a )', tested: 'if [ -d "$T" ]; then echo x; fi', loop: 'for x in 1 2; do echo $x; done',
+      condition: 'while false; do echo x; done', chosen: 'case x in x) echo a ;; esac', sum: 'echo $((1+2))', text: 'cat <<< a', both: 'npm test &>log 3>&1', digits: 'npm test 12>log', 'first-digit': '3>/dev/null npm test', forced: 'npm test >! log', end: 'exit 0', return: 'return 0', break: 'break', 'end-assigned': 'A=1 exit 0', 'end-timed': 'time exit 0',
+    }
+    const calls = (kind, make, commands = forms) => Object.fromEntries(Object.entries(commands).map(([name, command]) => [`${kind}-${name}`, make(command)]))
     assertOwn(s, {
       ...calls('value', command => n => `T=${s.temp}; ${command}; mkdir $T/${n}`), ...calls('folder', command => n => `T=/elsewhere; cd ${s.temp}; ${command}; mkdir ${n}`),
       exported: n => `export T=${s.temp}; mkdir $T/${n}`, 'exported-two': n => `export X=$(echo ")") T=${s.temp}; mkdir $T/${n}`, chained: n => `cd /elsewhere; cd ${s.temp} && mkdir ${n}`, later: n => `T=${s.temp}; mkdir $T/${n}; eval "$x"`,
-    }, { control: () => 'mkdir /elsewhere/control', last: n => `T=/elsewhere; T=${s.temp}; mkdir $T/${n}`, 'last-exported': n => `T=/elsewhere; export T=${s.temp}; mkdir $T/${n}` })
+      'later-cd': n => `cd ${s.temp}; mkdir ${n}; cd / || true`, 'stored-error': n => `T=${s.temp}; X=$(E=$x date); mkdir $T/${n}`,
+    }, {
+      ...calls('no-value', command => n => `T=${s.temp}; ${command}; mkdir $T/${n}`, unknown), ...calls('no-folder', command => n => `cd ${s.temp}; ${command}; mkdir ${n}`, unknown),
+      'export-failed': n => `export T=${s.temp} >/none/f; mkdir $T/${n}; true`, 'value-failed': n => `T=${s.temp} >/none/f; mkdir $T/${n}; true`,
+      control: () => 'mkdir /elsewhere/control', last: n => `T=/elsewhere; T=${s.temp}; mkdir $T/${n}`, 'last-exported': n => `T=/elsewhere; export T=${s.temp}; mkdir $T/${n}`,
+    })
   } finally { s.cleanup() }
 })
 
@@ -840,7 +855,7 @@ test('nothing is known behind a command that the two readers of the script see d
   try {
     const call = command => name => `n=1; ${command}; mkdir ${s.temp}/${name.slice(0, -1)}$n`
     const folder = command => name => `cd ${s.temp}; ${command}; mkdir ${name}`
-    assertOwn(s, { same1: call('case x in x) true ;; esac') }, {
+    assertOwn(s, { same1: call('echo $(true; echo a) b') }, {
       start1: call('case x in (x) true ;; esac'), end1: call('echo $(for i in 1; do echo a; done) b'),
       changed: folder('case x in (x) cd /elsewhere;; esac'),
     })
@@ -891,30 +906,27 @@ test('a joined line hides no second place that sets a variable, and no cd', () =
   } finally { s.cleanup() }
 })
 
-test('a process of its own can end early although the call succeeds, and the call itself cannot', () => {
+test('a command counts only when a pipe, an || or the text behind it hides no failure', () => {
   const s = sandbox()
   try {
-    const own = {
-      first: '(mkdir $T/first; false); true', chained: '(cd / && mkdir $T/chained)', piped: 'mkdir $T/piped 2>&1 | cat', left: '{ mkdir $T/left; true; } | cat', call: 'set -e; true; mkdir $T/call',
-    }
-    const others = {
-      failed: '(set -e; false; mkdir $T/failed); true', left2: 'set -e; { false; mkdir $T/left2; } | cat', unset: '(set -u; echo $U; mkdir $T/unset); true', background: 'set -e; { false; mkdir $T/background; } & wait', user: '(echo ~none/x; mkdir $T/user); true',
-      program: '(echo =none; mkdir $T/program); true', compared: '([ a == a ]; mkdir $T/compared); true', output: 'X=$(set -e; false; mkdir $T/output); true',
-    }
     const calls = commands => Object.fromEntries(Object.entries(commands).map(([name, command]) => [name, () => `T=${s.temp}; ${command}`]))
-    assertOwn(s, calls(own), calls(others))
+    assertOwn(s, calls({ left: 'mkdir $T/left 2>&1 | cat', right: 'true | mkdir $T/right', call: 'set -e; true; mkdir $T/call' }), calls({
+      'empty-block': 'false && mkdir $T/empty-block; { }', either: 'mkdir $T/either || true', 'strict-output': 'set -u; cat $x > $T/strict-output | cat',
+      user: 'mkdir $T/user ~none/x | cat', program: 'mkdir $T/program =none | cat', strict: 'set -u; mkdir $T/strict $x | cat', skipped: 'false && mkdir $T/skipped | cat; true', output: 'X=$(set -e; false; mkdir $T/output); true',
+    }))
   } finally { s.cleanup() }
 })
 
-test('a command that a shell may not run, because of a calculation, a redirection or a pattern in it, is no record', () => {
+test('a command that a shell may not run, because of a redirection or a pattern in it, is no record', () => {
   const s = sandbox()
   try {
     const calls = commands => Object.fromEntries(Object.entries(commands).map(([name, command]) => [name, () => `T=${s.temp}; n=08; m=1; ${command}`]))
     assertOwn(s, calls({
-      sum: 'echo $((1+2)) $(($m+1)); mkdir $T/sum\ntrue', last: 'echo $((08)); mkdir $T/last', quiet: 'mkdir $T/quiet >/dev/null 2>&1 </dev/null; true', quoted: `mkdir $T/quoted '*'; true`,
+      quiet: 'mkdir $T/quiet >/dev/null 2>&1 </dev/null; true', errors: 'mkdir $T/errors >&2; true', quoted: `mkdir $T/quoted '*'; true`,
     }), calls({
-      number: 'echo $((08)); mkdir $T/number\ntrue', value: 'echo $(($n+1)); mkdir $T/value\ntrue', operator: 'echo $((1 2)); mkdir $T/operator\ntrue', unknown: 'echo $(($x+1)); mkdir $T/unknown\ntrue',
-      input: 'mkdir $T/input < /none/f; true', written: 'echo a < /none/f > $T/written; true', output: 'mkdir $T/output > /none/f; true', pattern: 'mkdir $T/pattern /none*; true', class: 'mkdir $T/class /[z]none; true', choice: 'mkdir $T/choice /none?; true', listed: 'cat /none* > $T/listed; true',
+      // Only 1 and 2 are surely open, zsh reads 12 as a word, and only the /dev/null of the root is always there.
+      closed: 'mkdir $T/closed >&3; true', 'closed-error': 'mkdir $T/closed-error 2>&9; true', digits: 'ln -s /none $T/digits 12>&1', 'digits-file': 'ln -s /none $T/digits-file 12>/dev/null', zero: 'ls | mkdir $T/zero 0>&1; true', 'other-null': 'mkdir $T/other-null >$T/dev/null; true', 'near-null': 'mkdir $T/near-null >./dev/null; true',
+      input: 'mkdir $T/input < /none/f; true', written: 'echo a < /none/f > $T/written; true', output: 'mkdir $T/output > /none/f; true', pattern: 'mkdir $T/pattern /none*; true', class: 'mkdir $T/class /[z]none; true', choice: 'mkdir $T/choice /none?; true', user: 'mkdir $T/user >~none; true', listed: 'cat /none* > $T/listed; true',
     }))
   } finally { s.cleanup() }
 })
@@ -926,24 +938,25 @@ test('nothing is known behind a word that can end the call without a failure in 
     // zsh ends with the status 0 here, when it finds no user, no program, no file or no value for the word.
     const ending = {
       user: 'export X=~none', 'user-behind': 'export X=a:~none', program: 'export X==none', strict: 'set -u; export X=$x', 'strict-quoted': 'set -eu; export X="$x"', 'strict-default': 'set -u; export X=${x#a}', sum: 'export X=$((1 2))',
-      chosen: 'case ~none in x) true ;; esac', 'chosen-strict': 'set -u; case $x in x) true ;; esac', pattern: 'case x in =none) true ;; esac', 'pattern-bracket': 'case x in a[b) true ;; esac', 'pattern-bracket-second': 'case x in a | [) true ;; esac', 'pattern-bracket-variable': 'case x in "$T"[a) true ;; esac', 'pattern-second': 'case x in a | ~none) true ;; esac', 'pattern-later': 'set -u; case x in a) true ;; $x) true ;; esac',
-      loop: 'while [ a == b ]; do true; done', until: 'until test ~none; do true; done', 'loop-file': 'while echo /none*; do break; done', 'loop-strict': 'set -u; while [ -n "$x" ]; do true; done', 'loop-second': 'while true && ! [ a == b ]; do break; done', 'loop-group': 'while { true; [ a == b ]; }; do break; done', 'loop-for': 'while for i in a; do true; done; [ a == b ]; do break; done',
     }
     const known = {
-      export: 'export X=$x Y=~/a Z="$T"', quoted: "export X='~none' Y=\"=none\"", strict: 'set -u; export X=$T Y=$?', chosen: 'case $x in ~) true ;; *) true ;; esac', 'chosen-class': 'case $x in [!a-c]*[[:digit:]]) true ;; "["a | \\[b) true ;; esac', loop: 'while [ "$x" = b ]; do echo {a,b} == c; done', output: 'set -u; export X=$(echo $x)',
+      export: 'export Y=~/a Z="$T"', quoted: "export X='~none' Y=\"=none\"", strict: 'set -u; export X=$T', output: 'set -u; export X=$(echo $x)', stored: 'D=$(date); export X=$D',
     }
     assertOwn(s, calls('known', known), calls('ending', ending))
   } finally { s.cleanup() }
 })
 
-test('a command does not run when a shell reports an error for its redirection, its assignment or the block around it', () => {
+test('a command does not run when a shell reports an error for its assignment, its prefix or the block around it', () => {
   const s = sandbox()
   try {
     const calls = commands => Object.fromEntries(Object.entries(commands).map(([name, command]) => [name, () => `T=${s.temp}; ${command}; true`]))
     assertOwn(s, calls({
-      assigned: 'X=$x mkdir $T/assigned', text: 'mkdir $T/text <<< "$x"', block: '{ mkdir $T/block; } > /dev/null 2>&1', brackets: '(mkdir $T/brackets) <<< a', 'before-block': 'mkdir $T/before-block; { true; } > /none/f',
+      assigned: `X=1 mkdir ${s.temp}/assigned`, prefixed: `env mkdir ${s.temp}/prefixed`, written: 'X=1 cat > $T/written', 'written-behind': 'nohup cat > $T/written-behind', 'before-block': 'mkdir $T/before-block; { true; } > /none/f',
     }), calls({
-      user: 'X=~none mkdir $T/user', strict: 'set -u; X=$x mkdir $T/strict', written: 'X==none cat > $T/written', sum: 'mkdir $T/sum <<< $((1 2))', 'text-strict': 'set -u; mkdir $T/text-strict <<< $x',
+      // The first word behind a nohup or an env is a program, whatever it looks like.
+      nohup: 'nohup A=1 mkdir $T/nohup', env: 'env exec mkdir $T/env', 'assigned-unknown': 'X=$x mkdir $T/assigned-unknown', timed: 'time E=== mkdir $T/timed', 'empty-output': 'mkdir $T/empty-output >/none/f; { }',
+      'block-both': '{ mkdir $T/block-both; } &> /none/f', 'brackets-both': '(mkdir $T/brackets-both) &> /none/f', ended: 'A=1 exit 0; mkdir $T/ended',
+      user: 'X=~none mkdir $T/user', strict: 'set -u; X=$x mkdir $T/strict', 'written-program': 'X==none cat > $T/written-program', sum: 'mkdir $T/sum <<< $((1 2))', 'text-strict': 'set -u; mkdir $T/text-strict <<< $x',
       'in-block': '{ mkdir $T/in-block; } > /none/f', 'in-brackets': '(mkdir $T/in-brackets) < /none/f', 'in-both': '{ { mkdir $T/in-both; }; } > /none/f', 'in-text': '{ mkdir $T/in-text; } <<< ~none', 'in-unread': '{ mkdir $T/in-unread; } \\\n> /none/f', 'in-open': '{ mkdir $T/in-open; echo a } > /none/f', 'in-rest': '{ mkdir $T/in-rest; cat <<$x\na\n$x\n} > /none/f',
     }))
   } finally { s.cleanup() }
@@ -955,7 +968,10 @@ test('an option is no path, and neither is the word that it takes', () => {
     assertOwn(s, {
       mode: n => `mkdir -m 700 ${s.temp}/${n}`, attached: n => `mkdir -m700 -p ${s.temp}/${n}`, empty: n => `E=; T=${s.temp}; mkdir $E $T/${n}`, known: n => `O=-p; mkdir $O ${s.temp}/${n}`,
       cloned: n => `cd ${s.temp}; git clone --depth 1 /elsewhere/${n}.git`, named: n => `git clone -b main /elsewhere/x.git ${s.temp}/${n}`,
+      fetched: n => `curl -s -o ${s.temp}/${n} https://host/`, 'fetched-long': n => `curl --output ${s.temp}/${n} https://host/`,
     }, {
+      // curl knows no --output=file, and a - is its standard output.
+      'fetched-equals': n => `curl --output=${s.temp}/${n} https://host/; true`, '-': () => `cd ${s.temp}; curl -o - https://host/; wget -O - https://host/`,
       combined: n => `cd ${s.temp}; mkdir -pm ${n} other`, reference: n => `touch -mr ${s.temp}/${n} x`, 'combined-target': n => `cp -rt /elsewhere ${s.temp}/x ${s.temp}/${n}`, unknown: n => `mkdir --other ${s.temp}/${n}`,
       variable: n => `O=-m; eval :; mkdir $O ${s.temp}/${n} x`, value: n => `O=-m; mkdir $O ${s.temp}/${n} x`, words: n => `O="700 -m"; mkdir $O ${s.temp}/${n} x`,
       'cloned-unknown': n => `eval :; git -C ${s.temp} clone --depth 1 /elsewhere/${n}.git`, 'cloned-more': n => `git clone /elsewhere/x.git ${s.temp}/${n} y; true`,
@@ -971,7 +987,7 @@ test('a -- ends the options of a command, and a word behind it is a path also wh
   try {
     assertOwn(s, {
       made: n => `mkdir -p -- ${s.temp}/${n}`, '-made': n => `cd ${s.temp}; mkdir -- ${n}`, cloned: n => `git clone -q -- /elsewhere/x.git ${s.temp}/${n}`,
-    }, { behind: n => `cd ${s.temp}; mkdir x -- ${n}`, unknown: n => `mkdir --other -- ${s.temp}/${n}` })
+    }, { behind: n => `cd ${s.temp}; mkdir x -- ${n}`, unknown: n => `mkdir --other -- ${s.temp}/${n}`, 'before-verb': n => `git -- clone /elsewhere/x.git ${s.temp}/${n}; true` })
   } finally { s.cleanup() }
 })
 
@@ -995,32 +1011,25 @@ test('a value with a space counts between double quotes, and nowhere else', () =
   } finally { s.cleanup() }
 })
 
-test('a command with an output to a file ran when its own failure would have failed the call', () => {
+test('a command with an output to a file that can fail is no record', () => {
   const s = sandbox()
   try {
-    const log = '> /none/log 2>&1'
-    assertOwn(s, {
-      last: n => `mkdir ${s.temp}/${n} ${log}`, chained: n => `true; mkdir ${s.temp}/${n} ${log} && true`, 'in-group': n => `(mkdir ${s.temp}/${n} ${log})`,
-    }, {
-      hidden: n => `mkdir ${s.temp}/${n} ${log}; true`, 'next-line': n => `mkdir ${s.temp}/${n} ${log}\ntrue`, either: n => `mkdir ${s.temp}/${n} ${log} || true`, 'before-pipe': n => `mkdir ${s.temp}/${n} ${log} | cat`, 'behind-pipe': n => `true | mkdir ${s.temp}/${n} ${log} | cat`,
-      background: n => `mkdir ${s.temp}/${n} ${log} &`, 'group-pipe': n => `(mkdir ${s.temp}/${n} ${log}) | cat`, 'group-background': n => `{ mkdir ${s.temp}/${n} ${log}; } &`, 'group-hidden': n => `{ mkdir ${s.temp}/${n} ${log}; }; true`, negated: n => `! mkdir ${s.temp}/${n} ${log}`,
-      substitution: n => `X="$(mkdir ${s.temp}/${n} ${log})" true`, stored: n => `echo $(mkdir ${s.temp}/${n} ${log})`, condition: n => `if mkdir ${s.temp}/${n} ${log}; then true; fi`, pattern: n => `mkdir ${s.temp}/${n} /none* ${log}; true`,
+    assertOwn(s, { sure: n => `mkdir ${s.temp}/${n} > /dev/null 2>&1; true`, output: n => `true > ${s.temp}/${n}; true` }, {
+      last: n => `mkdir ${s.temp}/${n} > /none/log 2>&1`, second: n => `cd ${s.temp}; echo > /none/log > ${n}; true`, hidden: n => `mkdir ${s.temp}/${n} > /none/log; true`, 'next-line': n => `mkdir ${s.temp}/${n} &> /none/log\ntrue`, input: n => `mkdir ${s.temp}/${n} < /none/list; true`,
+      'before-pipe': n => `mkdir ${s.temp}/${n} > /none/log | cat`, pattern: n => `mkdir ${s.temp}/${n} /none* > /none/log; true`, between: n => `cp /elsewhere/x &> /none/log ${s.temp}/${n} & true`,
+      // No file has such a name, so the command failed.
+      folder: n => `echo > ${s.temp}/${n}/; true`, 'folder-quoted': n => `T=${s.temp}; echo > "$T/${n}"/; true`, touched: n => `touch ${s.temp}/${n}/; true`, fetched: n => `curl -o ${s.temp}/${n}/ https://host/; true`,
     })
   } finally { s.cleanup() }
 })
 
-test('a folder that is gone counts for the commands that only && joins to the cd', () => {
+test('a folder that is gone is unknown, because it can have been a link', () => {
   const s = sandbox()
   try {
-    const gone = `${s.repo}/.claude/worktrees/gone`
-    const names = { joined: n => `cd ${gone} && git switch -c ${n}`, 'joined-later': n => `cd ${gone} && true && git switch -c ${n}` }
-    const unknown = { apart: n => `cd ${gone}; git switch -c ${n}`, 'apart-later': n => `cd ${gone} && true; git switch -c ${n}`, above: n => `cd ${gone}/../x && git switch -c ${n}`, either: n => `cd ${gone} || git switch -c ${n}` }
-    const transcript = join(s.root, 't.jsonl')
-    writeFileSync(transcript, Object.entries({ ...names, ...unknown }).flatMap(([name, command], index) => toolLines(`t${index}`, 'Bash', { command: command(name) }, '')).join('\n') + '\n')
-    for (const name of Object.keys({ ...names, ...unknown })) git(s.repo, 'branch', name)
-    const out = s.runInventory('--repo', s.repo, '--transcript', transcript, '--json')
-    assert.equal(out.status, 0, out.stderr)
-    assert.deepEqual(JSON.parse(out.stdout).repos[0].branches.filter(branch => branch.own).map(branch => branch.name).sort(), Object.keys(names).sort())
+    const gone = `${s.temp}/gone`
+    assertOwn(s, { there: n => `cd ${s.temp} && mkdir ${n}` }, {
+      joined: n => `ln -s /none/deep ${gone} && cd ${gone} && mkdir ../${n} && mv ${gone} /none/moved`, apart: n => `cd ${gone}; mkdir ../${n}`, text: n => `cd ${gone}/.. && mkdir ${n}`,
+    })
   } finally { s.cleanup() }
 })
 
@@ -1046,7 +1055,7 @@ test('a builtin or a reserved word is known only when it cannot change the shell
     const printed = [...shellNames('/bin/bash', 'compgen -b; compgen -k'), ...shellNames('/bin/zsh', 'zmodload zsh/parameter; print -l ${(k)builtins} ${(k)reswords}')]
     // They stand in the manuals of bash 5.3 and zsh 5.9, and not in each of these shells.
     const written = ['compopt', 'coproc', 'mapfile', 'readarray', 'private', 'sysread', 'sysopen', 'zstat', 'strftime', 'zselect', 'ztie', 'zf_ln', 'pcre_match', 'ztcp', 'clone', 'example']
-    const harmless = [':', '!', '[', 'echo', 'false', 'pwd', 'true', 'time']
+    const harmless = [':', '[', 'echo', 'false', 'pwd', 'true']
     // No shell runs a call with one of these alone.
     const syntax = ['then', 'else', 'elif', 'do', '{']
     const names = [...new Set([...printed, ...written])].filter(name => !harmless.includes(name) && !syntax.includes(name))
@@ -1179,10 +1188,10 @@ test('the folder is unknown after a cd in a block, in a pipe or in a part that m
       [`cd ${s.temp}; if true; then\ncd /\nfi; mkdir back-if`],
       [`cd ${s.temp}; true && cd /; mkdir back-and`],
       [`cd ${s.temp}; false || cd /; mkdir back-or`],
-      // Inside the block the folder is known, and a later cd to a whole path makes it known again.
+      // Nothing is known in a block or behind one, also when only one folder is possible.
       [`(cd ${s.temp} && mkdir within && true)`],
       [`(cd /; true); cd ${s.temp}; mkdir again`],
-    ]), ['again', 'within'])
+    ]), [])
   } finally { s.cleanup() }
 })
 
@@ -1227,6 +1236,9 @@ test('a command that the call skipped, or that is only text in it, is no record'
       'exit-pipe': n => `exit 1 | cat; ${make(n)}`, 'exit-background': n => `exit 1 & ${make(n)}`,
       // The << of arithmetic hides the lines behind it, and the last of them says that the call succeeded anyway.
       shift: n => `false && ${make(n)} $((1<<2))\ntrue`, 'shift-chain': n => `false && ${make(n)} $((1<<2)) &&\ntrue\ntrue`,
+      // These ran, but nothing is known in a block or behind one, and behind an &.
+      'before-end': n => `(cd ${s.temp} && mkdir ${n}) && true`, 'before-file': n => `(cd ${s.temp} && mkdir ${n}) > /dev/null`,
+      'before-list': n => `T=${s.temp}; true & mkdir $T/${n}`, 'before-group': n => `T=${s.temp} && (true & true); mkdir $T/${n}`,
       // Text, not commands.
       comment: n => `# note; ${make(n)}`, close: n => `true;# note; ${make(n)}`, space: n => `cat << EOF\n${make(n)}\nEOF`, document: n => `cat <<EOF\n${make(n)}\nEOF`, single: n => `cat <<'E F'\n${make(n)}\nE F`, double: n => `cat <<"EOF"\n${make(n)}\nEOF`,
       backslash: n => `cat <<\\EOF\n${make(n)}\nEOF`, second: n => `cat <<A; cat <<B\nA\n${make(n)}\nB`, endless: n => `cat <<EOF\n${make(n)}`, indented: n => `cat <<EOF\n\tEOF\n${make(n)}\nEOF`,
@@ -1242,10 +1254,10 @@ test('a command that the call skipped, or that is only text in it, is no record'
       'after-backslash': n => `cat <<\\EOF\nx\nEOF\n${make(n)}`, 'after-chain': n => `true && true\n${make(n)}\ntrue`, 'after-words': n => `echo "if" ";" "\n"; ${make(n)}`,
       'after-even': n => `cat <<EOF\nx\\\\\nEOF\n${make(n)}`, 'after-commit': n => `git commit -m "$(cat <<'EOF'\nit's "x\nEOF\n)"\n${make(n)}`,
       'after-string': n => `cat <<< word\n${make(n)}`, 'to-document': n => `cat > ${s.temp}/${n} <<EOF\nx\nEOF`, 'line-of-document': n => `cat <<EOF && ${make(n)}\nx\nEOF`,
-      'last-line': n => `cd ${s.temp} &&\nmkdir ${n} # note\n`, 'before-pipe': n => `cd ${s.temp} && mkdir ${n} | cat`, 'before-end': n => `(cd ${s.temp} && mkdir ${n}) && true`, 'before-file': n => `(cd ${s.temp} && mkdir ${n}) > /dev/null`,
+      'last-line': n => `cd ${s.temp} &&\nmkdir ${n} # note\n`, 'before-pipe': n => `cd ${s.temp} && mkdir ${n} | cat`,
       'two-lines': n => `mkdir \\\n${s.temp}/${n}`, 'after-errors': n => `cd ${s.temp} && ls 2>&1 && mkdir ${n}`, 'in-if': n => `if true; then true; fi; ${make(n)}`, 'after-group': n => `false && (true)\n${make(n)}\ntrue`, 'after-function': n => `f() { true; }; { ${make(n)}; }`,
       'after-exit': n => `test -d x && exit 1; ${make(n)}`, 'after-block': n => `if false; then exit 1; fi; ${make(n)}`, 'after-pipe': n => `test -d x && exit 1; true | cat; ${make(n)}`, 'after-loop': n => `for i in 1; do test -d x && exit 1; done; ${make(n)}`, 'after-return': n => `test -d x && return 12; ${make(n)}`, 'after-subshell': n => `(exit 1); ${make(n)}`, 'after-exec': n => `exec 2>&1 3>> "log" < /dev/null; ${make(n)}`, 'after-word': n => `echo exit exec true; ${make(n)}`, 'after-not': n => `! false; ${make(n)}`, 'not-equal': n => `[ a != b ] && ${make(n)}`, 'in-substitution': n => `D=$(true; ${make(n)} ; true)`, 'after-list': n => `true & ${make(n)}`, 'in-list': n => `${make(n)} & true`,
-      'before-list': n => `T=${s.temp}; true & mkdir $T/${n}`, 'loop-list': n => `for i in $(ls > ${s.temp}/${n}); do true; done`, 'before-group': n => `T=${s.temp} && (true & true); mkdir $T/${n}`,
+      'loop-list': n => `for i in $(ls > ${s.temp}/${n}); do true; done`,
     }
     const all = { ...skipped, ...ran }
     assert.deepEqual(marked(s, Object.keys(all), Object.entries(all).map(([name, command]) => [command(name)])), Object.keys(ran).sort())
@@ -1267,8 +1279,8 @@ test('a path that mktemp stored in a variable counts only when a command of its 
       twice: `D=/other; echo $D; ${list('twice')}`, background: `& echo $D; ${list('background')}`,
     }
     const path = name => `${s.temp}/${name}.A1b2C3`
-    const early = 'early', stored = 'stored', local = 'local', chained = 'continued'
-    const folders = [...Object.keys(printed), ...Object.keys(silent), early, stored, local, chained].map(name => `${name}.A1b2C3`)
+    const early = 'early', stored = 'stored', local = 'local', chained = 'continued', more = 'more'
+    const folders = [...Object.keys(printed), ...Object.keys(silent), early, stored, local, chained, more].map(name => `${name}.A1b2C3`)
     assert.deepEqual(marked(s, folders, [
       ...Object.keys(printed).map(name => [`${made(name)}; ${printed[name]}`, path(name)]),
       ...Object.keys(silent).map(name => [`${made(name)}${silent[name].startsWith('&') ? ' ' : '; '}${silent[name]}`, path(name)]),
@@ -1276,6 +1288,8 @@ test('a path that mktemp stored in a variable counts only when a command of its 
       [`echo $D; ${made(early)}; ${list(early)}`, path(early)],
       // mktemp wrote the path to a file, or into a variable that only its command or its subshell sees.
       [`D=$(mktemp -d "${s.temp}/${stored}.XXXXXX" > file); echo $D; ${list(stored)}`, path(stored)],
+      // A command that the script does not know can print another path into it.
+      [`D=$(mktemp -d "${s.temp}/${more}.XXXXXX"; eval "$x"); echo $D; ${list(more)}`, path(more)],
       [`(D=$(mktemp -d "${s.temp}/${local}.XXXXXX" ) ); echo $D; ${list(local)}`, path(local)],
       [`D=$(mktemp -d "${s.temp}/${local}.XXXXXX" ) true $(true); echo $D; ${list(local)}`, path(local)],
     ]), Object.keys(printed).map(name => `${name}.A1b2C3`).sort())
