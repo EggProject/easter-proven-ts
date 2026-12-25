@@ -581,7 +581,8 @@ func (prover *prover) exposeNested(current value) {
 	case current.array != nil && current.array.identity.exposedSince == notExposed:
 		prover.expose(current.array.identity)
 		prover.exposeArrayParts(current.array)
-	case current.object == nil && current.array == nil && current.source != nil:
+	case current.object == nil && current.array == nil && current.source != nil &&
+		prover.analyzer.canBeObject(current.source):
 		prover.exposeSourceTo(anythingShape(), current.source)
 	default:
 	}

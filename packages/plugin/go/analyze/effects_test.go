@@ -1,6 +1,7 @@
 package analyze_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -31,6 +32,59 @@ func expectCases(test *testing.T, cases []effectCase) {
 		test.Run(current.name, func(test *testing.T) {
 			test.Parallel()
 			expectMessages(test, analyzeSource(test, ownershipTypes+current.source), current.want...)
+		})
+	}
+}
+
+const (
+	// plainType is the type of an item without a condition: a write through it
+	// can break the one of Item.
+	plainType = "type Plain = { price: number };\n"
+
+	// programMark starts the line with the name of a program in a text that
+	// holds several.
+	programMark = "\n=== "
+
+	// backtick stands where a program holds one.
+	backtick = "`"
+)
+
+// expectReported verifies that every program of a text is refused with a
+// diagnostic of the plugin. Each of them compiled in silence before the rule it
+// is about.
+func expectReported(test *testing.T, programs string) {
+	test.Helper()
+
+	eachProgram(test, programs, func(test *testing.T, messages []string) {
+		test.Helper()
+
+		if !strings.HasPrefix(strings.Join(messages, "\n"), "[CP") {
+			test.Fatalf("want a diagnostic of the plugin, got %q", messages)
+		}
+	})
+}
+
+// expectAccepted verifies that no program of a text gets a diagnostic.
+func expectAccepted(test *testing.T, programs string) {
+	test.Helper()
+
+	eachProgram(test, programs, func(test *testing.T, messages []string) {
+		test.Helper()
+		expectMessages(test, messages)
+	})
+}
+
+// eachProgram analyses every program of a text on its own.
+func eachProgram(test *testing.T, programs string, expect func(test *testing.T, messages []string)) {
+	test.Helper()
+
+	_, programs, _ = strings.Cut(programs, programMark)
+
+	for program := range slices.Values(strings.Split(programs, programMark)) {
+		name, source, _ := strings.Cut(program, "\n")
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+			expect(test, analyzeSource(test, ownershipTypes+plainType+source))
 		})
 	}
 }

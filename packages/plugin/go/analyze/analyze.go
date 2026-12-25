@@ -91,6 +91,7 @@ type Analyzer struct {
 	contracts      map[*shimast.Node]*Contract
 	shapes         map[*shimast.Node]*shape
 	declaredShapes map[*shimast.Node]*shape
+	openShapes     *openShapes
 	scalarShapes   map[string]*shape
 	// classShapes are the types of this in the classes of the project, and
 	// bindingTypes those through which variables and parameters are written.
@@ -150,6 +151,7 @@ func New(
 		contracts:         map[*shimast.Node]*Contract{},
 		shapes:            map[*shimast.Node]*shape{},
 		declaredShapes:    map[*shimast.Node]*shape{},
+		openShapes:        &openShapes{waiting: map[*shape][]*filledShape{}, filled: nil},
 		scalarShapes:      map[string]*shape{},
 		classShapes:       map[*shimast.Node]*shape{},
 		bindingTypes:      map[*shimast.Symbol]*shape{},

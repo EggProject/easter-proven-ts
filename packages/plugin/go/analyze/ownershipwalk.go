@@ -444,8 +444,7 @@ func (walker *ownershipWalker) binary(node *shimast.Node) {
 
 	switch operator := expression.OperatorToken.Kind; {
 	case operator == shimast.KindEqualsToken:
-		walker.expression(expression.Right)
-		walker.assigned(expression.Left, expression.Right)
+		walker.assignment(skipOuter(expression.Left), expression.Right)
 	case givesEither(operator):
 		walker.expression(expression.Left)
 
@@ -588,6 +587,73 @@ func (walker *ownershipWalker) operandMoved(operand *shimast.Node, later []*shim
 	}
 }
 
+// assignment walks target = value. The object and the key of a member run
+// before the value. When they run no code, they are looked at after it instead,
+// which also finds an object that the value gives away; otherwise only the name
+// of the object is looked at again.
+func (walker *ownershipWalker) assignment(target, value *shimast.Node) {
+	if !isMemberAccess(target) || all(targetPartsOf(target), walker.runsNoCode) {
+		walker.expression(value)
+		walker.assigned(target, value)
+
+		return
+	}
+
+	walker.targetParts(target)
+	walker.expression(value)
+
+	if named := containerRead(resultingOperand(target.Expression())); named.Kind == shimast.KindIdentifier {
+		walker.expression(named)
+	}
+
+	walker.assignedTo(target, value)
+}
+
+// targetPartsOf are the object and the key of a member, in the order they run.
+func targetPartsOf(target *shimast.Node) []*shimast.Node {
+	if target.Kind == shimast.KindElementAccessExpression {
+		return []*shimast.Node{target.Expression(), target.AsElementAccessExpression().ArgumentExpression}
+	}
+
+	return []*shimast.Node{target.Expression()}
+}
+
+// resultingOperand is the last operand of the comma operator, or the expression
+// itself.
+func resultingOperand(expression *shimast.Node) *shimast.Node {
+	expression = skipOuter(expression)
+	for expression.Kind == shimast.KindBinaryExpression &&
+		expression.AsBinaryExpression().OperatorToken.Kind == shimast.KindCommaToken {
+		expression = skipOuter(expression.AsBinaryExpression().Right)
+	}
+
+	return expression
+}
+
+// runsNoCode reports whether an expression only reads names, constants and
+// members without a getter of the project.
+func (walker *ownershipWalker) runsNoCode(expression *shimast.Node) bool {
+	expression = skipOuter(expression)
+
+	switch expression.Kind {
+	case shimast.KindIdentifier, shimast.KindThisKeyword, shimast.KindSuperKeyword,
+		shimast.KindStringLiteral, shimast.KindNumericLiteral:
+		return true
+	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
+		return all(targetPartsOf(expression), walker.runsNoCode) &&
+			len(walker.analyzer.accessorFunctions(expression, getterMember)) == settings.EmptyLength
+	default:
+		return false
+	}
+}
+
+// targetParts walks the object and the key of a member that is written.
+func (walker *ownershipWalker) targetParts(target *shimast.Node) {
+	for _, part := range targetPartsOf(target) {
+		walker.expression(part)
+	}
+}
+
 // assigned walks the target of an assignment of value.
 func (walker *ownershipWalker) assigned(target, value *shimast.Node) {
 	target = skipOuter(target)
@@ -595,11 +661,7 @@ func (walker *ownershipWalker) assigned(target, value *shimast.Node) {
 	switch target.Kind {
 	case shimast.KindIdentifier:
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
-		walker.expression(target.Expression())
-
-		if target.Kind == shimast.KindElementAccessExpression {
-			walker.expression(target.AsElementAccessExpression().ArgumentExpression)
-		}
+		walker.targetParts(target)
 	default:
 		walker.expression(target)
 	}
@@ -852,6 +914,8 @@ func (walker *ownershipWalker) nested(node *shimast.Node) {
 		} else {
 			walker.usedThrough(current.at, current.name, node)
 		}
+
+		walker.loosens(node, walker.capturedHolders(current.name), walker.capturedType(node, current.name))
 	}
 
 	switch {
@@ -970,7 +1034,8 @@ func (walker *ownershipWalker) passedToProjectFunction(node *shimast.Node) bool 
 		return false
 	}
 
-	effect := walker.analyzer.calledEffects(placed.parent, declaration).at(index)
+	effect := walker.analyzer.atArgument(
+		walker.analyzer.calledEffects(placed.parent, declaration), placed.parent.Arguments(), index)
 
 	return effect.kept == nil && !effect.returned && (effect.awaited == nil || walker.settlesHere(placed.parent))
 }

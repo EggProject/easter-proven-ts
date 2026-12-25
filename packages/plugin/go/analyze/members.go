@@ -50,9 +50,17 @@ func (prover *prover) assignProperty(assigned *shimast.Node, stored value) {
 		return
 	}
 
-	declared := prover.declaredShapeOf(name)
-	prover.heldByWeaker(declared, stored, identityOf(object))
-	prover.obligateShape(declared, stored, where)
+	written := []*shape{prover.declaredShapeOf(name)}
+	if written[settings.FirstElement].kind == shapeAnything {
+		// The name can be a key of an index signature.
+		written = append(written,
+			valuesUnder(prover.analyzer.writtenType(assigned.Expression()), []string{name.Text()})...)
+	}
+
+	for _, declared := range written {
+		prover.heldByWeaker(declared, stored, identityOf(object))
+		prover.obligateShape(declared, stored, where)
+	}
 }
 
 // assignLength stores a new length: a longer length leaves holes, which are
@@ -379,6 +387,8 @@ func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver v
 		return
 	}
 
+	prover.keepsLength(node, callee)
+
 	added := prover.addedArguments(node, callee)
 	if added.first < added.end {
 		prover.exposeUntyped(callee.Expression(), receiver)
@@ -407,6 +417,27 @@ func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver v
 			prover.obligateAdded(element, receiver, arguments[index], where)
 		}
 	}
+}
+
+// keepsLength leaves a call undecided that can change the number of the elements
+// of a tuple: TypeScript allows it, and goes on relying on the number.
+func (prover *prover) keepsLength(node, callee *shimast.Node) {
+	method, known := prover.analyzer.accessedName(callee)
+	if known && !slices.Contains([]string{pushMethod, popMethod, shiftMethod, unshiftMethod, spliceMethod}, method) {
+		return
+	}
+
+	if _, isTuple := prover.analyzer.lengthOfTuple(callee.Expression()); !isTuple {
+		return
+	}
+
+	text := nodeText(prover.file, callee.Expression())
+	prover.obligateUnknown(anythingShape(), place{
+		node: node,
+		target: target("number of elements of "+text, " after "+nodeText(prover.file, callee),
+			"leaves "+text, equalsText),
+		path: "", condition: nil, optional: false, written: false,
+	}, "the number of elements of "+text)
 }
 
 // obligateAdded records that an argument, or every element of a spread one,

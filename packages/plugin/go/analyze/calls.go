@@ -231,13 +231,17 @@ func (analyzer *Analyzer) callbackParameters(argument *shimast.Node) []*shimast.
 // exposeElements exposes an array whose elements a function gets through a
 // parameter of a type that does not keep their conditions.
 func (prover *prover) exposeElements(parameter *shimast.Node, handle *arrayHandle) {
-	if handle.element == nil || !prover.analyzer.hasConditions(handle.element) {
+	declared := prover.annotatedShape(parameter)
+
+	if handle.element == nil {
+		// Each element of a literal has a type of its own.
+		prover.exposeArrayTo(newShape(shapeArray, handle.label, declared), handle)
+
 		return
 	}
 
-	declared := anythingShape()
-	if parameter.Type() != nil {
-		declared = prover.analyzer.shapeOf(parameter.Type())
+	if !prover.analyzer.hasConditions(handle.element) {
+		return
 	}
 
 	element, _ := optionalInner(handle.element)
@@ -323,15 +327,25 @@ func (prover *prover) methodModel(node, callee *shimast.Node, receiver value) (v
 		prover.fold, prover.permutation, prover.arrayOperation, prover.textCall, prover.numberFormat,
 	} {
 		if result, found := model(node, callee, receiver); found {
-			if slices.ContainsFunc(node.Arguments(), prover.analyzer.changesInCallback) {
-				prover.nextEpoch()
-			}
+			prover.callbackRan(node, receiver)
 
 			return result, true
 		}
 	}
 
 	return unknownValue(), false
+}
+
+// callbackRan applies what the callback of a modelled method can have done with
+// the elements it got, and with everything else.
+func (prover *prover) callbackRan(node *shimast.Node, receiver value) {
+	if receiver.array != nil {
+		prover.elementsGiven(node, receiver.array)
+	}
+
+	if slices.ContainsFunc(node.Arguments(), prover.analyzer.changesInCallback) {
+		prover.nextEpoch()
+	}
 }
 
 // resolvedCallee is the declaration a call resolves to, or nil and why the
@@ -397,31 +411,29 @@ func (analyzer *Analyzer) excludedPackage(declaration *shimast.Node) string {
 
 // obligateArguments records the obligations of every argument passed to a
 // parameter with a declared type. The arguments of a rest parameter are its
-// elements.
+// elements. An argument behind a spread one of a length nobody knows has the
+// obligations of every parameter it can go to.
 func (prover *prover) obligateArguments(
 	declaration *shimast.Node,
 	calleeName string,
 	argumentNodes []*shimast.Node,
 	arguments []value,
 ) {
-	covered := settings.EmptyLength
+	parameters := argumentParameters(declaration)
 
-	for index, parameter := range argumentParameters(declaration) {
-		if index >= len(arguments) || parameter.Type() == nil {
-			break
+	for index := range arguments {
+		reached := prover.analyzer.parametersReached(parameters, argumentNodes, index)
+		if len(reached) == settings.EmptyLength || slices.ContainsFunc(reached, hasNoType) {
+			prover.exposeArguments(arguments[index : index+singleArgument])
 		}
 
-		if !prover.obligateArgument(parameter, calleeName, argumentNodes[index:], arguments[index:]) {
-			covered = len(arguments)
-
-			break
+		for _, parameter := range reached {
+			prover.obligateArgument(parameter, calleeName, argumentNodes, arguments, index)
 		}
-
-		covered = index + singleArgument
 	}
-
-	prover.exposeArguments(arguments[covered:])
 }
+
+func hasNoType(parameter *shimast.Node) bool { return parameter.Type() == nil }
 
 // exposeArguments exposes arguments passed to a callee the prover does not
 // analyse, to a parameter without a declared type or to no parameter: the
@@ -432,25 +444,24 @@ func (prover *prover) exposeArguments(arguments []value) {
 	}
 }
 
-// obligateArgument records the obligations of the first of the remaining
-// arguments, or of all of them for a rest parameter. It reports false when
-// no later parameter gets an argument: after a rest parameter, and after a
-// spread argument, whose elements have positions that are not known.
+// obligateArgument records the obligations of the argument at index for one
+// parameter it goes to, when that one has a type. The elements of a spread
+// argument have positions of their own.
 func (prover *prover) obligateArgument(
 	parameter *shimast.Node,
 	calleeName string,
 	argumentNodes []*shimast.Node,
 	arguments []value,
-) bool {
-	declared := prover.analyzer.shapeOf(parameter.Type())
-	if parameter.AsParameterDeclaration().DotDotDotToken != nil {
-		prover.obligateRest(declared, declarationName(parameter), calleeName, argumentNodes, arguments)
+	index int,
+) {
+	argumentNode, name := argumentNodes[index], declarationName(parameter)
+	declared := prover.analyzer.passedShape(parameter, argumentNode)
+	isRest := parameter.AsParameterDeclaration().DotDotDotToken != nil
 
-		return false
+	if isRest {
+		name += "[" + strconv.Itoa(prover.analyzer.positionInRest(parameter, argumentNodes, index)) + "]"
 	}
 
-	argumentNode, argument := argumentNodes[settings.FirstElement], arguments[settings.FirstElement]
-	name := declarationName(parameter)
 	where := place{
 		node:      argumentNode,
 		target:    target("argument "+name, " of "+calleeName, "passes "+name, equalsText),
@@ -460,48 +471,32 @@ func (prover *prover) obligateArgument(
 		written:   false,
 	}
 
-	if argumentNode.Kind != shimast.KindSpreadElement {
-		prover.obligateShape(declared, argument, where)
-
-		return true
-	}
-
-	if prover.analyzer.hasConditions(declared) {
+	switch {
+	case isRest || !isSpread(argumentNode):
+		prover.obligateShape(declared, arguments[index], where)
+	case prover.analyzer.hasConditions(declared):
 		prover.obligateUnknown(declared, where, "the elements of "+nodeText(prover.file, argumentNode))
+	default:
 	}
-
-	return false
 }
 
-// obligateRest records the obligations of the arguments of a rest
-// parameter: each argument is an element, a spread argument is an array.
-func (prover *prover) obligateRest(
-	declared *shape,
-	name, calleeName string,
-	argumentNodes []*shimast.Node,
-	arguments []value,
-) {
+// passedShape is the type that a parameter asks of an argument: for a rest
+// parameter that of an element, or of all of them for a spread argument.
+func (analyzer *Analyzer) passedShape(parameter, argument *shimast.Node) *shape {
+	declared := analyzer.shapeOf(parameter.Type())
+	if parameter.AsParameterDeclaration().DotDotDotToken == nil {
+		return declared
+	}
+
 	if declared.kind != shapeArray {
-		return
+		return anythingShape()
 	}
 
-	for index, argument := range arguments {
-		position := name + "[" + strconv.Itoa(index) + "]"
-		where := place{
-			node:      argumentNodes[index],
-			target:    target("argument "+position, " of "+calleeName, "passes "+position, equalsText),
-			path:      "",
-			condition: nil,
-			optional:  false,
-			written:   false,
-		}
-
-		if argumentNodes[index].Kind == shimast.KindSpreadElement {
-			prover.obligateShape(declared, argument, where)
-		} else {
-			prover.obligateShape(declared.element(), argument, where)
-		}
+	if isSpread(argument) {
+		return declared
 	}
+
+	return declared.element()
 }
 
 // callResult is the result of a call whose callee declares a return type

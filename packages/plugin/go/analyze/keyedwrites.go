@@ -3,6 +3,7 @@ package analyze
 import (
 	"slices"
 	"strconv"
+	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
@@ -27,9 +28,9 @@ func (prover *prover) keyedTypes(access *shimast.ElementAccessExpression) []*sha
 		return !known || slices.Contains(names, name)
 	})
 
-	if !known || len(found) == settings.EmptyLength {
+	if !known || !slices.ContainsFunc(found, isDeclared) {
 		// The key of a Record or an index signature that names no field can be any.
-		found = appendShape(found, indexedType(analyzer.writtenType(access.Expression)))
+		found = append(found, valuesUnder(analyzer.writtenType(access.Expression), names)...)
 	}
 
 	if !known {
@@ -45,14 +46,91 @@ func (prover *prover) keyedTypes(access *shimast.ElementAccessExpression) []*sha
 	return found
 }
 
-// appendShape adds a type to others when there is one.
-func appendShape(shapes []*shape, added *shape) []*shape {
-	if added == nil {
-		return shapes
+// isDeclared reports whether a type asks for something: a key of a Record shows
+// no declaration.
+func isDeclared(declared *shape) bool { return declared.kind != shapeAnything }
+
+// valuesUnder are the types that the index signatures of an object state for
+// the value under a key, of which the names are given when they are known: one
+// for some keys only when the key can be one of them. An object of a union or an
+// intersection has those of every part.
+func valuesUnder(written *shape, names []string) []*shape {
+	if written == nil {
+		return nil
 	}
 
-	return append(shapes, added)
+	inner, _ := optionalInner(written)
+	found := inner.valuesOf(names)
+
+	if inner.kind == shapeUnion || inner.kind == shapeIntersection {
+		for _, part := range inner.members {
+			found = append(found, valuesUnder(part, names)...)
+		}
+	}
+
+	return found
 }
+
+// valuesOf is valuesUnder for the signatures of the type itself.
+func (current *shape) valuesOf(names []string) []*shape {
+	var found []*shape
+
+	if current.indexed != nil && (len(current.signatures) == settings.EmptyLength || !areSymbolNames(names)) {
+		found = append(found, current.indexed)
+	}
+
+	for _, signature := range current.signatures {
+		if signature.fitsOne(names) && !slices.Contains(found, signature.shape) {
+			found = append(found, signature.shape)
+		}
+	}
+
+	return found
+}
+
+// signatureShape is the type of the values under the keys of an index signature
+// that is not for every name.
+type signatureShape struct {
+	key   *shimast.Node
+	shape *shape
+}
+
+// fitsOne reports whether one of the names can be a key of the signature: a key
+// whose names are not known can.
+func (signature *signatureShape) fitsOne(names []string) bool {
+	return names == nil || slices.ContainsFunc(names, signature.fits)
+}
+
+// fits reports whether a name can be a key of the signature. Of a template only
+// the texts at both ends are compared.
+func (signature *signatureShape) fits(name string) bool {
+	switch signature.key.Kind {
+	case shimast.KindNumberKeyword:
+		_, notANumber := strconv.ParseFloat(name, settings.DoubleBits)
+
+		return notANumber == nil
+	case shimast.KindSymbolKeyword:
+		return isSymbolName(name)
+	case shimast.KindTemplateLiteralType:
+		template := signature.key.AsTemplateLiteralTypeNode()
+		spans := template.TemplateSpans.Nodes
+		last := spans[len(spans)-singleArgument].AsTemplateLiteralTypeSpan()
+
+		return strings.HasPrefix(name, template.Head.Text()) && strings.HasSuffix(name, last.Literal.Text())
+	default:
+		return true
+	}
+}
+
+// symbolNamePrefix starts the name the compiler gives a property whose key is a
+// symbol (InternalSymbolNamePrefix).
+const symbolNamePrefix = "\xFE"
+
+// isSymbolName reports whether the name of a property stands for a symbol.
+func isSymbolName(name string) bool { return strings.HasPrefix(name, symbolNamePrefix) }
+
+// areSymbolNames reports whether a key of known names is always a symbol.
+func areSymbolNames(names []string) bool { return names != nil && all(names, isSymbolName) }
 
 // fieldsNamed are the declared types of the fields of an object whose names fit.
 func (analyzer *Analyzer) fieldsNamed(object *shimast.Node, fits func(name string) bool) []*shape {

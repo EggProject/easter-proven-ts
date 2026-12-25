@@ -72,16 +72,18 @@ func (prover *prover) lendingOf(
 	result := lending{identities: map[*identity]bool{}, call: none.call, values: nil, before: prover.epoch}
 	parameters := argumentParameters(declaration)
 
-	for index, argumentNode := range node.Arguments() {
-		if index >= len(arguments) || !prover.analyzer.isReference(argumentNode) {
+	for index, argumentNode := range node.Arguments()[:min(len(arguments), len(node.Arguments()))] {
+		if !prover.analyzer.isReference(argumentNode) {
 			continue
 		}
 
+		position := prover.analyzer.positionOf(node.Arguments(), index)
+
 		lent, modelled := prover.lentAt(&lentPlace{
-			parameter: parameterAt(parameters, index), node: argumentNode,
-			disturbed: prover.disturbedAt(node, effects, index), index: index, call: node,
+			parameter: parameterAt(parameters, position.index), node: argumentNode,
+			disturbed: prover.disturbedAt(node, effects, position.index), index: position.index, call: node,
 		}, arguments[index], effects)
-		if !modelled {
+		if position.open || !modelled {
 			return none
 		}
 

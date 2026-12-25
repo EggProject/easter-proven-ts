@@ -67,6 +67,10 @@ func (prover *prover) condition(node *shimast.Node) smt.Term {
 // value evaluates an expression: its obligations are recorded, its effects on
 // local bindings are applied, and its value is returned.
 func (prover *prover) value(node *shimast.Node) value {
+	if evaluated, found := prover.targets[node]; found {
+		return evaluated
+	}
+
 	if assertion := outerAssertion(node); assertion != nil {
 		result := prover.value(assertion.Expression())
 		prover.exposeTo(prover.analyzer.shapeOf(assertedType(assertion)), result)
@@ -168,6 +172,8 @@ func (prover *prover) numericLiteral(node *shimast.Node) value {
 // value converts to, NaN for undefined (ECMAScript, Postfix Increment Operator).
 func (prover *prover) postfixUnary(node *shimast.Node) value {
 	unary := node.AsPostfixUnaryExpression()
+	defer prover.forgetTarget(prover.evaluateTarget(unary.Operand))
+
 	old := prover.value(unary.Operand)
 	prover.increment(unary.Operand, unary.Operator, old)
 

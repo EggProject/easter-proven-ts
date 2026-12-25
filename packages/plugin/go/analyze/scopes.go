@@ -162,6 +162,9 @@ type scopeNames struct {
 	// inlined reports whether a function is analysed as code of the scope
 	// (the callback of an inlined forEach).
 	inlined func(function *shimast.Node) bool
+	// keepsParts reports whether nested code only reads from the object a name
+	// stands for.
+	keepsParts func(identifier *shimast.Node) bool
 }
 
 // scanScope finds, by name, the bindings that nested functions assign
@@ -171,9 +174,10 @@ type scopeNames struct {
 // most one parameter. An array or object literal stored in such a binding
 // could be changed or aliased, so its known contents are not kept. Matching
 // by name only makes both sets larger, never smaller.
-func scanScope(scope []*shimast.Node, inlined func(function *shimast.Node) bool) scopeNames {
+func (analyzer *Analyzer) scanScope(scope []*shimast.Node) scopeNames {
 	names := scopeNames{
-		volatile: map[string]bool{}, unstable: map[string]bool{}, escaping: map[string]bool{}, inlined: inlined,
+		volatile: map[string]bool{}, unstable: map[string]bool{}, escaping: map[string]bool{},
+		inlined: analyzer.isInlinedForEachCallback, keepsParts: analyzer.keepsParts,
 	}
 
 	for _, node := range scope {
@@ -251,7 +255,8 @@ func (names scopeNames) scanNested(node *shimast.Node) {
 	addAssignedNames(names.volatile, node)
 	names.recordArrayUse(node)
 
-	if node.Kind == shimast.KindIdentifier && !isArrayRead(node) {
+	if node.Kind == shimast.KindIdentifier &&
+		(!isArrayRead(node) || !isDeclarationName(node) && !names.keepsParts(node)) {
 		names.escaping[node.Text()] = true
 	}
 

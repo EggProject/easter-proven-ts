@@ -27,7 +27,10 @@ type opaqueValue struct {
 // values of their TypeScript type, so every obligation is still checked.
 type prover struct {
 	expressions map[shimast.Kind]func(node *shimast.Node) value
-	file        *shimast.SourceFile
+	// targets are the values of the object and the key of the members that are
+	// being assigned (evaluateTarget).
+	targets map[*shimast.Node]value
+	file    *shimast.SourceFile
 	// scope is the function being proven, or the top level of the file.
 	scope *shimast.Node
 	// groups are the values of the scope that can share an object; nil until a
@@ -116,7 +119,7 @@ type prover struct {
 func (analyzer *Analyzer) newProver(
 	file *shimast.SourceFile, name string, scope *shimast.Node, code ...*shimast.Node,
 ) *prover {
-	names := scanScope(code, analyzer.isInlinedForEachCallback)
+	names := analyzer.scanScope(code)
 	prover := &prover{
 		analyzer:       analyzer,
 		file:           file,
@@ -129,6 +132,7 @@ func (analyzer *Analyzer) newProver(
 		volatile:       names.volatile,
 		unstable:       names.unstable,
 		escaping:       names.escaping,
+		targets:        map[*shimast.Node]value{},
 		returnShape:    anythingShape(),
 		resolves:       false,
 		declarations:   nil,

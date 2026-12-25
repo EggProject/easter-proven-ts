@@ -45,6 +45,8 @@ type shape struct {
 	// indexed is the type of the values under the keys of a Record or an index
 	// signature, or nil. They are not proven; the ownership rules read it.
 	indexed *shape
+	// signatures are the index signatures that are not for every name.
+	signatures []*signatureShape
 	// declaration is the type alias, interface or class a named shape comes from.
 	declaration *shimast.Node
 	// name is the type as messages show it: Item, readonly Item[], Item | undefined.
@@ -107,7 +109,7 @@ func anythingShape() *shape { return newShape(shapeAnything, "unknown") }
 func newShape(kind shapeKind, name string, members ...*shape) *shape {
 	return &shape{
 		kind: kind, name: name, members: members, contract: nil, declaration: nil, literal: "",
-		fields: nil, indexed: nil, readonly: false, outside: false, fixed: false,
+		fields: nil, indexed: nil, signatures: nil, readonly: false, outside: false, fixed: false,
 	}
 }
 
@@ -319,10 +321,12 @@ func (analyzer *Analyzer) intersectionShape(typeNode *shimast.Node) *shape {
 
 // combinedShape resolves a union or an intersection. A union with a member
 // that accepts anything accepts anything; an intersection leaves such a
-// member out.
+// member out, but keeps the type of the values under its keys.
 func (analyzer *Analyzer) combinedShape(kind shapeKind, typeNodes []*shimast.Node, separator string) *shape {
 	members := make([]*shape, settings.EmptyLength, len(typeNodes))
 	names := make([]string, settings.EmptyLength, len(typeNodes))
+
+	var indexed *shape
 
 	for _, typeNode := range typeNodes {
 		member := analyzer.shapeOf(typeNode)
@@ -331,23 +335,45 @@ func (analyzer *Analyzer) combinedShape(kind shapeKind, typeNodes []*shimast.Nod
 		switch {
 		case member.kind == shapeUnsupported:
 			return newShape(shapeUnsupported, strings.Join(names, separator))
-		case member.kind == shapeAnything && kind == shapeUnion:
-			return anythingShape()
-		case member.kind == shapeAnything:
-		default:
+		case member.kind != shapeAnything:
 			members = append(members, member)
+		case kind == shapeUnion:
+			return anythingShape()
+		case member.indexed != nil:
+			indexed = member.indexed
+		default:
 		}
 	}
 
-	if len(members) == singleMember {
-		return members[elementMember]
-	}
+	return analyzer.withIndex(joinedShape(kind, strings.Join(names, separator), members), indexed)
+}
 
-	if len(members) == settings.EmptyLength {
+// joinedShape is a union or an intersection of the members that ask for
+// something: one of them stands for itself, and none asks for nothing.
+func joinedShape(kind shapeKind, name string, members []*shape) *shape {
+	switch len(members) {
+	case settings.EmptyLength:
 		return anythingShape()
+	case singleMember:
+		return members[elementMember]
+	default:
+		return newShape(kind, name, members...)
+	}
+}
+
+// withIndex gives a shape the type of the values under its keys, in a copy: the
+// shape can belong to a declaration.
+func (analyzer *Analyzer) withIndex(current, indexed *shape) *shape {
+	if indexed == nil {
+		return current
 	}
 
-	return newShape(kind, strings.Join(names, separator), members...)
+	analyzer.waitsFor(current)
+
+	copied := *current
+	copied.indexed = indexed
+
+	return &copied
 }
 
 // literalTypeShape resolves a string, number, boolean or null literal type.
@@ -396,7 +422,7 @@ func numberLiteralShape(text, sign string) *shape {
 func (analyzer *Analyzer) typeLiteralShape(typeNode *shimast.Node) *shape {
 	resolved := newShape(shapeObject, nodeText(sourceFileOf(typeNode), typeNode))
 	resolved.fields = analyzer.memberFields(typeNode.Members())
-	resolved.indexed = analyzer.indexedShape(typeNode.Members())
+	analyzer.addIndexes(resolved, typeNode.Members())
 
 	return resolved
 }
@@ -446,17 +472,82 @@ func (analyzer *Analyzer) declaredShape(
 	resolved.declaration = declaration
 	analyzer.declaredShapes[declaration] = resolved
 
-	switch declaration.Kind {
-	case shimast.KindTypeAliasDeclaration:
-		analyzer.aliasShape(resolved, declaration)
-	case shimast.KindInterfaceDeclaration, shimast.KindClassDeclaration:
-		resolved.fields = analyzer.declarationFields(symbol.Declarations())
-		resolved.indexed = analyzer.indexedShape(declaration.Members())
-	default:
-		*resolved = *analyzer.notStructural(typeNode)
-	}
+	analyzer.fillShape(resolved, func() {
+		switch declaration.Kind {
+		case shimast.KindTypeAliasDeclaration:
+			analyzer.aliasShape(resolved, declaration)
+		case shimast.KindInterfaceDeclaration, shimast.KindClassDeclaration:
+			analyzer.addMembers(resolved, symbol.Declarations())
+		default:
+			*resolved = *analyzer.notStructural(typeNode)
+		}
+	})
 
 	return resolved
+}
+
+// fillShape fills the shape of a declared type. A type that refers to itself is
+// met again while it is being filled: a type that extends it, or an alias of it,
+// would copy only what is known so far, so it is filled again at the end
+// (waitsFor).
+func (analyzer *Analyzer) fillShape(resolved *shape, fill func()) {
+	open := analyzer.openShapes
+
+	if _, isOpen := open.waiting[resolved]; !isOpen {
+		open.waiting[resolved] = nil
+	}
+
+	outer := open.filled
+	open.filled = &filledShape{shape: resolved, fill: fill, waits: false}
+
+	fill()
+
+	waits := open.filled.waits
+	open.filled = outer
+
+	if waits {
+		return
+	}
+
+	waiting := open.waiting[resolved]
+	delete(open.waiting, resolved)
+
+	for _, dependent := range waiting {
+		analyzer.fillShape(dependent.shape, dependent.fill)
+	}
+}
+
+// waitsFor records that the shape being filled copies a part of another one,
+// and has to be filled again when that one is not complete.
+func (analyzer *Analyzer) waitsFor(copied *shape) {
+	open := analyzer.openShapes
+	if waiting, isOpen := open.waiting[copied]; isOpen && open.filled != nil {
+		open.filled.waits = true
+		open.waiting[copied] = append(waiting, open.filled)
+	}
+}
+
+// openShapes are the shapes of declared types that are being filled.
+type openShapes struct {
+	// waiting are the shapes that copy a part of one that is not complete.
+	waiting map[*shape][]*filledShape
+	// filled is the one that is being filled now, or nil.
+	filled *filledShape
+}
+
+// filledShape is a shape with the function that fills it.
+type filledShape struct {
+	shape *shape
+	fill  func()
+	// waits is set when it copies a part of a shape that is not complete.
+	waits bool
+}
+
+// addMembers gives the shape of an interface or a class its fields and its index
+// signatures.
+func (analyzer *Analyzer) addMembers(resolved *shape, declarations []*shimast.Node) {
+	resolved.fields = analyzer.declarationFields(declarations)
+	analyzer.addDeclaredIndexes(resolved, declarations)
 }
 
 // aliasShape fills the shape of a type alias of the project with the shape
@@ -469,6 +560,8 @@ func (analyzer *Analyzer) aliasShape(resolved *shape, declaration *shimast.Node)
 	}
 
 	body := analyzer.shapeOf(declaration.Type())
+	analyzer.waitsFor(body)
+
 	if body.kind == shapeAnything || body.kind == shapeUnsupported || body.kind == shapeScalar {
 		*resolved = *body
 
@@ -593,6 +686,8 @@ func (analyzer *Analyzer) baseShapes(declaration *shimast.Node) []*shape {
 
 	for _, base := range extendedTypes(clauses.Nodes) {
 		if resolved := analyzer.heritageShape(base); resolved.kind == shapeObject {
+			analyzer.waitsFor(resolved)
+
 			bases = append(bases, resolved)
 		}
 	}
@@ -615,16 +710,23 @@ func extendedTypes(clauses []*shimast.Node) []*shimast.Node {
 
 // heritageShape resolves the type an interface or class extends.
 func (analyzer *Analyzer) heritageShape(base *shimast.Node) *shape {
-	if base.TypeArguments() != nil {
-		return anythingShape()
-	}
-
 	symbol := resolveTypeSymbol(analyzer.checker, heritageName(base))
 	if symbol == nil || len(symbol.Declarations()) == settings.EmptyLength {
 		return anythingShape()
 	}
 
 	declaration := symbol.Declarations()[settings.FirstElement]
+	if isStandardLibraryFile(sourceFileOf(declaration)) && symbol.Name() == recordTypeName {
+		resolved := newShape(shapeObject, symbol.Name())
+		resolved.indexed = analyzer.shapeOf(base.TypeArguments()[valueMember])
+
+		return resolved
+	}
+
+	if base.TypeArguments() != nil {
+		return anythingShape()
+	}
+
 	if !analyzer.projectFiles.has(sourceFileOf(declaration)) {
 		return anythingShape()
 	}
@@ -636,7 +738,7 @@ func (analyzer *Analyzer) heritageShape(base *shimast.Node) *shape {
 	resolved := newShape(shapeObject, symbol.Name())
 	resolved.declaration = declaration
 	analyzer.declaredShapes[declaration] = resolved
-	resolved.fields = analyzer.declarationFields(symbol.Declarations())
+	analyzer.fillShape(resolved, func() { analyzer.addMembers(resolved, symbol.Declarations()) })
 
 	return resolved
 }
@@ -683,16 +785,52 @@ func (analyzer *Analyzer) memberFields(members []*shimast.Node) []*field {
 	return fields
 }
 
-// indexedShape is the type of the first index signature among the members of
-// an object type, or nil.
-func (analyzer *Analyzer) indexedShape(members []*shimast.Node) *shape {
+// addIndexes gives an object the types of the values that the index signatures
+// among the members of an object type state.
+func (analyzer *Analyzer) addIndexes(resolved *shape, members []*shimast.Node) {
 	for _, member := range members {
-		if member.Kind == shimast.KindIndexSignature {
-			return analyzer.shapeOf(member.Type())
+		if member.Kind != shimast.KindIndexSignature {
+			continue
+		}
+
+		key := member.Parameters()[settings.FirstElement].Type()
+		if key.Kind == shimast.KindStringKeyword {
+			resolved.indexed = analyzer.shapeOf(member.Type())
+		} else {
+			resolved.signatures = append(resolved.signatures,
+				&signatureShape{key: key, shape: analyzer.shapeOf(member.Type())})
 		}
 	}
 
-	return nil
+	// A signature that stands alone is the one for every key the object has.
+	if resolved.indexed == nil && len(resolved.signatures) != settings.EmptyLength {
+		resolved.indexed = resolved.signatures[settings.FirstElement].shape
+	}
+}
+
+// addDeclaredIndexes does it for an interface or a class with all its
+// declarations: a signature of its own replaces that of a type it extends.
+func (analyzer *Analyzer) addDeclaredIndexes(resolved *shape, declarations []*shimast.Node) {
+	typed := slices.DeleteFunc(slices.Clone(declarations), isNoType)
+
+	for _, declaration := range typed {
+		for _, base := range analyzer.baseShapes(declaration) {
+			resolved.signatures = append(resolved.signatures, base.signatures...)
+
+			if resolved.indexed == nil {
+				resolved.indexed = base.indexed
+			}
+		}
+	}
+
+	for _, declaration := range typed {
+		analyzer.addIndexes(resolved, declaration.Members())
+	}
+}
+
+// isNoType reports whether a declaration is neither an interface nor a class.
+func isNoType(declaration *shimast.Node) bool {
+	return declaration.Kind != shimast.KindInterfaceDeclaration && declaration.Kind != shimast.KindClassDeclaration
 }
 
 // isSignature reports whether a member is an index, call or construct

@@ -201,15 +201,10 @@ func (reader *groupReader) runs(call *groupCall, function *shimast.Node, disturb
 // the linked ones. An argument after a spread can go to every parameter.
 func (reader *groupReader) disturbedArguments(call *groupCall, disturbed *disturbance) []*valueGroup {
 	linked := make([]*valueGroup, settings.EmptyLength, len(call.arguments)+singleArgument)
-	spread := false
+	arguments := argumentsOf(call.node)
 
 	for index, argument := range call.arguments {
-		value := disturbed.at(index + call.skipped)
-
-		if spread = spread || isSpread(argument); spread {
-			value = disturbed.from(index + call.skipped)
-		}
-
+		value := reader.analyzer.disturbedArgument(disturbed, arguments, index+call.skipped)
 		linked = append(linked, reader.disturbedBy(call, reader.argumentGroup(argument), value))
 	}
 
@@ -795,7 +790,8 @@ func (reader *groupReader) ranByMembers(call *groupCall, name string) {
 	call.receiver.disturb(disturbed.receiver)
 
 	for index, argument := range call.arguments {
-		reader.disturbedBy(call, reader.argumentGroup(argument), disturbed.at(index))
+		reader.disturbedBy(call, reader.argumentGroup(argument),
+			reader.analyzer.disturbedArgument(&disturbed, call.arguments, index))
 	}
 
 	if call.receiver != nil && !reader.isNamespace(call.callee) {
@@ -1131,18 +1127,8 @@ func (reader *groupReader) changedBy(call *shimast.Node, disturbed *disturbance)
 		add(callee.Expression(), disturbed.receiver)
 	}
 
-	// The arguments after a spread one can stand at every later position.
-	fixed := slices.IndexFunc(call.Arguments(), isSpread)
-	if fixed < settings.FirstElement {
-		fixed = len(call.Arguments())
-	}
-
-	for index, argument := range call.Arguments()[:fixed] {
-		add(argument, disturbed.at(index))
-	}
-
-	for index, argument := range call.Arguments()[fixed:] {
-		add(argument, disturbed.from(fixed+index))
+	for index, argument := range call.Arguments() {
+		add(argument, reader.analyzer.disturbedArgument(disturbed, call.Arguments(), index))
 	}
 
 	return changed

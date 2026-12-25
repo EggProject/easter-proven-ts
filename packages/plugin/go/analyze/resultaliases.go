@@ -52,7 +52,8 @@ func (prover *prover) aliasResults(
 	}
 
 	for index, argument := range arguments {
-		if disturbed := effects.disturbed.at(index); disturbed.returned {
+		disturbed := prover.analyzer.disturbedArgument(&effects.disturbed, node.Arguments(), index)
+		if disturbed.returned {
 			prover.aliasResult(&resultAlias{
 				result: result, declared: declared, argument: argument, own: nil, node: node.Arguments()[index],
 				asserted: disturbed.asserted,

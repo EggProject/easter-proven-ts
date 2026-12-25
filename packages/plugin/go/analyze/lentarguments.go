@@ -10,6 +10,9 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
+// separateValues is the advice where two arguments can be one object.
+const separateValues = "pass values that do not contain each other"
+
 // lentArgument is an argument of a call, also the receiver of a method, with
 // its holders and what the callee does with it.
 type lentArgument struct {
@@ -277,6 +280,7 @@ func (walker *ownershipWalker) lentTogether(node *shimast.Node, lent []lentArgum
 	for first := range lent {
 		for second := first + singleArgument; second < len(lent); second++ {
 			walker.lentPair(calleeName, calleeName, &lent[first], &lent[second])
+			walker.returnedPair(node, &lent[first], &lent[second])
 		}
 	}
 }
@@ -316,9 +320,9 @@ func (walker *ownershipWalker) lentPair(together, calleeName string, first, seco
 	}
 
 	walker.report(second.node, diagnostic.SecondHolder,
-		nodeText(walker.file, first.node)+" and "+nodeText(walker.file, second.node)+" are passed to "+
+		walker.passedPair(first, second)+
 			together+" together, and "+how,
-		"pass values that do not contain each other")
+		separateValues)
 }
 
 // keptPair reports two arguments that share a holder when the callee stores one
@@ -330,20 +334,47 @@ func (walker *ownershipWalker) keptPair(together, calleeName string, first, seco
 		kept = second
 	}
 
-	if kept.effect.kept == nil || first.callback || second.callback ||
-		!slices.ContainsFunc(first.holders, func(current *holder) bool {
-			return current.mutable && slices.Contains(second.holders, current) &&
-				!walker.analyzer.canShare(first.placed(), second.placed(), current.declared)
-		}) {
+	if kept.effect.kept == nil || !walker.livesTwice(first, second) {
 		return
 	}
 
 	walker.report(second.node, diagnostic.SecondHolder,
-		nodeText(walker.file, first.node)+" and "+nodeText(walker.file, second.node)+" are passed to "+
+		walker.passedPair(first, second)+
 			together+" together, and "+parameterOf(kept.parameter, calleeName)+" is stored"+
 			walker.storesAt(kept.effect.kept)+": the type of one of them allows a write that breaks a condition of "+
 			"the other",
-		"pass values that do not contain each other")
+		separateValues)
+}
+
+// passedPair is how the messages about two arguments begin.
+func (walker *ownershipWalker) passedPair(first, second *lentArgument) string {
+	return nodeText(walker.file, first.node) + " and " + nodeText(walker.file, second.node) + " are passed to "
+}
+
+// livesTwice reports whether two arguments can be one object that the callee
+// leaves in two places of which one allows a write that breaks a condition of
+// the other.
+func (walker *ownershipWalker) livesTwice(first, second *lentArgument) bool {
+	return !first.callback && !second.callback && slices.ContainsFunc(first.holders, func(current *holder) bool {
+		return current.mutable && slices.Contains(second.holders, current) &&
+			!walker.analyzer.canShare(first.placed(), second.placed(), current.declared)
+	})
+}
+
+// returnedPair is keptPair for two arguments that the result of the call can
+// hold: { first, second } of a function that puts its parameters together.
+func (walker *ownershipWalker) returnedPair(node *shimast.Node, first, second *lentArgument) {
+	if first.changes() || second.changes() || first.effect.kept != nil || second.effect.kept != nil ||
+		!first.effect.returned || !second.effect.returned ||
+		!walker.analyzer.holdsReferences(node) || !walker.livesTwice(first, second) {
+		return
+	}
+
+	walker.report(second.node, diagnostic.SecondHolder,
+		walker.passedPair(first, second)+
+			nodeText(walker.file, calleeOf(node))+" together, and its result can hold both: the type of one of them "+
+			"allows a write that breaks a condition of the other",
+		separateValues)
 }
 
 // changedMeanwhile reports a variable that is passed to a parameter when code
@@ -441,10 +472,14 @@ func (walker *ownershipWalker) lentTo(
 		lent = append(lent, receiver)
 	}
 
-	for index, argument := range argumentsOf(node) {
+	arguments := argumentsOf(node)
+	for index, argument := range arguments {
+		position := walker.analyzer.positionOf(arguments, index)
+
 		// An argument without a parameter gets into the function in arguments only.
-		if parameter := parameterAt(parameters, index); argument != nil && parameter != nil {
-			lent = append(lent, walker.lentThrough(argument, parameter, effects.at(index)))
+		if parameter := parameterAt(parameters, position.index); argument != nil && parameter != nil {
+			effect := walker.analyzer.atArgument(effects, arguments, index)
+			lent = append(lent, walker.lentThrough(argument, parameter, effect))
 		}
 	}
 

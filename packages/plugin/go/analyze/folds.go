@@ -96,6 +96,8 @@ func (prover *prover) fold(node, callee *shimast.Node, receiver value) (value, b
 	}
 
 	initial := prover.foldInitial(node, receiver)
+	prover.exposeFolded(callback, initial, receiver.array)
+
 	if !initial.isScalar() {
 		return prover.opaqueOf(
 				node,
@@ -135,6 +137,29 @@ func (prover *prover) fold(node, callee *shimast.Node, receiver value) (value, b
 	delete(prover.state, symbol)
 
 	return result, true
+}
+
+// exposeFolded exposes the objects that reduce or reduceRight gives its callback:
+// the initial value and the elements, through the types of its parameters and of
+// its result, which can be each of them.
+func (prover *prover) exposeFolded(callback *shimast.Node, initial value, elements *arrayHandle) {
+	accumulator, element := callback.Parameters()[settings.FirstElement], callback.Parameters()[singleArgument]
+	for _, place := range []*shimast.Node{accumulator, callback} {
+		prover.exposeTo(prover.annotatedShape(place), initial)
+		prover.exposeElements(place, elements)
+	}
+
+	prover.exposeElements(element, elements)
+}
+
+// annotatedShape is the type written for a parameter or for the result of a
+// function, or a shape without checks.
+func (prover *prover) annotatedShape(declaration *shimast.Node) *shape {
+	if declaration.Type() == nil {
+		return anythingShape()
+	}
+
+	return prover.analyzer.shapeOf(declaration.Type())
 }
 
 // foldInitial is the accumulator before the first iteration: the initial

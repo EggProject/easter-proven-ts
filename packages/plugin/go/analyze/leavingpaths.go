@@ -509,24 +509,22 @@ func (walker *ownershipWalker) either(otherStopped bool, other *ownershipState, 
 	return stopped && otherStopped
 }
 
-// switchStatement walks each clause from the state before the switch, and from
-// the clause above when that one goes on into it.
+// switchStatement walks the values of the cases first: they run in their order
+// until one fits, and all of them ran before the default clause does, wherever it
+// stands. Each clause starts from the state after its value, and from the clause
+// above when that one goes on into it.
 func (walker *ownershipWalker) switchStatement(node *shimast.Node) bool {
 	statement := node.AsSwitchStatement()
 	walker.expression(statement.Expression)
 
-	entered := walker.state.copied()
+	clauses := statement.CaseBlock.AsCaseBlock().Clauses.Nodes
+	selected := walker.caseValues(clauses)
+	unselected := walker.state
 
 	var above *ownershipState
 
-	for _, clause := range statement.CaseBlock.AsCaseBlock().Clauses.Nodes {
-		if clause.Kind == shimast.KindCaseClause {
-			walker.state = entered.copied()
-			walker.expression(clause.Expression())
-			entered = walker.state
-		}
-
-		walker.state = joinedStates(entered, above).copied()
+	for index, clause := range clauses {
+		walker.state = joinedStates(selected[index], above).copied()
 		above = nil
 
 		if !walker.statements(clause.Statements()) {
@@ -534,10 +532,31 @@ func (walker *ownershipWalker) switchStatement(node *shimast.Node) bool {
 		}
 	}
 
-	walker.state = joinedStates(entered, above).copied()
+	walker.state = joinedStates(unselected, above).copied()
 	walker.arrive(node, false)
 
 	return false
+}
+
+// caseValues walks the values of the cases, and returns the state in which each
+// clause is entered when it is selected.
+func (walker *ownershipWalker) caseValues(clauses []*shimast.Node) []*ownershipState {
+	selected := make([]*ownershipState, len(clauses))
+
+	for index, clause := range clauses {
+		if clause.Kind == shimast.KindCaseClause {
+			walker.expression(clause.Expression())
+			selected[index] = walker.state.copied()
+		}
+	}
+
+	for index := range selected {
+		if selected[index] == nil {
+			selected[index] = walker.state
+		}
+	}
+
+	return selected
 }
 
 // labeledStatement walks a statement that a break can leave by its label.

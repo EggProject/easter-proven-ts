@@ -382,18 +382,14 @@ const (
 )
 
 // taggedTemplate evaluates String.raw`...`, which joins the source text of the
-// fixed parts with the substitutions. Any other tag is a function the prover
-// does not analyse.
+// fixed parts with the substitutions. Any other tag is a function that gets the
+// values between the fixed parts as they are: nothing converts them to text.
 func (prover *prover) taggedTemplate(node *shimast.Node) value {
 	tagged := node.AsTaggedTemplateExpression()
 	tag := skipOuter(tagged.Tag)
 
 	if !prover.analyzer.isStringRaw(tag) {
-		prover.walk(node)
-		prover.obligateBorrowedDuring(node, nodeText(prover.file, tag), nil)
-		prover.nextEpoch()
-
-		return prover.opaqueOf(node, nodeText(prover.file, node))
+		return prover.calledTag(node, tag)
 	}
 
 	raw := func(part *shimast.Node) string { return rawText(nodeText(prover.file, part)) }
@@ -457,6 +453,36 @@ func (prover *prover) joinedTemplate(
 	}
 
 	return scalarValue(smt.Joined(parts))
+}
+
+// calledTag is the call of a tag: the values between the fixed parts are its
+// arguments after the first one, which is the array of the fixed parts. The
+// prover does not know the result.
+func (prover *prover) calledTag(node, tag *shimast.Node) value {
+	if isMemberAccess(tag) {
+		prover.receiverOf(tag)
+	} else {
+		prover.value(tag)
+	}
+
+	nodes := argumentsOf(node)
+	nodes[settings.FirstElement] = node.AsTaggedTemplateExpression().Template
+
+	arguments := slices.Concat([]value{unknownValue()}, prover.values(nodes[singleArgument:]))
+	calleeName := nodeText(prover.file, tag)
+
+	prover.obligateBorrowedDuring(node, calleeName, nil)
+
+	if resolved := prover.analysedCallee(node, calleeName); resolved.declaration != nil {
+		lent := lending{identities: nil, call: calleeName, values: nil, before: prover.epoch}
+		prover.obligateLent(lent, resolved.declaration, calleeName, nodes, arguments)
+	} else {
+		prover.exposeUnanalysed(func() { prover.exposeArguments(arguments) })
+	}
+
+	prover.nextEpoch()
+
+	return prover.opaqueOf(node, nodeText(prover.file, node))
 }
 
 // convertedText is the text of a value the prover has no term for. The

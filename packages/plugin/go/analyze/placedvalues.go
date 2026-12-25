@@ -222,13 +222,15 @@ func (walker *ownershipWalker) sharesParts(pattern *shimast.Node, names []*shima
 }
 
 // canBeOne reports whether two names of a pattern can stand for one object, or
-// one for a part of the other, in a way that the types do not keep.
+// one for a part of the other. Two names of one type can, too: what the function
+// does with each of them decides whether the types keep the conditions.
 func (walker *ownershipWalker) canBeOne(first, second *shimast.Node) bool {
 	analyzer := walker.analyzer
 	firstHolder, secondHolder := walker.holderOf(walker.symbolOf(first)), walker.holderOf(walker.symbolOf(second))
 
-	if firstHolder.declared != nil && secondHolder.declared != nil {
-		return !analyzer.canShare(firstHolder.declared, secondHolder.declared, nil)
+	if firstHolder.declared != nil && secondHolder.declared != nil &&
+		!analyzer.canShare(firstHolder.declared, secondHolder.declared, nil) {
+		return true
 	}
 
 	firstType, secondType := analyzer.checker.GetTypeAtLocation(first), analyzer.checker.GetTypeAtLocation(second)
