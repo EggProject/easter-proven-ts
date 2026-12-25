@@ -139,19 +139,17 @@ flowchart TD
 flowchart TD
     P["The pull request is a draft: bring in the base branch, and resolve a conflict"] --> S{"Does the change outside the wiki need a review?"}
     S -->|yes| A["Review everything outside the wiki, by the list of grounds"]
-    A --> B{"Was anything found?"}
+    A --> B{"Was a real defect found?"}
     B -->|no| P
     B -->|yes| C{"Do the repairs have to stop?"}
     C -->|"yes: the same class of defect in a third round, or outside the plugin a third run with a ground for a rejection"| E["Find the common cause in the findings of all rounds, and solve it in all places at once"]
     E --> P
-    C -->|"no, but the third run outside the plugin found only remarks"| M["Each remark gets an issue with its proof"]
+    C -->|"no, but the third run outside the plugin found only remarks"| M["Each of these defects gets an issue with its proof"]
     M --> P
     C -->|no| R{"Which file does the repair change?"}
     R -->|"one outside the plugin and the wiki"| H["The reviewer repairs it in the same run"]
     R -->|"one of the plugin or of the wiki"| D["A new run repairs it"]
-    D --> K{"Was it a ground for a rejection?"}
-    K -->|yes| P
-    K -->|"no, a remark"| I
+    D --> P
     H --> I["Another fresh run reads only the commits of the repair"]
     I --> B
     S -->|no| W{"Does the change of the wiki need its two reviews?"}
@@ -176,13 +174,13 @@ flowchart TD
 - **A change needs no review when an accepted one is still valid for it;** "Merge" says when that is so. After a resolved conflict none is valid any more. A pull request that changes only the wiki begins with the reviews of the wiki.
 - **The same class of defect in a third round of review stops the repairs.** This holds for every review, also for those of the wiki. Findings are of one class when they come from the same cause, also in another file or sentence. The next step is then no further repair of the single finding: read the findings of all rounds together, name the cause they share, and remove it at once in every place that has it. Then the next review starts.
 - **The reviews of the wiki start only after the review of everything else has accepted it,** because the review of a page is wasted when the code it describes is rejected.
-- **From the second round on, a review of the text reads only what changed since the last round.** An old sentence stops the work only when it is false or misleading. The review of the truth stays complete in every round. A text that changes an instruction of a skill is reviewed as a whole too, because an agent acts on it.
+- **From the second round on, the review of the text of the wiki reads only what changed since the last round.** An old sentence stops the work only when it is false or misleading. The review of the truth stays complete in every round.
 
 #### Who repairs a finding
 
 | Files | Who repairs | Who looks at the repair |
 | --- | --- | --- |
-| The plugin and what proves it: `packages/`, `tests/fixtures/`, everything whose path begins with `docs/coverage`, and the files in `tests/` whose name begins with `coverage`, `elements`, `fixtures`, `renaming` or `solver` | a new run | a fresh review of the whole change; for a remark, a fresh run that reads only the repair |
+| The plugin and what proves it: `packages/`, `tests/fixtures/`, everything whose path begins with `docs/coverage`, and the files in `tests/` whose name begins with `coverage`, `elements`, `fixtures`, `renaming` or `solver` | a new run | a fresh review of the whole change |
 | `docs/wiki/` | a new run | the two reviews of the wiki |
 | Everything else | the reviewer, in the same run | another fresh run, which reads only the commits of the repair |
 
@@ -202,9 +200,9 @@ These grounds hold for every review outside the wiki, also in the plugin. Only t
 5. A broken rule of the repository, named by its text.
 6. Changed logic without a test that catches its failure.
 
-Everything else is a remark. A remark that is a real defect is repaired too, but it rejects nothing and causes no new review of the whole change. A defect that the base branch has too, or a rare case outside the plugin, gets an issue with its proof.
+Everything else is a remark. A remark that is a real defect is repaired too, but it rejects nothing, and outside the plugin its repair causes no new review of the whole change. Outside the plugin a defect that the base branch has too, or a rare case, is a remark as well; when its repair cannot go into the same pull request, it gets an issue with its proof.
 
-**The prompt of a review contains this list word for word and adds no ground of its own.** From the second round on it also contains the findings of the earlier rounds and the range of commits since the last one.
+**The prompt of every review outside the wiki contains this list word for word and adds no ground of its own.** From the second round on it also contains the findings of the earlier rounds and the range of commits since the last one.
 
 ### Merge
 
