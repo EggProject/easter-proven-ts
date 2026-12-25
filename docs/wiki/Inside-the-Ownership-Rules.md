@@ -185,5 +185,5 @@ flowchart TD
 
 - **When the review or a user finds a missed error,** add the value or the axis that makes it, not one program: the test then has the error in every combination.
 - **`skip`** names the combinations that make no wrong program, **`silent`** the known holes, and **`refused`** the correct twins that get a diagnostic all the same. Each entry names values of some axes and stands for every program with them. An entry that is no longer true fails the test.
-- **A program that is read back from an unproven place shows nothing:** a value read under a computed key is always `CP200`, so a missed write under that key is no silent program here. Such a write is tested on its own in [testdata](https://github.com/EggProject/easter-proven-ts/tree/main/packages/plugin/go/analyze/testdata).
+- **A program that is read back from an unproven place shows nothing:** a value read under a computed key is always `CP200`, so a missed write under that key is no silent program here.
 - **A refused twin hides something:** the wrong program beside it gets the same diagnostic, so it does not show that the rule it was made for works.

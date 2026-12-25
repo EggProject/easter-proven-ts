@@ -202,7 +202,7 @@ func (analyzer *Analyzer) namesProjectModule(specifier *shimast.Node) bool {
 
 	return symbol == nil || len(symbol.Declarations()) == settings.EmptyLength ||
 		slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
-			return analyzer.isProjectFile(sourceFileOf(declaration))
+			return analyzer.projectFiles.has(sourceFileOf(declaration))
 		})
 }
 

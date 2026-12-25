@@ -99,7 +99,7 @@
     },
     {
       "module": "written-under-a-key.js",
-      "expression": "module.byName()",
+      "expression": "module.inherited()",
       "returns": {
         "tea": {
           "price": -1
@@ -108,9 +108,27 @@
     },
     {
       "module": "written-under-a-key.js",
-      "expression": "module.byNumber()",
+      "expression": "module.inheritedFromRecord()",
+      "returns": {
+        "tea": {
+          "price": -1
+        }
+      }
+    },
+    {
+      "module": "written-under-a-key.js",
+      "expression": "module.secondSignature()",
       "returns": {
         "1": {
+          "price": -1
+        }
+      }
+    },
+    {
+      "module": "written-under-a-key.js",
+      "expression": "module.afterADot()",
+      "returns": {
+        "tea": {
           "price": -1
         }
       }

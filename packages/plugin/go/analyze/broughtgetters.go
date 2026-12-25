@@ -46,10 +46,30 @@ func (analyzer *Analyzer) bringsGetters(brought *shimchecker.Type) {
 		}
 
 		index.readsBrought[current] = true
+
+		if index.isRepeated(current) {
+			continue
+		}
+
 		index.bringsAll = len(index.readsBrought) > settings.MaximumBroughtTypes
 
 		open = append(open, analyzer.broughtValues(current)...)
 	}
+}
+
+// isRepeated counts the types that one declaration gives, and reports whether
+// they are more than settings.MaximumSearchedTypes. interface Box<Value> with a
+// member of type Box<Box<Value>> gives a new one at every step, always with the
+// same names, so the ones before have shown its members.
+func (index *memberIndex) isRepeated(current *shimchecker.Type) bool {
+	symbol := current.Symbol()
+	if symbol == nil {
+		return false
+	}
+
+	index.instances[symbol]++
+
+	return index.instances[symbol] > settings.MaximumSearchedTypes
 }
 
 // broughtValues records the members of one type, and returns the types of its

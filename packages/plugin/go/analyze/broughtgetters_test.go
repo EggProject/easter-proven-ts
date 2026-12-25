@@ -87,3 +87,28 @@ export function kept(prices: Item[], list: number[]): PositiveOrZeroNumber {
 `},
 	}), func(message string) bool { return strings.Contains(message, `import of "./outside"`) }))
 }
+
+// TestTypeThatGrowsKeepsOtherFacts verifies that a type of a package with a new
+// type at every step does not end the facts about the objects of the project.
+func TestTypeThatGrowsKeepsOtherFacts(test *testing.T) {
+	test.Parallel()
+
+	expectMessages(test, slices.DeleteFunc(projectMessages(test, []moduleFile{
+		{name: outsideModule, text: `
+export interface Box<Value> { readonly value: Value; readonly next: Box<Box<Value>> }
+export declare function box(compute: () => number): Box<number>;
+`},
+		{name: mainModule, text: libraryImport + `
+import { box } from "./outside";
+interface Item { price: number }
+const shared: Item = { price: 5 };
+export const made = box((): number => { shared.price = 0; return 1; });
+function read(product: Item): number { return product.price; }
+export function kept(product: Item): PositiveOrZeroNumber {
+	if (product.price !== 5) { return 0; }
+	const price: number = read(product);
+	return price === 0 ? 0 : product.price - 5;
+}
+`},
+	}), func(message string) bool { return strings.Contains(message, `import of "./outside"`) }))
+}
