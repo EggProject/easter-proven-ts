@@ -44,6 +44,9 @@ export function wrong(product: Item, part: Part%[1]d): PositiveOrZeroNumber {
 `, last)
 }
 
+// resultOfKept is what a diagnostic for the function kept names.
+const resultOfKept = "return value of kept"
+
 // TestGetterInALargeTypeIsRead verifies that a getter of an object of a package
 // ends the facts, however many types stand before it: within the search, and
 // after the search has ended.
@@ -152,7 +155,7 @@ export function kept(product: Item): PositiveOrZeroNumber {
 }
 `},
 			}), lineEnd)
-			if !strings.Contains(messages, "return value of kept") {
+			if !strings.Contains(messages, resultOfKept) {
 				test.Errorf("the search did not end: %s", messages)
 			}
 		})
@@ -187,7 +190,7 @@ export function kept(product: Item): PositiveOrZeroNumber {
 }
 `},
 			}), lineEnd)
-			if strings.Contains(messages, "return value of kept") != reported {
+			if strings.Contains(messages, resultOfKept) != reported {
 				test.Errorf("want the diagnostic %t, got: %s", reported, messages)
 			}
 		})
@@ -216,7 +219,7 @@ export function kept(product: { price: number }): PositiveOrZeroNumber {
 }
 `},
 		}), lineEnd)
-		if strings.Contains(messages, "return value of kept") != reported {
+		if strings.Contains(messages, resultOfKept) != reported {
 			test.Errorf("%s: want the diagnostic %t, got: %s", spread, reported, messages)
 		}
 	}

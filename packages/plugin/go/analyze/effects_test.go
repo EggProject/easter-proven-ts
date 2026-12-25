@@ -312,6 +312,9 @@ export function held(key: Cart): number {
 	})
 }
 
+// itemAfterLower is the diagnostic for a call of lower that changes item.
+const itemAfterLower = "[CP200] Contract not proven for argument item after lower"
+
 // TestWeakerReferenceEndsTheFacts verifies that a value a reference without
 // its condition also reaches is not known after a write: the reference was
 // there before the value was stored, or a generic function gave it.
@@ -335,10 +338,12 @@ export function use(item: Item): void { const product = same<Product>(item); pro
 		{name: "a callback changes a captured one", source: `
 function lower(item: { price: number }): void { item.price = -1; }
 export function use(item: Item): void { [0].map((step: number): number => { lower(item); return step; }); }
-`, want: []string{"[CP200] Contract not proven for argument item after lower"}},
+`, want: []string{itemAfterLower}},
 		{name: "a callback gives a captured one another name", source: `
 function lower(item: { price: number }): void { item.price = -1; }
-export function use(item: Item): void { [0].map((step: number): number => { const held = item; lower(held); return step; }); }
+export function use(item: Item): void {
+  [0].map((step: number): number => { const held = item; lower(held); return step; });
+}
 export function parts(box: { item: Item }): void {
   [0].map((step: number): number => { const { item } = box; lower(item); return step; });
 }
@@ -347,8 +352,8 @@ export function each(items: Item[]): void {
 }
 `, want: []string{
 			"[CP200] Contract not proven for argument held after lower",
-			"[CP200] Contract not proven for argument item after lower",
-			"[CP200] Contract not proven for argument item after lower",
+			itemAfterLower,
+			itemAfterLower,
 		}},
 		{name: "a callback changes one it made", want: nil, source: `
 function raise(item: { price: number }): void { item.price = 2; }

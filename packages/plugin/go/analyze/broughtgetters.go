@@ -171,15 +171,26 @@ func (analyzer *Analyzer) isBrought(value *shimast.Node, name string) bool {
 func (analyzer *Analyzer) readsBrought(value *shimast.Node) bool {
 	index := analyzer.memberIndex()
 
-	if index.sends && index.bringsUnknown && analyzer.hidesType(spreadValue(value)) {
+	if !index.sends {
+		return false
+	}
+
+	if index.bringsUnknown && analyzer.hidesType(spreadValue(value)) {
 		return true
 	}
 
 	receiver := analyzer.checker.GetTypeAtLocation(spreadValue(value))
-	if !index.sends || !index.bringsAll && len(index.brought) == settings.EmptyLength ||
-		!analyzer.isReferenceType(receiver) || analyzer.isArrayLike(receiver) || analyzer.runsNothing(value) {
+	if !index.bringsAll && len(index.brought) == settings.EmptyLength || !analyzer.isReferenceType(receiver) ||
+		analyzer.isArrayLike(receiver) || analyzer.runsNothing(value) {
 		return false
 	}
+
+	return analyzer.givesBrought(receiver)
+}
+
+// givesBrought is standsForBrought, asked once for each type.
+func (analyzer *Analyzer) givesBrought(receiver *shimchecker.Type) bool {
+	index := analyzer.effects.members
 
 	known, found := index.readsBrought[receiver]
 	if !found {

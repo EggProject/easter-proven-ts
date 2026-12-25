@@ -289,7 +289,8 @@ func TestCopyKeepsTheLengthOfItsTime(test *testing.T) {
 	test.Parallel()
 
 	for _, copied := range []string{
-		"[...items]", "items.slice()", "items.filter((item: Item): boolean => true)", "items.map((item: Item): Item => item)",
+		"[...items]", "items.slice()", "items.filter((item: Item): boolean => true)",
+		"items.map((item: Item): Item => item)",
 		"items.toSorted((first: Item, second: Item): number => first.price - second.price)",
 	} {
 		messages := analyzeSource(test, `
