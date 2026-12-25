@@ -51,7 +51,7 @@ This file is no history: no old versions, no past problems, no rejected ideas, n
 
 ## MANDATORY: use the GitHub wiki
 
-**The [wiki](https://github.com/EggProject/easter-proven-ts/wiki) is where the knowledge about the code is stored. Read the page of the part before you work on it, and write new or changed knowledge there in the same pull request.** A change of behaviour changes its page in the same pull request. There are no Discussions.
+**The [wiki](https://github.com/EggProject/easter-proven-ts/wiki) is where the knowledge about the code is stored. Read the page of the part before you work on it, and write new or changed knowledge there in the same pull request.** A change of behaviour changes its page in the same pull request. A defect of the plugin is no knowledge about the code: it goes into an issue. There are no Discussions.
 
 ## MANDATORY: web research for everything
 
@@ -115,7 +115,7 @@ flowchart TD
 
 ## General rules
 
-- **MANDATORY: a known defect is never left where it is.** Whoever learns of a defect, or that something does not meet these rules, repairs it in the same work and reports it. What cannot go into the same pull request gets its issue, with its proof, at once: a note, a page of the wiki or a probe alone is not enough. New behaviour is only proposed.
+- **MANDATORY: a known defect is never left where it is.** Whoever learns of a defect, or that something does not meet these rules, repairs it in the same work and reports it. What cannot go into the same pull request gets its issue, with its proof, at once: a note, a page of the wiki or a probe alone is not enough. Defects with the same cause share one issue, and an open issue that fits takes the new one. **The wiki never collects defects.** New behaviour is only proposed.
 - **MANDATORY: no workaround, ever.** A workaround only goes around the problem: the cause stays, a known hole stays open, or it works in our own tests and examples but not in a real code base. Nobody searches for one, proposes one or accepts one. Until the problem itself is solved and the solution is proven, it counts as unsolved.
 - `engineering-principles` is loaded first in every session, whatever the task is.
 - State your assumptions and name what is unclear before the work starts, and name the simpler solution when there is one. Nothing is built or invented that nobody asked for: no feature, abstraction, option, error handling, logic or rule.

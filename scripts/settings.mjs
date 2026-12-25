@@ -10,6 +10,8 @@ const WIKI_ADDRESS = `${REPOSITORY_ADDRESS}/wiki/`;
 // The files and the directories of the repository, as the wiki links to them.
 const FILES_ADDRESS = `${REPOSITORY_ADDRESS}/blob/main/`;
 const DIRECTORIES_ADDRESS = `${REPOSITORY_ADDRESS}/tree/main/`;
+// The issues, as the rows of docs/coverage link to them.
+const ISSUES_ADDRESS = `${REPOSITORY_ADDRESS}/issues/`;
 
 // Node.js: the newest release that every tool of the repository runs on. Its digests are published in SHASUMS256.txt next to the archives.
 const NODE_VERSION = "26.15.1";
@@ -167,6 +169,7 @@ export {
   GO_VERSION,
   GO_WORK_PATH,
   HOME_FOLDER,
+  ISSUES_ADDRESS,
   KNOWN_HOLE_PREFIX,
   LOCK_FILES,
   MAIN_BRANCH,

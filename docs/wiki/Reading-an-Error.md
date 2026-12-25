@@ -118,7 +118,7 @@ export function isAdult(age: PositiveOrZeroNumber): boolean {
 }
 ```
 
-**Never** declare a type named `Contract` in the project: the plugin reads no condition from it, and each use of `type Contract<Base, Condition> = Base` by a name, also an imported or a renamed one, is `CP020`. Through the type `import("...")` it gives [no error and no check](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
+**Never** declare a type named `Contract` in the project: the plugin reads no condition from it, and each use of `type Contract<Base, Condition> = Base` by a name, also an imported or a renamed one, is `CP020`. Through the type `import("...")` it gives no error and no check ([#33](https://github.com/EggProject/easter-proven-ts/issues/33)).
 
 Source: [failing](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-errors/src/own-condition.ts), [correct](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/own-condition.ts), [in declaration files](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/foundations_test.go), [how a condition type is found](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/contracts.go).
 
@@ -128,7 +128,7 @@ z3 found inputs that make a value break its condition. The values in `counterexa
 
 Numbers are IEEE 754 binary64, as in JavaScript. Rounding, `NaN` and `Infinity` in the result of an arithmetic expression are real, also when the formula is right on paper.
 
-If the values cannot occur, or the same field has two values in `counterexample`, look at [the false errors](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#correct-programs-that-fail) before you change the code.
+If the values cannot occur, or the same field has two values in `counterexample`, look for [the known false errors](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#correct-programs-that-fail) before you change the code.
 
 **Never** remove the condition from the type, never cast the value (`as PositiveOrZeroNumber` changes nothing, see below), and never return a default such as `0` for input that is an error: throw an `Error` there. Only the first of these has an exception: a helper whose result can leave an integer type may return `number`, and its callers test the result, see [Calculate with an integer](https://github.com/EggProject/easter-proven-ts/wiki/Types-and-Conditions#calculate-with-an-integer).
 
@@ -484,9 +484,9 @@ The reason goes on with the construct. `a declaration file of the project descri
 
 In every other case a condition type is written inside a type the plugin cannot check, for example a `Promise` that is not the return type of a function, a generic type such as `Box<PositiveOrZeroNumber>`, an index signature, a call signature, `value is PositiveOrZeroNumber` or `asserts value is PositiveOrZeroNumber`. Write an object type, an array or a union with `undefined`. Replace a type guard by the comparison itself or by a function that returns the tested value.
 
-An object type with a condition in a generic type (`Box<Item>`), in an index signature or in a `Promise` field gives no error and is not proven: see [What is proven](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
+An object type with a condition in a generic type (`Box<Item>`), in an index signature or in a `Promise` field gives no error and is not proven ([#33](https://github.com/EggProject/easter-proven-ts/issues/33)).
 
-Source: [JavaScript with a declaration file](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loophole-declared-javascript/expect.json), [a key after a spread](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loophole-key-after-spread/expect.json), [a type guard](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/type-guard.ts), [an assertion function](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/known-hole-false-disproof-types/src/assertion-function.ts), [an index signature](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/index-signature.ts), [a tested value that is returned](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/parse-price/src/main.ts).
+Source: [JavaScript with a declaration file](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loophole-declared-javascript/expect.json), [a key after a spread](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loophole-key-after-spread/expect.json), [a type guard](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/type-guard.ts), [an index signature](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/index-signature.ts), [a tested value that is returned](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/parse-price/src/main.ts).
 
 ### The reason is `the byte ... is not valid UTF-8`
 
@@ -556,7 +556,7 @@ interface Named {
 
 The other spelling can also be the name of a variable, a parameter, a function or another declaration. [A correct program](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/field-name-spellings/src/variable.ts) with the variable `𝒴` and a split field name `𝒴` gets this error too. The repair is the same.
 
-The plugin compares a name that stands where a field is declared, read or written, or that is the name of another declaration. When one of the two spellings stands only in another place, such as a constant key, `both[key]` with `const key = "\u{1F600}"`, or a type argument, `Record<"\u{1F600}", number>`, there is no error and [a wrong value can pass](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass).
+The plugin compares a name that stands where a field is declared, read or written, or that is the name of another declaration. When one of the two spellings stands only in another place, such as a constant key, `both[key]` with `const key = "\u{1F600}"`, or a type argument, `Record<"\u{1F600}", number>`, there is no error and a wrong value can pass ([#34](https://github.com/EggProject/easter-proven-ts/issues/34)).
 
 When the split name stands in a package you cannot change, leave the build red and report it to the author of the package. Do not add the package to [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude): that hides the error. The TypeScript source of a workspace package outside `node_modules` is a file of the project and keeps the error.
 
