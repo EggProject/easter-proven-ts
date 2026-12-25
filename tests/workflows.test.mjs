@@ -1,11 +1,18 @@
 // Tests of the workflows: the jobs of the CI run every test and every check, each in one job, a job leaves its steps out only when the change affects nothing that it runs, and no failure is ignored.
-import { EMPTY_LENGTH, REPOSITORY_ROOT, TESTS_PATH, WORKFLOWS_PATH } from "#scripts/settings.mjs";
+import {
+  EMPTY_LENGTH,
+  REPOSITORY_ROOT,
+  SUCCESS,
+  TESTS_PATH,
+  WORKFLOWS_PATH,
+} from "#scripts/settings.mjs";
 import { readFile, readdir } from "node:fs/promises";
 import { allSteps } from "#scripts/steps.mjs";
 import assert from "node:assert/strict";
 import { parse } from "yaml";
 import path from "node:path";
 import { repositoryFiles } from "#scripts/changes.mjs";
+import { runCaptured } from "#scripts/child-process.mjs";
 import { test } from "node:test";
 
 /**
@@ -137,11 +144,27 @@ await test("the last job needs every other one and runs also when one of them fa
 });
 
 // The words themselves, because a run would need jq on every computer.
-await test("the last job accepts nothing but success", () => {
-  assert.deepEqual(
-    jobs[FINAL_JOB].steps.map(({ run }) => run),
-    [`jq --exit-status 'map_values(.result) | debug | all(. == "success")' <<< "$RESULTS"`],
+await test("the last job accepts nothing but success, and no cache that main has not saved", async () => {
+  const [results, checkout, question, demand, ...others] = jobs[FINAL_JOB].steps;
+  assert.equal(
+    results.run,
+    `jq --exit-status 'map_values(.result) | debug | all(. == "success")' <<< "$RESULTS"`,
   );
+  assert.ok(checkout.uses?.startsWith(CHECKOUT) ?? false);
+  assert.deepEqual(question, { id: "caches", uses: "./.github/actions/cache-trust" });
+  const text = demand.run ?? "";
+  const answers = await Promise.all(
+    ["true", "false", ""].map(async (answer) => {
+      const environment = { PATH: process.env.PATH, TRUSTED: answer };
+      return runCaptured("bash", ["-e", "-c", text], { environment });
+    }),
+  );
+  assert.deepEqual(
+    answers.map(({ status }) => status === SUCCESS),
+    [true, false, false],
+  );
+  // Nothing else: a step that restored something could replace the question.
+  assert.deepEqual(others, []);
 });
 
 await test("what selects, runs and traces the steps is tested without asking the selection", () => {

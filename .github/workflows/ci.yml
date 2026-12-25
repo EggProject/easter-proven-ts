@@ -258,9 +258,22 @@ jobs:
       - test-examples
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    permissions: {}
     steps:
       - name: Require the result success of every job
         env:
           RESULTS: ${{ toJSON(needs) }}
         run: jq --exit-status 'map_values(.result) | debug | all(. == "success")' <<< "$RESULTS"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: caches
+        uses: ./.github/actions/cache-trust
+      # A job asks before it restores, so an earlier run that is still going on could save an entry after the question. This job asks again when every other one has ended, and it restores nothing, because an entry can hold any file, also this action.
+      - name: Require that only main has saved caches
+        env:
+          TRUSTED: ${{ steps.caches.outputs.trusted }}
+        run: |
+          if [ "$TRUSTED" != true ]; then
+            echo "::error::$GITHUB_REF has cache entries of its own, or GitHub gave no answer. Delete the entries as docs/ci.md says and run every job again."
+            exit 1
+          fi

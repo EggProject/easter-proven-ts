@@ -20,7 +20,7 @@ import { test } from "node:test";
 
 /**
  * What the program gh answers, and whether it fails.
- * @typedef {{ readonly answer?: string, readonly isDown?: boolean, readonly isRequired?: boolean, readonly reference: string }} Situation
+ * @typedef {{ readonly answer?: string, readonly isDown?: boolean, readonly reference: string }} Situation
  */
 
 const ACTIONS = path.join(".github", "actions");
@@ -104,23 +104,11 @@ const buildOf = (name) => {
 };
 
 /**
- * What a step of the actions caches and setup is for.
- * @param {Step} step - The step.
- * @returns {string} Whether it asks for the trust, asks again and fails without it, restores, or runs a command.
- */
-const kindOf = ({ uses = "", with: inputs = {} }) => {
-  if (uses === TRUST) {
-    return inputs.required === "true" ? "ask again" : "ask";
-  }
-  return uses === "" ? "run" : "restore";
-};
-
-/**
  * Asks the action cache-trust, as a run of GitHub does.
  * @param {Situation} situation - The reference of the run, and what GitHub answers.
- * @returns {Promise<{ readonly answer: string, readonly calls: string, readonly status: number | null }>} What the action gives, what it asked GitHub, and its exit code.
+ * @returns {Promise<{ readonly answer: string, readonly calls: string }>} What the action gives, and what it asked GitHub.
  */
-const askTrust = async ({ answer = "", isDown = false, isRequired = false, reference }) => {
+const askTrust = async ({ answer = "", isDown = false, reference }) => {
   const { steps } = await readAction("cache-trust");
   const [{ run = "" }] = steps;
   const result = await withDirectory(async (directory) => {
@@ -130,7 +118,7 @@ const askTrust = async ({ answer = "", isDown = false, isRequired = false, refer
     await writeExecutable(path.join(directory, "gh"), FAKE_GH);
     // The options of the shell that GitHub runs a step with.
     const options = ["--noprofile", "--norc", "-eo", "pipefail", "-c", run];
-    const { status } = await runCaptured("bash", options, {
+    const { output, status } = await runCaptured("bash", options, {
       environment: {
         FAKE_ANSWER: answer,
         FAKE_CALLS: calls,
@@ -139,28 +127,19 @@ const askTrust = async ({ answer = "", isDown = false, isRequired = false, refer
         GITHUB_REF: reference,
         GITHUB_REPOSITORY: "owner/repository",
         PATH: pathWith(directory),
-        REQUIRED: String(isRequired),
       },
     });
-    return {
-      answer: await readFile(answers, "utf8"),
-      calls: await readFile(calls, "utf8"),
-      status,
-    };
+    assert.equal(status, SUCCESS, output);
+    return { answer: await readFile(answers, "utf8"), calls: await readFile(calls, "utf8") };
   });
   return result;
 };
 
 await test("a run on main trusts the caches of main, and a pull request without a cache of its own does too", async () => {
-  assert.deepEqual(await askTrust({ reference: MAIN }), {
-    answer: "trusted=true\n",
-    calls: "",
-    status: SUCCESS,
-  });
+  assert.deepEqual(await askTrust({ reference: MAIN }), { answer: "trusted=true\n", calls: "" });
   assert.deepEqual(await askTrust({ answer: "0", reference: PULL_REQUEST }), {
     answer: "trusted=true\n",
     calls: `${QUESTION}${PULL_REQUEST} --jq .total_count\n`,
-    status: SUCCESS,
   });
 });
 
@@ -185,14 +164,9 @@ await test("a run trusts no cache when its pull request has saved one, or when G
   ];
   const results = await Promise.all(situations.map(async (situation) => askTrust(situation)));
   assert.deepEqual(
-    results.map(({ answer, status }) => ({ answer, status })),
-    situations.map(() => ({ answer: "trusted=false\n", status: SUCCESS })),
+    results.map(({ answer }) => answer),
+    situations.map(() => "trusted=false\n"),
   );
-  // After the restores it is too late to build instead.
-  const required = await Promise.all(
-    situations.map(async (situation) => askTrust({ ...situation, isRequired: true })),
-  );
-  assert.ok(required.every(({ answer, status }) => answer === "" && status !== SUCCESS));
 });
 
 await test("no cache is restored without that trust", () => {
@@ -211,26 +185,6 @@ await test("no cache is restored without that trust", () => {
       assert.ok(!uses.startsWith(RESTORE) || isTrusted, `${file}: ${condition}`);
     }
   }
-});
-
-await test("the trust is asked for again after the restores, before anything uses them", async () => {
-  const orders = await Promise.all(
-    ["caches", "setup"].map(async (name) => {
-      const { steps } = await readAction(name);
-      return steps.map((step) => kindOf(step));
-    }),
-  );
-  assert.deepEqual(orders, [
-    ["ask", "restore", "restore", "restore", "restore", "ask again", "run", "run"],
-    ["ask", "restore", "ask again", "run"],
-  ]);
-  const again = actions.flatMap(({ steps }) =>
-    steps.filter((step) => kindOf(step) === "ask again"),
-  );
-  assert.deepEqual(
-    again.map(({ if: condition }) => condition),
-    [`${TRUSTED} && inputs.lookup-only != 'true'`, TRUSTED],
-  );
 });
 
 await test("the packages of npm come from a cache only with that trust", () => {

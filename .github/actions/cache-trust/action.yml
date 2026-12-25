@@ -2,11 +2,6 @@
 name: Cache trust
 description: Looks whether only runs on main have saved the caches that this run can read.
 
-inputs:
-  required:
-    description: Whether the job fails without trust, for the question after the restores.
-    default: "false"
-
 outputs:
   trusted:
     description: The text true when no other run can have written what a cache holds, otherwise false.
@@ -20,7 +15,6 @@ runs:
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
-        REQUIRED: ${{ inputs.required }}
       # The name of a branch can have characters with a meaning in an address, so gh writes the reference into it. Without an answer nothing is trusted: the job then builds everything itself, which takes longer and is still right.
       run: |
         trusted=true
@@ -28,10 +22,6 @@ runs:
           entries=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/caches" --raw-field "ref=$GITHUB_REF" --jq .total_count) || entries=unknown
           if [ "$entries" != 0 ]; then
             trusted=false
-            if [ "$REQUIRED" = true ]; then
-              echo "::error::A cache of $GITHUB_REF was saved while this job restored its caches, or GitHub gave no answer, so what it restored is not trusted. Run the job again. Cache entries: $entries."
-              exit 1
-            fi
             echo "::notice::No cache is used, because only the caches of main are trusted. Cache entries of $GITHUB_REF: $entries."
           fi
         fi

@@ -14,13 +14,6 @@ runs:
         # Otherwise it restores a cache without being asked when package.json names its package manager.
         package-manager-cache: false
 
-    # An earlier run that is still going on can save an entry between the question and the restores.
-    - name: Require that the restored caches are still the ones of main
-      if: steps.caches.outputs.trusted == 'true'
-      uses: ./.github/actions/cache-trust
-      with:
-        required: "true"
-
     - name: Install the pinned packages
       shell: bash
       run: npm ci
