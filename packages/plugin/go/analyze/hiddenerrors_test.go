@@ -124,7 +124,8 @@ func TestHarmlessErrorsProveNoMoreThanRightCode(test *testing.T) {
 			hidden: "export type Get<Type> = Type['price'];\n",
 			openly: "export type Get<Type> = Type extends { price: infer Price } ? Price : unknown;\n",
 			main: importOfGet +
-				"export function price(value: Get<{ name: string }> & {}): number { return value; }\n",
+				"export function price(value: Get<{ name: string }> & {}): number {\n" +
+				"  const read: number = value;\n  return read;\n}\n",
 			want: notNumber,
 		},
 	} {

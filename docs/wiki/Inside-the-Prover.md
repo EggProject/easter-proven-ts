@@ -21,7 +21,7 @@ How the prover in `packages/plugin/go/analyze` executes a function, what it keep
 
 - The proof (`obligateShape`) and the runtime check ([checks.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/checks.go)) both follow the shape.
 - `shapeUnsupported` is a type the plugin cannot check that has a condition written in it: `Promise<PositiveOrZeroNumber>` in a field, `Iterable<Item>`, an index signature. It is `CP200`.
-- `shapeAnything` asks for nothing: `any`, a type declared outside the project when no condition is in its annotation (`containsContract`), except the arrays, `Map` and `Set` of the standard library, their readonly forms, and a type alias in a package whose body is the name of a condition type, such as `type Price = PositiveOrZeroNumber`. An object type that an installed package declares, also one whose fields have conditions, ends here too, which is a known hole ([#36](https://github.com/EggProject/easter-proven-ts/issues/36)).
+- `shapeAnything` asks for nothing: `any`, a type declared outside the project when no condition is in its annotation (`containsContract`), except the arrays, `Map` and `Set` of the standard library, their readonly forms, and a type alias in a package whose body is the name of a condition type, such as `type Price = PositiveOrZeroNumber`. A type with a condition that an installed package declares is `shapeUnsupported`; `TestTypeOfAnInstalledPackageIsUndecided` in [declarations_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/declarations_test.go) holds this.
 
 ### A type that has to be computed
 

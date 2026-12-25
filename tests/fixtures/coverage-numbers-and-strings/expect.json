@@ -1686,6 +1686,42 @@
         "file": "src/text-method-undefined.ts",
         "line": 4,
         "contains": ["Contract not proven for return value of initialOfFirstWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/field-name-in-two-spellings.ts",
+        "line": 33,
+        "contains": ["Contract not proven for parameter twice in writeElement"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/field-name-in-two-spellings.ts",
+        "line": 36,
+        "contains": ["Contract not proven for initial value of variable price in writeElement"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/field-name-in-two-spellings.ts",
+        "line": 37,
+        "contains": ["Contract not proven for return value of writeElement"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/field-name-in-two-spellings.ts",
+        "line": 53,
+        "contains": ["Contract not proven for parameter twice in destructure"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/field-name-in-two-spellings.ts",
+        "line": 59,
+        "contains": ["Contract not proven for parameter twice in readTemplate"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/field-name-in-two-spellings.ts",
+        "line": 64,
+        "contains": ["Contract not proven for parameter twice in readParentheses"]
       }
     ]
   },
