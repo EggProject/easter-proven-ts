@@ -87,21 +87,15 @@ flowchart TD
   C -->|"yes, or GitHub gives no answer"| F["The job downloads or builds it itself"]
   E -->|yes| D["The job restores it"]
   E -->|no| F
-  D --> G["Every job has ended"]
-  F --> G
-  G --> H{"On a pull request or a branch: has it saved a cache by now?"}
-  H -->|no| I["The check test can be green"]
-  H -->|"yes, or GitHub gives no answer"| J["The check test fails until somebody deletes the entries and runs every job again"]
 ```
 
-- **Only `main` saves.** The workflows of a pull request have [`cache-mode: read`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#cache-mode), which GitHub enforces with the token of the job, and the job `save-caches` of [main.yml](../.github/workflows/main.yml) saves after each merge. When GitHub has deleted one of them, the jobs build it for themselves until the next merge saves it again. The npm packages and the compiled packages of the plugin are saved again only together with another one.
+- **Only `main` saves.** Every other workflow has [`cache-mode: read`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#cache-mode), which GitHub enforces with the token of the job, and the job `save-caches` of [main.yml](../.github/workflows/main.yml) saves after each merge. When GitHub has deleted one of them, the jobs build it for themselves until the next merge saves it again. The npm packages and the compiled packages of the plugin are saved again only together with another one.
 - **Every job looks before it restores.** An early commit can change its own workflow, also this mode. So [cache-trust](../.github/actions/cache-trust/action.yml) asks GitHub whether the reference of the run has an entry of its own. One entry is enough, whatever its key is, and the job uses no cache at all.
-- **The check `test` asks once more at the end,** because an earlier run that is still going on can save an entry after a job has asked. The job `test` restores nothing itself: an entry can hold any file, also the action that asks. One entry of the pull request makes it fail.
 - **Each job builds the plugin itself** when `main` has not saved it, from the compiled packages of `main`. No job hands it to another one, because that needs a cache which the pull request writes. The job `build-plugin` shows whether it can be built, and no other job waits for it.
 - **CodeQL uses no cache of its own,** because it restores them without this question: [codeql.yml](../.github/workflows/codeql.yml) switches them off.
-- **What this does not cover** ([#177](https://github.com/EggProject/easter-proven-ts/issues/177)): a run of an early commit that is still going on, saves an entry after a job of the last run has asked and deletes it before `test` asks. Such a run needs no cache for that: with [its own token](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks) it can report a green result for the last commit. A newer push cancels our runs, but an early commit can take that out of its workflow. And a last commit that changes the workflow itself: the review sees that.
+- **What this does not cover** ([#177](https://github.com/EggProject/easter-proven-ts/issues/177)): a run of an early commit that is still going on and saves an entry between the question and the restores of the last run. Such a run needs no cache for that: with [its own token](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks) it can report a green result for the last commit. A newer push cancels our runs, but an early commit can take that out of its workflow. And a last commit that changes the workflow itself: the review sees that.
 
-When a job prints `No cache is used`, its own result is right, but it takes minutes longer, and `test` fails. The number `unknown` means that GitHub gave no answer: run every job again. Otherwise find out which commit has saved the entries, delete the entries of the reference that the message names, for example of a pull request, and run every job again:
+When a job prints `No cache is used`, its result is right, but it takes minutes longer. GitHub deletes an entry that nobody has read for seven days. The number `unknown` means that GitHub gave no answer, and a new run asks again. Otherwise, to be faster at once, delete the entries of the reference that the message names, for example of a pull request:
 
 ```sh
 gh cache delete --all --ref refs/pull/<number>/merge

@@ -15,7 +15,7 @@ import { test } from "node:test";
 
 /**
  * An action or a workflow, by its path, with every step in it.
- * @typedef {{ readonly file: string, readonly modes: readonly (string | undefined)[], readonly events: readonly string[], readonly steps: readonly Step[] }} StepsFile
+ * @typedef {{ readonly file: string, readonly modes: readonly (string | undefined)[], readonly steps: readonly Step[] }} StepsFile
  */
 
 /**
@@ -49,7 +49,7 @@ const readAction = async (name) => {
   const { runs } = /** @type {{ runs: { steps: readonly Step[] } }} */ (
     parse(await readFile(path.join(REPOSITORY_ROOT, file), "utf8"))
   );
-  return { events: [], file, modes: [], steps: runs.steps };
+  return { file, modes: [], steps: runs.steps };
 };
 
 /**
@@ -60,13 +60,12 @@ const readAction = async (name) => {
 const readWorkflow = async (name) => {
   const file = path.join(WORKFLOWS, name);
   const workflow =
-    /** @type {{ on: Readonly<Record<string, unknown>>, "cache-mode"?: string, jobs: Readonly<Record<string, { "cache-mode"?: string, steps: readonly Step[] }>> }} */ (
+    /** @type {{ "cache-mode"?: string, jobs: Readonly<Record<string, { "cache-mode"?: string, steps: readonly Step[] }>> }} */ (
       parse(await readFile(path.join(REPOSITORY_ROOT, file), "utf8"))
     );
   const { "cache-mode": mode } = workflow;
   const jobs = Object.values(workflow.jobs);
   return {
-    events: Object.keys(workflow.on),
     file,
     // The mode of a job counts more than the one of its workflow.
     modes: jobs.map((job) => job["cache-mode"] ?? mode),
@@ -226,12 +225,10 @@ await test("only main saves caches", () => {
   assert.deepEqual(usersOf("./.github/actions/build-plugin"), [path.join(WORKFLOWS, "main.yml")]);
   // The action that restores and saves in one.
   assert.deepEqual(usersOf("actions/cache@"), []);
-  const checks = workflows.filter(({ events }) =>
-    events.some((event) => event.startsWith("pull_request")),
-  );
-  assert.notEqual(checks.length, EMPTY_LENGTH);
+  // Without this mode an action could also save a cache of its own.
+  const saving = workflows.filter(({ modes }) => modes.some((mode) => mode !== "read"));
   assert.deepEqual(
-    checks.filter(({ modes }) => modes.some((mode) => mode !== "read")).map(({ file }) => file),
-    [],
+    saving.map(({ file }) => file),
+    [path.join(WORKFLOWS, "main.yml")],
   );
 });
