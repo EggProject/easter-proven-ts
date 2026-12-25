@@ -352,7 +352,8 @@ func (prover *prover) symbolicIndexRead(handle *arrayHandle, index value, node *
 }
 
 // literalIndexRead reads a literal index of an array literal. An index behind a
-// spread array, or behind the end, is an unanalysed value.
+// spread array, or behind the end, is an unanalysed value, which is undefined
+// when the array is not that long.
 func (prover *prover) literalIndexRead(snapshot *arraySnapshot, index int, node *shimast.Node) value {
 	if index < len(snapshot.parts) && !hasSpread(snapshot.parts[:index+singleArgument]) {
 		return snapshot.parts[index].value
@@ -360,9 +361,11 @@ func (prover *prover) literalIndexRead(snapshot *arraySnapshot, index int, node 
 
 	text := nodeText(prover.file, node)
 
-	return prover.withGroup(
+	element := prover.withGroup(
 		prover.opaqueOf(node, text+" (index not proven in bounds)"), spreadSplit(snapshot.parts), text,
 	)
+
+	return element.withAbsent(smt.Compare(settings.LessOrEqual, snapshot.length, smt.Number(float64(index))))
 }
 
 // arrayLiteral evaluates [a, b, ...rest]. A hole or a spread of something

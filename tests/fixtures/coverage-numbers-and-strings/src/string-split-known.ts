@@ -39,3 +39,13 @@ export function firstUnits(text: string): PositiveOrZeroNumber {
 export function firstUnitsWrong(text: string): PositiveOrZeroNumber {
   return text.split("", 3).length === 3 ? -1 : 1;
 }
+export function behindLastPart(): PositiveOrZeroNumber {
+  return "a,b".split(",")[5] === undefined ? 1 : -1;
+}
+export function behindLastPartWrong(): PositiveOrZeroNumber {
+  return "a,b".split(",")[5] === undefined ? -1 : 1;
+}
+export function patternBehindLastPartWrong(): PositiveOrZeroNumber {
+  const [, second] = "x".split(",");
+  return second === undefined ? -1 : 1;
+}

@@ -224,7 +224,7 @@ func (prover *prover) operation(node *shimast.Node) value {
 	}
 
 	if !left.isScalar() || !right.isScalar() {
-		return prover.chosen(node, left, right)
+		return prover.opaqueOf(node, nodeText(prover.file, node))
 	}
 
 	if operation, found := arithmeticOperators()[operator]; found {
@@ -242,7 +242,7 @@ func (prover *prover) operation(node *shimast.Node) value {
 		return scalarValue(equality(left, right))
 	}
 
-	return prover.chosen(node, left, right)
+	return prover.opaqueOf(node, nodeText(prover.file, node))
 }
 
 // undefinedComparison evaluates value === undefined and value !== undefined

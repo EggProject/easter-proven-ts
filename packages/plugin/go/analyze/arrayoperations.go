@@ -28,6 +28,9 @@ type arrayOperation struct {
 	label string
 	// epoch is when the method is called.
 	epoch int
+	// changes says that the callback can change an object: then a call of it does
+	// not see the objects as the method found them.
+	changes bool
 }
 
 // arrayOperations are the modelled array methods.
@@ -95,6 +98,7 @@ func (prover *prover) arrayOperation(node, callee *shimast.Node, receiver value)
 	return evaluate(prover, &arrayOperation{
 		node: node, source: receiver.array, callback: callback, argument: argument, method: method,
 		label: nodeText(prover.file, callee) + "(...)", state: copyState(prover.state), epoch: prover.epoch,
+		changes: prover.analyzer.changesInCallback(argument),
 	}), true
 }
 
@@ -198,9 +202,13 @@ func (prover *prover) inline(operation *arrayOperation, argument value) (value, 
 		prover.state[prover.symbolOf(name)] = argument
 	}
 
-	inlined := unknownValue()
+	inlined, epoch := unknownValue(), operation.epoch
+	if operation.changes {
+		prover.newestEpoch++
+		epoch = prover.newestEpoch
+	}
 
-	prover.at(operation.epoch, func() { inlined = prover.value(result) })
+	prover.at(epoch, func() { inlined = prover.value(result) })
 
 	prover.state, prover.path, prover.obligations = state, path, prover.obligations[:obligations]
 

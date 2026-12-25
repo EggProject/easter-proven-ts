@@ -35,17 +35,6 @@ export function ofAMatch(item: Item, text: string): void {
     item.price = -1;
   }
 }
-export function ofALiteral(item: Item): void {
-  const prices: number[] = [1];
-  if (prices[5] === undefined) {
-    item.price = -1;
-  }
-}
-export function ofACopy(item: Item, prices: readonly number[]): void {
-  if ([...prices][0] === undefined) {
-    item.price = -1;
-  }
-}
 export function ofANewArray(item: Item): void {
   if (new Array<number>(3)[0] === undefined) {
     item.price = -1;

@@ -233,7 +233,7 @@ func (prover *prover) slice(call *textCallee) value {
 	}
 
 	if startKnown && endKnown {
-		return scalarValue(smt.Slice(call.text, start, end))
+		return scalarValue(smt.Slice(prover.named(call.text), start, end))
 	}
 
 	return prover.sliceBetween(call)
@@ -273,6 +273,26 @@ func (prover *prover) sliceBetween(call *textCallee) value {
 	prover.assume(facts, label+": a part of a text")
 
 	return result
+}
+
+// named is a text under a name of its own when it is the result of an operation.
+// An operation writes its text several times into its result, so a chain of them
+// would make a term that doubles with each one.
+func (prover *prover) named(text smt.Term) smt.Term {
+	if text.IsTextLiteral() || !strings.HasPrefix(text.Text, settings.OpenParenthesis) {
+		return text
+	}
+
+	key := "named" + text.Text
+	if known, found := prover.results[key]; found {
+		return known.term
+	}
+
+	name := prover.freshVariable(smt.String)
+	prover.assume([]smt.Term{smt.Equal(name, text)}, "the text an operation gets")
+	prover.results[key] = scalarValue(name)
+
+	return name
 }
 
 // position is the place in a text an index of slice names.
@@ -327,7 +347,7 @@ func (prover *prover) padStart(call *textCallee) value {
 	length, lengthKnown := call.literal(settings.FirstArgument)
 	if lengthKnown && fillerKnown && filler.IsTextLiteral() && length < settings.LongestPadding {
 		// A length that is NaN is below no bound and is not known here.
-		return scalarValue(smt.PaddedStart(call.text, int(length), filler))
+		return scalarValue(smt.PaddedStart(prover.named(call.text), int(length), filler))
 	}
 
 	return prover.described(call.node, smt.String, "a text padded to a length or with a filler that is not known",
