@@ -12,3 +12,6 @@ export class Item {
 export function changed(): void {
   new Item().price = -1;
 }
+export function changedRight(): void {
+  new Item().price = 1;
+}

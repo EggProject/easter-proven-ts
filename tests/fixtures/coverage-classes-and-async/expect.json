@@ -691,6 +691,14 @@
         "contains": [
           "Contract violated: argument value of Box in boxedWrong can break PositiveOrZeroNumber"
         ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/class-setter.ts",
+        "line": 13,
+        "contains": [
+          "Contract violated: value assigned to new Item().price in changed can break PositiveOrZeroNumber"
+        ]
       }
     ]
   }
