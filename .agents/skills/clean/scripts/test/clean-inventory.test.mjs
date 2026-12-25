@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
@@ -1083,22 +1083,39 @@ test('a folder or a link that the call can have made or replaced behind its use 
   const s = sandbox()
   try {
     const at = name => join(s.temp, name)
-    for (const name of ['real', 'other', 'sub', 'closed']) mkdirSync(at(name))
+    for (const name of ['real', 'other', 'sub', 'closed', 'owned', 'inner', 'real/folder', 'real/late', 'real/turning']) mkdirSync(at(name))
     symlinkSync(at('real'), at('old-link'))
+    symlinkSync(at('real/folder'), at('deep-link'))
     const calls = {
       'sub/kept': `cd ${at('sub')}; mkdir kept`, 'old-link/linked': `T=${s.temp}; cd $T/old-link; mkdir linked`, 'new-folder/joined': `T=${s.temp}; mkdir $T/new-folder && cd $T/new-folder && mkdir joined`,
       // A cd that failed leaves the call in its old folder, also when the folder is there today.
       'new-folder/late': `T=${s.temp}; cd $T/new-folder; mkdir late; mkdir $T/new-folder`, 'closed/opened': `T=${s.temp}; cd $T/closed; mkdir opened; chmod 755 $T/closed`,
       'sub/moved': `T=${s.temp}; cd $T/sub && mv $T/sub $T/away && mv $T/other $T/sub && mkdir moved`,
       'new-link/turned': `T=${s.temp}; cd $T/new-link && ln -sfn $T/other $T/new-link && mkdir turned`, 'new-link/through': `T=${s.temp}; mkdir $T/new-link/through; ln -sfn $T/other $T/new-link`,
+      'owned/taken': `T=${s.temp}; cd $T/owned; mkdir taken; chown me $T/owned`, 'new-folder/background': `T=${s.temp}; cd $T/new-folder && mkdir background & true`,
+      // A program put an old folder into a new one.
+      'new-folder/inner/carried': `T=${s.temp}; cd $T/new-folder/inner; mkdir carried; ./carry inner new-folder`,
+      // Behind a link a .. of a cd is another folder for the shell than for the operating system.
+      'late/logical': `T=${s.temp}; cd $T/deep-link/../late; mkdir logical; mkdir $T/late`, 'turning/across': `T=${s.temp}; cd $T/deep-link/../turning && ln -sfn $T/other $T/turning && mkdir across`,
     }
     // The calls made the link and the folder too, or put them in the place of others.
     const make = () => {
-      symlinkSync(at('other'), at('new-link'))
-      for (const path of ['new-folder', ...Object.keys(calls)]) mkdirSync(at(path))
+      for (const name of ['new-link', 'turning']) symlinkSync(at('other'), at(name))
+      for (const name of ['new-folder', 'late']) mkdirSync(at(name))
+      renameSync(at('inner'), at('new-folder/inner'))
+      for (const path of Object.keys(calls)) mkdirSync(at(path))
     }
-    const own = ownEntries(s, make, Object.values(calls).map(command => [command]), ['sub', 'old-link', 'new-folder', 'closed', 'new-link'].map(at))
+    const own = ownEntries(s, make, Object.values(calls).map(command => [command]), ['sub', 'old-link', 'new-folder', 'closed', 'new-link', 'owned', 'new-folder/inner', 'late', 'turning'].map(at))
     assert.deepEqual(own, ['sub/kept', 'old-link/linked', 'new-folder/joined'].map(at))
+  } finally { s.cleanup() }
+})
+
+test('a path through a folder that cannot be read or is gone is no record, and stops no listing', () => {
+  const s = sandbox()
+  try {
+    writeFileSync(join(s.temp, 'file'), '')
+    const others = Object.fromEntries(['file', 'x'.repeat(300), 'gone'].map((folder, index) => [`through${index}`, name => `mkdir -p ${s.temp}/${folder}/../${name}`]))
+    assertOwn(s, { direct: name => `mkdir -p ${s.temp}/${name}` }, others)
   } finally { s.cleanup() }
 })
 
@@ -1110,7 +1127,7 @@ test('a source without a name, an empty target and a name that a program reads i
     }, {
       '20261225': n => `cd ${s.temp}; touch ${n} b`, '1225120026': n => `cd ${s.temp}; touch ${n} b`, contents: n => `T=${s.temp}; cp -R /elsewhere/${n}/ $T; true`,
       'own.bundle': n => `cd ${s.temp}; git clone /elsewhere/${n}`, own: n => `cd ${s.temp}; git clone /elsewhere/${n}.git`, number1: n => `T=${s.temp}; n=1; true {n}> /dev/null; mkdir $T/${n.slice(0, -1)}$n; true`,
-      'no-folder': n => `cp -t "" /elsewhere/a ${s.temp}/${n}; true`,
+      third: n => `git clone /elsewhere/a ${s.temp}/${n} b; true`, 'no-folder': n => `cp -t "" /elsewhere/a ${s.temp}/${n}; true`,
     })
     // The coreutils refuse a second template, and then the printed path comes from the listing.
     const paths = ['one.Ab12Cd', 'two.Ab12Cd'].map(name => join(s.temp, name))
@@ -1141,7 +1158,7 @@ test('zsh runs the command behind an empty one only when the left side of the &&
 test('a branch is no record when the command names two, or stands behind a link that the call can have turned', () => {
   const s = sandbox()
   try {
-    const names = { one: name => `git -C ${s.repo} switch -c ${name}`, first: name => `git -C ${s.repo} switch -c ${name} -c other`, second: name => `git -C ${s.repo} checkout -b other -b ${name}`, third: name => `git -C ${s.repo} worktree add -b ${name} -b other ${s.temp}/tree`, turned: name => `cd ${s.temp}/link/repo && ln -sfn ${s.root} ${s.temp}/link && git branch ${name}` }
+    const names = { one: name => `git -C ${s.repo} switch -c ${name}`, first: name => `git -C ${s.repo} switch -c ${name} -c other`, second: name => `git -C ${s.repo} checkout -b other -b ${name}`, third: name => `git -C ${s.repo} worktree add -b ${name} -b other ${s.temp}/tree`, reason: name => `git -C ${s.repo} worktree add --lock --reason ${name} ../tree`, moved: name => `git -C ${s.repo} -C ../other branch ${name}`, turned: name => `cd ${s.temp}/link/repo && ln -sfn ${s.root} ${s.temp}/link && git branch ${name}` }
     symlinkSync(s.root, join(s.temp, 'link'))
     for (const name of Object.keys(names)) git(s.repo, 'branch', name)
     const transcript = join(s.root, 't.jsonl')
@@ -1149,6 +1166,26 @@ test('a branch is no record when the command names two, or stands behind a link 
     const out = s.runInventory('--repo', s.repo, '--transcript', transcript, '--json')
     assert.equal(out.status, 0, out.stderr)
     assert.deepEqual(JSON.parse(out.stdout).repos[0].branches.filter(branch => branch.own).map(branch => branch.name), ['one'])
+  } finally { s.cleanup() }
+})
+
+test('a branch is no record behind a cd whose folder is missing as its text names it', () => {
+  const s = sandbox()
+  try {
+    // The repository has no folder sub, so bash goes to the one beside the folder that the link names.
+    for (const name of ['deep', 'sub']) mkdirSync(join(s.temp, name))
+    symlinkSync(join(s.temp, 'deep'), join(s.repo, 'up'))
+    mkdirSync(join(s.repo, 'inner'))
+    // The calls begin behind the link, and a reflog holds whole seconds.
+    const start = Date.now() + ROUNDING_MS
+    const made = Math.ceil(start / 1000) * 1000
+    const calls = { inside: `cd ${s.repo}/inner && git branch inside`, beside: `cd ${s.repo}/up/../sub && git branch beside` }
+    for (const name of Object.keys(calls)) git(s.repo, '-c', `alias.dated=!GIT_COMMITTER_DATE='@${made / 1000} +0000' git branch`, 'dated', name)
+    const transcript = join(s.root, 't.jsonl')
+    writeFileSync(transcript, Object.entries(calls).flatMap(([name, command]) => toolLines(name, 'Bash', { command }, '', new Date(start).toISOString(), false, new Date(made).toISOString())).join('\n') + '\n')
+    const out = s.runInventory('--repo', s.repo, '--transcript', transcript, '--json')
+    assert.equal(out.status, 0, out.stderr)
+    assert.deepEqual(JSON.parse(out.stdout).repos[0].branches.filter(branch => branch.own).map(branch => branch.name), ['inside'])
   } finally { s.cleanup() }
 })
 

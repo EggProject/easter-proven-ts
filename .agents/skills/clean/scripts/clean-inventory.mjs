@@ -405,10 +405,14 @@ const snippet = s => s.replace(/\s+/g, ' ').trim().slice(0, 160)
 // quote is open at the end of a segment when a $( ) in it holds more than one command.
 const words = seg => (seg.match(/(?:\\[\s\S]|'[^']*'|"(?:\\[\s\S]|[^"\\])*"?|[^\s'"\\])+/g) ?? []).map(w => w.replace(/'([^']*)'|"([^"]*)"/g, (_, a, b) => a ?? b))
 const norm = path => join(real(dirname(path)), basename(path))
-// The folders that a path names one after the other, as lstat() gives them, or null in the place of one that is gone.
-const foldersOf = path => path.split('/').map((_, index, parts) => lstatSync(parts.slice(0, index + 1).join('/') || '/', { throwIfNoEntry: false }) ?? null)
-// Whether a path goes through a link that is not older than the call: the call can have made its file before the link.
-const hasNewLink = (path, { time }) => foldersOf(path).some(stat => stat?.isSymbolicLink() && !(stat.birthtimeMs < time))
+// The folders that a path names one after the other, as lstat() gives them, or null in the place of one that is gone or
+// cannot be read.
+const foldersOf = path => path.split('/').map((_, index, parts) => {
+  try { return lstatSync(parts.slice(0, index + 1).join('/') || '/') } catch { return null }
+})
+// Whether the folders of a path are the same as when the call used it. One that is gone can have been a link, and
+// through a link that is not older than the call, the call can have made its file before the link.
+const isSteady = (path, { time }) => foldersOf(path).every(stat => stat && (!stat.isSymbolicLink() || stat.birthtimeMs < time))
 // A path with a variable, the output of a command, a backslash or a { in it is unknown, and so is one with a < or a >,
 // where a redirection begins right behind the word. One that begins with a ~ is unknown because valueOf() has already
 // replaced each ~ that a shell expands, and one with a = because zsh looks for a program of that name. A .. stays in
@@ -803,10 +807,10 @@ function* locate(call) {
       const next = isFollowed && to && !/^[-+]/.test(to) ? absolute(to, folder) : null
       // A cd to a folder that is not there failed, and the call may have gone on in the old one. A cd takes a .. out of
       // the text, and bash looks at the folder before it too.
-      const isThere = next && [next, resolve(next)].every(path => existsSync(`${path}/.`) && !hasNewLink(path, call))
+      const isThere = next && [next, resolve(next)].every(path => existsSync(`${path}/.`) && isSteady(path, call))
       // Joined to the end of the call with an &&, a cd that failed would have failed the call. Any other one counts only
-      // for a folder that was there before the call.
-      const isShown = isWhole && parsed(call).slice(parsed(call).indexOf(segment) + 1).every(({ chained }) => chained)
+      // for a folder that was there before the call. (Behind an && no command is sure in a call that is not read to its end.)
+      const isShown = parsed(call).slice(parsed(call).indexOf(segment) + 1).every(({ chained }) => chained)
       const isOld = isThere && [next, resolve(next)].every(path => foldersOf(path).every(stat => stat?.birthtimeMs < call.time))
       folder = isThere && !CHANGES_FOLDERS.test(call.input) && (isShown || isOld) ? resolve(next) : null
     } else if (segment.sure && (plain.storedIn || !['cd', 'pushd', 'popd'].includes(plain.name))) {
@@ -873,7 +877,7 @@ function pathRecord(calls, path, created) {
       const made = mktempMade(c, path)
       if (made) return { transcript: c.file, record: `${snippet(made.seg)} -> ${path}` }
       for (const s of located(c)) {
-        if (destinations(s).some(d => norm(d) === target && !hasNewLink(dirname(d), c))) return { transcript: c.file, record: snippet(s.seg) }
+        if (destinations(s).some(d => norm(d) === target && isSteady(dirname(d), c))) return { transcript: c.file, record: snippet(s.seg) }
       }
     }
   }
