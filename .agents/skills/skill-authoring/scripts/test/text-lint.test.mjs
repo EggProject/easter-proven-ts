@@ -105,6 +105,117 @@ test('fences in blockquotes and list items ignore code but retain container pros
   assert.deepEqual(rules('    ~~~\n    —\n    ~~~'), ['em-dash'])
 })
 
+// A text writes the double hyphen of an address as =- and that of prose as --. The linter reads -- for both and has to report exactly those of prose.
+const marked = (text) => {
+  const source = text.replaceAll('=-', '--')
+  const expected = [...text.matchAll(/--/g)].map(({ index }) => {
+    const lines = text.slice(0, index).split('\n')
+    return { line: lines.length, col: lines.at(-1).length + 1, rule: 'double-hyphen-dash' }
+  })
+  return { source, expected }
+}
+const assertMarked = (texts) => {
+  for (const text of texts) {
+    const { source, expected } = marked(text)
+    assert.deepEqual(lintText(source, 'sample.md').map(({ line, col, rule }) => ({ line, col, rule })), expected, JSON.stringify(source))
+  }
+}
+
+test('the address of a link is no prose', () => {
+  assertMarked([
+    '[cli](https://example.org/cli.html#=-option)',
+    '![image](one=-two.png "title")',
+    '[a](<one two=-three>)',
+    '[a]: https://example.org/#one=-two',
+    "  [a]: <one=-two> 'title'",
+    '> - [a]: one=-two',
+    '<https://example.org/#one=-two>',
+    '<one=-two@example.org>',
+    '# [a](one=-two) #',
+    '| [a](one=-two) | <https://example.org/#one=-two> |\n| - | - |',
+    '[![image](one=-two)](three=-four)',
+    '- [a](one=-two)\r\n\t[b](three=-four)',
+  ])
+  assert.deepEqual(rules('[a](one—two) [b](<one – two>) <https://example.org/one—two>\n\n[c]: one—two'), [])
+  assert.deepEqual(rules('one\r\n[a](two—)'), [])
+})
+
+test('the text and the title of a link and the prose beside it stay checked', () => {
+  assertMarked([
+    '[one -- two](three=-four)',
+    '[a](one=-two "three -- four")',
+    "[a](<one=-two> 'three--four')",
+    '[a](one=-two (three -- four))',
+    '[a]: one=-two "three -- four"',
+    '[a](one=-two) -- three',
+    '[a](one=-two)--three [b](four=-five) six -- seven',
+    'one -- [a](two=-three)',
+    '<https://example.org/one=-two> -- three',
+    '![one -- two](three=-four)',
+  ])
+  assert.deepEqual(lintText('😀 [a](one--two) 😀 three -- four', 'sample.md').map(({ line, col }) => ({ line, col })), [{ line: 1, col: 25 }])
+  assert.deepEqual(rules('[one — two](three "four — five")'), ['em-dash', 'em-dash'])
+})
+
+test('a placeholder in an address is reported', () => {
+  assert.deepEqual(lintText('[a](one--{{name}}) <https://example.org/one--{{name}}>\n\n[b]: one--{{name}}', 'sample.md', true).map(({ line, col, rule }) => ({ line, col, rule })), [
+    { line: 1, col: 10, rule: 'placeholder' },
+    { line: 1, col: 46, rule: 'placeholder' },
+    { line: 3, col: 11, rule: 'placeholder' },
+  ])
+})
+
+// CommonMark 0.31.2 (https://spec.commonmark.org/0.31.2/#link-destination) decides these cases; commonmark.js 0.31.2 and micromark 4.0.3 read each of them the same way.
+test('an address may stand on a line of its own, but holds no line break', () => {
+  assertMarked([
+    '[a](\none=-two)',
+    '[a](one=-two\n"three -- four")',
+    '[a]:\none=-two\n"three -- four"',
+    '[a](one--\ntwo)',
+    '[a](<one--\ntwo>)',
+    '<https://example.org/one--\ntwo>',
+    '[a]: one=-\ntwo--three',
+  ])
+})
+
+test('parentheses in an address are balanced, escaped or between angle brackets', () => {
+  assertMarked([
+    '[a](one(two(three=-four)))',
+    '[a](one(two(three(four=-five))))',
+    '[a](one(two(three=-four)))five--six)',
+    '[a](one(two(three(four=-five))))six--seven)',
+    '[a](one(two(three--four))',
+    '[a](one(two(three(four--five)))',
+    '[a]: one(two(three--four)',
+    '[a](one\\(two=-three)',
+    '[a](<one(two=-three>)',
+  ])
+})
+
+test('text that only looks like a link is prose', () => {
+  assertMarked([
+    '[a](b -- c)',
+    '[a](b--c d)',
+    '[a](<b--c>"d")',
+    '[a] (b--c)',
+    'a](b--c)',
+    '\\[a](b--c)',
+    '[a [b](c=-d) e](f--g)',
+    '[note]: one -- two',
+    '[note]: one--two three',
+    'text\n[note]: one--two',
+    '<https://example.org/one--two three>',
+    '<one--two>',
+    'https://example.org/one--two',
+    '<div>\n[a](b--c)\n</div>',
+    '    [a](b--c)',
+  ])
+})
+
+test('a footnote is prose, although CommonMark reads its first word as an address', () => {
+  assertMarked(['[^note]: one--two', '[^note]: [a](one=-two) three--four'])
+})
+
 test('CLI follows explicit and discovered symlinks once and terminates cycles', () => {
   const root = mkdtempSync(join(tmpdir(), 'text-lint-links-'))
   try {
