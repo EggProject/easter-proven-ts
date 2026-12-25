@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 const LEADER = '--leader'
 const PIPE = 3 // the first file descriptor behind the standard ones
 const MILLISECONDS = 1000
+const LONGEST_SECONDS = 2_147_483 // setTimeout() ends a longer time at once
 const NO_STATUS = 1
 const TIME_OVER = 124 // as timeout of the GNU coreutils
 const NOT_STARTED = 127 // as a shell
@@ -39,7 +40,7 @@ function start(seconds, command) {
 }
 
 if (role === LEADER) lead(rest)
-else if (Number(role) > 0 && rest.length > 0) start(role, rest)
+else if (Number(role) > 0 && Number(role) <= LONGEST_SECONDS && rest.length > 0) start(role, rest)
 else {
   console.error('usage: node run-group.mjs <seconds> <command> [arguments...]')
   process.exitCode = 2

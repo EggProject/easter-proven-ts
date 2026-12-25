@@ -58,7 +58,7 @@ test('the group ends when the script itself is ended by SIGKILL', async () => {
 
 test('a command that cannot be started gives 127, a wrong call the usage and 2', () => {
   assert.equal(run('30', 'no-such-command-of-this-test').status, 127)
-  for (const wrong of [[], ['30'], ['sh', 'ls']]) {
+  for (const wrong of [[], ['30'], ['sh', 'ls'], ['2147484', 'true']]) {
     const result = run(...wrong)
     assert.equal(result.status, 2)
     assert.match(result.stderr, /usage: node run-group\.mjs <seconds> <command>/)
