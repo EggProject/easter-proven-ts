@@ -22,14 +22,9 @@ func (analyzer *Analyzer) reachesContract(node *shimast.Node, seen map[*shimast.
 		return false
 	}
 
-	if name := referencedName(node); name != nil {
-		if analyzer.contractOf(node) != nil {
-			return true
-		}
-
-		if analyzer.namesContract(resolveTypeSymbol(analyzer.checker, name), seen) {
-			return true
-		}
+	if name := referencedName(node); name != nil && (analyzer.contractOf(node) != nil ||
+		analyzer.namesContract(resolveTypeSymbol(analyzer.checker, name), seen)) {
+		return true
 	}
 
 	return node.ForEachChild(func(child *shimast.Node) bool { return analyzer.reachesContract(child, seen) })
@@ -88,6 +83,7 @@ func (analyzer *Analyzer) declaresContract(declaration *shimast.Node, seen map[*
 		}
 
 		clear(seen)
+	default:
 	}
 
 	return found
@@ -122,8 +118,11 @@ func declaredTypes(declaration *shimast.Node) []*shimast.Node {
 }
 
 func signatureTypes(signature *shimast.Node) []*shimast.Node {
-	types := []*shimast.Node{signature.Type()}
-	for _, parameter := range signature.Parameters() {
+	parameters := signature.Parameters()
+	types := make([]*shimast.Node, settings.EmptyLength, singleMember+len(parameters))
+	types = append(types, signature.Type())
+
+	for _, parameter := range parameters {
 		types = append(types, parameter.Type())
 	}
 
@@ -171,15 +170,28 @@ func (analyzer *Analyzer) mayHaveConditions(current *shape, seen map[*shape]bool
 			analyzer.declaresContract(current.declaration, map[*shimast.Node]bool{})
 	}
 
-	return current.kind == shapeUnsupported ||
-		current.kind == shapeScalar && current.contract.Predicate != nil ||
+	return analyzer.hasOwnCondition(current) ||
 		slices.ContainsFunc(current.members, func(member *shape) bool {
 			return analyzer.mayHaveConditions(member, seen)
 		}) ||
 		slices.ContainsFunc(current.fields, func(declared *field) bool {
 			return analyzer.mayHaveConditions(declared.shape, seen)
-		}) ||
-		current.kind == shapeFunction && analyzer.signatureHasContract(current)
+		})
+}
+
+// hasOwnCondition reports whether a shape has a condition outside of its
+// members and fields.
+func (analyzer *Analyzer) hasOwnCondition(current *shape) bool {
+	switch current.kind {
+	case shapeUnsupported:
+		return true
+	case shapeScalar:
+		return current.contract.Predicate != nil
+	case shapeFunction:
+		return analyzer.signatureHasContract(current)
+	default:
+		return false
+	}
 }
 
 // signatureHasContract reports whether what a function takes or returns has a

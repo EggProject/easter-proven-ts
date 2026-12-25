@@ -33,78 +33,92 @@ func (analyzer *Analyzer) patternNames(pattern *shimast.Node, declared *shape) (
 			continue
 		}
 
-		part, isMissable, found := analyzer.patternPart(pattern, element, index, declared)
-		if !found {
-			part = unresolvedShape()
-			isKnown = isKnown && !analyzer.mayHaveConditions(declared, map[*shape]bool{})
+		bound, found := analyzer.boundPart(pattern, index, declared)
+		added, addedKnown := []patternName{bound}, true
+
+		if isPattern(bound.name) {
+			added, addedKnown = analyzer.patternNames(bound.name, bound.declared)
 		}
 
-		fallback := element.Initializer()
-		if fallback != nil {
-			part, isMissable = withoutUndefined(part), false
-		}
-
-		if element.Name().Kind == shimast.KindIdentifier {
-			names = append(names, patternName{
-				name: element.Name(), declared: part, fallback: fallback, isMissable: isMissable,
-			})
-
-			continue
-		}
-
-		inner, innerKnown := analyzer.patternNames(element.Name(), part)
-		names = append(names, inner...)
-		isKnown = isKnown && innerKnown
+		names = append(names, added...)
+		isKnown = isKnown && found && addedKnown
 	}
 
 	return names, isKnown
 }
 
+// boundPart is what one element of a pattern binds: a name, or a pattern that
+// takes the part apart in turn.
+func (analyzer *Analyzer) boundPart(pattern *shimast.Node, index int, declared *shape) (patternName, bool) {
+	element := pattern.Elements()[index]
+
+	part, found := analyzer.patternPart(pattern, index, declared)
+	if !found {
+		part = unresolvedShape()
+		found = !analyzer.mayHaveConditions(declared, map[*shape]bool{})
+	}
+
+	bound := patternName{name: element.Name(), declared: part, fallback: element.Initializer(), isMissable: false}
+	if bound.fallback != nil {
+		bound.declared = withoutUndefined(part)
+	} else {
+		bound.isMissable = pattern.Kind == shimast.KindArrayBindingPattern && declared.kind == shapeArray &&
+			!isRestElement(element)
+	}
+
+	return bound, found
+}
+
+func isRestElement(element *shimast.Node) bool {
+	return element.AsBindingElement().DotDotDotToken != nil
+}
+
 // patternPart is the declared type of what one element of a pattern takes out
-// of a value, and whether it can be missing there.
-func (analyzer *Analyzer) patternPart(
-	pattern, element *shimast.Node,
-	index int,
-	declared *shape,
-) (part *shape, isMissable, found bool) {
-	isRest := element.AsBindingElement().DotDotDotToken != nil
+// of a value.
+func (analyzer *Analyzer) patternPart(pattern *shimast.Node, index int, declared *shape) (*shape, bool) {
+	element := pattern.Elements()[index]
 
-	if pattern.Kind == shimast.KindArrayBindingPattern {
-		switch {
-		case declared.kind == shapeArray && isRest:
-			return arrayShape(declared.element()), false, true
-		case declared.kind == shapeArray:
-			return declared.element(), true, true
-		case declared.kind == shapeTuple && isRest && index <= len(declared.members):
-			rest := declared.members[index:]
-
-			return newShape(shapeTuple, "["+joinedNames(rest, argumentSeparator)+"]", rest...), false, true
-		default:
-			part, found = analyzer.valueUnder(declared, strconv.Itoa(index))
-
-			return part, false, found
-		}
+	switch {
+	case pattern.Kind == shimast.KindArrayBindingPattern && isRestElement(element):
+		return remainingElements(index, declared)
+	case pattern.Kind == shimast.KindArrayBindingPattern && declared.kind == shapeArray:
+		return declared.element(), true
+	case pattern.Kind == shimast.KindArrayBindingPattern:
+		return analyzer.valueUnder(declared, strconv.Itoa(index))
+	case isRestElement(element):
+		return analyzer.remainingFields(pattern, declared)
 	}
 
-	if isRest {
-		part, found = analyzer.remainingFields(pattern, declared)
-
-		return part, false, found
-	}
-
-	key := element.Name()
-	if element.PropertyName() != nil {
-		key = element.PropertyName()
-	}
-
-	name, named := literalPropertyName(key)
+	name, named := literalPropertyName(patternKey(element))
 	if !named {
-		return nil, false, false
+		return nil, false
 	}
 
-	part, found = analyzer.valueAt(declared, literalShape(javaScriptString(name)))
+	return analyzer.valueAt(declared, literalShape(javaScriptString(name)))
+}
 
-	return part, false, found
+// patternKey is the name of the field that an element of an object pattern
+// reads: price in { price } and in { price: amount }.
+func patternKey(element *shimast.Node) *shimast.Node {
+	if element.PropertyName() != nil {
+		return element.PropertyName()
+	}
+
+	return element.Name()
+}
+
+// remainingElements is the type of ...rest in an array pattern.
+func remainingElements(index int, declared *shape) (*shape, bool) {
+	switch {
+	case declared.kind == shapeArray:
+		return arrayShape(declared.element()), true
+	case declared.kind == shapeTuple && index <= len(declared.members):
+		rest := declared.members[index:]
+
+		return newShape(shapeTuple, "["+joinedNames(rest, argumentSeparator)+"]", rest...), true
+	default:
+		return nil, false
+	}
 }
 
 // remainingFields is the type of ...rest in an object pattern.
@@ -118,28 +132,24 @@ func (analyzer *Analyzer) remainingFields(pattern *shimast.Node, declared *shape
 	remaining.fields = slices.Clone(fields)
 
 	for _, element := range pattern.Elements() {
-		key := element.Name()
-		if element.PropertyName() != nil {
-			key = element.PropertyName()
-		}
-
-		if element.AsBindingElement().DotDotDotToken != nil {
+		if isRestElement(element) {
 			continue
 		}
 
-		name, named := literalPropertyName(key)
+		name, named := literalPropertyName(patternKey(element))
 		if !named {
 			return nil, false
 		}
 
-		remaining.fields = slices.DeleteFunc(remaining.fields, func(declared *field) bool { return declared.name == name })
+		remaining.fields = slices.DeleteFunc(remaining.fields, func(one *field) bool { return one.name == name })
 	}
 
 	return remaining, true
 }
 
 func isPattern(name *shimast.Node) bool {
-	return name != nil && (name.Kind == shimast.KindObjectBindingPattern || name.Kind == shimast.KindArrayBindingPattern)
+	return name != nil &&
+		(name.Kind == shimast.KindObjectBindingPattern || name.Kind == shimast.KindArrayBindingPattern)
 }
 
 // destructuredShape is the declared type of what a destructured parameter
@@ -156,13 +166,14 @@ func (analyzer *Analyzer) destructuredShape(parameter *shimast.Node) *shape {
 // patternChecks renders the checks of the names of a destructured parameter.
 func (analyzer *Analyzer) patternChecks(edits *fileEdits, parameter *shimast.Node, functionText string) []string {
 	names, _ := analyzer.patternNames(parameter.Name(), analyzer.destructuredShape(parameter))
+	location := analyzer.location(edits.file, parameter)
 
 	var checks []string
 
 	for _, bound := range names {
 		text := bound.name.Text()
 
-		call := edits.checkCall(bound.declared, text, functionText+" parameter "+text, analyzer.location(edits.file, parameter))
+		call := edits.checkCall(bound.declared, text, functionText+" parameter "+text, location)
 		if call == "" {
 			continue
 		}

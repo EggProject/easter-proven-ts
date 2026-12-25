@@ -93,12 +93,15 @@ func (edits *fileEdits) classCaptures() string {
 		return ""
 	}
 
-	captures := "const " + edits.prefix + applyHelper + " = Reflect.apply; "
+	var captures strings.Builder
+
+	captures.WriteString("const " + edits.prefix + applyHelper + " = Reflect.apply; ")
+
 	for _, class := range slices.Sorted(maps.Keys(edits.classes)) {
-		captures += "const " + edits.prefix + readerPrefix + class + " = " + readersOfClasses()[class] + "; "
+		captures.WriteString("const " + edits.prefix + readerPrefix + class + " = " + readersOfClasses()[class] + "; ")
 	}
 
-	return captures
+	return captures.String()
 }
 
 // readableHelperSource generates the test whether a reader of a class accepts
@@ -154,7 +157,7 @@ func (analyzer *Analyzer) patternShape(typeNode *shimast.Node) (*shape, bool) {
 
 	// A template of nothing but strings is string.
 	if !slices.ContainsFunc(texts, func(text string) bool { return text != "" }) &&
-		!slices.ContainsFunc(places, func(place *shape) bool { return place.contract.Primitive != settings.StringName }) {
+		!slices.ContainsFunc(places, func(place *shape) bool { return primitiveOf(place) != settings.StringName }) {
 		return places[settings.FirstElement], true
 	}
 

@@ -284,19 +284,20 @@ func (analyzer *Analyzer) proveInitializer(file *shimast.SourceFile, property *s
 }
 
 func (prover *prover) bindParameter(parameter *shimast.Node) {
-	declaration := parameter.AsParameterDeclaration()
-
 	name := parameter.Name()
-	if isPattern(name) && declaration.Type != nil {
+
+	switch {
+	case name == nil || parameter.Type() == nil:
+	case isPattern(name):
 		prover.bindParameterPattern(parameter)
-
-		return
+	case name.Kind == shimast.KindIdentifier:
+		prover.bindNamedParameter(parameter, name)
+	default:
 	}
+}
 
-	if name == nil || name.Kind != shimast.KindIdentifier || declaration.Type == nil {
-		return
-	}
-
+func (prover *prover) bindNamedParameter(parameter, name *shimast.Node) {
+	declaration := parameter.AsParameterDeclaration()
 	symbol := prover.symbolOf(name)
 	prover.bindBigInteger(declaration, symbol, name.Text())
 

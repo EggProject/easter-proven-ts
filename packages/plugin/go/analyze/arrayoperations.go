@@ -253,7 +253,7 @@ func (prover *prover) obligateCallbackParameter(operation *arrayOperation) {
 	)
 	prover.obligateShape(declared, element, place{
 		node:      operation.argument,
-		target:    target("argument "+name, " of the "+operation.method+" callback", "passes "+name, equalsText),
+		target:    target(argumentPrefix+name, " of the "+operation.method+" callback", passesPrefix+name, equalsText),
 		path:      "",
 		condition: facts,
 		optional:  false,

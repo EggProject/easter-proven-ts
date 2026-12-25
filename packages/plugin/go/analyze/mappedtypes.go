@@ -78,9 +78,18 @@ func (analyzer *Analyzer) mappedFrom(typeNode *shimast.Node, source *shape) *sha
 		}
 	}
 
+	if resolved, known := analyzer.mappedObject(typeNode, source); known {
+		return resolved
+	}
+
+	return analyzer.notStructural(typeNode)
+}
+
+// mappedObject resolves a mapped type whose keys become the fields of an object.
+func (analyzer *Analyzer) mappedObject(typeNode *shimast.Node, source *shape) (*shape, bool) {
 	keys, known := analyzer.mappedKeys(typeNode, source)
 	if !known {
-		return analyzer.notStructural(typeNode)
+		return nil, false
 	}
 
 	var sourceFields []*field
@@ -93,17 +102,17 @@ func (analyzer *Analyzer) mappedFrom(typeNode *shimast.Node, source *shape) *sha
 	for _, key := range keys {
 		fields, isKnown := analyzer.mappedFields(typeNode, key, sourceFields)
 		if !isKnown {
-			return analyzer.notStructural(typeNode)
+			return nil, false
 		}
 
 		resolved.fields = replaceFields(resolved.fields, fields)
 	}
 
 	if len(resolved.fields) == settings.EmptyLength {
-		return newShape(shapeNonNullish, "{}")
+		return newShape(shapeNonNullish, "{}"), true
 	}
 
-	return resolved
+	return resolved, true
 }
 
 // mappedKeys are the keys of a mapped type before they are renamed.
@@ -121,32 +130,29 @@ func (analyzer *Analyzer) mappedKeys(typeNode *shimast.Node, source *shape) ([]*
 func (analyzer *Analyzer) mappedFields(typeNode *shimast.Node, key *shape, sources []*field) ([]*field, bool) {
 	mapped := typeNode.AsMappedTypeNode()
 	scope := analyzer.scope.inner(mapped.TypeParameter.Symbol(), key)
-	name, _ := literalText(key)
-	names := []*shape{key}
 
-	if mapped.NameType != nil {
-		renamed, known := keyLiterals(analyzer.shapeWithin(scope, mapped.NameType))
-		if !known {
-			return nil, false
-		}
-
-		names = renamed
+	names, known := analyzer.mappedNames(mapped.NameType, key, scope)
+	if !known {
+		return nil, false
 	}
 
-	var origin *field
-	if index := slices.IndexFunc(sources, func(declared *field) bool { return declared.name == name }); index != notFound {
-		origin = sources[index]
+	name, _ := literalText(key)
+
+	origin := fieldNamed(sources, name)
+	if origin == nil {
+		origin = &field{shape: nil, name: name, optional: false, readonly: false, private: false, numeric: false}
 	}
 
 	result := field{
 		name:     name,
 		shape:    analyzer.shapeWithin(scope, mapped.Type),
-		optional: isModified(mapped.QuestionToken, origin != nil && origin.optional),
-		readonly: isModified(mapped.ReadonlyToken, origin != nil && origin.readonly),
+		optional: isModified(mapped.QuestionToken, origin.optional),
+		readonly: isModified(mapped.ReadonlyToken, origin.readonly),
 		private:  false,
 		numeric:  false,
 	}
-	if result.optional || origin != nil && origin.optional {
+
+	if result.optional || origin.optional {
 		result.shape = withoutUndefined(result.shape)
 	}
 
@@ -160,6 +166,16 @@ func (analyzer *Analyzer) mappedFields(typeNode *shimast.Node, key *shape, sourc
 	}
 
 	return fields, true
+}
+
+// mappedNames are the keys that the type after "as" makes of one key, or the
+// key itself when there is no such type.
+func (analyzer *Analyzer) mappedNames(nameType *shimast.Node, key *shape, scope *typeScope) ([]*shape, bool) {
+	if nameType == nil {
+		return []*shape{key}, true
+	}
+
+	return keyLiterals(analyzer.shapeWithin(scope, nameType))
 }
 
 // isModified is whether a field of a mapped type is optional or readonly: +?
@@ -210,17 +226,24 @@ func (analyzer *Analyzer) mappedEach(typeNode *shimast.Node, source *shape) (*sh
 			return mapped, true
 		})
 	case shapeArray:
-		return analyzer.mappedElements(typeNode, source, []string{settings.NumberName}), true
-	case shapeTuple:
-		names := make([]string, settings.EmptyLength, len(source.members))
-		for index := range source.members {
-			names = append(names, positionText(index))
-		}
+		contract, _ := primitiveCondition(shimast.KindNumberKeyword)
 
-		return analyzer.mappedElements(typeNode, source, names), true
+		return analyzer.mappedElements(typeNode, source, []*shape{analyzer.scalarShape(contract)}), true
+	case shapeTuple:
+		return analyzer.mappedElements(typeNode, source, positionsOf(source)), true
 	default:
 		return nil, false
 	}
+}
+
+// positionsOf are the keys of the elements of a tuple.
+func positionsOf(tuple *shape) []*shape {
+	positions := make([]*shape, settings.EmptyLength, len(tuple.members))
+	for index := range tuple.members {
+		positions = append(positions, literalShape(javaScriptString(positionText(index))))
+	}
+
+	return positions
 }
 
 // boundParameter is the type parameter that a written type names, when it
@@ -244,36 +267,20 @@ func (analyzer *Analyzer) boundParameter(typeNode *shimast.Node) *shimast.Symbol
 
 // mappedElements maps the element of an array, under the key number, or the
 // elements of a tuple, under their positions.
-func (analyzer *Analyzer) mappedElements(typeNode *shimast.Node, source *shape, names []string) *shape {
+func (analyzer *Analyzer) mappedElements(typeNode *shimast.Node, source *shape, keys []*shape) *shape {
 	mapped := typeNode.AsMappedTypeNode()
+	if source.kind == shapeTuple && isModified(mapped.QuestionToken, false) {
+		// Its elements can be missing, and such a tuple is not checked.
+		return analyzer.notStructural(typeNode)
+	}
+
 	resolved := *source
-	resolved.members = make([]*shape, settings.EmptyLength, len(names))
+	resolved.members = make([]*shape, settings.EmptyLength, len(keys))
 	resolved.readonly = isModified(mapped.ReadonlyToken, source.readonly)
 	resolved.declaration = nil
 
-	for _, name := range names {
-		key := literalShape(javaScriptString(name))
-
-		if source.kind == shapeArray {
-			contract, _ := primitiveCondition(shimast.KindNumberKeyword)
-			key = analyzer.scalarShape(contract)
-		}
-
-		element := analyzer.shapeWithin(analyzer.scope.inner(mapped.TypeParameter.Symbol(), key), mapped.Type)
-		if mapped.QuestionToken != nil {
-			element = withoutUndefined(element)
-
-			if mapped.QuestionToken.Kind != shimast.KindMinusToken {
-				element = optionalShape(element)
-			}
-		}
-
-		if source.kind == shapeTuple && isModified(mapped.QuestionToken, false) {
-			// Its elements can be missing, and such a tuple is not checked.
-			return analyzer.notStructural(typeNode)
-		}
-
-		resolved.members = append(resolved.members, element)
+	for _, key := range keys {
+		resolved.members = append(resolved.members, analyzer.mappedElement(mapped, key))
 	}
 
 	if source.kind == shapeArray {
@@ -284,4 +291,18 @@ func (analyzer *Analyzer) mappedElements(typeNode *shimast.Node, source *shape, 
 	}
 
 	return &resolved
+}
+
+// mappedElement maps one element of an array or a tuple.
+func (analyzer *Analyzer) mappedElement(mapped *shimast.MappedTypeNode, key *shape) *shape {
+	element := analyzer.shapeWithin(analyzer.scope.inner(mapped.TypeParameter.Symbol(), key), mapped.Type)
+
+	switch {
+	case mapped.QuestionToken == nil:
+		return element
+	case isModified(mapped.QuestionToken, false):
+		return optionalShape(withoutUndefined(element))
+	default:
+		return withoutUndefined(element)
+	}
 }

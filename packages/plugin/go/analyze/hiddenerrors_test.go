@@ -88,10 +88,7 @@ func TestHarmlessErrorsProveNoMoreThanRightCode(test *testing.T) {
 	)
 
 	for name, one := range map[string]struct {
-		hidden string
-		openly string
-		main   string
-		want   string
+		hidden, openly, main, want string
 	}{
 		"a namespace nobody declares": {
 			hidden: "declare function least(): Missing.Price;\n",

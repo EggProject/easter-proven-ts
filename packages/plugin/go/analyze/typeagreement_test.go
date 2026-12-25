@@ -2,6 +2,7 @@ package analyze_test
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -24,6 +25,8 @@ type PriceOf<Type> = Type extends { price: infer Found } ? Found : "none";
 // types. The plugin compares each of them with the type of the checker, and
 // reports the ones that differ, or that it cannot resolve.
 func TestTypesAgreeWithTheChecker(test *testing.T) {
+	test.Parallel()
+
 	operators := []string{
 		"Partial<%s>", "Required<%s>", "Readonly<%s>", "Deep<%s>", "Mutable<%s>", "NonNullable<%s>", "ElementOf<%s>",
 		"Boxed<%s>", "Wrapped<%s>", "Wrapped<ElementOf<%s>>", "IsNever<%s>", "DeepPartial<%s>",
@@ -34,11 +37,13 @@ func TestTypesAgreeWithTheChecker(test *testing.T) {
 		"{ a?: Price; readonly b: Item }", "(Price | undefined)[]", "`a${string}`", "Item & { extra: Price }",
 		"{ readonly 5: Price; name: string }",
 	}
-	keys := []string{
+	compared := []string{
 		"keyof Item", "keyof { 5: Price; name: string }", "Getters<{ readonly 5: Price; name: string }>",
 		"Required<[Item, Price]>", "Deep<[Item, Price]>", "NonNullable<null | undefined>",
 		"PriceOf<Item>", "PriceOf<Tree>", "PriceOf<Item & { extra: Price }>", "PriceOf<never>",
 	}
+
+	compared = slices.Grow(compared, len(operators)*len(operands))
 
 	var source strings.Builder
 
@@ -46,11 +51,11 @@ func TestTypesAgreeWithTheChecker(test *testing.T) {
 
 	for _, operator := range operators {
 		for _, operand := range operands {
-			keys = append(keys, fmt.Sprintf(operator, operand))
+			compared = append(compared, fmt.Sprintf(operator, operand))
 		}
 	}
 
-	for index, written := range keys {
+	for index, written := range compared {
 		fmt.Fprintf(&source, "export function value%d(value: { of: %s }): void { void value; }\n", index, written)
 	}
 

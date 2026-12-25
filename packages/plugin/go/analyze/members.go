@@ -256,12 +256,8 @@ func (prover *prover) declaredShapeOf(name *shimast.Node) *shape {
 	var declared []*shape
 
 	for _, declaration := range symbol.Declarations() {
-		switch declaration.Kind {
-		case shimast.KindPropertySignature, shimast.KindPropertyDeclaration, shimast.KindParameter:
-			if declaration.Type() != nil {
-				declared = appendNew(declared, prover.analyzer.shapeOf(declaration.Type()))
-			}
-		default:
+		if declaresField(declaration) && declaration.Type() != nil {
+			declared = appendNew(declared, prover.analyzer.shapeOf(declaration.Type()))
 		}
 	}
 
@@ -270,6 +266,13 @@ func (prover *prover) declaredShapeOf(name *shimast.Node) *shape {
 	}
 
 	return prover.analyzer.intersectionOf(declared)
+}
+
+// declaresField reports whether a declaration makes a field: a parameter of a
+// constructor can be one too.
+func declaresField(declaration *shimast.Node) bool {
+	return declaration.Kind == shimast.KindPropertySignature ||
+		declaration.Kind == shimast.KindPropertyDeclaration || declaration.Kind == shimast.KindParameter
 }
 
 // The array methods that add elements to an array.
@@ -335,7 +338,7 @@ func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver v
 		position := "items[" + strconv.Itoa(index-first) + "]"
 		where := place{
 			node:      argumentNode,
-			target:    target("argument "+position, " of "+calleeName, "passes "+position, equalsText),
+			target:    target(argumentPrefix+position, ofCallee+calleeName, passesPrefix+position, equalsText),
 			path:      "",
 			condition: nil,
 			optional:  false,

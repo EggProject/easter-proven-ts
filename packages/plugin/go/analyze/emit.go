@@ -30,6 +30,8 @@ type fileEdits struct {
 	file    *shimast.SourceFile
 	helpers map[string]*shape
 	names   map[*shape]string
+	// classes are the classes of the standard library the helpers check.
+	classes map[string]bool
 	prefix  string
 	edits   []edit
 	// checksArrays is set when a helper checks an array or a tuple, which
@@ -40,8 +42,6 @@ type fileEdits struct {
 	checksResolved bool
 	// checksPatterns is set when a helper checks a template literal type.
 	checksPatterns bool
-	// classes are the classes of the standard library the helpers check.
-	classes map[string]bool
 }
 
 func newFileEdits(file *shimast.SourceFile) *fileEdits {
@@ -362,6 +362,7 @@ func (edits *fileEdits) render() string {
 	names := slices.Sorted(maps.Keys(edits.helpers))
 
 	var helpers strings.Builder
+
 	if len(names) > settings.EmptyLength {
 		var checks strings.Builder
 		for _, helperName := range names {
@@ -372,7 +373,6 @@ func (edits *fileEdits) render() string {
 		helpers.WriteString(newline)
 		helpers.WriteString(edits.sharedHelpersSource())
 		helpers.WriteString(checks.String())
-
 		helpers.WriteString(newline)
 	}
 

@@ -24,20 +24,13 @@ func unresolvedShape() *shape {
 // unionOf is the union of shapes: a member that is a union itself is taken
 // apart, a member that stands there twice is left out, and never adds nothing.
 func unionOf(members []*shape) *shape {
-	var parts []*shape
+	if index := slices.IndexFunc(members, absorbsUnion); index != notFound {
+		return members[index]
+	}
 
+	var parts []*shape
 	for _, member := range members {
-		switch {
-		case member.kind == shapeNever:
-		case member.kind == shapeUnsupported, member.kind == shapeAnything && !member.unresolved:
-			return member
-		case member.kind == shapeUnion && member.declaration == nil:
-			for _, inner := range member.members {
-				parts = appendNew(parts, inner)
-			}
-		default:
-			parts = appendNew(parts, member)
-		}
+		parts = appendMember(parts, member)
 	}
 
 	switch len(parts) {
@@ -47,6 +40,27 @@ func unionOf(members []*shape) *shape {
 		return parts[elementMember]
 	default:
 		return newShape(shapeUnion, joinedNames(parts, unionSeparator), parts...)
+	}
+}
+
+// absorbsUnion reports whether a union with this member is the member itself:
+// it accepts everything, or it cannot be checked.
+func absorbsUnion(member *shape) bool {
+	return member.kind == shapeUnsupported || member.kind == shapeAnything && !member.unresolved
+}
+
+func appendMember(parts []*shape, member *shape) []*shape {
+	switch {
+	case member.kind == shapeNever:
+		return parts
+	case member.kind == shapeUnion && member.declaration == nil:
+		for _, inner := range member.members {
+			parts = appendNew(parts, inner)
+		}
+
+		return parts
+	default:
+		return appendNew(parts, member)
 	}
 }
 
@@ -72,13 +86,12 @@ func joinedNames(members []*shape, separator string) string {
 // intersectionOf is the intersection of shapes. What does not change a member
 // is left out: string & "price" is "price", and Item & {} is Item.
 func (analyzer *Analyzer) intersectionOf(members []*shape) *shape {
+	if index := slices.IndexFunc(members, absorbsIntersection); index != notFound {
+		return members[index]
+	}
+
 	parts := slices.Clone(members)
-
 	for _, member := range members {
-		if member.kind == shapeNever || member.kind == shapeUnsupported {
-			return member
-		}
-
 		parts = slices.DeleteFunc(parts, func(part *shape) bool {
 			return part != member && slices.Contains(parts, member) && analyzer.addsNothing(part, member)
 		})
@@ -88,18 +101,37 @@ func (analyzer *Analyzer) intersectionOf(members []*shape) *shape {
 		return parts[elementMember]
 	}
 
-	if index := slices.IndexFunc(parts, isNonNullish); index != notFound {
-		others := slices.Delete(slices.Clone(parts), index, index+singleMember)
-
-		switch {
-		case slices.ContainsFunc(others, isNullish):
-			return newShape(shapeNever, "never")
-		case len(others) == singleMember && others[elementMember].kind == shapeUnion:
-			return withoutNullish(others[elementMember])
-		}
+	if remaining, found := nonNullishPart(parts); found {
+		return remaining
 	}
 
 	return newShape(shapeIntersection, joinedNames(parts, intersectionSeparator), parts...)
+}
+
+// absorbsIntersection reports whether an intersection with this member is the
+// member itself.
+func absorbsIntersection(member *shape) bool {
+	return member.kind == shapeNever || member.kind == shapeUnsupported
+}
+
+// nonNullishPart is an intersection with {}, when it is simpler than that:
+// null & {} is never, and (Item | null) & {} is Item.
+func nonNullishPart(parts []*shape) (*shape, bool) {
+	index := slices.IndexFunc(parts, isNonNullish)
+	if index == notFound {
+		return nil, false
+	}
+
+	others := slices.Delete(slices.Clone(parts), index, index+singleMember)
+
+	switch {
+	case slices.ContainsFunc(others, isNullish):
+		return newShape(shapeNever, "never"), true
+	case len(others) == singleMember && others[elementMember].kind == shapeUnion:
+		return withoutNullish(others[elementMember]), true
+	default:
+		return nil, false
+	}
 }
 
 func isNonNullish(current *shape) bool { return current.kind == shapeNonNullish }

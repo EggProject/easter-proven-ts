@@ -28,7 +28,7 @@ func referencedName(typeNode *shimast.Node) *shimast.Node {
 
 // valueTypeShape resolves typeof value.
 func (analyzer *Analyzer) valueTypeShape(typeNode *shimast.Node) *shape {
-	symbol := resolveTypeSymbol(analyzer.checker, typeNode.AsTypeQueryNode().ExprName)
+	symbol := resolveTypeSymbol(analyzer.checker, referencedName(typeNode))
 	if symbol == nil || typeNode.TypeArguments() != nil || len(symbol.Declarations()) != singleMember {
 		return analyzer.notStructural(typeNode)
 	}
@@ -40,14 +40,21 @@ func (analyzer *Analyzer) valueTypeShape(typeNode *shimast.Node) *shape {
 		return analyzer.signatureShape(typeNode, declaration)
 	case shimast.KindVariableDeclaration, shimast.KindParameter, shimast.KindPropertySignature,
 		shimast.KindPropertyDeclaration:
-		if declaration.Type() != nil {
-			return analyzer.shapeOf(declaration.Type())
-		}
-
-		if initial := declaration.Initializer(); initial != nil && shimast.IsFunctionLike(initial) {
-			return analyzer.signatureShape(typeNode, initial)
-		}
+		return analyzer.variableTypeShape(typeNode, declaration)
 	default:
+		return analyzer.notStructural(typeNode)
+	}
+}
+
+// variableTypeShape resolves typeof value for a variable, a parameter or a
+// field: its written type, or the function it is made of.
+func (analyzer *Analyzer) variableTypeShape(typeNode, declaration *shimast.Node) *shape {
+	if declaration.Type() != nil {
+		return analyzer.shapeOf(declaration.Type())
+	}
+
+	if initial := declaration.Initializer(); initial != nil && shimast.IsFunctionLike(initial) {
+		return analyzer.signatureShape(typeNode, initial)
 	}
 
 	return analyzer.notStructural(typeNode)

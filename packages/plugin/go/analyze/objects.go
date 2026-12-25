@@ -109,15 +109,21 @@ func optionalShape(inner *shape) *shape {
 	return newShape(shapeUnion, inner.name+" | "+undefinedText, inner, literalShape(undefinedText))
 }
 
-// field returns the field of an object shape with the name.
 func (current *shape) field(name string) (*field, bool) {
-	for _, candidate := range current.fields {
+	found := fieldNamed(current.fields, name)
+
+	return found, found != nil
+}
+
+// fieldNamed is the field with a name, or nil.
+func fieldNamed(fields []*field, name string) *field {
+	for _, candidate := range fields {
 		if candidate.name == name {
-			return candidate, true
+			return candidate
 		}
 	}
 
-	return nil, false
+	return nil
 }
 
 // readField reads a field of an object. A field of a checked object carries
@@ -434,7 +440,8 @@ func literalPropertyName(name *shimast.Node) (string, bool) {
 	case shimast.KindIdentifier, shimast.KindStringLiteral, shimast.KindNumericLiteral:
 		return nameText(name), true
 	case shimast.KindComputedPropertyName:
-		if text := name.Expression(); text.Kind == shimast.KindStringLiteral || text.Kind == shimast.KindNumericLiteral {
+		text := name.Expression()
+		if text.Kind == shimast.KindStringLiteral || text.Kind == shimast.KindNumericLiteral {
 			return nameText(text), true
 		}
 

@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -107,10 +108,10 @@ func isUncheckedShape(resolved *shape) bool {
 
 // partsOf takes a union and boolean apart, as the checker does.
 func partsOf(resolved *shape) []*shape {
-	switch {
-	case resolved.kind == shapeNever:
+	switch resolved.kind {
+	case shapeNever:
 		return nil
-	case resolved.kind == shapeUnion:
+	case shapeUnion:
 		var parts []*shape
 		for _, member := range resolved.members {
 			parts = append(parts, partsOf(member)...)
@@ -141,19 +142,17 @@ func (analyzer *Analyzer) partsAgree(parts []*shape, types []*shimchecker.Type) 
 
 	parts = withoutAbsorbed(parts)
 
-	for _, part := range parts {
-		if !slices.ContainsFunc(types, func(one *shimchecker.Type) bool { return analyzer.partAgrees(part, one) }) {
-			return false
-		}
-	}
+	return everyHasOne(parts, types, analyzer.partAgrees) &&
+		everyHasOne(types, parts, func(one *shimchecker.Type, part *shape) bool {
+			return analyzer.partAgrees(part, one)
+		})
+}
 
-	for _, one := range types {
-		if !slices.ContainsFunc(parts, func(part *shape) bool { return analyzer.partAgrees(part, one) }) {
-			return false
-		}
-	}
-
-	return true
+// everyHasOne reports whether each of all has one among others that agrees.
+func everyHasOne[One, Other any](all []One, others []Other, agree func(one One, other Other) bool) bool {
+	return !slices.ContainsFunc(all, func(one One) bool {
+		return !slices.ContainsFunc(others, func(other Other) bool { return agree(one, other) })
+	})
 }
 
 // withoutAbsorbed leaves out the literals and templates that stand in a union
@@ -162,7 +161,8 @@ func withoutAbsorbed(parts []*shape) []*shape {
 	return slices.DeleteFunc(slices.Clone(parts), func(part *shape) bool {
 		return (part.kind == shapeLiteral || part.kind == shapePattern) &&
 			slices.ContainsFunc(parts, func(other *shape) bool {
-				return (other.kind == shapeScalar || other.kind == shapeTypeof) && primitiveOf(other) == primitiveOf(part)
+				return (other.kind == shapeScalar || other.kind == shapeTypeof) &&
+					primitiveOf(other) == primitiveOf(part)
 			})
 	})
 }
@@ -170,8 +170,11 @@ func withoutAbsorbed(parts []*shape) []*shape {
 // isOpenType reports whether a type accepts everything already, or depends on a
 // type parameter.
 func isOpenType(declared *shimchecker.Type) bool {
-	return declared.Flags()&(shimchecker.TypeFlagsAny|shimchecker.TypeFlagsInstantiableNonPrimitive) != noFlags ||
-		declared.Flags()&shimchecker.TypeFlagsIntersection != noFlags && slices.ContainsFunc(declared.Types(), isOpenType)
+	if declared.Flags()&shimchecker.TypeFlagsIntersection != noFlags {
+		return slices.ContainsFunc(declared.Types(), isOpenType)
+	}
+
+	return declared.Flags()&(shimchecker.TypeFlagsAny|shimchecker.TypeFlagsInstantiableNonPrimitive) != noFlags
 }
 
 // partAgrees compares a shape that is no union with a type that is no union.
@@ -254,26 +257,36 @@ func (analyzer *Analyzer) intersectionAgrees(part *shape, declared *shimchecker.
 // objectAgrees compares the elements of a collection or the fields of an object.
 func (analyzer *Analyzer) objectAgrees(part *shape, declared *shimchecker.Type) bool {
 	switch part.kind {
-	case shapeArray:
-		return shimchecker.Checker_isArrayType(analyzer.checker, declared) && analyzer.membersAgree(part, declared) &&
-			part.readonly == (declared.Symbol().Name() == readonlyArrayTypeName)
-	case shapeTuple:
-		return shimchecker.IsTupleType(declared) && analyzer.membersAgree(part, declared) &&
-			part.readonly == declared.TargetTupleType().IsReadonly()
-	case shapeMap, shapeSet:
-		symbol := declared.Symbol()
-
-		return symbol != nil && strings.HasSuffix(symbol.Name(), collectionNames[part.kind]) &&
-			analyzer.membersAgree(part, declared)
 	case shapeObject, shapeIntersection:
 		return analyzer.fieldsAgree(part, declared)
+	case shapeArray, shapeTuple, shapeMap, shapeSet:
+		return analyzer.collectionAgrees(part, declared) && analyzer.membersAgree(part, declared)
 	default:
 		return true
 	}
 }
 
-// collectionNames end the names of the collections: Map and ReadonlyMap.
-var collectionNames = map[shapeKind]string{shapeMap: mapTypeName, shapeSet: setTypeName}
+// collectionAgrees compares which collection two types are, and whether it is
+// readonly.
+func (analyzer *Analyzer) collectionAgrees(part *shape, declared *shimchecker.Type) bool {
+	switch part.kind {
+	case shapeArray:
+		return shimchecker.Checker_isArrayType(analyzer.checker, declared) &&
+			part.readonly == (declared.Symbol().Name() == readonlyArrayTypeName)
+	case shapeTuple:
+		return shimchecker.IsTupleType(declared) && part.readonly == declared.TargetTupleType().IsReadonly()
+	case shapeMap:
+		return isNamed(declared, mapTypeName, readonlyMapTypeName)
+	default:
+		return isNamed(declared, setTypeName, readonlySetTypeName)
+	}
+}
+
+func isNamed(declared *shimchecker.Type, names ...string) bool {
+	symbol := declared.Symbol()
+
+	return symbol != nil && slices.Contains(names, symbol.Name())
+}
 
 func (analyzer *Analyzer) membersAgree(part *shape, declared *shimchecker.Type) bool {
 	arguments := shimchecker.Checker_getTypeArguments(analyzer.checker, declared)
@@ -298,35 +311,28 @@ func (analyzer *Analyzer) fieldsAgree(part *shape, declared *shimchecker.Type) b
 		fields, known = analyzer.objectFields(part)
 	}
 
-	properties := map[string]*shimast.Symbol{}
-	for _, property := range shimchecker.Checker_getPropertiesOfType(analyzer.checker, declared) {
-		properties[shimstringutil.CombineSurrogatePairs(property.Name())] = property
-	}
+	properties := analyzer.propertiesOf(declared)
 
 	for _, one := range fields {
 		property, found := properties[one.name]
 		delete(properties, one.name)
 
-		if isUncheckedShape(one.shape) {
-			continue
-		}
-
-		if !found || !analyzer.fieldAgrees(one, property) {
+		if !isUncheckedShape(one.shape) && (!found || !analyzer.fieldAgrees(one, property)) {
 			return false
 		}
 	}
 
-	if !known {
-		return true
+	return !known || !slices.ContainsFunc(slices.Collect(maps.Values(properties)), isPlainProperty)
+}
+
+// propertiesOf are the properties of a type of the checker by their names.
+func (analyzer *Analyzer) propertiesOf(declared *shimchecker.Type) map[string]*shimast.Symbol {
+	properties := map[string]*shimast.Symbol{}
+	for _, property := range shimchecker.Checker_getPropertiesOfType(analyzer.checker, declared) {
+		properties[shimstringutil.CombineSurrogatePairs(property.Name())] = property
 	}
 
-	for _, property := range properties {
-		if isPlainProperty(property) {
-			return false
-		}
-	}
-
-	return true
+	return properties
 }
 
 func (analyzer *Analyzer) fieldAgrees(one *field, property *shimast.Symbol) bool {

@@ -425,14 +425,7 @@ func (analyzer *Analyzer) checkParameterContract(file *shimast.SourceFile, name 
 		analyzer.reportInvalidDefinition(file, parameterDeclaration.Type, contract)
 	}
 
-	part := unsupportedPart(analyzer.shapeOf(parameterDeclaration.Type))
-	if part == nil && isPattern(parameter.Name()) {
-		if _, known := analyzer.patternNames(parameter.Name(), analyzer.destructuredShape(parameter)); !known {
-			part = newShape(shapeUnsupported, nodeText(file, parameter.Name()))
-		}
-	}
-
-	if part != nil {
+	if part := analyzer.unsupportedParameterPart(file, parameter); part != nil {
 		analyzer.reportUnproven(file, parameterDeclaration.Type, &diagnostic.UnprovenReport{
 			Location:   analyzer.location(file, parameter),
 			Function:   name,
@@ -444,6 +437,21 @@ func (analyzer *Analyzer) checkParameterContract(file *shimast.SourceFile, name 
 			Hypotheses: nil,
 		})
 	}
+}
+
+// unsupportedParameterPart is the part of the type of a parameter that has a
+// contract the plugin cannot check, or nil.
+func (analyzer *Analyzer) unsupportedParameterPart(file *shimast.SourceFile, parameter *shimast.Node) *shape {
+	part := unsupportedPart(analyzer.shapeOf(parameter.Type()))
+	if part != nil || !isPattern(parameter.Name()) {
+		return part
+	}
+
+	if _, known := analyzer.patternNames(parameter.Name(), analyzer.destructuredShape(parameter)); known {
+		return nil
+	}
+
+	return newShape(shapeUnsupported, nodeText(file, parameter.Name()))
 }
 
 // returnContracts returns what the declared return type of a function asks

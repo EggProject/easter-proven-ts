@@ -194,18 +194,26 @@ func (analyzer *Analyzer) isOpen(typeNode *shimast.Node) bool {
 	var visit func(node *shimast.Node) bool
 
 	visit = func(node *shimast.Node) bool {
-		if name := referencedName(node); name != nil {
-			symbol := resolveTypeSymbol(analyzer.checker, name)
-			if symbol != nil && symbol.Flags()&shimast.SymbolFlagsTypeParameter != noFlags {
-				open = open || analyzer.isOpenParameter(symbol, typeNode)
-			}
-		}
+		open = open || analyzer.isOpenName(referencedName(node), typeNode)
 
 		return open || node.ForEachChild(visit)
 	}
 	visit(typeNode)
 
 	return open
+}
+
+// isOpenName reports whether a name in typeNode is a type parameter whose
+// argument is not known. The name can be nil.
+func (analyzer *Analyzer) isOpenName(name, typeNode *shimast.Node) bool {
+	if name == nil {
+		return false
+	}
+
+	symbol := resolveTypeSymbol(analyzer.checker, name)
+
+	return symbol != nil && symbol.Flags()&shimast.SymbolFlagsTypeParameter != noFlags &&
+		analyzer.isOpenParameter(symbol, typeNode)
 }
 
 // isOpenParameter reports whether the argument of a type parameter is not
@@ -247,12 +255,12 @@ func (analyzer *Analyzer) usedShape(
 		return analyzer.notStructural(typeNode)
 	}
 
-	key, name := analyzer.useOf(symbol, declaration, scope)
+	key := analyzer.useOf(declaration, scope)
 	if known, found := analyzer.usedShapes[key]; found {
 		return known
 	}
 
-	resolved := newShape(shapeObject, name)
+	resolved := newShape(shapeObject, nameOfUse(symbol, declaration, scope))
 	resolved.declaration = declaration
 	analyzer.usedShapes[key] = resolved
 
@@ -291,26 +299,29 @@ func (analyzer *Analyzer) scopeOfUse(typeNode, declaration *shimast.Node) *typeS
 	return scope
 }
 
-// useOf identifies a use of a generic declaration by its type arguments, and
-// names it: Box<Item>.
-func (analyzer *Analyzer) useOf(
-	symbol *shimast.Symbol,
-	declaration *shimast.Node,
-	scope *typeScope,
-) (typeUse, string) {
+// useOf identifies a use of a generic declaration by its type arguments.
+func (analyzer *Analyzer) useOf(declaration *shimast.Node, scope *typeScope) typeUse {
 	parameters := declaration.TypeParameters()
 	keys := make([]string, settings.EmptyLength, len(parameters))
-	names := make([]string, settings.EmptyLength, len(parameters))
 
 	for _, parameter := range parameters {
-		stands := scope.parameters[parameter.Symbol()]
-		keys = append(keys, analyzer.identityOf(stands)+strconv.FormatBool(scope.open[parameter.Symbol()]))
-		names = append(names, stands.name)
+		symbol := parameter.Symbol()
+		keys = append(keys, analyzer.identityOf(scope.parameters[symbol])+strconv.FormatBool(scope.open[symbol]))
 	}
 
-	key := typeUse{declaration: declaration, arguments: strings.Join(keys, argumentSeparator)}
+	return typeUse{declaration: declaration, arguments: strings.Join(keys, argumentSeparator)}
+}
 
-	return key, symbol.Name() + "<" + strings.Join(names, argumentSeparator) + ">"
+// nameOfUse names a use of a generic declaration: Box<Item>.
+func nameOfUse(symbol *shimast.Symbol, declaration *shimast.Node, scope *typeScope) string {
+	parameters := declaration.TypeParameters()
+	stands := make([]*shape, settings.EmptyLength, len(parameters))
+
+	for _, parameter := range parameters {
+		stands = append(stands, scope.parameters[parameter.Symbol()])
+	}
+
+	return symbol.Name() + "<" + joinedNames(stands, argumentSeparator) + ">"
 }
 
 // typeUse is a generic declaration with the identities of its type arguments.

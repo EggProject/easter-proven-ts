@@ -340,7 +340,7 @@ func (prover *prover) bindElementParameter(parameter *shimast.Node, receiver val
 		text := name.Text()
 		prover.obligateShape(declared, element, place{
 			node:      parameter,
-			target:    target("argument "+text, " of the "+method+" callback", "passes "+text, equalsText),
+			target:    target(argumentPrefix+text, " of the "+method+" callback", passesPrefix+text, equalsText),
 			path:      "",
 			condition: nil,
 			optional:  false,

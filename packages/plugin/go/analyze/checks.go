@@ -39,6 +39,12 @@ const (
 	endBlock          = "; } "
 	orElse            = " || "
 	argumentSeparator = ", "
+	// argumentPrefix begins the name of an argument in a message.
+	argumentPrefix = "argument "
+	// ofCallee stands between the name of an argument and that of the function.
+	ofCallee = " of "
+	// passesPrefix begins the advice on what to pass.
+	passesPrefix = "passes "
 	// returnFirstFailure ends the loop over the parts of a collection.
 	returnFirstFailure = "; if (failure !== \"\") { return failure; } } "
 )

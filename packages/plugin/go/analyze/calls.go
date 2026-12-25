@@ -254,7 +254,7 @@ func (prover *prover) obligateArgument(
 	name := declarationName(parameter)
 	where := place{
 		node:      argumentNode,
-		target:    target("argument "+name, " of "+calleeName, "passes "+name, equalsText),
+		target:    target(argumentPrefix+name, ofCallee+calleeName, passesPrefix+name, equalsText),
 		path:      "",
 		condition: nil,
 		optional:  parameter.QuestionToken() != nil || parameter.Initializer() != nil,
@@ -285,7 +285,7 @@ func (prover *prover) obligateRest(
 		if prover.analyzer.hasConditions(declared) {
 			prover.obligateUnknown(declared, place{
 				node:      argumentNodes[settings.FirstElement],
-				target:    target("argument "+name, " of "+calleeName, "passes "+name, equalsText),
+				target:    target(argumentPrefix+name, ofCallee+calleeName, passesPrefix+name, equalsText),
 				path:      "",
 				condition: nil,
 				optional:  false,
@@ -299,7 +299,7 @@ func (prover *prover) obligateRest(
 		position := name + "[" + strconv.Itoa(index) + "]"
 		where := place{
 			node:      argumentNodes[index],
-			target:    target("argument "+position, " of "+calleeName, "passes "+position, equalsText),
+			target:    target(argumentPrefix+position, ofCallee+calleeName, passesPrefix+position, equalsText),
 			path:      "",
 			condition: nil,
 			optional:  false,

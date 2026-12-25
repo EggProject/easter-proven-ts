@@ -2,7 +2,6 @@ package analyze
 
 import (
 	"encoding/json"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -43,22 +42,26 @@ func (analyzer *Analyzer) intersectionFields(members []*shape) ([]*field, bool) 
 		}
 
 		for _, next := range added {
-			index := slices.IndexFunc(fields, func(earlier *field) bool { return earlier.name == next.name })
-			if index == notFound {
-				fields = append(fields, next)
-
-				continue
-			}
-
-			merged := *next
-			merged.shape = analyzer.intersectionOf([]*shape{fields[index].shape, next.shape})
-			merged.optional = fields[index].optional && next.optional
-			merged.readonly = fields[index].readonly && next.readonly
-			fields[index] = &merged
+			fields = replaceFields(fields, []*field{analyzer.mergedField(fieldNamed(fields, next.name), next)})
 		}
 	}
 
 	return fields, true
+}
+
+// mergedField is a field that two members of an intersection have. The earlier
+// one is nil when only one of them has it.
+func (analyzer *Analyzer) mergedField(earlier, next *field) *field {
+	if earlier == nil {
+		return next
+	}
+
+	merged := *next
+	merged.shape = analyzer.intersectionOf([]*shape{earlier.shape, next.shape})
+	merged.optional = earlier.optional && next.optional
+	merged.readonly = earlier.readonly && next.readonly
+
+	return &merged
 }
 
 // keysOf is keyof a type: the union of the names of its public fields.
@@ -86,13 +89,13 @@ func (analyzer *Analyzer) keysOf(typeNode *shimast.Node, current *shape) *shape 
 // keyLiterals are the literal types of a union that can name fields: "price" and
 // 5, which names the field "5" and is a number all the same.
 func keyLiterals(keys *shape) ([]*shape, bool) {
-	literals := keys.members
-
 	switch keys.kind {
 	case shapeNever:
 		return nil, true
 	case shapeLiteral:
-		literals = []*shape{keys}
+		_, isText := literalText(keys)
+
+		return []*shape{keys}, isText
 	case shapeUnion:
 	default:
 		return nil, false
@@ -100,23 +103,13 @@ func keyLiterals(keys *shape) ([]*shape, bool) {
 
 	var found []*shape
 
-	for _, literal := range literals {
-		if literal.kind == shapeUnion {
-			added, known := keyLiterals(literal)
-			if !known {
-				return nil, false
-			}
-
-			found = append(found, added...)
-
-			continue
-		}
-
-		if _, isText := literalText(literal); !isText {
+	for _, member := range keys.members {
+		added, known := keyLiterals(member)
+		if !known {
 			return nil, false
 		}
 
-		found = append(found, literal)
+		found = append(found, added...)
 	}
 
 	return found, true
@@ -145,18 +138,15 @@ func literalText(literal *shape) (string, bool) {
 
 	if isStringLiteralText(literal.literal) {
 		var text string
-		if json.Unmarshal([]byte(literal.literal), &text) != nil {
-			return "", false
-		}
 
-		return text, true
+		decodeError := json.Unmarshal([]byte(literal.literal), &text)
+
+		return text, decodeError == nil
 	}
 
-	if _, parseError := strconv.ParseFloat(literal.literal, doubleBits); parseError != nil {
-		return "", false
-	}
+	_, parseError := strconv.ParseFloat(literal.literal, doubleBits)
 
-	return literal.literal, true
+	return literal.literal, parseError == nil
 }
 
 // finiteLiteral is the literal type of the number a text reads as.
@@ -195,35 +185,24 @@ func (analyzer *Analyzer) indexedAccessShape(typeNode *shimast.Node) *shape {
 
 // valueAt is the type of the values under the keys of a type.
 func (analyzer *Analyzer) valueAt(container, keys *shape) (*shape, bool) {
-	if analyzer.incomplete[container] {
+	switch {
+	case analyzer.incomplete[container]:
 		return nil, false
-	}
-
-	if container.kind == shapeUnion {
+	case container.kind == shapeUnion:
 		return eachMember(container.members, func(member *shape) (*shape, bool) {
 			return analyzer.valueAt(member, keys)
 		})
-	}
+	case keys.kind == shapeScalar && keys.contract.Primitive == settings.NumberName:
+		if container.kind == shapeArray || container.kind == shapeTuple {
+			return unionOf(container.members), true
+		}
 
-	isIndex := keys.kind == shapeScalar && keys.contract.Primitive == settings.NumberName
-
-	switch {
-	case isIndex && container.kind == shapeArray:
-		return container.element(), true
-	case isIndex && container.kind == shapeTuple:
-		return unionOf(container.members), true
-	case isIndex:
 		return nil, false
 	}
 
-	names, known := propertyNames(keys)
+	literals, known := keyLiterals(keys)
 	if !known {
 		return nil, false
-	}
-
-	literals := make([]*shape, settings.EmptyLength, len(names))
-	for _, name := range names {
-		literals = append(literals, literalShape(javaScriptString(name)))
 	}
 
 	return eachMember(literals, func(literal *shape) (*shape, bool) {
@@ -250,21 +229,24 @@ func (analyzer *Analyzer) valueUnder(container *shape, name string) (*shape, boo
 		return analyzer.scalarShape(contract), true
 	}
 
-	fields, known := analyzer.objectFields(container)
-	if !known {
+	return analyzer.fieldUnder(container, name)
+}
+
+// fieldUnder is the type of a field of an object, with undefined when the field
+// can be missing.
+func (analyzer *Analyzer) fieldUnder(container *shape, name string) (*shape, bool) {
+	fields, _ := analyzer.objectFields(container)
+
+	declared := fieldNamed(fields, name)
+	if declared == nil {
 		return nil, false
 	}
 
-	index := slices.IndexFunc(fields, func(declared *field) bool { return declared.name == name })
-	if index == notFound {
-		return nil, false
+	if declared.optional {
+		return unionOf([]*shape{declared.shape, literalShape(undefinedText)}), true
 	}
 
-	if fields[index].optional {
-		return unionOf([]*shape{fields[index].shape, literalShape(undefinedText)}), true
-	}
-
-	return fields[index].shape, true
+	return declared.shape, true
 }
 
 // eachMember is the union of what resolve gives for each member, or false when
@@ -295,25 +277,36 @@ func (analyzer *Analyzer) templateShape(typeNode *shimast.Node) *shape {
 
 		names, known := propertyNames(analyzer.shapeOf(part.Type))
 		if !known || len(texts)*len(names) > templateLimit {
-			if pattern, found := analyzer.patternShape(typeNode); found {
-				return pattern
-			}
-
-			return analyzer.notStructural(typeNode)
+			return analyzer.templateWithPlaces(typeNode)
 		}
 
-		longer := make([]string, settings.EmptyLength, len(texts)*len(names))
-
-		for _, text := range texts {
-			for _, name := range names {
-				longer = append(longer, text+name+part.Literal.Text())
-			}
-		}
-
-		texts = longer
+		texts = joinedTexts(texts, names, part.Literal.Text())
 	}
 
 	return textUnion(texts)
+}
+
+// templateWithPlaces resolves a template literal type whose texts cannot be
+// listed.
+func (analyzer *Analyzer) templateWithPlaces(typeNode *shimast.Node) *shape {
+	if pattern, found := analyzer.patternShape(typeNode); found {
+		return pattern
+	}
+
+	return analyzer.notStructural(typeNode)
+}
+
+// joinedTexts are all texts with each of the names and the text after them.
+func joinedTexts(texts, names []string, after string) []string {
+	joined := make([]string, settings.EmptyLength, len(texts)*len(names))
+
+	for _, text := range texts {
+		for _, name := range names {
+			joined = append(joined, text+name+after)
+		}
+	}
+
+	return joined
 }
 
 // templateLimit is how many texts a template literal type can stand for. More
@@ -331,7 +324,7 @@ func textUnion(texts []string) *shape {
 
 // intrinsicShape resolves the types of the standard library that the compiler
 // computes itself: NoInfer, and the ones that change the case of a text.
-func (analyzer *Analyzer) intrinsicShape(typeNode *shimast.Node, declaration *shimast.Node) *shape {
+func (analyzer *Analyzer) intrinsicShape(typeNode, declaration *shimast.Node) *shape {
 	parameters := declaration.TypeParameters()
 	if len(parameters) != singleMember || analyzer.scope == nil {
 		return analyzer.notStructural(typeNode)
@@ -343,17 +336,13 @@ func (analyzer *Analyzer) intrinsicShape(typeNode *shimast.Node, declaration *sh
 	}
 
 	change, found := textChanges()[declaration.Name().Text()]
-
 	names, known := propertyNames(stands)
-	if !found || !known {
+
+	if !found || !known || !isBasicLatin(strings.Join(names, "")) {
 		return analyzer.notStructural(typeNode)
 	}
 
 	for index, name := range names {
-		if !isBasicLatin(name) {
-			return analyzer.notStructural(typeNode)
-		}
-
 		names[index] = change(name)
 	}
 

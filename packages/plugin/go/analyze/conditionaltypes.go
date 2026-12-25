@@ -97,23 +97,12 @@ func (analyzer *Analyzer) relatesTo(
 		return analyzer.relatesTo(source, target.AsParenthesizedTypeNode().Type, inferred)
 	case shimast.KindInferType:
 		return analyzer.infers(source, target.AsInferTypeNode().TypeParameter, inferred)
-	case shimast.KindTypeOperator:
-		operator := target.AsTypeOperatorNode()
-		if operator.Operator != shimast.KindReadonlyKeyword || operator.Type.Kind != shimast.KindArrayType {
-			return undecidedRelation
-		}
-
-		return analyzer.elementRelatesTo(source, operator.Type.AsArrayTypeNode().ElementType, true, inferred)
-	case shimast.KindArrayType:
-		return analyzer.elementRelatesTo(source, target.AsArrayTypeNode().ElementType, false, inferred)
-	case shimast.KindTypeReference:
-		return analyzer.collectionRelatesTo(source, target, inferred)
 	case shimast.KindTypeLiteral:
 		return analyzer.fieldsRelateTo(source, target, inferred)
 	case shimast.KindFunctionType, shimast.KindConstructorType:
 		return analyzer.functionRelatesTo(source, target, inferred)
 	default:
-		return undecidedRelation
+		return analyzer.elementRelatesTo(source, analyzer.writtenArrayOf(target), inferred)
 	}
 }
 
@@ -144,55 +133,80 @@ func (analyzer *Analyzer) infers(
 	return related
 }
 
-// elementRelatesTo compares an array or a tuple with Element[].
-func (analyzer *Analyzer) elementRelatesTo(
-	source *shape,
-	element *shimast.Node,
-	isReadonly bool,
-	inferred map[*shimast.Symbol]*shape,
-) relation {
-	switch source.kind {
-	case shapeArray, shapeTuple:
-		if source.readonly && !isReadonly {
-			return notRelated
-		}
+// writtenArray is an array type as it is written: Element[], readonly Element[],
+// Array<Element> or ReadonlyArray<Element>.
+type writtenArray struct {
+	// element is nil for a type that is no array.
+	element  *shimast.Node
+	readonly bool
+}
 
-		return analyzer.relatesTo(unionOf(source.members), element, inferred)
-	case shapeScalar, shapeLiteral, shapeTypeof, shapePattern, shapeFunction:
-		return notRelated
+func (analyzer *Analyzer) writtenArrayOf(typeNode *shimast.Node) writtenArray {
+	switch typeNode.Kind {
+	case shimast.KindArrayType:
+		return writtenArray{element: typeNode.AsArrayTypeNode().ElementType, readonly: false}
+	case shimast.KindTypeOperator:
+		operator := typeNode.AsTypeOperatorNode()
+		if operator.Operator == shimast.KindReadonlyKeyword && operator.Type.Kind == shimast.KindArrayType {
+			return writtenArray{element: operator.Type.AsArrayTypeNode().ElementType, readonly: true}
+		}
+	case shimast.KindTypeReference:
+		return analyzer.referencedArray(typeNode)
 	default:
-		// Every array has a length.
-		fields, known := analyzer.objectFields(source)
-		if known && !slices.ContainsFunc(fields, func(one *field) bool { return one.name == lengthProperty }) {
-			return notRelated
-		}
+	}
 
-		return undecidedRelation
+	return writtenArray{element: nil, readonly: false}
+}
+
+// referencedArray is writtenArrayOf for Array<Element> and
+// ReadonlyArray<Element> of the standard library.
+func (analyzer *Analyzer) referencedArray(typeNode *shimast.Node) writtenArray {
+	symbol := resolveTypeSymbol(analyzer.checker, typeNode.AsTypeReferenceNode().TypeName)
+	isArray := symbol != nil && (symbol.Name() == arrayTypeName || symbol.Name() == readonlyArrayTypeName) &&
+		len(symbol.Declarations()) > settings.EmptyLength &&
+		isStandardLibraryFile(sourceFileOf(symbol.Declarations()[settings.FirstElement]))
+
+	if !isArray {
+		return writtenArray{element: nil, readonly: false}
+	}
+
+	return writtenArray{
+		element:  typeNode.TypeArguments()[elementMember],
+		readonly: symbol.Name() == readonlyArrayTypeName,
 	}
 }
 
-// collectionRelatesTo compares with Array<infer Element> and with the other
-// collections of the standard library that are checked structurally.
-func (analyzer *Analyzer) collectionRelatesTo(
+// elementRelatesTo compares an array or a tuple with a written array type.
+func (analyzer *Analyzer) elementRelatesTo(
 	source *shape,
-	target *shimast.Node,
+	target writtenArray,
 	inferred map[*shimast.Symbol]*shape,
 ) relation {
-	symbol := resolveTypeSymbol(analyzer.checker, target.AsTypeReferenceNode().TypeName)
-	arguments := target.TypeArguments()
-
-	if symbol == nil || len(symbol.Declarations()) == settings.EmptyLength ||
-		!isStandardLibraryFile(sourceFileOf(symbol.Declarations()[settings.FirstElement])) {
+	switch {
+	case target.element == nil:
 		return undecidedRelation
-	}
-
-	switch symbol.Name() {
-	case arrayTypeName, readonlyArrayTypeName:
-		return analyzer.elementRelatesTo(
-			source, arguments[elementMember], symbol.Name() == readonlyArrayTypeName, inferred)
+	case source.kind != shapeArray && source.kind != shapeTuple:
+		return analyzer.relatesToNoElements(source)
+	case source.readonly && !target.readonly:
+		return notRelated
 	default:
-		return undecidedRelation
+		return analyzer.relatesTo(unionOf(source.members), target.element, inferred)
 	}
+}
+
+// relatesToNoElements is the relation to an array type of what is no array and
+// no tuple itself.
+func (analyzer *Analyzer) relatesToNoElements(source *shape) relation {
+	if isPrimitiveShape(source) || source.kind == shapeFunction {
+		return notRelated
+	}
+
+	// Every array has a length.
+	if fields, known := analyzer.objectFields(source); known && fieldNamed(fields, lengthProperty) == nil {
+		return notRelated
+	}
+
+	return undecidedRelation
 }
 
 // fieldsRelateTo compares an object with { price: infer Price }.
@@ -206,25 +220,29 @@ func (analyzer *Analyzer) fieldsRelateTo(
 		return undecidedRelation
 	}
 
-	result := related
+	return combined(target.Members(), related, bothRelate, func(member *shimast.Node) relation {
+		return analyzer.fieldRelatesTo(fields, member, inferred)
+	})
+}
 
-	for _, member := range target.Members() {
-		name, named := fieldName(member)
-		if !named || member.Kind != shimast.KindPropertySignature || member.QuestionToken() != nil {
-			return undecidedRelation
-		}
-
-		declared, found := (&shape{fields: fields}).field(name)
-
-		switch {
-		case !found || declared.optional || declared.private:
-			return notRelated
-		default:
-			result = bothRelate(result, analyzer.relatesTo(declared.shape, member.Type(), inferred))
-		}
+// fieldRelatesTo compares the field of the same name with one field of a
+// written object type.
+func (analyzer *Analyzer) fieldRelatesTo(
+	fields []*field,
+	member *shimast.Node,
+	inferred map[*shimast.Symbol]*shape,
+) relation {
+	name, named := fieldName(member)
+	if !named || member.Kind != shimast.KindPropertySignature || member.QuestionToken() != nil {
+		return undecidedRelation
 	}
 
-	return result
+	declared := fieldNamed(fields, name)
+	if declared == nil || declared.optional || declared.private {
+		return notRelated
+	}
+
+	return analyzer.relatesTo(declared.shape, member.Type(), inferred)
 }
 
 // isAnyFunction reports whether a written type is a function that takes any
@@ -244,37 +262,51 @@ func (analyzer *Analyzer) functionRelatesTo(
 	case shapeScalar, shapeLiteral, shapeTypeof, shapePattern, shapeArray, shapeTuple:
 		return notRelated
 	case shapeFunction:
+		if analyzer.takesArguments(source, target, inferred) {
+			return analyzer.resultRelatesTo(source, target.Type(), inferred)
+		}
+
+		return undecidedRelation
 	default:
 		return undecidedRelation
 	}
+}
 
+// takesArguments compares how a function is called with a written function type.
+func (analyzer *Analyzer) takesArguments(
+	source *shape,
+	target *shimast.Node,
+	inferred map[*shimast.Symbol]*shape,
+) bool {
 	signature := source.signature
 	if signature == nil || len(signature.TypeParameters()) > settings.EmptyLength ||
 		len(target.TypeParameters()) > settings.EmptyLength ||
 		isConstructed(signature) != (target.Kind == shimast.KindConstructorType) {
-		return undecidedRelation
+		return false
 	}
 
-	for _, parameter := range target.Parameters() {
-		if !analyzer.takesParameters(source, parameter, inferred) {
+	return !slices.ContainsFunc(target.Parameters(), func(parameter *shimast.Node) bool {
+		return !analyzer.takesParameters(source, parameter, inferred)
+	})
+}
+
+// resultRelatesTo compares what a function returns with a written type, which
+// is unknown or any when it has no place to infer.
+func (analyzer *Analyzer) resultRelatesTo(
+	source *shape,
+	written *shimast.Node,
+	inferred map[*shimast.Symbol]*shape,
+) relation {
+	if hasInferredPlace(written) {
+		result, known := analyzer.functionResult(source)
+		if !known {
 			return undecidedRelation
 		}
+
+		return analyzer.relatesTo(result, written, inferred)
 	}
 
-	result, known := analyzer.functionResult(source)
-	if !known {
-		if hasInferredPlace(target.Type()) {
-			return undecidedRelation
-		}
-
-		result = anythingShape()
-	}
-
-	if targetResult := target.Type(); hasInferredPlace(targetResult) {
-		return analyzer.relatesTo(result, targetResult, inferred)
-	}
-
-	if resolved := analyzer.shapeOf(target.Type()); resolved.kind != shapeAnything || resolved.unresolved {
+	if resolved := analyzer.shapeOf(written); resolved.kind != shapeAnything || resolved.unresolved {
 		return undecidedRelation
 	}
 
@@ -299,8 +331,8 @@ func (analyzer *Analyzer) takesParameters(
 	}
 
 	if isThisParameter(parameter) {
-		return typeNode.Kind == shimast.KindInferType &&
-			analyzer.infers(analyzer.receiverShape(source), typeNode.AsInferTypeNode().TypeParameter, inferred) == related
+		return typeNode.Kind == shimast.KindInferType && analyzer.infers(
+			analyzer.receiverShape(source), typeNode.AsInferTypeNode().TypeParameter, inferred) == related
 	}
 
 	if parameter.AsParameterDeclaration().DotDotDotToken == nil {
