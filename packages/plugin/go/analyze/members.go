@@ -93,9 +93,31 @@ func (prover *prover) assignElement(assigned *shimast.Node, stored value) {
 			prover.obligateShape(element, stored, where)
 		}
 	default:
-		declared := prover.declaredShapeOf(access.ArgumentExpression)
+		prover.exposeUntyped(access.Expression, object)
+		prover.assignKeyed(access, object, stored, where)
+	}
+}
+
+// assignKeyed stores a value in every field that object[key] can name.
+func (prover *prover) assignKeyed(
+	access *shimast.ElementAccessExpression, object, stored value, where place,
+) {
+	for _, declared := range prover.keyedTypes(access) {
+		if stored.source != nil && prover.keepsWritten(declared, stored.source, stored) {
+			continue
+		}
+
 		prover.heldByWeaker(declared, stored, identityOf(object))
 		prover.obligateShape(declared, stored, where)
+	}
+}
+
+// exposeUntyped ends the facts of every object that a changed list can be: the
+// prover does not analyse the list, and no annotation shows what its elements
+// have to satisfy.
+func (prover *prover) exposeUntyped(list *shimast.Node, changed value) {
+	if !changed.isKnown() && prover.analyzer.isArrayLikeNode(list) && prover.analyzer.writtenType(list) == nil {
+		prover.exposeSourceTo(anythingShape(), list)
 	}
 }
 
@@ -259,14 +281,20 @@ func arrayChangeArguments() map[string]int {
 }
 
 // changedElement is the element type the elements a method call adds to its
-// receiver must keep, or nil when the receiver is not a known array or the
-// type has no conditions.
+// receiver must keep, or nil when the receiver is no array or the type has no
+// conditions. The declared type shows it for one of two arrays that a condition
+// chooses.
 func (prover *prover) changedElement(callee *shimast.Node, receiver value) *shape {
-	if receiver.array == nil || !isMemberAccess(callee) {
-		return nil
+	var element *shape
+
+	switch {
+	case receiver.array != nil:
+		element = prover.writtenElement(callee.Expression(), receiver.array)
+	case prover.analyzer.isArrayLikeNode(callee.Expression()):
+		element = prover.analyzer.elementType(prover.analyzer.writtenType(callee.Expression()))
+	default:
 	}
 
-	element := prover.writtenElement(callee.Expression(), receiver.array)
 	if element == nil || !prover.analyzer.hasConditions(element) {
 		return nil
 	}
@@ -277,6 +305,15 @@ func (prover *prover) changedElement(callee *shimast.Node, receiver value) *shap
 // obligateArrayChange records that every element push, unshift, splice or
 // fill adds to an array with a declared element type satisfies it.
 func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver value, arguments []value) {
+	if !isMemberAccess(callee) {
+		return
+	}
+
+	added := prover.addedArguments(node, callee)
+	if added.first < added.end {
+		prover.exposeUntyped(callee.Expression(), receiver)
+	}
+
 	element := prover.changedElement(callee, receiver)
 	if element == nil {
 		return
@@ -284,7 +321,6 @@ func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver v
 
 	calleeName := nodeText(prover.file, callee)
 
-	added := prover.addedArguments(node, callee)
 	for index := added.first; index < added.end; index++ {
 		argumentNode := node.Arguments()[index]
 		position := "items[" + strconv.Itoa(index-added.first) + "]"
@@ -296,19 +332,41 @@ func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver v
 			optional:  false,
 		}
 
-		if argumentNode.Kind == shimast.KindSpreadElement {
-			prover.obligateUnknown(
-				element,
-				where,
-				"the elements of "+nodeText(prover.file, argumentNode),
-			)
-
-			continue
+		if receiver.array != nil || !prover.keepsWritten(element, argumentNode, arguments[index]) {
+			prover.obligateAdded(element, receiver, arguments[index], where)
 		}
-
-		prover.heldByWeaker(element, arguments[index], receiver.array.identity)
-		prover.obligateShape(element, arguments[index], where)
 	}
+}
+
+// obligateAdded records that an argument, or every element of a spread one,
+// satisfies the element type of the array it is added to.
+func (prover *prover) obligateAdded(element *shape, receiver, argument value, where place) {
+	if where.node.Kind == shimast.KindSpreadElement {
+		prover.obligateUnknown(element, where, "the elements of "+nodeText(prover.file, where.node))
+
+		return
+	}
+
+	prover.heldByWeaker(element, argument, identityOf(receiver))
+	prover.obligateShape(element, argument, where)
+}
+
+// keepsWritten reports whether the type of an argument that the prover does not
+// know, or of the elements of a spread one, asks for all that another type does.
+// A function captures names whose values the prover does not know, but their
+// types still hold.
+func (prover *prover) keepsWritten(declared *shape, expression *shimast.Node, argument value) bool {
+	var written *shape
+
+	switch {
+	case expression.Kind == shimast.KindSpreadElement:
+		written = prover.analyzer.spreadType(expression.Expression())
+	case !argument.isKnown():
+		written = prover.analyzer.writtenType(expression)
+	default:
+	}
+
+	return written != nil && prover.analyzer.preserves(written, declared)
 }
 
 // argumentRange are the arguments of a call from first to the one before end.

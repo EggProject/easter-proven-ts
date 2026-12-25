@@ -245,12 +245,16 @@ func holdsNoObject(declared *shape) bool {
 	return declared.kind == shapeScalar || declared.kind == shapeLiteral || declared.kind == shapeTypeof
 }
 
-// partsOfShape are the types of the members, the elements and the fields of
-// a type.
+// partsOfShape are the types of the members, the elements, the fields and the
+// indexed values of a type.
 func partsOfShape(declared *shape) []*shape {
 	parts := slices.Clone(declared.members)
 	for _, inner := range declared.fields {
 		parts = append(parts, inner.shape)
+	}
+
+	if declared.indexed != nil {
+		parts = append(parts, declared.indexed)
 	}
 
 	return parts

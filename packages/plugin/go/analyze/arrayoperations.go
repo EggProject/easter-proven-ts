@@ -33,7 +33,7 @@ type arrayOperation struct {
 // arrayOperations are the modelled array methods.
 func arrayOperations() map[string]arrayOperationKind {
 	return map[string]arrayOperationKind{
-		"map":          (*prover).arrayMap,
+		mapMethod:      (*prover).arrayMap,
 		filterMethod:   (*prover).arrayFilter,
 		"flatMap":      (*prover).arrayFlatMap,
 		"every":        (*prover).arrayEvery,
@@ -48,6 +48,7 @@ func arrayOperations() map[string]arrayOperationKind {
 const (
 	includesMethod = "includes"
 	filterMethod   = "filter"
+	mapMethod      = "map"
 	findMethod     = "find"
 )
 

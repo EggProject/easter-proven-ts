@@ -94,6 +94,9 @@ type Analyzer struct {
 	// bindingTypes those through which variables and parameters are written.
 	classShapes  map[*shimast.Node]*shape
 	bindingTypes map[*shimast.Symbol]*shape
+	// eitherShapes are the unions made for a value that is one of several, by
+	// their first member.
+	eitherShapes map[*shape][]*shape
 	// readonlyTypes remembers readonlyThroughout.
 	readonlyTypes map[*shimchecker.Type]bool
 	conditions    map[*shape]bool
@@ -145,6 +148,7 @@ func New(
 		scalarShapes:      map[string]*shape{},
 		classShapes:       map[*shimast.Node]*shape{},
 		bindingTypes:      map[*shimast.Symbol]*shape{},
+		eitherShapes:      map[*shape][]*shape{},
 		readonlyTypes:     map[*shimchecker.Type]bool{},
 		conditions:        map[*shape]bool{},
 		reported:          map[string]bool{},

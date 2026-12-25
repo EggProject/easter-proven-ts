@@ -240,8 +240,122 @@ func (prover *prover) exposeTo(declared *shape, stored value) {
 		prover.exposeObjectTo(declared, stored.object)
 	case stored.array != nil && !prover.lending[stored.array.identity]:
 		prover.exposeArrayTo(declared, stored.array)
+	case stored.source != nil:
+		prover.exposeSourceTo(declared, stored.source)
 	default:
 	}
+}
+
+// exposeSourceTo is exposeTo for a value the prover does not analyse, such as
+// one of two objects a condition chooses: every object it can be, or be a part
+// of, is exposed when the declared type allows a write that breaks a condition
+// of it. What a function captured is changed by its code and not through its
+// type.
+func (prover *prover) exposeSourceTo(declared *shape, source *shimast.Node) {
+	if prover.analyzer.isCallable(source) {
+		return
+	}
+
+	groups := prover.valueGroups()
+	for symbol, current := range prover.state {
+		if prover.analyzer.breaksThrough(declared, source, symbol, ownShapeOf(current)) &&
+			groups.canBe(source, symbol) {
+			prover.exposeValue(current)
+		}
+	}
+}
+
+// canBe reports whether an expression can give an object that a variable holds,
+// or a part of it.
+func (reader *groupReader) canBe(source *shimast.Node, symbol *shimast.Symbol) bool {
+	group := reader.groupOf(source)
+
+	return group != nil && group.root() == reader.symbolGroup(symbol).root()
+}
+
+// breaksThrough reports whether a write through an expression, as a value of
+// type declared, can break a condition of the value of a variable.
+func (analyzer *Analyzer) breaksThrough(
+	declared *shape, source *shimast.Node, symbol *shimast.Symbol, own *shape,
+) bool {
+	return own != nil && analyzer.canBreak(declared, own) && !analyzer.readTogether(source, symbol)
+}
+
+// readTogether reports whether an expression reads a name of the pattern that
+// declares a variable, and the pattern reads what a call gives: the ownership
+// rules know which names of it can be one object (sharesParts).
+func (analyzer *Analyzer) readTogether(source *shimast.Node, symbol *shimast.Symbol) bool {
+	pattern := patternAround(analyzer.variableRead(source))
+	if pattern == nil || pattern != patternAround(symbol) {
+		return false
+	}
+
+	read := sourceOfPattern(pattern)
+	if read == nil {
+		return false
+	}
+
+	read = skipOuter(read)
+	if read.Kind == shimast.KindAwaitExpression {
+		read = skipOuter(read.Expression())
+	}
+
+	return read.Kind == shimast.KindCallExpression
+}
+
+// variableRead is the variable that an expression reads a part of. A constant
+// stands for what it is read from.
+func (analyzer *Analyzer) variableRead(expression *shimast.Node) *shimast.Symbol {
+	for {
+		expression = containerRead(expression)
+		if expression.Kind != shimast.KindIdentifier {
+			return nil
+		}
+
+		symbol := analyzer.valueSymbol(expression)
+
+		initializer := constantInitializer(symbol)
+		if initializer == nil || within(expression, symbol.ValueDeclaration()) {
+			return symbol
+		}
+
+		expression = initializer
+	}
+}
+
+// containerRead is the expression whose value, or a part of it, a chain of
+// members reads.
+func containerRead(expression *shimast.Node) *shimast.Node {
+	expression = skipOuter(expression)
+	for isMemberAccess(expression) {
+		expression = skipOuter(expression.Expression())
+	}
+
+	return expression
+}
+
+// constantInitializer is the value a constant is declared with, or nil for a
+// name of a pattern and for what is no constant.
+func constantInitializer(symbol *shimast.Symbol) *shimast.Node {
+	if symbol == nil || !isConstant(symbol) || symbol.ValueDeclaration().Kind != shimast.KindVariableDeclaration {
+		return nil
+	}
+
+	return symbol.ValueDeclaration().Initializer()
+}
+
+// patternAround is the whole pattern that declares a variable, or nil.
+func patternAround(symbol *shimast.Symbol) *shimast.Node {
+	if symbol == nil || symbol.ValueDeclaration() == nil {
+		return nil
+	}
+
+	var pattern *shimast.Node
+	for current := symbol.ValueDeclaration(); current.Kind == shimast.KindBindingElement; current = pattern.Parent {
+		pattern = current.Parent
+	}
+
+	return pattern
 }
 
 func (prover *prover) exposeObjectTo(declared *shape, object *objectValue) {
@@ -330,6 +444,14 @@ func (prover *prover) expose(current *identity) {
 // markExposed records the epoch a container is first exposed in, and the
 // epoch analysed code first aliases it in.
 func (prover *prover) markExposed(current *identity) {
+	if current.exposedSince != notExposed && (current.aliasedSince != notExposed || prover.exposingUnanalysed) {
+		return
+	}
+
+	prover.exposures = append(prover.exposures, exposure{
+		object: current, exposedSince: current.exposedSince, aliasedSince: current.aliasedSince,
+	})
+
 	if current.exposedSince == notExposed {
 		current.exposedSince = prover.epoch
 	}
@@ -337,6 +459,48 @@ func (prover *prover) markExposed(current *identity) {
 	if current.aliasedSince == notExposed && !prover.exposingUnanalysed {
 		current.aliasedSince = prover.epoch
 	}
+}
+
+// exposure is an object and since when it was exposed.
+type exposure struct {
+	object       *identity
+	exposedSince int
+	aliasedSince int
+}
+
+// takeExposuresBack makes every object as exposed as it was before the exposures
+// after the first ones, and returns how exposed they were until now: the code of
+// else does not run after the code beside it.
+func (prover *prover) takeExposuresBack(first int) []exposure {
+	taken := make([]exposure, settings.EmptyLength, len(prover.exposures)-first)
+
+	for _, before := range slices.Backward(prover.exposures[first:]) {
+		current := before.object
+		taken = append(taken, exposure{
+			object: current, exposedSince: current.exposedSince, aliasedSince: current.aliasedSince,
+		})
+		current.exposedSince, current.aliasedSince = before.exposedSince, before.aliasedSince
+	}
+
+	return taken
+}
+
+// exposeAgain exposes the objects that were exposed on another path, too.
+func exposeAgain(taken []exposure) {
+	for index := range taken {
+		before := &taken[index]
+		before.object.exposedSince = earlierEpoch(before.object.exposedSince, before.exposedSince)
+		before.object.aliasedSince = earlierEpoch(before.object.aliasedSince, before.aliasedSince)
+	}
+}
+
+// earlierEpoch is the first of two epochs, each of which can be notExposed.
+func earlierEpoch(first, second int) int {
+	if first == notExposed || second != notExposed && second < first {
+		return second
+	}
+
+	return first
 }
 
 // exposeValue marks a value and everything known inside it.
@@ -348,6 +512,8 @@ func (prover *prover) exposeValue(current value) {
 	case current.array != nil:
 		prover.expose(current.array.identity)
 		prover.exposeArrayParts(current.array)
+	case current.source != nil:
+		prover.exposeSourceTo(anythingShape(), current.source)
 	default:
 	}
 }

@@ -3,6 +3,44 @@
     "exit": 2,
     "diagnostics": [
       {
+        "code": "CP200",
+        "contains": [
+          "Contract not proven for argument items[0] of prices.push in ofAnOptionalParameterAfterATest"
+        ],
+        "file": "src/array-after-a-test-for-undefined.ts",
+        "line": 8
+      },
+      {
+        "code": "CP200",
+        "contains": [
+          "Contract not proven for value assigned to prices[0] in elementOfAnOptionalParameter"
+        ],
+        "file": "src/array-after-a-test-for-undefined.ts",
+        "line": 13
+      },
+      {
+        "code": "CP200",
+        "contains": [
+          "Contract not proven for argument items[0] of basket.prices.push in ofAnOptionalObject"
+        ],
+        "file": "src/array-after-a-test-for-undefined.ts",
+        "line": 18
+      },
+      {
+        "code": "CP200",
+        "contains": [
+          "Contract not proven for argument items[0] of prices.push in ofAnArrayPattern"
+        ],
+        "file": "src/array-after-a-test-for-undefined.ts",
+        "line": 24
+      },
+      {
+        "code": "CP200",
+        "contains": ["Contract not proven for argument items[0] of prices.push in ofAMapValue"],
+        "file": "src/array-after-a-test-for-undefined.ts",
+        "line": 30
+      },
+      {
         "code": "CP100",
         "file": "src/array-every.ts",
         "line": 9,
@@ -255,6 +293,78 @@
         "contains": ["Contract not proven for return value[] of copied"]
       },
       {
+        "code": "CP100",
+        "contains": ["Contract violated: argument items[0] of this.prices.push in Basket.pushed"],
+        "file": "src/array-in-class-field.ts",
+        "line": 7
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: value assigned to this.prices[0] in Basket.written"],
+        "file": "src/array-in-class-field.ts",
+        "line": 10
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument items[0] of this.prices.fill in Basket.filled"],
+        "file": "src/array-in-class-field.ts",
+        "line": 13
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: argument items[0] of this.prices.unshift in Basket.unshifted"
+        ],
+        "file": "src/array-in-class-field.ts",
+        "line": 16
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: argument items[0] of this.prices.splice in Basket.spliced"
+        ],
+        "file": "src/array-in-class-field.ts",
+        "line": 19
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument items[0] of prices.push in Basket.throughAName"],
+        "file": "src/array-in-class-field.ts",
+        "line": 23
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: argument items[0] of prices.push in Basket.throughAPattern"
+        ],
+        "file": "src/array-in-class-field.ts",
+        "line": 27
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument items[0] of Basket.sold.push in Basket.sell"],
+        "file": "src/array-in-class-field.ts",
+        "line": 30
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument items[0] of Basket.sold.push in sellOutside"],
+        "file": "src/array-in-class-field.ts",
+        "line": 34
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument items[0] of basket.prices.push in ofANewObject"],
+        "file": "src/array-in-class-field.ts",
+        "line": 38
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument items[0] of this.prices.push in push"],
+        "file": "src/array-in-class-field.ts",
+        "line": 45
+      },
+      {
         "code": "CP200",
         "file": "src/array-iterator-method.ts",
         "line": 5,
@@ -385,6 +495,86 @@
         "file": "src/atomics-changes.ts",
         "line": 19,
         "contains": ["Contract not proven for return value of waited"]
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument items[0] of prices.push in ofAParameterPattern"],
+        "file": "src/chosen-array-change.ts",
+        "line": 7
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: argument items[0] of basket.prices.push in ofAGenericObject"
+        ],
+        "file": "src/chosen-array-change.ts",
+        "line": 10
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: argument items[0] of (isFirst ? first : second).push in ofAChosenArray"
+        ],
+        "file": "src/chosen-array-change.ts",
+        "line": 13
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: value assigned to (isFirst ? first : second)[0] in elementOfAChosenArray"
+        ],
+        "file": "src/chosen-array-change.ts",
+        "line": 16
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument items[0] of chosen.push in ofAStoredChoice"],
+        "file": "src/chosen-array-change.ts",
+        "line": 20
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: argument items[0] of (prices ?? other).push in ofAnArrayOrAnother"
+        ],
+        "file": "src/chosen-array-change.ts",
+        "line": 23
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument items[0] of prices.push in ofEachSetElement"],
+        "file": "src/chosen-array-change.ts",
+        "line": 27
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: argument items[0] of chosen.push in ofAVariableAssignedInABranch"
+        ],
+        "file": "src/chosen-array-change.ts",
+        "line": 35
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: argument items[0] of first.push in ofAParameterAssignedInABranch"
+        ],
+        "file": "src/chosen-array-change.ts",
+        "line": 41
+      },
+      {
+        "code": "CP100",
+        "contains": [
+          "Contract violated: argument items[0] of chosen.push in ofAVariableAssignedInALoop"
+        ],
+        "file": "src/chosen-array-change.ts",
+        "line": 48
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: argument items[0] of prices.push in ofAPatternInALoop"],
+        "file": "src/chosen-array-change.ts",
+        "line": 52
       },
       {
         "code": "CP100",

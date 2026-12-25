@@ -85,14 +85,15 @@ func (sort Sort) SMT() string {
 
 // Term is an SMT-LIB2 expression with its sort.
 type Term struct {
-	literal  *float64
+	literal *float64
+	// lengthOf is the string whose length the term is, or nil.
+	lengthOf *string
 	Text     string
-	lengthOf string
 	Sort     Sort
 }
 
 func term(text string, sort Sort) Term {
-	return Term{Text: text, Sort: sort, literal: nil, lengthOf: ""}
+	return Term{Text: text, Sort: sort, literal: nil, lengthOf: nil}
 }
 
 // Number encodes a float64 by its exact bit pattern, so the term denotes the
@@ -118,7 +119,7 @@ func Number(number float64) Term {
 		Text:     fmt.Sprintf("(fp #b%01b #b%011b #b%052b)", sign, exponent, mantissa),
 		Sort:     Float,
 		literal:  &literal,
-		lengthOf: "",
+		lengthOf: nil,
 	}
 }
 
@@ -269,7 +270,7 @@ func Length(operand Term) Term {
 		Text:     "((_ to_fp 11 53) RNE (to_real (str.len " + operand.Text + ")))",
 		Sort:     Float,
 		literal:  nil,
-		lengthOf: operand.Text,
+		lengthOf: &operand.Text,
 	}
 }
 
@@ -289,11 +290,11 @@ func compareLength(operator string, left, right Term) (Term, bool) {
 		strictEqual:             strictEqual,
 		strictNotEqual:          strictNotEqual,
 	}
-	if left.lengthOf == "" && right.lengthOf != "" {
+	if left.lengthOf == nil && right.lengthOf != nil {
 		left, right, operator = right, left, flipped[operator]
 	}
 
-	if left.lengthOf == "" || right.literal == nil {
+	if left.lengthOf == nil || right.literal == nil {
 		return none, false
 	}
 
@@ -302,7 +303,7 @@ func compareLength(operator string, left, right Term) (Term, bool) {
 		return none, false
 	}
 
-	length := "(str.len " + left.lengthOf + settings.CloseParenthesis
+	length := "(str.len " + *left.lengthOf + settings.CloseParenthesis
 
 	switch operator {
 	case strictEqual:

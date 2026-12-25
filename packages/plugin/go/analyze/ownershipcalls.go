@@ -859,7 +859,7 @@ func (walker *ownershipWalker) arrayResultHolders(node, callee *shimast.Node) []
 
 // callbackResultMethods return what their callback returns, or hold it.
 func callbackResultMethods() []string {
-	return []string{"map", "flatMap", reduceMethod, reduceRightMethod}
+	return []string{mapMethod, "flatMap", reduceMethod, reduceRightMethod}
 }
 
 // callbackResultHolders are the holders of what a callback returns: the

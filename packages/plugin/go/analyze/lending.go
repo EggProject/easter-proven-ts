@@ -43,7 +43,10 @@ func (lent *lending) add(current *lentValue) {
 		lent.values = append(lent.values, *current)
 	}
 
-	if known := identityOf(current.value); known != nil && (current.readonly || current.contract != nil) {
+	// The contract says nothing about the objects that a literal written in the
+	// call holds: they have a type of their own.
+	keeps := current.contract != nil && ownShapeOf(current.value) != nil
+	if known := identityOf(current.value); known != nil && (current.readonly || keeps) {
 		lent.identities[known] = true
 	}
 }
@@ -466,7 +469,8 @@ func (prover *prover) renewArray(handle *arrayHandle, before int, seen map[*iden
 		prover.renew(element, before, seen)
 	}
 
-	for _, part := range handle.snapshot.parts {
+	for index := range handle.snapshot.parts {
+		part := &handle.snapshot.parts[index]
 		if part.spread != nil {
 			prover.renewArray(part.spread, before, seen)
 		} else {

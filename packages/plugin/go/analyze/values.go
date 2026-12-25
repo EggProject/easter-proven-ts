@@ -11,16 +11,24 @@ import (
 // with its elements, or nothing (functions, values the prover does not
 // analyse). absent is the boolean term under which the value is undefined
 // (an element read past the end, a missing optional field, find without a
-// match); its Text is empty when the value is never undefined.
+// match); its Text is empty when the value is never undefined. source is the
+// expression of a value the prover does not analyse: it can be an object the
+// function has another name for.
 type value struct {
 	object *objectValue
 	array  *arrayHandle
+	source *shimast.Node
 	absent *smt.Term
 	term   smt.Term
 }
 
 // isScalar reports whether the value is a known number, string or boolean.
 func (current *value) isScalar() bool { return current.term.Text != "" }
+
+// isKnown reports whether the value is a known scalar, object or array.
+func (current *value) isKnown() bool {
+	return current.isScalar() || current.object != nil || current.array != nil
+}
 
 func scalarValue(term smt.Term) value {
 	var known value

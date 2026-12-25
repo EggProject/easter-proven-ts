@@ -44,7 +44,10 @@ type prover struct {
 	// lending holds the arguments of the call being evaluated whose facts the
 	// callee's parameter types give after the call: passing them does not
 	// expose them.
-	lending        map[*identity]bool
+	lending map[*identity]bool
+	// exposures are the objects in the order they were exposed in, with what
+	// was so before.
+	exposures      []exposure
 	name           string
 	opaque         []opaqueValue
 	observe        []smt.Observed
@@ -113,6 +116,7 @@ func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope
 		loops:          nil,
 		borrowed:       nil,
 		lending:        nil,
+		exposures:      nil,
 		readByIndex:    false,
 
 		exposingUnanalysed: false, resumed: firstEpoch, latestEpoch: firstEpoch,

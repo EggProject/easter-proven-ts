@@ -42,6 +42,9 @@ const (
 type shape struct {
 	// contract is the condition of a scalar.
 	contract *Contract
+	// indexed is the type of the values under the keys of a Record or an index
+	// signature, or nil. They are not proven; the ownership rules read it.
+	indexed *shape
 	// declaration is the type alias, interface or class a named shape comes from.
 	declaration *shimast.Node
 	// name is the type as messages show it: Item, readonly Item[], Item | undefined.
@@ -93,6 +96,7 @@ const (
 	readonlyArrayTypeName = "ReadonlyArray"
 	mapTypeName           = "Map"
 	readonlyMapTypeName   = "ReadonlyMap"
+	recordTypeName        = "Record"
 	setTypeName           = "Set"
 	readonlySetTypeName   = "ReadonlySet"
 )
@@ -103,7 +107,7 @@ func anythingShape() *shape { return newShape(shapeAnything, "unknown") }
 func newShape(kind shapeKind, name string, members ...*shape) *shape {
 	return &shape{
 		kind: kind, name: name, members: members, contract: nil, declaration: nil, literal: "",
-		fields: nil, readonly: false, outside: false, fixed: false,
+		fields: nil, indexed: nil, readonly: false, outside: false, fixed: false,
 	}
 }
 
@@ -392,6 +396,7 @@ func numberLiteralShape(text, sign string) *shape {
 func (analyzer *Analyzer) typeLiteralShape(typeNode *shimast.Node) *shape {
 	resolved := newShape(shapeObject, nodeText(sourceFileOf(typeNode), typeNode))
 	resolved.fields = analyzer.memberFields(typeNode.Members())
+	resolved.indexed = analyzer.indexedShape(typeNode.Members())
 
 	return resolved
 }
@@ -446,6 +451,7 @@ func (analyzer *Analyzer) declaredShape(
 		analyzer.aliasShape(resolved, declaration)
 	case shimast.KindInterfaceDeclaration, shimast.KindClassDeclaration:
 		resolved.fields = analyzer.declarationFields(symbol.Declarations())
+		resolved.indexed = analyzer.indexedShape(declaration.Members())
 	default:
 		*resolved = *analyzer.notStructural(typeNode)
 	}
@@ -484,6 +490,13 @@ func (analyzer *Analyzer) standardLibraryShape(typeNode *shimast.Node, name stri
 
 	for _, argument := range arguments {
 		members = append(members, analyzer.shapeOf(argument))
+	}
+
+	if name == recordTypeName && len(members) == mapMembers {
+		resolved := analyzer.outsideShape(typeNode)
+		resolved.indexed = members[valueMember]
+
+		return resolved
 	}
 
 	build, found := standardLibraryShapes()[name]
@@ -668,6 +681,18 @@ func (analyzer *Analyzer) memberFields(members []*shimast.Node) []*field {
 	}
 
 	return fields
+}
+
+// indexedShape is the type of the first index signature among the members of
+// an object type, or nil.
+func (analyzer *Analyzer) indexedShape(members []*shimast.Node) *shape {
+	for _, member := range members {
+		if member.Kind == shimast.KindIndexSignature {
+			return analyzer.shapeOf(member.Type())
+		}
+	}
+
+	return nil
 }
 
 // isSignature reports whether a member is an index, call or construct

@@ -1264,38 +1264,6 @@
           }
         }
       },
-      "silent": [
-        {
-          "result": "whole",
-          "from": "call",
-          "spoils": "change"
-        },
-        {
-          "result": "whole",
-          "from": "awaited",
-          "spoils": "change"
-        },
-        {
-          "result": "whole",
-          "from": "method",
-          "spoils": "change"
-        },
-        {
-          "result": "whole",
-          "from": "given",
-          "spoils": "change"
-        },
-        {
-          "result": "whole",
-          "from": "promiseAll",
-          "spoils": "change"
-        },
-        {
-          "result": "whole",
-          "from": "asserted",
-          "spoils": "change"
-        }
-      ],
       "refused": [
         {
           "from": "generator"
@@ -5121,6 +5089,547 @@
         },
         {
           "root": "moduleReexported"
+        }
+      ]
+    },
+    "one-object-in-two-parts": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "type Item = { price: number };",
+        "type Good = { price: PositiveOrZeroNumber };",
+        "interface Pair { rough: {roughType}; exact: {exactType} }",
+        "const kept: Pair[] = [];",
+        "function make(item: Good): Pair {",
+        "  {make}",
+        "}",
+        "function keep(pair: Pair): void { kept.push(pair); }",
+        "export function use(): PositiveOrZeroNumber {",
+        "  {gives}",
+        "  {spoil}",
+        "  return pair.{read};",
+        "}",
+        ""
+      ],
+      "axes": {
+        "part": {
+          "field": {
+            "roughType": "Item",
+            "exactType": "Good",
+            "roughNew": "{ price: 1 }",
+            "exactNew": "{ price: 1 }",
+            "rough": "{it}",
+            "exact": "item",
+            "spoil": "pair.rough.price = -1;",
+            "twinSpoil": "",
+            "read": "exact.price"
+          },
+          "object": {
+            "roughType": "{ item: Item }",
+            "exactType": "{ item: Good }",
+            "roughNew": "{ item: { price: 1 } }",
+            "exactNew": "{ item: { price: 1 } }",
+            "rough": "{ item: {it} }",
+            "exact": "{ item }",
+            "spoil": "pair.rough.item.price = -1;",
+            "twinSpoil": "",
+            "read": "exact.item.price"
+          },
+          "list": {
+            "roughType": "Item[]",
+            "exactType": "Good",
+            "roughNew": "[]",
+            "exactNew": "{ price: 1 }",
+            "rough": "[{it}]",
+            "exact": "item",
+            "twinSpoil": "",
+            "spoil": "for (const one of pair.rough) { one.price = -1; }",
+            "read": "exact.price"
+          },
+          "record": {
+            "roughType": "Record<string, Item>",
+            "exactType": "Good",
+            "roughNew": "{}",
+            "exactNew": "{ price: 1 }",
+            "rough": "{ first: {it} }",
+            "exact": "item",
+            "twinSpoil": "",
+            "spoil": "for (const one of Object.values(pair.rough)) { one.price = -1; }",
+            "read": "exact.price"
+          }
+        },
+        "way": {
+          "literal": {
+            "make": "return { rough: {rough}, exact: {exact} };"
+          },
+          "variable": {
+            "make": "const pair: Pair = { rough: {rough}, exact: {exact} }; return pair;"
+          },
+          "names": {
+            "make": "const rough: {roughType} = {rough}; const exact: {exactType} = {exact}; return { rough, exact };"
+          },
+          "spread": {
+            "make": "const first: { rough: {roughType} } = { rough: {rough} }; return { ...first, exact: {exact} };"
+          },
+          "written": {
+            "make": "const pair: Pair = { rough: {roughNew}, exact: {exactNew} }; pair.rough = {rough}; pair.exact = {exact}; return pair;"
+          },
+          "chosen": {
+            "make": "return item.price > 100 ? { rough: {roughNew}, exact: {exactNew} } : { rough: {rough}, exact: {exact} };"
+          }
+        },
+        "leaves": {
+          "returned": {
+            "gives": "const pair: Pair = make({ price: 1 });"
+          },
+          "given": {
+            "gives": "keep(make({ price: 1 })); const pair: Pair | undefined = kept[0]; if (pair === undefined) { return 1; }"
+          }
+        },
+        "copy": {
+          "same": {
+            "it": "item",
+            "twinIt": "{ price: item.price }"
+          }
+        }
+      },
+      "refused": [
+        {
+          "leaves": "given"
+        },
+        {
+          "way": "chosen"
+        }
+      ]
+    },
+    "object-inside-an-argument": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "type Item = { price: number };",
+        "type Good = { price: PositiveOrZeroNumber };",
+        "interface Chain { next: { item: {type} } }",
+        "class Shop { spoil(given: {givenType}): void { {body} } }",
+        "class Taker { constructor(given: {givenType}) { {body} } }",
+        "function lower(given: {givenType}): void { {body} }",
+        "const lowerLater = (given: {givenType}): void => { console.log(1); {body} };",
+        "function change(item: Good, other: Good, early: boolean): PositiveOrZeroNumber {",
+        "  {call}",
+        "  return item.price;",
+        "}",
+        "export function use(): PositiveOrZeroNumber { return change({ price: 1 }, { price: 1 }, true); }",
+        ""
+      ],
+      "axes": {
+        "inside": {
+          "object": {
+            "givenType": "{ item: {type} }",
+            "body": "given.item.price = {low};",
+            "given": "{ item }"
+          },
+          "deeper": {
+            "givenType": "{ next: { item: {type} } }",
+            "body": "given.next.item.price = {low};",
+            "given": "{ next: { item } }"
+          },
+          "list": {
+            "givenType": "{type}[]",
+            "body": "for (const one of given) { one.price = {low}; }",
+            "given": "[item]"
+          },
+          "listInside": {
+            "givenType": "{ all: {type}[] }",
+            "body": "for (const one of given.all) { one.price = {low}; }",
+            "given": "{ all: [other, item] }"
+          },
+          "chosenInside": {
+            "givenType": "{ item: {type} }",
+            "body": "given.item.price = {low};",
+            "given": "{ item: early ? item : other }"
+          },
+          "chosen": {
+            "givenType": "{ item: {type} }",
+            "body": "given.item.price = {low};",
+            "given": "early ? { item } : { item: other }"
+          },
+          "spread": {
+            "givenType": "{type}[]",
+            "body": "for (const one of given) { one.price = {low}; }",
+            "given": "[...[item]]"
+          }
+        },
+        "call": {
+          "function": {
+            "call": "lower({given});"
+          },
+          "constant": {
+            "call": "lowerLater({given});"
+          },
+          "method": {
+            "call": "new Shop().spoil({given});"
+          },
+          "constructor": {
+            "call": "void new Taker({given});"
+          },
+          "variable": {
+            "call": "const made = {given}; lower(made);"
+          }
+        },
+        "type": {
+          "weaker": {
+            "type": "Item",
+            "low": "-1",
+            "twinType": "Good",
+            "twinLow": "1"
+          }
+        }
+      },
+      "refused": [
+        {
+          "inside": "chosenInside"
+        },
+        {
+          "inside": "chosen"
+        }
+      ]
+    },
+    "one-of-two-objects": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "type Item = { price: number };",
+        "type Good = { price: PositiveOrZeroNumber };",
+        "function lower(item: {type} | undefined): void { if (item !== undefined) { item.price = {low}; } }",
+        "function change(item: Good, other: Good, absent: Good | undefined, early: boolean, key: \"a\" | \"b\"): PositiveOrZeroNumber {",
+        "  {use}",
+        "  return item.price;",
+        "}",
+        "export function use(): PositiveOrZeroNumber { return change({ price: 1 }, { price: 1 }, undefined, true, \"a\"); }",
+        ""
+      ],
+      "axes": {
+        "choice": {
+          "condition": {
+            "chosen": "(early ? item : other)"
+          },
+          "otherwise": {
+            "chosen": "(early ? item : { price: 1 })"
+          },
+          "absent": {
+            "chosen": "(absent ?? item)"
+          },
+          "falsy": {
+            "chosen": "(absent || item)"
+          },
+          "both": {
+            "chosen": "(item && item)"
+          },
+          "key": {
+            "chosen": "{ a: item, b: other }[key]"
+          },
+          "index": {
+            "chosen": "[item, other][early ? 0 : 1]"
+          },
+          "list": {
+            "chosen": "(early ? [item] : [other])[0]"
+          },
+          "comma": {
+            "chosen": "(void 0, item)"
+          }
+        },
+        "use": {
+          "given": {
+            "use": "lower({chosen});"
+          },
+          "named": {
+            "use": "const one = {chosen}; lower(one);"
+          },
+          "typed": {
+            "use": "const one: {type} | undefined = {chosen}; if (one !== undefined) { one.price = {low}; }"
+          },
+          "inside": {
+            "use": "const box: { one: {type} | undefined } = { one: {chosen} }; if (box.one !== undefined) { box.one.price = {low}; }"
+          },
+          "loop": {
+            "use": "for (const one of [{chosen}]) { lower(one); }"
+          }
+        },
+        "type": {
+          "weaker": {
+            "type": "Item",
+            "low": "-1",
+            "twinType": "Good",
+            "twinLow": "1"
+          }
+        }
+      },
+      "refused": [
+        {
+          "choice": "condition"
+        },
+        {
+          "choice": "otherwise"
+        },
+        {
+          "choice": "absent"
+        },
+        {
+          "choice": "falsy"
+        },
+        {
+          "choice": "both"
+        },
+        {
+          "choice": "key"
+        },
+        {
+          "choice": "list"
+        }
+      ]
+    },
+    "write-with-a-computed-key": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "type Item = { price: number };",
+        "type Good = { price: PositiveOrZeroNumber };",
+        "interface Named { price: PositiveOrZeroNumber; count: number }",
+        "const NAME = \"price\";",
+        "const kept: Named = { price: 1, count: 1 };",
+        "class Shop { own: Named = { price: 1, count: 1 }; lower(item: Named, key: \"price\", keys: \"price\" | \"count\", all: keyof Named, text: string): void { {write} } }",
+        "function same(key: \"price\"): \"price\" { return key; }",
+        "export function use(): PositiveOrZeroNumber {",
+        "  const shop = new Shop(); const item: Named = { price: 1, count: 1 };",
+        "  shop.lower(item, \"price\", \"price\", \"price\", \"price\");",
+        "  return {read};",
+        "}",
+        ""
+      ],
+      "axes": {
+        "key": {
+          "text": {
+            "key": "\"price\"",
+            "local": ""
+          },
+          "parenthesis": {
+            "key": "(\"price\")",
+            "local": ""
+          },
+          "template": {
+            "key": "`price`",
+            "local": ""
+          },
+          "constant": {
+            "key": "NAME",
+            "local": ""
+          },
+          "parameter": {
+            "key": "key",
+            "local": ""
+          },
+          "oneOfTwo": {
+            "key": "keys",
+            "local": ""
+          },
+          "anyKey": {
+            "key": "all",
+            "local": ""
+          },
+          "call": {
+            "key": "same(key)",
+            "local": ""
+          },
+          "local": {
+            "local": "const own: \"price\" = key; ",
+            "key": "own"
+          },
+          "asserted": {
+            "key": "(text as \"count\")",
+            "local": ""
+          },
+          "assertedLocal": {
+            "local": "const own = text as \"count\"; ",
+            "key": "own"
+          }
+        },
+        "write": {
+          "assigned": {
+            "write": "{local}{owner}[{key}] = {low};"
+          },
+          "pattern": {
+            "write": "{local}[{owner}[{key}]] = [{low}];"
+          }
+        },
+        "owner": {
+          "parameter": {
+            "owner": "item",
+            "read": "item.price"
+          },
+          "module": {
+            "owner": "kept",
+            "read": "kept.price"
+          },
+          "field": {
+            "owner": "this.own",
+            "read": "shop.own.price"
+          },
+          "asserted": {
+            "owner": "(item as Named)",
+            "read": "item.price"
+          }
+        },
+        "value": {
+          "negative": {
+            "low": "-1",
+            "twinLow": "1"
+          }
+        }
+      },
+      "refused": [
+        {
+          "write": "pattern"
+        },
+        {
+          "owner": "field"
+        }
+      ]
+    },
+    "write-to-one-of-two-lists": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "type Item = { price: number };",
+        "type Good = { price: PositiveOrZeroNumber };",
+        "class Shop { own: Good[] = []; change(list: Good[], other: Good[], early: boolean, absent: Good[] | undefined): void { {before}{write} } }",
+        "export function use(): PositiveOrZeroNumber {",
+        "  const list: Good[] = [];",
+        "  new Shop().change(list, [], true, undefined);",
+        "  const first = list[0]; return first === undefined ? 1 : first.price;",
+        "}",
+        ""
+      ],
+      "axes": {
+        "list": {
+          "condition": {
+            "before": "",
+            "list": "(early ? list : other)"
+          },
+          "absent": {
+            "before": "",
+            "list": "(absent ?? list)"
+          },
+          "named": {
+            "before": "const one = early ? list : other; ",
+            "list": "one"
+          },
+          "joined": {
+            "before": "let one = other; if (early) { one = list; } ",
+            "list": "one"
+          },
+          "inside": {
+            "before": "const box = { one: early ? list : other }; ",
+            "list": "box.one"
+          },
+          "element": {
+            "before": "const box = [early ? list : other]; ",
+            "list": "box[0]!"
+          },
+          "mapped": {
+            "before": "const box = new Map([[1, early ? list : other]]); ",
+            "list": "box.get(1)!"
+          },
+          "pattern": {
+            "before": "const { one } = { one: early ? list : other }; ",
+            "list": "one"
+          }
+        },
+        "write": {
+          "push": {
+            "write": "{list}.push({ price: {low} });"
+          },
+          "unshift": {
+            "write": "{list}.unshift({ price: {low} });"
+          },
+          "splice": {
+            "write": "{list}.splice(0, 0, { price: {low} });"
+          },
+          "index": {
+            "write": "{list}[0] = { price: {low} };"
+          }
+        },
+        "value": {
+          "negative": {
+            "low": "-1",
+            "twinLow": "1"
+          }
+        }
+      },
+      "refused": [
+        {
+          "list": "mapped"
+        }
+      ]
+    },
+    "lists-under-keys": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "type Item = { price: number };",
+        "type Good = { price: PositiveOrZeroNumber };",
+        "function group(items: readonly Good[]): { groups: {table}; items: readonly Good[] } {",
+        "  const groups: {table} = {};",
+        "  for (const item of items) { {store} }",
+        "  return { groups, items };",
+        "}",
+        "export function use(): PositiveOrZeroNumber {",
+        "  const { groups, items } = group([{ price: 1 }]);",
+        "  {spoil}",
+        "  const first = items[0]; return first === undefined ? 1 : first.price;",
+        "}",
+        ""
+      ],
+      "axes": {
+        "table": {
+          "record": {
+            "table": "Record<string, {type}[]>"
+          },
+          "index": {
+            "table": "{ [key: string]: {type}[] }"
+          },
+          "readonlyRecord": {
+            "table": "Record<string, readonly {type}[]>"
+          }
+        },
+        "store": {
+          "coalesce": {
+            "store": "(groups[\"a\"] ??= []).push(item);"
+          },
+          "read": {
+            "store": "const list = groups[\"a\"] ?? []; list.push(item); groups[\"a\"] = list;"
+          },
+          "literal": {
+            "store": "groups[\"a\"] = [item];"
+          }
+        },
+        "type": {
+          "weaker": {
+            "type": "Item",
+            "spoil": "for (const one of Object.values(groups).flat()) { one.price = -1; }",
+            "twinType": "Good",
+            "twinSpoil": ""
+          }
+        }
+      },
+      "skip": [
+        {
+          "table": "readonlyRecord",
+          "store": "coalesce"
+        },
+        {
+          "table": "readonlyRecord",
+          "store": "read"
+        }
+      ],
+      "refused": [
+        {
+          "store": "coalesce"
+        },
+        {
+          "store": "read"
         }
       ]
     }

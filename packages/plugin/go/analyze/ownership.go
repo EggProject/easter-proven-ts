@@ -174,6 +174,8 @@ type ownershipState struct {
 	started map[*holder]startedUse
 	// placed are the places outside the function that hold a value.
 	placed map[*holder][]placedValue
+	// parts are the values that a variable got as parts of its value.
+	parts map[*shimast.Symbol][]heldPart
 	// loosened are the holders of a pattern whose value was changed through a
 	// type that does not keep every condition.
 	loosened map[*holder]looseChange
@@ -191,6 +193,7 @@ func newOwnershipState() *ownershipState {
 		released: map[*shimast.Symbol]releasedVariable{},
 		started:  map[*holder]startedUse{},
 		placed:   map[*holder][]placedValue{},
+		parts:    map[*shimast.Symbol][]heldPart{},
 		loosened: map[*holder]looseChange{},
 		awaited:  nil,
 	}
@@ -205,6 +208,7 @@ func (state *ownershipState) copied() *ownershipState {
 		released: maps.Clone(state.released),
 		started:  maps.Clone(state.started),
 		placed:   maps.Clone(state.placed),
+		parts:    maps.Clone(state.parts),
 		loosened: maps.Clone(state.loosened),
 		awaited:  state.awaited,
 	}
@@ -241,6 +245,7 @@ func (state *ownershipState) addCaptured(other *ownershipState) bool {
 	grown := addMissing(state.captured, other.captured)
 	grown = addMissing(state.released, other.released) || grown
 	grown = state.addPlaced(other.placed) || grown
+	grown = state.addParts(other.parts) || grown
 	grown = addMissing(state.loosened, other.loosened) || grown
 
 	return addMissing(state.started, other.started) || grown
@@ -315,6 +320,7 @@ func (state *ownershipState) replace(old, replacement *holder) {
 	}
 
 	state.replacePlaced(old, replacement)
+	state.replaceParts(old, replacement)
 
 	if record, moved := state.moved[old]; moved {
 		state.addMoved(map[*holder]moveRecord{replacement: record})

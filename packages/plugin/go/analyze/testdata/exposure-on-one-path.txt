@@ -1,0 +1,27 @@
+=== beside a write
+want: return value of f
+const spoil = (o: { price: number }): void => { o.price = -1; };
+export const f = (a: Good, c: boolean): PositiveOrZeroNumber => { if (c) { spoil(a); } else { a.price = 2;
+  } return a.price; };
+
+=== inside another path
+want: return value of f
+const spoil = (o: { price: number }): void => { o.price = -1; };
+export const f = (a: Good, c: boolean, d: boolean): PositiveOrZeroNumber => { if (c) { if (d) { spoil(a);
+  } else { console.log(1); } } else { a.price = 2; } return a.price; };
+
+=== a name for one of two objects
+want: return value of f
+export const f = (a: Good, c: boolean): PositiveOrZeroNumber => { let w: Item = { price: 1 };
+  if (c) { w = a; } else { w = { price: 2 }; } w.price = -1; return a.price; };
+
+=== a name for later
+want: return value of f
+export const f = (a: Good, c: boolean): PositiveOrZeroNumber => { let w: Item | undefined = undefined;
+  if (c) { w = a; } else { a.price = 3; } if (w !== undefined) { (w as Item).price = -1; } return a.price;
+  };
+
+=== not on the other path
+const groups = new Map<string, Good>();
+export const f = (a: Good, c: boolean): PositiveOrZeroNumber => { if (c) { groups.set("a", a); return 1;
+  } else { return a.price; } };

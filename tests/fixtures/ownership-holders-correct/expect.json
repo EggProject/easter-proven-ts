@@ -94,6 +94,12 @@
       },
       {
         "code": "CP100",
+        "file": "src/two-objects-in-two-parts.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control"]
+      },
+      {
+        "code": "CP100",
         "file": "src/utility-types.ts",
         "line": 3,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]

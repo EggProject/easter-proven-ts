@@ -1,0 +1,27 @@
+=== a parameter
+want: value assigned to
+const xs: Good = { price: 1 };
+export const g = (k: "price"): void => { xs[k] = -1; };
+
+=== a constant
+want: value assigned to
+const xs: Good = { price: 1 }; const K = "price";
+export const g = (): void => { xs[K] = -1; };
+
+=== parentheses
+want: value assigned to
+const xs: Good = { price: 1 };
+export const g = (): void => { xs[("price")] = -1; };
+
+=== an object of the caller
+want: value assigned to
+const g = (i: Good, k: "price"): void => { i[k] = -1; };
+
+=== a decrement
+want: value assigned to
+const xs: Good = { price: 1 };
+export const g = (k: keyof Good): void => { xs[k]--; xs[k]--; };
+
+=== a field without a type
+export const f = (a: Good, key: "one"): number => { const box = { one: a.price }; box[key] = -1;
+  return box.one; };

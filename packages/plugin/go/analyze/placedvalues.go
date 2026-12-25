@@ -33,9 +33,12 @@ func (walker *ownershipWalker) places(holders []*holder, place placedValue) {
 		return
 	}
 
+	parts := walker.partsOf(place.at)
+
 	for _, current := range holders {
 		if current.mutable {
 			walker.reportSecondPlace(current, place)
+			walker.reportRepeated(current, parts, place)
 			walker.state.addPlaced(map[*holder][]placedValue{current: {place}})
 		}
 	}

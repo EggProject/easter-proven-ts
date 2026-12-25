@@ -192,7 +192,8 @@ func (prover *prover) addQuantified(handle *arrayHandle, fact quantifiedFact, te
 	snapshot := prover.snapshotOf(handle)
 	snapshot.quantified = append(snapshot.quantified, fact)
 
-	for _, read := range snapshot.read {
+	for index := range snapshot.read {
+		read := &snapshot.read[index]
 		if holds, known := fact.holds(read.value); known {
 			prover.assume([]smt.Term{implies(smt.And(fact.guard, read.inBounds), holds)}, text)
 		}

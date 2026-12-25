@@ -142,6 +142,7 @@ func (walker *ownershipWalker) declarations(list *shimast.Node) {
 		}
 
 		walker.bindTo(declaration.Name(), from)
+		walker.holdsParts(declaration.Name(), declaration.Initializer())
 	}
 }
 
@@ -632,6 +633,7 @@ func (walker *ownershipWalker) assignedName(target, value *shimast.Node) {
 	case current == nil:
 	case walker.isLocal(symbol) || current.kind == holderLocal:
 		walker.bindTo(target, walker.holdersOf(value))
+		walker.holdsParts(target, value)
 	default:
 		walker.storedOutside(value, target.Text()+", a variable declared outside this function", current.declared)
 	}
@@ -775,6 +777,10 @@ func (walker *ownershipWalker) storedIn(value, container *shimast.Node, place st
 
 	if slices.ContainsFunc(containers, func(current *holder) bool { return current.kind != holderLocal }) {
 		walker.keptInside(containers, added, placedValue{declared: declared, at: value, into: place})
+	}
+
+	if walker.summary == nil {
+		walker.storesParts(container, value, containers)
 	}
 
 	if name := skipOuter(container); name.Kind == shimast.KindIdentifier {

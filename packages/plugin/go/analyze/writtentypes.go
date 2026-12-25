@@ -2,8 +2,11 @@ package analyze
 
 import (
 	"slices"
+	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // writtenType is the declared type through which an expression can be
@@ -22,10 +25,26 @@ func (analyzer *Analyzer) writtenType(expression *shimast.Node) *shape {
 		return analyzer.bindingType(analyzer.valueSymbol(expression))
 	case shimast.KindThisKeyword:
 		return analyzer.receiverType(expression)
+	case shimast.KindSuperKeyword:
+		return analyzer.extendedType(expression)
 	case shimast.KindPropertyAccessExpression:
-		return analyzer.memberType(analyzer.valueSymbol(expression.Name()))
+		return analyzer.typeOfMember(expression)
 	case shimast.KindElementAccessExpression:
-		return elementType(analyzer.writtenType(expression.Expression()))
+		return analyzer.typeUnderKey(expression.Expression())
+	default:
+		return analyzer.computedType(expression)
+	}
+}
+
+// computedType is writtenType for what an operator or a call gives.
+func (analyzer *Analyzer) computedType(expression *shimast.Node) *shape {
+	switch expression.Kind {
+	case shimast.KindConditionalExpression:
+		conditional := expression.AsConditionalExpression()
+
+		return analyzer.eitherType(conditional.WhenTrue, conditional.WhenFalse)
+	case shimast.KindBinaryExpression:
+		return analyzer.operatorType(expression.AsBinaryExpression())
 	case shimast.KindAwaitExpression:
 		return analyzer.writtenType(expression.Expression())
 	case shimast.KindCallExpression:
@@ -35,6 +54,84 @@ func (analyzer *Analyzer) writtenType(expression *shimast.Node) *shape {
 	default:
 		return nil
 	}
+}
+
+// typeOfMember is the type of a field, or of a value under the name of a key.
+func (analyzer *Analyzer) typeOfMember(access *shimast.Node) *shape {
+	if declared := analyzer.memberType(analyzer.valueSymbol(access.Name())); declared != nil {
+		return declared
+	}
+
+	return indexedType(analyzer.writtenType(access.Expression()))
+}
+
+// typeUnderKey is the type of the elements of a list, or of the values under the
+// keys of an object.
+func (analyzer *Analyzer) typeUnderKey(container *shimast.Node) *shape {
+	written := analyzer.writtenType(container)
+	if element := analyzer.elementType(written); element != nil {
+		return element
+	}
+
+	if indexed := indexedType(written); indexed != nil {
+		return indexed
+	}
+
+	return analyzer.givenElementType(container)
+}
+
+// operatorType is the type of the value an operator gives back: of its right
+// operand, or of either one.
+func (analyzer *Analyzer) operatorType(expression *shimast.BinaryExpression) *shape {
+	switch expression.OperatorToken.Kind {
+	case shimast.KindCommaToken, shimast.KindEqualsToken:
+		return analyzer.writtenType(expression.Right)
+	case shimast.KindQuestionQuestionToken, shimast.KindBarBarToken, shimast.KindAmpersandAmpersandToken,
+		shimast.KindQuestionQuestionEqualsToken, shimast.KindBarBarEqualsToken,
+		shimast.KindAmpersandAmpersandEqualsToken:
+		return analyzer.eitherType(expression.Left, expression.Right)
+	default:
+		return nil
+	}
+}
+
+// eitherType is the type of a value that is one of two expressions: a write
+// through it is a write through the type of one of them.
+func (analyzer *Analyzer) eitherType(first, second *shimast.Node) *shape {
+	switch {
+	case analyzer.holdsNothing(first):
+		return analyzer.writtenType(second)
+	case analyzer.holdsNothing(second):
+		return analyzer.writtenType(first)
+	}
+
+	firstType, secondType := analyzer.writtenType(first), analyzer.writtenType(second)
+	if firstType == nil || secondType == nil {
+		return nil
+	}
+
+	return analyzer.eitherShape([]*shape{firstType, secondType}, func(declared *shape) *shape { return declared })
+}
+
+// holdsNothing reports whether an expression gives no object that another name
+// can reach: no object at all, or a new empty array.
+func (analyzer *Analyzer) holdsNothing(expression *shimast.Node) bool {
+	expression = skipOuter(expression)
+
+	return !analyzer.isReference(expression) || expression.Kind == shimast.KindArrayLiteralExpression &&
+		len(expression.Elements()) == settings.EmptyLength
+}
+
+// indexedType is the type of the values under the keys of a Record or an index
+// signature, or nil.
+func indexedType(declared *shape) *shape {
+	if declared == nil {
+		return nil
+	}
+
+	inner, _ := optionalInner(declared)
+
+	return inner.indexed
 }
 
 // madeType is the type of a new object: of a class of the project, or of a
@@ -57,15 +154,82 @@ func (analyzer *Analyzer) madeType(expression *shimast.Node) *shape {
 // the project.
 func (analyzer *Analyzer) resultType(call *shimast.Node) *shape {
 	declaration := analyzer.projectCallee(call)
-	if declaration == nil || analyzer.returnedType(declaration) == nil {
+	if declaration == nil {
+		return analyzer.readType(call)
+	}
+
+	if analyzer.returnedType(declaration) == nil {
 		return nil
 	}
 
 	return analyzer.shapeOf(analyzer.returnedType(declaration))
 }
 
-// memberType is the declared type of a field.
+// readType is the type of what a method of the standard library reads out of a
+// Map or an array: a value or an element of it. It is nil for another call.
+func (analyzer *Analyzer) readType(call *shimast.Node) *shape {
+	callee := skipOuter(call.Expression())
+	if !isMemberAccess(callee) || !analyzer.callsStandardLibrary(call) {
+		return nil
+	}
+
+	method, named := analyzer.accessedName(callee)
+	if !named {
+		return nil
+	}
+
+	container := analyzer.writtenType(callee.Expression())
+
+	switch method {
+	case "get":
+		return mapValueType(container)
+	case "at", findMethod, "findLast", "pop", "shift":
+		return analyzer.elementType(container)
+	default:
+		return nil
+	}
+}
+
+// mapValueType is the type of the values of a Map, or nil.
+func mapValueType(declared *shape) *shape {
+	if declared == nil {
+		return nil
+	}
+
+	if inner, _ := optionalInner(declared); inner.kind == shapeMap {
+		return inner.members[valueMember]
+	}
+
+	return nil
+}
+
+// memberType is the type of a field: the declared one, or the type of the value
+// it is made with.
 func (analyzer *Analyzer) memberType(symbol *shimast.Symbol) *shape {
+	if declared := analyzer.annotatedType(symbol); declared != nil {
+		return declared
+	}
+
+	if symbol == nil || symbol.ValueDeclaration() == nil {
+		return nil
+	}
+
+	switch declaration := symbol.ValueDeclaration(); declaration.Kind {
+	case shimast.KindPropertyDeclaration, shimast.KindPropertyAssignment:
+		if declaration.Initializer() == nil {
+			return nil
+		}
+
+		return analyzer.writtenType(declaration.Initializer())
+	case shimast.KindShorthandPropertyAssignment:
+		return analyzer.bindingType(analyzer.checker.GetShorthandAssignmentValueSymbol(declaration))
+	default:
+		return nil
+	}
+}
+
+// annotatedType is the type a field is declared with, or nil.
+func (analyzer *Analyzer) annotatedType(symbol *shimast.Symbol) *shape {
 	if symbol == nil {
 		return nil
 	}
@@ -112,7 +276,7 @@ func (analyzer *Analyzer) declarationType(declaration *shimast.Node) *shape {
 	case declaration.Initializer() != nil:
 		return analyzer.writtenType(declaration.Initializer())
 	case declaration.Parent.Parent != nil && declaration.Parent.Parent.Kind == shimast.KindForOfStatement:
-		return elementType(analyzer.writtenType(declaration.Parent.Parent.AsForInOrOfStatement().Expression))
+		return analyzer.elementType(analyzer.writtenType(declaration.Parent.Parent.AsForInOrOfStatement().Expression))
 	default:
 		return nil
 	}
@@ -127,20 +291,15 @@ func (analyzer *Analyzer) patternPartType(element *shimast.Node) *shape {
 
 	around := analyzer.declarationType(element.Parent.Parent)
 	if around == nil {
-		return nil
+		return analyzer.givenPartType(element)
 	}
 
 	inner, _ := optionalInner(around)
 	if element.Parent.Kind == shimast.KindArrayBindingPattern {
-		return elementType(inner)
+		return analyzer.elementType(inner)
 	}
 
-	key := element.PropertyName()
-	if key == nil {
-		key = element.Name()
-	}
-
-	name, named := literalPropertyName(key)
+	name, named := literalPropertyName(keyOfPart(element))
 	if part, found := inner.field(name); named && found {
 		return part.shape
 	}
@@ -148,18 +307,143 @@ func (analyzer *Analyzer) patternPartType(element *shimast.Node) *shape {
 	return nil
 }
 
+// keyOfPart is the name of the field that a name of a pattern reads.
+func keyOfPart(element *shimast.Node) *shimast.Node {
+	if key := element.PropertyName(); key != nil {
+		return key
+	}
+
+	return element.Name()
+}
+
+// givenPartType is the type of a name in a pattern that reads a value without a
+// declared type: of what the field or the elements are made with.
+func (analyzer *Analyzer) givenPartType(element *shimast.Node) *shape {
+	source := sourceOfPattern(element.Parent)
+	if source == nil {
+		return nil
+	}
+
+	if element.Parent.Kind == shimast.KindArrayBindingPattern {
+		return analyzer.givenElementType(source)
+	}
+
+	name, named := literalPropertyName(keyOfPart(element))
+	if !named {
+		return nil
+	}
+
+	return analyzer.memberType(analyzer.checker.GetPropertyOfType(analyzer.checker.GetTypeAtLocation(source), name))
+}
+
+// spreadType is the type of the elements of a list that is spread, or nil. The
+// function that is passed to map declares the type of its elements.
+func (analyzer *Analyzer) spreadType(list *shimast.Node) *shape {
+	if element := analyzer.elementType(analyzer.writtenType(list)); element != nil {
+		return element
+	}
+
+	list = skipOuter(list)
+	if list.Kind != shimast.KindCallExpression || len(list.Arguments()) != singleArgument ||
+		!analyzer.callsStandardLibrary(list) {
+		return analyzer.givenElementType(list)
+	}
+
+	method, named := analyzer.accessedName(list.Expression())
+	callback := list.Arguments()[settings.FirstElement]
+
+	if !named || method != mapMethod || !isCallback(callback) || callback.Type() == nil {
+		return nil
+	}
+
+	return analyzer.shapeOf(callback.Type())
+}
+
+// givenElementType is the type of the elements that an array literal is made
+// with, also under the name of a constant, or nil.
+func (analyzer *Analyzer) givenElementType(list *shimast.Node) *shape {
+	list = skipOuter(list)
+	if list.Kind == shimast.KindIdentifier {
+		initializer := constantInitializer(analyzer.valueSymbol(list))
+		if initializer == nil {
+			return nil
+		}
+
+		list = skipOuter(initializer)
+	}
+
+	if list.Kind != shimast.KindArrayLiteralExpression || len(list.Elements()) == settings.EmptyLength {
+		return nil
+	}
+
+	members := make([]*shape, settings.EmptyLength, len(list.Elements()))
+	for _, element := range list.Elements() {
+		members = append(members, analyzer.writtenType(element))
+	}
+
+	return analyzer.eitherShape(members, func(declared *shape) *shape { return declared })
+}
+
 // elementType is the type of the elements of an array or a Set, or nil.
-func elementType(declared *shape) *shape {
+func (analyzer *Analyzer) elementType(declared *shape) *shape {
 	if declared == nil {
 		return nil
 	}
 
 	inner, _ := optionalInner(declared)
-	if inner.kind != shapeArray && inner.kind != shapeSet {
+
+	switch inner.kind {
+	case shapeArray, shapeSet:
+		return inner.element()
+	case shapeUnion:
+		return analyzer.eitherShape(inner.members, analyzer.elementType)
+	default:
 		return nil
 	}
+}
 
-	return inner.element()
+// eitherShape is the type of a part of a value that has one of some types, or
+// nil when one of them does not show the part.
+func (analyzer *Analyzer) eitherShape(members []*shape, partOf func(declared *shape) *shape) *shape {
+	var parts []*shape
+
+	for _, member := range members {
+		part := partOf(member)
+		if part == nil {
+			return nil
+		}
+
+		if !slices.Contains(parts, part) {
+			parts = append(parts, part)
+		}
+	}
+
+	if len(parts) == singleMember {
+		return parts[elementMember]
+	}
+
+	return analyzer.unionOf(parts)
+}
+
+// unionOf is the union of some types. The walk of a loop ends when nothing is
+// new, so the same types give the same shape.
+func (analyzer *Analyzer) unionOf(parts []*shape) *shape {
+	first := parts[elementMember]
+	for _, known := range analyzer.eitherShapes[first] {
+		if slices.Equal(known.members, parts) {
+			return known
+		}
+	}
+
+	names := make([]string, settings.EmptyLength, len(parts))
+	for _, part := range parts {
+		names = append(names, part.name)
+	}
+
+	either := newShape(shapeUnion, strings.Join(names, " | "), parts...)
+	analyzer.eitherShapes[first] = append(analyzer.eitherShapes[first], either)
+
+	return either
 }
 
 // receiverType is the type of this in a member of a class.
@@ -170,6 +454,36 @@ func (analyzer *Analyzer) receiverType(this *shimast.Node) *shape {
 	}
 
 	return analyzer.classShape(owner.Parent)
+}
+
+// extendedType is the type of super in a class that extends a collection of the
+// standard library, or nil.
+func (analyzer *Analyzer) extendedType(super *shimast.Node) *shape {
+	owner := thisOwner(super)
+	if owner == nil || owner.Parent == nil || !isClass(owner.Parent) {
+		return nil
+	}
+
+	clauses := owner.Parent.ClassLikeData().HeritageClauses
+	if clauses == nil {
+		return nil
+	}
+
+	bases := extendedTypes(clauses.Nodes)
+
+	index := slices.IndexFunc(bases, func(base *shimast.Node) bool {
+		return base.TypeArguments() != nil && base.Expression().Kind == shimast.KindIdentifier
+	})
+	if index < settings.EmptyLength {
+		return nil
+	}
+
+	base := bases[index]
+	if _, found := analyzer.classShapes[base]; !found {
+		analyzer.classShapes[base] = analyzer.standardLibraryShape(base, base.Expression().Text())
+	}
+
+	return analyzer.classShapes[base]
 }
 
 func (analyzer *Analyzer) classType(symbol *shimast.Symbol) *shape {
@@ -208,7 +522,8 @@ func (analyzer *Analyzer) classShape(class *shimast.Node) *shape {
 // allows can break a condition of a value of type relied, wherever the one
 // can hold a part of the other. A type that is not known can break it.
 func (analyzer *Analyzer) keepsConditions(held, relied *shape) bool {
-	if relied != nil && !analyzer.hasConditions(relied) {
+	if relied != nil && !analyzer.hasConditions(relied) &&
+		!slices.ContainsFunc(objectsIn(relied), analyzer.hasConditions) {
 		return true
 	}
 
@@ -221,16 +536,92 @@ func (analyzer *Analyzer) keepsConditions(held, relied *shape) bool {
 // what it captures, which has holders of its own, and an object of a class
 // outside the project is no object of the project.
 func (analyzer *Analyzer) writeBreaks(target, relied *shape) bool {
+	if target.indexed != nil {
+		return slices.ContainsFunc(objectsIn(relied), func(source *shape) bool {
+			return analyzer.weakerIndexed(target, source)
+		})
+	}
+
 	switch target.kind {
 	case shapeFunction:
 		return false
 	case shapeObject, shapeArray, shapeMap, shapeSet, shapeTuple:
 		return slices.ContainsFunc(objectsIn(relied), func(source *shape) bool {
-			return analyzer.weakerName(target, source)
+			return analyzer.weakerIndexed(target, source)
 		})
 	default:
 		return !target.outside && !target.fixed
 	}
+}
+
+// weakerIndexed is weakerName for two types of which one can be a Record or
+// have an index signature: every key of it can be a field of the other one.
+func (analyzer *Analyzer) weakerIndexed(target, source *shape) bool {
+	if target.indexed == nil && source.indexed == nil {
+		return analyzer.weakerName(target, source)
+	}
+
+	if target.indexed == nil && target.kind != shapeObject || source.indexed == nil && source.kind != shapeObject {
+		return false
+	}
+
+	pairs := indexedPairs(target, source)
+
+	return all(pairs, func(pair shapePair) bool { return canBeInOnePlace(pair.target, pair.source) }) &&
+		slices.ContainsFunc(pairs, func(pair shapePair) bool {
+			return !analyzer.preserves(pair.target, pair.source)
+		})
+}
+
+// indexedPairs are the types that two object types have for the same place. A
+// field that one of them does not show is no pair.
+func indexedPairs(target, source *shape) []shapePair {
+	var pairs []shapePair
+
+	for _, sourceField := range source.fields {
+		if targetField, found := target.field(sourceField.name); found {
+			pairs = append(pairs, shapePair{target: targetField.shape, source: sourceField.shape})
+		} else if target.indexed != nil {
+			pairs = append(pairs, shapePair{target: target.indexed, source: sourceField.shape})
+		}
+	}
+
+	if source.indexed == nil {
+		return pairs
+	}
+
+	if target.indexed != nil {
+		pairs = append(pairs, shapePair{target: target.indexed, source: source.indexed})
+	}
+
+	return append(pairs, pairsUnderKeys(target, source)...)
+}
+
+// pairsUnderKeys are the fields of a type that the keys of another type can
+// name, each with the type of the values under those keys.
+func pairsUnderKeys(target, source *shape) []shapePair {
+	var pairs []shapePair
+
+	for _, targetField := range target.fields {
+		if _, found := source.field(targetField.name); !found {
+			pairs = append(pairs, shapePair{target: targetField.shape, source: source.indexed})
+		}
+	}
+
+	return pairs
+}
+
+// canBeInOnePlace reports whether a value can have both types.
+func canBeInOnePlace(first, second *shape) bool {
+	first, _ = optionalInner(first)
+	second, _ = optionalInner(second)
+
+	return first.kind == second.kind || !isStructural(first) || !isStructural(second)
+}
+
+// isStructural reports whether the kind of a type says what its values are.
+func isStructural(declared *shape) bool {
+	return declared.kind == shapeScalar || declared.kind == shapeObject || declared.kind == shapeArray
 }
 
 // writesReadonly reports whether a place of type held allows a write that a
@@ -287,5 +678,5 @@ func (analyzer *Analyzer) placedType(container *shimast.Node, index int) *shape 
 		return inner.members[min(index, valueMember)]
 	}
 
-	return elementType(inner)
+	return analyzer.elementType(inner)
 }

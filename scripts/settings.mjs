@@ -66,6 +66,9 @@ const CONTAINER_COMMAND = ["npm", "test"];
 const CONTAINER_CHECKOUT_PATH = "/source";
 const CONTAINER_VOLUME_PATH = "/workspace";
 
+// How long the Go tests of one package may take. The limit of Go itself, ten minutes, ends the tests of the package analyze when the fixtures run beside them; the job of the CI ends after 25 minutes.
+const GO_TEST_TIMEOUT = "20m";
+
 // The permissions of the files the scripts and the tests write: everybody reads them, only the owner changes them.
 const EXECUTABLE_MODE = 0o755;
 const FILE_MODE = 0o644;
@@ -164,6 +167,7 @@ export {
   GOLANGCI_LINT_STAMP_PATH,
   GOLANGCI_LINT_VERSION,
   GO_LINT_CONFIGURATION_PATH,
+  GO_TEST_TIMEOUT,
   GO_VERSION,
   GO_WORK_PATH,
   HOME_FOLDER,

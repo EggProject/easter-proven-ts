@@ -150,7 +150,10 @@ func (prover *prover) compoundAssignment(node *shimast.Node) value {
 	operation, modelled := compoundOperators()[expression.OperatorToken.Kind]
 	if !modelled {
 		prover.value(expression.Right)
-		prover.assign(expression.Left, unknownValue())
+
+		stored := unknownValue()
+		stored.source = node
+		prover.assign(expression.Left, stored)
 
 		return prover.opaqueOf(node, nodeText(prover.file, node))
 	}
@@ -209,7 +212,7 @@ func undefinedComparison(operator shimast.Kind, left, right value) (smt.Term, bo
 		left, right = right, left
 	}
 
-	isKnown := left.isScalar() || left.object != nil || left.array != nil
+	isKnown := left.isKnown()
 	if !isUndefined(right) || !isKnown {
 		return none, false
 	}

@@ -79,6 +79,10 @@ func (prover *prover) value(node *shimast.Node) value {
 		result := evaluate(node)
 		prover.implicitRun(node)
 
+		if !result.isKnown() {
+			result.source = node
+		}
+
 		return result
 	}
 

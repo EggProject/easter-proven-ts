@@ -93,13 +93,18 @@ func (prover *prover) executeIf(statement *shimast.IfStatement) bool {
 	condition := prover.condition(statement.Expression)
 	before, path := copyState(prover.state), prover.path
 	prover.path = appendTerm(path, condition)
+	exposed := len(prover.exposures)
 	thenStopped := prover.executeStatement(statement.ThenStatement)
 	thenState := prover.state
 	prover.state, prover.path = copyState(before), appendTerm(path, smt.Not(condition))
 
 	elseStopped := false
+
 	if statement.ElseStatement != nil {
+		taken := prover.takeExposuresBack(exposed)
 		elseStopped = prover.executeStatement(statement.ElseStatement)
+
+		exposeAgain(taken)
 	}
 
 	elseState := prover.state

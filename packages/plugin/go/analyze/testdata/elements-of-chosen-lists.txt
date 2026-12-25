@@ -1,0 +1,115 @@
+=== a condition
+want: .push in f can break
+export const f = (cheap: Good[], dear: Good[], x: Good): Good[] => { (x.price < 10 ? cheap : dear).push({
+  price: -2 }); return cheap; };
+
+=== the list a method gives
+want: .push in f can break
+class H { public all: Good[] = []; public list(): Good[] { return this.all; } }
+export const f = (h: H): void => { h.list().push({ price: -2 }); };
+
+=== a list in a list
+want: .push in f can break
+export const f = (h: Good[][]): void => { h[0]?.push({ price: -2 }); };
+
+=== a variable assigned on one path
+want: .push in f can break
+export const f = (cheap: Good[], dear: Good[], c: boolean): void => { let t = cheap; if (c) { t = dear;
+  } t.push({ price: -2 }); };
+
+=== an index
+want: value assigned to
+export const f = (cheap: Good[], dear: Good[], c: boolean): void => { (c ? cheap : dear)[0] = {
+  price: -2 }; };
+
+=== lists of two types
+want: argument items[0] of (c ? a : b).push in f
+export const f = (a: Good[], b: Item[], c: boolean): void => { (c ? a : b).push({ price: -2 }); };
+
+=== inside an object
+want: .push in f can break
+export const f = (a: Good[], b: Good[], c: boolean): void => { const box = { one: c ? a : b };
+  box.one.push({ price: -1 }); };
+
+=== inside an object, with a short name
+want: .push in f can break
+export const f = (a: Good[], b: Good[], c: boolean): void => { const one = c ? a : b; const box = { one };
+  box.one.push({ price: -1 }); };
+
+=== inside two objects
+want: .push in f can break
+export const f = (a: Good[], b: Good[], c: boolean): void => { const box = { in: { one: c ? a : b } };
+  box.in.one.push({ price: -1 }); };
+
+=== inside a list
+want: .push in f can break
+export const f = (a: Good[], b: Good[], c: boolean): void => { const box = [c ? a : b];
+  box[0]!.push({ price: -1 }); };
+
+=== a pattern
+want: .push in f can break
+export const f = (a: Good[], b: Good[], c: boolean): void => { const { one } = { one: c ? a : b };
+  one.push({ price: -1 }); };
+
+=== a pattern of a list
+want: .push in f can break
+export const f = (a: Good[], b: Good[], c: boolean): void => { const [one] = [c ? a : b];
+  one!.push({ price: -1 }); };
+
+=== an index, inside an object
+want: value assigned to
+export const f = (a: Good[], b: Good[], c: boolean): void => { const box = { one: c ? a : b };
+  box.one[0] = { price: -1 }; };
+
+=== inside a map
+want: [CP200]
+export const f = (a: Good[], b: Good[], c: boolean): void => { const box = new Map([["x", c ? a : b]]);
+  box.get("x")!.push({ price: -1 }); };
+
+=== it fits, inside an object
+export const f = (a: Good[], b: Good[], c: boolean): void => { const box = { one: c ? a : b };
+  box.one.push({ price: 1 }); };
+
+=== it fits, inside a list
+export const f = (a: Good[], b: Good[], c: boolean): void => { const box = [c ? a : b];
+  box[0]!.push({ price: 1 }); };
+
+=== it fits, with a pattern
+export const f = (a: Good[], b: Good[], c: boolean): void => { const { one } = { one: c ? a : b };
+  one.push({ price: 1 }); };
+
+=== it fits, with a pattern of a list
+export const f = (a: Good[], b: Good[], c: boolean): void => { const [one] = [c ? a : b];
+  one!.push({ price: 1 }); };
+
+=== no condition
+export const f = (a: Item[], b: Item[], c: boolean): void => { const box = { one: c ? a : b };
+  box.one.push({ price: -1 }); };
+
+=== a list of numbers without a type
+export const f = (a: Good): number => { const box = [a.price]; box[0] = -1; box.push(-1);
+  return box.length; };
+
+=== it fits
+export const f = (xs: readonly Good[]): { cheap: Good[]; dear: Good[] } => { const cheap: Good[] = [];
+  const dear: Good[] = []; for (const x of xs) { (x.price < 10 ? cheap : dear).push(x);
+  } return { cheap, dear }; };
+
+=== it fits, under a name
+export const f = (xs: readonly Good[]): { cheap: Good[]; dear: Good[] } => { const cheap: Good[] = [];
+  const dear: Good[] = []; for (const x of xs) { const t = x.price < 10 ? cheap : dear; t.push(x);
+  } return { cheap, dear }; };
+
+=== it fits twice
+export const f = (a: Good[], b: Good[], c: boolean): void => { (c ? a : b).push({ price: 2 });
+  (c ? a : b)[0] = { price: 3 }; };
+
+=== elements of another list
+export const f = (xs: readonly Good[]): Good[] => { const a: Good[] = []; for (const x of xs) { a.push(x);
+  } return a; };
+
+=== two lists with one weaker type
+want: [CP403]
+export const f = (xs: readonly Good[]): { cheap: Good[]; dear: Item[] } => { const cheap: Good[] = [];
+  const dear: Item[] = []; for (const x of xs) { (x.price < 10 ? cheap : dear).push(x);
+  } return { cheap, dear }; };

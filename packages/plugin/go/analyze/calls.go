@@ -268,13 +268,29 @@ func (prover *prover) obligateLent(
 ) {
 	prover.lending = lent.identities
 
-	if prover.analyzer.isProjectFile(sourceFileOf(declaration)) {
+	switch file := sourceFileOf(declaration); {
+	case prover.analyzer.isProjectFile(file):
 		prover.obligateArguments(declaration, calleeName, argumentNodes, arguments)
-	} else {
+	case isStandardLibraryFile(file):
+		// libraryWrites knows which functions of it write an object they get.
+		arguments = withoutSources(arguments)
+
+		fallthrough
+	default:
 		prover.exposeUnanalysed(func() { prover.obligateArguments(declaration, calleeName, argumentNodes, arguments) })
 	}
 
 	prover.lending = nil
+}
+
+// withoutSources are values that no longer lead to the objects they can be.
+func withoutSources(values []value) []value {
+	values = slices.Clone(values)
+	for index := range values {
+		values[index].source = nil
+	}
+
+	return values
 }
 
 // modelledArrayCall evaluates a call of an array method the prover models:

@@ -53,6 +53,9 @@ const (
 	// makes a new type at every step. An ended search counts as the strict
 	// answer: no fact is kept.
 	MaximumSearchedTypes = 100
+	// MaximumPathSteps is how deep inside a new object the ownership rules
+	// follow where a value is. A value deeper inside can be anywhere in it.
+	MaximumPathSteps = 8
 )
 
 // The options of z3.

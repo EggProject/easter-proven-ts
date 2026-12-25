@@ -51,6 +51,14 @@
         "contains": ["Contract not proven for parameter prices[] of spoilElements when it returns"]
       },
       {
+        "code": "CP403",
+        "file": "src/one-object-in-two-parts.ts",
+        "line": 16,
+        "contains": [
+          "{ draft: item, product: item } goes into the result of bothWrong, and holds one object twice, as item and as item: the type of one of them allows a write that breaks a condition of the other"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/overriding-parameter-type.ts",
         "line": 20,

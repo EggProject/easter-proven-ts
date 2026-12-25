@@ -117,6 +117,46 @@
         "contains": ["Contract not proven for return value of counted"]
       },
       {
+        "code": "CP100",
+        "file": "src/computed-field-assignment.ts",
+        "line": 7,
+        "contains": ["Contract violated: value assigned to item[name] in changed"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/computed-field-assignment.ts",
+        "line": 12,
+        "contains": ["Contract violated: value assigned to item[name] in changedByAConstant"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/computed-field-assignment.ts",
+        "line": 16,
+        "contains": ["Contract violated: value assigned to item[name] in changedByAKey"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/computed-field-assignment.ts",
+        "line": 20,
+        "contains": [
+          "Contract violated: value assigned to item[(\"price\")] in changedInParentheses"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/computed-field-assignment.ts",
+        "line": 24,
+        "contains": [
+          "Contract violated: value assigned to open[\"pri\" + \"ce\"] in changedByAJoinedKey"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/computed-field-assignment.ts",
+        "line": 29,
+        "contains": ["Contract violated: value assigned to item[name] in returnedWithItsCondition"]
+      },
+      {
         "code": "CP200",
         "file": "src/deleted-element.ts",
         "line": 6,
@@ -297,6 +337,36 @@
         "file": "src/module-constant-change.ts",
         "line": 16,
         "contains": ["Contract violated: variable shared.price of changedWrong when it returns"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/unknown-array-change.ts",
+        "line": 6,
+        "contains": ["Contract violated: value assigned to replaced[0] in writtenInAVariable"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/unknown-array-change.ts",
+        "line": 11,
+        "contains": ["Contract violated: argument items[0] of replaced.push in pushedToAVariable"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/unknown-array-change.ts",
+        "line": 23,
+        "contains": ["Contract violated: argument items[0] of prices.push in add"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/unknown-array-change.ts",
+        "line": 31,
+        "contains": ["Contract violated: value assigned to prices[0] in lower"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-name-of-an-element.ts",
+        "line": 8,
+        "contains": ["Contract not proven for parameter items[] of readByAt when it returns"]
       }
     ]
   }
