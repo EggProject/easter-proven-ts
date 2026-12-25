@@ -237,11 +237,11 @@ test('a listing that fails exits 1 with its message and no stack trace', t => {
 // The tool calls of a test are written as made when the test file loaded, so every fixture object
 // a sandbox makes is born after them, as an object a call makes is.
 const TEST_START = new Date(Date.now() - 1000).toISOString()
-function toolLines(id, name, input, result = '', timestamp = TEST_START, isError = false) {
+function toolLines(id, name, input, result = '', timestamp = TEST_START, isError = false, ended = timestamp === TEST_START ? new Date().toISOString() : timestamp) {
   return [
     JSON.stringify({ type: 'assistant', timestamp, message: { role: 'assistant', content: [{ type: 'tool_use', id, name, input }] } }),
     // The result comes when the test writes the transcript, after the fixture objects were made.
-    JSON.stringify({ type: 'user', timestamp: timestamp === TEST_START ? new Date().toISOString() : timestamp, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: result, ...(isError ? { is_error: true } : {}) }] } }),
+    JSON.stringify({ type: 'user', timestamp: ended, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: result, ...(isError ? { is_error: true } : {}) }] } }),
   ]
 }
 
@@ -371,16 +371,25 @@ test('mktemp counts by an output line that is exactly the path, read from the sh
   } finally { s.cleanup() }
 })
 
-// The entries of the sandbox's temp folder marked as own when each [command, output] is one call of the
-// transcript. The named folders are made first, so all of them were born while every call ran.
-function marked(s, folders, commands) {
-  for (const name of folders) mkdirSync(join(s.temp, name))
+// The entries of the given folders marked as own when each [command, output] is one call of the transcript, and make()
+// makes what the calls make: all of it is born while every call runs. The calls begin after everything that stands in
+// the sandbox by then: behind it by more than the rounding of a time to a millisecond, and before make() by more than
+// the clock of a file system can be behind.
+const ROUNDING_MS = 2
+const FILE_CLOCK_DELAY_MS = 20
+function ownEntries(s, make, commands, folders) {
+  const start = new Date(Date.now() + ROUNDING_MS).toISOString()
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, FILE_CLOCK_DELAY_MS)
+  make()
   const transcript = join(s.root, 't.jsonl')
-  writeFileSync(transcript, commands.flatMap(([command, output], i) => toolLines(`t${i}`, 'Bash', { command }, output)).join('\n') + '\n')
-  const out = s.runInventory('--dir', s.temp, '--transcript', transcript, '--json')
+  writeFileSync(transcript, commands.flatMap(([command, output], i) => toolLines(`t${i}`, 'Bash', { command }, output, start, false, new Date().toISOString())).join('\n') + '\n')
+  const out = s.runInventory(...folders.flatMap(folder => ['--dir', folder]), '--transcript', transcript, '--json')
   assert.equal(out.status, 0, out.stderr)
-  return JSON.parse(out.stdout).dirs[0].entries.filter(e => e.own).map(e => basename(e.path)).sort()
+  return JSON.parse(out.stdout).dirs.flatMap(({ entries }) => entries).filter(e => e.own).map(e => e.path)
 }
+
+// The same for calls that make the named folders in the temp folder of the sandbox.
+const marked = (s, names, commands) => ownEntries(s, () => { for (const name of names) mkdirSync(join(s.temp, name)) }, commands, [s.temp]).map(path => basename(path)).sort()
 
 test('a path in a variable counts when the call sets the variable once, to a literal text', () => {
   const s = sandbox()
@@ -586,7 +595,7 @@ test('the value of a variable that the shell sets by itself is unknown', () => {
       READLINE_LINE REPLY SECONDS SHELL SHELLOPTS SHLVL SRANDOM TERM TMOUT UID
       ARGC BAUD CDPATH CPUTYPE DIRSTACKSIZE EGID ERRNO FIGNORE FPATH FUNCNEST GID HISTCHARS HOST KEYBOARD_HACK KEYTIMEOUT LISTMAX LOGCHECK LOGNAME MAILPATH MANPATH MATCH MBEGIN MEND MODULE_PATH NULLCMD
       PROMPT PROMPT2 PSVAR READNULLCMD RPROMPT RPS1 SAVEHIST SPROMPT TIMEFMT TMPPREFIX TRY_BLOCK_ERROR TRY_BLOCK_INTERRUPT TTY TTYIDLE USERNAME VENDOR WATCH WATCHFMT WORDCHARS ZLE_LINE_ABORTED ZPCRE_OP
-      ZSH_ARGZERO ZSH_NAME ZSH_SUBSHELL aliases argv builtins cdpath commands dirstack dis_aliases epochtime errnos fignore fpath funcfiletrace funcsourcetrace funcstack functions functions_source functrace
+      ARGV0 REPORTMEMORY REPORTTIME ZSH_ARGZERO ZSH_NAME ZSH_SUBSHELL aliases argv builtins cdpath commands dirstack dis_aliases epochtime errnos fignore fpath funcfiletrace funcsourcetrace funcstack functions functions_source functrace
       galiases histchars history historywords jobdirs jobstates jobtexts keymaps langinfo mailpath manpath mapfile match mbegin mend module_path modules nameddirs options parameters patchars path pipestatus
       prompt psvar reply reswords saliases signals status sysparams termcap terminfo userdirs usergroups watch widgets zcurses_colors zle_bracketed_paste zsh_eval_context zsh_scheduled_events`.split(/\s+/)
     const free = ['T', 'W', 'D', 'S', 'R', 'n', 'x1', 'd_1', 'dir', 'worktree', 'folder', 'WT', 'OUT', 'BASE', 'REPO', 'TMP', 'TMPDIR', 'SCRATCH', 'PATHS', 'my_path', 'SHELL_DIR', 'state', 'replies']
@@ -927,6 +936,10 @@ test('a command that a shell may not run, because of a redirection or a pattern 
       // Only 1 and 2 are surely open, zsh reads 12 as a word, and only the /dev/null of the root is always there.
       closed: 'mkdir $T/closed >&3; true', 'closed-error': 'mkdir $T/closed-error 2>&9; true', digits: 'ln -s /none $T/digits 12>&1', 'digits-file': 'ln -s /none $T/digits-file 12>/dev/null', zero: 'ls | mkdir $T/zero 0>&1; true', 'other-null': 'mkdir $T/other-null >$T/dev/null; true', 'near-null': 'mkdir $T/near-null >./dev/null; true',
       input: 'mkdir $T/input < /none/f; true', written: 'echo a < /none/f > $T/written; true', output: 'mkdir $T/output > /none/f; true', pattern: 'mkdir $T/pattern /none*; true', class: 'mkdir $T/class /[z]none; true', choice: 'mkdir $T/choice /none?; true', user: 'mkdir $T/user >~none; true', listed: 'cat /none* > $T/listed; true',
+      // In zsh, a <1-5> is a pattern for a number, so it belongs to the name or keeps the command from running.
+      range: 'echo a > "$T/range"<1-5>m; true', 'range-open': 'echo a > "$T/range-open"<->"m"; true', 'range-apart': 'echo a > "$T/range-apart" <1-5>"$T/m" | cat', 'range-stored': 'X=$(echo a > "$T/range-stored" <1-5>"$T/m"); true',
+      // bash 3.2 has no &>>, and an error in a $( ) on the left side of a pipe hides in the status of the call.
+      appended: 'true && a=$(echo a &>> ' + s.temp + '/appended) | true',
     }))
   } finally { s.cleanup() }
 })
@@ -967,7 +980,7 @@ test('an option is no path, and neither is the word that it takes', () => {
   try {
     assertOwn(s, {
       mode: n => `mkdir -m 700 ${s.temp}/${n}`, attached: n => `mkdir -m700 -p ${s.temp}/${n}`, empty: n => `E=; T=${s.temp}; mkdir $E $T/${n}`, known: n => `O=-p; mkdir $O ${s.temp}/${n}`,
-      cloned: n => `cd ${s.temp}; git clone --depth 1 /elsewhere/${n}.git`, named: n => `git clone -b main /elsewhere/x.git ${s.temp}/${n}`,
+      cloned: n => `cd ${s.temp}; git clone --depth 1 https://example.invalid/${n}.git`, named: n => `git clone -b main /elsewhere/x.git ${s.temp}/${n}`,
       fetched: n => `curl -s -o ${s.temp}/${n} https://host/`, 'fetched-long': n => `curl --output ${s.temp}/${n} https://host/`,
     }, {
       // curl knows no --output=file, and a - is its standard output.
@@ -987,7 +1000,7 @@ test('a -- ends the options of a command, and a word behind it is a path also wh
   try {
     assertOwn(s, {
       made: n => `mkdir -p -- ${s.temp}/${n}`, '-made': n => `cd ${s.temp}; mkdir -- ${n}`, cloned: n => `git clone -q -- /elsewhere/x.git ${s.temp}/${n}`,
-    }, { behind: n => `cd ${s.temp}; mkdir x -- ${n}`, unknown: n => `mkdir --other -- ${s.temp}/${n}`, 'before-verb': n => `git -- clone /elsewhere/x.git ${s.temp}/${n}; true` })
+    }, { behind: n => `cd ${s.temp}; mkdir x -- ${n}`, unknown: n => `mkdir --other -- ${s.temp}/${n}`, 'before-verb': n => `git -- clone /elsewhere/x.git ${s.temp}/${n}; true`, 'one-word': n => `T=${s.temp}; git "worktree add" -b k $T/${n}; true` })
   } finally { s.cleanup() }
 })
 
@@ -1023,6 +1036,39 @@ test('a command with an output to a file that can fail is no record', () => {
   } finally { s.cleanup() }
 })
 
+test('an error in a word that ends only a part of the call leaves no record', () => {
+  const s = sandbox()
+  try {
+    const failing = { unset: '$UNSET', user: '~nobody-here', program: '=nothing-here', all: '"$@"' }
+    const document = (first, body, last = '') => n => `T=${s.temp}; set -u; ${first(n)}${last}\n${body}\nE\ntrue`
+    const output = n => `cat <<E > "$T/${n}"`
+    assertOwn(s, {
+      stored: n => `T=${s.temp}; a=$(echo a > "$T/${n}"); true`, 'plain-document': document(output, 'a'), 'quoted-document': document(n => output(n).replace('<<E', "<<'E'"), '$UNSET `a`'),
+      'output-first': document(n => `cat > "$T/${n}" <<E`, '$UNSET'), 'document-made': document(n => `mkdir $T/${n} <<-E`, 'a'),
+      'export-stored': n => `V=$(date); export T=${s.temp} U=$V; mkdir $T/${n}`,
+    }, {
+      ...Object.fromEntries(Object.entries(failing).map(([name, word]) => [`stored-${name}`, n => `T=${s.temp}; set -u; a=$(echo ${word} > "$T/${n}"); true`])),
+      'document-unset': document(output, '$UNSET'), 'document-output': document(output, '`false`'), 'document-made-unset': document(n => `mkdir $T/${n} <<E`, '$UNSET'), 'document-piped': document(output, '$UNSET', ' | true'),
+      'export-piped': n => `set -u; V=1 | true; export T=${s.temp} U=$V; mkdir $T/${n}`, 'export-skipped': n => `set -u; false && V=1; true; export T=${s.temp} U=$V; mkdir $T/${n}`,
+      'export-exported': n => `set -u; export V=1 | true; export T=${s.temp} U=$V; mkdir $T/${n}`, 'export-twice': n => `set -u; false && V=1; false && V=2; true; export T=${s.temp} U=$V; mkdir $T/${n}`,
+    })
+  } finally { s.cleanup() }
+})
+
+test('a program that writes to another place than its option says leaves no record', () => {
+  const s = sandbox()
+  try {
+    assertOwn(s, {
+      'one-output': n => `T=${s.temp}; curl -s -o $T/${n} https://example.invalid/a`, 'one-folder': n => `T=${s.temp}; unzip -q a.zip -d $T/${n}`,
+    }, {
+      'two-outputs': n => `T=${s.temp}; curl -s -o $T/${n} -o $T/b https://example.invalid/a`, 'own-name': n => `T=${s.temp}; curl -s -O -o $T/${n} https://example.invalid/a`,
+      'part#1': n => `T=${s.temp}; curl -s -o "$T/${n}" "https://example.invalid/[1-2]"`, 'two-folders': n => `T=${s.temp}; unzip -q a.zip -d $T/${n} -d $T/b`,
+      ...Object.fromEntries(['UNZIP', 'UNZIPOPT', 'ZIPINFO', 'CURL_HOME', 'GIT_DIR', 'WGETRC', 'XDG_CONFIG_HOME', 'LD_PRELOAD', 'DYLD_INSERT_LIBRARIES', 'COMMAND_MODE'].map(name => [`set-${name}`, n => `export ${name}=a; T=${s.temp}; unzip -q a.zip -d $T/${n}`])),
+      '-': () => `cd ${s.temp}; touch -- -`,
+    })
+  } finally { s.cleanup() }
+})
+
 test('a folder that is gone is unknown, because it can have been a link', () => {
   const s = sandbox()
   try {
@@ -1030,6 +1076,79 @@ test('a folder that is gone is unknown, because it can have been a link', () => 
     assertOwn(s, { there: n => `cd ${s.temp} && mkdir ${n}` }, {
       joined: n => `ln -s /none/deep ${gone} && cd ${gone} && mkdir ../${n} && mv ${gone} /none/moved`, apart: n => `cd ${gone}; mkdir ../${n}`, text: n => `cd ${gone}/.. && mkdir ${n}`,
     })
+  } finally { s.cleanup() }
+})
+
+test('a folder or a link that the call can have made or replaced behind its use leaves no record', () => {
+  const s = sandbox()
+  try {
+    const at = name => join(s.temp, name)
+    for (const name of ['real', 'other', 'sub', 'closed']) mkdirSync(at(name))
+    symlinkSync(at('real'), at('old-link'))
+    const calls = {
+      'sub/kept': `cd ${at('sub')}; mkdir kept`, 'old-link/linked': `T=${s.temp}; cd $T/old-link; mkdir linked`, 'new-folder/joined': `T=${s.temp}; mkdir $T/new-folder && cd $T/new-folder && mkdir joined`,
+      // A cd that failed leaves the call in its old folder, also when the folder is there today.
+      'new-folder/late': `T=${s.temp}; cd $T/new-folder; mkdir late; mkdir $T/new-folder`, 'closed/opened': `T=${s.temp}; cd $T/closed; mkdir opened; chmod 755 $T/closed`,
+      'sub/moved': `T=${s.temp}; cd $T/sub && mv $T/sub $T/away && mv $T/other $T/sub && mkdir moved`,
+      'new-link/turned': `T=${s.temp}; cd $T/new-link && ln -sfn $T/other $T/new-link && mkdir turned`, 'new-link/through': `T=${s.temp}; mkdir $T/new-link/through; ln -sfn $T/other $T/new-link`,
+    }
+    // The calls made the link and the folder too, or put them in the place of others.
+    const make = () => {
+      symlinkSync(at('other'), at('new-link'))
+      for (const path of ['new-folder', ...Object.keys(calls)]) mkdirSync(at(path))
+    }
+    const own = ownEntries(s, make, Object.values(calls).map(command => [command]), ['sub', 'old-link', 'new-folder', 'closed', 'new-link'].map(at))
+    assert.deepEqual(own, ['sub/kept', 'old-link/linked', 'new-folder/joined'].map(at))
+  } finally { s.cleanup() }
+})
+
+test('a source without a name, an empty target and a name that a program reads in another way leave no record', () => {
+  const s = sandbox()
+  try {
+    assertOwn(s, {
+      copied: n => `T=${s.temp}; cp /elsewhere/${n} $T`, dated: n => `T=${s.temp}; touch $T/a $T/${n}`,
+    }, {
+      '20261225': n => `cd ${s.temp}; touch ${n} b`, '1225120026': n => `cd ${s.temp}; touch ${n} b`, contents: n => `T=${s.temp}; cp -R /elsewhere/${n}/ $T; true`,
+      'own.bundle': n => `cd ${s.temp}; git clone /elsewhere/${n}`, own: n => `cd ${s.temp}; git clone /elsewhere/${n}.git`, number1: n => `T=${s.temp}; n=1; true {n}> /dev/null; mkdir $T/${n.slice(0, -1)}$n; true`,
+      'no-folder': n => `cp -t "" /elsewhere/a ${s.temp}/${n}; true`,
+    })
+    // The coreutils refuse a second template, and then the printed path comes from the listing.
+    const paths = ['one.Ab12Cd', 'two.Ab12Cd'].map(name => join(s.temp, name))
+    assert.deepEqual(marked(s, paths.map(path => basename(path)), [[`T=${s.temp}; mktemp -d $T/one.XXXXXX`, paths[0]], [`T=${s.temp}; mktemp -d -q $T/two.XXXXXX $T/b.XXXXXX; ls -d $T/two.*`, paths[1]]]), ['one.Ab12Cd'])
+    // Through the link that the command made, the names .. and . lead to a folder that somebody else made meanwhile.
+    const at = name => join(s.temp, name)
+    const make = () => {
+      mkdirSync(at('others/folder'), { recursive: true })
+      symlinkSync('..', at('others/folder/up'))
+      symlinkSync('.', at('others/folder/here'))
+    }
+    const own = ownEntries(s, make, [`ln -s .. ${at('others/folder/up')}`, `ln -s . ${at('others/folder/here')}`].map(command => [command]), [s.temp, at('others'), at('others/folder')])
+    assert.deepEqual(own, ['others/folder/here', 'others/folder/up'].map(at))
+  } finally { s.cleanup() }
+})
+
+test('zsh runs the command behind an empty one only when the left side of the && did not fail', () => {
+  const s = sandbox()
+  try {
+    const call = text => n => `T=${s.temp}; ${text}mkdir $T/${n}; true`
+    assertOwn(s, { lines: n => `T=${s.temp}; true &&\n\nmkdir $T/${n}`, noted: n => `T=${s.temp}; true && # c\nmkdir $T/${n}` }, {
+      empty: call('false && ; '), 'empty-line': call('false && ;\n'), 'line-empty': call('false &&\n; '), 'note-empty': call('false && # c\n; '), twice: call('false && ; ; '), tight: call('false &&; '),
+      'perhaps-set': n => `T=${s.temp}; set -u; [ -d /none ] && Y=1; date; export X=$Y; mkdir $T/${n}; true`, 'piped-set': n => `T=${s.temp}; set -u; Y=1 | cat; export X=$Y; mkdir $T/${n}`,
+    })
+  } finally { s.cleanup() }
+})
+
+test('a branch is no record when the command names two, or stands behind a link that the call can have turned', () => {
+  const s = sandbox()
+  try {
+    const names = { one: name => `git -C ${s.repo} switch -c ${name}`, first: name => `git -C ${s.repo} switch -c ${name} -c other`, second: name => `git -C ${s.repo} checkout -b other -b ${name}`, third: name => `git -C ${s.repo} worktree add -b ${name} -b other ${s.temp}/tree`, turned: name => `cd ${s.temp}/link/repo && ln -sfn ${s.root} ${s.temp}/link && git branch ${name}` }
+    symlinkSync(s.root, join(s.temp, 'link'))
+    for (const name of Object.keys(names)) git(s.repo, 'branch', name)
+    const transcript = join(s.root, 't.jsonl')
+    writeFileSync(transcript, Object.entries(names).flatMap(([name, command]) => toolLines(name, 'Bash', { command: command(name) })).join('\n') + '\n')
+    const out = s.runInventory('--repo', s.repo, '--transcript', transcript, '--json')
+    assert.equal(out.status, 0, out.stderr)
+    assert.deepEqual(JSON.parse(out.stdout).repos[0].branches.filter(branch => branch.own).map(branch => branch.name), ['one'])
   } finally { s.cleanup() }
 })
 

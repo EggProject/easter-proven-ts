@@ -237,7 +237,7 @@ function toolCalls(file) {
 // is one token, every other character is one of its own. Inside double quotes only a few of them count.
 const TOKEN = new RegExp([
   /(?<quoted>\\[\s\S]|\$'(?:\\[\s\S]|[^\\'])*'|'[^']*')/, /(?<comment>(?<![^\s;&|()`])#[^\n]*)/,
-  /<<<|<<(?<tabs>-?)[ \t]*(?<document>(?:\\[^]|'[^']*'|"[^"]*"|[^\s;&|<>()'"\\])*)/, /&&|\|\||>&|&>/,
+  /<<<|<<(?<tabs>-?)[ \t]*(?<document>(?:\\[^]|'[^']*'|"[^"]*"|[^\s;&|<>()'"\\])*)/, /&&|\|\||>&|&>(?!>)/,
   /\$\{[^}"'`\\]*\}|\$\(|\(\s*\)/, /[^\s;&|()<>"'`\\$#{}!][^\s;&|()<>"'`\\${}]*/, /[\s\S]/,
 ].map(r => r.source).join('|'), 'y')
 const QUOTED_TOKEN = /\\[\s\S]|\$\(|[^"\\$`]+|[\s\S]/y
@@ -405,6 +405,10 @@ const snippet = s => s.replace(/\s+/g, ' ').trim().slice(0, 160)
 // quote is open at the end of a segment when a $( ) in it holds more than one command.
 const words = seg => (seg.match(/(?:\\[\s\S]|'[^']*'|"(?:\\[\s\S]|[^"\\])*"?|[^\s'"\\])+/g) ?? []).map(w => w.replace(/'([^']*)'|"([^"]*)"/g, (_, a, b) => a ?? b))
 const norm = path => join(real(dirname(path)), basename(path))
+// The folders that a path names one after the other, as lstat() gives them, or null in the place of one that is gone.
+const foldersOf = path => path.split('/').map((_, index, parts) => lstatSync(parts.slice(0, index + 1).join('/') || '/', { throwIfNoEntry: false }) ?? null)
+// Whether a path goes through a link that is not older than the call: the call can have made its file before the link.
+const hasNewLink = (path, { time }) => foldersOf(path).some(stat => stat?.isSymbolicLink() && !(stat.birthtimeMs < time))
 // A path with a variable, the output of a command, a backslash or a { in it is unknown, and so is one with a < or a >,
 // where a redirection begins right behind the word. One that begins with a ~ is unknown because valueOf() has already
 // replaced each ~ that a shell expands, and one with a = because zsh looks for a program of that name. A .. stays in
@@ -442,7 +446,7 @@ const OPTIONS = Object.fromEntries(Object.entries({
   cp: ['HLPRacdflprsvx', '--recursive --archive --force --verbose', '-S --suffix -t'], mv: ['fv', '--force --verbose', '-S --suffix -t'],
   ln: ['FLPfhnsv', '--symbolic --force --no-dereference --verbose', '-S --suffix -t'], install: ['Ccpv', '--preserve-timestamps --verbose', '-m -o -g --mode --owner --group -t'],
   mktemp: ['dq', '--directory --quiet -p.+', '-p'], unzip: ['CLXajoq', '', '-d'], wget: ['Ncq', '-nv --quiet --no-verbose --no-check-certificate', '-O -T -t -U --timeout --tries'],
-  curl: ['#LNOSfgikLsv', '--silent --show-error --fail --fail-with-body --location --compressed --insecure --globoff --progress-bar', '-o --output -A -F -H -X -b -d -e -m -u -w --user-agent --header --request --data --data-binary --max-time --connect-timeout --retry --retry-delay --user --write-out --url'],
+  curl: ['#LNSfgikLsv', '--silent --show-error --fail --fail-with-body --location --compressed --insecure --globoff --progress-bar', '-o --output -A -F -H -X -b -d -e -m -u -w --user-agent --header --request --data --data-binary --max-time --connect-timeout --retry --retry-delay --user --write-out --url'],
   git: ['P', '--no-pager --no-optional-locks', '-C -c'],
   'git clone': ['lnqsv', '--local --no-checkout --quiet --verbose --progress --shared --no-hardlinks --no-tags --single-branch --no-single-branch --recurse-submodules --recursive', '-b -c -j -o -u --branch --config --depth --filter --jobs --origin --reference --template --upload-pack'],
   'git worktree add': ['dfq', '--detach --force --quiet --checkout --no-checkout --lock --track --no-track --guess-remote --no-guess-remote --orphan', '-b -B --reason'],
@@ -464,7 +468,7 @@ function readArguments(name, args) {
       if (name === 'git') return { options, operands: args.slice(index) }
       operands.push(argument)
     } else if (!flag || (operands.length && isOrdered(name))) return null
-    else if (argument === '--' && name !== 'git') return { options, operands: [...operands, ...args.slice(index + 1)] }
+    else if (argument === '--' && !/^(?:git|unzip)$/.test(name)) return { options, operands: [...operands, ...args.slice(index + 1)] }
     else if (values.includes(argument) && index + 1 < args.length) options.push([argument, args[++index]])
     else if (values.includes(long) && name !== 'curl') options.push([long, value]) // curl reads the value only from the next word
     else if (!flag.test(argument)) return null
@@ -477,32 +481,41 @@ function readGit(args, folder) {
   const { options, operands: [first = '', ...rest] } = readArguments('git', args) ?? { options: [], operands: [] }
   const named = options.filter(([option]) => option === '-C').map(([, path]) => absolute(path, folder))
   const verb = first === 'worktree' ? `${first} ${rest.shift()}` : first
-  const read = named.length > 1 ? null : readArguments(`git ${verb}`, rest)
+  const read = named.length > 1 || /\s/.test(first) ? null : readArguments(`git ${verb}`, rest)
   return read && { verb, folder: named.length ? named[0] : folder, ...read }
 }
 
 // The paths a segment creates: the targets of mkdir and touch, the destination of cp, mv, ln and install (and the copy
 // under it when it is a folder), the folder of git clone and git worktree add, the output of curl, wget and unzip, and
 // a > or >> redirection outside quotes. Sources, read paths and deleted paths are not among them.
+// A path that ends in a / or a . names no file.
+const NAMELESS = /(?:^|\/)\.{0,2}$/
 function destinations({ command: { name, args, written, isUnread }, folder }) {
-  const file = path => (/(?:^|\/)\.{0,2}$/.test(path) ? null : absolute(path, folder)) // a path that ends in a / or a . names no file
+  const file = path => (NAMELESS.test(path) ? null : absolute(path, folder))
   const found = written.map(file)
   const git = !isUnread && name === 'git' ? readGit(args, folder) : null
   const { options, operands } = git ?? (isUnread || name === 'git' ? null : readArguments(name, args)) ?? { options: [], operands: [] }
-  const value = (...names) => options.find(([option]) => names.includes(option))?.[1]
-  const under = target => operands.map(path => `${target}/${basename(path)}`)
+  const value = (...names) => { // programs do not agree on which of two counts
+    const found = options.filter(([option]) => names.includes(option))
+    return found.length === 1 ? found[0][1] : undefined
+  }
+  // cp on macOS copies only what is in a source with a / at its end, and a . or .. is no name.
+  const under = target => (target ? operands : []).filter(path => !NAMELESS.test(path)).map(path => `${target}/${basename(path)}`)
   if (git?.verb === 'worktree add') found.push(absolute(operands[0], git.folder))
   else if (git?.verb === 'clone') {
     // Without a second operand the folder has the name of the source. That counts only where the call's folder is known.
     const [source = '', target = folder && /(?:^|\/)(?!\.{0,2}(?:\.git)?\/*$)([\w.-]+?)(?:\.git)?\/*$/.exec(source)?.[1]] = operands
-    if (operands.length < 3 && !/\.bundle$/.test(target)) found.push(absolute(target, git.folder))
+    // A .bundle goes from the name too, and a local file with a .git at its end can be a bundle, which keeps the .git.
+    const isNamed = operands.length === 2 || (!/\.bundle$/.test(target) && (!/\.git\/*$/.test(source) || /^[^/]+:/.test(source)))
+    if (operands.length < 3 && isNamed) found.push(absolute(target, git.folder))
   } else if (['curl', 'wget', 'unzip'].includes(name)) {
     const target = { curl: value('-o', '--output'), wget: value('-O'), unzip: value('-d') }[name]
-    found.push(name === 'unzip' ? absolute(target, folder) : target === '-' ? null : file(target)) // a - is the standard output
-  } else if (name === 'touch') found.push(...operands.map(file))
+    // A - is the standard output, and curl puts a part of the URL in the place of a #1.
+    found.push(name === 'unzip' ? absolute(target, folder) : target === '-' || (name === 'curl' && /#/.test(target)) ? null : file(target))
+  } else if (name === 'touch') found.push(...operands.filter((path, index) => path !== '-' && (index || !/^(?:\d{8}|\d{10})$/.test(path))).map(file)) // the first can be a date
   else if (name === 'mkdir') found.push(...operands.map(path => absolute(path, folder)))
   else if (['cp', 'mv', 'ln', 'install'].includes(name)) {
-    if (value('-t')) found.push(...under(value('-t')).map(path => absolute(path, folder)))
+    if (value('-t') !== undefined) found.push(...under(value('-t')).map(path => absolute(path, folder)))
     else if (operands.length >= 2) {
       const target = operands.pop()
       found.push(...[target, ...under(target)].map(path => absolute(path, folder)))
@@ -537,9 +550,10 @@ const DOUBLE = `"(?:${quoted(SUBSTITUTION)})*"`
 const WORD = String.raw`(?![{}](?:[\s;|&)]|$))(?:${[CHARACTER, SINGLE, DOUBLE, VARIABLE, SUBSTITUTION, BACKTICK].join('|')})+`
 
 // What stands around the words. A backslash and newline is a blank only behind a blank. A redirection names 1, 2 or no
-// number: another one can stand for nothing that is open, and zsh reads one with two digits as a word.
+// number: another one can stand for nothing that is open, and zsh reads one with two digits as a word. A <1-5> is a
+// pattern for a number in zsh.
 const BLANK = String.raw`(?:[ \t]|(?<=(?<!\\)[ \t])\\\n)`
-const REDIRECTION = String.raw`(?<!\})(?:(?:2>&1|1?>&2)(?![^\s;|&)])|(?:[12]?>>?|&>|<)(?!!)[ \t]*${WORD})`
+const REDIRECTION = String.raw`(?<!\})(?:(?:2>&1|1?>&2)(?![^\s;|&)])|(?:[12]?>>?|&>|<(?!\d*-\d*>))(?!!)[ \t]*${WORD})`
 const DOCUMENT = String.raw`(?<!\})<<-?[ \t]*(?:\w+|'\w+'|"\w+")(?![^\s;|&)<>])`
 const FORMS = Object.fromEntries(Object.entries({
   blanks: String.raw`${BLANK}*(?:(?<=^|[ \t]\\\n|(?<!\\)[\s;|&(])#[^\n]*)?`,
@@ -577,12 +591,13 @@ const HARMLESS = oneOf('s',
 
 // The variables that a shell sets or changes by itself, or reads to split or find something: the names in the manuals
 // of bash 5.3 and zsh 5.9 and in the lists of both shells, in any letter case, because zsh ties path to PATH. An
-// assignment does not tell their value, and it can change how the text behind it is read.
+// assignment does not tell their value, and it can change how the text behind it is read. COMMAND_MODE, WGETRC and the
+// names that begin with CURL, DYLD, GIT, LD, UNZIP, XDG or ZIPINFO change where a program of OPTIONS writes, or whether.
 const SHELL_VARIABLE = oneOf('i',
-  /\d\w*|_|\w+_PID|(?:BASH|COMP|DIRSTACK|EPOCH|HIST|HOST|PROMPT|READLINE|TRY_BLOCK|ZLE|ZSH|dis_|zcurses)\w*|ARGC|argv|BAUD|CDPATH|COLUMNS|COPROC/,
-  /CPUTYPE|EGID|ERRNOS?|EUID|FIGNORE|FPATH|FUNCNAME|FUNCNEST|GID|GLOBSORT|GROUPS|HOME|IFS|KEYBOARD_HACK|KEYTIMEOUT|LINENO|LINES|LISTMAX|LOGCHECK/,
+  /\d\w*|_|\w+_PID|(?:BASH|COMP|DIRSTACK|EPOCH|HIST|HOST|PROMPT|READLINE|TRY_BLOCK|ZLE|ZSH|dis_|zcurses)\w*|ARGC|ARGV0|argv|BAUD|CDPATH|COLUMNS|COPROC/,
+  /CPUTYPE|COMMAND_MODE|(?:CURL|DYLD|GIT|LD|XDG)_\w+|(?:UNZIP|ZIPINFO)(?:OPT)?|(?:SYSTEM_)?WGETRC|EGID|ERRNOS?|EUID|FIGNORE|FPATH|FUNCNAME|FUNCNEST|GID|GLOBSORT|GROUPS|HOME|IFS|KEYBOARD_HACK|KEYTIMEOUT|LINENO|LINES|LISTMAX|LOGCHECK/,
   /LOGNAME|MACHTYPE|MAILCHECK|MAILPATH|MANPATH|MAPFILE|MATCH|MBEGIN|MEND|MODULE_PATH|NULLCMD|OLDPWD|OPTARG|OPTERR|OPTIND|OSTYPE|PATH|PIPESTATUS/,
-  /POSIXLY_CORRECT|PPID|PS\d|PSVAR|PWD|RANDOM|READNULLCMD|REPLY|RPROMPT\d*|RPS\d|SAVEHIST|SECONDS|SHELL|SHELLOPTS|SHLVL|SPROMPT|SRANDOM|TERM|TIMEFMT|TMOUT/,
+  /POSIXLY_CORRECT|PPID|PS\d|PSVAR|PWD|RANDOM|READNULLCMD|REPLY|REPORTMEMORY|REPORTTIME|RPROMPT\d*|RPS\d|SAVEHIST|SECONDS|SHELL|SHELLOPTS|SHLVL|SPROMPT|SRANDOM|TERM|TIMEFMT|TMOUT/,
   /TMPPREFIX|TTY|TTYIDLE|UID|USERNAME|VENDOR|WATCH|WATCHFMT|WORDCHARS|ZPCRE_OP|aliases|builtins|commands|funcfiletrace|funcsourcetrace|funcstack/,
   /functions|functions_source|functrace|galiases|jobdirs|jobstates|jobtexts|keymaps|langinfo|modules|nameddirs|options|parameters|patchars/,
   /reswords|saliases|signals|status|sysparams|termcap|terminfo|userdirs|usergroups|widgets/,
@@ -597,8 +612,9 @@ const isAssignment = word => /^\w+=/.test(word)
 const assignedText = word => word.slice(word.indexOf('=') + 1)
 const isFree = word => /^\w+(?:=|$)/.test(word) && !SHELL_VARIABLE.test(word.split('=')[0])
 
-// A redirection that cannot fail. Behind another one the command may not have run.
-const isSafe = redirection => /^(?:2>&1|1?>&2|(?:[12]?>>?|&>|<)[ \t]*\/dev\/null)$/.test(redirection)
+// A redirection that cannot fail. Behind another one the command may not have run. certainText() leaves only the << of a
+// here-document whose text is plain; in another one an unset variable is an error behind a set -u.
+const isSafe = redirection => /^(?:<<|2>&1|1?>&2|(?:[12]?>>?|&>|<)[ \t]*\/dev\/null)$/.test(redirection)
 
 // Whether a command is known: a program with a plain name or in a folder that a variable names, a SHELL_WORD that
 // HARMLESS holds with its words, or what locate() follows: a cd, or an assignment or an export that sets no
@@ -635,21 +651,24 @@ function certainText(input) {
     const text = next('command')
     const parts = [...text.matchAll(PARTS)]
     const command = {
-      text, start, end: at, redirections: parts.map(({ groups }) => groups.redirection).filter(Boolean),
+      text, start, end: at, redirections: parts.map(({ groups }) => groups.redirection ?? groups.document).filter(Boolean),
       words: parts.filter(({ groups }) => !groups.redirection && !groups.document).map(([word]) => word),
     }
-    documents.push(...parts.map(({ groups }) => groups.document).filter(Boolean))
+    documents.push(...parts.map(({ groups }) => groups.document).filter(Boolean).map(document => ({ document, redirections: command.redirections })))
     if ((text && !isKnown(command)) || (documents.length && text.includes('\n'))) break
     if (text) commands.push(command)
     next('blanks')
     const separator = next('separator')
+    if (!text && separator && separator !== '\n') break // zsh reads on behind an && and a ;, and bash does not
     if (!separator && (at < input.length || documents.length)) break
-    for (const document of separator === '\n' ? documents.splice(0) : []) {
+    for (const { document, redirections } of separator === '\n' ? documents.splice(0) : []) {
       const [, tabs, quote, word] = /<<(-?)\s*(['"]?)(\w+)/.exec(document)
       const last = new RegExp(`^${tabs && '\\t*'}${word}(?:\\n|$(?![^]))`, 'gm')
       last.lastIndex = at
       const found = last.exec(input)
-      if (!found || !(quote || DOCUMENT_TEXT.test(input.slice(at, found.index)))) break reading
+      const body = input.slice(at, found?.index)
+      if (!found || !(quote || DOCUMENT_TEXT.test(body))) break reading
+      if (quote || !/[$`]/.test(body)) redirections[redirections.indexOf(document)] = '<<'
       outside = outside.slice(0, at) + ' '.repeat(last.lastIndex - at) + input.slice(last.lastIndex)
       at = last.lastIndex
     }
@@ -692,6 +711,9 @@ function setOnce(name, text) {
   return readings(text).every(reading => reading.match(places)?.length === 1)
 }
 
+// A command that can put another folder in the place of one, or open one that a cd could not enter.
+const CHANGES_FOLDERS = /\b(?:mv|chmod|chown)\b/
+
 // Whether a word that changes the folder stands just so often in a text, outside $( ) and ` `.
 const OUTPUTS = new RegExp(`${SUBSTITUTION}|${BACKTICK}`, 'g')
 const movesOnly = (times, text) => readings(text).every(reading => (reading.replace(OUTPUTS, '').match(/(?<![\w./-])(?:cd|chdir|pushd|popd)(?![\w./-])/g)?.length ?? 0) === times)
@@ -720,7 +742,8 @@ function knownCommand({ words, redirections }, value) {
   const stored = inner === undefined ? null : certainText(inner)
   if (stored?.commands.length === 1 && stored.commands[0].text === inner.trim()) {
     const known = knownCommand(stored.commands[0], value)
-    return known && { ...known, storedIn }
+    // An error in a word ends only the $( ), and then nothing was written.
+    return known && { ...known, storedIn, written: known.args.includes(null) ? [] : known.written }
   }
   const isPrefixed = isAssignment(words[0]) || ['sudo', 'env', 'nohup'].includes(words[0])
   if (words.slice(0, words.findIndex(word => !isAssignment(word))).some(word => value(assignedText(word)) === null)) return null
@@ -748,7 +771,7 @@ function* locate(call) {
   const variables = new Map()
   const value = word => valueOf(word, variables, homedir())
   // A word without an error has a value when each output and each variable that the call sets has one.
-  const canStop = word => valueOf(assignedText(word).replace(OUTPUTS, 'x'), new Map([...variables].map(([name, text]) => [name, typeof text === 'string' ? text : 'x'])), homedir()) === null
+  const canStop = word => valueOf(assignedText(word).replace(OUTPUTS, 'x'), new Map([...variables].map(([name, text]) => [name, text === null || typeof text === 'object' ? 'x' : text])), homedir()) === null
   const isFollowed = movesOnly([...found.values()].filter(({ words }) => words[0] === 'cd').length, certain.outside.slice(0, end))
   let folder = isFollowed ? call.cwd : null
   for (const segment of parsed(call)) {
@@ -768,7 +791,11 @@ function* locate(call) {
     const isNamed = isExact && exact.name !== null
     const placed = { ...segment, command: { ...(isNamed ? exact : plain), written }, folder: isNamed ? folder : null }
     for (const [name, text] of values) {
-      const kept = !isSure || segment.apart ? null : isExact && exact.storedIn && exact.name === 'mktemp' ? placed : PLAIN_IN_QUOTES.test(text ?? '$') ? text : null
+      if (!isSure || segment.apart) {
+        variables.set(name, undefined) // it may not be set
+        continue
+      }
+      const kept = isExact && exact.storedIn && exact.name === 'mktemp' ? placed : PLAIN_IN_QUOTES.test(text ?? '$') ? text : null
       variables.set(name, setOnce(name, certain.outside) ? kept : null)
     }
     if (first === 'cd') {
@@ -776,7 +803,12 @@ function* locate(call) {
       const next = isFollowed && to && !/^[-+]/.test(to) ? absolute(to, folder) : null
       // A cd to a folder that is not there failed, and the call may have gone on in the old one. A cd takes a .. out of
       // the text, and bash looks at the folder before it too.
-      folder = next && [next, resolve(next)].every(path => existsSync(`${path}/.`)) ? resolve(next) : null
+      const isThere = next && [next, resolve(next)].every(path => existsSync(`${path}/.`) && !hasNewLink(path, call))
+      // Joined to the end of the call with an &&, a cd that failed would have failed the call. Any other one counts only
+      // for a folder that was there before the call.
+      const isShown = isWhole && parsed(call).slice(parsed(call).indexOf(segment) + 1).every(({ chained }) => chained)
+      const isOld = isThere && [next, resolve(next)].every(path => foldersOf(path).every(stat => stat?.birthtimeMs < call.time))
+      folder = isThere && !CHANGES_FOLDERS.test(call.input) && (isShown || isOld) ? resolve(next) : null
     } else if (segment.sure && (plain.storedIn || !['cd', 'pushd', 'popd'].includes(plain.name))) {
       const [, , , printed, braced] = /^(?:echo|printf\s+(['"])%s\\n\1)\s+("?)\$(?:(\w+)|\{(\w+)\})\2$/.exec(text) ?? []
       yield Object.assign(placed, { prints: isSure && !segment.apart ? variables.get(printed ?? braced) : null })
@@ -794,7 +826,7 @@ const inWindow = (c, born) => c.done && !c.error && Number.isFinite(born) && bor
 // has none: on macOS -t takes the word as a prefix and keeps its Xs, and --tmpdir names the folder.
 function templates({ args, isUnread }) {
   const { operands } = (isUnread ? null : readArguments('mktemp', args)) ?? { operands: [] }
-  return operands.map(operand => /^(.*?)(X{3,})$/.exec(operand)).filter(Boolean)
+  return (operands.length > 1 ? [] : operands).map(operand => /^(.*?)(X{3,})$/.exec(operand)).filter(Boolean)
     .map(([, start, random]) => ({ start, name: `${escape(basename(start + 'X').slice(0, -1))}(?!${random})[A-Za-z0-9]{${random.length}}` }))
 }
 
@@ -841,7 +873,7 @@ function pathRecord(calls, path, created) {
       const made = mktempMade(c, path)
       if (made) return { transcript: c.file, record: `${snippet(made.seg)} -> ${path}` }
       for (const s of located(c)) {
-        if (destinations(s).some(d => norm(d) === target)) return { transcript: c.file, record: snippet(s.seg) }
+        if (destinations(s).some(d => norm(d) === target && !hasNewLink(dirname(d), c))) return { transcript: c.file, record: snippet(s.seg) }
       }
     }
   }
@@ -864,7 +896,7 @@ function branchRecord(calls, name, folders, created) {
     if (c.kind !== 'shell' || c.error || !inWindow(c, created)) continue
     for (const { seg, command, folder: start } of located(c)) {
       const { verb, folder, options, operands } = (command.name === 'git' && !command.isUnread ? readGit(command.args, start) : null) ?? {}
-      const made = verb === 'branch' ? operands[0] === name : ['worktree add', 'switch', 'checkout'].includes(verb) && options.some(([option, value]) => option !== '--reason' && value === name)
+      const made = verb === 'branch' ? operands[0] === name : ['worktree add', 'switch', 'checkout'].includes(verb) && options.filter(([option]) => option !== '--reason').map(([, value]) => value).join('\n') === name
       if (made && inRepo(folder)) return { transcript: c.file, record: snippet(seg) }
     }
   }
