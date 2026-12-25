@@ -29,14 +29,19 @@ function lead([seconds, command, ...commandArguments]) {
   for (const signal of Object.keys(constants.signals)) if (!NOT_HANDLED.includes(signal)) process.on(signal, () => {})
   createReadStream(null, { fd: PIPE }).on('data', () => {}).on('end', () => end(NO_STATUS)).on('error', () => end(NO_STATUS))
   setTimeout(() => end(TIME_OVER), Number(seconds) * MILLISECONDS)
-  spawn(command, commandArguments, { stdio: 'inherit' }).on('error', () => end(NOT_STARTED)).on('exit', code => end(code ?? ENDED_BY_SIGNAL))
+  spawn(command, commandArguments, { stdio: 'inherit' }).on('error', error => { console.error(error.message); end(NOT_STARTED) }).on('exit', code => end(code ?? ENDED_BY_SIGNAL))
 }
 
 function start(seconds, command) {
   const leader = spawn(process.execPath, [fileURLToPath(import.meta.url), LEADER, seconds, ...command], { detached: true, stdio: ['inherit', 'inherit', 'inherit', 'pipe'] })
   let status = ''
   leader.stdio[PIPE].on('data', data => { status += data })
-  leader.on('close', () => { process.exitCode = status === '' ? NO_STATUS : Number(status) })
+  leader.on('close', () => {
+    process.exitCode = status === '' ? NO_STATUS : Number(status)
+    // Without a status the command ended its leader (kill -9 $PPID), and the rest of the group goes on. Its identifier is
+    // not given out again while a process is left in the group.
+    if (status === '') try { process.kill(-leader.pid, 'SIGKILL') } catch { /* nothing is left */ }
+  })
 }
 
 if (role === LEADER) lead(rest)

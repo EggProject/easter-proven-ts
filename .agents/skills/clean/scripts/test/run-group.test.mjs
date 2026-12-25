@@ -49,6 +49,16 @@ test('a signal that the command sends to its own group takes neither its status 
   }
 })
 
+test('a command that is ended by a signal gives 128', () => {
+  assert.equal(run('30', 'sh', '-c', 'kill -KILL $$').status, 128)
+})
+
+test('the group ends when the command ends its leader', async () => {
+  const result = run('30', 'sh', '-c', 'sleep 60 >/dev/null 2>&1 & echo $!; kill -KILL $PPID')
+  assert.equal(result.status, 1)
+  await assertEnded(result.stdout)
+})
+
 test('the group ends when the script itself is ended by SIGKILL', async () => {
   const outer = spawn(process.execPath, [SCRIPT, '30', 'sh', '-c', `${BACKGROUND}; wait`], { stdio: ['ignore', 'pipe', 'inherit'] })
   const [output] = await once(outer.stdout, 'data')
@@ -56,9 +66,11 @@ test('the group ends when the script itself is ended by SIGKILL', async () => {
   await assertEnded(String(output))
 })
 
-test('a command that cannot be started gives 127, a wrong call the usage and 2', () => {
-  assert.equal(run('30', 'no-such-command-of-this-test').status, 127)
-  for (const wrong of [[], ['30'], ['sh', 'ls'], ['2147484', 'true']]) {
+test('a command that cannot be started gives the reason and 127, a wrong call the usage and 2', () => {
+  const notStarted = run('30', 'no-such-command-of-this-test')
+  assert.equal(notStarted.status, 127)
+  assert.match(notStarted.stderr, /no-such-command-of-this-test ENOENT/)
+  for (const wrong of [[], ['30'], ['sh', 'ls'], ['0', 'true'], ['2147484', 'true']]) {
     const result = run(...wrong)
     assert.equal(result.status, 2)
     assert.match(result.stderr, /usage: node run-group\.mjs <seconds> <command>/)
