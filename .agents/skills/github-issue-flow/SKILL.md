@@ -190,7 +190,7 @@ node scripts/github-issue-flow.mjs graph-html --json /a/kiírt/útvonal/graph.js
    node scripts/github-issue-flow.mjs answered --repo OWNER/REPO N --apply
    ```
 
-7. **Review, on the draft.** "Review rounds" of the skill `pull-requests` says when a pull request needs an independent review and when its last `code-review` is enough. An independent review is a fresh run, not the one that wrote the code. The pull request stays a draft for the whole review, so that no repair starts the whole CI, and the issue stays In progress. Who repairs a finding, what rejects a change, who looks at the repair and when the repairs stop stands there too.
+7. **Review, on the draft.** "Review rounds" of the skill `pull-requests` says when a pull request is reviewed by the skill `code-review` and when by an independent review. An independent review is a fresh run, not the one that wrote the code. The pull request stays a draft for the whole review, so that no repair starts the whole CI, and the issue stays In progress. Who repairs a finding, what rejects a change, who looks at the repair and when the repairs stop stands there too.
 
    ```bash
    gh pr review PR --repo OWNER/REPO --request-changes --body-file review.md
