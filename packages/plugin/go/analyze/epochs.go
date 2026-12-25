@@ -87,6 +87,15 @@ func (handle *arrayHandle) knownAt(epoch int) *arraySnapshot {
 	return handle.snapshot
 }
 
+// snapshotAt is snapshotOf in an epoch.
+func (prover *prover) snapshotAt(epoch int, handle *arrayHandle) *arraySnapshot {
+	var known *arraySnapshot
+
+	prover.at(epoch, func() { known = prover.snapshotOf(handle) })
+
+	return known
+}
+
 // elementAsOf is elementWhen for the array as it was in an epoch: a copy has the
 // elements its source had when the copy was made.
 func (prover *prover) elementAsOf(

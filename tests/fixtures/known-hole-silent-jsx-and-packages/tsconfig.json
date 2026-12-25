@@ -4,7 +4,7 @@
     "module": "commonjs",
     "strict": true,
     "jsx": "react-jsx",
-    "types": ["react"],
+    "types": ["react", "node"],
     "esModuleInterop": true,
     "rootDir": "src",
     "outDir": "dist",

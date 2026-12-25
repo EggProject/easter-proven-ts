@@ -38,6 +38,11 @@
       "returns": -1
     },
     {
+      "module": "package-getter-under-another-type.js",
+      "expression": "module.price()",
+      "returns": -1
+    },
+    {
       "module": "react-context-value.js",
       "expression": "module.Page().props.value",
       "returns": -1

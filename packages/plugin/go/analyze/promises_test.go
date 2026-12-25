@@ -75,8 +75,8 @@ export async function plain(value: number): Promise<PositiveOrZeroNumber> {
 
 // TestUnmodelledPromiseFormsAreUnproven verifies that a promise the prover
 // does not model gives CP200: catch, the Promise constructor, Promise.all
-// over an array that is not written in place, and a promise from a callee
-// whose resolved type has no contract.
+// over an array that is not written in place, a promise from a callee whose
+// resolved type has no contract, and one that a chain can skip.
 func TestUnmodelledPromiseFormsAreUnproven(test *testing.T) {
 	test.Parallel()
 
@@ -94,6 +94,10 @@ export async function listed(prices: readonly PositiveOrZeroNumber[]): Promise<P
   return all.length > 0 ? all[0] : 0;
 }
 export async function unguarded(read: () => Promise<number>): Promise<PositiveOrZeroNumber> { return read(); }
+export async function skipped(price?: Promise<number>): Promise<PositiveOrZeroNumber> {
+  const result = await price?.then((value: number): PositiveOrZeroNumber => 1);
+  return result === undefined ? -1 : result;
+}
 `)
 	expectMessages(
 		test,
@@ -102,6 +106,7 @@ export async function unguarded(read: () => Promise<number>): Promise<PositiveOr
 		"[CP200] Contract not proven for return value of constructed",
 		"[CP200] Contract not proven for return value of listed",
 		"[CP200] Contract not proven for return value of unguarded",
+		"[CP200] Contract not proven for return value of skipped",
 	)
 }
 

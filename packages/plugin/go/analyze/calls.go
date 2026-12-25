@@ -113,6 +113,8 @@ func (prover *prover) plainCall(
 // promise it is.
 func (prover *prover) calledOn(node, callee *shimast.Node) (*thenCall, value) {
 	if then := prover.thenCall(node); then != nil {
+		prover.recordChainStart(callee, unknownValue())
+
 		return then, unknownValue()
 	}
 

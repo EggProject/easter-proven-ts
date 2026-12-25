@@ -336,6 +336,26 @@ export function use(item: Item): void { const product = same<Product>(item); pro
 function lower(item: { price: number }): void { item.price = -1; }
 export function use(item: Item): void { [0].map((step: number): number => { lower(item); return step; }); }
 `, want: []string{"[CP200] Contract not proven for argument item after lower"}},
+		{name: "a callback gives a captured one another name", source: `
+function lower(item: { price: number }): void { item.price = -1; }
+export function use(item: Item): void { [0].map((step: number): number => { const held = item; lower(held); return step; }); }
+export function parts(box: { item: Item }): void {
+  [0].map((step: number): number => { const { item } = box; lower(item); return step; });
+}
+export function each(items: Item[]): void {
+  [0].map((step: number): number => { for (const item of items) { lower(item); } return step; });
+}
+`, want: []string{
+			"[CP200] Contract not proven for argument held after lower",
+			"[CP200] Contract not proven for argument item after lower",
+			"[CP200] Contract not proven for argument item after lower",
+		}},
+		{name: "a callback changes one it made", want: nil, source: `
+function raise(item: { price: number }): void { item.price = 2; }
+export function use(): number {
+  return [0].map((step: number): number => { const held: Item = { price: 1 }; raise(held); return step; }).length;
+}
+`},
 		{name: "a callback only reads a captured one", want: nil, source: `
 function show(item: { readonly price: number }): number { return item.price; }
 export function use(item: Item): void { [0].map((step: number): number => show(item) + step); }

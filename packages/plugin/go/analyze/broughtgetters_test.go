@@ -193,3 +193,31 @@ export function kept(product: Item): PositiveOrZeroNumber {
 		})
 	}
 }
+
+// TestSpreadOfAnUnknownValueOfAPackageEndsTheFacts verifies that a spread of a
+// value of type any, the only one a package gives, can run a getter.
+func TestSpreadOfAnUnknownValueOfAPackageEndsTheFacts(test *testing.T) {
+	test.Parallel()
+
+	for spread, reported := range map[string]bool{`{ ...socket }`: true, `{ ...other }`: false} {
+		messages := strings.Join(projectMessages(test, []moduleFile{
+			{name: outsideModule, text: `// @ts-nocheck
+export declare function load(compute: () => number): any;
+`},
+			{name: mainModule, text: libraryImport + `
+import { load } from "./outside";
+const shared = { price: 5 };
+const other = { count: 1 };
+const socket = load((): number => { shared.price = 0; return 1; });
+export function kept(product: { price: number }): PositiveOrZeroNumber {
+	if (product.price !== 5) { return 0; }
+	const copy: unknown = ` + spread + `;
+	return copy === 0 ? 0 : product.price - 5;
+}
+`},
+		}), lineEnd)
+		if strings.Contains(messages, "return value of kept") != reported {
+			test.Errorf("%s: want the diagnostic %t, got: %s", spread, reported, messages)
+		}
+	}
+}

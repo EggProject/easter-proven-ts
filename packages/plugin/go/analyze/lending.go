@@ -142,7 +142,11 @@ func (prover *prover) lentAt(place *lentPlace, argument value, effects *function
 // does not know, because the function captured it, under a type that does not
 // keep its conditions: the function around relies on them.
 func (prover *prover) obligateUnknownLent(lent *lentPlace, argument value) {
-	if !lent.disturbed.changed || argument.isKnown() || !prover.isFromOutside(lent.node) {
+	if !lent.disturbed.changed || argument.isKnown() {
+		return
+	}
+
+	if group := prover.valueGroups().groupOf(lent.node); group == nil || !group.root().outside {
 		return
 	}
 

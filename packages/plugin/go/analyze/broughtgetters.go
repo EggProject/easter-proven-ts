@@ -171,6 +171,10 @@ func (analyzer *Analyzer) isBrought(value *shimast.Node, name string) bool {
 func (analyzer *Analyzer) readsBrought(value *shimast.Node) bool {
 	index := analyzer.memberIndex()
 
+	if index.sends && index.bringsUnknown && analyzer.hidesType(spreadValue(value)) {
+		return true
+	}
+
 	receiver := analyzer.checker.GetTypeAtLocation(spreadValue(value))
 	if !index.sends || !index.bringsAll && len(index.brought) == settings.EmptyLength ||
 		!analyzer.isReferenceType(receiver) || analyzer.isArrayLike(receiver) || analyzer.runsNothing(value) {

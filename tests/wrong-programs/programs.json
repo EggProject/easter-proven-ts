@@ -617,8 +617,12 @@
         {
           "position": "instanceField"
         },
-        { "position": "staticField" },
-        { "position": "classExpression" },
+        {
+          "position": "staticField"
+        },
+        {
+          "position": "classExpression"
+        },
         {
           "position": "constructorBody"
         },
@@ -1282,7 +1286,10 @@
         {
           "result": "arrayRest"
         },
-        { "result": "assigned", "from": "promiseAll" },
+        {
+          "result": "assigned",
+          "from": "promiseAll"
+        },
         {
           "result": "assignedArray"
         },
@@ -5630,6 +5637,213 @@
         },
         {
           "store": "read"
+        }
+      ]
+    },
+    "copy-of-an-array-emptied-later": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "type Item = { price: number };",
+        "function read(items: Item[]): PositiveOrZeroNumber {",
+        "  const copy = {copy};",
+        "  {empty}",
+        "  if (items.length === 0) { {read} }",
+        "  return 1;",
+        "}",
+        "export function use(): PositiveOrZeroNumber { return read([{ price: 1 }]); }",
+        ""
+      ],
+      "axes": {
+        "copy": {
+          "spread": {
+            "copy": "[...items]"
+          },
+          "slice": {
+            "copy": "items.slice()"
+          },
+          "from": {
+            "copy": "Array.from(items)"
+          },
+          "concat": {
+            "copy": "items.concat([])"
+          },
+          "filter": {
+            "copy": "items.filter((item: Item): boolean => item.price > 0)"
+          },
+          "map": {
+            "copy": "items.map((item: Item): Item => item)"
+          },
+          "mapSpread": {
+            "copy": "items.map((item: Item): Item => ({ ...item }))"
+          },
+          "flatMap": {
+            "copy": "items.flatMap((item: Item): Item[] => [item])"
+          },
+          "toSorted": {
+            "copy": "items.toSorted((first: Item, second: Item): number => first.price - second.price)"
+          },
+          "toReversed": {
+            "copy": "items.toReversed()"
+          },
+          "number": {
+            "copy": "items.map((item: Item): number => item.price)"
+          }
+        },
+        "empty": {
+          "length": {
+            "empty": "items.length = 0;"
+          },
+          "splice": {
+            "empty": "items.splice(0);"
+          },
+          "pop": {
+            "empty": "items.pop();"
+          },
+          "shift": {
+            "empty": "items.shift();"
+          }
+        },
+        "read": {
+          "loop": {
+            "read": "for (const one of copy) { return {low}; }"
+          },
+          "each": {
+            "read": "let low = 1; copy.forEach((): void => { low = {low}; }); return low;"
+          },
+          "length": {
+            "read": "if (copy.length > 0) { return {low}; }"
+          },
+          "first": {
+            "read": "if (copy[0] !== undefined) { return {low}; }"
+          }
+        },
+        "value": {
+          "negative": {
+            "low": "-1",
+            "twinLow": "1"
+          }
+        }
+      }
+    },
+    "captured-object-under-another-name": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "type Item = { price: number };",
+        "type Good = { price: PositiveOrZeroNumber };",
+        "function lower(item: {type}): void { item.price = {low}; }",
+        "function run(work: () => void): void { work(); }",
+        "function change({parameter}): void { {run} }",
+        "export function use(): PositiveOrZeroNumber { const item: Good = { price: 1 }; change({argument}); return item.price; }",
+        ""
+      ],
+      "axes": {
+        "name": {
+          "same": {
+            "body": "lower(item);",
+            "parameter": "item: Good",
+            "argument": "item"
+          },
+          "constant": {
+            "body": "const one = item; lower(one);",
+            "parameter": "item: Good",
+            "argument": "item"
+          },
+          "twice": {
+            "body": "const one = item; const two = one; lower(two);",
+            "parameter": "item: Good",
+            "argument": "item"
+          },
+          "variable": {
+            "body": "let one = item; lower(one);",
+            "parameter": "item: Good",
+            "argument": "item"
+          },
+          "field": {
+            "body": "lower(box.item);",
+            "parameter": "box: { item: Good }",
+            "argument": "{ item }"
+          },
+          "fieldName": {
+            "body": "const one = box.item; lower(one);",
+            "parameter": "box: { item: Good }",
+            "argument": "{ item }"
+          },
+          "pattern": {
+            "body": "const { item: one } = box; lower(one);",
+            "parameter": "box: { item: Good }",
+            "argument": "{ item }"
+          },
+          "listPattern": {
+            "body": "const [one] = items; if (one !== undefined) { lower(one); }",
+            "parameter": "items: Good[]",
+            "argument": "[item]"
+          },
+          "element": {
+            "body": "const one = items[0]; if (one !== undefined) { lower(one); }",
+            "parameter": "items: Good[]",
+            "argument": "[item]"
+          },
+          "loop": {
+            "body": "for (const one of items) { lower(one); }",
+            "parameter": "items: Good[]",
+            "argument": "[item]"
+          },
+          "condition": {
+            "body": "const one = item.price > 5 ? other : item; lower(one);",
+            "parameter": "item: Good, other: Good",
+            "argument": "item, { price: 1 }"
+          }
+        },
+        "run": {
+          "map": {
+            "run": "[0].map((step: number): number => { {body} return step; });"
+          },
+          "forEach": {
+            "run": "[0].forEach((): void => { {body} });"
+          },
+          "project": {
+            "run": "run((): void => { {body} });"
+          },
+          "inner": {
+            "run": "function inside(): void { {body} } inside();"
+          },
+          "arrow": {
+            "run": "const inside = (): void => { {body} }; inside();"
+          },
+          "immediate": {
+            "run": "((): void => { {body} })();"
+          }
+        },
+        "type": {
+          "weaker": {
+            "type": "Item",
+            "low": "-1",
+            "twinType": "Good",
+            "twinLow": "1"
+          }
+        }
+      },
+      "refused": [
+        {
+          "run": "map"
+        },
+        {
+          "run": "project"
+        },
+        {
+          "run": "inner"
+        },
+        {
+          "run": "arrow"
+        },
+        {
+          "run": "immediate"
+        },
+        {
+          "name": "listPattern"
+        },
+        {
+          "name": "condition"
         }
       ]
     }

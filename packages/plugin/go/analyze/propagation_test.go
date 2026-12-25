@@ -283,6 +283,27 @@ export function unchangedLet(amount: PositiveOrZeroNumber): PositiveOrZeroNumber
 	expectMessages(test, messages, "return value of pushed", "return value of aliased", "return value of changedLet")
 }
 
+// TestCopyKeepsTheLengthOfItsTime verifies that a copy of an array of objects
+// has as many elements as the array had, whatever the array has later.
+func TestCopyKeepsTheLengthOfItsTime(test *testing.T) {
+	test.Parallel()
+
+	for _, copied := range []string{
+		"[...items]", "items.slice()", "items.filter((item: Item): boolean => true)", "items.map((item: Item): Item => item)",
+		"items.toSorted((first: Item, second: Item): number => first.price - second.price)",
+	} {
+		messages := analyzeSource(test, `
+interface Item { price: number }
+export function use(items: Item[]): PositiveOrZeroNumber {
+  const copy = `+copied+`; items.length = 0;
+  if (items.length === 0) { for (const item of copy) { return -1; } }
+  return 1;
+}
+`)
+		expectMessages(test, messages, "return value of use")
+	}
+}
+
 // TestMapCarriesTheCallbackContract verifies both directions of map: every
 // element is proven against the callback's parameter contract, and every
 // result element carries the callback's return contract.

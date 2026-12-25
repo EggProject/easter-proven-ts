@@ -178,7 +178,20 @@ func (prover *prover) copiedElement(
 		facts   []smt.Term
 	)
 
-	prover.inPresent(func() { element, facts = prover.elementWhen(source, node, label, exists) })
+	then := prover.snapshotAt(epoch, source)
+
+	prover.inPresent(func() {
+		now := prover.snapshotOf(source)
+		if now != then {
+			// What is known about the elements the source has now does not hold for
+			// the ones it had.
+			held := *now
+			held.length, held.quantified, held.read = then.length, nil, nil
+			now = &held
+		}
+
+		element, facts = prover.elementOf(now, node, label, exists)
+	})
 
 	return element, facts
 }
