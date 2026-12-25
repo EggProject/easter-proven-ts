@@ -41,7 +41,7 @@ test('the time limit ends the command and its background process with status 124
 })
 
 test('a signal that the command sends to its own group takes neither its status nor its end away', async () => {
-  for (const signal of ['HUP', 'INT', 'QUIT', 'TERM']) {
+  for (const signal of ['HUP', 'INT', 'QUIT', 'TERM', 'USR1', 'USR2', 'ALRM', 'TSTP']) {
     // The background process ignores the signal, because its shell ignored it when the process started.
     const result = run('30', 'sh', '-c', `trap '' ${signal}; ${BACKGROUND}; trap 'exit 3' ${signal}; kill -${signal} 0; wait`)
     await assertEnded(result.stdout)
