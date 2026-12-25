@@ -188,13 +188,15 @@ await test("no cache is restored without that trust", () => {
 });
 
 await test("the packages of npm come from a cache only with that trust", () => {
-  const inputs = everyFile.flatMap(({ steps }) => steps.map(({ with: values = {} }) => values));
-  const caching = inputs.filter((values) => "cache" in values);
+  const steps = everyFile.flatMap((file) => file.steps);
+  const installing = steps.filter(({ uses = "" }) => uses.startsWith("actions/setup-node@"));
+  const inputs = installing.map(({ with: values = {} }) => values);
   assert.deepEqual(
-    caching.map((values) => [values.cache, values["package-manager-cache"]]),
-    // Without the second input, setup-node can restore a cache that nobody asked for.
-    [[["$", `{{ ${TRUSTED} && 'npm' || '' }}`].join(""), false]],
+    inputs.filter((values) => "cache" in values).map(({ cache }) => cache),
+    [["$", `{{ ${TRUSTED} && 'npm' || '' }}`].join("")],
   );
+  // Otherwise setup-node restores a cache that nobody asked for once package.json names its package manager.
+  assert.ok(inputs.every((values) => values["package-manager-cache"] === false));
 });
 
 await test("CodeQL restores no cache of its own", async () => {
@@ -222,7 +224,9 @@ await test("only main saves caches", () => {
   assert.deepEqual(usersOf("./.github/actions/build-plugin"), [path.join(WORKFLOWS, "main.yml")]);
   // The action that restores and saves in one.
   assert.deepEqual(usersOf("actions/cache@"), []);
-  const checks = workflows.filter(({ events }) => events.includes("pull_request"));
+  const checks = workflows.filter(({ events }) =>
+    events.some((event) => event.startsWith("pull_request")),
+  );
   assert.notEqual(checks.length, EMPTY_LENGTH);
   assert.deepEqual(
     checks.filter(({ modes }) => modes.some((mode) => mode !== "read")).map(({ file }) => file),

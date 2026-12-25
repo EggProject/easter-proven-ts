@@ -89,7 +89,7 @@ flowchart TD
   E -->|no| F
 ```
 
-- **Only `main` saves.** The workflows of a pull request have [`cache-mode: read`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#cache-mode), which GitHub enforces with the token of the job, and the job `save-caches` of [main.yml](../.github/workflows/main.yml) saves after each merge.
+- **Only `main` saves.** The workflows of a pull request have [`cache-mode: read`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#cache-mode), which GitHub enforces with the token of the job, and the job `save-caches` of [main.yml](../.github/workflows/main.yml) saves after each merge. When GitHub has deleted the entries of `main`, every job builds for itself until the next merge.
 - **Every job looks before it restores.** An early commit can change its own workflow, also this mode. So [cache-trust](../.github/actions/cache-trust/action.yml) asks GitHub whether the reference of the run has an entry of its own. One entry is enough, whatever its key is, and the job uses no cache at all.
 - **Each job builds the plugin itself** when `main` has not saved it, from the compiled packages of `main`. No job hands it to another one, because that needs a cache which the pull request writes. The job `build-plugin` shows whether it can be built, and no other job waits for it.
 - **CodeQL uses no cache of its own,** because it restores them without this question: [codeql.yml](../.github/workflows/codeql.yml) switches them off.
