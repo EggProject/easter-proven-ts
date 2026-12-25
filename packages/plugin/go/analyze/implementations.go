@@ -211,6 +211,9 @@ type memberIndex struct {
 	// bringsAll is set when the types of readsBrought were too many or too
 	// large to end the search.
 	bringsAll bool
+	// bringsUnknown is set when code outside the project gives a value whose
+	// type does not show what it is: a member of it can be a getter.
+	bringsUnknown bool
 	// moves is set when the project gives an object the members of another one,
 	// as its own or through the prototype (collectMove).
 	moves bool
@@ -524,7 +527,7 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		thisUsers: nil, namesThis: map[*shimast.Node]bool{}, taken: map[takenMember]bool{},
 		detached: map[*shimast.Node]bool{}, brought: map[string][]*shimchecker.Type{},
 		readsBrought: map[*shimchecker.Type]bool{}, counted: map[*shimchecker.Type]bool{},
-		sends: false, bringsAll: false, broughtParts: settings.EmptyLength,
+		sends: false, bringsAll: false, bringsUnknown: false, broughtParts: settings.EmptyLength,
 	}
 
 	for _, file := range analyzer.program.SourceFiles() {

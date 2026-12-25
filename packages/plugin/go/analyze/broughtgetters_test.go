@@ -102,12 +102,8 @@ export function kept(prices: Item[], list: number[]): PositiveOrZeroNumber {
 	}), func(message string) bool { return strings.Contains(message, `import of "./outside"`) }))
 }
 
-const (
-	// growingBox starts a type that is another one at every step.
-	growingBox = "interface Box<Value> { readonly value: Value; "
-	// manyConditions reach the number of types after which the checker gives up.
-	manyConditions = 40
-)
+// growingBox starts a type that is another one at every step.
+const growingBox = "interface Box<Value> { readonly value: Value; "
 
 // TestTypeThatGrowsEndsTheFacts verifies that a type of a package with a new type
 // at every step gives a diagnostic, and that its search ends.
@@ -128,10 +124,10 @@ func TestTypeThatGrowsEndsTheFacts(test *testing.T) {
 			"readonly next: Box<Value extends string ? `${Value}${number}` : `${number}`> }",
 		"a text": growingBox +
 			"readonly next: Box<Value extends string ? `a longer part of a text ${Value}` : \"a\"> }",
-		"a type the checker gives up": "type Grow<Value> = " +
-			strings.Repeat(`Value extends "b" ? 0 : `, manyConditions) +
-			"Value extends string ? Value | `a${Value}` : \"a\";\n" +
-			growingBox + "readonly next: Box<Grow<Value>> }",
+		"a text that doubles": growingBox +
+			"readonly next: Box<Value extends string ? `${Value}${Value}` : \"a\"> }",
+		"the text of a template": growingBox +
+			"readonly next: Box<Value extends string ? `${Value} a longer part of a text` : `${number}`> }",
 		"a type that doubles": `type Box<Value> = { readonly next: Box<
   Value extends unknown ? [Value] | { a: Value } : never> }`,
 		"a union": `interface Box<Value> { readonly value: Value; readonly next: Box<Value | Value[]> }`,
@@ -158,6 +154,41 @@ export function kept(product: Item): PositiveOrZeroNumber {
 			}), lineEnd)
 			if !strings.Contains(messages, "return value of kept") {
 				test.Errorf("the search did not end: %s", messages)
+			}
+		})
+	}
+}
+
+// TestTypeTheCheckerDoesNotKnow verifies that a part of a type that is unknown
+// to the checker, because its package is not installed, ends no fact unless the
+// project reads a member of it.
+func TestTypeTheCheckerDoesNotKnow(test *testing.T) {
+	test.Parallel()
+
+	for read, reported := range map[string]bool{`other.count`: false, `socket.port`: true} {
+		test.Run(read, func(test *testing.T) {
+			test.Parallel()
+
+			messages := strings.Join(projectMessages(test, []moduleFile{
+				{name: outsideModule, text: `// @ts-nocheck
+export interface Client { readonly socket: import("a-package-that-is-missing").Socket; readonly name: string }
+export declare function client(compute: () => number): Client;
+`},
+				{name: mainModule, text: libraryImport + `
+import { client } from "./outside";
+interface Item { price: number }
+const shared: Item = { price: 5 };
+const other = { count: 1 };
+const { socket } = client((): number => { shared.price = 0; return 1; });
+export function kept(product: Item): PositiveOrZeroNumber {
+	if (product.price !== 5) { return 0; }
+	const seen: unknown = ` + read + `;
+	return seen === 0 ? 0 : product.price - 5;
+}
+`},
+			}), lineEnd)
+			if strings.Contains(messages, "return value of kept") != reported {
+				test.Errorf("want the diagnostic %t, got: %s", reported, messages)
 			}
 		})
 	}

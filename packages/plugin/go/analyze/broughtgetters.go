@@ -34,8 +34,7 @@ func (analyzer *Analyzer) collectBrought(call *shimast.Node) {
 // that are declared outside the project. A search that does not end within
 // settings.MaximumBroughtTypes counts every member as one of them: also the one
 // in interface Box<Value> with a member of type Box<Box<Value>>, which gives a
-// new type at every step. The checker gives its error type for a part it has
-// given up on, so the search did not reach the end there either.
+// new type at every step.
 func (analyzer *Analyzer) bringsGetters(brought *shimchecker.Type) {
 	index := analyzer.effects.members
 	open := []*shimchecker.Type{brought}
@@ -43,6 +42,8 @@ func (analyzer *Analyzer) bringsGetters(brought *shimchecker.Type) {
 	for len(open) > settings.EmptyLength && !index.bringsAll {
 		current := open[settings.FirstElement]
 		open = open[singleArgument:]
+
+		index.bringsUnknown = index.bringsUnknown || current.Flags()&shimchecker.TypeFlagsAnyOrUnknown != noFlags
 
 		if index.readsBrought[current] || hidesObject(current) || !analyzer.isReferenceType(current) {
 			continue
@@ -56,8 +57,7 @@ func (analyzer *Analyzer) bringsGetters(brought *shimchecker.Type) {
 		analyzer.countParts(current)
 
 		index.bringsAll = len(index.readsBrought) > settings.MaximumBroughtTypes ||
-			index.broughtParts > settings.MaximumBroughtParts ||
-			slices.Contains(parts, analyzer.checker.GetErrorType())
+			index.broughtParts > settings.MaximumBroughtParts
 
 		open = append(open, parts...)
 	}
@@ -81,14 +81,30 @@ func (analyzer *Analyzer) countParts(current *shimchecker.Type) {
 		parts = append(parts, current.Types()...)
 	}
 
-	index.broughtParts += incrementStep + len(parts)
-	if current.Flags()&shimchecker.TypeFlagsStringLiteral != noFlags {
-		index.broughtParts += len(analyzer.checker.TypeToString(current))
-	}
+	index.broughtParts += incrementStep + len(parts) + lengthOfTexts(current)/settings.CharactersOfAPart
 
 	for _, part := range parts {
 		analyzer.countParts(part)
 	}
+}
+
+// lengthOfTexts is the number of characters in the type of a text or of a
+// template.
+func lengthOfTexts(current *shimchecker.Type) int {
+	if current.Flags()&shimchecker.TypeFlagsTemplateLiteral != noFlags {
+		length := settings.EmptyLength
+		for _, text := range current.AsTemplateLiteralType().Texts() {
+			length += len(text)
+		}
+
+		return length
+	}
+
+	if current.Flags()&shimchecker.TypeFlagsStringLiteral != noFlags {
+		return len(current.AsLiteralType().String())
+	}
+
+	return settings.EmptyLength
 }
 
 // broughtValues records the members of one type, and returns the types of its
@@ -133,11 +149,14 @@ func (analyzer *Analyzer) broughtProperties(current *shimchecker.Type) []*shimas
 // code outside the project made.
 func (analyzer *Analyzer) isBrought(value *shimast.Node, name string) bool {
 	index := analyzer.memberIndex()
-	if !index.sends || !index.bringsAll && len(index.brought[name]) == settings.EmptyLength {
+	if !index.sends {
 		return false
 	}
 
 	receiver := analyzer.checker.GetTypeAtLocation(value)
+	if index.bringsUnknown && analyzer.hidesType(value) {
+		return true
+	}
 
 	if index.bringsAll {
 		return analyzer.isReferenceType(receiver) && !analyzer.isArrayLike(receiver)
