@@ -1,0 +1,4 @@
+- Important: a wrong program that passes without a message, and correct code that the plugin refuses.
+- Important: a change that breaks a rule of `AGENTS.md`. Quote the rule.
+- Every finding names the file and the line.
+- Report at most five nits.

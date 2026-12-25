@@ -78,6 +78,38 @@ A pull request is merged only when its branch contains the newest commit of the 
 - **A change to the rules of a project repository reaches its default branch at once and waits for nothing.** The rules are its agent instruction files and its `.agents/`, and the change is a rule, a command, a process step or a fact about a tool or API the repository is built on. It goes in a pull request of its own, typed `docs`, opened and reviewed at once and merged as soon as the checks below allow, never left on a branch beside other work. It waits for no other pull request and no plan step. Every session and every harness reads these files from the default branch, so a rule left on a branch is a rule nobody follows. Text that describes code a branch adds or changes, such as the layout entry of a new file or a new CI job's description, goes with that code in its pull request, because the rules on the default branch describe the code on the default branch.
 - **A pull request stays a draft until the reviews it needs have accepted it, where the CI skips drafts.** Then no commit of a repair starts the whole CI. `gh pr create --draft` opens it. During the work, the reviews and the repairs only the tests of the part the change touches run, on the author's machine. When no review is missing any more ("Review rounds"), bring in the base branch ("The base branch check"). When that brought a conflict, the resolved conflict needs a new review first. When it brought none, run `gh pr ready <n>` (or "Ready for review"): it starts the full run on the current head within seconds; sometimes that run does not come, and step 2 of "Merge" says what to do then. The CI decides, and no full local run comes before it. When the CI is red, or a defect is found later, take the pull request back with `gh pr ready <n> --undo`, repair it, have the new head reviewed as "Review rounds" says, and mark it ready again. Where the CI runs on a draft too (its pull-request jobs carry no `if:` that skips a draft), a draft saves no CI time: open the pull request ready (`gh pr create` without `--draft`), and as a draft only while the work is not mergeable yet. How the CI treats a draft, a later push and `workflow_dispatch` stands in its workflow file. Merge only a ready pull request whose head has green CI; GitHub refuses to merge a draft. In a private repository on GitHub Free, branch protection, rulesets and required status checks are unavailable (the API answers 403, "Upgrade to GitHub Pro"): draft status is the only gate GitHub enforces, and a label or a job could block nothing. A workflow with a required check uses neither `paths` nor `paths-ignore`: a check that never starts stays pending and blocks the merge for ever. Every CI rule in this skill is binding, and together they keep CI from running where it adds nothing.
 
+### A big piece of work
+
+```mermaid
+flowchart TD
+    A["The plan of the work has several parts"] --> B["A collecting branch, made from the default branch"]
+    B --> C["The next part: a branch and a small pull request into the collecting branch"]
+    C --> D["Its reviews read only the part"]
+    D --> E["Start the CI by hand on the branch of the part"]
+    E --> F{"Is it green?"}
+    F -->|no| G["Repair the part"]
+    G --> D
+    F -->|yes| H["Merge the part into the collecting branch"]
+    H --> I{"Is a part missing?"}
+    I -->|yes| J["Bring the default branch into the collecting branch"]
+    J --> C
+    I -->|no| K["A pull request of the collecting branch into the default branch: its reviews read the whole"]
+    K --> L(["The full CI, and Merge"])
+```
+
+**A big piece of work goes into a collecting branch in small pull requests, and only the finished whole goes into the default branch,** because a review finds less in a big change, and the default branch never has a half of the work. The plan in the issue names the parts before the first one starts.
+
+- For a part, `<base>` is the collecting branch, so every range of a review in this skill reads only the part.
+- Bring the default branch into the collecting branch before each new part and before the last pull request, with a merge commit (`git merge refs/remotes/origin/<default branch>`), which is pushed without a pull request. The review of the whole also reads how a conflict was resolved.
+- A pull request into another branch than `main` starts neither `ci.yml` nor `codeql.yml` nor `audit.yml`, because a result against another base branch must not count for `main`. So start the first two by hand on the branch of the part, after its reviews; the commands of step 2 of "Merge" then show their results. The audit runs on the last pull request.
+
+  ```bash
+  gh workflow run ci.yml --ref <branch of the part>
+  gh workflow run codeql.yml --ref <branch of the part>
+  ```
+
+- The merge of a part [closes no issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue), because GitHub does that only for the default branch. The last pull request names the issue that it closes.
+
 ### Commit and pull request text
 
 - Write the commit message following the template in the workspace's `.agents/templates/git/commit.md`.
@@ -197,28 +229,47 @@ A pull request is merged only when its branch contains the newest commit of the 
 flowchart TD
     A["The own tests pass"] --> B{"How many lines of code changed?"}
     B -->|"0"| S
-    B -->|"1 to 100"| L["/code-review low"]
-    B -->|"more than 100"| M["/code-review medium"]
-    L --> S{"Does the change, without its documents and tests, touch a part from the list of the security review?"}
-    M --> S
+    B -->|"1 or more"| L["/code-review on the whole change, with the command of the table"]
+    L --> S{"Does the change, without its documents and tests, touch a sensitive part?"}
     S -->|yes| T["/security-review, once"]
     S -->|no| F
     T --> F["Verify each finding, repair the true ones with a failing test"]
     F --> G{"Is the number of lines above 0 now, and has /code-review not run, or did code change since its last run?"}
-    G -->|yes| R["/code-review again, at the same level; for the first run the number of lines decides"]
-    R --> F
-    G -->|no| Z(["Review rounds"])
+    G -->|yes| P{"Which range does the rule below give?"}
+    P -->|"the whole change"| W["/code-review on the whole change"]
+    P -->|"the repair: only in the plugin, from the third run on"| D["/code-review on the repair and on the other places with its class of defect"]
+    W --> F
+    D --> F
+    G -->|no| V{"Did the last run read only a repair?"}
+    V -->|yes| W
+    V -->|no| Z(["Review rounds"])
 ```
 
-- **The author of a change of code runs the skill `code-review` of Claude Code.** It is the review of the code: no independent review of the code follows ("Review rounds"). So commit first, and write the full hash of the commit that the last run read into the pull request. The number of changed lines decides the level, and nothing else does: more than 100 is `medium`, 1 to 100 is `low`, and with 0 it does not run. This command, run in the root of the repository, counts the added and the deleted lines without documents, tests and lock files:
+- **The author of a change of code runs the skill `code-review` of Claude Code.** It is the review of the code: no independent review of the code follows ("Review rounds"). So commit first, and write the full hash of the commit that the last run read into the pull request. With 0 changed lines it does not run. This command, run in the root of the repository, counts the added and the deleted lines without documents, tests and lock files:
 
   ```bash
   git diff --numstat refs/remotes/origin/<base>...HEAD -- . ':(exclude)*.md' ':(exclude)*package-lock.json' ':(exclude)*go.sum' ':(exclude,glob)**/test/**' ':(exclude,glob)**/tests/**' ':(exclude,glob)**/testdata/**' ':(exclude)*_test.go' ':(exclude)*.test.*' | awk '{ lines += $1 + $2 } END { print lines + 0 }'
   ```
 
-  The call names the level and the target: `/code-review medium refs/remotes/origin/<base>...HEAD`. When code changed after a run, for example by the repair of a finding of this skill or of `security-review`, it runs again at the same level, as often as that happens. No number of runs ends this, only a run after which no code changed.
+  The kind of the change and this number decide the command. The first row that fits counts, `<range>` is the target, and "the plugin" is the first row of the table in "Who repairs a finding":
+
+  | The change touches | Lines | Command |
+  | --- | --- | --- |
+  | the plugin | more than 100 | `/code-review medium --max-findings all --include-nits --include-pre-existing <range>` |
+  | the plugin | 1 to 100 | `/code-review medium --max-findings default --include-nits --include-pre-existing <range>` |
+  | a sensitive part, the list of `security-review` below | 1 or more | `/code-review medium --max-findings default --include-nits <range>` |
+  | anything else | more than 100 | `/code-review medium --max-findings default --include-nits <range>` |
+  | anything else | 1 to 100 | `/code-review low --max-findings default --include-nits <range>` |
+
+  Write every option out each time: Claude Code [remembers the level and `--max-findings`](https://code.claude.com/docs/en/code-review-local) of the last run, and without the two `--include` options it hides the nits and the defects that were there before.
+
+  When code changed after a run, for example by the repair of a finding of this skill or of `security-review`, it runs again, as often as that happens. No number of runs ends this, only a run on the whole change after which no code changed.
+- **The range is the whole change, `refs/remotes/origin/<base>...HEAD`, except in the plugin from the third run on.** There the range is `<commit>..HEAD`, where `<commit>` is the one that the last run read, and the text after it names the class of defect of the repair, so that the run also looks for it in other places: `<commit>..HEAD, and every other place with this defect: <class>`. Such a run still reads the whole change when the repair touches a folder that the change had not touched before, when it has more than 400 added and deleted lines, or when the base branch came in since the last run.
+- **The last run before the merge reads the whole change.** When a run on a repair leaves nothing to repair, one more run on the whole change follows. When that one has a true finding, the repair follows, and then a run on the whole change again.
+- **A finding does not always stop the merge.** A nit has to be repaired only when it is one of the grounds in "What rejects a change". A defect that the base branch has too stops nothing: it is repaired in the same pull request, or it gets an issue before the merge.
+- **The rules that `code-review` reads stand in two files in the root of the repository.** `CLAUDE.md` has one line, which imports the rules of the repository, because the skill [follows this file](https://code.claude.com/docs/en/code-review-local) and no other file with rules. `REVIEW.md` says which finding is Important; the skill reads it from the default branch, so a change of it works only after its merge.
 - **The author repairs the findings, without the option `--fix`,** because a repair by `--fix` can open a new hole while every test stays green. The author verifies each finding, writes a test that fails, and then repairs it. A finding that is not true changes nothing; write down why.
-- **The skill `security-review` runs once, in the same place, when the change touches one of these parts, and otherwise not at all:** a workflow, a permission or a secret; the reading of text from outside (an issue, a comment, an event, a package); the start of an external program or a shell; a download, a new dependency or an install script; a script that deletes, pushes or publishes. The number of lines does not matter here, because a new dependency can change nothing but a lock file. When only documents or tests changed, it does not run.
+- **The skill `security-review` runs once, in the same place, when the change touches one of these sensitive parts, and otherwise not at all:** a workflow, a permission or a secret; the reading of text from outside (an issue, a comment, an event, a package); the start of an external program or a shell; a download, a new dependency or an install script; a script that deletes, pushes or publishes. The number of lines does not matter here, because a new dependency can change nothing but a lock file. When only documents or tests changed, it does not run.
 
 ### Review rounds
 
@@ -273,7 +324,7 @@ flowchart TD
 - **A change also needs no review when an accepted one is still valid for it;** "Merge" says when that is so. After a resolved conflict none is valid any more. A pull request that changes only the wiki begins with the reviews of the wiki.
 - **The same class of defect in a third round of review stops the repairs.** This holds for every review, also for those of the wiki. Findings are of one class when they come from the same cause, also in another file or sentence. The next step is then no further repair of the single finding: read the findings of all rounds together, name the cause they share, and remove it at once in every place that has it. Then the next review starts.
 - **The reviews of the wiki start only after the review of everything else has accepted it,** because the review of a page is wasted when the code it describes is rejected.
-- **From the second round on, the review of the text of the wiki reads only what changed since the last round.** An old sentence stops the work only when it is false or misleading. The review of the truth stays complete in every round.
+- **From the second round on, both reviews of the wiki read only the sentences that changed since the last round;** the review of the truth also reads the sentences about the same thing, on every page. Only a sentence that is false, that misleads or that hides the solution rejects. The skill `wiki` has the assignment of both.
 
 #### Who repairs a finding
 
@@ -281,7 +332,7 @@ This section is about the independent review and the reviews of the wiki. A find
 
 | Files | Who repairs | Who looks at the repair |
 | --- | --- | --- |
-| The plugin and what proves it: `packages/`, `tests/fixtures/`, everything whose path begins with `docs/coverage`, and the files in `tests/` whose name begins with `coverage`, `elements`, `fixtures`, `renaming` or `solver` | a new run | a fresh review of the whole change; for a remark, a fresh run that reads only the repair |
+| The plugin and what proves it: `packages/`, `tests/fixtures/`, everything whose path begins with `docs/coverage`, and the files in `tests/` whose name begins with `coverage`, `elements`, `fixtures`, `renaming` or `solver` | a new run | a fresh review, from the third round on with the range that "The author's own review" gives for a run of `code-review`; for a remark, a fresh run that reads only the repair |
 | `docs/wiki/` | a new run | the two reviews of the wiki |
 | Everything else | the reviewer, in the same run | another fresh run, which reads only the commits of the repair |
 
@@ -289,6 +340,7 @@ This section is about the independent review and the reviews of the wiki. A find
 - **The reviewer repairs the cause, not the single case,** and commits and pushes the repair to the branch of the pull request. A repair of code comes with a test that fails without it.
 - **Nobody accepts a repair of their own.** The run that reads a repair is the review that "Merge" asks for on the new head. When it finds something in a file outside the plugin, it repairs that too, and the next fresh run reads its commits; in the plugin it only reports.
 - **Outside the plugin a change gets at most three runs:** the review, and two that read a repair. When the third still finds a ground for a rejection, the single repairs stop, as after a third round with the same class of defect: the common cause is solved, and a new review begins. A remark of the third run gets an issue with its proof.
+- **A small difference after the acceptance does not count towards the three runs.** When the whole change was accepted and a few sentences or lines change after that, one fresh run reads only this difference. When it finds a ground for a rejection, the ordinary rules go on.
 
 #### What rejects a change
 
