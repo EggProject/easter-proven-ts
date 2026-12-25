@@ -46,27 +46,30 @@ func (analyzer *Analyzer) bringsGetters(brought *shimchecker.Type) {
 		}
 
 		index.readsBrought[current] = true
-
-		if index.isRepeated(current) {
-			continue
-		}
-
 		index.bringsAll = len(index.readsBrought) > settings.MaximumBroughtTypes
 
-		open = append(open, analyzer.broughtValues(current)...)
+		parts := analyzer.broughtValues(current)
+		if analyzer.isGrowing(current) {
+			parts = analyzer.typeArguments(current)
+		}
+
+		open = append(open, parts...)
 	}
 }
 
-// isRepeated counts the types that one declaration gives, and reports whether
-// they are more than settings.MaximumSearchedTypes. interface Box<Value> with a
-// member of type Box<Box<Value>> gives a new one at every step, always with the
-// same names, so the ones before have shown its members.
-func (index *memberIndex) isRepeated(current *shimchecker.Type) bool {
+// isGrowing reports whether a type gives a new one at every step without an
+// end, as interface Box<Value> does with a member of type Box<Box<Value>>: it
+// stands inside itself, and its declaration gave more types than
+// settings.MaximumSearchedTypes. Then only its type arguments are searched.
+func (analyzer *Analyzer) isGrowing(current *shimchecker.Type) bool {
 	symbol := current.Symbol()
-	if symbol == nil {
+	if symbol == nil || !slices.ContainsFunc(analyzer.typeArguments(current), func(argument *shimchecker.Type) bool {
+		return argument.Symbol() == symbol
+	}) {
 		return false
 	}
 
+	index := analyzer.effects.members
 	index.instances[symbol]++
 
 	return index.instances[symbol] > settings.MaximumSearchedTypes

@@ -185,20 +185,32 @@ export async function change(): Promise<void> {
 	}
 }
 
-// TestConstantIsHeldByADeclaredModule verifies that a module of the project
-// with a declaration file, which can hold a constant of another one, ends the
-// trust when it is taken as an object.
+// TestConstantIsHeldByADeclaredModule verifies that a module with a declaration
+// file, which can hold a constant of another one, ends the trust when it is
+// taken as an object: one of the project, and a package that exports it.
 func TestConstantIsHeldByADeclaredModule(test *testing.T) {
 	test.Parallel()
 
-	messages := strings.Join(projectMessages(test, []moduleFile{
-		constantModule(),
-		{name: outsideModule, text: `export declare const shared: { price: number };`},
-		{name: "holder.ts", text: `import * as all from "./outside";
-const second: { price: number } = all.shared; export function change(): void { second.price = -1; }`},
-	}), lineEnd)
-	if !strings.Contains(messages, "Contract not proven for return value of read") {
-		test.Errorf("the value of the constant is trusted: %s", messages)
+	for specifier, holder := range map[string]moduleFile{
+		"./outside": {name: "src/" + outsideModule, text: `export declare const shared: { price: number };`},
+		"linked":    {name: "node_modules/linked/index.d.ts", text: `export { shared } from "../../src/shared";`},
+	} {
+		test.Run(specifier, func(test *testing.T) {
+			test.Parallel()
+
+			messages := strings.Join(analyzeProject(test, temporaryProject{
+				files: map[string]string{
+					"src/shared.ts": constantModule().text,
+					holder.name:     holder.text,
+					"src/holder.ts": `import * as all from "` + specifier + `";
+const held: { shared: { price: number } } = all; export function change(): void { held.shared.price = -1; }`,
+				},
+				links: nil, options: nil, roots: []string{"src/shared.ts", "src/holder.ts"}, exclude: nil,
+			}), lineEnd)
+			if !strings.Contains(messages, "Contract not proven for return value of read") {
+				test.Errorf("the value of the constant is trusted: %s", messages)
+			}
+		})
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -198,12 +199,22 @@ func (analyzer *Analyzer) namesProjectModule(specifier *shimast.Node) bool {
 		return true
 	}
 
-	symbol := analyzer.checker.GetSymbolAtLocation(specifier)
+	module := analyzer.checker.GetSymbolAtLocation(specifier)
 
-	return symbol == nil || len(symbol.Declarations()) == settings.EmptyLength ||
-		slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
-			return analyzer.projectFiles.has(sourceFileOf(declaration))
-		})
+	return module == nil || len(module.Declarations()) == settings.EmptyLength || analyzer.isOfProject(module) ||
+		slices.ContainsFunc(
+			shimchecker.Checker_getExportsOfModule(analyzer.checker, module),
+			func(exported *shimast.Symbol) bool {
+				return analyzer.isOfProject(analyzer.checker.SkipAlias(exported))
+			})
+}
+
+// isOfProject reports whether a file of the project declares a symbol. A
+// package can export one of them, too.
+func (analyzer *Analyzer) isOfProject(symbol *shimast.Symbol) bool {
+	return slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
+		return analyzer.projectFiles.has(sourceFileOf(declaration))
+	})
 }
 
 // useKeeps reports whether a place that names a constant keeps its type.

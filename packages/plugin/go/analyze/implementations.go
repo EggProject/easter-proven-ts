@@ -178,7 +178,8 @@ type memberIndex struct {
 	// (broughtgetters.go). readsBrought remembers the types that fit one.
 	brought      map[string][]*shimchecker.Type
 	readsBrought map[*shimchecker.Type]bool
-	// instances are how many of these types each declaration gave (isRepeated).
+	// instances are how many of these types that stand inside themselves each
+	// declaration gave (isGrowing).
 	instances map[*shimast.Symbol]int
 	// target is the type of the object whose member is being collected, when
 	// the function that writes it shows it.

@@ -14,12 +14,15 @@ const outsideModule = "outside.d.ts"
 
 // largeType declares a function whose result has parts up to the given number, each
 // with a type of its own and a member that can be a getter.
-func largeType(last int) string {
+func largeType(last int) string { return typeOfParts("Part%d", last) }
+
+// typeOfParts is largeType with every part written in the given way.
+func typeOfParts(part string, last int) string {
 	var types, members strings.Builder
 
 	for number := settings.EmptyLength; number <= last; number++ {
 		fmt.Fprintf(&types, "export interface Part%d { readonly value%d: number }\n", number, number)
-		fmt.Fprintf(&members, "readonly part%d: Part%d; ", number, number)
+		fmt.Fprintf(&members, "readonly part%d: "+part+"; ", number, number)
 	}
 
 	return types.String() + "export declare function computed(compute: () => number): { " + members.String() + "};\n"
@@ -47,17 +50,27 @@ export function wrong(product: Item, part: Part%[1]d): PositiveOrZeroNumber {
 func TestGetterInALargeTypeIsRead(test *testing.T) {
 	test.Parallel()
 
-	for name, last := range map[string]int{
-		"a small type":      settings.MaximumPathSteps,
-		"within the search": settings.MaximumSearchedTypes + settings.MaximumSearchedTypes,
-		"beyond the search": settings.MaximumBroughtTypes + settings.MaximumSearchedTypes,
+	const (
+		many     = settings.MaximumSearchedTypes + settings.MaximumSearchedTypes
+		alone    = "Part%d"
+		inArrays = "ReadonlyArray<ReadonlyArray<Part%d>>"
+	)
+
+	for name, large := range map[string]struct {
+		part string
+		last int
+	}{
+		"a small type":      {part: alone, last: settings.MaximumPathSteps},
+		"within the search": {part: alone, last: many},
+		"beyond the search": {part: alone, last: settings.MaximumBroughtTypes + many},
+		"inside arrays":     {part: inArrays, last: many},
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
 			messages := strings.Join(projectMessages(test, []moduleFile{
-				{name: outsideModule, text: largeType(last)},
-				{name: mainModule, text: libraryImport + getterAfter(last)},
+				{name: outsideModule, text: typeOfParts(large.part, large.last)},
+				{name: mainModule, text: libraryImport + getterAfter(large.last)},
 			}), lineEnd)
 			if !strings.Contains(messages, "return value of wrong") {
 				test.Errorf("the getter is not seen: %s", messages)
