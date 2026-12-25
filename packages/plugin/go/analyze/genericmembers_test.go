@@ -280,3 +280,80 @@ export function made(): void { const box = new PriceBox(1); box.set(2); }
 `,
 	})
 }
+
+func TestWrongValuesOfAccessorsAndFields(test *testing.T) {
+	test.Parallel()
+	expectWrongPrograms(test, map[string]wrongProgram{
+		"a write to an accessor": {want: isViolated(), source: `
+interface Item { get price(): PositiveNumber; set price(value: PositiveNumber) }
+export function wrong(item: Item): PositiveNumber { item.price = -1; return 1; }
+`},
+		"a property with only a set": {want: isUndecided(), source: `
+interface Sink { set price(value: PositiveNumber) }
+export function wrong(): Sink { return { price: -1 }; }
+`},
+		"a write under any key to fields of several types": {want: isViolated(), source: `
+export function wrong(item: { [name: string]: string | number; label: string; price: PositiveNumber }): void {
+  item["pri" + "ce"] = -1;
+}
+`},
+		"a function that needs more arguments than are given": {want: isUndecided(), source: `
+type Result<Type> = Type extends () => unknown ? number : PositiveNumber;
+export function wrong(): Result<(price: number) => void> { return -1; }
+`},
+		"a default of a type parameter that is not written": {want: isUnfollowed(), source: `
+interface Box<Type> { value: Type }
+declare function make<Type = PositiveNumber>(): Box<Type>;
+export function wrong(): void { const box = make(); box.value = -1; }
+`},
+		"a copy of an object with more members than are known": {want: isUnfollowed(), source: `
+interface Local extends Event { name: string }
+export function wrong(local: Local): number {
+  const copy: { timeStamp?: PositiveNumber } = { ...local };
+  return copy.timeStamp ?? 0;
+}
+`},
+	})
+}
+
+func TestCorrectValuesOfSharedTypes(test *testing.T) {
+	test.Parallel()
+	expectCorrectPrograms(test, map[string]string{
+		"a call through a field with a type that contains itself": `
+type Handler = ((price: PositiveNumber) => void) | readonly Handler[];
+interface Route { handler: Handler }
+export function run(route: Route): void { if (typeof route.handler === "function") { route.handler(1); } }
+`,
+		"a write under any key to fields without a condition": `
+export function named(item: { [name: string]: string | number; label: string; size: number }, key: string): void {
+  item[key] = -1;
+}
+`,
+		"an object whose type arguments differ from the default": `
+export class Box<Type = PositiveNumber> { constructor(public value: Type) {} }
+export function made(): number { const box = new Box(-1); return box.value; }
+`,
+	})
+}
+
+// A type that adds nothing to a named one is the named one: its name is that of the
+// check in the emitted code.
+func TestATypeKeepsItsName(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeComputedTypes(test, `
+type Size = "small" | "large";
+type Both = { first: PositiveNumber } & { second: PositiveNumber };
+export function changed(size: Size | never, both: Both & {}, other: Both & unknown): void {}
+export function wrong(): Both { return { first: -1, second: 1 }; }
+`)
+	if len(messages) == settings.EmptyLength {
+		test.Fatal("no report")
+	}
+
+	for _, message := range messages {
+		if strings.Contains(message, "Both &") {
+			test.Error(message)
+		}
+	}
+}

@@ -44,7 +44,8 @@ func (prover *prover) typeOfField(name *shimast.Node, symbol *shimast.Symbol, te
 // nil when one of them is not known.
 func (prover *prover) typeUnderKey(key *shimast.Node) *shape {
 	properties := prover.analyzer.propertiesOf(prover.analyzer.checker.GetTypeAtLocation(key.Parent.Expression()))
-	declared := []*shape{anythingShape()}
+
+	var declared []*shape
 
 	for _, name := range namesUnder(
 		prover.analyzer.checker.GetTypeAtLocation(key), slices.Sorted(maps.Keys(properties)),
@@ -54,10 +55,18 @@ func (prover *prover) typeUnderKey(key *shimast.Node) *shape {
 			return nil
 		}
 
-		declared = append(declared, field)
+		if prover.analyzer.hasConditions(field) {
+			declared = append(declared, field)
+		}
 	}
 
-	return prover.analyzer.intersectionOf(declared)
+	demanded := prover.analyzer.intersectionOf(append(declared, anythingShape()))
+	if demanded.kind == shapeNever {
+		// No value has the conditions of all the fields.
+		return nil
+	}
+
+	return demanded
 }
 
 // namesUnder are those of all names that a key of a type can name.
@@ -122,9 +131,7 @@ func (prover *prover) writtenType(name *shimast.Node, symbol *shimast.Symbol) *s
 		return nil
 	}
 
-	typed := slices.DeleteFunc(slices.Clone(symbol.Declarations()), func(declaration *shimast.Node) bool {
-		return !declaresField(declaration) || declaration.Type() == nil
-	})
+	typed := typedDeclarations(symbol)
 	if slices.ContainsFunc(typed, func(declaration *shimast.Node) bool {
 		return prover.dependsOnObject(name, declaration)
 	}) {
@@ -134,7 +141,7 @@ func (prover *prover) writtenType(name *shimast.Node, symbol *shimast.Symbol) *s
 	// A field of an intersection has the types of all its declarations.
 	var declared []*shape
 	for _, declaration := range typed {
-		declared = prover.analyzer.appendAlike(declared, prover.analyzer.shapeOf(declaration.Type()))
+		declared = prover.analyzer.appendAlike(declared, prover.analyzer.shapeOf(writtenAnnotation(declaration)))
 	}
 
 	if len(declared) == settings.EmptyLength {
@@ -142,6 +149,28 @@ func (prover *prover) writtenType(name *shimast.Node, symbol *shimast.Symbol) *s
 	}
 
 	return prover.analyzer.intersectionOf(declared)
+}
+
+// typedDeclarations are the declarations that say the type of a field. When it
+// has a set, that says what can be written, and otherwise its get says the type.
+func typedDeclarations(symbol *shimast.Symbol) []*shimast.Node {
+	hasSet := slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
+		return declaration.Kind == shimast.KindSetAccessor
+	})
+
+	return slices.DeleteFunc(slices.Clone(symbol.Declarations()), func(declaration *shimast.Node) bool {
+		return !declaresField(declaration) || writtenAnnotation(declaration) == nil ||
+			hasSet && declaration.Kind == shimast.KindGetAccessor
+	})
+}
+
+// writtenAnnotation is the type in the declaration of a field, or nil.
+func writtenAnnotation(declaration *shimast.Node) *shimast.Node {
+	if declaration.Kind == shimast.KindSetAccessor && len(declaration.Parameters()) > settings.EmptyLength {
+		return declaration.Parameters()[settings.FirstElement].Type()
+	}
+
+	return declaration.Type()
 }
 
 // isMappedField reports whether a member that is accessed is one of a mapped
@@ -158,7 +187,7 @@ func isMappedField(name *shimast.Node, symbol *shimast.Symbol) bool {
 func (prover *prover) dependsOnObject(name, declaration *shimast.Node) bool {
 	return isMemberAccess(name.Parent) &&
 		prover.analyzer.projectFiles.has(sourceFileOf(declaration)) &&
-		prover.analyzer.isOpen(declaration.Type()) &&
+		prover.analyzer.isOpen(writtenAnnotation(declaration)) &&
 		classOfThis(skipOuter(name.Parent.Expression())) != classAround(declaration)
 }
 
@@ -217,21 +246,33 @@ func (prover *prover) methodScopes(call, callee *shimast.Node) []*typeScope {
 
 	var scopes []*typeScope
 
-	var visit func(part *shape)
-
-	visit = func(part *shape) {
-		if part.kind == shapeFunction && part.signature == callee {
-			scopes = append(scopes, part.scope)
-		}
-
-		// The members are the types of a union or an intersection, or overloads.
-		for _, member := range part.members {
-			visit(member)
+	for _, function := range functionsIn(method) {
+		if function.signature == callee {
+			scopes = append(scopes, function.scope)
 		}
 	}
-	visit(method)
 
 	return scopes
+}
+
+// functionsIn are the functions that a value of a type can be: those of a union
+// or an intersection, and the overloads of a function.
+func functionsIn(current *shape) []*shape {
+	var functions []*shape
+
+	switch current.kind {
+	case shapeFunction:
+		functions = append(functions, current)
+	case shapeUnion, shapeIntersection:
+	default:
+		return nil
+	}
+
+	for _, member := range current.members {
+		functions = append(functions, functionsIn(member)...)
+	}
+
+	return functions
 }
 
 // memberOf is the type of a field of an object type, or nil. A field that each
@@ -511,7 +552,7 @@ func (prover *prover) instanceType(call *shimast.Node) *shape {
 		return nil
 	case len(class.TypeParameters()) == settings.EmptyLength:
 		return prover.ownType(class)
-	case !prover.tellsTypeArguments(call):
+	case !prover.tellsTypeArguments(call, class):
 		return nil
 	default:
 		return prover.analyzer.whole(func() *shape { return prover.analyzer.usedShape(call, class.Symbol(), class) })
@@ -537,10 +578,15 @@ func (analyzer *Analyzer) classNamed(expression *shimast.Node) *shimast.Node {
 // tellsTypeArguments reports whether what a call makes has no condition that
 // its type arguments do not say. TypeScript infers those that are not written
 // from the arguments, and number from a PositiveNumber, but an object that is
-// passed can be what the call returns.
-func (prover *prover) tellsTypeArguments(call *shimast.Node) bool {
+// passed can be what the call returns, and a default can be taken.
+func (prover *prover) tellsTypeArguments(call, callee *shimast.Node) bool {
 	return len(call.TypeArguments()) > settings.EmptyLength ||
-		!slices.ContainsFunc(call.Arguments(), prover.mayPassConditions)
+		!slices.ContainsFunc(call.Arguments(), prover.mayPassConditions) &&
+			!slices.ContainsFunc(callee.TypeParameters(), func(parameter *shimast.Node) bool {
+				fallback := parameter.AsTypeParameterDeclaration().DefaultType
+
+				return fallback != nil && prover.analyzer.containsContract(fallback)
+			})
 }
 
 // mayPassConditions reports whether an argument can be an object with
@@ -610,7 +656,7 @@ func (prover *prover) typeAtCall(call, callee, annotation *shimast.Node) *shape 
 
 	scopes, known := prover.callScopes(call, callee)
 	if !known && prover.isUnexplained(call, callee, annotation) ||
-		len(callee.TypeParameters()) > settings.EmptyLength && !prover.tellsTypeArguments(call) {
+		len(callee.TypeParameters()) > settings.EmptyLength && !prover.tellsTypeArguments(call, callee) {
 		return nil
 	}
 

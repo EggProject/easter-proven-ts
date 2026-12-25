@@ -384,7 +384,7 @@ func (analyzer *Analyzer) combinedShape(kind shapeKind, typeNodes []*shimast.Nod
 	}
 
 	resolved := analyzer.intersectionOf(members)
-	if resolved.kind == shapeIntersection {
+	if resolved.kind == shapeIntersection && !isShared(resolved, members) {
 		resolved.name = name
 	}
 
@@ -394,11 +394,17 @@ func (analyzer *Analyzer) combinedShape(kind shapeKind, typeNodes []*shimast.Nod
 // namedUnion is the union of the members of a written union.
 func (analyzer *Analyzer) namedUnion(members []*shape, name string) *shape {
 	resolved := analyzer.unionOf(members)
-	if resolved.kind == shapeUnion || resolved.kind == shapeUnsupported && !slices.Contains(members, resolved) {
+	if (resolved.kind == shapeUnion || resolved.kind == shapeUnsupported) && !isShared(resolved, members) {
 		resolved.name = name
 	}
 
 	return resolved
+}
+
+// isShared reports whether a combination of shapes is one that stands elsewhere
+// too, as Size | never is Size: it keeps its name.
+func isShared(resolved *shape, members []*shape) bool {
+	return resolved.declaration != nil || slices.Contains(members, resolved)
 }
 
 // literalTypeShape resolves a string, number, boolean or null literal type.
@@ -786,7 +792,7 @@ func (analyzer *Analyzer) memberFields(members []*shimast.Node) []*field {
 		switch {
 		case member.Kind == shimast.KindConstructor:
 			fields = append(fields, analyzer.parameterPropertyFields(member)...)
-		case isUnnamed(member) && analyzer.containsContract(member):
+		case isUnread(member) && analyzer.containsContract(member):
 			fields = append(fields, unsupportedField(nodeText(sourceFileOf(member), member)))
 		default:
 			if memberField, isField := analyzer.memberField(member); isField {
@@ -796,6 +802,16 @@ func (analyzer *Analyzer) memberFields(members []*shimast.Node) []*field {
 	}
 
 	return fields
+}
+
+// isUnread reports whether a member is no field that the plugin reads: it has no
+// name, or it is the set without a get of an object type or an interface. A
+// setter of a class checks what it takes itself.
+func isUnread(member *shimast.Node) bool {
+	return isUnnamed(member) || member.Kind == shimast.KindSetAccessor && !isClassLike(member.Parent) &&
+		!slices.ContainsFunc(member.Parent.Members(), func(other *shimast.Node) bool {
+			return other.Kind == shimast.KindGetAccessor && other.Name().Text() == member.Name().Text()
+		})
 }
 
 // isUnnamed reports whether a member is an index, call or construct signature

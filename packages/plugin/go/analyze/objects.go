@@ -344,7 +344,7 @@ func (prover *prover) spreadFields(spread value) ([]objectField, bool) {
 		return slices.Clone(object.literal), !object.mutable || prover.epoch <= object.epoch
 	}
 
-	if object.shape == nil {
+	if object.shape == nil || object.shape.open {
 		return nil, false
 	}
 

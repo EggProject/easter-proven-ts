@@ -305,13 +305,33 @@ func (analyzer *Analyzer) takesArguments(
 	signature := source.signature
 	if signature == nil || len(signature.TypeParameters()) > settings.EmptyLength ||
 		len(target.TypeParameters()) > settings.EmptyLength ||
-		isConstructed(signature) != (target.Kind == shimast.KindConstructorType) {
+		isConstructed(signature) != (target.Kind == shimast.KindConstructorType) ||
+		mayNeedMore(signature, target) {
 		return false
 	}
 
 	return !slices.ContainsFunc(target.Parameters(), func(parameter *shimast.Node) bool {
 		return !analyzer.takesParameters(source, parameter, inferred)
 	})
+}
+
+// mayNeedMore reports whether a function can need more arguments than a written
+// function type gives it.
+func mayNeedMore(signature, target *shimast.Node) bool {
+	if slices.ContainsFunc(target.Parameters(), isRestParameter) {
+		return false
+	}
+
+	return isClassLike(signature) || slices.ContainsFunc(
+		argumentParameters(signature)[min(len(target.Parameters()), len(argumentParameters(signature))):],
+		func(parameter *shimast.Node) bool {
+			return parameter.QuestionToken() == nil && parameter.Initializer() == nil && !isRestParameter(parameter)
+		},
+	)
+}
+
+func isRestParameter(parameter *shimast.Node) bool {
+	return parameter.AsParameterDeclaration().DotDotDotToken != nil
 }
 
 // resultRelatesTo compares what a function returns with a written type, which

@@ -298,7 +298,7 @@ func (analyzer *Analyzer) scopeOfUse(typeNode, declaration *shimast.Node) *typeS
 		case index < len(arguments):
 			scope.parameters[symbol] = analyzer.argumentWithin(scope, arguments[index], parameter)
 			scope.open[symbol] = analyzer.isOpen(arguments[index])
-		case fallback != nil:
+		case fallback != nil && (len(arguments) > settings.EmptyLength || !isCall(typeNode)):
 			stands := analyzer.shapeWithin(scope, fallback)
 			// What was resolved before all parameters are known is not kept.
 			scope.shapes = map[*shimast.Node]*shape{}
@@ -310,6 +310,12 @@ func (analyzer *Analyzer) scopeOfUse(typeNode, declaration *shimast.Node) *typeS
 	}
 
 	return scope
+}
+
+// isCall reports whether TypeScript infers the type arguments that are not
+// written: a type and an extends clause take the defaults in their place.
+func isCall(use *shimast.Node) bool {
+	return use.Kind == shimast.KindCallExpression || use.Kind == shimast.KindNewExpression
 }
 
 // argumentWithin is what a type argument stands for. TypeScript accepts number

@@ -267,10 +267,11 @@ func (prover *prover) declaredShapeOf(name *shimast.Node) *shape {
 }
 
 // declaresField reports whether a declaration makes a field: a parameter of a
-// constructor can be one too.
+// constructor, a get and a set can be one too.
 func declaresField(declaration *shimast.Node) bool {
 	return declaration.Kind == shimast.KindPropertySignature ||
-		declaration.Kind == shimast.KindPropertyDeclaration || declaration.Kind == shimast.KindParameter
+		declaration.Kind == shimast.KindPropertyDeclaration || declaration.Kind == shimast.KindParameter ||
+		declaration.Kind == shimast.KindGetAccessor || declaration.Kind == shimast.KindSetAccessor
 }
 
 // The array methods that add elements to an array.
