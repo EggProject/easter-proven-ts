@@ -30,7 +30,7 @@ func projectMessages(test *testing.T, modules []moduleFile) []string {
 // a circle, and use it afterwards.
 func sharedModules() []moduleFile {
 	return []moduleFile{
-		{name: "main.ts", text: libraryImport + `
+		{name: mainModule, text: libraryImport + `
 import { first } from "./first";
 import { item } from "./shared";
 export interface Item { price: PositiveOrZeroNumber }

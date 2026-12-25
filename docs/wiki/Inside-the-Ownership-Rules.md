@@ -22,6 +22,21 @@ The same walker does both walks. In the first one it records into `functionEffec
 
 **Unknown counts as the worst case, for both questions.** The walker names the line of an error, and it knows only the forms it has a rule for. `groupReader` reads every form. What it does not know changes everything it gets (`disturbance`), and an argument it loses sight of counts as kept (`fateOf` in [valueflows.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/valueflows.go)): an argument is let go only when this is proven. The message of such a `CP401` names the place where the way of the value is lost (`unproven`).
 
+**Two checks look after the walker**, because a form it passes by would be a missed error ([forms.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/forms.go)):
+
+```mermaid
+flowchart TD
+  A["A node of the project"] --> B{"Does a rule of the plugin name its kind?"}
+  B -->|no| C["CP200: the plugin does not know this form"]
+  B -->|yes| D["ownershipWalker walks the function"]
+  D --> E{"Did it visit every name in the function that stands for an object?"}
+  E -->|no| F["CP200: the ownership rules pass by this name"]
+  E -->|yes| G["The errors it named are all there are"]
+```
+
+- `TestEveryFormHasARule` in [forms_internal_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/forms_internal_test.go) goes through the list of kinds that the compiler has, so a new TypeScript with a new kind fails the test, and a program that uses it gets `CP200`.
+- `TestOwnershipRulesDecideEveryForm` does the same for the rules of ownership.
+
 | File                                                                                                                                                                                                                                                                                                                                                                             | What it holds                                                                                                         |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | [effects.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/effects.go)                                                                                                                                                                                                                                                                     | `functionEffects` and the inference over the call graph                                                               |
@@ -46,6 +61,8 @@ The same walker does both walks. In the first one it records into `functionEffec
 | [leavingpaths.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/leavingpaths.go)                                                                                                                                                                                                                                                           | the paths that leave a loop, a `switch`, a `try` or a label early                                                     |
 | [ownershipcalls.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/ownershipcalls.go), [lentarguments.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/lentarguments.go)                                                                                                                             | calls: who holds the result, and what the effects do to the arguments                                                 |
 | [standardcalls.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/standardcalls.go)                                                                                                                                                                                                                                                         | the functions of the standard library that write or store an argument                                                 |
+| [separateparts.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/separateparts.go)                                                                                                                                                                                                                                                         | whether two names read from one result are two objects                                                                |
+| [forms.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/forms.go)                                                                                                                                                                                                                                                                         | the forms of the language a rule names, and the check that the walker passed by none                                  |
 
 ## Effects of a function
 
@@ -100,6 +117,8 @@ Tests: every program of the fixture [argument-changes](https://github.com/EggPro
 Only the first two kinds may be moved, stored and returned (`owned`).
 
 - **What an expression holds:** a second variable has the holders of the first. An object or array literal has those of the values in it. A call of a project function has the holders of the arguments it returns, and otherwise a new value. A method of an array that is not listed has those of the array and of its arguments (`arrayResultHolders`). A name in a pattern, and a parameter, also has the holders of its default value.
+- **The parts of a result:** `const { product, draft } = load()` gives two names that can stand for one object. When the type of one allows a write that breaks a condition of the other, the two names get a holder in common (`sharesParts`), and a use of one after such a change of the other is `CP403`. The names stay apart when every function that the call can run returns a literal in which one of the parts is an object made there that nothing else holds (`givesSeparate` in [separateparts.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/separateparts.go)).
+- **What a class or a `namespace` holds** outlives every function: a static field, an exported variable of a `namespace` and a variable of an imported module have an outer holder (`declarationHolders` in [ownershipcalls.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/ownershipcalls.go)).
 - **Which values count:** `mutableShape` decides by the declared type and `mutableType` by the TypeScript type when none is declared or the plugin does not read its structure (`Readonly<Point>`). A type whose fields are all `readonly` down to their parts does not count. A method counts as `readonly` while no member of the project is written under its name (`isMethodReplaced`), so a service that has only methods may have many holders ([shared-service.ts](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/ownership-holders-correct/src/shared-service.ts)). A type the plugin cannot resolve counts. An object of a class outside the project does not (`foreignType` in [lentarguments.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/lentarguments.go)), unless one of its type arguments can be a number, a string or an object of the project: `Map<string, number>` counts, because TypeScript does not show a condition there. A `Promise` settles once, so a number in it does not count.
 - **The receiver of a method** is an argument too (`lentReceiver`), so `this.merge(this.names)` passes the same object twice and is `CP403`.
 - **A parameter property** (`constructor(readonly item: Item)`) stores its argument in the object (`keepsProperties`).
@@ -147,3 +166,22 @@ flowchart TD
 Tests: `TestFactsSurviveACallThatChangesNothing`, `TestModuleVariableIsLent`, `TestWeakerReferenceEndsTheFacts` and `TestWriteThroughAnotherReferenceIsSeen` in [effects_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/effects_test.go), `TestMutableBorrowRecomputesFactsFromTheCalleeContract` in [ownership_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/ownership_test.go). The tests of constants are in [trustedconstants_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/trustedconstants_test.go).
 
 `Analyzer.WithoutOwnership` switches the rules and these facts off. Only tests call it, to show which proof needs them (`TestReadonlyBorrowKeepsFactsOnlyWithOwnership` in [ownership_test.go](https://github.com/EggProject/easter-proven-ts/blob/main/packages/plugin/go/analyze/ownership_test.go)). What the rules do not see is in [One owner at a time](https://github.com/EggProject/easter-proven-ts/wiki/One-Owner-at-a-Time#what-is-not-checked).
+
+## Programs made to be wrong
+
+[programs.json](https://github.com/EggProject/easter-proven-ts/blob/main/tests/wrong-programs/programs.json) has families of programs: a text with places, and axes whose values fill them. One value of each axis makes a program, so a family of three axes with 5, 7 and 12 values makes 420 programs. Each of them returns a number that breaks its condition. A value with a name such as `twinArguments` stands in place of `arguments` in the correct twin of the program, which returns a right number.
+
+```mermaid
+flowchart TD
+  A["Families of tests/wrong-programs/programs.json"] --> B["wrong-programs.test.mjs compiles and runs every program and its twin"]
+  B --> C["The wrong ones return a number below zero, the twins do not"]
+  A --> D["TestWrongProgramsAreReported analyses the same programs"]
+  D --> E{"Is a wrong program silent, or a twin refused?"}
+  E -->|"yes, and it is not listed"| F["The test fails"]
+  E -->|"no, and it is listed"| F
+  E -->|"as listed"| G["The test passes"]
+```
+
+- **When the review or a user finds a missed error,** add the value or the axis that makes it, not one program: the test then has the error in every combination.
+- **`skip`** names the combinations that make no wrong program, **`silent`** the known holes, and **`refused`** the correct twins that get a diagnostic all the same. Each entry names values of some axes and stands for every program with them. An entry that is no longer true fails the test.
+- **A refused twin hides something:** the wrong program beside it gets the same diagnostic, so it does not show that the rule it was made for works.

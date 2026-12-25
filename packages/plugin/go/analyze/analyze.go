@@ -100,6 +100,7 @@ type Analyzer struct {
 	reported      map[string]bool
 	// effects finds what a call of each function does with its arguments.
 	effects *effectsInference
+	forms   map[shimast.Kind]bool
 	// escapingFunctions remembers for each function walked the bindings that are
 	// used in it other than by calling them. A function is walked again in every
 	// round of effectsInference and to report, and the answer is the same each
@@ -147,6 +148,7 @@ func New(
 		readonlyTypes:     map[*shimchecker.Type]bool{},
 		conditions:        map[*shape]bool{},
 		reported:          map[string]bool{},
+		forms:             nil,
 		effects:           newEffectsInference(),
 		escapingFunctions: map[*shimast.Node]map[*shimast.Symbol]bool{},
 		trusted:           map[*shimast.Symbol]bool{},
@@ -211,6 +213,8 @@ func (analyzer *Analyzer) Run() *Result {
 // visit analyses every function, class static block and field initializer
 // in node and below it.
 func (analyzer *Analyzer) visit(edits *fileEdits, file *shimast.SourceFile, node *shimast.Node) {
+	analyzer.checkForm(file, node)
+
 	switch {
 	case shimast.IsFunctionLike(node) && node.Body() != nil || isRuleFunction(node):
 		analyzer.function(edits, file, node)

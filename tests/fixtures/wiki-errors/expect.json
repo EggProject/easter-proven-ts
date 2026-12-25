@@ -93,6 +93,12 @@
         ]
       },
       {
+        "code": "CP403",
+        "file": "src/imported-object.ts",
+        "line": 4,
+        "contains": ["[CP403] shared is returned: shared is declared outside this function."]
+      },
+      {
         "code": "CP200",
         "file": "src/index-callback.ts",
         "line": 4,
@@ -323,6 +329,12 @@
         "contains": [
           "[CP402] sharedNames cannot be moved into parameter names of printLater, which stores it at src/shared-given-away.ts:4: sharedNames is declared outside this function.\n  at:          src/shared-given-away.ts:10\n  function:    printSharedNames\n  suggestion:  pass a new object with the same fields"
         ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/shared-object.ts",
+        "line": 4,
+        "contains": ["[CP403] shared is returned: shared is declared outside this function."]
       },
       {
         "code": "CP403",

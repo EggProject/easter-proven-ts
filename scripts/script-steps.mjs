@@ -139,6 +139,11 @@ const TEST_DATA = {
   // A page can link to every file and every folder.
   "wiki.test.mjs": { files: [EVERY_FILE], isGeneral: true },
   "workflows.test.mjs": { files: [EVERY_FILE], isGeneral: true },
+  // It compiles the programs with the types of the library, and runs them.
+  "wrong-programs.test.mjs": {
+    files: ["packages/types/", "tests/wrong-programs/"],
+    packages: ["typescript"],
+  },
 };
 
 /**

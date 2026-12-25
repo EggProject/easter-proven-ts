@@ -346,6 +346,18 @@
       },
       {
         "code": "CP100",
+        "file": "src/static-field-given-away.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/static-field-given-away.ts",
+        "line": 17,
+        "contains": ["Shop.kept is returned: Shop is declared outside this function"]
+      },
+      {
+        "code": "CP100",
         "file": "src/tagged-template-result.ts",
         "line": 3,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]

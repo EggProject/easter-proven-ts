@@ -51,7 +51,7 @@
         "file": "src/stored-in-another-form.ts",
         "line": 31,
         "contains": [
-          "own is used after it was moved into parameter item of byText at src/stored-in-another-form.ts:30, which can store it, because its body is not visible"
+          "own is used after it was moved into parameter item of byText at src/stored-in-another-form.ts:30, which stores it at src/stored-in-another-form.ts:18"
         ]
       },
       {

@@ -508,7 +508,7 @@ func (walker *ownershipWalker) lentReceiver(
 	}
 
 	lent.node = callee.Expression()
-	lent.holders = walker.holdersOf(lent.node)
+	lent.holders = unionOfHolders(walker.holdersOf(lent.node), walker.declarationHolders(lent.node))
 
 	if parameter != nil {
 		lent.declared = walker.analyzer.shapeOf(parameter.Type())

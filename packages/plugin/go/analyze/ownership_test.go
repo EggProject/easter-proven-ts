@@ -532,3 +532,39 @@ export function firstPrice(prices: readonly number[]): PositiveOrZeroNumber {
 
 // firstMessage is the position of the first diagnostic.
 const firstMessage = 0
+
+// The static fields of a class and the variables of a namespace live as long as
+// the module, like one of its variables: whoever gets one of these objects under
+// a type without its conditions could break them.
+func TestValueOfADeclarationIsNotGivenAwayWithoutItsConditions(test *testing.T) {
+	test.Parallel()
+
+	messages := analyzeSource(test, `
+type Good = { price: PositiveOrZeroNumber };
+type Weak = { price: number };
+class Shop {
+  static readonly kept: Good = { price: 1 };
+  static readonly order: { item: Good } = { item: { price: 1 } };
+  static readonly plain: Weak = { price: 1 };
+  static other: Weak | undefined;
+}
+class Holder { constructor(private readonly item: Weak) {} lower(): void { this.item.price = -1; } }
+namespace Inner { export const kept: Good = { price: 1 }; }
+export function returned(): Weak { return Shop.kept; }
+export function part(): Weak { return Shop.order.item; }
+export function either(first: boolean): Weak { return first ? Shop.kept : { price: 2 }; }
+export function moved(): Holder { return new Holder(Shop.kept); }
+export function inner(): Weak { return Inner.kept; }
+export function same(): Weak { return Shop.plain; }
+export function lazy(): Weak { return Shop.other ??= { price: 1 }; }
+export function chosen(first: boolean): typeof Shop | undefined { return first ? Shop : undefined; }
+`)
+
+	expectMessages(test, messages,
+		"[CP403] Shop.kept is returned: Shop is declared outside this function",
+		"[CP403] Shop.order.item is returned: Shop is declared outside this function",
+		"[CP403] first ? Shop.kept : { price: 2 } is returned: Shop is declared outside this function",
+		"[CP402] Shop.kept cannot be moved into parameter item of Holder",
+		"[CP403] Inner.kept is returned: Inner is declared outside this function",
+	)
+}

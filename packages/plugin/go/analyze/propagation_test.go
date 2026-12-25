@@ -63,12 +63,15 @@ func withoutOwnership(analyzer *analyze.Analyzer) *analyze.Analyzer {
 	return analyzer.WithoutOwnership()
 }
 
+// mainModule is the file of the only module of a test.
+const mainModule = "main.ts"
+
 // analyzeModule analyses a module whose whole text is given, after the
 // adjustments.
 func analyzeModule(test *testing.T, module string, solver *smt.Solver, adjustments ...adjustment) *analyze.Result {
 	test.Helper()
 
-	return analyzeModules(test, []moduleFile{{name: "main.ts", text: module}}, solver, adjustments...)
+	return analyzeModules(test, []moduleFile{{name: mainModule, text: module}}, solver, adjustments...)
 }
 
 // moduleFile is a file in the source folder of a virtual project.

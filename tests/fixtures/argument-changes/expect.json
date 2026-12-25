@@ -1497,6 +1497,12 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP200",
+        "file": "src/for-of-target.ts",
+        "line": 10,
+        "contains": ["Contract not proven for value assigned to list[0] in f"]
+      },
+      {
         "code": "CP401",
         "file": "src/for-of-target.ts",
         "line": 10,

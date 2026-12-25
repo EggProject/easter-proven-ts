@@ -477,7 +477,8 @@ func (analyzer *Analyzer) projectCallee(node *shimast.Node) *shimast.Node {
 // holders of the object it evaluates to.
 func (walker *ownershipWalker) holderReaders() map[shimast.Kind]func(expression *shimast.Node) []*holder {
 	part := func(expression *shimast.Node) []*holder {
-		holders := walker.containerHolders(expression.Expression())
+		holders := unionOfHolders(
+			walker.containerHolders(expression.Expression()), walker.declarationHolders(expression.Expression()))
 		if walker.analyzer.carries(expression) {
 			return holders
 		}
@@ -531,6 +532,40 @@ func (walker *ownershipWalker) holderReaders() map[shimast.Kind]func(expression 
 		// array literal Promise.all gets.
 		shimast.KindAwaitExpression: part,
 	}
+}
+
+// declarationHolders are the holders of what a class or a namespace holds, where
+// the container of a member is its name: the static fields and the exported
+// variables live as long as the module. The class itself is no such value.
+func (walker *ownershipWalker) declarationHolders(container *shimast.Node) []*holder {
+	container = skipOuter(container)
+	if !isMemberAccess(container) && container.Kind != shimast.KindIdentifier {
+		return nil
+	}
+
+	symbol := walker.analyzer.withoutAlias(walker.analyzer.checker.GetSymbolAtLocation(container))
+	if symbol == nil || symbol.ValueDeclaration() == nil {
+		return nil
+	}
+
+	declaration := symbol.ValueDeclaration()
+	if !holdsMembers(declaration) || !walker.analyzer.isProjectFile(sourceFileOf(declaration)) {
+		return nil
+	}
+
+	if walker.holders[symbol] == nil {
+		walker.holders[symbol] = walker.variableHolder(symbol, declaration)
+		walker.holders[symbol].declaration = true
+	}
+
+	return []*holder{walker.holders[symbol]}
+}
+
+// holdsMembers reports whether a declaration is a class, or a namespace: one
+// written so, or all that a module exports.
+func holdsMembers(declaration *shimast.Node) bool {
+	return isClass(declaration) || declaration.Kind == shimast.KindModuleDeclaration ||
+		declaration.Kind == shimast.KindSourceFile
 }
 
 // holdersOf returns the holders the value of an expression belongs to: none

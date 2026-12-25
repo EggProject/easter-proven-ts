@@ -63,6 +63,10 @@ type holder struct {
 	// that code can change: its type is a condition the prover relies on, so a
 	// second holder of it could break it.
 	mutable bool
+	// declaration marks what a class or a namespace holds (declarationHolders).
+	// The prover knows only the types of these values, so a second holder with
+	// the same conditions breaks nothing.
+	declaration bool
 }
 
 // ofBinding is the holder of the binding that the value came through.
@@ -455,8 +459,12 @@ type ownershipWalker struct {
 	receiver *holder
 	reported map[*shimast.Node]bool
 	// found gets the places the rules report, in place of a report, or is nil.
-	found           map[*shimast.Node]bool
-	statementKinds  map[shimast.Kind]func(statement *shimast.Node) bool
+	found          map[*shimast.Node]bool
+	statementKinds map[shimast.Kind]func(statement *shimast.Node) bool
+	// visited are the expressions that were walked. The value is set where nothing
+	// in the node is left to walk: a nested function has a walk of its own, and a
+	// statement behind the end of every path never runs.
+	visited         map[*shimast.Node]bool
 	expressionKinds map[shimast.Kind]func(expression *shimast.Node)
 	holderKinds     map[shimast.Kind]func(expression *shimast.Node) []*holder
 	// former are the holders of the values that a binding had before it got
@@ -517,7 +525,7 @@ func (analyzer *Analyzer) newOwnershipWalker(file *shimast.SourceFile, function 
 		reported: map[*shimast.Node]bool{}, name: name, receiverTyped: false, stores: map[*shimast.Node]bool{},
 		found: nil, nesting: settings.EmptyLength, receiver: nil,
 		leaving: leavingPaths{exits: nil, jumps: nil}, collecting: settings.EmptyLength,
-		statementKinds: nil, expressionKinds: nil, holderKinds: nil,
+		visited: map[*shimast.Node]bool{}, statementKinds: nil, expressionKinds: nil, holderKinds: nil,
 		former: map[formerValue]*holder{}, pending: map[*shimast.Node]*shimast.Symbol{},
 		thrown: nil, unnamed: map[*shimast.Symbol]bool{}, finishing: settings.EmptyLength, moves: settings.EmptyLength,
 		enclosed: map[*holder]bool{}, rejected: map[*holder]bool{},
@@ -539,7 +547,9 @@ func (analyzer *Analyzer) checkOwnership(file *shimast.SourceFile, function *shi
 		return
 	}
 
-	analyzer.newOwnershipWalker(file, function).walkFunction(function)
+	walker := analyzer.newOwnershipWalker(file, function)
+	walker.walkFunction(function)
+	walker.checkFunctionWalked(function)
 }
 
 // checkModuleOwnership applies the ownership rules to the top level of a
@@ -549,7 +559,9 @@ func (analyzer *Analyzer) checkModuleOwnership(file *shimast.SourceFile) {
 		return
 	}
 
-	analyzer.newOwnershipWalker(file, nil).statements(file.Statements.Nodes)
+	walker := analyzer.newOwnershipWalker(file, nil)
+	walker.statements(file.Statements.Nodes)
+	walker.checkWalked(file.AsNode())
 }
 
 // checkFieldOwnership applies the ownership rules to the initial values of the
@@ -709,10 +721,8 @@ func inside(node, container *shimast.Node) bool {
 
 // holderOf is the holder a binding stands for, or nil for a symbol that is
 // not a variable or a parameter in a source the plugin analyses. A variable
-// declared in another file, such as the standard library (document, window) or
-// a declaration file, belongs to code the plugin does not analyse, like the
-// values such code returns. An imported variable has no holder either: its name
-// in the importing file is a symbol of its own without a value declaration.
+// of the standard library (document, window) or of a declaration file belongs to
+// code the plugin does not analyse, like the values such code returns.
 func (walker *ownershipWalker) holderOf(symbol *shimast.Symbol) *holder {
 	symbol = walker.analyzer.withoutAlias(symbol)
 	if symbol == nil || symbol.ValueDeclaration() == nil {
@@ -752,9 +762,12 @@ func (walker *ownershipWalker) parameterHolder(symbol *shimast.Symbol, declarati
 }
 
 func (walker *ownershipWalker) newHolder(symbol *shimast.Symbol, declaration *shimast.Node) *holder {
+	// All that a module exports has no name of its own, and what is in it can change.
+	mutable := holdsMembers(declaration) || walker.analyzer.mutableDeclaration(declaration)
 	created := &holder{
 		symbol: symbol, declared: nil, name: symbol.Name(), kind: holderOuter, position: receiverPosition,
-		iterated: nil, mutable: walker.analyzer.mutableDeclaration(declaration), origin: nil, apart: nil, shared: false,
+		iterated: nil, mutable: mutable, origin: nil, apart: nil,
+		shared: false, declaration: false,
 	}
 
 	created.declared = walker.analyzer.bindingType(symbol)
@@ -839,7 +852,7 @@ func (walker *ownershipWalker) capturedByMove(owner *shimast.Node) bool {
 func (walker *ownershipWalker) receiverHolder() *holder {
 	receiver := &holder{
 		symbol: nil, declared: nil, name: thisKeyword, kind: holderUnknown, position: receiverPosition, mutable: false,
-		iterated: nil, origin: nil, apart: nil, shared: false,
+		iterated: nil, origin: nil, apart: nil, shared: false, declaration: false,
 	}
 	if walker.function == nil {
 		return receiver
@@ -1277,7 +1290,7 @@ func (walker *ownershipWalker) storedOutside(value *shimast.Node, place string, 
 		}
 	}
 
-	if reasons := notOwnedReasons(holders); reasons != "" {
+	if reasons := walker.notOwnedReasons(value, holders, declared); reasons != "" {
 		walker.report(value, diagnostic.SecondHolder,
 			nodeText(walker.file, value)+" is stored in "+place+reasonSeparator+reasons,
 			"store a new object with the same fields")
@@ -1285,17 +1298,56 @@ func (walker *ownershipWalker) storedOutside(value *shimast.Node, place string, 
 }
 
 // notOwnedReasons says why the function does not own the mutable values
-// among holders, or "" when it owns them all.
-func notOwnedReasons(holders []*holder) string {
+// among holders, or "" when it owns them all, or a second holder with the
+// declared type breaks nothing.
+func (walker *ownershipWalker) notOwnedReasons(value *shimast.Node, holders []*holder, declared *shape) string {
 	var reasons []string
 
 	for _, current := range holders {
-		if !current.owned() && current.mutable {
+		if !current.owned() && current.mutable && !walker.sharesDeclaration(value, current, declared) {
 			reasons = append(reasons, current.reason())
 		}
 	}
 
 	return strings.Join(reasons, "; ")
+}
+
+// sharesDeclaration reports whether a value that a class or a namespace holds may
+// get a second holder: the place it goes to allows no write that its own type
+// does not.
+func (walker *ownershipWalker) sharesDeclaration(value *shimast.Node, current *holder, declared *shape) bool {
+	if !current.declaration || declared == nil {
+		return false
+	}
+
+	return all(eitherOperand(value), func(operand *shimast.Node) bool {
+		if !slices.Contains(walker.holdersOf(operand), current) {
+			return true
+		}
+
+		written := walker.analyzer.writtenType(operand)
+
+		return written != nil && walker.analyzer.keepsConditions(declared, written) &&
+			!writesReadonly(declared, written, map[shapePair]bool{})
+	})
+}
+
+// eitherOperand are the expressions one of which gives the value of another one.
+func eitherOperand(value *shimast.Node) []*shimast.Node {
+	value = skipOuter(value)
+
+	switch {
+	case value.Kind == shimast.KindConditionalExpression:
+		conditional := value.AsConditionalExpression()
+
+		return slices.Concat(eitherOperand(conditional.WhenTrue), eitherOperand(conditional.WhenFalse))
+	case value.Kind == shimast.KindBinaryExpression && givesEither(value.AsBinaryExpression().OperatorToken.Kind):
+		either := value.AsBinaryExpression()
+
+		return slices.Concat(eitherOperand(either.Left), eitherOperand(either.Right))
+	default:
+		return []*shimast.Node{value}
+	}
 }
 
 // returned handles a returned value: an argument goes back to the caller, and
@@ -1311,7 +1363,7 @@ func (walker *ownershipWalker) returned(value *shimast.Node) {
 
 	walker.returnsValue(value, holders)
 
-	if reasons := notOwnedReasons(holders); reasons != "" {
+	if reasons := walker.notOwnedReasons(value, holders, walker.resultShape()); reasons != "" {
 		walker.report(value, diagnostic.SecondHolder,
 			nodeText(walker.file, value)+" is returned: "+reasons,
 			"return a new object with the same fields")
@@ -1342,6 +1394,10 @@ func (walker *ownershipWalker) moveInto(node *shimast.Node, holders []*holder, r
 	var reasons []string
 
 	for _, current := range holders {
+		if walker.sharesDeclaration(node, current, record.declared) {
+			continue
+		}
+
 		if reason := walker.notMovable(current, record.by); reason != "" {
 			reasons = append(reasons, reason)
 

@@ -116,12 +116,24 @@ func (walker *ownershipWalker) returnsValue(value *shimast.Node, holders []*hold
 		return
 	}
 
-	var declared *shape
-	if promised := walker.analyzer.returnedType(walker.function); promised != nil {
-		declared = walker.analyzer.shapeOf(promised)
+	walker.places(holders, placedValue{
+		declared: walker.resultShape(), at: value, into: "the result of " + walker.name,
+	})
+}
+
+// resultShape is the type of what the function walked returns, or nil when it
+// is not known.
+func (walker *ownershipWalker) resultShape() *shape {
+	if walker.function == nil || !shimast.IsFunctionLike(walker.function) {
+		return nil
 	}
 
-	walker.places(holders, placedValue{declared: declared, at: value, into: "the result of " + walker.name})
+	promised := walker.analyzer.returnedType(walker.function)
+	if promised == nil {
+		return nil
+	}
+
+	return walker.analyzer.shapeOf(promised)
 }
 
 // capturedType is the type through which a function that runs later writes what
@@ -190,7 +202,8 @@ func (walker *ownershipWalker) sharesParts(pattern *shimast.Node, names []*shima
 	})
 	sharing := slices.DeleteFunc(slices.Clone(mutable), func(name *shimast.Node) bool {
 		return !slices.ContainsFunc(mutable, func(other *shimast.Node) bool {
-			return other != name && walker.canBeOne(name, other)
+			return other != name && walker.canBeOne(name, other) &&
+				!walker.analyzer.givesSeparate(pattern, name, other)
 		})
 	})
 
@@ -237,7 +250,7 @@ func (walker *ownershipWalker) sharedPart(pattern *shimast.Node) *holder {
 		shared = &holder{
 			symbol: walker.unnamedValue(), declared: nil, name: nodeText(walker.file, pattern), kind: holderLocal,
 			position: receiverPosition, iterated: nil, mutable: true, origin: nil, apart: nil,
-			shared: true,
+			shared: true, declaration: false,
 		}
 		walker.sharedParts[pattern] = shared
 

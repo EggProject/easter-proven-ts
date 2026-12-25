@@ -68,6 +68,8 @@ func (walker *ownershipWalker) statementWalkers() map[shimast.Kind]func(statemen
 func (walker *ownershipWalker) statements(statements []*shimast.Node) bool {
 	for index, statement := range statements {
 		if walker.statement(statement) {
+			walker.neverRun(statements[index+singleArgument:])
+
 			return true
 		}
 
@@ -79,6 +81,13 @@ func (walker *ownershipWalker) statements(statements []*shimast.Node) bool {
 	}
 
 	return false
+}
+
+// neverRun records statements that stand behind the end of every path.
+func (walker *ownershipWalker) neverRun(statements []*shimast.Node) {
+	for _, statement := range statements {
+		walker.visited[statement] = true
+	}
 }
 
 func (walker *ownershipWalker) statement(statement *shimast.Node) bool {
@@ -342,6 +351,10 @@ func (walker *ownershipWalker) awaits(node *shimast.Node) {
 func (walker *ownershipWalker) expression(node *shimast.Node) {
 	if walker.summary != nil && assertedType(node) != nil {
 		walker.assertedHolders(walker.holdersOf(node.Expression()))
+	}
+
+	if _, visited := walker.visited[node]; !visited {
+		walker.visited[node] = false
 	}
 
 	if walk, found := walker.expressionKinds[node.Kind]; found {
@@ -611,6 +624,7 @@ func (walker *ownershipWalker) assignedTo(target, value *shimast.Node) {
 // assignedName assigns value to a binding: a binding of the function now
 // holds it; a variable declared outside the function outlives the call.
 func (walker *ownershipWalker) assignedName(target, value *shimast.Node) {
+	walker.visited[target] = true
 	symbol := walker.symbolOf(target)
 
 	current := walker.holderOf(symbol)
@@ -823,6 +837,8 @@ func (current *holder) heldElsewhere() bool {
 // function that is only called) keeps the values it captures from being
 // moved afterwards. A summary walks its body as code of the function.
 func (walker *ownershipWalker) nested(node *shimast.Node) {
+	walker.visited[node] = true
+
 	captured := walker.captures(node)
 	for _, current := range captured {
 		if current.at == current.name {

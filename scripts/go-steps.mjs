@@ -63,6 +63,7 @@ const TEST_DATA = {
     "packages/types/",
     "tests/go-virtual-project/",
     "tests/library-runs/programs.json",
+    "tests/wrong-programs/programs.json",
     ...JUDGED_FIXTURES,
     ...Z3_PLACE,
   ],
