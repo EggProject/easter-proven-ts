@@ -60,6 +60,11 @@ ${RUN_SCRIPT}
 		panic(writeError)
 	}
 
+	// z3 that has reached its memory limit is gone before it reads the question for the steps.
+	if strings.HasPrefix(output, "(error \\"out of memory\\")") {
+		return output, nil
+	}
+
 	return output[:strings.LastIndex(output, "(:rlimit")], nil
 }
 `;
@@ -223,6 +228,11 @@ const checkFixture = async (fixture, recordings, parseDiagnostics) => {
   const queries = [];
   for (const digest of await readdir(directory)) {
     const answer = await readFile(path.join(directory, digest), "utf8");
+    // z3 says nothing of the steps when it stops at its memory limit: the query counts as unknown, with no steps.
+    if (answer.startsWith('(error "out of memory")')) {
+      queries.push({ answer: "unknown", digest, fixture, steps: 0 });
+      continue;
+    }
     const steps = /\(:rlimit (?<steps>\d+)\)\s*$/u.exec(answer)?.groups.steps;
     const kind = /^(?:sat|unsat|unknown)\b/u.exec(answer)?.[0];
     if (!steps || !kind) {
