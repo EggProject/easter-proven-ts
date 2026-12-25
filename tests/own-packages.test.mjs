@@ -27,7 +27,7 @@ const reportAbout = async (entries) => {
   return report;
 };
 
-// With the two marks of a shrinkwrap npm takes the packages from a lock file in the folder, and without one it installs none that the folder asks for.
+// With one of the two marks of a shrinkwrap `npm ci` accepts a lock file without the packages that the folder asks for. With _hasShrinkwrap it takes them from a lock file in the folder; without one there, and with hasShrinkwrap alone, it installs none of them.
 const FORGED = {
   _hasShrinkwrap: true,
   bundleDependencies: ["tool"],
