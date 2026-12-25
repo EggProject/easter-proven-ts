@@ -34,6 +34,7 @@ jobs:
           WIKI: ${{ github.server_url }}/${{ github.repository }}.wiki.git
         run: |
           # Git asks this function for the token, so the token stands in no command line and in no file. The setting belongs to the clone of the wiki alone.
+          # shellcheck disable=SC2016 # The function reads the variable when Git calls it.
           helper='!answer() { echo username=x-access-token; echo "password=$TOKEN"; }; answer'
           clone="$RUNNER_TEMP/wiki"
           if ! git clone --depth 1 --config credential.helper="$helper" "$WIKI" "$clone"; then

@@ -1054,9 +1054,9 @@ function bareDestinationEnd(s, start, cache = null) {
 }
 
 /**
- * The link reference definition starting at `start` of `s`: its length, its label and
- * where its destination starts (after the < of the angle form). Null when `s` does not
- * start with one at `start`.
+ * The link reference definition starting at `start` of `s`: its length, its label, where
+ * its destination starts (after the < of the angle form) and the text of the destination.
+ * Null when `s` does not start with one at `start`.
  */
 function referenceDefinition(s, start = 0, destCache = null) {
   const label = execAt(LINK_LABEL_AT, s, start)
@@ -1070,11 +1070,12 @@ function referenceDefinition(s, start = 0, destCache = null) {
     if (pos === -1) return null
   }
   const beforeTitle = pos
+  const text = s.slice(destination, angle ? pos - 1 : pos)
   pos = skipAt(SPACES_AND_A_LINE_BREAK_AT, s, pos)
   const title = pos === beforeTitle ? null : execAt(LINK_TITLE_AT, s, pos)
   // A title that the line does not end after is dropped, and the line has to end after the destination.
   for (const end of title ? [pos + title[0].length, beforeTitle] : [beforeTitle]) {
-    if (execAt(LINE_END_AT, s, end) !== null) return { length: skipAt(LINE_END_AT, s, end) - start, label: label[0], destination: destination - start }
+    if (execAt(LINE_END_AT, s, end) !== null) return { length: skipAt(LINE_END_AT, s, end) - start, label: label[0], destination: destination - start, text }
   }
   return null
 }
@@ -1089,7 +1090,7 @@ function paragraphDefinitions(paragraph) {
   const destCache = new Map()
   let offset = 0
   for (let found; content[offset] === '[' && (found = referenceDefinition(content, offset, destCache)); offset += found.length) {
-    definitions.push({ label: found.label, ...locate(paragraph, offset + found.destination) })
+    definitions.push({ label: found.label, ...locate(paragraph, offset + found.destination), destination: found.text })
   }
   return { definitions, rest: content.slice(offset), restOffset: offset }
 }
@@ -1141,12 +1142,14 @@ const normalizeLabel = (label) => label.slice(1, -1).trim().replace(/[ \t\r\n]+/
  * *, _ and ~ characters that open or close emphasis, strong emphasis or strikethrough
  * (every other one is text), and of the backticks that open no code span, so a path
  * check reads neither as a quote. destinations holds the offsets where the destination
- * of an inline link or image starts. labels holds the normalized labels of the
- * document's link reference definitions.
+ * of an inline link or image starts, and autolinks those where the address of an
+ * automatic link starts, both with the text of the address. labels holds the normalized
+ * labels of the document's link reference definitions.
  */
 function readInline(s, labels) {
   const used = new Set()
   const destinations = []
+  const autolinks = []
   // Where a raw HTML tag or closing tag starts: a < anywhere else is text, not a tag.
   const tags = new Set()
   // The delimiter stack and the bracket stack of commonmark.js, as linked lists.
@@ -1351,13 +1354,14 @@ function readInline(s, labels) {
         continue
       }
       const autolink = execAt(EMAIL_AUTOLINK_AT, s, pos) ?? execAt(AUTOLINK_AT, s, pos)
+      if (autolink !== null) autolinks.push({ index: pos + 1, text: autolink[0].slice(1, -1) })
       const html = autolink === null ? execAt(INLINE_HTML_AT, s, pos) : null
       if (html !== null && RAW_HTML_TAG_START.test(html[0])) tags.add(pos)
       pos += (autolink ?? html)?.[0].length ?? 1
     } else pos += 1
   }
   for (const kind of firstKind === 'strike' ? ['strike', 'emphasis'] : ['emphasis', 'strike']) resolve(kind, null, null)
-  return { markup: used, destinations, tags }
+  return { markup: used, destinations, autolinks, tags }
 }
 
 const FENCE_OPEN = /^(`{3,}|~{3,})(.*)$/
@@ -1483,12 +1487,13 @@ function withoutClosingSequence(text) {
  * How a Markdown text reads as CommonMark 0.31.2 blocks. examples holds the 0-based
  * lines that show an example of another system: the content of a fenced block in a
  * language other than shell, or of an indented code block. definitions holds every
- * link reference definition, with the line and raw column where its destination
- * starts. tags holds the line and raw column where a raw HTML tag starts, and fences
- * the lines of a fenced block (nonShellFences marks non-shell opening info lines).
- * contentStarts holds, for each line that has content, the raw column where the line's
- * content begins after its container prefixes, and blockIds maps each block line to a
- * unique id per leaf block.
+ * link reference definition, links every inline link and image, and autolinks every
+ * automatic link, each with the line and raw column where its destination starts and
+ * with the text of the destination. tags holds the line and raw column where a raw HTML
+ * tag starts, and fences the lines of a fenced block (nonShellFences marks non-shell
+ * opening info lines). contentStarts holds, for each line that has content, the raw
+ * column where the line's content begins after its container prefixes, and blockIds maps
+ * each block line to a unique id per leaf block.
  */
 export function readMarkdown(text) {
   const examples = new Set()
@@ -1676,6 +1681,7 @@ export function readMarkdown(text) {
   const labels = new Set(definitions.map(({ label }) => normalizeLabel(label)))
   const markup = new Map()
   const links = []
+  const autolinks = []
   for (const { block, rest, restOffset } of [...read, ...headings.map((heading) => ({ block: heading, rest: heading.lines[0].text, restOffset: 0 }))]) {
     const lead = rest.length - rest.trimStart().length
     const inline = readInline(rest.trim(), labels)
@@ -1685,12 +1691,13 @@ export function readMarkdown(text) {
       markup.get(line).add(column)
     }
     for (const { index, text: destination } of inline.destinations) links.push({ ...locate(block, restOffset + lead + index), destination })
+    for (const { index, text: destination } of inline.autolinks) autolinks.push({ ...locate(block, restOffset + lead + index), destination })
     for (const offset of inline.tags) {
       const { line, column } = locate(block, restOffset + lead + offset)
       addTag(line, column)
     }
   }
-  return { examples, fences, nonShellFences, definitions, markup, links, tags, contentStarts, blockIds }
+  return { examples, fences, nonShellFences, definitions, markup, links, autolinks, tags, contentStarts, blockIds }
 }
 
 /** Whether a script name goes on after position `end` of a quoted path. */

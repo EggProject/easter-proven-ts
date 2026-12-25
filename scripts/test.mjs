@@ -81,7 +81,7 @@ const goStep = (goBinary, commandArguments, description) => {
  * The test steps of the check for the path of a home folder.
  * @type {readonly TestStep[]}
  */
-const homeFolderSteps = ["check", "submodules", "hooks", "places"].map((part) => {
+const homeFolderSteps = ["check", "submodules", "hooks", "places", "reviews"].map((part) => {
   const label = `home folder tests: ${part}`;
   return nodeTest(`home-folder-${part}.test.mjs`, { label, name: "scripts", needsZ3: false });
 });
