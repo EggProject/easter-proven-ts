@@ -25,7 +25,7 @@ Ez a fájl azt írja le, hogyan halad egy issue munkája. A parancsok részletei
    - An issue that gets stuck leaves the group, so that it does not hold up the others: take its commit out with `git revert`, delete its `Closes` line and its key in the title, examine its dependencies again, and give it a pull request of its own.
    **The other exception is a big piece of work,** as the section with this name in the skill `pull-requests` says: its issue names the parts, each part has a small pull request into the collecting branch, and only the last pull request, into the default branch, has the line `Closes #N`, because GitHub [ignores it](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue) in a pull request into another branch. `start` runs after the pull request of the first part is open, and sets the status itself.
 3. A függőség él a GitHub-issue-k között (blocked by), nem csak a szövegben. A gráf körmentes. Two issues that run at the same time do not write the same function and do not make the same decision, with two exceptions; they may write the same file, and then only their merges come one after the other. The steps of the examination and the exceptions: [manage.md](manage.md#dependencies-what-an-issue-waits-for-and-what-waits-for-it).
-4. **Kevés issue.** Ami összetartozik, egy issue-ba kerül. Új issue csak akkor nyílik, ha a változás nem mehet ugyanabba a PR-be; előtte átnézed a nyitott issue-kat (`list`), és leírod, miért nem.
+4. **Kevés issue.** Ami összetartozik, egy issue-ba kerül. Új issue csak akkor nyílik, ha a változás nem mehet ugyanabba a PR-be; előtte átnézed a nyitott issue-kat (`list`), és leírod, miért nem. For a defect found during the work this reason is mandatory in the issue and in the pull request, in the form that step 1 of [SKILL.md](../SKILL.md) gives.
 5. Ha a repónak van issue-sablonja, az issue szakaszai azt követik.
 
 ## Indítás és párhuzamosság
@@ -39,16 +39,17 @@ Ez a fájl azt írja le, hogyan halad egy issue munkája. A parancsok részletei
 
 ## Végrehajtás
 
-1. A munka az issue szövegét követi. Ha munka közben bármi eltér (döntés, terjedelem, bontás, blokkoló, halasztás), ugyanabban a lépésben javítod az issue-t: a kritériumokat és a bontást átírod, kommentben leírod, mi változott, miért, és ki döntötte el, és újra megvizsgálod a függőségét ([manage.md](manage.md#dependencies-what-an-issue-waits-for-and-what-waits-for-it)).
-2. **Ami az issue munkája közben derül ki, abba az issue-ba tartozik.** Egy regresszió vagy hiba ugyanabban az issue-ban és PR-ben javul; kerülőút nincs. A defect whose repair cannot go into the same pull request gets an issue with its proof at once, or goes into an open one that fits ([item 4 above](#az-issue-előkészítése)).
+1. The work begins with a web search, before the first edit ([step 5 of SKILL.md](../SKILL.md)). A munka az issue szövegét követi. Ha munka közben bármi eltér (döntés, terjedelem, bontás, blokkoló, halasztás), ugyanabban a lépésben javítod az issue-t: a kritériumokat és a bontást átírod, kommentben leírod, mi változott, miért, és ki döntötte el, és újra megvizsgálod a függőségét ([manage.md](manage.md#dependencies-what-an-issue-waits-for-and-what-waits-for-it)).
+2. **Ami az issue munkája közben derül ki, abba az issue-ba tartozik.** Egy regresszió vagy hiba ugyanabban az issue-ban és PR-ben javul; kerülőút nincs. A defect whose repair cannot go into the same pull request gets an issue at once, with its proof and with the reason why it cannot go in, or goes into an open one that fits ([item 4 above](#az-issue-előkészítése)).
 3. Az elfogadási kritériumot nem gyengíted és nem írod át azért, hogy egy részleges megvalósítás átmenjen.
 4. Egy futás jelentésének el nem végzett és nem ellenőrzött pontjai kommentként az issue-ba kerülnek.
 
 ## Ha az ágens elakad
 
-1. **Előbb az advisor.** Ha a munkában van tanácsadó ágens (advisor), az dönt mindenben, ami a meglévő szabályokból, döntésekből és az issue szövegéből eldönthető. A tulajdonosnak feltett kérdés előtt az ágens a korábbi beszélgetésekben is megkeresi, nem válaszolt-e már rá.
-2. **Ami így sem dönthető el, vagy ha nincs advisor, rögtön az issue-ba kerül:** a számozott kérdések a PR-be, PR nélkül az issue-ba, utána `needs-human` ([rules.md](rules.md#ha-az-ágens-elakad)).
-3. Ha a user munka közben más módot kér (például minden kérdés rögtön hozzá menjen), azt követed, és a `settings` paranccsal az issue-ba írod (`stuck=issue`).
+1. **First a new web search,** with other words than before, also in the source and the issues of the tool that the work builds on. The same search comes before a third repair when the second repair of the same defect has failed. What was searched and found goes into the issue or the pull request.
+2. **Utána az advisor.** Ha a munkában van tanácsadó ágens (advisor), az dönt mindenben, ami a meglévő szabályokból, döntésekből és az issue szövegéből eldönthető. A tulajdonosnak feltett kérdés előtt az ágens a korábbi beszélgetésekben is megkeresi, nem válaszolt-e már rá.
+3. **Ami így sem dönthető el, vagy ha nincs advisor, rögtön az issue-ba kerül:** a számozott kérdések a PR-be, PR nélkül az issue-ba, utána `needs-human` ([rules.md](rules.md#ha-az-ágens-elakad)).
+4. Ha a user munka közben más módot kér (például minden kérdés rögtön hozzá menjen), azt követed, és a `settings` paranccsal az issue-ba írod (`stuck=issue`).
 
 ## PR, review és merge
 

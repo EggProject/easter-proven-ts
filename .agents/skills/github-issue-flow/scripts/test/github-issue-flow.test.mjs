@@ -536,11 +536,16 @@ test('verify checks the name, layout, filter, column and group fields and visibl
 const status = value => (value === null ? '' : `${JSON.stringify(typeof value === 'string' ? statusObject(value) : value)}\n`);
 // The REST summary of the blocked-by and blocking edges of issue 12.
 const dependencySummary = ({ blockedBy = 0, blocking = 0 } = {}) => ['--jq .issue_dependencies_summary', { total_blocked_by: blockedBy, total_blocking: blocking }];
+const FOUND_RESEARCH = '## Kutatás\n\nKeresve: float solver, 2026-12-25\n\nTalálat: létezik módszer, [forrás](<https://example.com/paper>)';
+// After the rules of every other call for issue 12, whose text contains this one.
+const researchedIssue = (body, author_association = 'OWNER') => ['repos/o/r/issues/12', { body, user: { type: 'User' }, author_association }];
 const statusRules = (before, after = before, statuses = planningStatuses(allStatuses)) => [
   ['repos/o/r/issues/12 --jq .status', status(before), { once: true }],
   ['repos/o/r/issues/12 --jq .status', status(after)],
   ['repos/o/r/planning-statuses', statuses],
   dependencySummary({ blockedBy: 1 }),
+  ['repos/o/r/issues/12/comments', [[]]],
+  researchedIssue(FOUND_RESEARCH),
 ];
 
 test('ready sets a Draft issue to Backlog by the planning-statuses name and reads it back', () => {
@@ -591,6 +596,60 @@ test('ready refuses an issue whose dependencies GitHub does not return, also wit
   assert.match(stderr, /^hiba: a #12 függőségeit nem lehet kiolvasni, .*: semmi nem íródott$/m);
   assert.doesNotMatch(stderr, /váratlan hiba/);
   assert.deepEqual(writes(records), []);
+});
+
+test('ready lets an issue pass only with a filled-in research section of ours', () => {
+  const ready = (body, { by = 'OWNER', comments = [] } = {}) => run(['ready', '--repo', 'o/r', '12', '--apply'], [
+    ...statusRules('Draft', 'Backlog').slice(0, -2),
+    ['repos/o/r/issues/12/comments', [comments]],
+    researchedIssue(body, by),
+  ]);
+  const comment = (body, author_association = 'MEMBER') => ({ id: 5, body, user: { type: 'User' }, author_association });
+  const nothing = '# Kutatás\r\n\r\n- Keresve: float solver\r\n- Találat: nincs\r\n\r\n## Más';
+  for (const [body, options] of [
+    [FOUND_RESEARCH],
+    [nothing],
+    ['## Kutatás\n\nKeresve: x\n\nTalálat: <https://example.com/a>'],
+    ['## Kutatás\n\nKeresve: x\n\nTalálat: https://github.com/o/r2/issues/1'],
+    ['## Kutatás\n\nKeresve: x\n\nTalálat:\n\nLétezik módszer: https://example.com/a.\n\nNem igazolt: y'],
+    ['```foo``` kód.\n\n ## Kutatás ##\n\nKeresve: x\n\nTalálat: Nincs'],
+    ['1. ```sh\n   npm test\n   ```\n\n## Kutatás\n\nKeresve: x\n\nTalálat: nincs'],
+    ['Egy ` jel:\n```sh\necho `date`\n```\n\n## Kutatás\n\nKeresve: x\n\nTalálat: nincs'],
+    ['Kódban: `<!--`.\n\n## Kutatás\n\nKeresve: x\n\nTalálat: nincs\n\nA --> B'],
+    [null, { comments: [comment(FOUND_RESEARCH)] }],
+    ['kívülről', { by: 'NONE', comments: [comment(nothing)] }],
+  ]) {
+    const passed = ready(body, options);
+    assert.equal(passed.code, 0, `${body}: ${passed.stderr}`);
+    assert.equal(writes(passed.records).length, 1);
+  }
+  for (const [body, options] of [
+    [null],
+    ['## Cél\n\nKeresve: x\n\nTalálat: https://example.com/a'],
+    ['## Kutatás\n\n## Más\n\nKeresve: x\n\nTalálat: nincs'],
+    ['## Kutatás\n\nTalálat: https://example.com/a'],
+    ['## Kutatás\n\nKeresve:\n\nTalálat: nincs'],
+    ['## Kutatás\n\nKeresve: x'],
+    ['Kutatás\n\nKeresve: x\n\nTalálat: nincs'],
+    ['## Kutatás\n\nKeresve: x\n\nTalálat: egy módszer\n\n🤖 Generated with [x](https://example.com/a)'],
+    ['## Kutatás\n\nKeresve: x\n\nTalálat: nincs időnk rá'],
+    ['## Kutatás\n\nKeresve: x\n\nTalálat: https://github.com/O/R/issues/1'],
+    ['## Kutatás\n\nKeresve: x\n\nTalálat: https://api.github.com/repos/o/r/issues/1'],
+    ['## Kutatás\n\nKeresve: x\n\nTalálat: https://raw.githubusercontent.com/o/r/main/a'],
+    ['## Kutatás\n\nKeresve: x\n\nTalálat: https://github.com/o/r.git'],
+    ['## Kutatás\n\nKeresve: x\n\nTalálat: http://www.github.com/o/r/issues/1.'],
+    ['## Kutatás\n\nKeresve: https://example.com/?q=x\n\nTalálat:\n\nNem igazolt: https://example.com/a'],
+    ['## Kutatás\n\nKeresve: <a keresett szavak>\n\nTalálat: nincs'],
+    ['## Kutatás\n\nKeresve: {{szavak}}\n\nTalálat: {{link}}'],
+    ['## Kutatás\n\n<!--\nKeresve: x\nTalálat: nincs\n-->'],
+    [FOUND_RESEARCH, { by: 'NONE' }],
+    [null, { comments: [comment(FOUND_RESEARCH, 'NONE')] }],
+  ]) {
+    const refused = ready(body, options);
+    assert.equal(refused.code, 1, String(body));
+    assert.match(refused.stderr, /^hiba: a #12 „## Kutatás” szakasza nincs kitöltve: .*semmi nem íródott$/m);
+    assert.deepEqual(writes(refused.records), []);
+  }
 });
 
 test('the status gate matches by category, so a renamed status works, and Draft is matched by its id 0', () => {

@@ -51,6 +51,8 @@ const COPIED_REPOSITORY = {
   files: [/^(?:scripts|tests)\/[^/]+\.mjs$/u, "package.json", "package-lock.json"],
 };
 
+const EVIDENCE_CHECK = ["scripts/evidence-check.mjs", "scripts/evidence-text.mjs"];
+
 /**
  * What a test of tests/ or of the scripts of a skill reads besides its modules.
  * @type {Readonly<Record<string, Partial<Inputs> & { readonly isGeneral?: boolean }>>}
@@ -72,9 +74,11 @@ const TEST_DATA = {
   "container.test.mjs": { files: ["scripts/"] },
   "coverage.test.mjs": { files: ["docs/coverage.md", "docs/coverage/", PROBES, PROBE_RESULTS] },
   "elements.test.mjs": { files: ["docs/coverage-elements/", PROBES] },
+  "evidence-check.test.mjs": { files: EVIDENCE_CHECK },
+  "evidence-title.test.mjs": { files: [...EVIDENCE_CHECK, `${WORKFLOWS}title.yml`] },
   "home-folder-check.test.mjs": { files: ["scripts/home-folder-check.mjs"] },
   "home-folder-hooks.test.mjs": {
-    files: ["scripts/home-folder-check.mjs", "lefthook.yml"],
+    files: [...EVIDENCE_CHECK, "scripts/home-folder-check.mjs", "lefthook.yml"],
     packages: ["lefthook"],
   },
   "home-folder-places.test.mjs": {

@@ -108,7 +108,7 @@ const COMMANDS = {
   },
   ready: {
     summary: 'ready --repo OWNER/REPO N [--apply]',
-    detail: 'A Draft státuszú (0 id-jű) issue-t Backlogra állítja: onnantól ágens felveheti. Ha az issue nem Draft, a GitHub nem adja vissza a függőségi éleit, vagy a függősége nincs megvizsgálva (nincs blocked by vagy blocking éle, és a beállításkommentjében sincs dependencies sor), nem ír semmit, és 1-gyel lép ki.',
+    detail: 'A Draft státuszú (0 id-jű) issue-t Backlogra állítja: onnantól ágens felveheti. Ha az issue nem Draft, a GitHub nem adja vissza a függőségi éleit, vagy a függősége nincs megvizsgálva (nincs blocked by vagy blocking éle, és a beállításkommentjében sincs dependencies sor), vagy a „## Kutatás” szakasza nincs kitöltve (egy „Keresve:” sor a keresett szavakkal, és egy „Találat:” sor, alatta vagy benne a repón kívülre mutató linkkel, vagy „Találat: nincs”), nem ír semmit, és 1-gyel lép ki.',
     options: { repo: 'string', apply: 'boolean' },
     required: ['repo'],
     positionals: 1,
@@ -681,6 +681,40 @@ function requireDependencies(repo, number) {
   if (!edges) throw new CheckError(`a #${number} függőségeit nem lehet kiolvasni, mert a GitHub nem adta vissza az issue_dependencies_summary mezőt: semmi nem íródott`);
   if (edges.total_blocked_by || edges.total_blocking || readSettingsComment(repo, number)?.settings.dependencies) return;
   throw new CheckError(`a #${number} függősége nincs megvizsgálva: nincs blocked by vagy blocking éle, és a beállításkommentjében sincs dependencies sor (settings --set 'dependencies=nincs, mert ...'): semmi nem íródott`);
+}
+
+// A comment that begins a line; without an end it goes to the end of the text, as on GitHub. A code block counts as written
+// text: where one ends depends on the lists and quotations around it, and a wrong guess would hide a section that stands there.
+const COMMENT = /^ {0,3}<!--[^]*?(?:-->|$(?![^]))/gmu;
+// What a form has in the place of the words that somebody has to write, and a tag of HTML. A link in angle brackets stays, but not in a comment.
+const PLACEHOLDER = /\{\{[^{}\n]*\}\}|<(?!(?!!--)[^<>\n]*https?:)[^<>\n]*>/gu;
+const RESEARCH_HEADING = /^Kutatás[ \t]*#*[ \t]*(?:\n|$)/;
+const SEARCHED = /^[ \t]*(?:[*-][ \t]+)?Keresve:.*[\p{L}\p{N}]/mu;
+const RESULT = /^[ \t]*(?:[*-][ \t]+)?Találat:[^]*?(?=^[ \t]*(?:[*-][ \t]+)?(?:Keresve|Nem igazolt|Találat):|^ {0,3}#{1,6}[ \t]|^🤖|$(?![^]))/gmu;
+const NO_RESULT = /Találat:[ \t]*nincs\.?[ \t]*$/imu;
+
+// Whether a link leads out of the repository.
+function isSource(repo, link) {
+  const address = link.replace(/[.,;:!?'"*_`]+$/, '');
+  if (!URL.canParse(address)) return false;
+  const { hostname, pathname } = new URL(address);
+  const place = `${pathname}/`.replace(/\/{2,}/g, '/').replace(/^\/(?:repos|wiki)\//, '/').replace(/\.git\//, '/');
+  return !/^(?:(?:api\.|codeload\.|www\.)?github\.com|raw\.githubusercontent\.com)$/.test(hostname) || !place.toLowerCase().startsWith(`/${repo}/`.toLowerCase());
+}
+
+// Whether one text says what was searched on the web, and what was found or that nothing was. A result can have several paragraphs.
+function hasResearch(repo, text) {
+  const written = text.replaceAll('\r\n', '\n').replace(COMMENT, ' ').replace(PLACEHOLDER, ' ');
+  return written.split(/^ {0,3}##?[ \t]+/m).slice(1).some(section => RESEARCH_HEADING.test(section) && SEARCHED.test(section)
+    && (section.match(RESULT) ?? []).some(result => NO_RESULT.test(result) || (result.match(/https?:\/\/[^\s<>()[\]]+/g) ?? []).some(link => isSource(repo, link))));
+}
+
+// The text of an outsider does not count: a member writes the section into a comment there.
+function requireResearch(repo, number) {
+  const isResearched = item => isOurs(item) && hasResearch(repo, item.body ?? '');
+  if (isResearched(ghJson(['api', `repos/${repo}/issues/${number}`]))) return;
+  if (ghPages([`repos/${repo}/issues/${number}/comments?per_page=100`]).some(isResearched)) return;
+  throw new CheckError(`a #${number} „## Kutatás” szakasza nincs kitöltve: pontosan ebben a formában, kiemelés nélkül kell bele egy „Keresve: <a keresett szavak>” sor, és egy „Találat: <állítás és a repón kívülre mutató link>” vagy „Találat: nincs” sor; külsős issue-jánál a szervezet tagjának kommentjébe: semmi nem íródott`);
 }
 
 function editLabels(o, issue, flags) {
@@ -1320,7 +1354,10 @@ const RUN = {
   install,
   'add-existing': addExisting,
   verify,
-  ready: (o, [n]) => setStatus(o, n, READY, [DRAFT], 'nem Draft', number => requireDependencies(o.repo, number)),
+  ready: (o, [n]) => setStatus(o, n, READY, [DRAFT], 'nem Draft', number => {
+    requireDependencies(o.repo, number);
+    requireResearch(o.repo, number);
+  }),
   draft: (o, [n]) => setStatus(o, n, DRAFT, [DRAFT, ...OPEN], `Draftra csak nyitott issue állítható (${OPEN.map(s => s.category).join(', ')} kategória)`),
   'needs-human': (o, [n]) => editLabels(o, n, ['--add-label', 'needs-human']),
   answered: (o, [n]) => editLabels(o, n, ['--remove-label', 'needs-human']),

@@ -1,4 +1,4 @@
-# The title of a pull request becomes the commit on main, from which semantic-release reads the version and the notes of the release. It skips any other form without an error, so the change would be missing from both.
+# The title of a pull request becomes the commit on main, from which semantic-release reads the version and the notes of the release. It skips any other form without an error, so the change would be missing from both. The description names the sources of a change of the plugin and the reason for each defect that was moved to an issue; the skill pull-requests, "Evidence in the texts", has the form.
 name: title
 
 on:
@@ -24,11 +24,14 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      issues: read
       pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The merge of the pull request with its base branch, and the parents of this commit: the first one is the base branch.
+          fetch-depth: 2
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -43,6 +46,21 @@ jobs:
         run: |
           gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq '.title, .body' > "$RUNNER_TEMP/pull-request.txt"
           node scripts/home-folder-check.mjs text "$RUNNER_TEMP/pull-request.txt"
+
+      # Reads the current description, for the reason given at the last step. Both checks run, so that one run names everything that is missing. Dependabot writes its description itself and moves no defect.
+      - name: Check the description for its sources and for the reason of each defect that was moved to an issue
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq .body > "$RUNNER_TEMP/description.txt"
+          status=0
+          node scripts/evidence-check.mjs sources HEAD^1 HEAD "$RUNNER_TEMP/description.txt" || status=$?
+          if [ "$AUTHOR" != "dependabot[bot]" ]; then
+            node scripts/evidence-check.mjs moved-defects "$NUMBER" "$RUNNER_TEMP/description.txt" || status=$?
+          fi
+          exit "$status"
 
       - name: Install the release tools
         run: npm ci --ignore-scripts --prefix scripts/release

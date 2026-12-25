@@ -63,6 +63,10 @@ Tény: {{igazolt_működés}}.
 
 {{feladat_határai}}
 
+## Miért külön issue
+
+- #{{pull_request_száma}}: {{mi_akadályozza_pontosan_a_javítást_abban_a_pull_requestben}}
+
 ## Tesztelés
 
 {{ellenőrzés_módja_és_elvárt_eredménye}}
@@ -73,8 +77,8 @@ Tény: {{igazolt_működés}}.
 
 ## Kutatás
 
-{{kutatás_módszere_és_eszközei}}
+Keresve: {{keresett_kifejezések_és_a_keresés_dátuma}}
 
-{{forráscsoport}}: {{eredmények_és_korlátok}} [{{forrás_megnevezése}}](<{{forrás_linkje}}>).
+Találat: {{állítás_és_korlátai}} [{{forrás_megnevezése}}](<{{forrás_linkje}}>). megerősítés: [{{megerősítő_forrás_megnevezése}}](<{{megerősítő_forrás_linkje}}>); [{{másik_megerősítő_forrás_megnevezése}}](<{{másik_megerősítő_forrás_linkje}}>).
 
 Nem igazolt: {{nem_igazolt_állítás_és_a_bizonyíték_hiánya}} [{{forrás_megnevezése}}](<{{forrás_linkje}}>).
