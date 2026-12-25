@@ -1,0 +1,19 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/after.tsx",
+        "line": 4,
+        "contains": [
+          "[CP200] Contract not proven for import of createElement from \"./own\" in module top level.\n  at:          src/after.tsx:4\n  function:    module top level\n  obligation:  import of createElement from \"./own\"\n  condition:   the module belongs to an installed package or is source that the prover reads\n  hypotheses:  (none)\n  reason:      unsupported construct: for a key after a spread TypeScript calls createElement of this module, whose code the prover does not read\n  suggestion:  write the key before the spread; when the object that is spread has a key too, take it out first, as in const { key, ...rest } = object"
+        ]
+      }
+    ]
+  },
+  "build": {
+    "exit": 2,
+    "notWritten": ["after.js"]
+  }
+}

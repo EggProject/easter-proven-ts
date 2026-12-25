@@ -1,0 +1,19 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/change.ts",
+        "line": 5,
+        "contains": ["parameter values", "ReadonlyArray<PositiveOrZeroNumber> cannot be checked"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/change.ts",
+        "line": 10,
+        "contains": ["return value of lengthened", "the prover does not analyse: values.length"]
+      }
+    ]
+  }
+}

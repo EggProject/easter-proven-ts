@@ -5,9 +5,7 @@
     "strict": true,
     "rootDir": ".",
     "outDir": "dist",
-    "plugins": [
-      { "transform": "@easter-proven-ts/plugin", "exclude": ["excluded-package", "source-package"] }
-    ]
+    "plugins": [{ "transform": "@easter-proven-ts/plugin" }]
   },
   "include": ["src"]
 }

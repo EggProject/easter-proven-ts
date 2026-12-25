@@ -247,6 +247,12 @@
         "file": "src/this-parameter.ts",
         "line": 10,
         "contains": ["Contract not proven for return value of price"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/own-declaration-file.ts",
+        "line": 3,
+        "contains": ["Contract not proven for import of \"../declared/lowest\""]
       }
     ]
   }

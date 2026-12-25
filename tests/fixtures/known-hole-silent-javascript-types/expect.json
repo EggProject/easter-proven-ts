@@ -1,0 +1,16 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "typedef-condition.js",
+      "expression": "module.item().price",
+      "returns": -1
+    }
+  ]
+}

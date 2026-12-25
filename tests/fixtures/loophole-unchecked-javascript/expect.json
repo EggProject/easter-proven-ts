@@ -1,0 +1,33 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "TS2322",
+        "file": "src/checked.js",
+        "line": 6,
+        "contains": ["Type 'number' is not assignable to type 'string'"]
+      },
+      {
+        "code": "CP900",
+        "file": "src/plain.js",
+        "line": 4,
+        "contains": [
+          "TypeScript does not check the types of this JavaScript file; the proofs rely on its checks, so set \"checkJs\": true or write the file in TypeScript"
+        ]
+      },
+      {
+        "code": "CP900",
+        "file": "src/refused.js",
+        "line": 5,
+        "contains": [
+          "TypeScript does not check the types of this JavaScript file; the proofs rely on its checks, so set \"checkJs\": true or write the file in TypeScript"
+        ]
+      }
+    ]
+  },
+  "build": {
+    "exit": 2,
+    "notWritten": ["plain.js"]
+  }
+}

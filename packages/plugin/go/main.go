@@ -18,7 +18,6 @@ import (
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/analyze"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
-	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/solvers"
@@ -41,6 +40,9 @@ const (
 	commandPosition = 0
 	optionsStart    = 1
 )
+
+// buildCommand is the command that writes JavaScript.
+const buildCommand = "build"
 
 // noErrors is the number of errors of a program without one.
 const noErrors = 0
@@ -80,7 +82,7 @@ func run(arguments []string) int {
 	switch command {
 	case "version", "-v", "--version":
 		return printOutput(settings.PluginPackage + " " + settings.PluginVersion)
-	case "check", "build", "transform":
+	case "check", buildCommand, "transform":
 		return execute(command, options)
 	default:
 		failureLog().Printf("unknown command %q", command)
@@ -139,20 +141,18 @@ func parseFlags(arguments []string) (flags, error) {
 	return commandFlags, nil
 }
 
-func configurationDiagnostic(message string) driver.Diagnostic {
-	var reported driver.Diagnostic
-
-	reported.Code = int32(diagnostic.Configuration)
-	reported.Message = diagnostic.Message(diagnostic.Configuration, message)
-	reported.Severity = driver.SeverityError
-
-	return reported
-}
-
 // loadedProgram is a TypeScript program loaded for a command.
 type loadedProgram struct {
 	program          *driver.Program
 	parseDiagnostics []driver.Diagnostic
+}
+
+// applyOutputFlags gives a program the options of the command line that decide where
+// TypeScript writes JavaScript. The analysis needs them too: a program starts from
+// that folder, and looks for its packages there.
+func applyOutputFlags(commandFlags flags, options *driver.LoadProgramOptions) {
+	options.ForceEmit = commandFlags.emit
+	options.OutDir = commandFlags.outputDirectory
 }
 
 // loadProgram loads the TypeScript program of the command. A program that
@@ -193,6 +193,8 @@ func execute(command string, arguments []string) int {
 
 	var loadOptions driver.LoadProgramOptions
 
+	applyOutputFlags(commandFlags, &loadOptions)
+
 	loaded, found := loadProgram(commandFlags, &loadOptions)
 	if !found {
 		return exitErrors
@@ -207,13 +209,11 @@ func execute(command string, arguments []string) int {
 		return exitErrors
 	}
 
-	program := loaded.program
-
-	// TypeScript checks the whole program before the analysis queries types:
-	// a type query first leaves the checker without the JSX namespace of .tsx
-	// files (tests/fixtures/jsx-diagnostics-order).
-	typeScriptDiagnostics := program.Diagnostics()
-	result, binary, analysisDiagnostics := analyzeProgram(program, options, commandFlags)
+	// The solver has no path until a verified copy exists, and then runs nothing.
+	solver := &smt.Solver{Path: "", Rlimit: settings.ResourceLimit}
+	analyzer := analyze.New(loaded.program, commandFlags.workingDirectory, options, solver)
+	typeScriptDiagnostics := analyzer.TypeScriptDiagnostics()
+	result, binary, analysisDiagnostics := analyzeProgram(analyzer, solver, commandFlags)
 	pluginDiagnostics = append(pluginDiagnostics, analysisDiagnostics...)
 	all := slices.Concat(typeScriptDiagnostics, pluginDiagnostics)
 
@@ -222,11 +222,12 @@ func execute(command string, arguments []string) int {
 		func(writer io.Writer) { driver.WritePrettyDiagnostics(writer, all, commandFlags.workingDirectory) },
 	)
 
-	if driver.CountErrors(pluginDiagnostics) > noErrors {
+	stopping := stoppingOutput(command, loaded.program, typeScriptDiagnostics, pluginDiagnostics)
+	if driver.CountErrors(stopping) > noErrors {
 		return exitErrors
 	}
 
-	code := write(command, commandFlags, program, result, binary)
+	code := write(command, commandFlags, result, binary)
 	if code != exitSuccess {
 		return code
 	}
@@ -238,13 +239,29 @@ func execute(command string, arguments []string) int {
 	return exitSuccess
 }
 
+// stoppingOutput returns the diagnostics whose errors stop a command before it
+// writes: those of the plugin, and with "noEmitOnError" those of TypeScript when
+// the command writes JavaScript. The compiler that writes it cannot decide that:
+// it does not see an error that the project hides.
+func stoppingOutput(
+	command string,
+	program *driver.Program,
+	typeScriptDiagnostics, pluginDiagnostics []driver.Diagnostic,
+) []driver.Diagnostic {
+	if command == buildCommand && program.TSProgram.Options().NoEmitOnError.IsTrue() {
+		return slices.Concat(typeScriptDiagnostics, pluginDiagnostics)
+	}
+
+	return pluginDiagnostics
+}
+
 // parseOptions reads the plugin options. Invalid options are a diagnostic,
 // and the analysis goes on with the defaults so the report is a complete
 // batch, but the build fails on the configuration error.
 func parseOptions(pluginsJSON string) (configuration.Options, []driver.Diagnostic) {
 	options, optionsError := configuration.Parse(pluginsJSON)
 	if optionsError != nil {
-		return configuration.Defaults(), []driver.Diagnostic{configurationDiagnostic(optionsError.Error())}
+		return configuration.Defaults(), []driver.Diagnostic{analyze.ConfigurationDiagnostic(optionsError.Error())}
 	}
 
 	return options, nil
@@ -258,13 +275,10 @@ func parseOptions(pluginsJSON string) (configuration.Options, []driver.Diagnosti
 // the package, made while its bytes are hashed (solvers.Binary.Isolate), which
 // is removed when the analysis is done.
 func analyzeProgram(
-	program *driver.Program,
-	options configuration.Options,
+	analyzer *analyze.Analyzer,
+	solver *smt.Solver,
 	commandFlags flags,
 ) (*analyze.Result, *solvers.Binary, []driver.Diagnostic) {
-	// The solver has no path until a verified copy exists, and then runs nothing.
-	solver := &smt.Solver{Path: "", Rlimit: settings.ResourceLimit}
-
 	binary, locateError := solvers.Locate(solvers.Z3, filepath.Dir(commandFlags.configurationPath))
 	if locateError == nil {
 		isolated, isolateError := binary.Isolate()
@@ -277,13 +291,13 @@ func analyzeProgram(
 		locateError = isolateError
 	}
 
-	result := analyze.New(program, commandFlags.workingDirectory, options, solver).Run()
+	result := analyzer.Run()
 	if locateError == nil {
 		return result, binary, result.Diagnostics
 	}
 
 	return result, nil, append(
-		[]driver.Diagnostic{configurationDiagnostic("z3 solver unavailable: " + locateError.Error())},
+		[]driver.Diagnostic{analyze.ConfigurationDiagnostic("z3 solver unavailable: " + locateError.Error())},
 		withoutSolverFailures(result.Diagnostics)...,
 	)
 }
@@ -301,15 +315,14 @@ func removeIsolated(isolated *solvers.Binary) {
 func write(
 	command string,
 	commandFlags flags,
-	program *driver.Program,
 	result *analyze.Result,
 	binary *solvers.Binary,
 ) int {
 	switch command {
-	case "build":
+	case buildCommand:
 		return emit(commandFlags, result)
 	case "transform":
-		return transform(commandFlags, program, result, binary)
+		return transform(commandFlags, result, binary)
 	}
 
 	return exitSuccess
@@ -338,8 +351,7 @@ func emit(commandFlags flags, result *analyze.Result) int {
 	var loadOptions driver.LoadProgramOptions
 
 	loadOptions.FS = overlay
-	loadOptions.ForceEmit = commandFlags.emit
-	loadOptions.OutDir = commandFlags.outputDirectory
+	applyOutputFlags(commandFlags, &loadOptions)
 
 	loaded, found := loadProgram(commandFlags, &loadOptions)
 	if !found {
@@ -368,7 +380,7 @@ func emit(commandFlags flags, result *analyze.Result) int {
 // and real paths, the proof ttsc asks of a host input, so a bundler that keeps
 // transform results runs the plugin again, and checks the binary again, when
 // one of them changes.
-func transform(commandFlags flags, program *driver.Program, result *analyze.Result, binary *solvers.Binary) int {
+func transform(commandFlags flags, result *analyze.Result, binary *solvers.Binary) int {
 	envelope := struct {
 		TypeScript         map[string]string `json:"typescript"`
 		HostInputHashes    map[string]string `json:"hostInputHashes"`
@@ -380,14 +392,11 @@ func transform(commandFlags flags, program *driver.Program, result *analyze.Resu
 		HostInputRealpaths: binary.RealPaths,
 		HostInputs:         slices.Sorted(maps.Keys(binary.Digests)),
 	}
-	// Every program source is listed, unchanged ones with their own text:
+	// Every analysed file is listed, unchanged ones with their own text:
 	// bundler adapters treat a missing entry as a file outside the program
 	// and leave it untransformed with a warning.
-	for _, file := range program.SourceFiles() {
+	for _, file := range result.Files {
 		name := string(file.FileName())
-		if file.IsDeclarationFile || strings.Contains(filepath.ToSlash(name), "/node_modules/") {
-			continue
-		}
 
 		text, found := result.Rewritten[name]
 		if !found {

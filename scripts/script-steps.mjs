@@ -169,6 +169,7 @@ const SKILL_DATA = {
 const PLUGIN_TESTS = new Set([
   "examples.test.mjs",
   "fixtures.test.mjs",
+  "output-folder.test.mjs",
   "renaming.test.mjs",
   "solver.test.mjs",
 ]);
