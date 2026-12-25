@@ -22,7 +22,7 @@ runs:
           entries=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/caches" --raw-field "ref=$GITHUB_REF" --jq .total_count) || entries=unknown
           if [ "$entries" != 0 ]; then
             trusted=false
-            echo "::notice::No cache is used: $GITHUB_REF has its own cache entries ($entries), and only those of main are trusted."
+            echo "::notice::No cache is used, because only the caches of main are trusted. Cache entries of $GITHUB_REF: $entries."
           fi
         fi
         echo "trusted=$trusted" >> "$GITHUB_OUTPUT"

@@ -48,11 +48,6 @@ runs:
         key: solvers-${{ hashFiles('packages/plugin/go/solvers/binaries.json') }}
         lookup-only: ${{ inputs.lookup-only }}
 
-    - name: Build the z3 5.5.0 platform packages from the pinned wheels (SHA-256 verified)
-      if: inputs.solvers == 'true' && inputs.lookup-only != 'true' && steps.solvers.outputs.cache-hit != 'true'
-      shell: bash
-      run: npm run solvers:build
-
     - id: go-objects
       if: inputs.go-objects == 'true' && steps.caches.outputs.trusted == 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -81,6 +76,12 @@ runs:
         path: node_modules/.cache/ttsc/go-build
         key: plugin-objects-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
         restore-keys: plugin-objects-${{ runner.os }}-${{ runner.arch }}-
+
+    # After every restore, so that little time passes between the question and the restores.
+    - name: Build the z3 5.5.0 platform packages from the pinned wheels (SHA-256 verified)
+      if: inputs.solvers == 'true' && inputs.lookup-only != 'true' && steps.solvers.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm run solvers:build
 
     - name: Build the plugin
       if: inputs.plugin == 'true' && inputs.lookup-only != 'true' && steps.plugin.outputs.cache-hit != 'true'

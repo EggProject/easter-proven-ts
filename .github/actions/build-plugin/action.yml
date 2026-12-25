@@ -56,7 +56,8 @@ runs:
         path: node_modules/.cache/ttsc/plugins
         key: ${{ steps.existing.outputs.plugin-key }}
 
-    - if: steps.existing.outputs.plugin-hit != 'true' && steps.plugin.outputs.plugin-objects-hit != 'true'
+    # There is no key when a merge at the same time has saved the plugin.
+    - if: steps.plugin.outputs.plugin-objects-key != '' && steps.plugin.outputs.plugin-objects-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: node_modules/.cache/ttsc/go-build
