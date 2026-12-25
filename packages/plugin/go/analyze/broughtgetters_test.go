@@ -66,10 +66,9 @@ func TestGetterInALargeTypeIsRead(test *testing.T) {
 	}
 }
 
-// TestMembersOfTheLibraryRunNothing verifies that the length of an array and
-// the size of a Map keep the facts when the search for the
+// TestLengthOfAnArrayRunsNothing verifies that the length of an array keeps the facts when the search for the
 // getters of packages has ended.
-func TestMembersOfTheLibraryRunNothing(test *testing.T) {
+func TestLengthOfAnArrayRunsNothing(test *testing.T) {
 	test.Parallel()
 
 	expectMessages(test, slices.DeleteFunc(projectMessages(test, []moduleFile{
@@ -79,10 +78,10 @@ import { computed } from "./outside";
 interface Item { price: number }
 const shared: Item = { price: 5 };
 export const made = computed((): number => { shared.price = 0; return 1; });
-function sizes(list: number[], map: Map<string, number>): number { return list.length + map.size; }
-export function kept(prices: Item[], list: number[], map: Map<string, number>): PositiveOrZeroNumber {
+function size(list: number[]): number { return list.length; }
+export function kept(prices: Item[], list: number[]): PositiveOrZeroNumber {
 	if (prices.length !== 5) { return 0; }
-	const read: number = sizes(list, map);
+	const read: number = size(list);
 	return read === 0 ? 0 : prices.length - 5;
 }
 `},

@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
 
@@ -57,28 +58,14 @@ func (prover *prover) assignProperty(assigned *shimast.Node, stored value) {
 		return
 	}
 
-	for _, declared := range prover.namedTypes(assigned) {
-		prover.heldByWeaker(declared, stored, identityOf(object))
-		prover.obligateShape(declared, stored, where)
-	}
-}
-
-// namedTypes are the declared types of the value that object.name can write.
-func (prover *prover) namedTypes(assigned *shimast.Node) []*shape {
-	name := assigned.Name()
-
-	symbol := prover.symbolOf(name)
-	if symbol == nil || !all(symbol.Declarations(), func(declaration *shimast.Node) bool {
-		return declaration.Kind != shimast.KindIndexSignature
-	}) {
-		// The name is a key of a Record or an index signature.
-		keyed := prover.analyzer.typesUnderNames(assigned.Expression(), []string{name.Text()})
-		if len(keyed) > settings.EmptyLength {
-			return keyed
-		}
+	declared := prover.declaredShapeOf(name)
+	if prover.symbolOf(name) == nil {
+		// The name is a key of a Record.
+		declared = cmp.Or(indexedType(prover.analyzer.writtenType(assigned.Expression())), declared)
 	}
 
-	return []*shape{prover.declaredShapeOf(name)}
+	prover.heldByWeaker(declared, stored, identityOf(object))
+	prover.obligateShape(declared, stored, where)
 }
 
 // assignLength stores a new length: a longer length leaves holes, which are
@@ -269,7 +256,8 @@ func (prover *prover) declaredShapeOf(name *shimast.Node) *shape {
 
 	for _, declaration := range symbol.Declarations() {
 		switch declaration.Kind {
-		case shimast.KindPropertySignature, shimast.KindPropertyDeclaration, shimast.KindParameter:
+		case shimast.KindPropertySignature, shimast.KindPropertyDeclaration, shimast.KindParameter,
+			shimast.KindIndexSignature:
 			if declaration.Type() != nil {
 				return prover.analyzer.shapeOf(declaration.Type())
 			}

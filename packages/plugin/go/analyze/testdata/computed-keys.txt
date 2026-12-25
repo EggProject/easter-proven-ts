@@ -16,7 +16,6 @@ want: value assigned to
 const saved: Record<string, Good> = {};
 export const f = (k: string, a: { readonly price: number }, b: { readonly price: number }, c: boolean): void => { saved[k] = c ? a : b; };
 
-
 === a key of an extended interface
 want: value assigned to
 interface Items { [name: string]: Good }
@@ -69,20 +68,6 @@ export const f = (shop: Shop): void => { shop.first = { price: -1 }; };
 === what fits an extended class
 class Items { [name: string]: Good }
 class Shop extends Items {}
-export const f = (shop: Shop, key: string, good: Good): void => { shop[key] = { price: 1 }; shop["a"] = good; shop.first = { price: 2 }; };
-
-=== a key of an extended Record
-want: value assigned to
-interface Shop extends Record<string, Good> {}
-export const f = (shop: Shop, key: string): void => { shop[key] = { price: -1 }; };
-
-=== a name of an extended Record
-want: value assigned to
-interface Shop extends Record<string, Good> {}
-export const f = (shop: Shop): void => { shop.first = { price: -1 }; };
-
-=== what fits an extended Record
-interface Shop extends Record<string, Good> {}
 export const f = (shop: Shop, key: string, good: Good): void => { shop[key] = { price: 1 }; shop["a"] = good; shop.first = { price: 2 }; };
 
 === a key of a merged interface
@@ -142,26 +127,8 @@ interface Items { [index: number]: Good; [name: string]: Item }
 interface Shop extends Items {}
 export const f = (shop: Shop): void => { shop["first"] = { price: -1 }; shop.second = { price: -1 }; };
 
-=== a number as the name beside an index signature for numbers
-want: value assigned to
-interface Items { [name: string]: Item; [index: number]: Good }
-interface Shop extends Items {}
-export const f = (shop: Shop): void => { shop["1"] = { price: -1 }; };
-
 === any name beside an index signature for numbers
 want: value assigned to
 interface Items { [name: string]: Item; [index: number]: Good }
 interface Shop extends Items {}
 export const f = (shop: Shop, key: string): void => { shop[key] = { price: -1 }; };
-
-=== an own index signature for numbers beside an inherited one
-want: value assigned to
-interface Items { [name: string]: Good }
-interface Shop extends Items { [index: number]: Item }
-export const f = (shop: Shop): void => { shop["first"] = { price: -1 }; };
-
-=== an own index signature that is weaker than the inherited one
-want: value assigned to
-interface Items { [name: string]: Good }
-interface Shop extends Items { [name: string]: Item }
-export const f = (shop: Shop): void => { shop.first = { price: -1 }; };

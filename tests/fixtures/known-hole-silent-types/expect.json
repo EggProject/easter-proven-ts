@@ -98,6 +98,24 @@
       }
     },
     {
+      "module": "written-under-a-key.js",
+      "expression": "module.byName()",
+      "returns": {
+        "tea": {
+          "price": -1
+        }
+      }
+    },
+    {
+      "module": "written-under-a-key.js",
+      "expression": "module.byNumber()",
+      "returns": {
+        "1": {
+          "price": -1
+        }
+      }
+    },
+    {
       "module": "accessor-signature.js",
       "expression": "module.item().price",
       "returns": -1

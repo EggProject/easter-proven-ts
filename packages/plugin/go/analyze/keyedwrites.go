@@ -29,7 +29,7 @@ func (prover *prover) keyedTypes(access *shimast.ElementAccessExpression) []*sha
 
 	if !known || len(found) == settings.EmptyLength {
 		// The key of a Record or an index signature that names no field can be any.
-		found = append(found, analyzer.typesUnderNames(access.Expression, names)...)
+		found = append(found, analyzer.valuesUnderKeys(access.Expression, names)...)
 	}
 
 	if !known {
@@ -45,33 +45,42 @@ func (prover *prover) keyedTypes(access *shimast.ElementAccessExpression) []*sha
 	return found
 }
 
-// typesUnderNames are the types of the values under the keys of an object that
-// can have one of the names, or any name when names is nil. An index
-// signature for numbers is asked only for a name that is one.
-func (analyzer *Analyzer) typesUnderNames(object *shimast.Node, names []string) []*shape {
-	written := analyzer.writtenType(object)
-	if written == nil {
-		return nil
+// valuesUnderKeys are the declared types of the values under the keys of an
+// object. The written type of an object does not show an index signature that it
+// inherits.
+func (analyzer *Analyzer) valuesUnderKeys(object *shimast.Node, names []string) []*shape {
+	if indexed := indexedType(analyzer.writtenType(object)); indexed != nil {
+		return []*shape{indexed}
 	}
 
-	inner, _ := optionalInner(written)
+	return analyzer.inheritedUnderKeys(object, names)
+}
 
+// inheritedUnderKeys asks TypeScript for the index signatures of an object. When
+// names is not nil, only a signature for every text counts, because another one
+// need not hold for them.
+func (analyzer *Analyzer) inheritedUnderKeys(object *shimast.Node, names []string) []*shape {
 	var found []*shape
 
-	for _, signature := range inner.signatures {
-		if names == nil || !signature.numeric || slices.ContainsFunc(names, isNumericName) {
-			found = append(found, signature.values)
+	for _, part := range analyzer.unionParts(analyzer.checker.GetTypeAtLocation(object)) {
+		for _, signature := range shimchecker.Checker_getIndexInfosOfType(analyzer.checker, part) {
+			if names == nil || signature.KeyType().Flags()&shimchecker.TypeFlagsString != noFlags {
+				found = append(found, analyzer.signatureShape(signature.Declaration()))
+			}
 		}
 	}
 
 	return found
 }
 
-// isNumericName reports whether a name can be the text of a number.
-func isNumericName(name string) bool {
-	_, parseError := strconv.ParseFloat(name, settings.DoubleBits)
+// signatureShape is the declared type of the values of an index signature, or a
+// shape without checks when it is not written as one, as in a Record.
+func (analyzer *Analyzer) signatureShape(declaration *shimast.Node) *shape {
+	if declaration == nil {
+		return anythingShape()
+	}
 
-	return parseError == nil
+	return analyzer.shapeOf(declaration.Type())
 }
 
 // fieldsNamed are the declared types of the fields of an object whose names fit.
