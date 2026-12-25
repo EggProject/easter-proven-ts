@@ -1,4 +1,4 @@
-import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
+import type { NegativeInteger, PositiveInteger, PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 interface Item {
   price: PositiveOrZeroNumber;
@@ -37,4 +37,36 @@ export function ofForEach(item: Item, rows: readonly (readonly number[])[]): voi
       item.price = -1;
     }
   });
+}
+
+export function ofEveryWithAName(item: Item, rows: readonly (readonly number[])[]): void {
+  const row = rows[0];
+  if (row === undefined || !rows.every((cells: readonly number[]): boolean => cells.length === 3)) {
+    return;
+  }
+  if (row.length !== 3) {
+    item.price = -1;
+  }
+}
+
+export function ofReduce(steps: readonly { readonly length: NegativeInteger }[]): PositiveOrZeroNumber {
+  return steps.reduce((count: number, ...cells: readonly unknown[]): number => (cells.length < 0 ? count : -1), 1);
+}
+
+export function ofArguments(): PositiveInteger {
+  const kept = [1];
+  kept.map(function (value: number): number {
+    arguments[2].pop();
+    return value;
+  });
+  return kept.length;
+}
+
+export function ofArgumentsInReduce(): PositiveInteger {
+  const kept = [1];
+  kept.reduce(function (count: number, value: number): number {
+    arguments[3].pop();
+    return count + value;
+  }, 0);
+  return kept.length;
 }

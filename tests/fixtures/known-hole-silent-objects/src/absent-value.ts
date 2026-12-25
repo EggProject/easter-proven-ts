@@ -35,17 +35,6 @@ export function ofAMatch(item: Item, text: string): void {
     item.price = -1;
   }
 }
-export function ofALiteral(item: Item): void {
-  const prices: number[] = [1];
-  if (prices[5] === undefined) {
-    item.price = -1;
-  }
-}
-export function ofACopy(item: Item, prices: readonly number[]): void {
-  if ([...prices][0] === undefined) {
-    item.price = -1;
-  }
-}
 export function ofANewArray(item: Item): void {
   if (new Array<number>(3)[0] === undefined) {
     item.price = -1;
@@ -57,13 +46,69 @@ export function ofObjectFromEntries(item: Item): void {
     item.price = -1;
   }
 }
-export function ofAnOptionalRow(item: Item, rows: readonly (readonly number[])[]): void {
-  if (rows[0]?.[5] === undefined) {
+export function ofSplitThroughCall(item: Item, text: string): void {
+  const parts = String.prototype.split.call(text, /(a)?,/u);
+  if (parts.length > 2 && parts[1] === undefined) {
     item.price = -1;
+  }
+}
+export function ofSplitThroughThePattern(item: Item, text: string): void {
+  const parts = /(a)?,/u[Symbol.split](text);
+  if (parts.length > 2 && parts[1] === undefined) {
+    item.price = -1;
+  }
+}
+export function ofSplitFlattened(item: Item, text: string): void {
+  const parts = [text.split(/(a)?,/u)].flat();
+  if (parts.length > 2 && parts[1] === undefined) {
+    item.price = -1;
+  }
+}
+export function ofSplitCopiedByFrom(item: Item, text: string): void {
+  const parts = Array.from(text.split(/(a)?,/u));
+  if (parts.length > 2 && parts[1] === undefined) {
+    item.price = -1;
+  }
+}
+export function ofSplitInABranch(item: Item, text: string): void {
+  let parts = [""];
+  if (text !== "") {
+    parts = text.split(/(a)?,/u);
+  }
+  if (parts.length > 2 && parts[1] === undefined) {
+    item.price = -1;
+  }
+}
+export function ofSplitInALoop(item: Item, text: string): void {
+  let parts = [""];
+  for (const line of [text]) {
+    parts = line.split(/(a)?,/u);
+  }
+  if (parts.length > 2 && parts[1] === undefined) {
+    item.price = -1;
+  }
+}
+export function ofSplitCloned(item: Item, text: string): void {
+  const parts = structuredClone(text.split(/(a)?,/u));
+  if (parts.length > 2 && parts[1] === undefined) {
+    item.price = -1;
+  }
+}
+export function ofSplitEntries(item: Item, text: string): void {
+  for (const [, part] of text.split(/(a)?,/u).entries()) {
+    if (part === undefined) {
+      item.price = -1;
+    }
   }
 }
 export function ofAnOptionalParameter(item: Item, prices?: readonly number[]): void {
   if (prices !== undefined && prices[5] === undefined) {
+    item.price = -1;
+  }
+}
+export function ofAShortenedSource(item: Item, prices: number[]): void {
+  const copy = prices.map((price: number): number => (prices.length = 0) + 1);
+  if (copy.length > 1 && copy[1] === undefined) {
     item.price = -1;
   }
 }

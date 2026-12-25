@@ -258,20 +258,22 @@ export function outOfBounds(first: PositiveOrZeroNumber): PositiveOrZeroNumber {
 // TestArrayFactsAreLostWhenTheArrayCanChange verifies that an array literal
 // stored in a binding mentioned anywhere it could change (a method call, an
 // alias, a let) has no facts after a call or a write, and that a let read
-// before any call keeps them.
+// before any call, or after one that changes nothing, keeps them.
 func TestArrayFactsAreLostWhenTheArrayCanChange(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-const log: number[] = [];
-function touch(): void { log.push(1); }
+function touch(): void {}
 export function pushed(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
   const amounts = [amount]; amounts.push(-1); return amounts[0];
 }
 export function aliased(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
   const amounts = [amount]; const alias = amounts; alias[0] = -1; return amounts[0];
 }
-export function changedLet(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
+export function changedLet(amount: PositiveOrZeroNumber, change: () => void): PositiveOrZeroNumber {
+  let amounts = [amount]; change(); return amounts[0];
+}
+export function letAfterHarmlessCall(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {
   let amounts = [amount]; touch(); return amounts[0];
 }
 export function unchangedLet(amount: PositiveOrZeroNumber): PositiveOrZeroNumber {

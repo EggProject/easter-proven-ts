@@ -12,17 +12,10 @@ import (
 // firstEpoch is the epoch a function starts in.
 const firstEpoch = 0
 
-// startEpoch starts a new epoch: what is known about fields and elements that
-// can be written holds only in the epoch it was read in.
-func (prover *prover) startEpoch() {
-	prover.latestEpoch++
-	prover.epoch = prover.latestEpoch
-}
-
 // assignMember stores a value in a field or an element: the declared type of
 // the field, or the element type of the array, has obligations for it. A
-// destructuring assignment makes its names unknown. Any of them can change a
-// value other references see, so it starts a new epoch.
+// destructuring assignment writes every target of its pattern. Any of them can
+// change a value other references see, so it starts a new epoch.
 func (prover *prover) assignMember(assigned *shimast.Node, stored value) {
 	switch assigned.Kind {
 	case shimast.KindPropertyAccessExpression:
@@ -30,11 +23,11 @@ func (prover *prover) assignMember(assigned *shimast.Node, stored value) {
 	case shimast.KindElementAccessExpression:
 		prover.assignElement(assigned, stored)
 	case shimast.KindArrayLiteralExpression, shimast.KindObjectLiteralExpression:
-		prover.assignPattern(assigned)
+		prover.assignPattern(assigned, stored)
 	default:
 	}
 
-	prover.startEpoch()
+	prover.nextEpoch()
 }
 
 // assignProperty stores a value in object.name.
@@ -178,55 +171,65 @@ func (prover *prover) declaredBinding(identifier *shimast.Node) *shape {
 	return prover.declared[symbol]
 }
 
-// assignPattern gives every target of a destructuring assignment an unknown
-// value: a target of a type with conditions needs a proof that it cannot have.
-func (prover *prover) assignPattern(pattern *shimast.Node) {
+// assignPattern writes every target of a destructuring assignment. A target
+// that a field of a known object is written to gets that field, and a target for
+// a part of split gets the part; any other one gets an unknown value of its type.
+func (prover *prover) assignPattern(pattern *shimast.Node, stored value) {
 	if pattern.Kind == shimast.KindArrayLiteralExpression {
-		for _, element := range pattern.Elements() {
-			prover.assignPart(element)
+		for position, element := range pattern.Elements() {
+			if taken, known := prover.takenValue(element, position, stored); known {
+				prover.assign(element, taken)
+			} else {
+				prover.assignPart(element, stored)
+			}
 		}
 
 		return
 	}
 
 	for _, property := range pattern.Properties() {
-		prover.assignPropertyPart(property)
+		prover.assignPropertyPart(property, stored)
 	}
 }
 
 // assignPropertyPart does it for the target of one property.
-func (prover *prover) assignPropertyPart(property *shimast.Node) {
+func (prover *prover) assignPropertyPart(property *shimast.Node, stored value) {
+	if taken, known := prover.takenValue(property, settings.FirstElement, stored); known {
+		written, _ := patternTargetOf(property)
+		prover.assign(written.target, taken)
+
+		return
+	}
+
 	switch property.Kind {
 	case shimast.KindShorthandPropertyAssignment:
 		prover.standsIn(property.AsShorthandPropertyAssignment().ObjectAssignmentInitializer)
-		prover.assignPart(property.Name())
+		prover.assignPart(property.Name(), stored)
 	case shimast.KindPropertyAssignment:
 		if name := property.Name(); name.Kind == shimast.KindComputedPropertyName {
 			prover.value(name.Expression())
 		}
 
-		prover.assignPart(property.Initializer())
+		prover.assignPart(property.Initializer(), stored)
 	default:
-		prover.assignPart(property.Expression())
+		prover.assignPart(property.Expression(), stored)
 	}
 }
 
-// assignPart does it for one target: a pattern itself, a rest element or a
-// target with a default value.
-func (prover *prover) assignPart(target *shimast.Node) {
+// assignPart does it for one target whose value is not known: a pattern itself,
+// a rest element or a target with a default value.
+func (prover *prover) assignPart(target *shimast.Node, stored value) {
 	target = skipOuter(target)
 
 	switch target.Kind {
 	case shimast.KindOmittedExpression:
-	case shimast.KindIdentifier:
-		prover.assign(target, prover.opaqueOf(target, target.Text()+" (destructured)"))
 	case shimast.KindSpreadElement:
-		prover.assignPart(target.Expression())
+		prover.assignPart(target.Expression(), stored)
 	case shimast.KindBinaryExpression:
 		prover.standsIn(target.AsBinaryExpression().Right)
-		prover.assignPart(target.AsBinaryExpression().Left)
+		prover.assignPart(target.AsBinaryExpression().Left, stored)
 	default:
-		prover.assignMember(target, unknownValue())
+		prover.assign(target, prover.destructured(target, stored))
 	}
 }
 
@@ -238,6 +241,69 @@ func (prover *prover) standsIn(standard *shimast.Node) {
 
 	prover.value(standard)
 	prover.havoc(standard, "assigned in a default value, which can be left out")
+}
+
+// takenValue is the value a part of an assignment pattern takes from the value
+// on the right of the assignment, and false when the prover does not follow it:
+// for a default, a rest or a pattern inside the pattern.
+func (prover *prover) takenValue(part *shimast.Node, position int, stored value) (value, bool) {
+	written, isTarget := patternTargetOf(part)
+	if !isTarget {
+		return unknownValue(), false
+	}
+
+	if part.Parent.Kind == shimast.KindArrayLiteralExpression {
+		return prover.takenPart(stored, position, written.target)
+	}
+
+	name, named := literalPropertyName(written.property)
+	if !named || stored.object == nil {
+		return unknownValue(), false
+	}
+
+	return prover.readField(stored.object, name, written.target), true
+}
+
+// patternTarget is what a part of an assignment pattern writes: the variable,
+// field or element, and the name of the property it takes in an object pattern.
+type patternTarget struct {
+	target   *shimast.Node
+	property *shimast.Node
+}
+
+// patternTargetOf returns the target of a part of an assignment pattern, or
+// false for a default, a rest and a pattern inside the pattern.
+func patternTargetOf(part *shimast.Node) (patternTarget, bool) {
+	written := patternTarget{target: part, property: part}
+
+	switch part.Kind {
+	case shimast.KindPropertyAssignment:
+		written = patternTarget{target: part.Initializer(), property: part.Name()}
+	case shimast.KindShorthandPropertyAssignment:
+		written = patternTarget{target: part.Name(), property: part.Name()}
+
+		if part.AsShorthandPropertyAssignment().ObjectAssignmentInitializer != nil {
+			return written, false
+		}
+	default:
+	}
+
+	switch skipOuter(written.target).Kind {
+	case shimast.KindIdentifier, shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
+		return written, true
+	default:
+		return written, false
+	}
+}
+
+// takenPart is the element an array pattern takes from the result of split, which
+// is undefined for a position behind the last part.
+func (prover *prover) takenPart(stored value, position int, target *shimast.Node) (value, bool) {
+	if stored.array == nil || stored.array.split == nil {
+		return unknownValue(), false
+	}
+
+	return prover.indexRead(stored.array, position, target), true
 }
 
 // declaredShapeOf is the declared type of the field a name refers to, or a
@@ -265,6 +331,8 @@ func (prover *prover) declaredShapeOf(name *shimast.Node) *shape {
 const (
 	pushMethod    = "push"
 	unshiftMethod = "unshift"
+	popMethod     = "pop"
+	shiftMethod   = "shift"
 	fillMethod    = "fill"
 	spliceMethod  = "splice"
 )

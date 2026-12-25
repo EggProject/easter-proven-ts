@@ -9,78 +9,6 @@
         "contains": ["Contract violated: return value of changedWrong"]
       },
       {
-        "code": "CP100",
-        "file": "src/assignment-value.ts",
-        "line": 9,
-        "contains": ["Contract violated: return value of changedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/conditional-assignment.ts",
-        "line": 11,
-        "contains": ["Contract violated: return value of changedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/element-assignment.ts",
-        "line": 7,
-        "contains": ["Contract violated: value assigned to prices[0] in changedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/field-assignment.ts",
-        "line": 10,
-        "contains": ["Contract violated: value assigned to item.price in changedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/field-compound-assignment.ts",
-        "line": 10,
-        "contains": ["Contract violated: value assigned to item.price in changedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/field-compound-assignment.ts",
-        "line": 13,
-        "contains": ["Contract violated: value assigned to item.price in multipliedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/field-increment.ts",
-        "line": 10,
-        "contains": ["Contract violated: value assigned to item.price in changedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/global-object-write.ts",
-        "line": 10,
-        "contains": ["Contract violated: value assigned to container.price in changedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/increment-operators.ts",
-        "line": 13,
-        "contains": ["Contract violated: return value of changedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/nested-field-write.ts",
-        "line": 10,
-        "contains": ["Contract violated: value assigned to basket.item.price in changedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/parameter-assignment.ts",
-        "line": 8,
-        "contains": ["Contract violated: value assigned to price in changedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/variable-assignment.ts",
-        "line": 11,
-        "contains": ["Contract violated: return value of changedWrong"]
-      },
-      {
         "code": "CP200",
         "file": "src/array-destructuring-assignment.ts",
         "line": 7,
@@ -105,10 +33,96 @@
         "contains": ["Contract not proven for value assigned to prices.length in extended"]
       },
       {
+        "code": "CP100",
+        "file": "src/assignment-in-logical-assignment.ts",
+        "line": 13,
+        "contains": ["Contract violated: return value of nullishWrong"]
+      },
+      {
         "code": "CP200",
+        "file": "src/assignment-in-logical-assignment.ts",
+        "line": 19,
+        "contains": ["Contract not proven for return value of andWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/assignment-in-logical-assignment.ts",
+        "line": 25,
+        "contains": ["Contract not proven for return value of orWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/assignment-value.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of changedWrong"]
+      },
+      {
+        "code": "CP100",
         "file": "src/bitwise-assignment.ts",
+        "line": 14,
+        "contains": ["Contract violated: return value of changedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callback-changes-its-elements.ts",
+        "line": 20,
+        "contains": ["Contract not proven for return value of mappedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callback-changes-its-elements.ts",
+        "line": 31,
+        "contains": ["Contract not proven for return value of filteredWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callback-changes-its-elements.ts",
+        "line": 41,
+        "contains": ["Contract not proven for return value of everyWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callback-changes-its-elements.ts",
+        "line": 47,
+        "contains": ["Contract not proven for argument price"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/callback-changes-its-elements.ts",
+        "line": 56,
+        "contains": ["Contract violated: argument left"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/callback-changes-its-elements.ts",
+        "line": 56,
+        "contains": ["Contract violated: argument right"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callback-changes-what-it-reads.ts",
+        "line": 12,
+        "contains": ["Contract not proven for return value of secondCallWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callback-changes-what-it-reads.ts",
+        "line": 18,
+        "contains": ["Contract not proven for return value of everyCallWrong"]
+      },
+      {
+        "code": "CP402",
+        "file": "src/callback-of-text-method.ts",
         "line": 8,
-        "contains": ["Contract not proven for return value of changed"]
+        "contains": [
+          "item cannot be moved into the function at src/callback-of-text-method.ts:7, which can run after changedByCallbackWrong returns: item is a parameter without Owned"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callback-of-text-method.ts",
+        "line": 11,
+        "contains": ["Contract not proven for return value of changedByCallbackWrong"]
       },
       {
         "code": "CP200",
@@ -157,6 +171,60 @@
         "contains": ["Contract violated: value assigned to item[name] in returnedWithItsCondition"]
       },
       {
+        "code": "CP100",
+        "file": "src/conditional-assignment.ts",
+        "line": 11,
+        "contains": ["Contract violated: return value of changedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/conditional-assignment.ts",
+        "line": 18,
+        "contains": ["Contract violated: return value of notChangedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/copy-after-change.ts",
+        "line": 35,
+        "contains": ["Contract not proven for return value of spreadCopyWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/copy-after-change.ts",
+        "line": 44,
+        "contains": ["Contract violated: return value of mapCopyWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/copy-after-change.ts",
+        "line": 53,
+        "contains": ["Contract violated: return value of filterCopyWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/copy-after-change.ts",
+        "line": 64,
+        "contains": ["Contract not proven for return value of sortedCopyWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/copy-after-change.ts",
+        "line": 83,
+        "contains": ["Contract violated: return value of capturedFieldWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/copy-after-change.ts",
+        "line": 94,
+        "contains": ["Contract violated: return value of filteredByFieldWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/copy-after-change.ts",
+        "line": 105,
+        "contains": ["Contract violated: return value of everyByFieldWrong"]
+      },
+      {
         "code": "CP200",
         "file": "src/deleted-element.ts",
         "line": 6,
@@ -196,15 +264,51 @@
       },
       {
         "code": "CP200",
+        "file": "src/destructuring-assignment-default.ts",
+        "line": 12,
+        "contains": ["return value of ofAFieldWrong"]
+      },
+      {
+        "code": "CP200",
         "file": "src/destructuring-assignment-in-loop.ts",
         "line": 8,
         "contains": ["Contract not proven for return value of changed"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/element-assignment.ts",
+        "line": 7,
+        "contains": ["Contract violated: value assigned to prices[0] in changedWrong"]
       },
       {
         "code": "CP200",
         "file": "src/exponent-assignment.ts",
         "line": 6,
         "contains": ["Contract not proven for return value of changed"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/field-assignment.ts",
+        "line": 10,
+        "contains": ["Contract violated: value assigned to item.price in changedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/field-compound-assignment.ts",
+        "line": 10,
+        "contains": ["Contract violated: value assigned to item.price in changedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/field-compound-assignment.ts",
+        "line": 13,
+        "contains": ["Contract violated: value assigned to item.price in multipliedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/field-increment.ts",
+        "line": 10,
+        "contains": ["Contract violated: value assigned to item.price in changedWrong"]
       },
       {
         "code": "CP100",
@@ -215,10 +319,214 @@
         ]
       },
       {
+        "code": "CP100",
+        "file": "src/field-read-after-call.ts",
+        "line": 23,
+        "contains": ["Contract violated: return value of afterAChangeWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/field-read-after-call.ts",
+        "line": 30,
+        "contains": ["Contract violated: return value of afterAGetterWrong"]
+      },
+      {
         "code": "CP200",
         "file": "src/frozen-object-write.ts",
         "line": 6,
         "contains": ["Contract not proven for return value of changed"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/global-object-write.ts",
+        "line": 10,
+        "contains": ["Contract violated: value assigned to container.price in changedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/hidden-change-in-loop.ts",
+        "line": 53,
+        "contains": ["Contract violated: return value of getterWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/hidden-change-in-loop.ts",
+        "line": 66,
+        "contains": ["Contract violated: return value of getterInPatternWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/hidden-change-in-loop.ts",
+        "line": 79,
+        "contains": ["Contract violated: return value of getterInSpreadWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/hidden-change-in-loop.ts",
+        "line": 91,
+        "contains": ["Contract violated: return value of textWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-change-in-loop.ts",
+        "line": 104,
+        "contains": ["Contract not proven for return value of iteratorWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/hidden-change-in-loop.ts",
+        "line": 115,
+        "contains": ["Contract violated: return value of callbackWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/hidden-change-in-loop.ts",
+        "line": 126,
+        "contains": ["Contract violated: return value of namedComparatorWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/increment-operators.ts",
+        "line": 13,
+        "contains": ["Contract violated: return value of changedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 22,
+        "contains": ["Contract not proven for return value of arrayPatternWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 27,
+        "contains": ["Contract not proven for return value of objectPatternWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 32,
+        "contains": ["Contract not proven for return value of nestedPatternWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 37,
+        "contains": ["Contract not proven for return value of restPatternWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 42,
+        "contains": ["Contract not proven for return value of defaultInAPatternWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 48,
+        "contains": ["Contract not proven for return value of loopTargetWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 54,
+        "contains": ["Contract not proven for return value of patternAsLoopTargetWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 60,
+        "contains": ["Contract not proven for return value of targetOfForInWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 67,
+        "contains": ["Contract not proven for return value of targetOfALoopWithBreakWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 72,
+        "contains": ["Contract not proven for return value of methodByNameWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 77,
+        "contains": ["Contract not proven for return value of methodInParenthesesWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 82,
+        "contains": ["Contract not proven for return value of methodWithAnAssertionWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 87,
+        "contains": ["Contract not proven for return value of assertedElementWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 92,
+        "contains": ["Contract not proven for return value of nonNullElementWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 97,
+        "contains": ["Contract not proven for return value of callbackOfMapWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 102,
+        "contains": ["Contract not proven for return value of callInACallbackWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 107,
+        "contains": ["Contract not proven for return value of restOfACallbackWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 115,
+        "contains": ["Contract not proven for return value of argumentsOfACallbackWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 123,
+        "contains": ["Contract not proven for return value of arrayOfReduceWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 128,
+        "contains": ["Contract not proven for return value of resultOfMapWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 133,
+        "contains": ["Contract not proven for return value of fieldWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 139,
+        "contains": ["Contract not proven for return value of fieldAsLoopTargetWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/known-contents-changed.ts",
+        "line": 147,
+        "contains": ["Contract not proven for return value of testedPartWrong"]
       },
       {
         "code": "CP200",
@@ -231,6 +539,24 @@
         "file": "src/logical-or-assignment.ts",
         "line": 6,
         "contains": ["Contract not proven for return value of changed"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/map-result-changed.ts",
+        "line": 24,
+        "contains": ["Contract violated: return value of changedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/map-result-changed.ts",
+        "line": 37,
+        "contains": ["Contract violated: return value of changedInLoopWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/map-result-changed.ts",
+        "line": 50,
+        "contains": ["Contract not proven for return value of changedByCallbackWrong"]
       },
       {
         "code": "CP100",
@@ -257,6 +583,18 @@
         ]
       },
       {
+        "code": "CP100",
+        "file": "src/module-constant-change.ts",
+        "line": 16,
+        "contains": ["Contract violated: variable shared.price of changedWrong when it returns"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/nested-field-write.ts",
+        "line": 10,
+        "contains": ["Contract violated: value assigned to basket.item.price in changedWrong"]
+      },
+      {
         "code": "CP200",
         "file": "src/nullish-assignment.ts",
         "line": 6,
@@ -275,10 +613,28 @@
         "contains": ["Contract not proven for return value of mergedPrice"]
       },
       {
+        "code": "CP100",
+        "file": "src/object-destructuring-assignment.ts",
+        "line": 11,
+        "contains": ["Contract violated: return value of changedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/object-destructuring-assignment.ts",
+        "line": 21,
+        "contains": ["return value of ofAPresentObjectWrong"]
+      },
+      {
         "code": "CP200",
         "file": "src/outer-function-variable.ts",
         "line": 9,
         "contains": ["Contract not proven for return value of changed"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/parameter-assignment.ts",
+        "line": 8,
+        "contains": ["Contract violated: value assigned to price in changedWrong"]
       },
       {
         "code": "CP200",
@@ -309,10 +665,10 @@
         "contains": ["Contract not proven for return value.price of reset"]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/remainder-assignment.ts",
-        "line": 6,
-        "contains": ["Contract not proven for return value of changed"]
+        "line": 12,
+        "contains": ["Contract violated: return value of changedWrong"]
       },
       {
         "code": "CP200",
@@ -321,22 +677,16 @@
         "contains": ["Contract not proven for return value of changed"]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/shift-assignment.ts",
-        "line": 8,
-        "contains": ["Contract not proven for return value of changed"]
+        "line": 14,
+        "contains": ["Contract violated: return value of changedWrong"]
       },
       {
         "code": "CP200",
         "file": "src/swapped-variables.ts",
         "line": 9,
         "contains": ["Contract not proven for return value of swapped"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/module-constant-change.ts",
-        "line": 16,
-        "contains": ["Contract violated: variable shared.price of changedWrong when it returns"]
       },
       {
         "code": "CP100",
@@ -361,6 +711,72 @@
         "file": "src/unknown-array-change.ts",
         "line": 31,
         "contains": ["Contract violated: value assigned to prices[0] in lower"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/variable-assignment.ts",
+        "line": 11,
+        "contains": ["Contract violated: return value of changedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/variable-pattern-write.ts",
+        "line": 16,
+        "contains": ["Contract violated: return value of shorthandWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/variable-pattern-write.ts",
+        "line": 20,
+        "contains": ["Contract violated: value assigned to price in conditionWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/variable-pattern-write.ts",
+        "line": 21,
+        "contains": ["Contract violated: return value of conditionWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/variable-pattern-write.ts",
+        "line": 26,
+        "contains": ["Contract not proven for return value of defaultWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/variable-pattern-write.ts",
+        "line": 31,
+        "contains": ["Contract not proven for return value of defaultOfAFieldWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/variable-pattern-write.ts",
+        "line": 38,
+        "contains": ["Contract not proven for return value of inALoopWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/variable-pattern-write.ts",
+        "line": 46,
+        "contains": ["Contract not proven for return value of inTryWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/variable-pattern-write.ts",
+        "line": 55,
+        "contains": ["Contract not proven for return value of inAFunctionWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/variable-pattern-write.ts",
+        "line": 65,
+        "contains": ["Contract not proven for return value of inASwitchWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/variable-pattern-write.ts",
+        "line": 71,
+        "contains": ["Contract not proven for return value of patternOfALoopWrong"]
       },
       {
         "code": "CP200",

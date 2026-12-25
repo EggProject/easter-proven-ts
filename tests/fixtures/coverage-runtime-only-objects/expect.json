@@ -71,6 +71,12 @@
       "expression": "module.indexed([1])",
       "throws": "ContractViolation",
       "message": "parameter sum (src/array-reduce-start.ts:20): got -1"
+    },
+    {
+      "module": "split-group-returned.js",
+      "expression": "module.price(\"x,b,c\")",
+      "throws": "ContractViolation",
+      "message": "violated at cut return value[1] (src/split-group-returned.ts:4): got undefined"
     }
   ]
 }

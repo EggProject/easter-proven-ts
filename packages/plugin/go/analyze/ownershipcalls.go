@@ -411,8 +411,8 @@ func (analyzer *Analyzer) parameterType(call *shimast.Node, index int) *shimchec
 func arrayWriters() []string {
 	return []string{
 		pushMethod,
-		"pop",
-		"shift",
+		popMethod,
+		shiftMethod,
 		unshiftMethod,
 		spliceMethod,
 		sortMethod,
@@ -708,6 +708,15 @@ func (walker *ownershipWalker) propertyHolders(properties []*shimast.Node) []*ho
 
 // sameArrayMethods return the array they are called on.
 func sameArrayMethods() []string { return []string{sortMethod, "reverse", fillMethod, "copyWithin"} }
+
+// elementMethods return an element of the array or a new array of its
+// elements.
+func elementMethods() []string {
+	return []string{
+		filterMethod, "slice", "concat", toSortedMethod, "toReversed", "toSpliced", "with", findMethod, "findLast",
+		"at", "flat", popMethod, shiftMethod, spliceMethod, "values",
+	}
+}
 
 // resultHolders are the holders of the result of a call. The result of a
 // function of the project can be, hold or be a part of the arguments the

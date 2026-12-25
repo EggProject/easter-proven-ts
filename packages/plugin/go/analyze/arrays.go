@@ -23,7 +23,7 @@ func implies(condition, consequence smt.Term) smt.Term {
 func (prover *prover) shapedArray(declared *shape, label string) *arrayHandle {
 	handle := &arrayHandle{
 		element: declared.element(), given: nil, label: label, mutable: !declared.readonly, epoch: prover.epoch,
-		snapshot: nil, fresh: false, identity: newIdentity(),
+		snapshot: nil, fresh: false, identity: newIdentity(), split: nil,
 	}
 	handle.snapshot = prover.shapedSnapshot(handle, handle.element)
 
@@ -45,7 +45,7 @@ func (prover *prover) shapedSnapshot(handle *arrayHandle, elementShape *shape) *
 
 			return element, facts
 		},
-		indexed: map[int]value{}, parts: nil, quantified: nil, read: nil, literal: false,
+		indexed: map[int]value{}, parts: nil, quantified: nil, read: nil, at: nil, literal: false,
 	}
 }
 
@@ -66,58 +66,82 @@ func lengthFact(length smt.Term) smt.Term {
 func (prover *prover) unknownArray(label string) *arrayHandle {
 	return &arrayHandle{
 		element: nil, given: nil, label: label, mutable: false, epoch: prover.epoch,
-		snapshot: prover.unknownSnapshot(label), fresh: false, identity: newIdentity(),
+		snapshot: prover.unknownSnapshot(label), fresh: false, identity: newIdentity(), split: nil,
 	}
 }
 
-// snapshotOf returns what the prover knows about an array now: a mutable
-// array read after a call or a write gets a new snapshot.
+// snapshotOf returns what the prover knows about an array in the current epoch:
+// a mutable array read after a call or a write gets a new snapshot. The parts of
+// split that a new one describes can be undefined like those before.
 func (prover *prover) snapshotOf(handle *arrayHandle) *arraySnapshot {
-	if handle.identity.stale(prover.epoch) && (handle.element != nil || !handle.mutable || handle.snapshot.literal) {
+	if known, found := handle.identity.snapshots[prover.epoch]; found && prover.past {
+		return known
+	}
+
+	exposed := handle.isExposed(prover.epoch)
+	if !exposed && !prover.readsAgain(handle) {
+		return handle.snapshot
+	}
+
+	next := prover.nextSnapshot(handle, exposed)
+	prover.keepGroups(handle, next)
+
+	if prover.past {
+		handle.identity.snapshots[prover.epoch] = next
+
+		return next
+	}
+
+	handle.identity.snapshots[handle.epoch] = handle.snapshot
+	handle.snapshot, handle.epoch = next, prover.epoch
+
+	if exposed {
 		// From now on the array is an array the prover knows nothing about.
-		handle.element, handle.mutable, handle.epoch = nil, true, prover.epoch
-		handle.snapshot = prover.unknownSnapshotBecause(handle.label, exposedReason, exposedReason)
-
-		return handle.snapshot
+		handle.element, handle.mutable = nil, true
 	}
 
-	if snapshot, found := prover.contractSnapshot(handle); found {
-		return snapshot
-	}
-
-	if prover.snapshotHolds(handle) {
-		return handle.snapshot
-	}
-
-	handle.epoch = prover.epoch
-	if handle.element != nil {
-		handle.snapshot = prover.shapedSnapshot(handle, handle.element)
-	} else {
-		handle.snapshot = prover.unknownSnapshot(handle.label)
-	}
-
-	return handle.snapshot
+	return next
 }
 
-// snapshotHolds reports whether nothing can have changed an array since its
-// snapshot was made.
-func (prover *prover) snapshotHolds(handle *arrayHandle) bool {
-	return handle.epoch == prover.epoch || !handle.mutable && prover.keepsReadonly(handle.identity, handle.epoch)
+// isExposed reports whether a reference without the contract of the array can
+// have changed it, and the prover still knows something that this makes false.
+func (handle *arrayHandle) isExposed(epoch int) bool {
+	return handle.identity.stale(epoch) && (handle.element != nil || !handle.mutable || handle.snapshot.literal)
 }
 
-// contractSnapshot is a new snapshot of an array whose facts the type of the
-// parameter a callee borrowed it as gives in this epoch, and false for any
-// other array.
-func (prover *prover) contractSnapshot(handle *arrayHandle) (*arraySnapshot, bool) {
+// readsAgain reports whether other code can have changed an array since the
+// prover read it: a mutable one, one that a callee borrowed, and a readonly one
+// that another reference can write.
+func (prover *prover) readsAgain(handle *arrayHandle) bool {
+	return handle.epoch != prover.epoch && (handle.mutable || handle.identity.contractAt(prover.epoch) != nil ||
+		!prover.keepsReadonly(handle.identity, handle.epoch))
+}
+
+// nextSnapshot is a new snapshot of an array that could have changed: exposed
+// says that a reference without its contract could have changed it. An array a
+// callee borrowed has the type of its parameter.
+func (prover *prover) nextSnapshot(handle *arrayHandle, exposed bool) *arraySnapshot {
 	contract := handle.identity.contractAt(prover.epoch)
-	if contract == nil || handle.epoch == prover.epoch {
-		return nil, false
+
+	switch {
+	case exposed:
+		return prover.changedSnapshot(handle, exposedReason, exposedReason)
+	case contract != nil:
+		return prover.shapedSnapshot(handle, contract.element())
+	case handle.element != nil:
+		return prover.shapedSnapshot(handle, handle.element)
+	default:
+		return prover.changedSnapshot(handle, unknownArrayReason, unknownElementReason)
 	}
+}
 
-	handle.epoch = prover.epoch
-	handle.snapshot = prover.shapedSnapshot(handle, contract.element())
+// changedSnapshot is a snapshot of an array that something could have changed:
+// whatever changed it, it is still an array.
+func (prover *prover) changedSnapshot(handle *arrayHandle, lengthReason, elementReason string) *arraySnapshot {
+	unknown := prover.unknownSnapshotBecause(handle.label, lengthReason, elementReason)
+	prover.assume([]smt.Term{lengthFact(unknown.length)}, handle.label+".length: the length of an array")
 
-	return handle.snapshot, true
+	return unknown
 }
 
 // anyElement is an arbitrary element of an array, with the facts it
@@ -139,18 +163,24 @@ func (prover *prover) elementWhen(
 	return prover.elementOf(prover.snapshotOf(handle), node, label, exists)
 }
 
-// copiedElement is elementWhen for an array made from another one: copied is
-// what was known about source then. A number, a string or a boolean was copied
-// and has the facts of that time. An object is shared, and has the facts of
-// now.
+// copiedElement is elementWhen for an array made from another one in an epoch. A
+// number, a string or a boolean was copied and has the facts of that time. An
+// object is shared, and has the facts of now.
 func (prover *prover) copiedElement(
-	source *arrayHandle, copied *arraySnapshot, node *shimast.Node, label string, exists smt.Term,
+	epoch int, source *arrayHandle, node *shimast.Node, label string, exists smt.Term,
 ) (value, []smt.Term) {
-	if source.element != nil && holdsNoObject(source.element) {
-		return prover.elementOf(copied, node, label, exists)
+	if element := givenElement(source); element == nil || holdsNoObject(element) {
+		return prover.elementAsOf(epoch, source, node, label, exists)
 	}
 
-	return prover.elementWhen(source, node, label, exists)
+	var (
+		element value
+		facts   []smt.Term
+	)
+
+	prover.inPresent(func() { element, facts = prover.elementWhen(source, node, label, exists) })
+
+	return element, facts
 }
 
 // elementOf is an arbitrary element of an array with a snapshot.
@@ -226,7 +256,7 @@ func (prover *prover) literalElement(
 			continue
 		}
 
-		element, elementFacts := prover.copiedElement(part.spread, part.copied, node, label, exists)
+		element, elementFacts := prover.copiedElement(part.epoch, part.spread, node, label, exists)
 		candidates = append(candidates, element)
 		facts = append(facts, elementFacts...)
 	}
@@ -290,7 +320,7 @@ func (prover *prover) indexRead(handle *arrayHandle, index int, node *shimast.No
 
 	label := handle.label + "[" + strconv.Itoa(index) + "]"
 	inBounds := smt.Compare(settings.LessThan, smt.Number(float64(index)), snapshot.length)
-	element, facts := snapshot.element(node, label, inBounds)
+	element, facts := snapshot.elementAt(index, node, label, inBounds)
 	prover.assume([]smt.Term{implies(inBounds, smt.And(facts...))}, label+": an element when the index is in bounds")
 	prover.assume(quantifiedFacts(snapshot, element, inBounds), label+": the facts of every element")
 
@@ -299,6 +329,23 @@ func (prover *prover) indexRead(handle *arrayHandle, index int, node *shimast.No
 	snapshot.indexed[index] = element
 
 	return element
+}
+
+// elementAt is the element at a literal index: the one the array knows for the
+// position, or an arbitrary one.
+func (snapshot *arraySnapshot) elementAt(
+	position int,
+	node *shimast.Node,
+	label string,
+	exists smt.Term,
+) (value, []smt.Term) {
+	if snapshot.at != nil {
+		if element, facts, found := snapshot.at(position); found {
+			return element, facts
+		}
+	}
+
+	return snapshot.element(node, label, exists)
 }
 
 // symbolicIndexRead reads values[index] for an index that is not a literal:
@@ -332,19 +379,21 @@ func (prover *prover) symbolicIndexRead(handle *arrayHandle, index value, node *
 	return element
 }
 
-// literalIndexRead reads a literal index of an array literal.
+// literalIndexRead reads a literal index of an array literal. An index behind a
+// spread array, or behind the end, is an unanalysed value, which is undefined
+// when the array is not that long.
 func (prover *prover) literalIndexRead(snapshot *arraySnapshot, index int, node *shimast.Node) value {
-	if index >= len(snapshot.parts) {
-		return prover.opaqueOf(node, nodeText(prover.file, node)+" (index not proven in bounds)")
+	if index < len(snapshot.parts) && !hasSpread(snapshot.parts[:index+singleArgument]) {
+		return snapshot.parts[index].value
 	}
 
-	for _, part := range snapshot.parts[:index+singleArgument] {
-		if part.spread != nil {
-			return prover.opaqueOf(node, nodeText(prover.file, node)+" (index not proven in bounds)")
-		}
-	}
+	text := nodeText(prover.file, node)
 
-	return snapshot.parts[index].value
+	element := prover.withGroup(
+		prover.opaqueOf(node, text+" (index not proven in bounds)"), spreadSplit(snapshot.parts), text,
+	)
+
+	return element.withAbsent(smt.Compare(settings.LessOrEqual, snapshot.length, smt.Number(float64(index))))
 }
 
 // arrayLiteral evaluates [a, b, ...rest]. A hole or a spread of something
@@ -374,10 +423,10 @@ func (prover *prover) arrayLiteral(node *shimast.Node) value {
 
 	return arrayOf(&arrayHandle{
 		element: nil, given: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true,
-		identity: newIdentity(),
+		identity: newIdentity(), split: spreadSplit(parts),
 		snapshot: &arraySnapshot{
 			literal: true, parts: parts, length: length, element: nil, indexed: map[int]value{},
-			quantified: nil, read: nil,
+			quantified: nil, read: nil, at: nil,
 		},
 	})
 }
@@ -387,21 +436,40 @@ func (prover *prover) arrayLiteral(node *shimast.Node) value {
 func (prover *prover) arrayLiteralPart(element *shimast.Node) (arrayPart, smt.Term, bool) {
 	switch element.Kind {
 	case shimast.KindOmittedExpression:
-		return arrayPart{spread: nil, copied: nil, value: absentValue()}, smt.Number(firstLength), false
+		return arrayPart{
+			spread: nil, copied: nil, value: absentValue(), epoch: prover.epoch,
+		}, smt.Number(firstLength), false
 	case shimast.KindSpreadElement:
 		spread := prover.value(element.Expression())
 		if spread.array == nil || spread.mayBeAbsent() {
-			return arrayPart{spread: nil, copied: nil, value: unknownValue()}, smt.Number(firstLength), false
+			return arrayPart{
+				spread: nil, copied: nil, value: unknownValue(), epoch: prover.epoch,
+			}, smt.Number(firstLength), false
 		}
 
 		copied := prover.snapshotOf(spread.array)
+		part := arrayPart{spread: spread.array, copied: copied, value: unknownValue(), epoch: prover.epoch}
 
-		return arrayPart{spread: spread.array, copied: copied, value: unknownValue()}, copied.length, true
+		return part, copied.length, true
 	default:
-		return arrayPart{
-			spread: nil, copied: nil, value: prover.stored(prover.value(element)),
-		}, smt.Number(firstLength), true
+		part := arrayPart{
+			spread: nil, copied: nil, value: prover.stored(prover.value(element)), epoch: prover.epoch,
+		}
+
+		return part, smt.Number(firstLength), true
 	}
+}
+
+// spreadSplit is a result of split with groups whose parts an array literal
+// copies, or nil.
+func spreadSplit(parts []arrayPart) *splitResult {
+	for _, part := range parts {
+		if part.spread != nil && groupsOf(part.spread) != nil {
+			return part.spread.split
+		}
+	}
+
+	return nil
 }
 
 func hasSpread(parts []arrayPart) bool {

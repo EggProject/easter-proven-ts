@@ -46,6 +46,8 @@ const (
 	addition       = "+"
 	multiplication = "*"
 	division       = "/"
+	remainder      = "%"
+	power          = "**"
 )
 
 // undefinedText is the JavaScript text of undefined.
@@ -117,6 +119,9 @@ type Analyzer struct {
 	constants *constantUses
 	// reportedPlaces remembers for a function what placesReported found.
 	reportedPlaces map[*shimast.Node]map[*shimast.Node]bool
+	// unchanged remembers for each constant whether nothing in its module can
+	// change its object (isUnchanged).
+	unchanged map[*shimast.Symbol]bool
 	// library is every contract of the library, ordered by name, once read.
 	library          []*Contract
 	workingDirectory string
@@ -157,6 +162,7 @@ func New(
 		escapingFunctions: map[*shimast.Node]map[*shimast.Symbol]bool{},
 		trusted:           map[*shimast.Symbol]bool{},
 		constants:         nil,
+		unchanged:         map[*shimast.Symbol]bool{},
 		reportedPlaces:    map[*shimast.Node]map[*shimast.Node]bool{},
 		ownership:         true,
 		library:           nil,

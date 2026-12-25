@@ -79,7 +79,7 @@ func (analyzer *Analyzer) typeMayBeThenable(current *shimchecker.Type) bool {
 func (prover *prover) awaitExpression(node *shimast.Node) value {
 	result := prover.settled(node.Expression(), node)
 	prover.obligateBorrowedAt(node, diagnostic.WhenItAwaits)
-	prover.startEpoch()
+	prover.nextEpoch()
 
 	return result
 }
@@ -90,7 +90,7 @@ func (prover *prover) awaitExpression(node *shimast.Node) value {
 func (prover *prover) yieldExpression(node *shimast.Node) value {
 	prover.walk(node)
 	prover.obligateBorrowedAt(node, diagnostic.WhenItYields)
-	prover.startEpoch()
+	prover.nextEpoch()
 	prover.resumed = prover.epoch
 
 	return prover.opaqueOf(node, nodeText(prover.file, node))
@@ -284,12 +284,14 @@ func (prover *prover) settledDeclared(call, typed *shimast.Node, declared *shape
 		return prover.settledOptional(call, typed, declared, label)
 	}
 
-	return prover.callGiving(call, func(*shimast.Node, []value) (value, bool) {
-		if declared.kind == shapeAnything {
-			return prover.unanalysedSettled(call, typed), true
-		}
+	return prover.chain(call, func(call *shimast.Node) value {
+		return prover.callGiving(call, func(*shimast.Node, []value) (value, bool) {
+			if declared.kind == shapeAnything {
+				return prover.unanalysedSettled(call, typed), true
+			}
 
-		return prover.declaredResult(declared, label, typed)
+			return prover.declaredResult(declared, label, typed)
+		})
 	})
 }
 
@@ -334,15 +336,17 @@ func (prover *prover) declaredResult(declared *shape, label string, node *shimas
 func (prover *prover) listedArray(values []value, label string) *arrayHandle {
 	parts := make([]arrayPart, settings.EmptyLength, len(values))
 	for _, listed := range values {
-		parts = append(parts, arrayPart{spread: nil, copied: nil, value: prover.stored(listed)})
+		parts = append(parts, arrayPart{
+			spread: nil, copied: nil, value: prover.stored(listed), epoch: prover.epoch,
+		})
 	}
 
 	return &arrayHandle{
 		element: nil, given: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true,
-		identity: newIdentity(),
+		identity: newIdentity(), split: nil,
 		snapshot: &arraySnapshot{
 			literal: true, parts: parts, length: smt.Number(float64(len(parts))), element: nil,
-			indexed: map[int]value{}, quantified: nil, read: nil,
+			indexed: map[int]value{}, quantified: nil, read: nil, at: nil,
 		},
 	}
 }

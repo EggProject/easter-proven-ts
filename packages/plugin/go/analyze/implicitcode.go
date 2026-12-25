@@ -421,7 +421,7 @@ func (prover *prover) implicitRun(node *shimast.Node) {
 	}
 
 	prover.obligateBorrowedDuring(node, nodeText(prover.file, node), effects)
-	prover.startEpoch()
+	prover.nextEpoch()
 }
 
 // implicitEffects is what evaluating an expression runs without a call, nil

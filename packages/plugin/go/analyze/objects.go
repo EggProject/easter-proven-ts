@@ -70,6 +70,10 @@ func (prover *prover) observeValue(label string, observed value) {
 	if observed.isScalar() {
 		prover.observe = append(prover.observe, smt.Observed{Label: label, Term: observed.term})
 	}
+
+	if observed.mayBeAbsent() {
+		prover.observe = append(prover.observe, smt.Observed{Label: absentLabel + label, Term: *observed.absent})
+	}
 }
 
 // assume adds facts as hypotheses, described by text.
@@ -147,7 +151,7 @@ func (prover *prover) orderedField(object *objectValue, name string, node *shima
 		return prover.shapedField(object, contract, name, node, label+" after "+object.identity.contractCall)
 	}
 
-	if object.isLiteral && (!object.mutable || object.epoch == prover.epoch) {
+	if object.isLiteral && (!object.mutable || prover.epoch <= object.epoch) {
 		return literalField(object, name)
 	}
 
@@ -211,9 +215,8 @@ func (prover *prover) shapedField(
 		return prover.opaqueOf(node, label+" (not a field of "+objectShape.name+")")
 	}
 
-	if cached, found := object.cache[name]; found &&
-		(cached.epoch == prover.epoch || declared.readonly && prover.keepsReadonly(object.identity, cached.epoch)) {
-		return cached.value
+	if cached, found := prover.cachedField(object, name); found {
+		return cached
 	}
 
 	fieldShape := declared.shape
@@ -224,7 +227,12 @@ func (prover *prover) shapedField(
 	fieldValue := prover.assumeFresh(fieldShape, label, node)
 	adopt(fieldValue, object, nil)
 	prover.observeValue(label, fieldValue)
-	object.cache[name] = cachedField{value: fieldValue, epoch: prover.epoch}
+
+	if declared.readonly {
+		object.rememberReadonly(name, fieldValue, prover.epoch)
+	} else {
+		object.remember(name, fieldValue, prover.epoch)
+	}
 
 	return fieldValue
 }
@@ -233,7 +241,7 @@ func (prover *prover) shapedField(
 // the same: no other reference can write it, and the code that runs through a
 // generator has not run since.
 func (prover *prover) keepsReadonly(container *identity, epoch int) bool {
-	return epoch >= prover.resumed && !container.isLoose()
+	return min(epoch, prover.epoch) >= prover.resumed && !container.isLoose()
 }
 
 // literalField reads a field of an object literal: the value written in it,
@@ -338,7 +346,7 @@ func (prover *prover) spreadFields(spread value) ([]objectField, bool) {
 	}
 
 	if object.isLiteral {
-		return slices.Clone(object.literal), !object.mutable || object.epoch == prover.epoch
+		return slices.Clone(object.literal), !object.mutable || prover.epoch <= object.epoch
 	}
 
 	if object.shape == nil {
@@ -354,8 +362,8 @@ func (prover *prover) spreadFields(spread value) ([]objectField, bool) {
 }
 
 // bindPattern binds the names of a destructuring pattern. A name taken from
-// a field of a known object without a default value gets the field; every
-// other name is an unanalysed value.
+// a field of a known object, or from a part of split, without a default value
+// gets that value; every other name is an unanalysed value.
 func (prover *prover) bindPattern(pattern *shimast.Node, initial value) {
 	if pattern.Kind == shimast.KindObjectBindingPattern && initial.object != nil && !initial.mayBeAbsent() {
 		for _, element := range pattern.Elements() {
@@ -365,7 +373,40 @@ func (prover *prover) bindPattern(pattern *shimast.Node, initial value) {
 		return
 	}
 
+	if pattern.Kind == shimast.KindArrayBindingPattern {
+		for position, element := range pattern.Elements() {
+			prover.bindArrayElement(element, position, initial)
+		}
+
+		return
+	}
+
 	prover.bindUnknownPattern(pattern)
+}
+
+// bindArrayElement binds one element of an array destructuring pattern.
+func (prover *prover) bindArrayElement(element *shimast.Node, position int, initial value) {
+	name := element.Name()
+	if name == nil || name.Kind != shimast.KindIdentifier {
+		prover.bindUnknownPattern(element)
+
+		return
+	}
+
+	symbol := prover.symbolOf(name)
+	if symbol == nil {
+		return
+	}
+
+	if element.AsBindingElement().DotDotDotToken == nil && element.Initializer() == nil {
+		if taken, known := prover.takenPart(initial, position, name); known {
+			prover.state[symbol] = taken
+
+			return
+		}
+	}
+
+	prover.state[symbol] = prover.destructured(name, initial)
 }
 
 // bindObjectElement binds one element of an object destructuring pattern.

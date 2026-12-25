@@ -1,6 +1,8 @@
 package analyze
 
 import (
+	"math"
+
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -16,7 +18,7 @@ func (prover *prover) prefixUnary(node *shimast.Node) value {
 	}
 
 	if operand.isScalar() {
-		if result, found := unaryOperation(unary.Operator, operand.term); found {
+		if result, found := unaryOperation(unary.Operator, operandOf(operand)); found {
 			return scalarValue(result)
 		}
 	}
@@ -24,18 +26,30 @@ func (prover *prover) prefixUnary(node *shimast.Node) value {
 	return prover.opaqueOf(node, nodeText(prover.file, node))
 }
 
-// unaryOperation encodes unary -, unary + and ! on a known operand.
+// unaryOperation encodes unary -, unary +, ~ and ! on a known operand.
 func unaryOperation(operator shimast.Kind, operand smt.Term) (smt.Term, bool) {
 	switch {
 	case operator == shimast.KindMinusToken && operand.Sort == smt.Float:
-		return smt.Negate(operand), true
+		return negated(operand), true
 	case operator == shimast.KindPlusToken && operand.Sort == smt.Float:
 		return operand, true
+	case operator == shimast.KindTildeToken && operand.Sort == smt.Float:
+		return smt.BitwiseNot(operand), true
 	case operator == shimast.KindExclamationToken && operand.Sort == smt.Boolean:
 		return smt.Not(operand), true
 	default:
 		return operand, false
 	}
+}
+
+// negated is unary -. The operand of -1 is a number that is known, and so is
+// the result.
+func negated(operand smt.Term) smt.Term {
+	if number, literal := operand.NumberLiteral(); literal {
+		return smt.Number(-number)
+	}
+
+	return smt.Negate(operand)
 }
 
 // increment applies ++ or -- to target and returns the new value.
@@ -48,7 +62,7 @@ func (prover *prover) increment(target *shimast.Node, operator shimast.Kind, old
 			operation = settings.Subtraction
 		}
 
-		updated = scalarValue(smt.Arithmetic(operation, old.term, smt.Number(incrementStep)))
+		updated = scalarValue(smt.Arithmetic(operation, operandOf(old), smt.Number(incrementStep)))
 	}
 
 	prover.assign(target, updated)
@@ -66,7 +80,7 @@ func (prover *prover) assign(assigned *shimast.Node, stored value) {
 		return
 	}
 
-	symbol := prover.symbolOf(assigned)
+	symbol := prover.assignedSymbol(assigned)
 	if symbol == nil {
 		return
 	}
@@ -91,12 +105,26 @@ func (prover *prover) assign(assigned *shimast.Node, stored value) {
 	}
 }
 
+// assignedSymbol is the variable an identifier names where it is assigned. A
+// shorthand property { name } of a pattern names a property too.
+func (prover *prover) assignedSymbol(identifier *shimast.Node) *shimast.Symbol {
+	if property := identifier.Parent; property != nil && property.Kind == shimast.KindShorthandPropertyAssignment {
+		return prover.analyzer.checker.GetShorthandAssignmentValueSymbol(property)
+	}
+
+	return prover.symbolOf(identifier)
+}
+
 // arithmeticOperators maps the JavaScript arithmetic operators to their
 // SMT operation.
 func arithmeticOperators() map[shimast.Kind]string {
 	return map[shimast.Kind]string{
 		shimast.KindPlusToken: addition, shimast.KindMinusToken: settings.Subtraction,
 		shimast.KindAsteriskToken: multiplication, shimast.KindSlashToken: division,
+		shimast.KindPercentToken: remainder, shimast.KindAsteriskAsteriskToken: power,
+		shimast.KindAmpersandToken: "&", shimast.KindBarToken: "|", shimast.KindCaretToken: "^",
+		shimast.KindLessThanLessThanToken: "<<", shimast.KindGreaterThanGreaterThanToken: ">>",
+		shimast.KindGreaterThanGreaterThanGreaterThanToken: ">>>",
 	}
 }
 
@@ -105,6 +133,10 @@ func compoundOperators() map[shimast.Kind]string {
 	return map[shimast.Kind]string{
 		shimast.KindPlusEqualsToken: addition, shimast.KindMinusEqualsToken: settings.Subtraction,
 		shimast.KindAsteriskEqualsToken: multiplication, shimast.KindSlashEqualsToken: division,
+		shimast.KindPercentEqualsToken: remainder, shimast.KindAsteriskAsteriskEqualsToken: power,
+		shimast.KindAmpersandEqualsToken: "&", shimast.KindBarEqualsToken: "|", shimast.KindCaretEqualsToken: "^",
+		shimast.KindLessThanLessThanEqualsToken: "<<", shimast.KindGreaterThanGreaterThanEqualsToken: ">>",
+		shimast.KindGreaterThanGreaterThanGreaterThanEqualsToken: ">>>",
 	}
 }
 
@@ -134,6 +166,8 @@ func (prover *prover) binary(node *shimast.Node) value {
 		return prover.value(expression.Right)
 	case shimast.KindAmpersandAmpersandToken, shimast.KindBarBarToken:
 		return prover.logical(node)
+	case shimast.KindQuestionQuestionToken:
+		return prover.nullish(node)
 	default:
 		if isAssignmentOperator(expression.OperatorToken.Kind) {
 			return prover.compoundAssignment(node)
@@ -143,20 +177,21 @@ func (prover *prover) binary(node *shimast.Node) value {
 	}
 }
 
-// compoundAssignment evaluates +=, -=, *= and /=; any other compound
-// assignment stores an unknown value.
+// compoundAssignment evaluates the compound assignments. The logical ones store
+// what the operator gives: the old value again when the right side does not run.
 func (prover *prover) compoundAssignment(node *shimast.Node) value {
 	expression := node.AsBinaryExpression()
 
 	operation, modelled := compoundOperators()[expression.OperatorToken.Kind]
 	if !modelled {
-		prover.value(expression.Right)
+		stored := prover.logicalAssigned(node)
+		if !stored.isKnown() {
+			stored.source = node
+		}
 
-		stored := unknownValue()
-		stored.source = node
 		prover.assign(expression.Left, stored)
 
-		return prover.opaqueOf(node, nodeText(prover.file, node))
+		return stored
 	}
 
 	left := prover.value(expression.Left)
@@ -164,12 +199,21 @@ func (prover *prover) compoundAssignment(node *shimast.Node) value {
 
 	stored := unknownValue()
 	if left.isScalar() && right.isScalar() {
-		stored = prover.arithmetic(node, operation, left.term, right.term)
+		stored = prover.arithmetic(node, operation, left, right)
 	}
 
 	prover.assign(expression.Left, stored)
 
 	return stored
+}
+
+// logicalAssigned is the value that &&=, ||= or ??= stores.
+func (prover *prover) logicalAssigned(node *shimast.Node) value {
+	if node.AsBinaryExpression().OperatorToken.Kind == shimast.KindQuestionQuestionEqualsToken {
+		return prover.nullish(node)
+	}
+
+	return prover.logical(node)
 }
 
 // operation evaluates a binary operator without side effects of its own.
@@ -189,16 +233,18 @@ func (prover *prover) operation(node *shimast.Node) value {
 	}
 
 	if operation, found := arithmeticOperators()[operator]; found {
-		return prover.arithmetic(node, operation, left.term, right.term)
+		return prover.arithmetic(node, operation, left, right)
 	}
+
+	prover.compareLengths(left.term, right.term)
 
 	relation, found := relationOperators()[operator]
 	if found && left.term.Sort == smt.Float && right.term.Sort == smt.Float {
-		return scalarValue(smt.Compare(relation, left.term, right.term))
+		return scalarValue(smt.Compare(relation, operandOf(left), operandOf(right)))
 	}
 
 	if equality, found := equalityOperators()[operator]; found {
-		return scalarValue(equality(left.term, right.term))
+		return scalarValue(equality(left, right))
 	}
 
 	return prover.opaqueOf(node, nodeText(prover.file, node))
@@ -213,8 +259,7 @@ func undefinedComparison(operator shimast.Kind, left, right value) (smt.Term, bo
 		left, right = right, left
 	}
 
-	isKnown := left.isKnown()
-	if !isUndefined(right) || !isKnown {
+	if !isUndefined(right) || !left.isKnown() {
 		return none, false
 	}
 
@@ -235,11 +280,47 @@ func isUndefined(current value) bool {
 }
 
 // equalityOperators maps === and !== to their encoding.
-func equalityOperators() map[shimast.Kind]func(left, right smt.Term) smt.Term {
-	return map[shimast.Kind]func(left, right smt.Term) smt.Term{
-		shimast.KindEqualsEqualsEqualsToken:      strictEqual,
-		shimast.KindExclamationEqualsEqualsToken: strictNotEqual,
+func equalityOperators() map[shimast.Kind]func(left, right value) smt.Term {
+	return map[shimast.Kind]func(left, right value) smt.Term{
+		shimast.KindEqualsEqualsEqualsToken: strictEqualValues,
+		shimast.KindExclamationEqualsEqualsToken: func(left, right value) smt.Term {
+			return smt.Not(strictEqualValues(left, right))
+		},
 	}
+}
+
+// operandOf is what an operator on numbers or booleans sees of a value: the
+// number that undefined converts to is NaN, and its boolean is false
+// (ECMAScript, ToNumber and ToBoolean).
+func operandOf(current value) smt.Term {
+	if !current.mayBeAbsent() {
+		return current.term
+	}
+
+	switch current.term.Sort {
+	case smt.Float:
+		return smt.IfThenElse(*current.absent, smt.Number(math.NaN()), current.term)
+	case smt.Boolean:
+		return smt.And(smt.Not(*current.absent), current.term)
+	default:
+		return current.term
+	}
+}
+
+// strictEqualValues is === on two values: undefined equals undefined and
+// nothing else (ECMAScript, IsStrictlyEqual).
+func strictEqualValues(left, right value) smt.Term {
+	equal := strictEqual(left.term, right.term)
+	if !left.mayBeAbsent() && !right.mayBeAbsent() {
+		return equal
+	}
+
+	leftAbsent, rightAbsent := absentTerm(left), absentTerm(right)
+
+	return smt.Or(
+		smt.And(leftAbsent, rightAbsent),
+		smt.And(smt.Not(leftAbsent), smt.Not(rightAbsent), equal),
+	)
 }
 
 // strictEqual evaluates ===. Values of different types are never strictly
@@ -256,42 +337,34 @@ func strictEqual(left, right smt.Term) smt.Term {
 	return smt.Equal(left, right)
 }
 
-// strictNotEqual evaluates !==, the negation of ===.
-func strictNotEqual(left, right smt.Term) smt.Term {
-	if left.Sort != right.Sort {
-		return smt.BooleanLiteral(true)
-	}
-
-	return smt.Not(strictEqual(left, right))
-}
-
-// arithmetic encodes + - * / on two numbers, and + on two strings.
-func (prover *prover) arithmetic(node *shimast.Node, operation string, left, right smt.Term) value {
+// arithmetic encodes the arithmetic and bitwise operators on two numbers, and +
+// with a text.
+func (prover *prover) arithmetic(node *shimast.Node, operation string, left, right value) value {
 	switch {
-	case left.Sort == smt.Float && right.Sort == smt.Float:
-		return scalarValue(smt.Arithmetic(operation, left, right))
-	case operation == addition && left.Sort == smt.String && right.Sort == smt.String:
-		return scalarValue(smt.Concatenate(left, right))
+	case left.term.Sort == smt.Float && right.term.Sort == smt.Float:
+		return prover.calculation(node, operation, operandOf(left), operandOf(right))
+	case operation == addition && (left.term.Sort == smt.String || right.term.Sort == smt.String):
+		return prover.joined(node, left, right)
 	}
 
 	return prover.opaqueOf(node, nodeText(prover.file, node))
 }
 
 // logical evaluates && and ||. The right operand runs only when the left one
-// lets it, so its obligations get that guard.
+// lets it, so its obligations get that guard. The left operand decides by its
+// boolean, which is false for undefined, and the result is the operand itself,
+// which can still be undefined (ECMAScript, Binary Logical Operators).
 func (prover *prover) logical(node *shimast.Node) value {
 	expression := node.AsBinaryExpression()
-	and := expression.OperatorToken.Kind == shimast.KindAmpersandAmpersandToken
 	left := prover.value(expression.Left)
 	path := prover.path
+	isCondition := left.isScalar() && left.term.Sort == smt.Boolean
 
-	if left.isScalar() && left.term.Sort == smt.Boolean {
-		guard := left.term
-		if !and {
-			guard = smt.Not(guard)
-		}
+	var decided smt.Term
 
-		prover.path = appendTerm(path, guard)
+	if isCondition {
+		decided = operandOf(left)
+		prover.path = appendTerm(path, rightRuns(expression, decided))
 	}
 
 	before := copyState(prover.state)
@@ -299,25 +372,94 @@ func (prover *prover) logical(node *shimast.Node) value {
 	after := prover.state
 
 	prover.path = path
-	if !left.isScalar() || left.term.Sort != smt.Boolean || !right.isScalar() || right.term.Sort != smt.Boolean {
-		prover.state = mergeState(
-			prover.opaqueValue(smt.Boolean, "whether "+nodeText(prover.file, expression.Right)+" ran").term,
-			after,
-			before,
-		)
+	if !isCondition || !right.isScalar() || right.term.Sort != smt.Boolean {
+		ran := prover.opaqueValue(smt.Boolean, "whether "+nodeText(prover.file, expression.Right)+" ran").term
+		prover.state = mergeState(ran, after, before)
 
-		return prover.opaqueOf(node, nodeText(prover.file, node))
+		return prover.unknownOperand(node, left, right, ran)
 	}
 
-	if and {
-		prover.state = mergeState(left.term, after, before)
+	if isAnd(expression) {
+		prover.state = mergeState(decided, after, before)
 
-		return scalarValue(smt.And(left.term, right.term))
+		return withAbsentOperand(scalarValue(smt.And(decided, right.term)), left, right, decided)
 	}
 
-	prover.state = mergeState(left.term, before, after)
+	prover.state = mergeState(decided, before, after)
 
-	return scalarValue(smt.Or(left.term, right.term))
+	return withAbsentOperand(scalarValue(smt.Or(decided, right.term)), unknownValue(), right, smt.Not(decided))
+}
+
+// isAnd reports whether an operator is && or &&=, not || or ||=.
+func isAnd(expression *shimast.BinaryExpression) bool {
+	return expression.OperatorToken.Kind == shimast.KindAmpersandAmpersandToken ||
+		expression.OperatorToken.Kind == shimast.KindAmpersandAmpersandEqualsToken
+}
+
+// rightRuns is the condition under which the right operand of && or || runs,
+// given the boolean of the left one.
+func rightRuns(expression *shimast.BinaryExpression, decided smt.Term) smt.Term {
+	if isAnd(expression) {
+		return decided
+	}
+
+	return smt.Not(decided)
+}
+
+// unknownOperand is the result of && or || on operands whose boolean the prover
+// does not follow. ran is the condition under which the right one ran.
+func (prover *prover) unknownOperand(node *shimast.Node, left, right value, ran smt.Term) value {
+	result := prover.chosen(node, left, right)
+	if !result.isScalar() {
+		return result
+	}
+
+	operator := node.AsBinaryExpression().OperatorToken.Kind
+	if operator == shimast.KindBarBarToken || operator == shimast.KindBarBarEqualsToken {
+		// A left operand that is undefined is never the result of ||.
+		left = unknownValue()
+	}
+
+	return withAbsentOperand(result, left, right, ran)
+}
+
+// withAbsentOperand is the result of a logical operator, undefined when the
+// operand it stands for is: the left one, or the right one when it ran.
+func withAbsentOperand(result, left, right value, ran smt.Term) value {
+	if left.mayBeAbsent() {
+		result = result.withAbsent(*left.absent)
+	}
+
+	if right.mayBeAbsent() {
+		result = result.withAbsent(smt.And(ran, *right.absent))
+	}
+
+	return result
+}
+
+// nullish evaluates left ?? right, an unknown value that is undefined only when
+// both operands are. The right one runs when the left one is undefined or null, so
+// its obligations get that guard, and what it assigns is assigned only then.
+func (prover *prover) nullish(node *shimast.Node) value {
+	expression := node.AsBinaryExpression()
+	left, path := prover.value(expression.Left), prover.path
+
+	ran := absentTerm(left)
+	if !left.mayBeAbsent() {
+		ran = prover.opaqueValue(smt.Boolean, "whether "+nodeText(prover.file, expression.Right)+" ran").term
+	}
+
+	before := copyState(prover.state)
+	prover.path = appendTerm(path, ran)
+	right := prover.value(expression.Right)
+	prover.state, prover.path = mergeState(ran, prover.state, before), path
+
+	result := prover.chosen(node, left, right)
+	if !result.isScalar() || left.isKnown() && !left.mayBeAbsent() {
+		return result
+	}
+
+	return withAbsentOperand(result, unknownValue(), right, ran)
 }
 
 func (prover *prover) conditional(node *shimast.Node) value {
@@ -332,8 +474,33 @@ func (prover *prover) conditional(node *shimast.Node) value {
 
 	prover.state, prover.path = mergeState(condition, trueState, prover.state), path
 	if whenTrue.isScalar() && whenFalse.isScalar() && whenTrue.term.Sort == whenFalse.term.Sort {
-		return scalarValue(smt.IfThenElse(condition, whenTrue.term, whenFalse.term))
+		return mergeValue(condition, whenTrue, whenFalse)
 	}
 
-	return prover.opaqueOf(node, nodeText(prover.file, node))
+	return prover.chosen(node, whenTrue, whenFalse)
+}
+
+// calculation encodes the arithmetic and bitwise operators on two numbers.
+func (prover *prover) calculation(node *shimast.Node, operation string, left, right smt.Term) value {
+	switch operation {
+	case addition, settings.Subtraction, multiplication, division:
+		return scalarValue(smt.Arithmetic(operation, left, right))
+	case remainder:
+		return prover.approximated(node, operation, []smt.Term{left, right},
+			func(result smt.Term) smt.Approximation { return smt.Remainder(left, right, result) })
+	case power:
+		return prover.approximated(node, operation, []smt.Term{left, right},
+			func(result smt.Term) smt.Approximation { return smt.Power(left, right, result) })
+	default:
+		return scalarValue(smt.Bitwise(operation, left, right))
+	}
+}
+
+// joined encodes + where one operand is a text.
+func (prover *prover) joined(node *shimast.Node, left, right value) value {
+	expression := node.AsBinaryExpression()
+	leftText, _ := prover.textOf(expression.Left, left)
+	rightText, _ := prover.textOf(expression.Right, right)
+
+	return scalarValue(smt.Concatenate(leftText, rightText))
 }

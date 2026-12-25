@@ -69,7 +69,7 @@ func (prover *prover) lendingOf(
 		return none
 	}
 
-	result := lending{identities: map[*identity]bool{}, call: call, values: nil, before: prover.epoch}
+	result := lending{identities: map[*identity]bool{}, call: none.call, values: nil, before: prover.epoch}
 	parameters := argumentParameters(declaration)
 
 	for index, argumentNode := range node.Arguments() {
@@ -124,6 +124,8 @@ func (prover *prover) lentAt(place *lentPlace, argument value, effects *function
 
 	switch {
 	case !lendable(argument, place.node, place.parameter):
+		prover.obligateUnknownLent(place, argument)
+
 		return noChange(argument), !disturbed.changed
 	case disturbed.changed && disturbed.held && !effects.at(place.index).changed:
 		return noChange(argument), true
@@ -134,6 +136,36 @@ func (prover *prover) lentAt(place *lentPlace, argument value, effects *function
 	default:
 		return lentValue{contract: nil, value: argument, readonly: true, weaker: false}, true
 	}
+}
+
+// obligateUnknownLent leaves a call undecided that changes an argument the
+// prover does not know, such as a parameter of the function around a callback,
+// under a type that does not keep the conditions of the argument: whoever reads
+// the argument afterwards relies on them.
+func (prover *prover) obligateUnknownLent(lent *lentPlace, argument value) {
+	if !lent.disturbed.changed || argument.isKnown() {
+		return
+	}
+
+	own := prover.analyzer.writtenType(lent.node)
+	if own == nil || lent.parameter.Type() == nil ||
+		prover.analyzer.preserves(prover.analyzer.argumentShape(lent.parameter), own) {
+		return
+	}
+
+	text, call := nodeText(prover.file, lent.node), nodeText(prover.file, calleeOf(lent.call))
+
+	where := place{
+		node:      lent.node,
+		target:    target("argument "+text, " after "+call, "leaves "+text, equalsText),
+		path:      "",
+		condition: nil,
+		optional:  false,
+		written:   false,
+	}
+
+	prover.obligateUnknown(own, where, text+" (a value the prover does not analyse, which "+
+		call+" changes through a type without its conditions)")
 }
 
 // changedLent is what a call that changes an argument does to it.
@@ -388,7 +420,7 @@ func (prover *prover) lend(lent lending) {
 			lent.call
 
 		if current.value.object != nil {
-			clear(current.value.object.cache)
+			current.value.object.forgetAfter(lent.before)
 		}
 	}
 }
@@ -437,16 +469,21 @@ func (prover *prover) renewObject(object *objectValue, before int, seen map[*ide
 
 // renewFields keeps the fields of an object read or written in epoch before.
 func (prover *prover) renewFields(object *objectValue, before int, seen map[*identity]bool) {
-	for name, cached := range object.cache {
-		if cached.epoch == before {
-			object.cache[name] = cachedField{value: cached.value, epoch: prover.epoch}
-		}
-
-		prover.renew(cached.value, before, seen)
+	for _, fields := range object.cache {
+		prover.renewCached(fields, before, seen)
 	}
 
 	for _, literalField := range object.literal {
 		prover.renew(literalField.value, before, seen)
+	}
+}
+
+func (prover *prover) renewCached(fields []cachedField, before int, seen map[*identity]bool) {
+	for index := range fields {
+		if cached := &fields[index]; cached.known.holds(before) {
+			cached.known.last = max(cached.known.last, prover.epoch)
+			prover.renew(cached.value, before, seen)
+		}
 	}
 }
 
@@ -458,21 +495,28 @@ func (prover *prover) renewArray(handle *arrayHandle, before int, seen map[*iden
 	seen[handle.identity] = true
 
 	if handle.epoch == before {
+		handle.identity.snapshots[before] = handle.snapshot
 		handle.epoch = prover.epoch
 	}
 
-	for _, read := range handle.snapshot.read {
+	prover.renewElements(handle.snapshot, before, seen)
+}
+
+// renewElements keeps the elements known in a snapshot. An array literal holds
+// the elements its spread arrays had when it was made, not those arrays.
+func (prover *prover) renewElements(snapshot *arraySnapshot, before int, seen map[*identity]bool) {
+	for _, read := range snapshot.read {
 		prover.renew(read.value, before, seen)
 	}
 
-	for _, element := range handle.snapshot.indexed {
+	for _, element := range snapshot.indexed {
 		prover.renew(element, before, seen)
 	}
 
-	for index := range handle.snapshot.parts {
-		part := &handle.snapshot.parts[index]
+	for index := range snapshot.parts {
+		part := &snapshot.parts[index]
 		if part.spread != nil {
-			prover.renewArray(part.spread, before, seen)
+			prover.renewElements(part.spread.knownAt(part.epoch), before, seen)
 		} else {
 			prover.renew(part.value, before, seen)
 		}

@@ -35,7 +35,9 @@ func mergeState(condition smt.Term, whenTrue, whenFalse map[*shimast.Symbol]valu
 // are visited in the order they are declared, not in the random order of Go
 // map iteration, so the new constants get the same names on every run.
 func (prover *prover) havoc(node *shimast.Node, why string) {
-	prover.startEpoch()
+	if prover.analyzer.canChange(node) {
+		prover.nextEpoch()
+	}
 
 	assigned := assignedNames(node)
 

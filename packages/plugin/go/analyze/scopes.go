@@ -1,8 +1,6 @@
 package analyze
 
 import (
-	"slices"
-
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -41,18 +39,19 @@ func givesEither(operator shimast.Kind) bool {
 		operator == shimast.KindQuestionQuestionToken || isLogicalAssignment(operator)
 }
 
-// assignedNames returns the names of every identifier assigned in node
-// (=, compound assignments, ++ and --), outside nested functions.
+// assignedNames returns the names of every identifier assigned in node (see
+// assignedExpression), outside nested functions, and none for nil.
 func assignedNames(node *shimast.Node) map[string]bool {
 	names := map[string]bool{}
+	if node == nil {
+		return names
+	}
 
 	var visit func(current *shimast.Node, nested bool)
 
 	visit = func(current *shimast.Node, nested bool) {
 		if !nested {
-			for _, target := range assignedIdentifiers(current) {
-				names[target.Text()] = true
-			}
+			addAssignedNames(names, current)
 		}
 
 		current.ForEachChild(func(child *shimast.Node) bool {
@@ -66,17 +65,65 @@ func assignedNames(node *shimast.Node) map[string]bool {
 	return names
 }
 
-// assignedIdentifiers returns the identifiers a node assigns, also through a
-// pattern: [first, second] = values.
-func assignedIdentifiers(node *shimast.Node) []*shimast.Node {
-	assigned := assignedExpression(node)
-	if assigned == nil || assigned.Kind == shimast.KindVariableDeclarationList {
-		return nil
+// addAssignedNames adds the names of the variables a node assigns, also through
+// a pattern such as [first] = values, and through a second declaration.
+func addAssignedNames(names map[string]bool, node *shimast.Node) {
+	if isRedeclaration(node) {
+		names[node.Name().Text()] = true
 	}
 
-	return slices.DeleteFunc(patternTargets(assigned), func(target *shimast.Node) bool {
-		return target.Kind != shimast.KindIdentifier
+	assigned := assignedExpression(node)
+	if assigned == nil {
+		return
+	}
+
+	forEachTarget(assigned, func(target *shimast.Node) {
+		if target.Kind == shimast.KindIdentifier {
+			names[target.Text()] = true
+		}
 	})
+}
+
+// isRedeclaration reports whether a declaration names a variable that another
+// declaration of the function names too: var last = -1 writes the variable that
+// var last = 1 or a parameter has made.
+func isRedeclaration(node *shimast.Node) bool {
+	switch node.Kind {
+	case shimast.KindVariableDeclaration, shimast.KindBindingElement:
+	default:
+		return false
+	}
+
+	name := node.Name()
+
+	return name != nil && name.Kind == shimast.KindIdentifier && node.Symbol() != nil &&
+		len(node.Symbol().Declarations()) > singleDeclaration
+}
+
+// forEachTarget visits every variable, field and element that an assignment to
+// assigned writes: assigned itself, or the targets inside a pattern.
+func forEachTarget(assigned *shimast.Node, visit func(target *shimast.Node)) {
+	assigned = skipOuter(assigned)
+
+	switch assigned.Kind {
+	case shimast.KindShorthandPropertyAssignment:
+		visit(assigned.Name())
+	case shimast.KindPropertyAssignment:
+		forEachTarget(assigned.Initializer(), visit)
+	case shimast.KindBinaryExpression:
+		forEachTarget(assigned.AsBinaryExpression().Left, visit)
+	case shimast.KindSpreadElement, shimast.KindSpreadAssignment:
+		forEachTarget(assigned.Expression(), visit)
+	case shimast.KindArrayLiteralExpression, shimast.KindObjectLiteralExpression:
+		assigned.ForEachChild(func(child *shimast.Node) bool {
+			forEachTarget(child, visit)
+
+			return false
+		})
+	case shimast.KindOmittedExpression:
+	default:
+		visit(assigned)
+	}
 }
 
 // assignedExpression returns the expression a node assigns (=, compound
@@ -124,20 +171,57 @@ type scopeNames struct {
 // most one parameter. An array or object literal stored in such a binding
 // could be changed or aliased, so its known contents are not kept. Matching
 // by name only makes both sets larger, never smaller.
-func scanScope(scope *shimast.Node, inlined func(function *shimast.Node) bool) scopeNames {
+func scanScope(scope []*shimast.Node, inlined func(function *shimast.Node) bool) scopeNames {
 	names := scopeNames{
 		volatile: map[string]bool{}, unstable: map[string]bool{}, escaping: map[string]bool{}, inlined: inlined,
 	}
-	if scope != nil {
-		names.scanOwn(scope)
-	}
 
-	for _, name := range exportedNames(scope) {
-		names.unstable[name] = true
-		names.escaping[name] = true
+	for _, node := range scope {
+		if node != nil {
+			names.scan(node)
+		}
+
+		for _, name := range exportedNames(node) {
+			names.unstable[name] = true
+			names.escaping[name] = true
+		}
 	}
 
 	return names
+}
+
+// parameterCode is the code in the parameters of a function: their defaults,
+// also those in a pattern, and the computed names of a pattern. A function in it
+// can change a parameter while the body runs.
+func parameterCode(function *shimast.Node) []*shimast.Node {
+	var (
+		code  []*shimast.Node
+		visit func(node *shimast.Node) bool
+	)
+
+	visit = func(node *shimast.Node) bool {
+		switch node.Kind {
+		case shimast.KindBindingElement:
+			code = append(code, node.PropertyName(), node.Initializer())
+
+			// A place left out, as in [, second], has no name.
+			if name := node.Name(); name != nil {
+				name.ForEachChild(visit)
+			}
+		case shimast.KindParameter:
+			code = append(code, node.Initializer())
+			node.Name().ForEachChild(visit)
+		default:
+		}
+
+		return false
+	}
+
+	for _, parameter := range function.Parameters() {
+		visit(parameter)
+	}
+
+	return code
 }
 
 // scanOwn scans code of the scope itself, outside nested functions and class
@@ -145,24 +229,26 @@ func scanScope(scope *shimast.Node, inlined func(function *shimast.Node) bool) s
 func (names scopeNames) scanOwn(node *shimast.Node) {
 	names.recordArrayUse(node)
 	node.ForEachChild(func(child *shimast.Node) bool {
-		if shimast.IsFunctionLike(child) && !names.inlined(child) ||
-			child.Kind == shimast.KindClassStaticBlockDeclaration {
-			names.scanNested(child)
-		} else {
-			names.scanOwn(child)
-		}
+		names.scan(child)
 
 		return false
 	})
 }
 
+// scan scans a node as code of the scope, or as nested code when it is a
+// function or a class static block.
+func (names scopeNames) scan(node *shimast.Node) {
+	if shimast.IsFunctionLike(node) && !names.inlined(node) || node.Kind == shimast.KindClassStaticBlockDeclaration {
+		names.scanNested(node)
+	} else {
+		names.scanOwn(node)
+	}
+}
+
 // scanNested scans code in a nested function or class static block: the
 // bindings it assigns are volatile.
 func (names scopeNames) scanNested(node *shimast.Node) {
-	for _, target := range assignedIdentifiers(node) {
-		names.volatile[target.Text()] = true
-	}
-
+	addAssignedNames(names.volatile, node)
 	names.recordArrayUse(node)
 
 	if node.Kind == shimast.KindIdentifier && !isArrayRead(node) {
@@ -196,7 +282,8 @@ func isArrayRead(identifier *shimast.Node) bool {
 	case shimast.KindForOfStatement:
 		return parent.AsForInOrOfStatement().Expression == identifier
 	case shimast.KindElementAccessExpression:
-		return isReadOf(parent, identifier) && !isCallee(parent)
+		// A method called through an element access can change its object.
+		return isReadOf(parent, identifier) && callOf(parent) == nil
 	case shimast.KindPropertyAccessExpression:
 		return isReadOf(parent, identifier) && isArrayPropertyRead(parent)
 	default:
@@ -212,18 +299,32 @@ func isReadOf(access, identifier *shimast.Node) bool {
 
 // isArrayPropertyRead reports whether a property access reads a field or the
 // length, or calls a modelled array method with one callback of at most one
-// parameter (or includes with one argument). Calling any other method could
-// change the object.
+// parameter (or includes with one argument), toSorted, or reduce with a callback
+// that does not get the array. Calling any other method could change the object.
 func isArrayPropertyRead(access *shimast.Node) bool {
-	call := access.Parent
-	if call == nil || call.Kind != shimast.KindCallExpression || call.Expression() != access {
+	call := callOf(access)
+	if call == nil {
 		return true
 	}
 
-	name := access.AsPropertyAccessExpression().Name().Text()
-	if name == toSortedMethod || name == reduceMethod || name == reduceRightMethod {
-		return true
+	if call.Kind != shimast.KindCallExpression {
+		return false
 	}
+
+	switch access.AsPropertyAccessExpression().Name().Text() {
+	case toSortedMethod:
+		return true
+	case reduceMethod, reduceRightMethod:
+		return isFoldWithoutArray(call)
+	default:
+		return isArrayOperationRead(access, call)
+	}
+}
+
+// isArrayOperationRead reports whether a call of a method calls a modelled array
+// method that gets nothing to change the array with.
+func isArrayOperationRead(access, call *shimast.Node) bool {
+	name := access.AsPropertyAccessExpression().Name().Text()
 
 	if !isArrayOperationName(name) || len(call.Arguments()) != singleArgument {
 		return false

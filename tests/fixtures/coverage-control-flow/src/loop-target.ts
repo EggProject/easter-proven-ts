@@ -27,3 +27,13 @@ export class Till {
     for (this.last of [-1]) {}
   }
 }
+export function keyWrong(): PositiveOrZeroNumber {
+  let key = "a";
+  for (key in ["a"]) {
+  }
+  return key === "a" ? 1 : -1;
+}
+export function keyOfAnArray(item: Item): void {
+  for (item.name in [""]) {
+  }
+}

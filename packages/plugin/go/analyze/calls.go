@@ -8,14 +8,14 @@ import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
-	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
 // call evaluates a call or a new expression. Every argument passed to a
 // parameter with a declared type has the obligations of that type. The
 // result is a value of the callee's declared return type, the result of a
 // generic callee mapped from its arguments, or an unanalysed value of its
-// type. A call can change any mutable field or array, so it starts a new epoch.
+// type. A call can change any mutable field or array, so it starts a new epoch,
+// unless the code of the callee shows that it changes nothing.
 func (prover *prover) call(node *shimast.Node) value {
 	return prover.callGiving(node, func(declaration *shimast.Node, arguments []value) (value, bool) {
 		return prover.callResult(node, declaration, nodeText(prover.file, skipOuter(node.Expression())), arguments)
@@ -48,6 +48,7 @@ func (prover *prover) optionalCall(
 ) value {
 	label := nodeText(prover.file, node)
 
+	prover.recordChainStart(node, unknownValue())
 	prover.plainCall(node, callee, resultOf)
 	prover.havoc(node, "assigned in "+label+", which can be left out")
 
@@ -60,7 +61,7 @@ func (prover *prover) plainCall(
 ) value {
 	then, receiver := prover.calledOn(node, callee)
 
-	if result, found := prover.modelledArrayCall(node, callee, receiver); found {
+	if result, found := prover.modelledCall(node, callee, receiver); found {
 		return result
 	}
 
@@ -71,7 +72,7 @@ func (prover *prover) plainCall(
 	resolved := prover.analysedCallee(node, calleeName)
 	if resolved.declaration == nil {
 		prover.exposeUnanalysed(func() { prover.exposeArguments(arguments) })
-		prover.startEpoch()
+		prover.nextEpoch()
 
 		return prover.opaqueOf(node, resolved.reason)
 	}
@@ -93,7 +94,9 @@ func (prover *prover) plainCall(
 	prover.obligateSettled(then)
 
 	result, found := resultOf(declaration, arguments)
-	if !found {
+	if found {
+		result = prover.withSplit(result, prover.resultSplit(node, callee, receiver))
+	} else {
 		result = prover.opaqueOf(node, nodeText(prover.file, node)+" (its declared type has no contract)")
 	}
 
@@ -103,25 +106,7 @@ func (prover *prover) plainCall(
 
 	prover.aliasSettled(then, result)
 
-	return prover.resultOfChain(node, receiver, result)
-}
-
-// resultOfChain is the result of a call in an optional chain: undefined when
-// the object the method is called on is undefined or null.
-func (prover *prover) resultOfChain(node *shimast.Node, receiver, result value) value {
-	if node.Flags&shimast.NodeFlagsOptionalChain == noFlags {
-		return result
-	}
-
-	switch {
-	case receiver.mayBeAbsent():
-		return result.withAbsent(*receiver.absent)
-	case receiver.object != nil || receiver.array != nil:
-		return result
-	default:
-		return result.withAbsent(prover.opaqueValue(smt.Boolean,
-			nodeText(prover.file, node)+" is undefined (the object before ?. is not analysed)").term)
-	}
+	return result
 }
 
 // calledOn is the value a method is called on, or the call of then whose
@@ -138,7 +123,10 @@ func (prover *prover) calledOn(node, callee *shimast.Node) (*thenCall, value) {
 // other callee.
 func (prover *prover) receiverOf(callee *shimast.Node) value {
 	if callee.Kind == shimast.KindPropertyAccessExpression || callee.Kind == shimast.KindElementAccessExpression {
-		return prover.value(callee.Expression())
+		receiver := prover.value(callee.Expression())
+		prover.recordChainStart(callee, receiver)
+
+		return receiver
 	}
 
 	return unknownValue()
@@ -151,7 +139,7 @@ func (prover *prover) changedByCall(effects *functionEffects, lent lending) {
 	}
 
 	prover.exposeLentParts(lent)
-	prover.startEpoch()
+	prover.nextEpoch()
 	prover.lend(lent)
 }
 
@@ -293,11 +281,13 @@ func withoutSources(values []value) []value {
 	return values
 }
 
-// modelledArrayCall evaluates a call of an array method the prover models:
-// forEach, reduce and reduceRight as loops, sort and toSorted as
-// permutations, and the methods of arrayOperations.
-func (prover *prover) modelledArrayCall(node, callee *shimast.Node, receiver value) (value, bool) {
-	result, found := prover.arrayModel(node, callee, receiver)
+// modelledCall evaluates a call of a method the prover models: forEach, reduce
+// and reduceRight as loops, sort and toSorted as permutations, the methods of
+// arrayOperations and of textMethods, and format of Intl.NumberFormat. The
+// callback of such a method runs in the call: what it changes is unknown from
+// then on.
+func (prover *prover) modelledCall(node, callee *shimast.Node, receiver value) (value, bool) {
+	result, found := prover.methodModel(node, callee, receiver)
 	if !found || !isMemberAccess(callee) || !prover.analyzer.replacesMethod(callee) {
 		return result, found
 	}
@@ -311,15 +301,19 @@ func (prover *prover) modelledArrayCall(node, callee *shimast.Node, receiver val
 	return prover.opaqueOf(node, label), true
 }
 
-func (prover *prover) arrayModel(node, callee *shimast.Node, receiver value) (value, bool) {
+func (prover *prover) methodModel(node, callee *shimast.Node, receiver value) (value, bool) {
 	if prover.analyzer.isInlinedForEach(node) {
 		return prover.forEachLoop(node, callee, receiver), true
 	}
 
 	for _, model := range []func(node, callee *shimast.Node, receiver value) (value, bool){
-		prover.fold, prover.permutation, prover.arrayOperation,
+		prover.fold, prover.permutation, prover.arrayOperation, prover.textCall, prover.numberFormat,
 	} {
 		if result, found := model(node, callee, receiver); found {
+			if slices.ContainsFunc(node.Arguments(), prover.analyzer.changesInCallback) {
+				prover.nextEpoch()
+			}
+
 			return result, true
 		}
 	}
@@ -360,7 +354,7 @@ func (prover *prover) values(nodes []*shimast.Node) []value {
 		if node.Kind == shimast.KindSpreadElement {
 			spread := prover.value(node.Expression())
 			prover.exposeUnanalysed(func() { prover.exposeTo(anythingShape(), spread) })
-			prover.startEpoch()
+			prover.nextEpoch()
 			evaluated[index] = prover.opaqueOf(node, nodeText(prover.file, node))
 
 			continue
@@ -510,6 +504,10 @@ func (prover *prover) callResult(
 	}
 
 	declared := prover.analyzer.shapeOf(returnType)
+	if declared.kind == shapeArray && prover.isSplitByObject(node) {
+		declared = arrayShape(optionalShape(declared.element()))
+	}
+
 	if inner, _ := optionalInner(declared); inner.kind == shapeObject || inner.kind == shapeArray ||
 		inner.kind == shapeScalar && inner.contract.Predicate != nil {
 		return prover.assumeFresh(declared, calleeName+"(...)", node), true

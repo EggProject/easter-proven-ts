@@ -272,7 +272,7 @@ func (prover *prover) obligateArray(declared *shape, stored value, where place) 
 		}
 
 		anyElement, facts := prover.copiedElement(
-			part.spread, part.copied, nil, part.spread.label+anyElementPath, smt.BooleanLiteral(true))
+			part.epoch, part.spread, nil, part.spread.label+anyElementPath, smt.BooleanLiteral(true))
 		prover.obligateShape(element, anyElement, where.at(path, facts, false))
 	}
 }

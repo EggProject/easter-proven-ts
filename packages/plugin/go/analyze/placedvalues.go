@@ -310,44 +310,11 @@ func (walker *ownershipWalker) usedLoosened(identifier *shimast.Node, holders []
 func (walker *ownershipWalker) assignedNames(pattern *shimast.Node) []*shimast.Node {
 	var names []*shimast.Node
 
-	for _, part := range patternTargets(pattern) {
+	forEachTarget(pattern, func(part *shimast.Node) {
 		if part.Kind == shimast.KindIdentifier && walker.isLocal(walker.symbolOf(part)) {
 			names = append(names, part)
 		}
-	}
+	})
 
 	return names
-}
-
-// patternTargets are the expressions a pattern of an assignment writes.
-func patternTargets(target *shimast.Node) []*shimast.Node {
-	target = skipOuter(target)
-
-	switch target.Kind {
-	case shimast.KindOmittedExpression:
-		return nil
-	case shimast.KindArrayLiteralExpression:
-		return targetsOfAll(target.Elements())
-	case shimast.KindObjectLiteralExpression:
-		return targetsOfAll(target.Properties())
-	case shimast.KindShorthandPropertyAssignment:
-		return []*shimast.Node{target.Name()}
-	case shimast.KindPropertyAssignment:
-		return patternTargets(target.Initializer())
-	case shimast.KindSpreadElement, shimast.KindSpreadAssignment:
-		return patternTargets(target.Expression())
-	case shimast.KindBinaryExpression:
-		return patternTargets(target.AsBinaryExpression().Left)
-	default:
-		return []*shimast.Node{target}
-	}
-}
-
-func targetsOfAll(parts []*shimast.Node) []*shimast.Node {
-	targets := make([]*shimast.Node, settings.EmptyLength, len(parts))
-	for _, part := range parts {
-		targets = append(targets, patternTargets(part)...)
-	}
-
-	return targets
 }

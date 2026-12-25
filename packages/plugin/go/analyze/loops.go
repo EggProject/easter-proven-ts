@@ -81,6 +81,8 @@ type loop struct {
 	unrolled   []unrolledIteration
 	// hypothesesBefore is the number of hypotheses when the loop starts.
 	hypothesesBefore int
+	// stateStart is the number of declarations before the state constants.
+	stateStart int
 	// stateEnd is the number of declarations after the state constants: the
 	// constants a candidate may mention.
 	stateEnd int
@@ -111,7 +113,7 @@ type loopSpecification struct {
 // startLoopEpoch starts a new epoch for a loop that can change an object.
 func (prover *prover) startLoopEpoch(specification *loopSpecification) {
 	if specification.changes {
-		prover.startEpoch()
+		prover.nextEpoch()
 	}
 }
 
@@ -135,6 +137,23 @@ func (analyzer *Analyzer) canChange(code *shimast.Node) bool {
 	}
 
 	return false
+}
+
+// changesInCallback reports whether an argument is a function that can change an
+// object when it runs.
+func (analyzer *Analyzer) changesInCallback(argument *shimast.Node) bool {
+	callback := skipOuter(argument)
+	if !isFunctionExpression(callback) {
+		return false
+	}
+
+	if !analyzer.ownership {
+		return true
+	}
+
+	disturbed := analyzer.effectsOf(callback).disturbed
+
+	return !disturbed.changesNothing()
 }
 
 // waits reports whether other code can run before the code has ended.
@@ -205,6 +224,7 @@ func (prover *prover) startLoop(specification *loopSpecification) *loop {
 		endPath:          nil,
 		unrolled:         nil,
 		hypothesesBefore: len(prover.hypotheses),
+		stateStart:       len(prover.declarations),
 		stateEnd:         settings.EmptyLength,
 		bodyEnd:          settings.EmptyLength,
 		bodyHypotheses:   settings.EmptyLength,
@@ -323,6 +343,12 @@ func (prover *prover) nextValue(current *loop, binding loopBinding) value {
 	if !next.isScalar() || next.term.Sort != sort {
 		unknown := prover.opaqueValue(sort, binding.name+" (assigned a value the prover does not analyse in a loop)")
 		unknown.absent = next.absent
+
+		if !next.isKnown() && !next.mayBeAbsent() {
+			// Nothing is known about the value, also not whether there is one.
+			absent := prover.opaqueValue(smt.Boolean, binding.name+" is undefined (assigned in a loop)").term
+			unknown.absent = &absent
+		}
 
 		return unknown
 	}

@@ -187,7 +187,7 @@ func (analyzer *Analyzer) readType(call *shimast.Node) *shape {
 	switch method {
 	case "get":
 		return mapValueType(container)
-	case "at", findMethod, "findLast", "pop", "shift":
+	case "at", findMethod, "findLast", popMethod, shiftMethod:
 		return analyzer.elementType(container)
 	default:
 		return nil

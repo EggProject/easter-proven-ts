@@ -48,7 +48,7 @@ func (solver *Solver) HornScript(query *HornQuery) string {
 	var builder strings.Builder
 	builder.WriteString(settings.HornOptions)
 	builder.WriteString(settings.StringEncodingOption)
-	fmt.Fprintf(&builder, "(set-option :rlimit %d)\n", solver.Rlimit)
+	builder.WriteString(solver.limits())
 	builder.WriteString(settings.RandomSeedOptions)
 
 	for _, relation := range query.Relations {
@@ -125,6 +125,15 @@ func (solver *Solver) CheckHorn(query *HornQuery) (Result, error) {
 		return unanswered(), runError
 	}
 
+	return parseHornOutput(output)
+}
+
+// parseHornOutput reads the answer of Spacer to a system of clauses.
+func parseHornOutput(output string) (Result, error) {
+	if strings.HasPrefix(output, outOfMemory) {
+		return Result{Reason: memoryReason, Model: nil, Status: Unknown}, nil
+	}
+
 	expressions, parseError := parseSymbolicExpressions(output)
 	if parseError != nil || len(expressions) == settings.EmptyLength {
 		return unanswered(), &OutputError{Message: fmt.Sprintf("z3: unreadable output %q", output)}
@@ -174,6 +183,13 @@ func Substitute(current Term, replacements map[string]Term) Term {
 	})
 
 	return term(text, current.Sort)
+}
+
+// Replace puts another term in place of every occurrence of a term that is no
+// symbol. A term ends with the parenthesis it starts with, so its text is never
+// a part of another word.
+func Replace(current, replaced, replacement Term) Term {
+	return term(strings.ReplaceAll(current.Text, replaced.Text, replacement.Text), current.Sort)
 }
 
 // scanSymbols rewrites every symbol of an SMT-LIB2 text with rewrite and

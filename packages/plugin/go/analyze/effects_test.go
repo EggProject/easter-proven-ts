@@ -332,6 +332,14 @@ interface Product { price: number }
 function same<Type>(value: Type): Type { return value; }
 export function use(item: Item): void { const product = same<Product>(item); product.price = -1; }
 `, want: []string{priceNotKeptByCall}},
+		{name: "a callback changes a captured one", source: `
+function lower(item: { price: number }): void { item.price = -1; }
+export function use(item: Item): void { [0].map((step: number): number => { lower(item); return step; }); }
+`, want: []string{"[CP200] Contract not proven for argument item after lower"}},
+		{name: "a callback only reads a captured one", want: nil, source: `
+function show(item: { readonly price: number }): number { return item.price; }
+export function use(item: Item): void { [0].map((step: number): number => show(item) + step); }
+`},
 		{name: "a generic function gives the same type", want: nil, source: `
 function same<Type>(value: Type): Type { return value; }
 export function use(item: Item): PositiveOrZeroNumber { const other = same(item); other.price = 2; return item.price; }

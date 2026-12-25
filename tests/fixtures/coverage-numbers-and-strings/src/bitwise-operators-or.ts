@@ -9,3 +9,15 @@ export function different(value: PositiveOrZeroNumber): PositiveOrZeroNumber {
 export function inverted(): PositiveOrZeroNumber {
   return ~-1;
 }
+
+export function eitherWrong(value: PositiveOrZeroNumber): PositiveOrZeroNumber {
+  return value | 1;
+}
+
+export function differentWrong(value: PositiveOrZeroNumber): PositiveOrZeroNumber {
+  return Math.min(value, 100) ^ -1;
+}
+
+export function invertedWrong(value: PositiveOrZeroNumber): PositiveOrZeroNumber {
+  return ~Math.min(value, 100);
+}

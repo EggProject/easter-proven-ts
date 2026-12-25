@@ -1,6 +1,8 @@
 package analyze
 
 import (
+	"slices"
+
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -27,7 +29,15 @@ type arrayOperation struct {
 	method string
 	// label names the result in messages: items.map(...).
 	label string
+	// epoch is when the method is called.
 	epoch int
+	// elementsEpoch is when the callback gets the elements: epoch, or an epoch
+	// of its own when the callback can change an object. Each call of it gets the
+	// element that the calls before have left.
+	elementsEpoch int
+	// changes says that the callback can change an object: then a call of it does
+	// not see the objects as the method found them.
+	changes bool
 }
 
 // arrayOperations are the modelled array methods.
@@ -97,8 +107,8 @@ func (prover *prover) arrayOperation(node, callee *shimast.Node, receiver value)
 		node: node, source: receiver.array, callback: callback, argument: argument, method: method,
 		label: nodeText(prover.file, callee) + "(...)", state: copyState(prover.state),
 		copied: prover.snapshotOf(receiver.array), epoch: prover.epoch,
+		elementsEpoch: prover.callbackEpoch(argument), changes: prover.analyzer.changesInCallback(argument),
 	})
-	prover.ranCallback(callback)
 	prover.ranMembers(callee, method)
 
 	return result, true
@@ -115,19 +125,7 @@ func (prover *prover) ranMembers(callee *shimast.Node, method string) {
 	disturbed := prover.analyzer.disturbedByMethod(callee, method)
 	if !disturbed.changesNothing() ||
 		prover.analyzer.libraryRuns([]*shimast.Node{callee.Expression()}, elementsMember, speciesMember) {
-		prover.startEpoch()
-	}
-}
-
-// ranCallback starts a new epoch after a method of an array ran a callback that
-// can change something: its body is not part of the inlined value.
-func (prover *prover) ranCallback(callback *shimast.Node) {
-	if callback == nil || !prover.analyzer.ownership {
-		return
-	}
-
-	if disturbed := prover.analyzer.effectsOf(callback).disturbed; !disturbed.changesNothing() {
-		prover.startEpoch()
+		prover.nextEpoch()
 	}
 }
 
@@ -147,10 +145,41 @@ func (analyzer *Analyzer) callsStandardLibrary(node *shimast.Node) bool {
 }
 
 // isCallback reports whether node is a function or arrow expression with at
-// most one parameter.
+// most one parameter, which gets the element and nothing to change the array with.
 func isCallback(node *shimast.Node) bool {
-	return (node.Kind == shimast.KindArrowFunction || node.Kind == shimast.KindFunctionExpression) &&
-		len(node.Parameters()) <= singleParameter
+	return isFunctionExpression(node) && len(node.Parameters()) <= singleParameter && !getsAllArguments(node)
+}
+
+// isFunctionExpression reports whether node is a function or arrow expression.
+func isFunctionExpression(node *shimast.Node) bool {
+	return node.Kind == shimast.KindArrowFunction || node.Kind == shimast.KindFunctionExpression
+}
+
+// getsAllArguments reports whether a function can read every argument it gets,
+// for a callback the array too: through a rest parameter or through arguments.
+func getsAllArguments(function *shimast.Node) bool {
+	return slices.ContainsFunc(function.Parameters(), func(parameter *shimast.Node) bool {
+		return parameter.AsParameterDeclaration().DotDotDotToken != nil
+	}) || function.Kind == shimast.KindFunctionExpression && mentionsArguments(function)
+}
+
+// mentionsArguments reports whether code names the object arguments.
+func mentionsArguments(code *shimast.Node) bool {
+	const argumentsObject = "arguments"
+
+	if code.Kind == shimast.KindIdentifier && code.Text() == argumentsObject {
+		return true
+	}
+
+	found := false
+
+	code.ForEachChild(func(part *shimast.Node) bool {
+		found = mentionsArguments(part)
+
+		return found
+	})
+
+	return found
 }
 
 // callbackResult returns the expression a callback returns: its expression
@@ -181,35 +210,8 @@ func callbackResult(callback *shimast.Node) *shimast.Node {
 // as a function of its own; here only its value matters. It returns false
 // when the callback cannot be inlined.
 func (prover *prover) inline(operation *arrayOperation, argument value) (value, bool) {
-	if operation.epoch < prover.resumed {
-		return unknownValue(), false
-	}
-
-	epoch := prover.epoch
-	if epoch == operation.epoch {
-		return prover.inlineNow(operation, argument)
-	}
-
-	// The callback ran when the method was called, and what it read can have
-	// been written since. In an epoch of its own every field that can be
-	// written is read again, so the result is not mixed up with what is known
-	// now.
-	prover.startEpoch()
-
-	then := prover.epoch
-
-	result, inlined := prover.inlineNow(operation, argument)
-	if prover.epoch == then {
-		prover.epoch = epoch
-	}
-
-	return result, inlined
-}
-
-// inlineNow is inline in the current epoch.
-func (prover *prover) inlineNow(operation *arrayOperation, argument value) (value, bool) {
 	result := callbackResult(operation.callback)
-	if result == nil {
+	if result == nil || operation.epoch < prover.resumed {
 		return unknownValue(), false
 	}
 
@@ -227,7 +229,13 @@ func (prover *prover) inlineNow(operation *arrayOperation, argument value) (valu
 		prover.state[prover.symbolOf(name)] = argument
 	}
 
-	inlined := prover.value(result)
+	inlined, epoch := unknownValue(), operation.epoch
+	if operation.changes {
+		epoch = prover.reserveEpoch()
+	}
+
+	prover.at(epoch, func() { inlined = prover.value(result) })
+
 	prover.state, prover.path, prover.obligations = state, path, prover.obligations[:obligations]
 
 	return inlined, true
@@ -262,7 +270,10 @@ func (prover *prover) obligateCallbackParameter(operation *arrayOperation) {
 	}
 
 	name := declarationName(parameter)
-	element, facts := prover.anyElement(operation.source, parameter.Name(), operation.source.label+anyElementPath)
+	element, facts := prover.elementAsOf(
+		operation.elementsEpoch, operation.source, parameter.Name(), operation.source.label+anyElementPath,
+		smt.BooleanLiteral(true),
+	)
 	prover.obligateShape(declared, element, place{
 		node:      operation.argument,
 		target:    target("argument "+name, " of the "+operation.method+" callback", "passes "+name, equalsText),
@@ -279,7 +290,7 @@ func (prover *prover) callbackReturnShape(callback *shimast.Node) *shape {
 }
 
 // derivedArray is a new array whose elements element returns, of the shape
-// given.
+// given. A callback can return the part of a split text it gets.
 func (prover *prover) derivedArray(
 	operation *arrayOperation,
 	given *shape,
@@ -288,9 +299,9 @@ func (prover *prover) derivedArray(
 ) value {
 	return arrayOf(&arrayHandle{
 		element: nil, given: given, label: operation.label, mutable: false, epoch: prover.epoch, fresh: true,
-		identity: newIdentity(),
+		identity: newIdentity(), split: groupsOf(operation.source),
 		snapshot: &arraySnapshot{
-			length: length, element: element, indexed: map[int]value{}, parts: nil, quantified: nil, read: nil,
+			length: length, element: element, indexed: map[int]value{}, parts: nil, quantified: nil, read: nil, at: nil,
 			literal: false,
 		},
 	})
@@ -334,7 +345,7 @@ func (prover *prover) mappedElement(
 	operation *arrayOperation, returnShape *shape, exists smt.Term,
 ) (value, []smt.Term, bool) {
 	source, facts := prover.copiedElement(
-		operation.source, operation.copied, nil, operation.source.label+anyElementPath, exists)
+		operation.elementsEpoch, operation.source, nil, operation.source.label+anyElementPath, exists)
 
 	mapped, inlined := prover.inline(operation, source)
 	if !inlined || !mapped.isScalar() && mapped.object == nil && mapped.array == nil {
@@ -440,7 +451,7 @@ func (prover *prover) arrayFilter(operation *arrayOperation) value {
 		givenElement(operation.source),
 		length,
 		func(node *shimast.Node, label string, exists smt.Term) (value, []smt.Term) {
-			element, facts := prover.copiedElement(operation.source, operation.copied, node, label, exists)
+			element, facts := prover.copiedElement(operation.elementsEpoch, operation.source, node, label, exists)
 			if condition, known := holds(element); known {
 				facts = append(facts, condition)
 			}
@@ -554,7 +565,12 @@ func (prover *prover) quantifier(operation *arrayOperation, kind quantifierKind)
 		return smt.BooleanLiteral(false), unknownValue(), false
 	}
 
-	result, witness := prover.quantified(operation, holds, kind)
+	var (
+		result  smt.Term
+		witness value
+	)
+
+	prover.at(operation.elementsEpoch, func() { result, witness = prover.quantified(operation, holds, kind) })
 
 	return result, witness, true
 }

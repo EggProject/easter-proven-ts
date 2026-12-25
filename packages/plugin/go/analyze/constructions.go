@@ -239,7 +239,7 @@ func (prover *prover) evaluatedClass(class *shimast.Node) {
 	}
 
 	prover.obligateBorrowedDuring(class, "the class "+functionName(class), nil)
-	prover.startEpoch()
+	prover.nextEpoch()
 }
 
 func (analyzer *Analyzer) evaluationChanges(class *shimast.Node) bool {
