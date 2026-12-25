@@ -1,6 +1,14 @@
 // Checks that a text names its evidence: the message of a commit and the description of a pull request that change the code of the plugin name what the web search found or that it found nothing, and a defect that was moved to an issue has the reason why it was not repaired in the same pull request, there and in the issue. It finds a missing text, not a wrong one: whether a source supports the change and a reason is good, the review judges.
 import { ARGUMENTS_START, EMPTY_LENGTH, MOST_ISSUES, SUCCESS } from "./settings.mjs";
-import { ITEM, defectLines, entriesOf, hasSource, sectionOf, valuesOf } from "./evidence-text.mjs";
+import {
+  ITEM,
+  REASON,
+  defectLines,
+  entriesOf,
+  hasSource,
+  sectionOf,
+  valuesOf,
+} from "./evidence-text.mjs";
 import { changedNames, decode, isMerging, keptMessage } from "./git-objects.mjs";
 import { readFile } from "node:fs/promises";
 import { runCapturedBytes } from "./child-process.mjs";
@@ -23,11 +31,6 @@ const SEARCHED_IN_VAIN = /^ *searched (?<words>.+), nothing found\.?$/u;
 const FOUND_NOTHING = /^ *nothing\.?[ \t]*(?:\n|$)/iu;
 const LETTER = /\p{L}/u;
 const NO_DEFECT = new RegExp(String.raw`${ITEM}None\.?[ \t]*$`, "imu");
-// The number of an issue or of a pull request, also as a link, and the reason after the colon.
-const REASON = new RegExp(
-  String.raw`${ITEM}\[?#(?<number>\d+)(?:\]\([^)\s]*\/\k<number>\))?:(?<reason>.*)$`,
-  "gmu",
-);
 const SOURCES_HEADING = "Sources";
 const DEFECTS_HEADING = "Defects moved to an issue";
 const DEFECTS_FORM = `## ${DEFECTS_HEADING}

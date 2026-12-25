@@ -22,7 +22,7 @@ const MOVED_DEFECTS = {
     FOUND,
   ],
   "a different issue in the link": [
-    `## Defects moved to an issue\n- [#12](${REPOSITORY_ADDRESS}/issues/99): it needs the solver`,
+    `## Defects moved to an issue\n- [#12](https://github.com/other/project/issues/12): it needs the solver`,
     ISSUE_REASON,
     [],
     FOUND,

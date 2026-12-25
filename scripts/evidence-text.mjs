@@ -1,9 +1,9 @@
 // Reads what somebody wrote into a commit message, an issue or the description of a pull request: the text below a heading, the values of named lines, and whether a link leads out of this repository. scripts/evidence-check.mjs says what has to stand there.
 import { REPOSITORY_ADDRESS } from "./settings.mjs";
 
-// A code block and a comment: GitHub does not show it, or it only quotes an example. The fence of a block can stand behind the mark of a list. As in CommonMark, a line with more backticks after the first ones opens no block, a block without an end goes to the end of the text, and a comment within a paragraph ends in it. Code within a line comes first, because no comment begins there; it stays.
+// A code block and a comment: GitHub does not show it, or it only quotes an example. A fence without an end hides nothing: where such a block ends depends on the list around it, and a wrong guess would hide a section that stands there. The fence of a block can stand behind the mark of a list. As in CommonMark, a line with more backticks after the first ones opens no block, and a comment within a paragraph ends in it. Code within a line comes first, because no comment begins there; it stays.
 const NOT_SHOWN =
-  /^[ \t]*(?:(?:[*+-]|\d+[.)])[ \t]+)*(?<fence>`{3,}(?!.*`)|~{3,})[^]*?(?:^[ \t]*\k<fence>[`~]*[ \t]*$|$(?![^]))|(?<line>(?<!`)(?<code>`+)(?!`)(?:(?!\n(?:[ \t]*\n|[ \t]*(?:(?:[*+-]|\d+[.)])[ \t]+)*(?:`{3}|~{3})))[^])*?(?<!`)\k<code>(?!`))|^ {0,3}<!--[^]*?(?:-->|$(?![^]))|<!--(?:(?!\n[ \t]*\n)[^])*?-->/gmu;
+  /^[ \t]*(?:(?:[*+-]|\d+[.)])[ \t]+)*(?<fence>`{3,}(?!`)(?!.*`)|~{3,})[^]*?^[ \t]*\k<fence>[`~]*[ \t]*$|(?<line>(?<!`)(?<code>`+)(?!`)(?:(?!\n(?:[ \t]*\n|[ \t]*(?:(?:[*+-]|\d+[.)])[ \t]+)*(?:`{3}|~{3})))[^])*?(?<!`)\k<code>(?!`))|^ {0,3}<!--[^]*?(?:-->|$(?![^]))|<!--(?:(?!\n[ \t]*\n)[^])*?-->/gmu;
 // What a form has in the place of the words that somebody has to write, and a tag of HTML, which is no word either. A link in angle brackets stays.
 const PLACEHOLDER = /\{\{[^{}\n]*\}\}|<(?![^<>\n]*https?:)[^<>\n]*>/gu;
 const { pathname: OWN_PATH } = new URL(`${REPOSITORY_ADDRESS}/`.toLowerCase());
@@ -13,6 +13,11 @@ const END_OF_SENTENCE = /[.,;:!?'"*_`]+$/u;
 const LINK = /https?:\/\/[^\s<>()[\]]+/gu;
 // The start of a line, also in a list.
 const ITEM = String.raw`^[ \t]*(?:[*-][ \t]+)?`;
+// The number of an issue or of a pull request, also as a link, and the reason after the colon.
+const REASON = new RegExp(
+  String.raw`${ITEM}\[?#(?<number>\d+)(?:\]\(${REPOSITORY_ADDRESS}\/issues\/\k<number>\))?:(?<reason>.*)$`,
+  "gmu",
+);
 // Where the text of a line with a name ends: at the next such line, at a heading, at the line that says which program wrote the text, or at the end of the text.
 const END_OF_ENTRY = String.raw`(?=${ITEM}(?:Found|Searched|Unverified):|^ {0,3}#{1,6}[ \t]|^🤖|$(?![^]))`;
 // A line that says something about moved defects: an item of a list, the word None, or any line that names an issue. A line with two or more spaces before it belongs to the line above it.
@@ -34,7 +39,7 @@ const writtenText = (text) =>
  * @returns {string} The sections; an empty text when there is none.
  */
 const sectionOf = (text, heading) => {
-  const sections = writtenText(text).split(/^ {0,3}##?[ \t]+/mu);
+  const [, ...sections] = writtenText(text).split(/^ {0,3}##?[ \t]+/mu);
   const firstLine = new RegExp(String.raw`^${heading}[ \t]*#*[ \t]*(?:\n|$)`, "u");
   const wanted = sections.filter((section) => firstLine.test(section));
   return wanted.map((section) => section.slice(heading.length)).join("\n");
@@ -95,4 +100,4 @@ const entriesOf = (section, name) => {
 const defectLines = (section) =>
   Array.from(section.matchAll(DEFECT_LINE), ({ groups }) => groups?.item ?? "");
 
-export { ITEM, defectLines, entriesOf, hasSource, sectionOf, valuesOf };
+export { ITEM, REASON, defectLines, entriesOf, hasSource, sectionOf, valuesOf };
