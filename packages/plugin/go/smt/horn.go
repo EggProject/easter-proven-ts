@@ -48,7 +48,7 @@ func (solver *Solver) HornScript(query *HornQuery) string {
 	var builder strings.Builder
 	builder.WriteString(settings.HornOptions)
 	builder.WriteString(settings.StringEncodingOption)
-	fmt.Fprintf(&builder, "(set-option :rlimit %d)\n", solver.Rlimit)
+	builder.WriteString(solver.limits())
 	builder.WriteString(settings.RandomSeedOptions)
 
 	for _, relation := range query.Relations {
@@ -123,6 +123,15 @@ func (solver *Solver) CheckHorn(query *HornQuery) (Result, error) {
 	output, runError := runScript(solver.Path, solver.HornScript(query))
 	if runError != nil {
 		return unanswered(), runError
+	}
+
+	return parseHornOutput(output)
+}
+
+// parseHornOutput reads the answer of Spacer to a system of clauses.
+func parseHornOutput(output string) (Result, error) {
+	if strings.HasPrefix(output, outOfMemory) {
+		return Result{Reason: memoryReason, Model: nil, Status: Unknown}, nil
 	}
 
 	expressions, parseError := parseSymbolicExpressions(output)

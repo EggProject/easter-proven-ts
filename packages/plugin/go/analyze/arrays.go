@@ -70,61 +70,76 @@ func (prover *prover) unknownArray(label string) *arrayHandle {
 	}
 }
 
-// snapshotOf returns what the prover knows about an array now: a mutable
-// array read after a call or a write gets a new snapshot. The parts of split
-// that a new one describes can be undefined like those before.
+// snapshotOf returns what the prover knows about an array in the current epoch:
+// a mutable array read after a call or a write gets a new snapshot. The parts of
+// split that a new one describes can be undefined like those before.
 func (prover *prover) snapshotOf(handle *arrayHandle) *arraySnapshot {
-	known := handle.snapshot
-	if current := prover.currentSnapshot(handle); current != known {
-		prover.keepGroups(handle)
+	if known, found := handle.identity.snapshots[prover.epoch]; found && prover.past {
+		return known
 	}
 
-	return handle.snapshot
-}
+	exposed := handle.isExposed(prover.epoch)
+	if !exposed && !handle.readAgain(prover.epoch) {
+		return handle.snapshot
+	}
 
-// currentSnapshot is snapshotOf for the elements of the declared type.
-func (prover *prover) currentSnapshot(handle *arrayHandle) *arraySnapshot {
-	if handle.identity.stale(prover.epoch) && (handle.element != nil || !handle.mutable || handle.snapshot.literal) {
+	next := prover.nextSnapshot(handle, exposed)
+	prover.keepGroups(handle, next)
+
+	if prover.past {
+		handle.identity.snapshots[prover.epoch] = next
+
+		return next
+	}
+
+	handle.identity.snapshots[handle.epoch] = handle.snapshot
+	handle.snapshot, handle.epoch = next, prover.epoch
+
+	if exposed {
 		// From now on the array is an array the prover knows nothing about.
-		handle.element, handle.mutable, handle.epoch = nil, true, prover.epoch
-		handle.snapshot = prover.unknownSnapshotBecause(handle.label, exposedReason, exposedReason)
-		// Whoever changed it, it is still an array.
-		prover.assume([]smt.Term{lengthFact(handle.snapshot.length)}, handle.label+".length: the length of an array")
-
-		return handle.snapshot
+		handle.element, handle.mutable = nil, true
 	}
 
-	if snapshot, found := prover.contractSnapshot(handle); found {
-		return snapshot
-	}
-
-	if !handle.mutable || handle.epoch == prover.epoch {
-		return handle.snapshot
-	}
-
-	handle.epoch = prover.epoch
-	if handle.element != nil {
-		handle.snapshot = prover.shapedSnapshot(handle, handle.element)
-	} else {
-		handle.snapshot = prover.unknownSnapshot(handle.label)
-	}
-
-	return handle.snapshot
+	return next
 }
 
-// contractSnapshot is a new snapshot of an array whose facts the type of the
-// parameter a callee borrowed it as gives in this epoch, and false for any
-// other array.
-func (prover *prover) contractSnapshot(handle *arrayHandle) (*arraySnapshot, bool) {
+// isExposed reports whether a reference without the contract of the array can
+// have changed it, and the prover still knows something that this makes false.
+func (handle *arrayHandle) isExposed(epoch int) bool {
+	return handle.identity.stale(epoch) && (handle.element != nil || !handle.mutable || handle.snapshot.literal)
+}
+
+// readAgain reports whether other code can have changed an array since the prover
+// read it: a mutable one, or one that a callee borrowed.
+func (handle *arrayHandle) readAgain(epoch int) bool {
+	return handle.epoch != epoch && (handle.mutable || handle.identity.contractAt(epoch) != nil)
+}
+
+// nextSnapshot is a new snapshot of an array that could have changed: exposed
+// says that a reference without its contract could have changed it. An array a
+// callee borrowed has the type of its parameter.
+func (prover *prover) nextSnapshot(handle *arrayHandle, exposed bool) *arraySnapshot {
 	contract := handle.identity.contractAt(prover.epoch)
-	if contract == nil || handle.epoch == prover.epoch {
-		return nil, false
+
+	switch {
+	case exposed:
+		return prover.changedSnapshot(handle, exposedReason, exposedReason)
+	case contract != nil:
+		return prover.shapedSnapshot(handle, contract.element())
+	case handle.element != nil:
+		return prover.shapedSnapshot(handle, handle.element)
+	default:
+		return prover.changedSnapshot(handle, unknownArrayReason, unknownElementReason)
 	}
+}
 
-	handle.epoch = prover.epoch
-	handle.snapshot = prover.shapedSnapshot(handle, contract.element())
+// changedSnapshot is a snapshot of an array that something could have changed:
+// whatever changed it, it is still an array.
+func (prover *prover) changedSnapshot(handle *arrayHandle, lengthReason, elementReason string) *arraySnapshot {
+	unknown := prover.unknownSnapshotBecause(handle.label, lengthReason, elementReason)
+	prover.assume([]smt.Term{lengthFact(unknown.length)}, handle.label+".length: the length of an array")
 
-	return handle.snapshot, true
+	return unknown
 }
 
 // anyElement is an arbitrary element of an array, with the facts it
@@ -213,7 +228,7 @@ func (prover *prover) literalElement(
 			continue
 		}
 
-		element, elementFacts := prover.elementWhen(part.spread, node, label, exists)
+		element, elementFacts := prover.elementAsOf(part.epoch, part.spread, node, label, exists)
 		candidates = append(candidates, element)
 		facts = append(facts, elementFacts...)
 	}
@@ -390,16 +405,20 @@ func (prover *prover) arrayLiteral(node *shimast.Node) value {
 func (prover *prover) arrayLiteralPart(element *shimast.Node) (arrayPart, smt.Term, bool) {
 	switch element.Kind {
 	case shimast.KindOmittedExpression:
-		return arrayPart{spread: nil, value: absentValue()}, smt.Number(firstLength), false
+		return arrayPart{spread: nil, value: absentValue(), epoch: prover.epoch}, smt.Number(firstLength), false
 	case shimast.KindSpreadElement:
 		spread := prover.value(element.Expression())
 		if spread.array == nil || spread.mayBeAbsent() {
-			return arrayPart{spread: nil, value: unknownValue()}, smt.Number(firstLength), false
+			return arrayPart{spread: nil, value: unknownValue(), epoch: prover.epoch}, smt.Number(firstLength), false
 		}
 
-		return arrayPart{spread: spread.array, value: unknownValue()}, prover.snapshotOf(spread.array).length, true
+		part := arrayPart{spread: spread.array, value: unknownValue(), epoch: prover.epoch}
+
+		return part, prover.snapshotOf(spread.array).length, true
 	default:
-		return arrayPart{spread: nil, value: prover.stored(prover.value(element))}, smt.Number(firstLength), true
+		part := arrayPart{spread: nil, value: prover.stored(prover.value(element)), epoch: prover.epoch}
+
+		return part, smt.Number(firstLength), true
 	}
 }
 

@@ -13,7 +13,8 @@ import (
 // parameter with a declared type has the obligations of that type. The
 // result is a value of the callee's declared return type, the result of a
 // generic callee mapped from its arguments, or an unanalysed value of its
-// type. A call can change any mutable field or array, so it starts a new epoch.
+// type. A call can change any mutable field or array, so it starts a new epoch,
+// unless the code of the callee shows that it changes nothing.
 func (prover *prover) call(node *shimast.Node) value {
 	callee := skipOuter(node.Expression())
 	if result, found := prover.specialCall(node, callee); found {
@@ -37,19 +38,35 @@ func (prover *prover) call(node *shimast.Node) value {
 	resolved := prover.analysedCallee(node, calleeName)
 	if resolved.declaration == nil {
 		prover.exposeUnanalysed(func() { prover.exposeArguments(arguments) })
-		prover.epoch++
+		prover.nextEpoch()
 
 		return prover.opaqueOf(node, resolved.reason)
 	}
 
 	declaration := resolved.declaration
 
+	if prover.analyzer.changesNothing(node) {
+		prover.obligateLent(prover.noLending(node), declaration, calleeName, argumentNodes, arguments)
+
+		return prover.resultOfCall(node, callee, declaration, calleeName, receiver, arguments)
+	}
+
 	lent := prover.lendingOf(node, declaration, arguments)
 	prover.obligateLent(lent, declaration, calleeName, argumentNodes, arguments)
 	prover.obligateArrayChange(node, callee, receiver, arguments)
-	prover.epoch++
+	prover.nextEpoch()
 	prover.lend(lent)
 
+	return prover.resultOfCall(node, callee, declaration, calleeName, receiver, arguments)
+}
+
+// resultOfCall is the result of a call of an analysed callee.
+func (prover *prover) resultOfCall(
+	node, callee, declaration *shimast.Node,
+	calleeName string,
+	receiver value,
+	arguments []value,
+) value {
 	if result, found := prover.callResult(node, declaration, calleeName, arguments); found {
 		return prover.withSplit(result, prover.resultSplit(node, callee, receiver))
 	}
@@ -93,8 +110,8 @@ func (prover *prover) modelledCall(node, callee *shimast.Node, receiver value) (
 		prover.fold, prover.permutation, prover.arrayOperation, prover.textCall, prover.numberFormat,
 	} {
 		if result, found := model(node, callee, receiver); found {
-			if slices.ContainsFunc(node.Arguments(), prover.changesInCallback) {
-				prover.epoch++
+			if slices.ContainsFunc(node.Arguments(), prover.analyzer.changesInCallback) {
+				prover.nextEpoch()
 			}
 
 			return result, true
@@ -137,7 +154,7 @@ func (prover *prover) values(nodes []*shimast.Node) []value {
 		if node.Kind == shimast.KindSpreadElement {
 			spread := prover.value(node.Expression())
 			prover.exposeUnanalysed(func() { prover.exposeTo(anythingShape(), spread) })
-			prover.epoch++
+			prover.nextEpoch()
 			evaluated[index] = prover.opaqueOf(node, nodeText(prover.file, node))
 
 			continue
@@ -155,7 +172,7 @@ func (prover *prover) specialCall(node, callee *shimast.Node) (value, bool) {
 	if node.Kind == shimast.KindCallExpression && node.AsCallExpression().QuestionDotToken != nil {
 		prover.recordChainStart(node, unknownValue())
 		prover.walk(node)
-		prover.epoch++
+		prover.nextEpoch()
 
 		return prover.opaqueOf(node, nodeText(prover.file, node)), true
 	}

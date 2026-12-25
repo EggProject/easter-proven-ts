@@ -53,10 +53,18 @@ const (
 	codePointBits = 32
 )
 
+// outOfMemory is what z3 writes to its standard error in place of an answer,
+// before it stops, when a query needs more memory than settings.MemoryLimit.
+const outOfMemory = `(error "out of memory")`
+
+// memoryReason is the reason of a query that stopped at settings.MemoryLimit.
+const memoryReason = "memory limit exhausted"
+
 // Solver runs z3 as a child process, one process per query, with a
-// deterministic resource limit (rlimit) instead of a wall-clock timeout. The
-// plugin uses settings.ResourceLimit; tests set other limits. A solver without
-// a path runs nothing and answers every query with an UnavailableError.
+// deterministic resource limit (rlimit) and a limit of its memory
+// (settings.MemoryLimit) instead of a wall-clock timeout. The plugin uses
+// settings.ResourceLimit; tests set other limits. A solver without a path runs
+// nothing and answers every query with an UnavailableError.
 type Solver struct {
 	Path   string
 	Rlimit uint64
@@ -99,7 +107,7 @@ func (solver *Solver) Script(query *Query) string {
 	var builder strings.Builder
 	builder.WriteString("(set-option :produce-models true)\n")
 	builder.WriteString(settings.StringEncodingOption)
-	fmt.Fprintf(&builder, "(set-option :rlimit %d)\n", solver.Rlimit)
+	builder.WriteString(solver.limits())
 	builder.WriteString(settings.RandomSeedOptions)
 
 	for _, declaration := range query.Declarations {
@@ -136,12 +144,19 @@ func (solver *Solver) Check(query *Query) (Result, error) {
 	return parseOutput(output, query)
 }
 
+// limits are the options that bound the work and the memory of z3.
+func (solver *Solver) limits() string {
+	return fmt.Sprintf(
+		"(set-option :rlimit %d)\n(set-option :memory_max_size %d)\n", solver.Rlimit, settings.MemoryLimit,
+	)
+}
+
 // runScript runs the z3 binary at path on an SMT-LIB2 script given on stdin
-// and returns its standard output. Only a failure to start z3 is an error:
-// z3 reports problems with the script in its output. z3 runs with an empty
-// environment, so no variable of the build environment reaches the solver
-// (on Windows, os/exec still adds SYSTEMROOT, which the system needs to load
-// a program).
+// and returns its standard output, with outOfMemory behind it when z3 stopped
+// for that reason. Only a failure to start z3 is an error: z3 reports problems
+// with the script in its output. z3 runs with an empty environment, so no
+// variable of the build environment reaches the solver (on Windows, os/exec
+// still adds SYSTEMROOT, which the system needs to load a program).
 func runScript(path, script string) (string, error) {
 	if path == "" {
 		return "", &UnavailableError{Cause: os.ErrNotExist}
@@ -162,10 +177,18 @@ func runScript(path, script string) (string, error) {
 		return "", &UnavailableError{Cause: startError}
 	}
 
+	if strings.HasPrefix(errorOutput.String(), outOfMemory) {
+		return output.String() + outOfMemory, nil
+	}
+
 	return output.String(), nil
 }
 
 func parseOutput(output string, query *Query) (Result, error) {
+	if strings.HasPrefix(output, outOfMemory) {
+		return Result{Reason: memoryReason, Model: nil, Status: Unknown}, nil
+	}
+
 	expressions, parseError := parseSymbolicExpressions(output)
 	if parseError != nil || len(expressions) == settings.EmptyLength {
 		return unanswered(), &OutputError{Message: fmt.Sprintf("z3: unreadable output %q", output)}

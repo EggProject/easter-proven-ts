@@ -64,6 +64,12 @@
       },
       {
         "code": "CP100",
+        "file": "src/method-by-element-access.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of copiedWrong"]
+      },
+      {
+        "code": "CP100",
         "file": "src/namespace-function.ts",
         "line": 9,
         "contains": ["Contract violated: return value of totalWrong"]

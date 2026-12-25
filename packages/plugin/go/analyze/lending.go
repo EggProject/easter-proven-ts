@@ -45,6 +45,13 @@ func (lent *lending) add(current *lentValue) {
 	}
 }
 
+// noLending is a call that is not modelled as a borrow.
+func (prover *prover) noLending(node *shimast.Node) lending {
+	call := nodeText(prover.file, skipOuter(node.Expression())) + "(...)"
+
+	return lending{identities: nil, call: call, values: nil, before: prover.epoch}
+}
+
 // lendingOf decides what the caller knows after a call of an analysed
 // function about the objects and arrays it passes. With ownership a callee
 // that changes only its arguments for mutable parameters
@@ -56,14 +63,13 @@ func (lent *lending) add(current *lentValue) {
 // against their types then). A call where a mutable parameter gets a value
 // the prover does not know is not modelled: the value may be anyone's.
 func (prover *prover) lendingOf(node, declaration *shimast.Node, arguments []value) lending {
-	call := nodeText(prover.file, skipOuter(node.Expression())) + "(...)"
-	none := lending{identities: nil, call: call, values: nil, before: prover.epoch}
+	none := prover.noLending(node)
 
 	if !prover.analyzer.ownership || !prover.analyzer.changesOnlyItsParameters(declaration) {
 		return none
 	}
 
-	result := lending{identities: map[*identity]bool{}, call: call, values: nil, before: prover.epoch}
+	result := lending{identities: map[*identity]bool{}, call: none.call, values: nil, before: prover.epoch}
 	parameters := argumentParameters(declaration)
 
 	for index, argumentNode := range node.Arguments() {
@@ -186,7 +192,7 @@ func (prover *prover) lend(lent lending) {
 			lent.call
 
 		if current.value.object != nil {
-			clear(current.value.object.cache)
+			current.value.object.forgetAfter(lent.before)
 		}
 	}
 }
@@ -235,12 +241,13 @@ func (prover *prover) renewObject(object *objectValue, before int, seen map[*ide
 
 // renewFields keeps the fields of an object read or written in epoch before.
 func (prover *prover) renewFields(object *objectValue, before int, seen map[*identity]bool) {
-	for name, cached := range object.cache {
-		if cached.epoch == before {
-			object.cache[name] = cachedField{value: cached.value, epoch: prover.epoch}
+	for _, fields := range object.cache {
+		for index := range fields {
+			if cached := &fields[index]; cached.holdsIn(before) {
+				cached.last = max(cached.last, prover.epoch)
+				prover.renew(cached.value, before, seen)
+			}
 		}
-
-		prover.renew(cached.value, before, seen)
 	}
 
 	for _, literalField := range object.literal {
@@ -256,20 +263,27 @@ func (prover *prover) renewArray(handle *arrayHandle, before int, seen map[*iden
 	seen[handle.identity] = true
 
 	if handle.epoch == before {
+		handle.identity.snapshots[before] = handle.snapshot
 		handle.epoch = prover.epoch
 	}
 
-	for _, read := range handle.snapshot.read {
+	prover.renewElements(handle.snapshot, before, seen)
+}
+
+// renewElements keeps the elements known in a snapshot. An array literal holds
+// the elements its spread arrays had when it was made, not those arrays.
+func (prover *prover) renewElements(snapshot *arraySnapshot, before int, seen map[*identity]bool) {
+	for _, read := range snapshot.read {
 		prover.renew(read.value, before, seen)
 	}
 
-	for _, element := range handle.snapshot.indexed {
+	for _, element := range snapshot.indexed {
 		prover.renew(element, before, seen)
 	}
 
-	for _, part := range handle.snapshot.parts {
+	for _, part := range snapshot.parts {
 		if part.spread != nil {
-			prover.renewArray(part.spread, before, seen)
+			prover.renewElements(part.spread.knownAt(part.epoch), before, seen)
 		} else {
 			prover.renew(part.value, before, seen)
 		}

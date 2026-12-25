@@ -66,15 +66,15 @@ func groupsOf(handle *arrayHandle) *splitResult {
 	return handle.split
 }
 
-// keepGroups makes the elements of an array that holds the parts of a split text
+// keepGroups makes the elements in a snapshot of an array that holds the parts of a split text
 // possibly undefined, whatever its type says.
-func (prover *prover) keepGroups(handle *arrayHandle) {
-	if handle.split == nil || handle.snapshot.element == nil {
+func (prover *prover) keepGroups(handle *arrayHandle, snapshot *arraySnapshot) {
+	if handle.split == nil || snapshot.element == nil {
 		return
 	}
 
-	elementOf, result := handle.snapshot.element, handle.split
-	handle.snapshot.element = func(node *shimast.Node, label string, exists smt.Term) (value, []smt.Term) {
+	elementOf, result := snapshot.element, handle.split
+	snapshot.element = func(node *shimast.Node, label string, exists smt.Term) (value, []smt.Term) {
 		element, facts := elementOf(node, label, exists)
 
 		return prover.withGroup(element, result, label), facts
@@ -86,7 +86,14 @@ func (prover *prover) keepGroups(handle *arrayHandle) {
 // the text and the separator are, or for a limit of 0 (ECMAScript,
 // String.prototype.split).
 func (prover *prover) split(call *textCallee) value {
+	if known, found := prover.knownSplit(call); found {
+		return known
+	}
+
 	label := nodeText(prover.file, call.node)
+	limit, limitKnown := call.partsLimit()
+	separator, isText := call.argument(settings.FirstArgument, smt.String)
+
 	length := prover.opaqueValue(smt.Float, label+".length (known only by its facts)").term
 	unknownLength := &prover.opaque[len(prover.opaque)-singleArgument]
 	prover.observe = append(prover.observe, smt.Observed{Label: label + ".length", Term: length})
@@ -95,12 +102,10 @@ func (prover *prover) split(call *textCallee) value {
 
 	var partAt func(position int) (value, []smt.Term, bool)
 
-	limit, limitKnown := call.partsLimit()
 	if limitKnown {
 		facts = append(facts, prover.partsFacts(call, length, limit)...)
 		unknownLength.witness = call.partsWitness(length, limit)
 
-		separator, isText := call.argument(settings.FirstArgument, smt.String)
 		if isText && separator.IsTextLiteral() && separator.Text != smt.StringLiteral("").Text {
 			parts := &textParts{
 				prover: prover, call: call, witness: unknownLength.witness, length: length, separator: separator,
@@ -120,6 +125,58 @@ func (prover *prover) split(call *textCallee) value {
 	return prover.arrayOfParts(label, length, &splitResult{hasGroup: hasGroup}, partAt)
 }
 
+// knownSplit is the result of split where every part is known: for a text and a
+// separator that are literals, and for the empty separator.
+func (prover *prover) knownSplit(call *textCallee) (value, bool) {
+	label := nodeText(prover.file, call.node)
+	limit, limitKnown := call.partsLimit()
+	separator, isText := call.argument(settings.FirstArgument, smt.String)
+
+	switch {
+	case !limitKnown || !isText || !separator.IsTextLiteral() || call.absent.Text != settings.FalseText:
+		return unknownValue(), false
+	case call.text.IsTextLiteral():
+		return prover.arrayOfTexts(label, smt.SplitLiteral(call.text, separator), limit), true
+	case separator.Text == smt.StringLiteral("").Text:
+		return prover.arrayOfUnits(label, call.text, limit), true
+	default:
+		return unknownValue(), false
+	}
+}
+
+// arrayOfTexts is the result of split for a text and a separator that are known:
+// an array of texts, at most as many as the limit says.
+func (prover *prover) arrayOfTexts(label string, texts []smt.Term, limit float64) value {
+	parts := make([]arrayPart, settings.EmptyLength, len(texts))
+	for _, text := range texts[:int(math.Min(limit, float64(len(texts))))] {
+		parts = append(parts, arrayPart{spread: nil, value: scalarValue(text), epoch: prover.epoch})
+	}
+
+	return arrayOf(&arrayHandle{
+		element: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true, identity: newIdentity(),
+		split: &splitResult{hasGroup: false},
+		snapshot: &arraySnapshot{
+			literal: true, parts: parts, length: smt.Number(float64(len(parts))), element: nil,
+			indexed: map[int]value{}, quantified: nil, read: nil, at: nil,
+		},
+	})
+}
+
+// arrayOfUnits is the result of split for the empty separator: the code units of
+// the text, at most as many as the limit says.
+func (prover *prover) arrayOfUnits(label string, text smt.Term, limit float64) value {
+	most := smt.Number(limit)
+	length := prover.lengthOfText(text, label)
+	count := smt.IfThenElse(smt.Compare(settings.LessOrEqual, length, most), length, most)
+	unitAt := func(position int) (value, []smt.Term, bool) {
+		end := float64(position + firstLength)
+
+		return scalarValue(smt.Slice(text, float64(position), &end)), nil, true
+	}
+
+	return prover.arrayOfParts(label, count, &splitResult{hasGroup: false}, unitAt)
+}
+
 // arrayOfParts is an array of parts of a split text whose content is not known,
 // apart from the parts that partAt gives when it is not nil.
 func (prover *prover) arrayOfParts(
@@ -134,7 +191,7 @@ func (prover *prover) arrayOfParts(
 			indexed: map[int]value{}, parts: nil, quantified: nil, read: nil, at: partAt, literal: false,
 		},
 	}
-	prover.keepGroups(handle)
+	prover.keepGroups(handle, handle.snapshot)
 
 	return arrayOf(handle)
 }
@@ -330,7 +387,7 @@ func (prover *prover) resultSplit(node, callee *shimast.Node, receiver value) *s
 func (prover *prover) withSplit(result value, parts *splitResult) value {
 	if result.array != nil && parts != nil {
 		result.array.split = parts
-		prover.keepGroups(result.array)
+		prover.keepGroups(result.array, result.array.snapshot)
 	}
 
 	return result
@@ -342,6 +399,10 @@ func (prover *prover) chosen(node *shimast.Node, first, second value) value {
 	label := nodeText(prover.file, node)
 	if holdsGroups(first) {
 		return prover.partsOrOpaque(node, first, label)
+	}
+
+	if first.isScalar() && second.isScalar() && first.term.Sort == second.term.Sort {
+		return prover.opaqueValue(first.term.Sort, label)
 	}
 
 	return prover.partsOrOpaque(node, second, label)

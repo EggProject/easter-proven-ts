@@ -370,7 +370,7 @@ func (prover *prover) taggedTemplate(node *shimast.Node) value {
 
 	if !prover.analyzer.isStringRaw(tag) {
 		prover.walk(node)
-		prover.epoch++
+		prover.nextEpoch()
 
 		return prover.opaqueOf(node, nodeText(prover.file, node))
 	}
@@ -450,7 +450,7 @@ func (prover *prover) convertedText(node *shimast.Node, current value) smt.Term 
 	}
 
 	prover.exposeUnanalysed(func() { prover.exposeTo(anythingShape(), current) })
-	prover.epoch++
+	prover.nextEpoch()
 
 	return prover.opaqueValue(smt.String, nodeText(prover.file, node)+" as text").term
 }

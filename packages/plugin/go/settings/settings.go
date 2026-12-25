@@ -43,6 +43,13 @@ const (
 	// assignedInLoop in propagation-lost needs the most, 58,401,838
 	// (docs/performance.md).
 	ResourceLimit = 70_000_000
+	// MemoryLimit is the most memory of z3 per query, in megabytes. z3 counts
+	// the resources of ResourceLimit only in some places, so a query can take
+	// gigabytes long before it reaches that limit. z3 counts the memory it
+	// allocates itself, so this limit does not depend on the machine either. Of
+	// the queries of tests/fixtures z3 5.5.0 decides, the largest needs 278
+	// (docs/performance.md).
+	MemoryLimit = 512
 	// MaximumUnrolledIterations is how many iterations bounded unrolling
 	// follows a loop for a counterexample. The fixtures with loops and folds
 	// need two: with one, three of their disproofs are lost, and three to six

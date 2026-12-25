@@ -79,7 +79,7 @@ func (analyzer *Analyzer) typeMayBeThenable(current *shimchecker.Type) bool {
 func (prover *prover) awaitExpression(node *shimast.Node) value {
 	result := prover.settled(node.Expression(), node)
 	prover.obligateBorrowedAt(node, diagnostic.WhenItAwaits)
-	prover.epoch++
+	prover.nextEpoch()
 
 	return result
 }
@@ -299,7 +299,7 @@ func (prover *prover) declaredResult(declared *shape, label string, node *shimas
 func (prover *prover) listedArray(values []value, label string) *arrayHandle {
 	parts := make([]arrayPart, settings.EmptyLength, len(values))
 	for _, listed := range values {
-		parts = append(parts, arrayPart{spread: nil, value: prover.stored(listed)})
+		parts = append(parts, arrayPart{spread: nil, value: prover.stored(listed), epoch: prover.epoch})
 	}
 
 	return &arrayHandle{

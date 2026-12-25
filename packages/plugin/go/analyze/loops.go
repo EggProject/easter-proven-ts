@@ -91,6 +91,8 @@ type loop struct {
 	bodyHypotheses int
 	observeStart   int
 	obligations    span
+	// changes says that an iteration can change an object or an array.
+	changes bool
 }
 
 // loopSpecification describes a loop to runLoop.
@@ -156,6 +158,7 @@ func (prover *prover) startLoop(specification *loopSpecification) *loop {
 		bindings:         nil,
 		unknown:          nil,
 		candidates:       nil,
+		changes:          false,
 		kept:             nil,
 		dropped:          nil,
 		entryPath:        prover.path,
@@ -170,7 +173,8 @@ func (prover *prover) startLoop(specification *loopSpecification) *loop {
 		obligations:      span{start: settings.EmptyLength, end: settings.EmptyLength},
 	}
 
-	prover.epoch++
+	current.changes = prover.analyzer.changesInLoop(specification.node)
+	prover.nextIteration(current)
 	current.before = copyState(prover.state)
 
 	for _, symbol := range specification.carried {
@@ -282,6 +286,12 @@ func (prover *prover) nextValue(current *loop, binding loopBinding) value {
 		unknown := prover.opaqueValue(sort, binding.name+" (assigned a value the prover does not analyse in a loop)")
 		unknown.absent = next.absent
 
+		if !next.isKnown() && !next.mayBeAbsent() {
+			// Nothing is known about the value, also not whether there is one.
+			absent := prover.opaqueValue(smt.Boolean, binding.name+" is undefined (assigned in a loop)").term
+			unknown.absent = &absent
+		}
+
 		return unknown
 	}
 
@@ -322,7 +332,16 @@ func (prover *prover) leaveLoop(current *loop, exit loopExit) {
 	}
 
 	prover.path = appendTerm(current.entryPath, exit.condition)
-	prover.epoch++
+	prover.nextIteration(current)
+}
+
+// nextIteration starts a new epoch for a loop whose iterations can change an
+// object: at the start of any one of them, and behind the loop, the ones before
+// have run.
+func (prover *prover) nextIteration(current *loop) {
+	if current.changes {
+		prover.nextEpoch()
+	}
 }
 
 // unroll executes up to settings.MaximumUnrolledIterations iterations from the state
@@ -344,7 +363,7 @@ func (prover *prover) unroll(current *loop, specification *loopSpecification) {
 	prover.state, prover.path = copyState(current.before), current.entryPath
 
 	for iteration := range settings.MaximumUnrolledIterations {
-		prover.epoch++
+		prover.nextIteration(current)
 		observed := len(prover.observe)
 
 		prover.unrolledPosition = iteration
@@ -368,7 +387,7 @@ func (prover *prover) unroll(current *loop, specification *loopSpecification) {
 
 	prover.obligations, prover.observe = prover.obligations[:obligations], prover.observe[:observe]
 	prover.path, prover.hypothesisText = path, prover.hypothesisText[:text]
-	prover.epoch++
+	prover.nextIteration(current)
 }
 
 // iterationObservations labels the values an unrolled iteration observed

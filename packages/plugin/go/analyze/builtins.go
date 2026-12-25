@@ -25,7 +25,7 @@ func (prover *prover) builtin(node, callee *shimast.Node) (value, bool) {
 		return converted, true
 	}
 
-	object := prover.builtinObject(node, callee)
+	object := prover.analyzer.libraryObject(node, callee)
 	if object == "" {
 		return unknownValue(), false
 	}
@@ -65,16 +65,16 @@ func builtinCall(object, method string, arguments *numberArguments) (smt.Term, b
 	return smt.And(append(arguments.present, result)...), true
 }
 
-// builtinObject returns the global object (Math, Number or Date) whose method a
+// libraryObject returns the global object (Math, Number or Date) whose method a
 // call names, or "".
-func (prover *prover) builtinObject(node, callee *shimast.Node) string {
+func (analyzer *Analyzer) libraryObject(node, callee *shimast.Node) string {
 	if node.Kind != shimast.KindCallExpression || callee.Kind != shimast.KindPropertyAccessExpression {
 		return ""
 	}
 
 	object := skipOuter(callee.AsPropertyAccessExpression().Expression)
 	if object.Kind != shimast.KindIdentifier || !builtinObjects()[object.Text()] ||
-		!prover.analyzer.isGlobalLibrary(object) {
+		!analyzer.isGlobalLibrary(object) {
 		return ""
 	}
 

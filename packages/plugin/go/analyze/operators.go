@@ -165,6 +165,8 @@ func (prover *prover) binary(node *shimast.Node) value {
 		return prover.value(expression.Right)
 	case shimast.KindAmpersandAmpersandToken, shimast.KindBarBarToken:
 		return prover.logical(node)
+	case shimast.KindQuestionQuestionToken:
+		return prover.nullish(node)
 	default:
 		if isAssignmentOperator(expression.OperatorToken.Kind) {
 			return prover.compoundAssignment(node)
@@ -174,17 +176,17 @@ func (prover *prover) binary(node *shimast.Node) value {
 	}
 }
 
-// compoundAssignment evaluates the arithmetic and bitwise compound assignments;
-// any other one (&&=, ||= and ??=) stores an unknown value.
+// compoundAssignment evaluates the compound assignments. The logical ones store
+// what the operator gives: the old value again when the right side does not run.
 func (prover *prover) compoundAssignment(node *shimast.Node) value {
 	expression := node.AsBinaryExpression()
 
 	operation, modelled := compoundOperators()[expression.OperatorToken.Kind]
 	if !modelled {
-		prover.value(expression.Right)
-		prover.assign(expression.Left, unknownValue())
+		stored := prover.logicalAssigned(node)
+		prover.assign(expression.Left, stored)
 
-		return prover.opaqueOf(node, nodeText(prover.file, node))
+		return stored
 	}
 
 	left := prover.value(expression.Left)
@@ -198,6 +200,15 @@ func (prover *prover) compoundAssignment(node *shimast.Node) value {
 	prover.assign(expression.Left, stored)
 
 	return stored
+}
+
+// logicalAssigned is the value that &&=, ||= or ??= stores.
+func (prover *prover) logicalAssigned(node *shimast.Node) value {
+	if node.AsBinaryExpression().OperatorToken.Kind == shimast.KindQuestionQuestionEqualsToken {
+		return prover.nullish(node)
+	}
+
+	return prover.logical(node)
 }
 
 // operation evaluates a binary operator without side effects of its own.
@@ -231,7 +242,7 @@ func (prover *prover) operation(node *shimast.Node) value {
 		return scalarValue(equality(left, right))
 	}
 
-	return prover.coalesced(node, left, right)
+	return prover.chosen(node, left, right)
 }
 
 // undefinedComparison evaluates value === undefined and value !== undefined
@@ -340,7 +351,6 @@ func (prover *prover) arithmetic(node *shimast.Node, operation string, left, rig
 // which can still be undefined (ECMAScript, Binary Logical Operators).
 func (prover *prover) logical(node *shimast.Node) value {
 	expression := node.AsBinaryExpression()
-	and := expression.OperatorToken.Kind == shimast.KindAmpersandAmpersandToken
 	left := prover.value(expression.Left)
 	path := prover.path
 	isCondition := left.isScalar() && left.term.Sort == smt.Boolean
@@ -349,11 +359,7 @@ func (prover *prover) logical(node *shimast.Node) value {
 
 	if isCondition {
 		decided = operandOf(left)
-		if and {
-			prover.path = appendTerm(path, decided)
-		} else {
-			prover.path = appendTerm(path, smt.Not(decided))
-		}
+		prover.path = appendTerm(path, rightRuns(expression, decided))
 	}
 
 	before := copyState(prover.state)
@@ -368,7 +374,7 @@ func (prover *prover) logical(node *shimast.Node) value {
 		return prover.unknownOperand(node, left, right, ran)
 	}
 
-	if and {
+	if isAnd(expression) {
 		prover.state = mergeState(decided, after, before)
 
 		return withAbsentOperand(scalarValue(smt.And(decided, right.term)), left, right, decided)
@@ -379,6 +385,22 @@ func (prover *prover) logical(node *shimast.Node) value {
 	return withAbsentOperand(scalarValue(smt.Or(decided, right.term)), unknownValue(), right, smt.Not(decided))
 }
 
+// isAnd reports whether an operator is && or &&=, not || or ||=.
+func isAnd(expression *shimast.BinaryExpression) bool {
+	return expression.OperatorToken.Kind == shimast.KindAmpersandAmpersandToken ||
+		expression.OperatorToken.Kind == shimast.KindAmpersandAmpersandEqualsToken
+}
+
+// rightRuns is the condition under which the right operand of && or || runs,
+// given the boolean of the left one.
+func rightRuns(expression *shimast.BinaryExpression, decided smt.Term) smt.Term {
+	if isAnd(expression) {
+		return decided
+	}
+
+	return smt.Not(decided)
+}
+
 // unknownOperand is the result of && or || on operands whose boolean the prover
 // does not follow. ran is the condition under which the right one ran.
 func (prover *prover) unknownOperand(node *shimast.Node, left, right value, ran smt.Term) value {
@@ -387,7 +409,8 @@ func (prover *prover) unknownOperand(node *shimast.Node, left, right value, ran 
 		return result
 	}
 
-	if node.AsBinaryExpression().OperatorToken.Kind == shimast.KindBarBarToken {
+	operator := node.AsBinaryExpression().OperatorToken.Kind
+	if operator == shimast.KindBarBarToken || operator == shimast.KindBarBarEqualsToken {
 		// A left operand that is undefined is never the result of ||.
 		left = unknownValue()
 	}
@@ -409,19 +432,26 @@ func withAbsentOperand(result, left, right value, ran smt.Term) value {
 	return result
 }
 
-// coalesced is left ?? right, an unknown value that is undefined only when both
-// operands are. Another operator gives an unknown value.
-func (prover *prover) coalesced(node *shimast.Node, left, right value) value {
+// nullish evaluates left ?? right, an unknown value that is undefined only when
+// both operands are. The right one runs when the left one is undefined or null, so
+// its obligations get that guard, and what it assigns is assigned only then.
+func (prover *prover) nullish(node *shimast.Node) value {
 	expression := node.AsBinaryExpression()
-
-	result := prover.chosen(node, left, right)
-	if expression.OperatorToken.Kind != shimast.KindQuestionQuestionToken || !result.isScalar() {
-		return result
-	}
+	left, path := prover.value(expression.Left), prover.path
 
 	ran := absentTerm(left)
-	if !left.isKnown() {
+	if !left.mayBeAbsent() {
 		ran = prover.opaqueValue(smt.Boolean, "whether "+nodeText(prover.file, expression.Right)+" ran").term
+	}
+
+	before := copyState(prover.state)
+	prover.path = appendTerm(path, ran)
+	right := prover.value(expression.Right)
+	prover.state, prover.path = mergeState(ran, prover.state, before), path
+
+	result := prover.chosen(node, left, right)
+	if !result.isScalar() || left.isKnown() && !left.mayBeAbsent() {
+		return result
 	}
 
 	return withAbsentOperand(result, unknownValue(), right, ran)

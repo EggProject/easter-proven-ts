@@ -1,6 +1,8 @@
 package analyze
 
 import (
+	"math"
+
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
@@ -96,9 +98,8 @@ type objectValue struct {
 	shape *shape
 	// merged is set for one of two objects chosen by a condition.
 	merged *mergedObject
-	// cache keeps the fields read so far. A readonly field keeps its value; a
-	// mutable field is read again after a call or a write (see prover.epoch).
-	cache map[string]cachedField
+	// cache keeps the fields read so far, each value with the epochs it holds in.
+	cache map[string][]cachedField
 	// identity is the runtime object, shared by the copies of the value.
 	identity *identity
 	// label names the object in messages: item, cart.items[].
@@ -124,10 +125,58 @@ type objectField struct {
 	value value
 }
 
-// cachedField is a field read before, and the epoch it was read in.
+// cachedField is a field read before, and the first and the last epoch in which
+// it has the value: a mutable field is read again after a call or a write, a
+// readonly field keeps its value.
 type cachedField struct {
 	value value
-	epoch int
+	first int
+	last  int
+}
+
+// holdsIn reports whether the field has the value in an epoch.
+func (cached *cachedField) holdsIn(epoch int) bool {
+	return cached.first <= epoch && epoch <= cached.last
+}
+
+// cachedAt is the value a field was read with for an epoch.
+func (object *objectValue) cachedAt(name string, epoch int) (value, bool) {
+	for _, cached := range object.cache[name] {
+		if cached.holdsIn(epoch) {
+			return cached.value, true
+		}
+	}
+
+	return unknownValue(), false
+}
+
+// remember keeps the value of a field read in an epoch.
+func (object *objectValue) remember(name string, read value, epoch int) {
+	object.cache[name] = append(object.cache[name], cachedField{value: read, first: epoch, last: epoch})
+}
+
+// rememberReadonly is remember for a readonly field, which has the value since
+// the last epoch in which it was known to have another one, for ever.
+func (object *objectValue) rememberReadonly(name string, read value, epoch int) {
+	first := firstEpoch
+
+	for _, earlier := range object.cache[name] {
+		if earlier.last < epoch {
+			first = max(first, earlier.last+followingEpoch)
+		}
+	}
+
+	object.cache[name] = append(object.cache[name], cachedField{value: read, first: first, last: math.MaxInt})
+}
+
+// forgetAfter ends what is known of the fields with an epoch: a callee can have
+// changed them since.
+func (object *objectValue) forgetAfter(epoch int) {
+	for _, fields := range object.cache {
+		for index := range fields {
+			fields[index].last = min(fields[index].last, epoch)
+		}
+	}
 }
 
 // mergedObject is whenTrue when condition holds, and whenFalse otherwise.
@@ -139,14 +188,14 @@ type mergedObject struct {
 
 func literalObject(fields []objectField, label string, epoch int) *objectValue {
 	return &objectValue{
-		isLiteral: true, literal: fields, shape: nil, merged: nil, cache: map[string]cachedField{}, label: label,
+		isLiteral: true, literal: fields, shape: nil, merged: nil, cache: map[string][]cachedField{}, label: label,
 		epoch: epoch, mutable: false, identity: newIdentity(), unordered: false,
 	}
 }
 
 func shapedObject(declared *shape, label string) *objectValue {
 	return &objectValue{
-		shape: declared, label: label, isLiteral: false, literal: nil, merged: nil, cache: map[string]cachedField{},
+		shape: declared, label: label, isLiteral: false, literal: nil, merged: nil, cache: map[string][]cachedField{},
 		epoch: noEpoch, mutable: false, identity: newIdentity(), unordered: false,
 	}
 }
@@ -205,6 +254,8 @@ type arraySnapshot struct {
 type arrayPart struct {
 	spread *arrayHandle
 	value  value
+	// epoch is when the literal copied the elements of the spread array.
+	epoch int
 }
 
 // readElement is an element read from an array and the condition under which
@@ -220,10 +271,16 @@ type quantifiedFact struct {
 	guard smt.Term
 }
 
+// What a message says about the length and about an element of an array that is
+// not known.
+const (
+	unknownArrayReason   = " (an array the prover does not analyse)"
+	unknownElementReason = " (an element of an array the prover does not analyse)"
+)
+
 // unknownSnapshot is a snapshot whose length and elements are not known.
 func (prover *prover) unknownSnapshot(label string) *arraySnapshot {
-	return prover.unknownSnapshotBecause(label, " (an array the prover does not analyse)",
-		" (an element of an array the prover does not analyse)")
+	return prover.unknownSnapshotBecause(label, unknownArrayReason, unknownElementReason)
 }
 
 // unknownSnapshotBecause is unknownSnapshot whose length and elements are

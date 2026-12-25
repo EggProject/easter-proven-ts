@@ -10,3 +10,10 @@ export function changedWrong(value: number | undefined): PositiveOrZeroNumber {
   const kept = value ?? (last = -1);
   return last;
 }
+export function notChangedWrong(
+  value: number | undefined,
+): PositiveOrZeroNumber {
+  let last: number = -1;
+  const kept = value ?? (last = 1);
+  return last;
+}

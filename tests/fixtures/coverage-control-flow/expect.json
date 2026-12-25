@@ -118,6 +118,12 @@
       },
       {
         "code": "CP100",
+        "file": "src/text-length-in-loop.ts",
+        "line": 19,
+        "contains": ["Contract violated: return value of lastPairWrong"]
+      },
+      {
+        "code": "CP100",
         "file": "src/throw-statement.ts",
         "line": 14,
         "contains": ["Contract violated: return value of reducedWrong"]
@@ -127,6 +133,30 @@
         "file": "src/try-catch.ts",
         "line": 20,
         "contains": ["Contract violated: return value of parsedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/undefined-in-loop.ts",
+        "line": 34,
+        "contains": ["Contract not proven for return value of absentWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/undefined-in-loop.ts",
+        "line": 44,
+        "contains": ["Contract not proven for return value of absentTextWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/undefined-in-loop.ts",
+        "line": 54,
+        "contains": ["Contract not proven for return value of absentInCallbackWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/undefined-in-loop.ts",
+        "line": 65,
+        "contains": ["Contract not proven for return value of absentFoldWrong"]
       },
       {
         "code": "CP100",

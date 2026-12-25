@@ -198,13 +198,13 @@ type abstraction struct {
 
 // abstractionOf builds the abstraction of a loop for an obligation: every
 // candidate Houdini dropped, and the goal when it is a predicate over the
-// state. The candidates Houdini kept are invariants already, and the step
+// state, also with the length of a text of the state. The candidates Houdini kept are invariants already, and the step
 // clause assumes them.
 func (prover *prover) abstractionOf(current *loop, goal smt.Term) abstraction {
 	predicates := candidateTerms(current.dropped)
 
-	if prover.isAboutState(goal, current) {
-		predicates = append(predicates, goal)
+	if overState := prover.overState(goal, current); prover.isAboutState(overState, current) {
+		predicates = append(predicates, overState)
 	}
 
 	result := abstraction{predicates: predicates, booleans: nil, declarations: slices.Clone(prover.declarations)}

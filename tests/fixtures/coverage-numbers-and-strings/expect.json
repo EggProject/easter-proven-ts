@@ -171,6 +171,78 @@
         "contains": ["Contract violated: return value of labelWrong"]
       },
       {
+        "code": "CP200",
+        "file": "src/string-split-changed.ts",
+        "line": 16,
+        "contains": ["Contract not proven for return value of poppedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/string-split-destructured.ts",
+        "line": 21,
+        "contains": ["Contract violated: return value of secondWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/string-split-destructured.ts",
+        "line": 25,
+        "contains": ["Contract violated: return value of knownPartWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/string-split-destructured.ts",
+        "line": 30,
+        "contains": ["Contract violated: return value of assignedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/string-split-destructured.ts",
+        "line": 40,
+        "contains": ["Contract violated: return value of ofASortedTextWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/string-split-known.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of knownTextWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/string-split-known.ts",
+        "line": 15,
+        "contains": ["Contract violated: return value of knownTextWithLimitWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/string-split-known.ts",
+        "line": 26,
+        "contains": ["Contract violated: return value of surrogatesWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/string-split-known.ts",
+        "line": 34,
+        "contains": ["Contract violated: return value of unitsWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/string-split-known.ts",
+        "line": 40,
+        "contains": ["Contract violated: return value of firstUnitsWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/string-trim-repeated.ts",
+        "line": 13,
+        "contains": ["Contract violated: return value of trimmedPartsWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/string-trim-repeated.ts",
+        "line": 16,
+        "contains": ["Contract violated: return value of partOfTrimmedWrong"]
+      },
+      {
         "code": "CP100",
         "file": "src/subtraction-operator.ts",
         "line": 7,
@@ -1446,30 +1518,6 @@
         "file": "src/string-split-copies.ts",
         "line": 84,
         "contains": ["return value of mappedAndPushedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/string-split-destructured.ts",
-        "line": 21,
-        "contains": ["Contract violated: return value of secondWrong"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/string-split-destructured.ts",
-        "line": 25,
-        "contains": ["Contract not proven for return value of knownPartWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/string-split-destructured.ts",
-        "line": 30,
-        "contains": ["Contract violated: return value of assignedWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/string-split-destructured.ts",
-        "line": 40,
-        "contains": ["return value of ofASortedTextWrong"]
       },
       {
         "code": "CP100",

@@ -26,7 +26,7 @@ func (prover *prover) assignMember(assigned *shimast.Node, stored value) {
 	default:
 	}
 
-	prover.epoch++
+	prover.nextEpoch()
 }
 
 // assignProperty stores a value in object.name.

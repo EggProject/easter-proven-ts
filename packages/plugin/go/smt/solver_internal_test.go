@@ -1,6 +1,7 @@
 package smt
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -94,5 +95,46 @@ func TestSolverRunsWithAnEmptyEnvironment(test *testing.T) {
 
 	if output != "" {
 		test.Fatalf("the solver saw the environment: %q", output)
+	}
+}
+
+// TestMemoryLimitYieldsUnknown verifies that a query that needs more memory than
+// its limit is undecided with a reason, and no error. z3 needs more than one
+// megabyte for every query.
+func TestMemoryLimitYieldsUnknown(test *testing.T) {
+	test.Parallel()
+
+	const limit, exhausted = "(set-option :memory_max_size %d)", 1
+
+	solver := Solver{Path: testenvironment.Z3(test), Rlimit: settings.TestResourceLimit}
+	left := Variable("left", Float)
+	query := &Query{
+		Declarations: []Declaration{{Name: left.Text, Sort: Float}},
+		Hypotheses:   nil,
+		Goal:         Compare(settings.GreaterOrEqual, left, Number(settings.Zero)),
+		Observe:      nil,
+	}
+	script := solver.Script(query)
+	limited := strings.Replace(
+		script, fmt.Sprintf(limit, settings.MemoryLimit), fmt.Sprintf(limit, exhausted), singleTerm,
+	)
+
+	if limited == script {
+		test.Fatal("the script has no limit of the memory")
+	}
+
+	output, runError := runScript(solver.Path, limited)
+	if runError != nil {
+		test.Fatal(runError)
+	}
+
+	for name, parse := range map[string]func() (Result, error){
+		"query":  func() (Result, error) { return parseOutput(output, query) },
+		"clause": func() (Result, error) { return parseHornOutput(output) },
+	} {
+		result, parseError := parse()
+		if parseError != nil || result.Status != Unknown || result.Reason != memoryReason {
+			test.Errorf("%s: expected unknown because of the memory, got %+v, %v", name, result, parseError)
+		}
 	}
 }

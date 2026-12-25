@@ -2,6 +2,8 @@ package smt
 
 import (
 	"math"
+	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -143,10 +145,19 @@ func clampedIndex(text Term, index float64) string {
 		difference(length, distance) + settings.CloseParenthesis
 }
 
+// writtenUnit matches a code unit as StringLiteral writes it: a quotation mark,
+// an escape sequence or the character itself.
+const writtenUnit = `""|\\u\{[0-9a-f]+\}|.`
+
+// allMatches asks FindAllString for every match.
+const allMatches = -1
+
 // Trimmed describes the result of String.prototype.trim: the text is white
 // space, then the result, then white space, and the result neither starts nor
 // ends with white space. There is exactly one such result, so this is no
-// approximation.
+// approximation. One pattern describes the whole result: with a question about
+// its first unit and one about its last unit z3 5.5.0 found no value for a text
+// that is trimmed twice, and did not stop at its resource limit either.
 func Trimmed(text, before, result, after Term) []Term {
 	units := make([]string, settings.EmptyLength, len(whiteSpace()))
 	for _, unit := range whiteSpace() {
@@ -154,23 +165,17 @@ func Trimmed(text, before, result, after Term) []Term {
 			StringLiteral(string(unit.last)).Text+settings.CloseParenthesis)
 	}
 
-	unit := "(re.union " + strings.Join(units, settings.Space) + settings.CloseParenthesis
-	matches := func(text, pattern string) Term {
-		return term("(str.in_re "+text+settings.Space+pattern+settings.CloseParenthesis, Boolean)
-	}
-	onlySpace := func(part Term) Term { return matches(part.Text, "(re.* "+unit+settings.CloseParenthesis) }
-	isSpace := func(position string) Term {
-		return matches("(str.at "+result.Text+settings.Space+position+settings.CloseParenthesis, unit)
+	whiteSpace := "(re.union " + strings.Join(units, settings.Space) + settings.CloseParenthesis
+	other := "(re.diff re.allchar " + whiteSpace + settings.CloseParenthesis
+	matches := func(text Term, pattern string) Term {
+		return term("(str.in_re "+text.Text+settings.Space+pattern+settings.CloseParenthesis, Boolean)
 	}
 
 	return []Term{
 		Equal(text, apply(String, "str.++", before, result, after)),
-		onlySpace(before),
-		onlySpace(after),
-		Or(
-			Equal(result, StringLiteral("")),
-			And(Not(isSpace(textStart)), Not(isSpace(difference(textLength(result), "1")))),
-		),
+		matches(before, "(re.* "+whiteSpace+settings.CloseParenthesis),
+		matches(after, "(re.* "+whiteSpace+settings.CloseParenthesis),
+		matches(result, "(re.opt (re.++ "+other+" (re.opt (re.++ re.all "+other+"))))"),
 	}
 }
 
@@ -201,6 +206,48 @@ func (term *Term) IsTextLiteral() bool {
 
 // Holds says that a text contains another one.
 func Holds(text, part Term) Term { return apply(Boolean, "str.contains", text, part) }
+
+// SplitLiteral is String.prototype.split for a text and a separator that are
+// both literals: the parts between the separators, or the code units of the text
+// for the empty separator.
+func SplitLiteral(text, separator Term) []Term {
+	units, separators := literalUnits(text), literalUnits(separator)
+	parts := []Term{}
+	start := settings.EmptyLength
+
+	for position := settings.EmptyLength; position < len(units); {
+		switch {
+		case len(separators) == settings.EmptyLength:
+			parts = append(parts, literalOf(units[position:position+singleTerm]))
+			position++
+		case slices.Equal(units[position:min(position+len(separators), len(units))], separators):
+			parts = append(parts, literalOf(units[start:position]))
+			position += len(separators)
+			start = position
+		default:
+			position++
+		}
+	}
+
+	if len(separators) == settings.EmptyLength {
+		return parts
+	}
+
+	return append(parts, literalOf(units[start:]))
+}
+
+// literalUnits are the UTF-16 code units of a text literal, each one as
+// StringLiteral writes it.
+func literalUnits(literal Term) []string {
+	return regexp.MustCompile(writtenUnit).FindAllString(
+		literal.Text[len(settings.QuotationMark):len(literal.Text)-len(settings.QuotationMark)], allMatches,
+	)
+}
+
+// literalOf is the text literal of code units that literalUnits gave.
+func literalOf(units []string) Term {
+	return term(settings.QuotationMark+strings.Join(units, "")+settings.QuotationMark, String)
+}
 
 // Before is the part of a text before the first occurrence of another one, or
 // the whole text without one: the first element of String.prototype.split for a

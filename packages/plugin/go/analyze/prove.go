@@ -78,9 +78,15 @@ type prover struct {
 	// epoch counts the calls and writes so far: a mutable field or array read
 	// in an earlier epoch could have changed since.
 	epoch int
+	// newestEpoch is the last epoch that started. No two epochs share a number,
+	// also when an earlier one is current again (see at).
+	newestEpoch int
 	// unrolledPosition is the iteration bounded unrolling executes, or
 	// notUnrolling.
 	unrolledPosition int
+	// past is set while epoch is an earlier one: what is read then is kept beside
+	// what is known now.
+	past bool
 	// readByIndex is set when an element is read at an index that is not a
 	// literal.
 	readByIndex bool
@@ -123,6 +129,8 @@ func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope
 		path:           nil,
 		fresh:          noVariables,
 		epoch:          firstEpoch,
+		newestEpoch:    firstEpoch,
+		past:           false,
 		obligating:     map[*shape]bool{},
 		expressions:    nil,
 		statements:     nil,

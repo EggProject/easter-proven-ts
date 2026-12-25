@@ -1,6 +1,8 @@
 package analyze
 
 import (
+	"slices"
+
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -206,7 +208,7 @@ func (prover *prover) permutation(node, callee *shimast.Node, receiver value) (v
 	if len(node.Arguments()) == singleArgument && !prover.obligateComparator(node, receiver, method) {
 		const why = " (the comparator does not declare the types of its two parameters and its result)"
 
-		prover.epoch++
+		prover.nextEpoch()
 		unknown := prover.unknownArray(label)
 		unknown.snapshot = prover.unknownSnapshotBecause(label, why, why)
 
@@ -214,15 +216,20 @@ func (prover *prover) permutation(node, callee *shimast.Node, receiver value) (v
 	}
 
 	source := receiver.array
-	length := prover.snapshotOf(source).length
-	prover.epoch++
+	length, called := prover.snapshotOf(source).length, prover.epoch
+
+	if method == sortMethod || !prover.analyzer.changesNothing(node) ||
+		slices.ContainsFunc(node.Arguments(), prover.analyzer.changesInCallback) {
+		prover.nextEpoch()
+	}
+
 	result := &arrayHandle{
 		element: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true, identity: newIdentity(),
 		split: groupsOf(source),
 		snapshot: &arraySnapshot{
 			length: length,
 			element: func(node *shimast.Node, elementLabel string, exists smt.Term) (value, []smt.Term) {
-				return prover.permutedElement(source, node, elementLabel, exists)
+				return prover.permutedElement(called, source, node, elementLabel, exists)
 			},
 			indexed: map[int]value{}, parts: nil, quantified: nil, read: nil, at: nil, literal: false,
 		},
@@ -237,14 +244,15 @@ func (prover *prover) permutation(node, callee *shimast.Node, receiver value) (v
 }
 
 // permutedElement is an element of a sorted array: an element of the source
-// whose position is not known.
+// at the time of the call whose position is not known.
 func (prover *prover) permutedElement(
+	called int,
 	source *arrayHandle,
 	node *shimast.Node,
 	label string,
 	exists smt.Term,
 ) (value, []smt.Term) {
-	element, facts := prover.elementWhen(source, node, label, exists)
+	element, facts := prover.elementAsOf(called, source, node, label, exists)
 
 	return prover.unordered(element, label), facts
 }

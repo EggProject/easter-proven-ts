@@ -506,6 +506,56 @@ func TestTextMethodsMatchNode(test *testing.T) {
 	})
 }
 
+// joinedLiteral is the literal of texts one after the other, each with | behind it.
+func joinedLiteral(texts []smt.Term) string {
+	var joined strings.Builder
+
+	joined.WriteString(settings.QuotationMark)
+
+	for _, text := range texts {
+		withoutFirst := strings.TrimPrefix(text.Text, settings.QuotationMark)
+		joined.WriteString(strings.TrimSuffix(withoutFirst, settings.QuotationMark))
+		joined.WriteByte('|')
+	}
+
+	joined.WriteString(settings.QuotationMark)
+
+	return joined.String()
+}
+
+// TestSplitLiteralMatchesNode compares the parts of texts that are known with
+// those of node, also for the empty separator, which gives the code units.
+func TestSplitLiteralMatchesNode(test *testing.T) {
+	test.Parallel()
+
+	const joined = `.map((part) => part + "|").join("")`
+
+	separators := []string{"", ",", "b", " ", "a,b", `"`, `\`, "aa"}
+	texts := slices.Concat(spacedTexts(), []javaScriptText{
+		{source: `"aaa"`, typeScript: "aaa"},
+		{source: `"\"a\\b\\\""`, typeScript: `"a\b\"`},
+		{source: `"\\u{61}"`, typeScript: `\u{61}`},
+	})
+	sources := make([]string, settings.EmptyLength, len(texts)*len(separators))
+	joinedParts := make([]string, settings.EmptyLength, len(texts)*len(separators))
+
+	for _, text := range texts {
+		for _, separator := range separators {
+			split := inParentheses(text.source+".split", strconv.Quote(separator)) + joined
+			parts := smt.SplitLiteral(smt.StringLiteral(text.typeScript), smt.StringLiteral(separator))
+
+			sources = append(sources, inParentheses("", split))
+			joinedParts = append(joinedParts, joinedLiteral(parts))
+		}
+	}
+
+	for index, result := range textsInNode(test, sources) {
+		if result.Text != joinedParts[index] {
+			test.Errorf("%s: got %s, node %s", sources[index], joinedParts[index], result.Text)
+		}
+	}
+}
+
 // TestTrimMatchesNode shows that the facts of trim hold for the result of node
 // and for no other text. The second part asks one question for each text, because
 // z3 does not decide all of them together within the limit.

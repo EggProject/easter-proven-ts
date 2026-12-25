@@ -151,7 +151,7 @@ func (prover *prover) orderedField(object *objectValue, name string, node *shima
 		return prover.shapedField(object, contract, name, node, label+" after "+object.identity.contractCall)
 	}
 
-	if object.isLiteral && (!object.mutable || object.epoch == prover.epoch) {
+	if object.isLiteral && (!object.mutable || prover.epoch <= object.epoch) {
 		return literalField(object, name)
 	}
 
@@ -215,8 +215,8 @@ func (prover *prover) shapedField(
 		return prover.opaqueOf(node, label+" (not a field of "+objectShape.name+")")
 	}
 
-	if cached, found := object.cache[name]; found && (declared.readonly || cached.epoch == prover.epoch) {
-		return cached.value
+	if cached, found := object.cachedAt(name, prover.epoch); found {
+		return cached
 	}
 
 	fieldShape := declared.shape
@@ -227,7 +227,12 @@ func (prover *prover) shapedField(
 	fieldValue := prover.assumeFresh(fieldShape, label, node)
 	adopt(fieldValue, object, nil)
 	prover.observeValue(label, fieldValue)
-	object.cache[name] = cachedField{value: fieldValue, epoch: prover.epoch}
+
+	if declared.readonly {
+		object.rememberReadonly(name, fieldValue, prover.epoch)
+	} else {
+		object.remember(name, fieldValue, prover.epoch)
+	}
 
 	return fieldValue
 }
@@ -330,7 +335,7 @@ func (prover *prover) spreadFields(spread value) ([]objectField, bool) {
 	}
 
 	if object.isLiteral {
-		return slices.Clone(object.literal), !object.mutable || object.epoch == prover.epoch
+		return slices.Clone(object.literal), !object.mutable || prover.epoch <= object.epoch
 	}
 
 	if object.shape == nil {
