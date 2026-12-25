@@ -118,7 +118,31 @@ func (analyzer *Analyzer) memberEffects(callee, declaration *shimast.Node) *func
 		return invisibleEffects(declaration)
 	}
 
+	if analyzer.namesVariable(callee) {
+		return invisibleEffects(declaration)
+	}
+
 	return analyzer.effectsOfMember(memberKey{name: name, kind: calledMember}, declaration)
+}
+
+// namesVariable reports whether a member is a variable of a namespace or of an
+// imported module that does not always stand for one function: a function
+// written there without the name of the member can take its place.
+func (analyzer *Analyzer) namesVariable(callee *shimast.Node) bool {
+	symbol := analyzer.withoutAlias(analyzer.checker.GetSymbolAtLocation(memberNameOf(callee)))
+
+	return symbol != nil && symbol.ValueDeclaration() != nil &&
+		(symbol.ValueDeclaration().Kind == shimast.KindVariableDeclaration ||
+			symbol.ValueDeclaration().Kind == shimast.KindBindingElement) && analyzer.functionOfSymbol(symbol) == nil
+}
+
+// memberNameOf is the node that names the member an expression reads.
+func memberNameOf(access *shimast.Node) *shimast.Node {
+	if access.Kind == shimast.KindPropertyAccessExpression {
+		return access.Name()
+	}
+
+	return skipOuter(access.AsElementAccessExpression().ArgumentExpression)
 }
 
 // effectsOfMember joins what the member TypeScript resolves and its overrides

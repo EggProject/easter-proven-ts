@@ -175,19 +175,50 @@ func settlesHere(analyzer *Analyzer, node, function *shimast.Node) bool {
 	switch {
 	case placed.parent == nil:
 		return false
-	case placed.parent.Kind == shimast.KindAwaitExpression, placed.parent.Kind == shimast.KindReturnStatement:
+	case placed.parent.Kind == shimast.KindAwaitExpression:
 		return true
+	case placed.parent.Kind == shimast.KindReturnStatement:
+		return !leavesThroughFinally(placed.parent)
 	case placed.parent.Kind == shimast.KindArrowFunction:
 		return placed.parent == function
 	case placed.parent.Kind == shimast.KindArrayLiteralExpression:
-		list := outerParent(placed.parent)
-
-		return list.parent != nil && list.parent.Kind == shimast.KindCallExpression &&
-			slices.Contains(settlingCallees(), nodeText(sourceFileOf(node), calleeOf(list.parent))) &&
-			analyzer.declaredInStandardLibrary(list.parent) && settlesHere(analyzer, list.parent, function)
+		return analyzer.settlesInArray(placed.parent, function)
 	default:
 		return false
 	}
+}
+
+// settlesInArray reports whether an array of promises is the argument of a
+// Promise.all or Promise.allSettled whose own promise settles where it is
+// written.
+func (analyzer *Analyzer) settlesInArray(array, function *shimast.Node) bool {
+	list := outerParent(array)
+
+	return list.parent != nil && list.parent.Kind == shimast.KindCallExpression &&
+		slices.Contains(settlingCallees(), nodeText(sourceFileOf(array), calleeOf(list.parent))) &&
+		analyzer.declaredInStandardLibrary(list.parent) && settlesHere(analyzer, list.parent, function)
+}
+
+// leavesThroughFinally reports whether a finally block runs between a return
+// and the end of its function: it runs before the returned promise settles.
+func leavesThroughFinally(returned *shimast.Node) bool {
+	for current := returned; current.Parent != nil && !shimast.IsFunctionLike(current); current = current.Parent {
+		if finallyAfter(current) != nil {
+			return true
+		}
+	}
+
+	return false
+}
+
+// finallyAfter is the finally block that runs after a block of a try
+// statement, or nil.
+func finallyAfter(block *shimast.Node) *shimast.Node {
+	if block.Parent.Kind != shimast.KindTryStatement || block.Parent.AsTryStatement().FinallyBlock == block {
+		return nil
+	}
+
+	return block.Parent.AsTryStatement().FinallyBlock
 }
 
 // lentTogether reports two arguments of one call that share a holder when

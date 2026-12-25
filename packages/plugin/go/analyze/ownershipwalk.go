@@ -12,12 +12,11 @@ import (
 // reports whether every path through it stopped. Any other statement
 // (switch, try, labels) is walked as parts that may or may not run.
 func (walker *ownershipWalker) statementWalkers() map[shimast.Kind]func(statement *shimast.Node) bool {
-	stops := func(*shimast.Node) bool { return true }
 	noEffect := func(*shimast.Node) bool { return false }
 	loop := func(statement *shimast.Node) bool {
 		walker.loop(statement)
 
-		return false
+		return walker.arrive(statement, false)
 	}
 	nested := func(statement *shimast.Node) bool {
 		walker.nested(statement)
@@ -41,8 +40,11 @@ func (walker *ownershipWalker) statementWalkers() map[shimast.Kind]func(statemen
 		},
 		shimast.KindReturnStatement:         walker.returnStatement,
 		shimast.KindThrowStatement:          walker.throwStatement,
-		shimast.KindBreakStatement:          stops,
-		shimast.KindContinueStatement:       stops,
+		shimast.KindBreakStatement:          walker.jumps,
+		shimast.KindContinueStatement:       walker.jumps,
+		shimast.KindTryStatement:            walker.tryStatement,
+		shimast.KindSwitchStatement:         walker.switchStatement,
+		shimast.KindLabeledStatement:        walker.labeledStatement,
 		shimast.KindIfStatement:             walker.ifStatement,
 		shimast.KindForStatement:            loop,
 		shimast.KindForOfStatement:          loop,
@@ -71,7 +73,11 @@ func (walker *ownershipWalker) statement(statement *shimast.Node) bool {
 		return walk(statement)
 	}
 
-	walker.branches(statement)
+	statement.ForEachChild(func(child *shimast.Node) bool {
+		walker.part(child)
+
+		return false
+	})
 
 	return false
 }
@@ -82,11 +88,14 @@ func (walker *ownershipWalker) returnStatement(statement *shimast.Node) bool {
 		walker.returned(expression)
 	}
 
+	walker.exit()
+
 	return true
 }
 
 func (walker *ownershipWalker) throwStatement(statement *shimast.Node) bool {
 	walker.expression(statement.AsThrowStatement().Expression)
+	walker.exit()
 
 	return true
 }
@@ -124,15 +133,7 @@ func (walker *ownershipWalker) ifStatement(node *shimast.Node) bool {
 		elseStopped = walker.statement(statement.ElseStatement)
 	}
 
-	switch {
-	case thenStopped && !elseStopped:
-	case elseStopped && !thenStopped:
-		walker.state = afterThen
-	default:
-		walker.state = afterThen.mergedWith(walker.state)
-	}
-
-	return thenStopped && elseStopped
+	return walker.either(thenStopped, afterThen, elseStopped)
 }
 
 // loop walks a loop until a pass finds nothing new, so that every iteration
@@ -168,7 +169,7 @@ func (walker *ownershipWalker) loopPass(statement *shimast.Node) {
 	case shimast.KindForStatement:
 		loop := statement.AsForStatement()
 		walker.optionalExpression(loop.Condition)
-		walker.statement(loop.Statement)
+		walker.loopBody(loop.Statement)
 		walker.optionalExpression(loop.Incrementor)
 	case shimast.KindForOfStatement, shimast.KindForInStatement:
 		if isForAwait(statement) {
@@ -179,10 +180,10 @@ func (walker *ownershipWalker) loopPass(statement *shimast.Node) {
 	case shimast.KindWhileStatement:
 		loop := statement.AsWhileStatement()
 		walker.expression(loop.Expression)
-		walker.statement(loop.Statement)
+		walker.loopBody(loop.Statement)
 	case shimast.KindDoStatement:
 		loop := statement.AsDoStatement()
-		walker.statement(loop.Statement)
+		walker.loopBody(loop.Statement)
 		walker.expression(loop.Expression)
 	default:
 	}
@@ -204,7 +205,7 @@ func (walker *ownershipWalker) iteration(loop *shimast.ForInOrOfStatement) {
 		walker.assigned(loop.Initializer, loop.Expression)
 	}
 
-	walker.statement(loop.Statement)
+	walker.loopBody(loop.Statement)
 }
 
 func (walker *ownershipWalker) optionalExpression(node *shimast.Node) {
@@ -224,61 +225,6 @@ func (walker *ownershipWalker) part(node *shimast.Node) {
 	default:
 		walker.expression(node)
 	}
-}
-
-// branches walks the parts of any other statement (switch, try, labels),
-// each from the state before it, and joins their states: a part may run or
-// not.
-func (walker *ownershipWalker) branches(statement *shimast.Node) {
-	merged := walker.state.copied()
-
-	statement.ForEachChild(func(child *shimast.Node) bool {
-		merged = walker.branch(child, merged)
-
-		return false
-	})
-
-	walker.state = merged
-}
-
-// branch walks one part of a statement from merged and returns merged joined
-// with the state after it.
-func (walker *ownershipWalker) branch(child *shimast.Node, merged *ownershipState) *ownershipState {
-	walker.state = merged.copied()
-
-	switch child.Kind {
-	case shimast.KindCaseBlock:
-		return walker.clauses(child, merged)
-	case shimast.KindCatchClause:
-		if variable := child.AsCatchClause().VariableDeclaration; variable != nil {
-			walker.bindTo(variable.Name(), nil)
-		}
-
-		walker.statement(child.AsCatchClause().Block)
-	default:
-		walker.part(child)
-	}
-
-	return merged.mergedWith(walker.state)
-}
-
-// clauses walks each clause of a switch from merged.
-func (walker *ownershipWalker) clauses(caseBlock *shimast.Node, merged *ownershipState) *ownershipState {
-	caseBlock.ForEachChild(func(clause *shimast.Node) bool {
-		walker.state = merged.copied()
-
-		clause.ForEachChild(func(part *shimast.Node) bool {
-			walker.part(part)
-
-			return false
-		})
-
-		merged = merged.mergedWith(walker.state)
-
-		return false
-	})
-
-	return merged
 }
 
 // expressionWalkers walks each expression the ownership rules look into.
@@ -457,7 +403,7 @@ func (walker *ownershipWalker) binary(node *shimast.Node) {
 		walker.expression(expression.Left)
 		walker.expression(expression.Right)
 
-		if convertsOperands(operator) {
+		if walker.analyzer.convertsOperands(expression) {
 			walker.converted(expression.Left, expression.Right)
 		}
 
@@ -752,13 +698,34 @@ func (walker *ownershipWalker) nested(node *shimast.Node) {
 	case walker.function != nil && walker.holdsLater(node):
 		walker.capturedByLaterFunction(node, captured)
 	case walker.runsOnlyHere(node):
+		walker.capturedInside(node)
 	default:
+		walker.capturedInside(node)
 		walker.capture(node, captured)
 	}
 
 	if walker.summary != nil {
 		walker.summarizeNested(node)
 	}
+}
+
+// capturedInside handles the functions written in a function that runs only
+// during the call: one of them can still run later, and holds from then on what
+// it captures of the function walked.
+func (walker *ownershipWalker) capturedInside(node *shimast.Node) {
+	if walker.function == nil {
+		return
+	}
+
+	node.ForEachChild(func(child *shimast.Node) bool {
+		if (shimast.IsFunctionLike(child) || isClass(child)) && walker.holdsLater(child) {
+			walker.capturedByLaterFunction(child, walker.captures(child))
+		} else {
+			walker.capturedInside(child)
+		}
+
+		return false
+	})
 }
 
 // holdsLater reports whether a nested function holds what it captures after
@@ -856,8 +823,8 @@ func (walker *ownershipWalker) capturedHolders(identifier *shimast.Node) []*hold
 
 // summarizeNested walks the body of a nested function, or of the members of
 // a nested class, as code of the function summarized. The parameters of a
-// function that runs only during a call of an array method are elements of the
-// array; other parameters belong to nobody the summary knows. What the
+// function that a function of the standard library runs are what that function
+// gives it; other parameters belong to nobody the summary knows. What the
 // nested function awaits or returns says nothing about the function
 // summarized.
 func (walker *ownershipWalker) summarizeNested(node *shimast.Node) {
@@ -865,7 +832,7 @@ func (walker *ownershipWalker) summarizeNested(node *shimast.Node) {
 		awaited := walker.state.awaited
 		walker.nesting++
 		walker.bindArguments(node, walker.elementsGivenTo(node))
-		walker.walkStatements(node.Body())
+		walker.walkNested(node.Body())
 		walker.nesting--
 		walker.state.awaited = awaited
 
@@ -881,12 +848,18 @@ func (walker *ownershipWalker) summarizeNested(node *shimast.Node) {
 	})
 }
 
-// elementsGivenTo are the holders of what an array method gives a function
-// written as its argument.
+// elementsGivenTo are the holders of what a function of the standard library
+// gives a function written as its argument.
 func (walker *ownershipWalker) elementsGivenTo(function *shimast.Node) []*holder {
 	placed := outerParent(function)
-	if placed.parent == nil || placed.parent.Kind != shimast.KindCallExpression ||
-		!walker.runsArguments(placed.parent) {
+
+	switch {
+	case placed.parent == nil || placed.parent.Kind != shimast.KindCallExpression:
+		return nil
+	case walker.runsArguments(placed.parent):
+	case walker.analyzer.runsCallbacks(placed.parent):
+		return walker.argumentHolders(placed.parent, skipOuter(placed.parent.Expression()))
+	default:
 		return nil
 	}
 
@@ -1011,13 +984,14 @@ func outerParent(node *shimast.Node) placement {
 }
 
 // runsOnlyHere reports whether a nested function runs only where it is
-// written: called right there, or a callback an array method of the standard
-// library runs, and not an async function that awaits.
+// written: called right there, or a callback that a function of the standard
+// library runs before it returns, and not an async function that awaits.
 func (walker *ownershipWalker) runsOnlyHere(node *shimast.Node) bool {
 	placed := outerParent(node)
 
 	return !resumesLater(node) && placed.parent != nil && placed.parent.Kind == shimast.KindCallExpression &&
-		(placed.parent.Expression() == placed.child || walker.runsArguments(placed.parent))
+		(placed.parent.Expression() == placed.child || walker.runsArguments(placed.parent) ||
+			walker.analyzer.runsBeforeReturn(placed.parent))
 }
 
 // resumesLater reports whether a function is async and awaits: the part

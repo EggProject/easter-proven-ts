@@ -208,6 +208,10 @@ type ownershipWalker struct {
 	expressionKinds map[shimast.Kind]func(expression *shimast.Node)
 	holderKinds     map[shimast.Kind]func(expression *shimast.Node) []*holder
 	name            string
+	// leaving are the paths that left the code walked early, and collecting is
+	// how many statements and functions around it need to know them.
+	leaving    leavingPaths
+	collecting int
 	// nesting is how many nested functions around the code walked belong to
 	// the function summarized.
 	nesting int
@@ -226,6 +230,7 @@ func (analyzer *Analyzer) newOwnershipWalker(file *shimast.SourceFile, function 
 		holders:  map[*shimast.Symbol]*holder{},
 		reported: map[*shimast.Node]bool{}, name: name, receiverTyped: false,
 		found: nil, nesting: settings.EmptyLength, receiver: nil,
+		leaving: leavingPaths{exits: nil, jumps: nil}, collecting: settings.EmptyLength,
 		statementKinds: nil, expressionKinds: nil, holderKinds: nil,
 	}
 	walker.receiver = walker.receiverHolder()
@@ -601,6 +606,11 @@ func (walker *ownershipWalker) bindTo(name *shimast.Node, from []*holder) {
 func (walker *ownershipWalker) bindName(name *shimast.Node, from []*holder) {
 	symbol := walker.symbolOf(name)
 	if own := walker.holderOf(symbol); own != nil {
+		if _, rebound := walker.state.holders[symbol]; rebound {
+			// What ran before can have thrown, and the catch clause sees the old value.
+			walker.exit()
+		}
+
 		walker.state.holders[symbol] = unionOfHolders([]*holder{own}, from)
 		delete(walker.state.moved, own)
 	}

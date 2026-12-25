@@ -106,8 +106,9 @@ type scopeNames struct {
 	volatile map[string]bool
 	// unstable are the names mentioned anywhere other than a read.
 	unstable map[string]bool
-	// escaping are the names a nested function mentions other than a read: it
-	// can alias or change the value whenever it is called.
+	// escaping are the names a nested function mentions other than a read, and
+	// those another file can name: it can alias or change the value whenever
+	// it is called.
 	escaping map[string]bool
 	// inlined reports whether a function is analysed as code of the scope
 	// (the callback of an inlined forEach).
@@ -127,6 +128,11 @@ func scanScope(scope *shimast.Node, inlined func(function *shimast.Node) bool) s
 	}
 	if scope != nil {
 		names.scanOwn(scope)
+	}
+
+	for _, name := range exportedNames(scope) {
+		names.unstable[name] = true
+		names.escaping[name] = true
 	}
 
 	return names

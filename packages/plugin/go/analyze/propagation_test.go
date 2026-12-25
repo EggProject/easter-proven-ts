@@ -109,7 +109,7 @@ func analyzeProject(
 
 	overlay.Set(
 		filepath.Join(directory, "tsconfig.json"),
-		`{"compilerOptions":{"strict":true,"target":"ES2022","module":"commonjs","rootDir":"src"},`+
+		`{"compilerOptions":{"strict":true,"target":"ES2022","lib":["ESNext","DOM"],"module":"commonjs","rootDir":"src"},`+
 			`"files":[`+strings.Join(names, ",")+`]}`,
 	)
 

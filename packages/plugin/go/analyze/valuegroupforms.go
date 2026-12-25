@@ -96,6 +96,8 @@ func isEvaluated(node *shimast.Node) bool {
 
 // read reads a node and everything in it.
 func (reader *groupReader) read(node *shimast.Node) {
+	reader.exported(node)
+
 	if isTypeNode(node) && node.Kind != shimast.KindExpressionWithTypeArguments || isModuleLink(node) {
 		return
 	}
@@ -306,7 +308,7 @@ func (reader *groupReader) binary(node *shimast.Node) {
 	default:
 	}
 
-	if convertsOperands(operator) {
+	if reader.analyzer.convertsOperands(expression) {
 		reader.converted(expression.Left, expression.Right)
 	}
 }

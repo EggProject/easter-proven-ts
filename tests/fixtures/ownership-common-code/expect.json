@@ -26,6 +26,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/comparisons-with-null.ts",
+        "line": 38,
+        "contains": ["Contract not proven for return value of feeWrong"]
+      },
+      {
+        "code": "CP200",
         "file": "src/constants-of-a-module.ts",
         "line": 47,
         "contains": ["Contract not proven for return value of read"]

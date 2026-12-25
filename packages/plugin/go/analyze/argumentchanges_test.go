@@ -15,25 +15,21 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
 
-// newestLibrary are the programs that need a member of the standard library
-// the virtual project of the tests does not have. The fixture checks them.
-func newestLibrary() []string {
-	return []string{"copied-reversed", "copied-sorted", "copied-spliced", "copied-with-element", "using-declaration"}
-}
-
 // correctProgram starts the name of a program whose only wrong function is
 // control.
 const correctProgram = "correct-"
 
 // TestEachProgramIsJudgedOnItsOwn verifies that every program of the fixtures
-// argument-changes and shared-results gets a diagnostic besides the one of its
+// whose programs are one file each gets a diagnostic besides the one of its
 // control function when it is the whole project, and a correct one does not. In
 // a fixture all of them are one project, where a function of one program can be
 // behind a member of another one and hide that its own change is not found.
 func TestEachProgramIsJudgedOnItsOwn(test *testing.T) {
 	test.Parallel()
 
-	for _, fixture := range []string{"argument-changes", "shared-results"} {
+	for _, fixture := range []string{
+		"argument-changes", "shared-results", "ownership-left-early", "ownership-library-callbacks",
+	} {
 		expectEachJudged(test, os.DirFS(filepath.Join(
 			testenvironment.RepositoryRoot(), "tests", "fixtures", fixture, "src")))
 	}
@@ -49,10 +45,6 @@ func expectEachJudged(test *testing.T, directory fs.FS) {
 
 	for _, program := range programs {
 		name := strings.TrimSuffix(program, ".ts")
-		if slices.Contains(newestLibrary(), name) {
-			continue
-		}
-
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 			expectJudged(test, directory, program)

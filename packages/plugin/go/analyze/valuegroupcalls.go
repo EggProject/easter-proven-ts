@@ -287,7 +287,7 @@ func isArrayOwner(owner string) bool { return owner == arrayTypeName || owner ==
 // readingConstructors make a new object that at most holds what they get.
 func readingConstructors() []string {
 	return []string{
-		"ArrayConstructor", "BooleanConstructor", dateConstructor, "ErrorConstructor", mapConstructor,
+		arrayConstructor, "BooleanConstructor", dateConstructor, "ErrorConstructor", mapConstructor,
 		numberConstructor, objectConstructor, "PromiseConstructor", "RangeErrorConstructor",
 		"RegExpConstructor", "SetConstructor", "StringConstructor", "SyntaxErrorConstructor",
 		"TypeErrorConstructor", "WeakMapConstructor", "WeakSetConstructor", "WeakRefConstructor",
@@ -347,7 +347,7 @@ func (reader *groupReader) standardRuns(call *groupCall, function standardFuncti
 	reader.throws = reader.throws || !isArrayOwner(function.owner) && function.owner != mathObject
 
 	switch {
-	case function.owner == "JSON":
+	case function.owner == jsonObject:
 		reader.writtenAsText(call)
 	case call.node.Kind == shimast.KindNewExpression, slices.Contains(iteratingFunctions(), function.name):
 		reader.iteratedArguments(call)
@@ -394,7 +394,7 @@ func (reader *groupReader) convertedArguments(call *groupCall) {
 
 // iteratingFunctions go through an argument with its iterator.
 func iteratingFunctions() []string {
-	return []string{"from", "fromEntries", "groupBy", "all", "allSettled", "any", "race"}
+	return []string{"from", "fromEntries", groupByMethod, "all", "allSettled", "any", "race"}
 }
 
 func (reader *groupReader) iteratedArguments(call *groupCall) {
@@ -487,7 +487,7 @@ func storesArguments(call *groupCall) bool {
 	method := call.callee.Name().Text()
 	_, stores := arrayChangeArguments()[method]
 
-	return stores || method == setMethod || method == addMethod
+	return stores || slices.Contains(collectionStores(), method)
 }
 
 // runCallbacks handles the functions among the arguments of a function of the

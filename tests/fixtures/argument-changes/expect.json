@@ -224,17 +224,7 @@
         "code": "CP403",
         "file": "src/array-from-callback.ts",
         "line": 9,
-        "contains": [
-          "item is returned: item is captured from the function this function is written in, and this function can run more than once"
-        ]
-      },
-      {
-        "code": "CP401",
-        "file": "src/array-from-callback.ts",
-        "line": 15,
-        "contains": [
-          "item is used after it was moved into parameter item of f at src/array-from-callback.ts:14, which stores it at src/array-from-callback.ts:9"
-        ]
+        "contains": ["item is returned: item is declared outside this function"]
       },
       {
         "code": "CP100",
@@ -1818,6 +1808,42 @@
       },
       {
         "code": "CP100",
+        "file": "src/loosely-equal-converts.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/loosely-equal-converts.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/loosely-equal-converts.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/loosely-equal-hidden-number.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/loosely-equal-hidden-number.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/loosely-equal-hidden-number.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
         "file": "src/map-captured.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
@@ -2543,6 +2569,14 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP401",
+        "file": "src/push-by-string.ts",
+        "line": 15,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/push-by-string.ts:14, which can store it, because its body is not visible"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/push-by-string.ts",
         "line": 15,
@@ -2747,6 +2781,22 @@
         "file": "src/report-break.ts",
         "line": 25,
         "contains": ["Contract not proven for argument item of keep in use"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/report-break.ts",
+        "line": 26,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/report-break.ts:25, which stores it at src/report-break.ts:10"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/report-break.ts",
+        "line": 27,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/report-break.ts:25, which stores it at src/report-break.ts:10"
+        ]
       },
       {
         "code": "CP100",

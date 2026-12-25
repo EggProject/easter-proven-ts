@@ -103,15 +103,31 @@ func (analyzer *Analyzer) conversionRuns(values ...*shimast.Node) bool {
 }
 
 // convertsOperands reports whether an operator converts objects to numbers
-// or strings.
-func convertsOperands(operator shimast.Kind) bool {
-	switch operator {
+// or strings. A comparison with null or undefined converts nothing
+// (ECMAScript, IsLooselyEqual).
+func (analyzer *Analyzer) convertsOperands(expression *shimast.BinaryExpression) bool {
+	switch operator := expression.OperatorToken.Kind; operator {
+	case shimast.KindEqualsEqualsToken, shimast.KindExclamationEqualsToken:
+		return !analyzer.isWrittenNullish(expression.Left) && !analyzer.isWrittenNullish(expression.Right)
 	case shimast.KindEqualsEqualsEqualsToken, shimast.KindExclamationEqualsEqualsToken, shimast.KindInKeyword,
 		shimast.KindInstanceOfKeyword:
 		return false
 	default:
 		return !givesRight(operator) && !givesEither(operator)
 	}
+}
+
+// isWrittenNullish reports whether an expression is written as null or
+// undefined. A type is no proof of it: an assertion gives any type.
+func (analyzer *Analyzer) isWrittenNullish(node *shimast.Node) bool {
+	node = skipOuter(node)
+	if node.Kind != shimast.KindIdentifier || node.Text() != undefinedText {
+		return node.Kind == shimast.KindNullKeyword
+	}
+
+	symbol := analyzer.checker.GetSymbolAtLocation(node)
+
+	return symbol == nil || symbol.ValueDeclaration() == nil
 }
 
 func templateValues(template *shimast.Node) []*shimast.Node {
@@ -242,7 +258,7 @@ func (analyzer *Analyzer) implicitEffects(node *shimast.Node) (*functionEffects,
 	case shimast.KindBinaryExpression:
 		expression := node.AsBinaryExpression()
 
-		return nil, convertsOperands(expression.OperatorToken.Kind) &&
+		return nil, analyzer.convertsOperands(expression) &&
 			analyzer.conversionRuns(expression.Left, expression.Right)
 	case shimast.KindPrefixUnaryExpression:
 		unary := node.AsPrefixUnaryExpression()
