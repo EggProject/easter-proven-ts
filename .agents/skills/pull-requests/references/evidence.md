@@ -1,0 +1,29 @@
+# The program that looks for the evidence
+
+The rules stand in "Evidence in the texts" of [SKILL.md](../SKILL.md). This page says how a commit and a pull request come through the check, and what the check does not ask.
+
+```mermaid
+flowchart TD
+    A["A bug, a feature or a decision"] --> B["Search the web, before the first edit"]
+    B --> C["The change, and its commit with the line Research"]
+    C --> D{"Does the hook refuse the commit?"}
+    D -->|yes| E["Add the source, or the words of the search that found nothing"]
+    E --> C
+    D -->|no| F{"Was a defect found that does not go into this pull request?"}
+    F -->|yes| G["Its issue: the proof, and why the repair does not go in here"]
+    F -->|no| H
+    G --> H["The sections Sources and Defects moved to an issue in the description"]
+    H --> I{"Is the check title green once the pull request is ready?"}
+    I -->|"no, something is missing"| J["Edit the description, or the issue and then start the run again"]
+    J --> I
+    I -->|yes| K(["The review judges the sources and the reasons"])
+```
+
+- **Where the repository has `scripts/evidence-check.mjs`, a program looks for these texts:** the hook `commit-msg` for the line `Research`, and the check `title` for both sections, on a pull request that is ready for review. It finds what is missing, and the review judges what is written. Try it on the description before you send it, from the root of the repository:
+
+  ```bash
+  node scripts/evidence-check.mjs sources refs/remotes/origin/<base> HEAD <file>
+  node scripts/evidence-check.mjs moved-defects <n> <file>
+  ```
+
+- **What the program does not ask:** a merge commit needs no source, because the commits that it brings in have their own messages. The commits of a pull request are not read again in the CI, so a branch that is older than this check goes on without a rewritten history: only its description gets the two sections, and its next commit in the plugin the line `Research`. A pull request of Dependabot needs no word about moved defects; it needs the sources only when somebody adds code of the plugin to it.

@@ -108,7 +108,7 @@ const COMMANDS = {
   },
   ready: {
     summary: 'ready --repo OWNER/REPO N [--apply]',
-    detail: 'A Draft státuszú (0 id-jű) issue-t Backlogra állítja: onnantól ágens felveheti. Ha az issue nem Draft, a GitHub nem adja vissza a függőségi éleit, vagy a függősége nincs megvizsgálva (nincs blocked by vagy blocking éle, és a beállításkommentjében sincs dependencies sor), nem ír semmit, és 1-gyel lép ki.',
+    detail: 'A Draft státuszú (0 id-jű) issue-t Backlogra állítja: onnantól ágens felveheti. Ha az issue nem Draft, a GitHub nem adja vissza a függőségi éleit, vagy a függősége nincs megvizsgálva (nincs blocked by vagy blocking éle, és a beállításkommentjében sincs dependencies sor), vagy a „## Kutatás” szakasza nincs kitöltve (egy „Keresve:” sor a keresett szavakkal, és egy a repón kívülre mutató link vagy a „Találat: nincs” sor), nem ír semmit, és 1-gyel lép ki.',
     options: { repo: 'string', apply: 'boolean' },
     required: ['repo'],
     positionals: 1,
@@ -681,6 +681,32 @@ function requireDependencies(repo, number) {
   if (!edges) throw new CheckError(`a #${number} függőségeit nem lehet kiolvasni, mert a GitHub nem adta vissza az issue_dependencies_summary mezőt: semmi nem íródott`);
   if (edges.total_blocked_by || edges.total_blocking || readSettingsComment(repo, number)?.settings.dependencies) return;
   throw new CheckError(`a #${number} függősége nincs megvizsgálva: nincs blocked by vagy blocking éle, és a beállításkommentjében sincs dependencies sor (settings --set 'dependencies=nincs, mert ...'): semmi nem íródott`);
+}
+
+// What GitHub does not show, what only quotes an example, and what nobody has filled in yet.
+const NOT_WRITTEN = /<!--[^]*?-->|^ *(`{3,}|~{3,})[^]*?^ *\1|\{\{[^]*?\}\}/gm;
+const RESEARCH_HEADING = /^Kutatás[ \t]*(?:\n|$)/;
+const SEARCHED = /^[ \t]*(?:[*-][ \t]+)?Keresve:.*[\p{L}\p{N}]/mu;
+const FOUND_NOTHING = /^[ \t]*(?:[*-][ \t]+)?Találat:[ \t]*nincs\.?[ \t]*$/mu;
+
+// Whether one text says what was searched on the web, and what was found or that nothing was.
+function hasResearch(repo, text) {
+  const own = `https://github.com/${repo}`.toLowerCase();
+  const isSource = link => {
+    const address = link.toLowerCase();
+    return URL.canParse(link) && address !== own && !address.startsWith(`${own}/`);
+  };
+  const sections = text.replaceAll('\r\n', '\n').replace(NOT_WRITTEN, '').split(/^##?[ \t]+/m);
+  return sections.some(section => RESEARCH_HEADING.test(section) && SEARCHED.test(section)
+    && (FOUND_NOTHING.test(section) || (section.match(/https?:\/\/[^\s<>()[\]]+/g) ?? []).some(isSource)));
+}
+
+// The text of an outsider does not count: a member writes the section into a comment there.
+function requireResearch(repo, number) {
+  const isResearched = item => isOurs(item) && hasResearch(repo, item.body ?? '');
+  if (isResearched(ghJson(['api', `repos/${repo}/issues/${number}`]))) return;
+  if (ghPages([`repos/${repo}/issues/${number}/comments?per_page=100`]).some(isResearched)) return;
+  throw new CheckError(`a #${number} „## Kutatás” szakasza nincs kitöltve: kell bele egy „Keresve: <a keresett szavak>” sor, és egy „Találat: <állítás és a repón kívülre mutató link>” vagy „Találat: nincs” sor; külsős issue-jánál a szervezet tagjának kommentjébe: semmi nem íródott`);
 }
 
 function editLabels(o, issue, flags) {
@@ -1320,7 +1346,10 @@ const RUN = {
   install,
   'add-existing': addExisting,
   verify,
-  ready: (o, [n]) => setStatus(o, n, READY, [DRAFT], 'nem Draft', number => requireDependencies(o.repo, number)),
+  ready: (o, [n]) => setStatus(o, n, READY, [DRAFT], 'nem Draft', number => {
+    requireDependencies(o.repo, number);
+    requireResearch(o.repo, number);
+  }),
   draft: (o, [n]) => setStatus(o, n, DRAFT, [DRAFT, ...OPEN], `Draftra csak nyitott issue állítható (${OPEN.map(s => s.category).join(', ')} kategória)`),
   'needs-human': (o, [n]) => editLabels(o, n, ['--add-label', 'needs-human']),
   answered: (o, [n]) => editLabels(o, n, ['--remove-label', 'needs-human']),

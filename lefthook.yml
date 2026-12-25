@@ -10,3 +10,6 @@ commit-msg:
       run: node scripts/home-folder-check.mjs staged
     - name: no path of a home folder in the commit message
       run: node scripts/home-folder-check.mjs message {1}
+    # A commit that changes the code of the plugin names what the web search found, or that it found nothing. The skill pull-requests, "Evidence in the texts", says how. The CI asks the description of the pull request for the same, not the commits.
+    - name: the sources of a change of the plugin
+      run: node scripts/evidence-check.mjs commit {1}

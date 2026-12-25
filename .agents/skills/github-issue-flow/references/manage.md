@@ -30,7 +30,7 @@
 
 | Parancs | Mit csinál | Ki futtatja |
 |---|---|---|
-| `ready --repo OWNER/REPO N` | Draftból Backlogra állítja az issue-t, ha a függősége meg van vizsgálva | ember, vagy ágens a user kérésére |
+| `ready --repo OWNER/REPO N` | Draftból Backlogra állítja az issue-t, ha a függősége meg van vizsgálva, and its section `## Kutatás` is filled in | ember, vagy ágens a user kérésére |
 | `draft --repo OWNER/REPO N` | Draftra állítja az issue-t | ember, vagy ágens a user kérésére |
 | `needs-human --repo OWNER/REPO N` | felteszi a `needs-human` labelt | az ágens, amikor elakad, a kérdések megírása után |
 | `answered --repo OWNER/REPO N` | leveszi a `needs-human` labelt | ember, vagy ágens a user kérésére, a válasz után |
@@ -178,17 +178,18 @@ A sub-issue is issue: rá is a Draft kapu vonatkozik. Ágens magától csak olya
 
 ## Issue átadása ágensnek: ready
 
-A Draft issue-t Backlogra állítja; onnantól ágens felveheti. Ha az issue nem Draft, semmit nem ír, és 1-gyel kilép (`hiba: a #N státusza Todo, nem Draft: semmi nem íródott`). Ugyanígy kilép, ha a GitHub nem adja vissza a függőségi éleit, vagy ha a függősége nincs megvizsgálva: nincs blocked by vagy blocking éle, és a beállításkommentjében sincs `dependencies` sor. Írás után visszaolvassa a státuszt.
+A Draft issue-t Backlogra állítja; onnantól ágens felveheti. Ha az issue nem Draft, semmit nem ír, és 1-gyel kilép (`hiba: a #N státusza Todo, nem Draft: semmi nem íródott`). Ugyanígy kilép, ha a GitHub nem adja vissza a függőségi éleit, vagy ha a függősége nincs megvizsgálva: nincs blocked by vagy blocking éle, és a beállításkommentjében sincs `dependencies` sor. It also ends with 1 when the section `## Kutatás` is not filled in: it needs one line `Keresve: <the words of the search>`, and a link outside of the repository or the line `Találat: nincs`. An HTML comment, a code block and a placeholder do not count, and neither does the text of an outsider: there a member of the organization writes the section into a comment. Írás után visszaolvassa a státuszt.
 
 ```bash
 node scripts/github-issue-flow.mjs ready --repo OWNER/REPO N --apply
 ```
 
-Nyers parancsok, sorrendben: az issue státusza (`{id, name, category}` vagy `null`; csak a státusz, a cím és a leírás nem), a függőségi élek száma (ha nincs él, utána a kommentek, a beállításkommentért), a választható státuszok (innen veszi a `backlog` kategóriájú, nem Draft státusz nevét), a módosítás, majd újra az első, és az új státusz `id`-jét hasonlítja. A többi státuszt a kategóriája alapján ismeri fel, mert a státusz neve változhat; a Draftot a `0` `id`-je alapján, mert a kategóriája (`backlog`) ugyanaz, mint a Backlogé.
+Nyers parancsok, sorrendben: az issue státusza (`{id, name, category}` vagy `null`; csak a státusz, a cím és a leírás nem), a függőségi élek száma (ha nincs él, utána a kommentek, a beállításkommentért), the issue for its section `## Kutatás` (and the comments, when the section is not there), a választható státuszok (innen veszi a `backlog` kategóriájú, nem Draft státusz nevét), a módosítás, majd újra az első, és az új státusz `id`-jét hasonlítja. A többi státuszt a kategóriája alapján ismeri fel, mert a státusz neve változhat; a Draftot a `0` `id`-je alapján, mert a kategóriája (`backlog`) ugyanaz, mint a Backlogé.
 
 ```bash
 gh api repos/OWNER/REPO/issues/N --jq .status
 gh api repos/OWNER/REPO/issues/N --jq .issue_dependencies_summary
+gh api repos/OWNER/REPO/issues/N
 gh api repos/OWNER/REPO/planning-statuses
 gh api -X PATCH repos/OWNER/REPO/issues/N -f status=Backlog --jq .status.name
 ```

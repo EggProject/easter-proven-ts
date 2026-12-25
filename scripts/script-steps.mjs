@@ -71,9 +71,12 @@ const TEST_DATA = {
   "container.test.mjs": { files: ["scripts/"] },
   "coverage.test.mjs": { files: ["docs/coverage.md", "docs/coverage/", PROBES, PROBE_RESULTS] },
   "elements.test.mjs": { files: ["docs/coverage-elements/", PROBES] },
+  "evidence-check.test.mjs": {
+    files: ["scripts/evidence-check.mjs", "scripts/git-objects.mjs", `${WORKFLOWS}title.yml`],
+  },
   "home-folder-check.test.mjs": { files: ["scripts/home-folder-check.mjs"] },
   "home-folder-hooks.test.mjs": {
-    files: ["scripts/home-folder-check.mjs", "lefthook.yml"],
+    files: ["scripts/evidence-check.mjs", "scripts/home-folder-check.mjs", "lefthook.yml"],
     packages: ["lefthook"],
   },
   "home-folder-places.test.mjs": {

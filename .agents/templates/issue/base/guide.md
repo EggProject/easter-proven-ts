@@ -1,7 +1,7 @@
 # Kitöltési útmutató
 
 - A váz: [issue.md](issue.md); a helyőrzőket a feladat adataival töltsd ki.
-- A tartalom nélküli szakaszt hagyd ki; a szakaszok nevét és sorrendjét ne változtasd meg.
+- A tartalom nélküli szakaszt hagyd ki, a `## Kutatás` kivételével, amely minden issue-ban kötelező; a szakaszok nevét és sorrendjét ne változtasd meg.
 - **Fejléc:** a sorok sorrendje App, Kiinduló Branch, Típus, Reprodukálhatóság, URL, Terület, Környezet; az értékek szabad szövegek, az ág neve sima szöveg (például main).
 - **Előfeltételek:** a feladat értelmezéséhez és végrehajtásához szükséges állapotot bekezdésben add meg.
 - **Lépések:** számozott listában írd le a vizsgálat vagy végrehajtás egymást követő műveleteit.
@@ -13,11 +13,12 @@
 - **Elfogadási kritériumok:** számozás nélküli `- [ ]` sorokban adj meg egy-egy ellenőrizhető állítást.
 - **Ellenőrzés:** két felsoroláselem legyen, `Ellenőrizve:` az áttekintett forrásokkal, eredménnyel és korlátokkal, majd `Prioritás:` a prioritással, döntési forrással és indokkal.
 - **Feladatbontás:** számozás nélküli `- [ ]` sorokban add meg az elvégzendő részfeladatokat.
-- **Kiegészítő blokkok:** a Feladatbontás után kizárólag ebben a sorrendben szerepeljenek: `## Határok`, `## Tesztelés`, `## Kapcsolódik`, `## Kutatás`; mindegyik csak tartalommal maradjon meg.
+- **Kiegészítő blokkok:** a Feladatbontás után kizárólag ebben a sorrendben szerepeljenek: `## Határok`, `## Miért külön issue`, `## Tesztelés`, `## Kapcsolódik`, `## Kutatás`; a Kutatás kötelező, a többi csak tartalommal maradjon meg.
 - **Határok:** bekezdésben add meg a feladat terjedelmét és kizárásait.
+- **Miért külön issue:** kötelező, ha az issue egy munka közben talált hibát visz tovább. Soronként egy pull request száma, amelyben a hiba nem javult ki, és kettőspont után az, hogy pontosan mi akadályozza ott a javítást; „nem fér bele”, „később” vagy „már korábban is megvolt” nem indok. A pull request `title` nevű ellenőrzése elbukik, ha a sora hiányzik. Meglévő issue-nál ugyanez a szakasz egy kommentbe is kerülhet.
 - **Tesztelés:** bekezdésben add meg az ellenőrzés módját és elvárt eredményét.
 - **Kapcsolódik:** felsorolásban hivatkozd a kapcsolódó elemeket, és nevezd meg a kapcsolatot.
-- **Kutatás:** bekezdésekben add meg a módszert és eszközöket, majd forráscsoportonként az eredményeket, hivatkozásokat és korlátokat; a nem igazolt állításokat külön `Nem igazolt:` bekezdésben jelezd.
+- **Kutatás:** kötelező, és a webes keresést írja le. A `Keresve:` sorban a keresett kifejezések és a keresés dátuma áll. A `Találat:` sorban forráscsoportonként az állítás, a korlátai, az elsődleges forrás linkje és két független megerősítő link áll, akkor is, ha a pontos idézet a `### Források` alatt van; ha a keresés semmit nem adott, a sor `Találat: nincs`. A nem igazolt állításokat külön `Nem igazolt:` bekezdésben jelezd. A `github-issue-flow` skill `ready` parancsa visszautasítja az issue-t, ha a `Keresve:` sor hiányzik, vagy nincs a szakaszban sem a repositoryn kívülre mutató link, sem a `Találat: nincs` sor.
 - Magyarul írj; a kódot, útvonalakat, parancsokat és műveletneveket tedd backtickbe, a felületi feliratokat pontosan idézd „…” között.
 - Minden állításnál nevezd meg a forrását.
 - Mentés előtt minden fájl:sor hivatkozást és idézett sort olvass újra az eredeti forrásban.

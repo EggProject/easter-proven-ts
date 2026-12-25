@@ -15,3 +15,7 @@ A trial run in our own environment gives a result, not an opinion, and settles t
 - Lengthy source gathering where a short trial would settle the question
 - An experiment without a stated question, one that rules nothing out
 - Research that continues even after the experiment has been designed
+
+## Scope
+
+🧭 **Scope of the experiment rule:** this principle limits only long research, so the item “Lengthy source gathering where a short trial would settle the question” in the “Violated when” list does not mean the first web search either: that search always comes before the experiment.

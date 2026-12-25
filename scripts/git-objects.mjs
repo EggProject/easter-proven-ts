@@ -1,4 +1,4 @@
-// Reads the changed files and the objects of the Git repository in the working directory, and a commit message as Git keeps it. Git writes bytes, so a text of this file has one character for each byte (latin1) until decode turns it into the text it stands for.
+// Reads the changed files, the state of a merge and the objects of the Git repository in the working directory, and a commit message as Git keeps it. Git writes bytes, so a text of this file has one character for each byte (latin1) until decode turns it into the text it stands for.
 import { EMPTY_LENGTH, NOT_FOUND, SUCCESS } from "./settings.mjs";
 import { runCapturedBytes } from "./child-process.mjs";
 
@@ -123,6 +123,32 @@ const stagedChanges = async () => {
 };
 
 /**
+ * The names of the files that differ, also of the deleted ones. A renamed file counts with both names.
+ * @param {readonly string[]} compared - What Git compares: "--cached" for the staged files, or a range.
+ * @returns {Promise<string[]>} The names.
+ */
+const changedNames = async (compared) => {
+  const output = await git(["diff", "--name-only", "--no-renames", "-z", ...compared, "--"]);
+  return output
+    .split(NUL)
+    .filter((name) => name !== "")
+    .map((name) => decode(name));
+};
+
+/**
+ * Whether Git is making a merge commit: it writes MERGE_HEAD before the hook commit-msg runs, also for a merge without a conflict.
+ * @returns {Promise<boolean>} True when it is.
+ */
+const isMerging = async () => {
+  const { status } = await runCapturedBytes(
+    "git",
+    ["rev-parse", "--quiet", "--verify", "MERGE_HEAD"],
+    {},
+  );
+  return status === SUCCESS;
+};
+
+/**
  * Finds the objects whose content fulfils a condition. An object that is named more than once is read once.
  * @param {readonly string[]} objects - The names of the objects.
  * @param {(content: string) => boolean} isWanted - The condition on the content, which has one character for each byte.
@@ -164,4 +190,13 @@ const keptMessage = async (message) => {
   return kept;
 };
 
-export { changesOf, commitsOf, decode, findObjects, keptMessage, stagedChanges };
+export {
+  changedNames,
+  changesOf,
+  commitsOf,
+  decode,
+  findObjects,
+  isMerging,
+  keptMessage,
+  stagedChanges,
+};

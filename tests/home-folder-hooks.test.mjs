@@ -1,4 +1,4 @@
-// Tests of the hooks of lefthook.yml, which run scripts/home-folder-check.mjs before a commit exists.
+// Tests of the hooks of lefthook.yml, which run scripts/home-folder-check.mjs and scripts/evidence-check.mjs before a commit exists.
 import {
   ENVIRONMENT,
   PERSON,
@@ -246,6 +246,18 @@ await test("the hooks check the merge commit that Git makes without a conflict",
     await git(directory, ["switch", "--quiet", "main"]);
     await expectCommit(run, ["merge", "--no-ff", "--message", "merge", "clean"]);
     await expectStop(run, ["merge", "--no-ff", "--message", "merge", "dirty"], FOUND_IN_KEPT);
+  });
+});
+
+await test("the hooks ask a change of the plugin for its sources, and a merge for none", async () => {
+  await withHooks(async (directory, run) => {
+    const source = "Research: https://example.invalid/paper";
+    await git(directory, ["switch", "--quiet", "--create", "work"]);
+    await stage(directory, { "packages/plugin/file.go": "changed\n" });
+    await expectStop(run, ["commit", "--message", "clean"], "its message names no source");
+    await expectCommit(run, ["commit", "--message", `clean\n\n${source}`]);
+    await git(directory, ["switch", "--quiet", "main"]);
+    await expectCommit(run, ["merge", "--no-ff", "--message", "merge", "work"]);
   });
 });
 
