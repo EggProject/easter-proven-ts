@@ -1,5 +1,6 @@
 // Compares a lock file with what the command `npm ci` installs, for scripts/lock-files.mjs. npm itself works it out: the program npm brings Arborist with it, the part that decides what an installation puts where. It is asked here in the same way as by that command, and stops before anything is installed. It gets nothing that does not come from the registry: npm runs the installation scripts of a repository as soon as it reads what the repository contains.
 import { EMPTY_LENGTH, NPM_SETTINGS_FILE, OLDEST_NPM, REGISTRY_TIMEOUT } from "./settings.mjs";
+import { findOtherReadings, placeOf } from "./sources.mjs";
 import { readdir, realpath } from "node:fs/promises";
 import { runNpm, withEmptyDirectory } from "./npm-program.mjs";
 import { createRequire } from "node:module";
@@ -17,8 +18,8 @@ import path from "node:path";
  */
 
 /**
- * What a package asks for: who asks, for which name and which source, and whether it gets it.
- * @typedef {{ readonly from: Installed, readonly name: string, readonly spec: string, readonly valid: boolean }} Edge
+ * What a package asks for: who asks, for which name and which source, whether it gets it, the source that the package.json states when the field overrides replaces it, another source that the package accepts, and the field that asks.
+ * @typedef {{ readonly accept?: string, readonly from: Installed, readonly name: string, readonly rawSpec: string, readonly spec: string, readonly type: string, readonly valid: boolean }} Edge
  */
 
 /**
@@ -33,7 +34,7 @@ import path from "node:path";
 
 /**
  * Everything that npm installs, and the lock file that it would write for it.
- * @typedef {{ readonly inventory: Collection<Installed> & { readonly get: (location: string) => Installed | undefined }, readonly meta: { readonly commit: () => unknown, readonly data: { readonly packages: Packages } } }} Tree
+ * @typedef {{ readonly inventory: Collection<Installed> & { readonly get: (location: string) => Installed | undefined }, readonly meta: { readonly commit: () => unknown, readonly data: { readonly packages: Packages } }, readonly package: { readonly overrides?: import("./sources.mjs").Overrides } }} Tree
  */
 
 /**
@@ -137,13 +138,6 @@ const refuseSettings = async (directory) => {
     );
   }
 };
-
-/**
- * Names a package that asks for another one.
- * @param {string} location - The folder that it is installed in.
- * @returns {string} The name.
- */
-const placeOf = (location) => (["", "."].includes(location) ? "the root project" : location);
 
 /**
  * Says what npm cannot do.
@@ -292,7 +286,8 @@ const findReplacedPackages = async (directory, packages, registry) => {
     });
     const tree = await buildTree(arborist);
     refuseFailures(tree, answers.failed);
-    return [...compare(tree, packages), ...findDoubts(tree, answers.values().toArray(), npm)];
+    const doubts = findDoubts(tree, answers.values().toArray(), npm);
+    return [...findOtherReadings(tree), ...compare(tree, packages), ...doubts];
   });
 };
 

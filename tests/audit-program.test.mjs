@@ -37,7 +37,7 @@ const NPM_FILES = {
       this.data = JSON.parse(readFileSync(options.path + "/package-lock.json", "utf8"));
     }
     async buildIdealTree() {
-      return { inventory: new Map(), meta: { commit: () => {}, data: this.data } };
+      return { inventory: new Map(), meta: { commit: () => {}, data: this.data }, package: {} };
     }
   };`,
   "global/npm/node_modules/npm-package-arg/index.js": "",

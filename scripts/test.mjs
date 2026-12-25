@@ -97,6 +97,7 @@ const auditSteps = [
   "tracked-files",
   "installed-packages",
   "peer-dependencies",
+  "sources",
 ].map((part) =>
   nodeTest(`${part}.test.mjs`, { label: `audit tests: ${part}`, name: "scripts", needsZ3: false }),
 );

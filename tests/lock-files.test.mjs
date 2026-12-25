@@ -11,7 +11,7 @@ import {
 } from "./audit-registry.mjs";
 import { FOUND, NOT_CHECKED, audit } from "#scripts/audit.mjs";
 import { LOCK_FILES, SUCCESS } from "#scripts/settings.mjs";
-import { lockFileWith, withCheckout } from "./audit-checkout.mjs";
+import { checkProject, entryOf, lockFileWith, withCheckout } from "./audit-checkout.mjs";
 import assert from "node:assert/strict";
 import { startServer } from "./fake-server.mjs";
 import { test } from "node:test";
@@ -247,4 +247,43 @@ await test("the registry is asked once about a package that two lock files have"
   // The program npm asks other questions by itself.
   const calls = registry.calls.filter((call) => call.includes("/tool"));
   assert.deepEqual(calls, [`GET /tool/${VERSION}`]);
+});
+
+// Packages whose folders are one folder, or another one, on macOS or Windows.
+const AMBIGUOUS_LOCATIONS = {
+  "a name in other letters": "node_modules/TOOL",
+  "a name with a backslash": String.raw`node_modules/tool\..\other`,
+  "a name with a period at its end": "node_modules/tool.",
+};
+
+await test("a package whose folder another computer takes for another one fails", async (context) => {
+  await Promise.all(
+    Object.entries(AMBIGUOUS_LOCATIONS).map(async ([name, location]) => {
+      await context.test(name, async () => {
+        const others = { [location]: { ...entryOf("tool"), name: "tool" } };
+        const lockFile = lockFileWith("tool", {}, others);
+        const { report, status } = await checkProject({ [LOCK_FILE]: lockFile });
+        assert.equal(status, NOT_CHECKED, report);
+        assert.ok(report.includes("Another computer can take these paths for others"), report);
+        assert.ok(report.includes(location), report);
+      });
+    }),
+  );
+});
+
+await test("a package inside a linked folder that is not beside the lock file passes", async () => {
+  const project = { dependencies: { own: "file:../own" }, name: "app" };
+  const own = { dependencies: { other: VERSION }, name: "own", version: VERSION };
+  const packages = {
+    "": project,
+    "../own": own,
+    "../own/node_modules/other": entryOf("other"),
+    "node_modules/own": { link: true, resolved: "../own" },
+  };
+  const { report, status } = await checkProject({
+    [`app/${LOCK_FILE}`]: JSON.stringify({ lockfileVersion: 3, name: "app", packages }),
+    "app/package.json": JSON.stringify(project),
+    "own/package.json": JSON.stringify(own),
+  });
+  assert.equal(status, SUCCESS, report);
 });

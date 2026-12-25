@@ -3,6 +3,7 @@ import { EMPTY_LENGTH, REGISTRY_TIMEOUT } from "./settings.mjs";
 import { findReplacedPackages } from "./installed-packages.mjs";
 import { inspect } from "node:util";
 import path from "node:path";
+import { refuseDifferences } from "./tracked-files.mjs";
 
 /**
  * An entry of a lock file: a package, or a link to a folder. npm accepts every value that JavaScript takes for true as the value of link and of both spellings of hasShrinkwrap.
@@ -48,6 +49,8 @@ import path from "node:path";
 // The folder that npm installs packages into, also inside a package.
 const PACKAGE_FOLDER = "node_modules/";
 const LAST = -1;
+// The way from the lock file to a linked folder that is not beside it.
+const PARENTS = /^(?:\.\.\/)+/u;
 // The path of a folder without a sign that a pattern has.
 const FOLDER = /^[\w-][\w.-]*(?:\/[\w-][\w.-]*)*$/u;
 // The registry of npm answers so when it does not know the version, or when the version is no version. Every other error says nothing about the package.
@@ -166,9 +169,12 @@ const objectionsTo = async (location, locked, registry) => {
  * Prepares the entries of a lock file for npm audit. It asks about no package that a link leads to, so it gets no link. Then it would also ask about our own packages, to which these links lead, unless they have no version.
  * @param {Readonly<Record<string, LockedPackage>>} packages - The entries.
  * @returns {Entries} The sorted entries.
+ * @throws {Error} When another computer can take the folder of a package for another one.
  */
 const sortEntries = (packages) => {
   const all = Object.entries(packages);
+  const locations = Object.keys(packages).filter((key) => key.includes(PACKAGE_FOLDER));
+  refuseDifferences(locations.map((location) => location.replace(PARENTS, "")));
   const links = all.flatMap(([, { link, resolved = "" }]) => ((link ?? false) ? [resolved] : []));
   const entries = all.filter(([, { link }]) => !(link ?? false));
   const external = entries.filter(([location]) => location.includes(PACKAGE_FOLDER));

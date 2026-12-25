@@ -54,8 +54,8 @@ const findAmbiguousPaths = (files) => {
 };
 
 /**
- * Makes sure that another computer finds every file under its path and with its content. An attribute of Git can change the content with a program that only one computer has: a converter of another encoding, or a filter.
- * @param {readonly string[]} files - The paths that Git tracks.
+ * Makes sure that another computer finds every file and every installed package under its path, and the files with their content. An attribute of Git can change the content with a program that only one computer has: a converter of another encoding, or a filter.
+ * @param {readonly string[]} files - The paths that Git tracks, or the folders that npm installs packages into.
  * @throws {Error} When a path is ambiguous, or a file sets attributes.
  */
 const refuseDifferences = (files) => {
@@ -122,4 +122,4 @@ const openCheckout = async (root) => {
   };
 };
 
-export { openCheckout };
+export { openCheckout, refuseDifferences };
