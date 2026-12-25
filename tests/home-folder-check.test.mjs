@@ -1,4 +1,4 @@
-// Tests of scripts/home-folder-check.mjs on real repositories; tests/home-folder-submodules.test.mjs has those with a submodule. tests/home-folder-places.test.mjs tests the workflows that run it, and tests/home-folder-hooks.test.mjs the hooks.
+// Tests of scripts/home-folder-check.mjs on real repositories; tests/home-folder-submodules.test.mjs has those with a submodule. tests/home-folder-places.test.mjs and tests/home-folder-reviews.test.mjs test the workflows that run it, and tests/home-folder-hooks.test.mjs the hooks.
 import { EMPTY_LENGTH, HOME_FOLDER, SUCCESS } from "#scripts/settings.mjs";
 import {
   FOUND,
