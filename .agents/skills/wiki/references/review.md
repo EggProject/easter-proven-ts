@@ -9,6 +9,7 @@ Two fresh agents get it, separately, for the same commit. Neither of them wrote 
 - For every example of "correct code", check that it really passes without an error.
 - Look for what the page does not say: a limit, an exception or a condition without which the reader would write wrong code.
 - Open every link: its target exists and says what the page states about it.
+- Look for defects of the tool that the change adds to a page. A new list or table of them is an error, and so is a sentence about a defect without the link to its open issue.
 
 ## 2. Text
 

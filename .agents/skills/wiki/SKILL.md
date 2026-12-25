@@ -15,7 +15,7 @@ description: >-
 ## When to use
 
 - You change the code, or want to know how it works: open the page about the part from the table of the Home page, and read it before the work.
-- After a change the code does something else than a wiki page states: a new or removed error code, another error message, another setting, a limit that was closed or discovered.
+- After a change the code does something else than a wiki page states: a new or removed error code, another error message, another setting, an intended limit that was added or lifted. A defect that was discovered goes into an issue, not onto a page (ground rule 7).
 - The inner working of the code changes where a page describes it, or a fact about it comes to light that the next agent who changes the code needs.
 - A new page is needed, or a page is wrong, incomplete or cannot be understood.
 - A pull request that touches the wiki has to be reviewed ([references/review.md](references/review.md)).
@@ -28,8 +28,9 @@ No page has to be written when the change is not visible from outside and no pag
 2. **The reader is an AI agent** that writes or repairs the checked code, or works on the code of the tool itself. It arrives with an error code or a concrete question and reads a single page. So every page can be understood on its own, and a human can read it too.
 3. **There is one source: the folder `docs/wiki/` of the repository.** The GitHub wiki is its published image. Nobody edits the wiki by hand: the next publication overwrites it.
 4. **There is no copy.** What another file of the repository already describes, the page links to. When an existing section becomes a page, a link takes the place of the section in the same commit.
-5. **It changes together with the code.** Whoever changes the behaviour rewrites the page in the same pull request. The page describes what is true today; it names what is missing as a limit of today, without a promise.
+5. **It changes together with the code.** Whoever changes the behaviour rewrites the page in the same pull request. The page describes what is true today; it names an intended limit as a limit of today, without a promise. A defect is no limit (ground rule 7).
 6. **Every change is published only after two independent reviews,** without exception (see Procedure).
+7. **The wiki does not collect defects.** A wrong program that passes, correct code that is reported as wrong or that throws when it runs, a crash: each goes into an issue with its proof, at once, before the pull request that found it is merged. Correct code that the tool leaves undecided (`CP200`) is a limit of today and no defect, unless its row in `docs/coverage` has the status BUG. Defects with the same cause share one issue, and an open issue that fits takes the new one. A page gets no list and no table of defects, because nobody takes work from it: it has no status and no order. A row that already stands in one is deleted only when an issue has the defect, because otherwise the defect is lost. Where a reader would write wrong code without knowing of a defect, the page has one sentence at that place, with the link to the open issue; the pull request that repairs the defect deletes the sentence.
 
 ## Procedure
 
@@ -117,4 +118,4 @@ node --test scripts/test/     # when the script or the word list changed
 npx --yes @mermaid-lint/cli@0.53.1 --no-semantic <project>/docs/wiki/*.md     # the syntax of the diagrams
 ```
 
-The project's own test checks the links, the sidebar, that the error codes are complete, and that every code example and message stands in a test (`npm test -- scripts`); `npm run format:check` checks the formatting. The work is done when these are clean and both accepting verdicts stand in the pull request with the hash of the final commit, or of the commit after which only a merge of the base branch without a conflict came in.
+The project's own test checks the links, that no page links the probe of a known defect, the sidebar, that the error codes are complete, and that every code example and message stands in a test (`npm test -- scripts`); `npm run format:check` checks the formatting. The work is done when these are clean and both accepting verdicts stand in the pull request with the hash of the final commit, or of the commit after which only a merge of the base branch without a conflict came in.
