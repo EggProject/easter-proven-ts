@@ -127,8 +127,9 @@ const (
 	MisspelledNamespace = 2833
 	// ExportInAugmentation is an export that names something in "declare global"
 	// or in an addition to a module. It adds a name, as a declaration there does;
-	// a name that exists already is another error. unimport writes it. Only an
-	// "export type" is harmless: "export =" takes the place of the whole module.
+	// a name that exists outside of this block keeps its type. unimport writes it.
+	// Only an "export type" is harmless: "export =" takes the place of the whole
+	// module.
 	ExportInAugmentation = 2666
 	// StatementInDeclarations is a statement where only declarations can stand.
 	// It declares no type and nothing runs it. unimport writes import('vue').
