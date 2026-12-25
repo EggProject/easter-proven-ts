@@ -18,8 +18,8 @@ flowchart TD
   G -->|yes| H["Exit code 2, no output"]
   G -->|no| I{"Command?"}
   I -->|check| J["No output; exit code 0, or 2 after a TypeScript error"]
-  I -->|build| K["Emit the changed source text as JavaScript, but nothing after a TypeScript error with noEmitOnError; the same exit codes"]
-  I -->|transform| L["Print the source text of every analysed file, with the checks, as JSON for a bundler; the same exit codes"]
+  I -->|build| K["Emit the changed source text as JavaScript; the same exit codes"]
+  I -->|transform| L["Print the source text with the checks as JSON for a bundler, of every file except declaration files and files in node_modules; the same exit codes"]
 ```
 
 A function whose signature has a `CP001` or `CP002` is not proven. A TypeScript error does not stop `build` from writing unless the project sets `noEmitOnError`, and it ends the run with exit code 2 too. main.go tests the option itself, because the compiler that writes the output does not see an error that the project hides ([loophole-output-of-hidden-error](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/loophole-output-of-hidden-error/expect.json)).
