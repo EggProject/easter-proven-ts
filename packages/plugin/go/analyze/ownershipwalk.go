@@ -1263,9 +1263,9 @@ func isIterated(iterator *shimast.Node) bool {
 }
 
 // containsAwait reports whether node or a node in it, outside nested
-// functions, is an await or a for await...of loop.
+// functions, is an await, a for await...of loop or an await using declaration.
 func containsAwait(node *shimast.Node) bool {
-	if node.Kind == shimast.KindAwaitExpression || isForAwait(node) {
+	if node.Kind == shimast.KindAwaitExpression || isForAwait(node) || isAwaitUsing(node) {
 		return true
 	}
 

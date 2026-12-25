@@ -360,12 +360,21 @@ func (prover *prover) mappedElement(
 }
 
 // changeable is an array or object literal that the callback of an operation
-// made. What is written in it is known only in the epoch of the call.
+// made. What is written in it is known only in the epoch of the call, except in
+// a readonly field: that keeps its value until another reference can write it.
 func (prover *prover) changeable(made value, declared *shape, operation *arrayOperation) value {
 	changeable := prover.bound(made, declared, operation.label+anyElementPath)
 
 	if changeable.object != made.object {
 		changeable.object.epoch = operation.epoch
+		changeable.object.cache = map[string][]cachedField{}
+
+		for _, declared := range declared.fields {
+			if declared.readonly {
+				changeable.object.rememberReadonly(
+					declared.name, literalField(made.object, declared.name), operation.epoch)
+			}
+		}
 	}
 
 	if changeable.array != made.array {

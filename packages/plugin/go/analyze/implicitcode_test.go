@@ -56,7 +56,9 @@ func TestCodeThatRunsWithoutACallEndsTheFacts(test *testing.T) {
 		"iterator in a pattern":  "const [first] = trap; if (first === 5) { return 0; }",
 		"iterator in a loop":     "for (const each of trap) { if (each > 5) { return 0; } }",
 		"String()":               `const text = String(trap); if (text === "b") { return 0; }`,
-		"JSON.stringify":         `const text = JSON.stringify(trap); if (text === "b") { return 0; }`,
+		"conversion after a read": "let read = 0; const most = Math.max((read = trap.price), trap as any); " +
+			"if (!Number.isFinite(read) || read < 0 || most > 5) { return 0; }",
+		"JSON.stringify": `const text = JSON.stringify(trap); if (text === "b") { return 0; }`,
 	}
 
 	cases := make([]effectCase, settings.EmptyLength, len(statements))

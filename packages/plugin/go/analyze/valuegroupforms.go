@@ -179,6 +179,10 @@ func (reader *groupReader) declarationList(node *shimast.Node) {
 		return
 	}
 
+	if isAwaitUsing(node) {
+		reader.suspend(blockOfUsing(node))
+	}
+
 	// using runs Symbol.dispose at the end of the block.
 	for _, declaration := range node.AsVariableDeclarationList().Declarations.Nodes {
 		value := declaration.Initializer()

@@ -151,7 +151,12 @@ func (analyzer *Analyzer) collectNamedWrite(writer string, arguments []*shimast.
 		name = anyName
 	}
 
-	target := analyzer.writtenInto(arguments[settings.FirstElement], name)
+	object := arguments[settings.FirstElement]
+	if writer == setMethod && len(arguments) > descriptorPosition+singleArgument {
+		object = arguments[descriptorPosition+singleArgument]
+	}
+
+	target := analyzer.writtenInto(object, name)
 
 	if writer == definePropertyMethod {
 		analyzer.collectDescriptor(target, arguments[descriptorPosition])
@@ -356,7 +361,19 @@ func (analyzer *Analyzer) collectDescriptor(target writtenMember, descriptor *sh
 	for _, property := range descriptor.Properties() {
 		if property.Kind == shimast.KindSpreadAssignment {
 			analyzer.collectDescriptor(target, property)
-		} else if kind, found := descriptorKinds()[nameOfMember(property)]; found {
+		} else {
+			analyzer.collectDescriptorField(target, property)
+		}
+	}
+}
+
+// collectDescriptorField adds what one field of a property descriptor makes of
+// a member. A field whose name is not known counts as every one of them.
+func (analyzer *Analyzer) collectDescriptorField(target writtenMember, property *shimast.Node) {
+	name, known := analyzer.nameWritten(property.Name())
+
+	for field, kind := range descriptorKinds() {
+		if !known || field == name {
 			analyzer.collectDescribed(target, kind, property)
 		}
 	}

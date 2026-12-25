@@ -63,9 +63,7 @@ func (prover *prover) statementExecutors() map[shimast.Kind]func(statement *shim
 
 			return true
 		},
-		shimast.KindBlock: func(statement *shimast.Node) bool {
-			return prover.executeStatements(statement.AsBlock().Statements.Nodes)
-		},
+		shimast.KindBlock: prover.executeBlock,
 		shimast.KindIfStatement: func(statement *shimast.Node) bool {
 			return prover.executeIf(statement.AsIfStatement())
 		},
@@ -87,6 +85,16 @@ func (prover *prover) statementExecutors() map[shimast.Kind]func(statement *shim
 		shimast.KindWhileStatement: prover.executeLoopStatement,
 		shimast.KindDoStatement:    prover.executeLoopStatement,
 	}
+}
+
+// executeBlock executes the statements of a block, and what its using
+// declarations run at its end.
+func (prover *prover) executeBlock(block *shimast.Node) bool {
+	statements := block.AsBlock().Statements.Nodes
+	stopped := prover.executeStatements(statements)
+	prover.dispose(statements)
+
+	return stopped
 }
 
 func (prover *prover) executeIf(statement *shimast.IfStatement) bool {

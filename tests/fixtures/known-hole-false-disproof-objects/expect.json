@@ -4,6 +4,12 @@
     "diagnostics": [
       {
         "code": "CP100",
+        "file": "src/array-beside-an-iterator.ts",
+        "line": 24,
+        "contains": ["Contract violated: return value of last"]
+      },
+      {
+        "code": "CP100",
         "file": "src/array-copy-within.ts",
         "line": 6,
         "contains": ["Contract violated: return value of sameLength"]

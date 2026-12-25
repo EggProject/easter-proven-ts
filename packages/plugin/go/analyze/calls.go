@@ -174,12 +174,23 @@ func (prover *prover) libraryWrites(
 	}
 
 	function := standardFunctionOf(declaration)
-	if slices.Contains(firstArgumentWriters()[function.owner], function.name) && len(arguments) > settings.EmptyLength {
-		prover.exposeValue(arguments[settings.FirstElement])
+	if slices.Contains(firstArgumentWriters()[function.owner], function.name) {
+		prover.exposeWritten(function, node.Arguments(), arguments)
 	}
 
 	if receiver.array != nil && isMemberAccess(callee) {
 		prover.elementsGiven(node, receiver.array)
+	}
+}
+
+// exposeWritten exposes the arguments that a function of the library writes.
+func (prover *prover) exposeWritten(function standardFunction, nodes []*shimast.Node, arguments []value) {
+	targets := writtenArguments(function, nodes).targets
+
+	for index, argument := range arguments {
+		if slices.Contains(targets, nodes[index]) {
+			prover.exposeValue(argument)
+		}
 	}
 }
 

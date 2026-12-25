@@ -6,6 +6,7 @@ import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
@@ -534,11 +535,15 @@ func (walker *ownershipWalker) disposal(statement *shimast.Node) *lastCode {
 	}
 
 	names := walker.disposedNames(list)
-	if len(names) == settings.EmptyLength {
+	if len(names) == settings.EmptyLength && !isAwaitUsing(list) {
 		return nil
 	}
 
 	return &lastCode{place: list, how: "the end of its block", walk: func() bool {
+		if isAwaitUsing(list) {
+			walker.awaits(list)
+		}
+
 		for _, name := range names {
 			walker.implicitly(name, walker.analyzer.disposingFunctions(name),
 				"the end of the block of "+nodeText(walker.file, name))
@@ -546,6 +551,43 @@ func (walker *ownershipWalker) disposal(statement *shimast.Node) *lastCode {
 
 		return false
 	}}
+}
+
+// blockOfUsing is the block or the loop at whose end a using declaration runs
+// Symbol.dispose.
+func blockOfUsing(list *shimast.Node) *shimast.Node {
+	if list.Parent.Kind == shimast.KindVariableStatement {
+		return list.Parent.Parent
+	}
+
+	return list.Parent
+}
+
+// dispose applies what the using declarations of a block run at its end,
+// however the block ends.
+func (prover *prover) dispose(statements []*shimast.Node) {
+	for _, statement := range slices.Backward(statements) {
+		if statement.Kind == shimast.KindVariableStatement {
+			prover.disposeList(statement.AsVariableStatement().DeclarationList)
+		}
+	}
+}
+
+func (prover *prover) disposeList(list *shimast.Node) {
+	if list.Flags&shimast.NodeFlagsUsing == noFlags {
+		return
+	}
+
+	if isAwaitUsing(list) {
+		prover.obligateBorrowedAt(list, diagnostic.WhenItAwaits)
+	}
+
+	for _, declaration := range slices.Backward(list.AsVariableDeclarationList().Declarations.Nodes) {
+		prover.obligateBorrowedDuring(declaration, "the end of the block of "+
+			nodeText(prover.file, declaration.Name()), nil)
+	}
+
+	prover.nextEpoch()
 }
 
 // yieldExpression walks yield value: the code that runs through the generator

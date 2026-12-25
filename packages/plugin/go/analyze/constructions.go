@@ -33,7 +33,10 @@ func (analyzer *Analyzer) constructionOf(node *shimast.Node) *construction {
 	}
 
 	result := &construction{runs: nil, library: nil, unseen: false}
-	for class != nil {
+	seen := map[*shimast.Node]bool{}
+
+	for class != nil && !seen[class] {
+		seen[class] = true
 		class = analyzer.constructs(result, class)
 	}
 

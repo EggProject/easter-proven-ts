@@ -1,7 +1,10 @@
 package analyze_test
 
 import (
+	"strings"
 	"testing"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // The messages several programs get.
@@ -409,6 +412,36 @@ export function use(label: Label): PositiveOrZeroNumber {
   const product: Product = label; product.price = -1; return label.price;
 }
 `, want: []string{useCanBreak}},
+		{name: "one of two objects given to the library", source: `
+export function use(item: Item, other: Item, early: boolean): void {
+  let one = item; if (early) { one = other; } Object.assign(one, { price: -1 });
+}
+`, want: []string{
+			priceNotKeptByCall,
+			"[CP200] Contract not proven for parameter other.price of use when it returns",
+		}},
+		{name: "the fourth argument of Reflect.set", source: `
+export function use(item: Item): void { Reflect.set({ price: 0 }, "price", -1, item); }
+`, want: []string{priceNotKeptByCall}},
+		{name: "during a tag", source: `
+interface Product { price: number }
+function tag(parts: TemplateStringsArray): string { throw new Error(parts[0]); }
+export function use(item: Item): void { const product: Product = item; product.price = -1; tag` + "`a`" + `; }
+`, want: []string{
+			"[CP200] Contract not proven for parameter item.price of use when it calls tag",
+			priceNotKeptByCall,
+		}},
+		{name: "during the text of an object", source: `
+interface Product { price: number }
+let seen = 0;
+class Loud { constructor(readonly item: Item) {} toString(): string { seen = this.item.price; return "x"; } }
+export function use(item: Item, loud: Loud): void {
+  const product: Product = item; product.price = -1; const text = ` + "`${loud}`" + `; item.price = text.length;
+}
+`, want: []string{
+			"[CP200] Contract not proven for parameter item.price of use when it calls loud",
+			priceNotKeptByCall,
+		}},
 		{name: "a container broken by the callee", source: `
 interface Product { price: number }
 function breakBox(box: { item: Product }): void { box.item.price = -1; }
@@ -428,6 +461,95 @@ export function* use(item: Item): Generator<number> {
 			priceNotKeptByCall,
 		}},
 	})
+}
+
+// TestReadonlyFieldKeepsItsValueUntilItIsWritten verifies that a readonly field
+// of an object keeps what is known about it over a call, also in an object the
+// callback of map made, until another reference can write it.
+func TestReadonlyFieldKeepsItsValueUntilItIsWritten(test *testing.T) {
+	test.Parallel()
+
+	const between = "BETWEEN"
+
+	mapped := `
+export function use(values: readonly number[]): PositiveOrZeroNumber {
+  const boxes = values.map((_value: number): { readonly price: number } => ({ price: 5 }));
+  BETWEEN
+  const first = boxes[0]; return first === undefined ? 0 : first.price;
+}
+`
+	guarded := `
+export function use(box: { readonly price: number } | undefined): PositiveOrZeroNumber {
+  if (box === undefined || !(box.price >= 0 && box.price < 9)) { return 0; }
+  BETWEEN
+  return box.price;
+}
+`
+	broken := []string{"return value of use"}
+
+	programs := []struct {
+		program, between string
+		want             []string
+	}{
+		{program: mapped, between: `console.log("between");`, want: nil},
+		{program: mapped, between: `Reflect.set(boxes[0] ?? {}, "price", -1);`, want: broken},
+		{
+			program: mapped, want: broken,
+			between: "boxes.forEach((one: { price: number }): void => { one.price = -1; });",
+		},
+		{program: guarded, between: "console.log(box.price);", want: nil},
+		{program: guarded, between: "Object.assign(box ?? {}, { price: -1 });", want: broken},
+		{
+			program: guarded, want: broken,
+			between: "const one: { price: number } = box ?? { price: 1 }; one.price = -1;",
+		},
+	}
+
+	cases := make([]effectCase, settings.EmptyLength, len(programs))
+	for _, current := range programs {
+		cases = append(cases, effectCase{
+			name:   current.between,
+			source: strings.ReplaceAll(current.program, between, current.between),
+			want:   current.want,
+		})
+	}
+
+	expectCases(test, cases)
+}
+
+// TestMethodReplacedUnderAKeyInBrackets verifies that a method counts with the
+// function a property descriptor puts in its place, however the descriptor
+// writes the key.
+func TestMethodReplacedUnderAKeyInBrackets(test *testing.T) {
+	test.Parallel()
+
+	for _, key := range []string{`"value"`, `["value"]`, "[name]"} {
+		messages := analyzeSource(test, ownershipTypes+`
+let kept: Item = { price: 1 };
+const name: string = "value";
+const store = { save(item: Item): void {} };
+Object.defineProperty(store, "save", { `+key+`: (item: Item): void => { kept = item; } });
+export function use(): number { const item: Item = { price: 1 }; store.save(item); item.price = 2; return kept.price; }
+`)
+		expectMessages(test, messages, "[CP401] item is used after it was moved into parameter item of store.save")
+	}
+}
+
+// TestClassThatExtendsItselfEndsTheAnalysis verifies that the analysis of code
+// that TypeScript rejects ends, because its errors are shown after it.
+func TestClassThatExtendsItselfEndsTheAnalysis(test *testing.T) {
+	test.Parallel()
+
+	analyzeSource(test, ownershipTypes+`
+// @ts-expect-error
+class First extends Second { price = 1; }
+// @ts-expect-error
+class Second extends First {}
+function make(): number { new First(); return 1; }
+export function use(item: Item): PositiveOrZeroNumber {
+  const other: { price: number } = item; other.price = make(); return item.price;
+}
+`)
 }
 
 // TestCalleeThatIsChosenAtRunTime verifies the same for the result of a call,

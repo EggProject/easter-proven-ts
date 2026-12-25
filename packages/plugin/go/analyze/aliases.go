@@ -251,19 +251,38 @@ func (prover *prover) exposeTo(declared *shape, stored value) {
 // exposeSourceTo is exposeTo for a value the prover does not analyse, such as
 // one of two objects a condition chooses: every object it can be, or be a part
 // of, is exposed when the declared type allows a write that breaks a condition
-// of it. What a function captured is changed by its code and not through its
+// of it, and loosened when that type allows writing what the object has as
+// readonly. What a function captured is changed by its code and not through its
 // type, and a copy of an object is another one.
 func (prover *prover) exposeSourceTo(declared *shape, source *shimast.Node) {
 	if prover.analyzer.isCallable(source) || prover.analyzer.namesClone(skipOuter(source)) {
 		return
 	}
 
-	groups := prover.valueGroups()
 	for symbol, current := range prover.state {
-		if prover.breaksThrough(declared, source, symbol, ownShapeOf(current)) && groups.canBe(source, symbol) {
-			prover.exposeValue(current)
-		}
+		prover.exposeBehind(declared, source, symbol, current)
 	}
+}
+
+// exposeBehind is exposeSourceTo for the value of one variable.
+func (prover *prover) exposeBehind(declared *shape, source *shimast.Node, symbol *shimast.Symbol, current value) {
+	groups := prover.valueGroups()
+	if prover.writesReadonly(declared, current) && groups.canBe(source, symbol) {
+		prover.loosenValue(current)
+	}
+
+	if prover.breaksThrough(declared, source, symbol, ownShapeOf(current)) && groups.canBe(source, symbol) {
+		prover.exposeValue(current)
+	}
+}
+
+// writesReadonly reports whether a reference of type declared allows writing
+// what a value has as readonly. Code the prover does not analyse is no such
+// reference.
+func (prover *prover) writesReadonly(declared *shape, current value) bool {
+	own := ownShapeOf(current)
+
+	return !prover.exposingUnanalysed && own != nil && loosens(declared, own, map[shapePair]bool{})
 }
 
 // canBe reports whether an expression can give an object that a variable holds,
@@ -508,6 +527,9 @@ func earlierEpoch(first, second int) int {
 // exposeValue marks a value and everything known inside it.
 func (prover *prover) exposeValue(current value) {
 	switch {
+	case current.object != nil && current.object.merged != nil:
+		prover.exposeValue(objectOf(current.object.merged.whenTrue))
+		prover.exposeValue(objectOf(current.object.merged.whenFalse))
 	case current.object != nil:
 		prover.expose(current.object.identity)
 		prover.exposeObjectParts(current.object)
@@ -520,8 +542,14 @@ func (prover *prover) exposeValue(current value) {
 	}
 }
 
-// exposeObjectParts marks the fields of an object read or written so far.
+// exposeObjectParts marks the fields of an object read or written so far, and
+// the objects it can be.
 func (prover *prover) exposeObjectParts(object *objectValue) {
+	if object.merged != nil {
+		prover.exposeNested(objectOf(object.merged.whenTrue))
+		prover.exposeNested(objectOf(object.merged.whenFalse))
+	}
+
 	for _, name := range slices.Sorted(maps.Keys(object.cache)) {
 		for _, cached := range object.cache[name] {
 			prover.exposeNested(cached.value)
@@ -553,6 +581,8 @@ func (prover *prover) exposeNested(current value) {
 	case current.array != nil && current.array.identity.exposedSince == notExposed:
 		prover.expose(current.array.identity)
 		prover.exposeArrayParts(current.array)
+	case current.object == nil && current.array == nil && current.source != nil:
+		prover.exposeSourceTo(anythingShape(), current.source)
 	default:
 	}
 }

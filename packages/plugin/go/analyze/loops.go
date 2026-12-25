@@ -159,7 +159,7 @@ func (analyzer *Analyzer) changesInCallback(argument *shimast.Node) bool {
 // waits reports whether other code can run before the code has ended.
 func waits(code *shimast.Node) bool {
 	switch {
-	case code.Kind == shimast.KindAwaitExpression, code.Kind == shimast.KindYieldExpression,
+	case code.Kind == shimast.KindAwaitExpression, code.Kind == shimast.KindYieldExpression, isAwaitUsing(code),
 		code.Kind == shimast.KindForOfStatement && code.AsForInOrOfStatement().AwaitModifier != nil:
 		return true
 	case shimast.IsFunctionLike(code):

@@ -390,6 +390,7 @@ func (prover *prover) taggedTemplate(node *shimast.Node) value {
 
 	if !prover.analyzer.isStringRaw(tag) {
 		prover.walk(node)
+		prover.obligateBorrowedDuring(node, nodeText(prover.file, tag), nil)
 		prover.nextEpoch()
 
 		return prover.opaqueOf(node, nodeText(prover.file, node))
@@ -467,6 +468,10 @@ func (prover *prover) convertedText(node *shimast.Node, current value) smt.Term 
 		prover.assume([]smt.Term{smt.IsNotEmpty(text)}, nodeText(prover.file, node)+" as text: never empty")
 
 		return text
+	}
+
+	if prover.analyzer.conversionRuns(node) {
+		prover.obligateBorrowedDuring(node, nodeText(prover.file, node), nil)
 	}
 
 	prover.exposeUnanalysed(func() { prover.exposeTo(anythingShape(), current) })

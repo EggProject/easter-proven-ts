@@ -102,8 +102,10 @@ func isAccessorKind(kind shimast.Kind) bool {
 // isTakenBy reports whether a member read as a value can be a method or an
 // accessor of the project.
 func (analyzer *Analyzer) isTakenBy(function *shimast.Node, taken takenMember) bool {
+	name, known := analyzer.nameWrittenIn(function)
+
 	return (taken.described || !isAccessorKind(function.Kind)) &&
-		(taken.name == anyName || taken.name == nameOfMember(function)) &&
+		(taken.name == anyName || !known || taken.name == name) &&
 		analyzer.fits(analyzer.ownerOf(function), taken.owner)
 }
 

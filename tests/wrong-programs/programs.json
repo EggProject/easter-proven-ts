@@ -5846,6 +5846,136 @@
           "name": "condition"
         }
       ]
+    },
+    "readonly-field-written-under-another-name": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "type Item = { price: number };",
+        "type Fixed = { readonly price: number };",
+        "function lower(item: Item): void { item.price = {low}; }",
+        "function read(item: Fixed | undefined, other: Fixed, first: boolean): PositiveOrZeroNumber { if (item === undefined || !(item.price >= 0 && item.price < 9)) { return 0; } {choose} {write} return item.price; }",
+        "export function use(): PositiveOrZeroNumber { return read({ price: 1 }, { price: 1 }, true); }",
+        ""
+      ],
+      "axes": {
+        "choose": {
+          "same": {
+            "choose": "const one = item;"
+          },
+          "fallback": {
+            "choose": "const one = item ?? other;"
+          },
+          "condition": {
+            "choose": "const one = first ? item : other;"
+          },
+          "or": {
+            "choose": "const one = item || other;"
+          },
+          "branch": {
+            "choose": "let one = other; if (first) { one = item; }"
+          },
+          "mapped": {
+            "choose": "const one = [item].map((each: Fixed): Fixed => each)[0]; if (one === undefined) { return 0; }"
+          }
+        },
+        "write": {
+          "assign": {
+            "write": "Object.assign(one, { price: {low} });"
+          },
+          "reflect": {
+            "write": "Reflect.set(one, \"price\", {low});"
+          },
+          "define": {
+            "write": "Object.defineProperty(one, \"price\", { value: {low} });"
+          },
+          "receiver": {
+            "write": "Reflect.set({ price: 0 }, \"price\", {low}, one);"
+          },
+          "name": {
+            "write": "const open: Item = one; open.price = {low};"
+          },
+          "call": {
+            "write": "lower(one);"
+          }
+        },
+        "low": {
+          "negative": {
+            "low": "-1",
+            "twinLow": "1"
+          }
+        }
+      },
+      "refused": [
+        {
+          "low": "negative"
+        }
+      ]
+    },
+    "disposal-at-the-end-of-a-block": {
+      "text": [
+        "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";",
+        "const shared: { price: number } = { price: 1 };",
+        "class Lease { [Symbol.dispose](): void { shared.price = {low}; } }",
+        "class LateLease { async [Symbol.asyncDispose](): Promise<void> { shared.price = {low}; } }",
+        "{async}function read(): {result} { if (!(shared.price >= 0 && shared.price < 9)) { return 0; } {block} return shared.price; }",
+        "export {async}function use(): {result} { shared.price = 1; return read(); }",
+        ""
+      ],
+      "axes": {
+        "kind": {
+          "using": {
+            "using": "using",
+            "lease": "Lease",
+            "async": "",
+            "result": "PositiveOrZeroNumber"
+          },
+          "awaitUsing": {
+            "using": "await using",
+            "lease": "LateLease",
+            "async": "async ",
+            "result": "Promise<PositiveOrZeroNumber>"
+          }
+        },
+        "block": {
+          "end": {
+            "block": "{ {using} lease = new {lease}(); {guard} }"
+          },
+          "break": {
+            "block": "out: { {using} lease = new {lease}(); {guard} break out; }"
+          },
+          "error": {
+            "block": "try { {using} lease = new {lease}(); {guard} throw new Error(\"late\"); } catch { shared.price; }"
+          },
+          "loop": {
+            "block": "for (const step of [0]) { {using} lease = new {lease}(); {guard} }"
+          },
+          "loopHead": {
+            "block": "for ({using} lease of [new {lease}()]) { {guard} }"
+          },
+          "two": {
+            "block": "{ {using} lease = new {lease}(), later = new {lease}(); {guard} }"
+          }
+        },
+        "guard": {
+          "before": {
+            "guard": "shared.price;"
+          },
+          "inside": {
+            "guard": "if (!(shared.price >= 0 && shared.price < 9)) { return 0; }"
+          }
+        },
+        "low": {
+          "negative": {
+            "low": "-1",
+            "twinLow": "1"
+          }
+        }
+      },
+      "refused": [
+        {
+          "low": "negative"
+        }
+      ]
     }
   }
 }

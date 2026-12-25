@@ -32,11 +32,15 @@ func (prover *prover) builtin(node, callee *shimast.Node) (value, bool) {
 
 	method := callee.AsPropertyAccessExpression().Name().Text()
 
+	result := prover.numberCall(node, object, method)
+
 	if prover.analyzer.ownership && prover.analyzer.conversionRuns(node.Arguments()...) {
+		// The arguments are converted when all of them are evaluated.
+		prover.obligateBorrowedBefore(node, nil)
 		prover.nextEpoch()
 	}
 
-	return prover.numberCall(node, object, method), true
+	return result, true
 }
 
 // numberCall is the result of a method of Math, Number or Date, which is known

@@ -1,6 +1,6 @@
 // The programs that the families of tests/wrong-programs/programs.json make: each fills the places of a text with one value of every axis. The Go tests make the same ones (packages/plugin/go/analyze/wrongprograms_test.go).
+import { GENERATED_PROGRAM_TIMEOUT, REPOSITORY_ROOT } from "#scripts/settings.mjs";
 import { copyFile, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
-import { REPOSITORY_ROOT } from "#scripts/settings.mjs";
 import path from "node:path";
 import process from "node:process";
 import { runCaptured } from "#scripts/child-process.mjs";
@@ -58,8 +58,6 @@ const PROGRAM = "program";
 const SHOP = "shop";
 const PLACE = /\{(?<name>[a-zA-Z]+)\}/gu;
 const TWIN = /^twin(?<first>[A-Z])(?<rest>.*)$/u;
-// A program that runs longer than this, in milliseconds, hangs.
-const PATIENCE = 5000;
 
 const written = /** @type {Written} */ (
   JSON.parse(await readFile(path.join(DATA, "programs.json"), "utf8"))
@@ -216,7 +214,7 @@ const run = async (directory, index) => {
    * @param {string} text - The text.
    * @returns {unknown} Its value.
    */
-  const evaluate = (text) => vm.runInContext(text, context, { timeout: PATIENCE });
+  const evaluate = (text) => vm.runInContext(text, context, { timeout: GENERATED_PROGRAM_TIMEOUT });
   evaluate("Symbol.dispose ??= dispose");
 
   const { use } = loadModules(evaluate, [

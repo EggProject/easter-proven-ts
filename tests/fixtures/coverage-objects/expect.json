@@ -810,6 +810,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/iterator-in-loop.ts",
+        "line": 25,
+        "contains": ["Contract not proven for return value of iteratorWrong"]
+      },
+      {
+        "code": "CP200",
         "file": "src/json-parse.ts",
         "line": 4,
         "contains": ["Contract not proven for return value of parsed"]

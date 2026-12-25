@@ -87,16 +87,16 @@
         "contains": ["Contract not proven for argument price"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/callback-changes-its-elements.ts",
         "line": 56,
-        "contains": ["Contract violated: argument left"]
+        "contains": ["Contract not proven for argument left"]
       },
       {
-        "code": "CP100",
+        "code": "CP200",
         "file": "src/callback-changes-its-elements.ts",
         "line": 56,
-        "contains": ["Contract violated: argument right"]
+        "contains": ["Contract not proven for argument right"]
       },
       {
         "code": "CP200",
@@ -109,14 +109,6 @@
         "file": "src/callback-changes-what-it-reads.ts",
         "line": 18,
         "contains": ["Contract not proven for return value of everyCallWrong"]
-      },
-      {
-        "code": "CP402",
-        "file": "src/callback-of-text-method.ts",
-        "line": 8,
-        "contains": [
-          "item cannot be moved into the function at src/callback-of-text-method.ts:7, which can run after changedByCallbackWrong returns: item is a parameter without Owned"
-        ]
       },
       {
         "code": "CP200",
@@ -313,7 +305,7 @@
       {
         "code": "CP100",
         "file": "src/field-read-after-call.ts",
-        "line": 19,
+        "line": 20,
         "contains": [
           "Contract violated: return value of changedWrong can break PositiveOrZeroNumber"
         ]
@@ -321,20 +313,20 @@
       {
         "code": "CP100",
         "file": "src/field-read-after-call.ts",
-        "line": 23,
+        "line": 25,
         "contains": ["Contract violated: return value of afterAChangeWrong"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/field-read-after-call.ts",
-        "line": 30,
-        "contains": ["Contract violated: return value of afterAGetterWrong"]
       },
       {
         "code": "CP200",
         "file": "src/frozen-object-write.ts",
         "line": 6,
         "contains": ["Contract not proven for return value of changed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/getter-read-by-callee.ts",
+        "line": 21,
+        "contains": ["Contract not proven for return value of afterAGetterWrong"]
       },
       {
         "code": "CP100",
@@ -345,43 +337,37 @@
       {
         "code": "CP100",
         "file": "src/hidden-change-in-loop.ts",
-        "line": 53,
+        "line": 49,
         "contains": ["Contract violated: return value of getterWrong"]
       },
       {
         "code": "CP100",
         "file": "src/hidden-change-in-loop.ts",
-        "line": 66,
+        "line": 62,
         "contains": ["Contract violated: return value of getterInPatternWrong"]
       },
       {
         "code": "CP100",
         "file": "src/hidden-change-in-loop.ts",
-        "line": 79,
+        "line": 75,
         "contains": ["Contract violated: return value of getterInSpreadWrong"]
       },
       {
         "code": "CP100",
         "file": "src/hidden-change-in-loop.ts",
-        "line": 91,
+        "line": 87,
         "contains": ["Contract violated: return value of textWrong"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/hidden-change-in-loop.ts",
-        "line": 104,
-        "contains": ["Contract not proven for return value of iteratorWrong"]
       },
       {
         "code": "CP100",
         "file": "src/hidden-change-in-loop.ts",
-        "line": 115,
+        "line": 98,
         "contains": ["Contract violated: return value of callbackWrong"]
       },
       {
         "code": "CP100",
         "file": "src/hidden-change-in-loop.ts",
-        "line": 126,
+        "line": 109,
         "contains": ["Contract violated: return value of namedComparatorWrong"]
       },
       {
@@ -491,6 +477,12 @@
         "file": "src/known-contents-changed.ts",
         "line": 107,
         "contains": ["Contract not proven for return value of restOfACallbackWrong"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/known-contents-changed.ts",
+        "line": 115,
+        "contains": ["parts is used after it was moved"]
       },
       {
         "code": "CP200",

@@ -356,6 +356,13 @@ func (prover *prover) loosenValue(current value) {
 // loosenTo records that a value is stored in a place of a declared type that
 // allows writing what the value has as readonly.
 func (prover *prover) loosenTo(declared *shape, stored value) {
+	if stored.object != nil && stored.object.merged != nil {
+		prover.loosenTo(declared, objectOf(stored.object.merged.whenTrue))
+		prover.loosenTo(declared, objectOf(stored.object.merged.whenFalse))
+
+		return
+	}
+
 	if own := ownShapeOf(stored); own != nil && loosens(declared, own, map[shapePair]bool{}) {
 		prover.loosenValue(stored)
 	}

@@ -86,6 +86,13 @@ func (prover *prover) executeLoopStatement(statement *shimast.Node) bool {
 	return false
 }
 
+// isAwaitUsing reports whether a node is the list of an await using declaration,
+// which waits at the end of its block.
+func isAwaitUsing(node *shimast.Node) bool {
+	return node.Kind == shimast.KindVariableDeclarationList &&
+		node.Flags&shimast.NodeFlagsAwaitUsing == shimast.NodeFlagsAwaitUsing
+}
+
 // isForAwait reports whether a statement is for await...of.
 func isForAwait(statement *shimast.Node) bool {
 	return statement.Kind == shimast.KindForOfStatement && statement.AsForInOrOfStatement().AwaitModifier != nil
