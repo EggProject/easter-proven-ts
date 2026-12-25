@@ -69,7 +69,7 @@ Az ágens által létrehozott issue Draftként indul. A user kérésére az áge
 gh api repos/OWNER/REPO/issues -f title='Az issue címe' -F body=@leiras.md -f type=Task -f status=Draft --jq .number
 ```
 
-A leírásba (`leiras.md`) három dolog kerül, mert ezek nélkül az issue nem jöhet ki a Draftból: a cél, az, hogy miből látszik, hogy kész, és hogy hogyan kell ellenőrizni. Ha valamelyik még hiányzik, vagy kérdés van benne, az issue Draft marad.
+A leírásba (`leiras.md`) három dolog kerül, mert ezek nélkül az issue nem jöhet ki a Draftból: a cél, az, hogy miből látszik, hogy kész, és hogy hogyan kell ellenőrizni. The section `## Kutatás` is needed too, in the form that [ready](#issue-átadása-ágensnek-ready) gives. Ha valamelyik még hiányzik, vagy kérdés van benne, az issue Draft marad.
 
 Utána visszaolvasod; a válasz `0` legyen, a Draft státusz `id`-je (a kategóriája `backlog`, ugyanaz, mint a Backlogé, ezért a Draftot csak az `id` különbözteti meg):
 

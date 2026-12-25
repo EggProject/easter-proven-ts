@@ -15,7 +15,7 @@ const LINK = /https?:\/\/[^\s<>()[\]]+/gu;
 const ITEM = String.raw`^[ \t]*(?:[*-][ \t]+)?`;
 // The number of an issue or of a pull request, also as a link, and the reason after the colon.
 const REASON = new RegExp(
-  String.raw`${ITEM}\[?#(?<number>\d+)(?:\]\(${REPOSITORY_ADDRESS}\/issues\/\k<number>\))?:(?<reason>.*)$`,
+  String.raw`${ITEM}\[?#(?<number>\d+)(?:\]\(${REPOSITORY_ADDRESS}\/(?:issues|pull)\/\k<number>\))?:(?<reason>.*)$`,
   "gmu",
 );
 // Where the text of a line with a name ends: at the next such line, at a heading, at the line that says which program wrote the text, or at the end of the text.

@@ -74,6 +74,12 @@ const MOVED_DEFECTS = {
   "another item with a plus": [`${MOVED}\n+ #13`, ISSUE_REASON, [], FOUND],
   "another item with a space before it": [`${MOVED}\n - #13`, ISSUE_REASON, [], FOUND],
   "both reasons": [MOVED, ISSUE_REASON, [], SUCCESS],
+  "both reasons, with a link in the issue": [
+    MOVED,
+    `## Miért külön issue\n- [#17](${REPOSITORY_ADDRESS}/pull/17): it needs the solver`,
+    [],
+    SUCCESS,
+  ],
   "no reason in the description": ["## Defects moved to an issue\n- #12", ISSUE_REASON, [], FOUND],
   "no reason in the issue": [MOVED, "## Miért külön issue\n- #17:", [], FOUND],
   "no section in the issue": [MOVED, "- #17: it needs the solver", ["text"], FOUND],
