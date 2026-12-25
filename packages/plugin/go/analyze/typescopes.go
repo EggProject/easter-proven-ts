@@ -26,6 +26,9 @@ type typeScope struct {
 	open map[*shimast.Symbol]bool
 	// shapes are the resolved annotations inside of the declaration.
 	shapes map[*shimast.Node]*shape
+	// self is the object type whose members are resolved, for the type this. It is
+	// nil where the class around says all that is known.
+	self *shape
 	// outer is the scope of the use, and declaration what is used there.
 	outer       *typeScope
 	declaration *shimast.Node
@@ -43,9 +46,10 @@ type waitingShape struct {
 func (scope *typeScope) inner(parameter *shimast.Symbol, stands *shape) *typeScope {
 	next := &typeScope{
 		parameters: map[*shimast.Symbol]*shape{}, open: map[*shimast.Symbol]bool{},
-		shapes: map[*shimast.Node]*shape{}, outer: scope, declaration: nil,
+		shapes: map[*shimast.Node]*shape{}, outer: scope, declaration: nil, self: nil,
 	}
 	if scope != nil {
+		next.self = scope.self
 		maps.Copy(next.parameters, scope.parameters)
 		maps.Copy(next.open, scope.open)
 	}
@@ -276,6 +280,7 @@ func (analyzer *Analyzer) usedShape(
 	resolved := newShape(shapeObject, nameOfUse(symbol, declaration, scope))
 	resolved.declaration = declaration
 	analyzer.usedShapes[key] = resolved
+	scope.self = resolved
 
 	analyzer.within(scope, func() { analyzer.fillDeclared(resolved, symbol, declaration) })
 
@@ -288,6 +293,7 @@ func (analyzer *Analyzer) scopeOfUse(typeNode, declaration *shimast.Node) *typeS
 	scope := &typeScope{
 		parameters: map[*shimast.Symbol]*shape{}, open: map[*shimast.Symbol]bool{},
 		shapes: map[*shimast.Node]*shape{}, outer: analyzer.scope, declaration: declaration,
+		self: nil,
 	}
 	arguments := typeNode.TypeArguments()
 

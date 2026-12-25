@@ -28,8 +28,14 @@ func referencedName(typeNode *shimast.Node) *shimast.Node {
 
 // valueTypeShape resolves typeof value.
 func (analyzer *Analyzer) valueTypeShape(typeNode *shimast.Node) *shape {
+	if analyzer.isThisType(typeNode) {
+		return analyzer.thisShape(typeNode)
+	}
+
+	// The value of this in a static member is the class or one that extends it.
 	symbol := resolveTypeSymbol(analyzer.checker, referencedName(typeNode))
-	if symbol == nil || typeNode.TypeArguments() != nil || len(symbol.Declarations()) != singleMember {
+	if symbol == nil || isThisName(typeNode) || typeNode.TypeArguments() != nil ||
+		len(symbol.Declarations()) != singleMember {
 		return analyzer.notStructural(typeNode)
 	}
 

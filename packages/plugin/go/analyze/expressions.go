@@ -71,6 +71,12 @@ func (prover *prover) value(node *shimast.Node) value {
 		result := prover.value(assertion.Expression())
 		prover.exposeTo(prover.analyzer.shapeOf(assertedType(assertion)), result)
 
+		// A class that extends this one can ask for more than its own conditions.
+		if prover.analyzer.thisIn(assertedType(assertion)) != nil &&
+			skipOuter(assertion.Expression()).Kind != shimast.KindThisKeyword {
+			return prover.opaqueOf(node, nodeText(prover.file, node))
+		}
+
 		return result
 	}
 

@@ -442,18 +442,6 @@
       },
       {
         "code": "CP200",
-        "file": "src/this-type.ts",
-        "line": 6,
-        "contains": ["Contract not proven for return value of Basket.totalOf"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/this-type.ts",
-        "line": 9,
-        "contains": ["Contract not proven for return value of Basket.totalOfWrong"]
-      },
-      {
-        "code": "CP200",
         "file": "src/truthiness-narrowing.ts",
         "line": 4,
         "contains": ["Contract not proven for return value of known"]
@@ -1069,6 +1057,34 @@
         "contains": [
           "Contract violated: value assigned to pair[index] in ofAnyPosition can break PositiveOrZeroNumber"
         ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/this-type.ts",
+        "line": 9,
+        "contains": [
+          "Contract violated: return value of Basket.totalOfWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/this-type.ts",
+        "line": 16,
+        "contains": [
+          "Contract violated: argument other.tax of basket.totalOf in mergedWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typeof-inferred.ts",
+        "line": 10,
+        "contains": ["Contract not proven for return value of itemWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/typeof-inferred.ts",
+        "line": 11,
+        "contains": ["Contract not proven for return value of itemWrong"]
       }
     ]
   }

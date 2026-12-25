@@ -187,7 +187,8 @@ func isMappedField(name *shimast.Node, symbol *shimast.Symbol) bool {
 func (prover *prover) dependsOnObject(name, declaration *shimast.Node) bool {
 	return isMemberAccess(name.Parent) &&
 		prover.analyzer.projectFiles.has(sourceFileOf(declaration)) &&
-		prover.analyzer.isOpen(writtenAnnotation(declaration)) &&
+		(prover.analyzer.isOpen(writtenAnnotation(declaration)) ||
+			prover.analyzer.thisIn(writtenAnnotation(declaration)) != nil) &&
 		classOfThis(skipOuter(name.Parent.Expression())) != classAround(declaration)
 }
 
@@ -650,7 +651,7 @@ func (prover *prover) returnAnnotation(call *shimast.Node) *shimast.Node {
 // typeAtCall is an annotation of a callee at a call of it, or nil when it
 // depends on a type parameter that nothing written says.
 func (prover *prover) typeAtCall(call, callee, annotation *shimast.Node) *shape {
-	if !prover.analyzer.isOpen(annotation) {
+	if !prover.analyzer.isOpen(annotation) && prover.analyzer.thisIn(annotation) == nil {
 		return prover.analyzer.shapeOf(annotation)
 	}
 

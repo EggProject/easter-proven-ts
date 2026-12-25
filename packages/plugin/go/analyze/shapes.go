@@ -232,6 +232,7 @@ func (analyzer *Analyzer) shapeResolvers() map[shimast.Kind]func(typeNode *shima
 		shimast.KindNeverKeyword:                func(*shimast.Node) *shape { return newShape(shapeNever, "never") },
 		shimast.KindImportType:                  analyzer.referenceShape,
 		shimast.KindTypeQuery:                   analyzer.valueTypeShape,
+		shimast.KindThisType:                    analyzer.thisShape,
 		shimast.KindMappedType:                  analyzer.mappedShape,
 		shimast.KindConditionalType:             analyzer.conditionalShape,
 		shimast.KindIndexedAccessType:           analyzer.indexedAccessShape,
@@ -658,6 +659,10 @@ func (analyzer *Analyzer) fillFields(resolved *shape, declarations []*shimast.No
 			analyzer.extend(resolved, base)
 		}
 
+		for _, declaration := range declarations {
+			resolved.fields = replaceFields(resolved.fields, analyzer.inheritedWithThis(resolved, declaration))
+		}
+
 		analyzer.addMembers(resolved, declarations)
 	})
 }
@@ -808,9 +813,13 @@ func (analyzer *Analyzer) memberFields(members []*shimast.Node) []*field {
 // name, or it is the set without a get of an object type or an interface. A
 // setter of a class checks what it takes itself.
 func isUnread(member *shimast.Node) bool {
+	name, _ := fieldName(member)
+
 	return isUnnamed(member) || member.Kind == shimast.KindSetAccessor && !isClassLike(member.Parent) &&
 		!slices.ContainsFunc(member.Parent.Members(), func(other *shimast.Node) bool {
-			return other.Kind == shimast.KindGetAccessor && other.Name().Text() == member.Name().Text()
+			read, named := fieldName(other)
+
+			return named && other.Kind == shimast.KindGetAccessor && read == name
 		})
 }
 
@@ -865,8 +874,17 @@ func (analyzer *Analyzer) memberField(member *shimast.Node) (*field, bool) {
 		optional: member.QuestionToken() != nil,
 		readonly: member.ModifierFlags()&shimast.ModifierFlagsReadonly != noFlags,
 		private:  isPrivate(member),
-		numeric:  member.Name().Kind == shimast.KindNumericLiteral,
+		numeric:  isNumericName(member.Name()),
 	}, true
+}
+
+// isNumericName reports whether a member has a number as its name, 5 or [5].
+func isNumericName(name *shimast.Node) bool {
+	if name.Kind == shimast.KindComputedPropertyName {
+		name = name.Expression()
+	}
+
+	return name.Kind == shimast.KindNumericLiteral
 }
 
 // memberShape returns the shape of a property or method, or false for any

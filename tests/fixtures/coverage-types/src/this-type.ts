@@ -9,3 +9,9 @@ export class Basket {
     return other.total - 1;
   }
 }
+export class TaxedBasket extends Basket {
+  readonly tax: PositiveOrZeroNumber = 0;
+}
+export function mergedWrong(basket: TaxedBasket, methods: Omit<Basket, "total">): number {
+  return basket.totalOf({ ...methods, total: 1, tax: -1 });
+}

@@ -145,7 +145,7 @@ A probe can hold many kinds; the one that is named here is about the kind or hol
 | `NumberKeyword`                                | [plain-number.ts](../../tests/fixtures/coverage-runtime-only-types/src/plain-number.ts)                               |
 | `ObjectKeyword`                                | [object-keyword.ts](../../tests/fixtures/coverage-runtime-only-types/src/object-keyword.ts)                           |
 | `SatisfiesKeyword`                             | [satisfies-operator.ts](../../tests/fixtures/coverage-types/src/satisfies-operator.ts)                                |
-| `SetKeyword`                                   | [class-setter.ts](../../tests/fixtures/coverage-runtime-only-classes-and-async/src/class-setter.ts)                   |
+| `SetKeyword`                                   | [class-setter.ts](../../tests/fixtures/coverage-classes-and-async/src/class-setter.ts)                                |
 | `StringKeyword`                                | [plain-string.ts](../../tests/fixtures/coverage-runtime-only-types/src/plain-string.ts)                               |
 | `SymbolKeyword`                                | [symbol-type.ts](../../tests/fixtures/coverage-runtime-only-types/src/symbol-type.ts)                                 |
 | `TypeKeyword`                                  | [type-alias.ts](../../tests/fixtures/coverage-types/src/type-alias.ts)                                                |
@@ -171,7 +171,7 @@ A probe can hold many kinds; the one that is named here is about the kind or hol
 | `ClassStaticBlockDeclaration`                  | [static-block.ts](../../tests/fixtures/known-hole-static-block/src/static-block.ts)                                   |
 | `Constructor`                                  | [constructor-entry.ts](../../tests/fixtures/coverage-runtime-only-classes-and-async/src/constructor-entry.ts)         |
 | `GetAccessor`                                  | [getter.ts](../../tests/fixtures/coverage-classes-and-async/src/getter.ts)                                            |
-| `SetAccessor`                                  | [class-setter.ts](../../tests/fixtures/coverage-runtime-only-classes-and-async/src/class-setter.ts)                   |
+| `SetAccessor`                                  | [class-setter.ts](../../tests/fixtures/coverage-classes-and-async/src/class-setter.ts)                                |
 | `CallSignature`                                | [call-signature.ts](../../tests/fixtures/coverage-types/src/call-signature.ts)                                        |
 | `ConstructSignature`                           | [construct-signature.ts](../../tests/fixtures/coverage-types/src/construct-signature.ts)                              |
 | `IndexSignature`                               | [index-signature-in-class.ts](../../tests/fixtures/coverage-classes-and-async/src/index-signature-in-class.ts)        |

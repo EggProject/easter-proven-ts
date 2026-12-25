@@ -280,11 +280,16 @@ func (analyzer *Analyzer) scopeOfClass(use, wanted *shimast.Node, outer *typeSco
 }
 
 // isUnexplained reports whether an annotation of a callee names a type parameter
-// of something around the callee, and nothing at the call says what it stands
-// for. Inside of its own declaration it stands for itself.
+// of something around the callee, or the type this, and nothing at the call says
+// what it stands for. Inside of its own declaration it stands for itself.
 func (prover *prover) isUnexplained(call, callee, annotation *shimast.Node) bool {
 	accessed := skipOuter(call.Expression())
 	isOfAnotherObject := isMemberAccess(accessed) && skipOuter(accessed.Expression()).Kind != shimast.KindThisKeyword
+
+	isOfThis := isMemberAccess(accessed) && !isOfAnotherObject
+	if !isOfThis && prover.analyzer.thisIn(annotation) != nil {
+		return true
+	}
 
 	return prover.analyzer.namesOpen(annotation, func(declaration *shimast.Node) bool {
 		return !isInside(declaration, callee) && (isOfAnotherObject || !isInside(call, declaration.Parent))
