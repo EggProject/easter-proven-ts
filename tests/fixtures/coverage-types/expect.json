@@ -1085,6 +1085,30 @@
         "file": "src/typeof-inferred.ts",
         "line": 11,
         "contains": ["Contract not proven for return value of itemWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/mutually-recursive-types.ts",
+        "line": 13,
+        "contains": [
+          "Contract violated: return value.amount of aliasWrong can break PositiveNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/mutually-recursive-types.ts",
+        "line": 27,
+        "contains": [
+          "Contract violated: return value.amount of extendingWrong can break PositiveNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/mutually-recursive-types.ts",
+        "line": 41,
+        "contains": [
+          "Contract violated: return value.first.amount of fieldWrong can break PositiveNumber"
+        ]
       }
     ]
   }
