@@ -18,7 +18,7 @@
 ```mermaid
 flowchart TD
   A["A change: the commits since the branch left main, and what is not committed yet"] --> B{"Can it be judged?"}
-  B -->|"no: a file that no step states, a package that the root gains or loses, another field of package.json, a commit that Git does not find"| C["Every step runs"]
+  B -->|"no: a file that no step states, a package that the root gains or loses, another field of package.json or of the lock file, a commit that Git does not find"| C["Every step runs"]
   B -->|yes| D{"Does the step state a changed file or a changed package?"}
   D -->|yes| E["The step runs, in the CI under strace"]
   D -->|no| F["The step does not run, and the output names it"]
@@ -29,11 +29,13 @@ flowchart TD
 
 A change that cannot be judged runs everything, so a gap in the statements costs time and hides nothing. A file that no program reads, such as `LICENSE`, stands in the list `UNTESTED_FILES` of `scripts/affected.mjs`, and [tests/steps.test.mjs](../tests/steps.test.mjs) fails for a file of the repository that neither a step nor this list knows.
 
-[tests/steps.test.mjs](../tests/steps.test.mjs) also refuses what neither the selection nor the trace can judge: a symbolic link other than the one to the skills, a submodule, a control character in the name of a file, and the name of a fixture or an example that means something else in a regular expression.
+[tests/steps.test.mjs](../tests/steps.test.mjs) also refuses what neither the selection nor the trace can judge: a symbolic link other than the one to the skills, a submodule, a control character or a line break in the name of a file, and the name of a fixture or an example that means something else in a regular expression.
 
 Some tests read files of every kind, for example the one that looks for a repeated setting. They run for every change, and they do not count as a step that knows a file (`isGeneral`).
 
 A change of what runs the steps (`scripts/test.mjs` and its modules, `.github/workflows/ci.yml`, `.github/actions/`) runs all of them. So does a `.gitattributes` in any folder, because Git can write other files differently by it, and no trace shows that.
+
+The changed program decides that itself, and a defect that selects too little would leave out its own test too. So the job `format` runs [tests/affected.test.mjs](../tests/affected.test.mjs) for every pull request without asking the selection.
 
 ## An example
 

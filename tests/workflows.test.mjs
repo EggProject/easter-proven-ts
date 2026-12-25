@@ -140,6 +140,13 @@ await test("the last job accepts nothing but success", () => {
   );
 });
 
+await test("the test of the selection runs without asking the selection", () => {
+  const command = "node --test tests/affected.test.mjs";
+  const step = jobs[UNSELECTED_JOB].steps.find(({ run }) => run === command);
+  assert.ok(step, `${UNSELECTED_JOB} runs ${command}`);
+  assert.ok(!("if" in step) && !("continue-on-error" in step));
+});
+
 await test("a selection that fails makes its job fail", async () => {
   const file = path.join(REPOSITORY_ROOT, SELECTION, "action.yml");
   const { runs } = /** @type {{ runs: { steps: readonly JobStep[] } }} */ (

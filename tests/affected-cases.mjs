@@ -168,19 +168,34 @@ const unjudged = [
   },
 ];
 
+// These read the text of the lock file, so a new version of any package selects them.
+const LOCKED = ["scripts affected", VERSIONED];
+// The linter for TypeScript and the test that runs both linters.
+const LINTED = ["lint-typescript", "scripts linters"];
+
 /**
- * An npm package, steps that its new version selects, and whether it selects those that run the plugin.
- * @type {readonly { readonly name: string, readonly selects: readonly string[], readonly isPlugin: boolean }[]}
+ * An npm package, and the steps that its new version selects besides those that every change of the lock file selects.
+ * @type {readonly { readonly name: string, readonly selects: readonly string[] }[]}
  */
 const packages = [
-  { isPlugin: false, name: "@types/react", selects: ["fixtures coverage-jsx-and-packages"] },
-  { isPlugin: false, name: "oxfmt", selects: ["format"] },
-  { isPlugin: false, name: "oxlint", selects: ["lint-typescript", "scripts linters"] },
+  { name: "@types/react", selects: ["fixtures coverage-jsx-and-packages"] },
+  { name: "oxfmt", selects: [] },
+  { name: "oxlint", selects: [...LINTED, "scripts scripts"] },
   // The linter needs it, and the root does not name it.
-  { isPlugin: false, name: "@oxlint-tsgolint/linux-x64", selects: ["lint-typescript"] },
-  { isPlugin: true, name: "ttsc", selects: [...GO_NAMES, ...COMPILED, "lint-go"] },
-  // The examples have a TypeScript of their own, and the Go steps use none.
-  { isPlugin: true, name: "typescript", selects: [...COMPILED, "lint-typescript"] },
+  { name: "@oxlint-tsgolint/linux-x64", selects: [...LINTED, "scripts scripts"] },
+  { name: "ttsc", selects: [...GO_NAMES, ...COMPILED, ...LINTED, "lint-go"] },
+  // The compiler ttsc needs it, so it selects what uses ttsc. The examples have a TypeScript of their own.
+  {
+    name: "typescript",
+    selects: [
+      ...GO_NAMES,
+      ...COMPILED,
+      ...LINTED,
+      "lint-go",
+      "scripts elements",
+      "scripts scripts",
+    ],
+  },
 ];
 
 export {
@@ -188,6 +203,7 @@ export {
   EVERYTHING,
   EXAMPLE_SOURCE,
   FIXTURE_SOURCE,
+  LOCKED,
   PLUGIN,
   cases,
   packages,

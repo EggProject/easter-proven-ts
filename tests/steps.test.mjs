@@ -21,11 +21,11 @@ await test("every file of the repository is known to a step or listed with the r
 });
 
 // What a link leads to changes without a change of the link, and .gitmodules can hide a new commit of a submodule from Git. An expression of a step does not match a line break in a name.
-await test("the repository has no other link than the one to the skills, no submodule and no name with a control character", async () => {
+await test("the repository has no other link than the one to the skills, no submodule and no name with a control character or a line break", async () => {
   const kinds = await Promise.all(
     files.map(async (file) => {
       const status = await lstat(path.join(REPOSITORY_ROOT, file));
-      return { file, isPlain: status.isFile() && !/\p{Cc}/u.test(file) };
+      return { file, isPlain: status.isFile() && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(file) };
     }),
   );
   assert.deepEqual(

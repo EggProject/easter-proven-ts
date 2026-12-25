@@ -38,6 +38,9 @@ jobs:
           BASE: refs/remotes/origin/main
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: node scripts/home-folder-check.mjs range "$BASE" "$HEAD"
+      # Called by itself, not by "npm test": a defect in the selection could leave out its own test too, and then every job would be green without a test.
+      - name: Test the program that selects the steps
+        run: node --test tests/affected.test.mjs
       - name: Check the formatting with the pinned Oxfmt 0.84.0
         run: npm test -- --trace format
 

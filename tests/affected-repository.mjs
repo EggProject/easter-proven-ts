@@ -62,6 +62,8 @@ const MADE_UP = {
   [`${GO}/solvers/solvers_test.go`]: TEST_ENVIRONMENT,
   "packages/types/index.d.ts": "",
   "scripts/setup.sh": "",
+  // Empty, because this test runs steps there: with a defect in the selection it would start itself again without an end.
+  "tests/affected.test.mjs": "",
   "tests/fixtures/config-disabled/src/discount.ts": "",
   "tests/fixtures/config-disabled/tsconfig.json": "",
   "tests/fixtures/coverage-calls/src/recursion.ts": "",
