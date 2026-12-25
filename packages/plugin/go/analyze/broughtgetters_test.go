@@ -110,7 +110,7 @@ func TestTypeThatGrowsEndsTheFacts(test *testing.T) {
 	for name, declared := range map[string]string{
 		"itself": `interface Box<Value> { readonly value: Value; readonly next: Box<Box<Value>> }`,
 		"a tuple": `interface Box<Value> { readonly value: Value; readonly next: Box<
-  Value extends readonly unknown[] ? [...Value, number] : [number]> }`,
+  Value extends readonly unknown[] ? [...Value, ...Value, number] : [number]> }`,
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()

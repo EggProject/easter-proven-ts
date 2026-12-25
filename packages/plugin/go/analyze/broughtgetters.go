@@ -48,7 +48,8 @@ func (analyzer *Analyzer) bringsGetters(brought *shimchecker.Type) {
 		}
 
 		index.readsBrought[current] = true
-		index.bringsAll = len(index.readsBrought) > settings.MaximumBroughtTypes
+		index.bringsAll = len(index.readsBrought) > settings.MaximumBroughtTypes ||
+			len(analyzer.typeArguments(current)) > settings.MaximumSearchedTypes
 
 		open = append(open, analyzer.broughtValues(current)...)
 	}
