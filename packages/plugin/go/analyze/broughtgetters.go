@@ -32,7 +32,9 @@ func (analyzer *Analyzer) collectBrought(call *shimast.Node) {
 
 // bringsGetters records the members of a type, and of the types of its parts,
 // that are declared outside the project. A search that does not end within
-// settings.MaximumBroughtTypes counts every member as one of them.
+// settings.MaximumBroughtTypes counts every member as one of them: also the one
+// in interface Box<Value> with a member of type Box<Box<Value>>, which gives a
+// new type at every step.
 func (analyzer *Analyzer) bringsGetters(brought *shimchecker.Type) {
 	index := analyzer.effects.members
 	open := []*shimchecker.Type{brought}
@@ -48,29 +50,8 @@ func (analyzer *Analyzer) bringsGetters(brought *shimchecker.Type) {
 		index.readsBrought[current] = true
 		index.bringsAll = len(index.readsBrought) > settings.MaximumBroughtTypes
 
-		parts := analyzer.broughtValues(current)
-		if index.isRepeated(current) {
-			parts = slices.Concat(analyzer.typeArguments(current), current.Alias().TypeArguments())
-		}
-
-		open = append(open, parts...)
+		open = append(open, analyzer.broughtValues(current)...)
 	}
-}
-
-// isRepeated counts the types that one declaration gives, and reports whether
-// they are more than settings.MaximumSearchedTypes. Of the ones after it only
-// the type arguments are searched, because the members have shown everything
-// else. So the search ends for interface Box<Value> with a member of type
-// Box<Box<Value>>, which gives a new type at every step.
-func (index *memberIndex) isRepeated(current *shimchecker.Type) bool {
-	symbol := current.Symbol()
-	if symbol == nil {
-		return false
-	}
-
-	index.instances[symbol]++
-
-	return index.instances[symbol] > settings.MaximumSearchedTypes
 }
 
 // broughtValues records the members of one type, and returns the types of its

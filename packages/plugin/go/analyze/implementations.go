@@ -178,8 +178,6 @@ type memberIndex struct {
 	// (broughtgetters.go). readsBrought remembers the types that fit one.
 	brought      map[string][]*shimchecker.Type
 	readsBrought map[*shimchecker.Type]bool
-	// instances are how many of these types each declaration gave (isRepeated).
-	instances map[*shimast.Symbol]int
 	// target is the type of the object whose member is being collected, when
 	// the function that writes it shows it.
 	target *shimchecker.Type
@@ -520,8 +518,7 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		crossed: map[crossing]bool{}, typedCalls: nil, bringsFunctions: false,
 		thisUsers: nil, namesThis: map[*shimast.Node]bool{}, taken: map[takenMember]bool{},
 		detached: map[*shimast.Node]bool{}, brought: map[string][]*shimchecker.Type{},
-		readsBrought: map[*shimchecker.Type]bool{}, instances: map[*shimast.Symbol]int{},
-		sends: false, bringsAll: false,
+		readsBrought: map[*shimchecker.Type]bool{}, sends: false, bringsAll: false,
 	}
 
 	for _, file := range analyzer.program.SourceFiles() {
