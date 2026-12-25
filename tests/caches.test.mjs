@@ -212,6 +212,8 @@ await test("CodeQL restores no cache of its own", async () => {
 await test("what no trusted cache holds is built", async () => {
   const { steps } = await readAction("caches");
   const builds = steps.filter(({ run = "" }) => run !== "");
+  // Behind every restore, so that a run that is still going on has little time to save an entry after the question.
+  assert.deepEqual(steps.slice(-builds.length), builds);
   assert.deepEqual(
     builds.map(({ if: condition, run }) => ({ condition, run })),
     ["solvers", "plugin"].map((name) => buildOf(name)),
