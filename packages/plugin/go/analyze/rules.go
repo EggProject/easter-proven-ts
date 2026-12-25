@@ -165,8 +165,7 @@ func (analyzer *Analyzer) checkForeignContracts(file *shimast.SourceFile) {
 	var visit func(node *shimast.Node)
 
 	visit = func(node *shimast.Node) {
-		if node.Kind == shimast.KindTypeReference &&
-			(analyzer.isContractHelper(node) || analyzer.isCopiedHelper(node)) {
+		if analyzer.isContractHelper(node) || analyzer.isCopiedHelper(node) {
 			analyzer.report(
 				file,
 				node,

@@ -6,801 +6,601 @@
         "code": "CP100",
         "file": "src/angle-bracket-assertion.ts",
         "line": 7,
-        "contains": [
-          "Contract violated: return value of assertedWrong"
-        ]
+        "contains": ["Contract violated: return value of assertedWrong"]
       },
       {
         "code": "CP100",
         "file": "src/boolean-condition.ts",
         "line": 7,
-        "contains": [
-          "Contract violated: return value of pricedWrong"
-        ]
+        "contains": ["Contract violated: return value of pricedWrong"]
       },
       {
         "code": "CP100",
         "file": "src/boolean-literals.ts",
         "line": 9,
-        "contains": [
-          "Contract violated: return value of pricedWrong"
-        ]
+        "contains": ["Contract violated: return value of pricedWrong"]
       },
       {
         "code": "CP100",
         "file": "src/call-signature.ts",
         "line": 11,
-        "contains": [
-          "Contract violated: return value of amountWrong"
-        ]
+        "contains": ["Contract violated: return value of amountWrong"]
       },
       {
         "code": "CP100",
         "file": "src/const-assertion.ts",
         "line": 10,
-        "contains": [
-          "Contract violated: return value of firstTierWrong"
-        ]
+        "contains": ["Contract violated: return value of firstTierWrong"]
       },
       {
         "code": "CP100",
         "file": "src/const-assertion.ts",
         "line": 20,
-        "contains": [
-          "Contract violated: return value of lowestRateWrong"
-        ]
+        "contains": ["Contract violated: return value of lowestRateWrong"]
       },
       {
         "code": "CP100",
         "file": "src/const-type-parameter.ts",
         "line": 10,
-        "contains": [
-          "Contract violated: return value of usedWrong"
-        ]
+        "contains": ["Contract violated: return value of usedWrong"]
       },
       {
         "code": "CP100",
         "file": "src/construct-signature.ts",
         "line": 13,
-        "contains": [
-          "Contract violated: argument price of constructor in madeWrong"
-        ]
+        "contains": ["Contract violated: argument price of constructor in madeWrong"]
       },
       {
         "code": "CP100",
         "file": "src/constructor-type.ts",
         "line": 10,
-        "contains": [
-          "Contract violated: argument price of constructor in madeWrong"
-        ]
+        "contains": ["Contract violated: argument price of constructor in madeWrong"]
       },
       {
         "code": "CP100",
         "file": "src/equality-narrowing.ts",
         "line": 7,
-        "contains": [
-          "Contract violated: return value of sameWrong"
-        ]
+        "contains": ["Contract violated: return value of sameWrong"]
       },
       {
         "code": "CP100",
         "file": "src/excess-property.ts",
         "line": 12,
-        "contains": [
-          "Contract violated: return value.price of itemWrong"
-        ]
+        "contains": ["Contract violated: return value.price of itemWrong"]
       },
       {
         "code": "CP100",
         "file": "src/generic-array-type.ts",
         "line": 7,
-        "contains": [
-          "Contract violated: return value[1] of pairWrong"
-        ]
+        "contains": ["Contract violated: return value[1] of pairWrong"]
       },
       {
         "code": "CP100",
         "file": "src/generic-function.ts",
         "line": 7,
-        "contains": [
-          "Contract violated: return value of countedWrong"
-        ]
+        "contains": ["Contract violated: return value of countedWrong"]
       },
       {
         "code": "CP100",
         "file": "src/generic-readonly-array-type.ts",
         "line": 7,
-        "contains": [
-          "Contract violated: return value[1] of pairWrong"
-        ]
+        "contains": ["Contract violated: return value[1] of pairWrong"]
       },
       {
         "code": "CP100",
         "file": "src/interface-extension.ts",
         "line": 13,
-        "contains": [
-          "Contract violated: return value.price of teaWrong"
-        ]
+        "contains": ["Contract violated: return value.price of teaWrong"]
       },
       {
         "code": "CP100",
         "file": "src/interface-merging.ts",
         "line": 13,
-        "contains": [
-          "Contract violated: return value.fee of itemWrong"
-        ]
+        "contains": ["Contract violated: return value.fee of itemWrong"]
       },
       {
         "code": "CP100",
         "file": "src/interface-type.ts",
         "line": 10,
-        "contains": [
-          "Contract violated: return value of priceOfWrong"
-        ]
+        "contains": ["Contract violated: return value of priceOfWrong"]
       },
       {
         "code": "CP100",
         "file": "src/method-signature.ts",
         "line": 10,
-        "contains": [
-          "Contract violated: return value of amountWrong"
-        ]
+        "contains": ["Contract violated: return value of amountWrong"]
       },
       {
         "code": "CP100",
         "file": "src/non-null-assertion.ts",
         "line": 8,
-        "contains": [
-          "Contract violated: return value of firstWrong"
-        ]
+        "contains": ["Contract violated: return value of firstWrong"]
       },
       {
         "code": "CP100",
         "file": "src/number-type.ts",
         "line": 7,
-        "contains": [
-          "Contract violated: return value of limitedWrong"
-        ]
+        "contains": ["Contract violated: return value of limitedWrong"]
       },
       {
         "code": "CP100",
         "file": "src/optional-property.ts",
         "line": 10,
-        "contains": [
-          "Contract violated: return value of discountOfWrong"
-        ]
+        "contains": ["Contract violated: return value of discountOfWrong"]
       },
       {
         "code": "CP100",
         "file": "src/readonly-array-type.ts",
         "line": 9,
-        "contains": [
-          "Contract violated: return value of firstWrong"
-        ]
+        "contains": ["Contract violated: return value of firstWrong"]
       },
       {
         "code": "CP100",
         "file": "src/recursive-type.ts",
         "line": 11,
-        "contains": [
-          "Contract violated: return value.children[0].price of treeWrong"
-        ]
+        "contains": ["Contract violated: return value.children[0].price of treeWrong"]
       },
       {
         "code": "CP100",
         "file": "src/satisfies-operator.ts",
         "line": 14,
-        "contains": [
-          "Contract violated: return value.price of itemWrong"
-        ]
+        "contains": ["Contract violated: return value.price of itemWrong"]
       },
       {
         "code": "CP100",
         "file": "src/suppressed-error.ts",
         "line": 9,
-        "contains": [
-          "Contract violated: return value of priceWrong"
-        ]
+        "contains": ["Contract violated: return value of priceWrong"]
       },
       {
         "code": "CP100",
         "file": "src/type-alias.ts",
         "line": 9,
-        "contains": [
-          "Contract violated: return value of reducedWrong"
-        ]
+        "contains": ["Contract violated: return value of reducedWrong"]
       },
       {
         "code": "CP100",
         "file": "src/type-assertion.ts",
         "line": 8,
-        "contains": [
-          "Contract violated: return value of assertedWrong"
-        ]
+        "contains": ["Contract violated: return value of assertedWrong"]
       },
       {
         "code": "CP100",
         "file": "src/undefined-value.ts",
         "line": 7,
-        "contains": [
-          "Contract violated: return value of knownWrong"
-        ]
+        "contains": ["Contract violated: return value of knownWrong"]
       },
       {
         "code": "CP200",
         "file": "src/ambient-enum.ts",
         "line": 7,
-        "contains": [
-          "Contract not proven for return value of price"
-        ]
+        "contains": ["Contract not proven for return value of price"]
       },
       {
         "code": "CP200",
         "file": "src/any-type.ts",
         "line": 5,
-        "contains": [
-          "Contract not proven for return value of fromAny"
-        ]
+        "contains": ["Contract not proven for return value of fromAny"]
       },
       {
         "code": "CP200",
         "file": "src/array-is-array-narrowing.ts",
         "line": 5,
-        "contains": [
-          "Contract not proven for return value of first"
-        ]
+        "contains": ["Contract not proven for return value of first"]
       },
       {
         "code": "CP200",
         "file": "src/array-is-array-narrowing.ts",
         "line": 7,
-        "contains": [
-          "Contract not proven for return value of first"
-        ]
+        "contains": ["Contract not proven for return value of first"]
       },
       {
         "code": "CP200",
         "file": "src/awaited-type.ts",
         "line": 3,
-        "contains": [
-          "Contract not proven for return value of price"
-        ]
+        "contains": ["Contract not proven for return value of price"]
       },
       {
         "code": "CP200",
         "file": "src/awaited-type.ts",
         "line": 4,
-        "contains": [
-          "Contract not proven for return value of price"
-        ]
+        "contains": ["Contract not proven for return value of price"]
       },
       {
         "code": "CP200",
         "file": "src/bigint-type.ts",
         "line": 4,
-        "contains": [
-          "Contract not proven for return value of counted"
-        ]
+        "contains": ["Contract not proven for return value of counted"]
       },
       {
         "code": "CP200",
         "file": "src/boolean-literal-type.ts",
         "line": 4,
-        "contains": [
-          "Contract not proven for return value of priced"
-        ]
+        "contains": ["Contract not proven for return value of priced"]
       },
       {
         "code": "CP200",
         "file": "src/call-signature.ts",
         "line": 7,
-        "contains": [
-          "Contract not proven for parameter reader in amount"
-        ]
+        "contains": ["Contract not proven for parameter reader in amount"]
       },
       {
         "code": "CP200",
         "file": "src/call-signature.ts",
         "line": 10,
-        "contains": [
-          "Contract not proven for parameter reader in amountWrong"
-        ]
+        "contains": ["Contract not proven for parameter reader in amountWrong"]
       },
       {
         "code": "CP200",
         "file": "src/computed-enum.ts",
         "line": 7,
-        "contains": [
-          "Contract not proven for return value of base"
-        ]
+        "contains": ["Contract not proven for return value of base"]
       },
       {
         "code": "CP200",
         "file": "src/const-enum.ts",
         "line": 8,
-        "contains": [
-          "Contract not proven for return value of paid"
-        ]
+        "contains": ["Contract not proven for return value of paid"]
       },
       {
         "code": "CP200",
         "file": "src/construct-signature.ts",
         "line": 9,
-        "contains": [
-          "Contract not proven for parameter constructor in made"
-        ]
+        "contains": ["Contract not proven for parameter constructor in made"]
       },
       {
         "code": "CP200",
         "file": "src/construct-signature.ts",
         "line": 10,
-        "contains": [
-          "Contract not proven for return value of made"
-        ]
+        "contains": ["Contract not proven for return value of made"]
       },
       {
         "code": "CP200",
         "file": "src/construct-signature.ts",
         "line": 12,
-        "contains": [
-          "Contract not proven for parameter constructor in madeWrong"
-        ]
+        "contains": ["Contract not proven for parameter constructor in madeWrong"]
       },
       {
         "code": "CP200",
         "file": "src/construct-signature.ts",
         "line": 13,
-        "contains": [
-          "Contract not proven for return value of madeWrong"
-        ]
+        "contains": ["Contract not proven for return value of madeWrong"]
       },
       {
         "code": "CP200",
         "file": "src/constructor-type.ts",
         "line": 7,
-        "contains": [
-          "Contract not proven for return value of made"
-        ]
+        "contains": ["Contract not proven for return value of made"]
       },
       {
         "code": "CP200",
         "file": "src/constructor-type.ts",
         "line": 10,
-        "contains": [
-          "Contract not proven for return value of madeWrong"
-        ]
+        "contains": ["Contract not proven for return value of madeWrong"]
       },
       {
         "code": "CP200",
         "file": "src/declaration-merging-function.ts",
         "line": 4,
-        "contains": [
-          "Contract not proven for return value of lowest"
-        ]
+        "contains": ["Contract not proven for return value of lowest"]
       },
       {
         "code": "CP200",
         "file": "src/double-assertion.ts",
         "line": 4,
-        "contains": [
-          "Contract not proven for return value of amount"
-        ]
+        "contains": ["Contract not proven for return value of amount"]
       },
       {
         "code": "CP200",
         "file": "src/enum-reverse-mapping.ts",
         "line": 7,
-        "contains": [
-          "Contract not proven for return value of label"
-        ]
+        "contains": ["Contract not proven for return value of label"]
       },
       {
         "code": "CP200",
         "file": "src/exhaustiveness-check.ts",
         "line": 11,
-        "contains": [
-          "Contract not proven for return value of rate"
-        ]
+        "contains": ["Contract not proven for return value of rate"]
       },
       {
         "code": "CP200",
         "file": "src/heterogeneous-enum.ts",
         "line": 8,
-        "contains": [
-          "Contract not proven for return value of no"
-        ]
+        "contains": ["Contract not proven for return value of no"]
       },
       {
         "code": "CP200",
         "file": "src/in-narrowing.ts",
         "line": 12,
-        "contains": [
-          "Contract not proven for return value of amountOf"
-        ]
+        "contains": ["Contract not proven for return value of amountOf"]
       },
       {
         "code": "CP200",
         "file": "src/index-signature.ts",
         "line": 7,
-        "contains": [
-          "Contract not proven for parameter prices in teaPrice"
-        ]
+        "contains": ["Contract not proven for parameter prices in teaPrice"]
       },
       {
         "code": "CP200",
         "file": "src/index-signature.ts",
         "line": 8,
-        "contains": [
-          "Contract not proven for return value of teaPrice"
-        ]
+        "contains": ["Contract not proven for return value of teaPrice"]
       },
       {
         "code": "CP200",
         "file": "src/instanceof-narrowing.ts",
         "line": 8,
-        "contains": [
-          "Contract not proven for return value of amountOf"
-        ]
+        "contains": ["Contract not proven for return value of amountOf"]
       },
       {
         "code": "CP200",
         "file": "src/intersection-type.ts",
         "line": 5,
-        "contains": [
-          "Contract not proven for return value of item"
-        ]
+        "contains": ["Contract not proven for return value of item"]
       },
       {
         "code": "CP200",
         "file": "src/intersection-type.ts",
         "line": 8,
-        "contains": [
-          "Contract not proven for return value of itemWrong"
-        ]
+        "contains": ["Contract not proven for return value of itemWrong"]
       },
       {
         "code": "CP200",
         "file": "src/lying-type-guard.ts",
         "line": 3,
-        "contains": [
-          "Contract not proven for return value of isPrice"
-        ]
+        "contains": ["Contract not proven for return value of isPrice"]
       },
       {
         "code": "CP200",
         "file": "src/lying-type-guard.ts",
         "line": 4,
-        "contains": [
-          "Contract not proven for return value of isPrice"
-        ]
+        "contains": ["Contract not proven for return value of isPrice"]
       },
       {
         "code": "CP200",
         "file": "src/lying-type-guard.ts",
         "line": 7,
-        "contains": [
-          "Contract not proven for return value of price"
-        ]
+        "contains": ["Contract not proven for return value of price"]
       },
       {
         "code": "CP200",
         "file": "src/named-tuple-member.ts",
         "line": 4,
-        "contains": [
-          "Contract not proven for return value of range"
-        ]
+        "contains": ["Contract not proven for return value of range"]
       },
       {
         "code": "CP200",
         "file": "src/null-value.ts",
         "line": 4,
-        "contains": [
-          "Contract not proven for return value of known"
-        ]
+        "contains": ["Contract not proven for return value of known"]
       },
       {
         "code": "CP200",
         "file": "src/null-value.ts",
         "line": 7,
-        "contains": [
-          "Contract not proven for return value of knownWrong"
-        ]
+        "contains": ["Contract not proven for return value of knownWrong"]
       },
       {
         "code": "CP200",
         "file": "src/number-literal-type.ts",
         "line": 4,
-        "contains": [
-          "Contract not proven for return value of step"
-        ]
+        "contains": ["Contract not proven for return value of step"]
       },
       {
         "code": "CP200",
         "file": "src/number-literal-type.ts",
         "line": 7,
-        "contains": [
-          "Contract not proven for return value of stepWrong"
-        ]
+        "contains": ["Contract not proven for return value of stepWrong"]
       },
       {
         "code": "CP200",
         "file": "src/numeric-enum.ts",
         "line": 9,
-        "contains": [
-          "Contract not proven for return value of tierValue"
-        ]
+        "contains": ["Contract not proven for return value of tierValue"]
       },
       {
         "code": "CP200",
         "file": "src/numeric-enum.ts",
         "line": 17,
-        "contains": [
-          "Contract not proven for return value of offsetValueWrong"
-        ]
+        "contains": ["Contract not proven for return value of offsetValueWrong"]
       },
       {
         "code": "CP200",
         "file": "src/optional-tuple-element.ts",
         "line": 3,
-        "contains": [
-          "Contract not proven for return value of range"
-        ]
+        "contains": ["Contract not proven for return value of range"]
       },
       {
         "code": "CP200",
         "file": "src/optional-tuple-element.ts",
         "line": 4,
-        "contains": [
-          "Contract not proven for return value of range"
-        ]
+        "contains": ["Contract not proven for return value of range"]
       },
       {
         "code": "CP200",
         "file": "src/string-literal-type.ts",
         "line": 7,
-        "contains": [
-          "Contract not proven for return value of rateWrong"
-        ]
+        "contains": ["Contract not proven for return value of rateWrong"]
       },
       {
         "code": "CP200",
         "file": "src/this-type-predicate.ts",
         "line": 8,
-        "contains": [
-          "Contract not proven for return value of Account.isOpen"
-        ]
+        "contains": ["Contract not proven for return value of Account.isOpen"]
       },
       {
         "code": "CP200",
         "file": "src/this-type-predicate.ts",
         "line": 9,
-        "contains": [
-          "Contract not proven for return value of Account.isOpen"
-        ]
+        "contains": ["Contract not proven for return value of Account.isOpen"]
       },
       {
         "code": "CP200",
         "file": "src/this-type-predicate.ts",
         "line": 13,
-        "contains": [
-          "Contract not proven for return value of balanceOf"
-        ]
+        "contains": ["Contract not proven for return value of balanceOf"]
       },
       {
         "code": "CP200",
         "file": "src/this-type.ts",
         "line": 6,
-        "contains": [
-          "Contract not proven for return value of Basket.totalOf"
-        ]
+        "contains": ["Contract not proven for return value of Basket.totalOf"]
       },
       {
         "code": "CP200",
         "file": "src/this-type.ts",
         "line": 9,
-        "contains": [
-          "Contract not proven for return value of Basket.totalOfWrong"
-        ]
+        "contains": ["Contract not proven for return value of Basket.totalOfWrong"]
       },
       {
         "code": "CP200",
         "file": "src/truthiness-narrowing.ts",
         "line": 4,
-        "contains": [
-          "Contract not proven for return value of known"
-        ]
+        "contains": ["Contract not proven for return value of known"]
       },
       {
         "code": "CP200",
         "file": "src/truthiness-narrowing.ts",
         "line": 7,
-        "contains": [
-          "Contract not proven for return value of knownWrong"
-        ]
+        "contains": ["Contract not proven for return value of knownWrong"]
       },
       {
         "code": "CP200",
         "file": "src/tuple.ts",
         "line": 4,
-        "contains": [
-          "Contract not proven for return value of low"
-        ]
+        "contains": ["Contract not proven for return value of low"]
       },
       {
         "code": "CP200",
         "file": "src/tuple.ts",
         "line": 8,
-        "contains": [
-          "Contract not proven for return value of lowWrong"
-        ]
+        "contains": ["Contract not proven for return value of lowWrong"]
       },
       {
         "code": "CP200",
         "file": "src/type-guard.ts",
         "line": 3,
-        "contains": [
-          "Contract not proven for return value of isPositiveOrZeroNumber"
-        ]
+        "contains": ["Contract not proven for return value of isPositiveOrZeroNumber"]
       },
       {
         "code": "CP200",
         "file": "src/type-guard.ts",
         "line": 4,
-        "contains": [
-          "Contract not proven for return value of isPositiveOrZeroNumber"
-        ]
+        "contains": ["Contract not proven for return value of isPositiveOrZeroNumber"]
       },
       {
         "code": "CP200",
         "file": "src/type-guard.ts",
         "line": 8,
-        "contains": [
-          "Contract not proven for return value of guarded"
-        ]
+        "contains": ["Contract not proven for return value of guarded"]
       },
       {
         "code": "CP200",
         "file": "src/typeof-narrowing.ts",
         "line": 4,
-        "contains": [
-          "Contract not proven for return value of amountOf"
-        ]
+        "contains": ["Contract not proven for return value of amountOf"]
       },
       {
         "code": "CP200",
         "file": "src/union-of-conditions.ts",
         "line": 4,
-        "contains": [
-          "Contract not proven for return value of amount"
-        ]
+        "contains": ["Contract not proven for return value of amount"]
       },
       {
         "code": "CP200",
         "file": "src/union-of-conditions.ts",
         "line": 7,
-        "contains": [
-          "Contract not proven for return value of amountWrong"
-        ]
+        "contains": ["Contract not proven for return value of amountWrong"]
       },
       {
         "code": "CP200",
         "file": "src/union-of-objects.ts",
         "line": 11,
-        "contains": [
-          "Contract not proven for return value of amountOf"
-        ]
+        "contains": ["Contract not proven for return value of amountOf"]
       },
       {
         "code": "CP200",
         "file": "src/union-of-objects.ts",
         "line": 14,
-        "contains": [
-          "Contract not proven for return value of fixedWrong"
-        ]
+        "contains": ["Contract not proven for return value of fixedWrong"]
       },
       {
         "code": "CP200",
         "file": "src/union-with-string.ts",
         "line": 4,
-        "contains": [
-          "Contract not proven for return value of amount"
-        ]
+        "contains": ["Contract not proven for return value of amount"]
       },
       {
         "code": "CP200",
         "file": "src/union-with-string.ts",
         "line": 7,
-        "contains": [
-          "Contract not proven for return value of amountWrong"
-        ]
+        "contains": ["Contract not proven for return value of amountWrong"]
       },
       {
         "code": "CP200",
         "file": "src/unknown-type.ts",
         "line": 4,
-        "contains": [
-          "Contract not proven for return value of guarded"
-        ]
+        "contains": ["Contract not proven for return value of guarded"]
       },
       {
         "code": "CP200",
         "file": "src/variadic-tuple.ts",
         "line": 3,
-        "contains": [
-          "Contract not proven for parameter values in head"
-        ]
+        "contains": ["Contract not proven for parameter values in head"]
       },
       {
         "code": "CP200",
         "file": "src/variadic-tuple.ts",
         "line": 4,
-        "contains": [
-          "Contract not proven for return value of head"
-        ]
+        "contains": ["Contract not proven for return value of head"]
       },
       {
         "code": "CP200",
         "file": "src/variadic-tuple.ts",
         "line": 7,
-        "contains": [
-          "Contract not proven for parameter values in headWrong"
-        ]
+        "contains": ["Contract not proven for parameter values in headWrong"]
       },
       {
         "code": "CP200",
         "file": "src/variadic-tuple.ts",
         "line": 8,
-        "contains": [
-          "Contract not proven for return value of headWrong"
-        ]
+        "contains": ["Contract not proven for return value of headWrong"]
       },
       {
         "code": "CP200",
         "file": "src/variance-annotation.ts",
         "line": 7,
-        "contains": [
-          "Contract not proven for return value of amount"
-        ]
+        "contains": ["Contract not proven for return value of amount"]
       },
       {
         "code": "CP200",
         "file": "src/void-operator.ts",
         "line": 4,
-        "contains": [
-          "Contract not proven for return value of known"
-        ]
+        "contains": ["Contract not proven for return value of known"]
       },
       {
         "code": "CP200",
         "file": "src/void-operator.ts",
         "line": 7,
-        "contains": [
-          "Contract not proven for return value of knownWrong"
-        ]
+        "contains": ["Contract not proven for return value of knownWrong"]
       },
       {
         "code": "CP100",
         "file": "src/declared-type.ts",
         "line": 8,
-        "contains": [
-          "Contract violated: return value.price of declaredWrong"
-        ]
+        "contains": ["Contract violated: return value.price of declaredWrong"]
       },
       {
         "code": "CP100",
         "file": "src/declared-type.ts",
         "line": 12,
-        "contains": [
-          "Contract violated: return value.children[0].price of treeWrong"
-        ]
+        "contains": ["Contract violated: return value.children[0].price of treeWrong"]
       },
       {
         "code": "TS2322",
         "file": "src/suppressed-type-error.ts",
         "line": 7,
-        "contains": [
-          "Type 'string' is not assignable to type 'number'"
-        ]
+        "contains": ["Type 'string' is not assignable to type 'number'"]
       },
       {
         "code": "CP100",
@@ -846,9 +646,7 @@
         "code": "CP200",
         "file": "src/constructor-parameters-type.ts",
         "line": 10,
-        "contains": [
-          "Contract not proven for return value of values"
-        ]
+        "contains": ["Contract not proven for return value of values"]
       },
       {
         "code": "CP200",
@@ -870,9 +668,7 @@
         "code": "CP100",
         "file": "src/exclude-type.ts",
         "line": 8,
-        "contains": [
-          "Contract violated: return value of priceWrong can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of priceWrong can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
@@ -886,9 +682,7 @@
         "code": "CP100",
         "file": "src/extract-type.ts",
         "line": 8,
-        "contains": [
-          "Contract violated: return value of priceWrong can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of priceWrong can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
@@ -918,41 +712,31 @@
         "code": "CP200",
         "file": "src/generic-standard-type.ts",
         "line": 6,
-        "contains": [
-          "Contract not proven for return value of iterated"
-        ]
+        "contains": ["Contract not proven for return value of iterated"]
       },
       {
         "code": "CP200",
         "file": "src/generic-standard-type.ts",
         "line": 7,
-        "contains": [
-          "Contract not proven for return value of iterated"
-        ]
+        "contains": ["Contract not proven for return value of iterated"]
       },
       {
         "code": "CP200",
         "file": "src/generic-standard-type.ts",
         "line": 9,
-        "contains": [
-          "Contract not proven for return value of generated"
-        ]
+        "contains": ["Contract not proven for return value of generated"]
       },
       {
         "code": "CP200",
         "file": "src/generic-standard-type.ts",
         "line": 12,
-        "contains": [
-          "Contract not proven for parameter item in priceOfPromise"
-        ]
+        "contains": ["Contract not proven for parameter item in priceOfPromise"]
       },
       {
         "code": "CP200",
         "file": "src/generic-standard-type.ts",
         "line": 15,
-        "contains": [
-          "Contract not proven for parameter item in priceOfReference"
-        ]
+        "contains": ["Contract not proven for parameter item in priceOfReference"]
       },
       {
         "code": "CP100",
@@ -966,41 +750,31 @@
         "code": "CP100",
         "file": "src/import-type.ts",
         "line": 6,
-        "contains": [
-          "Contract violated: return value of priceWrong can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of priceWrong can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP200",
         "file": "src/index-signature-of-objects.ts",
         "line": 5,
-        "contains": [
-          "Contract not proven for return value of itemsByName"
-        ]
+        "contains": ["Contract not proven for return value of itemsByName"]
       },
       {
         "code": "CP200",
         "file": "src/index-signature-of-objects.ts",
         "line": 6,
-        "contains": [
-          "Contract not proven for return value of itemsByName"
-        ]
+        "contains": ["Contract not proven for return value of itemsByName"]
       },
       {
         "code": "CP100",
         "file": "src/indexed-access-type.ts",
         "line": 11,
-        "contains": [
-          "Contract violated: return value of priceWrong can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of priceWrong can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/infer-type.ts",
         "line": 9,
-        "contains": [
-          "Contract violated: return value of priceWrong can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of priceWrong can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
@@ -1014,17 +788,13 @@
         "code": "CP200",
         "file": "src/interface-extending-array.ts",
         "line": 4,
-        "contains": [
-          "Contract not proven for return value of prices"
-        ]
+        "contains": ["Contract not proven for return value of prices"]
       },
       {
         "code": "CP200",
         "file": "src/interface-extending-array.ts",
         "line": 5,
-        "contains": [
-          "Contract not proven for return value of prices"
-        ]
+        "contains": ["Contract not proven for return value of prices"]
       },
       {
         "code": "CP100",
@@ -1070,33 +840,25 @@
         "code": "CP100",
         "file": "src/no-infer-type.ts",
         "line": 8,
-        "contains": [
-          "Contract violated: return value of priceWrong can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of priceWrong can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
         "file": "src/non-nullable-type.ts",
         "line": 8,
-        "contains": [
-          "Contract violated: return value of priceWrong can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of priceWrong can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP200",
         "file": "src/omit-this-parameter-type.ts",
         "line": 6,
-        "contains": [
-          "Contract not proven for return value of reader"
-        ]
+        "contains": ["Contract not proven for return value of reader"]
       },
       {
         "code": "CP200",
         "file": "src/omit-this-parameter-type.ts",
         "line": 7,
-        "contains": [
-          "Contract not proven for return value of reader"
-        ]
+        "contains": ["Contract not proven for return value of reader"]
       },
       {
         "code": "CP100",
@@ -1110,9 +872,7 @@
         "code": "CP200",
         "file": "src/parameters-type.ts",
         "line": 5,
-        "contains": [
-          "Contract not proven for return value of values"
-        ]
+        "contains": ["Contract not proven for return value of values"]
       },
       {
         "code": "CP100",
@@ -1166,9 +926,7 @@
         "code": "CP100",
         "file": "src/return-type.ts",
         "line": 11,
-        "contains": [
-          "Contract violated: return value of priceWrong can break PositiveOrZeroNumber"
-        ]
+        "contains": ["Contract violated: return value of priceWrong can break PositiveOrZeroNumber"]
       },
       {
         "code": "CP100",
@@ -1190,17 +948,13 @@
         "code": "CP200",
         "file": "src/unresolved-union.ts",
         "line": 4,
-        "contains": [
-          "Contract not proven for return value of priceOrDate"
-        ]
+        "contains": ["Contract not proven for return value of priceOrDate"]
       },
       {
         "code": "CP200",
         "file": "src/unresolved-union.ts",
         "line": 12,
-        "contains": [
-          "Contract not proven for return value of itemOrDate"
-        ]
+        "contains": ["Contract not proven for return value of itemOrDate"]
       },
       {
         "code": "CP100",
@@ -1230,17 +984,13 @@
         "code": "CP200",
         "file": "src/awaited-object-type.ts",
         "line": 5,
-        "contains": [
-          "Contract not proven for return value of awaited"
-        ]
+        "contains": ["Contract not proven for return value of awaited"]
       },
       {
         "code": "CP200",
         "file": "src/awaited-object-type.ts",
         "line": 6,
-        "contains": [
-          "Contract not proven for return value of awaited"
-        ]
+        "contains": ["Contract not proven for return value of awaited"]
       },
       {
         "code": "CP100",

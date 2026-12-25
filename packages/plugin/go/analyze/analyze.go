@@ -409,7 +409,8 @@ type returnTypeContracts struct {
 
 // unsupportedReason explains a CP200 for a type the plugin cannot check.
 const unsupportedReason = " cannot be checked: contracts inside Promise (other than the declared return " +
-	"type of a function), generic types, index signatures and call signatures are not modelled"
+	"type of a function), other generic types of the standard library, " +
+	"index signatures, call signatures and types the plugin cannot resolve are not modelled"
 
 // checkParameterContract reports a parameter whose contract is invalid, or
 // whose type has a contract where the plugin cannot check it.

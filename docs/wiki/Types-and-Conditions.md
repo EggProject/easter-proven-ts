@@ -114,15 +114,15 @@ flowchart TD
 
 ## Where a condition is not supported
 
-These places are `CP200` when a condition type is written in them, such as `Box<PositiveOrZeroNumber>`: `Promise<Type>` anywhere but the declared return type of a function, an index signature, a call signature, a generic type of the project, a type predicate (`value is PositiveOrZeroNumber`) and an assertion signature (`asserts value is PositiveOrZeroNumber`).
+These places are `CP200` when a condition type, or an object type of the project with one, is written in them: `Promise<Type>` anywhere but the declared return type of a function, [`Iterable<Type>`, `Generator<Type>` and `WeakRef<Type>`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/generic-standard-type.ts), [an index signature](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/index-signature-of-objects.ts), a call signature, a type predicate (`value is PositiveOrZeroNumber`) and an assertion signature (`asserts value is PositiveOrZeroNumber`).
 
-These give no error and no check: an object type with a condition in a generic type (`Box<Item>`), in an index signature or in a `Promise` field, and `Readonly<Item>` ([#33](https://github.com/EggProject/easter-proven-ts/issues/33)). [What is proven](https://github.com/EggProject/easter-proven-ts/wiki/What-Is-Proven#wrong-programs-that-pass) says where the other forms are listed.
+The condition is found through a type that has to be computed: [a generic type of the project](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/generic-type.ts) (`Box<Item>`), [a mapped type](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/mapping-modifiers.ts), [a conditional type](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/conditional-type.ts), [`Readonly<Item>`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/utility-type.ts), [`Item["price"]`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/indexed-access-type.ts) and [`typeof lowestPrice`](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/typeof-type.ts).
 
 `value as PositiveOrZeroNumber` and `satisfies` prove nothing and change nothing. The value under them is proven only [where it is returned or passed as a type with a condition, or stored in a variable, a field or an element with such a declared type](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-types/src/type-assertion.ts): `const price = amount as PositiveOrZeroNumber` gives no error for a plain `number`, `const price: PositiveOrZeroNumber = amount` does.
 
 ## A condition the library does not have
 
-Application code cannot declare a condition of its own: the internal helper `Contract` of the library, or a copy of it, is `CP020` where its name is used, also in a declaration file of the project, and gives no error and no check behind the type `import("...")` ([#33](https://github.com/EggProject/easter-proven-ts/issues/33)). Take the nearest type of the library and test the rest where the value is used:
+Application code cannot declare a condition of its own: the internal helper `Contract` of the library, or a copy of it, is `CP020` where its name is used, also in a declaration file of the project. Take the nearest type of the library and test the rest where the value is used:
 
 ```ts
 import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";

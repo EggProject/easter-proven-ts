@@ -66,14 +66,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/destructured-parameter.ts",
-        "line": 6,
-        "contains": [
-          "[CP200] Contract not proven for return value of priceOf.\n  at:          src/destructured-parameter.ts:6\n  function:    priceOf\n  obligation:  return value\n  condition:   PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: price (declared outside this function)\n  candidate:   => returns -4.029876833639909e-276\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
-        ]
-      },
-      {
         "code": "CP100",
         "file": "src/first-element.ts",
         "line": 4,
