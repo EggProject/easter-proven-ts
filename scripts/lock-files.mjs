@@ -19,9 +19,9 @@ import { refuseAmbiguousPaths } from "./tracked-files.mjs";
  */
 
 /**
- * The entries of a lock file: those of the external packages, of the folders of our own packages and of the links to them, and all entries for npm audit.
+ * The entries of a lock file: those of the external packages, of the folders of our own packages and of the links to them.
  * @typedef {readonly (readonly [string, LockedPackage])[]} List
- * @typedef {{ readonly external: List, readonly links: List, readonly own: List, readonly packages: Readonly<Record<string, LockedPackage>> }} Entries
+ * @typedef {{ readonly external: List, readonly links: List, readonly own: List }} Entries
  */
 
 /**
@@ -160,7 +160,7 @@ const refuseWrongFolders = (locations, own) => {
 };
 
 /**
- * Prepares the entries of a lock file for npm audit. It asks about no package that a link leads to, so it gets no link. Then it would also ask about our own packages, to which these links lead, unless they have no version.
+ * Sorts the entries of a lock file.
  * @param {Readonly<Record<string, LockedPackage>>} packages - The entries.
  * @returns {Entries} The sorted entries.
  * @throws {Error} When npm installs nothing for an entry, or another computer can take the folder of a package for another one.
@@ -175,11 +175,7 @@ const sortEntries = (packages) => {
     [...external, ...links].map(([location]) => location),
     own.map(([location]) => location),
   );
-  const prepared = entries.map(([location, locked]) => {
-    const isExternal = location.includes(PACKAGE_FOLDER);
-    return /** @type {const} */ ([location, isExternal ? locked : { ...locked, version: "" }]);
-  });
-  return { external, links, own, packages: Object.fromEntries(prepared) };
+  return { external, links, own };
 };
 
 /**
@@ -220,7 +216,7 @@ const packagesOf = (lockFile) => {
  * Reads a lock file and makes sure that npm audit can judge it.
  * @param {string} file - The path of the lock file. The package.json of its project is in the same folder.
  * @param {Sources} sources - Where the answers about it come from.
- * @returns {Promise<{ readonly length: number, readonly lockFile: LockFile }>} The number of the external packages, and the content for npm audit.
+ * @returns {Promise<{ readonly length: number, readonly lockFile: LockFile }>} The number of the external packages, and its content.
  * @throws {Error} When a file cannot be read, the registry gives no usable answer, or npm audit cannot judge a package.
  */
 const readLockFile = async (file, sources) => {
@@ -237,7 +233,7 @@ const readLockFile = async (file, sources) => {
   if (lines.length > EMPTY_LENGTH) {
     throw new Error(`npm audit cannot judge these packages:\n${lines.join("\n")}`);
   }
-  return { length: entries.external.length, lockFile: { ...lockFile, packages: entries.packages } };
+  return { length: entries.external.length, lockFile };
 };
 
 export { PACKAGE_FOLDER, connectTo, readLockFile };

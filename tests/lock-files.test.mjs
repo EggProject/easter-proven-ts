@@ -144,11 +144,23 @@ await test("a folder of our own is not taken for the package of the registry wit
   };
   const files = {
     [LOCK_FILE]: lockFileWith("tool", {}, others),
-    [`${VULNERABLE}/package.json`]: "{}",
+    [`${VULNERABLE}/package.json`]: JSON.stringify({ version: VERSION }),
   };
   await withCheckout(files, async (root) => {
     const { lines, status } = await audit(root, registry.address);
     assert.equal(status, SUCCESS, lines.join("\n"));
+  });
+});
+
+// The command npm audit asks nothing about a package that a link leads to.
+await test("a link to a package of the registry fails", async () => {
+  using registry = await startRegistry("high");
+  const resolved = `node_modules/${VULNERABLE}`;
+  const others = { "node_modules/other": { link: true, resolved } };
+  await withCheckout({ [LOCK_FILE]: lockFileWith(VULNERABLE, {}, others) }, async (root) => {
+    const { lines, status } = await audit(root, registry.address);
+    assert.equal(status, NOT_CHECKED, lines.join("\n"));
+    assert.ok(lines.join("\n").includes(`Git has no file ${resolved}/package.json`));
   });
 });
 

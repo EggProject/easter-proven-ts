@@ -109,7 +109,7 @@ A pull request is merged only when its branch contains the newest commit of the 
       A["The check audit is red"] --> B{"Does the report say NOT CHECKED, or is there none?"}
       B -->|yes| C{"What is the reason?"}
       C -->|"the registry gave no usable answer, npm audit did not report the vulnerable package, a step before the script failed, or the job was stopped"| K["Run the job again"]
-      C -->|"npm audit cannot judge these packages, or fetching packages of a type has been disabled"| N{"Does a line say about a package that it brings other packages with it?"}
+      C -->|"npm audit cannot judge these packages, or fetching packages of a type has been disabled"| N{"Does a line say about a package that is not our own that it brings other packages with it?"}
       N -->|yes| F
       N -->|no| O{"Does a package.json of our own, also in its field overrides, ask for the package with an address, a repository, an archive or a tag?"}
       O -->|yes| P["State a version of the registry there, delete the entry of the package, and let npm write it again"]
@@ -145,7 +145,7 @@ A pull request is merged only when its branch contains the newest commit of the 
   - `<folder>: the package.json states ...`, where the folder is one of our own, or `the root project`: the lock file is older than the `package.json` there. `npm install --package-lock-only --ignore-scripts` in the folder of the lock file writes the entry again. When the line stays, delete the field that it names from the entry, and run the command again.
   - `<location>: npm states ...`: the entry of a link has another field than npm writes. The same command repairs it.
   - `<folder>: it brings other packages with it`, where the folder is one of our own: take `bundleDependencies` out of its `package.json`, and run the same command.
-  - `<location>: the lock file has ..., and npm installs ...`: when the line ends with `because of "<source>" from <place>`, the place is the package that asks for the source; otherwise the lock file does not fit the `package.json`, and `npm install --package-lock-only --ignore-scripts` in the folder of the lock file writes what is missing and removes what is too much. This can also happen to a lock file that npm has just written, and the same command repairs it.
+  - `<location>: the lock file has ..., and npm installs ...`: the lock file does not fit what the packages ask for. `npm install --package-lock-only --ignore-scripts` in the folder of the lock file writes what is missing and removes what is too much. This can also happen to a lock file that npm has just written, and the same command repairs it. When the line ends with `because of "<source>" from <place>`, the place is the package that asks for the source; when the line stays after the command, repair the source there.
   - `npm installs without "<source>" from <place>`: npm could not get a peer dependency, also an optional one, and keeps the package that stands in its place.
   - `"<source>" from <place>: another computer can read it in another way`: the source has a character that a version, a range, a tag, `npm:<name>@<range>` or `file:<path from the package.json>` does not need, such as a backslash, or it is a path from the root folder or the home folder. Write it in one of these forms.
   - `"<source>" from the field overrides: npm can link another folder`: take the folder out of `overrides`, and name it as a dependency in the `package.json` that needs it.

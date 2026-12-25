@@ -27,7 +27,7 @@ const reportAbout = async (entries) => {
   return report;
 };
 
-// With the first two npm takes the packages from a lock file in the folder, and without one it installs none that the folder asks for.
+// With the two marks of a shrinkwrap npm takes the packages from a lock file in the folder, and without one it installs none that the folder asks for.
 const FORGED = {
   _hasShrinkwrap: true,
   bundleDependencies: ["tool"],
