@@ -140,3 +140,11 @@ func TestOneObjectInTwoPartsOfAValue(test *testing.T) {
 	test.Parallel()
 	expectPrograms(test, "one-object-in-two-parts.txt")
 }
+
+// TestObjectsBesideOneThatIsGivenAway verifies that a variable keeps its facts
+// when another object is given to code that can change it, unless its object can
+// be in the other one.
+func TestObjectsBesideOneThatIsGivenAway(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "objects-given-away.txt")
+}

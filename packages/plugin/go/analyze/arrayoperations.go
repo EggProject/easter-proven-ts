@@ -269,6 +269,7 @@ func (prover *prover) obligateCallbackParameter(operation *arrayOperation) {
 		path:      "",
 		condition: facts,
 		optional:  false,
+		written:   false,
 	})
 }
 

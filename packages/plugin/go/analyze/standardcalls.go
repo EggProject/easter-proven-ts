@@ -99,6 +99,12 @@ func readingFunctions() []string {
 // function can hold any other one, and the project can put its own function in
 // the place of the global one.
 func (analyzer *Analyzer) copiesArgument(node *shimast.Node) bool {
+	return analyzer.namesClone(node) && analyzer.isLibraryName(skipOuter(node.Expression()))
+}
+
+// namesClone is copiesArgument without the question whether the project puts
+// its own function in the place of structuredClone.
+func (analyzer *Analyzer) namesClone(node *shimast.Node) bool {
 	if node.Kind != shimast.KindCallExpression || len(node.Arguments()) != singleArgument ||
 		isSpread(node.Arguments()[settings.FirstElement]) {
 		return false
@@ -107,7 +113,7 @@ func (analyzer *Analyzer) copiesArgument(node *shimast.Node) bool {
 	callee := skipOuter(node.Expression())
 
 	return callee.Kind == shimast.KindIdentifier && callee.Text() == cloneFunction &&
-		analyzer.declaredInStandardLibrary(node) && analyzer.isLibraryName(callee)
+		analyzer.declaredInStandardLibrary(node)
 }
 
 // standardFunction is a function of the standard library: the object, class

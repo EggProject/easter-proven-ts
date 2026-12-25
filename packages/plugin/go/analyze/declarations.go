@@ -146,6 +146,7 @@ func (prover *prover) obligateDeclared(
 		path:      "",
 		condition: nil,
 		optional:  false,
+		written:   false,
 	})
 }
 

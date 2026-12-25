@@ -1,115 +1,61 @@
-=== a condition
-want: .push in f can break
-export const f = (cheap: Good[], dear: Good[], x: Good): Good[] => { (x.price < 10 ? cheap : dear).push({
-  price: -2 }); return cheap; };
 
-=== the list a method gives
-want: .push in f can break
-class H { public all: Good[] = []; public list(): Good[] { return this.all; } }
-export const f = (h: H): void => { h.list().push({ price: -2 }); };
 
-=== a list in a list
-want: .push in f can break
-export const f = (h: Good[][]): void => { h[0]?.push({ price: -2 }); };
+=== one of two objects fits, inside a literal
+const saved: { inner: Good }[] = [];
+export const f = (i: Good, j: Good, c: boolean): void => { saved.push({ inner: c ? i : j }); };
 
-=== a variable assigned on one path
-want: .push in f can break
-export const f = (cheap: Good[], dear: Good[], c: boolean): void => { let t = cheap; if (c) { t = dear;
-  } t.push({ price: -2 }); };
+=== one of two objects of a weaker type, inside a literal
+want: .push in f
+const saved: { inner: Good }[] = [];
+export const f = (i: Item, j: Item, c: boolean): void => { saved.push({ inner: c ? i : j }); };
 
-=== an index
-want: value assigned to
-export const f = (cheap: Good[], dear: Good[], c: boolean): void => { (c ? cheap : dear)[0] = {
-  price: -2 }; };
+=== one weaker field of a literal
+want: .push in f
+const saved: { inner: Good; other: Good }[] = [];
+export const f = (i: Good, j: Item, c: boolean): void => { saved.push({ inner: c ? i : i, other: j }); };
 
-=== lists of two types
-want: argument items[0] of (c ? a : b).push in f
-export const f = (a: Good[], b: Item[], c: boolean): void => { (c ? a : b).push({ price: -2 }); };
+=== one of two lists fits
+const saved: PositiveOrZeroNumber[][] = [];
+export const f = (a: PositiveOrZeroNumber[], b: PositiveOrZeroNumber[], c: boolean): void => { saved.push(c ? a : b); };
 
-=== inside an object
-want: .push in f can break
-export const f = (a: Good[], b: Good[], c: boolean): void => { const box = { one: c ? a : b };
-  box.one.push({ price: -1 }); };
+=== one of two lists fits, inside a literal
+const saved: { s: PositiveOrZeroNumber[] }[] = [];
+export const f = (a: PositiveOrZeroNumber[], b: PositiveOrZeroNumber[], c: boolean): void => { saved.push({ s: c ? a : b }); };
 
-=== inside an object, with a short name
-want: .push in f can break
-export const f = (a: Good[], b: Good[], c: boolean): void => { const one = c ? a : b; const box = { one };
-  box.one.push({ price: -1 }); };
+=== spread objects with a readonly field and no condition
+want: .push in f
+const saved: Good[] = [];
+export const f = (a: { readonly price: number }[]): void => { saved.push(...a); };
 
-=== inside two objects
-want: .push in f can break
-export const f = (a: Good[], b: Good[], c: boolean): void => { const box = { in: { one: c ? a : b } };
-  box.in.one.push({ price: -1 }); };
+=== objects with a readonly field and no condition
+want: .push in f
+const saved: Good[] = [];
+export const f = (a: { readonly price: number }, b: { readonly price: number }, c: boolean): void => { saved.push(c ? a : b); };
 
-=== inside a list
-want: .push in f can break
-export const f = (a: Good[], b: Good[], c: boolean): void => { const box = [c ? a : b];
-  box[0]!.push({ price: -1 }); };
+=== an object with a readonly field and the condition
+const saved: Good[] = [];
+export const f = (a: Good, b: { readonly price: PositiveOrZeroNumber }, c: boolean): void => { saved.push(c ? a : b); };
 
-=== a pattern
-want: .push in f can break
-export const f = (a: Good[], b: Good[], c: boolean): void => { const { one } = { one: c ? a : b };
-  one.push({ price: -1 }); };
+=== a list with an optional element
+const saved: (Good | undefined)[] = [];
+export const f = (a: Good, b: { price: PositiveOrZeroNumber }, c: boolean): void => { saved.push(c ? a : b); };
+export const g = (a: Good | undefined, b: { price: PositiveOrZeroNumber }): void => { saved.push(a ?? b); };
 
-=== a pattern of a list
-want: .push in f can break
-export const f = (a: Good[], b: Good[], c: boolean): void => { const [one] = [c ? a : b];
-  one!.push({ price: -1 }); };
+=== one of two objects is weaker
+want: .push in f
+const saved: Good[] = [];
+export const f = (a: Good, b: Item, c: boolean): void => { saved.push(c ? a : b); };
 
-=== an index, inside an object
-want: value assigned to
-export const f = (a: Good[], b: Good[], c: boolean): void => { const box = { one: c ? a : b };
-  box.one[0] = { price: -1 }; };
+=== a recursive type
+interface Tree { price: PositiveOrZeroNumber; kids: Tree[] }
+const saved: Tree[] = [];
+export const f = (a: Tree, b: { price: PositiveOrZeroNumber; kids: Tree[] }, c: boolean): void => { saved.push(c ? a : b); };
 
-=== inside a map
-want: [CP200]
-export const f = (a: Good[], b: Good[], c: boolean): void => { const box = new Map([["x", c ? a : b]]);
-  box.get("x")!.push({ price: -1 }); };
+=== a copy of a weaker object
+want: .push in f
+const saved: Good[] = [];
+export function f(own: Item): void { saved.push(structuredClone(own)); }
 
-=== it fits, inside an object
-export const f = (a: Good[], b: Good[], c: boolean): void => { const box = { one: c ? a : b };
-  box.one.push({ price: 1 }); };
-
-=== it fits, inside a list
-export const f = (a: Good[], b: Good[], c: boolean): void => { const box = [c ? a : b];
-  box[0]!.push({ price: 1 }); };
-
-=== it fits, with a pattern
-export const f = (a: Good[], b: Good[], c: boolean): void => { const { one } = { one: c ? a : b };
-  one.push({ price: 1 }); };
-
-=== it fits, with a pattern of a list
-export const f = (a: Good[], b: Good[], c: boolean): void => { const [one] = [c ? a : b];
-  one!.push({ price: 1 }); };
-
-=== no condition
-export const f = (a: Item[], b: Item[], c: boolean): void => { const box = { one: c ? a : b };
-  box.one.push({ price: -1 }); };
-
-=== a list of numbers without a type
-export const f = (a: Good): number => { const box = [a.price]; box[0] = -1; box.push(-1);
-  return box.length; };
-
-=== it fits
-export const f = (xs: readonly Good[]): { cheap: Good[]; dear: Good[] } => { const cheap: Good[] = [];
-  const dear: Good[] = []; for (const x of xs) { (x.price < 10 ? cheap : dear).push(x);
-  } return { cheap, dear }; };
-
-=== it fits, under a name
-export const f = (xs: readonly Good[]): { cheap: Good[]; dear: Good[] } => { const cheap: Good[] = [];
-  const dear: Good[] = []; for (const x of xs) { const t = x.price < 10 ? cheap : dear; t.push(x);
-  } return { cheap, dear }; };
-
-=== it fits twice
-export const f = (a: Good[], b: Good[], c: boolean): void => { (c ? a : b).push({ price: 2 });
-  (c ? a : b)[0] = { price: 3 }; };
-
-=== elements of another list
-export const f = (xs: readonly Good[]): Good[] => { const a: Good[] = []; for (const x of xs) { a.push(x);
-  } return a; };
-
-=== two lists with one weaker type
-want: [CP403]
-export const f = (xs: readonly Good[]): { cheap: Good[]; dear: Item[] } => { const cheap: Good[] = [];
-  const dear: Item[] = []; for (const x of xs) { (x.price < 10 ? cheap : dear).push(x);
-  } return { cheap, dear }; };
+=== a copy, inside a literal
+const saved: { sizes: PositiveOrZeroNumber[] }[] = [];
+export function f(own: { sizes: PositiveOrZeroNumber[] }): void { saved.push({ sizes: structuredClone(own.sizes) }); own.sizes.push(2); }

@@ -260,6 +260,7 @@ func (analyzer *Analyzer) proveInitializer(file *shimast.SourceFile, property *s
 			path:      "",
 			condition: nil,
 			optional:  property.QuestionToken() != nil,
+			written:   false,
 		})
 	}
 
@@ -315,6 +316,7 @@ func (prover *prover) obligateDefault(declaration *shimast.ParameterDeclaration,
 		path:      "",
 		condition: nil,
 		optional:  false,
+		written:   false,
 	})
 }
 
@@ -329,6 +331,7 @@ func (prover *prover) returnValue(expression *shimast.Node) {
 		path:      "",
 		condition: nil,
 		optional:  false,
+		written:   false,
 	})
 }
 

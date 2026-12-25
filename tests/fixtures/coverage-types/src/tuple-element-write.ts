@@ -9,3 +9,6 @@ export function ofAField(box: { pair: [PositiveOrZeroNumber, PositiveOrZeroNumbe
 export function ofAnElement(rows: [PositiveOrZeroNumber][]): void {
   rows[0]![0] = -1;
 }
+export function ofAParameterRight(pair: [PositiveOrZeroNumber, PositiveOrZeroNumber]): void {
+  pair[0] = 1;
+}

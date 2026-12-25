@@ -51,6 +51,9 @@ type place struct {
 	path      string
 	condition []smt.Term
 	optional  bool
+	// written is set where a value the prover does not know needs no obligation
+	// when its written type keeps the condition: in a list or under a key.
+	written bool
 }
 
 // at is the place of a part of the value.
@@ -61,6 +64,7 @@ func (current place) at(path string, condition []smt.Term, optional bool) place 
 		path:      current.path + path,
 		condition: slices.Concat(current.condition, condition),
 		optional:  optional,
+		written:   current.written,
 	}
 }
 
@@ -88,6 +92,12 @@ func (analyzer *Analyzer) hasConditions(declared *shape) bool {
 func (prover *prover) obligateShape(declared *shape, stored value, where place) {
 	prover.exposeTo(declared, stored)
 
+	if !where.written || stored.source == nil || !prover.keepsWritten(declared, stored.source, stored) {
+		prover.obligateParts(declared, stored, where)
+	}
+}
+
+func (prover *prover) obligateParts(declared *shape, stored value, where place) {
 	inner, union := optionalInner(declared)
 	stored, where = prover.defined(declared, inner, stored,
 		where.at("", nil, union || where.optional || acceptsUndefined(inner)))

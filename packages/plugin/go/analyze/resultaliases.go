@@ -205,14 +205,23 @@ func (analyzer *Analyzer) canBreak(held, relied *shape) bool {
 	targets, sources := objectsIn(held), objectsIn(relied)
 
 	return slices.ContainsFunc(targets, func(target *shape) bool {
-		if target.kind != shapeObject && target.kind != shapeArray {
-			return true
-		}
-
 		return slices.ContainsFunc(sources, func(source *shape) bool {
-			return analyzer.weakerName(target, source)
+			return analyzer.canBreakAs(target, source)
 		})
 	})
+}
+
+// canBreakAs is canBreak for one object that has both types.
+func (analyzer *Analyzer) canBreakAs(held, relied *shape) bool {
+	switch held.kind {
+	case shapeObject, shapeArray:
+		return analyzer.weakerName(held, relied)
+	case shapeMap, shapeSet:
+		// A write through one of them changes no object of another kind.
+		return relied.kind != shapeObject && relied.kind != shapeArray && !analyzer.preserves(held, relied)
+	default:
+		return true
+	}
 }
 
 // objectsIn are the types of the objects a value of a type can hold, itself

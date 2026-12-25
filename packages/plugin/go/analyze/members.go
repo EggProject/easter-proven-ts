@@ -47,6 +47,7 @@ func (prover *prover) assignProperty(assigned *shimast.Node, stored value) {
 		path:      "",
 		condition: nil,
 		optional:  false,
+		written:   object.array == nil,
 	}
 
 	name := assigned.AsPropertyAccessExpression().Name()
@@ -84,6 +85,7 @@ func (prover *prover) assignElement(assigned *shimast.Node, stored value) {
 		path:      "",
 		condition: nil,
 		optional:  false,
+		written:   false,
 	}
 
 	switch {
@@ -330,6 +332,7 @@ func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver v
 			path:      "",
 			condition: nil,
 			optional:  false,
+			written:   receiver.array == nil,
 		}
 
 		if receiver.array != nil || !prover.keepsWritten(element, argumentNode, arguments[index]) {
@@ -366,7 +369,49 @@ func (prover *prover) keepsWritten(declared *shape, expression *shimast.Node, ar
 	default:
 	}
 
-	return written != nil && prover.analyzer.preserves(written, declared)
+	return written != nil && prover.analyzer.fulfils(written, declared, map[shapePair]bool{})
+}
+
+// fulfils reports whether every value of a written type has all that another
+// type asks for. Unlike in preserves, a readonly field has to have the
+// condition: the value that is read counts, and not what can be written.
+func (analyzer *Analyzer) fulfils(written, declared *shape, seen map[shapePair]bool) bool {
+	pair := shapePair{target: written, source: declared}
+	if written == declared || !analyzer.hasConditions(declared) || seen[pair] {
+		return true
+	}
+
+	seen[pair] = true
+
+	inner, _ := optionalInner(written)
+	asked, _ := optionalInner(declared)
+
+	if inner.kind == shapeUnion {
+		return all(inner.members, func(member *shape) bool { return analyzer.fulfils(member, asked, seen) })
+	}
+
+	if inner.kind != asked.kind {
+		return false
+	}
+
+	switch asked.kind {
+	case shapeObject:
+		return analyzer.fulfilsFields(inner, asked, seen)
+	case shapeArray:
+		return analyzer.fulfils(inner.element(), asked.element(), seen)
+	case shapeScalar:
+		return sameContract(inner, asked)
+	default:
+		return false
+	}
+}
+
+func (analyzer *Analyzer) fulfilsFields(written, declared *shape, seen map[shapePair]bool) bool {
+	return all(declared.fields, func(asked *field) bool {
+		found, isField := written.field(asked.name)
+
+		return !analyzer.hasConditions(asked.shape) || isField && analyzer.fulfils(found.shape, asked.shape, seen)
+	})
 }
 
 // argumentRange are the arguments of a call from first to the one before end.

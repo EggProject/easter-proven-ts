@@ -1,27 +1,17 @@
-=== a parameter
-want: value assigned to
-const xs: Good = { price: 1 };
-export const g = (k: "price"): void => { xs[k] = -1; };
 
-=== a constant
-want: value assigned to
-const xs: Good = { price: 1 }; const K = "price";
-export const g = (): void => { xs[K] = -1; };
 
-=== parentheses
+=== a joined name beside an index signature
 want: value assigned to
-const xs: Good = { price: 1 };
-export const g = (): void => { xs[("price")] = -1; };
+export const f = (open: { [name: string]: number; price: PositiveOrZeroNumber }): PositiveOrZeroNumber => { open["pri" + "ce"] = -1; return open.price; };
 
-=== an object of the caller
+=== a record
 want: value assigned to
-const g = (i: Good, k: "price"): void => { i[k] = -1; };
+export const f = (r: Record<string, Good>, k: string): void => { r[k] = { price: -1 }; };
 
-=== a decrement
+=== a record that gets what fits
+export const f = (r: Record<string, Good>, k: string, x: Good): void => { r[k] = { price: 1 }; r["b"] = x; };
+
+=== one of two readonly objects under a key
 want: value assigned to
-const xs: Good = { price: 1 };
-export const g = (k: keyof Good): void => { xs[k]--; xs[k]--; };
-
-=== a field without a type
-export const f = (a: Good, key: "one"): number => { const box = { one: a.price }; box[key] = -1;
-  return box.one; };
+const saved: Record<string, Good> = {};
+export const f = (k: string, a: { readonly price: number }, b: { readonly price: number }, c: boolean): void => { saved[k] = c ? a : b; };

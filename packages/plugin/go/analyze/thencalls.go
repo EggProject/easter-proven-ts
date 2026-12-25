@@ -64,6 +64,7 @@ func (prover *prover) obligateSettled(then *thenCall) {
 		path:      "",
 		condition: nil,
 		optional:  then.parameter.QuestionToken() != nil || then.parameter.Initializer() != nil,
+		written:   false,
 	})
 }
 

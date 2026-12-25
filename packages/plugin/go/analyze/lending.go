@@ -545,6 +545,7 @@ func (prover *prover) obligateBorrowed(borrowed *borrowedValue, node *shimast.No
 		path:      "",
 		condition: nil,
 		optional:  false,
+		written:   false,
 	})
 }
 

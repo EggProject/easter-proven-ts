@@ -171,6 +171,14 @@
         ]
       },
       {
+        "code": "CP403",
+        "contains": [
+          "[item, item] goes into parameter items of run, and holds one object twice, as item and as item: the type of one of them allows a write that breaks a condition of the other"
+        ],
+        "file": "src/one-object-twice-weaker-parameter.ts",
+        "line": 10
+      },
+      {
         "code": "CP100",
         "file": "src/one-object-twice-weaker.ts",
         "line": 2,

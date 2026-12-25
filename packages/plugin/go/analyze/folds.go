@@ -149,6 +149,7 @@ func (prover *prover) foldIteration(callback *shimast.Node, receiver value, labe
 			path:      "",
 			condition: nil,
 			optional:  false,
+			written:   false,
 		})
 	}
 
@@ -285,6 +286,7 @@ func (prover *prover) obligateComparator(node *shimast.Node, receiver value, met
 			path:      "",
 			condition: facts,
 			optional:  false,
+			written:   false,
 		})
 	}
 

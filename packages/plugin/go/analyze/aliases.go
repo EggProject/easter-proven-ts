@@ -250,16 +250,15 @@ func (prover *prover) exposeTo(declared *shape, stored value) {
 // one of two objects a condition chooses: every object it can be, or be a part
 // of, is exposed when the declared type allows a write that breaks a condition
 // of it. What a function captured is changed by its code and not through its
-// type.
+// type, and a copy of an object is another one.
 func (prover *prover) exposeSourceTo(declared *shape, source *shimast.Node) {
-	if prover.analyzer.isCallable(source) {
+	if prover.analyzer.isCallable(source) || prover.analyzer.namesClone(skipOuter(source)) {
 		return
 	}
 
 	groups := prover.valueGroups()
 	for symbol, current := range prover.state {
-		if prover.analyzer.breaksThrough(declared, source, symbol, ownShapeOf(current)) &&
-			groups.canBe(source, symbol) {
+		if prover.breaksThrough(declared, source, symbol, ownShapeOf(current)) && groups.canBe(source, symbol) {
 			prover.exposeValue(current)
 		}
 	}
@@ -275,10 +274,11 @@ func (reader *groupReader) canBe(source *shimast.Node, symbol *shimast.Symbol) b
 
 // breaksThrough reports whether a write through an expression, as a value of
 // type declared, can break a condition of the value of a variable.
-func (analyzer *Analyzer) breaksThrough(
+func (prover *prover) breaksThrough(
 	declared *shape, source *shimast.Node, symbol *shimast.Symbol, own *shape,
 ) bool {
-	return own != nil && analyzer.canBreak(declared, own) && !analyzer.readTogether(source, symbol)
+	return own != nil && prover.analyzer.canBreak(declared, own) &&
+		!prover.analyzer.readTogether(source, symbol) && !prover.reportsGiven(source, symbol, own)
 }
 
 // readTogether reports whether an expression reads a name of the pattern that

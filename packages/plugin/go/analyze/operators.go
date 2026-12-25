@@ -79,6 +79,7 @@ func (prover *prover) assign(assigned *shimast.Node, stored value) {
 			path:      "",
 			condition: nil,
 			optional:  false,
+			written:   false,
 		})
 	} else {
 		declared = anythingShape()

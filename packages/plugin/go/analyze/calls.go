@@ -450,6 +450,7 @@ func (prover *prover) obligateArgument(
 		path:      "",
 		condition: nil,
 		optional:  parameter.QuestionToken() != nil || parameter.Initializer() != nil,
+		written:   false,
 	}
 
 	if argumentNode.Kind != shimast.KindSpreadElement {
@@ -485,6 +486,7 @@ func (prover *prover) obligateRest(
 			path:      "",
 			condition: nil,
 			optional:  false,
+			written:   false,
 		}
 
 		if argumentNodes[index].Kind == shimast.KindSpreadElement {

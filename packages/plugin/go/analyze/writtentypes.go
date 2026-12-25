@@ -153,6 +153,10 @@ func (analyzer *Analyzer) madeType(expression *shimast.Node) *shape {
 // resultType is the declared type of the result of a call of a function of
 // the project.
 func (analyzer *Analyzer) resultType(call *shimast.Node) *shape {
+	if analyzer.namesClone(call) {
+		return analyzer.writtenType(call.Arguments()[settings.FirstElement])
+	}
+
 	declaration := analyzer.projectCallee(call)
 	if declaration == nil {
 		return analyzer.readType(call)

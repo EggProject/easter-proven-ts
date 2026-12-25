@@ -357,6 +357,7 @@ func (prover *prover) bindElementParameter(parameter *shimast.Node, receiver val
 			path:      "",
 			condition: nil,
 			optional:  false,
+			written:   false,
 		})
 
 		if receiver.array == nil {
