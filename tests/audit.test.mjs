@@ -19,7 +19,7 @@ import {
   SUCCESS,
   VULNERABLE_PACKAGE,
 } from "#scripts/settings.mjs";
-import { lockFileWith, withCheckout } from "./audit-checkout.mjs";
+import { lockFileWith, publishedIn, withCheckout } from "./audit-checkout.mjs";
 import { readFile, rm } from "node:fs/promises";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -31,6 +31,8 @@ const [LOCK_FILE, SHRINKWRAP] = LOCK_FILES;
 const FIRST = 0;
 const LAST = -1;
 const PACKAGE_FOLDER = "node_modules/";
+// The registry answers as it does without a failure.
+const { MISSING } = /** @type {Readonly<Record<string, undefined>>} */ ({});
 
 await test("a development tool with a known vulnerability of a high severity fails", async () => {
   using registry = await startRegistry("high");
@@ -228,12 +230,12 @@ const withFakeDigests = (text) => {
 };
 
 await test("the registry is asked about the development tools of this repository", async () => {
-  using registry = await startRegistry("high");
   const [project, lockFile] = await Promise.all(
     ["package.json", LOCK_FILE].map(async (file) =>
       readFile(path.join(REPOSITORY_ROOT, file), "utf8"),
     ),
   );
+  using registry = await startRegistry("high", MISSING, publishedIn(lockFile));
   await withCheckout({ [LOCK_FILE]: withFakeDigests(lockFile) }, async (root) => {
     const { lines, status } = await audit(root, registry.address);
     assert.equal(status, SUCCESS, lines.join("\n"));

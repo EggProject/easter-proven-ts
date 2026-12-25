@@ -151,6 +151,47 @@ await test("a file with attributes of Git fails", async (context) => {
   );
 });
 
+// The commit of a submodule, which nobody reads here.
+const COMMIT = "1111111111111111111111111111111111111111";
+const INSTALLED_FILES = [
+  "node_modules/tool/index.js",
+  "member/node_modules/tool/package.json",
+  "member/Node_Modules/tool/index.js",
+];
+
+// The command `npm ci` does not empty the folder of a linked package. What Git has there is used, and no lock file names it.
+await test("a file in a folder of npm fails", async (context) => {
+  await Promise.all(
+    INSTALLED_FILES.map(async (name) => {
+      await context.test(name, async () => {
+        await withCheckout({ [LOCK_FILE]: lockFileWith("tool") }, async (root) => {
+          await track(root, name);
+          await assert.rejects(audit(root, UNUSED_REGISTRY), (error) => {
+            assert.ok(String(error).endsWith(`what Git has in the folders of npm: ${name}`));
+            return true;
+          });
+        });
+      });
+    }),
+  );
+});
+
+await test("a submodule fails, because its lock files are not in this repository", async () => {
+  await withCheckout({ [LOCK_FILE]: lockFileWith("tool") }, async (root) => {
+    const link = `160000,${COMMIT},other`;
+    const { output, status } = await runCaptured(
+      "git",
+      ["update-index", "--add", "--cacheinfo", link],
+      { directory: root },
+    );
+    assert.equal(status, SUCCESS, output);
+    await assert.rejects(audit(root, UNUSED_REGISTRY), (error) => {
+      assert.ok(String(error).endsWith("so their lock files are not checked: other"));
+      return true;
+    });
+  });
+});
+
 // The name in other letters is the path of a folder, but Git has no such folder. The computers that ignore the case of the letters find one.
 /**
  * What a project names as workspaces, and the reason that the check gives.

@@ -1,10 +1,16 @@
 // Compares a lock file with what the command `npm ci` installs, for scripts/lock-files.mjs. npm itself works it out: the program npm brings Arborist with it, the part that decides what an installation puts where. It is asked here in the same way as by that command, and stops before anything is installed. It gets nothing that does not come from the registry: npm runs the installation scripts of a repository as soon as it reads what the repository contains.
-import { EMPTY_LENGTH, NPM_SETTINGS_FILE, OLDEST_NPM, REGISTRY_TIMEOUT } from "./settings.mjs";
+import { EMPTY_LENGTH, NPM_SETTINGS_FILE, REGISTRY_TIMEOUT } from "./settings.mjs";
 import { findOtherReadings, placeOf } from "./sources.mjs";
 import { readdir, realpath } from "node:fs/promises";
-import { runNpm, withEmptyDirectory } from "./npm-program.mjs";
-import { createRequire } from "node:module";
-import path from "node:path";
+import { npmParts } from "./npm-parts.mjs";
+import { withEmptyDirectory } from "./npm-program.mjs";
+
+/**
+ * The parts of npm, and what they work with.
+ * @typedef {import("./npm-parts.mjs").Answer} Answer
+ * @typedef {import("./npm-parts.mjs").Npm} Npm
+ * @typedef {import("./npm-parts.mjs").Source} Source
+ */
 
 /**
  * The entries of a lock file, by the folder that each package is installed in.
@@ -37,28 +43,6 @@ import path from "node:path";
  * @typedef {{ readonly inventory: Collection<Installed> & { readonly get: (location: string) => Installed | undefined }, readonly meta: { readonly commit: () => unknown, readonly data: { readonly packages: Packages } }, readonly package: { readonly overrides?: import("./sources.mjs").Overrides } }} Tree
  */
 
-/**
- * What a package asks for: a package, the versions of it, and whether it comes from the registry.
- * @typedef {{ readonly fetchSpec: string, readonly name: string, readonly registry?: boolean }} Source
- */
-
-/**
- * Reads what a package asks for, by the name and the source. An alias asks for another package, its subSpec.
- * @typedef {(name: string, spec: string) => Source & { readonly subSpec?: Source }} Parser
- */
-
-/**
- * What the registry says about all versions of a package.
- * @typedef {{ readonly name: string }} Answer
- */
-
-/**
- * The parts of npm that are used here.
- * @typedef {{ readonly Arborist: new (options: object) => { readonly buildIdealTree: () => Promise<Tree> }, readonly parser: Parser, readonly pick: (answer: Answer, versions: string) => unknown }} Npm
- */
-
-// The result of a comparison of two equal texts.
-const SAME = 0;
 // The option of npm that allows no package of a kind.
 const NOWHERE = "none";
 
@@ -83,46 +67,6 @@ class Answers extends Map {
     return super.delete(question);
   }
 }
-
-/**
- * Finds the npm that the computer has, the same one that an installation runs.
- * @returns {Promise<string>} Its folder.
- * @throws {Error} When npm does not say where it is.
- */
-const findNpm = async () => {
-  const { errors, output } = await withEmptyDirectory(async (directory) =>
-    runNpm(directory, ["root", "--global"]),
-  );
-  const folder = output.trim();
-  if (!path.isAbsolute(folder)) {
-    throw new Error(`npm does not say where it is installed. It printed:\n${output}${errors}`);
-  }
-  return path.join(folder, "npm");
-};
-
-/**
- * Loads the parts of npm.
- * @returns {Promise<Npm>} The parts.
- * @throws {Error} When npm does not have them, or is too old.
- */
-const loadNpm = async () => {
-  const load = createRequire(path.join(await findNpm(), "package.json"));
-  const { version } = /** @type {{ readonly version: string }} */ (load("./package.json"));
-  if (version.localeCompare(OLDEST_NPM, "en", { numeric: true }) < SAME) {
-    const reason = "does not know all options that keep it from fetching repositories";
-    throw new Error(`npm ${version} ${reason}. Install npm ${OLDEST_NPM} or a newer one.`);
-  }
-  const Arborist = /** @type {Npm["Arborist"]} */ (load("@npmcli/arborist"));
-  const { resolve } = /** @type {{ readonly resolve: Parser }} */ (load("npm-package-arg"));
-  const pick = /** @type {Npm["pick"]} */ (load("npm-pick-manifest"));
-  return { Arborist, parser: resolve, pick };
-};
-
-/**
- * The parts of npm, loaded for the first lock file and used for all of them.
- * @type {Map<string, Promise<Npm>>}
- */
-const loaded = new Map();
 
 /**
  * Makes sure that the installation has the settings that this program has.
@@ -167,7 +111,7 @@ const buildTree = async (arborist) => {
 };
 
 /**
- * Describes what a package is and where it comes from. As each entry of the lock file states what the registry states, the address alone decides; the other fields say in the report which package it is. The folders of our own packages are not described: npm reads their package.json, which openCheckout makes sure of, and not what the lock file repeats of it.
+ * Describes what a package is and where it comes from. Each entry of the lock file states what the registry states, so any two of these fields that differ belong to two packages; the report shows all of them. The folders of our own packages are not described: npm reads their package.json, which openCheckout makes sure of, and not what the lock file repeats of it.
  * @param {string} location - The folder that it is installed in.
  * @param {Packages} packages - The packages.
  * @returns {string} The text.
@@ -268,7 +212,7 @@ const refuseFailures = ({ inventory }, failed) => {
  */
 const findReplacedPackages = async (directory, packages, registry) => {
   await refuseSettings(directory);
-  const npm = await loaded.getOrInsertComputed("npm", loadNpm);
+  const npm = await npmParts();
   const answers = new Answers();
   return withEmptyDirectory(async (cache) => {
     const arborist = new npm.Arborist({

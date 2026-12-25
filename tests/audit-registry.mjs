@@ -83,12 +83,18 @@ const OPTIONAL_PEER = {
 };
 
 /**
+ * What the registry says about packages besides the version and the archive, by the name and the version, such as tool@1.0.0.
+ * @typedef {Readonly<Record<string, object>>} Published
+ */
+
+/**
  * What the registry answers to the question about one version of a package. It spells the name in small letters.
  * @param {string} asked - The name of the package.
  * @param {string} askedVersion - The version, or the tag LATEST.
+ * @param {Published} others - What it says about other packages than those of this file.
  * @returns {import("./fake-server.mjs").Answer} The answer.
  */
-const manifestOf = (asked, askedVersion) => {
+const manifestOf = (asked, askedVersion, others) => {
   const version = askedVersion === LATEST ? REPAIRED : askedVersion;
   const name = asked.toLowerCase();
   if (!PLAIN_NAME.test(name) || !PLAIN_VERSION.test(version)) {
@@ -99,7 +105,10 @@ const manifestOf = (asked, askedVersion) => {
   );
   const archive = { integrity: digestOf(name, version), tarball: addressOf(name, version) };
   const published = { [PUBLISHED]: archive, name, version };
-  return { body: { ...published, ...containers.get(name) }, status: OK };
+  return {
+    body: { ...others[`${name}@${version}`], ...published, ...containers.get(name) },
+    status: OK,
+  };
 };
 
 // The registry knows each version of this package, and does not answer the question about all of them.
@@ -116,15 +125,16 @@ const versionsOf = (name) =>
 /**
  * What the registry answers to the question about all versions of a package.
  * @param {string} name - The name of the package.
+ * @param {Published} others - What it says about other packages than those of this file.
  * @returns {import("./fake-server.mjs").Answer} The answer.
  */
-const packageOf = (name) => {
+const packageOf = (name, others) => {
   if (name === WITHOUT_LIST) {
     return { body: {}, status: BROKEN };
   }
   const versions = Object.fromEntries(
     versionsOf(name).map((version) => {
-      const { body } = manifestOf(name, version);
+      const { body } = manifestOf(name, version, others);
       return [version, body];
     }),
   );
@@ -134,23 +144,25 @@ const packageOf = (name) => {
 /**
  * What the registry answers to a question about a package: one version, or all of them.
  * @param {string} call - The question.
+ * @param {Published} others - What it says about other packages than those of this file.
  * @returns {import("./fake-server.mjs").Answer} The answer.
  */
-const packageAt = (call) => {
+const packageAt = (call, others) => {
   const [name = "", ...versionParts] = call.replace("GET /", "").split("/");
   if (versionParts.length === ONE_VERSION) {
-    return manifestOf(decodeURIComponent(name), decodeURIComponent(versionParts.join("")));
+    return manifestOf(decodeURIComponent(name), decodeURIComponent(versionParts.join("")), others);
   }
-  return packageOf(decodeURIComponent(name));
+  return packageOf(decodeURIComponent(name), others);
 };
 
 /**
  * Starts a registry that knows a vulnerability of the package VULNERABLE, and the one of the package that it is asked about each time.
  * @param {string} severity - Its severity.
  * @param {import("./fake-server.mjs").Answer} [failure] - What it answers instead to the question about vulnerabilities.
+ * @param {Published} [others] - What it says about other packages than those of this file.
  * @returns {Promise<Registry>} The registry.
  */
-const startRegistry = async (severity, failure) => {
+const startRegistry = async (severity, failure, others = {}) => {
   /**
    * The names of the packages.
    * @type {string[]}
@@ -164,7 +176,7 @@ const startRegistry = async (severity, failure) => {
   const { address, close } = await startServer((call, body) => {
     if (call !== QUESTION) {
       calls.push(call);
-      return packageAt(call);
+      return packageAt(call, others);
     }
     const names = Object.keys(/** @type {Record<string, unknown>} */ (JSON.parse(body)));
     asked.push(...names);

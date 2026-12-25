@@ -141,10 +141,11 @@ A pull request is merged only when its branch contains the newest commit of the 
 
   One cause can give several lines, and lines about what npm installs appear only after every entry is right. Begin with a package that brings others with it: npm writes the entries of the packages inside its folder without an address, so their lines go away only together with it. The other lines:
 
-  - `<location>: the registry ...`: the entry with this key does not state what the registry states. When a `package.json` of our own asks for an address or a repository, npm wrote it that way.
+  - `<location>: the registry ...`: the entry with this key does not state what npm writes for this package of the registry; the line names the field. When a `package.json` of our own asks for an address or a repository, npm wrote it that way.
   - `<location>: the lock file has ..., and npm installs ...`: when the line ends with `because of "<source>" from <place>`, the place is the package that asks for the source; otherwise the lock file does not fit the `package.json`, and `npm install --package-lock-only --ignore-scripts` in the folder of the lock file writes what is missing and removes what is too much. This can also happen to a lock file that npm has just written, and the same command repairs it.
   - `npm installs without "<source>" from <place>`: npm could not get a peer dependency, also an optional one, and keeps the package that stands in its place.
   - `"<source>" from <place>: another computer can read it in another way`: the source has a character that a version, a range, a tag, `npm:<name>@<range>` or `file:<path from the package.json>` does not need, such as a backslash, or it is a path from the root folder or the home folder. Write it in one of these forms.
+  - `"<source>" from the field overrides: npm can link another folder`: take the folder out of `overrides`, and name it as a dependency in the `package.json` that needs it.
 
   The reason `npm cannot get what <place> asks for` names at its end what is asked for. When it says that fetching packages of a type has been `disabled`, the place asks for a repository (`git`), a web address (`remote`) or an archive (`file`), and the check fetches nothing from there. Otherwise the registry did not answer, or it has no such version. The reason `The registry gave npm no usable answer` lists the questions that failed: run the check again, and when the same question fails again, open its address, because the package may no longer exist.
 
@@ -153,6 +154,10 @@ A pull request is merged only when its branch contains the newest commit of the 
   `Git has no file <path>, or a symbolic link stands in its path` names a lock file or a `package.json` that another computer can fail to read. Put an ordinary file there and `git add` it. When the path leads out of the repository, make our own `package.json` ask for a folder inside of it. When only the lock file names the folder, delete its entry there.
 
   `Another computer can get another content through the attributes of Git` names a `.gitattributes`. Delete it.
+
+  `No lock file names what Git has in the folders of npm` names files in a folder `node_modules`. Take them out of Git with `git rm -r --cached <folder>`, and let the `package.json` ask the registry for the package.
+
+  `Git has only the address of these repositories` names submodules. Remove the submodule with `git rm <path>`, and use what it holds as a package of the registry.
 
   `These workspaces are not the path of a folder` names what stands in the field `workspaces` of a `package.json` or of the lock file. Name each folder there, such as `packages/plugin`, without a pattern, and let `npm install --package-lock-only --ignore-scripts` write the lock file again.
 

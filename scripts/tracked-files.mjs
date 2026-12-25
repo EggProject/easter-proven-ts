@@ -27,6 +27,10 @@ const LIST_FILES = ["ls-files", "-z", "--format=%(objectmode) %(path)"];
 const RECORD = /^(?<mode>\d+) (?<file>[^]+)$/u;
 // The modes of a file. A symbolic link has another one: Git for Windows can write it as a text with the path that it leads to, and this path can lead to nothing on another computer.
 const REGULAR_FILE = /^100(?:644|755)$/u;
+// The mode of a submodule.
+const OTHER_REPOSITORY = "160000";
+// The folder that npm installs packages into.
+const INSTALLED = "node_modules";
 // The names of the files that decide what npm installs.
 const PACKAGE_FILES = new Set([...LOCK_FILES, "package.json", NPM_SETTINGS_FILE]);
 // The characters that every file system takes for themselves, apart from the case of the letters, and a name that does not end with a period. Which other characters a file system takes for the same differs, so no list of our own could name them all.
@@ -54,16 +58,11 @@ const findAmbiguousPaths = (files) => {
 };
 
 /**
- * Makes sure that another computer finds every file and every installed package under its path, and the files with their content. An attribute of Git can change the content with a program that only one computer has: a converter of another encoding, or a filter.
- * @param {readonly string[]} files - The paths that Git tracks, or the folders that npm installs packages into.
- * @throws {Error} When a path is ambiguous, or a file sets attributes.
+ * Refuses the paths for which there is a reason.
+ * @param {Readonly<Record<string, readonly string[]>>} reasons - The paths, by the reason.
+ * @throws {Error} When there is a path.
  */
-const refuseDifferences = (files) => {
-  const reasons = {
-    "Another computer can get another content through the attributes of Git, so none is allowed":
-      files.filter((file) => path.posix.basename(file).toLowerCase() === GIT_ATTRIBUTES_FILE),
-    "Another computer can take these paths for others": findAmbiguousPaths(files),
-  };
+const refuse = (reasons) => {
   const lines = Object.entries(reasons)
     .filter(([, found]) => found.length > EMPTY_LENGTH)
     .map(([reason, found]) => `${reason}: ${found.join(", ")}`);
@@ -73,10 +72,38 @@ const refuseDifferences = (files) => {
 };
 
 /**
+ * Makes sure that another computer finds every path under its name.
+ * @param {readonly string[]} paths - The paths that Git tracks, or the folders that npm installs packages into.
+ * @throws {Error} When a path is ambiguous.
+ */
+const refuseAmbiguousPaths = (paths) => {
+  refuse({ "Another computer can take these paths for others": findAmbiguousPaths(paths) });
+};
+
+/**
+ * Makes sure that Git gives every computer the same files, and that the lock files name all packages. An attribute of Git can change the content with a program that only one computer has: a converter of another encoding, or a filter. The command `npm ci` keeps a package that Git has in the folder of a linked package.
+ * @param {Readonly<Record<string, string>>} modes - The mode of each path that Git tracks.
+ * @throws {Error} When it is not so.
+ */
+const refuseDifferences = (modes) => {
+  const files = Object.keys(modes);
+  refuseAmbiguousPaths(files);
+  refuse({
+    "Another computer can get another content through the attributes of Git, so none is allowed":
+      files.filter((file) => path.posix.basename(file).toLowerCase() === GIT_ATTRIBUTES_FILE),
+    "Git has only the address of these repositories, so their lock files are not checked":
+      files.filter((file) => modes[file] === OTHER_REPOSITORY),
+    "No lock file names what Git has in the folders of npm": files.filter((file) =>
+      file.toLowerCase().split("/").includes(INSTALLED),
+    ),
+  });
+};
+
+/**
  * Lists what Git tracks.
  * @param {string} root - The checkout.
  * @returns {Promise<Record<string, string>>} The mode of each file, keyed by its path.
- * @throws {Error} When Git fails, a path is ambiguous, or a file sets attributes.
+ * @throws {Error} When Git fails, or another computer can get other files.
  */
 const listModes = async (root) => {
   const { errors, output, status } = await runCapturedBytes("git", LIST_FILES, { directory: root });
@@ -88,8 +115,9 @@ const listModes = async (root) => {
     const { file = "", mode = "" } = RECORD.exec(record)?.groups ?? {};
     return /** @type {const} */ ([file, mode]);
   });
-  refuseDifferences(files.map(([file]) => file));
-  return Object.fromEntries(files);
+  const modes = Object.fromEntries(files);
+  refuseDifferences(modes);
+  return modes;
 };
 
 /**
@@ -122,4 +150,4 @@ const openCheckout = async (root) => {
   };
 };
 
-export { openCheckout, refuseDifferences };
+export { openCheckout, refuseAmbiguousPaths };

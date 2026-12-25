@@ -24,6 +24,8 @@ const WRITTEN = `{"`;
 // The folder of our second package.
 const MEMBER = "member";
 const LOCKFILE_VERSION = 3;
+// The registry answers as it does without a failure.
+const { MISSING } = /** @type {Readonly<Record<string, undefined>>} */ ({});
 // The form of a lock file calls a development tool so.
 const DEVELOPMENT = "dev";
 // The folder of a package that the project asks for itself.
@@ -131,15 +133,34 @@ const withCheckout = async (files, action) => {
 };
 
 /**
+ * Lets the registry state what the entries of a lock file state.
+ * @param {string} text - The lock file.
+ * @returns {Readonly<Record<string, object>>} What it says, by the name and the version of the package.
+ */
+const publishedIn = (text) => {
+  const { packages = {} } = /** @type {Project} */ (JSON.parse(text));
+  const known = Object.entries(packages).map(([location, entry]) => {
+    const {
+      name = location.replace(/^.*node_modules\//u, ""),
+      version,
+      ...fields
+    } = /** @type {Entry} */ (entry);
+    return /** @type {const} */ ([`${name}@${version}`, fields]);
+  });
+  return Object.fromEntries(known);
+};
+
+/**
  * Checks a project against the fake registry.
  * @param {Readonly<Record<string, string>>} files - The files that differ from the lock file with the package tool.
  * @param {(root: string) => Promise<void>} [prepare] - What happens to the checkout before.
  * @returns {Promise<{ readonly report: string, readonly status: number }>} The result.
  */
 const checkProject = async (files, prepare) => {
-  using registry = await startRegistry("high");
+  const text = files[LOCK_FILE] ?? lockFileWith("tool");
+  using registry = await startRegistry("high", MISSING, publishedIn(text));
   const results = { report: "", status: NOT_CHECKED };
-  await withCheckout({ [LOCK_FILE]: lockFileWith("tool"), ...files }, async (root) => {
+  await withCheckout({ [LOCK_FILE]: text, ...files }, async (root) => {
     await prepare?.(root);
     const { lines, status } = await audit(root, registry.address);
     Object.assign(results, { report: lines.join("\n"), status });
@@ -147,4 +168,4 @@ const checkProject = async (files, prepare) => {
   return results;
 };
 
-export { MEMBER, checkProject, entryOf, lockFileWith, withCheckout };
+export { MEMBER, checkProject, entryOf, lockFileWith, publishedIn, withCheckout };

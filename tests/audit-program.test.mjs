@@ -19,6 +19,7 @@ import { test } from "node:test";
 const NOT_CHECKED = 1;
 const FOUND = 3;
 const ONE_LOCK_FILE = 1;
+const UNCHANGED = "module.exports = (value) => value;";
 
 // Keeps its arguments, one per line, and says where its files are.
 const SILENT_NPM = `#!/bin/sh
@@ -39,7 +40,14 @@ const NPM_FILES = {
     async buildIdealTree() {
       return { inventory: new Map(), meta: { commit: () => {}, data: this.data }, package: {} };
     }
-  };`,
+  };
+  module.exports.Node = class {
+    constructor({ name: folder, pkg: { entry, name } }) {
+      this.entry = folder === name ? entry : { ...entry, name };
+    }
+  };
+  module.exports.Shrinkwrap = { metaFromNode: ({ entry }) => entry };`,
+  "global/npm/node_modules/npm-normalize-package-bin/index.js": UNCHANGED,
   "global/npm/node_modules/npm-package-arg/index.js": "",
   "global/npm/node_modules/npm-pick-manifest/index.js": "",
   "global/npm/package.json": JSON.stringify({ version: OLDEST_NPM }),
@@ -76,9 +84,10 @@ const files = execFileSync("git", ["ls-files", "*package-lock.json"], { encoding
 const manifests = {};
 for (const file of files.split("\\n")) {
   const { packages } = JSON.parse(readFileSync(file, "utf8"));
-  for (const [location, { integrity, resolved, version }] of Object.entries(packages)) {
-    const name = location.split("node_modules/").at(-1);
-    manifests[\`\${name} \${version}\`] = { dist: { integrity, tarball: resolved }, name, version };
+  for (const [location, { name = location.split("node_modules/").at(-1), ...entry }] of Object.entries(packages)) {
+    const { integrity, resolved, version } = entry;
+    const dist = { integrity, tarball: resolved };
+    manifests[\`\${name} \${version}\`] = { dist, entry, name, version };
   }
 }
 globalThis.fetch = async (address, { signal }) => {

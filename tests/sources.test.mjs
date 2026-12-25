@@ -76,22 +76,6 @@ await test("a source of a linked folder and of an entry of the lock file is read
   assertRefused(report, FOLDER_OF_WINDOWS, "node_modules/other");
 });
 
-await test("a source that a reference in the field overrides leads to is read", async () => {
-  const other = { ...entryOf("other"), dependencies: { tool: VERSION } };
-  const asking = { ...other, devDependencies: { tool: FOLDER_OF_WINDOWS } };
-  const project = {
-    dependencies: { other: VERSION },
-    overrides: { tool: "$tool" },
-    workspaces: [MEMBER],
-  };
-  const { report, status } = await checkProject({
-    [LOCK_FILE]: lockFileWith("tool", {}, { "node_modules/other": asking }),
-    "package.json": JSON.stringify(project),
-  });
-  assert.equal(status, NOT_CHECKED, report);
-  assertRefused(report, FOLDER_OF_WINDOWS, "node_modules/other");
-});
-
 await test("a source that the field overrides replaces is read", async () => {
   const asking = { ...entryOf("other"), dependencies: { tool: FOLDER_OF_WINDOWS } };
   const project = {
@@ -105,6 +89,19 @@ await test("a source that the field overrides replaces is read", async () => {
   });
   assert.equal(status, NOT_CHECKED, report);
   assertRefused(report, FOLDER_OF_WINDOWS, "node_modules/other");
+});
+
+await test("a path with file: in the field overrides fails, because npm links another folder than it plans", async () => {
+  const source = `file:${MEMBER}`;
+  const project = {
+    devDependencies: { tool: VERSION },
+    overrides: { tool: { other: source } },
+    workspaces: [MEMBER],
+  };
+  const { report, status } = await checkProject({ "package.json": JSON.stringify(project) });
+  assert.equal(status, NOT_CHECKED, report);
+  const line = `"${source}" from ${OVERRIDES}: npm can link another folder`;
+  assert.ok(report.includes(line), report);
 });
 
 /**

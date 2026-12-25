@@ -93,6 +93,7 @@ const homeFolderSteps = ["check", "submodules", "hooks", "places", "reviews"].ma
 const auditSteps = [
   "audit",
   "audit-program",
+  "entries",
   "lock-files",
   "tracked-files",
   "installed-packages",

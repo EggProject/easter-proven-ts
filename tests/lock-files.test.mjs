@@ -34,14 +34,14 @@ const changed = (reason, tool, changes) => {
 };
 
 const NOT_KNOWN = "the registry answers 404 for this name and version";
-const TOOL_ADDRESS = `the registry has it at ${addressOf("tool", VERSION)}`;
+const TOOL_ADDRESS = `the registry states resolved "${addressOf("tool", VERSION)}"`;
 const CONTAINER = "it brings other packages with it";
 const OTHER_LETTERS = VULNERABLE.toUpperCase();
 const HIDDEN_NAME = `./${VULNERABLE}`;
 const HIDDEN_VERSION = `${VERSION}.tgz?ignored=`;
 const UNJUDGED_LOCK_FILES = {
   "a digest of another package": changed(
-    `the registry states the digest ${digestOf("tool", VERSION)}`,
+    `the registry states integrity "${digestOf("tool", VERSION)}"`,
     "tool",
     { integrity: digestOf(VULNERABLE, VERSION) },
   ),
@@ -55,10 +55,14 @@ const UNJUDGED_LOCK_FILES = {
     name: HIDDEN_NAME,
     resolved: addressOf(HIDDEN_NAME, VERSION),
   }),
-  "a package with its own lock file": changed(CONTAINER, "tool", { hasShrinkwrap: 1 }),
-  "a package with its own lock file, otherwise spelled": changed(CONTAINER, "tool", {
-    _hasShrinkwrap: 1,
+  "a package with its own lock file": changed("the registry states no hasShrinkwrap", "tool", {
+    hasShrinkwrap: 1,
   }),
+  "a package with its own lock file, otherwise spelled": changed(
+    "the registry states no _hasShrinkwrap",
+    "tool",
+    { _hasShrinkwrap: 1 },
+  ),
   "a tag instead of a version": changed(
     `the registry calls it ${VULNERABLE} ${REPAIRED}`,
     VULNERABLE,
@@ -73,12 +77,12 @@ const UNJUDGED_LOCK_FILES = {
     resolved: `https://registry.example/tool/-/tool-${VERSION}.tgz`,
   }),
   "an address of another version": changed(
-    `the registry has it at ${addressOf(VULNERABLE, REPAIRED)}`,
+    `the registry states resolved "${addressOf(VULNERABLE, REPAIRED)}"`,
     VULNERABLE,
     { version: REPAIRED },
   ),
   "no address": changed(TOOL_ADDRESS, "tool", { resolved: MISSING }),
-  "no digest": changed("the registry states the digest", "tool", { integrity: MISSING }),
+  "no digest": changed("the registry states integrity", "tool", { integrity: MISSING }),
   "no version": changed(NOT_KNOWN, VULNERABLE, { version: MISSING }),
   ...Object.fromEntries(
     Object.keys(CONTAINERS).map((name) => {
@@ -112,20 +116,6 @@ await test("a package under another name is found by its own name", async () => 
   await withCheckout({ [LOCK_FILE]: lockFileWith("tool", changes) }, async (root) => {
     const { status } = await audit(root, registry.address);
     assert.equal(status, FOUND);
-  });
-});
-
-const LINK = { link: true, resolved: `node_modules/${VULNERABLE}` };
-
-await test("a link does not hide the package that it leads to", async () => {
-  using registry = await startRegistry("high");
-  const files = {
-    [LOCK_FILE]: lockFileWith(VULNERABLE, {}, { "node_modules/other": LINK }),
-    [`node_modules/${VULNERABLE}/package.json`]: "{}",
-  };
-  await withCheckout(files, async (root) => {
-    const { lines, status } = await audit(root, registry.address);
-    assert.equal(status, FOUND, lines.join("\n"));
   });
 });
 

@@ -117,7 +117,7 @@ await test("what an entry of the lock file and the field overrides ask for is re
   await assertNotFetched({ [LOCK_FILE]: text, "package.json": JSON.stringify(project) }, dependent);
 });
 
-const FOLDERS = ["my_node_modules/own", "folder/node_modules/own", "folder/own"];
+const FOLDERS = ["my_node_modules/own", "folder/own"];
 
 await test("the package.json of a linked folder is read, wherever the folder is", async (context) => {
   const text = JSON.stringify({ dependencies: { tool: VULNERABLE_ADDRESS } });
