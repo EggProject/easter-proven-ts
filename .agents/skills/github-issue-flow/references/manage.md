@@ -30,7 +30,7 @@
 
 | Parancs | Mit csinál | Ki futtatja |
 |---|---|---|
-| `ready --repo OWNER/REPO N` | Draftból Backlogra állítja az issue-t, ha a függősége meg van vizsgálva, and its section `## Kutatás` is filled in | ember, vagy ágens a user kérésére |
+| `ready --repo OWNER/REPO N` | Draftból Backlogra állítja az issue-t, ha a függősége meg van vizsgálva. Its section `## Kutatás` has to be filled in. | ember, vagy ágens a user kérésére |
 | `draft --repo OWNER/REPO N` | Draftra állítja az issue-t | ember, vagy ágens a user kérésére |
 | `needs-human --repo OWNER/REPO N` | felteszi a `needs-human` labelt | az ágens, amikor elakad, a kérdések megírása után |
 | `answered --repo OWNER/REPO N` | leveszi a `needs-human` labelt | ember, vagy ágens a user kérésére, a válasz után |

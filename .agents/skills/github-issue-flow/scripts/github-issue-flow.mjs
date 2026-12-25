@@ -689,10 +689,10 @@ function requireDependencies(repo, number) {
 // it stays.
 const NOT_SHOWN = /^[ \t]*(?:(?:[*+-]|\d+[.)])[ \t]+)*(?<fence>`{3,}(?!.*`)|~{3,})[^]*?(?:^[ \t]*\k<fence>[`~]*[ \t]*$|$(?![^]))|(?<line>(?<!`)(?<code>`+)(?!`)(?:(?!\n(?:[ \t]*\n|[ \t]*(?:(?:[*+-]|\d+[.)])[ \t]+)*(?:`{3}|~{3})))[^])*?(?<!`)\k<code>(?!`))|^ {0,3}<!--[^]*?(?:-->|$(?![^]))|<!--(?:(?!\n[ \t]*\n)[^])*?-->/gmu;
 // What a form has in the place of the words that somebody has to write, and a tag of HTML. A link in angle brackets stays.
-const PLACEHOLDER = /\{\{.*?\}\}|<(?![^<>\n]*https?:)[^<>\n]*>/gu;
+const PLACEHOLDER = /\{\{[^{}\n]*\}\}|<(?![^<>\n]*https?:)[^<>\n]*>/gu;
 const RESEARCH_HEADING = /^Kutatás[ \t]*#*[ \t]*(?:\n|$)/;
 const SEARCHED = /^[ \t]*(?:[*-][ \t]+)?Keresve:.*[\p{L}\p{N}]/mu;
-const RESULT = /^[ \t]*(?:[*-][ \t]+)?Találat:[^]*?(?=^[ \t]*(?:[*-][ \t]+)?(?:Keresve|Nem igazolt|Találat):|^ {0,3}#{1,6}[ \t]|$(?![^]))/gmu;
+const RESULT = /^[ \t]*(?:[*-][ \t]+)?Találat:[^]*?(?=^[ \t]*(?:[*-][ \t]+)?(?:Keresve|Nem igazolt|Találat):|^ {0,3}#{1,6}[ \t]|^🤖|$(?![^]))/gmu;
 const NO_RESULT = /Találat:[ \t]*nincs\.?[ \t]*$/imu;
 
 // Whether a link leads out of the repository.

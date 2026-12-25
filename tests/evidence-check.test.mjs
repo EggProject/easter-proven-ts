@@ -181,6 +181,10 @@ await test("a description names the sources of a change of the plugin", async ()
         [`## Sources\n- Searched:\n- Found: ${LINK}`, FOUND],
         [`## Sources\n- Searched: types\n- Found: a method\n\n### Notes\n${LINK}`, FOUND],
         [`## Sources\n- Found:\n- Searched: ${LINK}`, FOUND],
+        [
+          `## Sources\n- Searched: types\n- Found: a method\n\n🤖 Generated with [x](${LINK})`,
+          FOUND,
+        ],
         [`## Sources\n- Searched: types\n- Found:\n- Unverified: ${LINK}`, FOUND],
         [`It drops \`<!--\` in a text.\n\n${SOURCES}\n\nA --> B`, SUCCESS],
         [`It drops <!-- in a text.\n\n${SOURCES}\n\nA --> B`, SUCCESS],

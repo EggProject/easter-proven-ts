@@ -21,6 +21,12 @@ const MOVED_DEFECTS = {
     [],
     FOUND,
   ],
+  "a different issue in the link": [
+    `## Defects moved to an issue\n- [#12](${REPOSITORY_ADDRESS}/issues/99): it needs the solver`,
+    ISSUE_REASON,
+    [],
+    FOUND,
+  ],
   "a line without a colon": ["## Defects moved to an issue\n- #12 #13", ISSUE_REASON, [], FOUND],
   "a line without the number of its issue": [
     `${MOVED}\n- ${REPOSITORY_ADDRESS}/issues/16: it needs the solver`,

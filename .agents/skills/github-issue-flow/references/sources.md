@@ -142,7 +142,7 @@ A terv ezekről hallgat; a skill kiegészíti őket, és megtartja:
 - A `list` parancs neve, kimenetének alakja (`#szám | státusz | milestone | labelek | hozzárendeltek | cím`, a `needs-human` issue-knál a válaszjelzés), és a mögötte álló REST- és GraphQL-hívások (lapozott issue-lista, események, kapcsolódó PR-ek, kommentek, review-kommentek, reviewk, a bot-kommentek kihagyása).
 - A draft PR üres committal nyílik, ha a felvételkor még nincs mit commitolni.
 - A `draft` csak nyitott issue-n ír (Backlog, Todo, In progress, In review); lezárt vagy státusz nélküli issue-n semmit nem ír.
-- A `ready` csak olyan Draft issue-n ír, amelynek van függőségi éle, vagy a beállításkommentjében `dependencies` sora, and whose section `## Kutatás` is filled in, és írás után visszaolvassa a státuszt.
+- A `ready` csak olyan Draft issue-n ír, amelynek van függőségi éle, vagy a beállításkommentjében `dependencies` sora, és írás után visszaolvassa a státuszt. The section `## Kutatás` of the issue also has to be filled in.
 - A `settings` `dependencies` kulcsa: miért nincs függősége az issue-nak.
 - A `queue` a keresett státuszneveket a planning-statuses listából veszi, kiírja a státusz nélküli nyitott issue-k számát, és a `--milestone` egy milestone-ra szűkít.
 - A `figyelmeztetés:` sor, ha egy lista eléri a korlátját.

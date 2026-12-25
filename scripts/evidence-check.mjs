@@ -25,7 +25,7 @@ const LETTER = /\p{L}/u;
 const NO_DEFECT = new RegExp(String.raw`${ITEM}None\.?[ \t]*$`, "imu");
 // The number of an issue or of a pull request, also as a link, and the reason after the colon.
 const REASON = new RegExp(
-  String.raw`${ITEM}\[?#(?<number>\d+)(?:\]\([^)\s]*\))?:(?<reason>.*)$`,
+  String.raw`${ITEM}\[?#(?<number>\d+)(?:\]\([^)\s]*\/\k<number>\))?:(?<reason>.*)$`,
   "gmu",
 );
 const SOURCES_HEADING = "Sources";

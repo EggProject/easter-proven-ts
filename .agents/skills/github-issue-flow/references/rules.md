@@ -28,7 +28,7 @@ A Draft az issue natív státusza, nem label.
 |---|---|
 | Mit jelent? | Az issue még nincs kész. Ágens magától nem kezd bele; a user kérésére megírja, elolvassa és módosítja. |
 | Mikor állítod Draftra? | Új issue-nál, amíg nincs benne a cél, az, hogy miből látszik, hogy kész, és hogy hogyan kell ellenőrizni. Akkor is, ha kérdés merül fel, amire még nincs válasz. |
-| Mikor veszed le? | Amikor mindhárom benne van, és a függősége meg van vizsgálva, and the section `## Kutatás` says what was searched on the web, and what was found or that nothing was. Ilyenkor Backlogra állítod (`ready`), és onnantól ágens felveheti. |
+| Mikor veszed le? | Amikor mindhárom benne van, és a függősége meg van vizsgálva. The section `## Kutatás` also has to say what was searched on the web, and what was found or that nothing was. Ilyenkor Backlogra állítod (`ready`), és onnantól ágens felveheti. |
 | Ki állítja? | Ember, vagy ágens a user kérésére. Az ágens által létrehozott új issue Draftként indul. |
 
 - A felületen létrehozott új issue alapból Backlog státuszt kap, ezért létrehozáskor a Draftot választod ki.
