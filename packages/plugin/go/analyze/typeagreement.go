@@ -1,0 +1,350 @@
+package analyze
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
+	shimstringutil "github.com/microsoft/typescript-go/shim/stringutil"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// The plugin works out itself what a generic, mapped or conditional type stands
+// for, because the checker drops the name of a contract. The checker knows
+// everything else about the same type: its fields, which of them are optional,
+// the members of a union. A shape that disagrees with it was worked out wrongly,
+// and would leave a value unchecked without a word, so it becomes CP200.
+
+// comparedType is a shape with the type of the checker it is compared with.
+type comparedType struct {
+	resolved *shape
+	declared *shimchecker.Type
+	// optional marks the type of an optional field, to which the checker adds
+	// undefined.
+	optional bool
+}
+
+// confirmed is resolved when the checker agrees with it, and otherwise a type
+// the plugin cannot check. An annotation inside of a generic declaration has no
+// type of its own: it is compared where the declaration is used.
+func (analyzer *Analyzer) confirmed(typeNode *shimast.Node, resolved *shape) *shape {
+	if analyzer.scope != nil || len(analyzer.incomplete) > settings.EmptyLength || isMadeReadonly(typeNode) {
+		return resolved
+	}
+
+	declared := analyzer.checker.GetTypeAtLocation(typeNode)
+	if analyzer.agrees(comparedType{resolved: resolved, declared: declared, optional: false}) {
+		return resolved
+	}
+
+	return newShape(shapeUnsupported, nodeText(sourceFileOf(typeNode), typeNode))
+}
+
+// isMadeReadonly reports whether an array type stands after readonly, where the
+// checker already gives it the type of the whole.
+func isMadeReadonly(typeNode *shimast.Node) bool {
+	outer := typeNode.Parent
+
+	return outer != nil && outer.Kind == shimast.KindTypeOperator &&
+		outer.AsTypeOperatorNode().Operator == shimast.KindReadonlyKeyword
+}
+
+// agrees reports whether a shape is built like a type of the checker. A type
+// inside of itself agrees where it stands again, also when it grows each time and
+// the checker makes a new type for it.
+func (analyzer *Analyzer) agrees(compared comparedType) bool {
+	if compared.declared == nil || isUncheckedShape(compared.resolved) {
+		return true
+	}
+
+	if known, found := analyzer.agreements[compared]; found {
+		return known
+	}
+
+	if analyzer.confirming[compared.resolved] {
+		return true
+	}
+
+	analyzer.agreements[compared] = true
+	analyzer.confirming[compared.resolved] = true
+	result := analyzer.partsAgree(compared.parts(), compared.types())
+	delete(analyzer.confirming, compared.resolved)
+	analyzer.agreements[compared] = result
+
+	return result
+}
+
+// parts are the members of the shape, without the undefined that an optional
+// field can have too.
+func (compared comparedType) parts() []*shape {
+	parts := partsOf(compared.resolved)
+	if !compared.optional {
+		return parts
+	}
+
+	return slices.DeleteFunc(slices.Clone(parts), func(part *shape) bool { return part.literal == undefinedText })
+}
+
+func (compared comparedType) types() []*shimchecker.Type {
+	types := typeParts(compared.declared)
+	if !compared.optional {
+		return types
+	}
+
+	return slices.DeleteFunc(slices.Clone(types), func(member *shimchecker.Type) bool {
+		return member.Flags()&shimchecker.TypeFlagsUndefined != noFlags
+	})
+}
+
+// isUncheckedShape reports whether the obligations of a shape are CP200 where
+// it matters already.
+func isUncheckedShape(resolved *shape) bool {
+	return resolved.kind == shapeUnsupported || resolved.kind == shapeAnything && resolved.unresolved
+}
+
+// partsOf takes a union and boolean apart, as the checker does.
+func partsOf(resolved *shape) []*shape {
+	switch {
+	case resolved.kind == shapeNever:
+		return nil
+	case resolved.kind == shapeUnion:
+		var parts []*shape
+		for _, member := range resolved.members {
+			parts = append(parts, partsOf(member)...)
+		}
+
+		return parts
+	default:
+		return distributed(resolved)
+	}
+}
+
+func typeParts(declared *shimchecker.Type) []*shimchecker.Type {
+	switch {
+	case declared.Flags()&shimchecker.TypeFlagsNever != noFlags:
+		return nil
+	case declared.Flags()&shimchecker.TypeFlagsUnion != noFlags:
+		return declared.Types()
+	default:
+		return []*shimchecker.Type{declared}
+	}
+}
+
+// partsAgree reports whether every part of a union is one of the other union.
+func (analyzer *Analyzer) partsAgree(parts []*shape, types []*shimchecker.Type) bool {
+	if slices.ContainsFunc(parts, isUncheckedShape) || slices.ContainsFunc(types, isOpenType) {
+		return true
+	}
+
+	parts = withoutAbsorbed(parts)
+
+	for _, part := range parts {
+		if !slices.ContainsFunc(types, func(one *shimchecker.Type) bool { return analyzer.partAgrees(part, one) }) {
+			return false
+		}
+	}
+
+	for _, one := range types {
+		if !slices.ContainsFunc(parts, func(part *shape) bool { return analyzer.partAgrees(part, one) }) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// withoutAbsorbed leaves out the literals and templates that stand in a union
+// beside string, number or bigint: for the checker, 5 | number is number.
+func withoutAbsorbed(parts []*shape) []*shape {
+	return slices.DeleteFunc(slices.Clone(parts), func(part *shape) bool {
+		return (part.kind == shapeLiteral || part.kind == shapePattern) &&
+			slices.ContainsFunc(parts, func(other *shape) bool {
+				return (other.kind == shapeScalar || other.kind == shapeTypeof) && primitiveOf(other) == primitiveOf(part)
+			})
+	})
+}
+
+// isOpenType reports whether a type accepts everything already, or depends on a
+// type parameter.
+func isOpenType(declared *shimchecker.Type) bool {
+	return declared.Flags()&(shimchecker.TypeFlagsAny|shimchecker.TypeFlagsInstantiableNonPrimitive) != noFlags ||
+		declared.Flags()&shimchecker.TypeFlagsIntersection != noFlags && slices.ContainsFunc(declared.Types(), isOpenType)
+}
+
+// partAgrees compares a shape that is no union with a type that is no union.
+func (analyzer *Analyzer) partAgrees(part *shape, declared *shimchecker.Type) bool {
+	flags := declared.Flags()
+
+	switch part.kind {
+	case shapeAnything:
+		return flags&shimchecker.TypeFlagsAnyOrUnknown != noFlags
+	case shapeScalar:
+		return flags&primitiveTypeFlags(part.contract.Primitive) != noFlags
+	case shapeTypeof:
+		return flags&primitiveTypeFlags(part.literal) != noFlags
+	case shapeLiteral:
+		return literalAgrees(part, declared)
+	case shapePattern:
+		return flags&(shimchecker.TypeFlagsTemplateLiteral|shimchecker.TypeFlagsString) != noFlags
+	case shapeIntersection:
+		return analyzer.intersectionAgrees(part, declared)
+	case shapeNonPrimitive:
+		return flags&shimchecker.TypeFlagsNonPrimitive != noFlags
+	default:
+		return flags&(shimchecker.TypeFlagsObject|shimchecker.TypeFlagsIntersection) != noFlags &&
+			analyzer.objectAgrees(part, declared)
+	}
+}
+
+// primitiveTypeFlags are the flags of the types whose values have a typeof name.
+func primitiveTypeFlags(name string) shimchecker.TypeFlags {
+	switch name {
+	case settings.NumberName:
+		return shimchecker.TypeFlagsNumber
+	case settings.StringName:
+		return shimchecker.TypeFlagsString
+	case bigIntegerName:
+		return shimchecker.TypeFlagsBigInt
+	default:
+		return shimchecker.TypeFlagsESSymbolLike
+	}
+}
+
+func literalAgrees(part *shape, declared *shimchecker.Type) bool {
+	flags := declared.Flags()
+
+	switch {
+	case part.literal == undefinedText:
+		return flags&(shimchecker.TypeFlagsUndefined|shimchecker.TypeFlagsVoid) != noFlags
+	case isNullish(part):
+		return flags&shimchecker.TypeFlagsNull != noFlags
+	case primitiveOf(part) == bigIntegerName:
+		return flags&shimchecker.TypeFlagsBigIntLiteral != noFlags &&
+			strings.TrimSuffix(declared.AsLiteralType().String(), "n") == strings.TrimSuffix(part.literal, "n")
+	case flags&shimchecker.TypeFlagsStringLiteral != noFlags:
+		return part.literal == javaScriptString(fmt.Sprint(declared.AsLiteralType().Value()))
+	default:
+		return flags&(shimchecker.TypeFlagsNumberLiteral|shimchecker.TypeFlagsBooleanLiteral) != noFlags &&
+			part.literal == fmt.Sprint(declared.AsLiteralType().Value())
+	}
+}
+
+// intersectionAgrees compares the fields of an intersection of object types,
+// and otherwise each of its members.
+func (analyzer *Analyzer) intersectionAgrees(part *shape, declared *shimchecker.Type) bool {
+	if _, known := analyzer.objectFields(part); known {
+		return analyzer.objectAgrees(part, declared)
+	}
+
+	types := []*shimchecker.Type{declared}
+	if declared.Flags()&shimchecker.TypeFlagsIntersection != noFlags {
+		types = declared.Types()
+	}
+
+	return !slices.ContainsFunc(part.members, func(member *shape) bool {
+		return !isUncheckedShape(member) && !slices.ContainsFunc(types, func(one *shimchecker.Type) bool {
+			return analyzer.agrees(comparedType{resolved: member, declared: one, optional: false})
+		})
+	})
+}
+
+// objectAgrees compares the elements of a collection or the fields of an object.
+func (analyzer *Analyzer) objectAgrees(part *shape, declared *shimchecker.Type) bool {
+	switch part.kind {
+	case shapeArray:
+		return shimchecker.Checker_isArrayType(analyzer.checker, declared) && analyzer.membersAgree(part, declared) &&
+			part.readonly == (declared.Symbol().Name() == readonlyArrayTypeName)
+	case shapeTuple:
+		return shimchecker.IsTupleType(declared) && analyzer.membersAgree(part, declared) &&
+			part.readonly == declared.TargetTupleType().IsReadonly()
+	case shapeMap, shapeSet:
+		symbol := declared.Symbol()
+
+		return symbol != nil && strings.HasSuffix(symbol.Name(), collectionNames[part.kind]) &&
+			analyzer.membersAgree(part, declared)
+	case shapeObject, shapeIntersection:
+		return analyzer.fieldsAgree(part, declared)
+	default:
+		return true
+	}
+}
+
+// collectionNames end the names of the collections: Map and ReadonlyMap.
+var collectionNames = map[shapeKind]string{shapeMap: mapTypeName, shapeSet: setTypeName}
+
+func (analyzer *Analyzer) membersAgree(part *shape, declared *shimchecker.Type) bool {
+	arguments := shimchecker.Checker_getTypeArguments(analyzer.checker, declared)
+	if len(arguments) != len(part.members) {
+		return false
+	}
+
+	for index, member := range part.members {
+		if !analyzer.agrees(comparedType{resolved: member, declared: arguments[index], optional: false}) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// fieldsAgree compares the fields of an object type in both directions: a field
+// the plugin does not know of would not be checked.
+func (analyzer *Analyzer) fieldsAgree(part *shape, declared *shimchecker.Type) bool {
+	fields, known := part.fields, !part.open
+	if part.kind == shapeIntersection {
+		fields, known = analyzer.objectFields(part)
+	}
+
+	properties := map[string]*shimast.Symbol{}
+	for _, property := range shimchecker.Checker_getPropertiesOfType(analyzer.checker, declared) {
+		properties[shimstringutil.CombineSurrogatePairs(property.Name())] = property
+	}
+
+	for _, one := range fields {
+		property, found := properties[one.name]
+		delete(properties, one.name)
+
+		if isUncheckedShape(one.shape) {
+			continue
+		}
+
+		if !found || !analyzer.fieldAgrees(one, property) {
+			return false
+		}
+	}
+
+	if !known {
+		return true
+	}
+
+	for _, property := range properties {
+		if isPlainProperty(property) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func (analyzer *Analyzer) fieldAgrees(one *field, property *shimast.Symbol) bool {
+	return one.optional == (property.Flags()&shimast.SymbolFlagsOptional != noFlags) &&
+		analyzer.agrees(comparedType{
+			resolved: one.shape,
+			declared: shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property),
+			optional: one.optional,
+		})
+}
+
+// internalNamePrefix begins the names the checker gives to what has no name in
+// the source, such as a symbol as a key.
+const internalNamePrefix = "\xFE"
+
+// isPlainProperty reports whether a property has a name that can be written as
+// text and is no accessor of a class, which has its own check.
+func isPlainProperty(property *shimast.Symbol) bool {
+	return !strings.HasPrefix(property.Name(), internalNamePrefix) &&
+		property.Flags()&(shimast.SymbolFlagsAccessor|shimast.SymbolFlagsPrototype) == noFlags
+}

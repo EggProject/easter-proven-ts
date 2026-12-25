@@ -78,7 +78,7 @@ func (analyzer *Analyzer) mappedFrom(typeNode *shimast.Node, source *shape) *sha
 		}
 	}
 
-	names, known := analyzer.mappedNames(typeNode, source)
+	keys, known := analyzer.mappedKeys(typeNode, source)
 	if !known {
 		return analyzer.notStructural(typeNode)
 	}
@@ -90,8 +90,8 @@ func (analyzer *Analyzer) mappedFrom(typeNode *shimast.Node, source *shape) *sha
 
 	resolved := newShape(shapeObject, nodeText(sourceFileOf(typeNode), typeNode))
 
-	for _, name := range names {
-		fields, isKnown := analyzer.mappedFields(typeNode, name, sourceFields)
+	for _, key := range keys {
+		fields, isKnown := analyzer.mappedFields(typeNode, key, sourceFields)
 		if !isKnown {
 			return analyzer.notStructural(typeNode)
 		}
@@ -106,25 +106,26 @@ func (analyzer *Analyzer) mappedFrom(typeNode *shimast.Node, source *shape) *sha
 	return resolved
 }
 
-// mappedNames are the keys of a mapped type before they are renamed.
-func (analyzer *Analyzer) mappedNames(typeNode *shimast.Node, source *shape) ([]string, bool) {
+// mappedKeys are the keys of a mapped type before they are renamed.
+func (analyzer *Analyzer) mappedKeys(typeNode *shimast.Node, source *shape) ([]*shape, bool) {
 	constraint := mappedConstraint(typeNode)
 	if isKeyof(constraint) && source != nil {
-		return propertyNames(analyzer.keysOf(constraint, source))
+		return keyLiterals(analyzer.keysOf(constraint, source))
 	}
 
-	return propertyNames(analyzer.shapeOf(constraint))
+	return keyLiterals(analyzer.shapeOf(constraint))
 }
 
 // mappedFields are the fields a mapped type makes of one key: one, or as many
 // as the type after "as" gives names.
-func (analyzer *Analyzer) mappedFields(typeNode *shimast.Node, name string, sources []*field) ([]*field, bool) {
+func (analyzer *Analyzer) mappedFields(typeNode *shimast.Node, key *shape, sources []*field) ([]*field, bool) {
 	mapped := typeNode.AsMappedTypeNode()
-	scope := analyzer.scope.inner(mapped.TypeParameter.Symbol(), literalShape(javaScriptString(name)))
-	names := []string{name}
+	scope := analyzer.scope.inner(mapped.TypeParameter.Symbol(), key)
+	name, _ := literalText(key)
+	names := []*shape{key}
 
 	if mapped.NameType != nil {
-		renamed, known := propertyNames(analyzer.shapeWithin(scope, mapped.NameType))
+		renamed, known := keyLiterals(analyzer.shapeWithin(scope, mapped.NameType))
 		if !known {
 			return nil, false
 		}
@@ -143,6 +144,7 @@ func (analyzer *Analyzer) mappedFields(typeNode *shimast.Node, name string, sour
 		optional: isModified(mapped.QuestionToken, origin != nil && origin.optional),
 		readonly: isModified(mapped.ReadonlyToken, origin != nil && origin.readonly),
 		private:  false,
+		numeric:  false,
 	}
 	if result.optional || origin != nil && origin.optional {
 		result.shape = withoutUndefined(result.shape)
@@ -152,7 +154,8 @@ func (analyzer *Analyzer) mappedFields(typeNode *shimast.Node, name string, sour
 
 	for _, renamed := range names {
 		next := result
-		next.name = renamed
+		next.name, _ = literalText(renamed)
+		next.numeric = !isStringLiteralText(renamed.literal)
 		fields = append(fields, &next)
 	}
 

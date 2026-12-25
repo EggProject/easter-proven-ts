@@ -103,6 +103,10 @@ type Analyzer struct {
 	// incomplete are the shapes that are being resolved, and waiting those that
 	// are filled after them.
 	incomplete map[*shape]bool
+	// agreements remember which shapes the types of the checker confirm, and
+	// confirming are the shapes that are being compared.
+	agreements map[comparedType]bool
+	confirming map[*shape]bool
 	waiting    []waitingShape
 	// comparing are the object types whose fields are being compared.
 	comparing map[*shape]bool
@@ -150,6 +154,8 @@ func New(
 		usedShapes:           map[typeUse]*shape{},
 		identities:           map[*shape]int{},
 		incomplete:           map[*shape]bool{},
+		agreements:           map[comparedType]bool{},
+		confirming:           map[*shape]bool{},
 		waiting:              nil,
 		comparing:            map[*shape]bool{},
 		contractDeclarations: map[*shimast.Node]bool{},

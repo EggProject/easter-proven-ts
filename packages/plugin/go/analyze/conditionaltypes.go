@@ -1,6 +1,8 @@
 package analyze
 
 import (
+	"slices"
+
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -156,9 +158,15 @@ func (analyzer *Analyzer) elementRelatesTo(
 		}
 
 		return analyzer.relatesTo(unionOf(source.members), element, inferred)
-	case shapeScalar, shapeLiteral, shapeTypeof, shapeFunction:
+	case shapeScalar, shapeLiteral, shapeTypeof, shapePattern, shapeFunction:
 		return notRelated
 	default:
+		// Every array has a length.
+		fields, known := analyzer.objectFields(source)
+		if known && !slices.ContainsFunc(fields, func(one *field) bool { return one.name == lengthProperty }) {
+			return notRelated
+		}
+
 		return undecidedRelation
 	}
 }
@@ -233,7 +241,7 @@ func (analyzer *Analyzer) functionRelatesTo(
 	inferred map[*shimast.Symbol]*shape,
 ) relation {
 	switch source.kind {
-	case shapeScalar, shapeLiteral, shapeTypeof, shapeArray, shapeTuple:
+	case shapeScalar, shapeLiteral, shapeTypeof, shapePattern, shapeArray, shapeTuple:
 		return notRelated
 	case shapeFunction:
 	default:

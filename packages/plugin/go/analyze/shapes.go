@@ -85,6 +85,9 @@ type field struct {
 	// private marks a private or protected member of a class, which is no key
 	// of its type.
 	private bool
+	// numeric marks a field whose name is written as a number, which is the key
+	// of its type then: 5, not "5".
+	numeric bool
 }
 
 // The positions of the members of a Map shape and of the element of an array
@@ -133,7 +136,7 @@ func (analyzer *Analyzer) shapeOf(typeNode *shimast.Node) *shape {
 		return known
 	}
 
-	resolved := analyzer.resolveShape(typeNode)
+	resolved := analyzer.confirmed(typeNode, analyzer.resolveShape(typeNode))
 	resolvedAnnotations[typeNode] = resolved
 
 	return resolved
@@ -656,6 +659,7 @@ func (analyzer *Analyzer) extend(resolved, base *shape) {
 func unsupportedField(name string) *field {
 	return &field{
 		name: name, shape: newShape(shapeUnsupported, name), optional: false, readonly: true, private: true,
+		numeric: false,
 	}
 }
 
@@ -769,6 +773,7 @@ func (analyzer *Analyzer) memberField(member *shimast.Node) (*field, bool) {
 		readonly: member.ModifierFlags()&shimast.ModifierFlagsReadonly != noFlags ||
 			member.Kind == shimast.KindGetAccessor,
 		private: isPrivate(member),
+		numeric: member.Name().Kind == shimast.KindNumericLiteral,
 	}, true
 }
 
@@ -777,6 +782,10 @@ func (analyzer *Analyzer) memberField(member *shimast.Node) (*field, bool) {
 func (analyzer *Analyzer) memberShape(member *shimast.Node, name string) (*shape, bool) {
 	switch member.Kind {
 	case shimast.KindPropertySignature, shimast.KindPropertyDeclaration:
+		if member.Type() == nil {
+			return unresolvedShape(), true
+		}
+
 		return analyzer.shapeOf(member.Type()), true
 	case shimast.KindGetAccessor:
 		// A getter of a class has its own check where it returns.
@@ -813,6 +822,7 @@ func (analyzer *Analyzer) parameterPropertyFields(constructor *shimast.Node) []*
 			optional: parameter.QuestionToken() != nil,
 			readonly: flags&shimast.ModifierFlagsReadonly != noFlags,
 			private:  isPrivate(parameter),
+			numeric:  false,
 		})
 	}
 

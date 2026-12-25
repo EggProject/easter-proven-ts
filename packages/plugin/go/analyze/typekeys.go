@@ -71,45 +71,69 @@ func (analyzer *Analyzer) keysOf(typeNode *shimast.Node, current *shape) *shape 
 	names := make([]*shape, settings.EmptyLength, len(fields))
 
 	for _, declared := range fields {
-		if !declared.private {
+		switch {
+		case declared.private:
+		case declared.numeric:
+			names = append(names, literalShape(declared.name))
+		default:
 			names = append(names, literalShape(javaScriptString(declared.name)))
-
-			// The key of a field that is written as a number is that number.
-			if literal, isNumber := finiteLiteral(declared.name); isNumber && literal.literal == declared.name {
-				names = append(names, literal)
-			}
 		}
 	}
 
 	return unionOf(names)
 }
 
-// propertyNames are the names that the literal types of a union stand for, as
-// keys of an object.
-func propertyNames(keys *shape) ([]string, bool) {
+// keyLiterals are the literal types of a union that can name fields: "price" and
+// 5, which names the field "5" and is a number all the same.
+func keyLiterals(keys *shape) ([]*shape, bool) {
+	literals := keys.members
+
 	switch keys.kind {
 	case shapeNever:
 		return nil, true
 	case shapeLiteral:
-		text, isText := literalText(keys)
-
-		return []string{text}, isText
+		literals = []*shape{keys}
 	case shapeUnion:
-		var names []string
+	default:
+		return nil, false
+	}
 
-		for _, member := range keys.members {
-			added, known := propertyNames(member)
+	var found []*shape
+
+	for _, literal := range literals {
+		if literal.kind == shapeUnion {
+			added, known := keyLiterals(literal)
 			if !known {
 				return nil, false
 			}
 
-			names = append(names, added...)
+			found = append(found, added...)
+
+			continue
 		}
 
-		return names, true
-	default:
-		return nil, false
+		if _, isText := literalText(literal); !isText {
+			return nil, false
+		}
+
+		found = append(found, literal)
 	}
+
+	return found, true
+}
+
+// propertyNames are the names that the literal types of a union stand for, as
+// keys of an object.
+func propertyNames(keys *shape) ([]string, bool) {
+	literals, known := keyLiterals(keys)
+	names := make([]string, settings.EmptyLength, len(literals))
+
+	for _, literal := range literals {
+		name, _ := literalText(literal)
+		names = append(names, name)
+	}
+
+	return names, known
 }
 
 // literalText is the text of a string or number literal type, as a key or

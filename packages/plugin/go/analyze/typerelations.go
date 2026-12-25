@@ -94,7 +94,12 @@ func (analyzer *Analyzer) isUnknownRelation(current *shape) bool {
 const bigIntegerName = "bigint"
 
 func isPrimitiveShape(current *shape) bool {
-	return current.kind == shapeScalar || current.kind == shapeLiteral || current.kind == shapeTypeof
+	switch current.kind {
+	case shapeScalar, shapeLiteral, shapeTypeof, shapePattern:
+		return true
+	default:
+		return false
+	}
 }
 
 // primitiveRelates compares a number, a string, a literal and so on with a type
@@ -125,6 +130,8 @@ func primitiveOf(current *shape) string {
 	switch {
 	case current.kind == shapeScalar:
 		return current.contract.Primitive
+	case current.kind == shapePattern:
+		return settings.StringName
 	case current.kind == shapeTypeof || isNullish(current):
 		return current.literal
 	case current.literal == settings.TrueText || current.literal == settings.FalseText:
@@ -152,7 +159,7 @@ func (analyzer *Analyzer) objectRelates(source, target *shape) relation {
 	switch {
 	case target.kind == shapeNonNullish:
 		return related
-	case source.kind == shapeNonNullish || source.kind == shapeIntersection:
+	case source.kind == shapeNonNullish || source.kind == shapeIntersection && !analyzer.isObjectIntersection(source):
 		return undecidedRelation
 	case target.kind == shapeNonPrimitive:
 		return related
@@ -164,11 +171,35 @@ func (analyzer *Analyzer) objectRelates(source, target *shape) relation {
 		}
 
 		return analyzer.relates(unionOf(source.members), target.element())
-	case target.kind == shapeObject && source.kind == shapeObject:
+	case target.kind == shapeTuple && source.kind == shapeTuple:
+		return analyzer.tuplesRelate(source, target)
+	case target.kind == shapeObject && (source.kind == shapeObject || source.kind == shapeIntersection):
 		return analyzer.fieldsRelate(source, target)
 	default:
 		return undecidedRelation
 	}
+}
+
+// isObjectIntersection reports whether an intersection is an object type with
+// known fields, such as Item & { extra: number }.
+func (analyzer *Analyzer) isObjectIntersection(current *shape) bool {
+	_, known := analyzer.objectFields(current)
+
+	return known
+}
+
+// tuplesRelate compares two tuples element by element, as in [Item] extends [never].
+func (analyzer *Analyzer) tuplesRelate(source, target *shape) relation {
+	if len(source.members) != len(target.members) || source.readonly && !target.readonly {
+		return notRelated
+	}
+
+	result := related
+	for index, member := range source.members {
+		result = bothRelate(result, analyzer.relates(member, target.members[index]))
+	}
+
+	return result
 }
 
 // fieldsRelate compares two object types by their fields. A type inside of

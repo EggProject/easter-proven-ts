@@ -89,8 +89,12 @@ func (analyzer *Analyzer) intersectionOf(members []*shape) *shape {
 	}
 
 	if index := slices.IndexFunc(parts, isNonNullish); index != notFound {
-		if others := slices.Delete(slices.Clone(parts), index, index+singleMember); len(others) == singleMember &&
-			others[elementMember].kind == shapeUnion {
+		others := slices.Delete(slices.Clone(parts), index, index+singleMember)
+
+		switch {
+		case slices.ContainsFunc(others, isNullish):
+			return newShape(shapeNever, "never")
+		case len(others) == singleMember && others[elementMember].kind == shapeUnion:
 			return withoutNullish(others[elementMember])
 		}
 	}
