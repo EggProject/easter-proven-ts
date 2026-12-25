@@ -204,19 +204,19 @@ flowchart TD
     S -->|yes| T["/security-review, once"]
     S -->|no| F
     T --> F["Verify each finding, repair the true ones with a failing test"]
-    F --> G{"Has /code-review run exactly once, and did a repair change code since?"}
-    G -->|yes| R["/code-review once more, at the same level"]
+    F --> G{"Is the number of lines above 0 now, and has /code-review not run, or did code change since its last run?"}
+    G -->|yes| R["/code-review again, at the same level; for the first run the number of lines decides"]
     R --> F
     G -->|no| Z(["Review rounds"])
 ```
 
-- **The author of a change of code runs the skill `code-review` of Claude Code.** When no code changes after its last run, no independent review follows ("Review rounds"). So commit first, and write the full hash of the commit that the last run read into the pull request. The number of changed lines decides the level, and nothing else does: more than 100 is `medium`, 1 to 100 is `low`, and with 0 it does not run. This command, run in the root of the repository, counts the added and the deleted lines without documents, tests and lock files:
+- **The author of a change of code runs the skill `code-review` of Claude Code.** It is the review of the code: no independent review of the code follows ("Review rounds"). So commit first, and write the full hash of the commit that the last run read into the pull request. The number of changed lines decides the level, and nothing else does: more than 100 is `medium`, 1 to 100 is `low`, and with 0 it does not run. This command, run in the root of the repository, counts the added and the deleted lines without documents, tests and lock files:
 
   ```bash
   git diff --numstat refs/remotes/origin/<base>...HEAD -- . ':(exclude)*.md' ':(exclude)*package-lock.json' ':(exclude)*go.sum' ':(exclude,glob)**/test/**' ':(exclude,glob)**/tests/**' ':(exclude,glob)**/testdata/**' ':(exclude)*_test.go' ':(exclude)*.test.*' | awk '{ lines += $1 + $2 } END { print lines + 0 }'
   ```
 
-  The call names the level and the target: `/code-review medium refs/remotes/origin/<base>...HEAD`. When the repair of a finding, of this skill or of `security-review`, changed code after its first run, it runs once more at the same level, and never a third time.
+  The call names the level and the target: `/code-review medium refs/remotes/origin/<base>...HEAD`. When code changed after a run, for example by the repair of a finding of this skill or of `security-review`, it runs again at the same level, as often as that happens. No number of runs ends this, only a run after which no code changed.
 - **The author repairs the findings, without the option `--fix`,** because a repair by `--fix` can open a new hole while every test stays green. The author verifies each finding, writes a test that fails, and then repairs it. A finding that is not true changes nothing; write down why.
 - **The skill `security-review` runs once, in the same place, when the change touches one of these parts, and otherwise not at all:** a workflow, a permission or a secret; the reading of text from outside (an issue, a comment, an event, a package); the start of an external program or a shell; a download, a new dependency or an install script; a script that deletes, pushes or publishes. The number of lines does not matter here, because a new dependency can change nothing but a lock file. When only documents or tests changed, it does not run.
 
@@ -224,8 +224,10 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    P["The pull request is a draft: bring in the base branch, and resolve a conflict"] --> S{"Does the change outside the wiki need a review?"}
-    S -->|yes| A["Review everything outside the wiki, by the list of grounds"]
+    P["The pull request is a draft: bring in the base branch, and resolve a conflict"] --> S{"What does the change outside the wiki still need?"}
+    S -->|"code-review: the change has lines of code, and code changed since the last run or none has run"| CR["/code-review and its repairs, as in The author's own review"]
+    CR --> P
+    S -->|"an independent review: the change has no line of code, and no accepted review is valid"| A["Review everything outside the wiki, by the list of grounds"]
     A --> B{"Was a real defect found?"}
     B -->|no| P
     B -->|yes| C{"Do the repairs have to stop?"}
@@ -241,7 +243,7 @@ flowchart TD
     K -->|"no, a remark"| I
     H --> I["Another fresh run reads only the commits of the repair"]
     I --> B
-    S -->|no| W{"Does the change of the wiki need its two reviews?"}
+    S -->|nothing| W{"Does the change of the wiki need its two reviews?"}
     W -->|yes| X["The two reviews of the wiki"]
     X --> Y{"Did both accept?"}
     Y -->|no| C
@@ -260,20 +262,22 @@ flowchart TD
     T --> N
 ```
 
-- **A change needs no independent review when `code-review` has run on it and no code has changed since its last run.** The skill reads the change in [a subagent with a context window of its own](https://code.claude.com/docs/en/code-review-local), not in the run that wrote it, so a second review of the same code repeats the work. Code is here every file that is not a `*.md` file, also a test. The proof is that these two commands, run in the root of the repository, print nothing; `<commit>` is the commit that the last run read:
+- **The review of a change of code is `code-review`, and no independent review of the code follows.** When code has changed since its last run, `code-review` runs again. The skill reads the change in [a subagent with a context window of its own](https://code.claude.com/docs/en/code-review-local), not in the run that wrote it, so a second review of the same code repeats the work. Code is here every file that is not a `*.md` file, also a test. The proof that no code has changed is that these two commands, run in the root of the repository, print nothing; `<commit>` is the commit that the last run read:
 
   ```bash
   git log --first-parent --no-merges --format= --name-only <commit>..HEAD -- . ':(exclude)*.md'
   git log --first-parent --merges --format= --remerge-diff <commit>..HEAD
   ```
 
-  The independent review stays when code changed after the last run, and when `code-review` did not run because no line of code changed. The two reviews of the wiki always stay.
+  A change without a changed line of code, by the command of "The author's own review", has no run of `code-review` and gets the independent review. The two reviews of the wiki always stay.
 - **A change also needs no review when an accepted one is still valid for it;** "Merge" says when that is so. After a resolved conflict none is valid any more. A pull request that changes only the wiki begins with the reviews of the wiki.
 - **The same class of defect in a third round of review stops the repairs.** This holds for every review, also for those of the wiki. Findings are of one class when they come from the same cause, also in another file or sentence. The next step is then no further repair of the single finding: read the findings of all rounds together, name the cause they share, and remove it at once in every place that has it. Then the next review starts.
 - **The reviews of the wiki start only after the review of everything else has accepted it,** because the review of a page is wasted when the code it describes is rejected.
 - **From the second round on, the review of the text of the wiki reads only what changed since the last round.** An old sentence stops the work only when it is false or misleading. The review of the truth stays complete in every round.
 
 #### Who repairs a finding
+
+This section is about the independent review and the reviews of the wiki. A finding of `code-review` is repaired as "The author's own review" says, and its runs do not count here.
 
 | Files | Who repairs | Who looks at the repair |
 | --- | --- | --- |
@@ -358,7 +362,7 @@ Everything else is a remark. A remark that is a real defect is repaired too, but
      The label is needed beside the lists of step 2, because these show only the runs of this head: the run for a comment in the conversation of the pull request stands on the default branch, and the run for an earlier review can stand on an earlier head. When the command prints the label, first follow the section "A path that was sent" in `references/rules.md` of the skill `github-issue-flow`. Then begin again with step 1, because the edit of a review starts a new run on this head.
 
   When the base branch has moved since, also without a conflict, bring it in as "The base branch check" says, and wait for green CI on the new head. When it brings a conflict, run `gh pr ready <n> --undo` first, because the resolved conflict needs a new review.
-- **An accepted review stays valid when only the base branch came into the branch after it, without a conflict.** Green CI on the new head is enough then, because it runs on both changes together. This is a deliberate exception from the principle `evidence-bound-to-the-exact-version` of the skill `engineering-principles`, and it covers only the review: the CI has to be green on exactly the head that is merged. After a resolved conflict, or any other change, the new head needs a new review. Which change ends the validity of a run of `code-review` stands in "Review rounds".
+- **An accepted review stays valid when only the base branch came into the branch after it, without a conflict.** Green CI on the new head is enough then, because it runs on both changes together. This is a deliberate exception from the principle `evidence-bound-to-the-exact-version` of the skill `engineering-principles`, and it covers only the review: the CI has to be green on exactly the head that is merged. After a resolved conflict, or any other change, the new head needs a new review. For a change of code, that review is a new run of `code-review` ("Review rounds").
 - **An accepted review of the code also stays valid when only the wiki changed after it.** Then only the reviews of the wiki run again. The proof is that these two commands, run in the root of the repository, print nothing; `<commit>` is the commit whose code was accepted. The first lists the files of the own commits since then, and the second shows every merge since then that had a conflict or in which something was changed by hand:
 
   ```bash
