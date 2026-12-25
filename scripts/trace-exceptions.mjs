@@ -65,6 +65,17 @@ const STATED_WITHOUT_USE = [
     used: new RegExp(String.raw`^${FIXTURES}[^/]+/vendor/.+\.js$`, "u"),
   },
   {
+    reason: "the declaration beside it says what it exports, and only that is read",
+    step: /^fixtures coverage-calls$/u,
+    used: new RegExp(String.raw`^${FIXTURES}coverage-calls/declared/lowest\.js$`, "u"),
+  },
+  {
+    reason:
+      "a bundler would use it in place of the package, and the fixture shows that the plugin does not see that",
+    step: /^fixtures known-hole-silent-package-modules$/u,
+    used: new RegExp(String.raw`^${FIXTURES}known-hole-silent-package-modules/own/.+\.mjs$`, "u"),
+  },
+  {
     reason:
       "it imports the package.json, and the trace cannot tell that from the look of TypeScript into the one of every package",
     step: /^fixtures coverage-ecmascript-modules$/u,
@@ -72,7 +83,7 @@ const STATED_WITHOUT_USE = [
   },
   {
     reason: "it is compiled and does not run, so only the types of the package are read",
-    step: /^fixtures coverage-jsx-and-packages$/u,
+    step: /^fixtures (?:coverage-jsx-and-packages|known-hole-silent-package-modules)$/u,
     used: /^react$/u,
   },
 ];

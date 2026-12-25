@@ -46,6 +46,16 @@ const EXAMPLE_DATA = {
   "react-vite": ABOVE_VITE,
   "vanilla-vite": ABOVE_VITE,
 };
+/**
+ * What a fixture reads besides its own folder and the plugin.
+ * @type {Readonly<Record<string, Inputs["files"]>>}
+ */
+const FIXTURE_DATA = {
+  // Its moduleSuffixes make TypeScript look for the declarations of the library under a second name.
+  "known-hole-silent-resolution-modules": [
+    /^packages\/types\/(?:index|internal)\.fake\.(?:d\.)?tsx?$/u,
+  ],
+};
 // What the renaming test copies of a fixture.
 const RENAMED_FILES = ["src/main.ts", "tsconfig.json"];
 
@@ -109,7 +119,7 @@ const fixtureStep = async (item, { dependencies, files, plugin }) => {
   const folder = `${FIXTURES}${item}/`;
   const own = files.filter((file) => file.startsWith(folder));
   const packages = await packagesImportedIn(own, dependencies);
-  const inputs = { files: [folder], packages };
+  const inputs = { files: [folder, ...(FIXTURE_DATA[item] ?? [])], packages };
   return oneTest({ inputs, item, name: "fixtures", title: `fixture ${item}` }, plugin);
 };
 
