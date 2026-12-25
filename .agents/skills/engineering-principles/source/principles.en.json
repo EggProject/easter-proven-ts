@@ -31,6 +31,11 @@
       "key": "korlat-comment-scope",
       "text": "🧭 **Scope of the comment rule:** the ban on explanatory code comments, including the “A new explanatory comment in the code” item in the “Violated when” list, applies only to a single private repo for now, not to the other repos, so that deleting comments in a repo that follows an upstream does not cause conflicts when upstream changes are pulled in.",
       "source_hash": "c5ce3809e82bae3adabcb616f14e7b783a362cb4d8460b88498358426cd26b61"
+    },
+    {
+      "key": "bizonyitek-review-scope",
+      "text": "🧭 **Scope of the repair by the reviewer:** where the review rules of the repository let the reviewer repair what it found, the one who judges may write into the change. It does not judge its own commits: that would stay a violation, by the item “The reviewer pushes a fix, and it is accepted without a new verdict” in the “Violated when” list.",
+      "source_hash": "94b155006678ae83238f20d2132391c042493c9b73a8f0a8efc771de1e95fcfa"
     }
   ],
   "principles": [

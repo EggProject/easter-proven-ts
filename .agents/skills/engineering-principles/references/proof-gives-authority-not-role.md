@@ -17,3 +17,7 @@ Once there is evidence, a human stamp adds little to the correctness of the chan
 - A merge on a person's word, with no evidence
 - A separate path to main that bypasses the checks
 - The reviewer pushes a fix, and it is accepted without a new verdict
+
+## Scope
+
+🧭 **Scope of the repair by the reviewer:** where the review rules of the repository let the reviewer repair what it found, the one who judges may write into the change. It does not judge its own commits: that would stay a violation, by the item “The reviewer pushes a fix, and it is accepted without a new verdict” in the “Violated when” list.
