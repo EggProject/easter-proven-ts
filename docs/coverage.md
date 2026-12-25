@@ -45,7 +45,7 @@ flowchart TD
 - BUG: the plugin crashes, a correct program is disproved, or the emitted code of a correct program throws.
 - NOT PROBED: no probe yet.
 
-A status holds for the forms its probe shows, because no list of programs is complete. Another form of the same construct can have another result, and a row can point to the row of such a hole. The rows with the status SILENT or BUG are the list of the known holes. A new one goes into the row of its cause, with a function in its probe, or into a row of its own when no row has that cause.
+A status holds for the forms its probe shows, because no list of programs is complete. Another form of the same construct can have another result, and a row can point to the row of such a hole. The rows with the status SILENT or BUG are the list of the known holes that a probe shows. A new one goes into the row of its cause, with a function in its probe, or into a row of its own when no row has that cause.
 
 A known defect belongs to an issue. A row with the status SILENT or BUG therefore links its issue in the last cell, and so does a row with the status RUNTIME-ONLY, unless it says that the result is so by nature, because no build can see the caller or the code. The proof and the plan of the repair stand in the issue. Rows with the same cause link the same issue. The wiki has no list of the defects.
 
