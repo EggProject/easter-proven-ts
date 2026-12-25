@@ -87,10 +87,10 @@ const runSteps = async (steps, limit, runCommand) => {
 };
 
 /**
- * Says which steps do not run.
+ * Says which steps the preparation left out.
  * @param {readonly Step[]} skipped - The steps.
  * @returns {void}
- * @throws {Error} In continuous integration, whatever left them out: a step that did not run must never look like one that passed.
+ * @throws {Error} In continuous integration, when there is one: a step that did not run must never look like one that passed.
  */
 const reportSkipped = (skipped) => {
   const names = skipped.map((step) => labelOf(step)).join(", ");

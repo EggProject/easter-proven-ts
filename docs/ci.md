@@ -39,7 +39,7 @@ The changed program decides that itself, so a defect in it could leave out its o
 
 - The job `format` tests what selects, runs and traces the steps, and the workflows, for every pull request and without asking the selection: `tests/affected.test.mjs`, `tests/run.test.mjs`, `tests/steps.test.mjs`, `tests/trace.test.mjs` and `tests/workflows.test.mjs`.
 - A job leaves out its steps only when the answer of the selection is the text `false`. When the answer does not arrive, the job runs.
-- In the CI a selected step that did not run fails the run, whatever left it out.
+- Where a step is left out because z3 is missing, `npm test` ends with an error in the CI. On the computer it names the step and goes on.
 
 ## An example
 

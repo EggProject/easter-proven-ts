@@ -42,28 +42,30 @@ const runTests = async (names, variables = {}) => {
 };
 
 /**
- * What strace writes when the check of the format opened its formatter. The other files that it states are in scripts/trace-exceptions.mjs.
+ * What strace writes when a program opened a file of the disposable repository.
+ * @param {string} file - The path from the root.
  * @returns {Promise<string>} The line.
  */
-const completeTrace = async () => {
+const opened = async (file) => {
   // On macOS the temporary folder is a link, and the programs see the folder that it leads to.
   const folder = await realpath(directory);
-  const program = path.join(folder, "node_modules", "oxfmt", "index.js");
-  return `openat(AT_FDCWD<${folder}>, "${program}", O_RDONLY) = 3<${program}>`;
+  const target = path.join(folder, file);
+  return `openat(AT_FDCWD<${folder}>, "${target}", O_RDONLY) = 3<${target}>`;
 };
 
 /**
- * Runs the check of the format in the disposable repository under the stand-in for strace.
+ * Runs a step in the disposable repository under the stand-in for strace.
+ * @param {string} name - The name of the step.
  * @param {string} trace - What strace writes.
- * @param {number} status - The exit status of the check.
+ * @param {number} status - The exit status of the step.
  * @returns {Promise<import("#scripts/child-process.mjs").CapturedRun>} The exit status and the output.
  */
-const runTracedFormat = async (trace, status) => {
+const runTraced = async (name, trace, status) => {
   return withDirectory(async (programs) => {
     const file = path.join(programs, "trace.txt");
     await writeFile(file, `${trace}\n`);
     await writeExecutable(path.join(programs, "strace"), FAKE_STRACE);
-    return runTests(["--trace", "format"], {
+    return runTests(["--trace", name], {
       FAKE_STATUS: String(status),
       FAKE_TRACE: file,
       PATH: [programs, ...WITHOUT_PACKAGES].join(path.delimiter),
@@ -99,18 +101,33 @@ await suite("a run of npm test", async () => {
       assert.match(output, /did not run, although the CI needs them: fixtures config-disabled/u);
     }
   });
+});
 
+await suite("a run of npm test under a trace, as in the CI", async () => {
+  beforeEach(reset);
   await test("a traced step passes only when it succeeds and reads what it states", async () => {
     await write("docs/performance.md");
-    const trace = await completeTrace();
-    const passed = await runTracedFormat(trace, SUCCESS);
+    // The other files that the check of the format states are in scripts/trace-exceptions.mjs.
+    const trace = await opened("node_modules/oxfmt/index.js");
+    const passed = await runTraced("format", trace, SUCCESS);
     assert.equal(passed.status, SUCCESS, passed.output);
-    const failed = await runTracedFormat(trace, FAILED);
+    const failed = await runTraced("format", trace, FAILED);
     assert.notEqual(failed.status, SUCCESS);
     assert.doesNotMatch(failed.output, /✖/u);
-    const unread = await runTracedFormat("", SUCCESS);
+    const unread = await runTraced("format", "", SUCCESS);
     assert.notEqual(unread.status, SUCCESS);
     assert.match(unread.output, /^✖ format does not read oxfmt, but/mu);
+  });
+
+  await test("a traced step that reads a file it does not state fails", async () => {
+    await write(".golangci.yml");
+    const { output, status } = await runTraced(
+      "lint-go",
+      await opened("scripts/setup.sh"),
+      SUCCESS,
+    );
+    assert.notEqual(status, SUCCESS);
+    assert.match(output, /^✖ lint-go reads scripts\/setup\.sh, but/mu);
   });
 });
 
