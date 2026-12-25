@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	shimcompiler "github.com/microsoft/typescript-go/shim/compiler"
 	"github.com/microsoft/typescript-go/shim/tspath"
 	"github.com/microsoft/typescript-go/shim/vfs"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
@@ -89,6 +90,14 @@ func (folder virtualFolder) DirectoryExists(path tspath.RootedDirectoryPath) boo
 	return string(path) == folder.path || folder.FS.DirectoryExists(path)
 }
 
+// parsedFiles shares the parsed declaration files of the library among the
+// programs that are open side by side: loading and checking them again for each
+// program was most of the work of a test (docs/performance.md). The plugin
+// changes no syntax tree, and the cache compares the text of a file.
+//
+//nolint:gochecknoglobals // the tests of the package share it on purpose
+var parsedFiles = shimcompiler.NewParsedFileCache()
+
 // analyzeProject analyses the modules of a virtual project, listed in its
 // configuration in the order given.
 func analyzeProject(
@@ -109,7 +118,7 @@ func analyzeProject(
 
 	overlay.Set(
 		filepath.Join(directory, "tsconfig.json"),
-		`{"compilerOptions":{"strict":true,"target":"ES2022","lib":["ESNext","DOM"],`+
+		`{"compilerOptions":{"strict":true,"skipDefaultLibCheck":true,"target":"ES2022","lib":["ESNext","DOM"],`+
 			`"module":"commonjs","rootDir":"src"},`+
 			`"files":[`+strings.Join(names, ",")+`]}`,
 	)
@@ -117,6 +126,7 @@ func analyzeProject(
 	var options driver.LoadProgramOptions
 
 	options.FS = overlay
+	options.ParsedFiles = parsedFiles
 
 	program, parseDiagnostics, loadError := driver.LoadProgram(
 		directory,
