@@ -163,7 +163,10 @@ func (analyzer *Analyzer) namesPlainData(
 
 // declaresPlainData reports whether a type alias or an interface, with what
 // it extends, is plain data. A type of the library, a type parameter, a class
-// and an enum are not.
+// and an enum are not. The file decides for a type of the library, not what its
+// declaration leads to: in an excluded package nobody checks that the file with
+// Contract beside it is the one of the library, and another one can make a
+// condition type a plain number.
 func (analyzer *Analyzer) declaresPlainData(declaration *shimast.Node, seen map[*shimast.Node]bool) bool {
 	if seen[declaration] {
 		return true

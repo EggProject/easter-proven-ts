@@ -4,6 +4,8 @@ import (
 	"maps"
 	"strings"
 	"testing"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // These tests hold which files belong to a package in "exclude": those of a
@@ -355,6 +357,54 @@ func TestLibraryOfAnExcludedLinkedPackage(test *testing.T) {
 					mainFile:   "import type { Price } from \"lodash\";\nexport const price: Price = 1;\n",
 				},
 				links: map[string]string{excludedLink: shopPackage}, options: nil, roots: []string{mainFile},
+				exclude: []string{excludedPackage},
+			}), one.want...)
+		})
+	}
+}
+
+// Nobody checks the internal file of a library that an excluded package brings.
+// Its condition types stay condition types, whatever that file makes of them.
+func TestConditionTypeOfAnExcludedLibraryIsNoPlainData(test *testing.T) {
+	test.Parallel()
+
+	index, internal := libraryFile(test, libraryIndex), libraryFile(test, libraryInternal)
+	plainNumber := strings.Replace(internal, "= Base;", "= number;", settings.EveryMatch)
+
+	if plainNumber == internal {
+		test.Fatal("the internal file of the library declares no type that is its Base")
+	}
+
+	for name, one := range map[string]struct {
+		internal string
+		shop     string
+		want     []string
+	}{
+		"the internal file of the library": {
+			internal: internal, shop: "PositiveNumber", want: []string{notProvenImport("./shop.data")},
+		},
+		"another internal file": {
+			internal: plainNumber, shop: "PositiveNumber", want: []string{notProvenImport("./shop.data")},
+		},
+		"a plain type of another file": {
+			internal: plainNumber, shop: "Count", want: nil,
+		},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			expectMessages(test, analyzeProject(test, temporaryProject{
+				files: map[string]string{
+					excludedLink + cellFile:         index,
+					excludedLink + "/internal.d.ts": one.internal,
+					excludedLink + "/count.d.ts":    "export type Count = number;\n",
+					namedData: "import type { PositiveNumber } from \"lodash\";\n" +
+						"import type { Count } from \"lodash/count\";\nexport const shop: " + one.shop + ";\n",
+					"src/shop.data": "",
+					mainFile: "import { shop } from \"./shop.data\";\n" +
+						"export function use(): void { void shop; }\n",
+				},
+				links: nil, options: map[string]any{arbitraryExtensionsOption: true}, roots: []string{mainFile},
 				exclude: []string{excludedPackage},
 			}), one.want...)
 		})
