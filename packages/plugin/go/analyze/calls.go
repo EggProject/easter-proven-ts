@@ -255,6 +255,21 @@ func (prover *prover) obligateLent(
 // forEach, reduce and reduceRight as loops, sort and toSorted as
 // permutations, and the methods of arrayOperations.
 func (prover *prover) modelledArrayCall(node, callee *shimast.Node, receiver value) (value, bool) {
+	result, found := prover.arrayModel(node, callee, receiver)
+	if !found || !isMemberAccess(callee) || !prover.analyzer.replacesMethod(callee) {
+		return result, found
+	}
+
+	// A function of the project can stand in the place of the method. What the
+	// model asks for still has to hold, but it shows neither the result nor how
+	// often the callback runs and with which values.
+	label := nodeText(prover.file, node)
+	prover.havoc(node, "assigned in "+label+", whose method the project can replace")
+
+	return prover.opaqueOf(node, label), true
+}
+
+func (prover *prover) arrayModel(node, callee *shimast.Node, receiver value) (value, bool) {
 	if prover.analyzer.isInlinedForEach(node) {
 		return prover.forEachLoop(node, callee, receiver), true
 	}

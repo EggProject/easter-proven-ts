@@ -136,6 +136,11 @@ func (prover *prover) executeFor(statement *shimast.Node) {
 func (prover *prover) executeForOf(statement *shimast.Node) {
 	loop := statement.AsForInOrOfStatement()
 	iterable := prover.value(loop.Expression)
+	if prover.analyzer.methodOverridden(iteratorSymbol) {
+		// Its iterator can give other values than its elements.
+		iterable = unknownValue()
+	}
+
 	label := "element of " + nodeText(prover.file, loop.Expression)
 
 	specification := prover.statementLoop(statement, "for...of loop", nil, loop.Statement)

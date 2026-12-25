@@ -51,11 +51,28 @@ func (walker *ownershipWalker) unnamedAccess(object *shimast.Node, kind memberKi
 // name that is not known can run an accessor that changes something. An array
 // has one only where the project defines it for an element.
 func (analyzer *Analyzer) unnamedRuns(object *shimast.Node, kind memberKind) bool {
-	if analyzer.isArrayLikeNode(object) {
-		return analyzer.overriddenRuns([]string{anyName})
-	}
+	return analyzer.libraryRuns([]*shimast.Node{object}, analyzer.unnamedMembers(object, kind))
+}
 
-	return analyzer.accessorsChange(kind)
+// unnamedMembers are the accessors that can be behind a member whose name is
+// not known.
+func (analyzer *Analyzer) unnamedMembers(object *shimast.Node, kind memberKind) memberKind {
+	switch {
+	case kind == setterMember:
+		return writeMember
+	case analyzer.isArrayLikeNode(object):
+		return elementsMember
+	default:
+		return readMember
+	}
+}
+
+// libraryRuns reports whether the language or the standard library can run code
+// of the project for some values that changes something.
+func (analyzer *Analyzer) libraryRuns(values []*shimast.Node, kinds ...memberKind) bool {
+	disturbed := analyzer.disturbedByLibrary(values, kinds...)
+
+	return !disturbed.changesNothing()
 }
 
 // accessorRuns applies what the accessors behind a member do.
@@ -107,14 +124,9 @@ func (walker *ownershipWalker) converted(values ...*shimast.Node) {
 }
 
 // conversionRuns reports whether converting one of the values to a number or
-// a string can run code of the project.
+// a string can run code of the project that changes something.
 func (analyzer *Analyzer) conversionRuns(values ...*shimast.Node) bool {
-	return slices.ContainsFunc(values, func(value *shimast.Node) bool {
-		current := analyzer.checker.GetTypeAtLocation(value)
-		isObject := analyzer.isReferenceType(current) || analyzer.hidesObject(value)
-
-		return !analyzer.foreignType(current) || isObject && analyzer.overriddenRuns(conversionMembers())
-	})
+	return analyzer.libraryRuns(values, convertedMember)
 }
 
 // convertsOperands reports whether an operator converts objects to numbers
@@ -165,12 +177,79 @@ func (walker *ownershipWalker) iterated(value *shimast.Node) {
 }
 
 // iterationRuns reports whether iterating a value can run code of the
-// project.
+// project that changes something.
 func (analyzer *Analyzer) iterationRuns(value *shimast.Node) bool {
-	current := analyzer.checker.GetTypeAtLocation(value)
+	disturbed := analyzer.disturbedByIteration(value)
 
-	return !analyzer.iteratesOutside(current) ||
-		analyzer.isReferenceType(current) && analyzer.overriddenRuns(iterationMembers())
+	return !disturbed.changesNothing()
+}
+
+// disturbedByIteration is what the iterator of a value does. The type of a
+// value that has no iterator of the library does not show which one it has: it
+// can be a generator, whose functions stand under no name.
+func (analyzer *Analyzer) disturbedByIteration(value *shimast.Node) disturbance {
+	if !analyzer.iteratesOutside(analyzer.checker.GetTypeAtLocation(value)) && !analyzer.madeByIterable(value) ||
+		analyzer.canBeObject(value) && analyzer.memberIndex().disguised && analyzer.memberIndex().generates {
+		return anyDisturbance()
+	}
+
+	return analyzer.disturbedByIterator([]*shimast.Node{value})
+}
+
+// madeByIterable reports whether a value is what a method of a collection of
+// the library gives (values.entries()). The type of such an iterator is no
+// proof: a generator of the project can have it, too.
+func (analyzer *Analyzer) madeByIterable(value *shimast.Node) bool {
+	value = skipOuter(value)
+	if value.Kind != shimast.KindCallExpression || !analyzer.declaredInStandardLibrary(value) {
+		return false
+	}
+
+	function := standardFunctionOf(analyzer.checker.GetResolvedSignature(value).Declaration())
+
+	return analyzer.namesLibrary(calleeOf(value)) && !analyzer.methodOverridden(function.name) &&
+		slices.Contains([]string{"entries", "keys", "values", "matchAll", iteratorSymbol}, function.name)
+}
+
+// disturbedByIterator is what the iterators do that the names of the project
+// show. A step changes the iterator, which is the value itself, or holds it,
+// only when a function that makes one can return it.
+func (analyzer *Analyzer) disturbedByIterator(values []*shimast.Node) disturbance {
+	result := analyzer.disturbedByLibrary(values, iteratorMember, elementsMember)
+	step := analyzer.disturbedByLibrary(values, nextMember)
+
+	if !analyzer.iteratesItself() {
+		step = step.withoutValues()
+	}
+
+	return result.joined(&step)
+}
+
+// iteratesItself reports whether a step the project wrote can run on an object
+// that is its own iterator: a function of the project returned it, or it has
+// the iterator of the library (Iterator.prototype), which returns its object. A
+// generator returns a new object with the steps of the language, so no such
+// step runs on it, unless the project puts one there.
+func (analyzer *Analyzer) iteratesItself() bool {
+	index := analyzer.memberIndex()
+
+	return slices.ContainsFunc(
+		analyzer.runMembers(memberKey{name: anyName, kind: nextMember}),
+		func(step memberFunction) bool {
+			return step.inherits || step.declaration == nil || index.reachesLibrary(step)
+		},
+	) || slices.ContainsFunc(
+		analyzer.runMembers(memberKey{name: anyName, kind: iteratorMember}),
+		func(iterator memberFunction) bool {
+			if iterator.declaration == nil {
+				return true
+			}
+
+			disturbed, _ := analyzer.disturbanceOfMember(iterator, iteratorMember)
+
+			return !isGenerator(iterator.declaration) && disturbed.receiver.returned
+		},
+	)
 }
 
 func (analyzer *Analyzer) iteratesOutside(current *shimchecker.Type) bool {
@@ -197,7 +276,6 @@ func (analyzer *Analyzer) iteratesOutside(current *shimchecker.Type) bool {
 func standardIterables() []string {
 	return []string{
 		mapTypeName, setTypeName, readonlyMapTypeName, readonlySetTypeName, stringTypeName,
-		"ArrayIterator", "MapIterator", "SetIterator", "StringIterator", "RegExpStringIterator",
 		"Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array",
 		"Float16Array", "Float32Array", "Float64Array", "BigInt64Array", "BigUint64Array",
 	}
@@ -216,16 +294,40 @@ func (walker *ownershipWalker) destructured(pattern *shimast.Node) {
 func (analyzer *Analyzer) patternRuns(pattern *shimast.Node) bool {
 	switch pattern.Kind {
 	case shimast.KindArrayLiteralExpression:
-		return analyzer.iterationRuns(pattern)
+		return analyzer.assignedPatternRuns(pattern)
 	case shimast.KindObjectLiteralExpression:
 		return analyzer.fieldsRun(pattern)
 	case shimast.KindArrayBindingPattern:
 		return analyzer.iterationRuns(pattern) || analyzer.nestedPatternRuns(pattern)
 	case shimast.KindObjectBindingPattern:
-		return analyzer.fieldsRun(pattern) || analyzer.nestedPatternRuns(pattern)
+		return analyzer.fieldsRun(pattern) || analyzer.nestedPatternRuns(pattern) ||
+			slices.ContainsFunc(pattern.Elements(), func(element *shimast.Node) bool {
+				return analyzer.nameConverts(element.PropertyName())
+			})
 	default:
 		return false
 	}
+}
+
+// assignedPatternRuns reports whether an array pattern of an assignment runs
+// an iterator of the project that changes something. The type of the pattern is
+// that of its targets: only the value assigned shows what is iterated, and the
+// value of a pattern inside another one can be every iterator.
+func (analyzer *Analyzer) assignedPatternRuns(pattern *shimast.Node) bool {
+	value, written := writtenValue(pattern)
+	if written && value != nil {
+		return analyzer.iterationRuns(value)
+	}
+
+	disturbed := analyzer.disturbedByIterator([]*shimast.Node{pattern})
+
+	return analyzer.memberIndex().generates || !disturbed.changesNothing()
+}
+
+// nameConverts reports whether a computed name, { [key]: value }, runs code of
+// the project that changes something.
+func (analyzer *Analyzer) nameConverts(name *shimast.Node) bool {
+	return name != nil && name.Kind == shimast.KindComputedPropertyName && analyzer.conversionRuns(name.Expression())
 }
 
 func (analyzer *Analyzer) nestedPatternRuns(pattern *shimast.Node) bool {
@@ -271,25 +373,53 @@ func (prover *prover) implicitRun(node *shimast.Node) {
 // value.
 func (analyzer *Analyzer) implicitEffects(node *shimast.Node) (*functionEffects, bool) {
 	switch node.Kind {
-	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
+	case shimast.KindElementAccessExpression:
+		if analyzer.conversionRuns(node.AsElementAccessExpression().ArgumentExpression) {
+			return nil, true
+		}
+
+		return analyzer.getterEffects(node)
+	case shimast.KindPropertyAccessExpression:
 		return analyzer.getterEffects(node)
 	case shimast.KindBinaryExpression:
-		expression := node.AsBinaryExpression()
-
-		return nil, analyzer.convertsOperands(expression) &&
-			analyzer.conversionRuns(expression.Left, expression.Right)
+		return nil, analyzer.operatorRuns(node.AsBinaryExpression())
+	case shimast.KindPostfixUnaryExpression:
+		return nil, analyzer.conversionRuns(node.AsPostfixUnaryExpression().Operand)
 	case shimast.KindPrefixUnaryExpression:
 		unary := node.AsPrefixUnaryExpression()
 
 		return nil, unary.Operator != shimast.KindExclamationToken && analyzer.conversionRuns(unary.Operand)
-	case shimast.KindArrayLiteralExpression:
-		return nil, slices.ContainsFunc(node.Elements(), analyzer.spreadRuns)
-	case shimast.KindCallExpression, shimast.KindNewExpression:
-		return nil, slices.ContainsFunc(node.Arguments(), analyzer.spreadRuns)
-	case shimast.KindObjectLiteralExpression:
-		return nil, slices.ContainsFunc(node.Properties(), analyzer.spreadFieldsRun)
 	default:
-		return nil, false
+		return nil, analyzer.partsSpread(node)
+	}
+}
+
+// partsSpread reports whether a part that an array, an object or a call
+// spreads runs code of the project that changes something.
+func (analyzer *Analyzer) partsSpread(node *shimast.Node) bool {
+	switch node.Kind {
+	case shimast.KindArrayLiteralExpression:
+		return slices.ContainsFunc(node.Elements(), analyzer.spreadRuns)
+	case shimast.KindCallExpression, shimast.KindNewExpression:
+		return slices.ContainsFunc(node.Arguments(), analyzer.spreadRuns)
+	case shimast.KindObjectLiteralExpression:
+		return slices.ContainsFunc(node.Properties(), analyzer.spreadFieldsRun)
+	default:
+		return false
+	}
+}
+
+// operatorRuns reports whether an operator runs code of the project that changes
+// something: in converts its left side to a name, instanceof asks the right side.
+func (analyzer *Analyzer) operatorRuns(expression *shimast.BinaryExpression) bool {
+	switch {
+	case expression.OperatorToken.Kind == shimast.KindInKeyword:
+		return analyzer.conversionRuns(expression.Left) ||
+			analyzer.libraryRuns([]*shimast.Node{expression.Right}, proxyMember)
+	case expression.OperatorToken.Kind == shimast.KindInstanceOfKeyword:
+		return analyzer.libraryRuns([]*shimast.Node{expression.Left, expression.Right}, instanceMember)
+	default:
+		return analyzer.convertsOperands(expression) && analyzer.conversionRuns(expression.Left, expression.Right)
 	}
 }
 
@@ -298,7 +428,8 @@ func (analyzer *Analyzer) spreadRuns(element *shimast.Node) bool {
 }
 
 func (analyzer *Analyzer) spreadFieldsRun(property *shimast.Node) bool {
-	return property.Kind == shimast.KindSpreadAssignment && analyzer.fieldsRun(property.Expression())
+	return property.Kind == shimast.KindSpreadAssignment && analyzer.fieldsRun(property.Expression()) ||
+		property.Name() != nil && analyzer.nameConverts(property.Name())
 }
 
 // getterEffects is what reading a member runs, and false when no getter of

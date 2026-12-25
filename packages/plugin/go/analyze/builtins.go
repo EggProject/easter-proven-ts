@@ -27,6 +27,10 @@ func (prover *prover) builtin(node, callee *shimast.Node) (value, bool) {
 	method := callee.AsPropertyAccessExpression().Name().Text()
 	arguments, numbers := prover.numberArguments(node)
 
+	if prover.analyzer.ownership && prover.analyzer.conversionRuns(node.Arguments()...) {
+		prover.startEpoch()
+	}
+
 	if numbers {
 		if result, encoded := builtinCall(object, method, arguments); encoded {
 			return scalarValue(result), true

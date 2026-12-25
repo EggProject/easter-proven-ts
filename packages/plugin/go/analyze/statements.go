@@ -34,9 +34,13 @@ func (prover *prover) statementExecutors() map[shimast.Kind]func(statement *shim
 	stops := func(*shimast.Node) bool { return true }
 
 	return map[shimast.Kind]func(statement *shimast.Node) bool{
-		shimast.KindEmptyStatement:          noEffect,
-		shimast.KindFunctionDeclaration:     noEffect,
-		shimast.KindClassDeclaration:        noEffect,
+		shimast.KindEmptyStatement:      noEffect,
+		shimast.KindFunctionDeclaration: noEffect,
+		shimast.KindClassDeclaration: func(statement *shimast.Node) bool {
+			prover.evaluatedClass(statement)
+
+			return false
+		},
 		shimast.KindInterfaceDeclaration:    noEffect,
 		shimast.KindTypeAliasDeclaration:    noEffect,
 		shimast.KindImportDeclaration:       noEffect,

@@ -1,0 +1,285 @@
+package analyze
+
+import (
+	"slices"
+	"strings"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// A member whose value has a type that cannot be called runs no function,
+// unless a function of the project got such a type somewhere. hidesFunctions
+// follows the functions and not the types, because a type can lose a member
+// and get it back in many legal ways. A function can only be hidden when
+//   - it goes to a place that does not say that it is one, such as any,
+//   - one name of a member holds a function here and an object there,
+//   - one type is that of a function and of an object, so a test decides,
+//   - a value of the type any becomes an object, or
+//   - it is the this of a function.
+
+const (
+	parseMethod = "parse"
+	bindMethod  = "bind"
+)
+
+// wholeContext asks for the type a place expects as the compiler sees it.
+const wholeContext = 0
+
+// hiddenFunctionSearch is the state of hidesFunctions.
+type hiddenFunctionSearch struct {
+	analyzer *Analyzer
+	known    map[*shimchecker.Type]typeForms
+	members  map[string][]namedMember
+	// conflict is whether a member can hold a function in one type of an object
+	// and an object in another type of it. unrelated is the same for two types
+	// that no assignment gives to one object, and asserts whether something
+	// else in the project can do it (assertsType, loosens).
+	conflict, unrelated, asserts bool
+}
+
+// hidesFunctions reports whether a function of the project can have a type
+// that cannot be called.
+func (analyzer *Analyzer) hidesFunctions() bool {
+	search := &hiddenFunctionSearch{
+		analyzer: analyzer, known: map[*shimchecker.Type]typeForms{}, members: map[string][]namedMember{},
+		conflict: false, unrelated: false, asserts: false,
+	}
+
+	return slices.ContainsFunc(analyzer.program.SourceFiles(), func(file *shimast.SourceFile) bool {
+		return analyzer.isProjectFile(file) && search.hides(file.AsNode())
+	})
+}
+
+func (search *hiddenFunctionSearch) hides(node *shimast.Node) bool {
+	return search.hidesHere(node) || search.conflict || search.unrelated && search.asserts ||
+		node.ForEachChild(search.hides)
+}
+
+func (search *hiddenFunctionSearch) hidesHere(node *shimast.Node) bool {
+	if node.Kind == shimast.KindExpressionWithTypeArguments || isClass(node) {
+		// A class gets the members of its base class with these types, and an
+		// object of it can be made without an expression that names its type.
+		search.formsOf(node)
+	}
+
+	if isTypeNode(node) {
+		return false
+	}
+
+	if search.loosens(node) {
+		search.asserts = true
+	}
+
+	return search.hidesInForm(node) || search.hidesOverload(node) ||
+		shimast.IsExpressionNode(node) && search.hidesValue(node)
+}
+
+// hidesInForm looks at the constructs that give a function another type
+// without an expression that has it.
+func (search *hiddenFunctionSearch) hidesInForm(node *shimast.Node) bool {
+	switch node.Kind {
+	case shimast.KindParameter:
+		return search.hidesReceiver(node)
+	case shimast.KindThrowStatement:
+		return search.formsOf(node.Expression())[""]&functionForm != noForm
+	case shimast.KindForOfStatement:
+		return search.hidesInLoop(node.AsForInOrOfStatement())
+	case shimast.KindCallExpression, shimast.KindNewExpression:
+		return search.hidesArgument(node)
+	case shimast.KindBinaryExpression:
+		return search.hidesInstance(node) || search.extendsFunction(node.AsBinaryExpression())
+	default:
+		return false
+	}
+}
+
+// hidesValue reports whether an expression loses that it is a function where
+// it stands.
+func (search *hiddenFunctionSearch) hidesValue(node *shimast.Node) bool {
+	own := search.formsOf(node)
+	if own.mixed(functionForm, objectForm|parameterForm) && !search.isLibraryFunction(node) {
+		return true
+	}
+
+	if search.assertsType(node) {
+		search.asserts = true
+	}
+
+	return assertedType(node) != nil && loses(search.formsOf(skipOuter(node)), own) || search.hidesInPlace(node, own)
+}
+
+// hidesInPlace compares an expression with the type that its place expects. A
+// pattern without a type expects nothing.
+func (search *hiddenFunctionSearch) hidesInPlace(node *shimast.Node, own typeForms) bool {
+	if node.Parent.Kind == shimast.KindVariableDeclaration && node.Parent.Type() == nil {
+		return false
+	}
+
+	expected := search.analyzer.checker.GetContextualType(node, wholeContext)
+	if expected == nil || search.analyzer.parsesText(node) {
+		return false
+	}
+
+	wanted := search.forms(expected)
+	if own.inside().becomesObject(wanted) || wanted.inside().becomesObject(own) {
+		search.asserts = true
+	}
+
+	return loses(own, wanted)
+}
+
+// isLibraryFunction reports whether an expression has the type of a function
+// that is declared outside of the project.
+func (search *hiddenFunctionSearch) isLibraryFunction(node *shimast.Node) bool {
+	signatures := search.analyzer.callSignatures(search.analyzer.checker.GetTypeAtLocation(node))
+
+	return len(signatures) > settings.EmptyLength && all(signatures, func(signature *shimchecker.Signature) bool {
+		declaration := signature.Declaration()
+
+		return declaration != nil && !search.analyzer.isProjectFile(sourceFileOf(declaration))
+	})
+}
+
+// hidesReceiver reports whether a function says of its this that it is an
+// object: a call can give it a function.
+func (search *hiddenFunctionSearch) hidesReceiver(parameter *shimast.Node) bool {
+	return parameter.Name().Kind == shimast.KindIdentifier && parameter.Name().Text() == "this" &&
+		parameter.Type() != nil && parameter.Type().Kind != shimast.KindVoidKeyword &&
+		search.formsOf(parameter)[""]&functionForm == noForm
+}
+
+// hidesInLoop reports whether a loop gives a function to a target that was
+// declared before. A variable of the loop has the type of the elements.
+func (search *hiddenFunctionSearch) hidesInLoop(loop *shimast.ForInOrOfStatement) bool {
+	if loop.Initializer.Kind == shimast.KindVariableDeclarationList {
+		return false
+	}
+
+	elements := search.formsOf(loop.Expression)
+
+	return search.formsOf(loop.Initializer)[""]&functionForm == noForm &&
+		(elements.hasForm(functionForm) || elements.at(elementStep)&(openForm|unknownForm) != noForm)
+}
+
+// extendsFunction reports whether an assignment writes a function into a
+// member of a function, which is then the this of its call.
+func (search *hiddenFunctionSearch) extendsFunction(assignment *shimast.BinaryExpression) bool {
+	return isAssignmentOperator(assignment.OperatorToken.Kind) && isMemberAccess(assignment.Left) &&
+		search.formsOf(assignment.Left.Expression())[""]&functionForm != noForm &&
+		search.formsOf(assignment.Right)[""]&functionForm != noForm
+}
+
+// hidesOverload reports whether an overload says something else of a value
+// than the function that runs.
+func (search *hiddenFunctionSearch) hidesOverload(node *shimast.Node) bool {
+	if !shimast.IsFunctionLike(node) || node.Body() == nil || node.Symbol() == nil {
+		return false
+	}
+
+	return slices.ContainsFunc(node.Symbol().Declarations(), func(overload *shimast.Node) bool {
+		if overload == node || !shimast.IsFunctionLike(overload) {
+			return false
+		}
+
+		declared, runs := search.signatureForms(overload), search.signatureForms(node)
+
+		return loses(declared, runs) || loses(runs, declared)
+	})
+}
+
+func (search *hiddenFunctionSearch) signatureForms(function *shimast.Node) typeForms {
+	forms := typeForms{}
+	checker := search.analyzer.checker
+
+	signature := checker.GetSignatureFromDeclaration(function)
+	search.collectForms(forms, resultStep, shimchecker.Checker_getReturnTypeOfSignature(checker, signature), nil)
+
+	for index, parameter := range signature.Parameters() {
+		search.collectParameter(forms, "", index, parameter, nil)
+	}
+
+	return forms
+}
+
+// hidesInstance reports whether instanceof can say of a function that it is an
+// object: a function of the project answers it, or the prototype of a function
+// can be another one.
+func (search *hiddenFunctionSearch) hidesInstance(node *shimast.Node) bool {
+	index := search.analyzer.memberIndex()
+
+	return node.AsBinaryExpression().OperatorToken.Kind == shimast.KindInstanceOfKeyword &&
+		(index.moves ||
+			len(index.functions[memberKey{name: hasInstanceSymbol, kind: calledMember}]) > settings.EmptyLength)
+}
+
+// hidesArgument reports whether a call hides a function that it gets: in a
+// parameter whose type is a type parameter, in a list of arguments, or because
+// it writes members into a function, whose this is then a function.
+func (search *hiddenFunctionSearch) hidesArgument(call *shimast.Node) bool {
+	declaration := search.analyzer.checker.GetResolvedSignature(call).Declaration()
+
+	for index, argument := range call.Arguments() {
+		if isSpread(argument) {
+			return search.formsOf(argument.Expression())[elementStep]&functionForm != noForm
+		}
+
+		if declaration == nil || !search.analyzer.isProjectFile(sourceFileOf(declaration)) ||
+			index >= len(declaration.Parameters()) {
+			continue
+		}
+
+		if loses(search.formsOf(argument), search.expectedForms(declaration.Parameters()[index])) {
+			return true
+		}
+	}
+
+	return search.writesFunction(call)
+}
+
+// expectedForms are the forms of an argument for a parameter.
+func (search *hiddenFunctionSearch) expectedForms(parameter *shimast.Node) typeForms {
+	declared := search.formsOf(parameter)
+	if !isRestParameter(parameter) {
+		return declared
+	}
+
+	forms := typeForms{}
+
+	for path, form := range declared {
+		if inner, isElement := strings.CutPrefix(path, elementStep); isElement {
+			forms[inner] = form
+		}
+	}
+
+	return forms
+}
+
+func (search *hiddenFunctionSearch) writesFunction(call *shimast.Node) bool {
+	callee, arguments := calleeOf(call), call.Arguments()
+	if len(arguments) == settings.EmptyLength || !isMemberAccess(skipOuter(callee)) {
+		return false
+	}
+
+	return slices.Contains(
+		[]string{assignMethod, setPrototypeMethod, bindMethod, "call", "apply"}, writerName(callee)) &&
+		search.formsOf(arguments[settings.FirstElement])[""]&functionForm != noForm
+}
+
+// parsesText reports whether an expression is the value JSON.parse makes of a
+// text, which is never a function, although its type is any. The names decide
+// here without callable, because callable waits for the answer of this search.
+func (analyzer *Analyzer) parsesText(node *shimast.Node) bool {
+	if node.Kind != shimast.KindCallExpression || len(node.Arguments()) != singleArgument ||
+		!isMemberAccess(skipOuter(calleeOf(node))) || !analyzer.namesLibrary(calleeOf(node)) {
+		return false
+	}
+
+	index := analyzer.memberIndex()
+	function := standardFunctionOf(analyzer.checker.GetResolvedSignature(node).Declaration())
+
+	return function.owner == jsonObject && function.name == parseMethod &&
+		!slices.ContainsFunc(index.functions[memberKey{name: parseMethod, kind: calledMember}], index.reachesLibrary)
+}

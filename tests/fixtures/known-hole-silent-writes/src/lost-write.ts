@@ -13,11 +13,6 @@ export function inTheDefaultOfAnElement(item: Item, prices: readonly number[]): 
   const [price = (last = -1)] = prices;
   item.price = last;
 }
-export function inAComputedKey(item: Item): void {
-  let last: number = 1;
-  const kept = { [(last = -1)]: 1 };
-  item.price = last;
-}
 export function inAField(item: Item): void {
   let last: number = 1;
   class Local {

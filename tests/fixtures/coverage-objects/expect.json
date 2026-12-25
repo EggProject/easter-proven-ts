@@ -369,6 +369,22 @@
         "contains": ["Contract not proven for return value of waited"]
       },
       {
+        "code": "CP100",
+        "file": "src/computed-key-evaluated.ts",
+        "line": 13,
+        "contains": [
+          "Contract violated: argument price of need in calledWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/computed-key-evaluated.ts",
+        "line": 23,
+        "contains": [
+          "Contract violated: value assigned to item.price in writtenWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/computed-property-name.ts",
         "line": 7,

@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -65,15 +66,43 @@ func isMemberAccess(node *shimast.Node) bool {
 func (reader *groupReader) called(call *groupCall) {
 	analyzer := reader.analyzer
 
+	if made := analyzer.constructionOf(call.node); made != nil {
+		reader.construct(call, made)
+
+		return
+	}
+
 	switch declaration := analyzer.projectCallee(call.node); {
-	case declaration != nil:
+	case declaration != nil && !reader.isGiven(call.callee):
 		reader.projectCall(call, declaration)
-	case analyzer.declaredInStandardLibrary(call.node):
+	case analyzer.declaredInStandardLibrary(call.node) && analyzer.namesLibrary(call.callee):
 		reader.standardCall(call)
-	case analyzer.makesPlainObject(call.node):
 	default:
 		reader.unseenCall(call)
 	}
+}
+
+// construct applies what the fields and the constructors of a class do that a
+// new expression or super(...) runs.
+func (reader *groupReader) construct(call *groupCall, made *construction) {
+	analyzer := reader.analyzer
+
+	if made.unseen || made.library != nil && !analyzer.declaredInStandardLibrary(call.node) {
+		reader.unseenCall(call)
+
+		return
+	}
+
+	disturbed := &analyzer.constructionEffects(made, nil).disturbed
+
+	if made.library != nil {
+		reader.standardCall(call)
+	}
+
+	reader.runs(call, nil, disturbed)
+	joinGroups(call.result, reader.nestedClass(call.callee))
+	joinGroups(append(reader.disturbedArguments(call, disturbed),
+		reader.disturbedBy(call, call.receiver, disturbed.receiver))...)
 }
 
 // projectCall applies what a function of the project can do.
@@ -195,13 +224,47 @@ func (reader *groupReader) argumentGroup(argument *shimast.Node) *valueGroup {
 // unseenCall gives everything to code that is not visible. A value whose
 // type comes from outside the project is left to that code.
 func (reader *groupReader) unseenCall(call *groupCall) {
-	reader.unseen(call.receiver, reader.groupOf(call.callee))
 	joinGroups(call.result, reader.outside)
+
+	if reader.isGiven(call.callee) {
+		reader.handOver(append(reader.argumentGroups(call), reader.groupOf(call.callee))...)
+
+		return
+	}
+
+	reader.unseen(call.receiver, reader.groupOf(call.callee))
 
 	for _, argument := range call.arguments {
 		if argument.Kind == shimast.KindSpreadElement ||
 			!reader.analyzer.outsideClass(reader.analyzer.checker.GetTypeAtLocation(argument)) {
 			reader.unseen(reader.argumentGroup(argument))
+		}
+	}
+}
+
+// isGiven reports whether an expression names a parameter of the function
+// read: the caller chooses the function it stands for.
+func (reader *groupReader) isGiven(node *shimast.Node) bool {
+	node = skipOuter(node)
+	if node.Kind != shimast.KindIdentifier || !shimast.IsFunctionLike(reader.scope) {
+		return false
+	}
+
+	symbol := reader.symbolOf(node)
+
+	return symbol != nil && symbol.ValueDeclaration() != nil &&
+		symbol.ValueDeclaration().Kind == shimast.KindParameter &&
+		symbol.ValueDeclaration().Parent == reader.scope && symbol.ValueDeclaration().Initializer() == nil
+}
+
+// handOver records that a function the function read gets as an argument runs,
+// and which values it gets.
+func (reader *groupReader) handOver(groups ...*valueGroup) {
+	reader.hands, reader.throws = true, true
+
+	for _, group := range groups {
+		if group != nil {
+			group.root().handed = true
 		}
 	}
 }
@@ -221,8 +284,6 @@ func (reader *groupReader) standardCall(call *groupCall) {
 	if effect == standardChanges {
 		reader.changedByStandard(call, function)
 	}
-
-	reader.overriddenRun(call)
 
 	reader.standardRuns(call, function)
 	reader.overriddenStandard(call, function)
@@ -321,24 +382,11 @@ func (reader *groupReader) changedByStandard(call *groupCall, function standardF
 		return
 	}
 
-	// The accessors of the target and of the sources run, too.
-	reader.unseenAccessors(call)
-
 	if len(call.arguments) > settings.EmptyLength {
 		if target := reader.argumentGroup(call.arguments[settings.FirstElement]); target != nil {
 			target.change()
 			target.root().asserted = true
 		}
-	}
-}
-
-func (reader *groupReader) unseenAccessors(call *groupCall) {
-	if !reader.analyzer.accessorsChange(getterMember) && !reader.analyzer.accessorsChange(setterMember) {
-		return
-	}
-
-	for _, argument := range call.arguments {
-		reader.unseen(reader.argumentGroup(argument))
 	}
 }
 
@@ -348,32 +396,169 @@ func (reader *groupReader) unseenAccessors(call *groupCall) {
 func (reader *groupReader) standardRuns(call *groupCall, function standardFunction) {
 	reader.throws = reader.throws || !isArrayOwner(function.owner) && function.owner != mathObject
 
-	switch {
-	case function.owner == jsonObject:
-		reader.writtenAsText(call)
-	case call.node.Kind == shimast.KindNewExpression, slices.Contains(iteratingFunctions(), function.name):
+	if isArrayOwner(function.owner) {
+		reader.convertedPositions(call)
+	}
+
+	values := reader.libraryValues(call)
+
+	goesThrough := iterates(call.node, function)
+	// console.table goes through a collection.
+	if goesThrough || function.owner == consoleTypeName {
+		disturbed := reader.analyzer.disturbedByIterator(values)
+		reader.ranFor(values, &disturbed)
+	}
+
+	if goesThrough {
 		reader.iteratedArguments(call)
-	case function.owner == objectConstructor, function.name == "structuredClone":
-		reader.unseenAccessors(call)
-	case isArrayOwner(function.owner):
-		reader.convertedElements(call, function.name)
-	case !convertsNothing(function):
-		reader.convertedArguments(call)
-	default:
+	}
+
+	reader.ranByLibrary(values, runKinds(function)...)
+
+	if convertsElements(function, len(call.arguments)) {
+		reader.ranByLibrary(values, convertedMember)
 	}
 }
 
-// overriddenRun applies what the functions of the project do that can be in the
-// place of a member of a value the library uses.
-func (reader *groupReader) overriddenRun(call *groupCall) {
-	disturbed := reader.analyzer.overridden()
-	reader.others = reader.others || disturbed.others
-	reader.throws = reader.throws || disturbed.throws
+// libraryValues are the objects a function of the standard library uses. A
+// function written in the project runs as a callback, so only what it returns
+// counts, and some values made in place run nothing.
+func (reader *groupReader) libraryValues(call *groupCall) []*shimast.Node {
+	var values []*shimast.Node
 
-	for _, group := range append([]*valueGroup{call.receiver}, reader.argumentGroups(call)...) {
-		if group != nil {
-			group.disturb(disturbed.receiver)
+	if call.node.Kind == shimast.KindCallExpression && isMemberAccess(call.callee) && !reader.isNamespace(call.callee) {
+		values = append(values, call.callee.Expression())
+	}
+
+	for _, argument := range call.arguments {
+		if reader.analyzer.functionValue(argument) == nil || reader.analyzer.returnsObject(argument) {
+			values = append(values, argument)
 		}
+	}
+
+	return slices.DeleteFunc(values, reader.analyzer.runsNothing)
+}
+
+// returnsObject reports whether a function written in the project can return an
+// object: Object.groupBy converts it to a text, and a promise calls its then.
+func (analyzer *Analyzer) returnsObject(function *shimast.Node) bool {
+	return slices.ContainsFunc(analyzer.callSignatures(analyzer.checker.GetTypeAtLocation(function)),
+		func(signature *shimchecker.Signature) bool {
+			result := shimchecker.Checker_getReturnTypeOfSignature(analyzer.checker, signature)
+
+			return result == nil || result.Flags()&shimchecker.TypeFlagsAnyOrUnknown != noFlags ||
+				analyzer.isReferenceType(result)
+		})
+}
+
+// runsNothing reports whether an expression makes an object that has no
+// function of the project: a regular expression, a date, or a literal of values
+// that are no objects or such objects; or names a constant that starts with a
+// regular expression or a date.
+func (analyzer *Analyzer) runsNothing(node *shimast.Node) bool {
+	node = skipOuter(node)
+
+	switch node.Kind {
+	case shimast.KindRegularExpressionLiteral:
+		return true
+	case shimast.KindArrayLiteralExpression:
+		return all(node.Elements(), analyzer.runsNoPart)
+	case shimast.KindObjectLiteralExpression:
+		return all(node.Properties(), analyzer.fieldRunsNothing)
+	case shimast.KindNewExpression:
+		return analyzer.makesPlainValue(calleeOf(node))
+	case shimast.KindIdentifier:
+		symbol := analyzer.valueSymbol(node)
+
+		return symbol != nil && isConstant(symbol) && analyzer.startsPlain(symbol.ValueDeclaration().Initializer())
+	default:
+		return false
+	}
+}
+
+func (analyzer *Analyzer) fieldRunsNothing(property *shimast.Node) bool {
+	switch property.Kind {
+	case shimast.KindPropertyAssignment:
+		return analyzer.runsNoPart(property.Initializer())
+	case shimast.KindShorthandPropertyAssignment:
+		return !analyzer.canBeObject(property.Name())
+	default:
+		return false
+	}
+}
+
+// makesPlainValue reports whether a class is that of the dates or of the
+// regular expressions of the library.
+func (analyzer *Analyzer) makesPlainValue(class *shimast.Node) bool {
+	return class.Kind == shimast.KindIdentifier && slices.Contains([]string{"Date", "RegExp"}, class.Text()) &&
+		analyzer.isLibraryName(class)
+}
+
+func (analyzer *Analyzer) startsPlain(value *shimast.Node) bool {
+	return value != nil && !isWrittenLiteral(skipOuter(value)) && analyzer.runsNothing(value)
+}
+
+func (analyzer *Analyzer) runsNoPart(node *shimast.Node) bool {
+	return !isSpread(node) && (!analyzer.canBeObject(node) || analyzer.runsNothing(node))
+}
+
+// isWrittenLiteral reports whether an expression is an array or an object
+// literal, which can get other parts later, or another name.
+func isWrittenLiteral(node *shimast.Node) bool {
+	return node.Kind == shimast.KindArrayLiteralExpression || node.Kind == shimast.KindObjectLiteralExpression ||
+		node.Kind == shimast.KindIdentifier
+}
+
+// runKinds are the members of the project that a function of the standard
+// library can run besides an iterator. A function that is not listed can run
+// the conversions and the accessors.
+func runKinds(function standardFunction) []memberKind {
+	switch {
+	case isArrayOwner(function.owner) && function.name == "concat":
+		return []memberKind{elementsMember, speciesMember, spreadableMember}
+	case slices.Contains(setMethods(), function.name) && slices.Contains(setOwners(), function.owner):
+		return []memberKind{setMember, iteratorMember, nextMember}
+	}
+
+	kinds, listed := ownerKinds()[function.owner]
+	if !listed {
+		return []memberKind{convertedMember, readMember}
+	}
+
+	return kinds
+}
+
+const consoleTypeName = "Console"
+
+// ownerKinds are the members that the functions of one owner can run.
+func ownerKinds() map[string][]memberKind {
+	elements := []memberKind{elementsMember, speciesMember}
+	texts := []memberKind{convertedMember, readMember, matchMember, speciesMember}
+	promises := []memberKind{promiseMember, speciesMember}
+	fields := []memberKind{convertedMember, readMember, writeMember}
+
+	kinds := map[string][]memberKind{
+		arrayTypeName: elements, readonlyArrayTypeName: elements,
+		stringTypeName: texts, "RegExp": texts,
+		promiseTypeName: promises, "PromiseLike": promises, "PromiseConstructor": promises,
+		objectConstructor: fields, reflectNamespace: fields,
+		jsonObject: {jsonMember, readMember, convertedMember},
+		// %j writes JSON.
+		consoleTypeName: {convertedMember, readMember, jsonMember, elementsMember},
+	}
+	for _, owner := range append(collections(), readonlyMapTypeName, readonlySetTypeName) {
+		kinds[owner] = nil
+	}
+
+	return kinds
+}
+
+func setOwners() []string { return []string{setTypeName, readonlySetTypeName} }
+
+// setMethods are the methods of a set that use another collection.
+func setMethods() []string {
+	return []string{
+		"union", "intersection", "difference", "symmetricDifference", "isSubsetOf", "isSupersetOf", "isDisjointFrom",
 	}
 }
 
@@ -384,23 +569,6 @@ func (reader *groupReader) argumentGroups(call *groupCall) []*valueGroup {
 	}
 
 	return groups
-}
-
-// convertsNothing reports whether a function of the standard library
-// converts none of its arguments to a number or a text.
-func convertsNothing(function standardFunction) bool {
-	return function.owner == "Console" || function.owner == promiseTypeName ||
-		slices.Contains(collections(), function.owner)
-}
-
-// writtenAsText handles JSON, which runs toJSON and the getters of what it
-// writes.
-func (reader *groupReader) writtenAsText(call *groupCall) {
-	if reader.analyzer.hasMember(memberKey{name: "toJSON", kind: calledMember}) {
-		reader.unseenCall(call)
-	}
-
-	reader.unseenAccessors(call)
 }
 
 // convertedPositions handles the arguments of a method of an array that are
@@ -414,32 +582,14 @@ func (reader *groupReader) convertedPositions(call *groupCall) {
 	}
 }
 
-// convertedElements handles what a method of an array converts or reads of
-// its elements and its arguments.
-func (reader *groupReader) convertedElements(call *groupCall, method string) {
-	reader.convertedPositions(call)
-
-	spreadable := memberKey{name: symbolNameSign + "isConcatSpreadable", kind: getterMember}
-	if method == "concat" && reader.analyzer.hasMember(spreadable) {
-		reader.unseen(append(reader.argumentGroups(call), call.receiver)...)
-	}
-
-	if convertsElements(method, len(call.arguments)) && reader.analyzer.holdsReferences(call.callee.Expression()) {
-		reader.unseen(call.receiver)
-	}
-}
-
-func (reader *groupReader) convertedArguments(call *groupCall) {
-	for _, argument := range call.arguments {
-		if !isSpread(argument) && !reader.isCallback(argument) {
-			reader.converted(argument)
-		}
-	}
-}
-
-// iteratingFunctions go through an argument with its iterator.
-func iteratingFunctions() []string {
-	return []string{"from", "fromEntries", groupByMethod, "all", "allSettled", "any", "race"}
+// iterates reports whether a function of the standard library goes through an
+// argument with its iterator.
+func iterates(node *shimast.Node, function standardFunction) bool {
+	return node.Kind == shimast.KindNewExpression ||
+		slices.Contains([]string{
+			"from", fromEntriesMethod, groupByMethod, "all", "allSettled", "any", "race",
+		}, function.name) ||
+		calleeOf(node).Kind == shimast.KindSuperKeyword
 }
 
 func (reader *groupReader) iteratedArguments(call *groupCall) {
@@ -453,29 +603,80 @@ func (reader *groupReader) iteratedArguments(call *groupCall) {
 
 // convertsElements reports whether a method of an array converts the
 // elements to texts.
-func convertsElements(name string, arguments int) bool {
-	return name == "join" || name == "toString" || name == "toLocaleString" ||
-		(name == sortMethod || name == toSortedMethod) && arguments == settings.EmptyLength
+func convertsElements(function standardFunction, arguments int) bool {
+	name := function.name
+
+	return isArrayOwner(function.owner) && (name == "join" || name == "toString" || name == "toLocaleString" ||
+		(name == sortMethod || name == toSortedMethod) && arguments == settings.EmptyLength)
 }
 
 // overriddenStandard handles a method of the project that can be in the
 // place of a method of the standard library: of a class that extends Array or
 // Map.
 func (reader *groupReader) overriddenStandard(call *groupCall, function standardFunction) {
-	key := memberKey{name: function.name, kind: calledMember}
-	if call.receiver == nil || call.node.Kind != shimast.KindCallExpression || reader.isNamespace(call.callee) ||
-		!reader.analyzer.hasMember(key) {
+	if call.node.Kind == shimast.KindNewExpression || call.callee.Kind == shimast.KindSuperKeyword {
+		reader.ranByConstructor(call)
+
 		return
 	}
 
-	disturbed := reader.analyzer.disturbanceByName(key)
-	reader.others = reader.others || disturbed.others
+	if call.node.Kind != shimast.KindCallExpression {
+		return
+	}
+
+	disturbed := reader.analyzer.disturbedByMethod(call.callee, function.name)
+	// A function given as an argument is read here, but not one in a spread array.
+	reader.others = reader.others || disturbed.others ||
+		disturbed.hands && slices.ContainsFunc(call.arguments, isSpread)
 	reader.throws = reader.throws || disturbed.throws
 	call.receiver.disturb(disturbed.receiver)
 
 	for index, argument := range call.arguments {
 		reader.disturbedBy(call, reader.argumentGroup(argument), disturbed.at(index))
 	}
+}
+
+// ranByConstructor applies the methods with which the constructor of a
+// collection puts its elements in: the class made can have its own, and the
+// project can put one into the prototype.
+func (reader *groupReader) ranByConstructor(call *groupCall) {
+	kind := libraryMember
+	if reader.analyzer.isLibraryName(call.callee) {
+		kind = placedMember
+	}
+
+	reader.ranByLibraryUnder(call, kind, setMethod, "add")
+}
+
+// ranByLibraryUnder applies the methods of the project under some names to the
+// object a constructor of the library makes.
+func (reader *groupReader) ranByLibraryUnder(call *groupCall, kind memberKind, names ...string) {
+	for _, name := range names {
+		disturbed := reader.analyzer.disturbanceByName(memberKey{name: name, kind: kind})
+		// An element the method gets can be a function.
+		reader.others = reader.others || disturbed.others || disturbed.hands
+		call.receiver.disturb(disturbed.receiver)
+
+		for _, group := range reader.argumentGroups(call) {
+			group.disturb(disturbed.from(settings.FirstElement))
+		}
+	}
+}
+
+// disturbedByMethod is what the functions of the project do that can be in the
+// place of a method of the library. A method of a global object of the
+// library, or of a text or a number, is replaced only by a function put there.
+func (analyzer *Analyzer) disturbedByMethod(callee *shimast.Node, name string) disturbance {
+	kind := libraryMember
+	if !isMemberAccess(callee) || analyzer.isNamespace(callee) || !analyzer.canBeObject(callee.Expression()) {
+		kind = placedMember
+	}
+
+	disturbed := analyzer.disturbanceByName(memberKey{name: name, kind: kind})
+	disturbed.others = disturbed.others ||
+		disturbed.closes && (!isMemberAccess(callee) || analyzer.holdsMembers(callee.Expression()))
+
+	return disturbed
 }
 
 // givenToStandard joins what a function of the standard library can put
@@ -512,14 +713,76 @@ func (reader *groupReader) isCallback(argument *shimast.Node) bool {
 // isNamespace reports whether a function belongs to a global object of the
 // standard library, such as Object or Math.
 func (reader *groupReader) isNamespace(callee *shimast.Node) bool {
-	if !isMemberAccess(callee) || skipOuter(callee.Expression()).Kind != shimast.KindIdentifier {
+	return reader.analyzer.isNamespace(callee)
+}
+
+func (analyzer *Analyzer) isNamespace(callee *shimast.Node) bool {
+	return isMemberAccess(callee) && analyzer.isLibraryName(skipOuter(callee.Expression()))
+}
+
+// isLibraryName reports whether an expression is the name of a global value
+// of the standard library that the project does not replace.
+func (analyzer *Analyzer) isLibraryName(node *shimast.Node) bool {
+	return node.Kind == shimast.KindIdentifier && inStandardLibrary(analyzer.valueSymbol(node)) &&
+		len(analyzer.runMembers(memberKey{name: node.Text(), kind: placedMember})) == settings.EmptyLength
+}
+
+// namesLibrary reports whether the callee of a call names the function itself
+// that the library declares: a global function or class, a member the library
+// declares, or a constant that stands for one. A variable, a parameter and a
+// field only have the type of a function of the library; every function of the
+// project can have it, too.
+func (analyzer *Analyzer) namesLibrary(callee *shimast.Node) bool {
+	callee = skipOuter(callee)
+
+	switch callee.Kind {
+	case shimast.KindSuperKeyword:
+		return true
+	case shimast.KindIdentifier:
+		return analyzer.isLibraryName(callee) || analyzer.namesLibraryConstant(callee)
+	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
+		_, known := analyzer.accessedName(callee)
+
+		return known && inStandardLibrary(analyzer.valueSymbol(memberNameOf(callee)))
+	default:
+		return false
+	}
+}
+
+// namesLibraryConstant reports whether a name is a constant that gets a member
+// of a global object of the library: const { max } = Math.
+func (analyzer *Analyzer) namesLibraryConstant(name *shimast.Node) bool {
+	symbol := analyzer.valueSymbol(name)
+	if symbol == nil || symbol.ValueDeclaration() == nil {
 		return false
 	}
 
-	symbol := reader.symbolOf(skipOuter(callee.Expression()))
+	declaration := symbol.ValueDeclaration()
+	if declaration.Kind == shimast.KindBindingElement {
+		return isPlainElement(declaration) && analyzer.takenFromLibrary(declaration.Parent.Parent)
+	}
 
-	return symbol != nil && symbol.ValueDeclaration() != nil &&
-		isStandardLibraryFile(sourceFileOf(symbol.ValueDeclaration()))
+	if !isConstant(symbol) {
+		return false
+	}
+
+	value := declaration.Initializer()
+
+	return value != nil && isMemberAccess(value) && analyzer.isNamespace(value) && analyzer.namesLibrary(value)
+}
+
+// isPlainElement reports whether a part of an object pattern is the member
+// under a written name, without a default value.
+func isPlainElement(element *shimast.Node) bool {
+	return element.Parent.Kind == shimast.KindObjectBindingPattern && element.Initializer() == nil &&
+		(element.PropertyName() == nil || element.PropertyName().Kind == shimast.KindIdentifier)
+}
+
+// takenFromLibrary reports whether a constant is declared with a global object
+// of the library: const { max } = Math.
+func (analyzer *Analyzer) takenFromLibrary(variable *shimast.Node) bool {
+	return variable.Kind == shimast.KindVariableDeclaration && isConstantDeclaration(variable) &&
+		variable.Initializer() != nil && analyzer.isLibraryName(variable.Initializer())
 }
 
 // storesArguments reports whether a function of the standard library stores
@@ -543,7 +806,7 @@ func (reader *groupReader) runCallbacks(call *groupCall, given *valueGroup) {
 	}
 
 	for _, argument := range call.arguments {
-		if reader.analyzer.takesFunction(call.node, argument) {
+		if reader.analyzer.runsArgument(call, argument) {
 			reader.runCallback(call, argument, given)
 		}
 
@@ -551,6 +814,31 @@ func (reader *groupReader) runCallbacks(call *groupCall, given *valueGroup) {
 			joinGroups(reader.outside, given)
 		}
 	}
+}
+
+// runsArgument reports whether a function of the library can run an argument.
+func (analyzer *Analyzer) runsArgument(call *groupCall, argument *shimast.Node) bool {
+	if call.node.Kind == shimast.KindTaggedTemplateExpression {
+		return analyzer.isCallable(argument) || analyzer.hidesType(argument)
+	}
+
+	return analyzer.takesFunction(call.node, argument) || analyzer.canTakeFunction(call, argument)
+}
+
+// canTakeFunction reports whether an argument whose type is hidden can be a
+// function that the callee runs: TypeScript resolves such a call to the first
+// overload, and another one can take a function there ("a".replace("a", value)).
+func (analyzer *Analyzer) canTakeFunction(call *groupCall, argument *shimast.Node) bool {
+	position := slices.Index(call.arguments, argument)
+
+	return !isSpread(argument) && analyzer.hidesType(argument) && slices.ContainsFunc(
+		analyzer.callSignatures(analyzer.checker.GetTypeAtLocation(call.callee)),
+		func(signature *shimchecker.Signature) bool {
+			parameters := shimchecker.Signature_parameters(signature)
+
+			return position < len(parameters) &&
+				analyzer.isCallableType(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, parameters[position]))
+		})
 }
 
 // holdCallbacks handles callbacks that run after the call.
@@ -565,9 +853,14 @@ func (reader *groupReader) holdCallbacks(call *groupCall) {
 func (reader *groupReader) runCallback(call *groupCall, argument *shimast.Node, given *valueGroup) {
 	function := reader.analyzer.functionValue(argument)
 
+	reader.changedReceiver(call, argument, function)
+
 	switch {
+	case function == nil && reader.isGiven(argument):
+		reader.handOver(append(reader.argumentGroups(call), given)...)
+		joinGroups(call.result, reader.outside)
 	case function == nil:
-		reader.unseen(given, reader.argumentGroup(argument))
+		reader.unseen(append(reader.argumentGroups(call), given)...)
 		joinGroups(call.result, reader.outside)
 	case function == skipOuter(argument):
 		reader.callbacks[function] = true
@@ -582,62 +875,24 @@ func (reader *groupReader) runCallback(call *groupCall, argument *shimast.Node, 
 	}
 }
 
+// changedReceiver applies what a callback does to its this: the argument
+// after it, as in values.forEach(callback, receiver).
+func (reader *groupReader) changedReceiver(call *groupCall, argument, function *shimast.Node) {
+	index := slices.Index(call.arguments, argument) + singleArgument
+	if function == nil || function.Kind == shimast.KindArrowFunction || index >= len(call.arguments) {
+		return
+	}
+
+	disturbed := reader.analyzer.effectsOf(function).disturbed
+	for _, receiver := range call.arguments[index:] {
+		reader.disturbedBy(call, reader.argumentGroup(receiver), disturbed.receiver)
+	}
+}
+
 func (reader *groupReader) runNamedCallback(call *groupCall, function *shimast.Node, given *valueGroup) {
 	disturbed := &reader.analyzer.effectsOf(function).disturbed
 	reader.runs(call, function, disturbed)
 	reader.disturbedBy(call, given, disturbed.from(settings.FirstElement))
-}
-
-// makesPlainObject reports whether a new expression makes an object of a
-// class of the project that runs no code: it has no constructor, extends no
-// class, and its fields start with values that are written there.
-func (analyzer *Analyzer) makesPlainObject(node *shimast.Node) bool {
-	if node.Kind != shimast.KindNewExpression || !analyzer.namesClass(skipOuter(node.Expression())) {
-		return false
-	}
-
-	class := analyzer.valueSymbol(skipOuter(node.Expression())).ValueDeclaration()
-
-	return analyzer.isProjectFile(sourceFileOf(class)) && class.ClassLikeData().HeritageClauses == nil &&
-		!slices.ContainsFunc(class.Members(), func(member *shimast.Node) bool {
-			return isInstanceField(member) && member.Initializer() != nil && !isPlainValue(member.Initializer())
-		})
-}
-
-// isPlainValue reports whether an expression makes a new value and runs no
-// code.
-func isPlainValue(node *shimast.Node) bool {
-	node = skipOuter(node)
-
-	switch node.Kind {
-	case shimast.KindPrefixUnaryExpression:
-		return !isIncrement(node) && isPlainValue(node.AsPrefixUnaryExpression().Operand)
-	case shimast.KindArrayLiteralExpression:
-		return all(node.Elements(), isPlainValue)
-	case shimast.KindObjectLiteralExpression:
-		return all(node.Properties(), func(property *shimast.Node) bool {
-			return property.Kind == shimast.KindPropertyAssignment &&
-				property.Name().Kind != shimast.KindComputedPropertyName && isPlainValue(property.Initializer())
-		})
-	case shimast.KindNewExpression:
-		return isEmptyCollection(node)
-	default:
-		return slices.Contains(plainLiterals(), node.Kind)
-	}
-}
-
-func isEmptyCollection(node *shimast.Node) bool {
-	constructor := skipOuter(node.Expression())
-
-	return len(node.Arguments()) == settings.EmptyLength && constructor.Kind == shimast.KindIdentifier &&
-		slices.Contains(collections(), constructor.Text())
-}
-
-func plainLiterals() []shimast.Kind {
-	return []shimast.Kind{
-		shimast.KindNumericLiteral, shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral,
-		shimast.KindTrueKeyword, shimast.KindFalseKeyword, shimast.KindNullKeyword, shimast.KindBigIntLiteral,
-	}
 }
 
 // runsInScope reports whether a call runs a function written inside the
@@ -663,14 +918,18 @@ func (reader *groupReader) changedBy(call *shimast.Node, disturbed *disturbance)
 		add(callee.Expression(), disturbed.receiver)
 	}
 
-	spread := false
+	// The arguments after a spread one can stand at every later position.
+	fixed := slices.IndexFunc(call.Arguments(), isSpread)
+	if fixed < settings.FirstElement {
+		fixed = len(call.Arguments())
+	}
 
-	for index, argument := range call.Arguments() {
-		if spread = spread || argument.Kind == shimast.KindSpreadElement; spread {
-			add(argument, disturbed.from(index))
-		} else {
-			add(argument, disturbed.at(index))
-		}
+	for index, argument := range call.Arguments()[:fixed] {
+		add(argument, disturbed.at(index))
+	}
+
+	for index, argument := range call.Arguments()[fixed:] {
+		add(argument, disturbed.from(fixed+index))
 	}
 
 	return changed
