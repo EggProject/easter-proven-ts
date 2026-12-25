@@ -144,7 +144,7 @@ flowchart TD
     B -->|yes| C{"Do the repairs have to stop?"}
     C -->|"yes: the same class of defect in a third round, or outside the plugin a third run with a ground for a rejection"| E["Find the common cause in the findings of all rounds, and solve it in all places at once"]
     E --> P
-    C -->|"no, but the third run outside the plugin found only remarks"| M["Each of these defects gets an issue with its proof"]
+    C -->|"no, but it is a remark whose repair cannot go into the same pull request, or a remark of the third run outside the plugin"| M["Each of these defects gets an issue with its proof"]
     M --> P
     C -->|no| R{"Which file does the repair change?"}
     R -->|"one outside the plugin and the wiki"| H["The reviewer repairs it in the same run"]
@@ -204,7 +204,7 @@ These grounds hold for every review outside the wiki, also in the plugin. Only t
 
 Everything else is a remark. A remark that is a real defect is repaired too, but it rejects nothing and causes no new review of the whole change: only its repair is read. A defect that the base branch has too, and that the change neither claims to solve nor makes worse, is a remark, also in the plugin; so is a rare case outside the plugin. When the repair of a remark cannot go into the same pull request, it gets an issue with its proof.
 
-**The prompt of every review outside the wiki contains this list word for word and adds no ground of its own.** From the second round on it also contains the findings of the earlier rounds and the range of commits since the last one.
+**The prompt of every review outside the wiki contains this list and the paragraph after it word for word, and adds no ground of its own.** From the second round on it also contains the findings of the earlier rounds and the range of commits since the last one.
 
 ### Merge
 
