@@ -11,6 +11,14 @@
 //                       field of a Go template ({{.Name, {{ .Name or {{- .Name).
 // Fenced blocks (backticks or tildes) and matching backtick code spans are
 // masked without changing offsets. Table cells remain prose.
+// The address of a link is no prose: a dash in the destination of an inline link, an
+// image or a link reference definition, or in an automatic link (<https://...>), is not
+// reported. skill-lint.mjs reads the links as CommonMark does, so text that only looks
+// like a link stays prose, and so do the text and the title of a link, a footnote, a
+// bare web address and an address in raw HTML. A placeholder in an address is reported.
+// Two rare forms are read in another way than on GitHub: a dash in an address after a tab,
+// as in [a](<tab>b--c), is reported, and a dash in brackets that span two cells of a
+// table, as in | [a | b](c--d) |, is not.
 // Usage: node scripts/text-lint.mjs <file|dir>... [--no-placeholders] [--json] [--ext md,txt]
 // Directories skip dot-folders, node_modules and test/fixtures (test data);
 // symlinks are followed once.
@@ -19,6 +27,7 @@
 import { realpathSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { readMarkdown } from './skill-lint.mjs'
 
 const USAGE = 'usage: node scripts/text-lint.mjs <file|dir>... [--no-placeholders] [--json] [--ext md,txt] [--help]\n'
 const MASK = '\0'
@@ -109,26 +118,52 @@ export function proseOnly(text) {
   return chars.join('')
 }
 
+/** Where each address of a link starts and ends in the text, in the order of the text. */
+function addressRanges(text) {
+  const { definitions, links, autolinks } = readMarkdown(text)
+  const lineStarts = [0]
+  for (const lineEnd of text.matchAll(/\r\n|\n|\r/g)) lineStarts.push(lineEnd.index + lineEnd[0].length)
+  // GitHub shows a footnote ([^1]: ...) as prose, where CommonMark reads a definition.
+  return [...definitions.filter(({ label }) => !label.startsWith('[^')), ...links, ...autolinks]
+    .map(({ line, column, destination }) => ({ start: lineStarts[line] + column, end: lineStarts[line] + column + destination.length }))
+    .sort((a, b) => a.start - b.start)
+}
+
+/** The findings, in the order of the text, that stand outside every address. */
+function outsideAddresses(findings, text) {
+  // The Markdown is read only for a text with a finding, because most texts have none.
+  if (findings.length === 0) return findings
+  const addresses = addressRanges(text)
+  let next = 0
+  return findings.filter(({ index }) => {
+    while (next < addresses.length && addresses[next].end <= index) next++
+    return next === addresses.length || index < addresses[next].start
+  })
+}
+
 export function lintText(text, file, noPlaceholders = false) {
   const prose = proseOnly(text)
-  const matches = []
+  let matches = []
   const add = (index, rule, message) => matches.push({ index, rule, message })
   for (const m of prose.matchAll(/\u2014/g)) add(m.index, 'em-dash', 'Replace the em dash with punctuation or a new sentence')
   for (const m of prose.matchAll(/(?<=\s)\u2013(?=\s)/g)) add(m.index, 'spaced-en-dash', 'Replace the spaced en dash with punctuation or a new sentence')
-  for (const m of prose.matchAll(/(?<!-)--(?!-)/g)) {
-    const before = prose.slice(0, m.index)
-    const after = prose.slice(m.index + 2)
-    if (before.endsWith('<!') || after.startsWith('>')) continue
-    if (/[\p{L}\p{N}_]\s*$/u.test(before) || /^\s*[\p{L}\p{N}_]/u.test(after)) {
-      add(m.index, 'double-hyphen-dash', 'Replace the double hyphen used at a word boundary')
-    }
-  }
+  for (const m of prose.matchAll(/(?<!-|<!)--(?![->])(?:(?<=[\p{L}\p{N}_]\s*--)|(?=\s*[\p{L}\p{N}_]))/gu)) add(m.index, 'double-hyphen-dash', 'Replace the double hyphen used at a word boundary')
+  const inOrder = (a, b) => a.index - b.index
+  matches = outsideAddresses(matches.sort(inOrder), text)
   if (noPlaceholders) {
     for (const m of text.matchAll(/(?<!\$)\{\{(?!(?:-\s)?\s*\.[\p{L}_])/gu)) add(m.index, 'placeholder', 'Fill or remove the template placeholder')
   }
-  return matches.sort((a, b) => a.index - b.index).map(({ index, rule, message }) => {
-    const prefix = text.slice(0, index)
-    return { file, line: prefix.split('\n').length, col: [...prefix.slice(prefix.lastIndexOf('\n') + 1)].length + 1, rule, message }
+  // Each finding is located from the one before it, so that many findings do not read the text again.
+  let line = 1
+  let col = 1
+  let position = 0
+  return matches.sort(inOrder).map(({ index, rule, message }) => {
+    const lines = text.slice(position, index).split('\n')
+    if (lines.length > 1) col = 1
+    line += lines.length - 1
+    col += [...lines.at(-1)].length
+    position = index
+    return { file, line, col, rule, message }
   })
 }
 
