@@ -12,6 +12,7 @@ const NO_STATUS = 1
 const TIME_OVER = 124 // as timeout of the GNU coreutils
 const NOT_STARTED = 127 // as a shell
 const ENDED_BY_SIGNAL = 128
+const GROUP_SIGNALS = ['SIGHUP', 'SIGINT', 'SIGQUIT', 'SIGTERM']
 
 const [role, ...rest] = process.argv.slice(2)
 
@@ -21,6 +22,8 @@ function lead([seconds, command, ...commandArguments]) {
     try { writeSync(PIPE, String(status)) } catch { /* the outer program is gone, the group has to end all the same */ }
     process.kill(0, 'SIGKILL') // 0 is the group of the sender: no identifier is named, so none can be a reused one
   }
+  // A command can send a signal to its whole group (kill 0). The leader stays: without it nothing would end the rest.
+  for (const signal of GROUP_SIGNALS) process.on(signal, () => {})
   createReadStream(null, { fd: PIPE }).on('data', () => {}).on('end', () => end(NO_STATUS)).on('error', () => end(NO_STATUS))
   setTimeout(() => end(TIME_OVER), Number(seconds) * MILLISECONDS)
   spawn(command, commandArguments, { stdio: 'inherit' }).on('error', () => end(NOT_STARTED)).on('exit', code => end(code ?? ENDED_BY_SIGNAL))

@@ -40,6 +40,15 @@ test('the time limit ends the command and its background process with status 124
   await assertEnded(result.stdout)
 })
 
+test('a signal that the command sends to its own group takes neither its status nor its end away', async () => {
+  for (const signal of ['HUP', 'INT', 'QUIT', 'TERM']) {
+    // The background process ignores the signal, because its shell ignored it when the process started.
+    const result = run('30', 'sh', '-c', `trap '' ${signal}; ${BACKGROUND}; trap 'exit 3' ${signal}; kill -${signal} 0; wait`)
+    await assertEnded(result.stdout)
+    assert.equal(result.status, 3, signal)
+  }
+})
+
 test('the group ends when the script itself is ended by SIGKILL', async () => {
   const outer = spawn(process.execPath, [SCRIPT, '30', 'sh', '-c', `${BACKGROUND}; wait`], { stdio: ['ignore', 'pipe', 'inherit'] })
   const [output] = await once(outer.stdout, 'data')
