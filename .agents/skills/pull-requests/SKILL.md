@@ -93,7 +93,8 @@ flowchart TD
     H --> I{"Is a part missing?"}
     I -->|yes| J["Bring the default branch into the collecting branch"]
     J --> C
-    I -->|no| K["A pull request of the collecting branch into the default branch: its reviews read the whole"]
+    I -->|no| N["Bring the default branch into the collecting branch"]
+    N --> K["A pull request of the collecting branch into the default branch: its reviews read the whole"]
     K --> L(["The full CI, and Merge"])
 ```
 
@@ -233,7 +234,7 @@ flowchart TD
     L --> S{"Does the change, without its documents and tests, touch a sensitive part?"}
     S -->|yes| T["/security-review, once"]
     S -->|no| F
-    T --> F["Verify each finding, repair the true ones with a failing test"]
+    T --> F["Verify each finding, and repair the true ones that have to be repaired, with a failing test"]
     F --> G{"Is the number of lines above 0 now, and has /code-review not run, or did code change since its last run?"}
     G -->|yes| P{"Which range does the rule below give?"}
     P -->|"the whole change"| W["/code-review on the whole change"]
@@ -264,10 +265,10 @@ flowchart TD
   Write every option out each time: Claude Code [remembers the level and `--max-findings`](https://code.claude.com/docs/en/code-review-local) of the last run, and without the two `--include` options it hides the nits and the defects that were there before.
 
   When code changed after a run, for example by the repair of a finding of this skill or of `security-review`, it runs again, as often as that happens. No number of runs ends this, only a run on the whole change after which no code changed.
-- **The range is the whole change, `refs/remotes/origin/<base>...HEAD`, except in the plugin from the third run on.** There the range is `<commit>..HEAD`, where `<commit>` is the one that the last run read, and the text after it names the class of defect of the repair, so that the run also looks for it in other places: `<commit>..HEAD, and every other place with this defect: <class>`. Such a run still reads the whole change when the repair touches a folder that the change had not touched before, when it has more than 400 added and deleted lines, or when the base branch came in since the last run.
-- **The last run before the merge reads the whole change.** When a run on a repair leaves nothing to repair, one more run on the whole change follows. When that one has a true finding, the repair follows, and then a run on the whole change again.
+- **The range is the whole change, `refs/remotes/origin/<base>...HEAD`, except in the plugin from the third run on.** There the range is `<commit>..HEAD`, where `<commit>` is the one that the last run read, and the text after it names the class of defect of the repair, so that the run also looks for it in other places: `<commit>..HEAD, and every other place with this defect: <class>`. Such a run still reads the whole change when the repair touches a folder that the change had not touched before, when it has more than 400 added and deleted lines, when the base branch came in since the last run, or when the next rule asks for it.
+- **The last run before the merge reads the whole change.** When a run on a repair leaves nothing to repair, one more run on the whole change follows. When code changes after that one, for example by the repair of a finding, the next run reads the whole change again.
 - **A finding does not always stop the merge.** A nit has to be repaired only when it is one of the grounds in "What rejects a change". A defect that the base branch has too stops nothing: it is repaired in the same pull request, or it gets an issue before the merge.
-- **The rules that `code-review` reads stand in two files in the root of the repository.** `CLAUDE.md` has one line, which imports the rules of the repository, because the skill [follows this file](https://code.claude.com/docs/en/code-review-local) and no other file with rules. `REVIEW.md` says which finding is Important; the skill reads it from the default branch, so a change of it works only after its merge.
+- **The rules that `code-review` reads stand in two files in the root of the repository.** `CLAUDE.md` has one line, which imports the rules of the repository, because the skill [follows this file](https://code.claude.com/docs/en/code-review-local). `REVIEW.md` says which finding is Important; the skill reads it from the default branch, so a change of it works only after its merge.
 - **The author repairs the findings, without the option `--fix`,** because a repair by `--fix` can open a new hole while every test stays green. The author verifies each finding, writes a test that fails, and then repairs it. A finding that is not true changes nothing; write down why.
 - **The skill `security-review` runs once, in the same place, when the change touches one of these sensitive parts, and otherwise not at all:** a workflow, a permission or a secret; the reading of text from outside (an issue, a comment, an event, a package); the start of an external program or a shell; a download, a new dependency or an install script; a script that deletes, pushes or publishes. The number of lines does not matter here, because a new dependency can change nothing but a lock file. When only documents or tests changed, it does not run.
 
@@ -278,7 +279,8 @@ flowchart TD
     P["The pull request is a draft: bring in the base branch, and resolve a conflict"] --> S{"What does the change outside the wiki still need?"}
     S -->|"code-review: the change has lines of code, and code changed since the last run or none has run"| CR["/code-review and its repairs, as in The author's own review"]
     CR --> P
-    S -->|"an independent review: the change has no line of code, and no accepted review is valid"| A["Review everything outside the wiki, by the list of grounds"]
+    S -->|"an independent review: the change has no line of code, no accepted review is valid, and the next arrow does not fit"| A["Review everything outside the wiki, by the list of grounds; in the plugin from the third round on with the range of Who repairs a finding"]
+    S -->|"only a small difference after an accepted review of the whole change, in a change without a line of code"| I
     A --> B{"Was a real defect found?"}
     B -->|no| P
     B -->|yes| C{"Do the repairs have to stop?"}
@@ -324,7 +326,7 @@ flowchart TD
 - **A change also needs no review when an accepted one is still valid for it;** "Merge" says when that is so. After a resolved conflict none is valid any more. A pull request that changes only the wiki begins with the reviews of the wiki.
 - **The same class of defect in a third round of review stops the repairs.** This holds for every review, also for those of the wiki. Findings are of one class when they come from the same cause, also in another file or sentence. The next step is then no further repair of the single finding: read the findings of all rounds together, name the cause they share, and remove it at once in every place that has it. Then the next review starts.
 - **The reviews of the wiki start only after the review of everything else has accepted it,** because the review of a page is wasted when the code it describes is rejected.
-- **From the second round on, both reviews of the wiki read only the sentences that changed since the last round;** the review of the truth also reads the sentences about the same thing, on every page. Only a sentence that is false, that misleads or that hides the solution rejects. The skill `wiki` has the assignment of both.
+- **From the second round on, both reviews of the wiki read only the sentences that changed since the last round;** the review of the truth also reads the sentences about the same thing, on every page, and those about code that changed since then. Only a sentence that is false, that misleads or that hides the solution rejects. The skill `wiki` has the assignment of both.
 
 #### Who repairs a finding
 
@@ -332,7 +334,7 @@ This section is about the independent review and the reviews of the wiki. A find
 
 | Files | Who repairs | Who looks at the repair |
 | --- | --- | --- |
-| The plugin and what proves it: `packages/`, `tests/fixtures/`, everything whose path begins with `docs/coverage`, and the files in `tests/` whose name begins with `coverage`, `elements`, `fixtures`, `renaming` or `solver` | a new run | a fresh review, from the third round on with the range that "The author's own review" gives for a run of `code-review`; for a remark, a fresh run that reads only the repair |
+| The plugin and what proves it: `packages/`, `tests/fixtures/`, everything whose path begins with `docs/coverage`, and the files in `tests/` whose name begins with `coverage`, `elements`, `fixtures`, `renaming` or `solver` | a new run | a fresh review, from the third round on with the range that "The author's own review" gives for a run of `code-review`, so the last one reads the whole change, and only that one accepts it; for a remark, a fresh run that reads only the repair |
 | `docs/wiki/` | a new run | the two reviews of the wiki |
 | Everything else | the reviewer, in the same run | another fresh run, which reads only the commits of the repair |
 
@@ -340,7 +342,7 @@ This section is about the independent review and the reviews of the wiki. A find
 - **The reviewer repairs the cause, not the single case,** and commits and pushes the repair to the branch of the pull request. A repair of code comes with a test that fails without it.
 - **Nobody accepts a repair of their own.** The run that reads a repair is the review that "Merge" asks for on the new head. When it finds something in a file outside the plugin, it repairs that too, and the next fresh run reads its commits; in the plugin it only reports.
 - **Outside the plugin a change gets at most three runs:** the review, and two that read a repair. When the third still finds a ground for a rejection, the single repairs stop, as after a third round with the same class of defect: the common cause is solved, and a new review begins. A remark of the third run gets an issue with its proof.
-- **A small difference after the acceptance does not count towards the three runs.** When the whole change was accepted and a few sentences or lines change after that, one fresh run reads only this difference. When it finds a ground for a rejection, the ordinary rules go on.
+- **A small difference after the acceptance does not count towards the three runs.** When the independent review accepted the whole change and a few sentences or lines outside the wiki change after that, one fresh run reads only this difference. When it finds a ground for a rejection, the ordinary rules go on.
 
 #### What rejects a change
 

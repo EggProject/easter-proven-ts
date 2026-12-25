@@ -26,6 +26,6 @@ Both return this: the complete hash of the commit, `ACCEPTED` or `CHANGES REQUIR
 
 1. a false one, also an example or an output that a run does not give;
 2. one that misleads: the reader decides wrongly although each word is right. A new list of defects, and a sentence about a defect without the link to its open issue, belong here;
-3. one that hides the solution: the reader does not find or does not understand how to repair the build.
+3. one that hides the solution: the reader does not find or does not understand how to repair the build or, on a page about the tool's own code, how to change that code.
 
 Everything else, such as a matter of style, is a remark. It rejects nothing and causes no new round. `ACCEPTED` can be given only when no error is open. What the reviewer could not check is listed separately.
