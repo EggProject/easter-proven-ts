@@ -138,14 +138,22 @@ flowchart TD
 ```mermaid
 flowchart TD
     P["The pull request is a draft: bring in the base branch, and resolve a conflict"] --> S{"Does the change outside the wiki need a review?"}
-    S -->|yes| A["Review everything outside the wiki"]
-    A --> B{"Accepted?"}
-    B -->|yes| P
-    B -->|no| C{"Is this at least the third round, and does it find the same class of defect again?"}
-    C -->|no| D["A new run repairs the findings"]
-    C -->|yes| E["Stop the repairs, find the common cause in the findings of all rounds, and solve it in all places at once"]
-    D --> P
+    S -->|yes| A["Review everything outside the wiki, by the list of grounds"]
+    A --> B{"Was anything found?"}
+    B -->|no| P
+    B -->|yes| C{"Do the repairs have to stop?"}
+    C -->|"yes: the same class of defect in a third round, or outside the plugin a third run with a ground for a rejection"| E["Find the common cause in the findings of all rounds, and solve it in all places at once"]
     E --> P
+    C -->|"no, but the third run outside the plugin found only remarks"| M["Each remark gets an issue with its proof"]
+    M --> P
+    C -->|no| R{"Which file does the repair change?"}
+    R -->|"one outside the plugin and the wiki"| H["The reviewer repairs it in the same run"]
+    R -->|"one of the plugin or of the wiki"| D["A new run repairs it"]
+    D --> K{"Was it a ground for a rejection?"}
+    K -->|yes| P
+    K -->|"no, a remark"| I
+    H --> I["Another fresh run reads only the commits of the repair"]
+    I --> B
     S -->|no| W{"Does the change of the wiki need its two reviews?"}
     W -->|yes| X["The two reviews of the wiki"]
     X --> Y{"Did both accept?"}
@@ -155,7 +163,10 @@ flowchart TD
     G --> N{"What comes out of the steps of Merge?"}
     N -->|"the CI is green, and the head contains the newest base branch"| Z(["Merge"])
     N -->|"a file has to change"| U["gh pr ready --undo"]
-    U --> D
+    U --> Q["A run repairs it"]
+    Q --> O{"Which file did the repair change?"}
+    O -->|"one of the plugin or of the wiki"| P
+    O -->|"only others"| I
     N -->|"the base branch moved and brings a conflict"| V["gh pr ready --undo"]
     V --> P
     N -->|"the base branch moved without a conflict"| T["Bring it in, and wait for the CI"]
@@ -166,6 +177,34 @@ flowchart TD
 - **The same class of defect in a third round of review stops the repairs.** This holds for every review, also for those of the wiki. Findings are of one class when they come from the same cause, also in another file or sentence. The next step is then no further repair of the single finding: read the findings of all rounds together, name the cause they share, and remove it at once in every place that has it. Then the next review starts.
 - **The reviews of the wiki start only after the review of everything else has accepted it,** because the review of a page is wasted when the code it describes is rejected.
 - **From the second round on, a review of the text reads only what changed since the last round.** An old sentence stops the work only when it is false or misleading. The review of the truth stays complete in every round. A text that changes an instruction of a skill is reviewed as a whole too, because an agent acts on it.
+
+#### Who repairs a finding
+
+| Files | Who repairs | Who looks at the repair |
+| --- | --- | --- |
+| The plugin and what proves it: `packages/`, `tests/fixtures/`, everything whose path begins with `docs/coverage`, and the files in `tests/` whose name begins with `coverage`, `elements`, `fixtures`, `renaming` or `solver` | a new run | a fresh review of the whole change; for a remark, a fresh run that reads only the repair |
+| `docs/wiki/` | a new run | the two reviews of the wiki |
+| Everything else | the reviewer, in the same run | another fresh run, which reads only the commits of the repair |
+
+- **A pull request with files of several kinds gets one review for everything outside the wiki.** The reviewer repairs what stands outside the plugin and reports the rest. A repair that has to change both follows the rule of the plugin.
+- **The reviewer repairs the cause, not the single case,** and commits and pushes the repair to the branch of the pull request. A repair of code comes with a test that fails without it.
+- **Nobody accepts a repair of their own.** The run that reads a repair is the review that "Merge" asks for on the new head. When it finds something in it, it repairs that too, and the next fresh run reads its commits.
+- **Outside the plugin a change gets at most three runs:** the review, and two that read a repair. When the third still finds a ground for a rejection, the single repairs stop, as after a third round with the same class of defect: the common cause is solved, and a new review begins. A remark of the third run gets an issue with its proof.
+
+#### What rejects a change
+
+These grounds hold for every review outside the wiki, also in the plugin. Only they reject:
+
+1. A wrong result. In the plugin this is every wrong program that passes without a message, however rare, and correct code that is refused. Elsewhere it is a case that the tools in use or an ordinary edit can produce.
+2. The change is worse than the base branch.
+3. An acceptance criterion of the issue is not met.
+4. A false statement that makes an agent decide wrongly.
+5. A broken rule of the repository, named by its text.
+6. Changed logic without a test that catches its failure.
+
+Everything else is a remark. A remark that is a real defect is repaired too, but it rejects nothing and causes no new review of the whole change. A defect that the base branch has too, or a rare case outside the plugin, gets an issue with its proof.
+
+**The prompt of a review contains this list word for word and adds no ground of its own.** From the second round on it also contains the findings of the earlier rounds and the range of commits since the last one.
 
 ### Merge
 

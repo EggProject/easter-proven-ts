@@ -118,6 +118,8 @@ work can touch principles its row does not list.
 - **[Without a source, a claim is only an assumption](references/every-claim-names-its-source.md)** (`every-claim-names-its-source`): Every claim that affects a decision names its source and its limits: the run, the measurement, the reproduction, or the words of the person who decides. The author's report is not evidence on its own. A claim without a source is an assumption. The verdict states what the evidence shows, even when that contradicts the person who asked.
 - **[We fix a bug where it originated](references/fix-the-cause-not-the-symptom.md)** (`fix-the-cause-not-the-symptom`): We fix a bug at the earliest wrong decision, not where it became visible. A check built in where the symptom shows is a fix only if the system can legitimately reach the state the check handles. If fixes built on the same assumption fail again, we check the assumption itself first, and only then write another fix.
 
+🧭 **Scope of the repair by the reviewer:** where the review rules of the repository let the reviewer repair what it found, the one who judges may write into the change. It does not judge its own commits: that would stay a violation, by the item “The reviewer pushes a fix, and it is accepted without a new verdict” in the “Violated when” list.
+
 ### ⚙️ 4. The fleet works run by run, measurably and in isolation
 
 - **[Cost is the fleet's repeated work](references/cost-is-the-fleets-repeated-work.md)** (`cost-is-the-fleets-repeated-work`): The cost of the development system is the work and waiting that the agent fleet repeats on each run, not the number of people. We size for the growing fleet. Where there is no decision, our own measurement decides, not another team's number.

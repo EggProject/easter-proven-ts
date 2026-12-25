@@ -51,7 +51,7 @@ Ez a fájl azt írja le, hogyan halad egy issue munkája. A parancsok részletei
 
 ## PR, review és merge
 
-1. **Every pull request gets an independent review while it is a draft:** a fresh, read-only run, not the one that wrote the code. The defect it finds is repaired by a new run in the same pull request, and the new head gets a new review. Step 7 of [SKILL.md](../SKILL.md) says when the repairs stop.
+1. **Every pull request gets an independent review while it is a draft:** a fresh run, not the one that wrote the code. The defect it finds is repaired in the same pull request. Step 7 of [SKILL.md](../SKILL.md) says where the rules of the repair stand.
 2. After the accepted review, `gh pr ready` starts the CI, and the issue becomes In review. When the CI is red and a file has to change, `gh pr ready --undo` takes the pull request back to a draft, and the issue back to In progress, until it is repaired and reviewed.
 3. **A merge-et az ágens végzi a független review és a zöld CI után**, a repó saját merge-szabályai szerint, és nem vár a userre. Ha a user mást kér (például ő mergel), azt követed, és a `settings` paranccsal az issue-ba írod (`merge=user`); merge előtt a `settings` kiolvasásával nézed meg.
 4. Egy kész PR nem áll órákig: ha a merge a usertől függ, a `needs-human` jelzi.
