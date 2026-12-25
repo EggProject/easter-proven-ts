@@ -102,6 +102,13 @@ export function kept(prices: Item[], list: number[]): PositiveOrZeroNumber {
 	}), func(message string) bool { return strings.Contains(message, `import of "./outside"`) }))
 }
 
+const (
+	// growingBox starts a type that is another one at every step.
+	growingBox = "interface Box<Value> { readonly value: Value; "
+	// manyConditions reach the number of types after which the checker gives up.
+	manyConditions = 40
+)
+
 // TestTypeThatGrowsEndsTheFacts verifies that a type of a package with a new type
 // at every step gives a diagnostic, and that its search ends.
 func TestTypeThatGrowsEndsTheFacts(test *testing.T) {
@@ -115,8 +122,16 @@ func TestTypeThatGrowsEndsTheFacts(test *testing.T) {
   Value extends readonly unknown[] ? [...Value, number] : [number]> }`,
 		"a tuple inside a tuple": `type Box<Value> = { readonly next: Box<
   Value extends [readonly unknown[]] ? [[...Value[0], number]] : [[number]]> }`,
-		"a union of texts": "interface Box<Value> { readonly value: Value; " +
+		"a union of texts": growingBox +
 			"readonly next: Box<Value extends string ? Value | `a${Value}` : \"a\"> }",
+		"a template": growingBox +
+			"readonly next: Box<Value extends string ? `${Value}${number}` : `${number}`> }",
+		"a text": growingBox +
+			"readonly next: Box<Value extends string ? `a longer part of a text ${Value}` : \"a\"> }",
+		"a type the checker gives up": "type Grow<Value> = " +
+			strings.Repeat(`Value extends "b" ? 0 : `, manyConditions) +
+			"Value extends string ? Value | `a${Value}` : \"a\";\n" +
+			growingBox + "readonly next: Box<Grow<Value>> }",
 		"a type that doubles": `type Box<Value> = { readonly next: Box<
   Value extends unknown ? [Value] | { a: Value } : never> }`,
 		"a union": `interface Box<Value> { readonly value: Value; readonly next: Box<Value | Value[]> }`,

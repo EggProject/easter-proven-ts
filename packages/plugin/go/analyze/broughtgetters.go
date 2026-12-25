@@ -34,7 +34,8 @@ func (analyzer *Analyzer) collectBrought(call *shimast.Node) {
 // that are declared outside the project. A search that does not end within
 // settings.MaximumBroughtTypes counts every member as one of them: also the one
 // in interface Box<Value> with a member of type Box<Box<Value>>, which gives a
-// new type at every step.
+// new type at every step. The checker gives its error type for a part it has
+// given up on, so the search did not reach the end there either.
 func (analyzer *Analyzer) bringsGetters(brought *shimchecker.Type) {
 	index := analyzer.effects.members
 	open := []*shimchecker.Type{brought}
@@ -55,16 +56,18 @@ func (analyzer *Analyzer) bringsGetters(brought *shimchecker.Type) {
 		analyzer.countParts(current)
 
 		index.bringsAll = len(index.readsBrought) > settings.MaximumBroughtTypes ||
-			index.broughtParts > settings.MaximumBroughtParts
+			index.broughtParts > settings.MaximumBroughtParts ||
+			slices.Contains(parts, analyzer.checker.GetErrorType())
 
 		open = append(open, parts...)
 	}
 }
 
 // countParts adds the parts of a type to the size of the search, each type
-// once: its members, the types of a union, and the type arguments with their
-// own parts. An argument that is longer at every step is counted here, because
-// the search visits none that is no object, and none of an alias.
+// once: its members, the types of a union or of a template, the length of a
+// text, and the type arguments with their own parts. An argument that is longer
+// at every step is counted here, because the search visits none that is no
+// object, and none of an alias.
 func (analyzer *Analyzer) countParts(current *shimchecker.Type) {
 	index := analyzer.effects.members
 	if index.counted[current] || index.broughtParts > settings.MaximumBroughtParts {
@@ -74,11 +77,14 @@ func (analyzer *Analyzer) countParts(current *shimchecker.Type) {
 	index.counted[current] = true
 
 	parts := slices.Concat(analyzer.typeArguments(current), current.Alias().TypeArguments())
-	if current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags {
+	if current.Flags()&(shimchecker.TypeFlagsUnionOrIntersection|shimchecker.TypeFlagsTemplateLiteral) != noFlags {
 		parts = append(parts, current.Types()...)
 	}
 
 	index.broughtParts += incrementStep + len(parts)
+	if current.Flags()&shimchecker.TypeFlagsStringLiteral != noFlags {
+		index.broughtParts += len(analyzer.checker.TypeToString(current))
+	}
 
 	for _, part := range parts {
 		analyzer.countParts(part)
