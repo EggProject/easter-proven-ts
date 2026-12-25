@@ -112,3 +112,9 @@ export function ofAnOptionalParameter(item: Item, prices?: readonly number[]): v
     item.price = -1;
   }
 }
+export function ofAShortenedSource(item: Item, prices: number[]): void {
+  const copy = prices.map((price: number): number => (prices.length = 0) + 1);
+  if (copy.length > 1 && copy[1] === undefined) {
+    item.price = -1;
+  }
+}
