@@ -82,18 +82,25 @@ flowchart TD
     B -->|nem| C["Draft marad, ágens magától nem kezd bele"]
     C --> B
     B -->|igen| S["Függőség megvizsgálva mindkét irányban: blocked by él, vagy leírva, hogy nincs"]
-    S --> D["ready: a státusz Backlog"]
+    S --> AF{"Does the section Kutatás say what was searched, and what was found or that nothing was?"}
+    AF -->|no| AG["Search the web and fill it in"]
+    AG --> AF
+    AF -->|yes| D["ready: a státusz Backlog"]
     D --> E{"Embernek kell elvégeznie?"}
     E -->|igen| F(["Ember hozzárendelve: Todo, ágens nem veszi fel"])
     E -->|nem| G["A user kérésére az ágens a queue köréből veszi fel"]
     G --> Q{"free: szabad, nincs nyitott blokkolója és nyitott sub-issue-ja, és ha külsős írta, elfogadták?"}
     Q -->|nem, kihagyja| G
     Q -->|igen| H["Branch és draft PR, Closes #N, utána start: In progress, a szülő is"]
-    H --> T{"Módosult az issue?"}
+    H --> AE["Search the web, before the first edit"]
+    AE --> T{"Módosult az issue?"}
     T -->|igen| U["A függőség újbóli vizsgálata"]
     U --> I{"Elakadt az ágens?"}
     T -->|nem| I
-    I -->|igen| R{"Eldönti az advisor?"}
+    I -->|igen| AC["Search the web again, with other words"]
+    AC --> AD{"Does it solve the problem?"}
+    AD -->|yes| H
+    AD -->|no| R{"Eldönti az advisor?"}
     R -->|igen| H
     R -->|nem, vagy nincs advisor| J["Számozott kérdések a PR-ben, PR nélkül az issue-ban, utána needs-human"]
     J --> K["list vagy waiting: ember ugyanott válaszol, answered"]
@@ -129,6 +136,8 @@ node scripts/github-issue-flow.mjs graph-html --json /a/kiírt/útvonal/graph.js
 
    A Draftot a státusz `id`-je ismeri fel, ez mindig `0`, mert a kategóriája (`backlog`) ugyanaz, mint a Backlogé, a neve pedig átnevezhető. Ha a visszaolvasás nem `0`, az ágens nem veszi fel az issue-t, mert Backlogként rögtön felvehető lenne, és jelzi a usernek: jog híján a szerver a `status` mezőt figyelmen kívül hagyja, és az issue `Backlog` lesz (triage vagy push jog kell), issue-státusz nélküli repóban pedig a mező hatástalan. Ha a jog megvan, a user kérésére `draft` paranccsal visszaállítja. A típus neve `Bug`, `Feature` vagy `Task`; push jog nélkül a szerver csendben eldobja. Nagy munkát sub-issue-kra bontasz: [references/manage.md](references/manage.md#sub-issue-k).
 
+   **An issue that takes a defect found in other work says why the defect was not repaired there:** below the heading `## Miért külön issue`, one line `- #<pull request>: <what exactly prevents the repair there>`. An open issue that takes the defect gets this section in a comment, but one with the label `needs-human` in its description, because a comment there counts as an answer. The pull request names the issue and the same reason; the skill `pull-requests` has the form of both, and says which program looks for them.
+
    **Tell the user at once about every issue that you opened without their request:** its link and the problem in one sentence. Ask for a decision about it only when the issue proves both the problem and the proposed solution. An agent that does not talk to the user itself tells the agent that gave it the work, and that agent passes it on. Otherwise the issue waits as a Draft that the user finds only by chance.
 
 2. **Rendezés és függőség.** Aki az új issue-kat rendezi, megadja a típust, a milestone-t és az `area/` labelt:
@@ -139,7 +148,7 @@ node scripts/github-issue-flow.mjs graph-html --json /a/kiírt/útvonal/graph.js
 
    Then examine its dependencies: which open issue or pull request writes the same function or makes the same decision (a shared file alone is no dependency), what the issue waits for, and what waits for it. Set what you find as edges on GitHub, or write down that the issue has no dependency, and why. **This is mandatory at every creation and at every change of an issue, also during the work.** The steps and the commands: [references/manage.md](references/manage.md#dependencies-what-an-issue-waits-for-and-what-waits-for-it).
 
-3. **A kapu: Draftból Backlogra.** Amikor a cél, a kész állapot és az ellenőrzés módja is benne van, és a függősége meg van vizsgálva, ember Backlogra állítja, vagy az ágens a user kérésére. A szkript csak olyan Draft issue-t állít át, amelynek van függőségi éle, vagy le van írva, hogy nincs, és írás után visszaolvassa:
+3. **A kapu: Draftból Backlogra.** Amikor a cél, a kész állapot és az ellenőrzés módja is benne van, és a függősége meg van vizsgálva, ember Backlogra állítja, vagy az ágens a user kérésére. A szkript csak olyan Draft issue-t állít át, amelynek van függőségi éle, vagy le van írva, hogy nincs, és írás után visszaolvassa. **It also refuses an issue without a web search:** below `## Kutatás` stand one line `Keresve: <the words of the search>`, and one line `Találat: <the claim, with a link outside of the repository>` or `Találat: nincs`. In an issue of an outsider, a member of the organization writes this section into a comment. With the label `needs-human` this comment waits until the questions are answered, because it would count as the answer.
 
    ```bash
    node scripts/github-issue-flow.mjs ready --repo OWNER/REPO N --apply
@@ -175,7 +184,9 @@ node scripts/github-issue-flow.mjs graph-html --json /a/kiírt/útvonal/graph.js
 
    A `start` visszaolvassa a státuszt: ha a draft PR nem léptette In progressre, beállítja, a szülő issue-t is, és a helyi pid fájlba írja a branch-et és a PR-t ([references/manage.md](references/manage.md#indítás-visszaolvasása-start)). Ha a user erre az issue-ra más szabályt kért, azt a `settings` paranccsal az issue-ba írod, és minden lépés előtt onnan olvasod ki ([references/manage.md](references/manage.md#issue-nkénti-beállítás-settings)).
 
-6. **Elakadás.** Előbb a tanácsadó ágens (advisor) dönt mindenben, ami a meglévő szabályokból és döntésekből eldönthető. Ami így sem dönthető el, vagy ha nincs advisor, vagy ha a user így kérte (`stuck=issue`), az rögtön az issue-ba kerül: az ágens előbb a kérdéseit írja meg számozva a PR-be, vagy ha még nincs PR, az issue-ba, és csak utána teszi fel a `needs-human` labelt. Az issue megjelenik a Rád vár nézetben.
+   **The work begins with a web search, before the first edit,** also when the issue has sources already: the search looks for a known method, a fixed version and others who met the same problem. The links, or the words of a search that found nothing, go into the commits and the pull request, in the form that the skill `pull-requests` gives.
+
+6. **Elakadás.** Before anybody is asked, the agent searches the web again, with other words than before, and does this too when the second repair of the same defect has failed. A question names what was searched and found. Előbb a tanácsadó ágens (advisor) dönt mindenben, ami a meglévő szabályokból és döntésekből eldönthető. Ami így sem dönthető el, vagy ha nincs advisor, vagy ha a user így kérte (`stuck=issue`), az rögtön az issue-ba kerül: az ágens előbb a kérdéseit írja meg számozva a PR-be, vagy ha még nincs PR, az issue-ba, és csak utána teszi fel a `needs-human` labelt. Az issue megjelenik a Rád vár nézetben.
 
    ```bash
    gh pr comment PR --repo OWNER/REPO --body-file kerdesek.md

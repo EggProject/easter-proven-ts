@@ -5,6 +5,8 @@ Title:   <type>(<scope>): <subject> (<ISSUE-KEY>)
 Body:    What / Why / How; every list goes inside a collapsible <details> block
   - fill every {{placeholder}}; repeat a list line as many times as needed
   - Testing is always filled; remove the Screenshots section when there is no UI change
+  - Sources: the words that were searched, and each claim with its primary link and two confirmations; what they do not confirm is called unverified; when the search found nothing, `- Found: nothing`. The check `title` demands the section when the pull request changes the code of the plugin (`packages/`)
+  - Defects moved to an issue: always filled, the check `title` demands it. One line for each issue that took a defect found in this work, with what exactly prevents the repair in this pull request; "out of scope", "later" or "was there before" is no reason. The issue says the same under its heading "Miért külön issue". When there is none, `- None`
 -->
 
 ## What
@@ -33,6 +35,23 @@ Body:    What / Why / How; every list goes inside a collapsible <details> block
 <summary>Implementation</summary>
 
 - {{implementation_detail}}
+
+</details>
+
+## Sources
+<details>
+<summary>Web research</summary>
+
+- Searched: {{searched_words}}
+- Found: {{claim}}: {{primary_link}}, {{confirmation}}, {{second_confirmation}}
+
+</details>
+
+## Defects moved to an issue
+<details>
+<summary>Why they are not repaired here</summary>
+
+- #{{issue_number}}: {{what_prevents_the_repair_here}}
 
 </details>
 

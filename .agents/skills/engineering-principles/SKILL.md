@@ -132,6 +132,8 @@ work can touch principles its row does not list.
 
 - **[First, the smallest thing works end to end](references/steel-thread-first.md)** (`steel-thread-first`): Before we build anything big, the thinnest slice of an important use case runs through every part of the system it touches, end to end. Every further part builds on it, in small steps, and each step is verified and working before the next one starts.
 - **[When in doubt, an experiment, not long research](references/experiment-beats-research.md)** (`experiment-beats-research`): When it is uncertain which path works, the decision comes from a quick experiment that is well defined in advance and asks a stated question, not from further research. Research goes only as far as designing the experiment requires.
+
+🧭 **Scope of the experiment rule:** this principle limits only long research, so the item “Lengthy source gathering where a short trial would settle the question” in the “Violated when” list does not mean the first web search either: that search always comes before the experiment.
 <!-- principles:index:end -->
 
 ## Maintaining this skill

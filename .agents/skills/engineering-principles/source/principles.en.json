@@ -36,6 +36,11 @@
       "key": "bizonyitek-review-scope",
       "text": "🧭 **Scope of the repair by the reviewer:** where the review rules of the repository let the reviewer repair what it found, the one who judges may write into the change. It does not judge its own commits: that would stay a violation, by the item “The reviewer pushes a fix, and it is accepted without a new verdict” in the “Violated when” list.",
       "source_hash": "94b155006678ae83238f20d2132391c042493c9b73a8f0a8efc771de1e95fcfa"
+    },
+    {
+      "key": "lepes-research-scope",
+      "text": "🧭 **Scope of the experiment rule:** this principle limits only long research, so the item “Lengthy source gathering where a short trial would settle the question” in the “Violated when” list does not mean the first web search either: that search always comes before the experiment.",
+      "source_hash": "4caef19ba123b165e5c0549c1273405516c54c584ec26e8e743cf79e3d55336c"
     }
   ],
   "principles": [

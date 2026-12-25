@@ -125,7 +125,7 @@ await test("the workflow title only reads, and checks every new head and every n
   assert.match(workflow, /^permissions: \{\}$/mu);
   assert.match(
     workflow,
-    /^ {4}permissions:\n {6}contents: read\n {6}pull-requests: read\n {4}steps:$/mu,
+    /^ {4}permissions:\n {6}contents: read\n {6}issues: read\n {6}pull-requests: read\n {4}steps:$/mu,
   );
 });
 

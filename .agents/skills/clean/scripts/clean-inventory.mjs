@@ -7,7 +7,8 @@
 // JSONL, the subagents' too) and marks every listed object that a recorded tool call
 // created: that call is the record that the object is the agent's own.
 import { spawnSync } from 'node:child_process'
-import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync } from 'node:fs'
+import { constants } from 'node:buffer'
+import { closeSync, existsSync, lstatSync, openSync, readdirSync, readFileSync, readlinkSync, readSync, realpathSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 
@@ -194,19 +195,63 @@ function resultText(content) {
   return ''
 }
 
+const CHUNK_BYTES = 1_048_576
+const NEWLINE = 0x0a
+
+// The lines of a file of any size, read in chunks, because one text cannot hold a file of half a gigabyte. A line ends
+// only at the byte of a newline, which stands in no longer UTF-8 character; node:readline also ends one at U+2028 and
+// U+2029, which JSON allows inside a text. A line with more bytes than a text can have characters is null, and its
+// bytes are not kept.
+function* linesOf(file) {
+  const descriptor = openSync(file, 'r')
+  try {
+    const chunk = Buffer.allocUnsafe(CHUNK_BYTES)
+    let kept = [] // the parts of a line that began in an earlier chunk
+    let length = 0
+    const line = end => {
+      const whole = length + end.length > constants.MAX_STRING_LENGTH ? null : kept.length ? Buffer.concat([...kept, end]).toString() : end.toString()
+      kept = []
+      length = 0
+      return whole
+    }
+    for (let size; (size = readSync(descriptor, chunk)) > 0;) {
+      const bytes = chunk.subarray(0, size)
+      let start = 0
+      for (let end; (end = bytes.indexOf(NEWLINE, start)) !== -1; start = end + 1) yield line(bytes.subarray(start, end))
+      length += size - start
+      if (length > constants.MAX_STRING_LENGTH) kept = []
+      else if (start < size) kept.push(Buffer.from(bytes.subarray(start)))
+    }
+    if (length) yield line(Buffer.alloc(0))
+  } finally { closeSync(descriptor) }
+}
+
+// Whether the output of a call is kept. Only that of a mktemp or docker command is ever read, and all outputs together
+// can be larger than the memory. The signs that quote a part of a word do not hide the name of the command; behind a
+// name that a variable completes, the call is no record.
+const keepsOutput = (kind, input) => kind === 'shell' && /mktemp|docker/.test(input.replace(/[\\\n'"]/g, ''))
+
 const SKEW_MS = 1000
 
 // Every tool call of a transcript as { file, kind, input, written, result, error, time, end, cwd }:
 // kind is write (the Write tool, written is its path), code (a REPL script) or shell (a command),
-// result is the text the call printed, time is when the call was made and end when its result
+// result is the text the call printed, or null when it is not kept, time is when the call was made and end when its result
 // came. Claude Code also writes each shell command a REPL script runs as a shell call of its own,
-// with its output in toolUseResult.stdout, so a script's commands are read there.
+// with its output in toolUseResult.stdout, so a script's commands are read there. A line that is too long to read is
+// named on stderr: its calls are no record.
 function toolCalls(file) {
   const calls = new Map()
   // A REPL script's shell rows are written after their command ran, so such a command ran after
   // the latest script call before its row, and before the row itself.
   let scriptStart = NaN
-  for (const line of readFileSync(file, 'utf8').split('\n')) {
+  let number = 0
+  for (const line of linesOf(file)) {
+    number++
+    if (line === null) {
+      process.stderr.write(`${file}:${number} is longer than ${constants.MAX_STRING_LENGTH} bytes and was not read: what its calls created has own=no\n`)
+      scriptStart = NaN // it can hold a later script call
+      continue
+    }
     if (!line.trim()) continue
     let row
     try { row = JSON.parse(line) } catch { continue }
@@ -222,12 +267,13 @@ function toolCalls(file) {
         const kind = block.name === 'Write' ? 'write' : text(i.code) ? 'code' : 'shell'
         if (kind === 'code' && Number.isFinite(time)) scriptStart = time
         const virtual = row.isVirtual === true
-        calls.set(block.id, { file, kind, input: kind === 'write' ? `write(${text(i.file_path)})` : text(i.code) || text(i.command) || text(i.cmd), written: kind === 'write' ? text(i.file_path) || null : null, result: '', done: false, error: false, time: virtual && Number.isFinite(scriptStart) ? Math.min(scriptStart, time) : time, end: time, cwd: typeof row.cwd === 'string' ? row.cwd : null })
+        const input = kind === 'write' ? `write(${text(i.file_path)})` : text(i.code) || text(i.command) || text(i.cmd)
+        calls.set(block.id, { file, kind, input, written: kind === 'write' ? text(i.file_path) || null : null, result: keepsOutput(kind, input) ? '' : null, done: false, error: false, time: virtual && Number.isFinite(scriptStart) ? Math.min(scriptStart, time) : time, end: time, cwd: typeof row.cwd === 'string' ? row.cwd : null })
       } else if (block?.type === 'tool_result') {
         const c = calls.get(block.tool_use_id)
         if (!c) continue
         const stdout = typeof row.toolUseResult?.stdout === 'string' ? row.toolUseResult.stdout : ''
-        c.result += resultText(block.content) + (stdout ? '\n' + stdout : '')
+        if (c.result !== null) c.result += resultText(block.content) + (stdout ? '\n' + stdout : '')
         c.done = true
         if (block.is_error === true) c.error = true
         if (Number.isFinite(time)) c.end = Math.max(c.end, time)
@@ -868,7 +914,7 @@ function printingMktemps(c) {
 // output has, anywhere in it, no more names that fit the template than mktemp segments that print one.
 // With more, a name comes from another command, such as a listing, and can be of another session.
 function mktempMade(c, path) {
-  if (!c.result.split('\n').some(l => l.trim() === path)) return null
+  if (!c.result?.split('\n').some(l => l.trim() === path)) return null
   const made = printingMktemps(c).filter(s => fitsTemplate(s, path))
   const printed = made.flatMap(s => templates(s.command)).flatMap(({ start, name }) => c.result.match(new RegExp(`${start.includes('/') ? '(?<=/)' : ''}${name}(?![A-Za-z0-9])`, 'g')) ?? [])
   return new Set(printed).size <= made.length ? made[0] ?? null : null
@@ -942,7 +988,7 @@ function dockerRecord(calls, id, names, verbs, flags, created) {
   const hex = id.replace(/^sha256:/, '')
   const wrote = new RegExp(`(writing image sha256:${escape(hex)}|Successfully built ${escape(hex.slice(0, 12))}\\b)`)
   for (const c of calls) {
-    if (c.kind !== 'shell' || c.error || /Error response from daemon/.test(c.result)) continue
+    if (c.kind !== 'shell' || c.error || c.result === null || /Error response from daemon/.test(c.result)) continue
     for (const { seg, command: { name, args } } of located(c)) {
       const sub = args[0] === 'image' || args[0] === 'container' || args[0] === 'buildx' ? args[1] : args[0]
       if (name !== 'docker' || !verbs.includes(sub)) continue

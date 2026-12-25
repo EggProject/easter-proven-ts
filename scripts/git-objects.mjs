@@ -1,14 +1,18 @@
-// Reads the changed files and the objects of the Git repository in the working directory, and a commit message as Git keeps it. Git writes bytes, so a text of this file has one character for each byte (latin1) until decode turns it into the text it stands for.
+// Reads the changed files, the state of a merge and the objects of the Git repository in the working directory, and a commit message as Git keeps it. Git writes bytes, so a text of this file has one character for each byte (latin1) until decode turns it into the text it stands for.
 import { EMPTY_LENGTH, NOT_FOUND, SUCCESS } from "./settings.mjs";
 import { runCapturedBytes } from "./child-process.mjs";
 
-// The arguments of Git that list changed files with the names of their objects, one file per record. Without the last one, the configuration and the file .gitmodules can hide a submodule.
-const RAW_CHANGES = ["--raw", "--no-renames", "--no-abbrev", "-z", "--ignore-submodules=none"];
+// Without it, the configuration and the file .gitmodules can hide a submodule.
+const ALL_SUBMODULES = "--ignore-submodules=none";
+// The arguments of Git that list changed files with the names of their objects, one file per record.
+const RAW_CHANGES = ["--raw", "--no-renames", "--no-abbrev", "-z", ALL_SUBMODULES];
 // The mode of a submodule, whose object stands in another repository.
 const SUBMODULE = "160000";
 const NO_OBJECT = /^0+$/u;
 // The line that Git writes below a message in the editor when it shows a diff. The character for a comment before it can be configured.
 const BELOW_SCISSORS = /^\S+ -{24} >8 -{24}\n[^]*/mu;
+// What the variable GIT_EDITOR has in a hook when Git opens no editor (https://git-scm.com/docs/githooks).
+const NO_EDITOR = ":";
 const RECORD_START = /^(?<parents>:+)/u;
 const OBJECT_HEADER = /^[\da-f]+ [a-z]+ (?<size>\d+)$/u;
 const NUL = "\0";
@@ -123,6 +127,40 @@ const stagedChanges = async () => {
 };
 
 /**
+ * The names of the files that differ, also of the deleted ones. A renamed file counts with both names.
+ * @param {readonly string[]} compared - What Git compares: "--cached" for the staged files, or a range.
+ * @returns {Promise<string[]>} The names.
+ */
+const changedNames = async (compared) => {
+  const output = await git([
+    "diff",
+    "--name-only",
+    "--no-renames",
+    "-z",
+    ALL_SUBMODULES,
+    ...compared,
+    "--",
+  ]);
+  return output
+    .split(NUL)
+    .filter((name) => name !== "")
+    .map((name) => decode(name));
+};
+
+/**
+ * Whether Git is making a merge commit: it writes MERGE_HEAD before the hook commit-msg runs, also for a merge without a conflict.
+ * @returns {Promise<boolean>} True when it is.
+ */
+const isMerging = async () => {
+  const { status } = await runCapturedBytes(
+    "git",
+    ["rev-parse", "--quiet", "--verify", "MERGE_HEAD"],
+    {},
+  );
+  return status === SUCCESS;
+};
+
+/**
  * Finds the objects whose content fulfils a condition. An object that is named more than once is read once.
  * @param {readonly string[]} objects - The names of the objects.
  * @param {(content: string) => boolean} isWanted - The condition on the content, which has one character for each byte.
@@ -155,13 +193,25 @@ const findObjects = async (objects, isWanted) => {
 };
 
 /**
- * What Git keeps of a commit message that was written in an editor: nothing from the line with the scissors on, and no comment. The settings that make Git keep more, such as commit.cleanup, are not read.
+ * What Git keeps of the message that a hook gets: the whole text when no editor was open, otherwise nothing from the line with the scissors on, and no comment. The settings that make Git keep more, such as commit.cleanup, are not read.
  * @param {string} message - The message, one character for each byte.
  * @returns {Promise<string>} What it keeps.
  */
 const keptMessage = async (message) => {
+  if (process.env.GIT_EDITOR === NO_EDITOR) {
+    return message;
+  }
   const kept = await git(["stripspace", "--strip-comments"], message.replace(BELOW_SCISSORS, ""));
   return kept;
 };
 
-export { changesOf, commitsOf, decode, findObjects, keptMessage, stagedChanges };
+export {
+  changedNames,
+  changesOf,
+  commitsOf,
+  decode,
+  findObjects,
+  isMerging,
+  keptMessage,
+  stagedChanges,
+};
