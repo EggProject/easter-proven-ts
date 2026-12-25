@@ -29,6 +29,6 @@ never committed.
    that version only. When only the base branch is merged into it afterwards,
    or only the wiki changes, the merge rules of the repository say whether the verdict stays valid.
 
-This review is part of the independent review that a change needs before it
-is merged. It does not replace the rest of that review, and it does not
+This review is part of the independent review of a change, where the merge
+rules of the repository ask for one. It does not replace the rest of that review, and it does not
 authorize a merge by itself.
