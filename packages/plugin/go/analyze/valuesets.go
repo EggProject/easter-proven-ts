@@ -59,9 +59,11 @@ func (analyzer *Analyzer) enumMemberShape(member *shimast.Node) *shape {
 	resolved, isConstant := enumLiteral(analyzer.checker.GetConstantValue(member))
 	if !isConstant {
 		contract, _ := primitiveCondition(shimast.KindNumberKeyword)
-		resolved = analyzer.scalarShape(contract)
+		number := *analyzer.scalarShape(contract)
+		resolved = &number
 	}
 
+	resolved.enumerated = true
 	analyzer.declaredShapes[member] = resolved
 
 	return resolved
@@ -85,8 +87,6 @@ func enumLiteral(constant any) (*shape, bool) {
 	default:
 		return nil, false
 	}
-
-	resolved.enumerated = true
 
 	return resolved, true
 }

@@ -61,6 +61,7 @@
       "throws": "ContractViolation",
       "message": "violated at nothing return value (src/void-return.ts:3): got 5"
     },
+    { "module": "enum-parameter.js", "expression": "module.label(3)", "returns": "impossible" },
     {
       "module": "enum-parameter.js",
       "expression": "module.label(7)",

@@ -133,7 +133,7 @@ A probe can hold many kinds; the one that is named here is about the kind or hol
 | `DeclareKeyword`                               | [ambient-constant.ts](../../tests/fixtures/coverage-calls/src/ambient-constant.ts)                                    |
 | `GetKeyword`                                   | [getter.ts](../../tests/fixtures/coverage-classes-and-async/src/getter.ts)                                            |
 | `InferKeyword`                                 | [infer-type.ts](../../tests/fixtures/coverage-types/src/infer-type.ts)                                                |
-| `IntrinsicKeyword`                             | [utility-type.ts](../../tests/fixtures/coverage-types/src/utility-type.ts)                                            |
+| `IntrinsicKeyword`                             | [own-intrinsic-type.ts](../../tests/fixtures/coverage-types/src/own-intrinsic-type.ts)                                |
 | `IsKeyword`                                    | [lying-type-guard.ts](../../tests/fixtures/coverage-types/src/lying-type-guard.ts)                                    |
 | `KeyOfKeyword`                                 | [keyof-type.ts](../../tests/fixtures/coverage-runtime-only-types/src/keyof-type.ts)                                   |
 | `ModuleKeyword`                                | [module-augmentation.ts](../../tests/fixtures/coverage-modules/src/module-augmentation.ts)                            |

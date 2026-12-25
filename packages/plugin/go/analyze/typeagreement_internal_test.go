@@ -56,7 +56,7 @@ export {};
 
 	var written []*shimast.Node
 
-	for _, statement := range program.SourceFile(filepath.Join(directory, "main.ts")).Statements.Nodes {
+	for _, statement := range mainFile(program, directory).Statements.Nodes {
 		if statement.Kind == shimast.KindTypeAliasDeclaration {
 			written = append(written, statement.Type())
 		}
@@ -117,4 +117,8 @@ func programOf(test *testing.T, directory, source string) *driver.Program {
 	})
 
 	return program
+}
+
+func mainFile(program *driver.Program, directory string) *shimast.SourceFile {
+	return program.SourceFile(filepath.Join(directory, "main.ts"))
 }

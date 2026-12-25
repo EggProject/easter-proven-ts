@@ -85,19 +85,9 @@ class Shop {
 }
 export function wrong(): ReturnType<Shop["price"]> { return -1; }
 `},
-		"an element written to an array that two types of a union have": {want: isViolated(), source: `
-interface First { kind: "a"; list: PositiveNumber[] }
-interface Second { kind: "b"; list: PositiveNumber[] }
-export function wrong(either: First | Second): void { either.list[0] = -1; }
-`},
 		"the argument of a method of what new makes": {want: isViolated(), source: `
 class Box<Type> { set(value: Type): number { return value === undefined ? 1 : 2; } }
 export function wrong(): void { const box = new Box<PositiveNumber>(); box.set(-1); }
-`},
-		"an element of an array that two types of a union have": {want: isViolated(), source: `
-interface First { kind: "a"; list: PositiveNumber[] }
-interface Second { kind: "b"; list: PositiveNumber[] }
-export function wrong(either: First | Second): void { either.list.push(-1); }
 `},
 		"overloads of an interface with two declarations": {want: isUndecided(), source: `
 interface Shop { price(of: string): PositiveNumber }

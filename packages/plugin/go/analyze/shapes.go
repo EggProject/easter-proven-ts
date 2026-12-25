@@ -74,8 +74,8 @@ type shape struct {
 	// open marks an object type with more members than its fields: an index
 	// signature, a symbol as a name, or a type it extends that is not known.
 	open bool
-	// enumerated marks a literal that is the value of a member of an enum, which
-	// TypeScript tells from the same literal written out.
+	// enumerated marks the value of a member of an enum, which TypeScript tells
+	// from the same literal or number written out, and from other enums.
 	enumerated bool
 }
 

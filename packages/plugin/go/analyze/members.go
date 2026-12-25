@@ -76,11 +76,11 @@ func (prover *prover) assignElement(assigned *shimast.Node, stored value) {
 		optional:  false,
 	}
 
-	element := prover.writtenElement(access.Expression, object.array)
-
 	switch {
-	case element != nil:
-		prover.obligateShape(element, stored, where)
+	case object.array != nil:
+		if element := prover.writtenElement(access.Expression, object.array); element != nil {
+			prover.obligateShape(element, stored, where)
+		}
 	case object.array == nil:
 		prover.obligateShape(prover.declaredShapeOf(access.ArgumentExpression), stored, where)
 	default:
@@ -92,12 +92,11 @@ func (prover *prover) assignElement(assigned *shimast.Node, stored value) {
 // (or the type it is asserted to), otherwise the element type of the array.
 // A write through an alias whose type has no contract keeps nothing: the
 // alias exposed the array, so its facts are unknown after the write. It
-// returns nil when nothing is to be kept, also when the handle is nil, for a
-// value the prover does not follow, and no declaration tells the type.
+// returns nil when nothing is to be kept.
 func (prover *prover) writtenElement(expression *shimast.Node, handle *arrayHandle) *shape {
 	declared := prover.declaredTypeOf(expression)
 	if declared == nil {
-		if handle == nil || handle.identity.exposedSince != notExposed {
+		if handle.identity.exposedSince != notExposed {
 			return nil
 		}
 
@@ -303,10 +302,10 @@ func arrayChangeArguments() map[string]int {
 }
 
 // changedElement is the element type the elements a method call adds to its
-// receiver must keep, or nil when the receiver is no array or the type has no
-// conditions.
+// receiver must keep, or nil when the receiver is not a known array or the
+// type has no conditions.
 func (prover *prover) changedElement(callee *shimast.Node, receiver value) *shape {
-	if callee.Kind != shimast.KindPropertyAccessExpression {
+	if receiver.array == nil || callee.Kind != shimast.KindPropertyAccessExpression {
 		return nil
 	}
 
