@@ -50,6 +50,12 @@ const MOVED_DEFECTS = {
   "no reason in the description": ["## Defects moved to an issue\n- #12", ISSUE_REASON, [], FOUND],
   "no reason in the issue": [MOVED, "## Miért külön issue\n- #17:", [], FOUND],
   "no section in the issue": [MOVED, "- #17: it needs the solver", ["text"], FOUND],
+  "none beside an issue": [
+    "## Defects moved to an issue\nThe defect went to #12.\n\n- None",
+    ISSUE_REASON,
+    [],
+    FOUND,
+  ],
   "one line for two issues": [
     "## Defects moved to an issue\n- #12, #13: it needs the solver",
     ISSUE_REASON,

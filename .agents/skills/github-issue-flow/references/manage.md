@@ -184,12 +184,11 @@ A Draft issue-t Backlogra állítja; onnantól ágens felveheti. Ha az issue nem
 node scripts/github-issue-flow.mjs ready --repo OWNER/REPO N --apply
 ```
 
-Nyers parancsok, sorrendben: az issue státusza (`{id, name, category}` vagy `null`; csak a státusz, a cím és a leírás nem), a függőségi élek száma (ha nincs él, utána a kommentek, a beállításkommentért), the issue for its section `## Kutatás` (and the comments, when the section is not there), a választható státuszok (innen veszi a `backlog` kategóriájú, nem Draft státusz nevét), a módosítás, majd újra az első, és az új státusz `id`-jét hasonlítja. A többi státuszt a kategóriája alapján ismeri fel, mert a státusz neve változhat; a Draftot a `0` `id`-je alapján, mert a kategóriája (`backlog`) ugyanaz, mint a Backlogé.
+Nyers parancsok, sorrendben: az issue státusza (`{id, name, category}` vagy `null`; csak a státusz, a cím és a leírás nem), a függőségi élek száma (ha nincs él, utána a kommentek, a beállításkommentért), the issue for its section `## Kutatás` (and the comments, when the section is not there; no command below, because the text of an outsider would reach you without its tag), a választható státuszok (innen veszi a `backlog` kategóriájú, nem Draft státusz nevét), a módosítás, majd újra az első, és az új státusz `id`-jét hasonlítja. A többi státuszt a kategóriája alapján ismeri fel, mert a státusz neve változhat; a Draftot a `0` `id`-je alapján, mert a kategóriája (`backlog`) ugyanaz, mint a Backlogé.
 
 ```bash
 gh api repos/OWNER/REPO/issues/N --jq .status
 gh api repos/OWNER/REPO/issues/N --jq .issue_dependencies_summary
-gh api repos/OWNER/REPO/issues/N
 gh api repos/OWNER/REPO/planning-statuses
 gh api -X PATCH repos/OWNER/REPO/issues/N -f status=Backlog --jq .status.name
 ```

@@ -6,18 +6,15 @@ const NOT_WRITTEN =
   /^ {0,3}(?<fence>`{3,}(?!.*`)|~{3,})[^]*?(?:^ {0,3}\k<fence>[`~]*[ \t]*$|$(?![^]))|(?<line>(?<!`)(?<code>`+)(?!`)(?:(?!\n[ \t]*\n)[^])*?(?<!`)\k<code>(?!`))|^ {0,3}<!--[^]*?(?:-->|$(?![^]))|<!--(?:(?!\n[ \t]*\n)[^])*?-->|\{\{.*?\}\}/gmu;
 const { pathname: OWN_PATH } = new URL(`${REPOSITORY_ADDRESS}/`.toLowerCase());
 // Where GitHub shows the content of a repository; api.github.com puts one more folder before its path.
-const GITHUB = /^(?:(?:api\.|www\.)?github\.com|raw\.githubusercontent\.com)$/u;
+const GITHUB = /^(?:(?:api\.|codeload\.|www\.)?github\.com|raw\.githubusercontent\.com)$/u;
 const END_OF_SENTENCE = /[.,;:!?'"*_`]+$/u;
 const LINK = /https?:\/\/[^\s<>()[\]]+/gu;
 // The start of a line, also in a list.
 const ITEM = String.raw`^[ \t]*(?:[*-][ \t]+)?`;
-// What stands after "Found:", also in the lines below it, up to the next line with a name.
-const RESULT = new RegExp(
-  String.raw`${ITEM}Found:(?<result>[^]*?)(?=${ITEM}(?:Found|Searched|Unverified):|$(?![^]))`,
-  "gmu",
-);
+// Where the text of a line with a name ends: at the next such line, at a heading or at the end of the text.
+const END_OF_ENTRY = String.raw`(?=${ITEM}(?:Found|Searched|Unverified):|^ {0,3}#{1,6}[ \t]|$(?![^]))`;
 // A line of a list, or one that begins with the number of an issue or says that there is none.
-const DEFECT_LINE = /^(?<indentation>[ \t]*)(?<item>(?:[*-][ \t]+\S|\[?#\d|None\.?[ \t]*$).*)$/gmu;
+const DEFECT_LINE = /^(?<indentation>[ \t]*)(?<item>(?:[*-][ \t]+\S|\[?#\d|None\.?[ \t]*$).*)$/gimu;
 
 /**
  * The text that somebody wrote, without what is not shown, quoted or not filled in.
@@ -46,7 +43,8 @@ const sectionOf = (text, heading) => {
  */
 const isOwn = (link) => {
   const { hostname, pathname } = new URL(link);
-  const place = `${pathname.replace(/^\/repos\//u, "/")}/`.toLowerCase();
+  const address = `${pathname}/`.toLowerCase().replaceAll(/\/{2,}/gu, "/");
+  const place = address.replace(/^\/repos\//u, "/").replace(/\.git\//u, "/");
   return GITHUB.test(hostname) && place.startsWith(OWN_PATH);
 };
 
@@ -72,12 +70,15 @@ const valuesOf = (text, name) => {
 };
 
 /**
- * What the search found, by the lines with the name Found.
- * @param {string} section - The section about the sources.
- * @returns {string[]} One text for each such line, with the lines below it.
+ * What a section about the sources has below a name.
+ * @param {string} section - The section.
+ * @param {string} name - The name, which a colon follows.
+ * @returns {string[]} One text for each line with the name, with the lines below it.
  */
-const resultsOf = (section) =>
-  Array.from(section.matchAll(RESULT), ({ groups }) => groups?.result ?? "");
+const entriesOf = (section, name) => {
+  const entry = new RegExp(`${ITEM}${name}:(?<entry>[^]*?)${END_OF_ENTRY}`, "gmu");
+  return Array.from(section.matchAll(entry), ({ groups }) => groups?.entry ?? "");
+};
 
 /**
  * The lines about moved defects. A list below such a line belongs to its reason.
@@ -93,4 +94,4 @@ const outerLines = (section) => {
   return lines.filter(({ indentation }) => indentation === smallest).map(({ item }) => item);
 };
 
-export { ITEM, hasSource, outerLines, resultsOf, sectionOf, valuesOf };
+export { ITEM, entriesOf, hasSource, outerLines, sectionOf, valuesOf };

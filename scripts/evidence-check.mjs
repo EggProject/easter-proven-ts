@@ -1,9 +1,9 @@
 // Checks that a text names its evidence: the message of a commit and the description of a pull request that change the code of the plugin name what the web search found or that it found nothing, and a defect that was moved to an issue has the reason why it was not repaired in the same pull request, there and in the issue. It finds a missing text, not a wrong one: whether a source supports the change and a reason is good, the review judges.
 import { ARGUMENTS_START, EMPTY_LENGTH, SUCCESS } from "./settings.mjs";
-import { ITEM, hasSource, outerLines, resultsOf, sectionOf, valuesOf } from "./evidence-text.mjs";
+import { ITEM, entriesOf, hasSource, outerLines, sectionOf, valuesOf } from "./evidence-text.mjs";
 import { changedNames, decode, isMerging, keptMessage } from "./git-objects.mjs";
 import { readFile } from "node:fs/promises";
-import { runCaptured } from "./child-process.mjs";
+import { runCapturedBytes } from "./child-process.mjs";
 
 const USAGE = `Usage: node scripts/evidence-check.mjs <command>
   commit <file>                       the message of a commit that Git is about to make: its sources, when the staged files change the code of the plugin
@@ -21,8 +21,9 @@ const NO_EDITOR = ":";
 const WORD = /[\p{L}\p{N}]/u;
 const SEARCHED_IN_VAIN = /^ *searched (?<words>.+), nothing found\.?$/u;
 const FOUND_NOTHING = /^ *nothing\.?[ \t]*(?:\n|$)/iu;
+const ISSUE_NUMBER = /#\d/u;
 const LETTER = /\p{L}/u;
-const NO_DEFECT = new RegExp(String.raw`${ITEM}None\.?[ \t]*$`, "mu");
+const NO_DEFECT = new RegExp(String.raw`${ITEM}None\.?[ \t]*$`, "imu");
 // The number of an issue or of a pull request, also as a link, and the reason after the colon.
 const REASON = new RegExp(
   String.raw`${ITEM}\[?#(?<number>\d+)(?:\]\([^)\s]*\))?:(?<reason>.*)$`,
@@ -118,12 +119,12 @@ const checkSources = async (base, head, file) => {
   }
   const [firstName] = names;
   const section = sectionOf(text, SOURCES_HEADING);
-  const isSearched = valuesOf(section, "Searched").some((words) => WORD.test(words));
-  const isAnswered = resultsOf(section).some(
+  const isSearched = entriesOf(section, "Searched").some((words) => WORD.test(words));
+  const isAnswered = entriesOf(section, "Found").some(
     (result) => hasSource(result) || FOUND_NOTHING.test(result),
   );
   const missing = `the pull request changes the code of the plugin (${JSON.stringify(firstName)}), and its description does not say what the web search found.
-Fill in this section of the description, outside of a code block:
+Fill in this section of the description in exactly this form, without emphasis and outside of a code block:
 ## ${SOURCES_HEADING}
 - Searched: <the words>
 - Found: <claim>: <primary link>, <confirmation>, <confirmation>
@@ -161,11 +162,11 @@ const hasReasonForOne = (line) => {
  * @throws {Error} When GitHub gives none.
  */
 const askGitHub = async (commandArguments) => {
-  const { output, status } = await runCaptured("gh", ["api", ...commandArguments], {});
+  const { errors, output, status } = await runCapturedBytes("gh", ["api", ...commandArguments], {});
   if (status !== SUCCESS) {
-    throw new Error(`gh api ${commandArguments.join(" ")} failed: ${output.trim()}`);
+    throw new Error(`gh api ${commandArguments.join(" ")} failed: ${errors.trim()}`);
   }
-  return output;
+  return decode(output);
 };
 
 /**
@@ -223,9 +224,14 @@ const missingInSection = (section) => {
   if (lines.length === EMPTY_LENGTH) {
     return [
       `the description does not say which defects were found and moved to an issue.
-Fill in this section of the description, outside of a code block, with one line for each issue:
+Fill in this section of the description in exactly this form, without emphasis and outside of a code block, with one line for each issue:
 ${DEFECTS_FORM}
 When there is none, write "- None".`,
+    ];
+  }
+  if (lines.some((line) => NO_DEFECT.test(line)) && ISSUE_NUMBER.test(section)) {
+    return [
+      `the description says that no defect was moved, and names an issue in the same section. Delete "None", and give each issue a line of its own:\n${DEFECTS_FORM}`,
     ];
   }
   return lines

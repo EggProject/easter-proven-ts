@@ -74,6 +74,8 @@ await test("a commit that changes the code of the plugin needs a source or the w
         [`fix: repair it\n\nResearch: ${REPOSITORY_ADDRESS}.`, FOUND],
         [`fix: repair it\n\nResearch: ${REPOSITORY_ADDRESS.replace("https", "http")}/a`, FOUND],
         [`fix: repair it\n\nResearch: ${REPOSITORY_ADDRESS.replace("//", "//www.")}/a`, FOUND],
+        [`fix: repair it\n\nResearch: ${REPOSITORY_ADDRESS}.git`, FOUND],
+        [`fix: repair it\n\nResearch: ${REPOSITORY_ADDRESS.replace("com/", "com//")}`, FOUND],
         [
           "fix: repair it\n\nResearch: https://api.github.com/repos/eggproject/easter-proven-ts",
           FOUND,
@@ -159,6 +161,9 @@ await test("a description names the sources of a change of the plugin", async ()
         [`\`\`\`foo\`\`\` is dropped.\n\n${SOURCES}`, SUCCESS],
         [`text\n\n ${SOURCES.replace("Sources", "Sources ##")}`, SUCCESS],
         [`## Sources\n- Searched: types\n- Found:\n  - a method:\n    ${LINK}`, SUCCESS],
+        [`## Sources\n- Searched:\n  - growing types\n- Found: ${LINK}`, SUCCESS],
+        [`## Sources\n- Searched:\n- Found: ${LINK}`, FOUND],
+        [`## Sources\n- Searched: types\n- Found: a method\n\n### Notes\n${LINK}`, FOUND],
         [`## Sources\n- Found:\n- Searched: ${LINK}`, FOUND],
         [`## Sources\n- Searched: types\n- Found:\n- Unverified: ${LINK}`, FOUND],
         [`It drops \`<!--\` in a text.\n\n${SOURCES}\n\nA --> B`, SUCCESS],

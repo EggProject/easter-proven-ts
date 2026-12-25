@@ -684,21 +684,22 @@ function requireDependencies(repo, number) {
 }
 
 // A code block, a comment and what nobody has filled in yet: GitHub does not show it, or it only quotes an example. As in
-// CommonMark, a line with more backticks after the first ones opens no block, a block without an end goes to the end of the text, and a comment within a paragraph ends in it. Code within
-// a line comes first, because no comment begins there; it stays.
+// CommonMark, a line with more backticks after the first ones opens no block, a block without an end goes to the end of
+// the text, and a comment within a paragraph ends in it. Code within a line comes first, because no comment begins there;
+// it stays.
 const NOT_WRITTEN = /^ {0,3}(?<fence>`{3,}(?!.*`)|~{3,})[^]*?(?:^ {0,3}\k<fence>[`~]*[ \t]*$|$(?![^]))|(?<line>(?<!`)(?<code>`+)(?!`)(?:(?!\n[ \t]*\n)[^])*?(?<!`)\k<code>(?!`))|^ {0,3}<!--[^]*?(?:-->|$(?![^]))|<!--(?:(?!\n[ \t]*\n)[^])*?-->|\{\{.*?\}\}/gmu;
 const RESEARCH_HEADING = /^Kutatás[ \t]*#*[ \t]*(?:\n|$)/;
 const SEARCHED = /^[ \t]*(?:[*-][ \t]+)?Keresve:.*[\p{L}\p{N}]/mu;
-const RESULT = /^[ \t]*(?:[*-][ \t]+)?Találat:[^]*?(?=^[ \t]*(?:[*-][ \t]+)?(?:Keresve|Nem igazolt|Találat):|$(?![^]))/gmu;
-const NO_RESULT = /Találat:[ \t]*nincs\.?[ \t]*$/mu;
+const RESULT = /^[ \t]*(?:[*-][ \t]+)?Találat:[^]*?(?=^[ \t]*(?:[*-][ \t]+)?(?:Keresve|Nem igazolt|Találat):|^ {0,3}#{1,6}[ \t]|$(?![^]))/gmu;
+const NO_RESULT = /Találat:[ \t]*nincs\.?[ \t]*$/imu;
 
 // Whether a link leads out of the repository.
 function isSource(repo, link) {
   const address = link.replace(/[.,;:!?'"*_`]+$/, '');
   if (!URL.canParse(address)) return false;
   const { hostname, pathname } = new URL(address);
-  const place = `${pathname.replace(/^\/repos\//, '/')}/`;
-  return !/^(?:(?:api\.|www\.)?github\.com|raw\.githubusercontent\.com)$/.test(hostname) || !place.toLowerCase().startsWith(`/${repo}/`.toLowerCase());
+  const place = `${pathname}/`.replace(/\/{2,}/g, '/').replace(/^\/repos\//, '/').replace(/\.git\//, '/');
+  return !/^(?:(?:api\.|codeload\.|www\.)?github\.com|raw\.githubusercontent\.com)$/.test(hostname) || !place.toLowerCase().startsWith(`/${repo}/`.toLowerCase());
 }
 
 // Whether one text says what was searched on the web, and what was found or that nothing was. A result can have several paragraphs.
@@ -713,7 +714,7 @@ function requireResearch(repo, number) {
   const isResearched = item => isOurs(item) && hasResearch(repo, item.body ?? '');
   if (isResearched(ghJson(['api', `repos/${repo}/issues/${number}`]))) return;
   if (ghPages([`repos/${repo}/issues/${number}/comments?per_page=100`]).some(isResearched)) return;
-  throw new CheckError(`a #${number} „## Kutatás” szakasza nincs kitöltve: kell bele egy „Keresve: <a keresett szavak>” sor, és egy „Találat: <állítás és a repón kívülre mutató link>” vagy „Találat: nincs” sor; külsős issue-jánál a szervezet tagjának kommentjébe: semmi nem íródott`);
+  throw new CheckError(`a #${number} „## Kutatás” szakasza nincs kitöltve: pontosan ebben a formában, kiemelés nélkül kell bele egy „Keresve: <a keresett szavak>” sor, és egy „Találat: <állítás és a repón kívülre mutató link>” vagy „Találat: nincs” sor; külsős issue-jánál a szervezet tagjának kommentjébe: semmi nem íródott`);
 }
 
 function editLabels(o, issue, flags) {
