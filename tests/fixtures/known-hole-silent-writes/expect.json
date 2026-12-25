@@ -211,6 +211,11 @@
       "module": "readonly-view-changed.js",
       "expression": "((item, counts) => { module.ofAnElement(item, counts, () => { counts[0] = 2; }); return item.price; })({ price: 1 }, [1])",
       "returns": -1
+    },
+    {
+      "module": "split-name-in-type-argument.js",
+      "expression": "((both) => { module.lowered(both); return both[\"\\u{1F600}\"]; })({ \"\\u{1F600}\": 1 })",
+      "returns": -1
     }
   ]
 }

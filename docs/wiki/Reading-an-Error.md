@@ -553,7 +553,7 @@ interface Named {
 
 The other spelling can also be the name of a variable, a parameter, a function or another declaration. [A correct program](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/field-name-spellings/src/variable.ts) with the variable `𝒴` and a split field name `𝒴` gets this error too. The repair is the same.
 
-The plugin compares a name that stands where a field is declared, read or written, or that is the name of another declaration. When one of the two spellings stands only in another place, such as a constant key, `both[key]` with `const key = "\u{1F600}"`, or a type argument, `Record<"\u{1F600}", number>`, there is no error and a wrong value can pass ([#34](https://github.com/EggProject/easter-proven-ts/issues/34)).
+The plugin compares a name that stands where a field is declared, read or written, or that is the name of another declaration. When one of the two spellings stands only in another place, such as a type argument, `Record<"\u{1F600}", PositiveOrZeroNumber>`, there is no error, and a wrong value written under the other spelling can pass ([#34](https://github.com/EggProject/easter-proven-ts/issues/34)).
 
 When the split name stands in a package you cannot change, leave the build red and report it to the author of the package. Do not add the package to [`exclude`](https://github.com/EggProject/easter-proven-ts/wiki/Safeguards#exclude): that hides the error. The TypeScript source of a workspace package outside `node_modules` is a file of the project and keeps the error.
 
