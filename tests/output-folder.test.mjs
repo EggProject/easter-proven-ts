@@ -1,5 +1,5 @@
 // The options of ttsc on the command line decide where the JavaScript of a project is written, and a program looks for its packages and its data from there. The plugin has to analyse the project with these options, not with those of tsconfig.json.
-import { NODE_MODULES_PATH, PROJECT_NAME } from "#scripts/settings.mjs";
+import { NODE_MODULES_PATH, PLUGIN_CACHE_PATH, PROJECT_NAME } from "#scripts/settings.mjs";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { parseDiagnostics, runTtsc } from "#scripts/ttsc-diagnostics.mjs";
 import assert from "node:assert/strict";
@@ -78,7 +78,11 @@ const messagesOf = async (command) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-output-`));
   try {
     await writeProject(directory);
-    const { output } = await runTtsc([...command, "--cwd", directory], directory);
+    // The project has a node_modules of its own, and without the shared cache ttsc would build the plugin again in it.
+    const { output } = await runTtsc(
+      [...command, "--cwd", directory, "--cache-dir", PLUGIN_CACHE_PATH],
+      directory,
+    );
     return parseDiagnostics(output).map(
       ({ code, line, text }) => `${code} in line ${String(line)}: ${text}`,
     );
