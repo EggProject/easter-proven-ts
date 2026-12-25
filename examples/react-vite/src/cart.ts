@@ -8,7 +8,7 @@ import type {
 } from "@easter-proven-ts/types";
 
 /**
- * The price of one cart line.
+ * Price of one cart line.
  * @param price - The price of one item.
  * @param quantity - The number of items.
  * @returns The price of all items of the line.

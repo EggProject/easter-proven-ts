@@ -27,11 +27,11 @@ flowchart TD
   G -->|"no, more or less"| I(["It fails and names the file or the package"])
 ```
 
-A change that cannot be judged runs everything, so a gap in the statements costs time and hides nothing. A file that only the steps which run for every change read, such as `LICENSE`, stands in the list `UNTESTED_FILES` of `scripts/affected.mjs`, and [tests/steps.test.mjs](../tests/steps.test.mjs) fails for a file of the repository that neither another step nor this list knows.
+A change that cannot be judged runs everything, so a gap in the statements costs time and hides nothing. A file that needs no step of its own, such as `.editorconfig` or a text for people, stands in the list `UNTESTED_FILES` of `scripts/affected.mjs`: a change of it selects only the steps that state it, and not every step. [tests/steps.test.mjs](../tests/steps.test.mjs) fails for a file of the repository that stands neither in this list nor in the statement of a step that is not general (`isGeneral`, see below).
 
 [tests/steps.test.mjs](../tests/steps.test.mjs) also refuses what neither the selection nor the trace can judge: a symbolic link other than the one to the skills, a submodule, a control character or a line break in the name of a file, and the name of a fixture or an example that means something else in a regular expression.
 
-Some tests read files of every kind, for example the one that looks for a repeated setting. They run for every change, and they do not count as a step that knows a file (`isGeneral`).
+Some tests read files of every kind, for example the one that looks for a repeated setting. Each of them runs after a change of any file it states, which for most of them is every file. They are general (`isGeneral`): they do not count as a step that knows a file.
 
 A change of what runs the steps (`scripts/test.mjs` and its modules, `.github/workflows/ci.yml`, `.github/actions/`) runs all of them. So does a `.gitattributes` in any folder, because Git can write other files differently by it, and no trace shows that.
 
