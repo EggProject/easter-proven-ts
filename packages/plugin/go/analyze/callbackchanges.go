@@ -15,6 +15,9 @@ import (
 type changeSearch struct {
 	analyzer  *Analyzer
 	functions map[*shimast.Node]bool
+	// inFunction says that the code is one of a called function, where the read of
+	// a field counts as a change: a getter can stand behind it.
+	inFunction bool
 }
 
 // changesInCallback reports whether an argument is a function that can change a
@@ -26,13 +29,17 @@ func (analyzer *Analyzer) changesInCallback(argument *shimast.Node) bool {
 // canChange reports whether code can change an object or an array. A variable
 // that a nested function assigns is unknown at every read anyway.
 func (analyzer *Analyzer) canChange(code *shimast.Node) bool {
-	return (&changeSearch{analyzer: analyzer, functions: map[*shimast.Node]bool{}}).inCode(code)
+	search := &changeSearch{analyzer: analyzer, functions: map[*shimast.Node]bool{}, inFunction: false}
+
+	return search.inCode(code)
 }
 
 // changesNothing reports whether a call can change no object, apart from what
 // its arguments do when they are evaluated.
 func (analyzer *Analyzer) changesNothing(call *shimast.Node) bool {
-	return !(&changeSearch{analyzer: analyzer, functions: map[*shimast.Node]bool{}}).inCall(call)
+	search := &changeSearch{analyzer: analyzer, functions: map[*shimast.Node]bool{}, inFunction: false}
+
+	return !search.inCall(call) && !slices.ContainsFunc(call.Arguments(), analyzer.changesInCallback)
 }
 
 // changesInLoop reports whether an iteration of a loop can change an object: a
@@ -70,7 +77,8 @@ func (search *changeSearch) inNode(node *shimast.Node) bool {
 	}
 
 	return runsUnknownCode(node) || writesMember(node) || search.analyzer.runsIterator(node) ||
-		search.analyzer.runsAccessor(node) || search.analyzer.runsConversion(node)
+		search.analyzer.runsAccessor(node) || search.analyzer.runsConversion(node) ||
+		search.inFunction && search.analyzer.readsField(node)
 }
 
 // runsUnknownCode reports whether a node runs code the search does not follow,
@@ -83,6 +91,8 @@ func runsUnknownCode(node *shimast.Node) bool {
 		return true
 	case shimast.KindVariableDeclarationList:
 		return node.Flags&shimast.NodeFlagsUsing != noFlags
+	case shimast.KindForOfStatement:
+		return isForAwait(node)
 	default:
 		return false
 	}
@@ -115,6 +125,37 @@ func (analyzer *Analyzer) runsAccessor(node *shimast.Node) bool {
 	default:
 		return false
 	}
+}
+
+// readsField reports whether a node reads a field that the project declares. The
+// type does not say whether the object has a getter there.
+func (analyzer *Analyzer) readsField(node *shimast.Node) bool {
+	switch node.Kind {
+	case shimast.KindPropertyAccessExpression:
+		return isField(analyzer.checker.GetSymbolAtLocation(node.Name()))
+	case shimast.KindElementAccessExpression, shimast.KindSpreadAssignment:
+		return analyzer.hasField(node.Expression())
+	case shimast.KindObjectBindingPattern:
+		return analyzer.hasField(node)
+	default:
+		return false
+	}
+}
+
+// isField reports whether a symbol is a field, and not one of the standard
+// library.
+func isField(symbol *shimast.Symbol) bool {
+	return symbol == nil || symbol.Flags()&shimast.SymbolFlagsProperty != noFlags &&
+		(symbol.ValueDeclaration() == nil || !isStandardLibraryFile(sourceFileOf(symbol.ValueDeclaration())))
+}
+
+// hasField reports whether an object that is no array has a field.
+func (analyzer *Analyzer) hasField(object *shimast.Node) bool {
+	current := analyzer.checker.GetTypeAtLocation(object)
+
+	return current != nil && !analyzer.isArrayLike(current) && slices.ContainsFunc(
+		analyzer.checker.GetPropertiesOfType(current), isField,
+	)
 }
 
 // runsConversion reports whether an operator or a template literal can run the
@@ -164,8 +205,12 @@ func (search *changeSearch) inCall(call *shimast.Node) bool {
 		}
 
 		search.functions[function] = true
+		inCaller := search.inFunction
+		search.inFunction = true
+		changes := !isPlainFunction(function) || search.inCode(function)
+		search.inFunction = inCaller
 
-		return !isPlainFunction(function) || search.inCode(function)
+		return changes
 	}
 
 	return analyzer.libraryObject(call, callee) == "" && !analyzer.isInlinedForEach(call) &&

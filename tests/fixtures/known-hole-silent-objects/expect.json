@@ -18,6 +18,11 @@
       "returns": "impossible"
     },
     {
+      "module": "input-getter.js",
+      "expression": "(() => { const item = { price: 1 }; let reads = 0; return module.lastLabel(item, { get price() { reads += 1; if (reads > 1) { item.price = -1; } return 1; } }); })()",
+      "returns": "impossible"
+    },
+    {
       "module": "finalization-registry-value.js",
       "expression": "module.registered({}) === undefined",
       "returns": true

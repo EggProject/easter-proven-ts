@@ -45,6 +45,20 @@
         "contains": ["Contract not proven for return value of everyCallWrong"]
       },
       {
+        "code": "CP402",
+        "file": "src/callback-of-text-method.ts",
+        "line": 8,
+        "contains": [
+          "item cannot be moved into the function at src/callback-of-text-method.ts:7, which can run after changedByCallbackWrong returns: item is a parameter without Owned"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callback-of-text-method.ts",
+        "line": 11,
+        "contains": ["Contract not proven for return value of changedByCallbackWrong"]
+      },
+      {
         "code": "CP100",
         "file": "src/conditional-assignment.ts",
         "line": 11,
@@ -131,8 +145,14 @@
       {
         "code": "CP100",
         "file": "src/field-read-after-call.ts",
-        "line": 20,
+        "line": 23,
         "contains": ["Contract violated: return value of afterAChangeWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/field-read-after-call.ts",
+        "line": 30,
+        "contains": ["Contract violated: return value of afterAGetterWrong"]
       },
       {
         "code": "CP100",
