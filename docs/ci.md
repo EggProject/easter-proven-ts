@@ -27,7 +27,7 @@ flowchart TD
   G -->|"no, more or less"| I(["It fails and names the file or the package"])
 ```
 
-A change that cannot be judged runs everything, so a gap in the statements costs time and hides nothing. A file that no program reads, such as `LICENSE`, stands in the list `UNTESTED_FILES` of `scripts/affected.mjs`, and [tests/steps.test.mjs](../tests/steps.test.mjs) fails for a file of the repository that neither a step nor this list knows.
+A change that cannot be judged runs everything, so a gap in the statements costs time and hides nothing. A file that only the steps which run for every change read, such as `LICENSE`, stands in the list `UNTESTED_FILES` of `scripts/affected.mjs`, and [tests/steps.test.mjs](../tests/steps.test.mjs) fails for a file of the repository that neither another step nor this list knows.
 
 [tests/steps.test.mjs](../tests/steps.test.mjs) also refuses what neither the selection nor the trace can judge: a symbolic link other than the one to the skills, a submodule, a control character or a line break in the name of a file, and the name of a fixture or an example that means something else in a regular expression.
 
