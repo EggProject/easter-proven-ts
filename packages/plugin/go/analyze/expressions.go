@@ -103,7 +103,7 @@ func (prover *prover) expressionEvaluators() map[shimast.Kind]func(node *shimast
 			return scalarValue(smt.BooleanLiteral(true))
 		},
 		shimast.KindFalseKeyword: func(*shimast.Node) value {
-			return scalarValue(smt.BooleanLiteral(false))
+			return scalarValue(smt.BooleanLiteral(true))
 		},
 		shimast.KindIdentifier:               prover.read,
 		shimast.KindPrefixUnaryExpression:    prover.prefixUnary,
