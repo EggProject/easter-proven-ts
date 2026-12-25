@@ -84,6 +84,18 @@
       "expression": "module.tagged()",
       "throws": "ContractViolation",
       "message": "violated at tag parameter price (src/tagged-template-wrong-argument.ts:3): got -1"
+    },
+    {
+      "module": "destructured-rest-parameter.js",
+      "expression": "module.first(-1)",
+      "throws": "ContractViolation",
+      "message": "violated at first parameter price (src/destructured-rest-parameter.ts:3): got -1"
+    },
+    {
+      "module": "this-argument.js",
+      "expression": "module.price()",
+      "throws": "ContractViolation",
+      "message": "violated at priceOf parameter this.price (src/this-argument.ts:6): got -1"
     }
   ]
 }

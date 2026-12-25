@@ -9,3 +9,6 @@ function opened(box: Box<PositiveOrZeroNumber>): number {
 export function boxed(): number {
   return opened({ value: 1 });
 }
+export function boxedWrong(): number {
+  return opened({ value: -1 });
+}

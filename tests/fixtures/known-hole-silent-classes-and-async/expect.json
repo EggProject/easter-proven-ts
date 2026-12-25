@@ -8,13 +8,6 @@
   },
   "runtime": [
     {
-      "module": "promise-field.js",
-      "expression": "module.ordered().item",
-      "resolves": {
-        "price": -1
-      }
-    },
-    {
       "module": "promise-with-resolvers-value.js",
       "expression": "module.read()",
       "resolves": -1
@@ -23,11 +16,6 @@
       "module": "unawaited-rejection.js",
       "expression": "module.started(() => { const lost = Promise.reject(new Error(\"lost\")); lost.catch(() => 0); return lost; })",
       "returns": 1
-    },
-    {
-      "module": "accessor-decorator.js",
-      "expression": "new module.Item().price",
-      "returns": -1
     },
     {
       "module": "class-decorator.js",

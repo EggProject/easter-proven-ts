@@ -60,6 +60,84 @@
       "expression": "module.nothing()",
       "throws": "ContractViolation",
       "message": "violated at nothing return value (src/void-return.ts:3): got 5"
+    },
+    {
+      "module": "enum-parameter.js",
+      "expression": "module.label(7)",
+      "throws": "ContractViolation",
+      "message": "violated at label parameter tier (src/enum-parameter.ts:6): got 7"
+    },
+    {
+      "module": "bigint-literal-type.js",
+      "expression": "module.described(6n)",
+      "throws": "ContractViolation",
+      "message": "violated at described parameter count (src/bigint-literal-type.ts:1): got bigint"
+    },
+    {
+      "module": "date-type.js",
+      "expression": "module.year({})",
+      "throws": "ContractViolation",
+      "message": "violated at year parameter date (src/date-type.ts:1): got object"
+    },
+    {
+      "module": "function-type-name.js",
+      "expression": "module.described(5)",
+      "throws": "ContractViolation",
+      "message": "violated at described parameter value (src/function-type-name.ts:1): got 5"
+    },
+    {
+      "module": "generic-constraint-parameter.js",
+      "expression": "module.count(-1)",
+      "throws": "ContractViolation",
+      "message": "violated at count parameter value (src/generic-constraint-parameter.ts:3): got -1"
+    },
+    {
+      "module": "generic-constraint-parameter.js",
+      "expression": "module.priceOf({ price: -1 })",
+      "throws": "ContractViolation",
+      "message": "violated at priceOf parameter item.price (src/generic-constraint-parameter.ts:9): got -1"
+    },
+    {
+      "module": "generic-constraint-parameter.js",
+      "expression": "module.firstOf([-1])",
+      "throws": "ContractViolation",
+      "message": "violated at firstOf parameter prices[0] (src/generic-constraint-parameter.ts:12): got -1"
+    },
+    {
+      "module": "keyof-type.js",
+      "expression": "module.field(\"other\")",
+      "throws": "ContractViolation",
+      "message": "violated at field parameter name (src/keyof-type.ts:7): got \"other\""
+    },
+    {
+      "module": "regexp-type.js",
+      "expression": "module.described({})",
+      "throws": "ContractViolation",
+      "message": "violated at described parameter pattern (src/regexp-type.ts:1): got object"
+    },
+    {
+      "module": "string-enum.js",
+      "expression": "module.label(\"other\")",
+      "throws": "ContractViolation",
+      "message": "violated at label parameter size (src/string-enum.ts:5): got \"other\""
+    },
+    {
+      "module": "string-manipulation-types.js",
+      "expression": "module.label(\"other\")",
+      "throws": "ContractViolation",
+      "message": "violated at label parameter name (src/string-manipulation-types.ts:1): got \"other\""
+    },
+    {
+      "module": "template-literal-type.js",
+      "expression": "module.label(\"other\")",
+      "throws": "ContractViolation",
+      "message": "violated at label parameter name (src/template-literal-type.ts:1): got \"other\""
+    },
+    {
+      "module": "never-parameter.js",
+      "expression": "module.described(5)",
+      "throws": "ContractViolation",
+      "message": "violated at described parameter kind (src/never-parameter.ts:1): got 5"
     }
   ]
 }

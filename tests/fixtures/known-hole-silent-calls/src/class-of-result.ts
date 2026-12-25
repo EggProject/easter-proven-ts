@@ -6,16 +6,9 @@ interface Item {
 class Cheap {
   readonly price: number = -1;
 }
-interface Maker {
-  new (): Item;
-}
 export const maker: new () => Item = Cheap;
 
 export function returned(): new () => Item {
-  return Cheap;
-}
-
-export function returnedByASignature(): Maker {
   return Cheap;
 }
 

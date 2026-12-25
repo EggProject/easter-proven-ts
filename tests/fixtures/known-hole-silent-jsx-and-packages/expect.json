@@ -18,11 +18,6 @@
       "returns": -1
     },
     {
-      "module": "jsx-component-as-value.js",
-      "expression": "((element) => element.type(element.props))(module.page((properties) => properties.price))",
-      "returns": -1
-    },
-    {
       "module": "jsx-intrinsic-element.js",
       "expression": "module.page().props.amount",
       "returns": -1
@@ -30,11 +25,6 @@
     {
       "module": "jsx-namespaced-name.js",
       "expression": "module.page().props[\"price:amount\"]",
-      "returns": -1
-    },
-    {
-      "module": "package-argument.js",
-      "expression": "module.price()",
       "returns": -1
     },
     {

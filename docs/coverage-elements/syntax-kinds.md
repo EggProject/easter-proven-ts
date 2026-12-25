@@ -8,14 +8,14 @@ A probe can hold many kinds; the one that is named here is about the kind or hol
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `EndOfFile`                                    | [suppressed-type-error.ts](../../tests/fixtures/coverage-types/src/suppressed-type-error.ts)                          |
 | `NumericLiteral`                               | [numeric-literals.ts](../../tests/fixtures/coverage-numbers-and-strings/src/numeric-literals.ts)                      |
-| `BigIntLiteral`                                | [bigint-literal-type.ts](../../tests/fixtures/known-hole-silent-types/src/bigint-literal-type.ts)                     |
+| `BigIntLiteral`                                | [bigint-literal-type.ts](../../tests/fixtures/coverage-runtime-only-types/src/bigint-literal-type.ts)                 |
 | `StringLiteral`                                | [string-literal.ts](../../tests/fixtures/coverage-numbers-and-strings/src/string-literal.ts)                          |
 | `JsxText`                                      | [jsx-fragment.tsx](../../tests/fixtures/coverage-jsx-and-packages/src/jsx-fragment.tsx)                               |
 | `RegularExpressionLiteral`                     | [regular-expression-literal.ts](../../tests/fixtures/coverage-numbers-and-strings/src/regular-expression-literal.ts)  |
 | `NoSubstitutionTemplateLiteral`                | [template-literal-parts.ts](../../tests/fixtures/coverage-numbers-and-strings/src/template-literal-parts.ts)          |
-| `TemplateHead`                                 | [template-literal-type.ts](../../tests/fixtures/known-hole-silent-types/src/template-literal-type.ts)                 |
+| `TemplateHead`                                 | [template-literal-type.ts](../../tests/fixtures/coverage-runtime-only-types/src/template-literal-type.ts)             |
 | `TemplateMiddle`                               | [template-literal-parts.ts](../../tests/fixtures/coverage-numbers-and-strings/src/template-literal-parts.ts)          |
-| `TemplateTail`                                 | [template-literal-type.ts](../../tests/fixtures/known-hole-silent-types/src/template-literal-type.ts)                 |
+| `TemplateTail`                                 | [template-literal-type.ts](../../tests/fixtures/coverage-runtime-only-types/src/template-literal-type.ts)             |
 | `OpenBraceToken`                               | [suppressed-type-error.ts](../../tests/fixtures/coverage-types/src/suppressed-type-error.ts)                          |
 | `CloseBraceToken`                              | [suppressed-type-error.ts](../../tests/fixtures/coverage-types/src/suppressed-type-error.ts)                          |
 | `OpenParenToken`                               | [suppressed-type-error.ts](../../tests/fixtures/coverage-types/src/suppressed-type-error.ts)                          |
@@ -133,9 +133,9 @@ A probe can hold many kinds; the one that is named here is about the kind or hol
 | `DeclareKeyword`                               | [ambient-constant.ts](../../tests/fixtures/coverage-calls/src/ambient-constant.ts)                                    |
 | `GetKeyword`                                   | [getter.ts](../../tests/fixtures/coverage-classes-and-async/src/getter.ts)                                            |
 | `InferKeyword`                                 | [infer-type.ts](../../tests/fixtures/coverage-types/src/infer-type.ts)                                                |
-| `IntrinsicKeyword`                             | [utility-type.ts](../../tests/fixtures/known-hole-silent-types/src/utility-type.ts)                                   |
+| `IntrinsicKeyword`                             | [utility-type.ts](../../tests/fixtures/coverage-types/src/utility-type.ts)                                            |
 | `IsKeyword`                                    | [lying-type-guard.ts](../../tests/fixtures/coverage-types/src/lying-type-guard.ts)                                    |
-| `KeyOfKeyword`                                 | [keyof-type.ts](../../tests/fixtures/known-hole-silent-types/src/keyof-type.ts)                                       |
+| `KeyOfKeyword`                                 | [keyof-type.ts](../../tests/fixtures/coverage-runtime-only-types/src/keyof-type.ts)                                   |
 | `ModuleKeyword`                                | [module-augmentation.ts](../../tests/fixtures/coverage-modules/src/module-augmentation.ts)                            |
 | `NamespaceKeyword`                             | [namespace-function.ts](../../tests/fixtures/coverage-calls/src/namespace-function.ts)                                |
 | `NeverKeyword`                                 | [never-return.ts](../../tests/fixtures/known-hole-false-disproof-types/src/never-return.ts)                           |
@@ -150,7 +150,7 @@ A probe can hold many kinds; the one that is named here is about the kind or hol
 | `SymbolKeyword`                                | [symbol-type.ts](../../tests/fixtures/coverage-runtime-only-types/src/symbol-type.ts)                                 |
 | `TypeKeyword`                                  | [type-alias.ts](../../tests/fixtures/coverage-types/src/type-alias.ts)                                                |
 | `UndefinedKeyword`                             | [undefined-value.ts](../../tests/fixtures/coverage-types/src/undefined-value.ts)                                      |
-| `UniqueKeyword`                                | [symbol-key.ts](../../tests/fixtures/known-hole-silent-objects/src/symbol-key.ts)                                     |
+| `UniqueKeyword`                                | [symbol-key.ts](../../tests/fixtures/coverage-objects/src/symbol-key.ts)                                              |
 | `UnknownKeyword`                               | [unknown-type.ts](../../tests/fixtures/coverage-types/src/unknown-type.ts)                                            |
 | `UsingKeyword`                                 | [using-declaration.ts](../../tests/fixtures/coverage-ownership/src/using-declaration.ts)                              |
 | `FromKeyword`                                  | [module-imports.ts](../../tests/fixtures/coverage-modules/src/module-imports.ts)                                      |
@@ -179,7 +179,7 @@ A probe can hold many kinds; the one that is named here is about the kind or hol
 | `TypeReference`                                | [type-alias.ts](../../tests/fixtures/coverage-types/src/type-alias.ts)                                                |
 | `FunctionType`                                 | [function-type-of-result.ts](../../tests/fixtures/known-hole-silent-calls/src/function-type-of-result.ts)             |
 | `ConstructorType`                              | [constructor-type.ts](../../tests/fixtures/coverage-types/src/constructor-type.ts)                                    |
-| `TypeQuery`                                    | [typeof-type.ts](../../tests/fixtures/known-hole-silent-types/src/typeof-type.ts)                                     |
+| `TypeQuery`                                    | [typeof-type.ts](../../tests/fixtures/coverage-types/src/typeof-type.ts)                                              |
 | `TypeLiteral`                                  | [empty-object-type.ts](../../tests/fixtures/coverage-runtime-only-types/src/empty-object-type.ts)                     |
 | `ArrayType`                                    | [readonly-array-type.ts](../../tests/fixtures/coverage-types/src/readonly-array-type.ts)                              |
 | `TupleType`                                    | [tuple.ts](../../tests/fixtures/coverage-types/src/tuple.ts)                                                          |
@@ -187,18 +187,18 @@ A probe can hold many kinds; the one that is named here is about the kind or hol
 | `RestType`                                     | [variadic-tuple.ts](../../tests/fixtures/coverage-types/src/variadic-tuple.ts)                                        |
 | `UnionType`                                    | [union-of-objects.ts](../../tests/fixtures/coverage-types/src/union-of-objects.ts)                                    |
 | `IntersectionType`                             | [intersection-type.ts](../../tests/fixtures/coverage-types/src/intersection-type.ts)                                  |
-| `ConditionalType`                              | [conditional-type.ts](../../tests/fixtures/known-hole-silent-types/src/conditional-type.ts)                           |
+| `ConditionalType`                              | [conditional-type.ts](../../tests/fixtures/coverage-types/src/conditional-type.ts)                                    |
 | `InferType`                                    | [infer-type.ts](../../tests/fixtures/coverage-types/src/infer-type.ts)                                                |
 | `ParenthesizedType`                            | [infer-type.ts](../../tests/fixtures/coverage-types/src/infer-type.ts)                                                |
 | `ThisType`                                     | [this-type.ts](../../tests/fixtures/coverage-types/src/this-type.ts)                                                  |
-| `TypeOperator`                                 | [keyof-type.ts](../../tests/fixtures/known-hole-silent-types/src/keyof-type.ts)                                       |
-| `IndexedAccessType`                            | [indexed-access-type.ts](../../tests/fixtures/known-hole-silent-types/src/indexed-access-type.ts)                     |
+| `TypeOperator`                                 | [keyof-type.ts](../../tests/fixtures/coverage-runtime-only-types/src/keyof-type.ts)                                   |
+| `IndexedAccessType`                            | [indexed-access-type.ts](../../tests/fixtures/coverage-types/src/indexed-access-type.ts)                              |
 | `MappedType`                                   | [mapped-type.ts](../../tests/fixtures/coverage-types/src/mapped-type.ts)                                              |
-| `LiteralType`                                  | [bigint-literal-type.ts](../../tests/fixtures/known-hole-silent-types/src/bigint-literal-type.ts)                     |
+| `LiteralType`                                  | [bigint-literal-type.ts](../../tests/fixtures/coverage-runtime-only-types/src/bigint-literal-type.ts)                 |
 | `NamedTupleMember`                             | [named-tuple-member.ts](../../tests/fixtures/coverage-types/src/named-tuple-member.ts)                                |
-| `TemplateLiteralType`                          | [template-literal-type.ts](../../tests/fixtures/known-hole-silent-types/src/template-literal-type.ts)                 |
-| `TemplateLiteralTypeSpan`                      | [template-literal-type.ts](../../tests/fixtures/known-hole-silent-types/src/template-literal-type.ts)                 |
-| `ImportType`                                   | [import-type.ts](../../tests/fixtures/known-hole-silent-types/src/import-type.ts)                                     |
+| `TemplateLiteralType`                          | [template-literal-type.ts](../../tests/fixtures/coverage-runtime-only-types/src/template-literal-type.ts)             |
+| `TemplateLiteralTypeSpan`                      | [template-literal-type.ts](../../tests/fixtures/coverage-runtime-only-types/src/template-literal-type.ts)             |
+| `ImportType`                                   | [import-type.ts](../../tests/fixtures/coverage-types/src/import-type.ts)                                              |
 | `ObjectBindingPattern`                         | [object-destructuring.ts](../../tests/fixtures/coverage-objects/src/object-destructuring.ts)                          |
 | `ArrayBindingPattern`                          | [array-destructuring.ts](../../tests/fixtures/coverage-objects/src/array-destructuring.ts)                            |
 | `BindingElement`                               | [object-destructuring.ts](../../tests/fixtures/coverage-objects/src/object-destructuring.ts)                          |
@@ -274,7 +274,7 @@ A probe can hold many kinds; the one that is named here is about the kind or hol
 | `ExportSpecifier`                              | [module-re-exports.ts](../../tests/fixtures/coverage-modules/src/module-re-exports.ts)                                |
 | `ExternalModuleReference`                      | [import-equals.ts](../../tests/fixtures/coverage-modules/src/import-equals.ts)                                        |
 | `JsxElement`                                   | [jsx-intrinsic-element.tsx](../../tests/fixtures/known-hole-silent-jsx-and-packages/src/jsx-intrinsic-element.tsx)    |
-| `JsxSelfClosingElement`                        | [jsx-component-as-value.tsx](../../tests/fixtures/known-hole-silent-jsx-and-packages/src/jsx-component-as-value.tsx)  |
+| `JsxSelfClosingElement`                        | [jsx-component-as-value.tsx](../../tests/fixtures/coverage-jsx-and-packages/src/jsx-component-as-value.tsx)           |
 | `JsxOpeningElement`                            | [jsx-intrinsic-element.tsx](../../tests/fixtures/known-hole-silent-jsx-and-packages/src/jsx-intrinsic-element.tsx)    |
 | `JsxClosingElement`                            | [jsx-intrinsic-element.tsx](../../tests/fixtures/known-hole-silent-jsx-and-packages/src/jsx-intrinsic-element.tsx)    |
 | `JsxFragment`                                  | [jsx-fragment.tsx](../../tests/fixtures/coverage-jsx-and-packages/src/jsx-fragment.tsx)                               |
@@ -297,11 +297,11 @@ A probe can hold many kinds; the one that is named here is about the kind or hol
 | `EnumMember`                                   | [numeric-enum.ts](../../tests/fixtures/coverage-types/src/numeric-enum.ts)                                            |
 | `SourceFile`                                   | [import-source.ts](../../tests/fixtures/coverage-ecmascript-modules/src/import-source.ts)                             |
 | `SyntaxList`                                   | [suppressed-type-error.ts](../../tests/fixtures/coverage-types/src/suppressed-type-error.ts)                          |
-| `JSDocTypeExpression`                          | [typedef-condition.js](../../tests/fixtures/known-hole-silent-javascript-types/src/typedef-condition.js)              |
-| `JSDoc`                                        | [typedef-condition.js](../../tests/fixtures/known-hole-silent-javascript-types/src/typedef-condition.js)              |
-| `JSDocReturnTag`                               | [typedef-condition.js](../../tests/fixtures/known-hole-silent-javascript-types/src/typedef-condition.js)              |
-| `JSDocTypedefTag`                              | [typedef-condition.js](../../tests/fixtures/known-hole-silent-javascript-types/src/typedef-condition.js)              |
-| `JSDocImportTag`                               | [typedef-condition.js](../../tests/fixtures/known-hole-silent-javascript-types/src/typedef-condition.js)              |
+| `JSDocTypeExpression`                          | [typedef-condition.js](../../tests/fixtures/coverage-javascript-types/src/typedef-condition.js)                       |
+| `JSDoc`                                        | [typedef-condition.js](../../tests/fixtures/coverage-javascript-types/src/typedef-condition.js)                       |
+| `JSDocReturnTag`                               | [typedef-condition.js](../../tests/fixtures/coverage-javascript-types/src/typedef-condition.js)                       |
+| `JSDocTypedefTag`                              | [typedef-condition.js](../../tests/fixtures/coverage-javascript-types/src/typedef-condition.js)                       |
+| `JSDocImportTag`                               | [typedef-condition.js](../../tests/fixtures/coverage-javascript-types/src/typedef-condition.js)                       |
 
 ## Syntax kinds without a probe
 

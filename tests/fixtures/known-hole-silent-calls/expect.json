@@ -8,26 +8,6 @@
   },
   "runtime": [
     {
-      "module": "destructured-parameter.js",
-      "expression": "module.priceOf({ price: -1 })",
-      "returns": -1
-    },
-    {
-      "module": "destructured-parameter.js",
-      "expression": "module.priceOrDefault()",
-      "returns": -1
-    },
-    {
-      "module": "destructured-parameter.js",
-      "expression": "module.priceWithDefault({})",
-      "returns": -1
-    },
-    {
-      "module": "destructured-rest-parameter.js",
-      "expression": "module.first(-1)",
-      "returns": -1
-    },
-    {
       "module": "external-result.js",
       "expression": "Object.keys(module.reply()).length",
       "returns": 0
@@ -129,32 +109,12 @@
     },
     {
       "module": "standard-library-argument.js",
-      "expression": "module.price()",
-      "returns": -1
-    },
-    {
-      "module": "standard-library-argument.js",
       "expression": "module.settled()",
       "resolves": -1
     },
     {
       "module": "standard-library-argument.js",
-      "expression": "module.arrayOf()[0]",
-      "returns": -1
-    },
-    {
-      "module": "standard-library-argument.js",
-      "expression": "module.arrayFrom()[0]",
-      "returns": -1
-    },
-    {
-      "module": "standard-library-argument.js",
       "expression": "module.newArray()[0]",
-      "returns": -1
-    },
-    {
-      "module": "this-argument.js",
-      "expression": "module.price()",
       "returns": -1
     },
     {
@@ -190,11 +150,6 @@
     {
       "module": "class-of-result.js",
       "expression": "new (module.returned())().price",
-      "returns": -1
-    },
-    {
-      "module": "class-of-result.js",
-      "expression": "new (module.returnedByASignature())().price",
       "returns": -1
     },
     {

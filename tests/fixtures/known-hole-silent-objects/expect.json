@@ -8,11 +8,6 @@
   },
   "runtime": [
     {
-      "module": "symbol-key.js",
-      "expression": "module.priceOf()",
-      "returns": -1
-    },
-    {
       "module": "input-getter.js",
       "expression": "(() => { let reads = 0; return module.label({ get price() { reads += 1; return reads === 1 ? 1 : -1; } }); })()",
       "returns": "impossible"
@@ -80,11 +75,6 @@
     {
       "module": "weak-map-set.js",
       "expression": "module.storedAtFirst({})",
-      "returns": -1
-    },
-    {
-      "module": "weak-reference-target.js",
-      "expression": "module.referenced().deref().price",
       "returns": -1
     },
     {
@@ -245,16 +235,6 @@
     {
       "module": "array-change-in-another-form.js",
       "expression": "((prices) => { module.ofAParameterPattern({ prices }); return prices.join(\" \"); })([1])",
-      "returns": "1 -1"
-    },
-    {
-      "module": "array-change-in-another-form.js",
-      "expression": "((prices) => { module.ofAGenericArray(prices); return prices.join(\" \"); })([1])",
-      "returns": "1 -1"
-    },
-    {
-      "module": "array-change-in-another-form.js",
-      "expression": "((prices) => { module.ofAGenericObject({ prices }); return prices.join(\" \"); })([1])",
       "returns": "1 -1"
     },
     {
@@ -431,28 +411,6 @@
       "module": "replaced-built-in.js",
       "expression": "((item) => { module.byItsAnswer(item, Infinity); return String(item.price); })({ price: 1 })",
       "returns": "Infinity"
-    },
-    {
-      "module": "computed-field-name.js",
-      "expression": "module.item()",
-      "returns": {
-        "price": -1
-      }
-    },
-    {
-      "module": "computed-field-name.js",
-      "expression": "module.priceOf({ price: -1 })",
-      "returns": -1
-    },
-    {
-      "module": "computed-field-name.js",
-      "expression": "module.passed()",
-      "returns": -1
-    },
-    {
-      "module": "computed-field-name.js",
-      "expression": "module.stored()",
-      "returns": -1
     }
   ]
 }

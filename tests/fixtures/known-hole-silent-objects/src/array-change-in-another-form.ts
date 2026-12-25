@@ -50,12 +50,6 @@ export function ofAFieldBehindAQuestionMark(basket: Basket | undefined): void {
 export function ofAParameterPattern({ prices }: Basket): void {
   prices.push(-1);
 }
-export function ofAGenericArray<Prices extends PositiveOrZeroNumber[]>(prices: Prices): void {
-  prices.push(-1);
-}
-export function ofAGenericObject<Priced extends Basket>(basket: Priced): void {
-  basket.prices.push(-1);
-}
 export function ofAChosenArray(isFirst: boolean, first: PositiveOrZeroNumber[], second: PositiveOrZeroNumber[]): void {
   (isFirst ? first : second).push(-1);
 }

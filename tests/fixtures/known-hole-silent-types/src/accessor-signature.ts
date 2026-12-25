@@ -1,8 +1,0 @@
-import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
-
-interface Item {
-  get price(): PositiveOrZeroNumber;
-}
-export function item(): Item {
-  return { price: -1 };
-}

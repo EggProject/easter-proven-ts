@@ -12,9 +12,3 @@ export function lowered(both: Both): number {
   return both["\uD83D\
 \uDE00"];
 }
-
-export function returnedWithItsCondition(both: Both): PositiveOrZeroNumber {
-  both[key] = -1;
-  return both["\uD83D\
-\uDE00"];
-}
