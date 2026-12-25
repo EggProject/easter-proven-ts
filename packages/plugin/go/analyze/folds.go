@@ -309,15 +309,21 @@ func (prover *prover) obligateComparator(node *shimast.Node, receiver value, met
 		}
 	}
 
+	// The array is read once, before the first call of the comparator, but a call
+	// can change the fields of an element that a later one gets.
+	called := prover.callbackEpoch(comparator)
+
 	for _, parameter := range comparator.Parameters() {
 		name := declarationName(parameter)
 		element, facts := prover.anyElement(receiver.array, parameter.Name(), receiver.array.label+anyElementPath)
-		prover.obligateShape(prover.analyzer.shapeOf(parameter.Type()), element, place{
-			node:      node.Arguments()[settings.FirstElement],
-			target:    target("argument "+name, " of the "+method+" comparator", "passes "+name, equalsText),
-			path:      "",
-			condition: facts,
-			optional:  false,
+		prover.at(called, func() {
+			prover.obligateShape(prover.analyzer.shapeOf(parameter.Type()), element, place{
+				node:      node.Arguments()[settings.FirstElement],
+				target:    target("argument "+name, " of the "+method+" comparator", "passes "+name, equalsText),
+				path:      "",
+				condition: facts,
+				optional:  false,
+			})
 		})
 	}
 

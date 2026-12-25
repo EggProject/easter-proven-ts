@@ -34,6 +34,42 @@
       },
       {
         "code": "CP200",
+        "file": "src/callback-changes-its-elements.ts",
+        "line": 20,
+        "contains": ["Contract not proven for return value of mappedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callback-changes-its-elements.ts",
+        "line": 31,
+        "contains": ["Contract not proven for return value of filteredWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callback-changes-its-elements.ts",
+        "line": 41,
+        "contains": ["Contract not proven for return value of everyWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/callback-changes-its-elements.ts",
+        "line": 47,
+        "contains": ["Contract not proven for argument price"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/callback-changes-its-elements.ts",
+        "line": 56,
+        "contains": ["Contract violated: argument left"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/callback-changes-its-elements.ts",
+        "line": 56,
+        "contains": ["Contract violated: argument right"]
+      },
+      {
+        "code": "CP200",
         "file": "src/callback-changes-what-it-reads.ts",
         "line": 12,
         "contains": ["Contract not proven for return value of secondCallWrong"]

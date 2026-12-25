@@ -12,8 +12,26 @@ const followingEpoch = 1
 // nextEpoch starts a new epoch: a call or a write could have changed every
 // mutable field and array.
 func (prover *prover) nextEpoch() {
+	prover.epoch = prover.reserveEpoch()
+}
+
+// reserveEpoch is an epoch for code that runs beside the current one, such as a
+// call of a callback that can change what it reads (see at).
+func (prover *prover) reserveEpoch() int {
 	prover.newestEpoch++
-	prover.epoch = prover.newestEpoch
+
+	return prover.newestEpoch
+}
+
+// callbackEpoch is when a call of the callback in an argument runs: in the
+// current epoch, or in one of its own when the calls before it can have changed
+// an object.
+func (prover *prover) callbackEpoch(argument *shimast.Node) int {
+	if prover.analyzer.changesInCallback(argument) {
+		return prover.reserveEpoch()
+	}
+
+	return prover.epoch
 }
 
 // at evaluates code that ran in an earlier epoch: the callback of an array

@@ -28,6 +28,10 @@ type arrayOperation struct {
 	label string
 	// epoch is when the method is called.
 	epoch int
+	// elementsEpoch is when the callback gets the elements: epoch, or an epoch
+	// of its own when the callback can change an object. Each call of it gets the
+	// element that the calls before have left.
+	elementsEpoch int
 	// changes says that the callback can change an object: then a call of it does
 	// not see the objects as the method found them.
 	changes bool
@@ -98,7 +102,7 @@ func (prover *prover) arrayOperation(node, callee *shimast.Node, receiver value)
 	return evaluate(prover, &arrayOperation{
 		node: node, source: receiver.array, callback: callback, argument: argument, method: method,
 		label: nodeText(prover.file, callee) + "(...)", state: copyState(prover.state), epoch: prover.epoch,
-		changes: prover.analyzer.changesInCallback(argument),
+		elementsEpoch: prover.callbackEpoch(argument), changes: prover.analyzer.changesInCallback(argument),
 	}), true
 }
 
@@ -204,8 +208,7 @@ func (prover *prover) inline(operation *arrayOperation, argument value) (value, 
 
 	inlined, epoch := unknownValue(), operation.epoch
 	if operation.changes {
-		prover.newestEpoch++
-		epoch = prover.newestEpoch
+		epoch = prover.reserveEpoch()
 	}
 
 	prover.at(epoch, func() { inlined = prover.value(result) })
@@ -244,7 +247,10 @@ func (prover *prover) obligateCallbackParameter(operation *arrayOperation) {
 	}
 
 	name := declarationName(parameter)
-	element, facts := prover.anyElement(operation.source, parameter.Name(), operation.source.label+anyElementPath)
+	element, facts := prover.elementAsOf(
+		operation.elementsEpoch, operation.source, parameter.Name(), operation.source.label+anyElementPath,
+		smt.BooleanLiteral(true),
+	)
 	prover.obligateShape(declared, element, place{
 		node:      operation.argument,
 		target:    target("argument "+name, " of the "+operation.method+" callback", "passes "+name, equalsText),
@@ -289,7 +295,7 @@ func (prover *prover) arrayMap(operation *arrayOperation) value {
 		prover.snapshotOf(operation.source).length,
 		func(node *shimast.Node, label string, exists smt.Term) (value, []smt.Term) {
 			source, facts := prover.elementAsOf(
-				operation.epoch, operation.source, nil, operation.source.label+anyElementPath, exists,
+				operation.elementsEpoch, operation.source, nil, operation.source.label+anyElementPath, exists,
 			)
 			if mapped, inlined := prover.inline(operation, source); inlined &&
 				(mapped.isScalar() || mapped.object != nil || mapped.array != nil) {
@@ -334,7 +340,7 @@ func (prover *prover) arrayFilter(operation *arrayOperation) value {
 		operation,
 		length,
 		func(node *shimast.Node, label string, exists smt.Term) (value, []smt.Term) {
-			element, facts := prover.elementAsOf(operation.epoch, operation.source, node, label, exists)
+			element, facts := prover.elementAsOf(operation.elementsEpoch, operation.source, node, label, exists)
 			if condition, known := holds(element); known {
 				facts = append(facts, condition)
 			}
@@ -415,7 +421,12 @@ func (prover *prover) quantifier(operation *arrayOperation, kind quantifierKind)
 		return smt.BooleanLiteral(false), unknownValue(), false
 	}
 
-	result, witness := prover.quantified(operation, holds, kind)
+	var (
+		result  smt.Term
+		witness value
+	)
+
+	prover.at(operation.elementsEpoch, func() { result, witness = prover.quantified(operation, holds, kind) })
 
 	return result, witness, true
 }
