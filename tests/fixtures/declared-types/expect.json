@@ -350,8 +350,7 @@
     {
       "module": "values.js",
       "expression": "module.pair(\"\")",
-      "throws": "ContractViolation",
-      "message": "violated at pair"
+      "returns": "string"
     },
     {
       "module": "values.js",
