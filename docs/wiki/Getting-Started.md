@@ -6,7 +6,7 @@ The packages are not on npm. A project uses them from a clone of the repository,
 
 ## Configure
 
-ttsc starts the plugin by itself when the nearest `package.json` lists it. Write the entry in `compilerOptions.plugins` of `tsconfig.json` all the same: it holds the option `exclude`, and with it ttsc stops with an error when the plugin is not installed:
+ttsc starts the plugin by itself when the nearest `package.json` lists it in `dependencies` or `devDependencies`. Write the entry in `compilerOptions.plugins` of `tsconfig.json` all the same: it holds the option `exclude`, and with it ttsc stops with an error when the plugin is not installed:
 
 ```json
 {
