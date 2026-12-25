@@ -1379,8 +1379,9 @@ test('a line longer than the longest text is named, and the lines around it are 
     const [script, scriptEnd] = toolLines('t2', 'REPL', { code: 'run()' })
     writeFileSync(transcript, [...toolLines('t1', 'Bash', { command: `mkdir ${s.temp}/before` }), script, scriptEnd, ''].join('\n'))
     addHole(transcript, constants.MAX_STRING_LENGTH + 1)
-    // The start of the script that ran this command can stand in the line that was not read.
-    const virtual = toolLines('t3', 'Bash', { command: `mkdir ${s.temp}/inside` }, '', new Date().toISOString()).map(line => JSON.stringify({ ...JSON.parse(line), isVirtual: true }))
+    // The start of the script that ran this command can stand in the line that was not read. Its row is a second
+    // younger than the folder, because a folder made in the millisecond of the row counts as made by the call.
+    const virtual = toolLines('t3', 'Bash', { command: `mkdir ${s.temp}/inside` }, '', new Date(Date.now() + 1000).toISOString()).map(line => JSON.stringify({ ...JSON.parse(line), isVirtual: true }))
     appendFileSync(transcript, ['', ...virtual, ...toolLines('t4', 'Bash', { command: `mkdir ${s.temp}/behind` }), ''].join('\n'))
     const out = s.runInventory('--dir', s.temp, '--transcript', transcript, '--json')
     assert.equal(out.status, 0, out.stderr)
