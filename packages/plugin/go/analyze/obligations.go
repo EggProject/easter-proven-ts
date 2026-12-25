@@ -200,14 +200,12 @@ func (prover *prover) obligateObject(declared *shape, stored value, where place)
 		return
 	}
 
-	// A checked object of a recursive type whose obligations are already
-	// being recorded for an arbitrary object of the same type adds nothing new.
-	if stored.object.shape == declared && prover.obligating[declared] {
+	if prover.addsNoObligation(declared, stored.object) {
 		return
 	}
 
-	prover.obligating[declared] = true
-	defer delete(prover.obligating, declared)
+	recorded := prover.obligate(declared, stored.object)
+	defer recorded()
 
 	for _, declaredField := range declared.fields {
 		prover.obligateField(declaredField, stored.object, where)
