@@ -228,7 +228,8 @@ ${DEFECTS_FORM}
 When there is none, write "- None".`,
     ];
   }
-  if (lines.length > SINGLE && lines.some((line) => NO_DEFECT.test(line))) {
+  const everyLine = defectLines(section.replaceAll(/^[ \t]+/gmu, ""));
+  if (everyLine.length > SINGLE && lines.some((line) => NO_DEFECT.test(line))) {
     return [
       `the description says that no defect was moved, and more in the same section. Let "- None" stand alone, or delete it and give each issue a line of its own:\n${DEFECTS_FORM}`,
     ];

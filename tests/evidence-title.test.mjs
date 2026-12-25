@@ -15,6 +15,12 @@ const ISSUE_REASON = "## Miért külön issue\n- #17: it needs the new solver of
  * @type {Readonly<Record<string, readonly [string, string, readonly string[], number]>>}
  */
 const MOVED_DEFECTS = {
+  "a copied reason": [
+    `## Defects moved to an issue\n- #12: <what prevents the repair in this pull request>`,
+    ISSUE_REASON,
+    [],
+    FOUND,
+  ],
   "a line without a colon": ["## Defects moved to an issue\n- #12 #13", ISSUE_REASON, [], FOUND],
   "a line without the number of its issue": [
     `${MOVED}\n- ${REPOSITORY_ADDRESS}/issues/16: it needs the solver`,
@@ -36,6 +42,12 @@ const MOVED_DEFECTS = {
   ],
   "an address beside none": [
     `## Defects moved to an issue\n- None\n\nMoved to ${REPOSITORY_ADDRESS}/issues/12`,
+    ISSUE_REASON,
+    [],
+    FOUND,
+  ],
+  "an item below none": [
+    `## Defects moved to an issue\n- None\n  - #12: later`,
     ISSUE_REASON,
     [],
     FOUND,

@@ -1,9 +1,11 @@
 // Reads what somebody wrote into a commit message, an issue or the description of a pull request: the text below a heading, the values of named lines, and whether a link leads out of this repository. scripts/evidence-check.mjs says what has to stand there.
 import { REPOSITORY_ADDRESS } from "./settings.mjs";
 
-// A code block, a comment and what nobody has filled in yet: GitHub does not show it, or it only quotes an example. As in CommonMark, a line with more backticks after the first ones opens no block, a block without an end goes to the end of the text, and a comment within a paragraph ends in it. Code within a line comes first, because no comment begins there; it stays.
-const NOT_WRITTEN =
-  /^ {0,3}(?<fence>`{3,}(?!.*`)|~{3,})[^]*?(?:^ {0,3}\k<fence>[`~]*[ \t]*$|$(?![^]))|(?<line>(?<!`)(?<code>`+)(?!`)(?:(?!\n[ \t]*\n)[^])*?(?<!`)\k<code>(?!`))|^ {0,3}<!--[^]*?(?:-->|$(?![^]))|<!--(?:(?!\n[ \t]*\n)[^])*?-->|\{\{.*?\}\}|<(?:the words|what exactly prevents [^>\n]*)>/gmu;
+// A code block and a comment: GitHub does not show it, or it only quotes an example. As in CommonMark, a line with more backticks after the first ones opens no block, a block without an end goes to the end of the text, and a comment within a paragraph ends in it. Code within a line comes first, because no comment begins there; it stays.
+const NOT_SHOWN =
+  /^ {0,3}(?<fence>`{3,}(?!.*`)|~{3,})[^]*?(?:^ {0,3}\k<fence>[`~]*[ \t]*$|$(?![^]))|(?<line>(?<!`)(?<code>`+)(?!`)(?:(?!\n[ \t]*\n)[^])*?(?<!`)\k<code>(?!`))|^ {0,3}<!--[^]*?(?:-->|$(?![^]))|<!--(?:(?!\n[ \t]*\n)[^])*?-->/gmu;
+// What a form has in the place of the words that somebody has to write, and a tag of HTML, which is no word either. A link in angle brackets stays.
+const PLACEHOLDER = /\{\{.*?\}\}|<(?![^<>\n]*https?:)[^<>\n]*>/gu;
 const { pathname: OWN_PATH } = new URL(`${REPOSITORY_ADDRESS}/`.toLowerCase());
 // Where GitHub shows the content of a repository; api.github.com puts one more folder before its path.
 const GITHUB = /^(?:(?:api\.|codeload\.|www\.)?github\.com|raw\.githubusercontent\.com)$/u;
@@ -18,11 +20,12 @@ const DEFECT_LINE =
   /^ ?(?![ \t])(?<item>(?:(?:[*+-]|\d+[.)])[ \t]|None\.?[ \t]*$|.*(?:#|\/issues\/)\d).*)$/gimu;
 
 /**
- * The text that somebody wrote, without what is not shown, quoted or not filled in.
+ * The text of a page on GitHub that somebody wrote, without what is not shown, quoted or not filled in.
  * @param {string} text - The text, as GitHub gives it.
  * @returns {string} The text that counts, with the line ends of Linux.
  */
-const writtenText = (text) => text.replaceAll("\r\n", "\n").replaceAll(NOT_WRITTEN, "$<line>");
+const writtenText = (text) =>
+  text.replaceAll("\r\n", "\n").replaceAll(NOT_SHOWN, "$<line>").replaceAll(PLACEHOLDER, "");
 
 /**
  * What stands below a heading of the first or the second level, up to the next one. The same heading can stand in several comments.
@@ -60,14 +63,17 @@ const hasSource = (text) => {
 };
 
 /**
- * What the lines with a name have after it.
- * @param {string} text - The text.
+ * What the lines with a name have after it. A commit message is plain text, so nothing in it is a comment or a code block.
+ * @param {string} text - The commit message.
  * @param {string} name - The name, which a colon follows.
  * @returns {string[]} One text per line.
  */
 const valuesOf = (text, name) => {
   const line = new RegExp(`${ITEM}${name}:(?<value>.*)$`, "gmu");
-  return Array.from(writtenText(text).matchAll(line), ({ groups }) => groups?.value.trim() ?? "");
+  return Array.from(
+    text.replaceAll(PLACEHOLDER, "").matchAll(line),
+    ({ groups }) => groups?.value.trim() ?? "",
+  );
 };
 
 /**
@@ -89,4 +95,4 @@ const entriesOf = (section, name) => {
 const defectLines = (section) =>
   Array.from(section.matchAll(DEFECT_LINE), ({ groups }) => groups?.item ?? "");
 
-export { ITEM, entriesOf, hasSource, defectLines, sectionOf, valuesOf };
+export { ITEM, defectLines, entriesOf, hasSource, sectionOf, valuesOf };
