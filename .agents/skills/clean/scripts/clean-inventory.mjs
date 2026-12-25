@@ -26,6 +26,10 @@ A leading ~ in a path means the home directory. Exit codes: 0 listed, 1 a listin
 
 const DAY_MS = 86_400_000
 
+// Git sets such variables for some hooks, and with one of them it answers for the repository, the worktree or the index
+// that the variable names, whatever folder its -C names.
+for (const name of ['GIT_DIR', 'GIT_COMMON_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']) delete process.env[name]
+
 function parseArgs(args) {
   const opt = { repos: [], dirs: [], docker: false, json: false, help: false, sessions: [], transcripts: [] }
   for (let i = 0; i < args.length; i++) {
@@ -897,18 +901,24 @@ function branchCreated(repo, name) {
 }
 
 // The folder in which the repository that git finds from a folder keeps its branches, the same text for all of its
-// worktrees, or an empty text. Only git knows it: a repository can stand in another one, also a bare one without a .git.
-const branchFolder = folder => run('git', ['-C', folder, 'rev-parse', '--path-format=absolute', '--git-common-dir']).stdout
+// worktrees, or an empty text when git finds none or fails. Only git knows it: a repository can stand in another one,
+// also a bare one without a .git. Git is asked once for each folder, because most branches are made from the same few.
+const branchFolders = new Map()
+function branchFolder(folder) {
+  if (!branchFolders.has(folder)) branchFolders.set(folder, run('git', ['-C', folder, 'rev-parse', '--path-format=absolute', '--git-common-dir']).stdout)
+  return branchFolders.get(folder)
+}
 
 // A git command made a branch of this repository when it ran in the checkout or one of its
-// worktrees (by git -C, a cd or the row's working folder) and the branch was made meanwhile.
+// worktrees (by git -C, a cd or the row's working folder) and the branch was made meanwhile. Two empty texts are no
+// repository in common.
 function branchRecord(calls, name, repository, created) {
   for (const c of calls) {
     if (c.kind !== 'shell' || c.error || !inWindow(c, created)) continue
     for (const { seg, command, folder: start } of located(c)) {
       const { verb, folder, options, operands } = (command.name === 'git' && !command.isUnread ? readGit(command.args, start) : null) ?? {}
       const made = verb === 'branch' ? operands[0] === name : ['worktree add', 'switch', 'checkout'].includes(verb) && options.filter(([option]) => option !== '--reason').map(([, value]) => value).join('\n') === name
-      if (made && folder && isUnchanged(folder, c) && branchFolder(folder) === repository) return { transcript: c.file, record: snippet(seg) }
+      if (made && folder && isUnchanged(folder, c) && repository && branchFolder(folder) === repository) return { transcript: c.file, record: snippet(seg) }
     }
   }
   return null

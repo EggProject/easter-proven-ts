@@ -1196,6 +1196,42 @@ test('a branch is no record when the command names two, or can stand in another 
     const out = s.runInventory('--repo', s.repo, '--transcript', transcript, '--json')
     assert.equal(out.status, 0, out.stderr)
     assert.deepEqual(JSON.parse(out.stdout).repos[0].branches.filter(branch => branch.own).map(branch => branch.name), ['inside', 'one', 'tree'])
+    const asked = readFileSync(s.calls, 'utf8').split('\n').filter(line => line.includes('--git-common-dir'))
+    assert.ok(asked.some(line => line.includes(`-C ${s.repo} `)))
+    assert.deepEqual(asked, [...new Set(asked)], 'git is asked twice for one folder')
+  } finally { s.cleanup() }
+})
+
+test('a branch is no record when git fails, and the variables of a git hook change nothing', () => {
+  const s = sandbox()
+  try {
+    const other = join(s.root, 'other')
+    mkdirSync(other)
+    git(other, 'init', '-q')
+    beginCalls()
+    const folders = { here: s.repo, elsewhere: other, nowhere: s.temp }
+    const transcript = join(s.root, 't.jsonl')
+    for (const name of Object.keys(folders)) git(s.repo, 'branch', name)
+    writeFileSync(transcript, Object.entries(folders).flatMap(([name, folder]) => toolLines(name, 'Bash', { command: `git -C ${folder} branch ${name}` })).join('\n') + '\n')
+    const list = () => {
+      const out = s.runInventory('--repo', s.repo, '--transcript', transcript, '--json')
+      assert.equal(out.status, 0, out.stderr)
+      return JSON.parse(out.stdout).repos[0]
+    }
+    const ownNames = ({ branches }) => branches.filter(branch => branch.own).map(branch => branch.name)
+    const expected = list()
+    assert.deepEqual(ownNames(expected), ['here'])
+    assert.equal(expected.worktrees.find(worktree => worktree.path === s.wt('dirty')).changes, 2)
+    const index = join(s.root, 'index') // an empty index knows no file, so a.txt counts as deleted and as new
+    writeFileSync(index, '')
+    for (const [name, value] of Object.entries({ GIT_DIR: join(s.repo, '.git'), GIT_COMMON_DIR: join(s.repo, '.git'), GIT_WORK_TREE: s.repo, GIT_INDEX_FILE: index })) {
+      s.env[name] = value
+      assert.deepEqual(list(), expected, name)
+      delete s.env[name]
+    }
+    const wrapper = join(s.root, 'bin/git')
+    writeFileSync(wrapper, readFileSync(wrapper, 'utf8').replace('\nexec', '\ncase "$*" in *--git-common-dir*) exit 128 ;; esac\nexec'))
+    assert.deepEqual(ownNames(list()), [])
   } finally { s.cleanup() }
 })
 
