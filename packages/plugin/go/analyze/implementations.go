@@ -47,8 +47,16 @@ type memberIndex struct {
 	subclasses map[*shimast.Node][]*shimast.Node
 	// declared are the functions a class declares.
 	declared map[*shimast.Node]map[memberKey]*shimast.Node
+	// overriding are the functions that can be in the place of a member of an
+	// object of the standard library, by the name of the member.
+	overriding map[string][]memberFunction
+	// narrowed are the names a type guard gives another type without a proof
+	// (collectNarrowed), and elementNarrowed is set when one does that to an
+	// element.
+	narrowed map[*shimast.Symbol]bool
 	// given are the types whose members code outside the project can replace.
-	given map[*shimchecker.Type]bool
+	given           map[*shimchecker.Type]bool
+	elementNarrowed bool
 }
 
 // calledEffects is what a call of a function of the project does. The
@@ -257,6 +265,31 @@ func (analyzer *Analyzer) disturbanceByName(key memberKey) disturbance {
 		return known
 	}
 
+	if first, joining := inference.joining[key]; joining {
+		inference.belongsTo(first)
+
+		return noDisturbance()
+	}
+
+	if len(inference.walked) > settings.EmptyLength {
+		inference.joining[key] = inference.walked[len(inference.walked)-singleArgument]
+		defer delete(inference.joining, key)
+	}
+
+	return analyzer.joinedByName(key)
+}
+
+// belongsTo records that the function walked now asks for a name while it is
+// being joined for an earlier one: it belongs to the component of that one,
+// which is walked again when all of its functions are visited.
+func (inference *effectsInference) belongsTo(first *effectsVisit) {
+	caller := inference.walked[len(inference.walked)-singleArgument]
+	caller.lowest = min(caller.lowest, first.position)
+	caller.recursive = true
+}
+
+func (analyzer *Analyzer) joinedByName(key memberKey) disturbance {
+	inference := analyzer.effects
 	result, finished := noDisturbance(), true
 
 	for _, member := range slices.Concat(
@@ -299,6 +332,7 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		functions: map[memberKey][]memberFunction{}, kinds: map[memberKind][]memberFunction{},
 		subclasses: map[*shimast.Node][]*shimast.Node{},
 		declared:   map[*shimast.Node]map[memberKey]*shimast.Node{}, given: map[*shimchecker.Type]bool{},
+		overriding: map[string][]memberFunction{}, narrowed: map[*shimast.Symbol]bool{}, elementNarrowed: false,
 	}
 
 	for _, file := range analyzer.program.SourceFiles() {
@@ -316,13 +350,20 @@ func (analyzer *Analyzer) collectMembers(node *shimast.Node) {
 	switch {
 	case isClass(node):
 		analyzer.collectSubclass(node)
+		analyzer.collectOverride(node)
 	case node.Kind == shimast.KindCallExpression, node.Kind == shimast.KindNewExpression:
 		analyzer.collectLibraryWrite(node)
 		analyzer.collectGiven(node)
+		analyzer.collectAssignedMembers(node)
+		analyzer.collectGuard(node)
 	case node.Kind == shimast.KindIdentifier:
 		analyzer.collectWriterUse(node)
 	case node.Kind == shimast.KindPropertyAccessExpression, node.Kind == shimast.KindElementAccessExpression:
 		analyzer.collectWrittenMember(node)
+	case node.Kind == shimast.KindBinaryExpression:
+		if node.AsBinaryExpression().OperatorToken.Kind == shimast.KindInstanceOfKeyword {
+			analyzer.collectNarrowed(node.AsBinaryExpression().Left)
+		}
 	default:
 	}
 
@@ -420,6 +461,10 @@ func (analyzer *Analyzer) collectWrittenMember(target *shimast.Node) {
 	if value != nil {
 		member.declaration = analyzer.functionValue(value)
 		source = value
+	}
+
+	if analyzer.canRun(source, name) && analyzer.overridesByWrite(target, name) {
+		analyzer.effects.members.override(name, member)
 	}
 
 	switch {

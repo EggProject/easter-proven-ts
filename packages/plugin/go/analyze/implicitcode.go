@@ -42,9 +42,20 @@ func (walker *ownershipWalker) accessed(node *shimast.Node, kind memberKind, sto
 // unnamedAccess handles a member whose name is not written there: every
 // accessor of the project can be behind it.
 func (walker *ownershipWalker) unnamedAccess(object *shimast.Node, kind memberKind) {
-	if !walker.analyzer.isArrayLikeNode(object) && walker.analyzer.accessorsChange(kind) {
+	if walker.analyzer.unnamedRuns(object, kind) {
 		walker.unanalysedCall()
 	}
+}
+
+// unnamedRuns reports whether reading or writing a member of a value under a
+// name that is not known can run an accessor that changes something. An array
+// has one only where the project defines it for an element.
+func (analyzer *Analyzer) unnamedRuns(object *shimast.Node, kind memberKind) bool {
+	if analyzer.isArrayLikeNode(object) {
+		return analyzer.overriddenRuns([]string{anyName})
+	}
+
+	return analyzer.accessorsChange(kind)
 }
 
 // accessorRuns applies what the accessors behind a member do.
@@ -58,7 +69,7 @@ func (walker *ownershipWalker) accessorRuns(node *shimast.Node, effects *functio
 	}
 
 	if effects.receiver.kept != nil {
-		walker.keep(walker.containerHolders(object), effects.receiver.kept)
+		walker.keep(walker.containerHolders(object), effects.receiver.kept, nil)
 	}
 
 	if stored != nil && effects.at(settings.FirstElement).kept != nil {
@@ -69,11 +80,12 @@ func (walker *ownershipWalker) accessorRuns(node *shimast.Node, effects *functio
 // givenToSetter moves a value into a setter that stores it.
 func (walker *ownershipWalker) givenToSetter(node, stored *shimast.Node, place *keptPlace) {
 	holders := walker.holdersOf(stored)
-	walker.keep(holders, place)
+	walker.keep(holders, place, walker.analyzer.writtenType(node))
 
 	record := moveRecord{
 		at: stored, into: "the setter " + nodeText(walker.file, node),
 		location: walker.analyzer.location(walker.file, stored), stores: walker.storesAt(place), later: false,
+		declared: walker.analyzer.writtenType(node), element: nil,
 	}
 
 	mutable := slices.DeleteFunc(holders, func(current *holder) bool { return !current.mutable })
@@ -98,7 +110,10 @@ func (walker *ownershipWalker) converted(values ...*shimast.Node) {
 // a string can run code of the project.
 func (analyzer *Analyzer) conversionRuns(values ...*shimast.Node) bool {
 	return slices.ContainsFunc(values, func(value *shimast.Node) bool {
-		return !analyzer.foreignType(analyzer.checker.GetTypeAtLocation(value))
+		current := analyzer.checker.GetTypeAtLocation(value)
+		isObject := analyzer.isReferenceType(current) || analyzer.hidesObject(value)
+
+		return !analyzer.foreignType(current) || isObject && analyzer.overriddenRuns(conversionMembers())
 	})
 }
 
@@ -152,7 +167,10 @@ func (walker *ownershipWalker) iterated(value *shimast.Node) {
 // iterationRuns reports whether iterating a value can run code of the
 // project.
 func (analyzer *Analyzer) iterationRuns(value *shimast.Node) bool {
-	return !analyzer.iteratesOutside(analyzer.checker.GetTypeAtLocation(value))
+	current := analyzer.checker.GetTypeAtLocation(value)
+
+	return !analyzer.iteratesOutside(current) ||
+		analyzer.isReferenceType(current) && analyzer.overriddenRuns(iterationMembers())
 }
 
 func (analyzer *Analyzer) iteratesOutside(current *shimchecker.Type) bool {
@@ -227,7 +245,7 @@ func (walker *ownershipWalker) readFields(value *shimast.Node) {
 // the project that changes something. The type does not show every field, so
 // every such getter counts, unless the value is an array.
 func (analyzer *Analyzer) fieldsRun(value *shimast.Node) bool {
-	return !analyzer.isArrayLikeNode(value) && analyzer.accessorsChange(getterMember)
+	return analyzer.unnamedRuns(value, getterMember)
 }
 
 // implicitRun applies what evaluating an expression runs without a call: a
@@ -288,7 +306,7 @@ func (analyzer *Analyzer) spreadFieldsRun(property *shimast.Node) bool {
 func (analyzer *Analyzer) getterEffects(node *shimast.Node) (*functionEffects, bool) {
 	name, known := analyzer.accessedName(node)
 	if !known {
-		return nil, !analyzer.isArrayLikeNode(node.Expression()) && analyzer.accessorsChange(getterMember)
+		return nil, analyzer.unnamedRuns(node.Expression(), getterMember)
 	}
 
 	effects := analyzer.accessorEffects(node, name, getterMember)

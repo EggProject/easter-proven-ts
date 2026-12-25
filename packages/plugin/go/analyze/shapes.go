@@ -57,6 +57,9 @@ type shape struct {
 	kind    shapeKind
 	// readonly marks readonly T[], ReadonlyArray<T> and readonly tuples.
 	readonly bool
+	// outside marks a class declared outside the project (outsideClass), whose
+	// structure is not read.
+	outside bool
 }
 
 // field is one field of an object shape.
@@ -95,7 +98,7 @@ func anythingShape() *shape { return newShape(shapeAnything, "unknown") }
 func newShape(kind shapeKind, name string, members ...*shape) *shape {
 	return &shape{
 		kind: kind, name: name, members: members, contract: nil, declaration: nil, literal: "",
-		fields: nil, readonly: false,
+		fields: nil, readonly: false, outside: false,
 	}
 }
 
@@ -207,6 +210,14 @@ func (analyzer *Analyzer) notStructural(typeNode *shimast.Node) *shape {
 	}
 
 	return anythingShape()
+}
+
+// outsideShape is the shape of a type declared outside the project.
+func (analyzer *Analyzer) outsideShape(typeNode *shimast.Node) *shape {
+	resolved := analyzer.notStructural(typeNode)
+	resolved.outside = analyzer.outsideClass(analyzer.checker.GetTypeAtLocation(typeNode))
+
+	return resolved
 }
 
 func functionShape(typeNode *shimast.Node) *shape {
@@ -395,7 +406,11 @@ func (analyzer *Analyzer) referenceShape(typeNode *shimast.Node) *shape {
 		return analyzer.standardLibraryShape(typeNode, symbol.Name())
 	}
 
-	if !analyzer.isProjectFile(file) || typeNode.TypeArguments() != nil {
+	if !analyzer.isProjectFile(file) {
+		return analyzer.outsideShape(typeNode)
+	}
+
+	if typeNode.TypeArguments() != nil {
 		return analyzer.notStructural(typeNode)
 	}
 
@@ -464,7 +479,7 @@ func (analyzer *Analyzer) standardLibraryShape(typeNode *shimast.Node, name stri
 
 	build, found := standardLibraryShapes()[name]
 	if !found || len(members) != build.arguments {
-		return analyzer.notStructural(typeNode)
+		return analyzer.outsideShape(typeNode)
 	}
 
 	return build.shape(nodeText(sourceFileOf(typeNode), typeNode), members)

@@ -200,12 +200,22 @@ func (walker *ownershipWalker) iteration(loop *shimast.ForInOrOfStatement) {
 	if loop.Initializer.Kind == shimast.KindVariableDeclarationList {
 		for _, declaration := range loop.Initializer.AsVariableDeclarationList().Declarations.Nodes {
 			walker.bindTo(declaration.Name(), from)
+			walker.iterates(declaration.Name(), from)
 		}
 	} else {
 		walker.assigned(loop.Initializer, loop.Expression)
 	}
 
 	walker.loopBody(loop.Statement)
+}
+
+// iterates records what a for...of loop goes through for each name it binds.
+func (walker *ownershipWalker) iterates(name *shimast.Node, from []*holder) {
+	for _, bound := range boundNames(name) {
+		if own := walker.holderOf(walker.symbolOf(bound)); own != nil {
+			own.iterated = unionOfHolders(own.iterated, from)
+		}
+	}
 }
 
 func (walker *ownershipWalker) optionalExpression(node *shimast.Node) {
@@ -328,10 +338,10 @@ func (walker *ownershipWalker) element(node *shimast.Node) {
 	for _, value := range elementValues(node) {
 		record := moveRecord{
 			at: value, into: "a JSX element", location: walker.analyzer.location(walker.file, value), stores: "",
-			later: false,
+			later: false, declared: nil, element: nil,
 		}
 		holders := walker.holdersOf(value)
-		walker.keep(holders, walker.placeOf(value))
+		walker.keep(holders, walker.placeOf(value), nil)
 
 		mutable := slices.DeleteFunc(holders, func(current *holder) bool { return !current.mutable })
 		walker.moveInto(value, mutable, &record, "pass a new object with the same fields")
@@ -494,7 +504,7 @@ func (walker *ownershipWalker) assignedTo(target, value *shimast.Node) {
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
 		walker.written(target)
 		walker.accessed(target, setterMember, value)
-		walker.storedIn(value, target.Expression(), nodeText(walker.file, target))
+		walker.storedIn(value, target.Expression(), nodeText(walker.file, target), walker.analyzer.writtenType(target))
 	default:
 		walker.assignedPattern(target, value)
 	}
@@ -511,7 +521,7 @@ func (walker *ownershipWalker) assignedName(target, value *shimast.Node) {
 	case walker.isLocal(symbol) || current.kind == holderLocal:
 		walker.bindTo(target, walker.holdersOf(value))
 	default:
-		walker.storedOutside(value, target.Text()+", a variable declared outside this function")
+		walker.storedOutside(value, target.Text()+", a variable declared outside this function", current.declared)
 	}
 }
 
@@ -632,12 +642,12 @@ func (walker *ownershipWalker) changedHolders(holders []*holder) {
 // the function is their one holder either way. For the caller, an argument
 // stored in another argument or in the new object of a constructor is given
 // away, but a value nobody gave the function gets a second holder there.
-func (walker *ownershipWalker) storedIn(value, container *shimast.Node, place string) {
+func (walker *ownershipWalker) storedIn(value, container *shimast.Node, place string, declared *shape) {
 	containers := walker.containerHolders(container)
 	added := walker.holdersOf(value)
 
 	if !mayHold(containers, added) {
-		walker.storedOutside(value, place)
+		walker.storedOutside(value, place, declared)
 
 		return
 	}
@@ -645,7 +655,7 @@ func (walker *ownershipWalker) storedIn(value, container *shimast.Node, place st
 	if slices.ContainsFunc(containers, func(current *holder) bool { return current.kind != holderLocal }) {
 		walker.keep(slices.DeleteFunc(slices.Clone(added), func(current *holder) bool {
 			return slices.Contains(containers, current)
-		}), walker.placeOf(value))
+		}), walker.placeOf(value), declared)
 	}
 
 	for symbol, holders := range walker.state.holders {
@@ -766,16 +776,25 @@ func (walker *ownershipWalker) capturedByLaterFunction(function *shimast.Node, c
 
 	for _, identifier := range captured {
 		if walker.analyzer.isReference(identifier) {
-			walker.keep(walker.capturedHolders(identifier), walker.placeOf(function))
+			walker.keepCaptured(walker.capturedHolders(identifier), walker.placeOf(function))
 		}
 
 		holders := walker.newlyCaptured(identifier, handled)
 		record := moveRecord{
-			at: identifier, location: location, later: true, stores: "",
-			into: "the function at " + location + ", which can run after " + walker.ending(),
+			at: identifier, location: location, later: true, stores: "", element: nil,
+			declared: walker.analyzer.writtenType(identifier),
+			into:     "the function at " + location + ", which can run after " + walker.ending(),
 		}
 		walker.moveInto(identifier, holders, &record,
 			"capture a new object with the same fields")
+	}
+}
+
+// keepCaptured records in a summary that a function that can run later holds
+// arguments: it writes them through the types they have here.
+func (walker *ownershipWalker) keepCaptured(holders []*holder, place *keptPlace) {
+	for _, current := range holders {
+		walker.keep([]*holder{current}, place, current.declared)
 	}
 }
 
@@ -831,8 +850,7 @@ func (walker *ownershipWalker) summarizeNested(node *shimast.Node) {
 	if shimast.IsFunctionLike(node) && node.Body() != nil {
 		awaited := walker.state.awaited
 		walker.nesting++
-		walker.bindArguments(node, walker.elementsGivenTo(node))
-		walker.walkNested(node.Body())
+		walker.walkNested(node)
 		walker.nesting--
 		walker.state.awaited = awaited
 

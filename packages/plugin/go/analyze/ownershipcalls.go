@@ -146,13 +146,14 @@ func (walker *ownershipWalker) lentOutside(argument *shimast.Node, name string) 
 	lent := lentArgument{
 		node: argument, declared: nil, parameter: name, holders: nil,
 		effect: parameterEffect{
-			kept: &keptPlace{file: nil, node: nil}, awaited: nil, asserted: false, changed: true, returned: true,
+			kept: &keptPlace{file: nil, node: nil}, awaited: nil, asserted: false, loosened: false,
+			changed: true, returned: true,
 		},
 		callback: false, callbackChanges: false, readonly: false,
 	}
 
 	if argument.Kind != shimast.KindSpreadElement &&
-		walker.analyzer.foreignType(walker.analyzer.checker.GetTypeAtLocation(argument)) {
+		walker.analyzer.outsideClass(walker.analyzer.checker.GetTypeAtLocation(argument)) {
 		return lent
 	}
 
@@ -197,7 +198,7 @@ func (walker *ownershipWalker) runsArguments(call *shimast.Node) bool {
 // written there is part of a summary already (summarizeNested).
 func (walker *ownershipWalker) callbacks(node *shimast.Node, elements []*holder) {
 	for _, argument := range node.Arguments() {
-		if !walker.analyzer.isCallable(argument) {
+		if !walker.analyzer.takesFunction(node, argument) {
 			continue
 		}
 
@@ -247,8 +248,7 @@ func (walker *ownershipWalker) callbackEffect(argument, function *shimast.Node) 
 // getsNoObject reports whether every parameter a function type declares is a
 // number, a string or another value that is no object.
 func (analyzer *Analyzer) getsNoObject(function *shimast.Node) bool {
-	signatures := shimchecker.Checker_getSignaturesOfType(
-		analyzer.checker, analyzer.checker.GetTypeAtLocation(function), shimchecker.SignatureKindCall)
+	signatures := analyzer.callSignatures(analyzer.checker.GetTypeAtLocation(function))
 
 	return all(signatures, func(signature *shimchecker.Signature) bool {
 		return all(signature.Parameters(), func(parameter *shimast.Symbol) bool {
@@ -263,8 +263,52 @@ func (analyzer *Analyzer) isCallable(node *shimast.Node) bool {
 }
 
 func (analyzer *Analyzer) isCallableType(current *shimchecker.Type) bool {
-	return current != nil && len(shimchecker.Checker_getSignaturesOfType(
-		analyzer.checker, current, shimchecker.SignatureKindCall)) > settings.EmptyLength
+	return len(analyzer.callSignatures(current)) > settings.EmptyLength
+}
+
+// callSignatures are the signatures a value of a type can be called with. A
+// union with undefined, such as the type of an optional parameter, has none of
+// its own.
+func (analyzer *Analyzer) callSignatures(current *shimchecker.Type) []*shimchecker.Signature {
+	if current == nil {
+		return nil
+	}
+
+	if current.Flags()&shimchecker.TypeFlagsUnion == noFlags {
+		return shimchecker.Checker_getSignaturesOfType(analyzer.checker, current, shimchecker.SignatureKindCall)
+	}
+
+	var signatures []*shimchecker.Signature
+
+	for _, member := range current.Types() {
+		signatures = append(signatures, analyzer.callSignatures(member)...)
+	}
+
+	return signatures
+}
+
+// takesFunction reports whether an argument of a call can be a function that
+// the callee runs: its type can be called, or it hides that and the parameter
+// is a function. A spread argument can stand for every parameter.
+func (analyzer *Analyzer) takesFunction(call, argument *shimast.Node) bool {
+	if isSpread(argument) {
+		return slices.ContainsFunc(
+			analyzer.typeArguments(analyzer.checker.GetTypeAtLocation(argument.Expression())), analyzer.canTypeBeCalled)
+	}
+
+	return analyzer.isCallable(argument) || analyzer.hidesType(argument) &&
+		analyzer.isCallableType(analyzer.parameterType(call, slices.Index(call.Arguments(), argument)))
+}
+
+// parameterType is the type of the parameter of the callee that gets the
+// argument at index, or nil.
+func (analyzer *Analyzer) parameterType(call *shimast.Node, index int) *shimchecker.Type {
+	signature := analyzer.checker.GetResolvedSignature(call)
+	if signature == nil || index < settings.FirstElement || index >= len(signature.Parameters()) {
+		return nil
+	}
+
+	return shimchecker.Checker_getTypeOfSymbol(analyzer.checker, signature.Parameters()[index])
 }
 
 // arrayWriters are the array methods that change the array they are called on.
@@ -294,7 +338,8 @@ func (walker *ownershipWalker) storedArguments(node, callee *shimast.Node, metho
 			argument = argument.Expression()
 		}
 
-		walker.storedIn(argument, callee.Expression(), nodeText(walker.file, callee.Expression()))
+		walker.storedIn(argument, callee.Expression(), nodeText(walker.file, callee.Expression()),
+			walker.analyzer.placedType(callee.Expression(), settings.FirstElement))
 	}
 }
 
@@ -367,10 +412,11 @@ func (walker *ownershipWalker) holderReaders() map[shimast.Kind]func(expression 
 }
 
 // holdersOf returns the holders the value of an expression belongs to: none
-// for a number, string, boolean or other primitive, and none for a new value
-// apart from the values it contains.
+// for a number, string, boolean or other primitive and for an object of a
+// class outside the project, and none for a new value apart from the values it
+// contains.
 func (walker *ownershipWalker) holdersOf(node *shimast.Node) []*holder {
-	if !walker.analyzer.isReference(node) {
+	if walker.analyzer.outsideClass(walker.analyzer.checker.GetTypeAtLocation(node)) {
 		return nil
 	}
 
@@ -395,6 +441,7 @@ func (walker *ownershipWalker) receiverHolders(node *shimast.Node) []*holder {
 	if !walker.receiverTyped {
 		walker.receiverTyped = true
 		walker.receiver.mutable = walker.analyzer.mutableType(walker.analyzer.checker.GetTypeAtLocation(node))
+		walker.receiver.declared = walker.analyzer.receiverType(node)
 	}
 
 	return []*holder{walker.receiver}
@@ -479,15 +526,6 @@ func (walker *ownershipWalker) propertyHolders(properties []*shimast.Node) []*ho
 
 // sameArrayMethods return the array they are called on.
 func sameArrayMethods() []string { return []string{sortMethod, "reverse", fillMethod, "copyWithin"} }
-
-// elementMethods return an element of the array or a new array of its
-// elements.
-func elementMethods() []string {
-	return []string{
-		filterMethod, "slice", "concat", toSortedMethod, "toReversed", "toSpliced", "with", findMethod, "findLast",
-		"at", "flat", "pop", "shift", spliceMethod, "values",
-	}
-}
 
 // resultHolders are the holders of the result of a call. The result of a
 // function of the project can be, hold or be a part of the arguments the
@@ -578,19 +616,25 @@ func (walker *ownershipWalker) notGivenAway(lent *lentArgument) []*holder {
 	})
 }
 
-// arrayResultHolders are the holders of what an array method returns.
+// arrayResultHolders are the holders of what an array method returns: the
+// array itself, or its elements and those among the arguments (concat, with,
+// toSpliced).
 func (walker *ownershipWalker) arrayResultHolders(node, callee *shimast.Node) []*holder {
 	method := callee.AsPropertyAccessExpression().Name().Text()
 	if slices.Contains(callbackResultMethods(), method) {
 		return walker.callbackResultHolders(node, callee)
 	}
 
-	if slices.Contains(sameArrayMethods(), method) ||
-		slices.Contains(elementMethods(), method) && walker.analyzer.holdsReferences(callee.Expression()) {
-		return walker.containerHolders(callee.Expression())
-	}
+	holders := walker.containerHolders(callee.Expression())
 
-	return nil
+	switch {
+	case slices.Contains(sameArrayMethods(), method):
+		return holders
+	case !walker.analyzer.holdsReferences(callee.Expression()):
+		return nil
+	default:
+		return unionOfHolders(holders, walker.elementHolders(node.Arguments()))
+	}
 }
 
 // callbackResultMethods return what their callback returns, or hold it.

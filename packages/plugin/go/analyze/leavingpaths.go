@@ -166,12 +166,29 @@ func (walker *ownershipWalker) collected(walk func()) leavingPaths {
 	return inner
 }
 
-// walkNested walks the body of a nested function, which can run here or not.
-// Its returns end only itself.
-func (walker *ownershipWalker) walkNested(body *shimast.Node) {
+// walkNested walks a nested function, which can run here or not. Its returns
+// end only itself, and what it declares is not seen outside of it: without
+// forgetting it, the state would grow with every nested function, and each of
+// them copies the state.
+func (walker *ownershipWalker) walkNested(function *shimast.Node) {
 	before := walker.state.copied()
-	paths := walker.collected(func() { walker.walkStatements(body) })
+	walker.bindArguments(function, walker.elementsGivenTo(function))
+	paths := walker.collected(func() { walker.walkStatements(function.Body()) })
 	walker.state = joinedStates(before.mergedWith(walker.state), paths.exits)
+
+	for symbol := range walker.state.holders {
+		if _, known := before.holders[symbol]; !known && declaredInside(symbol, function) {
+			delete(walker.state.holders, symbol)
+		}
+	}
+}
+
+// declaredInside reports whether a name is declared in a function, among its
+// parameters or in its body.
+func declaredInside(symbol *shimast.Symbol, function *shimast.Node) bool {
+	declaration := symbol.ValueDeclaration()
+
+	return declaration != nil && function.Pos() <= declaration.Pos() && declaration.End() <= function.End()
 }
 
 // passOn adds the paths that leave an inner statement to those that leave the

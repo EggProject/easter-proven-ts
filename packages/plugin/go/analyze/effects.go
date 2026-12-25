@@ -27,6 +27,10 @@ type parameterEffect struct {
 	awaited *shimast.Node
 	// asserted is set when a type assertion gives the value another type.
 	asserted bool
+	// loosened is set when the place that keeps the value has a type that
+	// allows a write the declared type of the parameter does not, or a type that
+	// is not known.
+	loosened bool
 	// changed is set when the value, or a part of it, can be written.
 	changed bool
 	// returned is set when the result of the call can be the value, hold it or
@@ -37,14 +41,15 @@ type parameterEffect struct {
 // noEffect is the effect on an argument that is only read.
 func noEffect() parameterEffect {
 	return parameterEffect{
-		kept: nil, awaited: nil, asserted: false, changed: false, returned: false,
+		kept: nil, awaited: nil, asserted: false, loosened: false, changed: false, returned: false,
 	}
 }
 
 // anyEffect is the effect of code that is not visible: it can do everything.
 func anyEffect() parameterEffect {
 	return parameterEffect{
-		kept: &keptPlace{file: nil, node: nil}, awaited: nil, asserted: false, changed: true, returned: true,
+		kept: &keptPlace{file: nil, node: nil}, awaited: nil, asserted: false, loosened: false,
+		changed: true, returned: true,
 	}
 }
 
@@ -153,6 +158,7 @@ func (effect parameterEffect) joined(other parameterEffect) parameterEffect {
 	}
 
 	effect.asserted = effect.asserted || other.asserted
+	effect.loosened = effect.loosened || other.loosened
 	effect.changed = effect.changed || other.changed
 	effect.returned = effect.returned || other.returned
 
@@ -244,6 +250,9 @@ type effectsInference struct {
 	// alone: of finished functions, and with the effects of the round before.
 	joined      map[memberKey]disturbance
 	joinedRound map[memberKey]disturbance
+	// joining are the names whose functions are being joined, with the function
+	// that asked for each.
+	joining map[memberKey]*effectsVisit
 	// open are the visited functions whose component is not finished.
 	open []*effectsVisit
 	// walked are the functions whose bodies are being walked, each called by
@@ -267,6 +276,7 @@ func newEffectsInference() *effectsInference {
 		finished: map[*shimast.Node]*functionEffects{}, round: map[*shimast.Node]*functionEffects{},
 		visits: map[*shimast.Node]*effectsVisit{}, members: nil, open: nil, walked: nil, reached: nil,
 		joined: map[memberKey]disturbance{}, joinedRound: map[memberKey]disturbance{},
+		joining: map[memberKey]*effectsVisit{},
 	}
 }
 
@@ -397,10 +407,17 @@ func (analyzer *Analyzer) finishComponent(component []*shimast.Node) {
 }
 
 // visibleBody reports whether the body of a function of the project is
-// known.
+// known. A decorator can put another function in its place.
 func (analyzer *Analyzer) visibleBody(declaration *shimast.Node) bool {
-	return shimast.IsFunctionLike(declaration) && declaration.Body() != nil &&
+	return shimast.IsFunctionLike(declaration) && declaration.Body() != nil && !isDecorated(declaration) &&
 		analyzer.isProjectFile(sourceFileOf(declaration))
+}
+
+// isDecorated reports whether a decorator is written on a member of a class
+// or on the class.
+func isDecorated(member *shimast.Node) bool {
+	return member.ModifierFlags()&shimast.ModifierFlagsDecorator != noFlags || isClass(member.Parent) &&
+		member.Parent.ModifierFlags()&shimast.ModifierFlagsDecorator != noFlags
 }
 
 // walkedEffects reads the effects of a function from its body, with the

@@ -1,0 +1,335 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/default-in-callee.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/default-in-callee.ts",
+        "line": 11,
+        "contains": ["item is used after it was moved into saved at src/default-in-callee.ts:11"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/default-of-binding.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/default-of-binding.ts",
+        "line": 12,
+        "contains": ["mine is used after it was moved into saved at src/default-of-binding.ts:11"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/default-of-nested-pattern.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/default-of-nested-pattern.ts",
+        "line": 6,
+        "contains": [
+          "item is used after it was moved into saved at src/default-of-nested-pattern.ts:6"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/default-of-parameter.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/default-of-parameter.ts",
+        "line": 9,
+        "contains": [
+          "mine is used after it was moved into parameter mine of keep at src/default-of-parameter.ts:9, which stores it at src/default-of-parameter.ts:8"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/default-of-pattern.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/default-of-pattern.ts",
+        "line": 7,
+        "contains": ["mine is used after it was moved into saved at src/default-of-pattern.ts:7"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/entries-of-parameter.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/entries-of-parameter.ts",
+        "line": 7,
+        "contains": [
+          "one is used after it was moved into saved at src/entries-of-parameter.ts:7 in an earlier iteration of the loop"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/entries-of-parameter.ts",
+        "line": 11,
+        "contains": [
+          "item is used after it was moved into parameter items of keepEntries at src/entries-of-parameter.ts:10, which stores it at src/entries-of-parameter.ts:7"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/one-object-twice-captured.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/one-object-twice-captured.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of late can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/one-object-twice-fact-local.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/one-object-twice-fact-local.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of run can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/one-object-twice-fact.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/one-object-twice-fact.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of run can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/one-object-twice-in-map.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/one-object-twice-in-map.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of run can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/one-object-twice-named.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/one-object-twice-named.ts",
+        "line": 4,
+        "contains": ["Contract not proven for return value of run"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/one-object-twice-weaker-parameter.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/one-object-twice-weaker-parameter.ts",
+        "line": 9,
+        "contains": [
+          "one is used after it was moved into saved at src/one-object-twice-weaker-parameter.ts:9 in an earlier iteration of the loop"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/one-object-twice-weaker-parameter.ts",
+        "line": 9,
+        "contains": [
+          "one is used after it was moved into saved at src/one-object-twice-weaker-parameter.ts:9 in an earlier iteration of the loop"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/one-object-twice-weaker.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/one-object-twice-weaker.ts",
+        "line": 9,
+        "contains": [
+          "one is used after it was moved into saved at src/one-object-twice-weaker.ts:9 in an earlier iteration of the loop"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/one-object-twice-weaker.ts",
+        "line": 9,
+        "contains": [
+          "one is used after it was moved into saved at src/one-object-twice-weaker.ts:9 in an earlier iteration of the loop"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/one-object-twice.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/one-object-twice.ts",
+        "line": 9,
+        "contains": ["one is used after it was moved into kept at src/one-object-twice.ts:9"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/parameter-property-in-field.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/parameter-property-in-field.ts",
+        "line": 13,
+        "contains": [
+          "item is used after it was moved into parameter item of Holder at src/parameter-property-in-field.ts:11, which stores it at src/parameter-property-in-field.ts:7"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/parameter-property-inherited.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/parameter-property-inherited.ts",
+        "line": 8,
+        "contains": [
+          "item is used after it was moved into parameter item of Holder at src/parameter-property-inherited.ts:8, which stores it at src/parameter-property-inherited.ts:6"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/parameter-property-read.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/parameter-property-read.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of Holder at src/parameter-property-read.ts:7, which stores it at src/parameter-property-read.ts:6"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/parameter-property-same.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/parameter-property-same.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of Holder at src/parameter-property-same.ts:7, which stores it at src/parameter-property-same.ts:6"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/parameter-property.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/parameter-property.ts",
+        "line": 13,
+        "contains": [
+          "item is used after it was moved into parameter item of Holder at src/parameter-property.ts:12, which stores it at src/parameter-property.ts:7"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/readonly-stored-as-plain.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/readonly-stored-as-plain.ts",
+        "line": 8,
+        "contains": [
+          "item is used after it was moved into parameter item of keepFixed at src/readonly-stored-as-plain.ts:8, which stores it at src/readonly-stored-as-plain.ts:7"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/readonly-stored-as-writable.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/readonly-stored-as-writable.ts",
+        "line": 8,
+        "contains": [
+          "item is used after it was moved into parameter item of keepFixed at src/readonly-stored-as-writable.ts:8, which stores it at src/readonly-stored-as-writable.ts:7"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/readonly-stored-in-callee.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/readonly-stored-in-callee.ts",
+        "line": 13,
+        "contains": [
+          "item is used after it was moved into parameter item of keepFixed at src/readonly-stored-in-callee.ts:13, which stores it at src/readonly-stored-in-callee.ts:12"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/readonly-stored-twice.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/readonly-stored-twice.ts",
+        "line": 13,
+        "contains": [
+          "item is used after it was moved into parameter item of keepFixed at src/readonly-stored-twice.ts:13, which stores it at src/readonly-stored-twice.ts:12"
+        ]
+      }
+    ]
+  }
+}

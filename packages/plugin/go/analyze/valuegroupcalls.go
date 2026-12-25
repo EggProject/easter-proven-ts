@@ -200,7 +200,7 @@ func (reader *groupReader) unseenCall(call *groupCall) {
 
 	for _, argument := range call.arguments {
 		if argument.Kind == shimast.KindSpreadElement ||
-			!reader.analyzer.foreignType(reader.analyzer.checker.GetTypeAtLocation(argument)) {
+			!reader.analyzer.outsideClass(reader.analyzer.checker.GetTypeAtLocation(argument)) {
 			reader.unseen(reader.argumentGroup(argument))
 		}
 	}
@@ -221,6 +221,8 @@ func (reader *groupReader) standardCall(call *groupCall) {
 	if effect == standardChanges {
 		reader.changedByStandard(call, function)
 	}
+
+	reader.overriddenRun(call)
 
 	reader.standardRuns(call, function)
 	reader.overriddenStandard(call, function)
@@ -351,7 +353,7 @@ func (reader *groupReader) standardRuns(call *groupCall, function standardFuncti
 		reader.writtenAsText(call)
 	case call.node.Kind == shimast.KindNewExpression, slices.Contains(iteratingFunctions(), function.name):
 		reader.iteratedArguments(call)
-	case function.owner == objectConstructor:
+	case function.owner == objectConstructor, function.name == "structuredClone":
 		reader.unseenAccessors(call)
 	case isArrayOwner(function.owner):
 		reader.convertedElements(call, function.name)
@@ -361,10 +363,33 @@ func (reader *groupReader) standardRuns(call *groupCall, function standardFuncti
 	}
 }
 
+// overriddenRun applies what the functions of the project do that can be in the
+// place of a member of a value the library uses.
+func (reader *groupReader) overriddenRun(call *groupCall) {
+	disturbed := reader.analyzer.overridden()
+	reader.others = reader.others || disturbed.others
+	reader.throws = reader.throws || disturbed.throws
+
+	for _, group := range append([]*valueGroup{call.receiver}, reader.argumentGroups(call)...) {
+		if group != nil {
+			group.disturb(disturbed.receiver)
+		}
+	}
+}
+
+func (reader *groupReader) argumentGroups(call *groupCall) []*valueGroup {
+	groups := make([]*valueGroup, settings.EmptyLength, len(call.arguments)+singleArgument)
+	for _, argument := range call.arguments {
+		groups = append(groups, reader.argumentGroup(argument))
+	}
+
+	return groups
+}
+
 // convertsNothing reports whether a function of the standard library
 // converts none of its arguments to a number or a text.
 func convertsNothing(function standardFunction) bool {
-	return function.owner == "Console" || function.owner == promiseTypeName || function.name == "structuredClone" ||
+	return function.owner == "Console" || function.owner == promiseTypeName ||
 		slices.Contains(collections(), function.owner)
 }
 
@@ -378,7 +403,27 @@ func (reader *groupReader) writtenAsText(call *groupCall) {
 	reader.unseenAccessors(call)
 }
 
+// convertedPositions handles the arguments of a method of an array that are
+// converted to a number (at, slice). An element is not converted.
+func (reader *groupReader) convertedPositions(call *groupCall) {
+	for index, argument := range call.arguments {
+		parameter := reader.analyzer.parameterType(call.node, index)
+		if !isSpread(argument) && parameter != nil && !reader.analyzer.isReferenceType(parameter) {
+			reader.converted(argument)
+		}
+	}
+}
+
+// convertedElements handles what a method of an array converts or reads of
+// its elements and its arguments.
 func (reader *groupReader) convertedElements(call *groupCall, method string) {
+	reader.convertedPositions(call)
+
+	spreadable := memberKey{name: symbolNameSign + "isConcatSpreadable", kind: getterMember}
+	if method == "concat" && reader.analyzer.hasMember(spreadable) {
+		reader.unseen(append(reader.argumentGroups(call), call.receiver)...)
+	}
+
 	if convertsElements(method, len(call.arguments)) && reader.analyzer.holdsReferences(call.callee.Expression()) {
 		reader.unseen(call.receiver)
 	}
@@ -498,8 +543,12 @@ func (reader *groupReader) runCallbacks(call *groupCall, given *valueGroup) {
 	}
 
 	for _, argument := range call.arguments {
-		if reader.isCallback(argument) {
+		if reader.analyzer.takesFunction(call.node, argument) {
 			reader.runCallback(call, argument, given)
+		}
+
+		if reader.analyzer.hidesByGuard(argument) {
+			joinGroups(reader.outside, given)
 		}
 	}
 }
@@ -518,7 +567,7 @@ func (reader *groupReader) runCallback(call *groupCall, argument *shimast.Node, 
 
 	switch {
 	case function == nil:
-		reader.unseen(given, reader.groupOf(argument))
+		reader.unseen(given, reader.argumentGroup(argument))
 		joinGroups(call.result, reader.outside)
 	case function == skipOuter(argument):
 		reader.callbacks[function] = true

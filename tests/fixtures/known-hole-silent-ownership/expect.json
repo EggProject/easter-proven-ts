@@ -8,11 +8,6 @@
   },
   "runtime": [
     {
-      "module": "change-in-array-callback.js",
-      "expression": "module.changed()",
-      "returns": [-7, 0]
-    },
-    {
       "module": "map-set.js",
       "expression": "(() => { const prices = new Map([[\"tea\", 1]]); module.spoil(prices); return prices.get(\"tea\"); })()",
       "returns": -1

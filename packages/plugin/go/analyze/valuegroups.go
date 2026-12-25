@@ -208,7 +208,7 @@ func (reader *groupReader) bindParameters() {
 
 		reader.bind(parameter.Name(), group)
 
-		if parameter.ModifierFlags()&shimast.ModifierFlagsParameterPropertyModifier != noFlags {
+		if isParameterProperty(parameter) {
 			joinGroups(reader.receiver, group)
 		}
 	}
@@ -445,18 +445,22 @@ func (reader *groupReader) groupOf(node *shimast.Node) *valueGroup {
 		return reader.assertedGroup(node)
 	}
 
-	if !reader.analyzer.isReference(node) {
-		return nil
-	}
-
 	if known, found := reader.values[node]; found {
 		return known
 	}
 
+	if !reader.analyzer.hidesObject(node) && !reader.analyzer.isReference(node) {
+		return nil
+	}
+
+	return reader.addGroupOf(node)
+}
+
+func (reader *groupReader) addGroupOf(node *shimast.Node) *valueGroup {
 	group := reader.newGroupOf(node)
 	reader.values[node] = group
 
-	if reader.analyzer.hidesType(node) {
+	if reader.analyzer.hidesObject(node) || reader.analyzer.hidesType(node) {
 		joinGroups(reader.outside, group)
 	}
 

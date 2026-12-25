@@ -54,6 +54,7 @@ const (
 	mapConstructor    = "MapConstructor"
 	numberConstructor = "NumberConstructor"
 	proxyConstructor  = "ProxyConstructor"
+	objectTypeName    = "Object"
 	stringTypeName    = "String"
 	weakMapTypeName   = "WeakMap"
 )
@@ -70,7 +71,7 @@ func readingOwners() []string {
 		"Array", arrayConstructor, "AsyncGenerator", "AsyncIterator", "BigInt", "BigIntConstructor", "Boolean",
 		"Console", "Date", dateConstructor, "Error", "ErrorConstructor", "Generator", "Iterator", "IteratorObject",
 		jsonObject, mapTypeName, readonlyMapTypeName, mapConstructor, mathObject, numberObject, numberConstructor,
-		"Object", objectConstructor, promiseTypeName, "PromiseConstructor", "PromiseLike", reflectNamespace,
+		objectTypeName, objectConstructor, promiseTypeName, "PromiseConstructor", "PromiseLike", reflectNamespace,
 		"RegExp", setTypeName, readonlySetTypeName, stringTypeName, "StringConstructor", "Symbol",
 		"SymbolConstructor", weakMapTypeName, "WeakRef", "WeakSet",
 	}
@@ -196,7 +197,7 @@ func (walker *ownershipWalker) writesFirstArgument(node *shimast.Node) {
 			argument = argument.Expression()
 		}
 
-		walker.storedIn(argument, target, nodeText(walker.file, target))
+		walker.storedIn(argument, target, nodeText(walker.file, target), nil)
 	}
 }
 
@@ -214,8 +215,9 @@ func (walker *ownershipWalker) writesCollection(node, callee *shimast.Node, meth
 
 	switch {
 	case slices.Contains(collectionStores(), method):
-		for _, argument := range node.Arguments() {
-			walker.storedIn(argument, collection, nodeText(walker.file, collection))
+		for index, argument := range node.Arguments() {
+			walker.storedIn(argument, collection, nodeText(walker.file, collection),
+				walker.analyzer.placedType(collection, index))
 		}
 	case method == insertComputedMethod:
 		walker.storesComputed(node, collection)
@@ -230,7 +232,8 @@ func (walker *ownershipWalker) storesComputed(node, collection *shimast.Node) {
 
 	for index, argument := range node.Arguments() {
 		if index == settings.FirstElement {
-			walker.storedIn(argument, collection, nodeText(walker.file, collection))
+			walker.storedIn(argument, collection, nodeText(walker.file, collection),
+				walker.analyzer.placedType(collection, index))
 		}
 	}
 
@@ -255,7 +258,7 @@ func (walker *ownershipWalker) registersValue(node, callee *shimast.Node, method
 
 	if method == "register" && len(arguments) > singleArgument {
 		registry := callee.Expression()
-		walker.storedIn(arguments[singleArgument], registry, nodeText(walker.file, registry))
+		walker.storedIn(arguments[singleArgument], registry, nodeText(walker.file, registry), nil)
 	}
 }
 

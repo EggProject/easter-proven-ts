@@ -84,8 +84,12 @@ type Analyzer struct {
 	shapes          map[*shimast.Node]*shape
 	declaredShapes  map[*shimast.Node]*shape
 	scalarShapes    map[string]*shape
-	conditions      map[*shape]bool
-	reported        map[string]bool
+	// classShapes are the types of this in the classes of the project, and
+	// bindingTypes those through which variables and parameters are written.
+	classShapes  map[*shimast.Node]*shape
+	bindingTypes map[*shimast.Symbol]*shape
+	conditions   map[*shape]bool
+	reported     map[string]bool
 	// effects finds what a call of each function does with its arguments.
 	effects *effectsInference
 	// escapingFunctions remembers whether a local function binding is used other
@@ -128,6 +132,8 @@ func New(
 		shapes:            map[*shimast.Node]*shape{},
 		declaredShapes:    map[*shimast.Node]*shape{},
 		scalarShapes:      map[string]*shape{},
+		classShapes:       map[*shimast.Node]*shape{},
+		bindingTypes:      map[*shimast.Symbol]*shape{},
 		conditions:        map[*shape]bool{},
 		reported:          map[string]bool{},
 		effects:           newEffectsInference(),

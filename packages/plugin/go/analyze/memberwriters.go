@@ -107,6 +107,8 @@ func (analyzer *Analyzer) collectNamedWrite(writer string, arguments []*shimast.
 		name = anyName
 	}
 
+	analyzer.collectDescribedOverride(arguments[settings.FirstElement], name)
+
 	if writer == definePropertyMethod {
 		analyzer.collectDescriptor(name, arguments[descriptorPosition])
 	} else {
@@ -248,6 +250,8 @@ func (analyzer *Analyzer) addUnderAnyName() {
 	for _, kind := range []memberKind{calledMember, getterMember, setterMember} {
 		analyzer.effects.members.add(anyName, kind, memberFunction{declaration: nil})
 	}
+
+	analyzer.effects.members.override(anyName, memberFunction{declaration: nil})
 }
 
 // holdsCallable reports whether an object that has members of any name can
@@ -276,6 +280,14 @@ func (analyzer *Analyzer) collectTraps(arguments []*shimast.Node) {
 	}
 }
 
+// collectDescribedOverride adds what a property descriptor puts in the place of
+// a member of an object of the standard library.
+func (analyzer *Analyzer) collectDescribedOverride(object *shimast.Node, name string) {
+	if analyzer.overrides(analyzer.checker.GetTypeAtLocation(object), name) {
+		analyzer.effects.members.override(name, memberFunction{declaration: nil})
+	}
+}
+
 // collectDescriptors adds the members the second argument of
 // Object.defineProperties describes.
 func (analyzer *Analyzer) collectDescriptors(arguments []*shimast.Node) {
@@ -298,6 +310,7 @@ func (analyzer *Analyzer) collectDescriptors(arguments []*shimast.Node) {
 			return
 		}
 
+		analyzer.collectDescribedOverride(arguments[settings.FirstElement], name)
 		analyzer.collectDescriptor(name, property.Initializer())
 	}
 }

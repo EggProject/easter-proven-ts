@@ -92,11 +92,26 @@ func (prover *prover) arrayOperation(node, callee *shimast.Node, receiver value)
 		return unknownValue(), false
 	}
 
-	return evaluate(prover, &arrayOperation{
+	result := evaluate(prover, &arrayOperation{
 		node: node, source: receiver.array, callback: callback, argument: argument, method: method,
 		label: nodeText(prover.file, callee) + "(...)", state: copyState(prover.state),
 		copied: prover.snapshotOf(receiver.array), epoch: prover.epoch,
-	}), true
+	})
+	prover.ranCallback(callback)
+
+	return result, true
+}
+
+// ranCallback starts a new epoch after a method of an array ran a callback that
+// can change something: its body is not part of the inlined value.
+func (prover *prover) ranCallback(callback *shimast.Node) {
+	if callback == nil || !prover.analyzer.ownership {
+		return
+	}
+
+	if disturbed := prover.analyzer.effectsOf(callback).disturbed; !disturbed.changesNothing() {
+		prover.startEpoch()
+	}
 }
 
 // callsStandardLibrary reports whether a call resolves to a function of the

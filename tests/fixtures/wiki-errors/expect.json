@@ -111,6 +111,22 @@
         ]
       },
       {
+        "code": "CP401",
+        "file": "src/index-loop.ts",
+        "line": 8,
+        "contains": [
+          "[CP401] entries is used after it was moved into stored at src/index-loop.ts:9 in an earlier iteration of the loop.\n  at:          src/index-loop.ts:8\n  function:    storeAll\n  suggestion:  read what you need before the move, or pass a new object with the same fields"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/index-loop.ts",
+        "line": 9,
+        "contains": [
+          "[CP401] entries is used after it was moved into stored at src/index-loop.ts:9 in an earlier iteration of the loop.\n  at:          src/index-loop.ts:9\n  function:    storeAll\n  suggestion:  read what you need before the move, or pass a new object with the same fields"
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/json-unknown-field.ts",
         "line": 9,

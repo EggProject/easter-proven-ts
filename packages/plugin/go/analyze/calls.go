@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
-	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
@@ -185,12 +184,9 @@ func (analyzer *Analyzer) callbackParameters(argument *shimast.Node) []*shimast.
 		return nil
 	}
 
-	signatures := shimchecker.Checker_getSignaturesOfType(
-		analyzer.checker, analyzer.checker.GetTypeAtLocation(argument), shimchecker.SignatureKindCall)
-
 	var parameters []*shimast.Node
 
-	for _, signature := range signatures {
+	for _, signature := range analyzer.callSignatures(analyzer.checker.GetTypeAtLocation(argument)) {
 		declaration := signature.Declaration()
 		if declaration == nil {
 			continue

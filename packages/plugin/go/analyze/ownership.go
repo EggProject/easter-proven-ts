@@ -40,9 +40,13 @@ const receiverPosition = -1
 // belong to several holders: const alias = item belongs to alias and to item.
 type holder struct {
 	symbol *shimast.Symbol
-	// declared is the declared type of the binding, or nil when it has none.
+	// declared is the type through which the binding is written (bindingType), or
+	// nil when it is not known.
 	declared *shape
 	name     string
+	// iterated are the holders of what a for...of loop goes through when the
+	// binding is its variable.
+	iterated []*holder
 	kind     holderKind
 	// position is which argument of the call a parameter holds, or
 	// receiverPosition.
@@ -80,11 +84,25 @@ func (current *holder) reason() string {
 // the function walked returns: that function still holds the value, so a
 // later use is a second holder.
 type moveRecord struct {
-	at       *shimast.Node
+	at *shimast.Node
+	// declared is the type of the place the value went to, or nil when it is not
+	// known.
+	declared *shape
+	// element is the variable of a loop when the value was moved through it to a
+	// place that keeps its conditions: an iteration gives away its own element,
+	// and the next one gets another. An array can hold one object twice, so a
+	// place that can break a condition takes the whole array.
+	element  *holder
 	into     string
 	location string
 	stores   string
 	later    bool
+}
+
+// takesMore reports whether a record takes more than known, the record of the
+// same holder on another path that took only an element of a loop.
+func (record *moveRecord) takesMore(known *moveRecord) bool {
+	return known.element != nil && record.element == nil
 }
 
 // ownershipState is what the walk knows at one point of a function: the
@@ -133,11 +151,7 @@ func (state *ownershipState) mergedWith(other *ownershipState) *ownershipState {
 		merged.holders[symbol] = unionOfHolders(merged.holders[symbol], holders)
 	}
 
-	for current, record := range other.moved {
-		if _, found := merged.moved[current]; !found {
-			merged.moved[current] = record
-		}
-	}
+	merged.addMoved(other.moved)
 
 	for current, node := range other.captured {
 		if _, found := merged.captured[current]; !found {
@@ -148,12 +162,28 @@ func (state *ownershipState) mergedWith(other *ownershipState) *ownershipState {
 	return merged
 }
 
+// addMoved adds what was moved on another path.
+func (state *ownershipState) addMoved(moved map[*holder]moveRecord) {
+	for current, record := range moved {
+		known, found := state.moved[current]
+		if !found || record.takesMore(&known) {
+			state.moved[current] = record
+		}
+	}
+}
+
 // size counts what a state records: a state merged from this one records the
 // same exactly when it has the same size.
 func (state *ownershipState) size() int {
 	size := len(state.moved) + len(state.captured)
 	for _, holders := range state.holders {
 		size += len(holders)
+	}
+
+	for _, record := range state.moved {
+		if record.element == nil {
+			size++
+		}
 	}
 
 	if state.awaited != nil {
@@ -298,19 +328,47 @@ func (walker *ownershipWalker) walkFunction(function *shimast.Node) {
 // walkBody binds the parameters of a function and walks its body.
 func (walker *ownershipWalker) walkBody(function *shimast.Node) {
 	walker.bindArguments(function, nil)
+	walker.keepsProperties(function)
 	walker.walkStatements(function.Body())
 }
 
+// keepsProperties records in a summary that a constructor stores the arguments
+// of its parameter properties in the new object.
+func (walker *ownershipWalker) keepsProperties(function *shimast.Node) {
+	for _, parameter := range argumentParameters(function) {
+		if isParameterProperty(parameter) {
+			walker.keep(walker.symbolHolders(walker.symbolOf(parameter.Name())), walker.placeOf(parameter),
+				walker.analyzer.shapeOf(parameter.Type()))
+		}
+	}
+}
+
+// isParameterProperty reports whether a parameter of a constructor declares a
+// field, too.
+func isParameterProperty(parameter *shimast.Node) bool {
+	return parameter.ModifierFlags()&shimast.ModifierFlagsParameterPropertyModifier != noFlags
+}
+
 // bindArguments binds the parameters of a function to the holders of its
-// arguments.
+// arguments and of its default values.
 func (walker *ownershipWalker) bindArguments(function *shimast.Node, from []*holder) {
 	for _, parameter := range argumentParameters(function) {
-		if initializer := parameter.Initializer(); initializer != nil {
-			walker.expression(initializer)
-		}
-
-		walker.bindTo(parameter.Name(), from)
+		walker.bindTo(parameter.Name(), walker.withDefault(from, parameter.Initializer()))
 	}
+}
+
+// withDefault walks a default value, which runs or not, and adds its holders
+// to those of the value it stands in for.
+func (walker *ownershipWalker) withDefault(from []*holder, standard *shimast.Node) []*holder {
+	if standard == nil {
+		return from
+	}
+
+	before := walker.state.copied()
+	walker.expression(standard)
+	walker.state = before.mergedWith(walker.state)
+
+	return unionOfHolders(from, walker.holdersOf(standard))
 }
 
 // walkStatements walks the body of a function: a block or an expression.
@@ -391,12 +449,10 @@ func (walker *ownershipWalker) parameterHolder(symbol *shimast.Symbol, declarati
 func (walker *ownershipWalker) newHolder(symbol *shimast.Symbol, declaration *shimast.Node) *holder {
 	created := &holder{
 		symbol: symbol, declared: nil, name: symbol.Name(), kind: holderOuter, position: receiverPosition,
-		mutable: walker.analyzer.mutableDeclaration(declaration),
+		iterated: nil, mutable: walker.analyzer.mutableDeclaration(declaration),
 	}
 
-	if declaration.Type() != nil {
-		created.declared = walker.analyzer.shapeOf(declaration.Type())
-	}
+	created.declared = walker.analyzer.bindingType(symbol)
 
 	return created
 }
@@ -477,6 +533,7 @@ func (walker *ownershipWalker) capturedByMove(owner *shimast.Node) bool {
 func (walker *ownershipWalker) receiverHolder() *holder {
 	receiver := &holder{
 		symbol: nil, declared: nil, name: thisKeyword, kind: holderUnknown, position: receiverPosition, mutable: false,
+		iterated: nil,
 	}
 	if walker.function == nil {
 		return receiver
@@ -528,8 +585,13 @@ func argumentParameters(function *shimast.Node) []*shimast.Node {
 
 // mutableDeclaration reports whether the value of a variable or a parameter
 // can be an object or an array that code can change: by its declared type,
-// or by its TypeScript type when it declares none.
+// or by its TypeScript type when it declares none. The value of a type
+// declared outside the project belongs to code outside it (foreignType).
 func (analyzer *Analyzer) mutableDeclaration(declaration *shimast.Node) bool {
+	if analyzer.foreignType(analyzer.checker.GetTypeAtLocation(declaration.Name())) {
+		return false
+	}
+
 	if typeNode := declaration.Type(); typeNode != nil {
 		return analyzer.mutableShape(analyzer.shapeOf(typeNode))
 	}
@@ -592,13 +654,23 @@ func (walker *ownershipWalker) bindTo(name *shimast.Node, from []*holder) {
 
 	name.ForEachChild(func(child *shimast.Node) bool {
 		if child.Kind == shimast.KindBindingElement {
-			walker.bindTo(child.Name(), from)
+			walker.bindElement(child, from)
 		} else if !isTypeNode(child) {
 			walker.bindTo(child, from)
 		}
 
 		return false
 	})
+}
+
+// bindElement binds one part of a pattern, whose key and default value are
+// expressions.
+func (walker *ownershipWalker) bindElement(element *shimast.Node, from []*holder) {
+	if key := element.PropertyName(); key != nil && key.Kind == shimast.KindComputedPropertyName {
+		walker.expression(key.Expression())
+	}
+
+	walker.bindTo(element.Name(), walker.withDefault(from, element.Initializer()))
 }
 
 // bindName binds one identifier: its value is new, apart from what it is
@@ -661,8 +733,8 @@ func (walker *ownershipWalker) usedHolders(identifier *shimast.Node, holders []*
 	}
 
 	for _, current := range holders {
-		if record, moved := walker.state.moved[current]; moved {
-			walker.reportUseAfterMove(identifier, record)
+		if record, moved := walker.state.moved[current]; moved && !slices.Contains(holders, record.element) {
+			walker.reportUseAfterMove(identifier, &record)
 
 			return
 		}
@@ -711,10 +783,18 @@ func (walker *ownershipWalker) usesArguments(identifier *shimast.Node) {
 }
 
 // keep records in a summary that the arguments among holders are stored at a
-// place that outlives the call.
-func (walker *ownershipWalker) keep(holders []*holder, place *keptPlace) {
+// place of a declared type that outlives the call.
+func (walker *ownershipWalker) keep(holders []*holder, place *keptPlace, declared *shape) {
 	for _, current := range holders {
-		if effect := walker.effectOn(current); effect != nil && effect.kept == nil {
+		effect := walker.effectOn(current)
+		if effect == nil {
+			continue
+		}
+
+		effect.loosened = effect.loosened || !walker.analyzer.keepsConditions(declared, current.declared) ||
+			writesReadonly(declared, current.declared, map[shapePair]bool{})
+
+		if effect.kept == nil {
 			effect.kept = place
 		}
 	}
@@ -729,7 +809,7 @@ const reasonSeparator = ": "
 
 // reportUseAfterMove reports CP401, or CP403 after a move into a function
 // that can run later: that function still holds the value.
-func (walker *ownershipWalker) reportUseAfterMove(identifier *shimast.Node, record moveRecord) {
+func (walker *ownershipWalker) reportUseAfterMove(identifier *shimast.Node, record *moveRecord) {
 	name := nodeText(walker.file, identifier)
 	code := diagnostic.UsedAfterMove
 	headline := name + " is used after it was moved into " + record.into + " at " + record.location
@@ -769,16 +849,16 @@ func (walker *ownershipWalker) ending() string {
 
 // storedOutside handles a value stored where it outlives the call: a value
 // the function owns moves there, any other value gets a second holder.
-func (walker *ownershipWalker) storedOutside(value *shimast.Node, place string) {
+func (walker *ownershipWalker) storedOutside(value *shimast.Node, place string, declared *shape) {
 	holders := walker.holdersOf(value)
-	walker.keep(holders, walker.placeOf(value))
+	walker.keep(holders, walker.placeOf(value), declared)
 
 	for _, current := range holders {
 		if current.owned() && current.mutable {
-			walker.state.moved[current] = moveRecord{
+			walker.markMoved(current, holders, &moveRecord{
 				at: value, into: place, location: walker.analyzer.location(walker.file, value),
-				stores: "", later: false,
-			}
+				stores: "", later: false, declared: declared, element: nil,
+			})
 		}
 	}
 
@@ -821,6 +901,19 @@ func (walker *ownershipWalker) returned(value *shimast.Node) {
 	}
 }
 
+// markMoved records that the value of a holder was moved as one of holders.
+func (walker *ownershipWalker) markMoved(current *holder, holders []*holder, record *moveRecord) {
+	moved := *record
+	moved.element = nil
+
+	index := slices.IndexFunc(holders, func(other *holder) bool { return slices.Contains(other.iterated, current) })
+	if index >= settings.FirstElement && walker.analyzer.keepsConditions(record.declared, holders[index].declared) {
+		moved.element = holders[index]
+	}
+
+	walker.state.moved[current] = moved
+}
+
 // moveInto moves a value into the place a record describes, or reports CP402
 // for the holders the function does not own.
 func (walker *ownershipWalker) moveInto(node *shimast.Node, holders []*holder, record *moveRecord, suggestion string) {
@@ -833,7 +926,7 @@ func (walker *ownershipWalker) moveInto(node *shimast.Node, holders []*holder, r
 			continue
 		}
 
-		walker.state.moved[current] = *record
+		walker.markMoved(current, holders, record)
 	}
 
 	if len(reasons) > settings.EmptyLength {

@@ -74,11 +74,12 @@ func (walker *ownershipWalker) applyEffect(node *shimast.Node, lent *lentArgumen
 	record := moveRecord{
 		at: lent.node, into: parameterOf(lent.parameter, calleeName),
 		location: walker.analyzer.location(walker.file, lent.node), stores: "", later: false,
+		declared: lent.placed(), element: nil,
 	}
 
 	switch {
 	case lent.effect.kept != nil:
-		walker.keep(lent.holders, lent.effect.kept)
+		walker.keepLent(lent, lent.effect.kept)
 
 		record.stores = walker.storesAt(lent.effect.kept)
 		walker.moveInto(lent.node, walker.givenAway(lent), &record, "pass a new object with the same fields")
@@ -86,6 +87,21 @@ func (walker *ownershipWalker) applyEffect(node *shimast.Node, lent *lentArgumen
 		walker.heldUntilSettled(node, lent, &record)
 	default:
 	}
+}
+
+// keepLent records in a summary that a callee keeps an argument.
+func (walker *ownershipWalker) keepLent(lent *lentArgument, place *keptPlace) {
+	walker.keep(lent.holders, place, lent.placed())
+}
+
+// placed is the type through which the callee, and the place it stores the
+// argument at, can write it, or nil when it is not known.
+func (lent *lentArgument) placed() *shape {
+	if lent.effect.loosened {
+		return nil
+	}
+
+	return lent.declared
 }
 
 // assertedHolders records in a summary that a type assertion gives the value
@@ -109,33 +125,21 @@ func (walker *ownershipWalker) storesAt(place *keptPlace) string {
 
 // givenAway are the holders that lose the value of an argument the callee
 // stores: the mutable ones. Through a deeply readonly parameter the callee
-// cannot change the value, so a holder that keeps every condition of the
-// parameter type may go on using it.
+// cannot change the value, so a holder whose own writes keep every condition
+// of the parameter type may go on using it, unless the callee stores the value
+// where it can be written.
 func (walker *ownershipWalker) givenAway(lent *lentArgument) []*holder {
 	var given []*holder
 
 	for _, current := range lent.holders {
-		if current.mutable && (!lent.readonly || !walker.keepsType(current, lent)) {
+		conditional := current.declared == nil || walker.analyzer.hasConditions(current.declared)
+		if current.mutable && (!lent.readonly || lent.effect.loosened && conditional ||
+			!walker.analyzer.keepsConditions(current.declared, lent.declared)) {
 			given = append(given, current)
 		}
 	}
 
 	return given
-}
-
-// keepsType reports whether every write a holder allows keeps the conditions
-// of the declared type of the parameter its value is passed to.
-func (walker *ownershipWalker) keepsType(current *holder, lent *lentArgument) bool {
-	if lent.declared == nil {
-		return false
-	}
-
-	if !walker.analyzer.hasConditions(lent.declared) {
-		return true
-	}
-
-	return current.declared != nil && skipOuter(lent.node).Kind == shimast.KindIdentifier &&
-		walker.analyzer.preserves(current.declared, lent.declared)
 }
 
 // heldUntilSettled handles an argument an async callee still uses after its
@@ -153,7 +157,7 @@ func (walker *ownershipWalker) heldUntilSettled(node *shimast.Node, lent *lentAr
 		return
 	}
 
-	walker.keep(lent.holders, walker.placeOf(lent.node))
+	walker.keepLent(lent, walker.placeOf(lent.node))
 
 	mutable := slices.DeleteFunc(slices.Clone(lent.holders), func(current *holder) bool { return !current.mutable })
 	record.stores = ", which uses it after its await at " +
@@ -484,7 +488,9 @@ func parameterAt(parameters []*shimast.Node, index int) *shimast.Node {
 // foreignType reports whether a value of a type belongs to code outside the
 // project: a type declared outside it whose type arguments are such types
 // too (a DOM node, a Date, a Response), or no object at all. Nothing in the
-// project relies on a condition of such a value.
+// project relies on a condition of such a value. A number or a string among
+// the type arguments can have a condition, which TypeScript does not show:
+// only a promise, which settles once, keeps it.
 func (analyzer *Analyzer) foreignType(current *shimchecker.Type) bool {
 	return analyzer.foreignInside(current, map[*shimchecker.Type]bool{})
 }
@@ -509,12 +515,59 @@ func (analyzer *Analyzer) foreignInside(current *shimchecker.Type, seen map[*shi
 		return all(current.Types(), foreign)
 	case current.Flags()&referenceFlags == noFlags:
 		return true
-	case current.Flags()&shimchecker.TypeFlagsObject == noFlags || analyzer.isArrayLike(current):
-		return false
 	default:
 		seen[current] = true
 
-		return analyzer.declaredOutside(current.Symbol()) && all(analyzer.typeArguments(current), foreign)
+		return analyzer.namedOutside(current) && !analyzer.hidesCondition(current) &&
+			all(analyzer.typeArguments(current), foreign)
+	}
+}
+
+// hidesCondition reports whether a type argument of a type can be a number or
+// a string, whose condition TypeScript does not show.
+func (analyzer *Analyzer) hidesCondition(current *shimchecker.Type) bool {
+	return current.Symbol().Name() != promiseTypeName &&
+		slices.ContainsFunc(analyzer.typeArguments(current), analyzer.canHaveCondition)
+}
+
+// namedOutside reports whether a type is a class or an interface declared
+// outside the project. A type that TypeScript works out from another one
+// (Partial, Record) is none, and Object is the type of every value.
+func (analyzer *Analyzer) namedOutside(current *shimchecker.Type) bool {
+	if current.Flags()&shimchecker.TypeFlagsObject == noFlags || analyzer.isArrayLike(current) {
+		return false
+	}
+
+	named := shimchecker.ObjectFlagsClassOrInterface | shimchecker.ObjectFlagsReference
+
+	return current.ObjectFlags()&named != noFlags && analyzer.declaredOutside(current.Symbol()) &&
+		current.Symbol().Name() != objectTypeName
+}
+
+// canHaveCondition reports whether a value of a type can be a number or a
+// string.
+func (analyzer *Analyzer) canHaveCondition(current *shimchecker.Type) bool {
+	return current.Flags()&(shimchecker.TypeFlagsNumber|shimchecker.TypeFlagsString) != noFlags ||
+		current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags &&
+			slices.ContainsFunc(current.Types(), analyzer.canHaveCondition)
+}
+
+// outsideClass reports whether every value of a type is an object of a class
+// outside the project, or no object. An interface without a class
+// (RequestInit) and a class without a method (Error) can be the type of an
+// object that the project made, by their structure.
+func (analyzer *Analyzer) outsideClass(current *shimchecker.Type) bool {
+	switch {
+	case current == nil:
+		return false
+	case current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
+		return all(current.Types(), analyzer.outsideClass)
+	case current.Flags()&referenceFlags == noFlags:
+		return true
+	default:
+		return analyzer.foreignType(current) && current.Symbol().ValueDeclaration() != nil &&
+			slices.ContainsFunc(shimchecker.Checker_getPropertiesOfType(analyzer.checker, current),
+				func(property *shimast.Symbol) bool { return property.Flags()&shimast.SymbolFlagsMethod != noFlags })
 	}
 }
 

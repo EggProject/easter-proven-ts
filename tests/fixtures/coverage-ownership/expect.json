@@ -4,6 +4,36 @@
     "diagnostics": [
       {
         "code": "CP200",
+        "file": "src/change-in-array-callback.ts",
+        "line": 48,
+        "contains": ["Contract not proven for initial value of variable price in changed"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/change-in-array-callback.ts",
+        "line": 49,
+        "contains": ["Contract not proven for initial value of variable count in changed"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/changed-argument.ts",
+        "line": 27,
+        "contains": ["Contract violated: return value of keptWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/library-runs-getter.ts",
+        "line": 17,
+        "contains": ["Contract not proven for return value of changedWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/module-constant-held.ts",
+        "line": 13,
+        "contains": ["Contract not proven for return value of readWrong"]
+      },
+      {
+        "code": "CP200",
         "file": "src/object-assign-borrowed.ts",
         "line": 8,
         "contains": ["Contract not proven for parameter item.price of spoil when it returns"]
@@ -22,6 +52,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/overriding-parameter-type.ts",
+        "line": 20,
+        "contains": ["Contract not proven for return value of changedWrong"]
+      },
+      {
+        "code": "CP200",
         "file": "src/reflect-set-borrowed.ts",
         "line": 8,
         "contains": ["Contract not proven for parameter item.price of spoil when it returns"]
@@ -31,6 +67,20 @@
         "file": "src/reflect-set-borrowed.ts",
         "line": 12,
         "contains": ["Contract not proven for parameter item.price of lowered when it returns"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/stored-parts.ts",
+        "line": 27,
+        "contains": [
+          "Contract violated: return value of keptAllWrong can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/stored-parts.ts",
+        "line": 37,
+        "contains": ["own is used after it was moved into lowered at src/stored-parts.ts:33"]
       },
       {
         "code": "CP200",
@@ -55,24 +105,6 @@
         "file": "src/weak-reference.ts",
         "line": 8,
         "contains": ["Contract not proven for return value of priceOf"]
-      },
-      {
-        "code": "CP100",
-        "file": "src/changed-argument.ts",
-        "line": 27,
-        "contains": ["Contract violated: return value of keptWrong"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/module-constant-held.ts",
-        "line": 13,
-        "contains": ["Contract not proven for return value of readWrong"]
-      },
-      {
-        "code": "CP200",
-        "file": "src/overriding-parameter-type.ts",
-        "line": 20,
-        "contains": ["Contract not proven for return value of changedWrong"]
       }
     ]
   }

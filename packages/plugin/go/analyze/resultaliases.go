@@ -137,6 +137,10 @@ func (prover *prover) exposeAlias(alias *resultAlias, own *shape) {
 // aliasLiteral handles an argument without a declared type: the objects
 // inside a literal have one.
 func (prover *prover) aliasLiteral(alias *resultAlias) {
+	if !alias.elements {
+		prover.loosenAlias(alias)
+	}
+
 	switch argument := alias.argument; {
 	case argument.object != nil && argument.object.merged != nil:
 		whenTrue, whenFalse := *alias, *alias

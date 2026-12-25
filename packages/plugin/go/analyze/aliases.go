@@ -5,6 +5,8 @@ import (
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // notExposed is the exposure epoch of a container no reference without its
@@ -114,17 +116,57 @@ func (current *identity) parent() *identity {
 // reaches reports whether holds is true for the object, for a container it was
 // read from, or for an origin of one of them.
 func (current *identity) reaches(holds func(reached *identity) bool) bool {
-	originReaches := func(origin *identity) bool { return origin.reaches(holds) }
+	if current.parent() == nil && len(current.origins) == settings.EmptyLength {
+		return holds(current)
+	}
 
-	for container := current; container != nil; container = container.parent() {
-		if holds(container) || slices.ContainsFunc(container.origins, originReaches) ||
-			container != current && slices.ContainsFunc(container.elementOrigins, originReaches) {
+	search := identitySearch{holds: holds, seen: nil, elements: false}
+
+	return search.finds(current, false)
+}
+
+// identitySearch goes through the containers and the origins of an object. They
+// can lead back to it: [box].map((one) => one) has an element whose origin is
+// box, and box is read from it.
+type identitySearch struct {
+	holds func(reached *identity) bool
+	seen  []reachedIdentity
+	// elements is set when the origins of the elements count for every object
+	// that is reached, not only for the containers.
+	elements bool
+}
+
+// reachedIdentity is an object a search went through, and whether it went to
+// the origins of its elements.
+type reachedIdentity struct {
+	identity *identity
+	elements bool
+}
+
+func (search *identitySearch) finds(current *identity, isContainer bool) bool {
+	for ; current != nil; current, isContainer = current.parent(), true {
+		reached := reachedIdentity{identity: current, elements: isContainer || search.elements}
+		if slices.Contains(search.seen, reached) {
+			return false
+		}
+
+		search.seen = append(search.seen, reached)
+
+		if search.findsAt(reached) {
 			return true
 		}
 	}
 
 	return false
 }
+
+// findsAt searches an object and its origins, without its containers.
+func (search *identitySearch) findsAt(reached reachedIdentity) bool {
+	return search.holds(reached.identity) || slices.ContainsFunc(reached.identity.origins, search.findsOrigin) ||
+		reached.elements && slices.ContainsFunc(reached.identity.elementOrigins, search.findsOrigin)
+}
+
+func (search *identitySearch) findsOrigin(origin *identity) bool { return search.finds(origin, false) }
 
 // sources are the origins of an object and of its elements.
 func (current *identity) sources() []*identity {
@@ -134,11 +176,9 @@ func (current *identity) sources() []*identity {
 // leadsTo reports whether another object is among the containers, the origins
 // and the origins of the elements of an object.
 func (current *identity) leadsTo(other *identity) bool {
-	return current.reaches(func(reached *identity) bool {
-		return reached == other || slices.ContainsFunc(reached.elementOrigins, func(origin *identity) bool {
-			return origin.leadsTo(other)
-		})
-	})
+	search := identitySearch{holds: func(reached *identity) bool { return reached == other }, seen: nil, elements: true}
+
+	return search.finds(current, false)
 }
 
 // comesFrom records an origin of an object.
@@ -170,8 +210,15 @@ func adopt(child value, object *objectValue, array *arrayHandle) {
 		return
 	}
 
-	if childIdentity.parentObject == nil && childIdentity.parentArray == nil {
-		childIdentity.parentObject, childIdentity.parentArray = object, array
+	if childIdentity.parent() != nil {
+		return
+	}
+
+	childIdentity.parentObject, childIdentity.parentArray = object, array
+	if container := childIdentity.parent(); container == nil || container.within(childIdentity) {
+		// An object that holds itself: the container already has it as its own
+		// container.
+		childIdentity.parentObject, childIdentity.parentArray = nil, nil
 	}
 }
 

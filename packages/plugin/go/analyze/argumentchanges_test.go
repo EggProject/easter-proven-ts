@@ -29,6 +29,7 @@ func TestEachProgramIsJudgedOnItsOwn(test *testing.T) {
 
 	for _, fixture := range []string{
 		"argument-changes", "shared-results", "ownership-left-early", "ownership-library-callbacks",
+		"ownership-stored-parts", "library-runs-project-code",
 	} {
 		expectEachJudged(test, os.DirFS(filepath.Join(
 			testenvironment.RepositoryRoot(), "tests", "fixtures", fixture, "src")))

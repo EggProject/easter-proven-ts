@@ -437,7 +437,7 @@ func (reader *groupReader) accessor(node *shimast.Node, kind memberKind) {
 
 	name, known := reader.analyzer.accessedName(node)
 	if !known {
-		if !reader.analyzer.isArrayLikeNode(node.Expression()) && reader.analyzer.accessorsChange(kind) {
+		if reader.analyzer.unnamedRuns(node.Expression(), kind) {
 			reader.unseen(object)
 		}
 

@@ -383,6 +383,22 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
+        "code": "CP401",
+        "file": "src/binding-default.ts",
+        "line": 17,
+        "contains": [
+          "item is used after it was moved into kept, a variable declared outside this function at src/binding-default.ts:16"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/binding-default.ts",
+        "line": 18,
+        "contains": [
+          "item is used after it was moved into kept, a variable declared outside this function at src/binding-default.ts:16"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/binding-default.ts",
         "line": 18,
@@ -821,6 +837,12 @@
         "file": "src/constant-param-default.ts",
         "line": 9,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/constant-param-default.ts",
+        "line": 13,
+        "contains": ["item is returned: shared is declared outside this function"]
       },
       {
         "code": "CP200",
@@ -1459,6 +1481,14 @@
         "file": "src/getter-in-callee.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/getter-in-callee.ts",
+        "line": 22,
+        "contains": [
+          "item is used after it was moved into parameter item of Store at src/getter-in-callee.ts:20, which stores it at src/getter-in-callee.ts:9"
+        ]
       },
       {
         "code": "CP100",
@@ -2187,14 +2217,6 @@
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
       },
       {
-        "code": "CP401",
-        "file": "src/outside-foreign.ts",
-        "line": 15,
-        "contains": [
-          "item is used after it was moved into parameter given of patch at src/outside-foreign.ts:14, which can store it, because its body is not visible"
-        ]
-      },
-      {
         "code": "CP200",
         "file": "src/outside-foreign.ts",
         "line": 15,
@@ -2373,6 +2395,14 @@
         "contains": ["Contract not proven for parameter item.price of f when it returns"]
       },
       {
+        "code": "CP401",
+        "file": "src/parameter-property-of-generic-class.ts",
+        "line": 18,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/parameter-property-of-generic-class.ts:17, which stores it at src/parameter-property-of-generic-class.ts:9"
+        ]
+      },
+      {
         "code": "CP100",
         "file": "src/parameter-property-of-generic-class.ts",
         "line": 18,
@@ -2389,6 +2419,14 @@
         "file": "src/parameter-property.ts",
         "line": 13,
         "contains": ["Contract not proven for parameter item.price of f when it returns"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/parameter-property.ts",
+        "line": 18,
+        "contains": [
+          "item is used after it was moved into parameter item of f at src/parameter-property.ts:17, which stores it at src/parameter-property.ts:9"
+        ]
       },
       {
         "code": "CP100",
@@ -3501,6 +3539,14 @@
         "file": "src/valueof.ts",
         "line": 6,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/valueof.ts",
+        "line": 21,
+        "contains": [
+          "item is used after it was moved into parameter item of V at src/valueof.ts:20, which stores it at src/valueof.ts:9"
+        ]
       },
       {
         "code": "CP100",
