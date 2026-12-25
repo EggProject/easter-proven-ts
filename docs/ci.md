@@ -27,7 +27,7 @@ flowchart TD
   G -->|"no, more or less"| I(["It fails and names the file or the package"])
 ```
 
-A change that cannot be judged runs everything, so a gap in the statements costs time and hides nothing. A file that needs no step of its own, such as `.editorconfig` or a text for people, stands in the list `UNTESTED_FILES` of `scripts/affected.mjs`: a change of it selects only the steps that state it, and not every step. [tests/steps.test.mjs](../tests/steps.test.mjs) fails for a file of the repository that stands neither in this list nor in the statement of a step that is not general (`isGeneral`, see below).
+A change that cannot be judged runs everything, so a gap in the statements costs time and hides nothing. A file that needs no step of its own, such as `Dockerfile` or a text for people, stands in the list `UNTESTED_FILES` of `scripts/affected.mjs`: a change of it selects only the steps that state it. [tests/steps.test.mjs](../tests/steps.test.mjs) fails for a file of the repository that stands neither in this list nor in the statement of a step that is not general (`isGeneral`, see below).
 
 [tests/steps.test.mjs](../tests/steps.test.mjs) also refuses what neither the selection nor the trace can judge: a symbolic link other than the one to the skills, a submodule, a control character or a line break in the name of a file, and the name of a fixture or an example that means something else in a regular expression.
 
