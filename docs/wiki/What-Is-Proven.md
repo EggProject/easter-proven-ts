@@ -18,7 +18,7 @@ It does not show:
 
 ## Wrong programs that pass
 
-In some forms the build passes and no runtime check stops a wrong value. Each known form is a row with the status SILENT in the lists that [docs/coverage.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/coverage.md) leads to, with the program that shows it and the issue that repairs it. Look there for the construct before you rely on the plugin.
+In some forms the build passes and no runtime check stops a wrong value. The known forms that a probe shows are rows with the status SILENT in the lists that [docs/coverage.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/coverage.md) leads to, with the program that shows each and the issue that repairs it. Other known forms stand only in an issue: another module that runs in [#108](https://github.com/EggProject/easter-proven-ts/issues/108) and [#154](https://github.com/EggProject/easter-proven-ts/issues/154), code that the plugin does not see in [#115](https://github.com/EggProject/easter-proven-ts/issues/115), and types and declarations from outside, such as an object type of an installed package, in [#36](https://github.com/EggProject/easter-proven-ts/issues/36). Look in both for the construct before you rely on the plugin.
 
 A related form, such as another method or another place for the same expression, can behave in the same way. Two things hold in a form you are not sure about:
 
@@ -27,7 +27,9 @@ A related form, such as another method or another place for the same expression,
 
 ## Correct programs that fail
 
-`CP100` normally means wrong code. In some forms the code is correct and the plugin is wrong: it reports `CP100`, stops with a Go `panic`, or writes a check that throws in a correct program. Each known form is a row with the status BUG in the lists that [docs/coverage.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/coverage.md) leads to, with the program that shows it and the issue that repairs it.
+`CP100` normally means wrong code. In some forms the code is correct and the plugin is wrong: it reports `CP100` or stops with a Go `panic`. The known forms that a probe shows are rows with the status BUG in the lists that [docs/coverage.md](https://github.com/EggProject/easter-proven-ts/blob/main/docs/coverage.md) leads to, with the program that shows each and the issue that repairs it. An open issue can have other forms, such as [#71](https://github.com/EggProject/easter-proven-ts/issues/71).
+
+A class with a `static { ... }` block stops the plugin with a `panic` ([#34](https://github.com/EggProject/easter-proven-ts/issues/34)). Use a [static field with an initial value](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/coverage-classes-and-async/src/static-field.ts).
 
 For a `CP100` on correct code, try a `const` that holds the value and is tested right before the `return`, then [a `for` loop in place of the callback](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/wiki-repairs/src/guarded-forms.ts). If neither passes, leave the build red and report the code, the message and what you tried; [Contributing](https://github.com/EggProject/easter-proven-ts/wiki/Contributing) has the steps.
 
