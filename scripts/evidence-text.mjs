@@ -3,7 +3,7 @@ import { REPOSITORY_ADDRESS } from "./settings.mjs";
 
 // A code block and a comment: GitHub does not show it, or it only quotes an example. As in CommonMark, a line with more backticks after the first ones opens no block, a block without an end goes to the end of the text, and a comment within a paragraph ends in it. Code within a line comes first, because no comment begins there; it stays.
 const NOT_SHOWN =
-  /^ {0,3}(?<fence>`{3,}(?!.*`)|~{3,})[^]*?(?:^ {0,3}\k<fence>[`~]*[ \t]*$|$(?![^]))|(?<line>(?<!`)(?<code>`+)(?!`)(?:(?!\n[ \t]*\n)[^])*?(?<!`)\k<code>(?!`))|^ {0,3}<!--[^]*?(?:-->|$(?![^]))|<!--(?:(?!\n[ \t]*\n)[^])*?-->/gmu;
+  /^ {0,3}(?<fence>`{3,}(?!.*`)|~{3,})[^]*?(?:^ {0,3}\k<fence>[`~]*[ \t]*$|$(?![^]))|(?<line>(?<!`)(?<code>`+)(?!`)(?:(?!\n(?:[ \t]*\n| {0,3}(?:`{3}|~{3})))[^])*?(?<!`)\k<code>(?!`))|^ {0,3}<!--[^]*?(?:-->|$(?![^]))|<!--(?:(?!\n[ \t]*\n)[^])*?-->/gmu;
 // What a form has in the place of the words that somebody has to write, and a tag of HTML, which is no word either. A link in angle brackets stays.
 const PLACEHOLDER = /\{\{.*?\}\}|<(?![^<>\n]*https?:)[^<>\n]*>/gu;
 const { pathname: OWN_PATH } = new URL(`${REPOSITORY_ADDRESS}/`.toLowerCase());
@@ -48,7 +48,7 @@ const sectionOf = (text, heading) => {
 const isOwn = (link) => {
   const { hostname, pathname } = new URL(link);
   const address = `${pathname}/`.toLowerCase().replaceAll(/\/{2,}/gu, "/");
-  const place = address.replace(/^\/repos\//u, "/").replace(/\.git\//u, "/");
+  const place = address.replace(/^\/(?:repos|wiki)\//u, "/").replace(/\.git\//u, "/");
   return GITHUB.test(hostname) && place.startsWith(OWN_PATH);
 };
 

@@ -687,7 +687,7 @@ function requireDependencies(repo, number) {
 // CommonMark, a line with more backticks after the first ones opens no block, a block without an end goes to the end of
 // the text, and a comment within a paragraph ends in it. Code within a line comes first, because no comment begins there;
 // it stays.
-const NOT_SHOWN = /^ {0,3}(?<fence>`{3,}(?!.*`)|~{3,})[^]*?(?:^ {0,3}\k<fence>[`~]*[ \t]*$|$(?![^]))|(?<line>(?<!`)(?<code>`+)(?!`)(?:(?!\n[ \t]*\n)[^])*?(?<!`)\k<code>(?!`))|^ {0,3}<!--[^]*?(?:-->|$(?![^]))|<!--(?:(?!\n[ \t]*\n)[^])*?-->/gmu;
+const NOT_SHOWN = /^ {0,3}(?<fence>`{3,}(?!.*`)|~{3,})[^]*?(?:^ {0,3}\k<fence>[`~]*[ \t]*$|$(?![^]))|(?<line>(?<!`)(?<code>`+)(?!`)(?:(?!\n(?:[ \t]*\n| {0,3}(?:`{3}|~{3})))[^])*?(?<!`)\k<code>(?!`))|^ {0,3}<!--[^]*?(?:-->|$(?![^]))|<!--(?:(?!\n[ \t]*\n)[^])*?-->/gmu;
 // What a form has in the place of the words that somebody has to write, and a tag of HTML. A link in angle brackets stays.
 const PLACEHOLDER = /\{\{.*?\}\}|<(?![^<>\n]*https?:)[^<>\n]*>/gu;
 const RESEARCH_HEADING = /^Kutatás[ \t]*#*[ \t]*(?:\n|$)/;
@@ -700,7 +700,7 @@ function isSource(repo, link) {
   const address = link.replace(/[.,;:!?'"*_`]+$/, '');
   if (!URL.canParse(address)) return false;
   const { hostname, pathname } = new URL(address);
-  const place = `${pathname}/`.replace(/\/{2,}/g, '/').replace(/^\/repos\//, '/').replace(/\.git\//, '/');
+  const place = `${pathname}/`.replace(/\/{2,}/g, '/').replace(/^\/(?:repos|wiki)\//, '/').replace(/\.git\//, '/');
   return !/^(?:(?:api\.|codeload\.|www\.)?github\.com|raw\.githubusercontent\.com)$/.test(hostname) || !place.toLowerCase().startsWith(`/${repo}/`.toLowerCase());
 }
 

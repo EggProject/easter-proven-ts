@@ -223,7 +223,7 @@ const missingInSection = (section) => {
   if (lines.length === EMPTY_LENGTH) {
     return [
       `the description does not say which defects were found and moved to an issue.
-Fill in this section of the description in exactly this form, without emphasis and outside of a code block, with one line for each issue:
+Fill in this section of the description in exactly this form, without emphasis and outside of a code block, with one line for each issue; a second line of a reason begins with two spaces:
 ${DEFECTS_FORM}
 When there is none, write "- None".`,
     ];

@@ -77,6 +77,10 @@ await test("a commit that changes the code of the plugin needs a source or the w
         [`fix: repair it\n\nResearch: ${REPOSITORY_ADDRESS.replace("//", "//www.")}/a`, FOUND],
         ['fix: repair it\n\nResearch: searched "<the words>", nothing found', FOUND],
         ['fix: repair it\n\nResearch: searched "{{words}}", nothing found', FOUND],
+        [
+          `fix: repair it\n\nResearch: https://raw.githubusercontent.com/wiki${REPOSITORY_ADDRESS.replace("https://github.com", "")}/Home.md`,
+          FOUND,
+        ],
         [`fix: repair it\n\nResearch: ${REPOSITORY_ADDRESS}.git`, FOUND],
         [`fix: repair it\n\nResearch: ${REPOSITORY_ADDRESS.replace("com/", "com//")}`, FOUND],
         [
@@ -164,6 +168,10 @@ await test("a description names the sources of a change of the plugin", async ()
         [SOURCES, SUCCESS],
         [`\`\`\`foo\`\`\` is dropped.\n\n${SOURCES}`, SUCCESS],
         [`text\n\n ${SOURCES.replace("Sources", "Sources ##")}`, SUCCESS],
+        [
+          `One \` here:\n\`\`\`sh\necho \`date\`\n\`\`\`\n\n## Sources\n- Searched: x\n- Found: ${LINK}`,
+          SUCCESS,
+        ],
         [`## Sources\n- Searched: types\n- Found:\n  - a method:\n    ${LINK}`, SUCCESS],
         [`## Sources\n- Searched:\n  - growing types\n- Found: ${LINK}`, SUCCESS],
         [`## Sources\n- Searched:\n- Found: ${LINK}`, FOUND],
