@@ -13,6 +13,9 @@ on:
 permissions:
   contents: read
 
+# Only main.yml saves caches: what a run of a pull request saves, no later run may trust (.github/actions/cache-trust/action.yml).
+cache-mode: read
+
 # A draft has a group of its own: in a shared one, a push seen as a draft could cancel the run of the ready pull request. So has every run that somebody starts by hand.
 concurrency:
   group: ${{ github.event.pull_request.draft && format('ci-draft-{0}', github.run_id) || format('ci-{0}', github.event.pull_request.number || github.run_id) }}
@@ -91,6 +94,7 @@ jobs:
         if: steps.affected.outputs.affected != 'false'
         run: npm test -- --trace scripts
 
+  # The other jobs do not wait for it: each one builds the plugin itself when main has not saved it yet. The ruleset of main requires this name.
   build-plugin:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
@@ -104,13 +108,17 @@ jobs:
       - id: affected
         uses: ./.github/actions/affected
         with:
-          steps: lint-go vet go fixtures solver renaming examples
+          steps: fixtures solver renaming examples
       - if: steps.affected.outputs.affected != 'false'
-        uses: ./.github/actions/build-plugin
+        uses: ./.github/actions/setup
+      - name: Build the plugin, unless main has saved it
+        if: steps.affected.outputs.affected != 'false'
+        uses: ./.github/actions/caches
+        with:
+          plugin: "true"
 
   lint-go:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    needs: [build-plugin]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -135,7 +143,6 @@ jobs:
 
   test-go:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    needs: [build-plugin]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -161,7 +168,6 @@ jobs:
 
   test-fixtures:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    needs: [build-plugin]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -187,7 +193,6 @@ jobs:
 
   test-renaming:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    needs: [build-plugin]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -213,7 +218,6 @@ jobs:
 
   test-examples:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    needs: [build-plugin]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

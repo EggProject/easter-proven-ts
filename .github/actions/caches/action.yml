@@ -1,6 +1,6 @@
-# The paths and keys of our caches, except the download cache of npm, which actions/setup-node keeps (../setup/action.yml). A key holds every input of what it stores, so an entry is never stale; without an entry a job builds the thing itself. The exceptions are go-objects and plugin-objects: they also hold packages compiled from our Go sources, which their keys leave out, and Go compiles a package again when its content changed.
+# The paths and keys of our caches, except the download cache of npm, which actions/setup-node keeps (../setup/action.yml). A key holds every input of what it stores, so an entry is never stale; without an entry, or without trust in it (../cache-trust/action.yml), a job builds the thing itself. The exceptions are go-objects and plugin-objects: they also hold packages compiled from our Go sources, which their keys leave out, and Go compiles a package again when its content changed.
 name: Caches
-description: Restores the shared caches a job asks for, after npm ci, or only looks whether they exist. The job build-plugin saves them.
+description: Restores or builds what a job asks for, after npm ci, or only looks whether the shared caches exist. The workflow main saves them.
 
 inputs:
   lookup-only:
@@ -14,9 +14,6 @@ inputs:
     default: "false"
   plugin:
     description: The plugin ttsc has built from the Go sources.
-    default: "false"
-  plugin-objects:
-    description: The compiled packages ttsc builds the plugin from.
     default: "false"
 
 outputs:
@@ -40,16 +37,24 @@ outputs:
 runs:
   using: composite
   steps:
+    - id: caches
+      uses: ./.github/actions/cache-trust
+
     - id: solvers
-      if: inputs.solvers == 'true'
+      if: inputs.solvers == 'true' && steps.caches.outputs.trusted == 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: packages/z3-*/bin
         key: solvers-${{ hashFiles('packages/plugin/go/solvers/binaries.json') }}
         lookup-only: ${{ inputs.lookup-only }}
 
+    - name: Build the z3 5.5.0 platform packages from the pinned wheels (SHA-256 verified)
+      if: inputs.solvers == 'true' && inputs.lookup-only != 'true' && steps.solvers.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm run solvers:build
+
     - id: go-objects
-      if: inputs.go-objects == 'true'
+      if: inputs.go-objects == 'true' && steps.caches.outputs.trusted == 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
@@ -61,18 +66,23 @@ runs:
         lookup-only: ${{ inputs.lookup-only }}
 
     - id: plugin
-      if: inputs.plugin == 'true'
+      if: inputs.plugin == 'true' && steps.caches.outputs.trusted == 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: node_modules/.cache/ttsc/plugins
         key: plugin-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'packages/plugin/**') }}
         lookup-only: ${{ inputs.lookup-only }}
 
+    # The compiled packages ttsc builds the plugin from.
     - id: plugin-objects
-      if: inputs.plugin-objects == 'true'
+      if: inputs.plugin == 'true' && inputs.lookup-only != 'true' && steps.plugin.outputs.cache-hit != 'true' && steps.caches.outputs.trusted == 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: node_modules/.cache/ttsc/go-build
         key: plugin-objects-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
         restore-keys: plugin-objects-${{ runner.os }}-${{ runner.arch }}-
-        lookup-only: ${{ inputs.lookup-only }}
+
+    - name: Build the plugin
+      if: inputs.plugin == 'true' && inputs.lookup-only != 'true' && steps.plugin.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm run plugin:build

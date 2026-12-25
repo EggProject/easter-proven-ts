@@ -1,0 +1,28 @@
+# Tells whether every cache entry that this run can read was saved by a run on main. Nothing checks the content of an entry against its key, and an earlier commit of a pull request can save any content under any key, with a workflow that its last commit no longer has. A run reads the entries of its own reference before those of main (https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#cache-key-matching), and this repository saves entries only on main (cache-mode in the workflows), so an entry of its own reference is never one of ours.
+name: Cache trust
+description: Looks whether only runs on main have saved the caches that this run can read.
+
+outputs:
+  trusted:
+    description: The text true when no other run can have written what a cache holds, otherwise false.
+    value: ${{ steps.trust.outputs.trusted }}
+
+runs:
+  using: composite
+  steps:
+    - name: Look for caches that were not saved on main
+      id: trust
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      # Without an answer nothing is trusted: the job then builds everything itself, which takes longer and is still right.
+      run: |
+        trusted=true
+        if [ "$GITHUB_REF" != refs/heads/main ]; then
+          entries=$(gh api "repos/$GITHUB_REPOSITORY/actions/caches?ref=$GITHUB_REF" --jq .total_count) || entries=unknown
+          if [ "$entries" != 0 ]; then
+            trusted=false
+            echo "::notice::No cache is used: $GITHUB_REF has its own cache entries ($entries), and only those of main are trusted."
+          fi
+        fi
+        echo "trusted=$trusted" >> "$GITHUB_OUTPUT"

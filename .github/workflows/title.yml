@@ -12,6 +12,9 @@ concurrency:
 
 permissions: {}
 
+# As in ci.yml.
+cache-mode: read
+
 jobs:
   # The name is an expression for the reason that the job test of ci.yml gives.
   title:

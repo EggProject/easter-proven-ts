@@ -12,6 +12,9 @@ on:
 
 permissions: {}
 
+# As in ci.yml.
+cache-mode: read
+
 # The groups of ci.yml: a push replaces the run of its pull request, and nothing cancels a run on main.
 concurrency:
   group: ${{ github.event.pull_request.draft && format('codeql-draft-{0}', github.run_id) || format('codeql-{0}', github.event.pull_request.number || github.run_id) }}

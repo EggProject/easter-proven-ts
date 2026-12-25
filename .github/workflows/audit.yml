@@ -9,6 +9,9 @@ on:
 
 permissions: {}
 
+# As in ci.yml.
+cache-mode: read
+
 # A draft has a group of its own: in a shared one, a run seen as a draft could cancel the run of the ready pull request.
 concurrency:
   group: ${{ github.event.pull_request.draft && format('audit-draft-{0}', github.run_id) || format('audit-{0}', github.event.pull_request.number) }}

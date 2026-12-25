@@ -4,10 +4,13 @@ description: Installs the pinned Node.js and the pinned npm packages (typescript
 runs:
   using: composite
   steps:
+    - id: caches
+      uses: ./.github/actions/cache-trust
+
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: 26.15.1
-        cache: npm
+        cache: ${{ steps.caches.outputs.trusted == 'true' && 'npm' || '' }}
 
     - name: Install the pinned packages
       shell: bash
