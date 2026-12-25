@@ -823,7 +823,7 @@ func (walker *ownershipWalker) reportUseAfterMove(identifier *shimast.Node, reco
 			", or capture a new object with the same fields"
 	}
 
-	if moved := record.at; moved.Pos() >= identifier.Pos() {
+	if moved := record.at; moved.Pos() >= identifier.Pos() && shareALoop(moved, identifier) {
 		if record.later {
 			headline += ","
 		}
@@ -835,6 +835,18 @@ func (walker *ownershipWalker) reportUseAfterMove(identifier *shimast.Node, reco
 
 	walker.reported[identifier] = true
 	walker.report(identifier, code, headline, suggestion)
+}
+
+// shareALoop reports whether a loop has both nodes in it, so that the first can
+// run before the second although it stands behind it.
+func shareALoop(first, second *shimast.Node) bool {
+	for parent := second.Parent; parent != nil; parent = parent.Parent {
+		if isLoop(parent) && parent.Pos() <= first.Pos() && first.End() <= parent.End() {
+			return true
+		}
+	}
+
+	return false
 }
 
 // ending names when the function walked returns, or when the top level of a

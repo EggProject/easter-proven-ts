@@ -349,6 +349,15 @@ export function returnedFunction(): () => number {
   cart.items.splice(0);
   return count;
 }
+export class Poller {
+  private timer: object | undefined = undefined;
+  private ticks = 0;
+  start(later: (callback: () => void) => object): void {
+    this.timer = later((): void => {
+      this.ticks += 1;
+    });
+  }
+}
 `
 
 // TestLaterFunctionHoldsWhatItCaptures verifies that a function that can run
@@ -357,7 +366,8 @@ export function returnedFunction(): () => number {
 // it, and using, returning or storing the value afterwards is a second holder
 // (CP403). A parameter moves into it for the caller (givenAway). A value not
 // used afterwards, a readonly value and a value captured by a function that
-// runs only during the call are not reported.
+// runs only during the call are not reported. The message names a loop only
+// where one is.
 func TestLaterFunctionHoldsWhatItCaptures(test *testing.T) {
 	test.Parallel()
 
@@ -379,6 +389,8 @@ func TestLaterFunctionHoldsWhatItCaptures(test *testing.T) {
 			"which can run after inALoop returns, in an earlier iteration of the loop",
 		"[CP403] cart is used after it was captured by the function at src/main.ts:57, "+
 			"which can run after returnedFunction returns",
+		"[CP403] this is used after it was captured by the function at src/main.ts:65, "+
+			"which can run after Poller.start returns.",
 	)
 }
 
