@@ -71,7 +71,7 @@ func (analyzer *Analyzer) agrees(compared comparedType) bool {
 
 	analyzer.agreements[compared] = true
 	analyzer.confirming[compared.resolved] = true
-	result := analyzer.partsAgree(compared.parts(), compared.types())
+	result := analyzer.partsAgree(compared.parts(), analyzer.typesOf(compared))
 	delete(analyzer.confirming, compared.resolved)
 	analyzer.agreements[compared] = result
 
@@ -81,7 +81,7 @@ func (analyzer *Analyzer) agrees(compared comparedType) bool {
 // parts are the members of the shape, without the undefined that an optional
 // field can have too.
 func (compared comparedType) parts() []*shape {
-	parts := partsOf(compared.resolved)
+	parts := distributed(compared.resolved)
 	if !compared.optional {
 		return parts
 	}
@@ -89,14 +89,25 @@ func (compared comparedType) parts() []*shape {
 	return slices.DeleteFunc(slices.Clone(parts), func(part *shape) bool { return part.literal == undefinedText })
 }
 
-func (compared comparedType) types() []*shimchecker.Type {
-	types := typeParts(compared.declared)
-	if !compared.optional {
-		return types
+func (analyzer *Analyzer) typesOf(compared comparedType) []*shimchecker.Type {
+	return slices.DeleteFunc(slices.Clone(typeParts(compared.declared)), func(member *shimchecker.Type) bool {
+		return compared.optional && member.Flags()&shimchecker.TypeFlagsUndefined != noFlags ||
+			analyzer.isEmptyType(member)
+	})
+}
+
+// isEmptyType reports whether an intersection of object types has no value,
+// such as { kind: "a" } & { kind: "b" }. The checker leaves it in a union until
+// it reads the fields, of which it has none then.
+func (analyzer *Analyzer) isEmptyType(declared *shimchecker.Type) bool {
+	if declared.Flags()&shimchecker.TypeFlagsIntersection == noFlags ||
+		len(analyzer.propertiesOf(declared)) > settings.EmptyLength {
+		return false
 	}
 
-	return slices.DeleteFunc(slices.Clone(types), func(member *shimchecker.Type) bool {
-		return member.Flags()&shimchecker.TypeFlagsUndefined != noFlags
+	return slices.ContainsFunc(declared.Types(), func(member *shimchecker.Type) bool {
+		return member.Flags()&shimchecker.TypeFlagsObject != noFlags &&
+			len(analyzer.propertiesOf(member)) > settings.EmptyLength
 	})
 }
 
@@ -104,23 +115,6 @@ func (compared comparedType) types() []*shimchecker.Type {
 // it matters already.
 func isUncheckedShape(resolved *shape) bool {
 	return resolved.kind == shapeUnsupported || resolved.kind == shapeAnything && resolved.unresolved
-}
-
-// partsOf takes a union and boolean apart, as the checker does.
-func partsOf(resolved *shape) []*shape {
-	switch resolved.kind {
-	case shapeNever:
-		return nil
-	case shapeUnion:
-		var parts []*shape
-		for _, member := range resolved.members {
-			parts = append(parts, partsOf(member)...)
-		}
-
-		return parts
-	default:
-		return distributed(resolved)
-	}
 }
 
 func typeParts(declared *shimchecker.Type) []*shimchecker.Type {
@@ -184,10 +178,8 @@ func (analyzer *Analyzer) partAgrees(part *shape, declared *shimchecker.Type) bo
 	switch part.kind {
 	case shapeAnything:
 		return flags&shimchecker.TypeFlagsAnyOrUnknown != noFlags
-	case shapeScalar:
-		return flags&primitiveTypeFlags(part.contract.Primitive) != noFlags
-	case shapeTypeof:
-		return flags&primitiveTypeFlags(part.literal) != noFlags
+	case shapeScalar, shapeTypeof:
+		return flags&primitiveTypeFlags(primitiveOf(part)) != noFlags
 	case shapeLiteral:
 		return literalAgrees(part, declared)
 	case shapePattern:
@@ -206,7 +198,8 @@ func (analyzer *Analyzer) partAgrees(part *shape, declared *shimchecker.Type) bo
 func primitiveTypeFlags(name string) shimchecker.TypeFlags {
 	switch name {
 	case settings.NumberName:
-		return shimchecker.TypeFlagsNumber
+		// The value of a computed member of an enum can be any number.
+		return shimchecker.TypeFlagsNumber | shimchecker.TypeFlagsEnumLike
 	case settings.StringName:
 		return shimchecker.TypeFlagsString
 	case bigIntegerName:

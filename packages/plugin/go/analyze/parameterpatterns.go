@@ -129,7 +129,7 @@ func (analyzer *Analyzer) remainingFields(pattern *shimast.Node, declared *shape
 	}
 
 	remaining := newShape(shapeObject, declared.name)
-	remaining.fields = slices.Clone(fields)
+	remaining.fields = slices.DeleteFunc(slices.Clone(fields), isLeftOutOfRest)
 
 	for _, element := range pattern.Elements() {
 		if isRestElement(element) {
@@ -145,6 +145,16 @@ func (analyzer *Analyzer) remainingFields(pattern *shimast.Node, declared *shape
 	}
 
 	return remaining, true
+}
+
+// isLeftOutOfRest reports whether TypeScript leaves a field out of ...rest: a
+// method of a class stands on its prototype, and a private field is not to be
+// seen.
+func isLeftOutOfRest(declared *field) bool {
+	return declared.private || declared.shape.kind == shapeFunction &&
+		slices.ContainsFunc(overloadsOf(declared), func(method *shape) bool {
+			return method.signature.Kind == shimast.KindMethodDeclaration
+		})
 }
 
 func isPattern(name *shimast.Node) bool {

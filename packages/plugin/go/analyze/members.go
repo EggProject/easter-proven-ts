@@ -48,23 +48,7 @@ func (prover *prover) assignProperty(assigned *shimast.Node, stored value) {
 		return
 	}
 
-	prover.obligateShape(prover.writtenFieldShape(object, name), stored, where)
-}
-
-// writtenFieldShape is the declared type of the field a write goes to. In a
-// generic type the declaration of the field names a type parameter, and only
-// the type of the object says what it stands for.
-func (prover *prover) writtenFieldShape(object value, name *shimast.Node) *shape {
-	declared := prover.declaredShapeOf(name)
-	if declared.kind != shapeAnything || !declared.unresolved || object.object == nil || object.object.shape == nil {
-		return declared
-	}
-
-	if written, found := object.object.shape.field(name.Text()); found {
-		return written.shape
-	}
-
-	return declared
+	prover.obligateShape(prover.declaredShapeOf(name), stored, where)
 }
 
 // assignLength stores a new length: a longer length leaves holes, which are
@@ -92,11 +76,11 @@ func (prover *prover) assignElement(assigned *shimast.Node, stored value) {
 		optional:  false,
 	}
 
+	element := prover.writtenElement(access.Expression, object.array)
+
 	switch {
-	case object.array != nil:
-		if element := prover.writtenElement(access.Expression, object.array); element != nil {
-			prover.obligateShape(element, stored, where)
-		}
+	case element != nil:
+		prover.obligateShape(element, stored, where)
 	case object.array == nil:
 		prover.obligateShape(prover.declaredShapeOf(access.ArgumentExpression), stored, where)
 	default:
@@ -108,22 +92,44 @@ func (prover *prover) assignElement(assigned *shimast.Node, stored value) {
 // (or the type it is asserted to), otherwise the element type of the array.
 // A write through an alias whose type has no contract keeps nothing: the
 // alias exposed the array, so its facts are unknown after the write. It
-// returns nil when nothing is to be kept.
+// returns nil when nothing is to be kept, also when the handle is nil, for a
+// value the prover does not follow, and no declaration tells the type.
 func (prover *prover) writtenElement(expression *shimast.Node, handle *arrayHandle) *shape {
 	declared := prover.declaredTypeOf(expression)
 	if declared == nil {
-		if handle.identity.exposedSince != notExposed {
+		if handle == nil || handle.identity.exposedSince != notExposed {
 			return nil
 		}
 
 		return handle.element
 	}
 
-	if inner, _ := optionalInner(declared); inner.kind == shapeArray {
+	inner, _ := optionalInner(declared)
+	if inner.kind == shapeArray {
 		return inner.element()
 	}
 
-	return nil
+	return prover.analyzer.commonElement(inner)
+}
+
+// commonElement is the element type that all arrays of an intersection have, or
+// nil for any other shape.
+func (analyzer *Analyzer) commonElement(declared *shape) *shape {
+	if declared.kind != shapeIntersection {
+		return nil
+	}
+
+	elements := make([]*shape, settings.EmptyLength, len(declared.members))
+
+	for _, member := range declared.members {
+		if member.kind != shapeArray {
+			return nil
+		}
+
+		elements = append(elements, member.element())
+	}
+
+	return analyzer.intersectionOf(elements)
 }
 
 // declaredTypeOf is the declared type of an expression that names a binding
@@ -257,7 +263,7 @@ func (prover *prover) declaredShapeOf(name *shimast.Node) *shape {
 
 	for _, declaration := range symbol.Declarations() {
 		if declaresField(declaration) && declaration.Type() != nil {
-			declared = appendNew(declared, prover.analyzer.shapeOf(declaration.Type()))
+			declared = prover.analyzer.appendAlike(declared, prover.fieldTypeAt(name, declaration.Type()))
 		}
 	}
 
@@ -297,10 +303,10 @@ func arrayChangeArguments() map[string]int {
 }
 
 // changedElement is the element type the elements a method call adds to its
-// receiver must keep, or nil when the receiver is not a known array or the
-// type has no conditions.
+// receiver must keep, or nil when the receiver is no array or the type has no
+// conditions.
 func (prover *prover) changedElement(callee *shimast.Node, receiver value) *shape {
-	if receiver.array == nil || callee.Kind != shimast.KindPropertyAccessExpression {
+	if callee.Kind != shimast.KindPropertyAccessExpression {
 		return nil
 	}
 

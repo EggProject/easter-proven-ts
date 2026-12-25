@@ -46,13 +46,19 @@ func (analyzer *Analyzer) conditionalShape(typeNode *shimast.Node) *shape {
 	return resolved
 }
 
-// distributed are the members a conditional type goes through.
+// distributed are the members a conditional type goes through: those of a union
+// and of the unions inside of it, and the two values of boolean.
 func distributed(checked *shape) []*shape {
 	switch {
 	case checked.kind == shapeNever:
 		return nil
 	case checked.kind == shapeUnion:
-		return checked.members
+		var members []*shape
+		for _, member := range checked.members {
+			members = append(members, distributed(member)...)
+		}
+
+		return members
 	case checked.kind == shapeScalar && checked.contract.Primitive == primitiveBoolean:
 		return []*shape{literalShape(settings.TrueText), literalShape(settings.FalseText)}
 	default:

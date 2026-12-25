@@ -108,8 +108,10 @@ type Analyzer struct {
 	agreements map[comparedType]bool
 	confirming map[*shape]bool
 	waiting    []waitingShape
-	// comparing are the object types whose fields are being compared.
-	comparing map[*shape]bool
+	// comparing are the types that are being compared with each other, and
+	// identifying those whose identity is being built.
+	comparing   map[shapePair]bool
+	identifying map[*shape]bool
 	// contractDeclarations remembers for each declaration whether a library
 	// contract is in it (declaresContract).
 	contractDeclarations map[*shimast.Node]bool
@@ -125,7 +127,9 @@ type Analyzer struct {
 	workingDirectory string
 	diagnostics      []driver.Diagnostic
 	options          configuration.Options
-	proved           int
+	// depth is how many annotations are being resolved inside of one another.
+	depth  int
+	proved int
 	// ownership applies the ownership rules and lets the prover rely on them.
 	ownership bool
 }
@@ -154,10 +158,12 @@ func New(
 		usedShapes:           map[typeUse]*shape{},
 		identities:           map[*shape]int{},
 		incomplete:           map[*shape]bool{},
+		depth:                settings.EmptyLength,
 		agreements:           map[comparedType]bool{},
 		confirming:           map[*shape]bool{},
 		waiting:              nil,
-		comparing:            map[*shape]bool{},
+		comparing:            map[shapePair]bool{},
+		identifying:          map[*shape]bool{},
 		contractDeclarations: map[*shimast.Node]bool{},
 		reported:             map[string]bool{},
 		summaries:            map[*shimast.Node]bool{},

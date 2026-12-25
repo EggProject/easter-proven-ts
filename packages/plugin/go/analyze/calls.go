@@ -243,7 +243,7 @@ func (prover *prover) obligateArgument(
 	argumentNodes []*shimast.Node,
 	arguments []value,
 ) bool {
-	declared := prover.analyzer.argumentShape(parameter, argumentNodes[settings.FirstElement].Parent)
+	declared := prover.argumentShape(parameter, argumentNodes[settings.FirstElement].Parent)
 	if parameter.AsParameterDeclaration().DotDotDotToken != nil {
 		prover.obligateRest(declared, declarationName(parameter), calleeName, argumentNodes, arguments)
 

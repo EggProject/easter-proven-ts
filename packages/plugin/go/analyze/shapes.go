@@ -74,6 +74,9 @@ type shape struct {
 	// open marks an object type with more members than its fields: an index
 	// signature, a symbol as a name, or a type it extends that is not known.
 	open bool
+	// enumerated marks a literal that is the value of a member of an enum, which
+	// TypeScript tells from the same literal written out.
+	enumerated bool
 }
 
 // field is one field of an object shape.
@@ -119,6 +122,7 @@ func newShape(kind shapeKind, name string, members ...*shape) *shape {
 	return &shape{
 		kind: kind, name: name, members: members, contract: nil, declaration: nil, literal: "",
 		fields: nil, signature: nil, scope: nil, readonly: false, unresolved: false, open: false,
+		enumerated: false,
 	}
 }
 
@@ -136,7 +140,15 @@ func (analyzer *Analyzer) shapeOf(typeNode *shimast.Node) *shape {
 		return known
 	}
 
-	resolved := analyzer.confirmed(typeNode, analyzer.resolveShape(typeNode))
+	analyzer.depth++
+	resolved := analyzer.resolveShape(typeNode)
+	analyzer.depth--
+
+	if analyzer.depth == settings.EmptyLength {
+		analyzer.giveUpWaiting()
+	}
+
+	resolved = analyzer.confirmed(typeNode, resolved)
 	resolvedAnnotations[typeNode] = resolved
 
 	return resolved
@@ -174,7 +186,13 @@ func (analyzer *Analyzer) shapeResolvers() map[shimast.Kind]func(typeNode *shima
 			return resolved
 		}
 	}
-	undefinedShape := func(*shimast.Node) *shape { return literalShape("undefined") }
+	undefinedShape := func(*shimast.Node) *shape { return literalShape(undefinedText) }
+	voidShape := func(*shimast.Node) *shape {
+		resolved := literalShape(undefinedText)
+		resolved.name = voidName
+
+		return resolved
+	}
 
 	return map[shimast.Kind]func(typeNode *shimast.Node) *shape{
 		shimast.KindParenthesizedType: func(typeNode *shimast.Node) *shape {
@@ -187,7 +205,7 @@ func (analyzer *Analyzer) shapeResolvers() map[shimast.Kind]func(typeNode *shima
 		shimast.KindIntersectionType: analyzer.intersectionShape,
 		shimast.KindLiteralType:      analyzer.literalTypeShape,
 		shimast.KindUndefinedKeyword: undefinedShape,
-		shimast.KindVoidKeyword:      undefinedShape,
+		shimast.KindVoidKeyword:      voidShape,
 		shimast.KindNullKeyword:      func(*shimast.Node) *shape { return literalShape("null") },
 		shimast.KindBigIntKeyword:    typeofShape("bigint"),
 		shimast.KindSymbolKeyword:    typeofShape("symbol"),
@@ -446,8 +464,8 @@ func (analyzer *Analyzer) typeLiteralShape(typeNode *shimast.Node) *shape {
 	}
 
 	resolved := newShape(shapeObject, nodeText(sourceFileOf(typeNode), typeNode))
-	resolved.fields = analyzer.memberFields(typeNode.Members())
-	resolved.open = hasUnnamedMember(typeNode.Members())
+	resolved.fields = withOverloads(analyzer.memberFields(typeNode.Members()))
+	resolved.open = hasHiddenMember(typeNode.Members())
 
 	return resolved
 }
@@ -541,7 +559,7 @@ func (analyzer *Analyzer) aliasShape(resolved *shape, declaration *shimast.Node)
 		body = analyzer.shapeOf(declaration.Type())
 	}
 
-	analyzer.fillAfter(resolved, body, func() {
+	analyzer.fillAfter(resolved, []*shape{body}, func() {
 		name := resolved.name
 		*resolved = *body
 
@@ -623,25 +641,15 @@ func standardLibraryShapes() map[string]standardLibraryBuilder {
 // fields of all its declarations, with those of the types it extends first. A
 // field declared again replaces the inherited one.
 func (analyzer *Analyzer) fillFields(resolved *shape, declarations []*shimast.Node) {
-	extended := make([]*shimast.Node, settings.EmptyLength, len(declarations))
+	bases := make([]*shape, settings.EmptyLength, len(declarations))
+
 	for _, declaration := range declarations {
-		extended = append(extended, extendedBy(declaration)...)
-	}
-
-	var waitsFor *shape
-
-	bases := make([]*shape, settings.EmptyLength, len(extended))
-
-	for _, written := range extended {
-		base := analyzer.shapeOf(written)
-		bases = append(bases, base)
-
-		if analyzer.incomplete[base] {
-			waitsFor = base
+		for _, base := range extendedBy(declaration) {
+			bases = append(bases, analyzer.shapeOf(base))
 		}
 	}
 
-	analyzer.fillAfter(resolved, waitsFor, func() {
+	analyzer.fillAfter(resolved, bases, func() {
 		for _, base := range bases {
 			analyzer.extend(resolved, base)
 		}
@@ -653,12 +661,46 @@ func (analyzer *Analyzer) fillFields(resolved *shape, declarations []*shimast.No
 // addMembers adds the fields that the declarations of an interface or class
 // have themselves.
 func (analyzer *Analyzer) addMembers(resolved *shape, declarations []*shimast.Node) {
+	var own []*field
+
 	for _, declaration := range declarations {
 		if declaration.Kind == shimast.KindInterfaceDeclaration || isClassLike(declaration) {
-			resolved.fields = replaceFields(resolved.fields, analyzer.memberFields(declaration.Members()))
-			resolved.open = resolved.open || hasUnnamedMember(declaration.Members())
+			own = append(own, analyzer.memberFields(declaration.Members())...)
+			resolved.open = resolved.open || hasHiddenMember(declaration.Members())
 		}
 	}
+
+	resolved.fields = replaceFields(resolved.fields, withOverloads(own))
+}
+
+// withOverloads makes one field of the overloads of a method. Which of them a
+// type such as ReturnType uses depends on their order, so the shape names no
+// signature, and has the function of each of them as a member.
+func withOverloads(fields []*field) []*field {
+	var merged []*field
+
+	for _, next := range fields {
+		earlier := fieldNamed(merged, next.name)
+		if earlier == nil || earlier.shape.kind != shapeFunction || next.shape.kind != shapeFunction {
+			merged = append(merged, next)
+
+			continue
+		}
+
+		overloaded := *next
+		overloaded.shape = newShape(shapeFunction, next.name, slices.Concat(overloadsOf(earlier), overloadsOf(next))...)
+		merged = replaceFields(merged, []*field{&overloaded})
+	}
+
+	return merged
+}
+
+func overloadsOf(method *field) []*shape {
+	if method.shape.signature == nil {
+		return method.shape.members
+	}
+
+	return []*shape{method.shape}
 }
 
 // extend adds the fields of a type that an interface or class extends. When
@@ -774,7 +816,20 @@ func isUnnamed(member *shimast.Node) bool {
 	}
 }
 
-func hasUnnamedMember(members []*shimast.Node) bool { return slices.ContainsFunc(members, isUnnamed) }
+// hasHiddenMember reports whether an object type has a member that is none of
+// its fields: one without a name, one whose name begins with #, or an accessor
+// that is checked where it is declared.
+func hasHiddenMember(members []*shimast.Node) bool {
+	return slices.ContainsFunc(members, func(member *shimast.Node) bool {
+		if member.ModifierFlags()&shimast.ModifierFlagsStatic != noFlags {
+			return false
+		}
+
+		return isUnnamed(member) || member.Kind == shimast.KindSetAccessor ||
+			member.Kind == shimast.KindGetAccessor && isClassLike(member.Parent) ||
+			member.Name() != nil && member.Name().Kind == shimast.KindPrivateIdentifier
+	})
+}
 
 // memberField is the field a property or method declares, or false for a
 // static member, a private or computed name, or any other member.

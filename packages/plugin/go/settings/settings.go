@@ -43,6 +43,13 @@ const (
 	// assignedInLoop in propagation-lost needs the most, 58,401,838
 	// (docs/performance.md).
 	ResourceLimit = 70_000_000
+	// TypeRecursionLimit is how often a generic type can stand inside of itself
+	// with other type arguments each time, before the plugin gives up.
+	TypeRecursionLimit = 8
+	// TypeMemberLimit is how many texts a template literal type, or how many
+	// members a union inside of an intersection, can stand for. More of them are
+	// not listed.
+	TypeMemberLimit = 1000
 	// MemoryLimit is the most memory of z3 per query, in megabytes. z3 counts
 	// the resources of ResourceLimit only in some places, so a query can take
 	// gigabytes long before it reaches that limit. z3 counts the memory it

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -51,19 +52,68 @@ func (analyzer *Analyzer) enumShape(symbol *shimast.Symbol, declaration *shimast
 
 // enumMemberShape is the literal type of a member of an enum.
 func (analyzer *Analyzer) enumMemberShape(member *shimast.Node) *shape {
-	switch constant := analyzer.checker.GetConstantValue(member).(type) {
-	case string:
-		return literalShape(javaScriptString(constant))
-	case fmt.Stringer:
-		if literal, isFinite := finiteLiteral(constant.String()); isFinite {
-			return literal
-		}
-	default:
+	if known, found := analyzer.declaredShapes[member]; found {
+		return known
 	}
 
-	contract, _ := primitiveCondition(shimast.KindNumberKeyword)
+	resolved, isConstant := enumLiteral(analyzer.checker.GetConstantValue(member))
+	if !isConstant {
+		contract, _ := primitiveCondition(shimast.KindNumberKeyword)
+		resolved = analyzer.scalarShape(contract)
+	}
 
-	return analyzer.scalarShape(contract)
+	analyzer.declaredShapes[member] = resolved
+
+	return resolved
+}
+
+// enumLiteral is the literal type of a constant value of the compiler, or false
+// for a member whose value it does not compute.
+func enumLiteral(constant any) (*shape, bool) {
+	var resolved *shape
+
+	switch constant := constant.(type) {
+	case string:
+		resolved = literalShape(javaScriptString(constant))
+	case fmt.Stringer:
+		number, isFinite := finiteLiteral(constant.String())
+		if !isFinite {
+			return nil, false
+		}
+
+		resolved = number
+	default:
+		return nil, false
+	}
+
+	resolved.enumerated = true
+
+	return resolved, true
+}
+
+// combinedValues accepts the numbers that |, & and ^ make of the members of an
+// enum in a union, or is "" when the union has none. TypeScript allows them:
+// Flags.Read | Flags.Write is a value of Flags.
+func combinedValues(members []*shape) string {
+	const integerBits = 32
+
+	bits := int64(settings.EmptyLength)
+	hasBits := false
+
+	for _, member := range members {
+		number, parseError := strconv.ParseInt(member.literal, settings.DecimalBase, integerBits)
+		if member.enumerated && parseError == nil {
+			bits |= number
+			hasBits = true
+		}
+	}
+
+	if !hasBits {
+		return ""
+	}
+
+	return "typeof checked === \"number\" && (checked & " + strconv.FormatInt(bits, settings.DecimalBase) +
+		") === checked"
 }
 
 // readersOfClasses are the classes of the standard library that are checked by

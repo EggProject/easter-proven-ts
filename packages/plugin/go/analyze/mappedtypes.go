@@ -22,14 +22,15 @@ func (analyzer *Analyzer) mappedShape(typeNode *shimast.Node) *shape {
 		return analyzer.mappedFrom(typeNode, source)
 	}
 
-	if source.declaration == nil || isTypeAlias(source.declaration) {
+	if source.declaration == nil || isTypeAlias(source.declaration) ||
+		source.declaration.Kind == shimast.KindTypeParameter {
 		return analyzer.notStructural(typeNode)
 	}
 
 	// The type refers to itself through the mapped type. Its fields are not
 	// known yet, but it is an object.
 	resolved := newShape(shapeObject, nodeText(sourceFileOf(typeNode), typeNode))
-	analyzer.fillAfter(resolved, source, func() { *resolved = *analyzer.mappedFrom(typeNode, source) })
+	analyzer.fillAfter(resolved, []*shape{source}, func() { *resolved = *analyzer.mappedFrom(typeNode, source) })
 
 	return resolved
 }
@@ -105,7 +106,7 @@ func (analyzer *Analyzer) mappedObject(typeNode *shimast.Node, source *shape) (*
 			return nil, false
 		}
 
-		resolved.fields = replaceFields(resolved.fields, fields)
+		resolved.fields = withSameNames(resolved.fields, fields)
 	}
 
 	if len(resolved.fields) == settings.EmptyLength {
@@ -113,6 +114,25 @@ func (analyzer *Analyzer) mappedObject(typeNode *shimast.Node, source *shape) (*
 	}
 
 	return resolved, true
+}
+
+// withSameNames adds fields to those of a mapped type. Two keys that the type
+// after "as" gives the same name make one field, which has the type of either.
+func withSameNames(fields, added []*field) []*field {
+	for _, next := range added {
+		earlier := fieldNamed(fields, next.name)
+		if earlier == nil {
+			fields = append(fields, next)
+
+			continue
+		}
+
+		either := *earlier
+		either.shape = unionOf([]*shape{earlier.shape, next.shape})
+		fields = replaceFields(fields, []*field{&either})
+	}
+
+	return fields
 }
 
 // mappedKeys are the keys of a mapped type before they are renamed.
@@ -192,11 +212,18 @@ func isModified(token *shimast.Node, origin bool) bool {
 // withoutUndefined is a shape without the member undefined. A field that is not
 // there reads as undefined, so an optional field allows it anyway.
 func withoutUndefined(current *shape) *shape {
-	if current.kind != shapeUnion || !slices.ContainsFunc(current.members, isUndefinedLiteral) {
+	return withoutMembers(current, isUndefinedLiteral)
+}
+
+// withoutMembers is a union without some of its members, also of the unions
+// inside of it.
+func withoutMembers(current *shape, isLeftOut func(member *shape) bool) *shape {
+	members := distributed(current)
+	if current.kind != shapeUnion || !slices.ContainsFunc(members, isLeftOut) {
 		return current
 	}
 
-	return unionOf(slices.DeleteFunc(slices.Clone(current.members), isUndefinedLiteral))
+	return unionOf(slices.DeleteFunc(members, isLeftOut))
 }
 
 func isUndefinedLiteral(current *shape) bool {

@@ -7,6 +7,9 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
+// voidName is the name of the type void, whose values are those of undefined.
+const voidName = "void"
+
 const (
 	unionSeparator        = " | "
 	intersectionSeparator = " & "
@@ -33,6 +36,8 @@ func unionOf(members []*shape) *shape {
 		parts = appendMember(parts, member)
 	}
 
+	parts = withoutNarrower(parts)
+
 	switch len(parts) {
 	case settings.EmptyLength:
 		return newShape(shapeNever, "never")
@@ -41,6 +46,20 @@ func unionOf(members []*shape) *shape {
 	default:
 		return newShape(shapeUnion, joinedNames(parts, unionSeparator), parts...)
 	}
+}
+
+// withoutNarrower leaves out a contract of a union in which every number, or
+// every text, is allowed: number | PositiveNumber is number.
+func withoutNarrower(parts []*shape) []*shape {
+	isNarrower := func(part *shape) bool {
+		return part.kind == shapeScalar && part.contract.Predicate != nil &&
+			slices.ContainsFunc(parts, func(other *shape) bool {
+				return other.kind == shapeScalar && other.contract.Predicate == nil &&
+					primitiveOf(other) == primitiveOf(part)
+			})
+	}
+
+	return slices.DeleteFunc(slices.Clone(parts), isNarrower)
 }
 
 // absorbsUnion reports whether a union with this member is the member itself:
@@ -66,12 +85,30 @@ func appendMember(parts []*shape, member *shape) []*shape {
 
 func appendNew(parts []*shape, next *shape) []*shape {
 	if slices.ContainsFunc(parts, func(part *shape) bool {
-		return part == next || part.kind == shapeLiteral && next.kind == shapeLiteral && part.literal == next.literal
+		return part == next || isSameLiteral(part, next)
 	}) {
 		return parts
 	}
 
 	return append(parts, next)
+}
+
+// appendAlike adds a shape, unless one that is built alike is there.
+func (analyzer *Analyzer) appendAlike(parts []*shape, next *shape) []*shape {
+	if slices.ContainsFunc(parts, func(part *shape) bool {
+		return part == next || analyzer.identityOf(part) == analyzer.identityOf(next)
+	}) {
+		return parts
+	}
+
+	return append(parts, next)
+}
+
+// isSameLiteral reports whether two shapes are the same literal type. void and
+// undefined, or a member of an enum and its value, are two types for TypeScript.
+func isSameLiteral(first, second *shape) bool {
+	return first.kind == shapeLiteral && second.kind == shapeLiteral && first.literal == second.literal &&
+		first.name == second.name && first.enumerated == second.enumerated
 }
 
 func joinedNames(members []*shape, separator string) string {
@@ -84,28 +121,97 @@ func joinedNames(members []*shape, separator string) string {
 }
 
 // intersectionOf is the intersection of shapes. What does not change a member
-// is left out: string & "price" is "price", and Item & {} is Item.
+// is left out: string & "price" is "price", and Item & {} is Item. A union is
+// taken apart: (First | Second) & Item is First & Item | Second & Item.
 func (analyzer *Analyzer) intersectionOf(members []*shape) *shape {
 	if index := slices.IndexFunc(members, absorbsIntersection); index != notFound {
 		return members[index]
 	}
 
-	parts := slices.Clone(members)
+	var parts []*shape
+	for _, member := range members {
+		parts = appendNew(parts, member)
+	}
+
 	for _, member := range members {
 		parts = slices.DeleteFunc(parts, func(part *shape) bool {
 			return part != member && slices.Contains(parts, member) && analyzer.addsNothing(part, member)
 		})
 	}
 
-	if len(parts) == singleMember {
+	switch {
+	case len(parts) == singleMember:
 		return parts[elementMember]
+	case analyzer.isEmptyIntersection(parts):
+		return newShape(shapeNever, "never")
+	default:
+		return analyzer.distributedIntersection(parts)
+	}
+}
+
+// distributedIntersection takes the first union of an intersection apart.
+func (analyzer *Analyzer) distributedIntersection(parts []*shape) *shape {
+	whole := newShape(shapeIntersection, joinedNames(parts, intersectionSeparator), parts...)
+
+	index := slices.IndexFunc(parts, func(part *shape) bool { return part.kind == shapeUnion })
+	if index == notFound {
+		return whole
 	}
 
-	if remaining, found := nonNullishPart(parts); found {
-		return remaining
+	members := distributed(parts[index])
+	if len(members) > settings.TypeMemberLimit {
+		return whole
 	}
 
-	return newShape(shapeIntersection, joinedNames(parts, intersectionSeparator), parts...)
+	either := make([]*shape, settings.EmptyLength, len(members))
+
+	for _, member := range members {
+		one := slices.Clone(parts)
+		one[index] = member
+		either = append(either, analyzer.intersectionOf(one))
+	}
+
+	return unionOf(either)
+}
+
+// isEmptyIntersection reports whether no value can be of all types: null and
+// {}, "a" and "b", or two objects with such a field. TypeScript calls it never.
+func (analyzer *Analyzer) isEmptyIntersection(parts []*shape) bool {
+	for index, first := range parts {
+		if slices.ContainsFunc(parts[index+singleMember:], func(second *shape) bool {
+			return analyzer.excludes(first, second)
+		}) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func (analyzer *Analyzer) excludes(first, second *shape) bool {
+	switch {
+	case isPrimitiveShape(first) && isPrimitiveShape(second):
+		return primitiveOf(first) != primitiveOf(second) ||
+			first.kind == shapeLiteral && second.kind == shapeLiteral && first.literal != second.literal
+	case isNonNullish(first) || isNonNullish(second):
+		return isNullish(first) || isNullish(second)
+	default:
+		return analyzer.excludesByField(first, second)
+	}
+}
+
+// excludesByField reports whether two object types have a field whose literal
+// types exclude each other, such as { kind: "a" } and { kind: "b" }.
+func (analyzer *Analyzer) excludesByField(first, second *shape) bool {
+	firstFields, firstKnown := analyzer.objectFields(first)
+	secondFields, secondKnown := analyzer.objectFields(second)
+
+	return firstKnown && secondKnown && slices.ContainsFunc(firstFields, func(one *field) bool {
+		other := fieldNamed(secondFields, one.name)
+
+		return other != nil && !one.optional && !other.optional && one.shape.kind == shapeLiteral &&
+			other.shape.kind == shapeLiteral && analyzer.excludes(one.shape, other.shape)
+	})
 }
 
 // absorbsIntersection reports whether an intersection with this member is the
@@ -114,32 +220,7 @@ func absorbsIntersection(member *shape) bool {
 	return member.kind == shapeNever || member.kind == shapeUnsupported
 }
 
-// nonNullishPart is an intersection with {}, when it is simpler than that:
-// null & {} is never, and (Item | null) & {} is Item.
-func nonNullishPart(parts []*shape) (*shape, bool) {
-	index := slices.IndexFunc(parts, isNonNullish)
-	if index == notFound {
-		return nil, false
-	}
-
-	others := slices.Delete(slices.Clone(parts), index, index+singleMember)
-
-	switch {
-	case slices.ContainsFunc(others, isNullish):
-		return newShape(shapeNever, "never"), true
-	case len(others) == singleMember && others[elementMember].kind == shapeUnion:
-		return withoutNullish(others[elementMember]), true
-	default:
-		return nil, false
-	}
-}
-
 func isNonNullish(current *shape) bool { return current.kind == shapeNonNullish }
-
-// withoutNullish is a union without null and undefined.
-func withoutNullish(union *shape) *shape {
-	return unionOf(slices.DeleteFunc(slices.Clone(union.members), isNullish))
-}
 
 func isNullish(current *shape) bool {
 	return current.kind == shapeLiteral && (current.literal == undefinedText || current.literal == "null")

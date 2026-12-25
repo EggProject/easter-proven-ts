@@ -1,0 +1,26 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    { "module": "main.js", "expression": "module.both()", "returns": 2 },
+    {
+      "module": "main.js",
+      "expression": "module.described(4)",
+      "throws": "ContractViolation",
+      "message": "violated at described parameter permission (src/main.ts:8): got 4"
+    },
+    { "module": "main.js", "expression": "module.asMethod()", "returns": 1 },
+    { "module": "main.js", "expression": "module.rest(new module.Item())", "returns": 2 },
+    {
+      "module": "main.js",
+      "expression": "module.sizeOf({ size: -1 })",
+      "throws": "ContractViolation",
+      "message": "violated at sizeOf parameter thing.size (src/main.ts:41): got -1"
+    }
+  ]
+}

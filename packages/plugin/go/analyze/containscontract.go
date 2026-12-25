@@ -166,8 +166,11 @@ func (analyzer *Analyzer) mayHaveConditions(current *shape, seen map[*shape]bool
 	seen[current] = true
 
 	if analyzer.incomplete[current] {
-		return current.declaration == nil || len(current.declaration.TypeParameters()) > settings.EmptyLength ||
-			analyzer.declaresContract(current.declaration, map[*shimast.Node]bool{})
+		declaration := current.declaration
+
+		return declaration == nil ||
+			declaration.Kind != shimast.KindTypeParameter && len(declaration.TypeParameters()) > settings.EmptyLength ||
+			analyzer.declaresContract(declaration, map[*shimast.Node]bool{})
 	}
 
 	return analyzer.hasOwnCondition(current) ||

@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -41,39 +42,67 @@ func eitherRelates(first, second relation) relation {
 	}
 }
 
-// relates compares two resolved types.
+// relates compares two resolved types. A pair that is compared inside of its own
+// comparison is undecided.
 func (analyzer *Analyzer) relates(source, target *shape) relation {
+	pair := shapePair{target: target, source: source}
+
 	switch {
 	case target.kind == shapeAnything && !target.unresolved:
 		return related
-	case analyzer.isUnknownRelation(source) || analyzer.isUnknownRelation(target):
+	case analyzer.isUnknownRelation(source) || analyzer.isUnknownRelation(target) || analyzer.comparing[pair]:
 		return undecidedRelation
 	case source == target || source.kind == shapeNever:
 		return related
 	case target.kind == shapeNever:
 		return notRelated
-	default:
-		return analyzer.partsRelate(source, target)
 	}
+
+	analyzer.comparing[pair] = true
+	defer delete(analyzer.comparing, pair)
+
+	return analyzer.partsRelate(source, target)
 }
 
-// partsRelate compares the members of unions and intersections one by one.
+// partsRelate compares the members of unions one by one.
 func (analyzer *Analyzer) partsRelate(source, target *shape) relation {
-	toTarget := func(member *shape) relation { return analyzer.relates(member, target) }
-	fromSource := func(member *shape) relation { return analyzer.relates(source, member) }
+	// boolean is the union of true and false.
+	sources := distributed(source)
 
 	switch {
-	case source.kind == shapeUnion:
-		return combined(source.members, related, bothRelate, toTarget)
+	case len(sources) > singleMember:
+		return combined(sources, related, bothRelate, func(member *shape) relation {
+			return analyzer.relates(member, target)
+		})
 	case target.kind == shapeUnion:
-		return combined(target.members, notRelated, eitherRelates, fromSource)
-	case target.kind == shapeIntersection:
-		return combined(target.members, related, bothRelate, fromSource)
+		return analyzer.relatesToUnion(source, target)
+	case target.enumerated:
+		// A number can be assigned to an enum of numbers, and a text to none.
+		return undecidedRelation
 	case isPrimitiveShape(source):
 		return primitiveRelates(source, target)
 	default:
 		return analyzer.objectRelates(source, target)
 	}
+}
+
+// relatesToUnion compares a type that is no union with a union. An object can
+// be split over several objects of the union, as in { kind: "a" | "b" } and
+// { kind: "a" } | { kind: "b" }.
+func (analyzer *Analyzer) relatesToUnion(source, target *shape) relation {
+	result := combined(target.members, notRelated, eitherRelates, func(member *shape) relation {
+		return analyzer.relates(source, member)
+	})
+	if result != notRelated || isPrimitiveShape(source) {
+		return result
+	}
+
+	first := slices.IndexFunc(target.members, isStructure)
+	if first != notFound && slices.ContainsFunc(target.members[first+singleMember:], isStructure) {
+		return undecidedRelation
+	}
+
+	return notRelated
 }
 
 // combined is the relation of a whole, from those of its parts.
@@ -107,6 +136,8 @@ func isPrimitiveShape(current *shape) bool {
 	}
 }
 
+func isStructure(current *shape) bool { return !isPrimitiveShape(current) }
+
 // primitiveRelates compares a number, a string, a literal and so on with a type
 // that is no union.
 func primitiveRelates(source, target *shape) relation {
@@ -133,7 +164,9 @@ func primitiveFits(source, target *shape) bool {
 	case shapeScalar:
 		return primitiveOf(source) == target.contract.Primitive
 	case shapeLiteral:
-		return source.kind == target.kind && source.literal == target.literal
+		// undefined is a void, but void is no undefined.
+		return source.kind == target.kind && source.literal == target.literal &&
+			(source.name != voidName || target.name == voidName)
 	case shapeTypeof:
 		return primitiveOf(source) == target.literal
 	default:
@@ -185,7 +218,7 @@ func (analyzer *Analyzer) structureRelates(source, target *shape) relation {
 		return analyzer.elementsRelate(source, target)
 	case shapeTuple:
 		return analyzer.tuplesRelate(source, target)
-	case shapeObject:
+	case shapeObject, shapeIntersection:
 		return analyzer.fieldsRelate(source, target)
 	default:
 		return undecidedRelation
@@ -231,22 +264,33 @@ func (analyzer *Analyzer) tuplesRelate(source, target *shape) relation {
 	return result
 }
 
-// fieldsRelate compares two object types by their fields. A type inside of
-// itself is not followed.
+// fieldsRelate compares two object types by their fields.
 func (analyzer *Analyzer) fieldsRelate(source, target *shape) relation {
 	sourceFields, sourceKnown := analyzer.objectFields(source)
 	targetFields, targetKnown := analyzer.objectFields(target)
 
-	if !sourceKnown || !targetKnown || analyzer.comparing[source] {
+	if !sourceKnown || !targetKnown {
 		return undecidedRelation
 	}
 
-	analyzer.comparing[source] = true
-	defer delete(analyzer.comparing, source)
+	if hasNothingInCommon(sourceFields, targetFields) {
+		return notRelated
+	}
 
 	return combined(targetFields, related, bothRelate, func(declared *field) relation {
 		return analyzer.fieldRelates(fieldNamed(sourceFields, declared.name), declared)
 	})
+}
+
+// hasNothingInCommon reports whether an object has none of the fields of a type
+// whose fields are all optional: TypeScript calls it a weak type, and refuses
+// such an object although no field is wrong.
+func hasNothingInCommon(source, target []*field) bool {
+	isRequired := func(declared *field) bool { return !declared.optional }
+	isShared := func(declared *field) bool { return fieldNamed(source, declared.name) != nil }
+
+	return len(source) > settings.EmptyLength && len(target) > settings.EmptyLength &&
+		!slices.ContainsFunc(target, isRequired) && !slices.ContainsFunc(target, isShared)
 }
 
 // fieldRelates compares a field with the one of the same name, which is nil
@@ -257,9 +301,24 @@ func (analyzer *Analyzer) fieldRelates(source, target *field) relation {
 		return undecidedRelation
 	case source == nil && target.optional:
 		return related
-	case source == nil || source.optional && !target.optional:
+	case source == nil || source.private || source.optional && !target.optional:
 		return notRelated
+	case target.optional:
+		return analyzer.optionalRelates(source, target)
 	default:
 		return analyzer.relates(source.shape, target.shape)
 	}
+}
+
+// optionalRelates compares a field with an optional one, which can be undefined
+// too, unless the project sets exactOptionalPropertyTypes.
+func (analyzer *Analyzer) optionalRelates(source, target *field) relation {
+	written := analyzer.relates(source.shape, target.shape)
+
+	withUndefined := analyzer.relates(source.shape, optionalShape(target.shape))
+	if written != withUndefined && analyzer.program.TSProgram.Options().ExactOptionalPropertyTypes.IsTrue() {
+		return undecidedRelation
+	}
+
+	return withUndefined
 }

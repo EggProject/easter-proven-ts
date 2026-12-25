@@ -93,10 +93,12 @@ func (edits *fileEdits) uniqueName(base string, current *shape) string {
 }
 
 func isSharedHelper(name string) bool {
-	return slices.Contains([]string{
+	class, isReader := strings.CutPrefix(name, readerPrefix)
+
+	return isReader && readersOfClasses()[class] != "" || slices.Contains([]string{
 		checkHelper, failureHelper, describeHelper, isArrayHelper, resolvedHelper, patternHelper, standsAtHelper,
 		readableHelper, applyHelper,
-	}, name) || strings.HasPrefix(name, readerPrefix)
+	}, name)
 }
 
 // helperBaseName names the helper of a shape after its type: the contract or
@@ -396,6 +398,10 @@ func (edits *fileEdits) unionCheckBody(current *shape) string {
 
 	for _, check := range checks {
 		accepted = append(accepted, check+" === \"\"")
+	}
+
+	if combined := combinedValues(current.members); combined != "" {
+		accepted = append(accepted, combined)
 	}
 
 	return edits.conditional(current, strings.Join(accepted, orElse))

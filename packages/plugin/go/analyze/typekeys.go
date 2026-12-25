@@ -144,14 +144,14 @@ func literalText(literal *shape) (string, bool) {
 		return text, decodeError == nil
 	}
 
-	_, parseError := strconv.ParseFloat(literal.literal, doubleBits)
+	_, parseError := strconv.ParseFloat(literal.literal, settings.DoubleBits)
 
 	return literal.literal, parseError == nil
 }
 
 // finiteLiteral is the literal type of the number a text reads as.
 func finiteLiteral(text string) (*shape, bool) {
-	number, parseError := strconv.ParseFloat(text, doubleBits)
+	number, parseError := strconv.ParseFloat(text, settings.DoubleBits)
 	if parseError != nil {
 		return nil, false
 	}
@@ -160,9 +160,6 @@ func finiteLiteral(text string) (*shape, bool) {
 
 	return literalShape(string(encoded)), encodeError == nil
 }
-
-// doubleBits is the size of a JavaScript number.
-const doubleBits = 64
 
 func isStringLiteralText(literal string) bool {
 	return strings.HasPrefix(literal, settings.QuotationMark)
@@ -236,6 +233,10 @@ func (analyzer *Analyzer) valueUnder(container *shape, name string) (*shape, boo
 // can be missing.
 func (analyzer *Analyzer) fieldUnder(container *shape, name string) (*shape, bool) {
 	fields, _ := analyzer.objectFields(container)
+	if container.kind == shapeObject && !analyzer.incomplete[container] {
+		// More members than its fields do not change what a field is.
+		fields = container.fields
+	}
 
 	declared := fieldNamed(fields, name)
 	if declared == nil {
@@ -276,7 +277,7 @@ func (analyzer *Analyzer) templateShape(typeNode *shimast.Node) *shape {
 		part := span.AsTemplateLiteralTypeSpan()
 
 		names, known := propertyNames(analyzer.shapeOf(part.Type))
-		if !known || len(texts)*len(names) > templateLimit {
+		if !known || len(texts)*len(names) > settings.TypeMemberLimit {
 			return analyzer.templateWithPlaces(typeNode)
 		}
 
@@ -308,10 +309,6 @@ func joinedTexts(texts, names []string, after string) []string {
 
 	return joined
 }
-
-// templateLimit is how many texts a template literal type can stand for. More
-// of them are not listed.
-const templateLimit = 1000
 
 func textUnion(texts []string) *shape {
 	literals := make([]*shape, settings.EmptyLength, len(texts))

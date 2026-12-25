@@ -31,16 +31,12 @@ type typeScope struct {
 	declaration *shimast.Node
 }
 
-// recursionLimit is how often a generic type can stand inside of itself with
-// other type arguments each time, before the plugin gives up.
-const recursionLimit = 8
-
 // waitingShape is a shape that can be filled only once other shapes are.
 type waitingShape struct {
 	resolved *shape
-	source   *shape
 	scope    *typeScope
 	fill     func()
+	sources  []*shape
 }
 
 // inner is a scope with one more type parameter.
@@ -101,15 +97,15 @@ func (analyzer *Analyzer) resolvedAnnotations() map[*shimast.Node]*shape {
 	return analyzer.shapes
 }
 
-// fillAfter fills a shape in the current scope, once source is filled. A type
-// can refer to itself, so source can be a shape that is still being resolved:
-// nothing may be read from its fields before that.
-func (analyzer *Analyzer) fillAfter(resolved, source *shape, fill func()) {
+// fillAfter fills a shape in the current scope, once the sources are filled. A
+// type can refer to itself, so a source can be a shape that is still being
+// resolved: nothing may be read from its fields before that.
+func (analyzer *Analyzer) fillAfter(resolved *shape, sources []*shape, fill func()) {
 	analyzer.incomplete[resolved] = true
 
-	if source != nil && analyzer.incomplete[source] {
+	if slices.ContainsFunc(sources, analyzer.isIncomplete) {
 		analyzer.waiting = append(analyzer.waiting, waitingShape{
-			resolved: resolved, source: source, scope: analyzer.scope, fill: fill,
+			resolved: resolved, sources: sources, scope: analyzer.scope, fill: fill,
 		})
 
 		return
@@ -119,13 +115,27 @@ func (analyzer *Analyzer) fillAfter(resolved, source *shape, fill func()) {
 	analyzer.completed(resolved)
 }
 
+func (analyzer *Analyzer) isIncomplete(current *shape) bool { return analyzer.incomplete[current] }
+
+// giveUpWaiting ends the shapes that wait for one another, as in a type
+// parameter whose constraint is computed from the parameter itself: none of them
+// is ever filled, so they cannot be checked.
+func (analyzer *Analyzer) giveUpWaiting() {
+	for current := range analyzer.incomplete {
+		*current = *newShape(shapeUnsupported, current.name)
+	}
+
+	clear(analyzer.incomplete)
+	analyzer.waiting = nil
+}
+
 // completed marks a shape as filled and fills those that waited for it.
 func (analyzer *Analyzer) completed(resolved *shape) {
 	delete(analyzer.incomplete, resolved)
 
 	for {
 		index := slices.IndexFunc(analyzer.waiting, func(waiting waitingShape) bool {
-			return !analyzer.incomplete[waiting.source]
+			return !slices.ContainsFunc(waiting.sources, analyzer.isIncomplete)
 		})
 		if index == notFound {
 			return
@@ -157,6 +167,7 @@ func (analyzer *Analyzer) standsFor(symbol *shimast.Symbol) *shape {
 	}
 
 	resolved := newShape(shapeObject, symbol.Name())
+	resolved.declaration = declaration
 	analyzer.declaredShapes[declaration] = resolved
 	analyzer.incomplete[resolved] = true
 
@@ -166,7 +177,7 @@ func (analyzer *Analyzer) standsFor(symbol *shimast.Symbol) *shape {
 		analyzer.declaredShapes[declaration] = constraint
 	}
 
-	analyzer.fillAfter(resolved, constraint, func() { *resolved = *constraint })
+	analyzer.fillAfter(resolved, []*shape{constraint}, func() { *resolved = *constraint })
 
 	return analyzer.declaredShapes[declaration]
 }
@@ -251,7 +262,7 @@ func (analyzer *Analyzer) usedShape(
 	declaration *shimast.Node,
 ) *shape {
 	scope := analyzer.scopeOfUse(typeNode, declaration)
-	if analyzer.scope.uses(declaration) >= recursionLimit {
+	if analyzer.scope.uses(declaration) >= settings.TypeRecursionLimit {
 		return analyzer.notStructural(typeNode)
 	}
 
@@ -283,7 +294,7 @@ func (analyzer *Analyzer) scopeOfUse(typeNode, declaration *shimast.Node) *typeS
 
 		switch fallback := parameter.AsTypeParameterDeclaration().DefaultType; {
 		case index < len(arguments):
-			scope.parameters[symbol] = analyzer.shapeOf(arguments[index])
+			scope.parameters[symbol] = analyzer.argumentWithin(scope, arguments[index], parameter)
 			scope.open[symbol] = analyzer.isOpen(arguments[index])
 		case fallback != nil:
 			stands := analyzer.shapeWithin(scope, fallback)
@@ -297,6 +308,25 @@ func (analyzer *Analyzer) scopeOfUse(typeNode, declaration *shimast.Node) *typeS
 	}
 
 	return scope
+}
+
+// argumentWithin is what a type argument stands for. TypeScript accepts number
+// where the constraint asks for a PositiveNumber, because it knows no
+// contracts, so the condition of the constraint counts as well.
+func (analyzer *Analyzer) argumentWithin(scope *typeScope, argument, parameter *shimast.Node) *shape {
+	stands := analyzer.shapeOf(argument)
+
+	constraint := parameter.AsTypeParameterDeclaration().Constraint
+	if constraint == nil || !analyzer.containsContract(constraint) {
+		return stands
+	}
+
+	demanded := analyzer.shapeWithin(scope, constraint)
+	if analyzer.incomplete[demanded] || analyzer.incomplete[stands] || analyzer.preserves(stands, demanded) {
+		return stands
+	}
+
+	return analyzer.intersectionOf([]*shape{stands, demanded})
 }
 
 // useOf identifies a use of a generic declaration by its type arguments.
@@ -333,25 +363,33 @@ type typeUse struct {
 // identityOf is equal for two shapes that are built alike: an array, a union
 // or another combination made anew from the same shapes is the same type.
 func (analyzer *Analyzer) identityOf(current *shape) string {
+	if analyzer.incomplete[current] || analyzer.identifying[current] {
+		return analyzer.numberOf(current)
+	}
+
+	analyzer.identifying[current] = true
+	defer delete(analyzer.identifying, current)
+
 	switch current.kind {
 	case shapeArray, shapeTuple, shapeUnion, shapeIntersection, shapeMap, shapeSet, shapeLiteral, shapeTypeof,
 		shapeInstance:
-		if analyzer.incomplete[current] {
-			break
-		}
-
 		parts := make([]string, settings.EmptyLength, len(current.members))
 		for _, member := range current.members {
 			parts = append(parts, analyzer.identityOf(member))
 		}
 
-		return strconv.Itoa(int(current.kind)) + strconv.FormatBool(current.readonly) + current.literal +
+		return strconv.Itoa(int(current.kind)) + strconv.FormatBool(current.readonly) +
+			strconv.FormatBool(current.enumerated) + current.literal +
 			"(" + strings.Join(parts, argumentSeparator) + ")"
 	case shapeNever, shapeNonNullish, shapeNonPrimitive, shapeAnything:
 		return strconv.Itoa(int(current.kind)) + strconv.FormatBool(current.unresolved)
 	default:
+		return analyzer.numberOf(current)
 	}
+}
 
+// numberOf identifies a shape by itself, and not by what it is built of.
+func (analyzer *Analyzer) numberOf(current *shape) string {
 	number, found := analyzer.identities[current]
 	if !found {
 		number = len(analyzer.identities)

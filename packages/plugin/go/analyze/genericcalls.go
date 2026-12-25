@@ -1,6 +1,8 @@
 package analyze
 
 import (
+	"maps"
+
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -174,14 +176,22 @@ func mentionsTypeParameter(analyzer *Analyzer, typeNode *shimast.Node, typeParam
 	return found
 }
 
-// argumentShape is the declared type of a parameter at a call: the type
-// arguments written in the call stand for the type parameters of the callee.
-func (analyzer *Analyzer) argumentShape(parameter, call *shimast.Node) *shape {
+// argumentShape is the declared type of a parameter at a call: the type of the
+// object says what the type parameters around a method stand for, and the type
+// arguments written in the call stand for those of the callee.
+func (prover *prover) argumentShape(parameter, call *shimast.Node) *shape {
 	callee := parameter.Parent
-	if call == nil || call.Kind != shimast.KindCallExpression || len(call.TypeArguments()) == settings.EmptyLength ||
-		len(callee.TypeParameters()) < len(call.TypeArguments()) {
-		return analyzer.shapeOf(parameter.Type())
+	scope := prover.methodScope(call, callee)
+
+	if call.Kind == shimast.KindCallExpression && len(call.TypeArguments()) > settings.EmptyLength &&
+		len(callee.TypeParameters()) >= len(call.TypeArguments()) {
+		written := prover.analyzer.scopeOfUse(call, callee)
+		for symbol, stands := range written.parameters {
+			scope = scope.inner(symbol, stands)
+		}
+
+		maps.Copy(scope.open, written.open)
 	}
 
-	return analyzer.shapeWithin(analyzer.scopeOfUse(call, callee), parameter.Type())
+	return prover.analyzer.shapeWithin(scope, parameter.Type())
 }
