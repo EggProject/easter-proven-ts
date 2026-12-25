@@ -1,6 +1,8 @@
 package analyze
 
 import (
+	"slices"
+
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -47,8 +49,10 @@ func assignedNames(node *shimast.Node) map[string]bool {
 	var visit func(current *shimast.Node, nested bool)
 
 	visit = func(current *shimast.Node, nested bool) {
-		if target := assignmentTarget(current); target != nil && !nested {
-			names[target.Text()] = true
+		if !nested {
+			for _, target := range assignedIdentifiers(current) {
+				names[target.Text()] = true
+			}
 		}
 
 		current.ForEachChild(func(child *shimast.Node) bool {
@@ -62,19 +66,17 @@ func assignedNames(node *shimast.Node) map[string]bool {
 	return names
 }
 
-// assignmentTarget returns the identifier a node assigns, or nil.
-func assignmentTarget(node *shimast.Node) *shimast.Node {
-	target := assignedExpression(node)
-	if target == nil {
+// assignedIdentifiers returns the identifiers a node assigns, also through a
+// pattern: [first, second] = values.
+func assignedIdentifiers(node *shimast.Node) []*shimast.Node {
+	assigned := assignedExpression(node)
+	if assigned == nil || assigned.Kind == shimast.KindVariableDeclarationList {
 		return nil
 	}
 
-	target = skipOuter(target)
-	if target.Kind != shimast.KindIdentifier {
-		return nil
-	}
-
-	return target
+	return slices.DeleteFunc(patternTargets(assigned), func(target *shimast.Node) bool {
+		return target.Kind != shimast.KindIdentifier
+	})
 }
 
 // assignedExpression returns the expression a node assigns (=, compound
@@ -157,7 +159,7 @@ func (names scopeNames) scanOwn(node *shimast.Node) {
 // scanNested scans code in a nested function or class static block: the
 // bindings it assigns are volatile.
 func (names scopeNames) scanNested(node *shimast.Node) {
-	if target := assignmentTarget(node); target != nil {
+	for _, target := range assignedIdentifiers(node) {
 		names.volatile[target.Text()] = true
 	}
 
@@ -194,7 +196,7 @@ func isArrayRead(identifier *shimast.Node) bool {
 	case shimast.KindForOfStatement:
 		return parent.AsForInOrOfStatement().Expression == identifier
 	case shimast.KindElementAccessExpression:
-		return isReadOf(parent, identifier) && assignmentTarget(parent.Parent) == nil
+		return isReadOf(parent, identifier) && !isCallee(parent)
 	case shimast.KindPropertyAccessExpression:
 		return isReadOf(parent, identifier) && isArrayPropertyRead(parent)
 	default:
@@ -205,7 +207,7 @@ func isArrayRead(identifier *shimast.Node) bool {
 // isReadOf reports whether access reads a property or an element of
 // identifier without writing it.
 func isReadOf(access, identifier *shimast.Node) bool {
-	return access.Expression() == identifier && !isWriteTarget(access)
+	return access.Expression() == identifier && !isWritten(access)
 }
 
 // isArrayPropertyRead reports whether a property access reads a field or the
@@ -228,27 +230,4 @@ func isArrayPropertyRead(access *shimast.Node) bool {
 	}
 
 	return name == includesMethod || isCallback(skipOuter(call.Arguments()[settings.FirstElement]))
-}
-
-// isWriteTarget reports whether node is the target of an assignment,
-// ++, -- or delete.
-func isWriteTarget(node *shimast.Node) bool {
-	parent := node.Parent
-	for parent != nil && parent.Kind == shimast.KindParenthesizedExpression {
-		node, parent = parent, parent.Parent
-	}
-
-	if parent == nil {
-		return false
-	}
-
-	switch parent.Kind {
-	case shimast.KindBinaryExpression:
-		return isAssignmentOperator(parent.AsBinaryExpression().OperatorToken.Kind) &&
-			parent.AsBinaryExpression().Left == node
-	case shimast.KindPrefixUnaryExpression, shimast.KindPostfixUnaryExpression, shimast.KindDeleteExpression:
-		return true
-	default:
-		return false
-	}
 }

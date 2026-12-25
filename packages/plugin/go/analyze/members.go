@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"slices"
 	"strconv"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -153,23 +154,61 @@ func (prover *prover) declaredBinding(identifier *shimast.Node) *shape {
 	return prover.declared[symbol]
 }
 
-// assignPattern makes every name a destructuring assignment writes unknown.
+// assignPattern gives every target of a destructuring assignment an unknown
+// value: a target of a type with conditions needs a proof that it cannot have.
 func (prover *prover) assignPattern(pattern *shimast.Node) {
-	pattern.ForEachChild(func(child *shimast.Node) bool {
-		target := skipOuter(child)
-		switch target.Kind {
-		case shimast.KindIdentifier:
-			prover.assign(target, prover.opaqueOf(target, target.Text()+" (destructured)"))
-		case shimast.KindShorthandPropertyAssignment:
-			prover.assign(target.Name(), prover.opaqueOf(target.Name(), target.Name().Text()+" (destructured)"))
-		case shimast.KindPropertyAssignment, shimast.KindSpreadElement, shimast.KindSpreadAssignment:
-			prover.assignPattern(target)
-		default:
-			prover.assignMember(target, unknownValue())
+	if pattern.Kind == shimast.KindArrayLiteralExpression {
+		for _, element := range pattern.Elements() {
+			prover.assignPart(element)
 		}
 
-		return false
-	})
+		return
+	}
+
+	for _, property := range pattern.Properties() {
+		switch property.Kind {
+		case shimast.KindShorthandPropertyAssignment:
+			prover.standsIn(property.AsShorthandPropertyAssignment().ObjectAssignmentInitializer)
+			prover.assignPart(property.Name())
+		case shimast.KindPropertyAssignment:
+			if name := property.Name(); name.Kind == shimast.KindComputedPropertyName {
+				prover.value(name.Expression())
+			}
+
+			prover.assignPart(property.Initializer())
+		default:
+			prover.assignPart(property.Expression())
+		}
+	}
+}
+
+// assignPart does it for one target: a pattern itself, a rest element or a
+// target with a default value.
+func (prover *prover) assignPart(target *shimast.Node) {
+	target = skipOuter(target)
+
+	switch target.Kind {
+	case shimast.KindOmittedExpression:
+	case shimast.KindIdentifier:
+		prover.assign(target, prover.opaqueOf(target, target.Text()+" (destructured)"))
+	case shimast.KindSpreadElement:
+		prover.assignPart(target.Expression())
+	case shimast.KindBinaryExpression:
+		prover.standsIn(target.AsBinaryExpression().Right)
+		prover.assignPart(target.AsBinaryExpression().Left)
+	default:
+		prover.assignMember(target, unknownValue())
+	}
+}
+
+// standsIn evaluates the default value of a target, which runs or not.
+func (prover *prover) standsIn(standard *shimast.Node) {
+	if standard == nil {
+		return
+	}
+
+	prover.value(standard)
+	prover.havoc(standard, "assigned in a default value, which can be left out")
 }
 
 // declaredShapeOf is the declared type of the field a name refers to, or a
@@ -218,7 +257,7 @@ func arrayChangeArguments() map[string]int {
 // receiver must keep, or nil when the receiver is not a known array or the
 // type has no conditions.
 func (prover *prover) changedElement(callee *shimast.Node, receiver value) *shape {
-	if receiver.array == nil || callee.Kind != shimast.KindPropertyAccessExpression {
+	if receiver.array == nil || !isMemberAccess(callee) {
 		return nil
 	}
 
@@ -238,10 +277,15 @@ func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver v
 		return
 	}
 
-	method := callee.AsPropertyAccessExpression().Name().Text()
+	calleeName := nodeText(prover.file, callee)
 
+	method, known := prover.analyzer.accessedName(callee)
 	first, found := arrayChangeArguments()[method]
-	if !found {
+
+	if !known {
+		// Any of the methods that add elements can have the name.
+		first = settings.FirstElement
+	} else if !found {
 		return
 	}
 
@@ -249,7 +293,10 @@ func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver v
 		arguments = arguments[:min(len(arguments), singleArgument)]
 	}
 
-	calleeName := nodeText(prover.file, callee)
+	if spread := slices.IndexFunc(node.Arguments(), isSpread); spread >= settings.FirstElement {
+		// The elements of a spread argument have positions that are not known.
+		first = min(first, spread)
+	}
 
 	for index := first; index < len(arguments); index++ {
 		argumentNode := node.Arguments()[index]

@@ -28,7 +28,11 @@ type lentArgument struct {
 	callback bool
 	// callbackChanges marks a callback that can change what it captures.
 	callbackChanges bool
-	readonly        bool
+	// readonly marks a parameter of a deeply readonly type, and promised one of
+	// a declared method, whose bodies in the project are part of effect. A
+	// function type does not show the parameters of the function behind it.
+	readonly bool
+	promised bool
 }
 
 // applyCall applies what a callee does to the arguments of a call, and
@@ -284,7 +288,7 @@ func (lent *lentArgument) changes() bool {
 		return lent.callbackChanges
 	}
 
-	return lent.effect.changed
+	return lent.effect.changed && (lent.effect.written || !lent.readonly || !lent.promised)
 }
 
 // lentPair reports two arguments that share a holder when one of them can be
@@ -296,7 +300,13 @@ func (walker *ownershipWalker) lentPair(together, calleeName string, first, seco
 		changing = second
 	}
 
-	if !changing.changes() || first.callback && second.callback || !sharesHolder(first.holders, second.holders) {
+	if first.callback && second.callback || !sharesHolder(first.holders, second.holders) {
+		return
+	}
+
+	if !changing.changes() {
+		walker.keptPair(together, calleeName, first, second)
+
 		return
 	}
 
@@ -308,6 +318,31 @@ func (walker *ownershipWalker) lentPair(together, calleeName string, first, seco
 	walker.report(second.node, diagnostic.SecondHolder,
 		nodeText(walker.file, first.node)+" and "+nodeText(walker.file, second.node)+" are passed to "+
 			together+" together, and "+how,
+		"pass values that do not contain each other")
+}
+
+// keptPair reports two arguments that share a holder when the callee stores one
+// of them: it lives on under two types, and one of them allows a write that
+// breaks a condition of the other.
+func (walker *ownershipWalker) keptPair(together, calleeName string, first, second *lentArgument) {
+	kept := first
+	if kept.effect.kept == nil {
+		kept = second
+	}
+
+	if kept.effect.kept == nil || first.callback || second.callback ||
+		!slices.ContainsFunc(first.holders, func(current *holder) bool {
+			return current.mutable && slices.Contains(second.holders, current) &&
+				!walker.analyzer.canShare(first.placed(), second.placed(), current.declared)
+		}) {
+		return
+	}
+
+	walker.report(second.node, diagnostic.SecondHolder,
+		nodeText(walker.file, first.node)+" and "+nodeText(walker.file, second.node)+" are passed to "+
+			together+" together, and "+parameterOf(kept.parameter, calleeName)+" is stored"+
+			walker.storesAt(kept.effect.kept)+": the type of one of them allows a write that breaks a condition of "+
+			"the other",
 		"pass values that do not contain each other")
 }
 
@@ -421,6 +456,7 @@ func (walker *ownershipWalker) lentThrough(argument, parameter *shimast.Node, ef
 	lent := lentArgument{
 		node: argument, declared: nil, parameter: declarationName(parameter), holders: nil, effect: effect,
 		callback: false, callbackChanges: false, readonly: walker.analyzer.readonlyParameter(parameter), into: "",
+		promised: isDeclaredMethod(parameter.Parent),
 	}
 
 	if parameter.Type() != nil && parameter.AsParameterDeclaration().DotDotDotToken == nil {
@@ -461,7 +497,7 @@ func (walker *ownershipWalker) lentReceiver(
 	parameter := thisParameterOf(declaration)
 	lent := lentArgument{
 		node: nil, declared: nil, parameter: thisKeyword, holders: nil, effect: effects.receiver, callback: false,
-		callbackChanges: false, readonly: false, into: "",
+		callbackChanges: false, readonly: false, promised: isDeclaredMethod(declaration), into: "",
 	}
 
 	if node.Kind == shimast.KindNewExpression ||
@@ -480,6 +516,10 @@ func (walker *ownershipWalker) lentReceiver(
 	}
 
 	return lent, true
+}
+
+func isDeclaredMethod(declaration *shimast.Node) bool {
+	return declaration.Kind == shimast.KindMethodSignature || declaration.Kind == shimast.KindMethodDeclaration
 }
 
 // lentHolders finds the holders of an argument; a function written as an

@@ -73,7 +73,8 @@ func (walker *ownershipWalker) namesIn(function *shimast.Node) *functionNames {
 	var read func(node *shimast.Node) bool
 
 	read = func(node *shimast.Node) bool {
-		if isTypeNode(node) {
+		// The computed name of a method is read where the method is made.
+		if isTypeNode(node) || node == function.Name() {
 			return false
 		}
 

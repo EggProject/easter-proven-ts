@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"slices"
+	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
@@ -458,7 +459,7 @@ func runningOwners() []string {
 
 // runsLater reports whether a function runs its callbacks after it returned.
 func runsLater(function standardFunction) bool {
-	return function.owner == promiseTypeName || function.owner == promiseLikeName
+	return function.owner == promiseTypeName || function.owner == promiseLikeName || function.name == fromAsyncMethod
 }
 
 func (reader *groupReader) changedByStandard(call *groupCall, function standardFunction) {
@@ -497,7 +498,7 @@ func (reader *groupReader) storedByStandard(call *groupCall, function standardFu
 		// What the callback returns is stored, and not the callback.
 		reader.stored(call.result, call.receiver, call.node)
 		reader.storedInto(call.receiver, call.arguments[:min(singleArgument, len(call.arguments))])
-	case storesArguments(call):
+	case reader.storesArguments(call):
 		reader.storedInto(call.receiver, call.arguments)
 	default:
 	}
@@ -542,6 +543,11 @@ func (reader *groupReader) standardRuns(call *groupCall, function standardFuncti
 	reader.goneThrough(call, function, values)
 	reader.ranByLibrary(values, runKinds(function)...)
 
+	if isConstructorOwner(function.owner) && isMemberAccess(call.callee) && !reader.isNamespace(call.callee) {
+		// A static method makes its result with the class it is called on.
+		reader.ranByLibrary(values, speciesMember)
+	}
+
 	if convertsElements(function, len(call.arguments)) {
 		reader.ranByLibrary(values, convertedMember)
 	}
@@ -562,9 +568,7 @@ func (reader *groupReader) goneThrough(call *groupCall, function standardFunctio
 	}
 }
 
-// libraryValues are the objects a function of the standard library uses. A
-// function written in the project runs as a callback, so only what it returns
-// counts, and some values made in place run nothing.
+// libraryValues are the values a function of the standard library uses.
 func (reader *groupReader) libraryValues(call *groupCall) []*shimast.Node {
 	var values []*shimast.Node
 
@@ -572,13 +576,7 @@ func (reader *groupReader) libraryValues(call *groupCall) []*shimast.Node {
 		values = append(values, call.callee.Expression())
 	}
 
-	for _, argument := range call.arguments {
-		if reader.analyzer.functionValue(argument) == nil || reader.analyzer.returnsObject(argument) {
-			values = append(values, argument)
-		}
-	}
-
-	return slices.DeleteFunc(values, reader.analyzer.runsNothing)
+	return append(values, call.arguments...)
 }
 
 // returnsObject reports whether a function written in the project can return an
@@ -672,6 +670,14 @@ func runKinds(function standardFunction) []memberKind {
 
 const consoleTypeName = "Console"
 
+// fromAsyncMethod goes on with an iterator, and runs its callback, after it
+// returned.
+const fromAsyncMethod = "fromAsync"
+
+// isConstructorOwner reports whether an interface of the standard library
+// declares the static methods of a class: ArrayConstructor.
+func isConstructorOwner(owner string) bool { return strings.HasSuffix(owner, "Constructor") }
+
 // ownerKinds are the members that the functions of one owner can run.
 func ownerKinds() map[string][]memberKind {
 	elements := []memberKind{elementsMember, speciesMember}
@@ -686,7 +692,7 @@ func ownerKinds() map[string][]memberKind {
 		objectConstructor: fields, reflectNamespace: fields,
 		jsonObject: {jsonMember, readMember, convertedMember},
 		// %j writes JSON.
-		consoleTypeName: {convertedMember, readMember, jsonMember, elementsMember},
+		consoleTypeName: {convertedMember, readMember, jsonMember, elementsMember, stackMember, streamMember},
 	}
 	for _, owner := range append(collections(), readonlyMapTypeName, readonlySetTypeName) {
 		kinds[owner] = nil
@@ -737,7 +743,7 @@ func (reader *groupReader) convertedPositions(call *groupCall) {
 func iterates(node *shimast.Node, function standardFunction) bool {
 	return node.Kind == shimast.KindNewExpression ||
 		slices.Contains([]string{
-			"from", fromEntriesMethod, groupByMethod, "all", "allSettled", "any", "race",
+			"from", fromAsyncMethod, fromEntriesMethod, groupByMethod, "all", "allSettled", "any", "race",
 		}, function.name) ||
 		calleeOf(node).Kind == shimast.KindSuperKeyword
 }
@@ -870,7 +876,7 @@ func (reader *groupReader) groupsGiven(call *groupCall) []*valueGroup {
 		groups = append(groups, call.receiver)
 	}
 
-	stores := storesArguments(call)
+	stores := reader.storesArguments(call)
 
 	for _, argument := range call.arguments {
 		if stores || !reader.isCallback(argument) {
@@ -964,12 +970,12 @@ func (analyzer *Analyzer) takenFromLibrary(variable *shimast.Node) bool {
 
 // storesArguments reports whether a function of the standard library stores
 // its arguments in its receiver and does not run them.
-func storesArguments(call *groupCall) bool {
-	if call.callee.Kind != shimast.KindPropertyAccessExpression {
+func (reader *groupReader) storesArguments(call *groupCall) bool {
+	if !isMemberAccess(call.callee) {
 		return false
 	}
 
-	method := call.callee.Name().Text()
+	method, _ := reader.analyzer.accessedName(call.callee)
 	_, stores := arrayChangeArguments()[method]
 
 	return stores || slices.Contains(collectionStores(), method)
@@ -978,7 +984,7 @@ func storesArguments(call *groupCall) bool {
 // runCallbacks handles the functions among the arguments of a function of the
 // standard library: it gives them values of the group given.
 func (reader *groupReader) runCallbacks(call *groupCall, given *valueGroup) {
-	if storesArguments(call) {
+	if reader.storesArguments(call) {
 		return
 	}
 

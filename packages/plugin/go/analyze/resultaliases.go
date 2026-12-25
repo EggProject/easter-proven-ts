@@ -284,17 +284,20 @@ func (analyzer *Analyzer) typeOccursIn(result, container *shimast.Node) bool {
 
 	wanted = analyzer.checker.GetNonNullableType(wanted)
 
-	return analyzer.typeHolds(analyzer.checker.GetTypeAtLocation(container), wanted, map[*shimchecker.Type]bool{})
+	return analyzer.typeHolds(analyzer.checker.GetTypeAtLocation(container),
+		func(part *shimchecker.Type) bool { return part == wanted }, map[*shimchecker.Type]bool{})
 }
 
-// typeHolds searches a type that can refer to itself, and that can make a new
-// type at every step. The search ends after a number of types, and then the
-// type counts as one that does not occur, which keeps less.
-func (analyzer *Analyzer) typeHolds(container, wanted *shimchecker.Type, seen map[*shimchecker.Type]bool) bool {
+// typeHolds searches a type for a wanted one. A type can refer to itself, and
+// can make a new type at every step: the search ends after a number of types,
+// and then the wanted one counts as one that does not occur, which keeps less.
+func (analyzer *Analyzer) typeHolds(
+	container *shimchecker.Type, wanted func(part *shimchecker.Type) bool, seen map[*shimchecker.Type]bool,
+) bool {
 	switch {
 	case container == nil || seen[container] || len(seen) >= settings.MaximumSearchedTypes:
 		return false
-	case container == wanted:
+	case wanted(container):
 		return true
 	case container.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
 		return slices.ContainsFunc(container.Types(), func(member *shimchecker.Type) bool {

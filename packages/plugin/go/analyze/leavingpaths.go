@@ -460,10 +460,12 @@ func (walker *ownershipWalker) reportPending(value *shimast.Node, last *lastCode
 		"let "+last.how+" have a new object with the same fields")
 }
 
-// changesPending reports a value a return gives that the code which runs at last
+// changesPending records what a change can break, and reports a value a return gives that the code which runs at last
 // changes through a type that does not keep its conditions: the proof of the
 // returned value was made before.
 func (walker *ownershipWalker) changesPending(node *shimast.Node, holders []*holder, declared *shape) {
+	walker.loosens(node, holders, declared)
+
 	if walker.finishing == settings.EmptyLength || walker.summary != nil || walker.function == nil {
 		return
 	}

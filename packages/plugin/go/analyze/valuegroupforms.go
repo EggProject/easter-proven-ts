@@ -157,6 +157,10 @@ func (reader *groupReader) identifier(node *shimast.Node) {
 			entry.lost(reader.unproven(node))
 		}
 	}
+
+	disturbed := reader.analyzer.disturbedByGlobal(node)
+	reader.others = reader.others || disturbed.others
+	reader.throws = reader.throws || disturbed.throws
 }
 
 func (reader *groupReader) parameter(node *shimast.Node) {
@@ -634,7 +638,7 @@ func (reader *groupReader) accessor(node *shimast.Node, kind memberKind) {
 
 	name, known := reader.analyzer.accessedName(node)
 	if !known {
-		reader.ranByLibrary([]*shimast.Node{node.Expression()}, reader.analyzer.unnamedMembers(node.Expression(), kind))
+		reader.ranByLibrary([]*shimast.Node{node.Expression()}, reader.analyzer.membersBehind(node, kind))
 
 		return
 	}

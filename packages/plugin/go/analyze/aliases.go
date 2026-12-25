@@ -316,15 +316,15 @@ func arrayShapeOf(handle *arrayHandle) *shape {
 }
 
 // expose marks a container, every container it was read from, and their
-// origins.
+// origins. The origins can lead back to it (identitySearch).
 func (prover *prover) expose(current *identity) {
-	for ; current != nil; current = current.parent() {
-		prover.markExposed(current)
+	search := identitySearch{holds: func(reached *identity) bool {
+		prover.markExposed(reached)
 
-		for _, origin := range current.sources() {
-			prover.expose(origin)
-		}
-	}
+		return false
+	}, seen: nil, elements: true}
+
+	search.finds(current, false)
 }
 
 // markExposed records the epoch a container is first exposed in, and the

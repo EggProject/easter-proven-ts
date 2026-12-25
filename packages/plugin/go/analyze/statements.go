@@ -243,7 +243,11 @@ func (prover *prover) executeUnknownBecause(statement *shimast.Node, why string)
 				clause.ForEachChild(prover.executePart)
 			}
 		default:
-			prover.executePart(child)
+			if isLoopTarget(child) {
+				prover.assign(child, prover.opaqueOf(child, nodeText(prover.file, child)+" ("+why+")"))
+			} else {
+				prover.executePart(child)
+			}
 		}
 
 		return false

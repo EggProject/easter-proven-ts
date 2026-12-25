@@ -38,8 +38,10 @@ type parameterEffect struct {
 	// allows a write the declared type of the parameter does not, or a type that
 	// is not known.
 	loosened bool
-	// changed is set when the value, or a part of it, can be written.
+	// changed is set when the value, or a part of it, can be written, and
+	// written when a body of the project was seen to do it.
 	changed bool
+	written bool
 	// returned is set when the result of the call can be the value, hold it or
 	// be a part of it.
 	returned bool
@@ -57,7 +59,7 @@ func invisiblePlace() *keptPlace { return &keptPlace{file: nil, node: nil, unpro
 // noEffect is the effect on an argument that is only read.
 func noEffect() parameterEffect {
 	return parameterEffect{
-		kept: nil, awaited: nil, asserted: false, loosened: false, changed: false, returned: false,
+		kept: nil, awaited: nil, asserted: false, loosened: false, changed: false, written: false, returned: false,
 		escaped: nil, thrown: false, enclosed: false,
 	}
 }
@@ -66,7 +68,7 @@ func noEffect() parameterEffect {
 func anyEffect() parameterEffect {
 	return parameterEffect{
 		kept: invisiblePlace(), escaped: invisiblePlace(), awaited: nil, asserted: false, loosened: false,
-		changed: true, returned: true, thrown: true, enclosed: true,
+		changed: true, written: false, returned: true, thrown: true, enclosed: true,
 	}
 }
 
@@ -190,6 +192,7 @@ func (effect parameterEffect) joined(other parameterEffect) parameterEffect {
 	effect.asserted = effect.asserted || other.asserted
 	effect.loosened = effect.loosened || other.loosened
 	effect.changed = effect.changed || other.changed
+	effect.written = effect.written || other.written
 	effect.returned = effect.returned || other.returned
 	effect.thrown = effect.thrown || other.thrown
 	effect.enclosed = effect.enclosed || other.enclosed
@@ -662,7 +665,7 @@ func anyEffects() *functionEffects {
 		disturbed: anyDisturbance(), byLibrary: anyDisturbance(), unknown: true, callsBack: true,
 		surrounding: noEffect(),
 	}
-	effects.receiver.changed = true
+	effects.receiver.changed, effects.receiver.written = true, true
 
 	return effects
 }

@@ -26,7 +26,7 @@ func (walker *ownershipWalker) accessed(node *shimast.Node, kind memberKind, sto
 	object := node.Expression()
 
 	if name, known := walker.analyzer.accessedName(node); !known {
-		walker.unnamedAccess(object, kind)
+		walker.unnamedAccess(node, kind)
 	} else if effects := walker.analyzer.accessorEffects(node, name, kind); effects == nil {
 		return
 	} else {
@@ -43,8 +43,8 @@ func (walker *ownershipWalker) accessed(node *shimast.Node, kind memberKind, sto
 
 // unnamedAccess handles a member whose name is not written there: every
 // accessor of the project can be behind it.
-func (walker *ownershipWalker) unnamedAccess(object *shimast.Node, kind memberKind) {
-	if walker.analyzer.unnamedRuns(object, kind) {
+func (walker *ownershipWalker) unnamedAccess(access *shimast.Node, kind memberKind) {
+	if walker.analyzer.libraryRuns([]*shimast.Node{access.Expression()}, walker.analyzer.membersBehind(access, kind)) {
 		walker.unanalysedCall()
 	}
 }
@@ -88,11 +88,15 @@ func (walker *ownershipWalker) givenToSetter(node, stored *shimast.Node, functio
 	})
 }
 
-// unnamedRuns reports whether reading or writing a member of a value under a
-// name that is not known can run an accessor that changes something. An array
-// has one only where the project defines it for an element.
-func (analyzer *Analyzer) unnamedRuns(object *shimast.Node, kind memberKind) bool {
-	return analyzer.libraryRuns([]*shimast.Node{object}, analyzer.unnamedMembers(object, kind))
+// membersBehind are the accessors that can be behind an element access whose
+// key is not known. A number names an element of an array.
+func (analyzer *Analyzer) membersBehind(access *shimast.Node, kind memberKind) memberKind {
+	if kind == getterMember && analyzer.isPosition(access) &&
+		!analyzer.hidesType(access.AsElementAccessExpression().ArgumentExpression) {
+		return elementsMember
+	}
+
+	return analyzer.unnamedMembers(access.Expression(), kind)
 }
 
 // unnamedMembers are the accessors that can be behind a member whose name is
@@ -102,7 +106,7 @@ func (analyzer *Analyzer) unnamedMembers(object *shimast.Node, kind memberKind) 
 	case kind == setterMember:
 		return writeMember
 	case analyzer.isArrayLikeNode(object):
-		return elementsMember
+		return listMember
 	default:
 		return readMember
 	}
@@ -398,7 +402,7 @@ func (walker *ownershipWalker) readFields(spread *shimast.Node) {
 // the project that changes something. The type does not show every field, so
 // every such getter counts, unless the value is an array.
 func (analyzer *Analyzer) fieldsRun(value *shimast.Node) bool {
-	return analyzer.unnamedRuns(value, getterMember)
+	return analyzer.libraryRuns([]*shimast.Node{value}, analyzer.unnamedMembers(value, getterMember))
 }
 
 // implicitRun applies what evaluating an expression runs without a call: a
@@ -432,6 +436,10 @@ func (analyzer *Analyzer) implicitEffects(node *shimast.Node) (*functionEffects,
 		return analyzer.getterEffects(node)
 	case shimast.KindPropertyAccessExpression:
 		return analyzer.getterEffects(node)
+	case shimast.KindIdentifier:
+		disturbed := analyzer.disturbedByGlobal(node)
+
+		return nil, !disturbed.changesNothing()
 	case shimast.KindBinaryExpression:
 		return nil, analyzer.operatorRuns(node.AsBinaryExpression())
 	case shimast.KindPostfixUnaryExpression:
@@ -488,7 +496,8 @@ func (analyzer *Analyzer) spreadFieldsRun(property *shimast.Node) bool {
 func (analyzer *Analyzer) getterEffects(node *shimast.Node) (*functionEffects, bool) {
 	name, known := analyzer.accessedName(node)
 	if !known {
-		return nil, analyzer.unnamedRuns(node.Expression(), getterMember)
+		return nil, analyzer.libraryRuns(
+			[]*shimast.Node{node.Expression()}, analyzer.membersBehind(node, getterMember))
 	}
 
 	effects := analyzer.accessorEffects(node, name, getterMember)

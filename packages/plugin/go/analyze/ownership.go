@@ -57,6 +57,8 @@ type holder struct {
 	// position is which argument of the call a parameter holds, or
 	// receiverPosition.
 	position int
+	// shared marks the holder that the names of a pattern have in common.
+	shared bool
 	// mutable marks a value whose declared type can be an object or an array
 	// that code can change: its type is a condition the prover relies on, so a
 	// second holder of it could break it.
@@ -166,6 +168,11 @@ type ownershipState struct {
 	// started are the holders of what a call still uses that Promise.all runs
 	// together with the elements after it.
 	started map[*holder]startedUse
+	// placed are the places outside the function that hold a value.
+	placed map[*holder][]placedValue
+	// loosened are the holders of a pattern whose value was changed through a
+	// type that does not keep every condition.
+	loosened map[*holder]looseChange
 	// awaited is the first await on a path to this point, or nil: the code
 	// from here on can run after the function returned its promise.
 	awaited *shimast.Node
@@ -179,6 +186,8 @@ func newOwnershipState() *ownershipState {
 		reached:  map[*shimast.Symbol][]*holder{},
 		released: map[*shimast.Symbol]releasedVariable{},
 		started:  map[*holder]startedUse{},
+		placed:   map[*holder][]placedValue{},
+		loosened: map[*holder]looseChange{},
 		awaited:  nil,
 	}
 }
@@ -191,6 +200,8 @@ func (state *ownershipState) copied() *ownershipState {
 		reached:  maps.Clone(state.reached),
 		released: maps.Clone(state.released),
 		started:  maps.Clone(state.started),
+		placed:   maps.Clone(state.placed),
+		loosened: maps.Clone(state.loosened),
 		awaited:  state.awaited,
 	}
 }
@@ -225,6 +236,8 @@ func (state *ownershipState) add(other *ownershipState) bool {
 func (state *ownershipState) addCaptured(other *ownershipState) bool {
 	grown := addMissing(state.captured, other.captured)
 	grown = addMissing(state.released, other.released) || grown
+	grown = state.addPlaced(other.placed) || grown
+	grown = addMissing(state.loosened, other.loosened) || grown
 
 	return addMissing(state.started, other.started) || grown
 }
@@ -296,6 +309,8 @@ func (state *ownershipState) replace(old, replacement *holder) {
 	for symbol, holders := range state.reached {
 		state.reached[symbol] = renamed(holders, old, replacement)
 	}
+
+	state.replacePlaced(old, replacement)
 
 	if record, moved := state.moved[old]; moved {
 		state.addMoved(map[*holder]moveRecord{replacement: record})
@@ -457,6 +472,8 @@ type ownershipWalker struct {
 	// captured, and rejected are those a promise can be rejected with.
 	enclosed map[*holder]bool
 	rejected map[*holder]bool
+	// sharedParts are the holders that the names of a pattern have in common.
+	sharedParts map[*shimast.Node]*holder
 	// capturedNames remembers what a nested function captures.
 	capturedNames map[*shimast.Node][]capturedName
 	// functionNames remembers the names in the code of a nested function, and
@@ -505,7 +522,7 @@ func (analyzer *Analyzer) newOwnershipWalker(file *shimast.SourceFile, function 
 		thrown: nil, unnamed: map[*shimast.Symbol]bool{}, finishing: settings.EmptyLength, moves: settings.EmptyLength,
 		enclosed: map[*holder]bool{}, rejected: map[*holder]bool{},
 		capturedNames: map[*shimast.Node][]capturedName{}, laterFunctions: map[*shimast.Node]*laterCode{},
-		functionNames: map[*shimast.Node]*functionNames{},
+		functionNames: map[*shimast.Node]*functionNames{}, sharedParts: map[*shimast.Node]*holder{},
 	}
 	walker.thrown = walker.unnamedValue()
 	walker.receiver = walker.receiverHolder()
@@ -619,8 +636,12 @@ func (walker *ownershipWalker) walkBody(function *shimast.Node) {
 func (walker *ownershipWalker) keepsProperties(function *shimast.Node) {
 	for _, parameter := range argumentParameters(function) {
 		if isParameterProperty(parameter) {
-			walker.keep(walker.symbolHolders(walker.symbolOf(parameter.Name())), walker.placeOf(parameter),
-				walker.analyzer.shapeOf(parameter.Type()))
+			holders, declared := walker.symbolHolders(walker.symbolOf(parameter.Name())),
+				walker.analyzer.shapeOf(parameter.Type())
+			walker.keep(holders, walker.placeOf(parameter), declared)
+			walker.places(holders, placedValue{
+				declared: declared, at: parameter.Name(), into: "the field " + declarationName(parameter),
+			})
 		}
 	}
 }
@@ -731,7 +752,7 @@ func (walker *ownershipWalker) parameterHolder(symbol *shimast.Symbol, declarati
 func (walker *ownershipWalker) newHolder(symbol *shimast.Symbol, declaration *shimast.Node) *holder {
 	created := &holder{
 		symbol: symbol, declared: nil, name: symbol.Name(), kind: holderOuter, position: receiverPosition,
-		iterated: nil, mutable: walker.analyzer.mutableDeclaration(declaration), origin: nil, apart: nil,
+		iterated: nil, mutable: walker.analyzer.mutableDeclaration(declaration), origin: nil, apart: nil, shared: false,
 	}
 
 	created.declared = walker.analyzer.bindingType(symbol)
@@ -816,7 +837,7 @@ func (walker *ownershipWalker) capturedByMove(owner *shimast.Node) bool {
 func (walker *ownershipWalker) receiverHolder() *holder {
 	receiver := &holder{
 		symbol: nil, declared: nil, name: thisKeyword, kind: holderUnknown, position: receiverPosition, mutable: false,
-		iterated: nil, origin: nil, apart: nil,
+		iterated: nil, origin: nil, apart: nil, shared: false,
 	}
 	if walker.function == nil {
 		return receiver
@@ -945,6 +966,8 @@ func (walker *ownershipWalker) bindTo(name *shimast.Node, from []*holder) {
 
 		return false
 	})
+
+	walker.sharesParts(name, boundNames(name), from)
 }
 
 // bindElement binds one part of a pattern, whose key and default value are
@@ -1093,6 +1116,10 @@ func (walker *ownershipWalker) usedHolders(identifier *shimast.Node, holders []*
 			walker.reportUseAfterMove(identifier, nodeText(walker.file, identifier), &record)
 
 			return
+		}
+
+		if change, loosened := walker.state.loosened[current]; loosened {
+			walker.usedLoosened(identifier, change)
 		}
 	}
 }
@@ -1282,6 +1309,8 @@ func (walker *ownershipWalker) returned(value *shimast.Node) {
 		}
 	}
 
+	walker.returnsValue(value, holders)
+
 	if reasons := notOwnedReasons(holders); reasons != "" {
 		walker.report(value, diagnostic.SecondHolder,
 			nodeText(walker.file, value)+" is returned: "+reasons,
@@ -1301,6 +1330,7 @@ func (walker *ownershipWalker) markMoved(current *holder, holders []*holder, rec
 		moved.element = holders[index]
 	}
 
+	walker.places([]*holder{current}, placedValue{declared: record.declared, at: record.at, into: record.into})
 	walker.state.moved[current] = moved
 	walker.moves++
 	walker.disturbsStarted(record.at, []*holder{current})

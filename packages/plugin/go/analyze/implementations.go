@@ -39,7 +39,21 @@ const (
 	speciesMember
 	// proxyMember is a member that only a Proxy runs.
 	proxyMember
+	// listMember is a getter that can belong to an array.
+	listMember
+	// flagsMember is what reading the flags of a regular expression runs, and
+	// stackMember what making the stack of an error runs.
+	flagsMember
+	stackMember
+	// streamMember is what the console runs to write a line.
+	streamMember
+	// globalMember is the getter behind a name of the global object.
+	globalMember
 )
+
+// onlyPlaced, joined to one of the kinds above, leaves out the members that
+// cannot stand in an object the library made.
+const onlyPlaced memberKind = 1 << 8
 
 // isRunByLibrary reports whether the language or the standard library runs the
 // members of a kind.
@@ -180,6 +194,13 @@ type memberIndex struct {
 	bringsFunctions bool
 	// generates is set when the project has a generator.
 	generates bool
+	// brought are the types of the objects that code outside the project made, by
+	// the members that hold a value: a getter of that code can be behind each
+	// (broughtgetters.go). readsBrought remembers the types that fit one.
+	brought      map[string][]*shimchecker.Type
+	readsBrought map[*shimchecker.Type]bool
+	// sends is set when code outside the project gets an object of the project.
+	sends bool
 	// moves is set when the project gives an object the members of another one,
 	// as its own or through the prototype (collectMove).
 	moves bool
@@ -330,7 +351,9 @@ func classOfMember(declaration *shimast.Node) *shimast.Node {
 // interface does not show whether a field is an accessor, so the name decides.
 func (analyzer *Analyzer) accessorEffects(node *shimast.Node, name string, kind memberKind) *functionEffects {
 	key := memberKey{name: name, kind: kind}
-	if !analyzer.hasMember(key) {
+	behind := analyzer.disturbedByUnseenGetter(node, name, kind)
+
+	if !analyzer.hasMember(key) && behind.changesNothing() {
 		return nil
 	}
 
@@ -348,8 +371,49 @@ func (analyzer *Analyzer) accessorEffects(node *shimast.Node, name string, kind 
 
 	named := analyzer.disturbanceByName(key)
 	result.disturbed = result.disturbed.joined(&named)
+	result.disturbed = result.disturbed.joined(&behind)
 
 	return result
+}
+
+// disturbedByUnseenGetter is what a getter does that is not one of the project:
+// one of code outside the project can do everything, and two of the library run
+// code of the project: get RegExp.prototype.flags reads the other flags (ECMAScript),
+// and the stack of an error is made by Error.prepareStackTrace (V8).
+func (analyzer *Analyzer) disturbedByUnseenGetter(node *shimast.Node, name string, kind memberKind) disturbance {
+	if kind != getterMember {
+		return noDisturbance()
+	}
+
+	if analyzer.isBrought(node.Expression(), name) {
+		return anyDisturbance()
+	}
+
+	runs, found := map[string]memberKind{flagsName: flagsMember, "stack": stackMember}[name]
+	if !found {
+		return noDisturbance()
+	}
+
+	return analyzer.disturbedByLibrary([]*shimast.Node{node.Expression()}, runs)
+}
+
+// disturbedByGlobal is what reading a name does that the project does not
+// declare: a getter it defined for the global object can be behind it.
+func (analyzer *Analyzer) disturbedByGlobal(name *shimast.Node) disturbance {
+	if len(analyzer.memberIndex().getters(name.Text())) == settings.EmptyLength ||
+		!shimast.IsExpressionNode(name) || !analyzer.isGlobalName(name) {
+		return noDisturbance()
+	}
+
+	return analyzer.disturbanceByName(memberKey{name: name.Text(), kind: globalMember | onlyPlaced})
+}
+
+// isGlobalName reports whether a name can be one of the global object: nothing
+// in the project gives it a value.
+func (analyzer *Analyzer) isGlobalName(name *shimast.Node) bool {
+	symbol := analyzer.valueSymbol(name)
+
+	return analyzer.namesGlobal(name) || isAmbient(symbol.ValueDeclaration())
 }
 
 // declaredAccessor is the accessor with a visible body that TypeScript finds
@@ -466,7 +530,7 @@ func (analyzer *Analyzer) disturbanceOfMember(member memberFunction, kind member
 	switch {
 	case !kind.isRunByLibrary():
 		return effects.disturbed, finished
-	case kind == speciesMember:
+	case kind&^onlyPlaced == speciesMember:
 		// A constructor writes the fields of the object it makes.
 		return effects.byLibrary.withoutValues(), finished
 	default:
@@ -491,7 +555,8 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		fitting: map[fittingKey][]memberFunction{}, replaced: map[string]bool{}, errorClasses: nil, givesErrors: false,
 		crossed: map[crossing]bool{}, typedCalls: nil, bringsFunctions: false,
 		thisUsers: nil, namesThis: map[*shimast.Node]bool{}, taken: map[takenMember]bool{},
-		detached: map[*shimast.Node]bool{},
+		detached: map[*shimast.Node]bool{}, brought: map[string][]*shimchecker.Type{},
+		readsBrought: map[*shimchecker.Type]bool{}, sends: false,
 	}
 
 	for _, file := range analyzer.program.SourceFiles() {

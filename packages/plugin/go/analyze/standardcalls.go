@@ -151,6 +151,10 @@ func (walker *ownershipWalker) standardCall(node, callee *shimast.Node) {
 		walker.writesCollection(node, callee, function.name)
 	case isReading(function) && !resumesCode(function):
 		walker.readsArguments(node, callee)
+	case slices.Contains(runningOwners(), function.owner):
+		// values.values().forEach(keep) gives keep the values of the iterator.
+		walker.callbacks(node, walker.argumentHolders(node, callee))
+		walker.outsideCall(node)
 	default:
 		walker.outsideCall(node)
 	}
@@ -386,7 +390,7 @@ func writtenArguments(function standardFunction, arguments []*shimast.Node) argu
 // writesCollection handles the methods that change a Map, a Set and their
 // weak forms.
 func (walker *ownershipWalker) writesCollection(node, callee *shimast.Node, method string) {
-	if callee.Kind != shimast.KindPropertyAccessExpression {
+	if !isMemberAccess(callee) {
 		walker.outsideCall(node)
 
 		return
@@ -427,7 +431,7 @@ func (walker *ownershipWalker) storesComputed(node, collection *shimast.Node) {
 // only weakly.
 func (walker *ownershipWalker) registersValue(node, callee *shimast.Node, method string) {
 	arguments := node.Arguments()
-	if callee.Kind != shimast.KindPropertyAccessExpression ||
+	if !isMemberAccess(callee) ||
 		slices.ContainsFunc(arguments, func(argument *shimast.Node) bool {
 			return argument.Kind == shimast.KindSpreadElement
 		}) {

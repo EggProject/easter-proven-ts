@@ -16,8 +16,10 @@ import (
 // types by their structure, and an assertion gives any type. So the names
 // decide, as for a call of a member (effectsOfMember): every function of the
 // project that stands under a name the language or the library uses there can
-// run. Only a value that TypeScript calls a number, a text or a boolean is
-// believed to have none.
+// run. A value that TypeScript calls a number, a text or a boolean, and an
+// object the library made in place, have only the members of the library: there
+// a function runs only when the project put it into an object of the library
+// (onlyPlaced), such as String.prototype.
 //
 // The names are the well-known symbols and the names the abstract operations
 // of the language read (ECMAScript 2026, https://tc39.es/ecma262/2026/):
@@ -51,8 +53,15 @@ func conversionNames() []string {
 }
 
 func conversionGetters() []string {
+	return append(flagGetters(),
+		symbolNameSign+"toStringTag", "name", "message", lengthName, constructorMember, "source", flagsName)
+}
+
+// flagsName is the getter of a regular expression that reads flagGetters.
+const flagsName = "flags"
+
+func flagGetters() []string {
 	return []string{
-		symbolNameSign + "toStringTag", "name", "message", lengthName, constructorMember, "source", "flags",
 		"hasIndices", "global", "ignoreCase", "multiline", "dotAll", "unicode", "unicodeSets", "sticky",
 	}
 }
@@ -74,7 +83,7 @@ func matchNames() []string {
 	}
 }
 
-func matchGetters() []string { return []string{"flags", "lastIndex", "source"} }
+func matchGetters() []string { return append(flagGetters(), flagsName, "lastIndex", "source") }
 
 // runMembers are the functions of the project that the library can run for a
 // key of one of its kinds.
@@ -84,10 +93,14 @@ func (analyzer *Analyzer) runMembers(key memberKey) []memberFunction {
 		return known
 	}
 
-	index.runs[key] = distinct(append(
-		index.membersOfRun(key),
-		append(slices.Clone(index.functions[memberKey{name: anyName, kind: calledMember}]),
-			index.functions[memberKey{name: anyName, kind: getterMember}]...)...))
+	members := slices.Concat(index.membersOfRun(memberKey{name: key.name, kind: key.kind &^ onlyPlaced}),
+		index.functions[memberKey{name: anyName, kind: calledMember}],
+		index.functions[memberKey{name: anyName, kind: getterMember}])
+	if key.kind&onlyPlaced != noFlags {
+		members = slices.DeleteFunc(members, func(member memberFunction) bool { return !index.reachesLibrary(member) })
+	}
+
+	index.runs[key] = distinct(members)
 
 	return index.runs[key]
 }
@@ -136,7 +149,16 @@ func (index *memberIndex) namedRuns(name string) map[memberKind]func() []memberF
 		readMember:     func() []memberFunction { return slices.Clone(index.kinds[getterMember]) },
 		writeMember:    func() []memberFunction { return slices.Clone(index.kinds[setterMember]) },
 		jsonMember:     either([]string{toTextMethod}, nil),
-		promiseMember:  either(promiseNames(), nil),
+		promiseMember:  func() []memberFunction { return append(index.callable(promiseNames()...), index.resolvers()...) },
+		listMember:     index.ofList,
+		globalMember:   either(nil, []string{name}),
+		flagsMember:    either(nil, flagGetters()),
+		stackMember:    either([]string{"prepareStackTrace"}, []string{"name", "message"}),
+		streamMember: func() []memberFunction {
+			return slices.DeleteFunc(index.callable("write"), func(member memberFunction) bool {
+				return !index.reachesLibrary(member)
+			})
+		},
 		setMember:      either(setNames(), nil),
 		matchMember:    either(matchNames(), matchGetters()),
 		instanceMember: either([]string{hasInstanceSymbol}, []string{"prototype"}),
@@ -191,6 +213,24 @@ func (index *memberIndex) reachesLibrary(member memberFunction) bool {
 	return member.placed || member.written || index.moves
 }
 
+// resolvers are the functions that the static methods of Promise run to make a
+// promise of each value: resolve of a class that extends Promise, or one put in
+// the place of Promise.resolve.
+func (index *memberIndex) resolvers() []memberFunction {
+	return slices.DeleteFunc(index.callable("resolve"), func(member memberFunction) bool {
+		return !member.inherits && !index.reachesLibrary(member)
+	})
+}
+
+// ofList are the getters that can belong to an array: of its elements, and any
+// other one of a class that extends Array, one the project defines for an
+// object of the library, or one behind an assertion.
+func (index *memberIndex) ofList() []memberFunction {
+	return slices.DeleteFunc(slices.Clone(index.kinds[getterMember]), func(member memberFunction) bool {
+		return !index.disguised && !index.standsInArray(member)
+	})
+}
+
 // numbered are the getters of the elements of an array.
 func (index *memberIndex) numbered() []memberFunction {
 	var found []memberFunction
@@ -209,8 +249,10 @@ func (index *memberIndex) numbered() []memberFunction {
 // project names instead of them.
 func (index *memberIndex) species() []memberFunction {
 	found := slices.Clone(index.inheriting)
-	if len(index.callable(speciesSymbol, constructorMember)) > settings.EmptyLength {
-		found = append(found, unknownMember())
+	if named := index.callable(speciesSymbol, constructorMember); len(named) > settings.EmptyLength {
+		unknown := unknownMember()
+		unknown.placed = slices.ContainsFunc(named, index.reachesLibrary)
+		found = append(found, unknown)
 	}
 
 	return found
@@ -222,17 +264,15 @@ func (index *memberIndex) species() []memberFunction {
 func (analyzer *Analyzer) disturbedByLibrary(values []*shimast.Node, kinds ...memberKind) disturbance {
 	result := noDisturbance()
 
-	values = slices.DeleteFunc(slices.Clone(values), func(value *shimast.Node) bool {
-		return !analyzer.canBeObject(value)
-	})
-	if len(values) == settings.EmptyLength {
-		return result
-	}
-
-	for _, kind := range kinds {
+	for _, kind := range analyzer.kindsRunFor(values, kinds) {
 		disturbed := analyzer.disturbanceByName(memberKey{name: anyName, kind: kind})
 		disturbed.others = disturbed.others || disturbed.hands && kind.givesValues()
 		result = result.joined(&disturbed)
+	}
+
+	if slices.Contains(kinds, readMember) && slices.ContainsFunc(values, analyzer.readsBrought) {
+		unknown := anyDisturbance()
+		result = result.joined(&unknown)
 	}
 
 	if result.closes && slices.ContainsFunc(values, analyzer.holdsMembers) {
@@ -244,12 +284,41 @@ func (analyzer *Analyzer) disturbedByLibrary(values []*shimast.Node, kinds ...me
 	return result
 }
 
+// kindsRunFor are the kinds that can run a function of the project for one of
+// some values. What the library made in place, and a value that is no object,
+// have only the functions put into an object of the library, and the conversion
+// of a value that is no object runs none (ECMAScript, ToPrimitive).
+func (analyzer *Analyzer) kindsRunFor(values []*shimast.Node, kinds []memberKind) []memberKind {
+	made, plain := false, false
+
+	for _, value := range values {
+		switch {
+		case !analyzer.canBeObject(value):
+			plain = true
+		case analyzer.runsNothing(value), analyzer.functionValue(value) != nil && !analyzer.returnsObject(value):
+			made = true
+		default:
+			return kinds
+		}
+	}
+
+	var run []memberKind
+
+	for _, kind := range kinds {
+		if made || plain && !slices.Contains([]memberKind{convertedMember, readMember, elementsMember}, kind) {
+			run = append(run, kind|onlyPlaced)
+		}
+	}
+
+	return run
+}
+
 // givesValues reports whether the members of a kind can get a value the project
 // made, which can be a function: an element of a set, the value a setter gets,
 // the one that instanceof asks about.
 func (kind memberKind) givesValues() bool {
 	return slices.Contains(
-		[]memberKind{setMember, matchMember, instanceMember, writeMember, speciesMember, proxyMember}, kind)
+		[]memberKind{setMember, matchMember, instanceMember, writeMember, speciesMember, proxyMember}, kind&^onlyPlaced)
 }
 
 // canBeObject reports whether a value can be an object: its own type says so,

@@ -412,11 +412,9 @@ func literalPropertyName(name *shimast.Node) (string, bool) {
 // unanalysed value, read once.
 func (prover *prover) bindUnknownPattern(pattern *shimast.Node) {
 	if pattern.Kind == shimast.KindBindingElement {
-		if name := pattern.Name(); name != nil && name.Kind == shimast.KindIdentifier {
-			prover.bindDestructured(name)
+		prover.bindUnknownElement(pattern)
 
-			return
-		}
+		return
 	}
 
 	pattern.ForEachChild(func(child *shimast.Node) bool {
@@ -424,6 +422,25 @@ func (prover *prover) bindUnknownPattern(pattern *shimast.Node) {
 
 		return false
 	})
+}
+
+// bindUnknownElement evaluates the computed key and the default value of an
+// element and binds its names.
+func (prover *prover) bindUnknownElement(element *shimast.Node) {
+	binding := element.AsBindingElement()
+	if binding.PropertyName != nil && binding.PropertyName.Kind == shimast.KindComputedPropertyName {
+		prover.value(binding.PropertyName.Expression())
+	}
+
+	prover.standsIn(binding.Initializer)
+
+	switch name := element.Name(); {
+	case name == nil:
+	case name.Kind == shimast.KindIdentifier:
+		prover.bindDestructured(name)
+	default:
+		prover.bindUnknownPattern(name)
+	}
 }
 
 // bindDestructured binds a name of a destructuring pattern.

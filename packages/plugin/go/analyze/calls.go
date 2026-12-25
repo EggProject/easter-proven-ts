@@ -28,10 +28,36 @@ func (prover *prover) callGiving(
 	node *shimast.Node, resultOf func(declaration *shimast.Node, arguments []value) (value, bool),
 ) value {
 	callee := skipOuter(node.Expression())
-	if result, found := prover.specialCall(node, callee); found {
+
+	if node.Kind == shimast.KindCallExpression && node.AsCallExpression().QuestionDotToken != nil {
+		return prover.optionalCall(node, callee, resultOf)
+	}
+
+	if result, found := prover.builtin(node, callee); found {
 		return result
 	}
 
+	return prover.plainCall(node, callee, resultOf)
+}
+
+// optionalCall evaluates callee?.(...): what a call asks for has to hold for
+// the case that it runs. Whether it ran is not known, so neither its result nor
+// what its arguments assign is.
+func (prover *prover) optionalCall(
+	node, callee *shimast.Node, resultOf func(declaration *shimast.Node, arguments []value) (value, bool),
+) value {
+	label := nodeText(prover.file, node)
+
+	prover.plainCall(node, callee, resultOf)
+	prover.havoc(node, "assigned in "+label+", which can be left out")
+
+	return prover.opaqueOf(node, label)
+}
+
+// plainCall evaluates a call of a function that is there.
+func (prover *prover) plainCall(
+	node, callee *shimast.Node, resultOf func(declaration *shimast.Node, arguments []value) (value, bool),
+) value {
 	then, receiver := prover.calledOn(node, callee)
 
 	if result, found := prover.modelledArrayCall(node, callee, receiver); found {
@@ -162,7 +188,7 @@ func (prover *prover) libraryWrites(
 		prover.exposeValue(arguments[settings.FirstElement])
 	}
 
-	if receiver.array != nil && callee.Kind == shimast.KindPropertyAccessExpression {
+	if receiver.array != nil && isMemberAccess(callee) {
 		prover.elementsGiven(node, receiver.array)
 	}
 }
@@ -328,19 +354,6 @@ func (prover *prover) values(nodes []*shimast.Node) []value {
 	}
 
 	return evaluated
-}
-
-// specialCall evaluates an optional call (not analysed) and a Math or Number
-// builtin.
-func (prover *prover) specialCall(node, callee *shimast.Node) (value, bool) {
-	if node.Kind == shimast.KindCallExpression && node.AsCallExpression().QuestionDotToken != nil {
-		prover.walk(node)
-		prover.startEpoch()
-
-		return prover.opaqueOf(node, nodeText(prover.file, node)), true
-	}
-
-	return prover.builtin(node, callee)
 }
 
 // excludedPackage returns the excluded package that declares a callee, or "".

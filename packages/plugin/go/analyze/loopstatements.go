@@ -149,7 +149,7 @@ func (prover *prover) executeForOf(statement *shimast.Node) {
 	specification.iteration = func() bool {
 		name := loopVariable(loop.Initializer)
 		if name == nil {
-			prover.value(loop.Initializer)
+			prover.bindLoopTarget(loop.Initializer, iterable, label)
 		} else {
 			element, facts := prover.iterationElement(iterable, name, label)
 			prover.path = append(appendTerm(prover.path), facts...)
@@ -163,6 +163,20 @@ func (prover *prover) executeForOf(statement *shimast.Node) {
 		return prover.executeStatement(loop.Statement)
 	}
 	prover.runLoop(specification)
+}
+
+// bindLoopTarget handles what a for...of loop gives its values to when it is no
+// single new variable: for (order.price of prices), for (const [name] of names).
+func (prover *prover) bindLoopTarget(target *shimast.Node, iterable value, label string) {
+	if target.Kind == shimast.KindVariableDeclarationList {
+		prover.value(target)
+
+		return
+	}
+
+	element, facts := prover.iteratedElement(iterable, target, label)
+	prover.path = append(appendTerm(prover.path), facts...)
+	prover.assign(target, element)
 }
 
 // iterate sets the length of the array a loop iterates and, when bounded

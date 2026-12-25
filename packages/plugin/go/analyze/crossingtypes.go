@@ -61,6 +61,7 @@ func (analyzer *Analyzer) collectCrossing(node *shimast.Node) {
 // collectOutsideName handles a name that stands for a value from outside.
 func (analyzer *Analyzer) collectOutsideName(name *shimast.Node) {
 	if symbol := analyzer.valueSymbol(name); symbol != nil && analyzer.comesFromOutside(symbol) {
+		analyzer.bringsGetters(analyzer.checker.GetTypeAtLocation(name))
 		analyzer.comesIn(name)
 		analyzer.bringsName(name)
 	}
@@ -89,6 +90,7 @@ func (analyzer *Analyzer) collectCrossingCall(node *shimast.Node) {
 	default:
 		uncertain := analyzer.declaredInStandardLibrary(node) && !analyzer.storesOutside(node)
 		analyzer.sendsOut(writtenValues(node), uncertain)
+		analyzer.collectBrought(node)
 
 		if node.Kind != shimast.KindNewExpression && !analyzer.declaredInStandardLibrary(node) {
 			analyzer.comesIn(node)

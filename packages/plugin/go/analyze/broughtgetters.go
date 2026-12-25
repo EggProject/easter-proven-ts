@@ -1,0 +1,120 @@
+package analyze
+
+import (
+	"slices"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// A declaration does not show whether a member is a getter: the declaration
+// files of TypeScript write { readonly value: number } for one, too. So reading
+// a member of an object that code outside the project made can run that code,
+// and it can run every function and change every object the project gave it. A
+// type the project declares can stand for such an object, because TypeScript
+// compares types by their structure (fits). An element of an array counts as a
+// value: a getter in its place needs Object.defineProperty on an array.
+
+// collectBrought records the type of what a call of code outside the project
+// gives, and whether that code gets an object of the project.
+func (analyzer *Analyzer) collectBrought(call *shimast.Node) {
+	index := analyzer.effects.members
+
+	if analyzer.declaredInStandardLibrary(call) {
+		return
+	}
+
+	index.sends = index.sends || slices.ContainsFunc(writtenValues(call), analyzer.canBeObject)
+	analyzer.bringsGetters(analyzer.checker.GetTypeAtLocation(call))
+}
+
+// bringsGetters records the members of a type, and of the types of its parts,
+// that are declared outside the project.
+func (analyzer *Analyzer) bringsGetters(brought *shimchecker.Type) {
+	index := analyzer.effects.members
+	open := []*shimchecker.Type{brought}
+
+	for searched := settings.EmptyLength; len(open) > settings.EmptyLength; searched++ {
+		current := open[settings.FirstElement]
+		open = open[singleArgument:]
+
+		if _, known := index.readsBrought[current]; known || searched > settings.MaximumSearchedTypes ||
+			hidesObject(current) || !analyzer.isReferenceType(current) {
+			continue
+		}
+
+		index.readsBrought[current] = true
+		open = append(open, analyzer.broughtValues(current)...)
+	}
+}
+
+// broughtValues records the members of one type, and returns the types of its
+// parts.
+func (analyzer *Analyzer) broughtValues(current *shimchecker.Type) []*shimchecker.Type {
+	if current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags {
+		return current.Types()
+	}
+
+	index := analyzer.effects.members
+
+	parts := slices.Clone(analyzer.typeArguments(current))
+	if analyzer.isArrayLike(current) {
+		// The elements of an array are values: useState gives a tuple.
+		return parts
+	}
+
+	for _, property := range shimchecker.Checker_getPropertiesOfType(analyzer.checker, current) {
+		if isDeclaredByStandard(property) || property.ValueDeclaration() != nil && !analyzer.comesFromOutside(property) {
+			continue
+		}
+
+		part := shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property)
+		if !analyzer.isCallableType(part) {
+			index.brought[property.Name()] = append(index.brought[property.Name()], current)
+		}
+
+		parts = append(parts, part)
+	}
+
+	return parts
+}
+
+// isBrought reports whether a member of a value can be one of an object that
+// code outside the project made.
+func (analyzer *Analyzer) isBrought(value *shimast.Node, name string) bool {
+	index := analyzer.memberIndex()
+	if !index.sends || len(index.brought[name]) == settings.EmptyLength {
+		return false
+	}
+
+	receiver := analyzer.checker.GetTypeAtLocation(value)
+
+	return analyzer.isReferenceType(receiver) && slices.ContainsFunc(index.brought[name],
+		func(owner *shimchecker.Type) bool { return analyzer.fits(owner, receiver) })
+}
+
+// readsBrought reports whether reading every member of a value can read one of
+// such an object.
+func (analyzer *Analyzer) readsBrought(value *shimast.Node) bool {
+	index := analyzer.memberIndex()
+
+	receiver := analyzer.checker.GetTypeAtLocation(spreadValue(value))
+	if !index.sends || len(index.brought) == settings.EmptyLength || !analyzer.isReferenceType(receiver) ||
+		analyzer.isArrayLike(receiver) || analyzer.runsNothing(value) {
+		return false
+	}
+
+	known, found := index.readsBrought[receiver]
+	if !found {
+		for name := range index.brought {
+			known = known || slices.ContainsFunc(index.brought[name],
+				func(owner *shimchecker.Type) bool { return analyzer.fits(owner, receiver) })
+		}
+
+		index.readsBrought[receiver] = known
+	}
+
+	return known
+}

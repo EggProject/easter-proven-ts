@@ -84,6 +84,9 @@ func (walker *ownershipWalker) call(node *shimast.Node) {
 		walker.rejects(node, declaration, effects)
 	case node.Kind == shimast.KindCallExpression && walker.isArrayMethodCall(node):
 		walker.arrayMethod(node, callee)
+	case walker.analyzer.declaredInStandardLibrary(node) && walker.analyzer.hidesName(callee):
+		walker.writtenThrough(callee.Expression())
+		walker.outsideCall(node)
 	case walker.analyzer.declaredInStandardLibrary(node):
 		walker.standardCall(node, callee)
 	case walker.isDefaultConstructor(node):
@@ -91,6 +94,18 @@ func (walker *ownershipWalker) call(node *shimast.Node) {
 	default:
 		walker.outsideCall(node)
 	}
+}
+
+// hidesName reports whether a callee is a member whose name is not known: any
+// method of the object can run.
+func (analyzer *Analyzer) hidesName(callee *shimast.Node) bool {
+	if !isMemberAccess(callee) {
+		return false
+	}
+
+	_, known := analyzer.accessedName(callee)
+
+	return !known
 }
 
 // operands walks what a call evaluates before it runs its callee, and returns
@@ -186,7 +201,7 @@ func (walker *ownershipWalker) lentOutside(argument *shimast.Node, name string) 
 	lent := lentArgument{
 		node: argument, declared: nil, parameter: name, holders: nil,
 		effect:   anyEffect(),
-		callback: false, callbackChanges: false, readonly: false, into: "",
+		callback: false, callbackChanges: false, readonly: false, promised: false, into: "",
 	}
 
 	if argument.Kind != shimast.KindSpreadElement &&
@@ -202,7 +217,7 @@ func (walker *ownershipWalker) lentOutside(argument *shimast.Node, name string) 
 // arrayMethod handles a call of an array method: the arguments the method
 // stores in the array, and in a summary the change of the array.
 func (walker *ownershipWalker) arrayMethod(node, callee *shimast.Node) {
-	method := callee.AsPropertyAccessExpression().Name().Text()
+	method, _ := walker.analyzer.accessedName(callee)
 	first, stores := arrayChangeArguments()[method]
 
 	walker.runsForStandard(node, standardFunction{owner: arrayTypeName, name: method})
@@ -226,7 +241,8 @@ func (walker *ownershipWalker) runsArguments(call *shimast.Node) bool {
 		return false
 	}
 
-	_, stores := arrayChangeArguments()[skipOuter(call.Expression()).Name().Text()]
+	method, _ := walker.analyzer.accessedName(skipOuter(call.Expression()))
+	_, stores := arrayChangeArguments()[method]
 
 	return !stores
 }
@@ -242,24 +258,33 @@ func (walker *ownershipWalker) callbacks(node *shimast.Node, elements []*holder)
 		}
 
 		function := walker.analyzer.functionValue(argument)
-		walker.furtherArguments(node, argument, function)
-
 		if function == skipOuter(argument) && walker.summary != nil {
+			walker.furtherArguments(node, argument, function, nil)
+
 			continue
+		}
+
+		effect := walker.callbackEffect(argument, function)
+		if effect.kept == nil {
+			walker.furtherArguments(node, argument, function, nil)
+		} else {
+			walker.furtherArguments(node, argument, function, elements)
 		}
 
 		walker.applyEffect(node, &lentArgument{
 			node: argument, declared: nil, parameter: "the elements", holders: elements,
-			effect: walker.callbackEffect(argument, function), callback: false, callbackChanges: false, readonly: false,
-			into: "",
+			effect: effect, callback: false, callbackChanges: false, readonly: false,
+			promised: false,
+			into:     "",
 		})
 	}
 }
 
 // furtherArguments applies what a function that a method of an array, a Map or
 // a Set runs does with the arguments after it: it gets the first value of
-// reduce as an argument, and any other one as its this.
-func (walker *ownershipWalker) furtherArguments(node, callback, function *shimast.Node) {
+// reduce as an argument, and any other one as its this. The holders in moved
+// are left out: the function keeps them as the elements it gets.
+func (walker *ownershipWalker) furtherArguments(node, callback, function *shimast.Node, moved []*holder) {
 	effects := anyEffects()
 	if function != nil {
 		effects = walker.analyzer.effectsOf(function)
@@ -272,9 +297,12 @@ func (walker *ownershipWalker) furtherArguments(node, callback, function *shimas
 			continue
 		}
 
+		holders := slices.DeleteFunc(slices.Clone(walker.holdersOf(argument)), func(current *holder) bool {
+			return slices.Contains(moved, current)
+		})
 		walker.applyEffect(node, &lentArgument{
-			node: argument, declared: nil, parameter: "", holders: walker.holdersOf(argument), effect: effect,
-			callback: false, callbackChanges: false, readonly: false,
+			node: argument, declared: nil, parameter: "", holders: holders, effect: effect,
+			callback: false, callbackChanges: false, readonly: false, promised: false,
 			into: "the function " + nodeText(walker.file, calleeOf(node)) + " runs",
 		})
 	}
@@ -292,7 +320,7 @@ func (walker *ownershipWalker) callbackEffect(argument, function *shimast.Node) 
 
 		if walker.analyzer.getsNoObject(argument) {
 			effect := noEffect()
-			effect.changed = true
+			effect.changed, effect.written = true, true
 
 			return effect
 		}
@@ -419,10 +447,10 @@ func (analyzer *Analyzer) declaredInStandardLibrary(node *shimast.Node) bool {
 }
 
 // isArrayMethodCall reports whether a call calls a method of an array that
-// the standard library declares.
+// the standard library declares, under a name that is known.
 func (walker *ownershipWalker) isArrayMethodCall(call *shimast.Node) bool {
 	callee := skipOuter(call.Expression())
-	if callee.Kind != shimast.KindPropertyAccessExpression {
+	if !isMemberAccess(callee) || walker.analyzer.hidesName(callee) {
 		return false
 	}
 
@@ -775,7 +803,7 @@ func (walker *ownershipWalker) notGivenAway(lent *lentArgument) []*holder {
 // array itself, or its elements and those among the arguments (concat, with,
 // toSpliced).
 func (walker *ownershipWalker) arrayResultHolders(node, callee *shimast.Node) []*holder {
-	method := callee.AsPropertyAccessExpression().Name().Text()
+	method, _ := walker.analyzer.accessedName(callee)
 	if slices.Contains(callbackResultMethods(), method) {
 		return walker.callbackResultHolders(node, callee)
 	}
