@@ -12,6 +12,13 @@ on:
 
 permissions: {}
 
+# As in ci.yml.
+cache-mode: read
+
+# CodeQL restores caches of its own, also those that an earlier run of the pull request has saved. This and trap-caching switch them off.
+env:
+  CODEQL_OVERLAY_DATABASE_MODE: none
+
 # The groups of ci.yml: a push replaces the run of its pull request, and nothing cancels a run on main.
 concurrency:
   group: ${{ github.event.pull_request.draft && format('codeql-draft-{0}', github.run_id) || format('codeql-{0}', github.event.pull_request.number || github.run_id) }}
@@ -34,6 +41,7 @@ jobs:
         with:
           languages: actions
           build-mode: none
+          trap-caching: false
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:actions
@@ -62,6 +70,7 @@ jobs:
         with:
           languages: go
           build-mode: manual
+          trap-caching: false
       - name: Build the Go code of the plugin
         working-directory: packages/plugin/go
         run: go build ./...
@@ -84,6 +93,7 @@ jobs:
         with:
           languages: javascript-typescript
           build-mode: none
+          trap-caching: false
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:javascript-typescript

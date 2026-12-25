@@ -49,7 +49,7 @@ const UNSELECTED_JOB = "format";
 const UNSELECTED_TESTS = ["affected", "run", "steps", "trace", "workflows"].map(
   (name) => `tests/${name}.test.mjs`,
 );
-const SHARED_JOB = "build-plugin";
+const BUILDING_JOB = "build-plugin";
 const SELECTION = "./.github/actions/affected";
 const WHEN_AFFECTED = "steps.affected.outputs.affected != 'false'";
 const CHECKOUT = "actions/checkout";
@@ -115,14 +115,14 @@ await test("a job asks whether what it runs is affected before it does anything 
   }
 });
 
-await test("a job asks for the steps that it runs, and the shared one for those of every job that needs it", () => {
-  const dependent = Object.values(jobs).filter(
-    ({ name, needs = [] }) => needs.includes(SHARED_JOB) && name !== FINAL_NAME,
+await test("a job asks for the steps that it runs, and the one that builds the plugin for those of every job that uses it", () => {
+  const users = Object.values(jobs).filter(({ steps }) =>
+    steps.some(({ with: inputs = {} }) => inputs.plugin === "true"),
   );
   for (const [name, job] of Object.entries(jobs)) {
     const { steps = "" } = job.steps.find(({ uses }) => uses === SELECTION)?.with ?? {};
     const expected =
-      name === SHARED_JOB ? dependent.flatMap((one) => namesRunBy(one)) : namesRunBy(job);
+      name === BUILDING_JOB ? users.flatMap((one) => namesRunBy(one)) : namesRunBy(job);
     const isSelected = name !== FINAL_JOB && name !== UNSELECTED_JOB;
     assert.equal(steps, isSelected ? expected.join(" ") : "", name);
   }

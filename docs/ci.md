@@ -69,10 +69,37 @@ npm test -- format          # a check runs only by its name: format, lint-typesc
 - **A pull request** runs the affected steps. A draft runs nothing, and the full selection starts when it is marked ready for review.
 - **A pull request into another branch than `main`** starts neither the CI nor CodeQL. They run on the merge of the pull request with its base branch, and a later change of the base branch [starts no run](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request), so green results against another branch would otherwise count for `main`. After its base branch was changed to `main`, `gh pr ready --undo` and then `gh pr ready` start them.
 - **A run that somebody starts by hand** (`workflow_dispatch`) runs every step, because it has no change to compare with.
-- **A merge** tests nothing again. The ruleset of `main` lets only a pull request in that contains the newest commit of `main`, so its checks ran on exactly the files that the merge puts there. [main.yml](../.github/workflows/main.yml) only checks the message of the merge and saves the caches, which every later pull request can read.
+- **A merge** tests nothing again. The ruleset of `main` lets only a pull request in that contains the newest commit of `main`, so its checks ran on exactly the files that the merge puts there. [main.yml](../.github/workflows/main.yml) only checks the message of the merge and saves the caches, which every later pull request can read (see below).
 - **CodeQL always runs.** The ruleset waits for a result of every language, and GitHub has no documented way to say that a language was left out, so a pull request without a result cannot be merged. It has no weekly run: in a public repository [GitHub switches a workflow with a schedule off](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) after 60 days without activity, and then its required checks would no longer start. New queries of CodeQL therefore reach the code with the next pull request or merge, or with a run that somebody starts by hand.
 - **Every job still starts,** because `main` requires each one by its name, and a job that never starts would block the merge for ever. A job in which nothing is affected ends green within seconds.
 - **A skipped run cannot replace the jobs `test` and `title`.** GitHub counts a skipped job as successful. The name of these two is an expression that GitHub does not evaluate for a skipped job, so the run of a draft leaves no check with the name `test` or `title`, and the merge waits for the real ones. `test` needs every other job of the CI, so it stands for all of them.
+
+## Whose caches the CI uses
+
+Only the ones that a run on `main` has saved. A cache holds the npm packages, the z3 packages, the compiled Go packages and the plugin, and [GitHub checks the content of an entry against nothing](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#best-practices-for-using-caches-securely). A run of a pull request can also read what its earlier runs have saved, and it finds those entries before the ones of `main`. An early commit could so save another plugin under the key of the last one, with a change of the workflow that the last commit takes back: the tests would then pass with a plugin that was not built from the code that is merged.
+
+```mermaid
+flowchart TD
+  A["A job needs the npm packages, the z3 packages, compiled Go packages or the plugin"] --> B{"Does it run on main?"}
+  B -->|yes| E{"Has main saved it?"}
+  B -->|no| C{"Has its pull request or its branch saved a cache?"}
+  C -->|"no"| E
+  C -->|"yes, or GitHub gives no answer"| F["The job downloads or builds it itself"]
+  E -->|yes| D["The job restores it"]
+  E -->|no| F
+```
+
+- **Only `main` saves.** The workflows of a pull request have [`cache-mode: read`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#cache-mode), which GitHub enforces with the token of the job, and the job `save-caches` of [main.yml](../.github/workflows/main.yml) saves after each merge. When GitHub has deleted the entries of `main`, every job builds for itself until the next merge.
+- **Every job looks before it restores.** An early commit can change its own workflow, also this mode. So [cache-trust](../.github/actions/cache-trust/action.yml) asks GitHub whether the reference of the run has an entry of its own. One entry is enough, whatever its key is, and the job uses no cache at all.
+- **Each job builds the plugin itself** when `main` has not saved it, from the compiled packages of `main`. No job hands it to another one, because that needs a cache which the pull request writes. The job `build-plugin` shows whether it can be built, and no other job waits for it.
+- **CodeQL uses no cache of its own,** because it restores them without this question: [codeql.yml](../.github/workflows/codeql.yml) switches them off.
+- **What this does not cover:** a run of an early commit that is still going on and saves an entry in the seconds between the question and the restore of the last run. A newer push cancels the runs of ours, but an early commit can also take that out of its workflow. And a last commit that changes the workflow itself: the review sees that.
+
+When a job prints `No cache is used`, its result is right, but it takes minutes longer. GitHub deletes an entry that nobody has read for seven days. To be faster at once, delete the entries of the reference that the message names, for example of a pull request:
+
+```sh
+gh cache delete --all --ref refs/pull/<number>/merge
+```
 
 ## When a step fails because of what it read
 

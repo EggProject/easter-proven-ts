@@ -68,6 +68,7 @@ const TEST_DATA = {
     ],
   },
   "audit.test.mjs": { files: ["package.json", "package-lock.json"] },
+  "caches.test.mjs": { files: [".github/actions/", WORKFLOWS] },
   "container.test.mjs": { files: ["scripts/"] },
   "coverage.test.mjs": { files: ["docs/coverage.md", "docs/coverage/", PROBES, PROBE_RESULTS] },
   "elements.test.mjs": { files: ["docs/coverage-elements/", PROBES] },
