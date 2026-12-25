@@ -241,7 +241,7 @@ jobs:
         if: steps.affected.outputs.affected != 'false'
         run: npm test -- --trace examples
 
-  # Green only when every other job succeeded. A job that is skipped because the job it needs failed or was cancelled counts as passed for the ruleset; this one fails then.
+  # Green only when every other job succeeded. A job that is skipped counts as passed for the ruleset; this one fails then, and also when a job was cancelled.
   test:
     # A job that is skipped counts as passed for the ruleset, and a draft skips every job. GitHub does not evaluate the name of a skipped job, so the check of a draft is not called test: the ruleset then waits for the run that begins when the pull request is ready for review (https://github.com/actions/runner/issues/1215, tried on pull request 147).
     name: ${{ github.event.pull_request.draft && 'test-draft' || 'test' }}
