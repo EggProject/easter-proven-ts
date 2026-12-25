@@ -29,7 +29,7 @@ func (prover *prover) keyedTypes(access *shimast.ElementAccessExpression) []*sha
 
 	if !known || len(found) == settings.EmptyLength {
 		// The key of a Record or an index signature that names no field can be any.
-		found = appendShape(found, indexedType(analyzer.writtenType(access.Expression)))
+		found = append(found, analyzer.typesUnderNames(access.Expression, names)...)
 	}
 
 	if !known {
@@ -45,13 +45,33 @@ func (prover *prover) keyedTypes(access *shimast.ElementAccessExpression) []*sha
 	return found
 }
 
-// appendShape adds a type to others when there is one.
-func appendShape(shapes []*shape, added *shape) []*shape {
-	if added == nil {
-		return shapes
+// typesUnderNames are the types of the values under the keys of an object that
+// can have one of the names, or any name when names is nil. An index
+// signature for numbers is asked only for a name that is one.
+func (analyzer *Analyzer) typesUnderNames(object *shimast.Node, names []string) []*shape {
+	written := analyzer.writtenType(object)
+	if written == nil {
+		return nil
 	}
 
-	return append(shapes, added)
+	inner, _ := optionalInner(written)
+
+	var found []*shape
+
+	for _, signature := range inner.signatures {
+		if names == nil || !signature.numeric || slices.ContainsFunc(names, isNumericName) {
+			found = append(found, signature.values)
+		}
+	}
+
+	return found
+}
+
+// isNumericName reports whether a name can be the text of a number.
+func isNumericName(name string) bool {
+	_, parseError := strconv.ParseFloat(name, settings.DoubleBits)
+
+	return parseError == nil
 }
 
 // fieldsNamed are the declared types of the fields of an object whose names fit.

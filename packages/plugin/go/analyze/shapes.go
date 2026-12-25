@@ -1,7 +1,6 @@
 package analyze
 
 import (
-	"cmp"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -46,6 +45,8 @@ type shape struct {
 	// indexed is the type of the values under the keys of a Record or an index
 	// signature, or nil. They are not proven; the ownership rules read it.
 	indexed *shape
+	// signatures are all index signatures, also the inherited ones.
+	signatures []indexSignature
 	// declaration is the type alias, interface or class a named shape comes from.
 	declaration *shimast.Node
 	// name is the type as messages show it: Item, readonly Item[], Item | undefined.
@@ -108,7 +109,7 @@ func anythingShape() *shape { return newShape(shapeAnything, "unknown") }
 func newShape(kind shapeKind, name string, members ...*shape) *shape {
 	return &shape{
 		kind: kind, name: name, members: members, contract: nil, declaration: nil, literal: "",
-		fields: nil, indexed: nil, readonly: false, outside: false, fixed: false,
+		fields: nil, indexed: nil, signatures: nil, readonly: false, outside: false, fixed: false,
 	}
 }
 
@@ -397,7 +398,7 @@ func numberLiteralShape(text, sign string) *shape {
 func (analyzer *Analyzer) typeLiteralShape(typeNode *shimast.Node) *shape {
 	resolved := newShape(shapeObject, nodeText(sourceFileOf(typeNode), typeNode))
 	resolved.fields = analyzer.memberFields(typeNode.Members())
-	resolved.indexed = analyzer.indexedShape(typeNode.Members())
+	resolved.setSignatures(analyzer.ownSignatures(typeNode.Members()))
 
 	return resolved
 }
@@ -452,7 +453,7 @@ func (analyzer *Analyzer) declaredShape(
 		analyzer.aliasShape(resolved, declaration)
 	case shimast.KindInterfaceDeclaration, shimast.KindClassDeclaration:
 		resolved.fields = analyzer.declarationFields(symbol.Declarations())
-		resolved.indexed = analyzer.inheritedIndex(symbol.Declarations())
+		resolved.setSignatures(analyzer.declaredSignatures(symbol.Declarations(), map[*shimast.Node]bool{}))
 	default:
 		*resolved = *analyzer.notStructural(typeNode)
 	}
@@ -495,7 +496,7 @@ func (analyzer *Analyzer) standardLibraryShape(typeNode *shimast.Node, name stri
 
 	if name == recordTypeName && len(members) == mapMembers {
 		resolved := analyzer.outsideShape(typeNode)
-		resolved.indexed = members[valueMember]
+		resolved.setSignatures([]indexSignature{{values: members[valueMember], numeric: false}})
 
 		return resolved
 	}
@@ -643,7 +644,7 @@ func (analyzer *Analyzer) heritageShape(base *shimast.Node) *shape {
 	resolved.declaration = declaration
 	analyzer.declaredShapes[declaration] = resolved
 	resolved.fields = analyzer.declarationFields(symbol.Declarations())
-	resolved.indexed = analyzer.inheritedIndex(symbol.Declarations())
+	resolved.setSignatures(analyzer.declaredSignatures(symbol.Declarations(), map[*shimast.Node]bool{}))
 
 	return resolved
 }
@@ -690,56 +691,98 @@ func (analyzer *Analyzer) memberFields(members []*shimast.Node) []*field {
 	return fields
 }
 
-// indexedShape is the type of the first index signature among the members of
-// an object type, or nil.
-func (analyzer *Analyzer) indexedShape(members []*shimast.Node) *shape {
-	for _, member := range members {
-		if member.Kind == shimast.KindIndexSignature {
-			return analyzer.shapeOf(member.Type())
-		}
-	}
-
-	return nil
+// indexSignature is what an object type says about the values under its keys.
+type indexSignature struct {
+	values *shape
+	// numeric is set when only names that are numbers are such keys.
+	numeric bool
 }
 
-// inheritedIndex is the type of the values under the keys of an interface or a
-// class: of its own index signature, or of one of a type it extends.
-func (analyzer *Analyzer) inheritedIndex(declarations []*shimast.Node) *shape {
-	var inherited *shape
+// setSignatures gives an object type its index signatures. indexed is the type
+// for a name that nobody knows: of the first signature for every text.
+func (current *shape) setSignatures(signatures []indexSignature) {
+	current.signatures = signatures
 
-	for _, declaration := range declarations {
-		if declaration.Kind != shimast.KindInterfaceDeclaration && declaration.Kind != shimast.KindClassDeclaration {
+	for _, signature := range signatures {
+		if current.indexed == nil || !signature.numeric {
+			current.indexed = signature.values
+		}
+
+		if !signature.numeric {
+			return
+		}
+	}
+}
+
+// ownSignatures are the index signatures among the members of an object type.
+func (analyzer *Analyzer) ownSignatures(members []*shimast.Node) []indexSignature {
+	var own []indexSignature
+
+	for _, member := range members {
+		if member.Kind != shimast.KindIndexSignature {
 			continue
 		}
 
-		if own := analyzer.indexedShape(declaration.Members()); own != nil {
-			return own
-		}
-
-		inherited = cmp.Or(inherited, analyzer.indexOfBases(basesOf(declaration)))
+		key := member.Parameters()[settings.FirstElement].Type()
+		own = append(own, indexSignature{
+			values:  analyzer.shapeOf(member.Type()),
+			numeric: key != nil && key.Kind == shimast.KindNumberKeyword,
+		})
 	}
 
-	return inherited
+	return own
 }
 
-// indexOfBases is the type of the values under the keys of the first extended
-// type that has an index signature or is a Record, or nil.
-func (analyzer *Analyzer) indexOfBases(bases []*shimast.Node) *shape {
-	for _, base := range bases {
-		resolved := analyzer.heritageShape(base)
+// declaredSignatures are the index signatures of an interface or a class, its
+// own ones before those of the types it extends. They are read from the
+// declarations and not from the shapes, because the shape of a type that refers
+// to itself is not complete yet.
+func (analyzer *Analyzer) declaredSignatures(
+	declarations []*shimast.Node, seen map[*shimast.Node]bool,
+) []indexSignature {
+	var own, inherited []indexSignature
 
-		name := heritageName(base)
-		if name.Kind == shimast.KindIdentifier && name.Text() == recordTypeName && base.TypeArguments() != nil &&
-			inStandardLibrary(resolveTypeSymbol(analyzer.checker, name)) {
-			resolved = analyzer.standardLibraryShape(base, recordTypeName)
+	for _, declaration := range declarations {
+		if seen[declaration] ||
+			declaration.Kind != shimast.KindInterfaceDeclaration && declaration.Kind != shimast.KindClassDeclaration {
+			continue
 		}
 
-		if resolved.indexed != nil {
-			return resolved.indexed
+		seen[declaration] = true
+		own = append(own, analyzer.ownSignatures(declaration.Members())...)
+
+		for _, base := range basesOf(declaration) {
+			inherited = append(inherited, analyzer.signaturesOfBase(base, seen)...)
 		}
 	}
 
-	return nil
+	return append(own, inherited...)
+}
+
+// signaturesOfBase are the index signatures of a type that is extended.
+func (analyzer *Analyzer) signaturesOfBase(base *shimast.Node, seen map[*shimast.Node]bool) []indexSignature {
+	name := heritageName(base)
+
+	symbol := resolveTypeSymbol(analyzer.checker, name)
+	if symbol == nil || len(symbol.Declarations()) == settings.EmptyLength {
+		return nil
+	}
+
+	if name.Kind == shimast.KindIdentifier && name.Text() == recordTypeName && base.TypeArguments() != nil &&
+		inStandardLibrary(symbol) {
+		return analyzer.standardLibraryShape(base, recordTypeName).signatures
+	}
+
+	declaration := symbol.Declarations()[settings.FirstElement]
+	if declaration.Kind != shimast.KindTypeAliasDeclaration {
+		return analyzer.declaredSignatures(symbol.Declarations(), seen)
+	}
+
+	if declaration.Type().Kind == shimast.KindTypeLiteral {
+		return analyzer.ownSignatures(declaration.Type().Members())
+	}
+
+	return analyzer.heritageShape(base).signatures
 }
 
 // isSignature reports whether a member is an index, call or construct

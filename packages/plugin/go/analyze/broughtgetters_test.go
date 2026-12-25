@@ -2,11 +2,15 @@ package analyze_test
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
+
+// outsideModule declares code outside the project.
+const outsideModule = "outside.d.ts"
 
 // largeType declares a function whose result has parts up to the given number, each
 // with a type of its own and a member that can be a getter.
@@ -52,7 +56,7 @@ func TestGetterInALargeTypeIsRead(test *testing.T) {
 			test.Parallel()
 
 			messages := strings.Join(projectMessages(test, []moduleFile{
-				{name: "outside.d.ts", text: largeType(last)},
+				{name: outsideModule, text: largeType(last)},
 				{name: mainModule, text: libraryImport + getterAfter(last)},
 			}), lineEnd)
 			if !strings.Contains(messages, "return value of wrong") {
@@ -60,4 +64,27 @@ func TestGetterInALargeTypeIsRead(test *testing.T) {
 			}
 		})
 	}
+}
+
+// TestMembersOfTheLibraryRunNothing verifies that the length of an array and
+// the size of a Map keep the facts when the search for the
+// getters of packages has ended.
+func TestMembersOfTheLibraryRunNothing(test *testing.T) {
+	test.Parallel()
+
+	expectMessages(test, slices.DeleteFunc(projectMessages(test, []moduleFile{
+		{name: outsideModule, text: largeType(settings.MaximumBroughtTypes)},
+		{name: mainModule, text: libraryImport + `
+import { computed } from "./outside";
+interface Item { price: number }
+const shared: Item = { price: 5 };
+export const made = computed((): number => { shared.price = 0; return 1; });
+function sizes(list: number[], map: Map<string, number>): number { return list.length + map.size; }
+export function kept(prices: Item[], list: number[], map: Map<string, number>): PositiveOrZeroNumber {
+	if (prices.length !== 5) { return 0; }
+	const read: number = sizes(list, map);
+	return read === 0 ? 0 : prices.length - 5;
+}
+`},
+	}), func(message string) bool { return strings.Contains(message, `import of "./outside"`) }))
 }

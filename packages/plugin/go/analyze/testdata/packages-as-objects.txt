@@ -14,3 +14,9 @@ want: Contract not proven for return value of f
 export const limits: { max: PositiveOrZeroNumber } = { max: 5 };
 export const f = (): PositiveOrZeroNumber => limits.max;
 export const g = async (name: string): Promise<void> => { await import(name); };
+
+=== a name declared in the library can be one of a module of the project
+want: Contract not proven for return value of f
+export const limits: { max: PositiveOrZeroNumber } = { max: 5 };
+export const f = (): PositiveOrZeroNumber => limits.max;
+export const g = async (error: Error): Promise<void> => { await import(error.message); };

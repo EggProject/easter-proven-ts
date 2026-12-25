@@ -100,8 +100,29 @@ func (analyzer *Analyzer) isBrought(value *shimast.Node, name string) bool {
 
 	receiver := analyzer.checker.GetTypeAtLocation(value)
 
-	return analyzer.isReferenceType(receiver) && (index.bringsAll || slices.ContainsFunc(index.brought[name],
-		func(owner *shimchecker.Type) bool { return analyzer.fits(owner, receiver) }))
+	if index.bringsAll {
+		return analyzer.isReferenceType(receiver) && analyzer.hasUnknownMember(receiver, func(member string) bool {
+			return member == name
+		})
+	}
+
+	return analyzer.isReferenceType(receiver) && slices.ContainsFunc(index.brought[name],
+		func(owner *shimchecker.Type) bool { return analyzer.fits(owner, receiver) })
+}
+
+// hasUnknownMember reports whether code outside the project can have made a
+// member of a type whose name fits, after the search for these types has ended:
+// every one can be, except those of an array and of the standard library.
+func (analyzer *Analyzer) hasUnknownMember(receiver *shimchecker.Type, fits func(name string) bool) bool {
+	if analyzer.isArrayLike(receiver) {
+		return false
+	}
+
+	named := slices.DeleteFunc(
+		slices.Clone(shimchecker.Checker_getPropertiesOfType(analyzer.checker, receiver)),
+		func(property *shimast.Symbol) bool { return !fits(property.Name()) })
+
+	return len(named) == settings.EmptyLength || !all(named, isDeclaredByStandard)
 }
 
 // readsBrought reports whether reading every member of a value can read one of
@@ -117,15 +138,26 @@ func (analyzer *Analyzer) readsBrought(value *shimast.Node) bool {
 
 	known, found := index.readsBrought[receiver]
 	if !found {
-		known = index.bringsAll
-
-		for name := range index.brought {
-			known = known || slices.ContainsFunc(index.brought[name],
-				func(owner *shimchecker.Type) bool { return analyzer.fits(owner, receiver) })
-		}
-
+		known = analyzer.standsForBrought(receiver)
 		index.readsBrought[receiver] = known
 	}
 
 	return known
+}
+
+// standsForBrought reports whether a value of a type can be an object that code
+// outside the project made.
+func (analyzer *Analyzer) standsForBrought(receiver *shimchecker.Type) bool {
+	index := analyzer.effects.members
+	if index.bringsAll {
+		return analyzer.hasUnknownMember(receiver, func(string) bool { return true })
+	}
+
+	for _, owners := range index.brought {
+		if slices.ContainsFunc(owners, func(owner *shimchecker.Type) bool { return analyzer.fits(owner, receiver) }) {
+			return true
+		}
+	}
+
+	return false
 }

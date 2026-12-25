@@ -167,7 +167,7 @@ func (programs *written) messagesOf(test *testing.T, text string) []string {
 		modules = append(modules, moduleFile{name: "shop.ts", text: joinLines(programs.Shop)})
 	}
 
-	modules = append(modules, moduleFile{name: "outside.d.ts", text: joinLines(programs.OutsideTypes)})
+	modules = append(modules, moduleFile{name: outsideModule, text: joinLines(programs.OutsideTypes)})
 
 	return slices.DeleteFunc(projectMessages(test, modules), func(message string) bool {
 		return strings.Contains(message, `import of "./outside"`)

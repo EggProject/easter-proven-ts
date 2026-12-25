@@ -191,8 +191,13 @@ func (analyzer *Analyzer) takesModule(node *shimast.Node) bool {
 }
 
 // namesProjectModule reports whether a module specifier can name a module of the
-// project: a module that is not found counts as one.
+// project: a specifier that is no text, and a module that is not found, count as
+// one.
 func (analyzer *Analyzer) namesProjectModule(specifier *shimast.Node) bool {
+	if specifier.Kind != shimast.KindStringLiteral && specifier.Kind != shimast.KindNoSubstitutionTemplateLiteral {
+		return true
+	}
+
 	symbol := analyzer.checker.GetSymbolAtLocation(specifier)
 
 	return symbol == nil || len(symbol.Declarations()) == settings.EmptyLength ||
