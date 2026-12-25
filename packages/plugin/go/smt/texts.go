@@ -227,13 +227,13 @@ func Behind(text, separator Term) Term {
 // the ends of the text. Every number on the way is an integer that a double
 // holds, or is far outside of the text.
 func ClampedPosition(whole, index Term) Term {
-	zero := Number(settings.Zero)
+	zeroTerm := Number(settings.Zero)
 	truncated := apply(Float, "fp.roundToIntegral RTZ", index)
 	fromEnd := Arithmetic("+", whole, truncated)
 
-	return IfThenElse(IsNaN(index), zero, IfThenElse(
-		apply(Boolean, floatLessThan, truncated, zero),
-		IfThenElse(apply(Boolean, floatLessThan, fromEnd, zero), zero, fromEnd),
+	return IfThenElse(IsNaN(index), zeroTerm, IfThenElse(
+		apply(Boolean, floatLessThan, truncated, zeroTerm),
+		IfThenElse(apply(Boolean, floatLessThan, fromEnd, zeroTerm), zeroTerm, fromEnd),
 		IfThenElse(apply(Boolean, floatGreaterThan, truncated, whole), whole, truncated),
 	))
 }
@@ -242,12 +242,12 @@ func ClampedPosition(whole, index Term) Term {
 // the text, and for an index that is not negative it is not behind the index and
 // on the same side of the end of the text, which is an integer.
 func PositionFacts(whole, index, position Term) []Term {
-	zero := Number(settings.Zero)
+	zeroTerm := Number(settings.Zero)
 
 	return []Term{
-		apply(Boolean, floatGreaterOrEqual, position, zero),
+		apply(Boolean, floatGreaterOrEqual, position, zeroTerm),
 		apply(Boolean, floatLessOrEqual, position, whole),
-		implies(apply(Boolean, floatGreaterOrEqual, index, zero), And(
+		implies(apply(Boolean, floatGreaterOrEqual, index, zeroTerm), And(
 			apply(Boolean, floatLessOrEqual, position, index),
 			same(apply(Boolean, floatLessThan, index, whole), apply(Boolean, floatLessThan, position, whole)),
 		)),

@@ -133,7 +133,7 @@ func Logarithm(name string, argument, result Term) (Approximation, bool) {
 		return none, false
 	}
 
-	pole, root, zero := Number(described.pole), Number(described.root), Number(settings.Zero)
+	pole, root, zeroTerm := Number(described.pole), Number(described.root), Number(settings.Zero)
 	infinity := Number(math.Inf(settings.PositiveSign))
 	notANumber := Or(IsNaN(argument), apply(Boolean, floatLessThan, argument, pole))
 	atPole := apply(Boolean, floatEqual, argument, pole)
@@ -142,7 +142,7 @@ func Logarithm(name string, argument, result Term) (Approximation, bool) {
 	below := And(apply(Boolean, floatGreaterThan, argument, pole), apply(Boolean, floatLessThan, argument, root))
 	atInfinity := same(argument, infinity)
 
-	valueAtRoot := zero
+	valueAtRoot := zeroTerm
 	if described.root == settings.Zero {
 		// Math.log1p keeps the sign of a zero.
 		valueAtRoot = argument
@@ -155,8 +155,8 @@ func Logarithm(name string, argument, result Term) (Approximation, bool) {
 			implies(atRoot, same(result, valueAtRoot)),
 			implies(atInfinity, same(result, infinity)),
 			implies(And(above, Not(atInfinity)),
-				And(IsFinite(result), apply(Boolean, floatGreaterOrEqual, result, zero))),
-			implies(below, And(IsFinite(result), apply(Boolean, floatLessOrEqual, result, zero))),
+				And(IsFinite(result), apply(Boolean, floatGreaterOrEqual, result, zeroTerm))),
+			implies(below, And(IsFinite(result), apply(Boolean, floatLessOrEqual, result, zeroTerm))),
 		},
 		Witness: Or(notANumber, atPole, atRoot, atInfinity),
 	}, true
