@@ -1,4 +1,4 @@
-// What the tests of the workflows that look for the path of a home folder share: a fake of the program gh, the run of a step that asks GitHub, and the reading of a workflow.
+// What the tests of the workflows that check a text on GitHub share: a fake of the program gh, the run of a step that asks GitHub, and the reading of a workflow.
 import { ENVIRONMENT, PERSON } from "./home-folder-repository.mjs";
 import { EXECUTABLE_MODE, REPOSITORY_ROOT, WORKFLOWS_PATH } from "#scripts/settings.mjs";
 import { readFile, writeFile } from "node:fs/promises";
@@ -18,7 +18,7 @@ import { withDirectory } from "./setup-fakes.mjs";
  * @typedef {{ readonly on: Readonly<Record<string, unknown>>, readonly permissions: unknown, readonly jobs: Readonly<Record<string, { readonly permissions: unknown, readonly steps: readonly import("./release-history.mjs").WorkflowStep[] }>> }} Workflow
  */
 
-// Answers as GitHub does: what the call asks for of the title and the description of the pull request 17, the reviews, all reviews of one pull request and the review comments when the call asks for every page, and the comments of an issue. It logs every call, and the call that has the text FAKE_OUTAGE fails.
+// Answers as GitHub does: what the call asks for of the title and the description of the pull request 17, the reviews, all reviews of one pull request and the review comments when the call asks for every page, the comments of an issue and its text. It logs every call, and the call that has the text FAKE_OUTAGE fails.
 const FAKE_GH = `#!/bin/sh
 echo "$*" >>"$FAKE_CALLS"
 case "$*" in
@@ -38,6 +38,7 @@ case "$*" in
     ;;
   *"pulls/17 --jq .title, .body") printf '%s\\n' "$FAKE_TITLE" "$FAKE_DESCRIPTION" ;;
   *"pulls/17 --jq .title") printf '%s\\n' "$FAKE_TITLE" ;;
+  *"/issues/"*" --jq .body | @json") printf '%s' "$FAKE_ISSUE" | jq --raw-input --slurp . --compact-output ;;
   *"pulls/17 --jq .body") printf '%s\\n' "$FAKE_DESCRIPTION" ;;
 esac
 `;
@@ -46,10 +47,11 @@ esac
  * Runs a step that asks GitHub.
  * @param {string} workflow - The workflow.
  * @param {string} name - The step.
- * @param {{ readonly event?: unknown, readonly variables: Readonly<Record<string, string>> }} input - The event and the variables of the step.
+ * @param {{ readonly directory?: string, readonly event?: unknown, readonly variables: Readonly<Record<string, string>> }} input - The checkout, which is this repository unless it is named, the event and the variables of the step.
  * @returns {Promise<CapturedRun & { readonly calls: string }>} What it prints, its exit status, and what it asked GitHub.
  */
-const runWithGitHub = async (workflow, name, { event, variables }) => {
+const runWithGitHub = async (workflow, name, input) => {
+  const { directory: checkout = REPOSITORY_ROOT, event, variables } = input;
   const result = await withDirectory(async (directory) => {
     const calls = path.join(directory, "calls");
     const eventFile = path.join(directory, "event.json");
@@ -57,7 +59,7 @@ const runWithGitHub = async (workflow, name, { event, variables }) => {
     await writeFile(eventFile, JSON.stringify(event ?? {}));
     await writeFile(path.join(directory, "gh"), FAKE_GH, { mode: EXECUTABLE_MODE });
     const { output, status } = await runStep(workflow, name, {
-      directory: REPOSITORY_ROOT,
+      directory: checkout,
       environment: {
         ...ENVIRONMENT,
         FAKE_CALLS: calls,

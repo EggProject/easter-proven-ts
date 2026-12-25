@@ -28,7 +28,7 @@ A Draft az issue natív státusza, nem label.
 |---|---|
 | Mit jelent? | Az issue még nincs kész. Ágens magától nem kezd bele; a user kérésére megírja, elolvassa és módosítja. |
 | Mikor állítod Draftra? | Új issue-nál, amíg nincs benne a cél, az, hogy miből látszik, hogy kész, és hogy hogyan kell ellenőrizni. Akkor is, ha kérdés merül fel, amire még nincs válasz. |
-| Mikor veszed le? | Amikor mindhárom benne van, és a függősége meg van vizsgálva. Ilyenkor Backlogra állítod (`ready`), és onnantól ágens felveheti. |
+| Mikor veszed le? | Amikor mindhárom benne van, és a függősége meg van vizsgálva. The section `## Kutatás` also has to say what was searched on the web, and what was found or that nothing was. Ilyenkor Backlogra állítod (`ready`), és onnantól ágens felveheti. |
 | Ki állítja? | Ember, vagy ágens a user kérésére. Az ágens által létrehozott új issue Draftként indul. |
 
 - A felületen létrehozott új issue alapból Backlog státuszt kap, ezért létrehozáskor a Draftot választod ki.
@@ -99,7 +99,7 @@ gh label create path-leak --repo OWNER/REPO --color d1242f --description 'A text
 
 ## Ha az ágens elakad
 
-Előbb a tanácsadó ágens (advisor) dönt mindenben, ami a meglévő szabályokból, döntésekből és az issue szövegéből eldönthető. Ami így sem dönthető el, vagy ha nincs advisor, az rögtön az issue-ba kerül, ezekkel a lépésekkel. Ha a user munka közben más módot kér, azt követed, és a `settings` paranccsal az issue-ba írod (`stuck=issue`: minden kérdés rögtön hozzá megy). A részletek: [work.md](work.md#ha-az-ágens-elakad).
+First the agent searches the web again, with other words than before. Utána a tanácsadó ágens (advisor) dönt mindenben, ami a meglévő szabályokból, döntésekből és az issue szövegéből eldönthető. Ami így sem dönthető el, vagy ha nincs advisor, az rögtön az issue-ba kerül, ezekkel a lépésekkel. Ha a user munka közben más módot kér, azt követed, és a `settings` paranccsal az issue-ba írod (`stuck=issue`: minden kérdés rögtön hozzá megy). A részletek: [work.md](work.md#ha-az-ágens-elakad).
 
 1. A kérdéseit számozva a PR-be írja, vagy ha még nincs PR, az issue-ba.
 2. Csak utána teszi fel magától a `needs-human` labelt (`needs-human` parancs). Az issue megjelenik a Rád vár nézetben.

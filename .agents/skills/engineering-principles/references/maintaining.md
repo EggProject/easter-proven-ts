@@ -11,7 +11,9 @@ translates.
 
 1. Change the Hungarian document.
 2. Refresh the snapshot: [scripts/sync-principles](../scripts/sync-principles)
-   `--import`.
+   `--import`. It replaces the whole snapshot. A scope note that the document does
+   not have, such as `lepes-research-scope`, is lost with it: compare the
+   snapshot with Git, and put such a note back into both files of `source/`.
 3. Rewrite the English entries it reports as stale, and mark each one current:
    `scripts/sync-principles --stamp <id>`.
 4. Regenerate the index and the references: `scripts/sync-principles`.

@@ -125,6 +125,9 @@ const GOLANGCI_LINT_STAMP_PATH = `${GOLANGCI_LINT_PATH}.sha256`;
 const DEFAULT_PLUGIN_CACHE_PATH = path.join(NODE_MODULES_PATH, ".cache", "ttsc");
 const PLUGIN_CACHE_PATH = process.env.TTSC_CACHE_DIR ?? DEFAULT_PLUGIN_CACHE_PATH;
 
+// How many issues one description can name, because GitHub is asked about all of them at once, and anyone can write a description.
+const MOST_ISSUES = 20;
+
 // Shared constants: no settings, but constants that more than one script or Node.js test needs.
 const SUCCESS = 0;
 // The status with which the command given to a script fails in a test.
@@ -180,6 +183,7 @@ export {
   NODE_MODULES_PATH,
   NODE_RELEASES_ADDRESS,
   NODE_VERSION,
+  MOST_ISSUES,
   NOT_FOUND,
   NPM_SETTINGS_FILE,
   NO_LINE,

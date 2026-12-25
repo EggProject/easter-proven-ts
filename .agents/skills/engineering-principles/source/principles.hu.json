@@ -37,6 +37,12 @@
       "group": "elvek-bizonyitek",
       "applies_to": "proof-gives-authority-not-role",
       "text": "🧭 **Az átnéző javításának hatóköre:** ahol a repó review-szabálya megengedi, hogy az átnéző kijavítsa, amit talált, ott az ítélő is írhat a változásba. A saját commitjait nem ő ítéli meg: az a „Mikor sérül?” oszlop „az átnéző javítást pushol, és azt új ítélet nélkül fogadják el” tétele szerint sértés maradna."
+    },
+    {
+      "key": "lepes-research-scope",
+      "group": "elvek-lepes",
+      "applies_to": "experiment-beats-research",
+      "text": "🧭 **A kísérlet elvének hatóköre:** ez az elv csak a hosszú kutatást korlátozza, így a „Mikor sérül?” oszlop „Hosszas forrásgyűjtés ott, ahol egy rövid próba eldöntené a kérdést” tétele sem az első webes keresésről szól: az mindig a kísérlet előtt jön."
     }
   ],
   "principles": [

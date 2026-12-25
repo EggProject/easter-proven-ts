@@ -28,6 +28,7 @@ flowchart TD
 - [README.md](README.md#development) has the commands for building and testing, and [AGENTS.md](AGENTS.md#rules) the rules for code and documents.
 - A fix comes with a test that fails without it.
 - Test what you changed before you push. The whole CI runs only on GitHub Actions: never for a draft, and for a fork it can wait until the maintainer lets it run.
+- The template of the pull request has two sections that a check reads: the sources of a change of the plugin, and the reason for each defect that you found and moved to an issue.
 - The title has the form of the header in the [commit template](.agents/templates/git/commit.md), for example `fix(prover): keep -0 out of a length (#123)` with the number of the issue.
 - AI is allowed under the [AI policy](AI_POLICY.md).
 
