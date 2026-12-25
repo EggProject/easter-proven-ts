@@ -165,7 +165,8 @@
     {
       "module": "values.js",
       "expression": "module.key(\"5\")",
-      "returns": "string"
+      "throws": "ContractViolation",
+      "message": "violated at key"
     },
     {
       "module": "values.js",

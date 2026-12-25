@@ -152,6 +152,12 @@ func (analyzer *Analyzer) patternShape(typeNode *shimast.Node) (*shape, bool) {
 		}
 	}
 
+	// A template of nothing but strings is string.
+	if !slices.ContainsFunc(texts, func(text string) bool { return text != "" }) &&
+		!slices.ContainsFunc(places, func(place *shape) bool { return place.contract.Primitive != settings.StringName }) {
+		return places[settings.FirstElement], true
+	}
+
 	quoted := make([]string, settings.EmptyLength, len(texts))
 	for _, text := range texts {
 		quoted = append(quoted, javaScriptString(text))
