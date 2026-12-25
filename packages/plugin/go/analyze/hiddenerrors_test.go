@@ -220,9 +220,9 @@ func unnamedType(source string) map[string]string {
 	}
 }
 
-// TypeScript looks for the errors of the declaration files it would write only
-// when it has found no other error. A hidden error that stays hidden must not
-// keep it from looking.
+// With "noEmit" TypeScript looks for the errors of the declaration files it would
+// write only when it has found no other error. A hidden error that stays hidden
+// must not keep it from looking.
 func TestHarmlessErrorHidesNoDeclarationError(test *testing.T) {
 	test.Parallel()
 

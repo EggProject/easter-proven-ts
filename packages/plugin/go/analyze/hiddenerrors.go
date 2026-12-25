@@ -170,9 +170,10 @@ func hasErrorIn(reported []driver.Diagnostic, file *shimast.SourceFile) bool {
 }
 
 // declarationErrors returns the errors of the declaration files that TypeScript
-// would write. TypeScript looks for them only with "noEmit" and "declaration",
-// and only when it has found no other error, so it has not looked when it found
-// one that stays hidden.
+// would write. With "noEmit" and "declaration" TypeScript looks for them only
+// when it has found no other error, so it has not looked when it found one that
+// stays hidden. Without "noEmit" a build fails anyway: its emit reports them, or
+// another error.
 func (analyzer *Analyzer) declarationErrors() []driver.Diagnostic {
 	options := analyzer.program.TSProgram.Options()
 	if !options.NoEmit.IsTrue() || !options.GetEmitDeclarations() {
