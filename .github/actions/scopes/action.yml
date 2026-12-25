@@ -1,5 +1,0 @@
-name: Scopes
-description: Shows the scopes of the cache token.
-runs:
-  using: node24
-  main: index.js
