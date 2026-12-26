@@ -23,13 +23,15 @@ type memberUse struct {
 	// platform says that ECMAScript or the platform declares the member, so a value
 	// from outside or from a package has the function of the library.
 	platform bool
-	seen     map[*entity]bool
+	// hidden says that the language or the library reads the member.
+	hidden bool
+	seen   map[*entity]bool
 }
 
 func (*valueFlow) newUse(site *shimast.Node, receivers, into *valueCell) *memberUse {
 	return &memberUse{
 		site: site, receivers: receivers, into: into, written: nil, name: "", named: false, platform: false,
-		seen: map[*entity]bool{},
+		hidden: false, seen: map[*entity]bool{},
 	}
 }
 
@@ -69,16 +71,20 @@ func (flow *valueFlow) accessedName(node *shimast.Node) (string, bool) {
 }
 
 // isAssigned reports whether an access is only written: the target of =, of a
-// pattern or of a loop.
+// pattern or of a loop. The operators ++ and += read it too.
 func isAssigned(node *shimast.Node) bool {
 	if !isWriteTarget(node) {
 		return false
 	}
 
-	parent := withOuter(node).Parent
-
-	return parent == nil || parent.Kind != shimast.KindBinaryExpression ||
-		parent.AsBinaryExpression().OperatorToken.Kind == shimast.KindEqualsToken
+	switch parent := withOuter(node).Parent; parent.Kind {
+	case shimast.KindBinaryExpression:
+		return parent.AsBinaryExpression().OperatorToken.Kind == shimast.KindEqualsToken
+	case shimast.KindPrefixUnaryExpression, shimast.KindPostfixUnaryExpression:
+		return false
+	default:
+		return true
+	}
 }
 
 // read gives the member of one entity to a use, and runs its accessor.
@@ -118,7 +124,7 @@ func (flow *valueFlow) readWhole(held *entity, use *memberUse) {
 
 	switch held.kind {
 	case outsideEntity, packageEntity:
-		if !use.platform {
+		if !use.platform && (held.kind == outsideEntity || !flow.graph.analyzer.isPrimitive(use.site)) {
 			flow.put(use.into, held)
 		}
 	case unknownEntity, libraryEntity:
@@ -127,7 +133,7 @@ func (flow *valueFlow) readWhole(held *entity, use *memberUse) {
 	default:
 	}
 
-	if held.mixed {
+	if held.mixed && (held.named || !use.hidden) {
 		flow.move(flow.member(held, elementsMember), use.into)
 	}
 }
@@ -142,7 +148,11 @@ func (flow *valueFlow) write(held *entity, use *memberUse) {
 
 	use.seen[held] = true
 
-	flow.each(use.written, func(*entity) { flow.refuseShared(use.site, held) })
+	flow.each(use.written, func(value *entity) {
+		if value.kind != outsideEntity && value.kind != packageEntity && !flow.isHandler(use) {
+			flow.refuseShared(use.site, held)
+		}
+	})
 
 	name, accessors := anyMember, held.setters
 	if use.named {
@@ -151,6 +161,20 @@ func (flow *valueFlow) write(held *entity, use *memberUse) {
 
 	flow.move(use.written, flow.member(held, name))
 	flow.runSetters(held, accessors, use)
+}
+
+// isHandler reports whether a written member of the platform is a handler of an
+// event, such as onclick: writing it registers a listener.
+func (flow *valueFlow) isHandler(use *memberUse) bool {
+	if !use.named || !strings.HasPrefix(use.name, "on") || use.site.Kind != shimast.KindPropertyAccessExpression {
+		return false
+	}
+
+	symbol := flow.graph.analyzer.checker.GetSymbolAtLocation(use.site.Name())
+
+	return symbol != nil && slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
+		return isPlatformFile(sourceFileOf(declaration))
+	})
 }
 
 // refuseShared refuses a change of an object that code outside of the project
@@ -221,7 +245,9 @@ func (flow *valueFlow) declaredMember(node *shimast.Node, use *memberUse) {
 
 			flow.libraryValue(node, declaration, use.into)
 		case flow.isForeign(declaration):
-			flow.put(use.into, flow.foreign(declaration))
+			if !flow.graph.analyzer.isPrimitive(node) {
+				flow.put(use.into, flow.foreign(declaration))
+			}
 		default:
 			flow.move(flow.variable(symbol), use.into)
 			flow.declaredIn(declaration, use)
@@ -430,7 +456,7 @@ func (flow *valueFlow) bind(name *shimast.Node, value *valueCell) {
 			flow.move(value, flow.variable(symbol))
 		}
 	case shimast.KindArrayBindingPattern:
-		elements := flow.iterate(name, value)
+		elements := flow.iterate(name.Parent, value)
 
 		for _, element := range name.Elements() {
 			if element.Kind == shimast.KindBindingElement && element.Name() != nil {

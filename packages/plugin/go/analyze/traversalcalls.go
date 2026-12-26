@@ -45,6 +45,7 @@ func (analyzer *Analyzer) callTraversals(file *shimast.SourceFile, call *shimast
 		}
 
 		read := traversalOf(argument, argument, what)
+		read.whole = call
 		read.code = otherFunctions(call.Arguments(), argument)
 		read.waits = isStandard && name != nil && name.Text() == "fromAsync"
 		found = append(found, read)
@@ -112,7 +113,7 @@ func (analyzer *Analyzer) derivedTraversal(file *shimast.SourceFile, call, calle
 	}
 
 	read := traversalOf(callee.Expression(), callee.Expression(), "one step of "+nodeText(file, call))
-	read.code = arguments
+	read.whole, read.code = call, arguments
 
 	return []traversal{read}
 }
@@ -133,7 +134,7 @@ func (analyzer *Analyzer) receiverTraversal(file *shimast.SourceFile, call, call
 	}
 
 	read := traversalOf(receiver, receiver, "the call "+nodeText(file, callee)+"(...)")
-	read.code = call.Arguments()
+	read.whole, read.code = call, call.Arguments()
 
 	if kind != keyedCollection || len(call.Arguments()) == settings.EmptyLength {
 		return []traversal{read}

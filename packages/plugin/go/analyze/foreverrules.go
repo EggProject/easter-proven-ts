@@ -14,7 +14,9 @@ import (
 // imported name, or a property of a namespace import, that leads to the library
 // through files that the plugin analyses. The declaration of a value alone does
 // not say what runs: an object of the type of the library, a package that
-// exports the name again and a declared namespace can hold another function.
+// exports the name again and a declared namespace can hold another function. A
+// project can add a declaration to the module of the library, so every one of the
+// function has to stand in the library.
 func (analyzer *Analyzer) isRunForever(expression *shimast.Node) bool {
 	expression = skipOuter(expression)
 
@@ -22,16 +24,35 @@ func (analyzer *Analyzer) isRunForever(expression *shimast.Node) bool {
 	case shimast.KindIdentifier:
 		specifier := analyzer.importOf(expression, shimast.KindImportSpecifier)
 
-		return specifier != nil &&
+		return specifier != nil && analyzer.isDeclaredByLibrary(expression) &&
 			analyzer.givesRunForever(analyzer.importedFile(specifier), importedName(specifier), nil)
 	case shimast.KindPropertyAccessExpression:
 		namespace := analyzer.importOf(skipOuter(expression.Expression()), shimast.KindNamespaceImport)
 
-		return namespace != nil && analyzer.givesRunForever(
+		return namespace != nil && analyzer.isDeclaredByLibrary(expression.Name()) && analyzer.givesRunForever(
 			analyzer.importedFile(namespace), expression.Name().Text(), nil)
 	default:
 		return false
 	}
+}
+
+// isDeclaredByLibrary reports whether every declaration of what a name stands for
+// stands in the library.
+func (analyzer *Analyzer) isDeclaredByLibrary(name *shimast.Node) bool {
+	symbol := analyzer.withoutAlias(analyzer.checker.GetSymbolAtLocation(name))
+
+	return symbol != nil && len(symbol.Declarations()) > settings.EmptyLength &&
+		!slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
+			return !analyzer.isLibraryFile(sourceFileOf(declaration))
+		})
+}
+
+// callsRunForever reports whether an expression is a call of runForever of the
+// library.
+func (analyzer *Analyzer) callsRunForever(expression *shimast.Node) bool {
+	expression = skipOuter(expression)
+
+	return expression.Kind == shimast.KindCallExpression && analyzer.isRunForever(expression.Expression())
 }
 
 // importOf is the part of an import declaration that declares a name, or nil
@@ -273,7 +294,7 @@ func (analyzer *Analyzer) checkRound(file *shimast.SourceFile, call *shimast.Nod
 	if reason := analyzer.missingWait(round); reason != "" {
 		analyzer.reportRepetition(file, call, &diagnostic.RepetitionReport{
 			Location: analyzer.location(file, call), Function: enclosingName(call), Repetition: roundOfRunForever,
-			State: "", MustWait: true, Reason: reason, Suggestion: foreverSuggestion,
+			State: analyzer.endlessStateAt(call), MustWait: true, Reason: reason, Suggestion: foreverSuggestion,
 		})
 	}
 }
@@ -522,7 +543,7 @@ func (analyzer *Analyzer) runsForever(call *shimast.Node, visited map[*shimast.N
 		return false
 	}
 
-	if analyzer.isRunForever(call.Expression()) {
+	if analyzer.callsRunForever(call) {
 		return true
 	}
 

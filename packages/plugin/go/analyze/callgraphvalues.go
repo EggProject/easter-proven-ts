@@ -66,7 +66,10 @@ type entity struct {
 	// bound says that it is a function after bind, whose first arguments are fixed.
 	bound bool
 	// mixed says that the library made it: a read of any name can give its elements.
+	// named says that these can also be members that the language runs, such as
+	// toString.
 	mixed bool
+	named bool
 }
 
 // valueCell is a place that holds entities: an expression, a variable, a member,
@@ -97,7 +100,7 @@ func newEntity(kind entityKind, node *shimast.Node) *entity {
 	return &entity{
 		node: node, members: map[string]*valueCell{}, every: newCell(), getters: newCell(), setters: newCell(),
 		parents: newCell(), copies: newCell(), declared: map[string]bool{}, settles: nil, kind: kind, overrides: false,
-		bound: false, mixed: false,
+		bound: false, mixed: false, named: false,
 	}
 }
 

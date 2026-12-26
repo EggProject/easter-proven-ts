@@ -26,18 +26,22 @@ func (flow *valueFlow) enterLibrary(call *callFlow, target *entity) {
 
 	name := libraryName(target.node)
 
-	behaviour, listed := flow.ending[name]
+	owner, _, _ := strings.Cut(name, ".")
+	if protocols()[owner] {
+		call.known = true
+		flow.put(call.result, flow.outside)
+
+		return
+	}
+
+	behaviour, listed := flow.ending[listedName(name)]
 	if listed {
 		call.known = true
 	} else {
-		behaviour = behaving(runsCallbacks).runningOwn().makingSame()
+		behaviour = behaving(runsCallbacks).runningOwn().makingSame().naming()
 		call.missing = append(call.missing, missingEnd{
 			target: target, reason: name + " is not in the list of the functions that end",
 		})
-	}
-
-	if behaviour.live {
-		flow.refuseGrowing(call)
 	}
 
 	if name == assigningFunction {
@@ -45,8 +49,14 @@ func (flow *valueFlow) enterLibrary(call *callFlow, target *entity) {
 	}
 
 	made := flow.madeBy(call.site)
+	made.named = made.named || behaviour.named
 	contents := flow.member(made, elementsMember)
 	flow.put(contents, made)
+
+	if name == promiseFunction || !listed {
+		flow.put(flow.callbacksAt(call.site, contents).given, flow.resolver(call.site, contents))
+	}
+
 	flow.gather(call.receiver, contents, behaviour)
 	flow.each(call.receiver, func(held *entity) { flow.put(contents, held) })
 
@@ -65,8 +75,12 @@ func (flow *valueFlow) enterLibrary(call *callFlow, target *entity) {
 	}
 }
 
-// assigningFunction writes the members of its later arguments to the first one.
-const assigningFunction = "ObjectConstructor.assign"
+const (
+	// assigningFunction writes the members of its later arguments to the first one.
+	assigningFunction = "ObjectConstructor.assign"
+	// promiseFunction gives its callback the functions that settle the new Promise.
+	promiseFunction = "PromiseConstructor.new"
+)
 
 // mix gives the members of every argument of Object.assign to the first one, and
 // runs the setters of the first one.
@@ -79,15 +93,6 @@ func (flow *valueFlow) mix(call *callFlow) {
 				flow.runHidden(call.site, accessor, call.arguments[0], []*valueCell{flow.singleValue(flow.outside)}, newCell())
 			})
 		})
-	}
-}
-
-// refuseGrowing refuses a function of the library that also visits what is added
-// while it runs, when its callback can change an object.
-func (flow *valueFlow) refuseGrowing(call *callFlow) {
-	if call.site.Kind != shimast.KindCallExpression ||
-		slices.ContainsFunc(call.site.Arguments(), flow.graph.analyzer.changesInCallback) {
-		flow.undecideOnce(call.site, false, "the callback can add elements, and it gets those elements too")
 	}
 }
 
@@ -184,7 +189,6 @@ func (flow *valueFlow) callbacksAt(site *shimast.Node, contents *valueCell) *cal
 	flow.move(contents, runs.given)
 	flow.put(runs.given, flow.outside)
 	flow.move(flow.thrown, runs.given)
-	flow.put(runs.given, flow.resolver(site, contents))
 	flow.move(flow.settle(site, runs.returned), contents)
 
 	return runs
@@ -197,9 +201,7 @@ func (flow *valueFlow) runCallbacks(call *callFlow, contents *valueCell) {
 
 	for _, argument := range call.arguments {
 		flow.each(argument, func(held *entity) {
-			isRun := held.kind == functionEntity || held.kind == classEntity || held.kind == libraryEntity ||
-				held.kind == packageEntity || held.kind == unknownEntity
-			if !isRun || runs.entered[held] {
+			if !isFunctionValue(held) || runs.entered[held] {
 				return
 			}
 
@@ -212,6 +214,21 @@ func (flow *valueFlow) runCallbacks(call *callFlow, contents *valueCell) {
 				flow.calls = append(flow.calls, run)
 			}
 		})
+	}
+}
+
+// isFunctionValue reports whether an entity can be called. An object of the
+// library, such as Math, cannot.
+func isFunctionValue(held *entity) bool {
+	switch held.kind {
+	case functionEntity, classEntity, packageEntity, unknownEntity:
+		return true
+	case libraryEntity:
+		return shimast.IsFunctionLike(held.node)
+	case objectEntity, outsideEntity, resolverEntity:
+		return false
+	default:
+		return true
 	}
 }
 

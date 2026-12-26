@@ -76,11 +76,12 @@ const (
 	// of them are tried: each number that a loop changes gives two, and every
 	// further one adds a query for each other one.
 	MaximumPairedMeasures = 8
-	// LongestMeasuredText is the length up to which a text that gets longer in
-	// every round ends a loop, 2 ** 30. It is more than the longest text of V8, 2 **
-	// 29 - 24 units, and less than what the prover knows of every text, so that
-	// only the condition of the loop can prove it.
-	LongestMeasuredText = 1 << 30
+	// ExecutionStepLimit is how many steps an execution of code takes before its
+	// end counts as not proven: each expression, each statement and every 16 bytes
+	// of a compared state are one.
+	ExecutionStepLimit = 100_000
+	// ExecutionDepthLimit is how many calls an execution nests.
+	ExecutionDepthLimit = 200
 	// LongestPadding is the length from which on the result of padStart is
 	// described by its length instead of its text: the filler is written out in the
 	// query as often as the length says.

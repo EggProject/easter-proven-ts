@@ -37,19 +37,26 @@ func (prover *prover) endOfIteration(loop *shimast.Node) loopEnd {
 		return waitingEnd(waitsOutside)
 	case !isText && !isList:
 		return prover.endOfTraversal(loop)
-	case !analyzer.makesValue(iterated) && analyzer.replacedListOperation() != "":
-		return openEnd("the program replaces an operation of the built-in lists at " + analyzer.replacedListOperation() +
-			", so " + nodeText(prover.file, iterated) + " can have elements without an end")
+	case analyzer.replacedOperationOf(iterated) != "":
+		return openEnd("the program replaces an operation of the built-in lists at " +
+			analyzer.replacedOperationOf(iterated) + ", so " + nodeText(prover.file, iterated) +
+			" can have elements without an end")
 	case isText || loop.Kind == shimast.KindCallExpression || analyzer.growthIn(loop).keepsList(iterated):
 		return provenEnd()
 	default:
-		return openEnd(growingList(nodeText(prover.file, iterated)))
+		return openEnd(prover.growingList(iterated))
 	}
 }
 
-// growingList is the reason for a list that can get elements while a loop runs.
-func growingList(list string) string {
-	return list + " can get elements while the loop runs, from its body or from other code that holds the list"
+// growingList is the reason for a list or a text that can get longer while a loop
+// runs.
+func (prover *prover) growingList(list *shimast.Node) string {
+	if prover.analyzer.isPrimitive(list) {
+		return nodeText(prover.file, list) + " can get longer while the loop runs"
+	}
+
+	return nodeText(prover.file, list) +
+		" can get elements while the loop runs, from its body or from other code that holds the list"
 }
 
 // endOfTraversal decides whether taking the elements of a value ends that is no
@@ -72,7 +79,7 @@ func (prover *prover) endOfKeys(loop, iterated *shimast.Node) loopEnd {
 		return provenEnd()
 	}
 
-	return openEnd(growingList(nodeText(prover.file, iterated)))
+	return openEnd(prover.growingList(iterated))
 }
 
 // keepsList reports whether a list that a loop takes once gets no element while
