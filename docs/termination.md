@@ -49,7 +49,7 @@ flowchart TD
 - `NaN` compares false with everything, so a value that can be `NaN` neither rises nor falls.
 - `value * 0.1` reaches 0 after 324 rounds from 1, and `value * 0.9` stays at the number 2.5e-323 for ever, because the result is rounded up to the same number. z3 tells the two apart, because it calculates with the rounding.
 
-**Why it is not enough for a `bigint`.** It has no largest value, so a rising `bigint` needs a proven bound.
+**Why it is not enough for a `bigint`.** It has no largest value, so a rising `bigint` needs a proven bound. The plugin does not calculate with `bigint`, so a loop that ends only because of one is `CP200`.
 
 ### The length of something that can grow
 
@@ -59,6 +59,7 @@ So **the upper bound of a length is no hypothesis of the check when the repetiti
 
 - a list that only one variable holds loses an element in every round, and the condition asks whether one is left;
 - a list that only one variable holds gets an element in every round, and the condition keeps its length below a fixed limit, as in `while (values.length < 10) { values.push(1); }`;
+- a text gets shorter in every round, or longer while the condition keeps it below a fixed limit;
 - another number of the loop rises or falls by itself.
 
 `push` without an argument or with a spread can add nothing, and `pop` of an empty list takes nothing away, so neither counts as such a round. When code that the plugin does not see can change the list, the change is not known. An `await` and a `yield` are such places: other code runs there, and it can hold the same list, also when the parameter is `readonly`. The search for what can grow counts every kind of syntax that it does not know as such code.
@@ -171,7 +172,7 @@ An `await` is a border of the proof. Whether the `Promise` behind it settles is 
 
 A function of ECMAScript or of the platform ends when its specification says so, and the plugin has a list of them, each with its clause. The list also says whether the function runs code of the project: `sort` runs its comparator, `JSON.stringify` runs `toJSON`, `setTimeout` runs its callback later. `dispatchEvent`, `abort`, `click` and `emit` are left out on purpose, because they run every listener before they return.
 
-A function that is not in the list, and every function of a package, is `CP200`: its code can run for ever, and no declaration says it. Reading the JavaScript of packages is [#47](https://github.com/EggProject/easter-proven-ts/issues/47).
+A function that is not in the list, and every function of a package that the project does not `exclude`, is `CP200`: its code can run for ever, and no declaration says it. Reading the JavaScript of packages is [#47](https://github.com/EggProject/easter-proven-ts/issues/47).
 
 ## What the proof does not cover
 
