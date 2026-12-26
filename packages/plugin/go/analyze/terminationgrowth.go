@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"maps"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -135,9 +136,9 @@ func (found *growth) inNode(node *shimast.Node) {
 	case shimast.KindPropertyAccessExpression:
 		found.inMember(node)
 	case shimast.KindElementAccessExpression, shimast.KindSpreadAssignment:
-		found.inMembers(node.Expression(), accessOf(node))
+		found.inMembers(node, node.Expression())
 	case shimast.KindObjectBindingPattern:
-		found.inMembers(node, readAccess)
+		found.inMembers(node, node)
 	case shimast.KindObjectLiteralExpression:
 		for _, name := range analyzer.namesReadBy(node) {
 			if name.symbol == nil || isDeclaredOutside(name.symbol) && !analyzer.isGlobalLibrary(name.node) {
@@ -190,24 +191,24 @@ func (found *growth) inAccessors(name string, access memberAccess) {
 	}
 }
 
-// inMembers does the same for every field that the type of an object has.
-func (found *growth) inMembers(object *shimast.Node, access memberAccess) {
-	current := found.analyzer.checker.GetTypeAtLocation(object)
-	if current == nil || current.Flags()&(shimchecker.TypeFlagsAny|shimchecker.TypeFlagsUnknown) != noFlags {
+// inMembers does the same for the fields that a node reads or writes without naming
+// one, such as box[name], { ...box } or a pattern.
+func (found *growth) inMembers(node, object *shimast.Node) {
+	accessors, isKnown := found.analyzer.accessorsOf(node, object)
+	if !isKnown {
 		found.unknown = true
 
 		return
 	}
 
-	if found.analyzer.isArrayLike(current) {
-		return
+	for _, accessor := range accessors {
+		found.inFunction(accessor)
 	}
 
-	found.inAccessors(calculatedName, access)
-
-	for _, property := range found.analyzer.checker.GetPropertiesOfType(current) {
-		found.unknown = found.unknown || isDeclaredOutside(property)
-		found.inAccessors(property.Name(), access)
+	current := found.analyzer.checker.GetTypeAtLocation(object)
+	if !found.analyzer.isArrayLike(current) &&
+		slices.ContainsFunc(found.analyzer.checker.GetPropertiesOfType(current), isDeclaredOutside) {
+		found.unknown = true
 	}
 }
 
@@ -622,19 +623,82 @@ func (analyzer *Analyzer) canRunAccessor(name *shimast.Node, access memberAccess
 	return symbol == nil || len(analyzer.accessorsNamed(name.Text(), access)) > settings.EmptyLength
 }
 
-// holdsAccessor reports whether an object has a field that canRunAccessor.
-func (analyzer *Analyzer) holdsAccessor(object *shimast.Node, access memberAccess) bool {
+// holdsAccessor reports whether box[name] can run a getter.
+func (analyzer *Analyzer) holdsAccessor(access *shimast.Node) bool {
+	accessors, isKnown := analyzer.accessorsOf(access, access.Expression())
+
+	return !isKnown || len(accessors) > settings.EmptyLength
+}
+
+// accessorsOf are the places of the program that give a member code which a node runs
+// that names no member, such as box[name], { ...box } or a pattern, and whether the
+// type of the object says enough to find them. A copy takes every field that the
+// object itself has, also one that its type does not name, so each getter in a literal
+// counts there. A type such as Record<string, number> says no name at all.
+func (analyzer *Analyzer) accessorsOf(node, object *shimast.Node) ([]*shimast.Node, bool) {
 	current := analyzer.checker.GetTypeAtLocation(object)
 	if current == nil || current.Flags()&(shimchecker.TypeFlagsAny|shimchecker.TypeFlagsUnknown) != noFlags {
-		return true
+		return nil, false
 	}
 
-	return !analyzer.isArrayLike(current) && slices.ContainsFunc(analyzer.checker.GetPropertiesOfType(current),
-		func(property *shimast.Symbol) bool {
-			return access&readAccess != noAccess && property.Flags()&shimast.SymbolFlagsGetAccessor != noFlags ||
-				access&writeAccess != noAccess && property.Flags()&shimast.SymbolFlagsSetAccessor != noFlags ||
-				len(analyzer.accessorsNamed(property.Name(), access)) > settings.EmptyLength
-		})
+	access := accessOf(node)
+	if analyzer.isArrayLike(current) || node.Kind == shimast.KindSpreadAssignment && access != readAccess {
+		return nil, true
+	}
+
+	if node.Kind == shimast.KindElementAccessExpression &&
+		len(shimchecker.Checker_getIndexInfosOfType(analyzer.checker, current)) > settings.EmptyLength {
+		return analyzer.accessorsWhere(func(_ string, code memberCode) bool { return code.runs&access != noAccess }), true
+	}
+
+	accessors := []*shimast.Node{}
+
+	for _, property := range analyzer.checker.GetPropertiesOfType(current) {
+		if isDeclaredOutside(property) &&
+			(access&readAccess != noAccess && property.Flags()&shimast.SymbolFlagsGetAccessor != noFlags ||
+				access&writeAccess != noAccess && property.Flags()&shimast.SymbolFlagsSetAccessor != noFlags) {
+			return nil, false
+		}
+
+		accessors = append(accessors, analyzer.accessorsNamed(property.Name(), access)...)
+	}
+
+	if copiesFields(node) {
+		accessors = append(accessors, analyzer.accessorsWhere(func(name string, code memberCode) bool {
+			return name == calculatedName || code.node.Kind == shimast.KindGetAccessor &&
+				code.node.Parent.Kind == shimast.KindObjectLiteralExpression
+		})...)
+	}
+
+	return accessors, true
+}
+
+// copiesFields reports whether a node reads every field that an object itself has:
+// { ...box } does, and a pattern with ...rest.
+func copiesFields(node *shimast.Node) bool {
+	return node.Kind == shimast.KindSpreadAssignment ||
+		node.Kind == shimast.KindObjectBindingPattern &&
+			slices.ContainsFunc(node.AsBindingPattern().Elements.Nodes, func(element *shimast.Node) bool {
+				return element.AsBindingElement().DotDotDotToken != nil
+			})
+}
+
+// accessorsWhere are the places that give a member code for which a condition holds, in
+// a fixed order.
+func (analyzer *Analyzer) accessorsWhere(accepts func(name string, code memberCode) bool) []*shimast.Node {
+	accessors := analyzer.accessorsByName()
+
+	var found []*shimast.Node
+
+	for _, name := range slices.Sorted(maps.Keys(accessors)) {
+		for _, code := range accessors[name] {
+			if accepts(name, code) {
+				found = append(found, code.node)
+			}
+		}
+	}
+
+	return found
 }
 
 // readName is a field that a pattern takes from an object, or a part of the pattern
@@ -934,7 +998,7 @@ func (found *growth) keepsPath(path *shimast.Node) bool {
 			}
 		case shimast.KindElementAccessExpression:
 			index := skipOuter(path.AsElementAccessExpression().ArgumentExpression)
-			if found.unknown || found.elements || analyzer.holdsAccessor(path.Expression(), readAccess) ||
+			if found.unknown || found.elements || analyzer.holdsAccessor(path) ||
 				index.Kind != shimast.KindNumericLiteral && index.Kind != shimast.KindStringLiteral &&
 					(!analyzer.isPrimitive(index) || !found.isFixed(analyzer.variableOf(index))) {
 				return false

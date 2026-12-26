@@ -267,22 +267,22 @@ func (growth *growthSearch) inNode(node *shimast.Node) {
 		}
 	case shimast.KindPropertyAccessExpression:
 		// Every field of a Proxy can run code.
-		if analyzer.canRunAccessor(node.Name(), accessOf(node)) || analyzer.searchListReplacements().collections != "" {
+		if analyzer.searchListReplacements().collections != "" {
 			growth.inUnknown(node)
+		} else {
+			growth.inMember(node)
 		}
 	case shimast.KindElementAccessExpression, shimast.KindSpreadAssignment:
-		if analyzer.holdsAccessor(node.Expression(), accessOf(node)) {
-			growth.inUnknown(node)
-		}
+		growth.inMembers(node, node.Expression())
 	case shimast.KindObjectBindingPattern:
-		if analyzer.holdsAccessor(node, readAccess) {
-			growth.inUnknown(node)
-		}
+		growth.inMembers(node, node)
 	case shimast.KindObjectLiteralExpression:
-		if slices.ContainsFunc(analyzer.namesReadBy(node), func(name readName) bool {
-			return name.symbol == nil || analyzer.canRunAccessor(name.node, readAccess)
-		}) {
-			growth.inUnknown(node)
+		for _, name := range analyzer.namesReadBy(node) {
+			if name.symbol == nil {
+				growth.inUnknown(node)
+			} else {
+				growth.inAccessors(node, analyzer.accessorsNamed(name.symbol.Name(), readAccess))
+			}
 		}
 	case shimast.KindDeleteExpression, shimast.KindAwaitExpression, shimast.KindYieldExpression:
 		// A deletion adds nothing, and the traversal says itself that others run.
@@ -296,6 +296,56 @@ func (growth *growthSearch) inNode(node *shimast.Node) {
 
 	if assigned := assignedExpression(node); assigned != nil {
 		forEachTarget(assigned, growth.inTarget)
+	}
+}
+
+// inMember searches the code that a use of a field can run. An interface does not say
+// whether the object has a getter or a setter, so every one of the program with this
+// name counts, also for a field of the library: an object of the project can have the
+// type Error.
+func (growth *growthSearch) inMember(access *shimast.Node) {
+	analyzer := growth.analyzer
+
+	switch {
+	case analyzer.checker.GetSymbolAtLocation(access.Name()) == nil:
+		growth.inUnknown(access)
+	case analyzer.isPrimitive(access.Expression()) ||
+		analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(access.Expression())):
+	default:
+		growth.inAccessors(access, analyzer.accessorsNamed(access.Name().Text(), accessOf(access)))
+	}
+}
+
+// inMembers does the same for the fields that a node reads or writes without naming
+// one.
+func (growth *growthSearch) inMembers(node, object *shimast.Node) {
+	if accessors, isKnown := growth.analyzer.accessorsOf(node, object); isKnown {
+		growth.inAccessors(node, accessors)
+	} else {
+		growth.inUnknown(node)
+	}
+}
+
+// inAccessors searches the code of getters and setters. Their parameters stand for no
+// argument, so they can hold every value. What a Proxy, a decorator or a function that
+// defines members does is not known.
+func (growth *growthSearch) inAccessors(node *shimast.Node, accessors []*shimast.Node) {
+	for _, accessor := range accessors {
+		if accessor.Kind != shimast.KindGetAccessor && accessor.Kind != shimast.KindSetAccessor || accessor.Body() == nil {
+			growth.inUnknown(node)
+
+			return
+		}
+
+		if growth.functions[accessor] {
+			continue
+		}
+
+		growth.functions[accessor] = true
+
+		for _, code := range append(parameterCode(accessor), accessor.Body()) {
+			growth.inCode(code)
+		}
 	}
 }
 
@@ -340,10 +390,9 @@ func (growth *growthSearch) inTarget(target *shimast.Node) {
 }
 
 // inWrite judges a write to a field of an object that no literal of the function
-// makes. The setters of the program are found by the name of the field, because an
-// interface does not say whether the object has one. What a field of the platform or
-// of a package does when it is written is not known, and neither is it for a name
-// that is calculated.
+// makes. inMember searches the setters of the program. What a field of the platform or
+// of a package does when it is written is not known, and neither is it for a name that
+// is calculated.
 //
 // This is an assumption and no proof: an object that another program gives can have a
 // setter that adds an element to the value that is read, and then the traversal never
@@ -356,8 +405,7 @@ func (growth *growthSearch) inWrite(target *shimast.Node) {
 
 	if target.Kind == shimast.KindPropertyAccessExpression {
 		symbol := growth.analyzer.checker.GetSymbolAtLocation(target.Name())
-		if symbol != nil && !isDeclaredOutside(symbol) &&
-			!growth.analyzer.canRunAccessor(target.Name(), accessOf(target)) {
+		if symbol != nil && !isDeclaredOutside(symbol) {
 			return
 		}
 	}
