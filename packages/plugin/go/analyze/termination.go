@@ -38,6 +38,8 @@ func waitingEnd(reason string) loopEnd {
 const (
 	noMeasure    = "no number and no text of the loop is proven to rise or to fall in every round"
 	notRun       = "the prover does not run the code around the loop, so nothing is known about its rounds"
+	waitsUnchanged = "no variable of the loop changes in a way that brings its end closer: it only waits until something " +
+		"else changes"
 	waitsOutside = "every round waits for something outside the loop, and nothing shows that it comes: the input can be " +
 		"endless"
 )
@@ -102,11 +104,63 @@ func (prover *prover) endOf(current *loop, specification *loopSpecification) loo
 		return provenEnd()
 	case node.Kind == shimast.KindForOfStatement || node.Kind == shimast.KindCallExpression:
 		return prover.endOfIteration(node)
-	case prover.hasMeasure(current, node):
+	case prover.movesList(node) || prover.hasMeasure(current, node):
 		return provenEnd()
+	default:
+		if values, endless := prover.endlessValues(current, node); endless {
+			return loopEnd{reason: "", values: values, endless: true, waits: false}
+		}
+
+		return prover.openEndOf(current, node)
+	}
+}
+
+// openEndOf says why no measure is found for a loop: a list in its condition can
+// grow, or it waits for something that none of its own variables brings closer.
+func (prover *prover) openEndOf(current *loop, node *shimast.Node) loopEnd {
+	analyzer := prover.analyzer
+	found := analyzer.growthIn(node)
+	condition := goesOnWhile(node)
+
+	if condition != nil {
+		for _, part := range conjunctsOf(condition) {
+			_, larger, _ := lessThan(part)
+			if larger != nil && larger.Kind == shimast.KindPropertyAccessExpression &&
+				larger.Name().Text() == lengthProperty && !found.keepsSize(larger.Expression()) {
+				return openEnd(growingList(nodeText(prover.file, larger.Expression())))
+			}
+		}
+	}
+
+	switch {
+	case contains(node, func(part *shimast.Node) bool { return part.Kind == shimast.KindAwaitExpression }):
+		return waitingEnd(waitsOutside)
+	case len(prover.measuresOf(current, node)) == settings.EmptyLength && contains(node, waitsFor):
+		return waitingEnd(waitsUnchanged)
 	default:
 		return openEnd(noMeasure)
 	}
+}
+
+// waitsFor reports whether a node can give something else in the next round
+// although no variable of the loop has changed.
+func waitsFor(node *shimast.Node) bool {
+	return node.Kind == shimast.KindCallExpression || node.Kind == shimast.KindIdentifier ||
+		node.Kind == shimast.KindPropertyAccessExpression
+}
+
+// contains reports whether code has a node that is asked for, outside of the
+// functions that are written in it.
+func contains(code *shimast.Node, asked func(node *shimast.Node) bool) bool {
+	found := false
+
+	code.ForEachChild(func(part *shimast.Node) bool {
+		found = asked(part) || !shimast.IsFunctionLike(part) && contains(part, asked)
+
+		return found
+	})
+
+	return found
 }
 
 func isFalse(current smt.Term) bool { return current.Text == settings.FalseText }

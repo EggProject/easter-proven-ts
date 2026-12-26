@@ -31,7 +31,8 @@ type roundKnowledge struct {
 // hasMeasure reports whether a value of a loop is proven to move in one direction
 // in every round that comes back to the start of the loop, or whether one of a pair
 // does whenever the other one stays: a lexicographic order, which is a chain of
-// finitely many values too.
+// finitely many values too. Only when the invariants of the loop do not prove it,
+// further ones are searched.
 func (prover *prover) hasMeasure(current *loop, loopNode *shimast.Node) bool {
 	measures := prover.measuresOf(current, loopNode)
 	if len(measures) == settings.EmptyLength {
@@ -39,20 +40,84 @@ func (prover *prover) hasMeasure(current *loop, loopNode *shimast.Node) bool {
 	}
 
 	knowledge := prover.knowledgeOf(current, loopNode)
+	if prover.moves(&knowledge, measures) {
+		return true
+	}
 
+	start := prover.initiated(current, startCandidates(current))
+	kept := prover.keptBy(current, &knowledge, start)
+
+	if len(kept) == settings.EmptyLength {
+		return false
+	}
+
+	knowledge.path = slices.Concat(knowledge.path, candidateTerms(kept))
+
+	return prover.moves(&knowledge, measures)
+}
+
+// moves reports whether one of the measures, or a pair of them, is proven.
+func (prover *prover) moves(knowledge *roundKnowledge, measures []measure) bool {
 	strict := make([]candidate, settings.EmptyLength, len(measures))
 	for _, moved := range measures {
 		strict = append(strict, candidate{term: moved.strict, text: ""})
 	}
 
-	if prover.anyHolds(&knowledge, strict) {
+	if prover.anyHolds(knowledge, strict) {
 		return true
 	}
 
 	pairs := pairsOf(measures)
 
 	return len(measures) <= settings.MaximumPairedMeasures && len(pairs) > settings.EmptyLength &&
-		prover.anyHolds(&knowledge, pairs)
+		prover.anyHolds(knowledge, pairs)
+}
+
+// startCandidates are predicates about the numbers of a loop that can hold in every
+// round and that no condition of the library has to name: a number is an integer, is
+// finite, and stays on one side of zero or of its value in front of the loop.
+func startCandidates(current *loop) []candidate {
+	var candidates []candidate
+
+	for _, binding := range current.bindings {
+		slot := current.slots[binding.value]
+		if slot.state.Sort != smt.Float || slot.next.Text == slot.state.Text {
+			continue
+		}
+
+		zero := smt.Number(settings.Zero)
+
+		for _, term := range []smt.Term{
+			smt.IsInteger(slot.state), smt.IsFinite(slot.state),
+			smt.Compare(settings.GreaterOrEqual, slot.state, zero), smt.Compare(settings.LessOrEqual, slot.state, zero),
+			smt.Compare(settings.GreaterOrEqual, slot.state, slot.initial),
+			smt.Compare(settings.LessOrEqual, slot.state, slot.initial),
+		} {
+			candidates = append(candidates, candidate{term: term, text: ""})
+		}
+	}
+
+	return candidates
+}
+
+// keptBy are the candidates that every round keeps true, by what may be assumed
+// about it.
+func (prover *prover) keptBy(current *loop, knowledge *roundKnowledge, candidates []candidate) []candidate {
+	end := map[string]smt.Term{}
+	for index := range current.slots {
+		end[current.slots[index].state.Text] = current.slots[index].next
+	}
+
+	for {
+		next := prover.holding(
+			knowledge.known, slices.Concat(knowledge.path, candidateTerms(candidates)), candidates, end,
+		)
+		if len(next) == len(candidates) {
+			return candidates
+		}
+
+		candidates = next
+	}
 }
 
 func (prover *prover) anyHolds(knowledge *roundKnowledge, candidates []candidate) bool {
@@ -154,23 +219,7 @@ func (prover *prover) knowledgeOf(current *loop, loopNode *shimast.Node) roundKn
 	}
 
 	knowledge := roundKnowledge{known: prover.steadyPositions(current, found), path: path}
-	end := map[string]smt.Term{}
-
-	for index := range current.slots {
-		end[current.slots[index].state.Text] = current.slots[index].next
-	}
-
-	alive := current.kept
-	for {
-		next := prover.holding(knowledge.known, slices.Concat(path, candidateTerms(alive)), alive, end)
-		if len(next) == len(alive) {
-			break
-		}
-
-		alive = next
-	}
-
-	knowledge.path = slices.Concat(path, candidateTerms(alive))
+	knowledge.path = slices.Concat(path, candidateTerms(prover.keptBy(current, &knowledge, current.kept)))
 
 	return knowledge
 }
