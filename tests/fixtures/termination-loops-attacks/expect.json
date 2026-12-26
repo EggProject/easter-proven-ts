@@ -16,7 +16,7 @@
         "file": "src/conversions.ts",
         "line": 11,
         "contains": [
-          "values is used after it was captured by the function at src/main.ts:6, which can run after conversionPushes returns"
+          "values is used after it was captured by the function at src/conversions.ts:6, which can run after conversionPushes returns"
         ]
       },
       {
@@ -154,7 +154,7 @@
         "file": "src/hidden-growth.ts",
         "line": 6,
         "contains": [
-          "end of the for...of loop in readBound",
+          "End not proven for the for...of over from in readBound",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -171,7 +171,7 @@
         "file": "src/hidden-growth.ts",
         "line": 22,
         "contains": [
-          "end of the for...of loop in boundConstant",
+          "End not proven for the for...of over from in boundConstant",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -201,7 +201,7 @@
         "file": "src/hidden-growth.ts",
         "line": 49,
         "contains": [
-          "end of the for...of loop in narrowPush",
+          "End not proven for the for...of over from in narrowPush",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -210,7 +210,7 @@
         "file": "src/hidden-growth.ts",
         "line": 55,
         "contains": [
-          "end of the for...of loop in pickedPush",
+          "End not proven for the for...of over from in pickedPush",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -225,7 +225,7 @@
         "file": "src/hidden-growth.ts",
         "line": 71,
         "contains": [
-          "end of the for...of loop in ownMember",
+          "End not proven for the for...of over from in ownMember",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -258,7 +258,7 @@
         "file": "src/hidden-growth.ts",
         "line": 99,
         "contains": [
-          "boundList cannot be moved into the function at src/main.ts:98, which can run after the module top level ends: boundList is captured by the function at src/main.ts:21"
+          "boundList cannot be moved into the function at src/hidden-growth.ts:98, which can run after the module top level ends: boundList is captured by the function at src/hidden-growth.ts:21"
         ]
       },
       {
@@ -272,7 +272,7 @@
         "file": "src/parameters.ts",
         "line": 5,
         "contains": [
-          "end of the for...of loop in callbackPushes",
+          "End not proven for the for...of over values in callbackPushes",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -305,7 +305,7 @@
         "file": "src/parameters.ts",
         "line": 45,
         "contains": [
-          "end of the for...of loop in fieldHoldsParameter",
+          "End not proven for the for...of over values in fieldHoldsParameter",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -326,7 +326,7 @@
         "file": "src/parameters.ts",
         "line": 69,
         "contains": [
-          "end of the for...of loop in fieldGetter",
+          "End not proven for the for...of over values in fieldGetter",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -335,7 +335,7 @@
         "file": "src/parameters.ts",
         "line": 88,
         "contains": [
-          "end of the for...of loop in Counter.walk",
+          "End not proven for the for...of over this.#values in Counter.walk",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -344,7 +344,7 @@
         "file": "src/same-list-in-calls.ts",
         "line": 6,
         "contains": [
-          "end of the for...of loop in copySpreads",
+          "End not proven for the for...of over from in copySpreads",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -353,7 +353,7 @@
         "file": "src/same-list-in-calls.ts",
         "line": 18,
         "contains": [
-          "end of the for...of loop in copyElements",
+          "End not proven for the for...of over from in copyElements",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -370,7 +370,7 @@
         "file": "src/same-list-in-calls.ts",
         "line": 30,
         "contains": [
-          "end of the for...of loop in copySameElement",
+          "End not proven for the for...of over from in copySameElement",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -379,7 +379,7 @@
         "file": "src/same-list-in-calls.ts",
         "line": 45,
         "contains": [
-          "end of the for...of loop in copyCallback",
+          "End not proven for the for...of over from in copyCallback",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -388,7 +388,7 @@
         "file": "src/same-list-in-calls.ts",
         "line": 58,
         "contains": [
-          "end of the for...of loop in copyClosure",
+          "End not proven for the for...of over from in copyClosure",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -397,7 +397,7 @@
         "file": "src/same-list-in-calls.ts",
         "line": 72,
         "contains": [
-          "end of the for...of loop in copyOptional",
+          "End not proven for the for...of over from in copyOptional",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -414,7 +414,7 @@
         "file": "src/same-list-in-calls.ts",
         "line": 89,
         "contains": [
-          "end of the for...of loop in copyYielded",
+          "End not proven for the for...of over from in copyYielded",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -423,7 +423,7 @@
         "file": "src/same-list-in-calls.ts",
         "line": 104,
         "contains": [
-          "end of the for...of loop in copyShared",
+          "End not proven for the for...of over from in copyShared",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -432,7 +432,7 @@
         "file": "src/same-list-in-calls.ts",
         "line": 124,
         "contains": [
-          "end of the for...of loop in Copier.copy",
+          "End not proven for the for...of over from in Copier.copy",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -441,7 +441,7 @@
         "file": "src/same-list-in-calls.ts",
         "line": 139,
         "contains": [
-          "end of the for...of loop in exported",
+          "End not proven for the for...of over from in exported",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -459,7 +459,7 @@
         "file": "src/same-list-in-calls.ts",
         "line": 151,
         "contains": [
-          "end of the for...of loop in exportedByName",
+          "End not proven for the for...of over from in exportedByName",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -468,7 +468,7 @@
         "file": "src/same-list-in-calls.ts",
         "line": 159,
         "contains": [
-          "end of the for...of loop in exportedInObject",
+          "End not proven for the for...of over from in exportedInObject",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -476,14 +476,14 @@
         "code": "CP200",
         "file": "src/same-list-in-calls.ts",
         "line": 171,
-        "contains": ["End not proven for the for...of over values in Members.addAll"]
+        "contains": ["Contract not proven for end of the for...of loop in Members.addAll"]
       },
       {
         "code": "CP200",
         "file": "src/same-list-in-calls.ts",
         "line": 178,
         "contains": [
-          "end of the for...of loop in Members.copy",
+          "End not proven for the for...of over from in Members.copy",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -492,7 +492,7 @@
         "file": "src/same-list-in-calls.ts",
         "line": 191,
         "contains": [
-          "end of the for...of loop in exportedByDefault",
+          "End not proven for the for...of over from in exportedByDefault",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -512,7 +512,10 @@
         "code": "CP200",
         "file": "src/same-list.ts",
         "line": 26,
-        "contains": ["end of the for...of loop in fills", "runForever of @easter-proven-ts/types"]
+        "contains": [
+          "End not proven for the for...of over baskets in fills",
+          "runForever of @easter-proven-ts/types"
+        ]
       },
       {
         "code": "CP403",
@@ -527,7 +530,7 @@
         "file": "src/same-list.ts",
         "line": 38,
         "contains": [
-          "end of the for...of loop in calledByCall",
+          "End not proven for the for...of over values in calledByCall",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -536,7 +539,7 @@
         "file": "src/same-list.ts",
         "line": 49,
         "contains": [
-          "end of the for...of loop in givenAway",
+          "End not proven for the for...of over values in givenAway",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -545,7 +548,7 @@
         "file": "src/same-list.ts",
         "line": 57,
         "contains": [
-          "end of the for...of loop in byDefault",
+          "End not proven for the for...of over values in byDefault",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -554,7 +557,7 @@
         "file": "src/same-list.ts",
         "line": 76,
         "contains": [
-          "end of the for...of loop in Replaced.addAll",
+          "End not proven for the for...of over values in Replaced.addAll",
           "runForever of @easter-proven-ts/types"
         ]
       },
@@ -568,14 +571,17 @@
         "code": "CP200",
         "file": "src/same-list.ts",
         "line": 97,
-        "contains": ["end of the for...of loop in shows", "runForever of @easter-proven-ts/types"]
+        "contains": [
+          "End not proven for the for...of over names in shows",
+          "runForever of @easter-proven-ts/types"
+        ]
       },
       {
         "code": "CP403",
         "file": "src/same-list.ts",
         "line": 97,
         "contains": [
-          "names is used after it was captured by the function at src/main.ts:92, which can run after shows returns"
+          "names is used after it was captured by the function at src/same-list.ts:92, which can run after shows returns"
         ]
       },
       {
@@ -583,7 +589,7 @@
         "file": "src/same-list.ts",
         "line": 98,
         "contains": [
-          "name is used after it was captured by the function at src/main.ts:92, which can run after shows returns"
+          "name is used after it was captured by the function at src/same-list.ts:92, which can run after shows returns"
         ]
       }
     ]
