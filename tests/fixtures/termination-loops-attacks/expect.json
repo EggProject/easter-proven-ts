@@ -439,33 +439,6 @@
       {
         "code": "CP200",
         "file": "src/same-list-in-calls.ts",
-        "line": 139,
-        "contains": [
-          "End not proven for the for...of over from in exported",
-          "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/same-list-in-calls.ts",
-        "line": 145,
-        "contains": [
-          "end of the for loop in exportedByIndex",
-          "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/same-list-in-calls.ts",
-        "line": 151,
-        "contains": [
-          "End not proven for the for...of over from in exportedByName",
-          "runForever of @easter-proven-ts/types"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/same-list-in-calls.ts",
         "line": 159,
         "contains": [
           "End not proven for the for...of over from in exportedInObject",

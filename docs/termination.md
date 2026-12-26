@@ -64,7 +64,7 @@ So **the upper bound of a length is no hypothesis of the check when the repetiti
 
 `push` without an argument or with a spread can add nothing, and `pop` of an empty list takes nothing away, so neither counts as such a round. When code that the plugin does not see can change the list, the change is not known. An `await` and a `yield` are such places: other code runs there, and it can hold the same list, also when the parameter is `readonly`. The search for what can grow counts every kind of syntax that it does not know as such code, and every call of a function that a value holds: the type of a `push` that is bound to a list does not say that it changes this list.
 
-**Two names can mean one list.** A loop that reads `from` and fills `to` never ends when both are the same list, and no type says that they differ. A function that another program can call therefore stays `CP200` with such a loop. In a function that only the program itself calls, every call has to show that the two are different: the call makes one of them, as in `copy(values, [])`, or one of them is a new list that a single variable of the caller holds.
+**Two names can mean one list.** A loop that reads `from` and fills `to` never ends when both are the same list, and no type says that they differ. Every call in the program has to show that the two are different: the call makes one of them, as in `copy(values, [])`, or one of them is a new list that a single variable of the caller holds. A call that does not show it, or a function that is given away as a value, makes the loop `CP200`. A call of another program is not known. The emitted code stops the loop then, as [the section about it](#code-that-the-program-does-not-show) says.
 
 ### Two values in an order
 

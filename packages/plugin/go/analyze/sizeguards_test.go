@@ -41,6 +41,10 @@ export function count(from: ReadonlySet<number>, counter: { count: number }): vo
 export function count(from: ReadonlySet<number>, counter: { count: number }): void {
   from.forEach((value: number): void => { counter.count = value; });
 }`, countsCallback},
+		"a copy in a callback": {`
+export function copy(from: ReadonlySet<number>, target: Set<number>): void {
+  from.forEach((value: number): void => { target.add(value + 1); });
+}`, countsCallback},
 		"a getter in a mapper": {`
 export function prices(from: readonly { readonly price: number }[]): number[] {
   return Array.from(from, (item: { readonly price: number }): number => item.price);

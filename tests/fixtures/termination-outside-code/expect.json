@@ -236,6 +236,66 @@
       "module": "limits.js",
       "expression": "(() => { const all = [1, 2]; module.countToEnd(all, { get count() { return 0; }, set count(value) { all.push(1); } }); return all.length; })()",
       "returns": 4
+    },
+    {
+      "module": "copies.js",
+      "expression": "(() => { const all = [1, 2]; module.copy(all, all); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/copies.ts:5) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "copies.js",
+      "expression": "(() => { const target = []; module.copy([1, 2], target); return [...target].join(); })()",
+      "returns": "1,2"
+    },
+    {
+      "module": "copies.js",
+      "expression": "(() => { const all = [1, 2]; module.copyByIndex(all, all); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values.length (src/copies.ts:11) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "copies.js",
+      "expression": "(() => { const target = []; module.copyByIndex([1, 2], target); return [...target].join(); })()",
+      "returns": "1,2"
+    },
+    {
+      "module": "copies.js",
+      "expression": "(() => { const all = new Set([1, 2]); module.addNext(all, all); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads from (src/copies.ts:17) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "copies.js",
+      "expression": "(() => { const target = new Set(); module.addNext(new Set([1, 2]), target); return [...target].join(); })()",
+      "returns": "2,3"
+    },
+    {
+      "module": "copies.js",
+      "expression": "module.copied([1, 2])",
+      "returns": 4
+    },
+    {
+      "module": "copies.js",
+      "expression": "(() => { const all = new Set([1, 2]); module.addNextFromGenerator(all, all); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads all (src/copies.ts:30) was stopped"
+    },
+    {
+      "module": "copies.js",
+      "expression": "(() => { const target = new Set(); module.addNextFromGenerator(new Set([1, 2]), target); return [...target].join(); })()",
+      "returns": "2,3"
+    },
+    {
+      "module": "copies.js",
+      "expression": "(() => { const all = [1, 2]; module.copyByName(all, all); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/copies.ts:45) was stopped"
+    },
+    {
+      "module": "copies.js",
+      "expression": "(() => { const target = []; module.copyByName([1, 2], target); return target.join(); })()",
+      "returns": "1,2"
     }
   ]
 }

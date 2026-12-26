@@ -8,17 +8,24 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
-// areTwoLists reports whether two parameters of a function never hold the same
-// list: every call shows it by itself (showsTwoLists), and all calls stand in the
-// program. Nothing checks at the entry of a function that two lists differ, so one
-// that other programs can call stays open.
+// areTwoLists reports whether no call in the program gives two parameters of a
+// function the same list: every one shows it by itself (showsTwoLists). A call of
+// another program can give one list twice. The emitted code then stops the loop with
+// an error, because it checks the size of what the loop reads (sizeGuards).
 func (analyzer *Analyzer) areTwoLists(first, second *shimast.Symbol) bool {
 	function := functionOfParameter(first)
 
 	return function != nil && first != second && function == functionOfParameter(second) &&
-		!analyzer.isAssignedIn(second, function) && analyzer.everyCall(first, func(call *shimast.Node) bool {
+		!analyzer.isAssignedIn(first, function) && !analyzer.isAssignedIn(second, function) &&
+		!mentionsArguments(function) && analyzer.isOnlyCalled(function, func(call *shimast.Node) bool {
 		return analyzer.showsTwoLists(argumentFor(call, first), argumentFor(call, second))
 	})
+}
+
+// areTwoParameters is areTwoLists for the values that two expressions start with.
+func (analyzer *Analyzer) areTwoParameters(one, other holderRoot) bool {
+	return one.origin == parameterOrigin && other.origin == parameterOrigin && !one.isPath && !other.isPath &&
+		analyzer.areTwoLists(one.symbol, other.symbol)
 }
 
 // getsOwnLists reports whether every call gives a parameter a list that the call
