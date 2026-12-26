@@ -58,7 +58,22 @@ const cases = [
   },
   {
     file: "packages/types/index.d.ts",
-    selects: [...PLUGIN, "go:analyze", "go:predicate", LINT, "scripts:documentation"],
+    selects: [
+      "examples:nextjs",
+      "examples:react-vite",
+      "fixtures ",
+      "go:analyze",
+      "go:predicate",
+      LINT,
+      "renaming ",
+      "scripts:documentation",
+      "solver",
+    ],
+  },
+  // Every example imports the package as an ECMAScript module, for which this is the declaration.
+  {
+    file: "packages/types/index.d.mts",
+    selects: ["examples:", "fixtures ", "go:analyze", LINT, "scripts:documentation"],
   },
   {
     file: ".agents/skills/clean/scripts/clean-inventory.mjs",

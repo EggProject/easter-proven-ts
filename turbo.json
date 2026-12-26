@@ -73,7 +73,9 @@
         "$TURBO_ROOT$/scripts/ttsc-diagnostics.mjs",
         "$TURBO_ROOT$/tests/expected-diagnostics.mjs",
         "$TURBO_ROOT$/tests/fixtures.test.mjs",
+        "$TURBO_ROOT$/packages/package.json",
         "$TURBO_ROOT$/packages/types/*.{ts,tsx}",
+        "$TURBO_ROOT$/packages/types/index.{cjs,cts,d.mts,js,jsx,mjs,mts,node,wasm}",
         "$TURBO_ROOT$/packages/types/package.json"
       ],
       "outputLogs": "new-only"
@@ -154,7 +156,9 @@
         "!go/smt/*_test.go",
         "!go/solvers/*_test.go",
         "go/solvers/binaries.json",
+        "$TURBO_ROOT$/packages/package.json",
         "$TURBO_ROOT$/packages/types/*.{ts,tsx}",
+        "$TURBO_ROOT$/packages/types/index.{cjs,cts,d.mts,js,jsx,mjs,mts,node,wasm}",
         "$TURBO_ROOT$/packages/types/package.json",
         "$TURBO_ROOT$/tests/go-virtual-project/**",
         "$TURBO_ROOT$/tests/package.json"
@@ -510,8 +514,7 @@
         "!examples/**/{next-env.d.ts,*.tsbuildinfo}",
         "examples/{package.json,pnpm-workspace.yaml}",
         "examples/*/example.json",
-        "packages/types/**",
-        "!packages/types/LICENSE",
+        "packages/types/{binding.gyp,index.d.mts,internal.d.ts,internal.ts,internal.tsx,package.json}",
         "tests/examples.test.mjs"
       ],
       "outputLogs": "new-only"
@@ -558,8 +561,7 @@
         "{.postcssrc,postcss.config}.*",
         "examples/{.postcssrc,postcss.config}",
         "examples/{.postcssrc,postcss.config}.*",
-        "packages/types/**",
-        "!packages/types/LICENSE",
+        "packages/types/{binding.gyp,index.d.mts,internal.d.ts,internal.ts,internal.tsx,package.json}",
         "tests/examples.test.mjs"
       ],
       "outputLogs": "new-only"
