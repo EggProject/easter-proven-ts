@@ -22,8 +22,21 @@ import (
 // that belongs to them: the digest is taken from every file that Node.js or a
 // bundler can load for the import.
 
-// moduleExtension ends the name of an ES module, whatever a package.json says.
-const moduleExtension = ".mjs"
+const (
+	// moduleExtension ends the name of an ES module, whatever a package.json says.
+	moduleExtension = ".mjs"
+	// patternCharacters make a name in a package.json a pattern for Parcel.
+	patternCharacters = "*?[]{}!"
+)
+
+// replacingFields are the fields of a package.json that can give another module for one:
+// "browser" (https://github.com/defunctzombie/package-browser-field-spec), for Metro each
+// field that can name the start of a package
+// (https://github.com/facebook/metro/blob/main/docs/Resolution.md), and "alias" for Parcel
+// (https://parceljs.org/features/dependency-resolution/).
+func replacingFields() []string {
+	return []string{"browser", "react-native", "main", "alias"}
+}
 
 // scriptDigests are the digests of the two files with the JavaScript of the library
 // by their names: "require" loads index.js, and "import" index.mjs.
@@ -91,7 +104,7 @@ func (analyzer *Analyzer) checkLibraryScript(file *shimast.SourceFile, specifier
 	analyzer.report(file, specifier, diagnostic.Configuration, fmt.Sprintf(
 		"the import of %q can load %s, which does not belong to the library of this plugin, so runForever could do "+
 			"anything; install %s from the release of the plugin without a change, and remove the copy, the \"paths\" "+
-			"entry, or the entry of \"imports\", \"exports\" or \"browser\" that replaces it",
+			"entry, or the entry of the package.json that replaces it",
 		specifier.Text(), other, settings.LibraryPackage,
 	))
 }
@@ -102,7 +115,7 @@ func (analyzer *Analyzer) otherScript(importing *shimast.SourceFile, found found
 	files := analyzer.projectFiles
 
 	for _, module := range files.manifests.importedModules(importing, found.specifier) {
-		if other := cmp.Or(analyzer.otherScriptOf(module), analyzer.replacedForBrowsers(module)); other != "" {
+		if other := cmp.Or(analyzer.otherScriptOf(module), analyzer.replacedByManifest(module)); other != "" {
 			return other
 		}
 	}
@@ -159,7 +172,7 @@ func (analyzer *Analyzer) otherScriptAt(target string) string {
 		}
 	}
 
-	return analyzer.replacedForBrowsers(newImportedModule(path.Dir(name), name))
+	return analyzer.replacedByManifest(newImportedModule(path.Dir(name), name))
 }
 
 // otherManifest returns the path of the package.json in a folder when it is not the
@@ -173,17 +186,19 @@ func (analyzer *Analyzer) otherManifest(folder string) string {
 	return analyzer.relativePath(manifest)
 }
 
-// replacedForBrowsers returns the path of a package.json above the importing file, or
-// above the file that it imports, whose field "browser" gives another module for this
-// one, or "". Bundlers follow it
-// (https://github.com/defunctzombie/package-browser-field-spec), and some look
-// further than the nearest package.json.
-func (analyzer *Analyzer) replacedForBrowsers(module *importedModule) string {
+// replacedByManifest returns the path of a package.json above the importing file, or
+// above the file that it imports, that gives another module for this one, or "". Some
+// bundlers look further than the nearest package.json.
+func (analyzer *Analyzer) replacedByManifest(module *importedModule) string {
 	for _, folder := range foldersAbove(module.folder) {
-		replaced, isMap := analyzer.projectFiles.manifests.fields(folder)["browser"].(map[string]any)
+		fields := analyzer.projectFiles.manifests.fields(folder)
 
-		if isMap && slices.ContainsFunc(slices.Collect(maps.Keys(replaced)), func(name string) bool {
-			return newImportedModule(folder, name).isSameScript(module)
+		if slices.ContainsFunc(replacingFields(), func(field string) bool {
+			replaced, isMap := fields[field].(map[string]any)
+
+			return isMap && slices.ContainsFunc(slices.Collect(maps.Keys(replaced)), func(name string) bool {
+				return module.isNamedBy(folder, name)
+			})
 		}) {
 			return analyzer.relativePath(path.Join(folder, settings.PackageFile))
 		}
@@ -205,11 +220,37 @@ func foldersAbove(folder string) []string {
 	return folders
 }
 
-// isSameScript reports whether two names mean the same package or the same path. A
-// name can leave out the extension.
-func (module *importedModule) isSameScript(other *importedModule) bool {
+// isNamedBy reports whether a name in the package.json of a folder means this package or
+// this path. A name can leave out the extension.
+func (module *importedModule) isNamedBy(folder, name string) bool {
+	if strings.ContainsAny(name, patternCharacters) {
+		return module.isInPattern(folder, name)
+	}
+
+	other := newImportedModule(folder, name)
+
 	return module.packageName == other.packageName &&
 		shimtspath.RemoveFileExtension(module.path) == shimtspath.RemoveFileExtension(other.path)
+}
+
+// isInPattern reports whether a pattern can mean this package or this path. Only the text
+// before its first special character and after its last one is compared, so a pattern can
+// count that does not match, and none that matches is missed.
+func (module *importedModule) isInPattern(folder, pattern string) bool {
+	name := module.packageName
+	if module.path != "" {
+		inFolder := strings.TrimPrefix(module.path, strings.TrimSuffix(folder, separator)+separator)
+		name = currentFolder + separator + inFolder
+	}
+
+	first := strings.IndexAny(pattern, patternCharacters)
+	last := strings.LastIndexAny(pattern, patternCharacters)
+	end := strings.TrimLeft(pattern[last:], patternCharacters)
+
+	return strings.HasPrefix(name, pattern[:first]) &&
+		slices.ContainsFunc(append(addedExtensions(), ""), func(extension string) bool {
+			return strings.HasSuffix(name+extension, end)
+		})
 }
 
 // otherScriptOf is otherScript for one module that the import can load. The name of

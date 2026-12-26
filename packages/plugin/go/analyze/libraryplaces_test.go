@@ -101,6 +101,39 @@ func TestFileForBrowsersInThePackageOfACopy(test *testing.T) {
 	})
 }
 
+// Metro follows such a map in each field that can name the start of a package, and Parcel
+// in "alias", where a name can be a pattern.
+func TestOtherFieldsThatReplaceTheLibrary(test *testing.T) {
+	test.Parallel()
+
+	const (
+		alias    = "alias"
+		reported = projectManifest + notOfTheLibrary
+	)
+
+	inField := func(field, name string, want ...string) *replacement {
+		return replacementIn("", importOfLibrary, want...).withFile(fakeFile, fakeJavaScript).
+			withFile(projectManifest, "{ \""+field+"\": { \""+name+"\": \"./"+fakeFile+"\" } }")
+	}
+
+	replaced := map[string]*replacement{
+		"a pattern for the package":                  inField(alias, "@easter-proven-ts/*", reported),
+		"a pattern for every script":                 inField(alias, "./**/*.{js,mjs}", reported),
+		"a pattern for other files":                  inField(alias, "./**/*.svg"),
+		"a pattern for a folder":                     inField(alias, "./dist/*"),
+		"a pattern for a package with a longer name": inField(alias, settings.LibraryPackage+"-*"),
+		"the start of a package": replacementIn("", importOfLibrary).
+			withFile(projectManifest, "{ \"main\": \"src/main.js\", \"react-native\": \"src/main.ts\" }"),
+	}
+
+	for _, field := range []string{"react-native", "main", alias} {
+		replaced[field] = inField(field, settings.LibraryPackage, reported)
+		replaced[field+" for another package"] = inField(field, "shop")
+	}
+
+	checkReplacements(test, replaced)
+}
+
 // "import" loads index.mjs, and "require" index.js. A program can have both kinds of
 // sources, so both files count for each import.
 func TestJavaScriptOfTheLibraryForEachKindOfModule(test *testing.T) {
