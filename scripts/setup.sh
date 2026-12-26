@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 
 # Prints a constant of scripts/settings.mjs, where the settings of the scripts stand. Node.js, which could import it, is what this script installs.
 setting() {
-  value=$(sed -n "s/^const $1 = \"\{0,1\}\([^\"]*\)\"\{0,1\};\$/\1/p" scripts/settings.mjs)
+  value=$(sed -n -e "s/^const $1 = \"\([^\"]*\)\";\$/\1/p" -e "s/^const $1 = \([0-9][0-9]*\);\$/\1/p" scripts/settings.mjs)
   if [ -z "$value" ]; then
     echo "setup: scripts/settings.mjs has no line that sets $1" >&2
     exit 1

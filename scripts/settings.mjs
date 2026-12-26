@@ -1,6 +1,6 @@
 // The settings of the scripts, of the Node.js tests and of the container: versions, addresses, digests, limits, permissions, names and paths. A setting is a value that can change while the code stays correct. A new one is added here, with a comment that says why it has its value; the other central files, for the plugin and for the examples, are named by CENTRAL_FILES in scripts/settings-checks.mjs. tests/settings.test.mjs finds a repeated name or text; a repeated number under a new name is found only by the review, and so is a new setting under a new name in another file that is no version, web address or digest (docs/wiki/Inside-the-Plugin.md, Settings).
 //
-// It imports only what Node.js brings, because scripts/container.mjs imports it, and "npm run container" works without the installed packages (README.md, Development). scripts/setup.sh runs before Node.js exists and reads the constants it needs from the lines of this file: such a constant stands on one line, as const NAME = "value";.
+// It imports only what Node.js brings, because scripts/container.mjs imports it, and "npm run container" works without the installed packages (README.md, Development). scripts/setup.sh runs before Node.js exists and reads the constants it needs from the lines of this file: such a constant stands on one line, as const NAME = "value"; or, for a number, without the quotation marks.
 import path from "node:path";
 
 // The names of the project and where it stands.

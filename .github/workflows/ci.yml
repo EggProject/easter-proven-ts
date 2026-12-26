@@ -2,13 +2,18 @@ name: ci
 
 # A draft starts no job. Ready for review starts the run, and each later push replaces the run before it. A merge starts no run on main: main.yml says why.
 #
-# Every job runs its checks with Turborepo, which leaves out what the change does not affect and takes a result that is already stored from the cache on the server (docs/ci.md). The job itself always runs, so a job that is skipped is never taken for one that has nothing to do. A run that somebody starts by hand looks at no change.
+# Every job runs its checks with Turborepo, which leaves out what the change does not affect and takes a result that is already stored from the cache on the server (docs/ci.md). The job itself always runs, so a job that is skipped is never taken for one that has nothing to do. A run that somebody starts by hand looks at no change, and with the input fresh at no stored result.
 on:
   pull_request:
     # Another base branch would give these files other results, and a change of the base branch starts no run. Without a run the checks that main requires are missing, and the merge waits.
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
+    inputs:
+      fresh:
+        description: Run every check again, also those with a stored result.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -43,13 +48,14 @@ jobs:
         run: node scripts/home-folder-check.mjs range "$BASE" "$HEAD"
       # Called by itself, not by "npm test": a defect in what runs the checks could leave out its own test too, and then every job would be green without a test.
       - name: Test what selects, runs and traces the checks, and the workflows
-        run: node --test tests/run-task.test.mjs tests/runner.test.mjs tests/tasks.test.mjs tests/trace.test.mjs tests/workflows.test.mjs
+        run: node --test tests/affected.test.mjs tests/run-task.test.mjs tests/runner.test.mjs tests/tasks.test.mjs tests/trace.test.mjs tests/workflows.test.mjs
       - name: Check the formatting with the pinned Oxfmt 0.84.0
         run: npm test -- ${{ github.event_name == 'workflow_dispatch' && '--all' || '' }} format
         # The cache on our server, which a run only reads: what a pull request could store there, every later run would trust. Only this step gets the variables. A pull request from a fork gets no secret, and then Turborepo uses no server.
         env: &cache
           TURBO_API: ${{ secrets.TURBO_API }}
           TURBO_CACHE: local:rw,remote:r
+          TURBO_FORCE: ${{ inputs.fresh == true }}
           TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY }}
           TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
           TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}

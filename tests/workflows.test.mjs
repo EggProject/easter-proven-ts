@@ -48,7 +48,7 @@ const nameOutsideOfDrafts = (name) =>
 
 const FINAL_NAME = nameOutsideOfDrafts(FINAL_JOB);
 // A defect in what they test could leave out its own test, and then every job would be green without a test. The job format runs them without Turborepo.
-const TESTED_WITHOUT_TURBOREPO = ["run-task", "runner", "tasks", "trace", "workflows"].map(
+const TESTED_OUTSIDE = ["affected", "run-task", "runner", "tasks", "trace", "workflows"].map(
   (name) => `tests/${name}.test.mjs`,
 );
 const TEST_COMMAND = "npm test -- ";
@@ -94,6 +94,7 @@ const EVERYTHING_BY_HAND = expression("github.event_name == 'workflow_dispatch' 
 const CACHE = {
   TURBO_API: expression("secrets.TURBO_API"),
   TURBO_CACHE: "local:rw,remote:r",
+  TURBO_FORCE: expression("inputs.fresh == true"),
   TURBO_REMOTE_CACHE_SIGNATURE_KEY: expression("secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY"),
   TURBO_TEAM: expression("secrets.TURBO_TEAM"),
   TURBO_TOKEN: expression("secrets.TURBO_TOKEN"),
@@ -156,8 +157,8 @@ await test("the last job accepts nothing but success", () => {
   );
 });
 
-await test("what selects, runs and traces the tasks is tested without Turborepo", () => {
-  const command = `node --test ${TESTED_WITHOUT_TURBOREPO.join(" ")}`;
+await test("what selects, runs and traces the tasks is tested outside of the tasks", () => {
+  const command = `node --test ${TESTED_OUTSIDE.join(" ")}`;
   const step = jobs.format.steps.find(({ run }) => run === command);
   assert.ok(step, `format runs ${command}`);
 });

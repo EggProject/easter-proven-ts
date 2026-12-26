@@ -142,7 +142,9 @@ await test("setup.sh leaves nothing behind after a failed or interrupted downloa
 await test("setup.sh stops when the settings have no line it can read", async () => {
   await withDirectory(async (directory) => {
     const { checkout, setup } = await setupCheckout(directory, { isPinned: true });
-    await writeFile(path.join(checkout, "scripts", "settings.mjs"), "");
+    // An expression is no value that a shell can read.
+    const line = "const PROJECT_NAME = NAME;\n";
+    await writeFile(path.join(checkout, "scripts", "settings.mjs"), line);
     const { calls, output, status } = await setup({});
     assert.notEqual(status, SUCCESS);
     assert.match(output, /has no line that sets PROJECT_NAME/u);

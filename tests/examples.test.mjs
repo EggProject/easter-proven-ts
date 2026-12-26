@@ -146,7 +146,7 @@ const runSteps = async (steps, name, directory) => {
 };
 
 /**
- * Installs the dependencies of the directories of an example, where they are not those of the lock file.
+ * Installs the dependencies of the directories of an example: always in continuous integration and in every traced run, whose result can be stored, otherwise only where they are not those of the lock file.
  * @param {readonly string[]} directories - The directories still to install.
  * @param {string} name - The example.
  * @returns {Promise<void>} When every directory is installed.
@@ -156,7 +156,8 @@ const install = async (directories, name) => {
     return;
   }
   const [directory, ...rest] = directories;
-  if (!(await areInstalled(directory))) {
+  const isContinuousIntegration = (process.env.CI ?? "") !== "";
+  if (isContinuousIntegration || !(await areInstalled(directory))) {
     const result = await execute(["npm", "ci", "--no-audit", "--no-fund"], directory);
     expectStep({ command: ["npm", "ci"], exit: 0 }, result, `${name}: npm ci in ${directory}`);
   }

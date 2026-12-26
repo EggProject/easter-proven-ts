@@ -38,8 +38,11 @@
     "{packages,tests,tests/fixtures}/pnpm-workspace.yaml"
   ],
   "globalPassThroughEnv": [
+    "GOCACHE",
+    "GOMODCACHE",
     "GONOPROXY",
     "GONOSUMDB",
+    "GOPATH",
     "GOPRIVATE",
     "GOPROXY",
     "GOSUMDB",
