@@ -106,10 +106,10 @@ export async function ownSet(): Promise<number> {
 }
 
 export async function copiedSet(all: ReadonlySet<number>): Promise<number> {
-  let last = 0;
-  for (const item of [...all]) {
-    last = item;
+  let count = 0;
+  for (const _item of [...all]) {
     await Promise.resolve();
+    count = count + 1;
   }
-  return last;
+  return count;
 }

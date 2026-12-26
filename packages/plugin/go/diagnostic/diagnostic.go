@@ -199,7 +199,10 @@ type RepetitionReport struct {
 	Repetition string
 	// State is a state that the program reaches and never leaves; it is empty when
 	// the end is only not proven.
-	State      string
+	State string
+	// MustWait says that the repetition is endless on purpose, and that the fault
+	// is a round that lets no other code run.
+	MustWait   bool
 	Reason     string
 	Suggestion string
 }
@@ -217,11 +220,19 @@ func (right *RepetitionReport) Code() Code {
 func (right *RepetitionReport) Format() string {
 	var builder strings.Builder
 
-	if right.State != "" {
-		fmt.Fprintf(&builder, "Endless: %s in %s never ends.\n", right.Repetition, right.Function)
-	} else {
-		fmt.Fprintf(&builder, "End not proven for %s in %s.\n", right.Repetition, right.Function)
+	headline := "End not proven for %s in %s.\n"
+
+	switch {
+	case right.MustWait && right.State != "":
+		headline = "Endless without a wait: %s in %s lets no other code run.\n"
+	case right.MustWait:
+		headline = "Wait not proven: %s in %s may let no other code run.\n"
+	case right.State != "":
+		headline = "Endless: %s in %s never ends.\n"
+	default:
 	}
+
+	fmt.Fprintf(&builder, headline, right.Repetition, right.Function)
 
 	fmt.Fprintf(&builder, "  at:          %s\n", right.Location)
 	fmt.Fprintf(&builder, "  function:    %s\n", right.Function)

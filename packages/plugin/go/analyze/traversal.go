@@ -58,6 +58,7 @@ func (analyzer *Analyzer) checkTraversals(file *shimast.SourceFile) {
 		}
 
 		analyzer.checkStart(file, node)
+		analyzer.checkForever(file, node)
 
 		node.ForEachChild(visit)
 
@@ -80,7 +81,7 @@ func (analyzer *Analyzer) checkStart(file *shimast.SourceFile, node *shimast.Nod
 
 	analyzer.reportRepetition(file, restart, &diagnostic.RepetitionReport{
 		Location: analyzer.location(file, restart), Function: functionName(node),
-		Repetition: "one step of " + functionName(node), State: "",
+		Repetition: "one step of " + functionName(node), State: "", MustWait: false,
 		Reason: "the generator " + functionName(node) + " starts itself again here before it has given an element, " +
 			"and nothing proves that this recursion ends",
 		Suggestion: "give an element before the generator starts itself again, or stop the recursion on a value that " +
@@ -96,7 +97,7 @@ func (analyzer *Analyzer) checkTraversal(file *shimast.SourceFile, found travers
 
 	analyzer.reportRepetition(file, found.node, &diagnostic.RepetitionReport{
 		Location: analyzer.location(file, found.node), Function: enclosingName(found.node), Repetition: found.what,
-		State: "", Reason: reason, Suggestion: suggestionFor(reason),
+		State: "", MustWait: false, Reason: reason, Suggestion: suggestionFor(reason),
 	})
 }
 
