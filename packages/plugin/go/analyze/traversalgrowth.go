@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -29,6 +30,8 @@ type growthSearch struct {
 	lent map[*shimast.Symbol]*shimast.Node
 	// functions are the ones whose code was searched.
 	functions map[*shimast.Node]bool
+	// searchedValues says that the functions that unknown code can run were searched.
+	searchedValues bool
 	// added is the first code that can add an element, and repeated the first one
 	// that adds the element that is read again.
 	added    *shimast.Node
@@ -83,11 +86,15 @@ func (search *traversalSearch) growthOf(held *shimast.Node) string {
 
 	growth := &growthSearch{
 		analyzer: analyzer, whole: search.whole, held: held, root: root, present: search.present,
-		lent: maps.Clone(search.lent), functions: map[*shimast.Node]bool{}, added: nil, repeated: nil,
-		removes: false,
+		lent: maps.Clone(search.lent), functions: map[*shimast.Node]bool{}, searchedValues: false, added: nil,
+		repeated: nil, removes: false,
 	}
 	for _, code := range search.code {
-		growth.inCode(code)
+		if analyzer.isFunctionValue(code) {
+			growth.inUnknown(code)
+		} else {
+			growth.inCode(code)
+		}
 	}
 
 	found := growth.added
@@ -246,6 +253,18 @@ func (growth *growthSearch) inNode(node *shimast.Node) {
 		growth.inCall(node)
 	case shimast.KindNewExpression:
 		if !analyzer.isGlobalLibrary(skipOuter(node.Expression())) {
+			growth.inConstruction(node)
+		}
+	case shimast.KindPropertyAccessExpression:
+		if analyzer.canRunAccessor(node.Name()) {
+			growth.inUnknown(node)
+		}
+	case shimast.KindElementAccessExpression, shimast.KindSpreadAssignment:
+		if analyzer.holdsAccessor(node.Expression()) {
+			growth.inUnknown(node)
+		}
+	case shimast.KindObjectBindingPattern:
+		if analyzer.holdsAccessor(node) {
 			growth.inUnknown(node)
 		}
 	case shimast.KindDeleteExpression, shimast.KindAwaitExpression, shimast.KindYieldExpression:
@@ -332,7 +351,7 @@ func (growth *growthSearch) inCall(call *shimast.Node) {
 // standing for the arguments. A second call can get others, so it is not known.
 func (growth *growthSearch) inFunction(call, function *shimast.Node) {
 	if growth.functions[function] {
-		if slices.ContainsFunc(call.Arguments(), growth.mentions) {
+		if slices.ContainsFunc(call.Arguments(), growth.gives) {
 			growth.adds(call)
 		}
 
@@ -340,6 +359,10 @@ func (growth *growthSearch) inFunction(call, function *shimast.Node) {
 	}
 
 	growth.functions[function] = true
+
+	for _, code := range parameterCode(function) {
+		growth.inCode(code)
+	}
 
 	for position, parameter := range function.Parameters() {
 		if position >= len(call.Arguments()) || parameter.Symbol() == nil {
@@ -413,30 +436,42 @@ func readingFunctions() []string {
 	}
 }
 
-// inUnknown judges code that the search does not see: it can add an element only
-// when it can reach the value. A parameter and a value made here are out of its
-// reach unless they are given to it.
+// inUnknown judges code that the search does not see: it can add an element when it
+// gets the value, when nobody knows who holds the value, or when one of the
+// functions that it can run adds one.
 func (growth *growthSearch) inUnknown(code *shimast.Node) {
-	isApart := growth.root.symbol != nil &&
+	isKnown := growth.root.symbol != nil &&
 		(growth.root.origin == newOrigin || growth.root.origin == parameterOrigin)
 
-	if !isApart || growth.mentions(code) {
+	switch {
+	case !isKnown || growth.gives(code):
 		growth.adds(code)
+	case !growth.isHeldOnce(growth.root):
+		growth.inValues()
+	default:
 	}
 }
 
-// mentions reports whether code names the variable that the value belongs to.
-func (growth *growthSearch) mentions(code *shimast.Node) bool {
-	if code.Kind == shimast.KindIdentifier {
+// gives reports whether code names the variable that the value belongs to, or
+// another one that can hold the same value.
+func (growth *growthSearch) gives(code *shimast.Node) bool {
+	if code.Kind == shimast.KindIdentifier || code.Kind == shimast.KindPropertyAccessExpression {
 		root := growth.rootBehind(code)
+		if root.symbol != nil && root.symbol == growth.root.symbol {
+			return true
+		}
 
-		return root.symbol != nil && root.symbol == growth.root.symbol
+		if code.Kind == shimast.KindIdentifier {
+			return growth.analyzer.namedVariable(code) != nil && growth.mayBeHeld(code)
+		}
+
+		return callOf(code) == nil && growth.mayBeHeld(code) || growth.gives(code.Expression())
 	}
 
 	found := false
 
 	code.ForEachChild(func(part *shimast.Node) bool {
-		found = growth.mentions(part)
+		found = growth.gives(part)
 
 		return found
 	})
@@ -464,32 +499,55 @@ func (growth *growthSearch) rootBehind(expression *shimast.Node) holderRoot {
 }
 
 // mayBeHeld reports whether an expression can stand for the value that is read.
-// Two values of other kinds are never the same, and neither are a parameter and a
-// value that the function makes, nor two parameters.
 func (growth *growthSearch) mayBeHeld(expression *shimast.Node) bool {
 	analyzer := growth.analyzer
-	if !analyzer.isSameKind(expression, growth.held) || analyzer.makesCollection(expression) {
+
+	if !analyzer.canBeSame(expression, growth.held) || analyzer.makesCollection(expression) ||
+		analyzer.isOnlyField(expression) != analyzer.isOnlyField(growth.held) {
 		return false
 	}
 
-	root := growth.rootBehind(expression)
-	if root.symbol != growth.root.symbol && (growth.isHeldOnce(root) || growth.isHeldOnce(growth.root)) {
-		return false
+	return !growth.areApart(growth.rootBehind(expression), growth.root)
+}
+
+// areApart reports whether what two expressions start with never leads to the same
+// value: one of them is held by its variable alone, both are made by code of their
+// own, one was made before the other, or the ownership rules refuse a call that
+// gives the same value for both.
+func (growth *growthSearch) areApart(one, other holderRoot) bool {
+	if one.symbol == nil || other.symbol == nil || one.symbol == other.symbol {
+		return one.symbol != other.symbol && (growth.isHeldOnce(one) || growth.isHeldOnce(other))
 	}
 
-	if root.symbol == nil || growth.root.symbol == nil || root.symbol == growth.root.symbol {
+	isMade := func(root holderRoot) bool {
+		return !root.isPath && (root.origin == newOrigin || root.origin == moduleOrigin)
+	}
+
+	switch {
+	case growth.isHeldOnce(one) || growth.isHeldOnce(other) || isMade(one) && isMade(other):
 		return true
+	case one.origin == parameterOrigin && other.origin == parameterOrigin:
+		function := one.symbol.ValueDeclaration().Parent
+
+		return function == other.symbol.ValueDeclaration().Parent && growth.analyzer.isOnlyCalled(function)
+	default:
+		return growth.isOlder(one, other) || growth.isOlder(other, one)
+	}
+}
+
+// isOlder reports whether the value of a parameter was made before the one of a
+// constant: the function has got it before its code runs, and the constant is
+// declared in this code or in a function that runs during the traversal.
+func (growth *growthSearch) isOlder(parameter, constant holderRoot) bool {
+	if parameter.origin != parameterOrigin || constant.origin != newOrigin || parameter.isPath || constant.isPath {
+		return false
 	}
 
-	isKnown := func(origin origin) bool { return origin == newOrigin || origin == parameterOrigin }
+	function := parameter.symbol.ValueDeclaration().Parent
+	home := functionAround(constant.symbol.ValueDeclaration())
 
-	if isKnown(root.origin) && isKnown(growth.root.origin) {
-		// An object that the function makes can hold another value of it in a field.
-		return (root.isPath || growth.root.isPath) && root.origin == growth.root.origin && root.origin == newOrigin
-	}
-
-	// Two variables of a module that each hold a value of their own.
-	return root.origin != moduleOrigin || growth.root.origin != moduleOrigin && growth.root.origin != newOrigin
+	return isInside(constant.symbol.ValueDeclaration(), function) ||
+		home != nil && growth.functions[home] && !isInside(function, home)
 }
 
 // isHeldOnce reports whether nothing but a variable holds its value while the
@@ -498,24 +556,58 @@ func (growth *growthSearch) isHeldOnce(root holderRoot) bool {
 	return root.symbol != nil && !root.isPath && growth.analyzer.isOnlyHolder(root.symbol, growth.whole)
 }
 
-// isSameKind reports whether two expressions can stand for the same value: an
-// array is no Set, and a Set no Map. A type that is not known can be each.
-func (analyzer *Analyzer) isSameKind(left, right *shimast.Node) bool {
-	first := analyzer.checker.GetTypeAtLocation(skipOuter(left))
-	second := analyzer.checker.GetTypeAtLocation(skipOuter(right))
+// canBeSame reports whether two expressions can stand for the same value: an array
+// is no Set, a Set no Map, and an object of a class with other fields is none of
+// them. A type that is not known can be each.
+func (analyzer *Analyzer) canBeSame(expression, held *shimast.Node) bool {
+	switch skipOuter(expression).Kind {
+	case shimast.KindObjectLiteralExpression, shimast.KindFunctionExpression, shimast.KindArrowFunction:
+		return false
+	default:
+	}
+
+	first := analyzer.checker.GetTypeAtLocation(skipOuter(expression))
+	second := analyzer.checker.GetTypeAtLocation(skipOuter(held))
 	kind := analyzer.collectionOf(first)
 
 	if kind == noCollection || analyzer.collectionOf(second) == noCollection {
-		return !isPrimitiveType(first) && !isPrimitiveType(second)
+		return !isPrimitiveType(second) && analyzer.canStandFor(first, second)
 	}
 
 	if kind != analyzer.collectionOf(second) {
 		return false
 	}
 
-	isMap := func(name string) bool { return name == "Map" || name == "ReadonlyMap" }
+	isMap := func(name string) bool { return name == mapTypeName || name == "ReadonlyMap" }
 
 	return kind != keyedCollection || isMap(first.Symbol().Name()) == isMap(second.Symbol().Name())
+}
+
+// canStandFor reports whether an expression of a type can give a value of another
+// one: it can be a list itself, or it promises nothing that the value does not have.
+func (analyzer *Analyzer) canStandFor(current, held *shimchecker.Type) bool {
+	switch {
+	case current == nil || held == nil:
+		return true
+	case current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
+		return slices.ContainsFunc(current.Types(), func(member *shimchecker.Type) bool {
+			return analyzer.canStandFor(member, held)
+		})
+	case isPrimitiveType(current):
+		return false
+	case current.Flags()&shimchecker.TypeFlagsObject == noFlags:
+		return true
+	default:
+		return analyzer.mayBeList(current) || analyzer.checker.IsTypeAssignableTo(held, current)
+	}
+}
+
+// isFunctionValue reports whether code is an argument of a call that can be a
+// function written somewhere else.
+func (analyzer *Analyzer) isFunctionValue(code *shimast.Node) bool {
+	return code != nil && code.Parent != nil &&
+		(code.Parent.Kind == shimast.KindCallExpression || code.Parent.Kind == shimast.KindNewExpression) &&
+		!isFunctionExpression(skipOuter(code)) && analyzer.mayBeFunction(code)
 }
 
 // mayBeFunction reports whether an argument can be a function whose code the
