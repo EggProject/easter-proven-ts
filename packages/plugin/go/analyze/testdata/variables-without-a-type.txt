@@ -1,0 +1,173 @@
+=== default unknown
+want: Contract violated: argument p of need in f
+function need(p: PositiveOrZeroNumber): number { return p; }
+export function f(a: unknown = need(-1)): void { void a; }
+
+=== foreach pattern default
+want: Contract violated: argument p of need in (anonymous function)
+function need(p: PositiveOrZeroNumber): number { return p; }
+export function f(l: { a?: number }[]): void { l.forEach(({ a = need(-1) }: { a?: number }): void => { void a; }); }
+
+=== captured spread
+want: Contract not proven for variable all of i when it returns
+function keep(g: { price: number }): void { g.price = -1; }
+export function f(g: Good): void { const all = [g] as const; const i = (): void => { keep(...all); }; i(); }
+
+=== captured tuple part
+want: Contract not proven for argument all[0] after keep in i
+want: Contract not proven for variable all of i when it returns
+function keep(g: { price: number }): void { g.price = -1; }
+export function f(g: Good): void { const all = [g] as const; const i = (): void => { keep(all[0]); }; i(); }
+
+=== captured list spread
+want: Contract not proven for argument all[0]! after keep in i
+want: Contract not proven for variable all of i when it returns
+function keep(g: { price: number }): void { g.price = -1; }
+export function f(g: Good): void { const all = [g]; const i = (): void => { keep(all[0]!); }; i(); }
+
+=== captured list spread into rest
+want: Contract not proven for variable all of i when it returns
+function keep(...g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(g: Good): void { const all = [g]; const i = (): void => { keep(...all); }; i(); }
+
+=== captured typed list spread into rest
+want: Contract not proven for variable all of i when it returns
+function keep(...g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(g: Good): void { const all: Good[] = [g]; const i = (): void => { keep(...all); }; i(); }
+
+=== captured typed parameter list spread into rest
+want: Contract not proven for variable all of i when it returns
+function keep(...g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good[]): void { const i = (): void => { keep(...all); }; i(); }
+
+=== captured member list spread
+want: Contract not proven for variable all.list of i when it returns
+function keep(...g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(g: Good): void { const all = { list: [g] }; const i = (): void => { keep(...all.list); }; i(); }
+
+=== captured member tuple spread
+want: Contract not proven for variable all.list of i when it returns
+function keep(g: { price: number }): void { g.price = -1; }
+export function f(g: Good): void { const all = { list: [g] as const }; const i = (): void => { keep(...all.list); }; i(); }
+
+=== captured nested spread
+want: Contract not proven for variable all of i when it returns
+function keep(...g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(g: Good): void { const all = [g]; const i = (): void => { keep(...[...all]); }; i(); }
+
+=== captured default renamed
+want: Contract not proven for argument given after keep in i
+want: Contract not proven for variable given.price of i when it returns
+function keep(g: { price: number }): void { g.price = -1; }
+export function f({ held: given = { price: 1 } }: { held?: Good }): void { const i = (): void => { keep(given); }; i(); }
+
+=== captured rest object
+want: Contract not proven for variable given.held.price of i when it returns
+function keep(g: { held?: { price: number } }): void { if (g.held !== undefined) g.held.price = -1; }
+export function f({ ...given }: { held?: Good }): void { const i = (): void => { keep(given); }; i(); }
+
+=== captured set spread
+want: Contract not proven for variable all of i when it returns
+function keep(...g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(g: Good): void { const all = new Set([g]); const i = (): void => { keep(...all); }; i(); }
+
+=== captured map values spread
+want: Contract not proven for variable all of i when it returns
+function keep(...g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Map<string, Good>): void { const i = (): void => { keep(...all.values()); }; i(); }
+
+=== control
+function keep(...g: { price: number }[]): number { return g[0]!.price; }
+export function f(g: Good): number { const all = [g]; const i = (): number => { return keep(...all); }; return i(); }
+
+=== control 2
+function make(value: PositiveOrZeroNumber): number { return value; }
+export function f({ a = make(1), b }: { a?: number; b: { c?: number } }, d: unknown = make(2)): number { const { c = 3 } = b; void d; return a + c; }
+
+=== control 3
+export function f({ a = { price: 1 }, b = [] }: { a?: Good; b?: Good[] } = {}): number { const all = (): number => a.price + b.length; return all(); }
+
+=== captured member list index
+want: Contract not proven for variable all.list of i when it returns
+function keep(g: { price: number }): void { g.price = -1; }
+export function f(g: Good): void { const all = { list: [g] }; const i = (): void => { keep(all.list[0]!); }; i(); }
+
+=== captured member two deep
+want: Contract not proven for argument all.a.b after keep in i
+want: Contract not proven for variable all.a.b.price of i when it returns
+function keep(g: { price: number }): void { g.price = -1; }
+export function f(g: Good): void { const all = { a: { b: g } }; const i = (): void => { keep(all.a.b); }; i(); }
+
+=== captured nested list index
+want: Contract not proven for variable all of i when it returns
+function keep(g: { price: number }): void { g.price = -1; }
+export function f(g: Good): void { const all = [[g]]; const i = (): void => { keep(all[0]![0]!); }; i(); }
+
+=== captured list of holders
+want: Contract not proven for argument all[0]!.held after keep in i
+want: Contract not proven for variable all of i when it returns
+function keep(g: { price: number }): void { g.price = -1; }
+export function f(g: Good): void { const all = [{ held: g }]; const i = (): void => { keep(all[0]!.held); }; i(); }
+
+=== captured holder whole
+want: Contract not proven for variable all.held.price of i when it returns
+function keep(g: { held: { price: number } }): void { g.held.price = -1; }
+export function f(g: Good): void { const all = { held: g }; const i = (): void => { keep(all); }; i(); }
+
+=== captured holder in list whole
+want: Contract not proven for variable all of i when it returns
+function keep(g: { held: { price: number } }): void { g.held.price = -1; }
+export function f(g: Good): void { const all = [{ held: g }]; const i = (): void => { keep(all[0]!); }; i(); }
+
+=== captured list whole
+want: Contract not proven for variable all of i when it returns
+function keep(g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(g: Good): void { const all = [g]; const i = (): void => { keep(all); }; i(); }
+
+=== captured map untyped
+want: Contract not proven for variable all of i when it returns
+function keep(g: { price: number }): void { g.price = -1; }
+export function f(g: Good): void { const all = new Map([["a", g]]); const i = (): void => { keep(all.get("a")!); }; i(); }
+
+=== captured choice
+want: Contract not proven for argument all.held after keep in i
+want: Contract not proven for variable all of i when it returns
+function keep(g: { price: number }): void { g.price = -1; }
+export function f(g: Good, c: boolean): void { const all = c ? { held: g } : { held: { price: 1 } }; const i = (): void => { keep(all.held); }; i(); }
+
+=== captured let
+want: Contract not proven for variable all of i when it returns
+function keep(g: { price: number }): void { g.price = -1; }
+export function f(g: Good): void { let all = [g]; all = [g]; const i = (): void => { keep(all[0]!); }; i(); }
+
+=== captured let spread
+want: Contract not proven for variable all of i when it returns
+function keep(...g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(g: Good): void { let all = [g]; all = [g]; const i = (): void => { keep(...all); }; i(); }
+
+=== captured alias write
+want: Contract not proven for variable all.list of i when it returns
+export function f(g: Good): void { const all = { list: [g] }; const i = (): void => { const w: { price: number } = all.list[0]!; w.price = -1; }; i(); }
+
+=== captured alias write 2
+want: Contract not proven for variable all of i when it returns
+export function f(g: Good): void { const all = [[g]]; const i = (): void => { const w: { price: number } = all[0]![0]!; w.price = -1; }; i(); }
+
+=== captured alias write set
+want: Contract not proven for variable all of i when it returns
+export function f(g: Good): void { const all = new Set([g]); const i = (): void => { for (const x of all) { const w: { price: number } = x; w.price = -1; } }; i(); }
+
+=== captured alias write map
+want: Contract not proven for variable all of i when it returns
+export function f(g: Good): void { const all = new Map([["a", g]]); const i = (): void => { const w: { price: number } = all.get("a")!; w.price = -1; }; i(); }
+
+=== captured alias write tuple
+want: Contract not proven for variable all of i when it returns
+export function f(g: Good): void { const all = [g, 1] as const; const i = (): void => { const w: { price: number } = all[0]; w.price = -1; }; i(); }
+
+=== control of b34
+export function f(g: Good): number { const all = { list: [g] }; const i = (): number => all.list[0]!.price; return i(); }
+
+=== control 2 of b34
+function read(g: { price: number }): number { return g.price; }
+export function f(g: Good): number { const all = { list: [g] }; const i = (): number => read(all.list[0]!); return i(); }

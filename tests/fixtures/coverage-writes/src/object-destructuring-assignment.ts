@@ -10,12 +10,16 @@ export function changedWrong(): PositiveOrZeroNumber {
   ({ price } = { price: -1 });
   return price;
 }
-export function ofAPresentObject(item: { readonly price: PositiveOrZeroNumber } | undefined): PositiveOrZeroNumber {
+export function ofAPresentObject(
+  item: { readonly price: PositiveOrZeroNumber } | undefined,
+): PositiveOrZeroNumber {
   let price: number = -1;
   ({ price } = item!);
   return price;
 }
-export function ofAPresentObjectWrong(item: { readonly price: number } | undefined): PositiveOrZeroNumber {
+export function ofAPresentObjectWrong(
+  item: { readonly price: number } | undefined,
+): PositiveOrZeroNumber {
   let price: number = 1;
   ({ price } = item!);
   return price;

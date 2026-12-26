@@ -1,0 +1,335 @@
+=== spread of a copy of a parameter
+want: Contract not proven for parameter all[] of f when it returns
+function keep(...g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good[]): void { keep(...[...all]); }
+
+=== spread of a new list
+want: Contract not proven for parameter g.price of f when it returns
+function keep(...g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(g: Good): void { keep(...[g]); }
+
+=== spread of a copy of a local
+want: Contract not proven for parameter g.price of f when it returns
+function keep(...g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(g: Good): void { const all = [g]; keep(...[...all]); }
+
+=== spread of a copy captured
+want: Contract not proven for variable all of i when it returns
+function keep(...g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good[]): void { const i = (): void => { keep(...[...all]); }; i(); }
+
+=== copy captured passed as list
+want: Contract not proven for variable all of i when it returns
+function keep(g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good[]): void { const i = (): void => { keep([...all]); }; i(); }
+
+=== copy captured alias
+want: Contract not proven for variable all of i when it returns
+export function f(all: Good[]): void { const i = (): void => { const w: { price: number }[] = [...all]; w[0]!.price = -1; }; i(); }
+
+=== slice captured alias
+want: Contract not proven for variable all of i when it returns
+export function f(all: Good[]): void { const i = (): void => { const w: { price: number }[] = all.slice(); w[0]!.price = -1; }; i(); }
+
+=== slice spread captured
+want: Contract not proven for variable all of i when it returns
+function keep(...g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good[]): void { const i = (): void => { keep(...all.slice()); }; i(); }
+
+=== captured new holder
+want: Contract not proven for variable all.price of i when it returns
+function keep(g: { held: { price: number } }): void { g.held.price = -1; }
+export function f(all: Good): void { const i = (): void => { keep({ held: all }); }; i(); }
+
+=== captured new list
+want: Contract not proven for variable all.price of i when it returns
+function keep(g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good): void { const i = (): void => { keep([all]); }; i(); }
+
+=== captured spread of new list
+want: Contract not proven for variable all.price of i when it returns
+function keep(...g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good): void { const i = (): void => { keep(...[all]); }; i(); }
+
+=== filter spread
+want: Contract not proven for parameter all[] of f when it returns
+function keep(...g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good[]): void { keep(...all.filter((one: Good): boolean => one.price > 0)); }
+
+=== set spread copy
+want: Contract not proven for parameter all of f when it returns
+function keep(...g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Set<Good>): void { keep(...[...all]); }
+
+=== choice spread
+want: Contract not proven for parameter all[] of f when it returns
+function keep(...g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good[], c: boolean): void { keep(...(c ? all : [])); }
+
+=== spread and concat
+want: Contract not proven for parameter all[] of f when it returns
+function keep(...g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good[]): void { keep(...all.concat([])); }
+
+=== control
+function read(...g: { price: number }[]): number { return g.length; }
+export function f(all: Good[]): number { return read(...[...all]); }
+
+=== slice alone
+want: Contract not proven for parameter all[] of f when it returns
+function keep(g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good[]): void { keep(all.slice()); }
+
+=== slice spread
+want: Contract not proven for parameter all[] of f when it returns
+function keep(...g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good[]): void { keep(...all.slice()); }
+
+=== slice captured
+want: Contract not proven for variable all of i when it returns
+function keep(g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good[]): void { const i = (): void => { keep(all.slice()); }; i(); }
+
+=== toReversed spread
+want: Contract not proven for parameter all[] of f when it returns
+function keep(...g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good[]): void { keep(...all.toReversed()); }
+
+=== toSorted spread
+want: Contract not proven for parameter all[] of f when it returns
+function keep(...g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good[]): void { keep(...all.toSorted((a: Good, b: Good): number => a.price - b.price)); }
+
+=== with spread
+want: Contract not proven for parameter all[] of f when it returns
+function keep(...g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good[]): void { keep(...all.with(0, { price: 1 })); }
+
+=== Object.values spread
+want: Contract not proven for parameter all.a.price of f when it returns
+function keep(...g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: { a: Good }): void { keep(...Object.values(all)); }
+
+=== Array.from spread
+want: Contract not proven for parameter all[] of f when it returns
+function keep(...g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good[]): void { keep(...Array.from(all)); }
+
+=== flat spread
+want: Contract not proven for parameter all[] of f when it returns
+function keep(...g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good[][]): void { keep(...all.flat()); }
+
+=== values spread
+want: Contract not proven for parameter all[] of f when it returns
+function keep(...g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good[]): void { keep(...all.values()); }
+
+=== slice alias weak list
+want: Contract not proven for parameter all[] of f when it returns
+export function f(all: Good[]): void { const w: { price: number }[] = all.slice(); w[0]!.price = -1; }
+
+=== slice read after
+want: Contract not proven for return value of f
+want: Contract not proven for parameter all[] of f when it returns
+function keep(g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good[]): PositiveOrZeroNumber { const one = all[0]!; keep(all.slice()); return one.price; }
+
+=== concat
+want: Contract not proven for parameter all[] of f when it returns
+function keep(g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good[]): void { keep(all.concat([])); }
+
+=== filter
+want: Contract not proven for parameter all[] of f when it returns
+function keep(g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good[]): void { keep(all.filter((g: Good): boolean => g.price > 0)); }
+
+=== copy
+want: Contract not proven for parameter all[] of f when it returns
+function keep(g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good[]): void { keep([...all]); }
+
+=== copy with more
+want: Contract not proven for parameter all[] of f when it returns
+function keep(g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good[]): void { keep([...all, { price: 1 }]); }
+
+=== Object.values
+want: Contract not proven for parameter all.a.price of f when it returns
+function keep(g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: { a: Good }): void { keep(Object.values(all)); }
+
+=== Object.assign
+want: Contract not proven for parameter all.a.price of f when it returns
+function keep(g: { a: { price: number } }): void { g.a.price = -1; }
+export function f(all: { a: Good }): void { keep(Object.assign({}, all)); }
+
+=== object copy
+want: Contract not proven for parameter all.a.price of f when it returns
+function keep(g: { a: { price: number } }): void { g.a.price = -1; }
+export function f(all: { a: Good }): void { keep({ ...all }); }
+
+=== Object.freeze
+want: Contract not proven for parameter all.a.price of f when it returns
+function keep(g: { price: number }): void { g.price = -1; }
+export function f(all: { a: Good }): void { keep(Object.freeze(all).a); }
+
+=== Array.from
+want: Contract not proven for parameter all[] of f when it returns
+function keep(g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good[]): void { keep(Array.from(all)); }
+
+=== Array.of
+want: Contract not proven for parameter all.price of f when it returns
+function keep(g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good): void { keep(Array.of(all)); }
+
+=== new Array
+want: Contract not proven for parameter all.price of f when it returns
+function keep(g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good): void { keep(new Array(all)); }
+
+=== new Set
+want: Contract not proven for parameter all[] of f when it returns
+function keep(g: Set<{ price: number }>): void { for (const x of g) { x.price = -1; } }
+export function f(all: Good[]): void { keep(new Set(all)); }
+
+=== new Map
+want: Contract not proven for parameter all.price of f when it returns
+function keep(g: Map<string, { price: number }>): void { for (const x of g.values()) { x.price = -1; } }
+export function f(all: Good): void { keep(new Map([["a", all]])); }
+
+=== flat
+want: Contract not proven for parameter all[] of f when it returns
+function keep(g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good[][]): void { keep(all.flat()); }
+
+=== with
+want: Contract not proven for parameter all[] of f when it returns
+function keep(g: { price: number }[]): void { g[1]!.price = -1; }
+export function f(all: Good[]): void { keep(all.with(0, { price: 1 })); }
+
+=== splice
+want: Contract not proven for parameter all[] of f when it returns
+want: Contract not proven for parameter o.price of f when it returns
+function keep(g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good[], o: Good): void { const l = [o, ...all]; keep(l.splice(0, 1)); }
+
+=== at of b36
+want: Contract not proven for parameter all[] of f when it returns
+function keep(g: { price: number }): void { g.price = -1; }
+export function f(all: Good[]): void { keep(all.at(0)!); }
+
+=== entries
+want: Contract not proven for parameter all.a.price of f when it returns
+function keep(g: [string, { price: number }][]): void { g[0]![1].price = -1; }
+export function f(all: { a: Good }): void { keep(Object.entries(all)); }
+
+=== fromEntries
+want: Contract not proven for parameter all.price of f when it returns
+function keep(g: { [k: string]: { price: number } }): void { g["a"]!.price = -1; }
+export function f(all: Good): void { keep(Object.fromEntries([["a", all]])); }
+
+=== copyWithin
+want: Contract not proven for parameter all[] of f when it returns
+function keep(g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Good[]): void { keep([{ price: 1 }, ...all].copyWithin(0, 1)); }
+
+=== groupBy
+want: Contract not proven for parameter all[] of f when it returns
+function keep(g: Partial<Record<string, { price: number }[]>>): void { g["a"]![0]!.price = -1; }
+export function f(all: Good[]): void { keep(Object.groupBy(all, (): string => "a")); }
+
+=== control read
+function read(g: { price: number }[]): number { return g.length; }
+export function f(all: Good[]): Good[] { read(all.slice()); read(all.concat([])); return all; }
+
+=== fromEntries map
+want: Contract not proven for parameter all of f when it returns
+function keep(g: { [k: string]: { price: number } }): void { g["a"]!.price = -1; }
+export function f(all: Map<string, Good>): void { keep(Object.fromEntries(all)); }
+
+=== fromEntries alias
+want: Contract not proven for parameter all.price of f when it returns
+export function f(all: Good): void { const w: { [k: string]: { price: number } } = Object.fromEntries([["a", all]]); w["a"]!.price = -1; }
+
+=== record to record
+want: Contract not proven for parameter all of f when it returns
+function keep(g: Record<string, { price: number }>): void { g["a"]!.price = -1; }
+export function f(all: Record<string, Good>): void { keep(all); }
+
+=== record values
+want: Contract not proven for parameter all of f when it returns
+function keep(g: { price: number }[]): void { g[0]!.price = -1; }
+export function f(all: Record<string, Good>): void { keep(Object.values(all)); }
+
+=== record copy
+want: Contract not proven for parameter all of f when it returns
+function keep(g: Record<string, { price: number }>): void { g["a"]!.price = -1; }
+export function f(all: Record<string, Good>): void { keep({ ...all }); }
+
+=== generator spread
+want: Contract not proven for parameter all.price of f when it returns
+function keep(...g: { price: number }[]): void { g[0]!.price = -1; }
+function* give(g: Good): Generator<Good> { yield g; }
+export function f(all: Good): void { keep(...give(all)); }
+
+=== chain
+want: Contract not proven for parameter all.held.price of f when it returns
+function keep(g: { price: number }): void { g.price = -1; }
+export function f(all?: { held?: Good }): void { if (all?.held !== undefined) { keep(all?.held); } }
+
+=== assertion
+want: Contract not proven for argument all as Good after keep in f
+function keep(g: { price: number }): void { g.price = -1; }
+export function f(all: unknown): void { keep(all as Good); }
+
+=== nullish
+want: Contract not proven for parameter all of f when it returns
+want: Contract not proven for parameter b.price of f when it returns
+function keep(g: { price: number }): void { g.price = -1; }
+export function f(all: Good | null, b: Good): void { keep(all ?? b); }
+
+=== computed literal
+want: Contract not proven for parameter all.price of f when it returns
+function keep(g: { [k: string]: { price: number } }): void { g["a"]!.price = -1; }
+export function f(all: Good, k: string): void { keep({ [k]: all }); }
+
+=== computed literal record
+want: Contract not proven for parameter all.price of f when it returns
+function keep(g: Record<string, { price: number }>): void { g["a"]!.price = -1; }
+export function f(all: Good, k: string): void { keep({ b: { price: 1 }, [k]: all }); }
+
+=== record copy more
+want: Contract not proven for parameter all of f when it returns
+function keep(g: Record<string, { price: number }>): void { g["a"]!.price = -1; }
+export function f(all: Record<string, Good>): void { keep({ ...all, b: { price: 1 } }); }
+
+=== spread of unknown object
+want: Contract not proven for parameter all.held.price of f when it returns
+function keep(g: { held: { price: number } }): void { g.held.price = -1; }
+export function f(all: { held: Good }, c: boolean): void { keep({ ...(c ? all : { held: { price: 1 } }) }); }
+
+=== control options
+export function f(all: { a: PositiveOrZeroNumber; b?: number }): { a: PositiveOrZeroNumber } { return { ...all }; }
+
+=== control nested copy
+export function f(all: { a: Good; b?: number }): { a: Good } { return { ...all, a: { ...all.a } }; }
+
+=== control nested copy 2
+function read(g: { a: { price: number } }): number { return g.a.price; }
+export function f(all: { a: Good; b?: number }): PositiveOrZeroNumber { read({ ...all }); return all.a.price; }
+
+=== weak return caller
+want: Contract not proven for parameter all of f when it returns
+function give(all: Record<string, Good>): Record<string, { price: number }> { return { ...all }; }
+export function f(all: Record<string, Good>): void { const w = give(all); w["a"]!.price = -1; }
+
+=== control of b43
+function give(all: Record<string, Good>): Record<string, Good> { return { ...all }; }
+export function f(all: Record<string, Good>): number { const w = give(all); return Object.keys(w).length; }
+
+=== control 2
+function count(all: Record<string, { price: number }>): number { return Object.keys(all).length; }
+export function f(all: Record<string, Good>): number { return count(all) + count({ ...all }); }

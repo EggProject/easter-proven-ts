@@ -179,6 +179,28 @@
         "contains": ["Contract not proven for return value of transferred"]
       },
       {
+        "code": "CP100",
+        "file": "src/array-changed-where-it-can-be-absent.ts",
+        "line": 7,
+        "contains": [
+          "Contract violated: argument items[0] of prices?.push in ofAnOptionalParameter can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/array-changed-where-it-can-be-absent.ts",
+        "line": 10,
+        "contains": [
+          "Contract violated: argument items[0] of basket?.prices.push in ofAFieldBehindAQuestionMark can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-changed-where-it-can-be-absent.ts",
+        "line": 13,
+        "contains": ["Contract not proven for parameter items of ofEachMapValue when it returns."]
+      },
+      {
         "code": "CP200",
         "file": "src/array-concat.ts",
         "line": 4,

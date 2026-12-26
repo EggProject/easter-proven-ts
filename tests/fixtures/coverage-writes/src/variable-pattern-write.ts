@@ -5,7 +5,9 @@ export function shorthand(): PositiveOrZeroNumber {
   ({ price } = { price: 1 });
   return price;
 }
-export function shorthandOfAParameter(item: { readonly price: PositiveOrZeroNumber }): PositiveOrZeroNumber {
+export function shorthandOfAParameter(item: {
+  readonly price: PositiveOrZeroNumber;
+}): PositiveOrZeroNumber {
   let price: PositiveOrZeroNumber = 1;
   ({ price } = item);
   return price;

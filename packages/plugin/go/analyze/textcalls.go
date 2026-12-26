@@ -27,7 +27,7 @@ func (prover *prover) textMethods() map[string]func(call *textCallee) value {
 	return map[string]func(call *textCallee) value{
 		"padStart":  prover.padStart,
 		"search":    prover.search,
-		"slice":     prover.slice,
+		sliceMethod: prover.slice,
 		splitMethod: prover.split,
 		"trim":      prover.trim,
 	}
@@ -476,8 +476,7 @@ func (prover *prover) calledTag(node, tag *shimast.Node) value {
 	prover.obligateBorrowedDuring(node, calleeName, nil)
 
 	if resolved := prover.analysedCallee(node, calleeName); resolved.declaration != nil {
-		lent := lending{identities: nil, call: calleeName, values: nil, before: prover.epoch}
-		prover.obligateLent(lent, resolved.declaration, calleeName, nodes, arguments)
+		prover.obligateLent(prover.lendsNothing(tag, calleeName), resolved.declaration, calleeName, nodes, arguments)
 	} else {
 		prover.exposeUnanalysed(func() { prover.exposeArguments(arguments) })
 	}

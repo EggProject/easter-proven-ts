@@ -84,6 +84,8 @@ func (prover *prover) plainCall(
 		prover.obligateBorrowedBefore(node, effects)
 	}
 
+	prover.exposeSpreadElements(node, declaration, effects)
+
 	lent := prover.lendingOf(node, declaration, effects, arguments)
 	prover.obligateLent(lent, declaration, calleeName, argumentNodes, arguments)
 	prover.obligateArrayChange(node, callee, receiver, arguments)
@@ -91,6 +93,7 @@ func (prover *prover) plainCall(
 
 	prover.exposeReceiver(node, effects, receiver)
 	prover.changedByCall(effects, lent)
+	prover.exposeAddedArguments(node, callee, receiver, arguments)
 	prover.obligateSettled(then)
 
 	result, found := resultOf(declaration, arguments)
@@ -186,6 +189,37 @@ func (prover *prover) libraryWrites(
 
 	if receiver.array != nil && isMemberAccess(callee) {
 		prover.elementsGiven(node, receiver.array)
+	} else {
+		prover.partsGiven(node, callee)
+	}
+}
+
+// partsGiven exposes what a function of the library can give to the functions among its
+// arguments: what is in the object the method belongs to, and in the other arguments.
+func (prover *prover) partsGiven(node, callee *shimast.Node) {
+	var given []*shimast.Node
+	if isMemberAccess(callee) && !prover.analyzer.isNamespace(callee) {
+		given = append(given, callee.Expression())
+	}
+
+	var parameters []*shimast.Node
+
+	for _, argument := range node.Arguments() {
+		if prover.analyzer.isCallable(argument) {
+			parameters = append(parameters, slices.Concat(prover.analyzer.callbackParameters(argument)...)...)
+		} else {
+			given = append(given, argument)
+		}
+	}
+
+	for _, parameter := range parameters {
+		prover.exposeAllTo(prover.annotatedShape(parameter), given)
+	}
+}
+
+func (prover *prover) exposeAllTo(declared *shape, given []*shimast.Node) {
+	for _, source := range given {
+		prover.exposeSourceTo(declared, source)
 	}
 }
 
@@ -195,7 +229,25 @@ func (prover *prover) exposeWritten(function standardFunction, nodes []*shimast.
 
 	for index, argument := range arguments {
 		if slices.Contains(targets, nodes[index]) {
-			prover.exposeValue(argument)
+			prover.exposeValue(prover.spreadOr(nodes[index], argument))
+		} else {
+			prover.exposeStored(targets, nodes[index])
+		}
+	}
+}
+
+// exposeStored exposes what a function of the library stores in an object: from then on
+// the types of the fields of the object name it, too.
+func (prover *prover) exposeStored(targets []*shimast.Node, stored *shimast.Node) {
+	for _, target := range targets {
+		declared := prover.analyzer.writtenType(target)
+		if declared == nil {
+			continue
+		}
+
+		inner, _ := optionalInner(declared)
+		for _, part := range partsOfShape(inner) {
+			prover.exposeSourceTo(part, stored)
 		}
 	}
 }
@@ -342,21 +394,24 @@ func (prover *prover) obligateLent(
 	argumentNodes []*shimast.Node,
 	arguments []value,
 ) {
-	prover.lending = lent.identities
+	prover.lending, prover.lendingSources = lent.identities, lent.sources
 
 	switch file := sourceFileOf(declaration); {
 	case prover.analyzer.isProjectFile(file):
 		prover.obligateArguments(declaration, calleeName, argumentNodes, arguments)
-	case isStandardLibraryFile(file):
+	case isStandardLibraryFile(file) && !lent.replaced:
 		// libraryWrites knows which functions of it write an object they get.
 		arguments = withoutSources(arguments)
+		prover.passingToLibrary = true
 
-		fallthrough
+		prover.exposeUnanalysed(func() { prover.obligateArguments(declaration, calleeName, argumentNodes, arguments) })
+
+		prover.passingToLibrary = false
 	default:
 		prover.exposeUnanalysed(func() { prover.obligateArguments(declaration, calleeName, argumentNodes, arguments) })
 	}
 
-	prover.lending = nil
+	prover.lending, prover.lendingSources = nil, nil
 }
 
 // withoutSources are values that no longer lead to the objects they can be.
@@ -455,6 +510,7 @@ func (prover *prover) values(nodes []*shimast.Node) []value {
 	for index, node := range nodes {
 		if node.Kind == shimast.KindSpreadElement {
 			spread := prover.value(node.Expression())
+			prover.spreads[node] = spread
 			prover.implicitRun(node)
 			prover.exposeUnanalysed(func() { prover.exposeTo(anythingShape(), spread) })
 			prover.nextEpoch()
@@ -467,6 +523,55 @@ func (prover *prover) values(nodes []*shimast.Node) []value {
 	}
 
 	return evaluated
+}
+
+// spreadOr is the value whose elements a spread argument passes, and argument for
+// any other node.
+func (prover *prover) spreadOr(node *shimast.Node, argument value) value {
+	if spread, found := prover.spreads[node]; found {
+		return spread
+	}
+
+	return argument
+}
+
+// exposeSpreadElements exposes, before a call that can change what it gets, the
+// elements of its spread arguments: the callee changes them under the types of
+// the parameters they go to, as it changes an argument written on its own.
+func (prover *prover) exposeSpreadElements(node, declaration *shimast.Node, effects *functionEffects) {
+	if effects == nil || effects.disturbed.changesNothing() {
+		return
+	}
+
+	for index, argument := range node.Arguments() {
+		if spread, found := prover.spreads[argument]; found {
+			reached := prover.analyzer.parametersReached(argumentParameters(declaration), node.Arguments(), index)
+			prover.exposeSpreadTo(reached, spread)
+		}
+	}
+}
+
+// exposeSpreadTo exposes the elements of a spread argument to the parameters they can
+// go to. No parameter, or one without a type, shows nothing.
+func (prover *prover) exposeSpreadTo(reached []*shimast.Node, spread value) {
+	if len(reached) == settings.EmptyLength || slices.ContainsFunc(reached, hasNoType) {
+		prover.exposeElementsTo(anythingShape(), spread)
+	}
+
+	for _, parameter := range slices.DeleteFunc(slices.Clone(reached), hasNoType) {
+		prover.exposeElementsTo(prover.analyzer.argumentShape(parameter), spread)
+	}
+}
+
+// exposeElementsTo is exposeTo for the elements of a value that is spread.
+func (prover *prover) exposeElementsTo(declared *shape, spread value) {
+	if spread.array != nil {
+		prover.exposeElements(declared, spread.array)
+	}
+
+	if spread.source != nil {
+		prover.exposeSourceTo(declared, spread.source)
+	}
 }
 
 // excludedPackage returns the excluded package that declares a callee, or "".

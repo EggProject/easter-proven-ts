@@ -182,7 +182,11 @@ func (prover *prover) staleField(object *objectValue, name string, node *shimast
 	inner := unknownObject(label)
 	inner.identity.exposedSince = object.identity.exposedSince
 
-	return objectOf(inner)
+	// Nothing is known about which object it is: any that the container can hold.
+	result := objectOf(inner)
+	result.source = node
+
+	return result
 }
 
 // staleFieldSort is the sort of a field that is a number, string or boolean,
@@ -327,14 +331,20 @@ func (prover *prover) objectLiteral(node *shimast.Node) value {
 	}
 
 	label := nodeText(prover.file, node)
-	if !written.known {
-		return objectOf(unknownObject(label))
+
+	made := unknownObject(label)
+	if written.known {
+		made = literalObject(written.fields, label, prover.epoch)
+		made.hides = written.hides
 	}
 
-	made := literalObject(written.fields, label, prover.epoch)
-	made.hides = written.hides
+	result := objectOf(made)
+	if (made.hides || !written.known) && prover.analyzer.holdsReferences(node) {
+		// It can hold what its fields do not show: { ...records }.
+		result.source = node
+	}
 
-	return objectOf(made)
+	return result
 }
 
 // writtenFields are the fields that the properties of an object literal write.

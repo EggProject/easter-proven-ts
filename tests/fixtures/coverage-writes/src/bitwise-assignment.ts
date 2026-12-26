@@ -8,7 +8,9 @@ export function changed(value: PositiveOrZeroNumber): PositiveOrZeroNumber {
   return count;
 }
 
-export function changedWrong(value: PositiveOrZeroNumber): PositiveOrZeroNumber {
+export function changedWrong(
+  value: PositiveOrZeroNumber,
+): PositiveOrZeroNumber {
   let count: number = value;
   count |= 1;
   return count;

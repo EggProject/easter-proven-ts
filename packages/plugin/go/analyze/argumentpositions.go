@@ -89,11 +89,14 @@ func (analyzer *Analyzer) lengthOfSpread(node *shimast.Node) (int, bool) {
 
 	if node.Kind == shimast.KindIdentifier {
 		symbol := analyzer.checker.GetSymbolAtLocation(node)
-		if symbol == nil || !isConstant(symbol) || !isOnlySpread(symbol) {
+
+		// declare const values: [number, number] has no value.
+		value := constantInitializer(symbol)
+		if value == nil || !isOnlySpread(symbol) {
 			return settings.EmptyLength, false
 		}
 
-		node = skipOuter(symbol.ValueDeclaration().Initializer())
+		node = skipOuter(value)
 	}
 
 	if node.Kind != shimast.KindArrayLiteralExpression || slices.ContainsFunc(node.Elements(), isSpread) {

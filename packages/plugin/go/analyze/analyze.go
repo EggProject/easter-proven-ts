@@ -97,6 +97,8 @@ type Analyzer struct {
 	// bindingTypes those through which variables and parameters are written.
 	classShapes  map[*shimast.Node]*shape
 	bindingTypes map[*shimast.Symbol]*shape
+	// madeShapes are the types of the expressions that no annotation shows.
+	madeShapes map[*shimast.Node]*shape
 	// resolvingTypes are the expressions whose writtenType is being found.
 	resolvingTypes map[*shimast.Node]bool
 	// typeTrusts are what is known of the values of names without an assertion.
@@ -165,6 +167,7 @@ func New(
 		scalarShapes:      map[string]*shape{},
 		classShapes:       map[*shimast.Node]*shape{},
 		bindingTypes:      map[*shimast.Symbol]*shape{},
+		madeShapes:        map[*shimast.Node]*shape{},
 		resolvingTypes:    map[*shimast.Node]bool{},
 		typeTrusts:        map[*shimast.Symbol]typeTrust{},
 		eitherShapes:      map[*shape][]*shape{},

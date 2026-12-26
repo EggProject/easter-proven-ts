@@ -26,6 +26,13 @@ func firstArgumentWriters() map[string][]string {
 	}
 }
 
+// The types of the standard library that give their values one after the other.
+const (
+	asyncGeneratorTypeName = "AsyncGenerator"
+	generatorTypeName      = "Generator"
+	iteratorTypeName       = "IteratorObject"
+)
+
 // The methods of the standard library that store or write.
 const (
 	assignMethod         = "assign"
@@ -74,9 +81,9 @@ func collections() []string { return []string{mapTypeName, setTypeName, weakMapT
 // code whose body is not visible.
 func readingOwners() []string {
 	return []string{
-		"Array", arrayConstructor, "AsyncGenerator", "AsyncIterator", "BigInt", "BigIntConstructor", "Boolean",
-		consoleTypeName, "Date", dateConstructor, "Error", "ErrorConstructor", "Generator", "Iterator",
-		"IteratorObject",
+		"Array", arrayConstructor, asyncGeneratorTypeName, "AsyncIterator", "BigInt", "BigIntConstructor", "Boolean",
+		consoleTypeName, "Date", dateConstructor, "Error", "ErrorConstructor", generatorTypeName, "Iterator",
+		iteratorTypeName,
 		jsonObject, mapTypeName, readonlyMapTypeName, mapConstructor, mathObject, numberObject, numberConstructor,
 		objectTypeName, objectConstructor, promiseTypeName, promiseConstructor, promiseLikeName, reflectNamespace,
 		regularExpressionName, setTypeName, readonlySetTypeName, stringTypeName, "StringConstructor", "Symbol",
@@ -361,7 +368,7 @@ func immediateCallers() map[string][]string {
 		setTypeName:         {forEachMethod},
 		readonlyMapTypeName: {forEachMethod},
 		readonlySetTypeName: {forEachMethod},
-		arrayConstructor:    {"from"},
+		arrayConstructor:    {fromMethod},
 		objectConstructor:   {groupByMethod},
 		mapConstructor:      {groupByMethod},
 		stringTypeName:      {"replace", "replaceAll"},

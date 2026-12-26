@@ -38,7 +38,9 @@ func (prover *prover) aliasResults(
 	node, declaration *shimast.Node, effects *functionEffects, result, receiver value, arguments []value,
 ) {
 	declared := anythingShape()
-	if returned := prover.analyzer.returnedType(declaration); returned != nil {
+	if stepped := prover.analyzer.steppedType(node); stepped != nil {
+		declared = arrayShape(stepped)
+	} else if returned := prover.analyzer.returnedType(declaration); returned != nil {
 		declared = prover.analyzer.shapeOf(returned)
 	}
 
@@ -125,12 +127,12 @@ func (prover *prover) loosenAlias(alias *resultAlias) {
 // that breaks a condition of it, and the result the other way round. A type
 // assertion in the function can hide such a type from both.
 func (prover *prover) exposeAlias(alias *resultAlias, own *shape) {
-	if alias.asserted && prover.analyzer.hasConditions(own) || prover.analyzer.canBreak(alias.declared, own) {
+	if alias.asserted && prover.analyzer.hasConditions(own) || prover.analyzer.breaksInside(alias.declared, own) {
 		prover.exposeValue(alias.argument)
 	}
 
 	if alias.asserted && prover.analyzer.hasConditions(alias.declared) ||
-		prover.analyzer.canBreak(own, alias.declared) {
+		prover.analyzer.breaksInside(own, alias.declared) {
 		prover.exposeValue(alias.result)
 	}
 }
@@ -140,6 +142,7 @@ func (prover *prover) exposeAlias(alias *resultAlias, own *shape) {
 func (prover *prover) aliasLiteral(alias *resultAlias) {
 	if !alias.elements {
 		prover.loosenAlias(alias)
+		prover.heldIn(alias.declared, identityOf(alias.argument), identityOf(alias.result))
 	}
 
 	switch argument := alias.argument; {
@@ -173,7 +176,7 @@ func (prover *prover) aliasUnknown(alias *resultAlias) {
 
 	breaks := false
 	if own := prover.declaredTypeOf(alias.node); own != nil && own.kind != shapeAnything {
-		breaks = prover.analyzer.canBreak(own, alias.declared)
+		breaks = prover.analyzer.breaksInside(own, alias.declared)
 	} else if group := prover.valueGroups().groupOf(alias.node); group != nil {
 		breaks = group.root().changed && prover.analyzer.hasConditions(alias.declared)
 	}
@@ -418,17 +421,48 @@ func (prover *prover) heldByWeaker(declared *shape, stored value, container *ide
 		return
 	}
 
-	own := ownShapeOf(stored)
-	if own == nil || container == nil {
+	if container == nil {
 		return
 	}
 
+	prover.heldIn(declared, identityOf(stored), container)
+
+	if stored.source != nil && prover.analyzer.canBeObject(stored.source) {
+		container.hold(stored.source)
+	}
+
+	if own := ownShapeOf(stored); own != nil {
+		prover.heldAs(declared, own, container)
+	}
+}
+
+// heldAs is heldByWeaker for a value whose references have the type own.
+func (prover *prover) heldAs(declared, own *shape, container *identity) {
 	if !prover.analyzer.preserves(own, declared) {
 		prover.expose(container)
 	}
 
 	if loosens(own, declared, map[shapePair]bool{}) {
 		container.loose = true
+	}
+}
+
+// heldIn records the container that an object was stored in. Code that can change
+// the object already can change what the container holds, too: a reference of a
+// weaker type, or a function that captured it.
+func (prover *prover) heldIn(declared *shape, stored, container *identity) {
+	if stored == nil || container == nil || !prover.analyzer.hasConditions(declared) {
+		return
+	}
+
+	stored.holders = append(stored.holders, holdingPlace{declared: declared, container: container})
+
+	switch {
+	case stored.aliasedSince != notExposed:
+		prover.expose(container)
+	case stored.captured:
+		prover.exposeUnanalysed(func() { prover.expose(container) })
+	default:
 	}
 }
 

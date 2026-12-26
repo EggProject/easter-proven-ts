@@ -8,6 +8,7 @@ import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/predicate"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
@@ -113,9 +114,7 @@ func (signature *signatureShape) fitsOne(names []string) bool {
 func (signature *signatureShape) fits(name string) bool {
 	switch signature.key.Kind {
 	case shimast.KindNumberKeyword:
-		_, notANumber := strconv.ParseFloat(name, settings.DoubleBits)
-
-		return notANumber == nil
+		return isNumberName(name)
 	case shimast.KindSymbolKeyword:
 		return isSymbolName(name)
 	case shimast.KindTemplateLiteralType:
@@ -127,6 +126,28 @@ func (signature *signatureShape) fits(name string) bool {
 	default:
 		return true
 	}
+}
+
+// isNumberName reports whether a name is the text of a number, as TypeScript asks
+// it (isNumericLiteralName): "01" and "inf" are other names than those of the
+// numbers that Go reads in them.
+func isNumberName(name string) bool {
+	number, notANumber := strconv.ParseFloat(name, settings.DoubleBits)
+
+	return notANumber == nil && name != negativeZeroName && predicate.FormatNumber(number) == name
+}
+
+// negativeZeroName is no text of a number: JavaScript writes -0 as "0".
+const negativeZeroName = "-0"
+
+// canNameLength reports whether a key in brackets can be the name of the length of
+// an array. A number never is.
+func (analyzer *Analyzer) canNameLength(key *shimast.Node) bool {
+	if names, known := analyzer.namesOfKey(key); known {
+		return slices.Contains(names, lengthProperty)
+	}
+
+	return analyzer.checker.GetTypeAtLocation(key).Flags()&shimchecker.TypeFlagsNumberLike == noFlags
 }
 
 // symbolNamePrefix starts the name the compiler gives a property whose key is a

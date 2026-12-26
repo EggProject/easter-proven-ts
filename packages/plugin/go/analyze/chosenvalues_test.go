@@ -269,3 +269,84 @@ func TestValuesGivenToATrap(test *testing.T) {
 	test.Parallel()
 	expectPrograms(test, "values-given-to-a-trap.txt")
 }
+
+// TestWrittenInOtherStatements verifies that what a loop, a switch or a try statement
+// assigns is unknown behind it, also from the callback of forEach and also whether it is
+// undefined.
+func TestWrittenInOtherStatements(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "written-in-other-statements.txt")
+}
+
+// TestObjectsHeldByOthers verifies that a write through the name of an object without a
+// type ends what is known of the objects it was put into.
+func TestObjectsHeldByOthers(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "objects-held-by-others.txt")
+}
+
+// TestObjectsUnderUnknownNames verifies that a write through a weaker type is reported
+// where the object came in under a name whose value the prover does not know: a part of a
+// parameter, a parameter that may be missing, or a variable of the function around.
+func TestObjectsUnderUnknownNames(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "objects-under-unknown-names.txt")
+}
+
+// TestObjectsAddedToWeakerLists verifies that an object which a method adds to a list or
+// a collection of a weaker type is reported when it is changed there, also when code of
+// the project can stand in the place of the library.
+func TestObjectsAddedToWeakerLists(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "objects-added-to-weaker-lists.txt")
+}
+
+// TestDefaultsInParameters verifies that a default and a computed key inside the pattern
+// of a parameter are read as part of the function.
+func TestDefaultsInParameters(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "defaults-in-parameters.txt")
+}
+
+// TestVariablesWithoutAType verifies that an object is reported when a function inside
+// changes it through a variable whose type TypeScript found.
+func TestVariablesWithoutAType(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "variables-without-a-type.txt")
+}
+
+// TestCopiesGivenAway verifies that the parts of a copy are the same objects as those of
+// what was copied.
+func TestCopiesGivenAway(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "copies-given-away.txt")
+}
+
+// TestConstantsAndIndexSignatures verifies that neither "as const" nor an index signature
+// hides that an object can be written.
+func TestConstantsAndIndexSignatures(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "constants-and-index-signatures.txt")
+}
+
+// TestFieldsOfThis verifies that a method proves a field of its object again when it gave
+// what the field holds to a weaker type.
+func TestFieldsOfThis(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "fields-of-this.txt")
+}
+
+// TestIteratorsAndCallbacks verifies that what an iterator, a generator and the callback
+// of a library function get are the objects that are stored, and that correct loops over
+// them are accepted.
+func TestIteratorsAndCallbacks(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "iterators-and-callbacks.txt")
+}
+
+// TestUnknownValuesHeld verifies that a value the prover does not know stays the same
+// object when it is stored in a known one and read back.
+func TestUnknownValuesHeld(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "unknown-values-held.txt")
+}

@@ -206,3 +206,18 @@ const mark: unique symbol = Symbol("mark");
 interface Order { [mark]: number; price: PositiveOrZeroNumber }
 const other: typeof mark = "price" as unknown as typeof mark;
 export function use(order: Order): number { order[other] = -1; return order.price; }
+
+=== length key
+want: Contract not proven for value assigned to prices["length"] in use
+export function use(): PositiveOrZeroNumber[] { const prices: PositiveOrZeroNumber[] = [1]; prices["length"] = 5; return prices; }
+
+=== length key const
+want: Contract not proven for value assigned to prices[length] in use
+const length = "length";
+export function use(): PositiveOrZeroNumber[] { const prices: PositiveOrZeroNumber[] = [1]; prices[length] = 5; return prices; }
+
+=== index ok
+export function use(prices: PositiveOrZeroNumber[]): void { prices[0] = 5; }
+
+=== index var ok
+export function use(prices: PositiveOrZeroNumber[], i: number): void { prices[i] = 5; }

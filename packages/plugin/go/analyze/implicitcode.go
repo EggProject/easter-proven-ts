@@ -125,7 +125,7 @@ func (analyzer *Analyzer) libraryRuns(values []*shimast.Node, kinds ...memberKin
 func (analyzer *Analyzer) isArrayLikeNode(node *shimast.Node) bool {
 	current := analyzer.checker.GetTypeAtLocation(node)
 
-	return current != nil && analyzer.isArrayLike(current)
+	return current != nil && analyzer.isArrayLike(analyzer.checker.GetNonNullableType(current))
 }
 
 // converted handles values that are converted to a number or a string, which

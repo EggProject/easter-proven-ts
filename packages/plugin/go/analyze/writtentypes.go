@@ -117,7 +117,7 @@ func (analyzer *Analyzer) eitherType(first, second *shimast.Node) *shape {
 		return nil
 	}
 
-	return analyzer.eitherShape([]*shape{firstType, secondType}, func(declared *shape) *shape { return declared })
+	return analyzer.eitherShape([]*shape{firstType, secondType}, sameShape)
 }
 
 // holdsNothing reports whether an expression gives no object that another name
@@ -197,7 +197,7 @@ func (analyzer *Analyzer) readType(call *shimast.Node) *shape {
 	case "at", findMethod, "findLast", popMethod, shiftMethod:
 		return analyzer.elementType(container)
 	default:
-		return nil
+		return analyzer.copiedType(container, method)
 	}
 }
 
@@ -259,7 +259,7 @@ func (analyzer *Analyzer) annotatedType(symbol *shimast.Symbol) *shape {
 		}
 	}
 
-	return eitherShape(declared)
+	return analyzer.oneOf(declared)
 }
 
 func isAnnotatedField(declaration *shimast.Node) bool {
@@ -271,16 +271,16 @@ func isAnnotatedField(declaration *shimast.Node) bool {
 	}
 }
 
-// eitherShape is the type of a value that has one of some types, or nil when
-// there is none.
-func eitherShape(members []*shape) *shape {
+// oneOf is the type of a value that has one of some types, or nil when there is
+// none.
+func (analyzer *Analyzer) oneOf(members []*shape) *shape {
 	switch len(members) {
 	case settings.EmptyLength:
 		return nil
 	case singleMember:
 		return members[settings.FirstElement]
 	default:
-		return newShape(shapeUnion, joinedNames(members, unionSeparator), members...)
+		return analyzer.unionOf(members)
 	}
 }
 
@@ -313,16 +313,17 @@ func (analyzer *Analyzer) declarationType(declaration *shimast.Node) *shape {
 	case declaration.Initializer() != nil:
 		return analyzer.writtenType(declaration.Initializer())
 	case declaration.Parent.Parent != nil && declaration.Parent.Parent.Kind == shimast.KindForOfStatement:
-		return analyzer.elementType(analyzer.writtenType(declaration.Parent.Parent.AsForInOrOfStatement().Expression))
+		return analyzer.walkedType(declaration.Parent.Parent.AsForInOrOfStatement().Expression)
 	default:
 		return nil
 	}
 }
 
-// patternPartType is the type of a name in a pattern. A default value and a
-// rest element have a type of their own, which is not followed.
+// patternPartType is the type of a name in a pattern. A default value that is not made
+// there and a rest element have a type of their own, which is not followed.
 func (analyzer *Analyzer) patternPartType(element *shimast.Node) *shape {
-	if element.Initializer() != nil || element.AsBindingElement().DotDotDotToken != nil {
+	if standard := element.Initializer(); standard != nil && !analyzer.isNewValue(standard) ||
+		element.AsBindingElement().DotDotDotToken != nil {
 		return nil
 	}
 
@@ -333,7 +334,7 @@ func (analyzer *Analyzer) patternPartType(element *shimast.Node) *shape {
 
 	inner, _ := optionalInner(around)
 	if element.Parent.Kind == shimast.KindArrayBindingPattern {
-		return analyzer.elementType(inner)
+		return analyzer.partAt(inner, slices.Index(element.Parent.Elements(), element))
 	}
 
 	name, named := literalPropertyName(keyOfPart(element))
@@ -342,6 +343,15 @@ func (analyzer *Analyzer) patternPartType(element *shimast.Node) *shape {
 	}
 
 	return nil
+}
+
+// partAt is the type of the part of a list or a tuple at a position, or nil.
+func (analyzer *Analyzer) partAt(whole *shape, position int) *shape {
+	if whole.kind == shapeTuple && position < len(whole.members) {
+		return whole.members[position]
+	}
+
+	return analyzer.elementType(whole)
 }
 
 // keyOfPart is the name of the field that a name of a pattern reads.
@@ -418,7 +428,7 @@ func (analyzer *Analyzer) givenElementType(list *shimast.Node) *shape {
 		members = append(members, analyzer.writtenType(element))
 	}
 
-	return analyzer.eitherShape(members, func(declared *shape) *shape { return declared })
+	return analyzer.eitherShape(members, sameShape)
 }
 
 // elementType is the type of the elements of an array or a Set, or nil.

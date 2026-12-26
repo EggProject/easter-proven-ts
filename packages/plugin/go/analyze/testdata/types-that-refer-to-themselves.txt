@@ -43,3 +43,10 @@ type Copy = Good & { size: PositiveOrZeroNumber };
 interface Wider extends Copy { name: string }
 export function g(): Wider { return { price: -1, name: "a", size: 1 }; }
 export function h(): Wider { return { price: 1, name: "a", size: -1 }; }
+
+=== two interfaces that name each other
+want: Contract violated: return value.room.size of door
+interface Room { door?: Door; size: PositiveOrZeroNumber }
+interface Door { room: Room }
+export function room(): Room { return { size: 1 }; }
+export function door(): Door { return { room: { size: -1 } }; }

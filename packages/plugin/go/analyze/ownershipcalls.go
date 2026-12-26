@@ -47,9 +47,7 @@ func (analyzer *Analyzer) deeplyReadonly(declared *shape, seen map[*shape]bool) 
 	case shapeScalar, shapeLiteral, shapeTypeof, shapeFunction:
 		return true
 	case shapeObject:
-		return !slices.ContainsFunc(declared.fields, func(current *field) bool {
-			return analyzer.isWritableField(current) || !current.method && !readonlyMember(current.shape)
-		})
+		return analyzer.hasReadonlyParts(declared, readonlyMember)
 	case shapeArray, shapeTuple:
 		return declared.readonly && !slices.ContainsFunc(declared.members, func(member *shape) bool {
 			return !readonlyMember(member)
@@ -59,6 +57,18 @@ func (analyzer *Analyzer) deeplyReadonly(declared *shape, seen map[*shape]bool) 
 	default:
 		return declared.fixed
 	}
+}
+
+// hasReadonlyParts is deeplyReadonly for an object: for its fields and for the values
+// under its keys.
+func (analyzer *Analyzer) hasReadonlyParts(declared *shape, isReadonly func(part *shape) bool) bool {
+	if declared.writableKeys || declared.indexed != nil && !isReadonly(declared.indexed) {
+		return false
+	}
+
+	return !slices.ContainsFunc(declared.fields, func(current *field) bool {
+		return analyzer.isWritableField(current) || !current.method && !isReadonly(current.shape)
+	})
 }
 
 // isWritableField reports whether something can write a field: a method only
@@ -432,7 +442,7 @@ func arrayWriters() []string {
 		unshiftMethod,
 		spliceMethod,
 		sortMethod,
-		"reverse",
+		reverseMethod,
 		fillMethod,
 		"copyWithin",
 	}
@@ -728,14 +738,16 @@ func (walker *ownershipWalker) propertyHolders(properties []*shimast.Node) []*ho
 }
 
 // sameArrayMethods return the array they are called on.
-func sameArrayMethods() []string { return []string{sortMethod, "reverse", fillMethod, "copyWithin"} }
+func sameArrayMethods() []string {
+	return []string{sortMethod, reverseMethod, fillMethod, "copyWithin"}
+}
 
 // elementMethods return an element of the array or a new array of its
 // elements.
 func elementMethods() []string {
 	return []string{
-		filterMethod, "slice", "concat", toSortedMethod, "toReversed", "toSpliced", "with", findMethod, "findLast",
-		"at", "flat", popMethod, shiftMethod, spliceMethod, valuesMethod,
+		filterMethod, sliceMethod, concatMethod, toSortedMethod, "toReversed", "toSpliced", "with", findMethod,
+		"findLast", "at", "flat", popMethod, shiftMethod, spliceMethod, valuesMethod,
 	}
 }
 
@@ -1015,8 +1027,8 @@ func (analyzer *Analyzer) typeHoldsReferences(current *shimchecker.Type) bool {
 	return analyzer.hasPartOf(current, analyzer.isReferenceType)
 }
 
-// hasPartOf reports whether an element of an array type or a field of an
-// object type can be a value of the types that are asked for.
+// hasPartOf reports whether an element of an array type, or a field or a value under a
+// key of an object type, can be a value of the types that are asked for.
 func (analyzer *Analyzer) hasPartOf(current *shimchecker.Type, asked func(part *shimchecker.Type) bool) bool {
 	switch {
 	case current == nil:
@@ -1030,9 +1042,18 @@ func (analyzer *Analyzer) hasPartOf(current *shimchecker.Type, asked func(part *
 	case analyzer.isArrayLike(current):
 		return slices.ContainsFunc(shimchecker.Checker_getTypeArguments(analyzer.checker, current), asked)
 	default:
-		return slices.ContainsFunc(shimchecker.Checker_getPropertiesOfType(analyzer.checker, current),
-			func(property *shimast.Symbol) bool {
-				return asked(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property))
-			})
+		return analyzer.hasMemberOf(current, asked)
 	}
+}
+func (analyzer *Analyzer) hasMemberOf(current *shimchecker.Type, asked func(part *shimchecker.Type) bool) bool {
+	for _, indexed := range shimchecker.Checker_getIndexInfosOfType(analyzer.checker, current) {
+		if asked(indexed.ValueType()) {
+			return true
+		}
+	}
+
+	return slices.ContainsFunc(shimchecker.Checker_getPropertiesOfType(analyzer.checker, current),
+		func(property *shimast.Symbol) bool {
+			return asked(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property))
+		})
 }

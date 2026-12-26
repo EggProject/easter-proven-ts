@@ -76,12 +76,21 @@ func (analyzer *Analyzer) hasConditions(declared *shape) bool {
 		return known
 	}
 
-	analyzer.conditions[declared] = false
-	found := declared.kind == shapeUnsupported ||
-		declared.kind == shapeScalar && declared.contract.Predicate != nil ||
-		slices.ContainsFunc(declared.members, analyzer.hasConditions) ||
-		slices.ContainsFunc(declared.fields, func(current *field) bool { return analyzer.hasConditions(current.shape) })
+	// Of types that name each other the search has an answer only at its end: until
+	// then a type that was met before says nothing about the others.
+	seen := map[*shape]bool{}
+	found := findPart(declared, func(part *shape) bool {
+		return analyzer.conditions[part] || part.kind == shapeUnsupported ||
+			part.kind == shapeScalar && part.contract.Predicate != nil
+	}, seen) != nil
 	analyzer.conditions[declared] = found
+
+	if !found {
+		// It went through every part, and none of them has a condition.
+		for part := range seen {
+			analyzer.conditions[part] = false
+		}
+	}
 
 	return found
 }

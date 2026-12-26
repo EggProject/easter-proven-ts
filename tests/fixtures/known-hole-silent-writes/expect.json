@@ -78,46 +78,6 @@
       "returns": -1
     },
     {
-      "module": "weaker-name-of-unknown-value.js",
-      "expression": "((item) => { module.readFromAMap(new Map([[\"tea\", item]])); return item.price; })({ price: 1 })",
-      "returns": -1
-    },
-    {
-      "module": "weaker-name-of-unknown-value.js",
-      "expression": "((item) => { module.destructured({ item }); return item.price; })({ price: 1 })",
-      "returns": -1
-    },
-    {
-      "module": "weaker-name-of-unknown-value.js",
-      "expression": "((item) => { module.heldByAReference(item); return item.price; })({ price: 1 })",
-      "returns": -1
-    },
-    {
-      "module": "weaker-name-of-unknown-value.js",
-      "expression": "((item) => { module.heldByAnArray(item); return item.price; })({ price: 1 })",
-      "returns": -1
-    },
-    {
-      "module": "weaker-name-of-unknown-value.js",
-      "expression": "((item) => { module.heldByAMap(item); return item.price; })({ price: 1 })",
-      "returns": -1
-    },
-    {
-      "module": "weaker-name-of-unknown-value.js",
-      "expression": "((item) => { module.readByObjectValues({ first: item }); return item.price; })({ price: 1 })",
-      "returns": -1
-    },
-    {
-      "module": "weaker-name-of-unknown-value.js",
-      "expression": "((item) => { module.readBySlice([item]); return item.price; })({ price: 1 })",
-      "returns": -1
-    },
-    {
-      "module": "weaker-name-of-unknown-value.js",
-      "expression": "((item) => { module.readByConcat([item]); return item.price; })({ price: 1 })",
-      "returns": -1
-    },
-    {
       "module": "captured-variable-write.js",
       "expression": "module.byAnArrowFunction()",
       "returns": -1
@@ -200,11 +160,6 @@
     {
       "module": "readonly-view-changed.js",
       "expression": "((item, counts) => { module.ofAnElement(item, counts, () => { counts[0] = 2; }); return item.price; })({ price: 1 }, [1])",
-      "returns": -1
-    },
-    {
-      "module": "intersection-field-write.js",
-      "expression": "module.lowered({ price: 1 })",
       "returns": -1
     },
     {

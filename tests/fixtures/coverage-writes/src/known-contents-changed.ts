@@ -13,7 +13,10 @@ export function readByACallback(): PositiveOrZeroNumber {
 }
 export function readByReduce(): PositiveOrZeroNumber {
   const parts = ["b", "a"];
-  ["q"].reduce((count: number, text: string, index: number): number => count + index, 0);
+  ["q"].reduce(
+    (count: number, text: string, index: number): number => count + index,
+    0,
+  );
   return parts[0] === "b" ? 1 : -1;
 }
 export function arrayPatternWrong(): PositiveOrZeroNumber {
@@ -73,7 +76,7 @@ export function methodByNameWrong(): PositiveOrZeroNumber {
 }
 export function methodInParenthesesWrong(): PositiveOrZeroNumber {
   const parts = ["b", "a"];
-  (parts.unshift)("q");
+  parts.unshift("q");
   return parts[0] === "b" ? 1 : -1;
 }
 export function methodWithAnAssertionWrong(): PositiveOrZeroNumber {
@@ -116,10 +119,13 @@ export function argumentsOfACallbackWrong(): PositiveOrZeroNumber {
 }
 export function arrayOfReduceWrong(): PositiveOrZeroNumber {
   const parts = ["b", "a"];
-  parts.reduce((low: string, part: string, index: number, all: string[]): string => {
-    all[0] = "q";
-    return low;
-  }, "");
+  parts.reduce(
+    (low: string, part: string, index: number, all: string[]): string => {
+      all[0] = "q";
+      return low;
+    },
+    "",
+  );
   return parts[0] === "b" ? 1 : -1;
 }
 export function resultOfMapWrong(): PositiveOrZeroNumber {

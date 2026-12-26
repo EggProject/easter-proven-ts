@@ -48,3 +48,51 @@ want: last is used after it was moved into parameter a of keep
 let kept: { price: number }[] = [];
 function keep(a: number, b: { price: number } | number, c?: { price: number }): void { if (typeof b !== "number") { kept.push(b); } }
 export function use(): PositiveOrZeroNumber { const last: { price: PositiveOrZeroNumber } = { price: 1 }; const values: [number, number] = [1, 2]; (values.length as number)--; keep(...values, last); for (const k of kept) { k.price = -5; } return last.price; }
+
+=== spread holder call
+want: Contract not proven for parameter item.price of f when it returns
+function lower(item: Item): void { item.price = -1; }
+export function f(item: Good): void { lower(...[item] as const); }
+
+=== spread holder rest
+want: Contract not proven for parameter item.price of f when it returns
+function lower(...item: Item[]): void { for (const x of item) { x.price = -1; } }
+export function f(item: Good): void { lower(...[item]); }
+
+=== spread two
+want: Contract not proven for parameter item.price of f when it returns
+function lower(a: number, item: Item): void { item.price = -1; }
+export function f(item: Good): void { lower(1, ...[item] as const); }
+
+=== new spread
+want: Contract not proven for parameter item.price of f when it returns
+class Low { constructor(item: Item) { item.price = -1; } }
+export function f(item: Good): void { new Low(...[item] as const); }
+
+=== method spread
+want: Contract not proven for parameter item.price of f when it returns
+class Low { low(item: Item): void { item.price = -1; } }
+export function f(l: Low, item: Good): void { l.low(...[item] as const); }
+
+=== spread object holder
+want: Contract not proven for parameter item.price of f when it returns
+function lower(item: Item): void { item.price = -1; }
+export function f(item: Good): void { const w = { l: [item] as const }; lower(...w.l); }
+
+=== define spread
+want: Contract not proven for parameter item.price of f when it returns
+export function f(item: Good): void { Reflect.defineProperty(...[item, "price", { value: -1 }] as const); }
+
+=== assign spread
+want: Contract not proven for parameter item.price of f when it returns
+export function f(item: Good): void { Object.assign(...[item, { price: -1 }] as const); }
+
+=== spread of a parameter
+want: Contract not proven for parameter items[] of f when it returns
+function lower(...item: Item[]): void { for (const x of item) { x.price = -1; } }
+export function f(items: Good[]): void { lower(...items); }
+
+=== a list declared without a value
+declare const values: [number, number];
+function add(a: number, b: number): number { return a + b; }
+export function use(): number { return add(...values); }

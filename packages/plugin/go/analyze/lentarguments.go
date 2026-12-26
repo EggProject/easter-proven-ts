@@ -435,7 +435,7 @@ func (walker *ownershipWalker) reliedFrom(argument *lentArgument, current *holde
 	switch {
 	case fixesFields(argument.declared, map[*shape]bool{}):
 		return " has a readonly field"
-	case walker.analyzer.canBreak(written, argument.declared):
+	case walker.analyzer.breaksInside(written, argument.declared):
 		return " has a condition that the type of " + current.name + " does not keep"
 	default:
 		return ""

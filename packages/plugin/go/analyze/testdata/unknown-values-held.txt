@@ -1,0 +1,49 @@
+=== wrong push unknown
+want: Contract not proven for argument items[0] of list.push in Shop.run
+want: Contract violated: initial value of variable one in Shop.run
+want: Contract not proven for field own.price of Shop.run when it returns
+class Shop { public constructor(private readonly own: Good) {} public run(): void { const list: Good[] = []; list.push(this.own); const one: { price: number } = list[0]!; one.price = -1; } }
+export function use(): void { new Shop({ price: 1 }).run(); }
+
+=== wrong literal unknown
+want: Contract not proven for initial value of variable list[0] in Shop.run
+want: Contract not proven for field own.price of Shop.run when it returns
+class Shop { public constructor(private readonly own: Good) {} public run(): void { const list: Good[] = [this.own]; const one: { price: number } = list[0]!; one.price = -1; } }
+export function use(): void { new Shop({ price: 1 }).run(); }
+
+=== wrong nested unknown
+want: Contract not proven for field own.price of Shop.run when it returns
+class Shop { public constructor(private readonly own: Good) {} public run(): void { const a: { b: { c?: Good } } = { b: {} }; a.b.c = this.own; const one: { price: number } = a.b.c; one.price = -1; } }
+export function use(): void { new Shop({ price: 1 }).run(); }
+
+=== wrong index unknown
+want: Contract not proven for value assigned to list[0] in Shop.run
+want: Contract violated: initial value of variable one in Shop.run
+want: Contract not proven for field own.price of Shop.run when it returns
+class Shop { public constructor(private readonly own: Good) {} public run(): void { const list: Good[] = [{ price: 1 }]; list[0] = this.own; const one: { price: number } = list[0]; one.price = -1; } }
+export function use(): void { new Shop({ price: 1 }).run(); }
+
+=== wrong literal field unknown
+want: Contract not proven for initial value of variable a.c in Shop.run
+want: Contract not proven for field own.price of Shop.run when it returns
+class Shop { public constructor(private readonly own: Good) {} public run(): void { const a: { c: Good } = { c: this.own }; const one: { price: number } = a.c; one.price = -1; } }
+export function use(): void { new Shop({ price: 1 }).run(); }
+
+=== wrong whole given
+want: Contract not proven for field own.price of Shop.run when it returns
+function hit(a: { c: { price: number } }): void { a.c.price = -1; }
+class Shop { public constructor(private readonly own: Good) {} public run(): void { const a: { c?: Good } = {}; a.c = this.own; if (a.c !== undefined) { hit({ c: a.c }); } } }
+export function use(): void { new Shop({ price: 1 }).run(); }
+
+=== wrong whole list
+want: Contract not proven for argument items[0] of list.push in Shop.run
+want: Contract not proven for field own.price of Shop.run when it returns
+function hit(a: { price: number }[]): void { a[0]!.price = -1; }
+class Shop { public constructor(private readonly own: Good) {} public run(): void { const list: Good[] = []; list.push(this.own); hit(list); } }
+export function use(): void { new Shop({ price: 1 }).run(); }
+
+=== wrong whole object
+want: Contract not proven for field own.price of Shop.run when it returns
+function hit(a: { c: { price: number } }): void { a.c.price = -1; }
+class Shop { public constructor(private readonly own: Good) {} public run(): void { const a: { c: Good } = { c: { price: 1 } }; a.c = this.own; hit(a); } }
+export function use(): void { new Shop({ price: 1 }).run(); }
