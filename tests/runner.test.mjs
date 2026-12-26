@@ -21,9 +21,15 @@ const TASKS = [
   "//#check:scripts:one",
   "//#check:solver",
 ];
+const SOLVER_BUILD = "package#build:z3";
+const NEEDS_SOLVER = "//#check:solver";
 const CONFIGURATION = JSON.stringify({
-  tasks: Object.fromEntries(TASKS.map((task) => [task, {}])),
+  tasks: Object.fromEntries(
+    TASKS.map((task) => [task, task === NEEDS_SOLVER ? { dependsOn: [SOLVER_BUILD] } : {}]),
+  ),
 });
+const LOCKED = JSON.stringify({ packages: { "": {} } });
+const INSTALLED = JSON.stringify({ packages: {} });
 const MANIFEST = JSON.stringify({ imports: { "#a": "./a.mjs" }, scripts: { one: "one" } });
 // Logs the base of the comparison and the arguments, and fails for a task that FAKE_FAILURE names.
 const FAKE_TURBOREPO = `#!/bin/sh
@@ -46,21 +52,46 @@ const makeEmptyTtsc = async (directory) => {
 };
 
 /**
+ * Makes what is installed in the folder of the copy.
+ * @param {string} directory - The folder.
+ * @param {{ readonly hasSolver: boolean, readonly installed: string }} options - Whether z3 is built, and what npm says that it installed.
+ * @returns {Promise<void>} When it exists.
+ */
+const makePackages = async (directory, { hasSolver, installed }) => {
+  await makeEmptyTtsc(directory);
+  const solver = `z3-${process.platform}-${process.arch}`;
+  const packages = path.join(directory, "packages", ...(hasSolver ? [solver, "bin"] : []));
+  await Promise.all([
+    mkdir(packages, { recursive: true }),
+    writeFile(path.join(directory, "package-lock.json"), LOCKED),
+    writeFile(path.join(directory, "node_modules", ".package-lock.json"), installed),
+  ]);
+};
+
+/**
  * Runs "npm test" in a folder of its own.
  * @param {readonly string[]} given - Its arguments.
- * @param {{ readonly before?: string, readonly failure?: string, readonly hasBase?: boolean, readonly hasStrace?: boolean, readonly variables?: Readonly<Record<string, string>> }} [situation] - The package.json of the root in the commit to compare with, the task that fails, whether Git has the commit to compare with, whether there is a strace, and more variables of the environment.
+ * @param {{ readonly before?: string, readonly failure?: string, readonly hasBase?: boolean, readonly hasSolver?: boolean, readonly installed?: string, readonly hasStrace?: boolean, readonly variables?: Readonly<Record<string, string>> }} [situation] - The package.json of the root in the commit to compare with, the task that fails, whether Git has the commit to compare with, whether z3 is built, what npm says that it installed, whether there is a strace, and more variables of the environment.
  * @returns {Promise<Run>} The result.
  */
 const runTests = async (
   given,
-  { before = MANIFEST, failure = "none", hasBase = true, hasStrace = true, variables = {} } = {},
+  {
+    before = MANIFEST,
+    failure = "none",
+    hasBase = true,
+    hasSolver = true,
+    hasStrace = true,
+    installed = INSTALLED,
+    variables = {},
+  } = {},
 ) => {
   return withDirectory(async (directory) => {
     const programs = path.join(directory, "programs");
     const log = path.join(directory, "log");
     await mkdir(programs);
+    await makePackages(directory, { hasSolver, installed });
     await Promise.all([
-      makeEmptyTtsc(directory),
       cp(SCRIPTS_PATH, path.join(directory, "scripts"), {
         filter: (file) => !file.includes("node_modules"),
         recursive: true,
@@ -86,13 +117,10 @@ const runTests = async (
         environment: { FAKE_FAILURE: failure, FAKE_LOG: log, PATH: programs, ...variables },
       },
     );
-    const key = path.join(directory, "turbo-cache-key.json");
-    return {
-      calls: await takeCalls(log),
-      key: status === SUCCESS ? await readFile(key, "utf8") : "",
-      output,
-      status,
-    };
+    const calls = await takeCalls(log);
+    const file = path.join(directory, "turbo-cache-key.json");
+    const key = status === SUCCESS ? await readFile(file, "utf8") : "";
+    return { calls, key, output, status };
   });
 };
 
@@ -222,4 +250,26 @@ await test("a result without a trace never stands for one that was traced, and c
     assert.match(output, /strace is missing/u);
     assert.deepEqual(calls, []);
   }
+});
+
+await test("without z3 what needs it is left out with a notice, but in continuous integration it fails", async () => {
+  const local = await runTests([], { failure: SOLVER_BUILD, hasSolver: false });
+  assert.equal(local.status, SUCCESS, local.output);
+  assert.match(
+    local.output,
+    /^NOTICE: z3 is missing and cannot be built\. Not checked: \/\/#check:solver$/mu,
+  );
+  assert.ok(local.calls.every((call) => !call.includes(NEEDS_SOLVER)));
+  const built = await runTests([], { hasSolver: false });
+  assert.ok(built.calls.some((call) => call.includes(NEEDS_SOLVER)));
+  const remote = await runTests([], { hasSolver: false, variables: { CI: "true" } });
+  assert.ok(remote.calls.some((call) => call.includes(NEEDS_SOLVER)));
+});
+
+await test("with other npm packages than those of the lock file nothing runs", async () => {
+  const installed = JSON.stringify({ packages: { "node_modules/old": { version: "1.0.0" } } });
+  const { calls, output, status } = await runTests([], { installed });
+  assert.notEqual(status, SUCCESS);
+  assert.match(output, /run npm ci/u);
+  assert.deepEqual(calls, []);
 });

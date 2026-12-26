@@ -1,22 +1,9 @@
-// Runs the pinned Oxlint over every JavaScript and TypeScript file of the repository, type-aware. .oxlintrc.json is its only configuration: one in a folder could weaken the rules there. The examples are linted with their own dependencies, so an example without node_modules is installed first.
+// Runs the pinned Oxlint over every JavaScript and TypeScript file of the repository, type-aware. .oxlintrc.json is its only configuration: one in a folder could weaken the rules there. The examples are linted with their own dependencies, so an example without those of its lock file is installed first.
 import { EMPTY_LENGTH, EXAMPLES_PATH, OXLINT_PATH, REPOSITORY_ROOT, SUCCESS } from "./settings.mjs";
-import { access, readFile, readdir } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
+import { areInstalled } from "./current-packages.mjs";
 import path from "node:path";
 import { runInherited } from "./child-process.mjs";
-
-/**
- * Whether a path exists.
- * @param {string} location - The path.
- * @returns {Promise<boolean>} True when it exists.
- */
-const exists = async (location) => {
-  try {
-    await access(location);
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 /**
  * The directories of every example that need an npm install, as their example.json lists them.
@@ -39,7 +26,7 @@ const exampleInstallDirectories = async () => {
 };
 
 /**
- * Installs the dependencies of every example directory that has none, one directory after the other.
+ * Installs the dependencies of every example directory that has none or others than its lock file states, one directory after the other.
  * @param {readonly string[]} directories - The directories.
  * @returns {Promise<number>} The exit status of the first failed install, or 0.
  */
@@ -48,7 +35,7 @@ const installMissing = async (directories) => {
     return SUCCESS;
   }
   const [directory, ...rest] = directories;
-  if (!(await exists(path.join(directory, "node_modules")))) {
+  if (!(await areInstalled(directory))) {
     const status = await runInherited("npm", ["ci", "--no-audit", "--no-fund"], { directory });
     if (status !== SUCCESS) {
       return status;

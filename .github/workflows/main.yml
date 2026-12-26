@@ -43,6 +43,9 @@ jobs:
         uses: ./.github/actions/caches
         with:
           lookup-only: "true"
+      # An older entry saves nearly all of the work.
+      - if: steps.existing.outputs.hit != 'true'
+        uses: ./.github/actions/caches
       - if: steps.existing.outputs.hit != 'true'
         uses: ./.github/actions/setup
       - name: Compile the Go code of the plugin

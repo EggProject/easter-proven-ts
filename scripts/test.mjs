@@ -15,6 +15,7 @@ import { runCaptured, runInherited } from "./child-process.mjs";
 import os from "node:os";
 import { parseArgs as parseArguments } from "node:util";
 import { readFile } from "node:fs/promises";
+import { tasksWithoutSolver } from "./missing-solver.mjs";
 import { writeGoWork } from "./go-environment.mjs";
 
 const KIND = /(?:^|#)(?:check:)?(?<kind>[^#:]+)(?=:|$)/u;
@@ -26,14 +27,15 @@ const ONE_AT_A_TIME = 1;
 const ROOT_USER = 0;
 
 /**
- * The tasks of turbo.json by their kind.
- * @returns {Promise<ReadonlyMap<string, readonly string[]>>} The names of the tasks as Turborepo takes them.
+ * The tasks of turbo.json.
+ * @returns {Promise<Readonly<Record<string, { readonly dependsOn?: readonly string[] }>>>} The tasks by the name that Turborepo takes.
  */
-const tasksByKind = async () => {
-  const { tasks } = /** @type {{ tasks: Readonly<Record<string, unknown>> }} */ (
-    JSON.parse(await readFile(TURBOREPO_CONFIGURATION_PATH, "utf8"))
-  );
-  return Map.groupBy(Object.keys(tasks), (name) => KIND.exec(name)?.groups?.kind ?? "");
+const readTasks = async () => {
+  const { tasks } =
+    /** @type {{ tasks: Readonly<Record<string, { readonly dependsOn?: readonly string[] }>> }} */ (
+      JSON.parse(await readFile(TURBOREPO_CONFIGURATION_PATH, "utf8"))
+    );
+  return tasks;
 };
 
 /**
@@ -117,7 +119,8 @@ const { positionals, values } = parseArguments({
   allowPositionals: true,
   options: { all: { default: false, type: "boolean" } },
 });
-const kinds = await tasksByKind();
+const everyTask = await readTasks();
+const kinds = Map.groupBy(Object.keys(everyTask), (name) => KIND.exec(name)?.groups?.kind ?? "");
 requireKnown(positionals, kinds);
 const tests = kinds
   .keys()
@@ -129,17 +132,23 @@ if (chosen === tests) {
   console.log(`These are the tests. The other checks run with: npm test -- ${others}`);
 }
 const tasks = Map.groupBy(new Set(chosen), (kind) => ALONE.has(kind));
+const comparison = await comparisonOf(values.all);
+await writeCacheKey();
+// Before the tasks start, because a task that wrote it for the first time would disturb the build of the plugin.
+await writeGoWork();
+const withoutComparison = { ...comparison, options: [] };
+const leftOut = await tasksWithoutSolver(everyTask, async (names) =>
+  runTasks(names, ONE_AT_A_TIME, withoutComparison),
+);
 /**
  * The tasks of the chosen kinds that run together with others, or alone.
  * @param {boolean} isAlone - Whether they run alone.
  * @returns {string[]} The names.
  */
-const chosenTasks = (isAlone) =>
-  (tasks.get(isAlone) ?? []).flatMap((kind) => kinds.get(kind) ?? []);
-const comparison = await comparisonOf(values.all);
-await writeCacheKey();
-// Before the tasks start, because a task that wrote it for the first time would disturb the build of the plugin.
-await writeGoWork();
+const chosenTasks = (isAlone) => {
+  const names = (tasks.get(isAlone) ?? []).flatMap((kind) => kinds.get(kind) ?? []);
+  return names.filter((name) => !leftOut.includes(name));
+};
 const together = await runTasks(chosenTasks(false), os.availableParallelism(), comparison);
 const alone = await runTasks(chosenTasks(true), ONE_AT_A_TIME, comparison);
 process.exitCode = together === SUCCESS ? alone : together;

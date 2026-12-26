@@ -2,7 +2,7 @@
 import path from "node:path";
 import { pluginTexts } from "#scripts/settings-checks.mjs";
 import { readFile } from "node:fs/promises";
-import { runCaptured } from "#scripts/child-process.mjs";
+import { repositoryFiles } from "#scripts/repository-files.mjs";
 
 const settings = await import("#scripts/settings.mjs");
 const { NODE_VERSION, PROJECT_NAME, REPOSITORY_ROOT } = settings;
@@ -21,8 +21,8 @@ const REPEATING_FILE =
  * @returns {Promise<Record<string, string>>} The texts, by path.
  */
 const readFiles = async () => {
-  const { output } = await runCaptured("git", ["ls-files", "-z"], { directory: REPOSITORY_ROOT });
-  const names = output.split("\0").filter((file) => REPEATING_FILE.test(file));
+  const files = await repositoryFiles();
+  const names = files.filter((file) => REPEATING_FILE.test(file));
   const texts = await Promise.all(
     names.map(async (file) => [file, await readFile(path.join(REPOSITORY_ROOT, file), "utf8")]),
   );

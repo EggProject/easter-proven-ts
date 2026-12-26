@@ -43,7 +43,7 @@ A defect in these programs could leave out its own test, and every job would be 
 
 ## The cache on the server
 
-The results are also stored on a server of the owner, a [DuckTors cache server](https://ducktors.github.io/turborepo-remote-cache/). Everything stands there: the output of the tests and the linters, the built plugin and the z3 package of the platform that ran. The packages of all platforms are not stored, because Turborepo would write the one of this platform over a z3 that other tasks are running; the program that builds them keeps every file that is in place.
+The results are also stored on a server of the owner, a [DuckTors cache server](https://ducktors.github.io/turborepo-remote-cache/). Everything stands there: the output of the tests and the linters, the built plugin and the z3 packages that the checkout has. The task that builds the z3 packages of all platforms stores nothing, because Turborepo would write the package of this platform over a z3 that other tasks are running; the program itself keeps every file that is in place.
 
 | Who                                                                | Reads | Writes |
 | ------------------------------------------------------------------ | ----- | ------ |
@@ -78,7 +78,8 @@ npm test -- format       # these run only by their name: build, format, lint-go,
 - **Compared with another commit:** set `TURBO_SCM_BASE` to it.
 - **Without a stored result:** Turborepo's own command has the option, for example `npx turbo run check:fixtures --filter=@easter-proven-ts/fixture-loops-wrong --force`. Run `npm test` once before it, because it writes `turbo-cache-key.json`.
 - **One run at a time in a checkout.** Two would build the plugin into the same folder.
-- **Without a network** the z3 packages cannot be built the first time, and the tasks that need them do not run.
+- **Without a network** the z3 package of the computer cannot be built the first time. `npm test` then prints a notice with the tasks that need it, leaves them out and runs the others. In the CI it fails.
+- **After a change of `package-lock.json`** run `npm ci`. With other installed packages `npm test` stops, because it would store what the old packages gave as the result of the new ones.
 
 ## An example
 

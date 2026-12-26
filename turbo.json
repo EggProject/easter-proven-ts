@@ -368,6 +368,7 @@
       "inputs": [
         "scripts/**",
         "!scripts/release/node_modules/**",
+        "tests/current-packages.test.mjs",
         "tests/run-task.test.mjs",
         "tests/runner.test.mjs",
         "tests/setup-fakes.mjs",
