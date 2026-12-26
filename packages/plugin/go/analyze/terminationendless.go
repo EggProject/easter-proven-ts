@@ -13,9 +13,9 @@ import (
 // it, and whether there are any. The states of such a run are a recurrent set: each
 // one leads to another one of the set. Two of them are searched. One is a single
 // state, the first one of the loop, when a round gives back exactly the same bits:
-// 0 and -0 are not the same, because 1 / value tells them apart. The other one is
-// every state that the invariants allow, when all of them lead into the next
-// round. The code in front of the loop and in it must be known exactly: the result
+// 0 and -0 are not the same, because 1 / value tells them apart. Only the variables
+// that decide whether the loop goes on have to come back. The other one is every
+// state that the invariants allow, when all of them lead into the next round. The code in front of the loop and in it must be known exactly: the result
 // of a call, a field, or what an earlier loop leaves is one of many values for the
 // prover, and only one of them is real.
 func (prover *prover) endlessValues(current *loop, node *shimast.Node) (string, bool) {
@@ -52,8 +52,13 @@ func (prover *prover) endlessValues(current *loop, node *shimast.Node) (string, 
 		path = append(path, smt.Substitute(condition, initial))
 	}
 
-	for index := range current.slots {
+	deciding, isKnown := decidingSlots(current, next, round)
+	for _, index := range deciding {
 		same = append(same, smt.Equal(smt.Substitute(next[index], initial), current.slots[index].initial))
+	}
+
+	if !isKnown {
+		return "", false
 	}
 
 	if values, found := prover.reachable(current, path, smt.Not(smt.And(same...))); found {
@@ -66,6 +71,47 @@ func (prover *prover) endlessValues(current *loop, node *shimast.Node) (string, 
 	}
 
 	return prover.reachable(current, current.entryPath, smt.BooleanLiteral(false))
+}
+
+// decidingSlots are the parts of the state that decide whether a loop goes on: those
+// that a condition mentions under which a round comes back to the start, and every
+// one that such a part is calculated from. The others never reach an exit. It is
+// not known when another one is a text, because a text that gets longer in every
+// round ends the program at the limit of the engine.
+func decidingSlots(current *loop, next, round []smt.Term) ([]int, bool) {
+	names := map[string]bool{}
+	for _, condition := range round {
+		addConstants(names, condition)
+	}
+
+	deciding := map[int]bool{}
+
+	for changed := true; changed; {
+		changed = false
+
+		for index := range current.slots {
+			if !deciding[index] && names[current.slots[index].state.Text] {
+				deciding[index], changed = true, true
+				addConstants(names, next[index])
+			}
+		}
+	}
+
+	var positions []int
+
+	for index := range current.slots {
+		slot := &current.slots[index]
+
+		switch {
+		case deciding[index]:
+			positions = append(positions, index)
+		case slot.state.Sort == smt.String && next[index].Text != slot.state.Text:
+			return nil, false
+		default:
+		}
+	}
+
+	return positions, true
 }
 
 // reachable asks for the values in front of a loop with which a path is taken and a
@@ -190,7 +236,8 @@ func (prover *prover) isExactLoop(node *shimast.Node) bool {
 func (prover *prover) isExactStatement(statement *shimast.Node) bool {
 	switch statement.Kind {
 	case shimast.KindEmptyStatement, shimast.KindFunctionDeclaration, shimast.KindInterfaceDeclaration,
-		shimast.KindTypeAliasDeclaration, shimast.KindReturnStatement, shimast.KindThrowStatement:
+		shimast.KindTypeAliasDeclaration, shimast.KindReturnStatement, shimast.KindThrowStatement,
+		shimast.KindBreakStatement:
 		return true
 	case shimast.KindImportDeclaration:
 		clause := statement.AsImportDeclaration().ImportClause
