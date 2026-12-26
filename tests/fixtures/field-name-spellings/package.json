@@ -1,5 +1,5 @@
 {
-  "name": "field-name-spellings",
+  "name": "@easter-proven-ts/fixture-field-name-spellings",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

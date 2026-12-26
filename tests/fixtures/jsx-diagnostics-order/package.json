@@ -1,5 +1,5 @@
 {
-  "name": "jsx-diagnostics-order",
+  "name": "@easter-proven-ts/fixture-jsx-diagnostics-order",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

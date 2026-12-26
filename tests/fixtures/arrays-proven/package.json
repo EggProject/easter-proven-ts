@@ -1,5 +1,5 @@
 {
-  "name": "arrays-proven",
+  "name": "@easter-proven-ts/fixture-arrays-proven",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

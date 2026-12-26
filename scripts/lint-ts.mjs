@@ -1,4 +1,4 @@
-// Runs the pinned Oxlint (configuration: .oxlintrc.json) over every JavaScript and TypeScript file of the repository, type-aware. The examples are linted with their own dependencies, so an example without node_modules is installed first.
+// Runs the pinned Oxlint over every JavaScript and TypeScript file of the repository, type-aware. .oxlintrc.json is its only configuration: one in a folder could weaken the rules there. The examples are linted with their own dependencies, so an example without node_modules is installed first.
 import { EMPTY_LENGTH, EXAMPLES_PATH, OXLINT_PATH, REPOSITORY_ROOT, SUCCESS } from "./settings.mjs";
 import { access, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
@@ -60,5 +60,5 @@ const installMissing = async (directories) => {
 const installStatus = await installMissing(await exampleInstallDirectories());
 process.exitCode =
   installStatus === SUCCESS
-    ? await runInherited(OXLINT_PATH, [], { directory: REPOSITORY_ROOT })
+    ? await runInherited(OXLINT_PATH, ["--disable-nested-config"], { directory: REPOSITORY_ROOT })
     : installStatus;

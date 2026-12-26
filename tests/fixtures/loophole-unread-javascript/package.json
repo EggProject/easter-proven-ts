@@ -1,5 +1,5 @@
 {
-  "name": "loophole-unread-javascript",
+  "name": "@easter-proven-ts/fixture-loophole-unread-javascript",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

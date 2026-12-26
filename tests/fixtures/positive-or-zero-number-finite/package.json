@@ -1,5 +1,5 @@
 {
-  "name": "positive-or-zero-number-finite",
+  "name": "@easter-proven-ts/fixture-positive-or-zero-number-finite",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

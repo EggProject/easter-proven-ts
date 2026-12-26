@@ -1,5 +1,5 @@
 {
-  "name": "number-types-wrong",
+  "name": "@easter-proven-ts/fixture-number-types-wrong",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

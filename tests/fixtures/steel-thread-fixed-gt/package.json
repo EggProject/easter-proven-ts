@@ -1,5 +1,5 @@
 {
-  "name": "steel-thread-fixed-gt",
+  "name": "@easter-proven-ts/fixture-steel-thread-fixed-gt",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

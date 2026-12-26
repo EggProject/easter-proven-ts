@@ -1,5 +1,5 @@
 {
-  "name": "invalid-utf-8",
+  "name": "@easter-proven-ts/fixture-invalid-utf-8",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

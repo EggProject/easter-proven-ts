@@ -1,5 +1,5 @@
 {
-  "name": "loophole-exclude-name",
+  "name": "@easter-proven-ts/fixture-loophole-exclude-name",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

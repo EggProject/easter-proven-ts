@@ -1,5 +1,5 @@
 {
-  "name": "aliasing",
+  "name": "@easter-proven-ts/fixture-aliasing",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

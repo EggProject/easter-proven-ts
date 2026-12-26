@@ -1,5 +1,5 @@
 {
-  "name": "cp200-unsupported",
+  "name": "@easter-proven-ts/fixture-cp200-unsupported",
   "private": true,
   "scripts": {
     "check:renaming": "node ../../../scripts/run-task.mjs node --test ../../renaming.test.mjs",

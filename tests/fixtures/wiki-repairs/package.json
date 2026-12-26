@@ -1,5 +1,5 @@
 {
-  "name": "wiki-repairs",
+  "name": "@easter-proven-ts/fixture-wiki-repairs",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

@@ -1,5 +1,5 @@
 {
-  "name": "loops-unproven",
+  "name": "@easter-proven-ts/fixture-loops-unproven",
   "private": true,
   "scripts": {
     "check:renaming": "node ../../../scripts/run-task.mjs node --test ../../renaming.test.mjs",

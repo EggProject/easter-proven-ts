@@ -1,5 +1,5 @@
 {
-  "name": "async-wrong",
+  "name": "@easter-proven-ts/fixture-async-wrong",
   "private": true,
   "scripts": {
     "check:renaming": "node ../../../scripts/run-task.mjs node --test ../../renaming.test.mjs",

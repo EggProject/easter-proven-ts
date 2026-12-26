@@ -1,5 +1,5 @@
 {
-  "name": "loophole-key-after-spread",
+  "name": "@easter-proven-ts/fixture-loophole-key-after-spread",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

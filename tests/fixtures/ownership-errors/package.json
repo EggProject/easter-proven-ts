@@ -1,5 +1,5 @@
 {
-  "name": "ownership-errors",
+  "name": "@easter-proven-ts/fixture-ownership-errors",
   "private": true,
   "scripts": {
     "check:renaming": "node ../../../scripts/run-task.mjs node --test ../../renaming.test.mjs",

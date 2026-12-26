@@ -1,5 +1,5 @@
 {
-  "name": "typescript-error-and-disproof",
+  "name": "@easter-proven-ts/fixture-typescript-error-and-disproof",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

@@ -1,5 +1,5 @@
 {
-  "name": "async-proven",
+  "name": "@easter-proven-ts/fixture-async-proven",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

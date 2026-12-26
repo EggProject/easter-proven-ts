@@ -1,5 +1,5 @@
 {
-  "name": "loophole-suppressed-errors",
+  "name": "@easter-proven-ts/fixture-loophole-suppressed-errors",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

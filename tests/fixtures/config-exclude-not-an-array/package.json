@@ -1,5 +1,5 @@
 {
-  "name": "config-exclude-not-an-array",
+  "name": "@easter-proven-ts/fixture-config-exclude-not-an-array",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

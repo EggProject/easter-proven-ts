@@ -1,5 +1,5 @@
 {
-  "name": "loophole-no-emit-helpers",
+  "name": "@easter-proven-ts/fixture-loophole-no-emit-helpers",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

@@ -1,5 +1,5 @@
 {
-  "name": "bare-primitives",
+  "name": "@easter-proven-ts/fixture-bare-primitives",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

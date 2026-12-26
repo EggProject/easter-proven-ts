@@ -1,5 +1,5 @@
 {
-  "name": "coverage-runtime-only-objects",
+  "name": "@easter-proven-ts/fixture-coverage-runtime-only-objects",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

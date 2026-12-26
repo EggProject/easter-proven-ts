@@ -1,5 +1,5 @@
 {
-  "name": "coverage-numbers-and-strings",
+  "name": "@easter-proven-ts/fixture-coverage-numbers-and-strings",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

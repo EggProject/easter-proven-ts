@@ -1,5 +1,5 @@
 {
-  "name": "coverage-modules",
+  "name": "@easter-proven-ts/fixture-coverage-modules",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

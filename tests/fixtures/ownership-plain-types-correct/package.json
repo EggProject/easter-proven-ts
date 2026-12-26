@@ -1,5 +1,5 @@
 {
-  "name": "ownership-plain-types-correct",
+  "name": "@easter-proven-ts/fixture-ownership-plain-types-correct",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

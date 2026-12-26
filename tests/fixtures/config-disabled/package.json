@@ -1,5 +1,5 @@
 {
-  "name": "config-disabled",
+  "name": "@easter-proven-ts/fixture-config-disabled",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

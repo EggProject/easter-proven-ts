@@ -1,5 +1,5 @@
 {
-  "name": "async-ownership-wrong",
+  "name": "@easter-proven-ts/fixture-async-ownership-wrong",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

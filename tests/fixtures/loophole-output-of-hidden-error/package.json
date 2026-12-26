@@ -1,5 +1,5 @@
 {
-  "name": "loophole-output-of-hidden-error",
+  "name": "@easter-proven-ts/fixture-loophole-output-of-hidden-error",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

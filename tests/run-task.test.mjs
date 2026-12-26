@@ -10,6 +10,7 @@ import { cp, realpath, writeFile } from "node:fs/promises";
 import { pathWith, withDirectory, writeExecutable } from "./setup-fakes.mjs";
 import { runCaptured, runCapturedBytes, runInherited } from "#scripts/child-process.mjs";
 import assert from "node:assert/strict";
+import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
@@ -160,7 +161,7 @@ await test("without strace a task runs untraced", async () => {
 });
 
 await test("a program that cannot start, or that a signal ends, has not succeeded", async () => {
-  const missing = path.join(import.meta.dirname, "missing-program");
+  const missing = path.join(os.tmpdir(), "missing-program");
   const killed = ["-e", "process.kill(process.pid, 'SIGKILL')"];
   const runs = await Promise.all([
     runCaptured(missing, [], {}),

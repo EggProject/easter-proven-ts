@@ -118,6 +118,27 @@ await test("a relative path begins in the folder that the process works in", () 
   assert.ok(found.has("/moved/here.txt"));
 });
 
+await test("a process that changes its folder looks for a relative path there", () => {
+  const { missing } = accessesOf([
+    'chdir("sub") = 0',
+    'access("one", F_OK) = -1 ENOENT (No such file or directory)',
+    'chdir("gone") = -1 ENOENT (No such file or directory)',
+    'access("two", F_OK) = -1 ENOENT (No such file or directory)',
+    "fchdir(3</other>) = 0",
+    'access("three", F_OK) = -1 ENOENT (No such file or directory)',
+  ]);
+  const expected = ["/work/sub/one", "/work/sub/gone", "/work/sub/two", "/other/three"];
+  assert.deepEqual(missing, new Set(expected));
+});
+
+await test("what is no file does not count", () => {
+  const { found, opened } = accessesOf([
+    'openat(AT_FDCWD</work>, "/proc/self/fd/9", O_RDONLY) = 3<pipe:[17]>',
+  ]);
+  assert.deepEqual(found, new Set(["/proc/self/fd/9"]));
+  assert.deepEqual(opened, new Set());
+});
+
 await test("a letter outside ASCII is read from its octal bytes", () => {
   const { found } = accessesOf([String.raw`access("/work/\303\251.txt", F_OK) = 0`]);
   assert.deepEqual(found, new Set(["/work/é.txt"]));

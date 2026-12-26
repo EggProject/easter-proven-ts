@@ -1,5 +1,5 @@
 {
-  "name": "ownership-facts",
+  "name": "@easter-proven-ts/fixture-ownership-facts",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

@@ -1,5 +1,5 @@
 {
-  "name": "coverage-control-flow",
+  "name": "@easter-proven-ts/fixture-coverage-control-flow",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

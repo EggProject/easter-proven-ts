@@ -1,5 +1,5 @@
 {
-  "name": "known-hole-false-disproof-types",
+  "name": "@easter-proven-ts/fixture-known-hole-false-disproof-types",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

@@ -1,5 +1,5 @@
 {
-  "name": "loophole-declared-data",
+  "name": "@easter-proven-ts/fixture-loophole-declared-data",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

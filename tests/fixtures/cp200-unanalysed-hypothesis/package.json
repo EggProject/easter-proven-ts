@@ -1,5 +1,5 @@
 {
-  "name": "cp200-unanalysed-hypothesis",
+  "name": "@easter-proven-ts/fixture-cp200-unanalysed-hypothesis",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

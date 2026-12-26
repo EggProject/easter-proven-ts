@@ -205,6 +205,8 @@
     "//#check:lint-typescript": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "!.claude/**",
+        "!.idea/**",
         "!docs/**",
         "!tests/fixtures/**",
         "!**/*.md",
@@ -217,7 +219,7 @@
       "inputs": [
         ".github/workflows/audit.yml",
         ".github/workflows/daily-audit.yml",
-        "{examples,packages,scripts}/*/{.npmrc,npm-shrinkwrap.json,package-lock.json,package.json}",
+        "{examples,packages,scripts,tests/fixtures}/*/{.npmrc,npm-shrinkwrap.json,package-lock.json,package.json}",
         "package-lock.json",
         "scripts/audit.mjs",
         "scripts/entries.mjs",
@@ -400,6 +402,7 @@
     "//#check:scripts:skill-skill-authoring": {
       "inputs": [
         ".agents/skills/skill-authoring/scripts/**",
+        "!.agents/skills/skill-authoring/scripts/test/fixtures/text-lint/.hidden/**",
         "!.agents/skills/skill-authoring/scripts/test/support/record-*"
       ],
       "outputLogs": "new-only"
@@ -410,6 +413,7 @@
         "scripts/build-solver-packages.mjs",
         "scripts/zip.mjs",
         "tests/fixtures/steel-thread-buggy/**",
+        "!tests/fixtures/steel-thread-buggy/.turbo/**",
         "tests/solver.test.mjs",
         "packages/types/*.{ts,tsx}",
         "packages/types/package.json"
@@ -424,8 +428,13 @@
     "//#check:examples:nextjs": {
       "dependsOn": ["@easter-proven-ts/plugin#build", "@easter-proven-ts/plugin#build:z3"],
       "inputs": [
+        "{browserslist,.browserslistrc}",
+        "{lerna,now}.json",
+        "examples/{lerna,now}.json",
         "examples/nextjs/**",
-        "!examples/**/{.next,dist,node_modules}/**",
+        "!examples/**/{.next,.turbo,dist,node_modules}/**",
+        "!examples/**/{next-env.d.ts,*.tsbuildinfo}",
+        "examples/{package.json,pnpm-workspace.yaml}",
         "examples/*/example.json",
         "examples/{.browserslistrc,browserslist}",
         "packages/types/**",
@@ -438,7 +447,9 @@
       "dependsOn": ["@easter-proven-ts/plugin#build", "@easter-proven-ts/plugin#build:z3"],
       "inputs": [
         "examples/node-cli/**",
-        "!examples/**/{.next,dist,node_modules}/**",
+        "!examples/**/{.next,.turbo,dist,node_modules}/**",
+        "!examples/**/{next-env.d.ts,*.tsbuildinfo}",
+        "examples/{package.json,pnpm-workspace.yaml}",
         "examples/*/example.json",
         "packages/types/**",
         "!packages/types/LICENSE",
@@ -449,12 +460,21 @@
     "//#check:examples:react-vite": {
       "dependsOn": ["@easter-proven-ts/plugin#build", "@easter-proven-ts/plugin#build:z3"],
       "inputs": [
+        "jsconfig.json",
+        "lerna.json",
+        "examples/lerna.json",
+        "examples/{deno.json,deno.jsonc}",
         "examples/react-vite/**",
-        "!examples/**/{.next,dist,node_modules}/**",
+        "!examples/**/{.next,.turbo,dist,node_modules}/**",
+        "!examples/**/{next-env.d.ts,*.tsbuildinfo}",
+        "examples/{package.json,pnpm-workspace.yaml}",
         "examples/*/example.json",
         "tsconfig.json",
         "examples/{jsconfig,tsconfig}.json",
-        "{,examples/}{.postcssrc,postcss.config}{,.*}",
+        "{.postcssrc,postcss.config}",
+        "{.postcssrc,postcss.config}.*",
+        "examples/{.postcssrc,postcss.config}",
+        "examples/{.postcssrc,postcss.config}.*",
         "packages/types/**",
         "!packages/types/LICENSE",
         "tests/examples.test.mjs"
@@ -464,12 +484,21 @@
     "//#check:examples:vanilla-vite": {
       "dependsOn": ["@easter-proven-ts/plugin#build", "@easter-proven-ts/plugin#build:z3"],
       "inputs": [
+        "jsconfig.json",
+        "lerna.json",
+        "examples/lerna.json",
+        "examples/{deno.json,deno.jsonc}",
         "examples/vanilla-vite/**",
-        "!examples/**/{.next,dist,node_modules}/**",
+        "!examples/**/{.next,.turbo,dist,node_modules}/**",
+        "!examples/**/{next-env.d.ts,*.tsbuildinfo}",
+        "examples/{package.json,pnpm-workspace.yaml}",
         "examples/*/example.json",
         "tsconfig.json",
         "examples/{jsconfig,tsconfig}.json",
-        "{,examples/}{.postcssrc,postcss.config}{,.*}",
+        "{.postcssrc,postcss.config}",
+        "{.postcssrc,postcss.config}.*",
+        "examples/{.postcssrc,postcss.config}",
+        "examples/{.postcssrc,postcss.config}.*",
         "packages/types/**",
         "!packages/types/LICENSE",
         "tests/examples.test.mjs"

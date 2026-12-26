@@ -1,5 +1,5 @@
 {
-  "name": "objects-wrong",
+  "name": "@easter-proven-ts/fixture-objects-wrong",
   "private": true,
   "scripts": {
     "check:renaming": "node ../../../scripts/run-task.mjs node --test ../../renaming.test.mjs",

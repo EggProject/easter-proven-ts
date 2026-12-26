@@ -1,5 +1,5 @@
 {
-  "name": "runtime-structural",
+  "name": "@easter-proven-ts/fixture-runtime-structural",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

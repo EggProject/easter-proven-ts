@@ -73,7 +73,7 @@ npm test -- format       # these run only by their name: build, format, lint-go,
 ```
 
 - **Compared with another commit:** set `TURBO_SCM_BASE` to it.
-- **Without a stored result:** Turborepo's own command has the option, for example `npx turbo run check:fixtures --filter=loops-wrong --force`. Run `npm test` once before it, because it writes `turbo-cache-key.json`.
+- **Without a stored result:** Turborepo's own command has the option, for example `npx turbo run check:fixtures --filter=@easter-proven-ts/fixture-loops-wrong --force`. Run `npm test` once before it, because it writes `turbo-cache-key.json`.
 - **One run at a time in a checkout.** Two would build the plugin into the same folder.
 - **Without a network** the z3 packages cannot be built the first time, and the tasks that need them do not run.
 
@@ -137,8 +137,8 @@ The name `a-new-file` in a message stands for a file that does not exist: the ta
 
 A fixture is a package, so that a change of its files runs only its own test:
 
-1. Give its folder a `package.json` like the ones beside it, with its own name.
-2. Add the folder to `workspaces` in the `package.json` of the root, in the order of the alphabet, and run `npm install`, which writes it into the lock file. [scripts/audit.mjs](../scripts/audit.mjs) refuses a pattern there, so every folder stands in the list.
+1. Give its folder a `package.json` like the ones beside it, with the name `@easter-proven-ts/fixture-<folder>`. npm leaves a name that equals the folder out of the lock file, and then [scripts/audit.mjs](../scripts/audit.mjs) refuses the lock file.
+2. Add the folder to `workspaces` in the `package.json` of the root, in the order of the alphabet, and run `npm install`, which writes it into the lock file. The same program refuses a pattern there, so every folder stands in the list.
 3. Run `npm test -- fixtures`.
 
 [tests/tasks.test.mjs](../tests/tasks.test.mjs) fails when one of them was forgotten.

@@ -1,5 +1,5 @@
 {
-  "name": "folds-wrong",
+  "name": "@easter-proven-ts/fixture-folds-wrong",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

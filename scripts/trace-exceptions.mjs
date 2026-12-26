@@ -31,6 +31,18 @@ const READ_WITHOUT_EFFECT = [
     reason: "Oxlint looks into the folders for settings of its own before it names its rules",
     task: /#check:scripts:documentation$/u,
   },
+  {
+    file: new RegExp(String.raw`^${FIXTURES}[^/]+/package\.json$`, "u"),
+    reason:
+      "npm looks at every package of the root to see whether the example is one of them, and a new one changes the package.json of the root",
+    task: /#check:(?:examples:.+|lint-typescript)$/u,
+  },
+  {
+    file: /^anon_inode:/u,
+    reason:
+      "lsof looks for a file with the name that Linux gives to what another process has open and what is no file",
+    task: /#check:scripts:skill-clean$/u,
+  },
 ];
 
 /**
@@ -49,6 +61,12 @@ const STATED_WITHOUT_USE = [
     used: /^/u,
   },
   {
+    reason:
+      "mise reads them to choose golangci-lint, unless the folder of the chosen one already stands in the PATH",
+    task: /#check:(?:lint-go|scripts:linters)$/u,
+    used: /^mise\.(?:lock|toml)$/u,
+  },
+  {
     reason: "a few fixtures use no type of the library, and all of them are stated alike",
     task: /#check:fixtures$/u,
     used: /^packages\/types\//u,
@@ -60,13 +78,13 @@ const STATED_WITHOUT_USE = [
   },
   {
     reason: "the declaration beside it says what it exports, and only that is read",
-    task: /^coverage-calls#check:fixtures$/u,
+    task: /\/fixture-coverage-calls#check:fixtures$/u,
     used: new RegExp(String.raw`^${FIXTURES}coverage-calls/declared/lowest\.js$`, "u"),
   },
   {
     reason:
       "a bundler would use it in place of the package, and the fixture shows that the plugin does not see that",
-    task: new RegExp(`^${PACKAGE_MODULES}#check:fixtures$`, "u"),
+    task: new RegExp(`/fixture-${PACKAGE_MODULES}#check:fixtures$`, "u"),
     used: new RegExp(String.raw`^${FIXTURES}${PACKAGE_MODULES}/own/.+\.mjs$`, "u"),
   },
 ];

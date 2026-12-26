@@ -22,6 +22,7 @@ import { runCaptured } from "./child-process.mjs";
 
 const LISTING_CALL = "getdents64";
 const STARTING_CALL = "execve";
+const MOVING_CALLS = new Set(["chdir", "fchdir"]);
 // A file that is opened in this way cannot be read: the program only asks where it is.
 const PLACE_ONLY = "O_PATH";
 // It sets up a ring, through which a program can read files without a call that strace sees. It fails here, as it does in a container of Docker, and programs then use the ordinary calls.
@@ -34,7 +35,7 @@ const STRACE = [
   "--decode-fds=path",
   "--signal=none",
   "--quiet=all",
-  `--trace=%file,${LISTING_CALL},${UNSEEN_CALL}`,
+  `--trace=%file,fchdir,${LISTING_CALL},${UNSEEN_CALL}`,
   `--inject=${UNSEEN_CALL}:error=EPERM`,
 ];
 // A line is, for example, openat(AT_FDCWD</folder>, "file", O_RDONLY) = 3</folder/file>, access("/folder/file", F_OK) = -1 ENOENT (...) or getdents64(3</folder>, ...) = 48.
@@ -72,7 +73,8 @@ const addPath = ({ error = "", name, opened = "" }, asked, accesses) => {
   if (NOTHING_THERE.has(error)) {
     accesses.missing.add(asked);
   }
-  if (opened !== "") {
+  // What is no file has a name such as pipe:[1] or anon_inode:[eventfd].
+  if (path.isAbsolute(opened)) {
     accesses.found.add(decodePath(opened));
     accesses.opened.add(decodePath(opened));
   }
@@ -80,6 +82,20 @@ const addPath = ({ error = "", name, opened = "" }, asked, accesses) => {
   if (name === STARTING_CALL && error === "") {
     accesses.opened.add(asked);
   }
+};
+
+/**
+ * The folder that a process works in after a call.
+ * @param {string} line - The line.
+ * @param {Call} call - What it says.
+ * @param {{ readonly asked: string, readonly current: string }} folders - The path that the call names, and the folder before the call.
+ * @returns {string} The folder, as far as the line shows it.
+ */
+const folderAfter = (line, { error = "", folder = "", name = "" }, { asked, current }) => {
+  if (error === "" && MOVING_CALLS.has(name)) {
+    return asked;
+  }
+  return folder !== "" && line.includes(CURRENT_FOLDER) ? folder : current;
 };
 
 /**
@@ -103,11 +119,11 @@ const addCall = (line, current, accesses) => {
   if (name === LISTING_CALL) {
     accesses.listed.add(folder);
   }
+  const asked = path.resolve(folder === "" ? current : folder, decodePath(file));
   if (file !== "") {
-    const reached = line.includes(PLACE_ONLY) ? { ...accesses, opened: new Set() } : accesses;
-    addPath(call, path.resolve(folder === "" ? current : folder, decodePath(file)), reached);
+    addPath(call, asked, line.includes(PLACE_ONLY) ? { ...accesses, opened: new Set() } : accesses);
   }
-  return folder !== "" && line.includes(CURRENT_FOLDER) ? folder : current;
+  return folderAfter(line, call, { asked, current });
 };
 
 /**

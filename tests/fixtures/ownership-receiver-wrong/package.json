@@ -1,5 +1,5 @@
 {
-  "name": "ownership-receiver-wrong",
+  "name": "@easter-proven-ts/fixture-ownership-receiver-wrong",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"

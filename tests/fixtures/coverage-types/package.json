@@ -1,5 +1,5 @@
 {
-  "name": "coverage-types",
+  "name": "@easter-proven-ts/fixture-coverage-types",
   "private": true,
   "scripts": {
     "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"
