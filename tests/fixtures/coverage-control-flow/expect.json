@@ -225,6 +225,14 @@
         "contains": ["Contract not proven for return value of lastLarge"]
       },
       {
+        "code": "CP100",
+        "file": "src/endless-recursion.ts",
+        "line": 4,
+        "contains": [
+          "Endless recursion: endless -> endless calls itself again with the same arguments."
+        ]
+      },
+      {
         "code": "CP200",
         "file": "src/for-in.ts",
         "line": 10,

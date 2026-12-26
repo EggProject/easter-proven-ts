@@ -45,7 +45,7 @@ func (proof *recursionProof) reportUndecided(calls []undecidedCall) {
 	file := sourceFileOf(site)
 	report := diagnostic.UndecidedCallReport{
 		Location: proof.analyzer.location(file, site), Function: codeName(proof.graph.runner(site)),
-		Call: shortened(nodeText(file, site)), Reason: "", Waiting: true,
+		Call: shortened(file, site), Reason: "", Waiting: true,
 	}
 
 	var reasons []string
@@ -63,11 +63,20 @@ func (proof *recursionProof) reportUndecided(calls []undecidedCall) {
 	proof.analyzer.report(file, site, diagnostic.Unproven, report.Format())
 }
 
-// shortened is the first line of a text.
-func shortened(text string) string {
-	line, _, _ := strings.Cut(text, "\n")
+// shortened is the text of a place in one line: a call over several lines, such as
+// one that gets a function, is named by the function that it calls.
+func shortened(file *shimast.SourceFile, site *shimast.Node) string {
+	line, _, isLonger := strings.Cut(nodeText(file, site), "\n")
+	if !isLonger || site.Kind != shimast.KindCallExpression && site.Kind != shimast.KindNewExpression {
+		return line
+	}
 
-	return line
+	callee := shortened(file, site.Expression()) + "(...)"
+	if site.Kind == shimast.KindNewExpression {
+		return "new " + callee
+	}
+
+	return callee
 }
 
 // provePart proves that the calls between the codes of a part end, first with the

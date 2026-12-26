@@ -13,12 +13,6 @@
       "returns": 7
     },
     {
-      "module": "endless-recursion.js",
-      "expression": "module.endless(1)",
-      "throws": "RangeError",
-      "message": "Maximum call stack size exceeded"
-    },
-    {
       "module": "thrown-text.js",
       "expression": "(() => { try { return module.failing(101); } catch (thrown) { return thrown; } })()",
       "returns": "too large"
