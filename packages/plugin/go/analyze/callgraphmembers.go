@@ -165,7 +165,10 @@ func (flow *valueFlow) write(held *entity, use *memberUse) {
 	use.seen[held] = true
 
 	flow.each(use.written, func(value *entity) {
-		if value.kind != outsideEntity && value.kind != packageEntity && !flow.isHandler(use) {
+		// What another program or a package gives can replace a function of the library
+		// too. Into its own objects it could write this itself.
+		isGiven := value.kind == outsideEntity || value.kind == packageEntity
+		if (!isGiven || held.kind == libraryEntity) && !flow.isHandler(use) && !flow.addsGlobal(held, use) {
 			flow.refuseShared(use.site, held)
 		}
 	})

@@ -125,6 +125,8 @@ func (search *traversalSearch) endOfCall(call *shimast.Node) (string, bool) {
 		return "", false
 	case name.Text() == "matchAll":
 		// Each match begins behind the one before.
+		search.guardFixed(callee.Expression())
+
 		return "", true
 	case isLazy(name.Text(), returned):
 		return search.endOfDerived(call, callee, name.Text()), true
@@ -292,6 +294,8 @@ func (search *traversalSearch) endOfValue(iterable *shimast.Node, current *shimc
 
 	switch kind {
 	case fixedCollection:
+		search.guardFixed(iterable)
+
 		return ""
 	case listCollection, keyedCollection:
 		return search.growthOf(iterable)

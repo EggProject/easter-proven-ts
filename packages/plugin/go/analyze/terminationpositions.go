@@ -183,9 +183,14 @@ func (analyzer *Analyzer) searchesBehind(loop, call *shimast.Node, position *shi
 	}
 
 	sides := start.AsBinaryExpression()
+	if (analyzer.variableOf(sides.Left) != position || !analyzer.isStep(sides.Right)) &&
+		(analyzer.variableOf(sides.Right) != position || !analyzer.isStep(sides.Left)) {
+		return false
+	}
 
-	return analyzer.variableOf(sides.Left) == position && analyzer.isStep(sides.Right) ||
-		analyzer.variableOf(sides.Right) == position && analyzer.isStep(sides.Left)
+	analyzer.guardType(skipOuter(call.Expression()).Expression())
+
+	return true
 }
 
 // isStep reports whether an expression is a number of at least 1 that is known: a
@@ -226,7 +231,8 @@ func (analyzer *Analyzer) lengthOfConstant(expression *shimast.Node) int {
 	return len(expression.Text())
 }
 
-// staysText reports whether an expression is a text that is the same in every round.
+// staysText reports whether an expression is a text that is the same in every round. That
+// the value is a text says only its type; guardType makes the emitted code check it.
 func (analyzer *Analyzer) staysText(loop, expression *shimast.Node) bool {
 	current := analyzer.checker.GetTypeAtLocation(expression)
 
@@ -261,11 +267,16 @@ func (analyzer *Analyzer) matchesBehind(loop, call *shimast.Node) bool {
 		return false
 	}
 
-	return alwaysMoves(skipOuter(declaration.Initializer()).Text()) &&
-		analyzer.everyUse(pattern, func(use *shimast.Node) bool {
-			return use == declaration.Name() || use == skipOuter(receiver) ||
-				functionAround(use) == functionAround(loop) && !repeatsIn(loop, use) && keepsPattern(use)
-		})
+	if !alwaysMoves(skipOuter(declaration.Initializer()).Text()) || !analyzer.everyUse(pattern, func(use *shimast.Node) bool {
+		return use == declaration.Name() || use == skipOuter(receiver) ||
+			functionAround(use) == functionAround(loop) && !repeatsIn(loop, use) && keepsPattern(use)
+	}) {
+		return false
+	}
+
+	analyzer.guardType(call.Arguments()[settings.FirstArgument])
+
+	return true
 }
 
 // keepsPattern reports whether a use of a regular expression gives it to nothing and

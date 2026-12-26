@@ -16,6 +16,7 @@ const (
 	countsSteps    = "__steps(("
 	countsCallback = "__callback(("
 	checksLimit    = "__limit("
+	checksType     = "__typed("
 )
 
 // loudText is an object that adds to the list that a function reads, behind the type
@@ -65,6 +66,25 @@ export function sum(from: readonly number[]): number {
   for (let index = 0; index < from.length; index++) { found = from[index] ?? 0; }
   return found;
 }`, checksLimit},
+		"an object behind a text that is searched": {`
+export function count(value: unknown): number {
+  const text = value as string;
+  let position = -1;
+  while ((position = text.indexOf(" ", position + 1)) !== -1) {}
+  return position;
+}`, checksType},
+		"an object behind a text that an expression searches": {`
+export function count(value: unknown): number {
+  const text = value as string;
+  const word = /[a-z]+/g;
+  let count = 0;
+  for (let found = word.exec(text); found !== null; found = word.exec(text)) { count += 1; }
+  return count;
+}`, checksType},
+		"an object behind a text whose letters are read": {`
+export function count(text: string, counter: { count: number }): void {
+  for (const letter of text) { counter.count = letter.length; }
+}`, checksType},
 		"an object behind a text in a log": {loudText + `
 function read(from: readonly number[], name: string): void {
   for (const value of from) { console.log("%s", name, value); }
@@ -133,7 +153,7 @@ export function text(name: string): string {
 	}
 
 	for _, rewritten := range result.Rewritten {
-		for _, check := range []string{countsRounds, countsSteps, countsCallback, checksLimit} {
+		for _, check := range []string{countsRounds, countsSteps, countsCallback, checksLimit, checksType} {
 			if strings.Contains(rewritten, check) {
 				test.Errorf("the emitted module has %q:\n%s", check, rewritten)
 			}
@@ -196,6 +216,19 @@ export function copy(values: readonly number[], target: number[]): void {
 }
 const tools = { copy };
 export function run(list: number[]): void { tools.copy(list, list); }`,
+		"a list that a getter of an earlier call names": `
+let kept: { readonly price: number } = { price: 0 };
+function fill(values: readonly number[], target: number[]): number {
+  const before = kept;
+  kept = { get price(): number { target.push(1); return 1; } };
+  const all = Array.from(values, (value: number): number => value + before.price);
+  return all.length;
+}
+export function run(): void {
+  const first: number[] = [1];
+  fill([1], first);
+  fill(first, [1]);
+}`,
 		"a parameter that gets the other list": `
 export function copy(values: readonly number[], target: number[]): void {
   values = target;

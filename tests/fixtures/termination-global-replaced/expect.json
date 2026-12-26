@@ -1,0 +1,61 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/a-method-from-another-program.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for (Array.prototype as unknown as Record<string, () => number>)[name] in replace.",
+          "it changes an object of the library or of a package"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/a-set-without-an-end.ts",
+        "line": 11,
+        "contains": [
+          "End not proven for (globalThis as unknown as Record<string, object>)[name] in replace.",
+          "it changes an object of the library or of a package"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/math-by-its-name.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for globalThis.Math in replace.",
+          "it changes an object of the library or of a package"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/math-under-a-calculated-name.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for (globalThis as unknown as Record<string, object>)[name] in replace.",
+          "it changes an object of the library or of a package"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/through-a-variable-and-a-function.ts",
+        "line": 5,
+        "contains": [
+          "End not proven for target[name] in change.",
+          "it changes an object of the library or of a package"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/with-object-assign.ts",
+        "line": 4,
+        "contains": [
+          "End not proven for Object.assign(...) in replace.",
+          "it changes an object of the library or of a package"
+        ]
+      }
+    ]
+  }
+}

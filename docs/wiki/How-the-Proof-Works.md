@@ -84,7 +84,7 @@ The plugin looks for an invariant, a fact that is true before the loop and stays
 That a function ends is a proof of its own, beside the proof of its values:
 
 - **A loop** ends when one of its numbers is larger, or smaller, after every round that comes back to its start, or when a text gets shorter in every round. A Float64 has finitely many values, so no such chain goes on for ever. The value has to move on every path, also through `continue`. A step that can be `0` does not move it, and `NaN` does not move at all. A pair of numbers counts too: the first one moves, or it stays and the second one moves.
-- **A search through a text** ends when it goes on behind the last place: `found = pattern.exec(text)` until `null`, with the flag `g` or `y` and an expression that cannot match the empty text, and `position = text.indexOf(" ", position + 1)` until `-1`. The expression is a constant of the same function, and the loop uses it only for this call. With `/[a-z]*/g` the search stays at one place, so it is not proven.
+- **A search through a text** ends when it goes on behind the last place: `found = pattern.exec(text)` until `null`, with the flag `g` or `y` and an expression that cannot match the empty text, and `position = text.indexOf(" ", position + 1)` until `-1`. The expression is a constant of the same function, and the loop uses it only for this call. With `/[a-z]*/g` the search stays at one place, so it is not proven. The emitted code checks in each round that the searched value is a text.
 - **The length of a list is no limit** in a loop that can make this list longer. `for (let index = 0; index < names.length; index++) { names.push("x"); }` is not proven, although `index` rises.
 - **A recursion** ends when a parameter falls, or rises to a limit, around every circle of calls. The parameter needs a type that excludes `NaN` and numbers above 9007199254740991, such as `PositiveOrZeroInteger`. The calls are found through the values and not through the types: a getter, `toString`, a callback and a function in a field count as calls.
 - **A generator that starts itself again** with `yield*` is accepted when a `yield` always stands in front of the call, as in `yield start; yield* from(start + 1);`. It is endless, so whoever reads it has to stop: `[...from(1)]` is not proven.
@@ -107,6 +107,8 @@ A loop gets a check as well when other code can reach the list that it reads and
 ```text
 [easter-proven-ts] the loop that reads from (src/rounds.ts:10) was stopped: other code changes its size while the loop runs, so the loop may never end
 ```
+
+A search through a text, and a loop over a text or a typed array in which such code can run, stop with `the value is not what its type says` when an assertion such as `value as string` was wrong.
 
 The error is a `ContractViolation`. [Every form](https://github.com/EggProject/easter-proven-ts/blob/main/tests/fixtures/termination-outside-code/expect.json) is run with a harmless object and with one that adds. A caller that adds to the list on purpose passes a copy of it instead.
 

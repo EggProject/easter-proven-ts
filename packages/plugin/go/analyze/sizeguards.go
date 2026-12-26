@@ -2,6 +2,7 @@ package analyze
 
 import (
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -27,6 +28,9 @@ type sizeGuards struct {
 	callbacks map[*shimast.Node]bool
 	// reads are the limits that a round of a loop reads.
 	reads map[*shimast.Node]map[*shimast.Node]limitGuard
+	// types are the values that count as a text or a view of bytes because their type
+	// says so.
+	types map[*shimast.Node]typeGuard
 	// readers says for each generator whether every reader of it in the program is
 	// proven to end. It is true while the answer is searched.
 	readers map[*shimast.Node]bool
@@ -36,9 +40,20 @@ func newSizeGuards() *sizeGuards {
 	return &sizeGuards{
 		rounds: map[*shimast.Node]*shimast.Node{}, steps: map[*shimast.Node]*shimast.Node{},
 		callbacks: map[*shimast.Node]bool{}, reads: map[*shimast.Node]map[*shimast.Node]limitGuard{},
-		readers: map[*shimast.Node]bool{},
+		types: map[*shimast.Node]typeGuard{}, readers: map[*shimast.Node]bool{},
 	}
 }
+
+// typeGuard is what a value has to be, so that its type says the truth.
+type typeGuard int
+
+const (
+	// isText is a text: its letters stay the same, and its methods are those of the
+	// library.
+	isText typeGuard = iota + 1
+	// isView is a typed array, whose number of elements has a limit.
+	isView
+)
 
 // limitGuard is how a limit that a loop reads has to stay.
 type limitGuard int
@@ -65,6 +80,31 @@ func (search *traversalSearch) guardGrowth(held *shimast.Node, isAlone bool) str
 
 	return "code that the program does not show can run between two elements, such as a setter of another program, " +
 		"and it " + addsElement + name + "; the emitted code cannot count the elements here"
+}
+
+// guardType makes the emitted code check that a value is the text or the typed array
+// that its type says, unless the expression itself makes a text. An object of another
+// program behind this type has methods of its own: the proof knows nothing of them.
+func (analyzer *Analyzer) guardType(value *shimast.Node) {
+	expression := skipOuter(value)
+	if isPrimitiveLiteral(expression) || expression.Kind == shimast.KindTemplateExpression {
+		return
+	}
+
+	guard := isView
+	if analyzer.checker.GetTypeAtLocation(value).Flags()&shimchecker.TypeFlagsStringLike != noFlags {
+		guard = isText
+	}
+
+	analyzer.guards.types[value] = guard
+}
+
+// guardFixed makes sure that a text or a typed array that a traversal reads is one,
+// where code runs that could add elements to another value.
+func (search *traversalSearch) guardFixed(value *shimast.Node) {
+	if !search.runsNothing() {
+		search.analyzer.guardType(value)
+	}
 }
 
 // holdsOwnCollection reports whether no code outside of the program can reach an array,

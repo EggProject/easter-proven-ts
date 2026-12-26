@@ -296,6 +296,89 @@
       "module": "copies.js",
       "expression": "(() => { const target = []; module.copyByName([1, 2], target); return target.join(); })()",
       "returns": "1,2"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "module.countSpaces(\"a b c\")",
+      "returns": 2
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "module.countSpaces({ indexOf: () => 5 })",
+      "throws": "ContractViolation",
+      "message": "[easter-proven-ts] the loop that reads text (src/untrue-texts.ts:9) was stopped: the value is not what its type says, so the loop may never end"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "module.countSpacesInAFor(\"a b c\")",
+      "returns": 2
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "module.countSpacesInAFor({ indexOf: () => 5 })",
+      "throws": "ContractViolation",
+      "message": "[easter-proven-ts] the loop that reads text (src/untrue-texts.ts:18) was stopped: the value is not what its type says, so the loop may never end"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "module.countWords(\"one two\")",
+      "returns": 2
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { let size = 1; module.countWords({ toString() { size += 1; return \"a \".repeat(size); } }); })()",
+      "throws": "ContractViolation",
+      "message": "[easter-proven-ts] the loop that reads text (src/untrue-texts.ts:28) was stopped: the value is not what its type says, so the loop may never end"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { const seen = []; module.countLetters(\"ab\", { get count() { return 0; }, set count(value) { seen.push(value); } }); return seen.join(); })()",
+      "returns": "1,1"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { const all = [\"a\"]; module.countLetters(all, { get count() { return 0; }, set count(value) { all.push(\"a\"); } }); })()",
+      "throws": "ContractViolation",
+      "message": "[easter-proven-ts] the loop that reads text (src/untrue-texts.ts:36) was stopped: the value is not what its type says, so the loop may never end"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { const seen = []; module.countMatches(\"ab cd\", { get count() { return 0; }, set count(value) { seen.push(value); } }); return seen.join(); })()",
+      "returns": "1,1"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { const all = [\"a\"]; module.countMatches({ matchAll: () => all }, { get count() { return 0; }, set count(value) { all.push(\"a\"); } }); })()",
+      "throws": "ContractViolation",
+      "message": "[easter-proven-ts] the loop that reads text (src/untrue-texts.ts:43) was stopped: the value is not what its type says, so the loop may never end"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { const seen = []; module.countBytes(new Uint8Array([1, 2]), { get count() { return 0; }, set count(value) { seen.push(value); } }); return seen.join(); })()",
+      "returns": "1,2"
+    },
+    {
+      "module": "untrue-texts.js",
+      "expression": "(() => { const all = [1]; module.countBytes(all, { get count() { return 0; }, set count(value) { all.push(1); } }); })()",
+      "throws": "ContractViolation",
+      "message": "[easter-proven-ts] the loop that reads bytes (src/untrue-texts.ts:50) was stopped: the value is not what its type says, so the loop may never end"
+    },
+    {
+      "module": "names-of-helpers.js",
+      "expression": "(() => { const seen = []; module.countTo({ maximum: 2 }, { get count() { return 0; }, set count(value) { seen.push(value); } }); return seen.join(); })()",
+      "returns": "0,1"
+    },
+    {
+      "module": "names-of-helpers.js",
+      "expression": "(() => { const limits = { maximum: 2 }; module.countTo(limits, { get count() { return 0; }, set count(value) { limits.maximum += 1; } }); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads limits.maximum (src/names-of-helpers.ts:9) was stopped: other code changes its size while the loop runs"
+    },
+    {
+      "module": "names-of-helpers.js",
+      "expression": "module.countTo({ maximum: \"2\" }, { count: 0 })",
+      "throws": "ContractViolation",
+      "message": "violated at countTo parameter limits.maximum"
     }
   ]
 }

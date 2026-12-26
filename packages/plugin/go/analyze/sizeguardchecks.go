@@ -11,14 +11,19 @@ import (
 
 // The helpers of the checks that keep a loop from being endless. sizeOf gives the
 // number of elements of a value, and grew throws. steps reads an iterable and counts,
-// callback counts the calls of a function, and limit checks a value that a loop reads.
+// callback counts the calls of a function, limit checks a value that a loop reads, and
+// typed checks that a value is what its type says.
 const (
 	sizeHelper     = "_sizeOf"
 	grewHelper     = "_grew"
 	stepsHelper    = "_steps"
 	callbackHelper = "_callback"
 	limitHelper    = "_limit"
+	typedHelper    = "_typed"
 )
+
+// stateBase begins the names of the variables that the checks declare.
+const stateBase = "_state"
 
 // longestArray is the largest length of an array, and more than an engine gives a Set or
 // a Map
@@ -42,6 +47,12 @@ func (analyzer *Analyzer) guardSizes(edits *fileEdits, node *shimast.Node) {
 		edits.checksSteps = true
 		edits.wrap(node, edits.prefix+stepsHelper+"((", "), "+analyzer.guardedName(edits, held))
 		edits.insertClosing(held.End(), "), (held: any): any => (held")
+	}
+
+	if guard, isGuarded := guards.types[node]; isGuarded {
+		edits.checksTypes = true
+		edits.wrap(node, edits.prefix+typedHelper+"(", argumentSeparator+strconv.FormatBool(guard == isText)+
+			argumentSeparator+analyzer.guardedName(edits, node))
 	}
 
 	if guards.callbacks[node] {
@@ -169,23 +180,33 @@ func (analyzer *Analyzer) guardCallback(edits *fileEdits, call *shimast.Node) {
 func (edits *fileEdits) stateName() string {
 	edits.states++
 
-	return edits.prefix + "_state" + strconv.Itoa(edits.states)
+	return edits.prefix + stateBase + strconv.Itoa(edits.states)
 }
 
 // guardHelpersSource generates the helpers of the checks that keep a loop from being
 // endless. The error has the name of every violation, so a caller finds both alike.
 func (edits *fileEdits) guardHelpersSource() string {
-	if !edits.checksSizes && !edits.checksSteps && !edits.checksCallbacks && !edits.checksLimits {
+	if !edits.checksSizes && !edits.checksSteps && !edits.checksCallbacks && !edits.checksLimits && !edits.checksTypes {
 		return ""
 	}
 
-	const place = "name: string, location: string"
+	const (
+		place  = "name: string, location: string"
+		growth = "other code changes its size while the loop runs"
+		untrue = "the value is not what its type says"
+	)
 
-	source := functionKeyword + edits.prefix + grewHelper + "(" + place + "): never { " +
+	source := functionKeyword + edits.prefix + grewHelper + "(" + place + ", reason = \"" + growth + "\"): never { " +
 		"const violation = new RangeError(\"" + settings.ViolationPrefix +
 		"the loop that reads \" + name + \" (\" + location + " +
-		"\") was stopped: other code changes its size while the loop runs, so the loop may never end\"); " +
+		"\") was stopped: \" + reason + \", so the loop may never end\"); " +
 		"violation.name = \"ContractViolation\"; throw violation; } "
+
+	if edits.checksTypes {
+		source += functionKeyword + edits.prefix + typedHelper + "(held: any, isText: boolean, " + place + "): any { " +
+			"return typeof held === \"string\" || !isText && ArrayBuffer.isView(held) ? held : " +
+			edits.prefix + grewHelper + "(name, location, \"" + untrue + "\"); } "
+	}
 
 	if edits.checksSizes || edits.checksSteps || edits.checksCallbacks {
 		source += functionKeyword + edits.prefix + sizeHelper + "(held: any, " + place + "): number { " +

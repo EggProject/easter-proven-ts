@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -81,8 +82,10 @@ func (edits *fileEdits) uniqueName(base string, current *shape) string {
 }
 
 func isSharedHelper(name string) bool {
-	return name == checkHelper || name == failureHelper || name == describeHelper || name == isArrayHelper ||
-		name == resolvedHelper
+	return strings.HasPrefix(name, stateBase) || slices.Contains([]string{
+		checkHelper, failureHelper, describeHelper, isArrayHelper, resolvedHelper, sizeHelper, grewHelper, stepsHelper,
+		callbackHelper, limitHelper, typedHelper,
+	}, name)
 }
 
 // helperBaseName names the helper of a shape after its type: the contract or

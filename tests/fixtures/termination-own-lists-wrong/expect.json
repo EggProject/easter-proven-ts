@@ -194,7 +194,7 @@
         "line": 3,
         "contains": [
           "End not proven for the for...of over names in f",
-          "other?.push(name) at src/a-list-that-can-be-undefined.ts:4 can add an element to names during the traversal",
+          "other?.push at src/a-list-that-can-be-undefined.ts:4 can add an element to names during the traversal",
           "runForever of @easter-proven-ts/types"
         ]
       },

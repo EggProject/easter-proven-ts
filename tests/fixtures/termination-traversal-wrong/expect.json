@@ -107,7 +107,7 @@
         "line": 8,
         "contains": [
           "End not proven for the for...of over items in readsNames",
-          "item.name at src/holders.ts:9 can add an element to items during the traversal, and every added element is read too"
+          "all.add(make()) at src/holders.ts:19 can add an element to items during the traversal, and every added element is read too"
         ]
       },
       {

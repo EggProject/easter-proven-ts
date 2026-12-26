@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"slices"
 	"strconv"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -41,6 +42,8 @@ type valueFlow struct {
 	// them: the base of a class without a constructor runs in its construction.
 	runners map[*shimast.Node]*shimast.Node
 	library map[*shimast.Node]*entity
+	// global is the object that globalThis names, nil until a file names it.
+	global *entity
 	// thrown is what a throw statement of the project throws.
 	thrown *valueCell
 	// handled are the results of what a place makes of a value.
@@ -84,7 +87,7 @@ func (analyzer *Analyzer) newValueFlow(graph *callGraph, files []*shimast.Source
 		subclasses: map[*shimast.Node][]*shimast.Node{}, made: map[*shimast.Node]*entity{},
 		moves: map[cellMove]bool{}, waiting: nil, calls: nil, kinds: nil,
 		unknown: newEntity(unknownEntity, nil), outside: newEntity(outsideEntity, nil),
-		library: map[*shimast.Node]*entity{}, thrown: newCell(), handled: map[handling]*valueCell{},
+		library: map[*shimast.Node]*entity{}, global: nil, thrown: newCell(), handled: map[handling]*valueCell{},
 		resolvers: map[*shimast.Node]*entity{}, ending: endingFunctions(), bounds: map[*entity]*entity{},
 		callbacks: map[*shimast.Node]*callbackRuns{}, ownLists: false, reloads: false, trees: nil,
 		runners: map[*shimast.Node]*shimast.Node{},
@@ -211,14 +214,46 @@ func (flow *valueFlow) identifier(node *shimast.Node, into *valueCell) {
 		return
 	}
 
+	if node.Text() == globalObject && len(symbol.Declarations()) == settings.EmptyLength {
+		flow.put(into, flow.globalValue(node))
+
+		return
+	}
+
 	flow.symbolValue(node, checker.SkipAlias(symbol), into)
 }
 
-// undefinedName and argumentsName are identifiers that no declaration of the
+// globalValue is the object that holds Math, Set and everything else that every module
+// can name. One entity stands for it at each place that names globalThis.
+func (flow *valueFlow) globalValue(node *shimast.Node) *entity {
+	if flow.global == nil {
+		flow.global = newEntity(libraryEntity, node)
+	}
+
+	return flow.global
+}
+
+// addsGlobal reports whether a write to the global object gives it a member that the
+// library does not have, such as a cache of the program: it replaces nothing.
+func (flow *valueFlow) addsGlobal(held *entity, use *memberUse) bool {
+	if held != flow.global || !use.named {
+		return false
+	}
+
+	checker := flow.graph.analyzer.checker
+	member := checker.GetPropertyOfType(checker.GetTypeAtLocation(held.node), use.name)
+
+	return member == nil || !slices.ContainsFunc(member.Declarations(), func(declaration *shimast.Node) bool {
+		return isPlatformFile(sourceFileOf(declaration))
+	})
+}
+
+// undefinedName, argumentsName and globalObject are identifiers that no declaration of the
 // project makes.
 const (
 	undefinedName = "undefined"
 	argumentsName = "arguments"
+	globalObject  = "globalThis"
 )
 
 // listOf is an object whose elements are what a cell holds, one for each node.

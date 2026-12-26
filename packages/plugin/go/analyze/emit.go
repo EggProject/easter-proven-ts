@@ -38,12 +38,14 @@ type fileEdits struct {
 	// checksResolved is set when a function returns a Promise whose resolved
 	// value is checked, which needs the checkResolved helper.
 	checksResolved bool
-	// checksSizes, checksSteps, checksCallbacks and checksLimits are set for the checks
-	// that keep a loop from being endless, each of which needs helpers of its own.
+	// checksSizes, checksSteps, checksCallbacks, checksLimits and checksTypes are set
+	// for the checks that keep a loop from being endless, each of which needs helpers of
+	// its own.
 	checksSizes     bool
 	checksSteps     bool
 	checksCallbacks bool
 	checksLimits    bool
+	checksTypes     bool
 	// states is the number of variables that these checks declare.
 	states int
 }
@@ -64,6 +66,7 @@ func newFileEdits(file *shimast.SourceFile) *fileEdits {
 		checksSteps:     false,
 		checksCallbacks: false,
 		checksLimits:    false,
+		checksTypes:     false,
 		states:          settings.EmptyLength,
 	}
 }
