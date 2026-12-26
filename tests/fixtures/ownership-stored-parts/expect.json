@@ -30,6 +30,12 @@
       },
       {
         "code": "CP100",
+        "file": "src/default-of-a-pattern.ts",
+        "line": 23,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
         "file": "src/default-of-binding.ts",
         "line": 2,
         "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]

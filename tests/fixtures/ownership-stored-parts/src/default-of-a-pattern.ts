@@ -19,3 +19,6 @@ export function keptWrong(options: { part?: PlainPart }): PositiveOrZeroNumber {
   }
   return own.price;
 }
+export function control(): PositiveOrZeroNumber {
+  return -1;
+}

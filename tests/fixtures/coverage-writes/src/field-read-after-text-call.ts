@@ -14,6 +14,6 @@ export function written(item: Item, rate: number): PositiveOrZeroNumber {
 }
 export function searchedWrong(item: Item, text: string): PositiveOrZeroNumber {
   const before = item.price;
-  const isFound = text.includes("a");
-  return isFound ? before - item.price - 1 : 0;
+  text.includes("a");
+  return before - item.price - 1;
 }
