@@ -33,17 +33,19 @@ type roundKnowledge struct {
 // hasMeasure reports whether a value of a loop is proven to move in one direction
 // in every round that comes back to the start of the loop, or whether one of a pair
 // does whenever the other one stays: a lexicographic order, which is a chain of
-// finitely many values too. Only when the invariants of the loop do not prove it,
-// further ones are searched.
+// finitely many values too. A loop that no round brings back to its start needs
+// none. Only when the invariants of the loop do not prove it, further ones are
+// searched.
 func (prover *prover) hasMeasure(current *loop, loopNode *shimast.Node) bool {
 	measures := prover.measuresOf(current, loopNode)
-	if len(measures) == settings.EmptyLength {
-		return false
+	knowledge := prover.knowledgeOf(current, loopNode)
+
+	if prover.moves(&knowledge, measures) || prover.holds(&knowledge, smt.BooleanLiteral(false)) {
+		return true
 	}
 
-	knowledge := prover.knowledgeOf(current, loopNode)
-	if prover.moves(&knowledge, measures) {
-		return true
+	if len(measures) == settings.EmptyLength {
+		return false
 	}
 
 	start := prover.initiated(current, startCandidates(current))
@@ -78,6 +80,14 @@ func (prover *prover) leadsPair(knowledge *roundKnowledge, first measure, measur
 		slices.ContainsFunc(measures, func(second measure) bool {
 			return second.name != first.name && prover.holds(knowledge, smt.Or(first.strict, second.strict))
 		})
+}
+
+// runsOnce reports whether no state leads from a round back to the start of a loop,
+// so that it has one round at most.
+func (prover *prover) runsOnce(current *loop, loopNode *shimast.Node) bool {
+	knowledge := prover.knowledgeOf(current, loopNode)
+
+	return prover.holds(&knowledge, smt.BooleanLiteral(false))
 }
 
 func (prover *prover) holds(knowledge *roundKnowledge, goal smt.Term) bool {

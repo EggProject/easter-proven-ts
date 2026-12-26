@@ -385,7 +385,12 @@ func (found *growth) inCall(call *shimast.Node) {
 	analyzer := found.analyzer
 	callee := skipOuter(call.Expression())
 
-	if function := analyzer.calledFunction(call, callee); function != nil {
+	function := analyzer.calledFunction(call, callee)
+	if function == nil {
+		function = analyzer.ownMethod(callee)
+	}
+
+	if function != nil {
 		found.inFunction(function)
 
 		return
