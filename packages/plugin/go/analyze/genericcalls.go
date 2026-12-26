@@ -2,8 +2,10 @@ package analyze
 
 import (
 	"maps"
+	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
@@ -182,11 +184,33 @@ func (prover *prover) argumentShape(parameter, call *shimast.Node) *shape {
 	scopes, known := prover.callScopes(call, parameter.Parent)
 	if !known && parameter.Type() != nil && prover.analyzer.projectFiles.has(sourceFileOf(parameter)) &&
 		prover.isUnexplained(call, parameter.Parent, parameter.Type()) &&
-		!prover.isObjectWithoutContract(calleeOf(call)) {
+		!prover.isObjectWithoutContract(calleeOf(call)) && !prover.asksForLiteral(parameter, call) {
 		return newShape(shapeUnsupported, nodeText(sourceFileOf(parameter), parameter.Type()))
 	}
 
 	return prover.analyzer.intersectionOf(prover.analyzer.shapesWithin(scopes, parameter.Type()))
+}
+
+// asksForLiteral reports whether TypeScript has worked out that a parameter takes
+// only certain values at a call ("up" | "down", true, null). Such a type has no
+// condition that TypeScript does not show, as number and string can have.
+func (prover *prover) asksForLiteral(parameter, call *shimast.Node) bool {
+	index := slices.Index(argumentParameters(parameter.Parent), parameter)
+	taken := prover.analyzer.checker.GetResolvedSignature(call).Parameters()
+
+	return index != notFound && index < len(taken) &&
+		onlyLiterals(shimchecker.Checker_getTypeOfSymbol(prover.analyzer.checker, taken[index]))
+}
+
+func onlyLiterals(current *shimchecker.Type) bool {
+	const literal = shimchecker.TypeFlagsLiteral | shimchecker.TypeFlagsUndefined | shimchecker.TypeFlagsNull |
+		shimchecker.TypeFlagsVoid
+
+	if current.Flags()&shimchecker.TypeFlagsUnion != noFlags {
+		return all(current.Types(), onlyLiterals)
+	}
+
+	return current.Flags()&literal != noFlags
 }
 
 // shapesWithin are the shapes of an annotation in each of the scopes.

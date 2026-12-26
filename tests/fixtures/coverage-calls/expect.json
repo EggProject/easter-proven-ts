@@ -443,6 +443,26 @@
         "contains": [
           "Contract violated: return value of changedWrong can break PositiveOrZeroNumber"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/inferred-type-argument.ts",
+        "line": 12,
+        "contains": ["Contract not proven for argument action of send in sent"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/inferred-type-argument.ts",
+        "line": 16,
+        "contains": ["Contract not proven for argument action of send in sentWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/written-type-argument.ts",
+        "line": 16,
+        "contains": [
+          "Contract violated: argument action of send in sentWrong can break PositiveInteger"
+        ]
       }
     ]
   }
