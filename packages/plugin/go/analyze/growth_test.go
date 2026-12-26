@@ -207,6 +207,6 @@ func TestATypeWithoutAnEndIsLeft(test *testing.T) {
 	const mostMemory = 40_000_000
 
 	if used := allocated(test, endlessType); used > mostMemory {
-		test.Errorf("the analysis allocates %d bytes", used)
+		test.Errorf(allocatesTooMuch, used)
 	}
 }

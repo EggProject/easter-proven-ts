@@ -105,10 +105,11 @@ type Analyzer struct {
 	eitherShapes map[*shape][]*shape
 	// readonlyTypes remembers readonlyThroughout.
 	readonlyTypes map[*shimchecker.Type]bool
-	// foreignTypes remembers foreignType, and measured the types that measure
-	// has counted.
-	foreignTypes map[*shimchecker.Type]bool
-	measured     map[*shimchecker.Type]bool
+	// foreignTypes remembers foreignType, occurring typeOccursIn, fitting
+	// holdsFitting, and depths depth.
+	foreignTypes       map[*shimchecker.Type]bool
+	occurring, fitting map[typePair]bool
+	depths             map[*shimchecker.Type]int
 	// implicit are the forms that run code without a call (implicitForms).
 	implicit   map[shimast.Kind]func(node *shimast.Node) []implicitRun
 	conditions map[*shape]bool
@@ -170,7 +171,9 @@ func New(
 		eitherShapes:      map[*shape][]*shape{},
 		readonlyTypes:     map[*shimchecker.Type]bool{},
 		foreignTypes:      map[*shimchecker.Type]bool{},
-		measured:          map[*shimchecker.Type]bool{},
+		occurring:         map[typePair]bool{},
+		fitting:           map[typePair]bool{},
+		depths:            map[*shimchecker.Type]int{},
 		conditions:        map[*shape]bool{},
 		analysed:          map[*shape]bool{},
 		reported:          map[string]bool{},

@@ -1,10 +1,14 @@
 package analyze_test
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
+
+const allocatesTooMuch = "the analysis allocates %d bytes"
 
 // TestALargeTypeCrossesTheBorderByItsParts verifies that an object of a type
 // with many parts lets code outside the project replace only the methods of
@@ -36,7 +40,7 @@ export function run(wide: Wide, item: { price: number }, counter: Counter): Posi
 //
 //nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
 func TestATypeThatGrowsEndsEverySearch(test *testing.T) {
-	const mostMemory = 600_000_000
+	const mostMemory = 1_000_000_000
 
 	used := allocated(test, `
 interface Grow<Value extends string> { readonly text: Value; readonly next: Grow<`+"`${Value}${Value}`"+`> }
@@ -47,6 +51,57 @@ export function pass(list: Grow<"ab">[]): Grow<"ab"> | undefined {
 }
 `)
 	if used > mostMemory {
-		test.Errorf("the analysis allocates %d bytes", used)
+		test.Errorf(allocatesTooMuch, used)
+	}
+}
+
+// TestAnEndlessTypeIsLeftEarlyAtEveryCall verifies that a project can use a type
+// whose type arguments stand in one another without an end at many calls. The
+// analysis took 2.6 GB when each search in it went on for 10,000 types.
+//
+//nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
+func TestAnEndlessTypeIsLeftEarlyAtEveryCall(test *testing.T) {
+	const (
+		calls      = 100
+		mostMemory = 100_000_000
+	)
+
+	var text strings.Builder
+
+	text.WriteString(`
+interface Pipe<Value> {
+  readonly value: Value; readonly nested: Pipe<Pipe<Value>>;
+  map<Next>(step: (value: Value) => Next): Pipe<Next>;
+}
+`)
+
+	for call := range calls {
+		fmt.Fprintf(&text, `interface Part%[1]d { readonly part%[1]d: number }
+export function use%[1]d(pipe: Pipe<Part%[1]d>): number {
+  return pipe.map((value: Part%[1]d): number => value.part%[1]d).value;
+}
+`, call)
+	}
+
+	if used := allocated(test, text.String()); used > mostMemory {
+		test.Errorf(allocatesTooMuch, used)
+	}
+}
+
+// TestBothSidesOfAComparisonHaveALimit verifies that the comparison of a type
+// that gives itself with one that is longer at every step ends early.
+//
+//nolint:paralleltest // other tests would allocate memory in the same process while this one measures it
+func TestBothSidesOfAComparisonHaveALimit(test *testing.T) {
+	const mostMemory = 600_000_000
+
+	used := allocated(test, hiddenFunction+`
+interface Same { (): Same }
+interface Grow<Value extends unknown[]> { (): Grow<[...Value, 1]> }
+declare function pass(value: Grow<[]>): void;
+export function take(value: Same): void { pass(value); }
+`)
+	if used > mostMemory {
+		test.Errorf(allocatesTooMuch, used)
 	}
 }

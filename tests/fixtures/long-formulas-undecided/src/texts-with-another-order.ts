@@ -1,14 +1,14 @@
 import type { PositiveNumber, PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 // Another order of the parts of this formula once gave another answer.
-export function text(s: string, p: string, y: number): PositiveNumber {
-  let t: string = s;
-  if (t.length > 6) { t = t + p; }
-  t = y < 3 && t.length < 8 ? t + p : t;
-  t = t === p ? "b3" + t + t : t;
-  if (s === "a1") { t = t + p; }
-  if (y < 4 && t.length < 6) { t = "b5" + t; }
-  t = t.length > 8 ? t + "" + t : t;
-  if (p.length < 8) { t = t + "a7" + t; }
-  return t.length;
+export function text(source: string, other: string, step: number): PositiveNumber {
+  let result: string = source;
+  if (result.length > 6) { result = result + other; }
+  result = step < 3 && result.length < 8 ? result + other : result;
+  result = result === other ? "b3" + result + result : result;
+  if (source === "a1") { result = result + other; }
+  if (step < 4 && result.length < 6) { result = "b5" + result; }
+  result = result.length > 8 ? result + "" + result : result;
+  if (other.length < 8) { result = result + "a7" + result; }
+  return result.length;
 }

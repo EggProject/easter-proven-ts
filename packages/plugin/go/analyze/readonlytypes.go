@@ -29,7 +29,7 @@ func (analyzer *Analyzer) readonlyThroughout(current *shimchecker.Type) bool {
 }
 
 // isReadonly searches a type that can refer to itself. A generic type can
-// make a new type at every step, so the search has an end (typeExtent), and then
+// make a new type at every step, so the search has an end (typeSearch), and then
 // the value counts as one that can be written.
 func (search *typeSearch) isReadonly(current *shimchecker.Type) bool {
 	switch {
@@ -37,7 +37,7 @@ func (search *typeSearch) isReadonly(current *shimchecker.Type) bool {
 		return false
 	case search.seen[current], !search.analyzer.isReferenceType(current):
 		return true
-	case search.extent.isEndless():
+	case search.isEndless():
 		return false
 	default:
 	}

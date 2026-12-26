@@ -2,19 +2,19 @@ import type { PositiveOrZeroNumber, PositiveNumber } from "@easter-proven-ts/typ
 
 // Another order of the parts of this formula once gave another answer.
 declare function odd(): boolean;
-export function g0(x: PositiveOrZeroNumber, y: number, z: number, item: { price?: number }, list: readonly number[], n: PositiveNumber, act: () => void): PositiveOrZeroNumber {
-  let a: number = x; let b: number = 0; let c: number = 1; let flag: boolean = false; let u: number | undefined = item.price;
-  if (odd()) { { const cOld: number = c; c = Math.abs(b); if (flag) { c = cOld; } } }
-  if (u === undefined) { switch (z) { case 1: const f0 = (p: number): number => { let a2: number = p; return p > 0 ? p : 0; }; c = f0(b); flag = !flag; break; case 2: c = -1; default: if (z === 2) { flag = !flag; b = -a; } if (n > 2) { c = x; a = -b; } else { flag = true; b = x; flag = y > 2; } for (const e of list) { if (e > 1) { c = Math.max(b, e); } c = 2; act(); } } }
-  if (y > 0) { a = c - 1; }
-  if (y > 1) { a = c - 1; }
+export function largest(start: PositiveOrZeroNumber, step: number, choice: number, item: { price?: number }, list: readonly number[], limit: PositiveNumber, change: () => void): PositiveOrZeroNumber {
+  let first: number = start; let second: number = 0; let third: number = 1; let flag: boolean = false; let known: number | undefined = item.price;
+  if (odd()) { { const former: number = third; third = Math.abs(second); if (flag) { third = former; } } }
+  if (known === undefined) { switch (choice) { case 1: const positive = (given: number): number => { let copy: number = given; return given > 0 ? given : 0; }; third = positive(second); flag = !flag; break; case 2: third = -1; default: if (choice === 2) { flag = !flag; second = -first; } if (limit > 2) { third = start; first = -second; } else { flag = true; second = start; flag = step > 2; } for (const element of list) { if (element > 1) { third = Math.max(second, element); } third = 2; change(); } } }
+  if (step > 0) { first = third - 1; }
+  if (step > 1) { first = third - 1; }
   flag = !flag;
-  if (y > 5) { c = c - 1; }
-  if (u === undefined) { c = Math.max(b, y - 0); if (a > a) { if (u === undefined) { u = undefined; } else { b = Math.max(b, y - 3); } c = Math.max(a, y - 3); } } else { try { const f1 = (p: number): number => { let b2: number = p; return p > 0 ? p : 0; }; a = f1(a); c = y; if (z === 2) { u = (y > -2 ? a : b); a = (c > b ? a : b); } act(); } catch { flag = true; } finally { a = -c; } flag = false; a = Math.max(a, b); }
-  if (u === undefined) { for (const e of list) { if (e > 2) { a = Math.max(b, e); } b = y; } for (let i2 = 0; i2 < 3; i2++) { switch (z) { case 1: flag = y > 2; a = -b; flag = false; break; case 2: c = Math.round(a); default: u = Math.max(c, y - 0); } switch (z) { case 1: a = x; break; case 2: c = Math.max(c, 1); default: act(); } switch (z) { case 1: c = x; break; case 2: a = 0; default: flag = false; } } }
+  if (step > 5) { third = third - 1; }
+  if (known === undefined) { third = Math.max(second, step - 0); if (first > first) { if (known === undefined) { known = undefined; } else { second = Math.max(second, step - 3); } third = Math.max(first, step - 3); } } else { try { const positiveAgain = (given: number): number => { let copyAgain: number = given; return given > 0 ? given : 0; }; first = positiveAgain(first); third = step; if (choice === 2) { known = (step > -2 ? first : second); first = (third > second ? first : second); } change(); } catch { flag = true; } finally { first = -third; } flag = false; first = Math.max(first, second); }
+  if (known === undefined) { for (const element of list) { if (element > 2) { first = Math.max(second, element); } second = step; } for (let round = 0; round < 3; round++) { switch (choice) { case 1: flag = step > 2; first = -second; flag = false; break; case 2: third = Math.round(first); default: known = Math.max(third, step - 0); } switch (choice) { case 1: first = start; break; case 2: third = Math.max(third, 1); default: change(); } switch (choice) { case 1: third = start; break; case 2: first = 0; default: flag = false; } } }
   flag = true;
-  if (y > 4) { c = c + 1; }
-  if (y > 3) { a = b - 1; }
-  if (y > 2) { c = c - 1; }
-  return Math.max(a, 0);
+  if (step > 4) { third = third + 1; }
+  if (step > 3) { first = second - 1; }
+  if (step > 2) { third = third - 1; }
+  return Math.max(first, 0);
 }

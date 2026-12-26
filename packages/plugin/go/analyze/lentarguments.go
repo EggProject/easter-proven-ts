@@ -628,7 +628,7 @@ func (analyzer *Analyzer) foreignType(current *shimchecker.Type) bool {
 
 // isForeign searches a type that can refer to itself. A generic type can
 // make a new type at every step (type Grow<Value> = Map<string,
-// Grow<Value[]>>), so the search has an end (typeExtent), and then the value
+// Grow<Value[]>>), so the search has an end (typeSearch), and then the value
 // counts as one of the project.
 func (search *typeSearch) isForeign(current *shimchecker.Type) bool {
 	analyzer := search.analyzer
@@ -638,7 +638,7 @@ func (search *typeSearch) isForeign(current *shimchecker.Type) bool {
 		return false
 	case search.seen[current]:
 		return true
-	case search.extent.isEndless():
+	case search.isEndless():
 		return false
 	case current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
 		search.enter(current)

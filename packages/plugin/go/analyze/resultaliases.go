@@ -301,19 +301,27 @@ func (analyzer *Analyzer) typeOccursIn(result, container *shimast.Node) bool {
 
 	wanted = analyzer.checker.GetNonNullableType(wanted)
 
-	return analyzer.newTypeSearch().holds(analyzer.checker.GetTypeAtLocation(container),
-		func(part *shimchecker.Type) bool { return part == wanted })
+	pair := typePair{first: analyzer.checker.GetTypeAtLocation(container), second: wanted}
+
+	occurs, found := analyzer.occurring[pair]
+	if !found {
+		occurs = analyzer.newTypeSearch().holds(pair.first,
+			func(part *shimchecker.Type) bool { return part == wanted })
+		analyzer.occurring[pair] = occurs
+	}
+
+	return occurs
 }
 
 // holds searches a type for a wanted one. A type can refer to itself, and
-// can make a new type at every step: the search has an end (typeExtent), and
-// then the wanted one counts as one that does not occur, which keeps less.
+// can make a new type at every step: the search has an end (typeSearch), and
+// then isEndless tells that a false is no answer. For typeOccursIn it keeps less.
 func (search *typeSearch) holds(container *shimchecker.Type, wanted func(part *shimchecker.Type) bool) bool {
 	analyzer := search.analyzer
 	inside := func(part *shimchecker.Type) bool { return search.holds(part, wanted) }
 
 	switch {
-	case container == nil || search.seen[container] || search.extent.isEndless():
+	case container == nil || search.seen[container] || search.isEndless():
 		return false
 	case wanted(container):
 		return true

@@ -168,10 +168,19 @@ func (analyzer *Analyzer) startsOutside(value *shimast.Node) bool {
 // of a type.
 func (analyzer *Analyzer) bringsIn(brought *shimchecker.Type) {
 	index := analyzer.effects.members
+	if !index.bringsNone[brought] {
+		index.bringsNone[brought] = true
+		index.bringsFunctions = index.bringsFunctions || analyzer.holdsFunctions(brought)
+	}
+}
+
+// holdsFunctions reports whether an object of a type holds a function that the
+// standard library does not declare.
+func (analyzer *Analyzer) holdsFunctions(brought *shimchecker.Type) bool {
 	open := []*shimchecker.Type{brought}
 	search := analyzer.newTypeSearch()
 
-	for len(open) > settings.EmptyLength && !index.bringsFunctions {
+	for len(open) > settings.EmptyLength {
 		current := open[settings.FirstElement]
 		open = open[singleArgument:]
 
@@ -180,10 +189,20 @@ func (analyzer *Analyzer) bringsIn(brought *shimchecker.Type) {
 		}
 
 		search.enter(current)
-		index.bringsFunctions = search.extent.isEndless() ||
-			current.Flags()&shimchecker.TypeFlagsUnionOrIntersection == noFlags && analyzer.canTypeBeCalled(current)
+
+		if search.isEndless() || analyzer.isCallableItself(current) {
+			return true
+		}
+
 		open = append(open, analyzer.broughtParts(current)...)
 	}
+
+	return false
+}
+
+// isCallableItself does not count the parts of a union or an intersection.
+func (analyzer *Analyzer) isCallableItself(current *shimchecker.Type) bool {
+	return current.Flags()&shimchecker.TypeFlagsUnionOrIntersection == noFlags && analyzer.canTypeBeCalled(current)
 }
 
 // broughtParts are the types of what an object holds, without the members the
@@ -398,11 +417,11 @@ func (analyzer *Analyzer) namesGlobal(value *shimast.Node) bool {
 
 // crosses marks every member that can be called and is reached through a type of which an object
 // crosses the border. A type is searched once for the whole project; a search
-// that does not end (typeExtent) marks every member.
+// that does not end (typeSearch) marks every member.
 func (analyzer *Analyzer) crosses(first crossing) {
 	index := analyzer.effects.members
 	open := []crossing{first}
-	extent := newTypeExtent()
+	search := analyzer.newTypeSearch()
 
 	for len(open) > settings.EmptyLength {
 		current := open[settings.FirstElement]
@@ -410,14 +429,14 @@ func (analyzer *Analyzer) crosses(first crossing) {
 
 		switch {
 		case index.crossed[current], current.current != nil && !analyzer.isReferenceType(current.current):
-		case extent.isEndless():
+		case search.isEndless():
 			analyzer.markCrossed(anyName, first)
 
 			return
 		case hidesObject(current.current) && current.outward:
 			index.replaced[anyName] = true
 		case !hidesObject(current.current):
-			extent.add(analyzer.measure(current.current))
+			search.enter(current.current)
 			index.crossed[current] = true
 			open = append(open, analyzer.crossingParts(current)...)
 		default:

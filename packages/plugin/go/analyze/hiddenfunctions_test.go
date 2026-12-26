@@ -39,7 +39,7 @@ export function same(code: Code): Code { return code; }
 func TestLargeTypesHideNoFunction(test *testing.T) {
 	test.Parallel()
 
-	// The search takes about 8,000 steps for this many function types.
+	// There are more than 4,000 ways into the last of this many function types.
 	const functionTypes = 12
 
 	const singleReplacement = 1
@@ -68,6 +68,12 @@ export function box(value: First): First { return value; }
 		"a union of many texts":       manyLiterals,
 		"a type with two members":     members.text(functionTypes),
 		"texts with an open part":     strings.Replace(manyLiterals, `| "b"`, `| string | "b"`, singleReplacement),
+		"a union of many texts beside others": manyLiterals + `
+type Beside<Other> = Code | Other;
+type Many<First, Second> = (a: Beside<First>, b: Beside<Second>, c: Beside<[First]>, d: Beside<[Second]>,
+  e: Beside<First[]>, f: Beside<Second[]>, g: Beside<true>, h: Beside<1>, i: Beside<2>) => void;
+export function beside(value: Many<3, 4>): Many<3, 4> { const kept: Many<3, 4> = value; return kept; }
+`,
 		"a function that gives itself": `
 type Chain = () => Chain;
 export function chain(value: Chain): Chain { return value; }

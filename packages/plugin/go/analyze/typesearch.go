@@ -8,77 +8,114 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
-// typeExtent is how much of a type a search has read. A generic type can make a
-// new type at every step and never end, such as interface Box<Value> with a
-// member of type Box<Box<Value>>. Whether one ends cannot be read from it, so a
-// search ends when it has read more than a type of a real project holds, and
-// gives the strict answer. Each type counts once, however many ways lead to it.
-type typeExtent struct {
-	types, parts int
-}
-
-func newTypeExtent() *typeExtent {
-	return &typeExtent{types: settings.EmptyLength, parts: settings.EmptyLength}
-}
-
-// add counts one more type of a size.
-func (extent *typeExtent) add(size int) {
-	extent.types++
-	extent.parts += size
-}
-
-// isEndless reports whether the search ends without having read everything.
-func (extent *typeExtent) isEndless() bool {
-	return extent.types > settings.MaximumSearchedTypes || extent.parts > settings.MaximumSearchedParts
-}
-
-// typeSearch is a search in a type that can refer to itself.
+// typeSearch is a search in a type. A generic type can make a new type at every
+// step and never end, such as interface Box<Value> with a member of type
+// Box<Box<Value>>. Whether one ends cannot be read from its declaration, so a
+// search ends when it meets more than a type of a real project holds, and gives
+// the strict answer. Each type counts once, however many ways lead to it, and a
+// search does not depend on the ones before it.
 type typeSearch struct {
 	analyzer *Analyzer
-	seen     map[*shimchecker.Type]bool
-	extent   *typeExtent
+	// seen are the types the search has entered, and measured those whose parts it
+	// has counted.
+	seen, measured map[*shimchecker.Type]bool
+	parts          int
+	// deep is whether type arguments went further into one another than
+	// settings.MaximumTypeDepth.
+	deep bool
 }
 
 func (analyzer *Analyzer) newTypeSearch() *typeSearch {
-	return &typeSearch{analyzer: analyzer, seen: map[*shimchecker.Type]bool{}, extent: newTypeExtent()}
+	return &typeSearch{
+		analyzer: analyzer, seen: map[*shimchecker.Type]bool{}, measured: map[*shimchecker.Type]bool{},
+		parts: settings.EmptyLength, deep: false,
+	}
 }
 
-// enter records a type that has not been seen.
-func (search *typeSearch) enter(current *shimchecker.Type) {
-	search.seen[current] = true
-	search.extent.add(search.analyzer.measure(current))
+// isEndless reports whether the search ends without having read everything.
+func (search *typeSearch) isEndless() bool {
+	return search.deep || len(search.seen) > settings.MaximumSearchedTypes ||
+		search.parts > settings.MaximumSearchedParts
 }
 
-// measure is the size of a type, in parts: its list of type arguments, of the
+// enter records a type, and counts its parts: its list of type arguments, of the
 // types of a union or of a template, and the length of a text, with those of
-// the type arguments. What was measured before does not count again. A type that
-// is longer at every step takes gigabytes before the search is in the ten
-// thousandth one, which the number of types does not show.
-func (analyzer *Analyzer) measure(current *shimchecker.Type) int {
-	size := settings.EmptyLength
+// the type arguments. A type that is longer at every step takes gigabytes before
+// the search is in the ten thousandth one, which the number of types does not
+// show.
+func (search *typeSearch) enter(current *shimchecker.Type) {
+	if search.seen[current] {
+		return
+	}
+
+	search.seen[current] = true
+	search.deep = search.deep || search.analyzer.depth(current) > settings.MaximumTypeDepth
 	open := []*shimchecker.Type{current}
 
-	for len(open) > settings.EmptyLength && size <= settings.MaximumSearchedParts {
+	for len(open) > settings.EmptyLength && !search.isEndless() {
 		next := open[settings.FirstElement]
 		open = open[singleArgument:]
 
-		if next == nil || analyzer.measured[next] {
+		if next == nil || search.measured[next] {
 			continue
 		}
 
-		analyzer.measured[next] = true
+		search.measured[next] = true
 
-		parts := slices.Concat(analyzer.typeArguments(next), next.Alias().TypeArguments())
-		if next.Flags()&(shimchecker.TypeFlagsUnionOrIntersection|shimchecker.TypeFlagsTemplateLiteral) != noFlags {
-			parts = append(parts, next.Types()...)
-		}
-
-		size += len(parts) + lengthOfTexts(next)/settings.CharactersOfAPart
+		parts := search.analyzer.partsOfType(next)
+		search.parts += len(parts) + lengthOfTexts(next)/settings.CharactersOfAPart
 		open = append(open, parts...)
 	}
-
-	return size
 }
+
+// enterAll records the types that have some forms.
+func (search *typeSearch) enterAll(forms *typeForms) {
+	if forms == nil {
+		return
+	}
+
+	for _, current := range forms.types {
+		search.enter(current)
+	}
+}
+
+// partsOfType are the types that a type is written with: its type arguments, and
+// the types of a union or of a template.
+func (analyzer *Analyzer) partsOfType(current *shimchecker.Type) []*shimchecker.Type {
+	parts := slices.Concat(analyzer.typeArguments(current), current.Alias().TypeArguments())
+	if current.Flags()&(shimchecker.TypeFlagsUnionOrIntersection|shimchecker.TypeFlagsTemplateLiteral) != noFlags {
+		parts = append(parts, current.Types()...)
+	}
+
+	return parts
+}
+
+// depth is how many types stand in one another in the parts of a type: two for
+// Box<Box<string>>. A type that is a part of itself does not count again.
+func (analyzer *Analyzer) depth(current *shimchecker.Type) int {
+	if current == nil {
+		return settings.EmptyLength
+	}
+
+	known, found := analyzer.depths[current]
+	if found {
+		return known
+	}
+
+	analyzer.depths[current] = settings.EmptyLength
+
+	deepest := settings.EmptyLength
+	for _, part := range analyzer.partsOfType(current) {
+		deepest = max(deepest, analyzer.depth(part)+incrementStep)
+	}
+
+	analyzer.depths[current] = deepest
+
+	return deepest
+}
+
+// typePair is a question about two types.
+type typePair struct{ first, second *shimchecker.Type }
 
 // lengthOfTexts is the number of characters in the type of a text or of a
 // template.

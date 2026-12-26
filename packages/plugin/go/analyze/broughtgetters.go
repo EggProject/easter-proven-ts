@@ -32,13 +32,13 @@ func (analyzer *Analyzer) collectBrought(call *shimast.Node) {
 
 // bringsGetters records the members of a type, and of the types of its parts,
 // that are declared outside the project. A search that does not end within
-// its typeExtent counts every member as one of them: also the one
+// its typeSearch counts every member as one of them: also the one
 // in interface Box<Value> with a member of type Box<Box<Value>>, which gives a
 // new type at every step.
 func (analyzer *Analyzer) bringsGetters(brought *shimchecker.Type) {
 	index := analyzer.effects.members
 	open := []*shimchecker.Type{brought}
-	extent := newTypeExtent()
+	search := analyzer.newTypeSearch()
 
 	for len(open) > settings.EmptyLength && !index.bringsAll {
 		current := open[settings.FirstElement]
@@ -53,9 +53,9 @@ func (analyzer *Analyzer) bringsGetters(brought *shimchecker.Type) {
 		index.readsBrought[current] = true
 
 		parts := analyzer.broughtValues(current)
-		extent.add(analyzer.measure(current))
+		search.enter(current)
 
-		index.bringsAll = extent.isEndless()
+		index.bringsAll = search.isEndless()
 
 		open = append(open, parts...)
 	}

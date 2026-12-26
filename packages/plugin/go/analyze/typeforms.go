@@ -50,9 +50,9 @@ type typeForms struct {
 	parts map[string][]*shimchecker.Type
 	// steps are the keys of parts in the order in which they were found.
 	steps []string
-	// size is that of the types themselves (measure).
-	size int
-	own  valueForm
+	// types are those that have these forms.
+	types []*shimchecker.Type
+	own   valueForm
 	// named is the form of the named members of an object. They are what an index
 	// signature gives as its elements.
 	named valueForm
@@ -60,7 +60,7 @@ type typeForms struct {
 
 func newTypeForms() *typeForms {
 	return &typeForms{
-		parts: map[string][]*shimchecker.Type{}, steps: nil, size: settings.EmptyLength, own: noForm, named: noForm,
+		parts: map[string][]*shimchecker.Type{}, steps: nil, types: nil, own: noForm, named: noForm,
 	}
 }
 
@@ -161,15 +161,16 @@ func (search *hiddenFunctionSearch) anyPlace(first formsPair, wanted comparison)
 	walk := placeWalk{
 		search: search, seen: map[formsPair]bool{first: true}, open: []formsPair{first}, comparison: wanted,
 	}
-	extent := newTypeExtent()
+	types := search.analyzer.newTypeSearch()
 
 	for len(walk.open) > settings.EmptyLength {
 		pair := walk.open[settings.FirstElement]
 		walk.open = walk.open[singleArgument:]
 
-		extent.add(pair.left.size)
+		types.enterAll(pair.left)
+		types.enterAll(pair.right)
 
-		if extent.isEndless() || walk.matchesHere(pair) {
+		if types.isEndless() || walk.matchesHere(pair) {
 			return true
 		}
 	}
@@ -368,9 +369,9 @@ func (search *hiddenFunctionSearch) formsOfType(current *shimchecker.Type) *type
 
 func (search *hiddenFunctionSearch) newForms(types []*shimchecker.Type) *typeForms {
 	forms := newTypeForms()
+	forms.types = types
 
 	for _, current := range types {
-		forms.size += search.analyzer.measure(current)
 		search.collectForms(forms, current)
 	}
 

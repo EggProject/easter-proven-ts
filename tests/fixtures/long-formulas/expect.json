@@ -12,7 +12,7 @@
         "file": "src/text-of-a-text.ts",
         "line": 13,
         "code": "CP100",
-        "contains": ["s = \"\", y = 4.450147717014405e-308 => returns 0"]
+        "contains": ["source = \"\", step = 4.450147717014405e-308 => returns 0"]
       }
     ]
   }

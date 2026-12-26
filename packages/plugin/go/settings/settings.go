@@ -67,9 +67,13 @@ const (
 	MaximumSearchedTypes = 10_000
 	// MaximumSearchedParts ends the same search. It counts the type arguments, the
 	// types of a union and the length of a text, because a tuple that is longer at
-	// every step took 4 GB before it was in the 10,000th type, and takes 79 MB
+	// every step took 4 GB before it was in the 10,000th type, and takes 132 MB
 	// with this limit.
-	MaximumSearchedParts = 150_000
+	MaximumSearchedParts = 300_000
+	// MaximumTypeDepth ends the same search at a type whose type arguments go
+	// further into one another, as in Box<Box<Box<string>>>. TypeScript stops at the
+	// same number of instantiations in one another (TS2589).
+	MaximumTypeDepth = 100
 	// CharactersOfAPart is how many characters of a text count as one part: they
 	// take about as much memory as one type.
 	CharactersOfAPart = 100
