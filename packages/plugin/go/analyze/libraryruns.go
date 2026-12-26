@@ -102,10 +102,13 @@ func (analyzer *Analyzer) runMembers(key memberKey) []memberFunction {
 	members := slices.Concat(index.membersOfRun(memberKey{name: key.name, kind: key.kind &^ onlyPlaced}),
 		index.functions[memberKey{name: anyName, kind: calledMember}],
 		index.functions[memberKey{name: anyName, kind: getterMember}])
-	if key.kind&onlyPlaced != noFlags {
+	if key.kind&onlyPlaced != noFlags || key.kind == placedMember || key.kind == streamMember {
 		members = slices.DeleteFunc(members, func(member memberFunction) bool { return !index.reachesLibrary(member) })
 	}
 
+	members = slices.DeleteFunc(members, func(member memberFunction) bool {
+		return member.text && index.runsUnderSymbol(key.kind)
+	})
 	index.runs[key] = distinct(members)
 
 	return index.runs[key]
@@ -140,11 +143,7 @@ func (index *memberIndex) namedRuns(name string) map[memberKind]func() []memberF
 
 	return map[memberKind]func() []memberFunction{
 		libraryMember: either([]string{name}, nil),
-		placedMember: func() []memberFunction {
-			return slices.DeleteFunc(index.callable(name), func(member memberFunction) bool {
-				return !index.reachesLibrary(member)
-			})
-		},
+		placedMember:  either([]string{name}, nil),
 		convertedMember: func() []memberFunction {
 			// The text of an array is that of its elements.
 			return append(either(conversionNames(), conversionGetters())(), index.numbered()...)
@@ -160,15 +159,11 @@ func (index *memberIndex) namedRuns(name string) map[memberKind]func() []memberF
 		promiseMember: func() []memberFunction {
 			return append(index.callable(promiseNames()...), index.resolvers()...)
 		},
-		listMember:   index.ofList,
-		globalMember: either(nil, []string{name}),
-		flagsMember:  either(nil, flagGetters()),
-		stackMember:  either([]string{"prepareStackTrace"}, []string{"name", "message"}),
-		streamMember: func() []memberFunction {
-			return slices.DeleteFunc(index.callable("write"), func(member memberFunction) bool {
-				return !index.reachesLibrary(member)
-			})
-		},
+		listMember:     index.ofList,
+		globalMember:   either(nil, []string{name}),
+		flagsMember:    either(nil, flagGetters()),
+		stackMember:    either([]string{"prepareStackTrace"}, []string{"name", "message"}),
+		streamMember:   either([]string{"write"}, nil),
 		setMember:      either(setNames(), nil),
 		matchMember:    either(matchNames(), matchGetters()),
 		instanceMember: either([]string{hasInstanceSymbol}, []string{"prototype"}),
@@ -210,7 +205,7 @@ func (index *memberIndex) getters(names ...string) []memberFunction {
 // project, a class that extends one of the library, or a function put into an
 // object of the library.
 func (index *memberIndex) steps() []memberFunction {
-	own := len(index.callable(append(iteratorNames(), anyName)...)) > settings.EmptyLength
+	own := index.givesIterators()
 
 	return slices.DeleteFunc(index.callable(nextNames()...), func(member memberFunction) bool {
 		return !own && !member.inherits && !index.reachesLibrary(member)
@@ -220,7 +215,7 @@ func (index *memberIndex) steps() []memberFunction {
 // reachesLibrary reports whether a function can stand in an object that the
 // library made, without a class that extends one of the library.
 func (index *memberIndex) reachesLibrary(member memberFunction) bool {
-	return member.placed || member.written || index.moves
+	return member.placed || index.moves || member.written && (member.into == nil || index.fromLibrary(member.into))
 }
 
 // resolvers are the functions that the static methods of Promise run to make a
@@ -361,13 +356,13 @@ func (analyzer *Analyzer) madeByLibrary(current *shimchecker.Type) bool {
 	switch {
 	case current == nil:
 		return false
-	case current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
-		return all(current.Types(), analyzer.madeByLibrary)
 	case current.Flags()&shimchecker.TypeFlagsNever != noFlags:
 		// An assertion can give every value this type.
 		return false
-	case current.Flags()&referenceFlags == noFlags:
+	case !analyzer.isReferenceType(current):
 		return true
+	case current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
+		return all(current.Types(), analyzer.madeByLibrary)
 	case current.Flags()&shimchecker.TypeFlagsObject == noFlags || !analyzer.isLibraryObject(current):
 		return false
 	default:

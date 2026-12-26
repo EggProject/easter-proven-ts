@@ -285,6 +285,14 @@ func TestObjectsHeldByOthers(test *testing.T) {
 	expectPrograms(test, "objects-held-by-others.txt")
 }
 
+// TestFunctionsUnderUnknownKeys verifies that a function that is put into an object under
+// an unknown name counts for that object, whatever type it gets later, and not for the
+// lists and the objects of other types.
+func TestFunctionsUnderUnknownKeys(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "functions-under-unknown-keys.txt")
+}
+
 // TestObjectsUnderUnknownNames verifies that a write through a weaker type is reported
 // where the object came in under a name whose value the prover does not know: a part of a
 // parameter, a parameter that may be missing, or a variable of the function around.

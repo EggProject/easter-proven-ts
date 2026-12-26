@@ -176,9 +176,33 @@ func (analyzer *Analyzer) copiedType(container *shape, method string) *shape {
 	}
 }
 
+// makesSeparate reports whether a call makes an object that shares nothing with what it
+// was made from: a clone, or a new array whose elements are no objects.
+func (analyzer *Analyzer) makesSeparate(node *shimast.Node) bool {
+	if node.Kind != shimast.KindCallExpression || analyzer.namesClone(node) {
+		return node.Kind == shimast.KindCallExpression
+	}
+
+	callee := calleeOf(node)
+
+	if !isMemberAccess(callee) || !analyzer.isArrayLikeNode(callee.Expression()) {
+		return false
+	}
+
+	method, named := analyzer.accessedName(callee)
+
+	return named && slices.Contains(newListMethods(), method) &&
+		analyzer.callsStandardLibrary(node) && !analyzer.holdsReferences(node)
+}
+
+// newListMethods are the methods of an array that give a new one.
+func newListMethods() []string {
+	return []string{filterMethod, mapMethod, sliceMethod, concatMethod, toSortedMethod, toReversedMethod, spliceMethod}
+}
+
 // listMethods are the methods of an array that give a list of its elements.
 func listMethods() []string {
 	return []string{
-		filterMethod, sliceMethod, toSortedMethod, "toReversed", spliceMethod, sortMethod, reverseMethod,
+		filterMethod, sliceMethod, toSortedMethod, toReversedMethod, spliceMethod, sortMethod, reverseMethod,
 	}
 }

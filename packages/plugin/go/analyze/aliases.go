@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -251,9 +252,8 @@ func (prover *prover) exposeTo(declared *shape, stored value) {
 		prover.loosenTo(declared, stored)
 	}
 
-	if current := identityOf(stored); current != nil && !prover.lending[current] {
+	if !prover.lending[identityOf(stored)] {
 		prover.exposeKnownTo(declared, stored)
-		prover.exposeHeld(declared, current)
 	}
 
 	// An array whose elements are not known has a source, too: [...items].
@@ -262,11 +262,19 @@ func (prover *prover) exposeTo(declared *shape, stored value) {
 	}
 }
 
+// exposeKnownTo is exposeTo for an object or an array the prover knows. One of two
+// objects has no identity of its own.
 func (prover *prover) exposeKnownTo(declared *shape, stored value) {
-	if stored.object != nil {
+	switch {
+	case stored.object != nil:
 		prover.exposeObjectTo(declared, stored.object)
-	} else {
+	case stored.array != nil:
 		prover.exposeArrayTo(declared, stored.array)
+	default:
+	}
+
+	if current := identityOf(stored); current != nil {
+		prover.exposeHeld(declared, current)
 	}
 }
 
@@ -297,7 +305,7 @@ func (current *identity) hold(source *shimast.Node) {
 // readonly. What a function captured is changed by its code and not through its
 // type, and a copy of an object is another one.
 func (prover *prover) exposeSourceTo(declared *shape, source *shimast.Node) {
-	if prover.analyzer.isCallable(source) || prover.analyzer.namesClone(skipOuter(source)) {
+	if prover.analyzer.isCallable(source) || prover.analyzer.makesSeparate(skipOuter(source)) {
 		return
 	}
 
@@ -557,10 +565,52 @@ func (prover *prover) exposeWrittenUnknown(written *shimast.Node) {
 	}
 
 	prover.eachName(func(name *followedName) {
-		if prover.writtenBehind(declared, written, name) {
+		if prover.writtenBehind(declared, written, name) && !prover.allowsTheSame(declared, written, name) {
 			prover.exposeValue(name.value)
 		}
 	})
+}
+
+// allowsTheSame reports whether the annotations do not show what can be written
+// through an expression, and TypeScript gives it the type of the name, or of a part of
+// it: same(item), where function same<Type>(value: Type): Type.
+func (prover *prover) allowsTheSame(declared *shape, written *shimast.Node, name *followedName) bool {
+	return declared.kind == shapeAnything && declarationOf(name.symbol) != nil &&
+		prover.analyzer.showsConditions(written) &&
+		prover.analyzer.typeOccursIn(written, declarationOf(name.symbol))
+}
+
+// showsConditions reports whether TypeScript's type of an expression has the
+// conditions of its fields in its declaration. An array, and a type with parameters,
+// is the same type for number as for an alias of it.
+func (analyzer *Analyzer) showsConditions(expression *shimast.Node) bool {
+	declaration := declarationIn(analyzer.checker.GetTypeAtLocation(expression))
+	if declaration == nil {
+		return false
+	}
+
+	for around := declaration; around.Kind != shimast.KindSourceFile; around = around.Parent {
+		if takesTypes(around) && around.TypeParameters() != nil {
+			return false
+		}
+	}
+
+	return declaration.Kind == shimast.KindInterfaceDeclaration || declaration.Kind == shimast.KindTypeLiteral ||
+		isClass(declaration)
+}
+
+// takesTypes reports whether a declaration can have type parameters.
+func takesTypes(node *shimast.Node) bool {
+	return isClass(node) || shimast.IsFunctionLike(node) || node.Kind == shimast.KindInterfaceDeclaration ||
+		node.Kind == shimast.KindTypeAliasDeclaration
+}
+
+func declarationIn(current *shimchecker.Type) *shimast.Node {
+	if current == nil || current.Symbol() == nil || len(current.Symbol().Declarations()) != singleDeclaration {
+		return nil
+	}
+
+	return current.Symbol().Declarations()[settings.FirstElement]
 }
 
 // otherUnderKeys reports whether a type gives the values under its keys a kind that a
@@ -591,16 +641,15 @@ func showsKind(declared *shape) bool {
 // or an object in it. The write changes no object that the written one holds.
 func (prover *prover) writtenBehind(declared *shape, written *shimast.Node, name *followedName) bool {
 	own := ownShapeOf(name.value)
-	if own == nil || !prover.analyzer.hasConditions(own) {
+	if own == nil || !prover.analyzer.hasConditions(own) || prover.analyzer.readTogether(written, name.symbol) {
 		return false
 	}
 
-	if own.kind == shapeUnion && name.symbol != nil && prover.symbolOf(skipOuter(written)) == name.symbol {
-		// The value is proven for the field of each type of the union.
+	if prover.isWrittenUnion(own, written, name) {
 		return false
 	}
 
-	inner, _ := optionalInner(declared)
+	inner := prover.analyzer.objectPart(declared)
 
 	names := []*shape{inner}
 	if inner.kind == shapeUnion {
@@ -614,6 +663,12 @@ func (prover *prover) writtenBehind(declared *shape, written *shimast.Node, name
 			return prover.analyzer.canBreakAs(weaker, part) && !otherUnderKeys(weaker, part)
 		})
 	}) && prover.canBe(written, name) && !prover.reportsGiven(written, name.symbol, own)
+}
+
+// isWrittenUnion reports whether a write goes through a name whose type is a union:
+// the value is proven for the field of each of its types.
+func (prover *prover) isWrittenUnion(own *shape, written *shimast.Node, name *followedName) bool {
+	return own.kind == shapeUnion && name.symbol != nil && prover.symbolOf(skipOuter(written)) == name.symbol
 }
 
 // expose marks a container, every container it was read from, and their
@@ -783,18 +838,13 @@ func (prover *prover) exposeArrayParts(handle *arrayHandle) {
 
 // exposeNested marks a value inside an exposed container, once.
 func (prover *prover) exposeNested(current value) {
-	inside := identityOf(current)
-	if inside == nil {
-		if current.source != nil && prover.analyzer.canBeObject(current.source) {
-			prover.exposeSourceTo(anythingShape(), current.source)
-		}
-
-		return
+	if inside := identityOf(current); inside != nil {
+		prover.exposeHeld(anythingShape(), inside)
 	}
 
-	prover.exposeHeld(anythingShape(), inside)
-
 	switch {
+	case current.object == nil && current.array == nil:
+		prover.exposeNestedSource(current.source)
 	case current.object != nil && !prover.isExposed(current.object.identity):
 		prover.expose(current.object.identity)
 		prover.exposeObjectParts(current.object)
@@ -802,6 +852,12 @@ func (prover *prover) exposeNested(current value) {
 		prover.expose(current.array.identity)
 		prover.exposeArrayParts(current.array)
 	default:
+	}
+}
+
+func (prover *prover) exposeNestedSource(source *shimast.Node) {
+	if source != nil && prover.analyzer.canBeObject(source) {
+		prover.exposeSourceTo(anythingShape(), source)
 	}
 }
 

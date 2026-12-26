@@ -64,7 +64,6 @@ export function f(items: { price: PositiveOrZeroNumber; count: PositiveOrZeroNum
 
 === push untyped
 want: Contract violated: value assigned to all[0]!.price in f
-want: Contract not proven for parameter item.price of f when it returns
 export function f(item: Good): void { const all = []; all.push(item); all[0]!.price = -1; }
 
 === push inferred
@@ -131,11 +130,11 @@ class Store { items: Record<string, Item> = {}; set(k: string, x: Good): void { 
 
 === weak record number
 want: Contract not proven for parameter x.price of Store.set when it returns
-class Store { items: Record<string, number> = {}; set(k: string, x: Good): void { this.items = x; this.items[k] = -1; } }
+class Store { items: Record<string, number> = {}; set(k: string, x: { price: PositiveOrZeroNumber }): void { this.items = x; this.items[k] = -1; } }
 
 === weak record param
 want: Contract not proven for parameter x.price of f when it returns
-export function f(all: Record<string, number>[], x: Good, k: string): void { all[0] = x; all[0][k] = -1; }
+export function f(all: Record<string, number>[], x: { price: PositiveOrZeroNumber }, k: string): void { all[0] = x; all[0][k] = -1; }
 
 === ok record of records
 export function f(all: Record<string, Record<string, Good>>, x: Good, k: string): void { const inner: Record<string, Good> = {}; inner[k] = x; all[k] = inner; }

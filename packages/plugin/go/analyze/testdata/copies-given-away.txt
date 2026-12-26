@@ -333,3 +333,20 @@ export function f(all: Record<string, Good>): number { const w = give(all); retu
 === control 2
 function count(all: Record<string, { price: number }>): number { return Object.keys(all).length; }
 export function f(all: Record<string, Good>): number { return count(all) + count({ ...all }); }
+
+=== ok numbers
+function add(numbers: number[]): void { numbers.push(-1); }
+export function use(prices: PositiveOrZeroNumber[]): PositiveOrZeroNumber {
+  add(prices.filter((each: PositiveOrZeroNumber): boolean => each > 3)); let total: PositiveOrZeroNumber = 0; for (const each of prices) { total = each; } return total; }
+
+=== wrong numbers splice receiver
+want: Contract not proven for return value of use
+want: Contract not proven for parameter prices[] of use when it returns
+function add(numbers: number[]): void { numbers.push(-1); }
+export function use(prices: PositiveOrZeroNumber[]): PositiveOrZeroNumber { add(prices.reverse()); return prices[0] ?? 0; }
+
+=== wrong lists
+want: Contract violated: argument numbers of add in use
+want: Contract not proven for parameter prices[] of use when it returns
+function add(numbers: number[]): void { numbers.push(-1); }
+export function use(prices: PositiveOrZeroNumber[][]): void { add(prices.filter((one: PositiveOrZeroNumber[]): boolean => one.length > 0)[0]!); }

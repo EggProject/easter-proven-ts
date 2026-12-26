@@ -316,12 +316,12 @@ func (analyzer *Analyzer) typeHolds(
 		return false
 	case wanted(container):
 		return true
+	case !analyzer.isReferenceType(container):
+		return false
 	case container.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
 		return slices.ContainsFunc(container.Types(), func(member *shimchecker.Type) bool {
 			return analyzer.typeHolds(member, wanted, seen)
 		})
-	case container.Flags()&referenceFlags == noFlags:
-		return false
 	}
 
 	seen[container] = true

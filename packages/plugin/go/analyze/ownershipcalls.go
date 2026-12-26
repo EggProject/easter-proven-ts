@@ -746,7 +746,7 @@ func sameArrayMethods() []string {
 // elements.
 func elementMethods() []string {
 	return []string{
-		filterMethod, sliceMethod, concatMethod, toSortedMethod, "toReversed", "toSpliced", "with", findMethod,
+		filterMethod, sliceMethod, concatMethod, toSortedMethod, toReversedMethod, "toSpliced", "with", findMethod,
 		"findLast", "at", "flat", popMethod, shiftMethod, spliceMethod, valuesMethod,
 	}
 }
@@ -997,11 +997,20 @@ func (analyzer *Analyzer) isReferenceType(current *shimchecker.Type) bool {
 		return true
 	}
 
-	if current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags {
+	switch {
+	case current.Flags()&shimchecker.TypeFlagsIntersection != noFlags:
+		// string & { brand: "Id" } is a text: TypeScript gives it to every place for one.
+		return all(current.Types(), analyzer.isReferenceType)
+	case current.Flags()&shimchecker.TypeFlagsUnion != noFlags:
 		return slices.ContainsFunc(current.Types(), analyzer.isReferenceType)
-	}
+	case current.Flags()&shimchecker.TypeFlagsInstantiableNonPrimitive != noFlags:
+		// A type parameter that extends string stands for a text.
+		constraint := analyzer.checker.GetBaseConstraintOfType(current)
 
-	return current.Flags()&referenceFlags != noFlags
+		return hidesObject(constraint) || analyzer.isReferenceType(constraint)
+	default:
+		return current.Flags()&referenceFlags != noFlags
+	}
 }
 
 // isObjectLike reports whether the value of an expression can be an object
@@ -1033,18 +1042,21 @@ func (analyzer *Analyzer) hasPartOf(current *shimchecker.Type, asked func(part *
 	switch {
 	case current == nil:
 		return true
+	case !analyzer.isReferenceType(current):
+		return false
 	case current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
 		return slices.ContainsFunc(current.Types(), func(member *shimchecker.Type) bool {
 			return analyzer.hasPartOf(member, asked)
 		})
 	case current.Flags()&shimchecker.TypeFlagsObject == noFlags:
-		return current.Flags()&referenceFlags != noFlags
+		return true
 	case analyzer.isArrayLike(current):
 		return slices.ContainsFunc(shimchecker.Checker_getTypeArguments(analyzer.checker, current), asked)
 	default:
 		return analyzer.hasMemberOf(current, asked)
 	}
 }
+
 func (analyzer *Analyzer) hasMemberOf(current *shimchecker.Type, asked func(part *shimchecker.Type) bool) bool {
 	for _, indexed := range shimchecker.Checker_getIndexInfosOfType(analyzer.checker, current) {
 		if asked(indexed.ValueType()) {

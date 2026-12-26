@@ -109,12 +109,20 @@ func (analyzer *Analyzer) collectFromAny() map[string][]*shimchecker.Type {
 	owners := map[string][]*shimchecker.Type{}
 	seen := map[*shimchecker.Type]bool{}
 
+	analyzer.eachUntyped(func(expected *shimchecker.Type) { analyzer.addExpected(owners, seen, expected) })
+
+	return owners
+}
+
+// eachUntyped visits the type that the code around each value of the type any asks
+// for.
+func (analyzer *Analyzer) eachUntyped(visit func(expected *shimchecker.Type)) {
 	var search func(node *shimast.Node) bool
 
 	search = func(node *shimast.Node) bool {
 		if shimast.IsExpressionNode(node) && !isTypeNode(node) && analyzer.holdsAny(node) &&
 			!analyzer.parsesText(node) {
-			analyzer.addExpected(owners, seen, analyzer.checker.GetContextualType(node, wholeContext))
+			visit(analyzer.checker.GetContextualType(node, wholeContext))
 		}
 
 		return node.ForEachChild(search)
@@ -125,8 +133,6 @@ func (analyzer *Analyzer) collectFromAny() map[string][]*shimchecker.Type {
 			search(file.AsNode())
 		}
 	}
-
-	return owners
 }
 
 // holdsAny reports whether an expression has the type any, or one such as any[]

@@ -298,12 +298,12 @@ func (analyzer *Analyzer) iteratesOutside(current *shimchecker.Type) bool {
 	switch {
 	case current == nil:
 		return false
+	case !analyzer.isReferenceType(current):
+		return true
 	case current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
 		return !slices.ContainsFunc(current.Types(), func(member *shimchecker.Type) bool {
 			return !analyzer.iteratesOutside(member)
 		})
-	case current.Flags()&referenceFlags == noFlags:
-		return true
 	case current.Flags()&shimchecker.TypeFlagsObject == noFlags:
 		return false
 	default:

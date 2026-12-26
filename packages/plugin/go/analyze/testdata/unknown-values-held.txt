@@ -47,3 +47,76 @@ want: Contract not proven for field own.price of Shop.run when it returns
 function hit(a: { c: { price: number } }): void { a.c.price = -1; }
 class Shop { public constructor(private readonly own: Good) {} public run(): void { const a: { c: Good } = { c: { price: 1 } }; a.c = this.own; hit(a); } }
 export function use(): void { new Shop({ price: 1 }).run(); }
+
+=== ok generic
+function same<Type>(value: Type): Type { return value; }
+export function use(item: Good): PositiveOrZeroNumber { const other = same(item); other.price = 2; return item.price; }
+
+=== wrong generic
+want: Contract violated: value assigned to other.price in use
+function same<Type>(value: Type): Type { return value; }
+export function use(item: Good): PositiveOrZeroNumber { const other = same(item); other.price = -1; return item.price; }
+
+=== wrong generic chosen
+want: Contract violated: value assigned to other.price in use
+function same<Type>(value: Type, two: Type): Type { return value ?? two; }
+export function use(item: Good, two: Good): PositiveOrZeroNumber { const other = same(item, two); other.price = -1; return item.price; }
+
+=== wrong generic part
+want: Contract violated: value assigned to other.price in use
+function same<Type>(value: { held: Type }): Type { return value.held; }
+export function use(item: { held: Good }): PositiveOrZeroNumber { const other = same(item); other.price = -1; return item.held.price; }
+
+=== wrong generic list
+want: Contract violated: value assigned to other.price in use
+function same<Type>(value: Type[]): Type { return value[0]!; }
+export function use(item: Good[]): PositiveOrZeroNumber { const other = same(item); other.price = -1; return 1; }
+
+=== wrong generic list numbers
+want: Contract not proven for parameter item[] of use when it returns
+function same<Type>(value: Type): Type { return value; }
+export function use(item: PositiveOrZeroNumber[]): PositiveOrZeroNumber { const other = same(item); other[0] = -1; return 1; }
+
+=== wrong generic weaker
+want: Contract not proven for return value of use
+want: Contract not proven for parameter item.price of use when it returns
+type Weak = { price: number };
+function same<Type>(value: Type): Type { return value; }
+export function use(item: Good): PositiveOrZeroNumber { const other = same<Weak>(item); other.price = -1; return item.price; }
+
+=== wrong generic box
+want: Contract not proven for parameter item in use
+want: Contract not proven for return value of use
+want: Contract not proven for parameter item of use when it returns
+type Box1<One> = { held: One };
+function same<Type>(value: Type): Type { return value; }
+export function use(item: Box1<PositiveOrZeroNumber>): PositiveOrZeroNumber { const other = same(item); other.held = -1; return item.held; }
+
+=== wrong generic interface
+want: Contract not proven for parameter item in use
+want: Contract not proven for return value of use
+want: Contract not proven for parameter item of use when it returns
+interface Box1<One> { held: One }
+function same<Type>(value: Type): Type { return value; }
+export function use(item: Box1<PositiveOrZeroNumber>): PositiveOrZeroNumber { const other = same(item); other.held = -1; return item.held; }
+
+=== wrong local literal
+want: Contract violated: value assigned to other.held[0] in use
+function same<Type>(value: Type): Type { return value; }
+export function use(item: { held: PositiveOrZeroNumber[] }): PositiveOrZeroNumber { const other = same(item); other.held[0] = -1; return 1; }
+
+=== ok left
+type Pair = { product: Good; draft: { price: number } };
+function load(): Pair { return { product: { price: 1 }, draft: { price: 1 } }; }
+export function use(): PositiveOrZeroNumber {
+  const { product, ...others } = load(); others.draft.price = -1; return product.price;
+}
+
+=== wrong left shared
+want: { product: one, draft: one } goes into the result of load, and holds one object twice, as one and as one: the type of one of them allows a write that breaks a condition of the other
+want: product can be the object that others.draft changes at src/main.ts:8, through a type that allows a write that breaks a condition of product
+type Pair = { product: Good; draft: { price: number } };
+function load(): Pair { const one = { price: 1 }; return { product: one, draft: one }; }
+export function use(): PositiveOrZeroNumber {
+  const { product, ...others } = load(); others.draft.price = -1; return product.price;
+}

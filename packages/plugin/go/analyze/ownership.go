@@ -952,10 +952,10 @@ func (analyzer *Analyzer) mutableType(current *shimchecker.Type) bool {
 	switch {
 	case current == nil:
 		return true
+	case !analyzer.isReferenceType(current):
+		return false
 	case current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
 		return slices.ContainsFunc(current.Types(), analyzer.mutableType)
-	case current.Flags()&referenceFlags == noFlags:
-		return false
 	default:
 		return len(shimchecker.Checker_getSignaturesOfType(analyzer.checker, current, shimchecker.SignatureKindCall)) ==
 			settings.EmptyLength && len(shimchecker.Checker_getSignaturesOfType(

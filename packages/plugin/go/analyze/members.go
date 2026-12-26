@@ -384,11 +384,13 @@ const (
 	entriesMethod = "entries"
 	sliceMethod   = "slice"
 	reverseMethod = "reverse"
-	concatMethod  = "concat"
-	fromMethod    = "from"
-	shiftMethod   = "shift"
-	fillMethod    = "fill"
-	spliceMethod  = "splice"
+	// toReversedMethod gives a new array.
+	toReversedMethod = "toReversed"
+	concatMethod     = "concat"
+	fromMethod       = "from"
+	shiftMethod      = "shift"
+	fillMethod       = "fill"
+	spliceMethod     = "splice"
 )
 
 // arrayChangeArguments are the methods that add elements to an array, and

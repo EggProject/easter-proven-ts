@@ -81,7 +81,6 @@ export function f(g: Good, o: { b?: { price: number } }): void { let b: { price:
 
 === earlier pattern name in default
 want: Contract not proven for parameter g.price of f when it returns
-want: Contract not proven for parameter b.g.price of f when it returns
 export function f({ g, b = g }: { g: Good; b?: { price: number } }): void { b.price = -1; }
 
 === control

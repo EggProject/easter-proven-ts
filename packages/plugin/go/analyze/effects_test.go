@@ -395,7 +395,7 @@ export function use(item: Item): void { const product = same<Product>(item); pro
 		{name: "a callback changes a captured one", source: `
 function lower(item: { price: number }): void { item.price = -1; }
 export function use(item: Item): void { [0].map((step: number): number => { lower(item); return step; }); }
-`, want: []string{itemAfterLower}},
+`, want: []string{itemAfterLower, "[CP200] Contract not proven for variable item.price of (anonymous function)"}},
 		{name: "a callback gives a captured one another name", source: `
 function lower(item: { price: number }): void { item.price = -1; }
 export function use(item: Item): void {
@@ -409,8 +409,11 @@ export function each(items: Item[]): void {
 }
 `, want: []string{
 			"[CP200] Contract not proven for argument held after lower",
+			"[CP200] Contract not proven for variable item.price of (anonymous function)",
 			itemAfterLower,
+			"[CP200] Contract not proven for variable box.item.price of (anonymous function)",
 			itemAfterLower,
+			"[CP200] Contract not proven for variable items of (anonymous function)",
 		}},
 		{name: "a callback changes one it made", want: nil, source: `
 function raise(item: { price: number }): void { item.price = 2; }

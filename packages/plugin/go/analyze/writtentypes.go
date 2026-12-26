@@ -117,7 +117,26 @@ func (analyzer *Analyzer) eitherType(first, second *shimast.Node) *shape {
 		return nil
 	}
 
-	return analyzer.eitherShape([]*shape{firstType, secondType}, sameShape)
+	return analyzer.eitherShape([]*shape{firstType, secondType}, analyzer.objectPart)
+}
+
+// objectPart is a type without the members of a union that are no objects. No write
+// goes through undefined or null: (absent ?? item).price = 1.
+func (analyzer *Analyzer) objectPart(declared *shape) *shape {
+	if declared.kind != shapeUnion {
+		return declared
+	}
+
+	objects := slices.DeleteFunc(slices.Clone(declared.members), holdsNoObject)
+
+	switch len(objects) {
+	case settings.EmptyLength, len(declared.members):
+		return declared
+	case singleMember:
+		return objects[settings.FirstElement]
+	default:
+		return analyzer.unionOf(objects)
+	}
 }
 
 // holdsNothing reports whether an expression gives no object that another name

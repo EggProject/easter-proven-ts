@@ -654,12 +654,12 @@ func (analyzer *Analyzer) foreignInside(current *shimchecker.Type, seen map[*shi
 		return true
 	case len(seen) >= settings.MaximumSearchedTypes:
 		return false
+	case !analyzer.isReferenceType(current):
+		return true
 	case current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
 		seen[current] = true
 
 		return all(current.Types(), foreign)
-	case current.Flags()&referenceFlags == noFlags:
-		return true
 	default:
 		seen[current] = true
 
@@ -705,10 +705,10 @@ func (analyzer *Analyzer) outsideClass(current *shimchecker.Type) bool {
 	switch {
 	case current == nil:
 		return false
+	case !analyzer.isReferenceType(current):
+		return true
 	case current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
 		return all(current.Types(), analyzer.outsideClass)
-	case current.Flags()&referenceFlags == noFlags:
-		return true
 	default:
 		return analyzer.foreignType(current) && current.Symbol().ValueDeclaration() != nil &&
 			slices.ContainsFunc(shimchecker.Checker_getPropertiesOfType(analyzer.checker, current),
