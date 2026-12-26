@@ -31,11 +31,8 @@ type lentArgument struct {
 	callback bool
 	// callbackChanges marks a callback that can change what it captures.
 	callbackChanges bool
-	// readonly marks a parameter of a deeply readonly type, and promised one of
-	// a declared method, whose bodies in the project are part of effect. A
-	// function type does not show the parameters of the function behind it.
+	// readonly marks a parameter of a deeply readonly type.
 	readonly bool
-	promised bool
 }
 
 // applyCall applies what a callee does to the arguments of a call, and
@@ -62,7 +59,7 @@ func (walker *ownershipWalker) runs(effects *functionEffects) {
 	walker.summary.callsBack = walker.summary.callsBack || effects.callsBack
 
 	for symbol := range effects.written {
-		walker.changedHolders(walker.symbolHolders(symbol))
+		walker.changedHolders(walker.symbolHolders(symbol), true)
 	}
 }
 
@@ -97,7 +94,7 @@ func (walker *ownershipWalker) applyEffect(node *shimast.Node, lent *lentArgumen
 	}
 
 	if lent.effect.changed && len(lent.holders) > settings.EmptyLength {
-		walker.changedHolders(lent.holders)
+		walker.changedHolders(lent.holders, lent.changes())
 		walker.changesLent(node, lent.holders, lent.placed())
 	}
 
@@ -302,7 +299,7 @@ func (lent *lentArgument) changes() bool {
 		return lent.callbackChanges
 	}
 
-	return lent.effect.changed && (lent.effect.written || !lent.readonly || !lent.promised)
+	return lent.effect.written || lent.effect.unseen && !lent.readonly
 }
 
 // lentPair reports two arguments that share a holder when one of them can be
@@ -329,8 +326,8 @@ func (walker *ownershipWalker) lentPair(together, calleeName string, first, seco
 	switch {
 	case changing.callback:
 		how = "the function passed as " + how
-	case changing.readonly && !changing.promised:
-		how += ": readonly in a function type does not bind the function behind it"
+	case changing.readonly:
+		how += ": readonly does not bind the function that is called"
 	default:
 	}
 
@@ -516,7 +513,6 @@ func (walker *ownershipWalker) lentThrough(argument, parameter *shimast.Node, ef
 	lent := lentArgument{
 		node: argument, declared: nil, parameter: declarationName(parameter), holders: nil, effect: effect,
 		callback: false, callbackChanges: false, readonly: walker.analyzer.readonlyParameter(parameter), into: "",
-		promised: isDeclaredMethod(parameter.Parent),
 	}
 
 	if parameter.Type() != nil && parameter.AsParameterDeclaration().DotDotDotToken == nil {
@@ -557,7 +553,7 @@ func (walker *ownershipWalker) lentReceiver(
 	parameter := thisParameterOf(declaration)
 	lent := lentArgument{
 		node: nil, declared: nil, parameter: thisKeyword, holders: nil, effect: effects.receiver, callback: false,
-		callbackChanges: false, readonly: false, promised: isDeclaredMethod(declaration), into: "",
+		callbackChanges: false, readonly: false, into: "",
 	}
 
 	if node.Kind == shimast.KindNewExpression ||
@@ -571,7 +567,7 @@ func (walker *ownershipWalker) lentReceiver(
 	lent.holders = unionOfHolders(walker.holdersOf(lent.node), walker.declarationHolders(lent.node))
 
 	lent.readonly = !walker.analyzer.isMisled(lent.node) &&
-		walker.analyzer.readonlyThroughout(walker.analyzer.checker.GetTypeAtLocation(lent.node))
+		walker.analyzer.hasReadonlyFields(walker.analyzer.checker.GetTypeAtLocation(lent.node))
 
 	if parameter != nil {
 		lent.declared = walker.analyzer.shapeOf(parameter.Type())

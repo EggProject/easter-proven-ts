@@ -89,7 +89,7 @@
         "file": "src/services-called-together.ts",
         "line": 83,
         "contains": [
-          "view and view are passed to Promise.all together, and parameter this of view.lower can change them"
+          "view and view are passed to Promise.all together, and parameter this of view.lower can change them: readonly does not bind the function that is called"
         ]
       },
       {
@@ -97,7 +97,15 @@
         "file": "src/services-called-together.ts",
         "line": 93,
         "contains": [
-          "names and names are passed to use together, and parameter first of use can change them: readonly in a function type does not bind the function behind it"
+          "names and names are passed to use together, and parameter first of use can change them: readonly does not bind the function that is called"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/services-called-together.ts",
+        "line": 141,
+        "contains": [
+          "view and view are passed to Promise.all together, and parameter view of lowered can change them"
         ]
       },
       {

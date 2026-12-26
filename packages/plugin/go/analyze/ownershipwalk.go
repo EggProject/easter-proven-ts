@@ -780,18 +780,19 @@ func (walker *ownershipWalker) writtenThrough(container *shimast.Node) {
 	}
 
 	if skipOuter(container).Kind == shimast.KindSuperKeyword {
-		walker.changedHolders([]*holder{walker.receiver})
+		walker.changedHolders([]*holder{walker.receiver}, true)
 
 		return
 	}
 
-	walker.changedHolders(walker.containerHolders(container))
+	walker.changedHolders(walker.containerHolders(container), true)
 }
 
 // changedHolders records in a summary that the values of holders are changed:
 // an argument, a variable declared outside the function, or an object of
-// which nobody knows whose it is.
-func (walker *ownershipWalker) changedHolders(holders []*holder) {
+// which nobody knows whose it is. written is false when only a method without a
+// visible body can do it, and a readonly type stands before it.
+func (walker *ownershipWalker) changedHolders(holders []*holder, written bool) {
 	if walker.summary == nil {
 		return
 	}
@@ -805,7 +806,7 @@ func (walker *ownershipWalker) changedHolders(holders []*holder) {
 		case holderLocal, holderConstructed:
 		case holderParameter:
 			effect := walker.effectOn(current)
-			effect.changed, effect.written = true, true
+			effect.changed, effect.written = true, effect.written || written
 		case holderOuter, holderCaptured:
 			walker.summary.written[current.symbol] = true
 		default:

@@ -99,6 +99,31 @@ func (analyzer *Analyzer) readonlyMembers(
 		})
 }
 
+// hasReadonlyFields reports whether a method without a visible body cannot
+// change the object it is called on through the type of that object. Another
+// function in the place of a method is no matter here: what it does is part of
+// the effects of the call.
+func (analyzer *Analyzer) hasReadonlyFields(current *shimchecker.Type) bool {
+	if constraint := analyzer.checker.GetBaseConstraintOfType(current); constraint != nil {
+		current = constraint
+	}
+
+	if current.Flags()&shimchecker.TypeFlagsObject == noFlags || shimchecker.IsTupleType(current) ||
+		shimchecker.Checker_isArrayType(analyzer.checker, current) || analyzer.namedOutside(current) {
+		return analyzer.readonlyThroughout(current)
+	}
+
+	properties := shimchecker.Checker_getPropertiesOfType(analyzer.checker, current)
+
+	return len(properties) > settings.EmptyLength &&
+		len(shimchecker.Checker_getIndexInfosOfType(analyzer.checker, current)) == settings.EmptyLength &&
+		all(properties, func(property *shimast.Symbol) bool {
+			return property.Flags()&shimast.SymbolFlagsMethod != noFlags ||
+				analyzer.checker.IsReadonlySymbol(property) &&
+					analyzer.readonlyThroughout(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property))
+		})
+}
+
 // isMethodReplaced reports whether the project writes a member under a name,
 // or under one that is not known.
 func (analyzer *Analyzer) isMethodReplaced(name string) bool {

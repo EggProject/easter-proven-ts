@@ -574,6 +574,25 @@ export function use(box: { readonly price: number } | undefined): PositiveOrZero
 	expectCases(test, cases)
 }
 
+// TestServiceIsSharedBesideFunctionsWithoutAName verifies that a function that
+// the project stores under a name nobody knows does not end the two calls of a
+// service that has only methods.
+func TestServiceIsSharedBesideFunctionsWithoutAName(test *testing.T) {
+	test.Parallel()
+
+	expectMessages(test, analyzeSource(test, `
+export class Emitter {
+  private readonly listeners: Record<string, () => void> = {};
+  on(name: string, listener: () => void): void { this.listeners[name] = listener; }
+}
+interface Service { users(): Promise<number>; items(): Promise<number> }
+export async function both(service: Service): Promise<number> {
+  const [users, items] = await Promise.all([service.users(), service.items()]);
+  return users + items;
+}
+`))
+}
+
 // TestMethodReplacedUnderAKeyInBrackets verifies that a method counts with the
 // function a property descriptor puts in its place, however the descriptor
 // writes the key.

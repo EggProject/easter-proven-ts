@@ -92,3 +92,53 @@ export function twice(
 ): void {
   use(names, names);
 }
+
+async function load(service: Service): Promise<number> {
+  return service.users();
+}
+
+// Between the two calls stands a function whose body writes nothing.
+export async function loaded(service: Service): Promise<number> {
+  const [first, second] = await Promise.all([load(service), load(service)]);
+
+  return first + second;
+}
+
+export class Page {
+  private readonly service: Service;
+
+  constructor(service: Service) {
+    this.service = service;
+  }
+
+  async users(): Promise<number> {
+    return this.service.users();
+  }
+
+  async items(): Promise<number> {
+    return this.service.items();
+  }
+
+  async everything(): Promise<number> {
+    const [users, items] = await Promise.all([this.users(), this.items()]);
+
+    return users + items;
+  }
+}
+
+export async function ofKind<Kind extends Service>(service: Kind): Promise<number> {
+  const [users, items] = await Promise.all([service.users(), service.items()]);
+
+  return users + items;
+}
+
+async function lowered(view: View): Promise<number> {
+  return view.lower();
+}
+
+// CP403: the write of the class is found behind another function, too.
+export async function loweredTwice(view: View): Promise<number> {
+  const [first, second] = await Promise.all([lowered(view), lowered(view)]);
+
+  return first + second;
+}
