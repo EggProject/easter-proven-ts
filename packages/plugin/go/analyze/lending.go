@@ -97,7 +97,7 @@ func (prover *prover) lendingOf(
 // function goes on.
 func (prover *prover) disturbedAt(call *shimast.Node, effects *functionEffects, index int) valueDisturbance {
 	disturbed := effects.disturbed.at(index)
-	disturbed.held = disturbed.held || disturbed.later && !settlesHere(prover.analyzer, call, prover.scope)
+	disturbed.held = disturbed.held || disturbed.outlasts(prover.analyzer, call, prover.scope)
 
 	return disturbed
 }

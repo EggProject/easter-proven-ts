@@ -3,6 +3,20 @@
     "exit": 2,
     "diagnostics": [
       {
+        "code": "CP401",
+        "file": "src/argument-behind-a-list.ts",
+        "line": 21,
+        "contains": [
+          "item is used after it was moved into parameter first of keep at src/argument-behind-a-list.ts:17, which stores it at src/argument-behind-a-list.ts:12."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/argument-behind-a-list.ts",
+        "line": 21,
+        "contains": ["Contract not proven for return value of storedWrong."]
+      },
+      {
         "code": "CP200",
         "file": "src/borrowed-in-callback.ts",
         "line": 13,
@@ -113,6 +127,12 @@
         ]
       },
       {
+        "code": "CP200",
+        "file": "src/object-behind-a-class.ts",
+        "line": 19,
+        "contains": ["Contract not proven for return value of storedWrong."]
+      },
+      {
         "code": "CP403",
         "file": "src/one-object-in-two-parts.ts",
         "line": 16,
@@ -175,6 +195,22 @@
         "file": "src/weak-reference.ts",
         "line": 8,
         "contains": ["Contract not proven for return value of priceOf"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/work-after-a-failure.ts",
+        "line": 19,
+        "contains": [
+          "item is changed or given away while lower still uses it: that call was started before, and goes on after its await at src/work-after-a-failure.ts:7."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/work-after-a-failure.ts",
+        "line": 22,
+        "contains": [
+          "Contract violated: return value of caughtWrong can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
       }
     ]
   }

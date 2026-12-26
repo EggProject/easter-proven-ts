@@ -486,6 +486,9 @@ type ownershipWalker struct {
 	// captured, and rejected are those a promise can be rejected with.
 	enclosed map[*holder]bool
 	rejected map[*holder]bool
+	// abandoned are the holders of what calls can still use after the code that
+	// is walked ended with an error (abandons).
+	abandoned map[*holder]startedUse
 	// sharedParts are the holders that the names of a pattern have in common.
 	sharedParts map[*shimast.Node]*holder
 	// capturedNames remembers what a nested function captures.
@@ -534,7 +537,7 @@ func (analyzer *Analyzer) newOwnershipWalker(file *shimast.SourceFile, function 
 		visited: map[*shimast.Node]bool{}, statementKinds: nil, expressionKinds: nil, holderKinds: nil,
 		former: map[formerValue]*holder{}, pending: map[*shimast.Node]*shimast.Symbol{},
 		thrown: nil, unnamed: map[*shimast.Symbol]bool{}, finishing: settings.EmptyLength, moves: settings.EmptyLength,
-		enclosed: map[*holder]bool{}, rejected: map[*holder]bool{},
+		enclosed: map[*holder]bool{}, rejected: map[*holder]bool{}, abandoned: map[*holder]startedUse{},
 		capturedNames: map[*shimast.Node][]capturedName{}, laterFunctions: map[*shimast.Node]*laterCode{},
 		functionNames: map[*shimast.Node]*functionNames{}, sharedParts: map[*shimast.Node]*holder{},
 	}
@@ -667,7 +670,8 @@ func (walker *ownershipWalker) keepsProperties(function *shimast.Node) {
 // isParameterProperty reports whether a parameter of a constructor declares a
 // field, too.
 func isParameterProperty(parameter *shimast.Node) bool {
-	return parameter.ModifierFlags()&shimast.ModifierFlagsParameterPropertyModifier != noFlags
+	return parameter.Kind == shimast.KindParameter &&
+		parameter.ModifierFlags()&shimast.ModifierFlagsParameterPropertyModifier != noFlags
 }
 
 // bindArguments binds the parameters of a function to the holders of its

@@ -29,7 +29,7 @@ type valueGroup struct {
 	givenBack, thrown, unknown bool
 
 	// The fields from here on are joined.
-	changed, held, later, returned, asserted bool
+	changed, held, later, returned, asserted, abandoned bool
 	// outside is set when a value of it can come from outside the function.
 	outside bool
 	// given is set when a value of it is a parameter of a nested function: only
@@ -46,7 +46,7 @@ func newValueGroup() *valueGroup {
 	return &valueGroup{
 		joinedTo: nil, entries: settings.EmptyLength, changed: false, held: false, later: false, returned: false,
 		asserted: false, outside: false, given: false, handed: false, leaving: nil, arriving: nil, keepers: nil,
-		givenBack: false, thrown: false, unknown: false, usedAfter: nil,
+		givenBack: false, thrown: false, unknown: false, usedAfter: nil, abandoned: false,
 	}
 }
 
@@ -106,13 +106,14 @@ func (group *valueGroup) disturb(value valueDisturbance) {
 	group.changed = group.changed || value.changed
 	group.held = group.held || value.held
 	group.later = group.later || value.later
+	group.abandoned = group.abandoned || value.abandoned
 	group.asserted = group.asserted || value.asserted
 }
 
 func (group *valueGroup) disturbance() valueDisturbance {
 	return valueDisturbance{
 		changed: group.changed, held: group.held, later: group.later, returned: group.returned,
-		asserted: group.asserted, linked: group.entries > singleArgument,
+		asserted: group.asserted, linked: group.entries > singleArgument, abandoned: group.abandoned,
 	}
 }
 
@@ -390,6 +391,7 @@ func (reader *groupReader) unseen(groups ...*valueGroup) {
 	for _, group := range groups {
 		group.disturb(valueDisturbance{
 			changed: true, held: true, later: false, returned: false, asserted: false, linked: false,
+			abandoned: false,
 		})
 	}
 }
@@ -397,12 +399,14 @@ func (reader *groupReader) unseen(groups ...*valueGroup) {
 func (group *valueGroup) hold() {
 	group.disturb(valueDisturbance{
 		changed: false, held: true, later: false, returned: false, asserted: false, linked: false,
+		abandoned: false,
 	})
 }
 
 func (group *valueGroup) change() {
 	group.disturb(valueDisturbance{
 		changed: true, held: false, later: false, returned: false, asserted: false, linked: false,
+		abandoned: false,
 	})
 }
 

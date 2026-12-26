@@ -429,6 +429,11 @@ func (walker *ownershipWalker) storedArguments(node, callee *shimast.Node, metho
 		arguments = arguments[:min(len(arguments), singleArgument)]
 	}
 
+	if spread := slices.IndexFunc(arguments, isSpread); spread >= settings.FirstElement {
+		// The elements of a spread argument have positions that are not known.
+		first = min(first, spread)
+	}
+
 	for _, argument := range arguments[min(first, len(arguments)):] {
 		if argument.Kind == shimast.KindSpreadElement {
 			argument = argument.Expression()
