@@ -1,4 +1,4 @@
-// Builds the platform packages of the solvers the plugin ships (packages/<solver>-<platform>, for example packages/z3-linux-x64). For each platform it downloads the pinned wheel from PyPI, checks the wheel's SHA-256, extracts the pinned files and checks each file's SHA-256. The pins are packages/plugin/go/solvers/binaries.json, the same digests the plugin checks at every run. A package whose files already match is left as it is, and the wheels are handled one after the other, so only one is in memory at a time. Arguments: the platforms to build (linux-x64, darwin-arm64, ...); without arguments every platform is built. See docs/wiki/Inside-the-Solver.md for why z3 is a pinned binary over stdin.
+// Builds the platform packages of the solvers the plugin ships (packages/<solver>-<platform>, for example packages/z3-linux-x64). For each platform it downloads the pinned wheel from PyPI, checks the wheel's SHA-256, extracts the pinned files and checks each file's SHA-256. The pins are packages/plugin/go/solvers/binaries.json, the same digests the plugin checks at every run. A package whose files already match is left as it is, and the wheels are handled one after the other, so only one is in memory at a time. Arguments: the platforms to build (linux-x64, darwin-arm64, ..., or current for the one of this computer); without arguments every platform is built. See docs/wiki/Inside-the-Solver.md for why z3 is a pinned binary over stdin.
 import {
   ARGUMENTS_START,
   BINARIES_PATH,
@@ -62,6 +62,9 @@ const pinnedSolvers = async () => {
   );
   return parsed;
 };
+
+// The argument that stands for the platform of this computer.
+const CURRENT = "current";
 
 /**
  * The npm name of the platform this process runs on, for example linux-x64.
@@ -196,7 +199,10 @@ const buildSolverPackages = async (platforms) =>
   buildInOrder(plannedBuilds(await pinnedSolvers(), platforms));
 
 if (import.meta.main) {
-  const built = await buildSolverPackages(process.argv.slice(ARGUMENTS_START));
+  const platforms = process.argv.slice(ARGUMENTS_START);
+  const built = await buildSolverPackages(
+    platforms.map((platform) => (platform === CURRENT ? currentPlatform() : platform)),
+  );
   for (const directory of built) {
     console.log(`built and verified ${directory}`);
   }

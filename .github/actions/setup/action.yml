@@ -1,18 +1,15 @@
 name: Setup
-description: Installs the pinned Node.js and the pinned npm packages (typescript, ttsc with its Go toolchain, the linters).
+description: Installs the pinned Node.js and golangci-lint with mise, by mise.toml and mise.lock, and the pinned npm packages (typescript, ttsc with its Go toolchain, Turborepo, the other linters).
 
 runs:
   using: composite
   steps:
-    - id: caches
-      uses: ./.github/actions/cache-trust
-
-    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+    - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
       with:
-        node-version: 26.15.1
-        cache: ${{ steps.caches.outputs.trusted == 'true' && 'npm' || '' }}
-        # Otherwise it restores a cache without being asked when package.json names its package manager.
-        package-manager-cache: false
+        version: 2026.12.18
+        sha256: a893a2fe6f59886986587b6aaa982cd0d7f978eba68b30a5e0959ad564183438
+        # A cache could come from an earlier commit of the pull request (../cache-trust/action.yml).
+        cache: false
 
     - name: Install the pinned packages
       shell: bash

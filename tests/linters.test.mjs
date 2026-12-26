@@ -1,6 +1,5 @@
 // Tests that the linters reject what the rules of the repository forbid: each lints a text with a deliberate error, with the configuration of the repository.
 import {
-  GOLANGCI_LINT_ARCHIVES,
   GO_LINT_CONFIGURATION_PATH,
   GO_VERSION,
   OXLINT_CONFIGURATION_PATH,
@@ -10,8 +9,8 @@ import {
 } from "#scripts/settings.mjs";
 import assert from "node:assert/strict";
 import { bundledGo } from "#scripts/go-environment.mjs";
-import { installGolangciLint } from "#scripts/install-golangci-lint.mjs";
 import path from "node:path";
+import { pinnedGolangciLint } from "#scripts/golangci-lint.mjs";
 import { runCaptured } from "#scripts/child-process.mjs";
 import { test } from "node:test";
 import { withDirectory } from "./setup-fakes.mjs";
@@ -54,14 +53,28 @@ await test("Oxlint rejects a number without a name", async () => {
   assert.match(output, /no-magic-numbers\)?: .*4321/u);
 });
 
-// Only the platforms with a pinned golangci-lint can run it; the container and the continuous integration do.
-const canLintGo = GOLANGCI_LINT_ARCHIVES.has(`${process.platform}-${process.arch}`);
+/**
+ * Whether this computer has the pinned golangci-lint. The container and the continuous integration need it.
+ * @returns {Promise<boolean>} True when it has.
+ * @throws {Error} In continuous integration, when it has not.
+ */
+const canLintGo = async () => {
+  try {
+    await pinnedGolangciLint();
+    return true;
+  } catch (error) {
+    if ((process.env.CI ?? "") !== "" || (process.env.GITHUB_ACTIONS ?? "") !== "") {
+      throw error;
+    }
+    return false;
+  }
+};
 
 await test(
   "golangci-lint rejects a number without a name",
-  { skip: canLintGo ? false : "NOTICE: no golangci-lint is pinned for this platform" },
+  { skip: (await canLintGo()) ? false : "NOTICE: the pinned golangci-lint is not installed" },
   async () => {
-    const [linter, goBinary] = await Promise.all([installGolangciLint(), bundledGo()]);
+    const [linter, goBinary] = await Promise.all([pinnedGolangciLint(), bundledGo()]);
     const { output, status } = await withDirectory(async (directory) => {
       await writeFile(path.join(directory, "go.mod"), `module sample\n\ngo ${GO_VERSION}\n`);
       await writeFile(

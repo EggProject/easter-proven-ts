@@ -1,0 +1,7 @@
+{
+  "name": "rule2-foreign-contract",
+  "private": true,
+  "scripts": {
+    "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"
+  }
+}

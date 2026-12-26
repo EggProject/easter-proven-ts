@@ -1,0 +1,7 @@
+{
+  "name": "steel-thread-fixed",
+  "private": true,
+  "scripts": {
+    "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"
+  }
+}

@@ -1,4 +1,4 @@
-// Fixture-based integration tests: every directory under tests/fixtures with an expect.json is checked with `ttsc check`, optionally built with `ttsc build --emit`, and the emitted JavaScript is executed with node.
+// Fixture-based integration test, started in the folder of a fixture by the task check:fixtures of its package.json: the fixture is checked with `ttsc check`, optionally built with `ttsc build --emit`, and the emitted JavaScript is executed with node.
 //
 // The expect.json of a fixture has check (exit, diagnostics: code, file, line, contains, and crashes, a text the output of a check that crashes contains), the exact multiset of (code, file, line); build (exit, and notWritten, the emitted files a failed build must not write), optional; runtime (module, expression, and returns, throws and message, resolves, or rejects and message), optional, where module is the emitted module; hasByteMarkers, optional, true when a marker such as {{ED A0 80}} in a file stands for bytes that are not valid UTF-8, which the test writes into a copy of the fixture. resolves and rejects require a promise: an async function rejects instead of throwing.
 import {
@@ -10,11 +10,11 @@ import {
 } from "#scripts/settings.mjs";
 import { cp, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { parseDiagnostics, runTtsc } from "#scripts/ttsc-diagnostics.mjs";
-import { suite, test } from "node:test";
 import assert from "node:assert/strict";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { test } from "node:test";
 import vm from "node:vm";
 
 /**
@@ -181,12 +181,6 @@ const checkBuild = async (expectation, name, directory) => {
   }
 };
 
-const entries = await readdir(FIXTURES_PATH, { withFileTypes: true });
-const fixtures = entries
-  .filter((entry) => entry.isDirectory())
-  .map((entry) => entry.name)
-  .toSorted(compareText);
-
 /**
  * Writes the bytes the markers of a file name in place of the markers. Latin-1 has one character for each byte, so every other byte stays as it is.
  * @param {string} file - The file.
@@ -258,13 +252,8 @@ const checkFixture = async (name) => {
   }
 };
 
-// A fixture uses about one processor, for ttsc and z3, so as many fixtures run side by side as there are processors.
-await suite("fixtures", { concurrency: os.availableParallelism() }, async () => {
-  await Promise.all(
-    fixtures.map(async (name) => {
-      await test(`fixture ${name}`, async () => {
-        await checkFixture(name);
-      });
-    }),
-  );
+const name = path.basename(process.cwd());
+
+await test(`fixture ${name}`, async () => {
+  await checkFixture(name);
 });

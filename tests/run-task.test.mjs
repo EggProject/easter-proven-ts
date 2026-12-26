@@ -1,0 +1,173 @@
+// Tests how a task of Turborepo runs (scripts/run-task.mjs): its result is stored only when it succeeded, read exactly what turbo.json states, and no file changed in the meantime, because Turborepo stores nothing of a task that fails. The program runs as a copy in a repository of its own, where small programs stand in for Turborepo and strace.
+import {
+  ARGUMENTS_START,
+  COMMAND_FAILED,
+  PROJECT_NAME,
+  SCRIPTS_PATH,
+  SUCCESS,
+} from "#scripts/settings.mjs";
+import { cp, realpath, writeFile } from "node:fs/promises";
+import { pathWith, withDirectory, writeExecutable } from "./setup-fakes.mjs";
+import { runCaptured, runCapturedBytes, runInherited } from "#scripts/child-process.mjs";
+import assert from "node:assert/strict";
+import path from "node:path";
+import { test } from "node:test";
+
+/**
+ * How a task runs: the file that strace sees the command open, the inputs that turbo.json states, the exit status of the command, the hash that Turborepo computes after the run, and whether the run is traced.
+ * @typedef {{ readonly opened?: string, readonly inputs?: readonly string[], readonly exit?: number, readonly hashAfterwards?: string, readonly isTraced?: boolean }} Situation
+ */
+
+const TASK = "check:one";
+const HASH = "the-hash";
+const SUCCEEDING = {
+  exit: SUCCESS,
+  hashAfterwards: HASH,
+  inputs: ["one.txt"],
+  isTraced: true,
+  opened: "one.txt",
+};
+// Runs the command and gives FAKE_TRACE as what strace wrote about it.
+const FAKE_STRACE = `#!/bin/sh
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --output=*) cp "$FAKE_TRACE" "\${1#--output=}.1" ;;
+    --*) ;;
+    *) break ;;
+  esac
+  shift
+done
+"$@"
+`;
+// Prints the environment that the task gets, and ends with its argument as the status.
+const COMMAND = `console.log(JSON.stringify({ ci: process.env.CI, turborepo: Object.keys(process.env).filter((name) => name.startsWith("TURBO_")) }));
+process.exitCode = Number(process.argv[${String(ARGUMENTS_START)}]);
+`;
+
+/**
+ * Writes the programs that stand in for Turborepo and strace, and what they answer.
+ * @param {string} directory - The repository.
+ * @param {Required<Situation>} situation - How the task runs.
+ * @returns {Promise<Record<string, string>>} The environment that finds them.
+ */
+const writeFakes = async (directory, { hashAfterwards, inputs, opened }) => {
+  const [programs, trace, plan] = ["programs", "trace.txt", "plan.json"].map((name) =>
+    path.join(directory, "node_modules", name),
+  );
+  const planned = {
+    directory: "",
+    hash: hashAfterwards,
+    inputs: Object.fromEntries(inputs.map((file) => [file, "digest"])),
+    task: TASK,
+    taskId: `//#${TASK}`,
+  };
+  const target = path.join(directory, opened);
+  const turborepo = path.join(directory, "node_modules", ".bin", "turbo");
+  await writeExecutable(path.join(programs, "strace"), FAKE_STRACE);
+  await writeExecutable(turborepo, `#!/bin/sh\ncat "${plan}"\n`);
+  await writeFile(plan, JSON.stringify({ globalCacheInputs: { files: {} }, tasks: [planned] }));
+  await writeFile(trace, `openat(AT_FDCWD<${directory}>, "${target}", O_RDONLY) = 3<${target}>\n`);
+  return { FAKE_TRACE: trace, PATH: pathWith(programs) };
+};
+
+/**
+ * Writes the files of the repository, with a copy of the scripts.
+ * @param {string} directory - The repository.
+ * @param {Required<Situation>} situation - How the task runs.
+ * @returns {Promise<void>} When they are written.
+ */
+const writeRepository = async (directory, { inputs, isTraced }) => {
+  await cp(SCRIPTS_PATH, path.join(directory, "scripts"), {
+    filter: (file) => !file.includes("node_modules"),
+    recursive: true,
+  });
+  const files = {
+    ".gitignore": "node_modules/\n",
+    "command.mjs": COMMAND,
+    "one.txt": "",
+    "package-lock.json": JSON.stringify({ packages: {} }),
+    "turbo-cache-key.json": JSON.stringify({ traced: isTraced }),
+    "turbo.json": JSON.stringify({ globalDependencies: [], tasks: { [`//#${TASK}`]: { inputs } } }),
+    "two.txt": "",
+  };
+  await Promise.all(
+    Object.entries(files).map(async ([file, text]) => writeFile(path.join(directory, file), text)),
+  );
+  const git = await runCaptured("git", ["init", "--quiet"], { directory });
+  assert.equal(git.status, SUCCESS, git.output);
+};
+
+/**
+ * Runs a task in a repository of its own that has the files one.txt and two.txt.
+ * @param {Situation} given - How it runs, where that differs from a run that succeeds.
+ * @returns {Promise<import("#scripts/child-process.mjs").CapturedRun>} The exit status and the output.
+ */
+const runTask = async (given) => {
+  const situation = { ...SUCCEEDING, ...given };
+  return withDirectory(async (created) => {
+    // On macOS the temporary folder is a link, and the programs see the folder that it leads to.
+    const directory = await realpath(created);
+    await writeRepository(directory, situation);
+    const fakes = await writeFakes(directory, situation);
+    const command = [process.execPath, "command.mjs", String(situation.exit)];
+    return runCaptured(process.execPath, ["scripts/run-task.mjs", ...command], {
+      directory,
+      environment: {
+        ...fakes,
+        TURBO_HASH: HASH,
+        TURBO_TOKEN: "secret",
+        npm_lifecycle_event: TASK,
+        npm_package_name: PROJECT_NAME,
+      },
+    });
+  });
+};
+
+await test("a task that reads what it states succeeds, as in continuous integration and without the variables of Turborepo", async () => {
+  const { output, status } = await runTask({});
+  assert.equal(status, SUCCESS, output);
+  assert.deepEqual(JSON.parse(output), { ci: "true", turborepo: [] });
+});
+
+await test("a task that reads a file it does not state fails, so its result is not stored", async () => {
+  const { output, status } = await runTask({ inputs: [], opened: "two.txt" });
+  assert.notEqual(status, SUCCESS);
+  assert.match(output, /^✖ \/\/#check:one reads two\.txt, but turbo\.json does not state it$/mu);
+});
+
+await test("a task that states a file it does not read fails", async () => {
+  const { output, status } = await runTask({ inputs: ["one.txt", "two.txt"] });
+  assert.notEqual(status, SUCCESS);
+  assert.match(output, /^✖ \/\/#check:one does not read two\.txt, but turbo\.json states it$/mu);
+});
+
+await test("a result is not stored under the hash of files that changed in the run", async () => {
+  const { output, status } = await runTask({ hashAfterwards: "another-hash" });
+  assert.notEqual(status, SUCCESS);
+  assert.match(output, /^✖ a file that \/\/#check:one states changed in the run$/mu);
+});
+
+await test("a failed task keeps its own message", async () => {
+  const { output, status } = await runTask({ exit: COMMAND_FAILED, opened: "two.txt" });
+  assert.equal(status, COMMAND_FAILED, output);
+  assert.doesNotMatch(output, /✖/u);
+});
+
+await test("without strace a task runs untraced", async () => {
+  const { output, status } = await runTask({ isTraced: false, opened: "two.txt" });
+  assert.equal(status, SUCCESS, output);
+  assert.deepEqual(JSON.parse(output), { turborepo: [] });
+});
+
+await test("a program that cannot start, or that a signal ends, has not succeeded", async () => {
+  const missing = path.join(import.meta.dirname, "missing-program");
+  const killed = ["-e", "process.kill(process.pid, 'SIGKILL')"];
+  const runs = await Promise.all([
+    runCaptured(missing, [], {}),
+    runCapturedBytes(missing, [], {}),
+    runInherited(missing, [], {}),
+    runCaptured(process.execPath, killed, {}),
+  ]);
+  const statuses = runs.map((run) => (typeof run === "number" ? run : run.status));
+  assert.ok(!statuses.includes(SUCCESS), statuses.join(", "));
+});

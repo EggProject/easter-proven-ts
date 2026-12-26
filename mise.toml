@@ -1,0 +1,7 @@
+# The programs that mise installs for this repository, on a computer, in the container and in the CI, each checked against the digest in mise.lock. After a change of a version run: mise lock --platform linux-x64,linux-arm64,macos-arm64. The npm packages stand in package.json, and Go comes with ttsc.
+[tools]
+node = "26.15.1"
+"aqua:golangci/golangci-lint" = "2.16.0"
+
+[settings]
+lockfile = true

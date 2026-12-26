@@ -1,6 +1,9 @@
 {
   "name": "config-disabled",
   "private": true,
+  "scripts": {
+    "check:fixtures": "node ../../../scripts/run-task.mjs node --test ../../fixtures.test.mjs"
+  },
   "devDependencies": {
     "@easter-proven-ts/plugin": "0.0.0-development"
   }
