@@ -19,6 +19,26 @@ func isAssignmentOperator(kind shimast.Kind) bool {
 	return kind >= shimast.KindFirstAssignment && kind <= shimast.KindLastAssignment
 }
 
+// isLogicalAssignment reports whether an operator is &&=, ||= or ??=: it
+// stores the value on its right as it is, and only when the value on its left
+// decides so.
+func isLogicalAssignment(kind shimast.Kind) bool {
+	return kind == shimast.KindAmpersandAmpersandEqualsToken || kind == shimast.KindBarBarEqualsToken ||
+		kind == shimast.KindQuestionQuestionEqualsToken
+}
+
+// givesRight reports whether a binary expression is the value on its right.
+func givesRight(operator shimast.Kind) bool {
+	return operator == shimast.KindCommaToken || operator == shimast.KindEqualsToken
+}
+
+// givesEither reports whether a binary expression is the value on its left or
+// the one on its right.
+func givesEither(operator shimast.Kind) bool {
+	return operator == shimast.KindAmpersandAmpersandToken || operator == shimast.KindBarBarToken ||
+		operator == shimast.KindQuestionQuestionToken || isLogicalAssignment(operator)
+}
+
 // assignedNames returns the names of every identifier assigned in node (see
 // assignedExpression), outside nested functions, and none for nil.
 func assignedNames(node *shimast.Node) map[string]bool {
@@ -135,12 +155,16 @@ type scopeNames struct {
 	volatile map[string]bool
 	// unstable are the names mentioned anywhere other than a read.
 	unstable map[string]bool
-	// escaping are the names a nested function mentions other than a read: it
-	// can alias or change the value whenever it is called.
+	// escaping are the names a nested function mentions other than a read, and
+	// those another file can name: it can alias or change the value whenever
+	// it is called.
 	escaping map[string]bool
 	// inlined reports whether a function is analysed as code of the scope
 	// (the callback of an inlined forEach).
 	inlined func(function *shimast.Node) bool
+	// keepsParts reports whether nested code only reads from the object a name
+	// stands for.
+	keepsParts func(identifier *shimast.Node) bool
 }
 
 // scanScope finds, by name, the bindings that nested functions assign
@@ -150,14 +174,20 @@ type scopeNames struct {
 // most one parameter. An array or object literal stored in such a binding
 // could be changed or aliased, so its known contents are not kept. Matching
 // by name only makes both sets larger, never smaller.
-func scanScope(scope []*shimast.Node, inlined func(function *shimast.Node) bool) scopeNames {
+func (analyzer *Analyzer) scanScope(scope []*shimast.Node) scopeNames {
 	names := scopeNames{
-		volatile: map[string]bool{}, unstable: map[string]bool{}, escaping: map[string]bool{}, inlined: inlined,
+		volatile: map[string]bool{}, unstable: map[string]bool{}, escaping: map[string]bool{},
+		inlined: analyzer.isInlinedForEachCallback, keepsParts: analyzer.keepsParts,
 	}
 
 	for _, node := range scope {
 		if node != nil {
 			names.scan(node)
+		}
+
+		for _, name := range exportedNames(node) {
+			names.unstable[name] = true
+			names.escaping[name] = true
 		}
 	}
 
@@ -177,7 +207,11 @@ func parameterCode(function *shimast.Node) []*shimast.Node {
 		switch node.Kind {
 		case shimast.KindBindingElement:
 			code = append(code, node.PropertyName(), node.Initializer())
-			node.Name().ForEachChild(visit)
+
+			// A place left out, as in [, second], has no name.
+			if name := node.Name(); name != nil {
+				name.ForEachChild(visit)
+			}
 		case shimast.KindParameter:
 			code = append(code, node.Initializer())
 			node.Name().ForEachChild(visit)
@@ -221,7 +255,8 @@ func (names scopeNames) scanNested(node *shimast.Node) {
 	addAssignedNames(names.volatile, node)
 	names.recordArrayUse(node)
 
-	if node.Kind == shimast.KindIdentifier && !isArrayRead(node) {
+	if node.Kind == shimast.KindIdentifier &&
+		(!isArrayRead(node) || !isDeclarationName(node) && !names.keepsParts(node)) {
 		names.escaping[node.Text()] = true
 	}
 
@@ -264,7 +299,7 @@ func isArrayRead(identifier *shimast.Node) bool {
 // isReadOf reports whether access reads a property or an element of
 // identifier without writing it.
 func isReadOf(access, identifier *shimast.Node) bool {
-	return access.Expression() == identifier && !isWriteTarget(access)
+	return access.Expression() == identifier && !isWritten(access)
 }
 
 // isArrayPropertyRead reports whether a property access reads a field or the
@@ -301,60 +336,4 @@ func isArrayOperationRead(access, call *shimast.Node) bool {
 	}
 
 	return name == includesMethod || isCallback(skipOuter(call.Arguments()[settings.FirstElement]))
-}
-
-// callOf returns the call or the tagged template that calls node as a function,
-// or nil. Parentheses and assertions around the function keep its object.
-func callOf(node *shimast.Node) *shimast.Node {
-	node = withOuter(node)
-
-	parent := node.Parent
-	if parent == nil {
-		return nil
-	}
-
-	if parent.Kind == shimast.KindCallExpression && parent.Expression() == node ||
-		parent.Kind == shimast.KindTaggedTemplateExpression && parent.AsTaggedTemplateExpression().Tag == node {
-		return parent
-	}
-
-	return nil
-}
-
-// withOuter returns the outermost of the parentheses and assertions around a
-// node, or the node itself: skipOuter leads back to the node.
-func withOuter(node *shimast.Node) *shimast.Node {
-	for node.Parent != nil && skipOuter(node.Parent) != node.Parent {
-		node = node.Parent
-	}
-
-	return node
-}
-
-// isWriteTarget reports whether node is written by an assignment, ++, --, a
-// for...in, a for...of or delete, also as a part of a pattern.
-func isWriteTarget(node *shimast.Node) bool {
-	node = withOuter(node)
-
-	parent := node.Parent
-	if parent == nil {
-		return false
-	}
-
-	return parent.Kind == shimast.KindDeleteExpression || assignedExpression(parent) == node ||
-		isPatternPart(parent, node) && isWriteTarget(parent)
-}
-
-// isPatternPart reports whether node is a target inside parent when parent is
-// a pattern or a part of one.
-func isPatternPart(parent, node *shimast.Node) bool {
-	switch parent.Kind {
-	case shimast.KindArrayLiteralExpression, shimast.KindObjectLiteralExpression, shimast.KindSpreadElement,
-		shimast.KindSpreadAssignment:
-		return true
-	case shimast.KindPropertyAssignment:
-		return parent.Initializer() == node
-	default:
-		return false
-	}
 }

@@ -52,6 +52,7 @@ const MADE_UP = {
   [`${GO}/analyze/analyze.go`]: PREDICATE,
   [`${GO}/analyze/analyze_test.go`]: "",
   [`${GO}/diagnostic/diagnostic.go`]: "",
+  [`${GO}/analyze/testdata/programs.txt`]: "",
   [`${GO}/diagnostic/diagnostic_test.go`]: "",
   [`${GO}/go.mod`]: "",
   [`${GO}/internal/testenvironment/testenvironment.go`]: "",
@@ -69,8 +70,10 @@ const MADE_UP = {
   "tests/fixtures/coverage-calls/src/recursion.ts": "",
   "tests/fixtures/coverage-jsx-and-packages/src/main.tsx":
     'import type { ReactNode } from "react";\n',
-  "tests/fixtures/loops-wrong/src/main.ts": "",
+  "tests/fixtures/loops-wrong/src/main.ts": 'import type { Script } from "node:vm";\n',
   "tests/fixtures/steel-thread-buggy/src/discount.ts": "",
+  "tests/fixtures/steel-thread-buggy/tsconfig.json":
+    '{ "compilerOptions": { "types": ["node"] } }\n',
   "tests/run.test.mjs": "",
 };
 

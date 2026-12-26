@@ -1,4 +1,4 @@
-import type { NonEmptyString, PositiveOrZeroNumber, Owned, PositiveInteger } from "@easter-proven-ts/types";
+import type { NonEmptyString, PositiveOrZeroNumber, PositiveInteger } from "@easter-proven-ts/types";
 
 // Each function is proven only because the prover knows the conditions of
 // object fields: a field read carries the condition of the field, and an
@@ -43,7 +43,7 @@ export function halved(item: Item): Item {
 }
 
 // A literal stored in a constant keeps its field values.
-export function noted(item: Owned<Item>): Line {
+export function noted(item: Item): Line {
   const line: Line = { item, note: item.sku };
   return line;
 }

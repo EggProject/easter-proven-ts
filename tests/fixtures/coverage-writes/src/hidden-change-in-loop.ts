@@ -14,10 +14,6 @@ class Changer {
     this.box.price = -1;
     return "";
   }
-  public *[Symbol.iterator](): Generator<number> {
-    this.box.price = -1;
-    yield 1;
-  }
 }
 
 function lowered(left: Box, right: Box): number {
@@ -87,19 +83,6 @@ export function textWrong(changer: Changer): PositiveOrZeroNumber {
   for (let index = 0; index < 3; index++) {
     last = box.price;
     `${changer}`;
-  }
-  return last;
-}
-export function iteratorWrong(changer: Changer): PositiveOrZeroNumber {
-  const box = changer.box;
-  if (!(box.price >= 0 && box.price < 9)) {
-    return 0;
-  }
-  let last = 0;
-  for (let index = 0; index < 3; index++) {
-    last = box.price;
-    for (const _value of changer) {
-    }
   }
   return last;
 }

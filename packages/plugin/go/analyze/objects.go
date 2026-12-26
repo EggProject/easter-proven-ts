@@ -39,6 +39,15 @@ func (prover *prover) freshValue(declared *shape, label string, node *shimast.No
 		return fresh.withAbsent(absent), guarded
 	}
 
+	return prover.freshPresent(declared, label, node)
+}
+
+// freshPresent is freshValue for a type that is no union with undefined.
+func (prover *prover) freshPresent(declared *shape, label string, node *shimast.Node) (value, []smt.Term) {
+	if declared.kind == shapeAnything && declared.indexed != nil {
+		return objectOf(shapedObject(declared, label)), nil
+	}
+
 	switch declared.kind {
 	case shapeScalar:
 		term := prover.freshVariable(sortOfPrimitive(declared.contract.Primitive))
@@ -152,7 +161,7 @@ func (prover *prover) orderedField(object *objectValue, name string, node *shima
 	}
 
 	if object.isLiteral && (!object.mutable || prover.epoch <= object.epoch) {
-		return literalField(object, name)
+		return partOfLiteral(object, name, literalField(object, name))
 	}
 
 	if object.shape == nil {
@@ -215,7 +224,7 @@ func (prover *prover) shapedField(
 		return prover.opaqueOf(node, label+" (not a field of "+objectShape.name+")")
 	}
 
-	if cached, found := object.cachedAt(name, prover.epoch); found {
+	if cached, found := prover.cachedField(object, name); found {
 		return cached
 	}
 
@@ -237,11 +246,70 @@ func (prover *prover) shapedField(
 	return fieldValue
 }
 
+// keepsReadonly reports whether a readonly part read in an epoch is still
+// the same: no other reference can write it, and the code that runs through a
+// generator has not run since.
+func (prover *prover) keepsReadonly(container *identity, epoch int) bool {
+	return min(epoch, prover.epoch) >= prover.resumed && !container.isLoose()
+}
+
+// partOfLiteral is the value of a field that is read out of an object literal
+// with a declared type: another name for a part of it, which has the type of
+// the field from now on. A write through a weaker type reaches the literal, too.
+func partOfLiteral(object *objectValue, name string, read value) value {
+	if object.shape == nil {
+		return read
+	}
+
+	declared, found := object.shape.field(name)
+	if !found {
+		return read
+	}
+
+	adopt(read, object, nil)
+
+	return withDeclaredType(declared.shape, read)
+}
+
+// withDeclaredType gives an object or array literal without a type the one of the
+// field that holds it.
+func withDeclaredType(declared *shape, read value) value {
+	inner, _ := optionalInner(declared)
+
+	switch {
+	case read.object != nil && read.object.isLiteral && read.object.shape == nil && inner.kind == shapeObject:
+		typed := *read.object
+		typed.shape = inner
+		read.object = &typed
+	case read.array != nil && read.array.element == nil && inner.kind == shapeArray:
+		typed := *read.array
+		typed.element = inner.element()
+		read.array = &typed
+	default:
+	}
+
+	return read
+}
+
+// partsOfLiteral are the fields of an object literal as partOfLiteral reads them.
+func partsOfLiteral(object *objectValue) []objectField {
+	fields := slices.Clone(object.literal)
+	for index := range fields {
+		fields[index].value = partOfLiteral(object, fields[index].name, fields[index].value)
+	}
+
+	return fields
+}
+
 // literalField reads a field of an object literal: the value written in it,
-// or undefined for a field it does not have.
+// or undefined for a field it does not have, unless it can hide it.
 func literalField(object *objectValue, name string) value {
 	index := slices.IndexFunc(object.literal, func(candidate objectField) bool { return candidate.name == name })
 	if index == notFound {
+		if object.hides {
+			return unknownValue()
+		}
+
 		return absentValue()
 	}
 
@@ -252,46 +320,78 @@ func literalField(object *objectValue, name string) value {
 // name, or a spread of an object whose fields are not known, makes the fields
 // unknown.
 func (prover *prover) objectLiteral(node *shimast.Node) value {
-	var fields []objectField
-
-	known := true
+	written := writtenFields{fields: nil, known: true, hides: false}
 
 	for _, property := range node.Properties() {
-		added, addedKnown := prover.objectLiteralProperty(property)
-		known = known && addedKnown
-
-		for index := range added {
-			fields = setField(fields, &added[index])
-		}
+		written.add(prover.objectLiteralProperty(property))
 	}
 
 	label := nodeText(prover.file, node)
-	if !known {
+	if !written.known {
 		return objectOf(unknownObject(label))
 	}
 
-	return objectOf(literalObject(fields, label, prover.epoch))
+	made := literalObject(written.fields, label, prover.epoch)
+	made.hides = written.hides
+
+	return objectOf(made)
+}
+
+// writtenFields are the fields that the properties of an object literal write.
+type writtenFields struct {
+	fields []objectField
+	// known is unset when a field is written whose name is not known.
+	known bool
+	// hides is set when a spread object can have more fields than its type shows:
+	// types are not exact in TypeScript.
+	hides bool
+}
+
+// add writes the fields of the next property. One that hides fields can write
+// each field before it, too.
+func (written *writtenFields) add(next writtenFields) {
+	if next.hides {
+		for index := range written.fields {
+			written.fields[index].value = unknownValue()
+		}
+	}
+
+	for index := range next.fields {
+		written.fields = setField(written.fields, &next.fields[index])
+	}
+
+	written.known, written.hides = written.known && next.known, written.hides || next.hides
+}
+
+// writes is one field, or an unknown one when its name is not known.
+func writes(name string, written value, known bool) writtenFields {
+	return writtenFields{fields: []objectField{{name: name, value: written}}, known: known, hides: false}
 }
 
 // objectLiteralProperty evaluates one property of an object literal and
-// returns the fields it writes, or false when they are not known.
-func (prover *prover) objectLiteralProperty(property *shimast.Node) ([]objectField, bool) {
+// returns the fields it writes.
+func (prover *prover) objectLiteralProperty(property *shimast.Node) writtenFields {
+	prover.implicitName(property.Name())
+
 	switch property.Kind {
 	case shimast.KindSpreadAssignment:
-		return prover.spreadFields(prover.value(property.Expression()))
+		spread := prover.value(property.Expression())
+		prover.implicitRun(property)
+
+		return prover.spreadFields(spread)
 	case shimast.KindPropertyAssignment:
 		written := prover.stored(prover.value(property.Initializer()))
 		name, named := fieldName(property)
 
-		return []objectField{{name: name, value: written}}, named
+		return writes(name, written, named)
 	case shimast.KindShorthandPropertyAssignment:
 		written := prover.stored(prover.readShorthand(property))
 
-		return []objectField{{name: property.Name().Text(), value: written}}, true
+		return writes(property.Name().Text(), written, true)
 	default:
 		name, named := fieldName(property)
 
-		return []objectField{{name: name, value: unknownValue()}}, named
+		return writes(name, unknownValue(), named)
 	}
 }
 
@@ -326,20 +426,18 @@ func setField(fields []objectField, next *objectField) []objectField {
 }
 
 // spreadFields returns the fields a spread copies: the fields of an object
-// literal, or the declared fields of a checked object. It returns false for
-// anything else.
-func (prover *prover) spreadFields(spread value) ([]objectField, bool) {
+// literal, or the declared fields of a checked object. The fields of anything
+// else are not known.
+func (prover *prover) spreadFields(spread value) writtenFields {
 	object := spread.object
-	if object == nil || object.merged != nil || spread.mayBeAbsent() {
-		return nil, false
+	if object == nil || object.merged != nil || spread.mayBeAbsent() || !object.isLiteral && object.shape == nil {
+		return writtenFields{fields: nil, known: false, hides: false}
 	}
 
 	if object.isLiteral {
-		return slices.Clone(object.literal), !object.mutable || prover.epoch <= object.epoch
-	}
-
-	if object.shape == nil {
-		return nil, false
+		return writtenFields{
+			fields: partsOfLiteral(object), known: !object.mutable || prover.epoch <= object.epoch, hides: object.hides,
+		}
 	}
 
 	fields := make([]objectField, settings.EmptyLength, len(object.shape.fields))
@@ -347,7 +445,7 @@ func (prover *prover) spreadFields(spread value) ([]objectField, bool) {
 		fields = append(fields, objectField{name: declared.name, value: prover.readField(object, declared.name, nil)})
 	}
 
-	return fields, true
+	return writtenFields{fields: fields, known: true, hides: true}
 }
 
 // bindPattern binds the names of a destructuring pattern. A name taken from
@@ -395,6 +493,7 @@ func (prover *prover) bindArrayElement(element *shimast.Node, position int, init
 		}
 	}
 
+	prover.standsIn(element.Initializer())
 	prover.state[symbol] = prover.destructured(name, initial)
 }
 
@@ -442,11 +541,9 @@ func literalPropertyName(name *shimast.Node) (string, bool) {
 // unanalysed value, read once.
 func (prover *prover) bindUnknownPattern(pattern *shimast.Node) {
 	if pattern.Kind == shimast.KindBindingElement {
-		if name := pattern.Name(); name != nil && name.Kind == shimast.KindIdentifier {
-			prover.bindDestructured(name)
+		prover.bindUnknownElement(pattern)
 
-			return
-		}
+		return
 	}
 
 	pattern.ForEachChild(func(child *shimast.Node) bool {
@@ -454,6 +551,23 @@ func (prover *prover) bindUnknownPattern(pattern *shimast.Node) {
 
 		return false
 	})
+}
+
+// bindUnknownElement evaluates the computed key and the default value of an
+// element and binds its names.
+func (prover *prover) bindUnknownElement(element *shimast.Node) {
+	binding := element.AsBindingElement()
+	prover.implicitName(binding.PropertyName)
+
+	prover.standsIn(binding.Initializer)
+
+	switch name := element.Name(); {
+	case name == nil:
+	case name.Kind == shimast.KindIdentifier:
+		prover.bindDestructured(name)
+	default:
+		prover.bindUnknownPattern(name)
+	}
 }
 
 // bindDestructured binds a name of a destructuring pattern.

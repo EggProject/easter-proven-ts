@@ -111,6 +111,12 @@
         "contains": ["Contract violated: initial value of field price in field price"]
       },
       {
+        "code": "CP200",
+        "file": "src/generic-class-field.ts",
+        "line": 7,
+        "contains": ["Contract not proven for value assigned to box.value in changed."]
+      },
+      {
         "code": "CP100",
         "file": "src/getter.ts",
         "line": 13,

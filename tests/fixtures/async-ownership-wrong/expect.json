@@ -3,46 +3,60 @@
     "exit": 2,
     "diagnostics": [
       {
-        "code": "CP402",
+        "code": "CP401",
         "file": "src/main.ts",
-        "line": 16,
+        "line": 23,
         "contains": [
-          "cart cannot be moved into the part of addLater after the await at src/main.ts:15, which runs after addLater returns",
-          "cart is a parameter without Owned"
-        ]
-      },
-      {
-        "code": "CP402",
-        "file": "src/main.ts",
-        "line": 32,
-        "contains": [
-          "this cannot be moved into the part of Basket.addLater after the await at src/main.ts:31, which runs after Basket.addLater returns",
-          "this is an implicit parameter without Owned"
-        ]
-      },
-      {
-        "code": "CP402",
-        "file": "src/main.ts",
-        "line": 39,
-        "contains": [
-          "cart cannot be moved into the part of addEach after the await at src/main.ts:40, which runs after addEach returns, in an earlier iteration of the loop",
-          "cart is a parameter without Owned"
-        ]
-      },
-      {
-        "code": "CP403",
-        "file": "src/main.ts",
-        "line": 52,
-        "contains": [
-          "cart is used after it was captured by the function at src/main.ts:48",
-          "which can run after startedHere returns"
+          "cart is used after it was moved into parameter cart of addLater at src/main.ts:22, which uses it after its await at src/main.ts:14"
         ]
       },
       {
         "code": "CP401",
         "file": "src/main.ts",
-        "line": 65,
-        "contains": ["cart is used after it was moved into"]
+        "line": 24,
+        "contains": [
+          "cart is used after it was moved into parameter cart of addLater at src/main.ts:22, which uses it after its await at src/main.ts:14"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/main.ts",
+        "line": 39,
+        "contains": [
+          "basket is used after it was moved into parameter this of basket.addLater at src/main.ts:38, which uses it after its await at src/main.ts:31"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/main.ts",
+        "line": 52,
+        "contains": [
+          "cart is used after it was moved into parameter cart of addEach at src/main.ts:51, which uses it after its await at src/main.ts:45"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/main.ts",
+        "line": 57,
+        "contains": [
+          "cart and cart are passed to Promise.all together, and parameter cart of addLater can change them"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/main.ts",
+        "line": 68,
+        "contains": [
+          "cart is used after it was captured by the function at src/main.ts:64, which can run after startedHere returns"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/main.ts",
+        "line": 81,
+        "contains": [
+          "cart is used after it was moved into parameter cart of addAndReturn at src/main.ts:80, which uses it after its await at src/main.ts:72"
+        ]
       }
     ]
   }

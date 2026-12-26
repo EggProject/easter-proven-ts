@@ -1,0 +1,16 @@
+=== an unknown part of the literal that is exposed
+want: Contract not proven for return value of f
+interface Part { size: number }
+interface Box { price: PositiveOrZeroNumber; part: Part }
+export function f(a: Part, b: Part, flag: boolean): PositiveOrZeroNumber { const box: Box = { price: 1, part: flag ? a : b }; const weak: { price: number } = box; weak.price = -2; return box.price; }
+
+=== two literals that hold the same unknown value
+want: Contract not proven for return value of f
+interface Part { size: number }
+interface Box { price: PositiveOrZeroNumber; part: Part }
+export function f(a: Part, b: Part, flag: boolean): PositiveOrZeroNumber { const part = flag ? a : b; const box: Box = { price: 1, part }; const other: Box = { price: 1, part }; const weak: { price: number } = box; weak.price = -2; return box.price + other.price; }
+
+=== an unknown value that nobody exposes
+interface Part { size: number }
+interface Box { price: PositiveOrZeroNumber; part: Part }
+export function f(a: Part, b: Part, flag: boolean): Box { const box: Box = { price: 1, part: flag ? a : b }; return box; }

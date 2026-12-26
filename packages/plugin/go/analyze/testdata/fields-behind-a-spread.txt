@@ -1,0 +1,31 @@
+=== a field before the spread
+want: Contract not proven for return value.price of f
+interface Named { price: PositiveOrZeroNumber; name: string }
+export function f(named: { name: string }): Named { return { price: 1, ...named }; }
+
+=== a field that is read back
+want: Contract not proven for return value of f
+export function f(named: { name: string }): PositiveOrZeroNumber { const made = { price: 1, ...named }; return made.price; }
+
+=== the field of an earlier spread
+want: Contract not proven for return value.price of f
+interface Named { price: PositiveOrZeroNumber; name: string }
+export function f(item: Named, named: { name: string }): Named { return { ...item, ...named }; }
+
+=== a field that is not written
+want: Contract not proven for return value.price of f
+interface Named { price?: PositiveOrZeroNumber; name: string }
+export function f(named: { name: string }): Named { return { ...named }; }
+
+=== a literal made of such a spread
+want: Contract not proven for return value.price of f
+interface Named { price: PositiveOrZeroNumber; name: string }
+export function f(named: { name: string }): Named { const copy = { ...named }; return { price: 1, ...copy }; }
+
+=== a field after the spread
+interface Named { price: PositiveOrZeroNumber; name: string }
+export function f(named: { name: string }): Named { return { ...named, price: 1 }; }
+
+=== a spread of a literal
+interface Named { price: PositiveOrZeroNumber; name: string }
+export function f(): Named { const named = { name: "a" }; return { price: 1, ...named }; }

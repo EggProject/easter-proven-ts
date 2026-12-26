@@ -273,21 +273,6 @@
       "returns": -1
     },
     {
-      "module": "tuple-element-write.js",
-      "expression": "((pair) => { module.ofAParameter(pair); return pair[0]; })([1, 1])",
-      "returns": -1
-    },
-    {
-      "module": "tuple-element-write.js",
-      "expression": "((box) => { module.ofAField(box); return box.pair[1]; })({ pair: [1, 1] })",
-      "returns": -1
-    },
-    {
-      "module": "tuple-element-write.js",
-      "expression": "((rows) => { module.ofAnElement(rows); return rows[0][0]; })([[1]])",
-      "returns": -1
-    },
-    {
       "module": "generic-standard-type.js",
       "expression": "[...module.iterated()][0].price",
       "returns": -1

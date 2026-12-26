@@ -5,6 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	shimcompiler "github.com/microsoft/typescript-go/shim/compiler"
+	"github.com/microsoft/typescript-go/shim/tspath"
+	"github.com/microsoft/typescript-go/shim/vfs"
 	"github.com/samchon/ttsc/packages/ttsc/driver"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/analyze"
@@ -41,7 +44,7 @@ func analyzeResult(test *testing.T, source string) *analyze.Result {
 
 // libraryImport imports every contract of the library; the test sources use
 // them without importing them.
-const libraryImport = "import type { NonEmptyString, Owned, Percent, PositiveInteger, PositiveOrZeroNumber } " +
+const libraryImport = "import type { NonEmptyString, Percent, PositiveInteger, PositiveOrZeroNumber } " +
 	"from \"@easter-proven-ts/types\";\n"
 
 // analyzeWithSolver is analyzeResult with the given solver.
@@ -60,26 +63,73 @@ func withoutOwnership(analyzer *analyze.Analyzer) *analyze.Analyzer {
 	return analyzer.WithoutOwnership()
 }
 
+// mainModule is the file of the only module of a test.
+const mainModule = "main.ts"
+
 // analyzeModule analyses a module whose whole text is given, after the
 // adjustments.
 func analyzeModule(test *testing.T, module string, solver *smt.Solver, adjustments ...adjustment) *analyze.Result {
 	test.Helper()
 
+	return analyzeModules(test, []moduleFile{{name: mainModule, text: module}}, solver, adjustments...)
+}
+
+// moduleFile is a file in the source folder of a virtual project.
+type moduleFile struct {
+	name string
+	text string
+}
+
+// virtualFolder is a file system with one more folder: a module is imported
+// only from a folder that exists, and an overlay adds files alone.
+type virtualFolder struct {
+	vfs.FS
+
+	path string
+}
+
+// DirectoryExists reports whether a folder exists.
+func (folder virtualFolder) DirectoryExists(path tspath.RootedDirectoryPath) bool {
+	return string(path) == folder.path || folder.FS.DirectoryExists(path)
+}
+
+// parsedFiles shares the parsed declaration files of the library among the
+// programs that are open side by side: loading and checking them again for each
+// program was most of the work of a test (docs/performance.md). The plugin
+// changes no syntax tree, and the cache compares the text of a file.
+//
+//nolint:gochecknoglobals // the tests of the package share it on purpose
+var parsedFiles = shimcompiler.NewParsedFileCache()
+
+// analyzeModules analyses the modules of a virtual project, listed in its
+// configuration in the order given.
+func analyzeModules(
+	test *testing.T, modules []moduleFile, solver *smt.Solver, adjustments ...adjustment,
+) *analyze.Result {
+	test.Helper()
+
+	names := make([]string, settings.EmptyLength, len(modules))
+
 	directory := filepath.Join(testenvironment.RepositoryRoot(), "tests", "go-virtual-project")
-	overlay := driver.NewOverlayFS(driver.DefaultFS())
+	source := filepath.Join(directory, "src")
+	overlay := driver.NewOverlayFS(virtualFolder{FS: driver.DefaultFS(), path: filepath.ToSlash(source)})
+
+	for _, module := range modules {
+		overlay.Set(filepath.Join(source, module.name), module.text)
+		names = append(names, `"src/`+module.name+`"`)
+	}
+
 	overlay.Set(
 		filepath.Join(directory, "tsconfig.json"),
-		`{"compilerOptions":{"strict":true,"target":"ES2022","module":"commonjs","rootDir":"src"},`+
-			`"files":["src/main.ts"]}`,
-	)
-	overlay.Set(
-		filepath.Join(directory, "src", "main.ts"),
-		module,
+		`{"compilerOptions":{"strict":true,"skipDefaultLibCheck":true,"target":"ES2022","lib":["ESNext","DOM"],`+
+			`"module":"commonjs","jsx":"preserve","rootDir":"src"},`+
+			`"files":[`+strings.Join(names, ",")+`]}`,
 	)
 
 	var options driver.LoadProgramOptions
 
 	options.FS = overlay
+	options.ParsedFiles = parsedFiles
 
 	program, parseDiagnostics, loadError := driver.LoadProgram(
 		directory,
@@ -168,7 +218,7 @@ func TestGenericCallPropagatesTheArgument(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, `
-function identity<Type>(value: Owned<Type>): Type { return value; }
+function identity<Type>(value: Type): Type { return value; }
 export function proven(amount: PositiveOrZeroNumber): PositiveOrZeroNumber { return identity(amount); }
 export function wrong(amount: PositiveOrZeroNumber): PositiveOrZeroNumber { return identity(amount) - 1; }
 `)
@@ -231,6 +281,28 @@ export function unchangedLet(amount: PositiveOrZeroNumber): PositiveOrZeroNumber
 }
 `)
 	expectMessages(test, messages, "return value of pushed", "return value of aliased", "return value of changedLet")
+}
+
+// TestCopyKeepsTheLengthOfItsTime verifies that a copy of an array of objects
+// has as many elements as the array had, whatever the array has later.
+func TestCopyKeepsTheLengthOfItsTime(test *testing.T) {
+	test.Parallel()
+
+	for _, copied := range []string{
+		"[...items]", "items.slice()", "items.filter((item: Item): boolean => true)",
+		"items.map((item: Item): Item => item)",
+		"items.toSorted((first: Item, second: Item): number => first.price - second.price)",
+	} {
+		messages := analyzeSource(test, `
+interface Item { price: number }
+export function use(items: Item[]): PositiveOrZeroNumber {
+  const copy = `+copied+`; items.length = 0;
+  if (items.length === 0) { for (const item of copy) { return -1; } }
+  return 1;
+}
+`)
+		expectMessages(test, messages, "return value of use")
+	}
 }
 
 // TestMapCarriesTheCallbackContract verifies both directions of map: every

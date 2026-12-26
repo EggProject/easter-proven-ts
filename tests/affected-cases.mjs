@@ -184,7 +184,12 @@ const LINTED = ["lint-typescript", "scripts linters"];
  * @type {readonly { readonly name: string, readonly selects: readonly string[] }[]}
  */
 const packages = [
-  { name: "@types/react", selects: ["fixtures coverage-jsx-and-packages"] },
+  // A fixture names these types by "node", in tsconfig.json or by a module.
+  {
+    name: "@types/node",
+    selects: ["fixtures loops-wrong", "fixtures steel-thread-buggy", "lint-typescript"],
+  },
+  { name: "@types/react", selects: ["fixtures coverage-jsx-and-packages", "go analyze"] },
   { name: "oxfmt", selects: [] },
   { name: "oxlint", selects: [...LINTED, "scripts scripts"] },
   // The linter needs it, and the root does not name it.
@@ -200,6 +205,7 @@ const packages = [
       "lint-go",
       "scripts elements",
       "scripts scripts",
+      "scripts wrong-programs",
     ],
   },
 ];

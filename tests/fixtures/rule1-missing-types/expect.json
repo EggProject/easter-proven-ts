@@ -18,12 +18,6 @@
         "line": 7
       },
       {
-        "code": "CP403",
-        "file": "src/main.ts",
-        "line": 8,
-        "contains": ["value is returned: value is a parameter without Owned"]
-      },
-      {
         "code": "CP002",
         "file": "src/main.ts",
         "line": 11

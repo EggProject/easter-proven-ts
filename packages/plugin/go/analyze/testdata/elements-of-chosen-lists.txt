@@ -1,0 +1,61 @@
+
+
+=== one of two objects fits, inside a literal
+const saved: { inner: Good }[] = [];
+export const f = (i: Good, j: Good, c: boolean): void => { saved.push({ inner: c ? i : j }); };
+
+=== one of two objects of a weaker type, inside a literal
+want: .push in f
+const saved: { inner: Good }[] = [];
+export const f = (i: Item, j: Item, c: boolean): void => { saved.push({ inner: c ? i : j }); };
+
+=== one weaker field of a literal
+want: .push in f
+const saved: { inner: Good; other: Good }[] = [];
+export const f = (i: Good, j: Item, c: boolean): void => { saved.push({ inner: c ? i : i, other: j }); };
+
+=== one of two lists fits
+const saved: PositiveOrZeroNumber[][] = [];
+export const f = (a: PositiveOrZeroNumber[], b: PositiveOrZeroNumber[], c: boolean): void => { saved.push(c ? a : b); };
+
+=== one of two lists fits, inside a literal
+const saved: { s: PositiveOrZeroNumber[] }[] = [];
+export const f = (a: PositiveOrZeroNumber[], b: PositiveOrZeroNumber[], c: boolean): void => { saved.push({ s: c ? a : b }); };
+
+=== spread objects with a readonly field and no condition
+want: .push in f
+const saved: Good[] = [];
+export const f = (a: { readonly price: number }[]): void => { saved.push(...a); };
+
+=== objects with a readonly field and no condition
+want: .push in f
+const saved: Good[] = [];
+export const f = (a: { readonly price: number }, b: { readonly price: number }, c: boolean): void => { saved.push(c ? a : b); };
+
+=== an object with a readonly field and the condition
+const saved: Good[] = [];
+export const f = (a: Good, b: { readonly price: PositiveOrZeroNumber }, c: boolean): void => { saved.push(c ? a : b); };
+
+=== a list with an optional element
+const saved: (Good | undefined)[] = [];
+export const f = (a: Good, b: { price: PositiveOrZeroNumber }, c: boolean): void => { saved.push(c ? a : b); };
+export const g = (a: Good | undefined, b: { price: PositiveOrZeroNumber }): void => { saved.push(a ?? b); };
+
+=== one of two objects is weaker
+want: .push in f
+const saved: Good[] = [];
+export const f = (a: Good, b: Item, c: boolean): void => { saved.push(c ? a : b); };
+
+=== a recursive type
+interface Tree { price: PositiveOrZeroNumber; kids: Tree[] }
+const saved: Tree[] = [];
+export const f = (a: Tree, b: { price: PositiveOrZeroNumber; kids: Tree[] }, c: boolean): void => { saved.push(c ? a : b); };
+
+=== a copy of a weaker object
+want: .push in f
+const saved: Good[] = [];
+export function f(own: Item): void { saved.push(structuredClone(own)); }
+
+=== a copy, inside a literal
+const saved: { sizes: PositiveOrZeroNumber[] }[] = [];
+export function f(own: { sizes: PositiveOrZeroNumber[] }): void { saved.push({ sizes: structuredClone(own.sizes) }); own.sizes.push(2); }

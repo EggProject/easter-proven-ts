@@ -1,0 +1,210 @@
+=== a literal
+want: and holds one object twice
+export const f = (x: Good): { a: Item; b: Good } => ({ a: x, b: x });
+
+=== inside other literals
+want: and holds one object twice
+export const f = (x: Good): { a: { l: Item }; b: { l: Good } } => ({ a: { l: x }, b: { l: x } });
+
+=== in a list
+want: and holds one object twice
+export const f = (x: Good): { a: Item[]; b: Good } => ({ a: [x], b: x });
+
+=== under two names
+want: and holds one object twice
+export const f = (x: Good): { a: Item; b: Good } => { const a: Item = x; const b: Good = x;
+  return { a, b }; };
+
+=== stored in a field
+want: and holds one object twice
+interface Pair { a: Item; b: Good }
+export const f = (x: Good, h: { p: Pair | undefined }): void => { h.p = { a: x, b: x }; };
+
+=== added to a list
+want: and holds one object twice
+interface Pair { a: Item; b: Good }
+export const f = (x: Good, h: Pair[]): void => { h.push({ a: x, b: x }); };
+
+=== passed to a function that keeps it
+want: and holds one object twice
+interface Pair { a: Item; b: Good }
+const all: Pair[] = [];
+const keep = (p: Pair): void => { all.push(p); };
+export const f = (x: Good): void => { keep({ a: x, b: x }); };
+
+=== a variable
+want: and holds one object twice
+interface Pair { a: Item; b: Good }
+export const f = (x: Good): Pair => { const p: Pair = { a: x, b: x }; return p; };
+
+=== a variable without a type
+want: and holds one object twice
+interface Pair { a: Item; b: Good }
+export const f = (x: Good): Pair => { const p = { a: x, b: x }; return p; };
+
+=== types that hold themselves
+want: and holds one object twice
+interface Tree { price: PositiveOrZeroNumber; next: Tree | undefined }
+interface Loose { root: Tree; last: { price: number } }
+export const f = (t: Tree): Loose => ({ root: t, last: t });
+
+=== assigned one after the other
+want: and holds one object twice
+interface Pair { a: Item; b: Good }
+export const f = (x: Good): Pair => { const p: Pair = { a: { price: 1 }, b: { price: 1 } }; p.a = x;
+  p.b = x; return p; };
+
+=== added to two lists
+want: and holds one object twice
+interface Pair { a: Item[]; b: Good[] }
+export const f = (x: Good): Pair => { const p: Pair = { a: [], b: [] }; p.a.push(x); p.b.push(x); return p;
+  };
+
+=== added to two lists with names
+want: and holds one object twice
+export const f = (x: Good): { a: Item[]; b: Good[] } => { const a: Item[] = []; const b: Good[] = [];
+  a.push(x); b.push(x); return { a, b }; };
+
+=== a spread
+want: and holds one object twice
+interface Pair { a: Item; b: Good }
+export const f = (x: Good): Pair => { const s = { a: x }; return { ...s, b: x }; };
+
+=== a new object
+want: and holds one object twice
+interface Pair { a: Item; b: Good }
+export const f = (): Pair => { const x: Good = { price: 1 }; return { a: x, b: x }; };
+
+=== a copy
+interface Pair { a: Item; b: Good }
+export const f = (x: Good): Pair => ({ a: { price: x.price }, b: x });
+
+=== two parts that are read
+interface Pair { a: Item; b: Good }
+export const f = (p: Pair): Pair => ({ a: p.a, b: p.b });
+
+=== two parts of a pattern
+interface Pair { a: Item; b: Good }
+export const f = (p: Pair): Pair => { const { a, b } = p; return { a, b }; };
+
+=== both parts have the condition
+interface Pair { a: Good; b: Good }
+export const f = (x: Good): Pair => ({ a: x, b: x });
+
+=== a third part
+interface Three { a: Item; b: Good; c: Good }
+export const f = (x: Good): Three => ({ a: { price: -1 }, b: x, c: x });
+
+=== a third part, under a name
+interface Three { a: Item; b: Good; c: Good }
+export const f = (x: Good): Three => { const t = { a: { price: -1 }, b: x, c: x }; return t; };
+
+=== a part that cannot be written
+interface Pair { readonly a: { readonly price: number }; b: Good }
+export const f = (x: Good): Pair => ({ a: x, b: x });
+
+=== a holder without a required field is returned
+interface Cart { first?: Good }
+export const f = (c: Cart, x: Good): Cart => { c.first = x; return c; };
+
+=== a holder without a required field goes into a list
+interface Cart { first?: Good }
+export const f = (all: Cart[], c: Cart, x: Good): void => { c.first = x; all.push(c); };
+
+=== a holder without a required field goes into a list first
+interface Cart { first?: Good }
+export const f = (all: Cart[], other: Good[], c: Cart, x: Good): void => { c.first = x; all.push(c); other.push(x); };
+
+=== a holder without a required field is passed to a function that keeps it
+interface Cart { first?: Good }
+const all: Cart[] = [];
+const keep = (c: Cart): void => { all.push(c); };
+export const f = (c: Cart, x: Good): void => { c.first = x; keep(c); };
+
+=== a holder without a required field gives its part another type
+want: holds it, too
+interface Cart { first?: Good }
+interface Loose { first?: Item }
+export const f = (c: Cart, x: Good, y: Loose): Loose => { c.first = x; y.first = x; return y; };
+
+=== a holder without a required field is returned under a weaker type
+want: holds it, too
+interface Cart { first?: Good }
+interface Loose { first?: Item }
+export const f = (c: Cart, x: Good): Loose => { c.first = x; const l: Loose = c; return l; };
+
+=== a holder with a field of its own has the name of a field of its part
+interface Cart { first?: Good; price?: number }
+export const f = (c: Cart, x: Good): Cart => { c.first = x; return c; };
+
+=== one part in two holders without required fields
+interface Shelf { good?: Good }
+interface Cart { shelf?: Shelf }
+export const f = (a: Cart, b: Cart, s: Shelf): Cart[] => { a.shelf = s; b.shelf = s; return [a, b]; };
+
+=== two parts of which each shows another field
+want: and holds one object twice
+interface Named { name: string }
+interface Both { price: PositiveOrZeroNumber; name: string }
+export const f = (x: Both): { a: Good; b: Named } => ({ a: x, b: x });
+
+=== two lists of which each shows another field
+want: holds it, too
+interface Named { name: string }
+interface Both { price: PositiveOrZeroNumber; name: string }
+export const f = (a: Good[], b: Named[], x: Both): void => { a.push(x); b.push(x); };
+
+=== two parts of which one has no required field
+want: and holds one object twice
+interface Named { name?: string }
+interface Both { price: PositiveOrZeroNumber; name?: string }
+export const f = (x: Both): { a: Good; b: Named } => ({ a: x, b: x });
+
+=== an assertion gives the second part its type
+want: and holds one object twice
+interface Named { name: string }
+export const f = (x: Good): { a: Good; b: Named } => ({ a: x, b: x as unknown as Named });
+
+=== an assertion gives the second name its type
+want: and holds one object twice
+interface Named { name: string }
+export const f = (x: Good): { a: Good; b: Named } => { const b = x as unknown as Named; return { a: x, b }; };
+
+=== a function gives the second part its type
+want: and holds one object twice
+interface Named { name: string }
+const named = (x: Good): Named => x as unknown as Named;
+export const f = (x: Good): { a: Good; b: Named } => ({ a: x, b: named(x) });
+
+=== a type predicate gives the second part its type
+want: and holds one object twice
+interface Named { name: string }
+function isNamed(value: unknown): value is Named { return typeof value === "object"; }
+export const f = (x: Good): { a: Good; b: Named } | undefined => isNamed(x) ? { a: x, b: x } : undefined;
+
+=== instanceof gives the second part its type
+want: and holds one object twice
+class Named { name: string = "a"; }
+export const f = (x: Good): { a: Good; b: Named } | undefined => x instanceof Named ? { a: x, b: x } : undefined;
+
+=== a member that is read twice
+want: and holds one object twice
+interface Named { name: string }
+interface Both { price: PositiveOrZeroNumber; name: string }
+export const f = (o: { x: Both }): { a: Good; b: Named } => ({ a: o.x, b: o.x });
+
+=== one of two types that both have the fields
+want: holds it, too
+interface Named { name: string }
+interface First { price: PositiveOrZeroNumber; name: string; kind: "first" }
+interface Second { price: PositiveOrZeroNumber; name: string; kind: "second" }
+export const f = (a: Good[], b: Named[], x: First | Second): void => { a.push(x); b.push(x); };
+
+=== two members with types of their own
+interface Named { name: string }
+export const f = (o: { x: Good; y: Named }): { a: Good; b: Named } => ({ a: o.x, b: o.y });
+
+=== a checked part in two holders without required fields
+interface Cart { first?: Good; price?: number }
+function isGood(value: unknown): value is Good { return typeof value === "object"; }
+export const f = (a: Cart, b: Cart, x: Good): Cart[] => { if (isGood(x)) { a.first = x; b.first = x; } return [a, b]; };

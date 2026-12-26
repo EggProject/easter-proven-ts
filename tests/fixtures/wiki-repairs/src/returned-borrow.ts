@@ -1,5 +1,10 @@
-export function sortNames(names: readonly string[]): string[] {
-  const sorted = [...names];
-  sorted.sort();
-  return sorted;
+const sharedNames: string[] = ["Ada"];
+
+export function allNames(): string[] {
+  return [...sharedNames];
+}
+
+export function sortNames(names: string[]): string[] {
+  names.sort();
+  return names;
 }

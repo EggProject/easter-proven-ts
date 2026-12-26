@@ -12,6 +12,12 @@
       "expression": "module.withHole()",
       "throws": "ContractViolation",
       "message": "violated at withHole return value[1] (src/array-hole.ts:6): got undefined"
+    },
+    {
+      "module": "split-group-returned.js",
+      "expression": "module.price(\"x,b,c\")",
+      "throws": "ContractViolation",
+      "message": "violated at cut return value[1] (src/split-group-returned.ts:4): got undefined"
     }
   ]
 }

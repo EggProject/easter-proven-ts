@@ -26,8 +26,21 @@ type opaqueValue struct {
 // module) and collects its obligations. Unknown constructs become opaque
 // values of their TypeScript type, so every obligation is still checked.
 type prover struct {
-	expressions    map[shimast.Kind]func(node *shimast.Node) value
-	file           *shimast.SourceFile
+	expressions map[shimast.Kind]func(node *shimast.Node) value
+	// targets are the values of the object and the key of the members that are
+	// being assigned (evaluateTarget).
+	targets map[*shimast.Node]value
+	file    *shimast.SourceFile
+	// scope is the function being proven, or the top level of the file.
+	scope *shimast.Node
+	// groups are the values of the scope that can share an object; nil until a
+	// call asks for them.
+	groups *groupReader
+	// exposedSources are the unknown values stored so far, for sourceExposed.
+	exposedSources []exposedSource
+	// exposing are the unknown values that the exposure at work has met, or nil
+	// between two of them: what a value holds can lead back to it.
+	exposing       map[exposedSource]bool
 	returnShape    *shape
 	analyzer       *Analyzer
 	unstable       map[string]bool
@@ -37,13 +50,16 @@ type prover struct {
 	declared       map[*shimast.Symbol]*shape
 	state          map[*shimast.Symbol]value
 	statements     map[shimast.Kind]func(statement *shimast.Node) bool
-	// obligating holds the object shapes whose obligations are being recorded,
-	// so that a recursive type ends.
-	obligating map[*shape]bool
+	// obligating holds the objects whose obligations are being recorded, so that
+	// a recursive type and an object that holds itself end (addsNoObligation).
+	obligating map[obligatedObject]bool
 	// lending holds the arguments of the call being evaluated whose facts the
 	// callee's parameter types give after the call: passing them does not
 	// expose them.
-	lending        map[*identity]bool
+	lending map[*identity]bool
+	// exposures are the objects in the order they were exposed in, with what
+	// was so before.
+	exposures      []exposure
 	name           string
 	opaque         []opaqueValue
 	observe        []smt.Observed
@@ -68,9 +84,9 @@ type prover struct {
 	declarations []smt.Declaration
 	// loops are the loops executed so far, in order.
 	loops []*loop
-	// borrowed are the parameters the function borrows, which must have their
-	// declared types where it returns.
-	borrowed []borrowedParameter
+	// borrowed are the parameters of the function and the constants of a module
+	// it uses, which must have their declared types wherever other code runs.
+	borrowed []borrowedValue
 	// chainStops are the conditions under which the optional chain being
 	// evaluated stops at one of its ?.
 	chainStops []smt.Term
@@ -81,9 +97,16 @@ type prover struct {
 	// newestEpoch is the last epoch that started. No two epochs share a number,
 	// also when an earlier one is current again (see at).
 	newestEpoch int
+	// present is the current epoch while past is set (see inPresent).
+	present int
 	// unrolledPosition is the iteration bounded unrolling executes, or
 	// notUnrolling.
 	unrolledPosition int
+	// resumed is the epoch in which the code that runs through a generator
+	// last ran.
+	resumed int
+	// disturbed is set when a call or a loop can have changed an object.
+	disturbed bool
 	// past is set while epoch is an earlier one: what is read then is kept beside
 	// what is known now.
 	past bool
@@ -99,12 +122,18 @@ type prover struct {
 	resolves bool
 }
 
-// newProver makes the prover of the code in scope, whose nodes can be nil.
-func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope ...*shimast.Node) *prover {
-	names := scanScope(scope, analyzer.isInlinedForEachCallback)
+// newProver makes the prover of a scope, which runs code, whose nodes can be nil.
+func (analyzer *Analyzer) newProver(
+	file *shimast.SourceFile, name string, scope *shimast.Node, code ...*shimast.Node,
+) *prover {
+	names := analyzer.scanScope(code)
 	prover := &prover{
 		analyzer:       analyzer,
 		file:           file,
+		scope:          scope,
+		groups:         nil,
+		exposedSources: nil,
+		exposing:       nil,
 		name:           name,
 		state:          map[*shimast.Symbol]value{},
 		declared:       map[*shimast.Symbol]*shape{},
@@ -112,6 +141,7 @@ func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope
 		volatile:       names.volatile,
 		unstable:       names.unstable,
 		escaping:       names.escaping,
+		targets:        map[*shimast.Node]value{},
 		returnShape:    anythingShape(),
 		resolves:       false,
 		declarations:   nil,
@@ -124,23 +154,25 @@ func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope
 		guarded:        nil,
 		lengths:        nil,
 		results:        map[string]value{},
-		assigned:       namesAssignedAnywhere(scope),
+		assigned:       namesAssignedAnywhere(code),
 		bigIntegers:    map[*shimast.Symbol]string{},
 		path:           nil,
 		fresh:          noVariables,
 		epoch:          firstEpoch,
 		newestEpoch:    firstEpoch,
 		past:           false,
-		obligating:     map[*shape]bool{},
+		present:        firstEpoch,
+		obligating:     map[obligatedObject]bool{},
 		expressions:    nil,
 		statements:     nil,
 		loops:          nil,
 		borrowed:       nil,
 		lending:        nil,
+		exposures:      nil,
 		readByIndex:    false,
 		chainStops:     nil,
 
-		exposingUnanalysed: false,
+		exposingUnanalysed: false, disturbed: false, resumed: firstEpoch,
 
 		unrolledPosition: notUnrolling,
 	}
@@ -228,7 +260,8 @@ func (analyzer *Analyzer) proveFunction(file *shimast.SourceFile, function *shim
 		return
 	}
 
-	prover := analyzer.newProver(file, functionName(function), append(parameterCode(function), function.Body())...)
+	code := append(parameterCode(function), function.Body())
+	prover := analyzer.newProver(file, functionName(function), function, code...)
 
 	prover.returnShape, prover.resolves = returns.shape, returns.resolves
 	for _, parameter := range function.Parameters() {
@@ -259,14 +292,18 @@ func (analyzer *Analyzer) proveStatements(
 	scope *shimast.Node,
 	statements []*shimast.Node,
 ) {
-	prover := analyzer.newProver(file, name, scope)
-	prover.executeStatements(statements)
+	prover := analyzer.newProver(file, name, scope, scope)
+	if !prover.executeStatements(statements) && len(statements) > settings.EmptyLength {
+		prover.obligateBorrowedAtExit(statements[len(statements)-singleArgument])
+	}
+
 	analyzer.finish(prover)
 }
 
 // proveInitializer checks the obligations of a class field initializer.
 func (analyzer *Analyzer) proveInitializer(file *shimast.SourceFile, property *shimast.Node) {
-	prover := analyzer.newProver(file, "field "+nodeText(file, property.Name()), property.Initializer())
+	prover := analyzer.newProver(
+		file, "field "+nodeText(file, property.Name()), property.Initializer(), property.Initializer())
 
 	initial := prover.value(property.Initializer())
 	if property.Type() != nil {
@@ -277,6 +314,7 @@ func (analyzer *Analyzer) proveInitializer(file *shimast.SourceFile, property *s
 			path:      "",
 			condition: nil,
 			optional:  property.QuestionToken() != nil,
+			written:   false,
 		})
 	}
 
@@ -295,7 +333,7 @@ func (prover *prover) bindParameter(parameter *shimast.Node) {
 	prover.bindBigInteger(declaration, symbol, name.Text())
 
 	declared := prover.analyzer.shapeOf(declaration.Type)
-	if symbol == nil || declared.kind == shapeAnything ||
+	if symbol == nil || prover.analyzer.showsNothing(declared) ||
 		declared.kind == shapeScalar && declared.contract.DefinitionError != nil {
 		return
 	}
@@ -310,21 +348,14 @@ func (prover *prover) bindParameter(parameter *shimast.Node) {
 	prover.state[symbol] = prover.assumeFresh(declared, name.Text(), name)
 	prover.escape(name.Text(), prover.state[symbol])
 	prover.observeValue(name.Text(), prover.state[symbol])
-	prover.recordBorrowed(declaration, declared, name.Text(), prover.state[symbol])
+	prover.recordBorrowed("parameter "+name.Text(), declared, prover.state[symbol])
 }
 
-// recordBorrowed records a parameter without Owned whose value is an object
-// or an array: with ownership it must have its declared type where the
-// function returns.
-func (prover *prover) recordBorrowed(
-	declaration *shimast.ParameterDeclaration,
-	declared *shape,
-	name string,
-	bound value,
-) {
-	if prover.analyzer.ownership && !prover.analyzer.isOwnedMarker(declaration.Type) &&
-		(bound.object != nil || bound.array != nil) {
-		prover.borrowed = append(prover.borrowed, borrowedParameter{declared: declared, name: name, value: bound})
+// recordBorrowed records a parameter whose value is an object or an array:
+// with ownership it must have its declared type where the function returns.
+func (prover *prover) recordBorrowed(name string, declared *shape, bound value) {
+	if prover.analyzer.ownership && (bound.object != nil || bound.array != nil) {
+		prover.borrowed = append(prover.borrowed, borrowedValue{declared: declared, name: name, value: bound})
 	}
 }
 
@@ -340,6 +371,7 @@ func (prover *prover) obligateDefault(declaration *shimast.ParameterDeclaration,
 		path:      "",
 		condition: nil,
 		optional:  false,
+		written:   false,
 	})
 }
 
@@ -354,6 +386,7 @@ func (prover *prover) returnValue(expression *shimast.Node) {
 		path:      "",
 		condition: nil,
 		optional:  false,
+		written:   false,
 	})
 }
 

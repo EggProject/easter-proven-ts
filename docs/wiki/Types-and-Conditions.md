@@ -23,8 +23,6 @@ A value of a narrower type can be used where a wider one is declared: a `Positiv
 
 The messages of the plugin call a type with a condition a contract. A bare `number`, `string` or `boolean` has no condition beyond its `typeof`.
 
-The library also exports `Owned<Value>`. It is not a condition: it marks a parameter that takes ownership, see [One owner at a time](https://github.com/EggProject/easter-proven-ts/wiki/One-Owner-at-a-Time).
-
 ## Write them
 
 ```ts

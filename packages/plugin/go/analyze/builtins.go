@@ -32,18 +32,46 @@ func (prover *prover) builtin(node, callee *shimast.Node) (value, bool) {
 
 	method := callee.AsPropertyAccessExpression().Name().Text()
 
+	result := prover.numberCall(node, object, method)
+
+	prover.ranReplaced(node, callee, node.Arguments()...)
+
+	return result, true
+}
+
+// ranReplaced starts a new epoch after a call of a function of the library that
+// the prover models when code of the project can run in it: the conversion of an
+// argument, or a function in the place of the one of the library.
+func (prover *prover) ranReplaced(node, callee *shimast.Node, arguments ...*shimast.Node) {
+	if !prover.analyzer.ownership || !isMemberAccess(callee) {
+		return
+	}
+
+	name, known := prover.analyzer.accessedName(callee)
+	disturbed := prover.analyzer.disturbedByMethod(callee, name)
+
+	if !known || !disturbed.changesNothing() || prover.analyzer.conversionRuns(arguments...) {
+		// The arguments are converted when all of them are evaluated.
+		prover.obligateBorrowedBefore(node, nil)
+		prover.nextEpoch()
+	}
+}
+
+// numberCall is the result of a method of Math, Number or Date, which is known
+// when all arguments are numbers.
+func (prover *prover) numberCall(node *shimast.Node, object, method string) value {
 	arguments := prover.numberArguments(node)
 	if arguments.areNumbers {
 		if result, found := prover.describedCall(node, object, method, arguments.numbers); found {
-			return result, true
+			return result
 		}
 
 		if result, encoded := builtinCall(object, method, arguments); encoded {
-			return scalarValue(result), true
+			return scalarValue(result)
 		}
 	}
 
-	return prover.opaqueOf(node, nodeText(prover.file, node)+" (its declared type has no contract)"), true
+	return prover.opaqueOf(node, nodeText(prover.file, node)+" (its declared type has no contract)")
 }
 
 // builtinCall encodes a call of a method of Math or Number on numbers.

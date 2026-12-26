@@ -28,13 +28,12 @@ const [priceArgument = "", quantityArgument = "", discountArgument = "0", percen
 const describeLine = async (): Promise<string> => {
   const price = await lookupPrice(Promise.resolve(Number(priceArgument)));
   const item = parseItem("item", price, Number(quantityArgument));
-  // The cart takes ownership of item (addItem), so its label is read before the call.
-  const label = lineLabel(item.name, item.quantity);
   const line = firstLineTotal(addItem(emptyCart(), item));
   const afterDiscount = applyDiscount(line, parsePrice(Number(discountArgument)));
   const rate = parsePercent(Number(percentArgument));
   const total = roundCents(percentOff(afterDiscount, rate));
-  return `${label}: ${total}`;
+  // An Item is readonly all the way down: it may be read after the cart got it.
+  return `${lineLabel(item.name, item.quantity)}: ${total}`;
 };
 
 try {

@@ -1,0 +1,271 @@
+package analyze_test
+
+import (
+	"io/fs"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+const (
+	// chosenTypes are two types of one object: what is written through Item can
+	// break the condition of Good.
+	chosenTypes = `
+interface Good { price: PositiveOrZeroNumber }
+interface Item { price: number }
+`
+	lineEnd = "\n"
+	// programSign begins the line with the name of a program in testdata.
+	programSign = "=== "
+	// wantSign begins a line with a text that a message of the program has.
+	wantSign = "want: "
+)
+
+// expectPrograms analyses every program of a file in testdata on its own and
+// looks for each text it wants among all its messages. A program that wants
+// none gets no message.
+func expectPrograms(test *testing.T, file string) {
+	test.Helper()
+
+	written, readError := fs.ReadFile(os.DirFS("testdata"), file)
+	if readError != nil {
+		test.Fatal(readError)
+	}
+
+	_, rest, _ := strings.Cut(string(written), programSign)
+	if rest == "" {
+		test.Fatalf("%s has no program", file)
+	}
+
+	for rest != "" {
+		var program string
+
+		program, rest, _ = strings.Cut(rest, lineEnd+programSign)
+
+		name, source, found := strings.Cut(program, lineEnd)
+		if !found {
+			test.Fatalf("%s has a program without a source: %q", file, program)
+		}
+
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+			expectProgram(test, source)
+		})
+	}
+}
+
+// expectProgram analyses the source of one program, which begins with the texts
+// it wants.
+func expectProgram(test *testing.T, source string) {
+	test.Helper()
+
+	var wanted []string
+
+	for strings.HasPrefix(source, wantSign) {
+		line, rest, _ := strings.Cut(source, lineEnd)
+		wanted, source = append(wanted, strings.TrimPrefix(line, wantSign)), rest
+	}
+
+	messages := analyzeSource(test, chosenTypes+source)
+	if len(wanted) == settings.EmptyLength {
+		expectMessages(test, messages)
+	}
+
+	found := strings.Join(messages, lineEnd)
+
+	for _, want := range wanted {
+		if !strings.Contains(found, want) {
+			test.Errorf("%q is not found: %s", want, found)
+		}
+	}
+}
+
+// TestChosenObjectIsChangedThroughItsWeakerType verifies that an object chosen
+// by a condition, a key, a default or a call loses its facts when a function
+// can write to it through a type without the condition.
+func TestChosenObjectIsChangedThroughItsWeakerType(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "chosen-objects.txt")
+}
+
+// TestObjectInsideALiteralArgument verifies that an object inside a literal
+// that is passed to a function loses its facts when the function changes it.
+func TestObjectInsideALiteralArgument(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "objects-in-literal-arguments.txt")
+}
+
+// TestElementsWrittenIntoAChosenList verifies that what is put into a list
+// that is chosen among several fulfils the condition of its elements.
+func TestElementsWrittenIntoAChosenList(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "elements-of-chosen-lists.txt")
+}
+
+// TestElementsWrittenIntoAFieldOfThis verifies that the annotations show what is
+// put into a list that the prover does not know: a field of this, a value of a
+// Map or of a Record.
+func TestElementsWrittenIntoAFieldOfThis(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "elements-of-unknown-lists.txt")
+}
+
+// TestExposureOnOnePath verifies that a write through another name on one path
+// ends what is known after both, and not what is known on the other one.
+func TestExposureOnOnePath(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "exposure-on-one-path.txt")
+}
+
+// TestListsUnderKeys verifies that what is stored under the keys of a record
+// keeps the conditions of its declared type.
+func TestListsUnderKeys(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "lists-under-keys.txt")
+}
+
+// TestWritesWithAComputedKey verifies that a value written with a key that is
+// computed fulfils the condition of every field the key can name.
+func TestWritesWithAComputedKey(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "computed-keys.txt")
+}
+
+// TestOneObjectInTwoPartsOfAValue verifies that a value does not leave a
+// function with one object in two parts, where a write through one part can
+// break the condition of the other.
+func TestOneObjectInTwoPartsOfAValue(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "one-object-in-two-parts.txt")
+}
+
+// TestObjectsBesideOneThatIsGivenAway verifies that a variable keeps its facts
+// when another object is given to code that can change it, unless its object can
+// be in the other one.
+func TestObjectsBesideOneThatIsGivenAway(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "objects-given-away.txt")
+}
+
+// TestPackagesAsObjects verifies that a constant that is not exported stays
+// trusted when a package is taken as an object.
+func TestPackagesAsObjects(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "packages-as-objects.txt")
+}
+
+// TestObjectsBehindTheTypeOfAClass verifies that a method called through a class
+// is not taken for the one that the class declares where an object that no class
+// of the project made can stand behind the type.
+func TestObjectsBehindTheTypeOfAClass(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "objects-behind-a-class.txt")
+}
+
+// TestWorkGoesOnAfterAFailure verifies that a function that was started keeps
+// its object when the wait for it ends with the failure of something else.
+func TestWorkGoesOnAfterAFailure(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "failures-of-started-work.txt")
+}
+
+// TestArgumentBehindASpreadReachesEveryParameter verifies that an argument
+// behind an array whose length is not known can reach each parameter after it.
+func TestArgumentBehindASpreadReachesEveryParameter(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "arguments-behind-a-spread.txt")
+}
+
+// TestValuesUnderKeysAreChangedThroughOtherNames verifies that an object under a
+// key of a Record or an index signature is not taken as one that keeps its type
+// after another name of it allowed a write that breaks it.
+func TestValuesUnderKeysAreChangedThroughOtherNames(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "values-under-keys.txt")
+}
+
+// TestPartsOfALiteralAreSharedWithTheirCopies verifies that a spread and a
+// pattern give another name of the objects that a literal holds.
+func TestPartsOfALiteralAreSharedWithTheirCopies(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "parts-of-a-literal.txt")
+}
+
+// TestAWriteUnderAKeyFitsEveryNameOfIt verifies that a value under a key that can
+// have several names fits the field and the index signature.
+func TestAWriteUnderAKeyFitsEveryNameOfIt(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "keys-of-several-names.txt")
+}
+
+// TestAPassOfALoopSeesWhatTheOneBeforeChanged verifies that an object that the
+// end of a loop changes through a weaker type is not proven at the start of it.
+func TestAPassOfALoopSeesWhatTheOneBeforeChanged(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "changed-by-the-pass-before.txt")
+}
+
+// TestUnknownValuesInARing verifies that an unknown value that can be a part of
+// what holds it is exposed once.
+func TestUnknownValuesInARing(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "unknown-values-in-a-ring.txt")
+}
+
+// TestADisposalEndsWhatIsKnown verifies that what a using declaration runs at the end
+// of a block ends what is known, in every kind of block.
+func TestADisposalEndsWhatIsKnown(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "disposed-at-the-end.txt")
+}
+
+// TestTypesThatReferToThemselves verifies that an intersection of a type with a Record
+// inside that type asks for all of its fields.
+func TestTypesThatReferToThemselves(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "types-that-refer-to-themselves.txt")
+}
+
+// TestFunctionsPutIntoTheLibrary verifies that a call of a function of the library that
+// the project replaced ends what is known, however it was put there.
+func TestFunctionsPutIntoTheLibrary(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "functions-put-into-the-library.txt")
+}
+
+// TestFieldsBehindASpread verifies that a spread can write fields that the type of its
+// object does not show.
+func TestFieldsBehindASpread(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "fields-behind-a-spread.txt")
+}
+
+// TestMembersOfPackages verifies that only a type that can stand for an object of a package
+// with a value among its members has a getter of the package.
+func TestMembersOfPackages(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "members-of-packages.txt")
+}
+
+// TestNamesOfAKey verifies that the type of a key names a field only where every value of
+// the key does.
+func TestNamesOfAKey(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "names-of-a-key.txt")
+}
+
+// TestFunctionsUnderNoKnownName verifies that a function counts for every name when the
+// name it is written under is not known.
+func TestFunctionsUnderNoKnownName(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "functions-under-no-known-name.txt")
+}
+
+// TestValuesGivenToATrap verifies that a trap of a Proxy gets the written value also when
+// none of its parameters names it.
+func TestValuesGivenToATrap(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "values-given-to-a-trap.txt")
+}

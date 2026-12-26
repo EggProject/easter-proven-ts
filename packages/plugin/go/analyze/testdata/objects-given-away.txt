@@ -1,0 +1,117 @@
+=== before a method of it gets the variable
+declare const logger: { info(given: unknown): void } ;
+class Logged { logged(item: Good): number { return item.price; } }
+export function use(): PositiveOrZeroNumber { const reader = new Logged(); const item: Good = { price: 5 }; logger.info(reader); const price = reader.logged(item); return item.price; }
+
+=== before the variable is declared
+declare function register(given: unknown): void;
+class Shop { total(item: Good): number { return item.price; } }
+export function f(): PositiveOrZeroNumber { const shop = new Shop(); register(shop); const item: Good = { price: 5 }; const total = shop.total(item); return item.price; }
+
+=== after a method of it got the variable
+declare function register(given: unknown): void;
+class Shop { total(item: Good): number { return item.price; } }
+export function f(): PositiveOrZeroNumber { const shop = new Shop(); const item: Good = { price: 5 }; const total = shop.total(item); register(shop); return item.price; }
+
+=== stored in the global object
+class Shop { total(item: Good): number { return item.price; } }
+export function f(): PositiveOrZeroNumber { const shop = new Shop(); const item: Good = { price: 5 }; (globalThis as unknown as { shop: unknown }).shop = shop; const total = shop.total(item); return item.price; }
+
+=== inside a literal
+declare function register(given: unknown): void;
+class Shop { total(item: Good): number { return item.price; } }
+export function f(): PositiveOrZeroNumber { const shop = new Shop(); const item: Good = { price: 5 }; register({ shop, name: "a" }); const total = shop.total(item); return item.price; }
+
+=== a variable that is never assigned
+declare function register(given: unknown): void;
+class Shop { total(item: Good): number { return item.price; } }
+export function f(): PositiveOrZeroNumber { const shop: Shop = new Shop(); let item: Good = { price: 5 }; register(shop); const total = shop.total(item); return item.price; }
+
+=== given to a constructor
+declare class Outside { constructor(given: unknown); }
+class Shop { total(item: Good): number { return item.price; } }
+export function f(): PositiveOrZeroNumber { const shop = new Shop(); const item: Good = { price: 5 }; const outside = new Outside(shop); const total = shop.total(item); return item.price; }
+
+=== its constructor stores the variable
+want: is used after it was moved
+declare function register(given: unknown): void;
+class Box { kept: Good; constructor(item: Good) { this.kept = item; } }
+export function f(): PositiveOrZeroNumber { const item: Good = { price: 5 }; const box = new Box(item); register(box); return item.price; }
+
+=== the variable is a part of it
+want: is used after it was moved
+declare function register(given: unknown): void;
+class Box { list: Good[] = [{ price: 1 }]; }
+export function f(): PositiveOrZeroNumber { const box = new Box(); const first = box.list[0]!; if (first.price > 3) { register(box); return first.price - 3; } return 0; }
+
+=== the variable is stored in it
+want: is used after it was moved
+declare function register(given: unknown): void;
+class Box { kept: Good = { price: 1 }; }
+export function f(item: Good): PositiveOrZeroNumber { const box = new Box(); box.kept = item; register(box); return item.price; }
+
+=== a method of it stores the variable
+want: is used after it was moved
+declare function register(given: unknown): void;
+class Box { kept: Good[] = []; add(item: Good): void { this.kept.push(item); } }
+export function f(item: Good): PositiveOrZeroNumber { const box = new Box(); box.add(item); register(box); return item.price; }
+
+=== an element of a list of the module
+want: is used after it was moved
+const saved: Good[] = []; const w = (o: { price: number }): void => { o.price = -1; };
+export const f = (): PositiveOrZeroNumber => { const item: Good = { price: 1 }; saved.push(item); w(saved[0]!); return item.price; };
+
+=== a field of an object of the module
+want: is used after it was moved
+const box: { one: Good } = { one: { price: 1 } }; const w = (o: { price: number }): void => { o.price = -1; };
+export const f = (): PositiveOrZeroNumber => { const item: Good = { price: 1 }; box.one = item; w(box.one); return item.price; };
+
+=== a variable that is assigned later
+want: return value of f
+const saved: Good[] = [{ price: 1 }]; const w = (o: { price: number }): void => { o.price = -1; };
+export const f = (): PositiveOrZeroNumber => { let item: Good = { price: 1 }; item = saved[0]!; w(saved[0]!); return item.price; };
+
+=== a variable of the module holds it
+want: is used after it was moved
+let last: Good | undefined; const w = (o: { price: number }): void => { o.price = -1; }; const keep = (g: Good): void => { last = g; };
+export const f = (): PositiveOrZeroNumber => { const item: Good = { price: 1 }; keep(item); if (last !== undefined) { w(last); } return item.price; };
+
+=== a write stores the variable in it
+want: return value of f
+class Box { one: Good = { price: 1 }; } const w = (o: { one: { price: number } }): void => { o.one.price = -1; };
+export const f = (): PositiveOrZeroNumber => { const box = new Box(); const item: Good = { price: 1 }; box.one = item; w(box); return item.price; };
+
+=== a new object without a name
+want: is used after it was moved
+class Box { one: Good; constructor(item: Good) { this.one = item; } } const w = (o: { one: { price: number } }): void => { o.one.price = -1; };
+export const f = (item: Good): PositiveOrZeroNumber => { w(new Box(item)); return item.price; };
+
+=== a write stores the variable in it on one path
+want: return value of f
+class Box { one: Good = { price: 1 }; } const w = (o: { one: { price: number } }): void => { o.one.price = -1; };
+export const f = (item: Good, c: boolean): PositiveOrZeroNumber => { const box = new Box(); if (c) { box.one = item; } w(box); return item.price; };
+
+=== a function stores the variable in it
+want: is used after it was moved
+class Box { one: Good = { price: 1 }; } const w = (o: { one: { price: number } }): void => { o.one.price = -1; }; const add = (b: Box, i: Good): void => { b.one = i; };
+export const f = (item: Good): PositiveOrZeroNumber => { const box = new Box(); add(box, item); w(box); return item.price; };
+
+=== a list of it gets the variable
+want: return value of f
+class Box { list: Good[] = []; } const w = (o: { list: { price: number }[] }): void => { o.list[0]!.price = -1; };
+export const f = (item: Good): PositiveOrZeroNumber => { const box = new Box(); box.list.push(item); w(box); return item.price; };
+
+=== Object.assign stores the variable in it
+want: return value of f
+class Box { one: Good = { price: 1 }; } const w = (o: { one: { price: number } }): void => { o.one.price = -1; };
+export const f = (item: Good): PositiveOrZeroNumber => { const box = new Box(); Object.assign(box, { one: item }); w(box); return item.price; };
+
+=== a second name of it
+want: return value of f
+class Box { one: Good = { price: 1 }; } const w = (o: { one: { price: number } }): void => { o.one.price = -1; };
+export const f = (item: Good): PositiveOrZeroNumber => { const box = new Box(); const same = box; same.one = item; w(box); return item.price; };
+
+=== inside a list
+want: return value of f
+class Box { one: Good = { price: 1 }; } const w = (o: { one: { price: number } }): void => { o.one.price = -1; };
+export const f = (item: Good): PositiveOrZeroNumber => { const box = new Box(); [box][0]!.one = item; w(box); return item.price; };

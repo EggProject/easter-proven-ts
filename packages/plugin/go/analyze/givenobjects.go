@@ -1,0 +1,159 @@
+package analyze
+
+import shimast "github.com/microsoft/typescript-go/shim/ast"
+
+// An object the function gives away can be changed through every type that it
+// has there. The questions here find the variables whose objects can not be in
+// it, so that their facts stay.
+
+// reportsGiven reports whether a variable holds an object with no object inside
+// that an expression can only be, or reach, when it was given away: the
+// ownership rules report the next use of the variable then. The expression names
+// an object that the function makes of a class of the project, or, for a variable
+// that is declared with a literal, an object from outside the function.
+func (prover *prover) reportsGiven(source *shimast.Node, symbol *shimast.Symbol, own *shape) bool {
+	if len(objectsIn(own)) != singleMember {
+		return false
+	}
+
+	literal := prover.holdsLiteral(symbol)
+
+	return literal && prover.isFromOutside(source) ||
+		(literal || isParameter(symbol)) && prover.namesNewObject(source)
+}
+
+// isFromOutside reports whether an expression names an object that exists
+// outside the function being proven, or reads a member of one.
+func (prover *prover) isFromOutside(expression *shimast.Node) bool {
+	expression = containerRead(expression)
+	if expression.Kind != shimast.KindIdentifier || expression.Text() == argumentsName {
+		return false
+	}
+
+	symbol := prover.analyzer.valueSymbol(expression)
+
+	return symbol == nil || symbol.ValueDeclaration() == nil || !within(symbol.ValueDeclaration(), prover.scope)
+}
+
+// holdsLiteral reports whether a variable is declared with an object literal and
+// never assigned.
+func (prover *prover) holdsLiteral(symbol *shimast.Symbol) bool {
+	declaration := symbol.ValueDeclaration()
+
+	return declaration != nil && declaration.Kind == shimast.KindVariableDeclaration &&
+		declaration.Initializer() != nil &&
+		skipOuter(declaration.Initializer()).Kind == shimast.KindObjectLiteralExpression &&
+		(isConstant(symbol) || !prover.volatile[symbol.Name()] && !assignedNames(prover.scope)[symbol.Name()])
+}
+
+func isParameter(symbol *shimast.Symbol) bool {
+	return symbol.ValueDeclaration() != nil && symbol.ValueDeclaration().Kind == shimast.KindParameter
+}
+
+// namesNewObject reports whether an expression is a new object of a class of the
+// project, or a constant that is declared with one and that the function stores
+// nothing in by itself: only a function that gets the object can.
+func (prover *prover) namesNewObject(expression *shimast.Node) bool {
+	expression = skipOuter(expression)
+	if expression.Kind == shimast.KindIdentifier {
+		symbol := prover.analyzer.valueSymbol(expression)
+
+		initializer := constantInitializer(symbol)
+		if initializer == nil || !prover.onlyGiven(symbol, map[*shimast.Symbol]bool{}) {
+			return false
+		}
+
+		expression = skipOuter(initializer)
+	}
+
+	return expression.Kind == shimast.KindNewExpression &&
+		prover.analyzer.classType(prover.analyzer.valueSymbol(skipOuter(expression.Expression()))) != nil
+}
+
+// onlyGiven reports whether every place of the function that names a constant
+// calls a method of it or gives it away.
+func (prover *prover) onlyGiven(symbol *shimast.Symbol, seen map[*shimast.Symbol]bool) bool {
+	if seen[symbol] {
+		return false
+	}
+
+	seen[symbol] = true
+
+	var gives func(node *shimast.Node) bool
+
+	gives = func(node *shimast.Node) bool {
+		if node.Kind == shimast.KindIdentifier && node.Text() == symbol.Name() &&
+			prover.analyzer.valueSymbol(node) == symbol {
+			return node.Parent == symbol.ValueDeclaration() || prover.givesAway(node, seen)
+		}
+
+		// ForEachChild stops at the first place that does something else.
+		return !node.ForEachChild(func(child *shimast.Node) bool { return !gives(child) })
+	}
+
+	return gives(prover.scope)
+}
+
+// givesAway reports whether a name stands before a method that is called, in an
+// argument of a call that can store nothing else in the object, or on the right
+// of a write to an object from outside the function.
+func (prover *prover) givesAway(name *shimast.Node, seen map[*shimast.Symbol]bool) bool {
+	place := outerParent(name)
+	if isMemberAccess(place.parent) {
+		return prover.callsMethod(place, seen)
+	}
+
+	for isLiteralAround(place.parent) {
+		place = outerParent(place.parent)
+	}
+
+	switch place.parent.Kind {
+	case shimast.KindCallExpression, shimast.KindNewExpression:
+		return prover.losesResult(place.parent, seen) && prover.storesNoOther(place.parent)
+	case shimast.KindBinaryExpression:
+		write := place.parent.AsBinaryExpression()
+
+		return write.OperatorToken.Kind == shimast.KindEqualsToken && write.Right == place.child &&
+			prover.isFromOutside(write.Left)
+	default:
+		return false
+	}
+}
+
+// callsMethod reports whether a name stands before a method that is called.
+func (prover *prover) callsMethod(place placement, seen map[*shimast.Symbol]bool) bool {
+	return place.parent.Expression() == place.child && isCallee(place.parent) &&
+		prover.losesResult(outerParent(place.parent).parent, seen)
+}
+
+// losesResult reports whether nothing is stored in an object that a call gives,
+// which can be one of its arguments: it gives none, nobody uses it, or it has a
+// name that is only given away, too.
+func (prover *prover) losesResult(call *shimast.Node, seen map[*shimast.Symbol]bool) bool {
+	place := outerParent(call).parent
+	if !prover.analyzer.isReference(call) || place.Kind == shimast.KindExpressionStatement {
+		return true
+	}
+
+	return place.Kind == shimast.KindVariableDeclaration && place.Name().Kind == shimast.KindIdentifier &&
+		isConstantDeclaration(place) && prover.onlyGiven(prover.analyzer.valueSymbol(place.Name()), seen)
+}
+
+// storesNoOther reports whether a call stores none of its arguments in another
+// one without a message of the ownership rules: those of the standard library
+// with more than one argument can.
+func (prover *prover) storesNoOther(call *shimast.Node) bool {
+	return len(call.Arguments()) == singleArgument || !prover.analyzer.callsStandardLibrary(call)
+}
+
+// isLiteralAround reports whether a node is a literal, or a property of one,
+// whose parts are values.
+func isLiteralAround(node *shimast.Node) bool {
+	switch node.Kind {
+	case shimast.KindArrayLiteralExpression, shimast.KindObjectLiteralExpression, shimast.KindPropertyAssignment,
+		shimast.KindShorthandPropertyAssignment:
+		return true
+	default:
+		return false
+	}
+}

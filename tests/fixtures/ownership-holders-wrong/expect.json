@@ -1,0 +1,419 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/alias-of-old-value.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/alias-of-old-value.ts",
+        "line": 25,
+        "contains": [
+          "old is used after it was moved into parameter item of keep at src/alias-of-old-value.ts:23, which stores it at src/alias-of-old-value.ts:18"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/conversion-stores-object.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/conversion-stores-object.ts",
+        "line": 24,
+        "contains": [
+          "item is used after it was moved into parameter this of the conversion of item at src/conversion-stores-object.ts:22, which stores it at src/conversion-stores-object.ts:17"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/conversion-stores-object.ts",
+        "line": 24,
+        "contains": ["Contract not proven for return value of read"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/disposal-stores-object.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/disposal-stores-object.ts",
+        "line": 25,
+        "contains": [
+          "item is used after it was moved into parameter this of the end of the block of open at src/disposal-stores-object.ts:22, which stores it at src/disposal-stores-object.ts:17"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/fields-give-object-away.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP402",
+        "file": "src/fields-give-object-away.ts",
+        "line": 15,
+        "contains": [
+          "this cannot be moved into parameter given of keep, which stores it at src/fields-give-object-away.ts:10: this is the object the constructor makes, and the caller of the constructor gets it"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/fields-give-object-away.ts",
+        "line": 15,
+        "contains": ["Contract not proven for argument this after keep in field place"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/fields-give-object-away.ts",
+        "line": 19,
+        "contains": [
+          "this is stored in saved: this is the object the constructor makes, and the caller of the constructor gets it"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/fields-give-object-away.ts",
+        "line": 23,
+        "contains": [
+          "this is stored in plain: this is the object the constructor makes, and the caller of the constructor gets it"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/fields-give-object-away.ts",
+        "line": 35,
+        "contains": [
+          "made is used after it was moved into parameter this of made.tie at src/fields-give-object-away.ts:34, which stores it at src/fields-give-object-away.ts:29"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/fields-give-object-away.ts",
+        "line": 35,
+        "contains": ["Contract not proven for return value of tied"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/getter-stores-object.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/getter-stores-object.ts",
+        "line": 26,
+        "contains": [
+          "item is used after it was moved into parameter this of item.measuredSize at src/getter-stores-object.ts:22, which stores it at src/getter-stores-object.ts:17"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/imitated-instance.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/imitated-instance.ts",
+        "line": 18,
+        "contains": [
+          "item is used after it was moved into parameter value of keepText at src/imitated-instance.ts:17, which stores it at src/imitated-instance.ts:13"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/imitated-instance.ts",
+        "line": 17,
+        "contains": ["Contract not proven for argument value of keepText in made"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/imitated-instance.ts",
+        "line": 18,
+        "contains": ["Contract not proven for return value.price of made"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/iterator-stores-object.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/iterator-stores-object.ts",
+        "line": 28,
+        "contains": [
+          "item is used after it was moved into parameter this of the iterator of item at src/iterator-stores-object.ts:22, which stores it at src/iterator-stores-object.ts:17"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/kept-on-both-paths.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/kept-on-both-paths.ts",
+        "line": 12,
+        "contains": [
+          "found is used after it was moved into kept at src/kept-on-both-paths.ts:14 in an earlier iteration of the loop"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/kept-on-both-paths.ts",
+        "line": 14,
+        "contains": ["Contract not proven for argument items[0].price of kept.push in split"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/kept-on-both-paths.ts",
+        "line": 17,
+        "contains": ["found is used after it was moved into kept at src/kept-on-both-paths.ts:14"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/later-above-variable.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/later-above-variable.ts",
+        "line": 27,
+        "contains": [
+          "item is used after it was moved into parameter given of lowerSoon at src/later-above-variable.ts:26, which stores it at src/later-above-variable.ts:18"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/later-async-through-inner.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/later-async-through-inner.ts",
+        "line": 22,
+        "contains": [
+          "item is used after it was moved into parameter item of lowerSoon at src/later-async-through-inner.ts:21, which uses it after its await at src/later-async-through-inner.ts:16"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/later-declared-after-return.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/later-declared-after-return.ts",
+        "line": 28,
+        "contains": [
+          "item is used after it was moved into parameter item of lowerSoon at src/later-declared-after-return.ts:27, which stores it at src/later-declared-after-return.ts:18"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/later-in-function-below.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/later-in-function-below.ts",
+        "line": 20,
+        "contains": [
+          "item is used after it was captured by the function at src/later-in-function-below.ts:22, which can run after made returns"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/later-in-function-below.ts",
+        "line": 20,
+        "contains": ["Contract not proven for return value.price of made"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/later-through-inner-function.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/later-through-inner-function.ts",
+        "line": 29,
+        "contains": [
+          "item is used after it was moved into parameter item of lowerSoon at src/later-through-inner-function.ts:28, which stores it at src/later-through-inner-function.ts:22"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/method-assigned.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/method-assigned.ts",
+        "line": 28,
+        "contains": [
+          "item is used after it was moved into parameter item of reader.lookAt at src/method-assigned.ts:27, which stores it at src/method-assigned.ts:23"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/method-of-same-structure.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/method-of-same-structure.ts",
+        "line": 30,
+        "contains": [
+          "item is used after it was moved into parameter item of reader.takeOne at src/method-of-same-structure.ts:29, which stores it at src/method-of-same-structure.ts:24"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/one-object-in-two-parts.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/one-object-in-two-parts.ts",
+        "line": 14,
+        "contains": [
+          "{ draft: item, product: item } goes into the result of both, and holds one object twice, as item and as item: the type of one of them allows a write that breaks a condition of the other"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/return-before-finally-writes.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/return-before-finally-writes.ts",
+        "line": 15,
+        "contains": [
+          "item is returned, and plain at src/return-before-finally-writes.ts:17, which runs after that, can change it in a way the type of the result does not allow"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/return-before-finally.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/return-before-finally.ts",
+        "line": 23,
+        "contains": [
+          "item leaves the function, and the finally block, which runs after that, moves it into parameter item of keep at src/return-before-finally.ts:25, which stores it at src/return-before-finally.ts:18"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/return-before-finally.ts",
+        "line": 25,
+        "contains": [
+          "item goes into parameter item of keep, and the result of made at src/return-before-finally.ts:23 holds it, too"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/setter-stores-object.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/setter-stores-object.ts",
+        "line": 23,
+        "contains": [
+          "item is used after it was moved into parameter this of item.givenSize at src/setter-stores-object.ts:21, which stores it at src/setter-stores-object.ts:17"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/started-then-given.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/started-then-given.ts",
+        "line": 25,
+        "contains": [
+          "lower(plain) is changed or given away while record still uses it: that call was started before, and goes on after its await at src/started-then-given.ts:13"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/started-then-written.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/started-then-written.ts",
+        "line": 18,
+        "contains": [
+          "plain is changed or given away while record still uses it: that call was started before, and goes on after its await at src/started-then-written.ts:13"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/static-field-given-away.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/static-field-given-away.ts",
+        "line": 17,
+        "contains": ["Shop.kept is returned: Shop is declared outside this function"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/tagged-template-result.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/tagged-template-result.ts",
+        "line": 23,
+        "contains": [
+          "item is used after it was moved into saved at src/tagged-template-result.ts:22"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/thrown-with-object.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/thrown-with-object.ts",
+        "line": 34,
+        "contains": ["item is used after it was moved into saved at src/thrown-with-object.ts:31"]
+      }
+    ]
+  }
+}

@@ -1,7 +1,5 @@
 import type { JSX } from "fake-jsx/jsx-runtime";
-import type { Owned } from "@easter-proven-ts/types";
-
-function remember<Callback>(callback: Owned<Callback>): Callback {
+function remember<Callback>(callback: Callback): Callback {
   return callback;
 }
 

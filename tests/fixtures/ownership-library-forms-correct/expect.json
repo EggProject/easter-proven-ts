@@ -1,0 +1,49 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/cloned.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/cloned.ts",
+        "line": 15,
+        "contains": ["Contract not proven for return value of copyOf"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/cloned.ts",
+        "line": 21,
+        "contains": ["Contract not proven for return value.price of copyStored"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/cloned.ts",
+        "line": 21,
+        "contains": ["Contract not proven for return value.sizes of copyStored"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/cloned.ts",
+        "line": 27,
+        "contains": ["Contract not proven for return value.price of copyOfAPartStored."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/cloned.ts",
+        "line": 27,
+        "contains": ["Contract not proven for return value.sizes of copyOfAPartStored."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/cloned.ts",
+        "line": 36,
+        "contains": ["Contract not proven for return value of copyGivenOut"]
+      }
+    ]
+  }
+}

@@ -1,0 +1,82 @@
+=== a spread list fits
+class H { public all: Good[] = []; public add(more: readonly Good[]): void { this.all.push(...more); } }
+
+=== a spread list fits a chosen one
+export const f = (a: Good[], b: Good[], c: boolean, more: Good[]): void => { (c ? a : b).push(...more); };
+
+=== mapped elements fit
+class H { public all: Good[] = [];
+  public add(ps: readonly PositiveOrZeroNumber[]): void {
+  this.all.push(...ps.map((price: PositiveOrZeroNumber): Good => ({ price }))); } }
+
+=== numbers fit
+class H { public all: PositiveOrZeroNumber[] = [];
+  public add(p: PositiveOrZeroNumber, ps: PositiveOrZeroNumber[]): void { this.all.push(p);
+  this.all.push(ps.length); this.all.push(...ps); this.all[0] = p; } }
+
+=== elements fit
+class H { public all: Good[] = []; public add(ps: readonly Good[]): void { const first = ps[0];
+  if (first !== undefined) { this.all.push(first); } for (const p of ps) { this.all.push(p); } } }
+
+=== results fit
+const make = (p: PositiveOrZeroNumber): Good => ({ price: p });
+class H { public all: Good[] = []; public add(p: PositiveOrZeroNumber): void { this.all.push(make(p));
+  const g = make(p); this.all.push(g); } }
+
+=== super fits
+class L extends Array<Good> { public override push(...more: Good[]): number { return super.push(...more);
+  } }
+
+=== a value of a Map fits
+class H { public byKey = new Map<string, Good[]>();
+  public add(key: string, more: Good): void { const list = this.byKey.get(key);
+  if (list === undefined) { this.byKey.set(key, [more]); } else { list.push(more); } } }
+
+=== a new value of a Map fits
+class H { public byKey = new Map<string, Good[]>();
+  public add(key: string, more: Good): void { let list = this.byKey.get(key);
+  if (list === undefined) { list = []; this.byKey.set(key, list); } list.push(more); } }
+
+=== a value of a Record fits
+class H { public byKey: Record<string, Good[]> = {};
+  public add(key: string, more: Good): void { const list = this.byKey[key] ?? []; list.push(more);
+  this.byKey[key] = list; } }
+
+=== a spread list of a weaker type
+want: argument items[0] of this.all.push
+class H { public all: Good[] = []; public add(more: Item[]): void { this.all.push(...more); } }
+
+=== a spread literal
+want: argument items[0] of this.all.push
+class H { public all: Good[] = []; public add(): void { this.all.push(...[{ price: -1 }]); } }
+
+=== mapped elements of a weaker type
+want: argument items[0] of this.all.push
+class H { public all: Good[] = [];
+  public add(ps: readonly number[]): void { this.all.push(...ps.map((price: number): Item => ({ price })));
+  } }
+
+=== spread numbers
+want: argument items[0] of this.all.push
+class H { public all: PositiveOrZeroNumber[] = []; public add(ps: number[]): void { this.all.push(...ps);
+  } }
+
+=== super
+want: argument items[0].price of super.push
+class L extends Array<Good> { public add(): number { return super.push({ price: -1 }); } }
+
+=== a value of a Map
+want: argument items[0].price of list.push
+class H { public byKey = new Map<string, Good[]>();
+  public add(key: string): void { const list = this.byKey.get(key);
+  if (list !== undefined) { list.push({ price: -1 }); } } }
+
+=== a list under a key
+want: value assigned to this.byKey[key]
+class H { public byKey: Record<string, Good[]> = {};
+  public add(key: string): void { this.byKey[key] = [{ price: -1 }]; } }
+
+=== a value under a key
+want: value assigned to
+export const f = (r: Record<string, Good>, x: Item[], i: number): void => { const one = x[i]!;
+  r["a"] = one; };
