@@ -400,6 +400,7 @@
         "tests/runner.test.mjs",
         "tests/setup-fakes.mjs",
         "tests/surroundings.test.mjs",
+        "tests/system-calls.test.mjs",
         "tests/trace.test.mjs"
       ],
       "outputLogs": "new-only"
