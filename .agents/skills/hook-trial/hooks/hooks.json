@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 30,
+            "command": "if grep -q '\"skill\": *\"keybindings-help\"'; then echo \"HOOK TRIAL: refused on purpose, for a short trial of the plugin .agents/skills/hook-trial. plugin: ${CLAUDE_PLUGIN_ROOT}; folder: $(pwd); repository: $(git rev-parse --show-toplevel 2>&1); node: $(node --version 2>&1)\" >&2; exit 2; fi"
+          }
+        ]
+      }
+    ]
+  }
+}

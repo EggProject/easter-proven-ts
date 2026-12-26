@@ -43,6 +43,8 @@ const UNTESTED = [
   /^tests\/(?:[^/]+\.test|affected-repository|repeated-settings)\.mjs$/u,
   // Programs that a person runs to record what the linter for texts is compared with.
   /^\.agents\/skills\/skill-authoring\/scripts\/test\/support\/record-/u,
+  // A trial, taken out again after it. Its test, tests/hook-trial.test.mjs, runs with the tests that read every file.
+  /^\.agents\/skills\/hook-trial\//u,
   /^(?:Dockerfile|LICENSE|\.editorconfig|\.gitignore|\.oxfmtrc\.json|turbo\.json)$/u,
 ];
 const ONCE = 1;
