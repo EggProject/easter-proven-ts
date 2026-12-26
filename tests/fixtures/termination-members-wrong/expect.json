@@ -1,0 +1,168 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/reads-and-writes.ts",
+        "line": 57,
+        "contains": [
+          "End not proven for the for...of over from in read",
+          "reason:      box.price at src/reads-and-writes.ts:58 can add an element to from during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reads-and-writes.ts",
+        "line": 65,
+        "contains": [
+          "end of the for loop in readWithAnIndex.",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reads-and-writes.ts",
+        "line": 73,
+        "contains": [
+          "End not proven for the for...of over from in readByPattern",
+          "reason:      { price: last } at src/reads-and-writes.ts:74 can add an element to from during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reads-and-writes.ts",
+        "line": 85,
+        "contains": [
+          "end of the for loop in readByPatternWithAnIndex.",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reads-and-writes.ts",
+        "line": 93,
+        "contains": [
+          "end of the for loop in readByRestOfPattern.",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reads-and-writes.ts",
+        "line": 100,
+        "contains": [
+          "End not proven for the for...of over from in readByAddition",
+          "reason:      box.price at src/reads-and-writes.ts:101 can add an element to from during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reads-and-writes.ts",
+        "line": 109,
+        "contains": [
+          "end of the for loop in readByAdditionWithAnIndex.",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reads-and-writes.ts",
+        "line": 116,
+        "contains": [
+          "End not proven for the for...of over from in readByChoice",
+          "reason:      choice.value at src/reads-and-writes.ts:117 can add an element to from during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reads-and-writes.ts",
+        "line": 122,
+        "contains": [
+          "End not proven for the for...of over from in written",
+          "reason:      counter.count at src/reads-and-writes.ts:123 can add an element to from during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reads-and-writes.ts",
+        "line": 132,
+        "contains": [
+          "End not proven for the for...of over from in writtenByIncrement",
+          "reason:      counter.count at src/reads-and-writes.ts:133 can add an element to from during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reads-and-writes.ts",
+        "line": 141,
+        "contains": [
+          "end of the for loop in writtenByIncrementWithAnIndex.",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reads-and-writes.ts",
+        "line": 150,
+        "contains": [
+          "End not proven for the for...of over from in writtenByPattern",
+          "reason:      counter.count at src/reads-and-writes.ts:151 can add an element to from during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reads-and-writes.ts",
+        "line": 159,
+        "contains": [
+          "End not proven for the for...of over from in writtenByForOf",
+          "reason:      counter.count at src/reads-and-writes.ts:159 can add an element to from during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reads-and-writes.ts",
+        "line": 168,
+        "contains": [
+          "End not proven for the for...of over from in writtenByName",
+          "reason:      element[name] at src/reads-and-writes.ts:169 can add an element to from during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/reads-and-writes.ts",
+        "line": 180,
+        "contains": [
+          "End not proven for the for...of over own in writtenInALiteral",
+          "reason:      box.height at src/reads-and-writes.ts:181 can add an element to own during the traversal",
+          "runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/reads-and-writes.ts",
+        "line": 180,
+        "contains": [
+          "own is used after it was captured by the function at src/reads-and-writes.ts:176, which can run after writtenInALiteral returns."
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/reads-and-writes.ts",
+        "line": 181,
+        "contains": [
+          "item is used after it was captured by the function at src/reads-and-writes.ts:176, which can run after writtenInALiteral returns."
+        ]
+      }
+    ]
+  }
+}

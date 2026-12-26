@@ -135,9 +135,17 @@ func (found *growth) inNode(node *shimast.Node) {
 	case shimast.KindPropertyAccessExpression:
 		found.inMember(node)
 	case shimast.KindElementAccessExpression, shimast.KindSpreadAssignment:
-		found.inMembers(node.Expression())
+		found.inMembers(node.Expression(), accessOf(node))
 	case shimast.KindObjectBindingPattern:
-		found.inMembers(node)
+		found.inMembers(node, readAccess)
+	case shimast.KindObjectLiteralExpression:
+		for _, name := range analyzer.namesReadBy(node) {
+			if name.symbol == nil || isDeclaredOutside(name.symbol) && !analyzer.isGlobalLibrary(name.node) {
+				found.unknown = true
+			} else {
+				found.inAccessors(name.symbol.Name(), readAccess)
+			}
+		}
 	case shimast.KindClassDeclaration, shimast.KindClassExpression, shimast.KindDecorator, shimast.KindImportKeyword,
 		shimast.KindSuperKeyword, shimast.KindWithStatement:
 		found.unknown = true
@@ -168,22 +176,22 @@ func (found *growth) inMember(access *shimast.Node) {
 	switch {
 	case analyzer.isPrimitive(object) || analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(object)):
 	case !isDeclaredOutside(symbol):
-		found.inAccessors(name.Text())
+		found.inAccessors(name.Text(), accessOf(access))
 	case callOf(access) != nil:
 	default:
 		found.unknown = found.unknown || isWriteTarget(access) || !analyzer.isGlobalLibrary(name) ||
-			len(analyzer.accessorsNamed(name.Text())) > settings.EmptyLength
+			len(analyzer.accessorsNamed(name.Text(), accessOf(access))) > settings.EmptyLength
 	}
 }
 
-func (found *growth) inAccessors(name string) {
-	for _, accessor := range found.analyzer.accessorsNamed(name) {
+func (found *growth) inAccessors(name string, access memberAccess) {
+	for _, accessor := range found.analyzer.accessorsNamed(name, access) {
 		found.inFunction(accessor)
 	}
 }
 
 // inMembers does the same for every field that the type of an object has.
-func (found *growth) inMembers(object *shimast.Node) {
+func (found *growth) inMembers(object *shimast.Node, access memberAccess) {
 	current := found.analyzer.checker.GetTypeAtLocation(object)
 	if current == nil || current.Flags()&(shimchecker.TypeFlagsAny|shimchecker.TypeFlagsUnknown) != noFlags {
 		found.unknown = true
@@ -195,11 +203,11 @@ func (found *growth) inMembers(object *shimast.Node) {
 		return
 	}
 
-	found.inAccessors(calculatedName)
+	found.inAccessors(calculatedName, access)
 
 	for _, property := range found.analyzer.checker.GetPropertiesOfType(current) {
 		found.unknown = found.unknown || isDeclaredOutside(property)
-		found.inAccessors(property.Name())
+		found.inAccessors(property.Name(), access)
 	}
 }
 
@@ -460,7 +468,9 @@ func (found *growth) inCall(call *shimast.Node) {
 // isReplaced reports whether the program gives a member of the platform with this name
 // another value.
 func (analyzer *Analyzer) isReplaced(name string) bool {
-	return len(analyzer.accessorsByName()[name]) > settings.EmptyLength
+	return slices.ContainsFunc(analyzer.accessorsByName()[name], func(code memberCode) bool {
+		return code.runs&readAccess != noAccess
+	})
 }
 
 // runsNoCode reports whether a call is one of a function of the platform, such as
@@ -600,74 +610,167 @@ func (analyzer *Analyzer) isPlainFunctionOf(object, call *shimast.Node) bool {
 	}
 }
 
-// canRunAccessor reports whether reading or writing a field can run a getter or a
-// setter. An interface does not say whether the object has one, so the name is
-// enough.
-func (analyzer *Analyzer) canRunAccessor(name *shimast.Node) bool {
+// canRunAccessor reports whether a use of a field can run a getter or a setter. An
+// interface does not say whether the object has one, so the name is enough.
+func (analyzer *Analyzer) canRunAccessor(name *shimast.Node, access memberAccess) bool {
 	symbol := analyzer.checker.GetSymbolAtLocation(name)
 	if symbol != nil && symbol.ValueDeclaration() != nil &&
 		isStandardLibraryFile(sourceFileOf(symbol.ValueDeclaration())) {
 		return false
 	}
 
-	return symbol == nil || len(analyzer.accessorsNamed(name.Text())) > settings.EmptyLength
+	return symbol == nil || len(analyzer.accessorsNamed(name.Text(), access)) > settings.EmptyLength
 }
 
 // holdsAccessor reports whether an object has a field that canRunAccessor.
-func (analyzer *Analyzer) holdsAccessor(object *shimast.Node) bool {
-	if analyzer.hasAccessor(object) {
+func (analyzer *Analyzer) holdsAccessor(object *shimast.Node, access memberAccess) bool {
+	current := analyzer.checker.GetTypeAtLocation(object)
+	if current == nil || current.Flags()&(shimchecker.TypeFlagsAny|shimchecker.TypeFlagsUnknown) != noFlags {
 		return true
 	}
 
-	current := analyzer.checker.GetTypeAtLocation(object)
-
 	return !analyzer.isArrayLike(current) && slices.ContainsFunc(analyzer.checker.GetPropertiesOfType(current),
 		func(property *shimast.Symbol) bool {
-			return len(analyzer.accessorsNamed(property.Name())) > settings.EmptyLength
+			return access&readAccess != noAccess && property.Flags()&shimast.SymbolFlagsGetAccessor != noFlags ||
+				access&writeAccess != noAccess && property.Flags()&shimast.SymbolFlagsSetAccessor != noFlags ||
+				len(analyzer.accessorsNamed(property.Name(), access)) > settings.EmptyLength
 		})
+}
+
+// readName is a field that a pattern takes from an object, or a part of the pattern
+// that has no name of its own, with a nil symbol.
+type readName struct {
+	node   *shimast.Node
+	symbol *shimast.Symbol
+}
+
+// namesReadBy are the fields that a pattern such as ({ price: last } = box) reads, or
+// none when a literal makes an object. The type of the object stands nowhere in the
+// pattern, so ...rest and a calculated name have no symbol.
+func (analyzer *Analyzer) namesReadBy(literal *shimast.Node) []readName {
+	if !isAssignmentTarget(literal) {
+		return nil
+	}
+
+	properties := literal.AsObjectLiteralExpression().Properties.Nodes
+	names := make([]readName, settings.EmptyLength, len(properties))
+
+	for _, property := range properties {
+		read := readName{node: property, symbol: nil}
+		if name := property.Name(); name != nil && name.Kind != shimast.KindComputedPropertyName {
+			read.node = name
+			read.symbol = analyzer.checker.GetSymbolAtLocation(name)
+		}
+
+		names = append(names, read)
+	}
+
+	return names
 }
 
 // calculatedName stands for the name of a member that is calculated: it can be
 // every name.
 const calculatedName = ""
 
-// accessorsNamed are the getters and setters of the program that can have a name.
-func (analyzer *Analyzer) accessorsNamed(name string) []*shimast.Node {
+// accessorsNamed are the places of the program that give a member with a name code
+// which a use of it runs.
+func (analyzer *Analyzer) accessorsNamed(name string, access memberAccess) []*shimast.Node {
 	accessors := analyzer.accessorsByName()
 
-	return slices.Concat(accessors[name], accessors[calculatedName])
+	var found []*shimast.Node
+
+	for _, code := range slices.Concat(accessors[name], accessors[calculatedName]) {
+		if code.runs&access != noAccess {
+			found = append(found, code.node)
+		}
+	}
+
+	return found
+}
+
+// memberAccess says what a use of a member does with it, or which uses run the code
+// of one. To read a field runs only its getter, and to write one only its setter
+// (https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-ordinaryget,
+// https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-ordinarysetwithowndescriptor).
+type memberAccess int
+
+const (
+	noAccess    memberAccess = 0
+	readAccess  memberAccess = 1
+	writeAccess memberAccess = 2
+)
+
+// memberCode is a place of the program that gives a member code of its own, and the
+// uses that run this code.
+type memberCode struct {
+	node *shimast.Node
+	runs memberAccess
+}
+
+// accessOf is what the place of a member does with it. Only = and the target of a
+// pattern or of a for...of write without a read; +=, ??= and ++ read the member first
+// (https://tc39.es/ecma262/multipage/ecmascript-language-expressions.html#sec-assignment-operators-runtime-semantics-evaluation).
+func accessOf(member *shimast.Node) memberAccess {
+	if !isWriteTarget(member) {
+		return readAccess
+	}
+
+	switch parent := withOuter(member).Parent; parent.Kind {
+	case shimast.KindBinaryExpression:
+		if parent.AsBinaryExpression().OperatorToken.Kind == shimast.KindEqualsToken {
+			return writeAccess
+		}
+
+		return readAccess | writeAccess
+	case shimast.KindPrefixUnaryExpression, shimast.KindPostfixUnaryExpression, shimast.KindDeleteExpression:
+		return readAccess | writeAccess
+	default:
+		return writeAccess
+	}
 }
 
 // givenMember is the name of a member that a node can give code which reading, writing
-// or calling it runs: a getter, a setter, or another value for a member of the
-// platform. A Proxy, a decorator and a function that defines members can do so for
-// every name.
-func (analyzer *Analyzer) givenMember(node *shimast.Node) (string, bool) {
-	switch node.Kind {
-	case shimast.KindGetAccessor, shimast.KindSetAccessor:
-		if node.Name().Kind == shimast.KindComputedPropertyName {
-			return calculatedName, true
-		}
+// or calling it runs, and which of these uses do: a getter, a setter, or another value
+// for a member of the platform. A Proxy, a decorator and a function that defines
+// members can do so for every name.
+func (analyzer *Analyzer) givenMember(node *shimast.Node) (string, memberAccess) {
+	const everyUse = readAccess | writeAccess
 
-		return nameText(node.Name()), true
+	switch node.Kind {
+	case shimast.KindGetAccessor:
+		return nameOfAccessor(node), readAccess
+	case shimast.KindSetAccessor:
+		return nameOfAccessor(node), writeAccess
 	case shimast.KindDecorator:
-		return calculatedName, true
+		return calculatedName, everyUse
 	case shimast.KindIdentifier, shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral:
-		return calculatedName, slices.Contains([]string{
+		if slices.Contains([]string{
 			"Proxy", "defineProperty", "defineProperties", "__defineGetter__", "__defineSetter__",
-		}, node.Text()) || node.Text() == "create" && definesMembers(node)
+		}, node.Text()) || node.Text() == "create" && definesMembers(node) {
+			return calculatedName, everyUse
+		}
 	case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
 		name := accessedName(node)
 		if name == nil || !isWriteTarget(node) {
-			return calculatedName, false
+			return calculatedName, noAccess
 		}
 
-		symbol := analyzer.checker.GetSymbolAtLocation(name)
-
-		return name.Text(), symbol == nil || isDeclaredOutside(symbol)
+		if symbol := analyzer.checker.GetSymbolAtLocation(name); symbol == nil || isDeclaredOutside(symbol) {
+			return name.Text(), everyUse
+		}
 	default:
-		return calculatedName, false
 	}
+
+	return calculatedName, noAccess
+}
+
+// nameOfAccessor is the name of a getter or a setter, or calculatedName.
+func nameOfAccessor(accessor *shimast.Node) string {
+	if accessor.Name().Kind == shimast.KindComputedPropertyName {
+		return calculatedName
+	}
+
+	return nameText(accessor.Name())
 }
 
 // definesMembers reports whether a name is that of Object.create with the members of
@@ -680,18 +783,18 @@ func definesMembers(name *shimast.Node) bool {
 
 // accessorsByName are the places of the program, by the names of the members, that
 // give a member code of its own.
-func (analyzer *Analyzer) accessorsByName() map[string][]*shimast.Node {
+func (analyzer *Analyzer) accessorsByName() map[string][]memberCode {
 	if analyzer.accessors != nil {
 		return analyzer.accessors
 	}
 
-	analyzer.accessors = map[string][]*shimast.Node{}
+	analyzer.accessors = map[string][]memberCode{}
 
 	var visit func(node *shimast.Node) bool
 
 	visit = func(node *shimast.Node) bool {
-		if name, isFound := analyzer.givenMember(node); isFound {
-			analyzer.accessors[name] = append(analyzer.accessors[name], node)
+		if name, access := analyzer.givenMember(node); access != noAccess {
+			analyzer.accessors[name] = append(analyzer.accessors[name], memberCode{node: node, runs: access})
 		}
 
 		node.ForEachChild(visit)
@@ -826,12 +929,12 @@ func (found *growth) keepsPath(path *shimast.Node) bool {
 	for path = skipOuter(path); ; path = skipOuter(path.Expression()) {
 		switch path.Kind {
 		case shimast.KindPropertyAccessExpression:
-			if found.unknown || found.written[path.Name().Text()] || analyzer.canRunAccessor(path.Name()) {
+			if found.unknown || found.written[path.Name().Text()] || analyzer.canRunAccessor(path.Name(), readAccess) {
 				return false
 			}
 		case shimast.KindElementAccessExpression:
 			index := skipOuter(path.AsElementAccessExpression().ArgumentExpression)
-			if found.unknown || found.elements || analyzer.holdsAccessor(path.Expression()) ||
+			if found.unknown || found.elements || analyzer.holdsAccessor(path.Expression(), readAccess) ||
 				index.Kind != shimast.KindNumericLiteral && index.Kind != shimast.KindStringLiteral &&
 					(!analyzer.isPrimitive(index) || !found.isFixed(analyzer.variableOf(index))) {
 				return false

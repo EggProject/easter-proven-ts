@@ -267,15 +267,21 @@ func (growth *growthSearch) inNode(node *shimast.Node) {
 		}
 	case shimast.KindPropertyAccessExpression:
 		// Every field of a Proxy can run code.
-		if analyzer.canRunAccessor(node.Name()) || analyzer.searchListReplacements().collections != "" {
+		if analyzer.canRunAccessor(node.Name(), accessOf(node)) || analyzer.searchListReplacements().collections != "" {
 			growth.inUnknown(node)
 		}
 	case shimast.KindElementAccessExpression, shimast.KindSpreadAssignment:
-		if analyzer.holdsAccessor(node.Expression()) {
+		if analyzer.holdsAccessor(node.Expression(), accessOf(node)) {
 			growth.inUnknown(node)
 		}
 	case shimast.KindObjectBindingPattern:
-		if analyzer.holdsAccessor(node) {
+		if analyzer.holdsAccessor(node, readAccess) {
+			growth.inUnknown(node)
+		}
+	case shimast.KindObjectLiteralExpression:
+		if slices.ContainsFunc(analyzer.namesReadBy(node), func(name readName) bool {
+			return name.symbol == nil || analyzer.canRunAccessor(name.node, readAccess)
+		}) {
 			growth.inUnknown(node)
 		}
 	case shimast.KindDeleteExpression, shimast.KindAwaitExpression, shimast.KindYieldExpression:
@@ -350,7 +356,8 @@ func (growth *growthSearch) inWrite(target *shimast.Node) {
 
 	if target.Kind == shimast.KindPropertyAccessExpression {
 		symbol := growth.analyzer.checker.GetSymbolAtLocation(target.Name())
-		if symbol != nil && !isDeclaredOutside(symbol) && !growth.analyzer.canRunAccessor(target.Name()) {
+		if symbol != nil && !isDeclaredOutside(symbol) &&
+			!growth.analyzer.canRunAccessor(target.Name(), accessOf(target)) {
 			return
 		}
 	}
