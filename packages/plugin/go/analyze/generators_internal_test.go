@@ -155,7 +155,13 @@ func TestGeneratorLoopEnds(test *testing.T) {
 
 			decided, ends, reason := prover.generatorLoopEnds(loop)
 			if decided != current.decided || ends != current.decided || reason != "" {
-				test.Errorf("generatorLoopEnds() = %t, %t, %q, want decided and ends %t", decided, ends, reason, current.decided)
+				test.Errorf(
+					"generatorLoopEnds() = %t, %t, %q, want decided and ends %t",
+					decided,
+					ends,
+					reason,
+					current.decided,
+				)
 			}
 		})
 	}

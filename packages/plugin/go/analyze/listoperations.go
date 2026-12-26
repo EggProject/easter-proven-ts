@@ -300,9 +300,27 @@ func (analyzer *Analyzer) changesPrototype(node *shimast.Node) bool {
 // listClasses are the classes of ECMAScript whose elements a loop can take.
 func listClasses() []string {
 	return []string{
-		"Array", "ReadonlyArray", "Set", "ReadonlySet", "Map", "ReadonlyMap", "String", "Iterator", "ArrayBuffer",
-		"Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array",
-		"Float16Array", "Float32Array", "Float64Array", "BigInt64Array", "BigUint64Array",
+		arrayTypeName,
+		readonlyArrayTypeName,
+		setTypeName,
+		readonlySetTypeName,
+		mapTypeName,
+		readonlyMapTypeName,
+		stringObject,
+		"Iterator",
+		"ArrayBuffer",
+		"Int8Array",
+		uint8ArrayTypeName,
+		"Uint8ClampedArray",
+		"Int16Array",
+		"Uint16Array",
+		"Int32Array",
+		"Uint32Array",
+		"Float16Array",
+		"Float32Array",
+		"Float64Array",
+		"BigInt64Array",
+		"BigUint64Array",
 	}
 }
 
@@ -368,7 +386,7 @@ func (analyzer *Analyzer) replacesOperation(target *shimast.Node) bool {
 
 		current := analyzer.checker.GetTypeAtLocation(index)
 
-		return (current == nil || current.Flags()&(shimchecker.TypeFlagsNumberLike) == noFlags) &&
+		return (current == nil || current.Flags()&shimchecker.TypeFlagsNumberLike == noFlags) &&
 			analyzer.mayBeList(analyzer.checker.GetTypeAtLocation(target.Expression()))
 	default:
 		return false
@@ -379,7 +397,7 @@ func (analyzer *Analyzer) replacesOperation(target *shimast.Node) bool {
 // proof that a loop ends relies on. The length is none: an array has its own, which
 // a write changes like push and pop do.
 func isListOperation(name string) bool {
-	return slices.Contains([]string{"next", pushMethod, popMethod, shiftMethod, unshiftMethod, forEachMethod}, name)
+	return slices.Contains([]string{nextMember, pushMethod, popMethod, shiftMethod, unshiftMethod, forEachMethod}, name)
 }
 
 // isOfOwnClass reports whether a value is of a class, an interface or an object

@@ -211,6 +211,7 @@ func (flow *valueFlow) defers(call *shimast.Node) bool {
 func (flow *valueFlow) callsLibrary(call *shimast.Node, name string) bool {
 	signature := flow.graph.analyzer.checker.GetResolvedSignature(call)
 
-	return signature != nil && signature.Declaration() != nil && isPlatformFile(sourceFileOf(signature.Declaration())) &&
+	return signature != nil && signature.Declaration() != nil &&
+		isPlatformFile(sourceFileOf(signature.Declaration())) &&
 		libraryName(signature.Declaration()) == name
 }

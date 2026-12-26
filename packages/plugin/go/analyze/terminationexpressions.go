@@ -20,8 +20,13 @@ func alwaysMoves(literal string) bool {
 
 	flags := literal[end:]
 	search := &consumption{
-		source: []rune(literal[len(delimiter):end]), position: settings.EmptyLength, isUnicode: strings.ContainsAny(flags, "uv"),
-		hasSets: strings.Contains(flags, "v"), isUnknown: false,
+		source: []rune(
+			literal[len(delimiter):end],
+		),
+		position:  settings.EmptyLength,
+		isUnicode: strings.ContainsAny(flags, "uv"),
+		hasSets:   strings.Contains(flags, "v"),
+		isUnknown: false,
 	}
 	consumes := search.alternatives()
 

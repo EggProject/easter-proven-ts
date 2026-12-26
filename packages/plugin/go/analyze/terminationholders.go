@@ -73,8 +73,25 @@ func (analyzer *Analyzer) makesList(call *shimast.Node) bool {
 	name := accessedName(skipOuter(call.Expression()))
 
 	return name != nil && analyzer.callsStandardLibrary(call) && slices.Contains([]string{
-		"map", filterMethod, "flatMap", "flat", "slice", "concat", toSortedMethod, "toReversed", "toSpliced", "with",
-		"from", "of", "keys", "values", "entries", splitMethod, "match", spliceMethod, "getOwnPropertyNames",
+		mapMethod,
+		filterMethod,
+		flatMapMethod,
+		flatMethod,
+		sliceMethod,
+		concatMethod,
+		toSortedMethod,
+		"toReversed",
+		"toSpliced",
+		"with",
+		fromMethod,
+		"of",
+		keysMethod,
+		valuesMethod,
+		entriesMethod,
+		splitMethod,
+		"match",
+		spliceMethod,
+		"getOwnPropertyNames",
 	}, name.Text()) && analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(call))
 }
 
@@ -200,7 +217,7 @@ func (analyzer *Analyzer) keepsHolder(use, declaration *shimast.Node) bool {
 // to a callback, where something can take it.
 func (analyzer *Analyzer) givesReceiver(call *shimast.Node, method string) bool {
 	returnsIt := slices.Contains([]string{
-		sortMethod, "reverse", fillMethod, "copyWithin", "add", "set", "valueOf",
+		sortMethod, reverseMethod, fillMethod, copyWithinMethod, addMethod, "set", valueOfMember,
 	}, method) && withOuter(call).Parent.Kind != shimast.KindExpressionStatement
 
 	return returnsIt || slices.ContainsFunc(call.Arguments(), func(argument *shimast.Node) bool {

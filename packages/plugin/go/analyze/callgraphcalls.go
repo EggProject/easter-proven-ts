@@ -304,7 +304,8 @@ func (flow *valueFlow) run(call *callFlow, target *entity) {
 func (flow *valueFlow) enterPackage(call *callFlow, target *entity) {
 	file := sourceFileOf(target.node)
 
-	if flow.graph.analyzer.excludedPackage(target.node) != "" || file != nil && flow.graph.analyzer.isLibraryFile(file) {
+	if flow.graph.analyzer.excludedPackage(target.node) != "" ||
+		file != nil && flow.graph.analyzer.isLibraryFile(file) {
 		call.known = true
 	} else {
 		call.missing = append(call.missing, missingEnd{
@@ -333,7 +334,13 @@ func (flow *valueFlow) giveAway(call *callFlow) {
 			flow.membersOf(held, given)
 
 			if held.kind == functionEntity {
-				flow.runHidden(call.site, held, flow.singleValue(flow.outside), []*valueCell{flow.singleValue(flow.outside)}, newCell())
+				flow.runHidden(
+					call.site,
+					held,
+					flow.singleValue(flow.outside),
+					[]*valueCell{flow.singleValue(flow.outside)},
+					newCell(),
+				)
 			}
 		})
 	}
@@ -540,12 +547,12 @@ func ownerPrefix(owner *shimast.Node) string {
 		return ""
 	case owner.Kind == shimast.KindInterfaceDeclaration || isClass(owner):
 		if owner.Name() != nil {
-			return owner.Name().Text() + "."
+			return owner.Name().Text() + memberSeparator
 		}
 	case owner.Kind == shimast.KindTypeLiteral && owner.Parent != nil && owner.Parent.Name() != nil:
-		return owner.Parent.Name().Text() + "."
+		return owner.Parent.Name().Text() + memberSeparator
 	case owner.Kind == shimast.KindModuleBlock && owner.Parent.Name().Text() != globalScope:
-		return owner.Parent.Name().Text() + "."
+		return owner.Parent.Name().Text() + memberSeparator
 	default:
 	}
 

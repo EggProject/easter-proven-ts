@@ -143,8 +143,22 @@ func (analyzer *Analyzer) runsInCall(call *shimast.Node) bool {
 	callee := skipOuter(call.Expression())
 
 	return callee.Kind == shimast.KindPropertyAccessExpression && slices.Contains([]string{
-		"every", filterMethod, "find", "findIndex", "findLast", "findLastIndex", "flatMap", forEachMethod, "map",
-		reduceMethod, reduceRightMethod, "replace", "replaceAll", "some", sortMethod, toSortedMethod,
+		everyMethod,
+		filterMethod,
+		findMethod,
+		"findIndex",
+		"findLast",
+		"findLastIndex",
+		flatMapMethod,
+		forEachMethod,
+		mapMethod,
+		reduceMethod,
+		reduceRightMethod,
+		"replace",
+		"replaceAll",
+		someMethod,
+		sortMethod,
+		toSortedMethod,
 	}, callee.Name().Text()) &&
 		analyzer.collectionOf(analyzer.checker.GetTypeAtLocation(callee.Expression())) != noCollection
 }

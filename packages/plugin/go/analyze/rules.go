@@ -22,7 +22,7 @@ func functionName(functionNode *shimast.Node) string {
 	parent := functionNode.Parent
 
 	if functionNode.Kind == shimast.KindConstructor {
-		return memberName(parent, "constructor")
+		return memberName(parent, constructorMember)
 	}
 
 	if name := functionNode.Name(); name != nil && name.Kind == shimast.KindIdentifier {

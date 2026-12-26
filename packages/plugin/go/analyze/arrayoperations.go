@@ -40,11 +40,11 @@ type arrayOperation struct {
 // arrayOperations are the modelled array methods.
 func arrayOperations() map[string]arrayOperationKind {
 	return map[string]arrayOperationKind{
-		"map":          (*prover).arrayMap,
+		mapMethod:      (*prover).arrayMap,
 		filterMethod:   (*prover).arrayFilter,
-		"flatMap":      (*prover).arrayFlatMap,
-		"every":        (*prover).arrayEvery,
-		"some":         (*prover).arraySome,
+		flatMapMethod:  (*prover).arrayFlatMap,
+		everyMethod:    (*prover).arrayEvery,
+		someMethod:     (*prover).arraySome,
 		findMethod:     (*prover).arrayFind,
 		includesMethod: (*prover).arrayIncludes,
 	}

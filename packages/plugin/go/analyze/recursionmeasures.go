@@ -313,11 +313,12 @@ func (proof *recursionProof) keptPositions(part *recursivePart) map[int]bool {
 		kept[position] = !slices.ContainsFunc(part.runs, func(run codeRun) bool {
 			calls := proof.calls[run.site]
 
-			return !run.direct || len(calls) == settings.EmptyLength || slices.ContainsFunc(calls, func(call *recordedCall) bool {
-				return position >= len(call.arguments) || position >= len(proof.entries[run.from]) ||
-					position >= len(proof.entries[run.code]) ||
-					!isSameValue(&proof.entries[run.from][position], &call.arguments[position])
-			})
+			return !run.direct || len(calls) == settings.EmptyLength ||
+				slices.ContainsFunc(calls, func(call *recordedCall) bool {
+					return position >= len(call.arguments) || position >= len(proof.entries[run.from]) ||
+						position >= len(proof.entries[run.code]) ||
+						!isSameValue(&proof.entries[run.from][position], &call.arguments[position])
+				})
 		})
 	}
 

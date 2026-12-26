@@ -225,7 +225,8 @@ func (analyzer *Analyzer) makesCollection(expression *shimast.Node) bool {
 	case shimast.KindCallExpression:
 		name := accessedName(skipOuter(expression.Expression()))
 
-		return name != nil && analyzer.callsStandardLibrary(expression) && slices.Contains(copyingMethods(), name.Text())
+		return name != nil && analyzer.callsStandardLibrary(expression) &&
+			slices.Contains(copyingMethods(), name.Text())
 	default:
 		return false
 	}
@@ -235,20 +236,48 @@ func (analyzer *Analyzer) makesCollection(expression *shimast.Node) bool {
 // or a Set of their own making.
 func copyingMethods() []string {
 	return []string{
-		"map", filterMethod, "flatMap", "flat", "slice", "concat", toSortedMethod, "toReversed", "toSpliced", "with",
-		"from", "of", "keys", "values", "entries", splitMethod, "splice", "toArray", "union", "intersection",
-		"difference", "symmetricDifference", "getOwnPropertyNames",
+		mapMethod,
+		filterMethod,
+		flatMapMethod,
+		flatMethod,
+		sliceMethod,
+		concatMethod,
+		toSortedMethod,
+		"toReversed",
+		"toSpliced",
+		"with",
+		fromMethod,
+		"of",
+		keysMethod,
+		valuesMethod,
+		entriesMethod,
+		splitMethod,
+		spliceMethod,
+		"toArray",
+		"union",
+		"intersection",
+		differenceMethod,
+		"symmetricDifference",
+		"getOwnPropertyNames",
 	}
 }
 
 // growingMethods are the methods that give an array, a Set or a Map a further
 // element.
 func growingMethods() []string {
-	return []string{"push", "unshift", "splice", "add", "set", "getOrInsert", "getOrInsertComputed"}
+	return []string{
+		pushMethod,
+		unshiftMethod,
+		spliceMethod,
+		addMethod,
+		"set",
+		getOrInsertMethod,
+		getOrInsertComputedMethod,
+	}
 }
 
 func shrinkingMethods() []string {
-	return []string{"pop", "shift", "splice", "delete", "clear"}
+	return []string{popMethod, shiftMethod, spliceMethod, "delete", "clear"}
 }
 
 // inCode searches code, also the functions that are written in it: they can run
@@ -387,7 +416,8 @@ func (growth *growthSearch) inMembers(node, object *shimast.Node) {
 // defines members does is not known.
 func (growth *growthSearch) inAccessors(node *shimast.Node, accessors []*shimast.Node) {
 	for _, accessor := range accessors {
-		if accessor.Kind != shimast.KindGetAccessor && accessor.Kind != shimast.KindSetAccessor || accessor.Body() == nil {
+		if accessor.Kind != shimast.KindGetAccessor && accessor.Kind != shimast.KindSetAccessor ||
+			accessor.Body() == nil {
 			growth.inUnknown(node)
 
 			return
@@ -449,7 +479,9 @@ func (growth *growthSearch) inTarget(target *shimast.Node) {
 	switch target.Kind {
 	case shimast.KindElementAccessExpression:
 		if !growth.mayBeHeld(target.Expression()) {
-			if growth.analyzer.collectionOf(growth.analyzer.checker.GetTypeAtLocation(target.Expression())) == noCollection {
+			if growth.analyzer.collectionOf(
+				growth.analyzer.checker.GetTypeAtLocation(target.Expression()),
+			) == noCollection {
 				growth.inWrite(target)
 			}
 
@@ -636,7 +668,7 @@ func (analyzer *Analyzer) runsProjectCode(call, callee *shimast.Node) bool {
 
 	receiver := callee.Expression()
 	isConverting := slices.Contains([]string{
-		"join", "toString", "toLocaleString", sortMethod, toSortedMethod, "concat",
+		"join", toStringMember, toLocaleStringMember, sortMethod, toSortedMethod, concatMethod,
 	}, accessedName(callee).Text())
 
 	switch {
@@ -656,7 +688,7 @@ func (growth *growthSearch) inGrowing(call *shimast.Node, method string) {
 
 	switch {
 	case len(arguments) == settings.EmptyLength:
-	case method == "push" || method == "unshift" || method == "splice":
+	case method == pushMethod || method == unshiftMethod || method == spliceMethod:
 		growth.adds(call)
 	default:
 		key := growth.analyzer.namedVariable(arguments[settings.FirstArgument])
@@ -672,9 +704,33 @@ func (growth *growthSearch) inGrowing(call *shimast.Node, method string) {
 // they get and neither change nor keep it.
 func readingFunctions() []string {
 	return []string{
-		"from", "fromEntries", "isArray", "stringify", "log", "info", "warn", "error", "debug", "keys", "values",
-		"entries", "concat", "has", "get", "includes", "indexOf", "union", "intersection", "difference",
-		"symmetricDifference", "isSubsetOf", "isSupersetOf", "isDisjointFrom", "max", "min", "is",
+		fromMethod,
+		"fromEntries",
+		"isArray",
+		"stringify",
+		"log",
+		"info",
+		"warn",
+		"error",
+		"debug",
+		keysMethod,
+		valuesMethod,
+		entriesMethod,
+		concatMethod,
+		"has",
+		"get",
+		includesMethod,
+		indexOfMethod,
+		"union",
+		"intersection",
+		differenceMethod,
+		"symmetricDifference",
+		"isSubsetOf",
+		"isSupersetOf",
+		"isDisjointFrom",
+		"max",
+		"min",
+		"is",
 	}
 }
 
@@ -842,7 +898,7 @@ func (analyzer *Analyzer) canBeSame(expression, held *shimast.Node) bool {
 		return false
 	}
 
-	isMap := func(name string) bool { return name == mapTypeName || name == "ReadonlyMap" }
+	isMap := func(name string) bool { return name == mapTypeName || name == readonlyMapTypeName }
 
 	return kind != keyedCollection || isMap(first.Symbol().Name()) == isMap(second.Symbol().Name())
 }

@@ -143,16 +143,16 @@ func (search *traversalSearch) endOfDerived(call, callee *shimast.Node, name str
 	arguments := call.Arguments()
 
 	switch {
-	case name == "take" && len(arguments) == singleArgument &&
+	case name == takeMethod && len(arguments) == singleArgument &&
 		skipOuter(arguments[settings.FirstArgument]).Kind == shimast.KindNumericLiteral:
 		return ""
-	case name == "from" && len(arguments) == singleArgument:
+	case name == fromMethod && len(arguments) == singleArgument:
 		return search.withOtherElements().endOf(arguments[settings.FirstArgument])
 	default:
 		inner := search.withOtherElements()
 		inner.code = append(slices.Clone(search.code), arguments...)
 
-		if name == "flatMap" {
+		if name == flatMapMethod {
 			if reason := inner.endOfMapped(arguments); reason != "" {
 				return reason
 			}
@@ -252,7 +252,7 @@ func (analyzer *Analyzer) collectionOf(current *shimchecker.Type) collection {
 	}
 
 	switch name := symbol.Name(); {
-	case slices.Contains([]string{"Set", "Map", "ReadonlySet", "ReadonlyMap"}, name):
+	case slices.Contains([]string{setTypeName, mapTypeName, readonlySetTypeName, readonlyMapTypeName}, name):
 		return keyedCollection
 	case slices.Contains(typedArrayNames(), name):
 		return fixedCollection
@@ -265,7 +265,7 @@ func (analyzer *Analyzer) collectionOf(current *shimchecker.Type) collection {
 // longer, but never beyond the length that the buffer was made with.
 func typedArrayNames() []string {
 	return []string{
-		"Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array",
+		"Int8Array", uint8ArrayTypeName, "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array",
 		"Float16Array", "Float32Array", "Float64Array", "BigInt64Array", "BigUint64Array",
 	}
 }

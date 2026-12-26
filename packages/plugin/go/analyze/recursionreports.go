@@ -284,9 +284,10 @@ func (proof *recursionProof) isRepeatable(code *shimast.Node) bool {
 		return false
 	}
 
-	if len(proof.entries[code]) != len(code.Parameters()) || slices.ContainsFunc(proof.entries[code], func(entry sizedValue) bool {
-		return !entry.value.isScalar() || entry.value.mayBeAbsent()
-	}) {
+	if len(proof.entries[code]) != len(code.Parameters()) ||
+		slices.ContainsFunc(proof.entries[code], func(entry sizedValue) bool {
+			return !entry.value.isScalar() || entry.value.mayBeAbsent()
+		}) {
 		return false
 	}
 
@@ -312,7 +313,8 @@ func (proof *recursionProof) readsOnlyItself(code, node *shimast.Node) bool {
 		shimast.KindQuestionToken, shimast.KindColonToken:
 	case shimast.KindBinaryExpression:
 		operator := node.AsBinaryExpression().OperatorToken.Kind
-		if isAssignmentOperator(operator) || operator == shimast.KindInstanceOfKeyword || operator == shimast.KindInKeyword {
+		if isAssignmentOperator(operator) || operator == shimast.KindInstanceOfKeyword ||
+			operator == shimast.KindInKeyword {
 			return false
 		}
 

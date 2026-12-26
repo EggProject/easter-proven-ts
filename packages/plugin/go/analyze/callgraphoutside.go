@@ -69,7 +69,8 @@ func (flow *valueFlow) isChecked(expression *shimast.Node) bool {
 
 		return flow.isChecked(branches.WhenTrue) && flow.isChecked(branches.WhenFalse)
 	case shimast.KindBinaryExpression:
-		return flow.isChecked(expression.AsBinaryExpression().Left) && flow.isChecked(expression.AsBinaryExpression().Right)
+		return flow.isChecked(expression.AsBinaryExpression().Left) &&
+			flow.isChecked(expression.AsBinaryExpression().Right)
 	case shimast.KindThisKeyword, shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral,
 		shimast.KindTemplateExpression, shimast.KindNumericLiteral, shimast.KindTrueKeyword, shimast.KindFalseKeyword,
 		shimast.KindArrowFunction, shimast.KindFunctionExpression, shimast.KindRegularExpressionLiteral:
@@ -147,7 +148,10 @@ func isAnyType(current *shimchecker.Type) bool {
 // library, or something that is not known: a value from outside with the type of a
 // list can be an object of that class.
 func (analyzer *Analyzer) hasOwnLists(files []*shimast.SourceFile) bool {
-	return slices.ContainsFunc(files, func(file *shimast.SourceFile) bool { return analyzer.extendsList(file.AsNode()) })
+	return slices.ContainsFunc(
+		files,
+		func(file *shimast.SourceFile) bool { return analyzer.extendsList(file.AsNode()) },
+	)
 }
 
 func (analyzer *Analyzer) extendsList(node *shimast.Node) bool {

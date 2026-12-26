@@ -109,7 +109,8 @@ func (analyzer *Analyzer) lendsList(use *shimast.Node, lent map[*shimast.Node]bo
 	function := analyzer.calledFunction(call, skipOuter(call.Expression()))
 	position := slices.Index(call.Arguments(), use)
 
-	if function == nil || position < settings.FirstArgument || !isPlainFunction(function) || mentionsArguments(function) ||
+	if function == nil || position < settings.FirstArgument || !isPlainFunction(function) ||
+		mentionsArguments(function) ||
 		position >= len(argumentParameters(function)) {
 		return false
 	}
@@ -355,7 +356,8 @@ func isCalledName(name *shimast.Node, shows func(call *shimast.Node) bool) bool 
 	callee := withOuter(name)
 	call := callee.Parent
 
-	return call.Kind == shimast.KindCallExpression && call.Expression() == callee && !hidesArguments(call) && shows(call)
+	return call.Kind == shimast.KindCallExpression && call.Expression() == callee && !hidesArguments(call) &&
+		shows(call)
 }
 
 // ownListField is the field that an expression such as this.items reads, when the

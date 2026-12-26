@@ -143,7 +143,10 @@ func isOperandType(current *shimchecker.Type) bool {
 	}
 
 	if current.Flags()&shimchecker.TypeFlagsUnion != noFlags {
-		return !slices.ContainsFunc(current.Types(), func(member *shimchecker.Type) bool { return !isOperandType(member) })
+		return !slices.ContainsFunc(
+			current.Types(),
+			func(member *shimchecker.Type) bool { return !isOperandType(member) },
+		)
 	}
 
 	return current.Flags()&operandFlags != noFlags

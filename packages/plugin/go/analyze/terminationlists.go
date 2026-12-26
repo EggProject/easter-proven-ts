@@ -167,7 +167,8 @@ func (prover *prover) emptiesList(loop *shimast.Node, list *shimast.Symbol) bool
 
 	return prover.analyzer.isOnlyHolder(list, loop) && !found.enlarged[list] && !found.isAssigned(list) &&
 		prover.analyzer.everyRound(loop, func(node *shimast.Node) bool {
-			return prover.analyzer.isListCall(node, list, popMethod) || prover.analyzer.isListCall(node, list, shiftMethod)
+			return prover.analyzer.isListCall(node, list, popMethod) ||
+				prover.analyzer.isListCall(node, list, shiftMethod)
 		})
 }
 
@@ -316,7 +317,8 @@ func evaluates(expression *shimast.Node, asked func(node *shimast.Node) bool) bo
 	case shimast.KindBindingElement:
 		return false
 	default:
-		if shimast.IsFunctionLike(expression) || expression.Flags&shimast.NodeFlagsOptionalChain != noFlags || isClass(expression) {
+		if shimast.IsFunctionLike(expression) || expression.Flags&shimast.NodeFlagsOptionalChain != noFlags ||
+			isClass(expression) {
 			return false
 		}
 	}

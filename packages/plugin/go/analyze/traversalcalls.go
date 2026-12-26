@@ -110,8 +110,8 @@ func (analyzer *Analyzer) isWalked(declared *shimchecker.Type) bool {
 		return false
 	default:
 		return analyzer.hasIterator(declared) || analyzer.checker.GetPropertyOfType(declared, lengthProperty) != nil ||
-			analyzer.checker.GetPropertyOfType(declared, "keys") != nil ||
-			analyzer.checker.GetPropertyOfType(declared, "next") != nil
+			analyzer.checker.GetPropertyOfType(declared, keysMethod) != nil ||
+			analyzer.checker.GetPropertyOfType(declared, nextMember) != nil
 	}
 }
 
@@ -119,7 +119,13 @@ func (analyzer *Analyzer) isWalked(declared *shimchecker.Type) bool {
 // whose type is no iterable.
 func setComparisons() []string {
 	return []string{
-		"union", "intersection", "difference", "symmetricDifference", "isSubsetOf", "isSupersetOf", "isDisjointFrom",
+		"union",
+		"intersection",
+		differenceMethod,
+		"symmetricDifference",
+		"isSubsetOf",
+		"isSupersetOf",
+		"isDisjointFrom",
 	}
 }
 
@@ -156,7 +162,7 @@ func isLazy(name string, returned *shimchecker.Type) bool {
 		return false
 	}
 
-	return slices.Contains([]string{"map", filterMethod, "take", "drop", "flatMap", "from"}, name)
+	return slices.Contains([]string{mapMethod, filterMethod, takeMethod, "drop", flatMapMethod, fromMethod}, name)
 }
 
 // derivedTraversal says which iterators have to end because one step of an
@@ -169,7 +175,7 @@ func (analyzer *Analyzer) derivedTraversal(file *shimast.SourceFile, call, calle
 
 	isBounded := name == "drop" && len(arguments) == singleArgument &&
 		skipOuter(arguments[settings.FirstArgument]).Kind == shimast.KindNumericLiteral
-	if name == "map" || name == "take" || name == "from" || isBounded {
+	if name == mapMethod || name == takeMethod || name == fromMethod || isBounded {
 		return nil
 	}
 
@@ -188,7 +194,7 @@ func (analyzer *Analyzer) receiverTraversal(file *shimast.SourceFile, call, call
 	current := analyzer.checker.GetTypeAtLocation(receiver)
 	kind := analyzer.collectionOf(current)
 	isIterator := kind == noCollection && analyzer.isIterable(receiver) &&
-		slices.Contains([]string{forEachMethod, "toArray", "reduce", "some", "every", "find"}, name)
+		slices.Contains([]string{forEachMethod, "toArray", reduceMethod, someMethod, everyMethod, findMethod}, name)
 
 	if !isIterator && (kind != keyedCollection || name != forEachMethod) {
 		return nil
@@ -277,5 +283,5 @@ func (analyzer *Analyzer) hasIterator(current *shimchecker.Type) bool {
 // isMapType reports whether a type is a Map of the standard library.
 func isMapType(current *shimchecker.Type) bool {
 	return current != nil && current.Symbol() != nil &&
-		slices.Contains([]string{"Map", "ReadonlyMap"}, current.Symbol().Name())
+		slices.Contains([]string{mapTypeName, readonlyMapTypeName}, current.Symbol().Name())
 }

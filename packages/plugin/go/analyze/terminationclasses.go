@@ -84,7 +84,7 @@ func (analyzer *Analyzer) constructsPlainly(base *shimast.Node, arguments []*shi
 	}
 
 	switch base.Text() {
-	case "Error", "RangeError", "SyntaxError", "TypeError":
+	case errorTypeName, "RangeError", "SyntaxError", "TypeError":
 		return analyzer.arePrimitive(arguments) && !slices.ContainsFunc(arguments, func(argument *shimast.Node) bool {
 			return outerAssertion(argument) != nil
 		})

@@ -28,7 +28,7 @@ func (flow *valueFlow) enterLibrary(call *callFlow, target *entity) {
 
 	name := libraryName(target.node)
 
-	owner, _, _ := strings.Cut(name, ".")
+	owner, _, _ := strings.Cut(name, memberSeparator)
 	if protocols()[owner] {
 		call.known = true
 		flow.put(call.result, flow.outside)
@@ -133,7 +133,13 @@ func (flow *valueFlow) mix(call *callFlow) {
 			flow.refuseShared(call.site, target)
 			flow.each(argument, func(held *entity) { flow.put(target.copies, held) })
 			flow.each(target.setters, func(accessor *entity) {
-				flow.runHidden(call.site, accessor, call.arguments[0], []*valueCell{flow.singleValue(flow.outside)}, newCell())
+				flow.runHidden(
+					call.site,
+					accessor,
+					call.arguments[0],
+					[]*valueCell{flow.singleValue(flow.outside)},
+					newCell(),
+				)
 			})
 		})
 	}

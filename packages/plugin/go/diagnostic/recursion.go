@@ -3,6 +3,8 @@ package diagnostic
 import (
 	"fmt"
 	"strings"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // chainArrow stands between two functions of a chain of calls.
@@ -32,7 +34,9 @@ func (right *RecursionReport) Format() string {
 		fmt.Fprintf(&builder, "  function:        %s\n", right.Function)
 		fmt.Fprintf(&builder, "  counterexample:  %s\n", right.Repeated)
 		fmt.Fprintf(
-			&builder, "  suggestion:      let an argument fall in every call and stop below a limit; %s", endlessOnPurpose,
+			&builder,
+			"  suggestion:      let an argument fall in every call and stop below a limit; %s",
+			endlessOnPurpose,
 		)
 
 		return Message(Disproved, builder.String())
@@ -41,11 +45,15 @@ func (right *RecursionReport) Format() string {
 	fmt.Fprintf(&builder, "End not proven for the recursion %s.\n", chain)
 	fmt.Fprintf(&builder, "  at:          %s\n", right.Location)
 	fmt.Fprintf(&builder, "  function:    %s\n", right.Function)
-	builder.WriteString("  reason:      no parameter that is a number or a list is proven to fall, or to rise to a limit, " +
-		"over every chain of these calls\n")
+	builder.WriteString(
+		"  reason:      no parameter that is a number or a list is proven to fall, or to rise to a limit, " +
+			"over every chain of these calls\n",
+	)
 	fmt.Fprintf(
-		&builder, "  suggestion:  let a parameter fall in every call and stop below a limit, for example count - 1 with "+
-			"count: PositiveOrZeroInteger; %s", endlessOnPurpose,
+		&builder,
+		"  suggestion:  let a parameter fall in every call and stop below a limit, for example count - 1 with "+
+			"count: PositiveOrZeroInteger; %s",
+		endlessOnPurpose,
 	)
 
 	return Message(Unproven, builder.String())
@@ -68,7 +76,7 @@ func (right *UndecidedCallReport) Format() string {
 	suggestion := "call a function that the project declares, so that its end can be proven"
 	if right.Waiting {
 		suggestion = "the plugin does not read the code of packages and of the platform yet " +
-			"(https://github.com/EggProject/easter-proven-ts/issues/47)"
+			"(" + settings.PackagesIssueAddress + ")"
 	}
 
 	fmt.Fprintf(&builder, "End not proven for %s in %s.\n", right.Call, right.Function)

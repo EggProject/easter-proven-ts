@@ -39,10 +39,14 @@ const (
 	// addsElement is part of every reason about a collection that can grow.
 	addsElement = "can add an element to "
 
+	// endlessWork ends every suggestion.
+	endlessWork = "work that is endless on purpose belongs into " + settings.RunForever + " of " +
+		settings.LibraryPackage
+
 	copySuggestion = "read a copy that nothing else holds, such as [...values], or stop at a limit that the loop " +
-		"counts to; work that is endless on purpose belongs into runForever of " + settings.LibraryPackage
-	generatorSuggestion = "leave the traversal on a condition that is met for certain, or let the generator end; work " +
-		"that is endless on purpose belongs into runForever of " + settings.LibraryPackage
+		"counts to; " + endlessWork
+	generatorSuggestion = "leave the traversal on a condition that is met for certain, or let the generator end; " +
+		endlessWork
 )
 
 // checkTraversals reports every place in a file that reads an iterable and is
@@ -89,7 +93,7 @@ func (analyzer *Analyzer) checkStart(file *shimast.SourceFile, node *shimast.Nod
 		Reason: "the generator " + functionName(node) + " starts itself again here before it has given an element, " +
 			"and nothing proves that this recursion ends",
 		Suggestion: "give an element before the generator starts itself again, or stop the recursion on a value that " +
-			"gets smaller; work that is endless on purpose belongs into runForever of " + settings.LibraryPackage,
+			"gets smaller; " + endlessWork,
 	})
 }
 
@@ -366,8 +370,9 @@ func isAssignmentTarget(literal *shimast.Node) bool {
 func runsOthers(code []*shimast.Node) bool {
 	return slices.ContainsFunc(code, func(part *shimast.Node) bool {
 		return holdsOutsideFunctions(part, func(node *shimast.Node) bool {
-			return node.Kind == shimast.KindAwaitExpression || isForAwait(node) || node.Kind == shimast.KindVariableDeclarationList &&
-				node.Flags&shimast.NodeFlagsAwaitUsing == shimast.NodeFlagsAwaitUsing
+			return node.Kind == shimast.KindAwaitExpression || isForAwait(node) ||
+				node.Kind == shimast.KindVariableDeclarationList &&
+					node.Flags&shimast.NodeFlagsAwaitUsing == shimast.NodeFlagsAwaitUsing
 		})
 	})
 }

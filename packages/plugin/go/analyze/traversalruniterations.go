@@ -42,7 +42,7 @@ func (run *execution) each(
 
 	switch object := iterable.object; object.kind {
 	case listForm:
-		return run.eachElement(object, "values", read)
+		return run.eachElement(object, valuesMethod, read)
 	case setForm, mapForm:
 		return run.eachEntry(place, object, "", read)
 	case viewForm:
@@ -115,9 +115,9 @@ func (run *execution) count(position *int) func() {
 // both.
 func viewedElement(view string, key, content executedValue) executedValue {
 	switch view {
-	case "keys":
+	case keysMethod:
 		return key
-	case "entries":
+	case entriesMethod:
 		return listValue([]executedValue{key, content})
 	default:
 		return content
@@ -322,7 +322,7 @@ func (run *execution) eachStep(
 		iterator = made
 	}
 
-	step, found := iterator.object.fields["next"]
+	step, found := iterator.object.fields[nextMember]
 	if !found {
 		return undecided()
 	}
@@ -386,7 +386,7 @@ func elementOfStep(given executedValue) (element executedValue, isDone, known bo
 
 // closeIterator calls return of an iterator that is left before its end.
 func (run *execution) closeIterator(iterator *executedObject, last completion) completion {
-	closing, found := iterator.fields["return"]
+	closing, found := iterator.fields[returnMember]
 	if !found || last.kind == endsUndecided {
 		return last
 	}

@@ -118,7 +118,9 @@ func (analyzer *Analyzer) growthIn(loop *shimast.Node) *growth {
 // isNone reports whether nothing at all gets larger in the loop.
 func (found *growth) isNone() bool {
 	return !found.unknown && !found.replaced && !found.elements && len(found.enlarged) == settings.EmptyLength &&
-		len(found.fields) == settings.EmptyLength && len(found.unnamed) == settings.EmptyLength && len(found.written) == settings.EmptyLength
+		len(
+			found.fields,
+		) == settings.EmptyLength && len(found.unnamed) == settings.EmptyLength && len(found.written) == settings.EmptyLength
 }
 
 // search looks at a node and what runs with it. A function that is written there
@@ -184,7 +186,7 @@ func (found *growth) inCalled(function *shimast.Node) {
 // once from a value, before other code runs
 // (https://tc39.es/ecma262/multipage/control-abstraction-objects.html#sec-promise-resolve-functions).
 func settledMembers() []string {
-	return []string{"constructor", "then"}
+	return []string{constructorMember, thenMethod}
 }
 
 // enters reports whether the code of a function or a class still has to be searched,
@@ -370,7 +372,7 @@ func (analyzer *Analyzer) makesPlainObject(node *shimast.Node) bool {
 
 	return constructor.Kind == shimast.KindIdentifier && analyzer.isGlobalLibrary(constructor) &&
 		slices.Contains([]string{
-			"Array", "Date", "Error", "Map", "RangeError", "Set", "SyntaxError", "TypeError",
+			arrayTypeName, "Date", errorTypeName, mapTypeName, "RangeError", setTypeName, "SyntaxError", "TypeError",
 		}, constructor.Text()) &&
 		!slices.ContainsFunc(node.Arguments(), func(argument *shimast.Node) bool {
 			return !analyzer.isPrimitive(argument) &&
@@ -410,7 +412,10 @@ func hasFixedSize(current *shimchecker.Type) bool {
 	case current == nil:
 		return false
 	case current.Flags()&shimchecker.TypeFlagsUnion != noFlags:
-		return !slices.ContainsFunc(current.Types(), func(member *shimchecker.Type) bool { return !hasFixedSize(member) })
+		return !slices.ContainsFunc(
+			current.Types(),
+			func(member *shimchecker.Type) bool { return !hasFixedSize(member) },
+		)
 	default:
 		return current.Flags()&fixed != noFlags
 	}
@@ -669,7 +674,8 @@ func (analyzer *Analyzer) runsNoCode(call *shimast.Node) bool {
 		return false
 	}
 
-	if symbol == nil || signature == nil || signature.Declaration() == nil || !analyzer.arePrimitive(call.Arguments()) ||
+	if symbol == nil || signature == nil || signature.Declaration() == nil ||
+		!analyzer.arePrimitive(call.Arguments()) ||
 		slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
 			return !isPlatformFile(sourceFileOf(declaration))
 		}) {
@@ -728,12 +734,37 @@ func (found *growth) inListMethod(call, list *shimast.Node, method string) {
 		found.shorten(list)
 	case popMethod, shiftMethod:
 		found.shorten(list)
-	case "join", "toString", "toLocaleString", sortMethod, toSortedMethod:
+	case "join", toStringMember, toLocaleStringMember, sortMethod, toSortedMethod:
 		found.unknown = found.unknown || len(call.Arguments()) == settings.EmptyLength &&
 			!analyzer.holdsPrimitives(list)
-	case "at", "concat", "copyWithin", "entries", "every", "fill", "filter", "find", "findIndex", "findLast",
-		"findLastIndex", "flat", "flatMap", forEachMethod, "includes", "indexOf", "keys", "lastIndexOf", "map", "reduce",
-		"reduceRight", "reverse", sliceMethod, "some", "toReversed", "toSpliced", "values", "with":
+	case "at",
+		concatMethod,
+		copyWithinMethod,
+		entriesMethod,
+		everyMethod,
+		fillMethod,
+		filterMethod,
+		findMethod,
+		"findIndex",
+		"findLast",
+		"findLastIndex",
+		flatMethod,
+		flatMapMethod,
+		forEachMethod,
+		includesMethod,
+		indexOfMethod,
+		keysMethod,
+		"lastIndexOf",
+		mapMethod,
+		reduceMethod,
+		reduceRightMethod,
+		reverseMethod,
+		sliceMethod,
+		someMethod,
+		"toReversed",
+		"toSpliced",
+		valuesMethod,
+		"with":
 		// These make no list longer that was there before.
 	default:
 		found.unknown = true
@@ -755,7 +786,10 @@ func (analyzer *Analyzer) isKeyedCollection(expression *shimast.Node) bool {
 
 	symbol := current.Symbol()
 
-	return slices.Contains([]string{"Set", "Map", "ReadonlySet", "ReadonlyMap", "WeakSet", "WeakMap"}, symbol.Name()) &&
+	return slices.Contains(
+		[]string{setTypeName, mapTypeName, readonlySetTypeName, readonlyMapTypeName, "WeakSet", weakMapTypeName},
+		symbol.Name(),
+	) &&
 		!slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
 			return !isStandardLibraryFile(sourceFileOf(declaration))
 		})
@@ -774,12 +808,12 @@ func (analyzer *Analyzer) isPlainFunctionOf(object, call *shimast.Node) bool {
 	name := accessedName(skipOuter(call.Expression())).Text()
 
 	switch object.Text() {
-	case mathObject, numberObject, dateObject, "String", "JSON", "BigInt", "console":
+	case mathObject, numberObject, dateObject, stringObject, jsonObject, bigIntObject, "console":
 		return analyzer.arePrimitive(call.Arguments())
 	case "Object":
-		return slices.Contains([]string{"keys", "freeze", "isFrozen", "is", "hasOwn"}, name)
-	case "Array":
-		return name == "isArray" || name == "of" || name == "from" &&
+		return slices.Contains([]string{keysMethod, "freeze", "isFrozen", "is", "hasOwn"}, name)
+	case arrayTypeName:
+		return name == "isArray" || name == "of" || name == fromMethod &&
 			analyzer.iteratesPlainly(call.Arguments()[settings.FirstArgument])
 	default:
 		return false
@@ -823,7 +857,9 @@ func (analyzer *Analyzer) accessorsOf(node, object *shimast.Node) ([]*shimast.No
 
 	if node.Kind == shimast.KindElementAccessExpression &&
 		len(shimchecker.Checker_getIndexInfosOfType(analyzer.checker, current)) > settings.EmptyLength {
-		return analyzer.accessorsWhere(func(_ string, code memberCode) bool { return code.runs&access != noAccess }), true
+		return analyzer.accessorsWhere(
+			func(_ string, code memberCode) bool { return code.runs&access != noAccess },
+		), true
 	}
 
 	accessors := []*shimast.Node{}

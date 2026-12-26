@@ -194,7 +194,7 @@ func (analyzer *Analyzer) useOfMember(access *shimast.Node) mentionUse {
 		}
 
 		return sharesValue
-	case slices.Contains([]string{"sort", "reverse", fillMethod, "copyWithin", "valueOf"}, name.Text()) &&
+	case slices.Contains([]string{sortMethod, reverseMethod, fillMethod, copyWithinMethod, valueOfMember}, name.Text()) &&
 		withOuter(call).Parent.Kind != shimast.KindExpressionStatement:
 		return sharesValue
 	}
@@ -252,7 +252,8 @@ func (search *mentionSearch) useOfArgument(call, argument *shimast.Node) mention
 	callee := skipOuter(call.Expression())
 
 	if call.Kind == shimast.KindNewExpression {
-		if analyzer.isGlobalLibrary(callee) && slices.Contains(append(typedArrayNames(), "Set", "Map"), callee.Text()) {
+		if analyzer.isGlobalLibrary(callee) &&
+			slices.Contains(append(typedArrayNames(), setTypeName, mapTypeName), callee.Text()) {
 			return readsValue
 		}
 
@@ -320,17 +321,19 @@ func (analyzer *Analyzer) keysOfLoop(loop *shimast.Node) []*shimast.Node {
 	viewed, view := analyzer.viewOf(statement.Expression)
 	kind := analyzer.checker.GetTypeAtLocation(viewed)
 	isMapOrList := analyzer.collectionOf(kind) == listCollection ||
-		analyzer.collectionOf(kind) == keyedCollection && slices.Contains([]string{"Map", "ReadonlyMap"}, kind.Symbol().Name())
+		analyzer.collectionOf(kind) == keyedCollection &&
+			slices.Contains([]string{mapTypeName, readonlyMapTypeName}, kind.Symbol().Name())
 
 	switch {
 	case analyzer.collectionOf(kind) == noCollection:
 		return nil
-	case name.Kind == shimast.KindIdentifier && (view == "keys" || !isMapOrList && view == ""):
+	case name.Kind == shimast.KindIdentifier && (view == keysMethod || !isMapOrList && view == ""):
 		return []*shimast.Node{name}
 	case name.Kind == shimast.KindArrayBindingPattern && isMapOrList &&
-		(view == "entries") == (analyzer.collectionOf(kind) == listCollection):
+		(view == entriesMethod) == (analyzer.collectionOf(kind) == listCollection):
 		elements := name.AsBindingPattern().Elements.Nodes
-		if len(elements) == settings.EmptyLength || elements[settings.FirstElement].Kind != shimast.KindBindingElement ||
+		if len(elements) == settings.EmptyLength ||
+			elements[settings.FirstElement].Kind != shimast.KindBindingElement ||
 			elements[settings.FirstElement].AsBindingElement().DotDotDotToken != nil {
 			return nil
 		}
@@ -357,7 +360,7 @@ func (analyzer *Analyzer) viewOf(expression *shimast.Node) (*shimast.Node, strin
 		return callee.Expression(), ""
 	}
 
-	if name == nil || !slices.Contains([]string{"keys", "values", "entries"}, name.Text()) {
+	if name == nil || !slices.Contains([]string{keysMethod, valuesMethod, entriesMethod}, name.Text()) {
 		return expression, ""
 	}
 

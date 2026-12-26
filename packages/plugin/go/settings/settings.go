@@ -18,14 +18,39 @@ const (
 	// LibraryPackage is the package of the library: only a contract declared
 	// in it is accepted.
 	LibraryPackage = NpmScope + "/types"
-	// RunForever is the function of the library for work that is endless on
-	// purpose: every message about a loop that is not proven to end names it.
-	RunForever = "runForever"
 	// PluginVersion is the version that "plugin version" prints. It is a
 	// placeholder, the same as in every package.json in packages/: no file
 	// states the version of a release after 0.2.3, its tag and its GitHub
 	// release do.
 	PluginVersion = "0.0.0-development"
+)
+
+// PackagesIssueAddress is the issue that brings the analysis of packages: the
+// messages about a call that waits for it name it.
+const PackagesIssueAddress = "https://github.com/EggProject/" + ProjectName + "/issues/47"
+
+// The specifications outside of ECMA-262 whose clauses show that a function of the
+// language or of the platform ends.
+const (
+	// InternationalizationAddress is ECMA-402.
+	InternationalizationAddress = "https://tc39.es/ecma402/"
+	// TemporalAddress and AwaitDictionaryAddress are proposals of ECMAScript that
+	// the library of TypeScript declares already.
+	TemporalAddress        = "https://tc39.es/proposal-temporal/"
+	AwaitDictionaryAddress = "https://tc39.es/proposal-await-dictionary/"
+	// WebPagesAddress is the standard of HTML, with the timers.
+	WebPagesAddress = "https://html.spec.whatwg.org/multipage/"
+	// DocumentAddress is the standard of the document and of its events.
+	DocumentAddress = "https://dom.spec.whatwg.org/"
+	// UniformResourceLocatorAddress is the standard of URL and URLSearchParams.
+	UniformResourceLocatorAddress = "https://url.spec.whatwg.org/"
+	FetchAddress                  = "https://fetch.spec.whatwg.org/"
+	ConsoleAddress                = "https://console.spec.whatwg.org/"
+	// HighResolutionTimeAddress is the standard of the object performance.
+	HighResolutionTimeAddress = "https://w3c.github.io/hr-time/"
+	// NodeDocumentationAddress is the documentation of Node.js, which has no
+	// specification.
+	NodeDocumentationAddress = "https://nodejs.org/api/"
 )
 
 // The SHA-256 digests of the files of the library. The plugin knows the library
@@ -271,6 +296,9 @@ const (
 	FalseText  = "false"
 	NumberName = "number"
 	StringName = "string"
+	// RunForever is the function of the library for work that is endless on
+	// purpose: every message about a loop that is not proven to end names it.
+	RunForever = "runForever"
 	// NodeModules is the directory npm installs packages in, and PackageFile the
 	// file that describes a package.
 	NodeModules = "node_modules"

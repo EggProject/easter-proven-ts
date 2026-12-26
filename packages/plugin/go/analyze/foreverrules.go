@@ -275,15 +275,22 @@ func (analyzer *Analyzer) checkRound(file *shimast.SourceFile, call *shimast.Nod
 
 	round := skipOuter(arguments[settings.FirstArgument])
 	if !isFunctionExpression(round) {
-		analyzer.reportHiddenRound(file, call, "the round is not written in the call, so it is not known what it waits for")
+		analyzer.reportHiddenRound(
+			file,
+			call,
+			"the round is not written in the call, so it is not known what it waits for",
+		)
 
 		return
 	}
 
 	if inner := analyzer.innerForever(round, map[*shimast.Node]bool{}); inner != nil {
 		analyzer.reportRepetition(file, inner, &diagnostic.RepetitionReport{
-			Location: analyzer.location(file, inner), Function: enclosingName(call), Repetition: roundOfRunForever,
-			State: "", MustWait: false,
+			Location:   analyzer.location(file, inner),
+			Function:   enclosingName(call),
+			Repetition: roundOfRunForever,
+			State:      "",
+			MustWait:   false,
 			Reason:     "the round waits here for another " + settings.RunForever + ", which never ends, so there is no second round",
 			Suggestion: "start both side by side, for example with Promise.all, or do the inner work once in each round",
 		})

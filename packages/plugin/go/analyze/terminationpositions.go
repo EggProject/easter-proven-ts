@@ -267,10 +267,11 @@ func (analyzer *Analyzer) matchesBehind(loop, call *shimast.Node) bool {
 		return false
 	}
 
-	if !alwaysMoves(skipOuter(declaration.Initializer()).Text()) || !analyzer.everyUse(pattern, func(use *shimast.Node) bool {
-		return use == declaration.Name() || use == skipOuter(receiver) ||
-			functionAround(use) == functionAround(loop) && !repeatsIn(loop, use) && keepsPattern(use)
-	}) {
+	if !alwaysMoves(skipOuter(declaration.Initializer()).Text()) ||
+		!analyzer.everyUse(pattern, func(use *shimast.Node) bool {
+			return use == declaration.Name() || use == skipOuter(receiver) ||
+				functionAround(use) == functionAround(loop) && !repeatsIn(loop, use) && keepsPattern(use)
+		}) {
 		return false
 	}
 

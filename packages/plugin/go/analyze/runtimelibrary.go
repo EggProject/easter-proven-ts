@@ -102,10 +102,10 @@ func (analyzer *Analyzer) checkLibraryScript(file *shimast.SourceFile, specifier
 	}
 
 	analyzer.report(file, specifier, diagnostic.Configuration, fmt.Sprintf(
-		"the import of %q can load %s, which does not belong to the library of this plugin, so runForever could do "+
+		"the import of %q can load %s, which does not belong to the library of this plugin, so %s could do "+
 			"anything; install %s from the release of the plugin without a change, and remove the copy, the \"paths\" "+
 			"entry, or the entry of the package.json that replaces it",
-		specifier.Text(), other, settings.LibraryPackage,
+		specifier.Text(), other, settings.RunForever, settings.LibraryPackage,
 	))
 }
 

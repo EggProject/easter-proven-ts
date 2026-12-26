@@ -112,7 +112,7 @@ func helperBaseNames() map[shapeKind]func(current *shape) string {
 		shapeScalar:  func(current *shape) string { return current.contract.Name },
 		shapeLiteral: func(current *shape) string { return literalHelperName(current.literal) },
 		shapeTypeof: func(current *shape) string {
-			return map[string]string{"bigint": "BigInt", "symbol": "Symbol"}[current.literal]
+			return map[string]string{"bigint": bigIntObject, "symbol": "Symbol"}[current.literal]
 		},
 		shapeArray:        func(current *shape) string { return "ArrayOf" + helperBaseName(current.element()) },
 		shapeTuple:        fixed("Tuple"),
@@ -412,7 +412,9 @@ func (edits *fileEdits) setCheckBody(current *shape) string {
 
 	loop := ""
 	if check := edits.part(current.element(), "element", "path + \" element\""); check != "" {
-		loop = "let rounds = checked.size; for (const element of checked.values()) { " + edits.stopsWhenLarger(current) +
+		loop = "let rounds = checked.size; for (const element of checked.values()) { " + edits.stopsWhenLarger(
+			current,
+		) +
 			check + returnFirstFailure
 	}
 

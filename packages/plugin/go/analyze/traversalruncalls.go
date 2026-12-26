@@ -180,9 +180,9 @@ func (run *execution) evaluateForever(node *shimast.Node, isAwaited bool) (execu
 func (run *execution) iteratorOf(object executedValue) (executedValue, bool) {
 	switch {
 	case object.is(listForm) || object.is(setForm):
-		return viewValue(object, "values"), true
+		return viewValue(object, valuesMethod), true
 	case object.is(mapForm):
-		return viewValue(object, "entries"), true
+		return viewValue(object, entriesMethod), true
 	case object.is(generatorForm) || object.is(viewForm):
 		return object, true
 	case object.is(plainForm):
@@ -207,11 +207,11 @@ func (run *execution) evaluateNew(node *shimast.Node) (executedValue, bool) {
 	}
 
 	switch class.Text() {
-	case "Set":
+	case setTypeName:
 		return run.fill(node, newObject(setForm))
-	case "Map":
+	case mapTypeName:
 		return run.fill(node, newObject(mapForm))
-	case "Error", "RangeError", "TypeError":
+	case errorTypeName, "RangeError", "TypeError":
 		_, known := run.evaluateAll(node.Arguments())
 
 		return unknownExecuted(), known
@@ -362,9 +362,10 @@ func (run *execution) callMath(arguments []*shimast.Node, name string) (executed
 		return unknownExecuted(), false
 	}
 
-	isKnown := len(evaluated) > settings.EmptyLength && !slices.ContainsFunc(evaluated, func(argument executedValue) bool {
-		return argument.kind != numberKind
-	})
+	isKnown := len(evaluated) > settings.EmptyLength &&
+		!slices.ContainsFunc(evaluated, func(argument executedValue) bool {
+			return argument.kind != numberKind
+		})
 	if !isKnown {
 		return run.stop()
 	}
@@ -436,24 +437,24 @@ func (run *execution) methods(
 ) map[string]func(arguments []executedValue) (executedValue, bool) {
 	found := map[string]func(arguments []executedValue) (executedValue, bool){}
 
-	for _, view := range []string{"keys", "values", "entries"} {
+	for _, view := range []string{keysMethod, valuesMethod, entriesMethod} {
 		found[view] = func([]executedValue) (executedValue, bool) { return viewValue(object, view), true }
 	}
 
 	switch object.object.kind {
 	case listForm:
-		found["push"] = func(arguments []executedValue) (executedValue, bool) {
+		found[pushMethod] = func(arguments []executedValue) (executedValue, bool) {
 			object.object.elements = append(object.object.elements, arguments...)
 
 			return numberValue(float64(len(object.object.elements))), true
 		}
-		found["unshift"] = func(arguments []executedValue) (executedValue, bool) {
+		found[unshiftMethod] = func(arguments []executedValue) (executedValue, bool) {
 			object.object.elements = append(slices.Clone(arguments), object.object.elements...)
 
 			return numberValue(float64(len(object.object.elements))), true
 		}
-		found["pop"] = func([]executedValue) (executedValue, bool) { return object.object.take(false), true }
-		found["shift"] = func([]executedValue) (executedValue, bool) { return object.object.take(true), true }
+		found[popMethod] = func([]executedValue) (executedValue, bool) { return object.object.take(false), true }
+		found[shiftMethod] = func([]executedValue) (executedValue, bool) { return object.object.take(true), true }
 	case setForm, mapForm:
 		run.addKeyedMethods(found, callee, object)
 	default:
@@ -534,7 +535,7 @@ func (run *execution) addKeyedMethods(
 		})
 	}
 
-	found[map[executedForm]string{setForm: "add", mapForm: "set"}[collection.kind]] = func(
+	found[map[executedForm]string{setForm: addMethod, mapForm: "set"}[collection.kind]] = func(
 		arguments []executedValue,
 	) (executedValue, bool) {
 		if len(arguments) == settings.EmptyLength || !collection.set(
@@ -579,7 +580,7 @@ func (run *execution) eachVisited(
 	object executedValue,
 	visit func(key, content executedValue) completion,
 ) completion {
-	return run.each(place, viewValue(object, "entries"), func(entry executedValue) completion {
+	return run.each(place, viewValue(object, entriesMethod), func(entry executedValue) completion {
 		return visit(entry.object.elements[0], entry.object.elements[1])
 	})
 }

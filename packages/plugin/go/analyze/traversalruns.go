@@ -103,9 +103,25 @@ type executedVariable struct {
 func (analyzer *Analyzer) newExecution(started *shimast.Node) *execution {
 	outer := &executionScope{parent: nil, variables: nil}
 	run := &execution{
-		analyzer: analyzer, statements: nil, expressions: nil, started: started, pending: normalCompletion(), endless: nil,
-		scope: outer, outer: outer, active: []*executionScope{outer}, reader: nil, traversals: nil, positions: nil,
-		iterators: nil, awaited: nil, waits: true, guarded: 0, forever: map[*shimast.Node]bool{}, steps: 0, depth: 0,
+		analyzer:    analyzer,
+		statements:  nil,
+		expressions: nil,
+		started:     started,
+		pending:     normalCompletion(),
+		endless:     nil,
+		scope:       outer,
+		outer:       outer,
+		active:      []*executionScope{outer},
+		reader:      nil,
+		traversals:  nil,
+		positions:   nil,
+		iterators:   nil,
+		awaited:     nil,
+		waits:       true,
+		guarded:     0,
+		forever:     map[*shimast.Node]bool{},
+		steps:       0,
+		depth:       0,
 	}
 	run.statements = run.statementExecutors()
 	run.expressions = run.expressionEvaluators()
@@ -184,7 +200,9 @@ func (analyzer *Analyzer) endsAlone(found traversal) bool {
 			return run.result(run.pending).ends
 		}
 
-		return run.result(run.each(found.node, iterable, func(executedValue) completion { return normalCompletion() })).ends
+		return run.result(
+			run.each(found.node, iterable, func(executedValue) completion { return normalCompletion() }),
+		).ends
 	}
 
 	if _, known := run.evaluate(found.whole); !known {

@@ -206,15 +206,22 @@ func TestExecution(test *testing.T) {
 			result := analyzer.executed(function)
 
 			if result.ends != current.ends || (result.endless != nil) != (current.state != "") {
-				test.Fatalf("the run ends: %t, endless: %v, want ends %t and state %q", result.ends, result.endless, current.ends,
-					current.state)
+				test.Fatalf(
+					"the run ends: %t, endless: %v, want ends %t and state %q",
+					result.ends,
+					result.endless,
+					current.ends,
+					current.state,
+				)
 			}
 
 			if result.endless == nil {
 				return
 			}
 
-			if state := analyzer.stateText(result.endless); state[:min(len(current.state), len(state))] != current.state {
+			if state := analyzer.stateText(
+				result.endless,
+			); state[:min(len(current.state), len(state))] != current.state {
 				test.Errorf("the state is %q, want it to begin with %q", state, current.state)
 			}
 		})

@@ -108,11 +108,11 @@ func startCandidates(current *loop) []candidate {
 			continue
 		}
 
-		zero := smt.Number(settings.Zero)
+		nothing := smt.Number(settings.Zero)
 
 		for _, term := range []smt.Term{
 			smt.IsInteger(slot.state), smt.IsFinite(slot.state),
-			smt.Compare(settings.GreaterOrEqual, slot.state, zero), smt.Compare(settings.LessOrEqual, slot.state, zero),
+			smt.Compare(settings.GreaterOrEqual, slot.state, nothing), smt.Compare(settings.LessOrEqual, slot.state, nothing),
 			smt.Compare(settings.GreaterOrEqual, slot.state, slot.initial),
 			smt.Compare(settings.LessOrEqual, slot.state, slot.initial),
 		} {
@@ -152,7 +152,8 @@ func (prover *prover) measuresOf(current *loop, loopNode *shimast.Node) []measur
 
 	for _, binding := range current.bindings {
 		value, absent := current.slots[binding.value], current.slots[binding.absent]
-		if value.next.Text == value.state.Text || prover.volatile[binding.name] || found.isAssignedElsewhere(binding.symbol) {
+		if value.next.Text == value.state.Text || prover.volatile[binding.name] ||
+			found.isAssignedElsewhere(binding.symbol) {
 			continue
 		}
 
