@@ -103,6 +103,8 @@ func (prover *prover) obligateParts(declared *shape, stored value, where place) 
 		where.at("", nil, union || where.optional || acceptsUndefined(inner)))
 
 	if !prover.analyzer.hasConditions(inner) && (inner.kind != shapeScalar || !stored.mayBeAbsent()) {
+		prover.obligateUnderKeys(inner, stored, where)
+
 		return
 	}
 
@@ -117,6 +119,98 @@ func (prover *prover) obligateParts(declared *shape, stored value, where place) 
 		prover.obligateUnknown(inner, where, where.target.what(where.path)+" (a "+inner.name+
 			" value the prover does not analyse)")
 	}
+}
+
+// obligateUnderKeys records that a value is not known to keep the conditions
+// under the keys of its type. The values under a key are not proven, but a value
+// that code can have changed through a type without these conditions cannot be
+// taken as one that has them.
+func (prover *prover) obligateUnderKeys(declared *shape, stored value, where place) {
+	if prover.analyzer.asksUnderKeys(declared) && prover.changedUnderKeys(declared, stored) {
+		prover.obligateUnknown(declared, where, where.target.what(where.path)+
+			" (it can have been changed through a type without its conditions)")
+	}
+}
+
+// changedUnderKeys reports whether code can have changed a value, or one that a
+// literal holds, through a type without the conditions of the declared type.
+func (prover *prover) changedUnderKeys(declared *shape, stored value) bool {
+	changed := identityOf(stored)
+	if changed == nil {
+		return prover.sourceChanged(declared, stored.source)
+	}
+
+	guaranteed := changed.contractAt(prover.epoch)
+	if changed.stale(prover.epoch) || guaranteed != nil && prover.analyzer.losesUnderKeys(guaranteed, declared) {
+		return true
+	}
+
+	return slices.ContainsFunc(partsOfValue(stored), func(part value) bool {
+		return prover.changedUnderKeys(declared, part)
+	})
+}
+
+// sourceChanged is changedUnderKeys for a value the prover does not analyse. It
+// does not know who else holds the value, so every call can have changed it.
+func (prover *prover) sourceChanged(declared *shape, source *shimast.Node) bool {
+	if source == nil {
+		return prover.disturbed
+	}
+
+	return prover.disturbed && !prover.analyzer.isFreshFromLibrary(skipOuter(source)) ||
+		prover.sourceExposed(declared, source)
+}
+
+// sourceExposed reports whether a value of the same group was stored in a place
+// whose type allows a write that breaks a condition of the declared one.
+func (prover *prover) sourceExposed(declared *shape, source *shimast.Node) bool {
+	groups := prover.valueGroups()
+
+	group := groups.groupOf(source)
+	if group == nil {
+		return false
+	}
+
+	return slices.ContainsFunc(prover.exposedSources, func(exposed exposedSource) bool {
+		if exposed.source == source || !prover.analyzer.breaksInside(exposed.declared, declared) {
+			return false
+		}
+
+		other := groups.groupOf(exposed.source)
+
+		return other != nil && other.root() == group.root()
+	})
+}
+
+// showsNothing reports whether a declared type asks for nothing the prover
+// keeps: a value of it is not known.
+func (analyzer *Analyzer) showsNothing(declared *shape) bool {
+	return declared.kind == shapeAnything && !analyzer.asksUnderKeys(declared)
+}
+
+// asksUnderKeys reports whether a value of a type holds values under keys, of a
+// Record or an index signature, whose type has a condition.
+func (analyzer *Analyzer) asksUnderKeys(declared *shape) bool {
+	found, known := analyzer.underKeys[declared]
+	if !known {
+		found = analyzer.findUnderKeys(declared, map[*shape]bool{})
+		analyzer.underKeys[declared] = found
+	}
+
+	return found
+}
+
+// losesUnderKeys reports whether a reference of type held allows a write that
+// breaks a condition under a key of a value of type relied.
+func (analyzer *Analyzer) losesUnderKeys(held, relied *shape) bool {
+	return analyzer.asksUnderKeys(relied) && !analyzer.keepsConditions(held, relied)
+}
+
+func (analyzer *Analyzer) findUnderKeys(declared *shape, seen map[*shape]bool) bool {
+	return findPart(declared, func(part *shape) bool {
+		return part.indexed != nil &&
+			(analyzer.hasConditions(part.indexed) || analyzer.findUnderKeys(part.indexed, seen))
+	}, seen) != nil
 }
 
 // acceptsUndefined reports whether undefined is a value of a shape: a shape

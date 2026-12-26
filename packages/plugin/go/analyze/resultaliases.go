@@ -219,7 +219,7 @@ func (analyzer *Analyzer) canBreakAs(held, relied *shape) bool {
 		return analyzer.weakerName(held, relied)
 	case shapeMap, shapeSet:
 		// A write through one of them changes no object of another kind.
-		return relied.kind != shapeObject && relied.kind != shapeArray && !analyzer.preserves(held, relied)
+		return relied.kind != shapeObject && relied.kind != shapeArray && !analyzer.preservesShown(held, relied)
 	default:
 		return true
 	}

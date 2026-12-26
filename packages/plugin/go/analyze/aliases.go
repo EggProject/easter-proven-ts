@@ -259,9 +259,18 @@ func (prover *prover) exposeSourceTo(declared *shape, source *shimast.Node) {
 		return
 	}
 
+	prover.exposedSources = append(prover.exposedSources, exposedSource{declared: declared, source: source})
+
 	for symbol, current := range prover.state {
 		prover.exposeBehind(declared, source, symbol, current)
 	}
+}
+
+// exposedSource is an expression whose value the prover does not analyse, and the
+// type of a place that it was stored in.
+type exposedSource struct {
+	declared *shape
+	source   *shimast.Node
 }
 
 // exposeBehind is exposeSourceTo for the value of one variable.
@@ -298,8 +307,14 @@ func (reader *groupReader) canBe(source *shimast.Node, symbol *shimast.Symbol) b
 func (prover *prover) breaksThrough(
 	declared *shape, source *shimast.Node, symbol *shimast.Symbol, own *shape,
 ) bool {
-	return own != nil && prover.analyzer.canBreak(declared, own) &&
+	return own != nil && prover.analyzer.breaksInside(declared, own) &&
 		!prover.analyzer.readTogether(source, symbol) && !prover.reportsGiven(source, symbol, own)
+}
+
+// breaksInside reports whether a reference of a type to an object anywhere in a
+// value allows a write that breaks a condition of the type of the value.
+func (analyzer *Analyzer) breaksInside(declared, own *shape) bool {
+	return analyzer.canBreak(declared, own) || analyzer.losesUnderKeys(declared, own)
 }
 
 // readTogether reports whether an expression reads a name of the pattern that
@@ -615,6 +630,12 @@ func (prover *prover) exposeUnanalysed(expose func()) {
 // show a field (object, unknown, a type parameter) does not preserve it,
 // because a cast can write it.
 func (analyzer *Analyzer) preserves(target, source *shape) bool {
+	return target == source || analyzer.preservesShown(target, source) && !analyzer.losesUnderKeys(target, source)
+}
+
+// preservesShown is preserves without the values under the keys of a Record or
+// an index signature.
+func (analyzer *Analyzer) preservesShown(target, source *shape) bool {
 	return analyzer.preservesSeen(target, source, map[shapePair]bool{})
 }
 

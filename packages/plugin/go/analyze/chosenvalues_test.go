@@ -177,3 +177,32 @@ func TestArgumentBehindASpreadReachesEveryParameter(test *testing.T) {
 	test.Parallel()
 	expectPrograms(test, "arguments-behind-a-spread.txt")
 }
+
+// TestValuesUnderKeysAreChangedThroughOtherNames verifies that an object under a
+// key of a Record or an index signature is not taken as one that keeps its type
+// after another name of it allowed a write that breaks it.
+func TestValuesUnderKeysAreChangedThroughOtherNames(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "values-under-keys.txt")
+}
+
+// TestPartsOfALiteralAreSharedWithTheirCopies verifies that a spread and a
+// pattern give another name of the objects that a literal holds.
+func TestPartsOfALiteralAreSharedWithTheirCopies(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "parts-of-a-literal.txt")
+}
+
+// TestAWriteUnderAKeyFitsEveryNameOfIt verifies that a value under a key that can
+// have several names fits the field and the index signature.
+func TestAWriteUnderAKeyFitsEveryNameOfIt(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "keys-of-several-names.txt")
+}
+
+// TestAPassOfALoopSeesWhatTheOneBeforeChanged verifies that an object that the
+// end of a loop changes through a weaker type is not proven at the start of it.
+func TestAPassOfALoopSeesWhatTheOneBeforeChanged(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "changed-by-the-pass-before.txt")
+}

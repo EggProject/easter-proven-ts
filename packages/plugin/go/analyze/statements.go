@@ -253,6 +253,16 @@ func (prover *prover) executeUnknownPart(part *shimast.Node, why string) {
 func (prover *prover) executeUnknownBecause(statement *shimast.Node, why string) {
 	prover.declareLoopInitializer(statement)
 	prover.havoc(statement, why)
+
+	if isLoop(statement) {
+		prover.runRepeated(func() { prover.executeParts(statement, why) })
+	} else {
+		prover.executeParts(statement, why)
+	}
+}
+
+// executeParts runs every part of a statement from the state before it.
+func (prover *prover) executeParts(statement *shimast.Node, why string) {
 	before, path := copyState(prover.state), prover.path
 
 	statement.ForEachChild(func(child *shimast.Node) bool {

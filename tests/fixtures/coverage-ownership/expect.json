@@ -66,6 +66,12 @@
       },
       {
         "code": "CP200",
+        "file": "src/changed-by-the-pass-before.ts",
+        "line": 16,
+        "contains": ["Contract not proven for argument item.price of read in readWrong."]
+      },
+      {
+        "code": "CP200",
         "file": "src/library-runs-getter.ts",
         "line": 17,
         "contains": ["Contract not proven for return value of changedWrong"]
@@ -75,7 +81,7 @@
         "file": "src/method-of-the-same-name.ts",
         "line": 27,
         "contains": [
-          "item is used after it was moved into parameter item of reader.keep at src/method-of-the-same-name.ts:25, which stores it at src/method-of-the-same-name.ts:12."
+          "item is used after it was moved into parameter item of reader.keep at src/method-of-the-same-name.ts:25, which stores it at src/method-of-the-same-name.ts:13."
         ]
       },
       {
@@ -83,7 +89,7 @@
         "file": "src/method-of-the-same-name.ts",
         "line": 32,
         "contains": [
-          "item is used after it was moved into parameter item of new Reader().keep at src/method-of-the-same-name.ts:30, which stores it at src/method-of-the-same-name.ts:12."
+          "item is used after it was moved into parameter item of new Reader().keep at src/method-of-the-same-name.ts:30, which stores it at src/method-of-the-same-name.ts:13."
         ]
       },
       {
@@ -189,6 +195,12 @@
         "file": "src/using-declaration.ts",
         "line": 18,
         "contains": ["Contract not proven for return value of leasedPriceWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/value-under-a-key.ts",
+        "line": 22,
+        "contains": ["Contract not proven for return value of itemsWrong."]
       },
       {
         "code": "CP200",

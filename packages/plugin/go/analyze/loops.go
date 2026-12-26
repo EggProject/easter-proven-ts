@@ -1,6 +1,8 @@
 package analyze
 
 import (
+	"maps"
+	"slices"
 	"strconv"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -175,10 +177,18 @@ func waits(code *shimast.Node) bool {
 // at the start of an iteration whose condition is false.
 func (prover *prover) runLoop(specification *loopSpecification) {
 	specification.changes = prover.analyzer.canChange(specification.node)
-	current := prover.startLoop(specification)
 	loopsBefore, readByIndex := len(prover.loops), prover.readByIndex
-	prover.readByIndex = false
-	exit := prover.runMainIteration(current, specification)
+
+	var (
+		current *loop
+		exit    loopExit
+	)
+
+	prover.runRepeated(func() {
+		prover.readByIndex = false
+		current = prover.startLoop(specification)
+		exit = prover.runMainIteration(current, specification)
+	})
 
 	switch {
 	case len(prover.loops) > loopsBefore:
@@ -194,6 +204,59 @@ func (prover *prover) runLoop(specification *loopSpecification) {
 	prover.inferInvariant(current)
 	prover.unroll(current, specification)
 	prover.leaveLoop(current, specification, exit)
+}
+
+// runRepeated runs code of a loop. When it gave an object from before the loop to
+// a name of a weaker type, it runs again from the same state, until no other
+// object is given away, and what the run before recorded is dropped: a later
+// iteration sees the object as the one before left it. For an object that went
+// into code the prover does not analyse, the ownership rules report the use in
+// the next iteration.
+func (prover *prover) runRepeated(run func()) {
+	before, path := prover.state, prover.path
+	loops, obligations := len(prover.loops), len(prover.obligations)
+	observe, text := len(prover.observe), len(prover.hypothesisText)
+
+	for exposed := len(prover.exposures); ; exposed = len(prover.exposures) {
+		prover.state = copyState(before)
+
+		run()
+
+		if !exposesOneOf(before, prover.exposures[exposed:]) {
+			return
+		}
+
+		prover.path = path
+		prover.loops, prover.obligations = prover.loops[:loops], prover.obligations[:obligations]
+		prover.observe, prover.hypothesisText = prover.observe[:observe], prover.hypothesisText[:text]
+		prover.nextEpoch()
+	}
+}
+
+// exposesOneOf reports whether one of the exposures gave an object that the
+// variables of a state hold to a name of a weaker type.
+func exposesOneOf(before map[*shimast.Symbol]value, exposures []exposure) bool {
+	exposed := map[*identity]bool{}
+
+	for _, before := range exposures {
+		if before.aliasedSince == notExposed && before.object.aliasedSince != notExposed {
+			exposed[before.object] = true
+		}
+	}
+
+	return len(exposed) > settings.EmptyLength && holdsIdentity(slices.Collect(maps.Values(before)), exposed)
+}
+
+func holdsIdentity(values []value, wanted map[*identity]bool) bool {
+	return slices.ContainsFunc(values, func(current value) bool {
+		if current.object != nil && current.object.merged != nil {
+			merged := current.object.merged
+
+			return holdsIdentity([]value{objectOf(merged.whenTrue), objectOf(merged.whenFalse)}, wanted)
+		}
+
+		return wanted[identityOf(current)] || holdsIdentity(partsOfValue(current), wanted)
+	})
 }
 
 // loopExit is the state after a loop and the condition under which it is left.

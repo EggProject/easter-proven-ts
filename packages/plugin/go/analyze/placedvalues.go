@@ -239,12 +239,15 @@ func (walker *ownershipWalker) canBeOne(first, second *shimast.Node) bool {
 }
 
 // holdsFitting reports whether an object somewhere in a value of a type can be
-// an object of another type.
+// an object of another type. It can when the search ends before the whole type
+// is read.
 func (analyzer *Analyzer) holdsFitting(container, wanted *shimchecker.Type) bool {
+	seen := map[*shimchecker.Type]bool{}
+
 	return analyzer.typeHolds(container, func(part *shimchecker.Type) bool {
 		return part.Flags()&shimchecker.TypeFlagsUnionOrIntersection == noFlags && analyzer.isReferenceType(part) &&
 			(analyzer.fits(part, wanted) || analyzer.fits(wanted, part))
-	}, map[*shimchecker.Type]bool{})
+	}, seen) || len(seen) >= settings.MaximumSearchedTypes
 }
 
 // sharedPart is the holder the names of a pattern have in common. The code at

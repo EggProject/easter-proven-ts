@@ -377,3 +377,22 @@ func mergeKnown(condition smt.Term, left, right value) value {
 		return scalarValue(smt.IfThenElse(condition, left.term, right.term))
 	}
 }
+
+// partsOfValue are the values that an object or array literal was written with.
+func partsOfValue(current value) []value {
+	var parts []value
+
+	if current.object != nil {
+		for index := range current.object.literal {
+			parts = append(parts, current.object.literal[index].value)
+		}
+	}
+
+	if current.array != nil {
+		for index := range current.array.snapshot.parts {
+			parts = append(parts, current.array.snapshot.parts[index].value)
+		}
+	}
+
+	return parts
+}

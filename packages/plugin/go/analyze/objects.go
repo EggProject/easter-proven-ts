@@ -39,6 +39,15 @@ func (prover *prover) freshValue(declared *shape, label string, node *shimast.No
 		return fresh.withAbsent(absent), guarded
 	}
 
+	return prover.freshPresent(declared, label, node)
+}
+
+// freshPresent is freshValue for a type that is no union with undefined.
+func (prover *prover) freshPresent(declared *shape, label string, node *shimast.Node) (value, []smt.Term) {
+	if declared.kind == shapeAnything && declared.indexed != nil {
+		return objectOf(shapedObject(declared, label)), nil
+	}
+
 	switch declared.kind {
 	case shapeScalar:
 		term := prover.freshVariable(sortOfPrimitive(declared.contract.Primitive))
@@ -152,7 +161,7 @@ func (prover *prover) orderedField(object *objectValue, name string, node *shima
 	}
 
 	if object.isLiteral && (!object.mutable || prover.epoch <= object.epoch) {
-		return literalField(object, name)
+		return partOfLiteral(object, name, literalField(object, name))
 	}
 
 	if object.shape == nil {
@@ -242,6 +251,54 @@ func (prover *prover) shapedField(
 // generator has not run since.
 func (prover *prover) keepsReadonly(container *identity, epoch int) bool {
 	return min(epoch, prover.epoch) >= prover.resumed && !container.isLoose()
+}
+
+// partOfLiteral is the value of a field that is read out of an object literal
+// with a declared type: another name for a part of it, which has the type of
+// the field from now on. A write through a weaker type reaches the literal, too.
+func partOfLiteral(object *objectValue, name string, read value) value {
+	if object.shape == nil {
+		return read
+	}
+
+	declared, found := object.shape.field(name)
+	if !found {
+		return read
+	}
+
+	adopt(read, object, nil)
+
+	return withDeclaredType(declared.shape, read)
+}
+
+// withDeclaredType gives an object or array literal without a type the one of the
+// field that holds it.
+func withDeclaredType(declared *shape, read value) value {
+	inner, _ := optionalInner(declared)
+
+	switch {
+	case read.object != nil && read.object.isLiteral && read.object.shape == nil && inner.kind == shapeObject:
+		typed := *read.object
+		typed.shape = inner
+		read.object = &typed
+	case read.array != nil && read.array.element == nil && inner.kind == shapeArray:
+		typed := *read.array
+		typed.element = inner.element()
+		read.array = &typed
+	default:
+	}
+
+	return read
+}
+
+// partsOfLiteral are the fields of an object literal as partOfLiteral reads them.
+func partsOfLiteral(object *objectValue) []objectField {
+	fields := slices.Clone(object.literal)
+	for index := range fields {
+		fields[index].value = partOfLiteral(object, fields[index].name, fields[index].value)
+	}
+
+	return fields
 }
 
 // literalField reads a field of an object literal: the value written in it,
@@ -347,7 +404,7 @@ func (prover *prover) spreadFields(spread value) ([]objectField, bool) {
 	}
 
 	if object.isLiteral {
-		return slices.Clone(object.literal), !object.mutable || prover.epoch <= object.epoch
+		return partsOfLiteral(object), !object.mutable || prover.epoch <= object.epoch
 	}
 
 	if object.shape == nil {

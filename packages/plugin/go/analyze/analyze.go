@@ -109,7 +109,9 @@ type Analyzer struct {
 	// implicit are the forms that run code without a call (implicitForms).
 	implicit   map[shimast.Kind]func(node *shimast.Node) []implicitRun
 	conditions map[*shape]bool
-	reported   map[string]bool
+	// underKeys is asksUnderKeys for the shapes asked about so far.
+	underKeys map[*shape]bool
+	reported  map[string]bool
 	// effects finds what a call of each function does with its arguments.
 	effects *effectsInference
 	forms   map[shimast.Kind]bool
@@ -166,6 +168,7 @@ func New(
 		eitherShapes:      map[*shape][]*shape{},
 		readonlyTypes:     map[*shimchecker.Type]bool{},
 		conditions:        map[*shape]bool{},
+		underKeys:         map[*shape]bool{},
 		reported:          map[string]bool{},
 		forms:             nil,
 		implicit:          nil,
