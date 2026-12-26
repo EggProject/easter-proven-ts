@@ -1,0 +1,25 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "file": "src/numbers-in-branches.ts",
+        "line": 19,
+        "code": "CP200",
+        "contains": "rlimit"
+      },
+      {
+        "file": "src/texts-with-an-answer.ts",
+        "line": 12,
+        "code": "CP200",
+        "contains": "rlimit"
+      },
+      {
+        "file": "src/texts-with-another-order.ts",
+        "line": 13,
+        "code": "CP200",
+        "contains": "rlimit"
+      }
+    ]
+  }
+}

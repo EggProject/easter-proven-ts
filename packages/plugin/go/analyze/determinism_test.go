@@ -200,7 +200,7 @@ func TestQueriesAreIndependentOfSourceNames(test *testing.T) {
 func TestQueriesAreTheSameOnEveryRun(test *testing.T) {
 	test.Parallel()
 
-	source := loopSource + foldSource
+	source := loopSource + foldSource + conditionsInARow(namedParts)
 	baseline := queriesOf(test, source)
 
 	for run := range settings.DeterminismRuns {

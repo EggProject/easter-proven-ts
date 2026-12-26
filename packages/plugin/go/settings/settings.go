@@ -278,3 +278,11 @@ const (
 	NodeModules = "node_modules"
 	PackageFile = "package.json"
 )
+
+// LongestRepeatedText is the length in bytes up to which a part of a formula
+// is written wherever it is used. A longer part gets a name and is written
+// once.
+const LongestRepeatedText = 4096
+
+// SharedNameHashBytes is the length of the hash in the name of such a part.
+const SharedNameHashBytes = 16

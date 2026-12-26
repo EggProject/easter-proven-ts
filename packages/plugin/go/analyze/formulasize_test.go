@@ -1,0 +1,105 @@
+package analyze_test
+
+import (
+	"cmp"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// Each condition that changes a variable uses the value before it twice. The
+// text of the value then doubles with every condition, unless a long part of it
+// gets a name.
+
+const (
+	// largestFormula is how many times longer the largest query of a program
+	// can be when the program has twice as many conditions.
+	largestFormula = 3
+
+	fewConditions  = 20
+	namedParts     = 12
+	fewLoopSteps   = 6
+	twice          = 2
+	endOfOneScript = "(check-sat)"
+)
+
+// conditionsInARow counts with a number of conditions.
+func conditionsInARow(conditions int) string {
+	program := growingProgram{
+		name: "", steps: conditions,
+		start: "export function count(first: number): PositiveOrZeroNumber {\n  let total: number = 0;\n",
+		step:  "  if (first > #) { total = total + 1; }\n",
+		end:   "  return total >= 0 ? total : 0;\n}\n",
+	}
+
+	return program.text(conditions)
+}
+
+// conditionsInALoop has them in the body of a loop, which is also unrolled.
+func conditionsInALoop(conditions int) string {
+	program := growingProgram{
+		name: "", steps: conditions,
+		start: "export function largest(values: readonly PositiveOrZeroNumber[]): PositiveOrZeroNumber {\n" +
+			"  let result: PositiveOrZeroNumber = 0;\n  for (const value of values) {\n",
+		step: "    if (value > #) { result = Math.max(result, value); }\n",
+		end:  "  }\n  return result;\n}\n",
+	}
+
+	return program.text(conditions)
+}
+
+// largestQuery is the length of the longest query of the analysis of a program.
+func largestQuery(test *testing.T, source string) int {
+	test.Helper()
+
+	queries := strings.Split(queriesOf(test, source), endOfOneScript)
+
+	return len(slices.MaxFunc(queries, func(left, right string) int { return cmp.Compare(len(left), len(right)) }))
+}
+
+// TestAFormulaGrowsWithTheProgram verifies that twice as many conditions do not
+// make a query that is many times longer.
+func TestAFormulaGrowsWithTheProgram(test *testing.T) {
+	test.Parallel()
+
+	for name, program := range map[string]struct {
+		text func(conditions int) string
+		few  int
+	}{
+		"in a row":  {text: conditionsInARow, few: fewConditions},
+		"in a loop": {text: conditionsInALoop, few: fewLoopSteps},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			small := largestQuery(test, program.text(program.few))
+			if large := largestQuery(test, program.text(program.few*twice)); large > small*largestFormula {
+				test.Errorf("the longest query has %d bytes, and with twice as many conditions %d", small, large)
+			}
+		})
+	}
+}
+
+// TestALongTermKeepsWhatItDependsOn verifies that a counterexample that needs an
+// unknown value is no disproof, also when the value stands in a part that has a
+// name.
+func TestALongTermKeepsWhatItDependsOn(test *testing.T) {
+	test.Parallel()
+
+	const conditions = 14
+
+	for seed, code := range map[string]string{
+		"JSON.parse(text)": "[CP200] Contract not proven for return value of",
+		"0":                "[CP100] Contract violated: return value of",
+	} {
+		program := growingProgram{
+			name: "", steps: conditions,
+			start: "export function wrong(text: string, first: number): PositiveOrZeroNumber {\n" +
+				"  let total: number = " + seed + ";\n",
+			step: "  if (first > #) { total = total - 1; }\n",
+			end:  "  return total;\n}\n",
+		}
+
+		expectMessages(test, analyzeSource(test, program.text(conditions)), code)
+	}
+}
