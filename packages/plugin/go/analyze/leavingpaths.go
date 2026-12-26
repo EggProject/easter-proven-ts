@@ -1,7 +1,6 @@
 package analyze
 
 import (
-	"cmp"
 	"maps"
 	"slices"
 
@@ -427,7 +426,7 @@ func (walker *ownershipWalker) walksLast(last *lastCode) bool {
 // checksPending reports the values a return or a throw gives that the code
 // which runs at last moves: the caller gets them, too.
 func (walker *ownershipWalker) checksPending(last *lastCode) {
-	for _, value := range slices.SortedFunc(maps.Keys(walker.pending), byPosition) {
+	for _, value := range slices.SortedFunc(maps.Keys(walker.pending), comparePlaces) {
 		holders := walker.state.heldBy(walker.pending[value])
 		index := slices.IndexFunc(holders, func(current *holder) bool {
 			record, moved := walker.state.moved.get(current)
@@ -451,8 +450,6 @@ func (walker *ownershipWalker) dropsPending(last *lastCode) {
 		}
 	}
 }
-
-func byPosition(first, second *shimast.Node) int { return cmp.Compare(first.Pos(), second.Pos()) }
 
 func (walker *ownershipWalker) reportPending(value *shimast.Node, last *lastCode, record *moveRecord) {
 	if walker.reported[value] || walker.summary != nil {
@@ -481,7 +478,7 @@ func (walker *ownershipWalker) changesPending(node *shimast.Node, holders []*hol
 		return
 	}
 
-	for _, value := range slices.SortedFunc(maps.Keys(walker.pending), byPosition) {
+	for _, value := range slices.SortedFunc(maps.Keys(walker.pending), comparePlaces) {
 		if sharesHolder(walker.state.heldBy(walker.pending[value]), holders) {
 			walker.reportChangedPending(value, node)
 		}

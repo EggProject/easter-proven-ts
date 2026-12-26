@@ -52,23 +52,26 @@ func (prover *prover) havoc(node *shimast.Node, why string) {
 	}
 }
 
-// inDeclarationOrder returns the bindings of a map ordered by the position of
-// their declaration. Renaming an identifier does not change this order.
+// inDeclarationOrder returns the bindings of a map in the order of their
+// declarations (comparePlaces), and those without one first, by their names. Renaming
+// an identifier does not change this order.
 func inDeclarationOrder[Value any](bindings iter.Seq2[*shimast.Symbol, Value]) []*shimast.Symbol {
 	symbols := func(yield func(*shimast.Symbol) bool) {
 		bindings(func(symbol *shimast.Symbol, _ Value) bool { return yield(symbol) })
 	}
 
 	return slices.SortedFunc(symbols, func(left, right *shimast.Symbol) int {
-		return cmp.Compare(declarationPosition(left), declarationPosition(right))
+		first, second := left.ValueDeclaration(), right.ValueDeclaration()
+
+		switch {
+		case first != nil && second != nil:
+			return comparePlaces(first, second)
+		case first != nil:
+			return singleArgument
+		case second != nil:
+			return -singleArgument
+		default:
+			return cmp.Compare(left.Name(), right.Name())
+		}
 	})
-}
-
-// declarationPosition is where the declaration of a binding starts.
-func declarationPosition(symbol *shimast.Symbol) int {
-	if declaration := symbol.ValueDeclaration(); declaration != nil {
-		return declaration.Pos()
-	}
-
-	return noPosition
 }
