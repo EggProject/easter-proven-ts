@@ -137,7 +137,7 @@
         "file": "src/loop.ts",
         "line": 14,
         "contains": [
-          "[CP200] Contract not proven for return value of firstAbove.\n  at:          src/loop.ts:14\n  function:    firstAbove\n  obligation:  return value\n  condition:   PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  hypotheses:  prices.length: the length of an array; limit: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  reason:      the proof depends on values the prover does not analyse: found (assigned in a loop with break, continue or a label, which the prover does not analyse)\n  candidate:   prices.length = 13402, limit = 0 => returns -1.35807730622e-312\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+          "[CP200] Contract not proven for return value of firstAbove.\n  at:          src/loop.ts:14\n  function:    firstAbove\n  obligation:  return value\n  condition:   PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  hypotheses:  prices.length: the length of an array; limit: PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  reason:      the proof depends on values the prover does not analyse: found (assigned in a loop with break, continue or a label, which the prover does not analyse)\n  candidate:   prices.length = 0, limit = 0 => returns -2.2250738585072014e-308\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
         ]
       },
       {
@@ -437,11 +437,20 @@
         ]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/page-count.ts",
         "line": 5,
         "contains": [
-          "Contract not proven for end of the for loop in pageCount",
+          "Contract violated: end of the for loop in pageCount can break that every run of the loop ends",
+          "size = 0, pages = 0, row = 0 => the loop never ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/price-steps.ts",
+        "line": 3,
+        "contains": [
+          "Contract not proven for end of the for loop in priceSteps",
           "no number and no text of the loop is proven to rise or to fall in every round"
         ]
       },
