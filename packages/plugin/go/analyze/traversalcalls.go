@@ -23,6 +23,10 @@ func (analyzer *Analyzer) callTraversals(file *shimast.SourceFile, call *shimast
 	name := accessedName(callee)
 	isStandard := analyzer.callsStandardLibrary(call)
 
+	if !isStandard && analyzer.isUndecidedCall(call) {
+		return nil
+	}
+
 	var found []traversal
 
 	if isStandard && name != nil && call.Kind == shimast.KindCallExpression {
@@ -53,6 +57,14 @@ func (analyzer *Analyzer) callTraversals(file *shimast.SourceFile, call *shimast
 	}
 
 	return found
+}
+
+// isUndecidedCall reports whether the proof that calls end reports a call already,
+// because the code that it runs is not known.
+func (analyzer *Analyzer) isUndecidedCall(call *shimast.Node) bool {
+	return analyzer.recursion != nil && slices.ContainsFunc(
+		analyzer.recursion.graph.undecided, func(other undecidedCall) bool { return other.site == call },
+	)
 }
 
 // walksParameter reports whether a function of the standard library declares that it

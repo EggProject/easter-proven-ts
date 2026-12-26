@@ -40,8 +40,8 @@ type growthSearch struct {
 }
 
 // origin says where the value of a variable comes from, and so who else can hold
-// it. The ownership rules refuse a call that gets the same mutable value twice,
-// and a value that is used after a function captured it (CP403).
+// it. Whether a caller gives the same value twice is not asked: a parameter can be
+// every value from outside of the function.
 type origin int
 
 const (
@@ -503,36 +503,43 @@ func (growth *growthSearch) mayBeHeld(expression *shimast.Node) bool {
 	analyzer := growth.analyzer
 
 	if !analyzer.canBeSame(expression, growth.held) || analyzer.makesCollection(expression) ||
-		analyzer.isOnlyField(expression) != analyzer.isOnlyField(growth.held) {
+		analyzer.isOnlyInField(expression, growth.held) || analyzer.isOnlyInField(growth.held, expression) {
 		return false
 	}
 
 	return !growth.areApart(growth.rootBehind(expression), growth.root)
 }
 
+// isOnlyInField reports whether an expression reads a private field of this whose
+// value nothing else holds, and another expression does not read the same field, of
+// this or of another object.
+func (analyzer *Analyzer) isOnlyInField(expression, other *shimast.Node) bool {
+	field := analyzer.ownListField(expression)
+	if field == nil {
+		return false
+	}
+
+	other = skipOuter(other)
+
+	return other.Kind != shimast.KindPropertyAccessExpression ||
+		analyzer.checker.GetSymbolAtLocation(other.Name()) != field
+}
+
 // areApart reports whether what two expressions start with never leads to the same
 // value: one of them is held by its variable alone, both are made by code of their
-// own, one was made before the other, or the ownership rules refuse a call that
-// gives the same value for both.
+// own, or one was made before the other. Two values from outside of the function,
+// such as two parameters, can always be the same.
 func (growth *growthSearch) areApart(one, other holderRoot) bool {
-	if one.symbol == nil || other.symbol == nil || one.symbol == other.symbol {
-		return one.symbol != other.symbol && (growth.isHeldOnce(one) || growth.isHeldOnce(other))
+	if one.symbol == other.symbol {
+		return false
 	}
 
 	isMade := func(root holderRoot) bool {
-		return !root.isPath && (root.origin == newOrigin || root.origin == moduleOrigin)
+		return root.symbol != nil && !root.isPath && (root.origin == newOrigin || root.origin == moduleOrigin)
 	}
 
-	switch {
-	case growth.isHeldOnce(one) || growth.isHeldOnce(other) || isMade(one) && isMade(other):
-		return true
-	case one.origin == parameterOrigin && other.origin == parameterOrigin:
-		function := one.symbol.ValueDeclaration().Parent
-
-		return function == other.symbol.ValueDeclaration().Parent && growth.analyzer.isOnlyCalled(function)
-	default:
-		return growth.isOlder(one, other) || growth.isOlder(other, one)
-	}
+	return growth.isHeldOnce(one) || growth.isHeldOnce(other) || isMade(one) && isMade(other) ||
+		growth.isOlder(one, other) || growth.isOlder(other, one)
 }
 
 // isOlder reports whether the value of a parameter was made before the one of a
