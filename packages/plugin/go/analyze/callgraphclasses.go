@@ -10,6 +10,10 @@ import (
 
 // findSubclasses notes for each class of the project the classes that extend it.
 func (flow *valueFlow) findSubclasses(node *shimast.Node) {
+	if node.Kind == shimast.KindIdentifier && node.Text() == "require" && !isRequireOnly(node) {
+		flow.reloads = true
+	}
+
 	if isClass(node) {
 		if heritage := baseExpression(node); heritage != nil {
 			for _, declaration := range flow.declarationsOf(skipOuter(heritage)) {
