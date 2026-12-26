@@ -1,0 +1,42 @@
+=== a record is not checked
+want: unsupported construct: Record<string, Good[]>
+export const f = (xs: readonly Good[]): Record<string, Good[]> => { const r: Record<string, Good[]> = {};
+  for (const x of xs) { const k = String(x.price); (r[k] ??= []).push(x); } return r; };
+
+=== an index signature is not checked
+want: unsupported construct: [key: string]: Good[]
+export const f = (xs: readonly Good[]): { [key: string]: Good[] } => { const r: {
+  [key: string]: Good[] } = {}; for (const x of xs) { const k = String(x.price); (r[k] ??= []).push(x);
+  } return r; };
+
+=== a record of a weaker type
+want: [CP403]
+export const f = (xs: readonly Good[]): Record<string, Good[]> => { const r: Record<string, Item[]> = {};
+  for (const x of xs) { const k = String(x.price); (r[k] ??= []).push(x); } return r; };
+
+=== an index signature of a weaker type
+want: [CP403]
+export const f = (xs: readonly Good[]): { [key: string]: Good[] } => { const r: {
+  [key: string]: Item[] } = {}; for (const x of xs) { const k = String(x.price); (r[k] ??= []).push(x);
+  } return r; };
+
+=== a record inside the result
+want: [CP403]
+export const f = (xs: readonly Good[]): { all: Record<string, Good[]> } => {
+  const all: Record<string, Item[]> = {}; for (const x of xs) { (all[String(x.price)] ??= []).push(x);
+  } return { all }; };
+
+=== two records of one object
+want: [CP403]
+export const f = (x: Good): { a: Record<string, Item>;
+  b: Record<string, Good> } => { const a: Record<string, Item> = { x };
+  const b: Record<string, Good> = { x }; return { a, b }; };
+
+=== two lists in a loop
+want: [CP403]
+export const f = (xs: Good[]): { a: Item[]; b: Good[] } => { const a: Item[] = []; const b: Good[] = [];
+  for (const x of xs) { a.push(x); b.push(x); } return { a, b }; };
+
+=== one value of a weaker type
+want: [CP403]
+export const f = (r: Record<string, Item>, x: Good): Good => { r["a"] = x; return x; };

@@ -20,7 +20,7 @@ export class Box<Type> {
 // wrong value does not pass for that.
 func TestWrongValuesInsideOfAClass(test *testing.T) {
 	test.Parallel()
-	expectWrongPrograms(test, map[string]wrongProgram{
+	expectWrongPrograms(test, map[string]reportedProgram{
 		"a field of this under a computed key": {want: isViolated(), source: `
 export class Item { price: PositiveNumber = 1; lower(key: "price"): void { this[key] = -1; } }
 `},
@@ -63,7 +63,7 @@ export function wrong(box: Box<PositiveNumber>): number { return box.set(-1); }
 
 func TestWrongValuesOfVoid(test *testing.T) {
 	test.Parallel()
-	expectWrongPrograms(test, map[string]wrongProgram{
+	expectWrongPrograms(test, map[string]reportedProgram{
 		"a generic type used with void and with undefined": {want: isViolated(), source: `
 type Of<Type> = Type extends undefined ? PositiveNumber : number;
 export function first(): Of<void> { return -1; }
@@ -165,7 +165,7 @@ export function filled(builder: Builder<PositiveNumber>): void { builder` + chai
 // for: the plugin finds it, or reports that it does not know it.
 func TestWrongValuesOfInheritedMembers(test *testing.T) {
 	test.Parallel()
-	expectWrongPrograms(test, map[string]wrongProgram{
+	expectWrongPrograms(test, map[string]reportedProgram{
 		"an argument of an inherited constructor": {want: isViolated(), source: boxClass + `
 export class PriceBox extends Box<PositiveNumber> {}
 export function wrong(): number { const box = new PriceBox(-1); return box.value; }
@@ -194,7 +194,7 @@ export class PriceBox extends Box<PositiveNumber> { lower(): number { return thi
 
 func TestWrongValuesOfFunctionsWithATypeOfTheirOwn(test *testing.T) {
 	test.Parallel()
-	expectWrongPrograms(test, map[string]wrongProgram{
+	expectWrongPrograms(test, map[string]reportedProgram{
 		"an argument of a parameter of a generic function type": {want: isViolated(), source: `
 type Setter<Type> = (value: Type) => void;
 export function wrong(set: Setter<PositiveNumber>): void { set(-1); }
@@ -216,7 +216,7 @@ export function wrong(set: Setter<PositiveNumber>): void { set(-1); }
 
 func TestWrongValuesOfArraysOfThePlatform(test *testing.T) {
 	test.Parallel()
-	expectWrongPrograms(test, map[string]wrongProgram{
+	expectWrongPrograms(test, map[string]reportedProgram{
 		"a field under a computed key of what concat returns": {want: isViolated(), source: `
 interface Item { price: PositiveNumber; size: number }
 export function wrong(items: Item[], more: Item[], key: keyof Item): void {
@@ -283,7 +283,7 @@ export function made(): void { const box = new PriceBox(1); box.set(2); }
 
 func TestWrongValuesOfAccessorsAndFields(test *testing.T) {
 	test.Parallel()
-	expectWrongPrograms(test, map[string]wrongProgram{
+	expectWrongPrograms(test, map[string]reportedProgram{
 		"a write to an accessor": {want: isViolated(), source: `
 interface Item { get price(): PositiveNumber; set price(value: PositiveNumber) }
 export function wrong(item: Item): PositiveNumber { item.price = -1; return 1; }

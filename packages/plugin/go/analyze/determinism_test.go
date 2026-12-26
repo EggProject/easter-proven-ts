@@ -175,7 +175,7 @@ func TestQueriesAreIndependentOfSourceNames(test *testing.T) {
 		{renamedIdentifier: "units", "limit": "upperBound", "second": "aardvark", "index": "position"},
 		{renamedIdentifier: "count", "isBulk": "isLargeOrder", "third": "middle", "fourth": "beta"},
 		{renamedIdentifier: "numberOfItemsInTheShoppingCartOfTheCustomer", "price": "unitPriceBeforeAnyDiscount"},
-		{"item": "line", "items": "lines", "sku": "code", "found": "match", "Item": "Product"},
+		{"item": "line", "items": "lines", "sku": "code", "found": "match", itemName: "Product"},
 		{"total": "runningSum", "values": "amounts", "seen": "positives", "value": "worth", "summed": "added"},
 		{
 			"log": "journal", "view": "shown", entriesName: "records",

@@ -330,10 +330,6 @@ func mayNeedMore(signature, target *shimast.Node) bool {
 	)
 }
 
-func isRestParameter(parameter *shimast.Node) bool {
-	return parameter.AsParameterDeclaration().DotDotDotToken != nil
-}
-
 // resultRelatesTo compares what a function returns with a written type, which
 // is unknown or any when it has no place to infer.
 func (analyzer *Analyzer) resultRelatesTo(
@@ -411,7 +407,7 @@ func signatureParameters(signature *shimast.Node) ([]*shimast.Node, bool) {
 	}
 
 	// A class without a constructor has that of the class it extends.
-	return nil, len(extendedBy(signature)) == settings.EmptyLength
+	return nil, len(heritageOf(signature)) == settings.EmptyLength
 }
 
 // parametersShape is the tuple of the parameters of a function.

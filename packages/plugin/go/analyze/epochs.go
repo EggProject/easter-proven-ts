@@ -9,8 +9,8 @@ import (
 // followingEpoch is the distance between two epochs.
 const followingEpoch = 1
 
-// nextEpoch starts a new epoch: a call or a write could have changed every
-// mutable field and array.
+// nextEpoch starts a new epoch: what is known about fields and elements that
+// can be written holds only in the epoch it was read in.
 func (prover *prover) nextEpoch() {
 	prover.epoch = prover.reserveEpoch()
 }
@@ -46,6 +46,10 @@ func (prover *prover) at(epoch int, evaluate func()) {
 	}
 
 	current, past, newest := prover.epoch, prover.past, prover.newestEpoch
+	if !past {
+		prover.present = current
+	}
+
 	prover.epoch, prover.past = epoch, true
 
 	evaluate()
@@ -57,6 +61,23 @@ func (prover *prover) at(epoch int, evaluate func()) {
 	}
 }
 
+// inPresent evaluates code in the present epoch, also inside at: an object that two
+// arrays share is the same object, whatever has changed it since.
+func (prover *prover) inPresent(evaluate func()) {
+	if !prover.past {
+		evaluate()
+
+		return
+	}
+
+	epoch := prover.epoch
+	prover.epoch, prover.past = prover.present, false
+
+	evaluate()
+
+	prover.present, prover.epoch, prover.past = prover.epoch, epoch, true
+}
+
 // knownAt is what is known about an array in an epoch it was read in.
 func (handle *arrayHandle) knownAt(epoch int) *arraySnapshot {
 	if known, found := handle.identity.snapshots[epoch]; found {
@@ -64,6 +85,15 @@ func (handle *arrayHandle) knownAt(epoch int) *arraySnapshot {
 	}
 
 	return handle.snapshot
+}
+
+// snapshotAt is snapshotOf in an epoch.
+func (prover *prover) snapshotAt(epoch int, handle *arrayHandle) *arraySnapshot {
+	var known *arraySnapshot
+
+	prover.at(epoch, func() { known = prover.snapshotOf(handle) })
+
+	return known
 }
 
 // elementAsOf is elementWhen for the array as it was in an epoch: a copy has the

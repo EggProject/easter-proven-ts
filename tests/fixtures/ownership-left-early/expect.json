@@ -1,0 +1,661 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/all.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/all.ts",
+        "line": 8,
+        "contains": [
+          "item is used after it was moved into parameter item of read at src/all.ts:8, which uses it after its await at src/all.ts:7"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/await-break.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/await-break.ts",
+        "line": 9,
+        "contains": [
+          "item is used after it was moved into parameter item of late at src/await-break.ts:9, which uses it after its await at src/await-break.ts:8"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/await-finally.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/await-finally.ts",
+        "line": 9,
+        "contains": [
+          "item is used after it was moved into parameter item of late at src/await-finally.ts:9, which uses it after its await at src/await-finally.ts:8"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/both-branches-leave.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/both-branches-leave.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/both-branches-leave.ts:7, which stores it at src/both-branches-leave.ts:5"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/break.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/break.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/break.ts:7, which stores it at src/break.ts:5"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/callback-rebinds.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/callback-rebinds.ts",
+        "line": 7,
+        "contains": [
+          "first is stored in item, a variable declared outside this function: first is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/callback-rebinds.ts",
+        "line": 8,
+        "contains": [
+          "item is used after it was moved into parameter first of each at src/callback-rebinds.ts:8, which stores it at src/callback-rebinds.ts:7"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/capture-break.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/capture-break.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was captured by the function at src/capture-break.ts:7, which can run after use returns"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/catch-return.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/catch-return.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/catch-return.ts:7, which stores it at src/catch-return.ts:5"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/catch.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/catch.ts",
+        "line": 8,
+        "contains": [
+          "item is used after it was moved into parameter item of read at src/catch.ts:8, which uses it after its await at src/catch.ts:7"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/caught-return-in-loop.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/caught-return-in-loop.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/caught-return-in-loop.ts:7 in an earlier iteration of the loop, which stores it at src/caught-return-in-loop.ts:5"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/caught-return-in-loop.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/caught-return-in-loop.ts:7, which stores it at src/caught-return-in-loop.ts:5"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/continue-again.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/continue-again.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/continue-again.ts:7 in an earlier iteration of the loop, which stores it at src/continue-again.ts:5"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/continue-again.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/continue-again.ts:7 in an earlier iteration of the loop, which stores it at src/continue-again.ts:5"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/continue.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/continue.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/continue.ts:7 in an earlier iteration of the loop, which stores it at src/continue.ts:5"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/continue.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/continue.ts:7, which stores it at src/continue.ts:5"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/correct-await.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/correct-both.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/correct-break-loop.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/correct-do.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/correct-in-finally.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/correct-inner-throw.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/correct-nested.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/correct-other.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/correct-rebound.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/correct-return-finally.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/correct-return.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/correct-switch-return.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/correct-switch.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/correct-throw.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/do-break.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/do-break.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/do-break.ts:7, which stores it at src/do-break.ts:5"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/fallthrough.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/fallthrough.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/fallthrough.ts:7, which stores it at src/fallthrough.ts:5"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/finally-break.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/finally-break.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/finally-break.ts:7, which stores it at src/finally-break.ts:5"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/finally-continue-label.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/finally-continue-label.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/finally-continue-label.ts:7 in an earlier iteration of the loop, which stores it at src/finally-continue-label.ts:5"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/finally-continue-label.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/finally-continue-label.ts:7, which stores it at src/finally-continue-label.ts:5"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/finally-stores.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/finally-stores.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/finally-stores.ts:7 in an earlier iteration of the loop, which stores it at src/finally-stores.ts:5"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/finally-stores.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/finally-stores.ts:7, which stores it at src/finally-stores.ts:5"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/finally.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/finally.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of later at src/finally.ts:7, which uses it after its await at src/finally.ts:6"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/group-break.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/group-break.ts",
+        "line": 7,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/inner.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/inner.ts",
+        "line": 8,
+        "contains": [
+          "item is used after it was moved into parameter item of read at src/inner.ts:8, which uses it after its await at src/inner.ts:7"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/label-outer.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/label-outer.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/label-outer.ts:7, which stores it at src/label-outer.ts:5"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/label.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/label.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/label.ts:7, which stores it at src/label.ts:5"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/leaves-at-once.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/leaves-at-once.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/leaves-at-once.ts:7, which stores it at src/leaves-at-once.ts:5"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/nested-callback.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/nested-callback.ts",
+        "line": 7,
+        "contains": ["item is stored in saved: item is declared outside this function"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/nested-callback.ts",
+        "line": 8,
+        "contains": [
+          "item is used after it was moved into parameter item of each at src/nested-callback.ts:8, which stores it at src/nested-callback.ts:7"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/rebound-other.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/rebound-other.ts",
+        "line": 7,
+        "contains": [
+          "first is used after it was moved into parameter item of keep at src/rebound-other.ts:7, which stores it at src/rebound-other.ts:5"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/rebound.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/rebound.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/rebound.ts:7, which stores it at src/rebound.ts:5"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/return-finally.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/return-finally.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/return-finally.ts:7, which stores it at src/return-finally.ts:5"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/switch-continue.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/switch-continue.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/switch-continue.ts:7 in an earlier iteration of the loop, which stores it at src/switch-continue.ts:5"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/switch-continue.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/switch-continue.ts:7, which stores it at src/switch-continue.ts:5"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/switch-last.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/switch-last.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/switch-last.ts:7, which stores it at src/switch-last.ts:5"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/switch.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/switch.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/switch.ts:7, which stores it at src/switch.ts:5"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/throw-after.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/throw-after.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/throw-after.ts:7, which stores it at src/throw-after.ts:5"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/throw-catch.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/throw-catch.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/throw-catch.ts:7, which stores it at src/throw-catch.ts:5"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/throw-finally.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/throw-finally.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/throw-finally.ts:7, which stores it at src/throw-finally.ts:5"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/try-all-return.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/try-all-return.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/try-all-return.ts:7, which stores it at src/try-all-return.ts:5"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/variable.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/variable.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of later at src/variable.ts:7, which uses it after its await at src/variable.ts:6"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/variable.ts",
+        "line": 7,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/while-break.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/while-break.ts",
+        "line": 7,
+        "contains": [
+          "item is used after it was moved into parameter item of keep at src/while-break.ts:7, which stores it at src/while-break.ts:5"
+        ]
+      }
+    ]
+  }
+}

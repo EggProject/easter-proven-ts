@@ -10,11 +10,6 @@ import (
 // voidName is the name of the type void, whose values are those of undefined.
 const voidName = "void"
 
-const (
-	unionSeparator        = " | "
-	intersectionSeparator = " & "
-)
-
 // unresolvedShape is the shape of a type the plugin does not know, whose values
 // it cannot check. Unlike any and unknown, it does not allow every value.
 func unresolvedShape() *shape {

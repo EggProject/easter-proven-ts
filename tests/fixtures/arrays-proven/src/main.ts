@@ -1,4 +1,4 @@
-import type { NonEmptyString, PositiveOrZeroNumber, Owned, PositiveInteger } from "@easter-proven-ts/types";
+import type { NonEmptyString, PositiveOrZeroNumber, PositiveInteger } from "@easter-proven-ts/types";
 
 // Each function is proven only because the prover knows the conditions of
 // array elements: an element read carries the condition of the elements, and
@@ -30,7 +30,7 @@ export function pair(first: PositiveOrZeroNumber, second: PositiveOrZeroNumber):
 }
 
 // The elements of a spread keep their conditions.
-export function addItem(cart: Owned<Cart>, item: Owned<Item>): Cart {
+export function addItem(cart: Cart, item: Item): Cart {
   return { items: [...cart.items, item] };
 }
 

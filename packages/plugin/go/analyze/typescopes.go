@@ -378,7 +378,8 @@ type typeUse struct {
 // identityOf is equal for two shapes that are built alike: an array, a union
 // or another combination made anew from the same shapes is the same type.
 func (analyzer *Analyzer) identityOf(current *shape) string {
-	if analyzer.incomplete[current] || analyzer.identifying[current] {
+	hasIndexes := current.indexed != nil || len(current.signatures) > settings.EmptyLength
+	if hasIndexes || analyzer.incomplete[current] || analyzer.identifying[current] {
 		return analyzer.numberOf(current)
 	}
 
@@ -398,7 +399,8 @@ func (analyzer *Analyzer) identityOf(current *shape) string {
 			"(" + strings.Join(parts, argumentSeparator) + ")"
 	case shapeNever, shapeNonNullish, shapeNonPrimitive, shapeAnything:
 		return strconv.Itoa(int(current.kind)) + strconv.FormatBool(current.unresolved) +
-			strconv.FormatBool(current.contractFree)
+			strconv.FormatBool(current.contractFree) + strconv.FormatBool(current.outside) +
+			strconv.FormatBool(current.fixed)
 	default:
 		return analyzer.numberOf(current)
 	}

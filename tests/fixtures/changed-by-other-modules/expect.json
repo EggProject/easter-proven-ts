@@ -1,0 +1,453 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/correct-alone.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/correct-const.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/correct-declared.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/correct-function.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/correct-local.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/correct-readonly.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/exported-array.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/exported-array.ts",
+        "line": 9,
+        "contains": ["Contract not proven for initial value of variable first in module top level"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/exported-box-other.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/exported-box-other.ts",
+        "line": 8,
+        "contains": ["Contract not proven for initial value of variable price in module top level"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/exported-box.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/exported-box.ts",
+        "line": 8,
+        "contains": ["Contract not proven for initial value of variable price in module top level"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/exported-class.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/exported-class.ts",
+        "line": 9,
+        "contains": ["Contract not proven for initial value of variable price in module top level"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/exported-const.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/exported-const.ts",
+        "line": 9,
+        "contains": ["Contract not proven for initial value of variable price in module top level"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/exported-default-named.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/exported-default-named.ts",
+        "line": 9,
+        "contains": [
+          "Contract violated: initial value of variable price in module top level can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/exported-default.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/exported-default.ts",
+        "line": 9,
+        "contains": ["Contract not proven for initial value of variable price in module top level"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/exported-function.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/exported-function.ts",
+        "line": 9,
+        "contains": ["Contract not proven for initial value of variable price in module top level"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/exported-holder-changed.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/exported-holder-changed.ts",
+        "line": 8,
+        "contains": ["Contract not proven for initial value of variable price in module top level"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/exported-holder.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/exported-holder.ts",
+        "line": 9,
+        "contains": ["Contract not proven for initial value of variable price in module top level"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/exported-inner.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/exported-inner.ts",
+        "line": 8,
+        "contains": ["Contract not proven for initial value of variable price in module top level"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/exported-later.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/exported-later.ts",
+        "line": 10,
+        "contains": ["Contract not proven for initial value of variable price in module top level"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/exported-pattern.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/exported-pattern.ts",
+        "line": 9,
+        "contains": [
+          "Contract violated: initial value of variable price in module top level can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/exported-raw-arg.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/exported-raw-arg.ts",
+        "line": 9,
+        "contains": ["Contract not proven for initial value of variable price in module top level"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/exported-renamed.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/exported-renamed.ts",
+        "line": 9,
+        "contains": [
+          "Contract violated: initial value of variable price in module top level can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/guarded.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/guarded.ts",
+        "line": 9,
+        "contains": ["Contract not proven for initial value of variable price in module top level"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/import-name.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/import-name.ts",
+        "line": 6,
+        "contains": [
+          "item is used after it was moved into parameter item of runImportName at src/import-name.ts:6, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/import-name.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/import-star.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/import-star.ts",
+        "line": 6,
+        "contains": [
+          "item is used after it was moved into parameter item of a.runImportStar at src/import-star.ts:6, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/import-star.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/local-indirect.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/local-indirect.ts",
+        "line": 9,
+        "contains": ["Contract not proven for initial value of variable price in module top level"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/namespace.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/namespace.ts",
+        "line": 6,
+        "contains": [
+          "item is used after it was moved into parameter item of N.runNamespace at src/namespace.ts:6, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/namespace.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/nested-alias.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/nested-alias.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/nested-element.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/nested-element.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/nested-find.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/nested-find.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/nested-index.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/nested-index.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/nested-inner.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/nested-inner.ts",
+        "line": 5,
+        "contains": ["Contract not proven for return value of use"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/script-global-types.ts",
+        "line": 3,
+        "contains": [
+          "Contract violated: initial value of variable wrong in module top level can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/script-global.ts",
+        "line": 3,
+        "contains": [
+          "Contract not proven for initial value of variable sharedPrice.price in module top level"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/star-pattern.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/star-pattern.ts",
+        "line": 6,
+        "contains": [
+          "item is used after it was moved into parameter item of a.runStarPattern at src/star-pattern.ts:6, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/star-pattern.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/star-renamed.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/star-renamed.ts",
+        "line": 6,
+        "contains": [
+          "item is used after it was moved into parameter item of a.runStarRenamed at src/star-renamed.ts:6, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/star-renamed.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/static.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/static.ts",
+        "line": 6,
+        "contains": ["Contract violated: return value of use can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/top-inner.ts",
+        "line": 4,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/top-inner.ts",
+        "line": 8,
+        "contains": ["Contract not proven for initial value of variable price in module top level"]
+      }
+    ]
+  }
+}

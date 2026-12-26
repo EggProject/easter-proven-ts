@@ -75,8 +75,8 @@ export async function plain(value: number): Promise<PositiveOrZeroNumber> {
 
 // TestUnmodelledPromiseFormsAreUnproven verifies that a promise the prover
 // does not model gives CP200: catch, the Promise constructor, Promise.all
-// over an array that is not written in place, and a promise from a callee
-// whose resolved type has no contract.
+// over an array that is not written in place, a promise from a callee whose
+// resolved type has no contract, and one that a chain can skip.
 func TestUnmodelledPromiseFormsAreUnproven(test *testing.T) {
 	test.Parallel()
 
@@ -94,6 +94,10 @@ export async function listed(prices: readonly PositiveOrZeroNumber[]): Promise<P
   return all.length > 0 ? all[0] : 0;
 }
 export async function unguarded(read: () => Promise<number>): Promise<PositiveOrZeroNumber> { return read(); }
+export async function skipped(price?: Promise<number>): Promise<PositiveOrZeroNumber> {
+  const result = await price?.then((value: number): PositiveOrZeroNumber => 1);
+  return result === undefined ? -1 : result;
+}
 `)
 	expectMessages(
 		test,
@@ -102,6 +106,7 @@ export async function unguarded(read: () => Promise<number>): Promise<PositiveOr
 		"[CP200] Contract not proven for return value of constructed",
 		"[CP200] Contract not proven for return value of listed",
 		"[CP200] Contract not proven for return value of unguarded",
+		"[CP200] Contract not proven for return value of skipped",
 	)
 }
 
@@ -136,13 +141,13 @@ export function half(value: PositiveOrZeroNumber): PositiveOrZeroNumber { return
 	}
 }
 
-// TestBorrowedParameterUsedAfterAnAwaitIsReported verifies that the part of
-// an async function after an await is a function that runs later: a mutable
-// value it borrows (a parameter, this in a method) cannot move into it
-// (CP402), also through an alias and in a later iteration of a loop, while
-// an Owned parameter, a local value, a deeply readonly parameter and a use
-// before the first await are not reported.
-func TestBorrowedParameterUsedAfterAnAwaitIsReported(test *testing.T) {
+// TestParameterUsedAfterAnAwaitIsHeldUntilThePromiseSettles verifies that the
+// part of an async function after an await still holds the arguments it uses,
+// also through an alias and in a later iteration of a loop: the caller may
+// use them again only after it awaited the call. An argument used only
+// before the first await and a deeply readonly one that is not changed are
+// free at once.
+func TestParameterUsedAfterAnAwaitIsHeldUntilThePromiseSettles(test *testing.T) {
 	test.Parallel()
 
 	messages := analyzeSource(test, ownershipTypes+`
@@ -159,31 +164,43 @@ export class Basket {
   items: Item[] = [];
   async clear(): Promise<void> { await pause(); this.items.splice(0); }
 }
-export async function owned(cart: Owned<Cart>): Promise<Cart> { await pause(); cart.items.splice(0); return cart; }
+export async function handedBack(cart: Cart): Promise<Cart> { await pause(); cart.items.splice(0); return cart; }
 export async function local(): Promise<Cart> { const cart: Cart = { items: [] }; await pause(); return cart; }
 export async function frozen(cart: Priced): Promise<PositiveOrZeroNumber> { await pause(); return cart.price; }
 export async function before(cart: Cart): Promise<number> {
   const count = cart.items.length; await pause(); return count;
 }
+export async function awaited(cart: Cart, basket: Basket): Promise<number> {
+  await borrowed(cart); await aliased(cart); await looped(cart, 2); await basket.clear();
+  return cart.items.length + basket.items.length;
+}
+export function first(cart: Cart): number { void borrowed(cart); return cart.items.length; }
+export function second(cart: Cart): number { void aliased(cart); return cart.items.length; }
+export function third(cart: Cart): number { void looped(cart, 2); return cart.items.length; }
+export function fourth(basket: Basket): number { void basket.clear(); return basket.items.length; }
+export function free(cart: Cart): number { void before(cart); return cart.items.length; }
+export async function together(cart: Cart): Promise<void> { await Promise.all([borrowed(cart), looped(cart, 1)]); }
+export async function readTogether(cart: Cart): Promise<void> { await Promise.all([before(cart), before(cart)]); }
 `)
 	expectMessages(
 		test,
 		messages,
-		"[CP402] cart cannot be moved into the part of borrowed after the await at src/main.ts:9, "+
-			"which runs after borrowed returns: cart is a parameter without Owned",
-		"[CP402] alias cannot be moved into the part of aliased after the await at src/main.ts:11, "+
-			"which runs after aliased returns: cart is a parameter without Owned",
-		"[CP402] cart cannot be moved into the part of looped after the await at src/main.ts:15, "+
-			"which runs after looped returns, in an earlier iteration of the loop: cart is a parameter without Owned",
-		"[CP402] this cannot be moved into the part of Basket.clear after the await at src/main.ts:19, "+
-			"which runs after Basket.clear returns: this is an implicit parameter without Owned",
+		"[CP401] cart is used after it was moved into parameter cart of borrowed at src/main.ts:31, "+
+			"which uses it after its await at src/main.ts:9",
+		"[CP401] cart is used after it was moved into parameter cart of aliased at src/main.ts:32, "+
+			"which uses it after its await at src/main.ts:11",
+		"[CP401] cart is used after it was moved into parameter cart of looped at src/main.ts:33, "+
+			"which uses it after its await at src/main.ts:15",
+		"[CP401] basket is used after it was moved into parameter this of basket.clear at src/main.ts:34, "+
+			"which uses it after its await at src/main.ts:19",
+		"[CP403] cart and cart are passed to Promise.all together, and parameter cart of borrowed can change them",
 	)
 }
 
 // TestAsyncFunctionThatAwaitsHoldsWhatItCaptures verifies that an async
 // function that awaits can run later wherever it is written: called right
 // there or passed to an array method, it holds the mutable values it
-// captures (CP403 for a use afterwards, CP402 for a borrowed one).
+// captures (CP403 for a use afterwards).
 func TestAsyncFunctionThatAwaitsHoldsWhatItCaptures(test *testing.T) {
 	test.Parallel()
 
@@ -197,6 +214,7 @@ export function started(): number {
 export function each(cart: Cart, prices: readonly PositiveOrZeroNumber[]): void {
   prices.forEach(async (price: PositiveOrZeroNumber): Promise<void> => { await pause(); cart.items.push({ price }); });
 }
+export function caller(cart: Cart): number { each(cart, [1]); return cart.items.length; }
 export function withoutAwait(): number {
   const cart: Cart = { items: [] };
   void (async (): Promise<void> => { cart.items.splice(0); })();
@@ -208,8 +226,8 @@ export function withoutAwait(): number {
 		messages,
 		"[CP403] cart is used after it was captured by the function at src/main.ts:11, "+
 			"which can run after started returns",
-		"[CP402] cart cannot be moved into the function at src/main.ts:15, which can run after each returns: "+
-			"cart is a parameter without Owned",
+		"[CP401] cart is used after it was moved into parameter cart of each at src/main.ts:17, "+
+			"which stores it at src/main.ts:15",
 	)
 }
 

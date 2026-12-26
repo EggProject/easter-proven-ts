@@ -1,0 +1,543 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/disposal-not-known.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/disposal-not-known.ts",
+        "line": 29,
+        "contains": [
+          "parcel is used after it was moved into parameter this of the end of the block of again at src/disposal-not-known.ts:26, which stores it at src/disposal-not-known.ts:15"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/generator-gets-object.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/generator-gets-object.ts",
+        "line": 26,
+        "contains": [
+          "item is used after it was moved into parameter argument 1 of running.next at src/generator-gets-object.ts:24, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/generator-gets-object.ts",
+        "line": 26,
+        "contains": ["Contract not proven for return value of sent."]
+      },
+      {
+        "code": "CP100",
+        "file": "src/getter-not-known.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/getter-not-known.ts",
+        "line": 27,
+        "contains": [
+          "parcel is used after it was moved into parameter this of parcel.weight at src/getter-not-known.ts:25, which stores it at src/disposal-not-known.ts:15"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/instance-test.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/instance-test.ts",
+        "line": 26,
+        "contains": [
+          "item is used after it was moved into the test item instanceof (Tester as unknown as new () => object) at src/instance-test.ts:24, which stores it at src/instance-test.ts:19"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/library-reads-fields.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/library-reads-fields.ts",
+        "line": 30,
+        "contains": [
+          "given is used after it was moved into parameter this of Object.values at src/library-reads-fields.ts:28, which stores it at src/disposal-not-known.ts:15"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/library-reads-fields.ts",
+        "line": 30,
+        "contains": ["Contract not proven for return value of values"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/library-reads-fields.ts",
+        "line": 35,
+        "contains": [
+          "given is used after it was moved into parameter this of JSON.stringify at src/library-reads-fields.ts:33, which stores it at src/disposal-not-known.ts:15"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/library-reads-fields.ts",
+        "line": 35,
+        "contains": ["Contract not proven for return value of text"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/library-reads-fields.ts",
+        "line": 40,
+        "contains": [
+          "given is used after it was moved into parameter this of Reflect.get at src/library-reads-fields.ts:38, which stores it at src/disposal-not-known.ts:15"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/library-reads-fields.ts",
+        "line": 40,
+        "contains": ["Contract not proven for return value of reflected"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/library-reads-fields.ts",
+        "line": 48,
+        "contains": [
+          "given is used after it was moved into parameter given of clone at src/library-reads-fields.ts:46, which stores it at src/disposal-not-known.ts:15"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/library-writes-text.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/library-writes-text.ts",
+        "line": 30,
+        "contains": [
+          "given is used after it was moved into parameter this of [given].join at src/library-writes-text.ts:28, which stores it at src/library-writes-text.ts:22"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/library-writes-text.ts",
+        "line": 35,
+        "contains": [
+          "given is used after it was moved into parameter this of [given].sort at src/library-writes-text.ts:33, which stores it at src/library-writes-text.ts:22"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/library-writes-text.ts",
+        "line": 43,
+        "contains": [
+          "given is used after it was moved into parameter given of named at src/library-writes-text.ts:41, which stores it at src/library-writes-text.ts:22"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/method-by-name.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/method-by-name.ts",
+        "line": 29,
+        "contains": [
+          "given is used after it was moved into parameter this of given[name] at src/method-by-name.ts:27, which stores it at src/disposal-not-known.ts:15"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/method-from-outside.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/method-from-outside.ts",
+        "line": 17,
+        "contains": [
+          "Contract violated: return value of fromOutside can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/method-not-known.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/method-not-known.ts",
+        "line": 29,
+        "contains": [
+          "parcel is used after it was moved into parameter this of parcel.volume at src/method-not-known.ts:27, which stores it at src/disposal-not-known.ts:15"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/methods-cross-border.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/methods-cross-border.ts",
+        "line": 18,
+        "contains": [
+          "reader is used after it was moved into parameter given of logger.info at src/methods-cross-border.ts:17, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/methods-cross-border.ts",
+        "line": 19,
+        "contains": [
+          "Contract violated: return value of throughLogged can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/methods-cross-border.ts",
+        "line": 33,
+        "contains": [
+          "reader is used after it was moved into parameter given of Outside at src/methods-cross-border.ts:32, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/methods-cross-border.ts",
+        "line": 34,
+        "contains": [
+          "Contract violated: return value of throughMade can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/methods-cross-border.ts",
+        "line": 46,
+        "contains": [
+          "reader is used after it was moved into parameter given of tag at src/methods-cross-border.ts:45, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/methods-cross-border.ts",
+        "line": 46,
+        "contains": [
+          "Contract not proven for argument item.price of reader.tagged in throughTagged"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/methods-cross-border.ts",
+        "line": 47,
+        "contains": ["Contract not proven for return value of throughTagged"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/methods-cross-border.ts",
+        "line": 59,
+        "contains": [
+          "reader is used after it was moved into parameter given of perhaps at src/methods-cross-border.ts:58, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/methods-cross-border.ts",
+        "line": 60,
+        "contains": [
+          "Contract violated: return value of throughOptional can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/methods-cross-border.ts",
+        "line": 72,
+        "contains": [
+          "reader is used after it was moved into parameter argument 2 of patch.call at src/methods-cross-border.ts:71, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/methods-cross-border.ts",
+        "line": 73,
+        "contains": [
+          "Contract violated: return value of throughCalled can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/methods-cross-border.ts",
+        "line": 85,
+        "contains": [
+          "reader is used after it was moved into shared.reader at src/methods-cross-border.ts:84"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/methods-cross-border.ts",
+        "line": 86,
+        "contains": [
+          "Contract violated: return value of throughWritten can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/methods-cross-border.ts",
+        "line": 97,
+        "contains": [
+          "reader is used after it was moved into (globalThis as unknown as { reader: unknown }).reader at src/methods-cross-border.ts:96"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/methods-cross-border.ts",
+        "line": 98,
+        "contains": [
+          "Contract violated: return value of throughGlobal can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/methods-cross-border.ts",
+        "line": 110,
+        "contains": [
+          "reader is used after it was moved into queue at src/methods-cross-border.ts:109"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/methods-cross-border.ts",
+        "line": 111,
+        "contains": [
+          "Contract violated: return value of throughPushed can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/methods-cross-border.ts",
+        "line": 122,
+        "contains": [
+          "target cannot be moved into parameter this of Object.assign, which stores it at src/disposal-not-known.ts:15: target is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/methods-cross-border.ts",
+        "line": 123,
+        "contains": [
+          "reader is used after it was moved into target at src/methods-cross-border.ts:122"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/methods-cross-border.ts",
+        "line": 124,
+        "contains": [
+          "Contract violated: return value of throughAssigned can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/methods-given-hidden.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/methods-given-hidden.ts",
+        "line": 21,
+        "contains": [
+          "reader is used after it was moved into parameter given of patch at src/methods-given-hidden.ts:20, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/methods-given-hidden.ts",
+        "line": 22,
+        "contains": [
+          "Contract violated: return value of throughName can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/methods-given-hidden.ts",
+        "line": 30,
+        "contains": [
+          "reader is used after it was moved into parameter given of log at src/methods-given-hidden.ts:29, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/methods-given-hidden.ts",
+        "line": 31,
+        "contains": [
+          "Contract violated: return value of throughFunction can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/methods-given-hidden.ts",
+        "line": 37,
+        "contains": [
+          "reader is used after it was moved into parameter given of patch at src/methods-given-hidden.ts:36, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/methods-given-hidden.ts",
+        "line": 38,
+        "contains": [
+          "Contract violated: return value of throughField can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/outside-function-as-callback.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/outside-function-as-callback.ts",
+        "line": 17,
+        "contains": [
+          "reader is used after it was moved into parameter reader of show at src/outside-function-as-callback.ts:16, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/outside-function-as-callback.ts",
+        "line": 18,
+        "contains": ["Contract violated: return value of shows can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/receiver-stored-by-interface.ts",
+        "line": 6,
+        "contains": [
+          "Contract violated: return value of control can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/receiver-stored-by-interface.ts",
+        "line": 31,
+        "contains": [
+          "shelf is used after it was moved into parameter this of shelf.keep at src/receiver-stored-by-interface.ts:30, which stores it at src/receiver-stored-by-interface.ts:21."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/receiver-stored-by-interface.ts",
+        "line": 34,
+        "contains": [
+          "shelf is used after it was moved into parameter this of shelf.keep at src/receiver-stored-by-interface.ts:30, which stores it at src/receiver-stored-by-interface.ts:21."
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/receiver-stored-by-interface.ts",
+        "line": 35,
+        "contains": [
+          "shelf is used after it was moved into parameter this of shelf.keep at src/receiver-stored-by-interface.ts:30, which stores it at src/receiver-stored-by-interface.ts:21."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/receiver-stored-by-interface.ts",
+        "line": 35,
+        "contains": [
+          "Contract violated: return value of use can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/reflect-runs-function.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/reflect-runs-function.ts",
+        "line": 27,
+        "contains": [
+          "item is used after it was moved into parameter item of applied at src/reflect-runs-function.ts:25, which stores it at src/disposal-not-known.ts:15"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/setter-not-known.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/setter-not-known.ts",
+        "line": 27,
+        "contains": [
+          "parcel is used after it was moved into parameter this of parcel.height at src/setter-not-known.ts:25, which stores it at src/disposal-not-known.ts:15"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/this-argument.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/this-argument.ts",
+        "line": 25,
+        "contains": [
+          "item is used after it was moved into parameter item of each at src/this-argument.ts:23, which stores it at src/this-argument.ts:19"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/this-argument.ts",
+        "line": 32,
+        "contains": ["Contract not proven for parameter item.price of first when it calls spoil."]
+      },
+      {
+        "code": "CP401",
+        "file": "src/this-argument.ts",
+        "line": 33,
+        "contains": [
+          "item is used after it was moved into the function [1, 2].reduce runs at src/this-argument.ts:31, which stores it at src/this-argument.ts:29"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/this-argument.ts",
+        "line": 33,
+        "contains": ["Contract not proven for parameter item.price of first when it returns."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/this-argument.ts",
+        "line": 33,
+        "contains": ["Contract not proven for return value of first."]
+      }
+    ]
+  }
+}

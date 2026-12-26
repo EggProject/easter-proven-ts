@@ -189,7 +189,7 @@ func (prover *prover) dependsOnObject(name, declaration *shimast.Node) bool {
 		prover.analyzer.projectFiles.has(sourceFileOf(declaration)) &&
 		(prover.analyzer.isOpen(writtenAnnotation(declaration)) ||
 			prover.analyzer.thisIn(writtenAnnotation(declaration)) != nil) &&
-		classOfThis(skipOuter(name.Parent.Expression())) != classAround(declaration)
+		classOfThis(skipOuter(name.Parent.Expression())) != declarationAround(declaration)
 }
 
 // classOfThis is the class whose object a this is, or nil.
@@ -206,18 +206,14 @@ func classOfThis(expression *shimast.Node) *shimast.Node {
 	return owner.Parent
 }
 
-// classAround is the class or the interface that a member, or a parameter that
+// declarationAround is the class or the interface that a member, or a parameter that
 // makes one, stands in.
-func classAround(declaration *shimast.Node) *shimast.Node {
+func declarationAround(declaration *shimast.Node) *shimast.Node {
 	if declaration.Kind == shimast.KindParameter {
 		return declaration.Parent.Parent
 	}
 
 	return declaration.Parent
-}
-
-func isMemberAccess(node *shimast.Node) bool {
-	return node.Kind == shimast.KindPropertyAccessExpression || node.Kind == shimast.KindElementAccessExpression
 }
 
 // calleeType is the type of what is called: a method of an object, or a function
@@ -240,7 +236,7 @@ func (prover *prover) calleeType(callee *shimast.Node) *shape {
 // of it, one for each type that the callee can have. There is none when the type
 // of the callee, or of the object it is a method of, does not tell.
 func (prover *prover) methodScopes(call, callee *shimast.Node) []*typeScope {
-	method := prover.calleeType(skipOuter(call.Expression()))
+	method := prover.calleeType(calleeOf(call))
 	if method == nil {
 		return nil
 	}
@@ -415,7 +411,7 @@ func extendedNode(expression *shimast.Node) *shimast.Node {
 
 // extendedOf is the type in the extends clause of a class, or nil.
 func extendedOf(class *shimast.Node) *shimast.Node {
-	if extended := extendedBy(class); len(extended) > settings.EmptyLength {
+	if extended := heritageOf(class); len(extended) > settings.EmptyLength {
 		return extended[settings.FirstElement]
 	}
 
@@ -486,7 +482,7 @@ func (prover *prover) elementType(access *shimast.Node) *shape {
 		return prover.memberOrElement(prover.objectType(access.Expression()), key.Text())
 	}
 
-	return prover.elementOf(prover.objectType(access.Expression()))
+	return prover.elementTypeOf(prover.objectType(access.Expression()))
 }
 
 func (prover *prover) memberOrElement(container *shape, name string) *shape {
@@ -494,12 +490,12 @@ func (prover *prover) memberOrElement(container *shape, name string) *shape {
 		return declared
 	}
 
-	return prover.elementOf(container)
+	return prover.elementTypeOf(container)
 }
 
-// elementOf is the type of every element of an array, a tuple or a Set, and of
+// elementTypeOf is the type of every element of an array, a tuple or a Set, and of
 // every entry of a Map, or nil for any other type.
-func (prover *prover) elementOf(container *shape) *shape {
+func (prover *prover) elementTypeOf(container *shape) *shape {
 	if container == nil {
 		return nil
 	}
@@ -553,7 +549,7 @@ func (prover *prover) initialType(declaration *shimast.Node) *shape {
 	}
 
 	if loop := declaration.Parent.Parent; loop.Kind == shimast.KindForOfStatement {
-		return prover.elementOf(prover.objectType(loop.Expression()))
+		return prover.elementTypeOf(prover.objectType(loop.Expression()))
 	}
 
 	return nil
@@ -590,7 +586,7 @@ func (prover *prover) takenType(element *shimast.Node) *shape {
 
 // instanceType is the type of what new Box<Item>() makes.
 func (prover *prover) instanceType(call *shimast.Node) *shape {
-	class := prover.analyzer.classNamed(skipOuter(call.Expression()))
+	class := prover.analyzer.classNamed(calleeOf(call))
 
 	switch {
 	case class == nil || class.Symbol() == nil:
@@ -730,7 +726,7 @@ func (prover *prover) typeAtCall(call, callee, annotation *shimast.Node) *shape 
 // takenByMethod is the type of what a method takes out of an array, a Set or a
 // Map, or nil for any other call.
 func (prover *prover) takenByMethod(call *shimast.Node) *shape {
-	accessed := skipOuter(call.Expression())
+	accessed := calleeOf(call)
 	if accessed.Kind != shimast.KindPropertyAccessExpression {
 		return nil
 	}
@@ -759,11 +755,11 @@ func (prover *prover) takenByMethod(call *shimast.Node) *shape {
 
 func takenFromMap(container *shape, method string) *shape {
 	switch method {
-	case "get":
+	case getMethod:
 		return container.members[valueMember]
 	case valuesMethod:
 		return arrayShape(container.members[valueMember])
-	case "keys":
+	case keysMethod:
 		return arrayShape(container.members[keyMember])
 	case "entries":
 		return container
@@ -786,15 +782,14 @@ func takenFromArray(container *shape, method string) *shape {
 // The methods of an array, a Set, a Map or a text that several parts of the plugin
 // name.
 const (
-	popMethod     = "pop"
 	reverseMethod = "reverse"
-	shiftMethod   = "shift"
 	sliceMethod   = "slice"
-	valuesMethod  = "values"
 )
 
 // takingMethods are the methods of an array that return one of its elements.
-func takingMethods() []string { return []string{"at", findMethod, "findLast", popMethod, shiftMethod} }
+func takingMethods() []string {
+	return []string{"at", findMethod, findLastMethod, popMethod, shiftMethod}
+}
 
 // partMethods are the methods of an array that return an array, or an iterator,
 // of its elements.

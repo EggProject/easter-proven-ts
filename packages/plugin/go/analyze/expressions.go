@@ -64,32 +64,51 @@ func (prover *prover) condition(node *shimast.Node) smt.Term {
 	}
 }
 
+// asserted is the value of an expression that an assertion gives another type.
+func (prover *prover) asserted(node, assertion *shimast.Node) value {
+	result := prover.value(assertion.Expression())
+	prover.exposeTo(prover.analyzer.shapeOf(assertedType(assertion)), result)
+
+	// A class that extends this one can ask for more than its own conditions.
+	if prover.analyzer.thisIn(assertedType(assertion)) != nil &&
+		skipOuter(assertion.Expression()).Kind != shimast.KindThisKeyword {
+		return prover.opaqueOf(node, nodeText(prover.file, node))
+	}
+
+	return result
+}
+
 // value evaluates an expression: its obligations are recorded, its effects on
 // local bindings are applied, and its value is returned.
 func (prover *prover) value(node *shimast.Node) value {
-	if assertion := outerAssertion(node); assertion != nil {
-		result := prover.value(assertion.Expression())
-		prover.exposeTo(prover.analyzer.shapeOf(assertedType(assertion)), result)
+	if evaluated, found := prover.targets[node]; found {
+		return evaluated
+	}
 
-		// A class that extends this one can ask for more than its own conditions.
-		if prover.analyzer.thisIn(assertedType(assertion)) != nil &&
-			skipOuter(assertion.Expression()).Kind != shimast.KindThisKeyword {
-			return prover.opaqueOf(node, nodeText(prover.file, node))
+	if assertion := outerAssertion(node); assertion != nil {
+		return prover.asserted(node, assertion)
+	}
+
+	node = skipOuter(node)
+	if evaluate, found := prover.expressions[node.Kind]; found {
+		var result value
+		if isWholeChain(node) {
+			result = prover.chain(node, evaluate)
+		} else {
+			result = evaluate(node)
+		}
+
+		prover.implicitRun(node)
+
+		if !result.isKnown() {
+			result.source = node
 		}
 
 		return result
 	}
 
-	node = skipOuter(node)
-	if evaluate, found := prover.expressions[node.Kind]; found {
-		if isWholeChain(node) {
-			return prover.chain(node, evaluate)
-		}
-
-		return evaluate(node)
-	}
-
 	prover.walk(node)
+	prover.implicitRun(node)
 	prover.nextEpoch()
 
 	return prover.opaqueOf(node, nodeText(prover.file, node))
@@ -124,11 +143,16 @@ func (prover *prover) expressionEvaluators() map[shimast.Kind]func(node *shimast
 		shimast.KindObjectLiteralExpression:  prover.objectLiteral,
 		shimast.KindDeleteExpression:         prover.deleteExpression,
 		shimast.KindAwaitExpression:          prover.awaitExpression,
+		shimast.KindYieldExpression:          prover.yieldExpression,
 		shimast.KindTemplateExpression:       prover.template,
 		shimast.KindTaggedTemplateExpression: prover.taggedTemplate,
 		shimast.KindArrowFunction:            ownFunction,
 		shimast.KindFunctionExpression:       ownFunction,
-		shimast.KindClassExpression:          ownFunction,
+		shimast.KindClassExpression: func(node *shimast.Node) value {
+			prover.evaluatedClass(node)
+
+			return unknownValue()
+		},
 	}
 }
 
@@ -137,7 +161,15 @@ func (prover *prover) expressionEvaluators() map[shimast.Kind]func(node *shimast
 func (prover *prover) deleteExpression(node *shimast.Node) value {
 	operand := skipOuter(node.Expression())
 	if operand.Kind == shimast.KindPropertyAccessExpression || operand.Kind == shimast.KindElementAccessExpression {
-		prover.exposeValue(prover.value(operand.Expression()))
+		object := prover.value(operand.Expression())
+
+		if operand.Kind == shimast.KindElementAccessExpression {
+			key := operand.AsElementAccessExpression().ArgumentExpression
+			prover.value(key)
+			prover.runsImplicitly(key, implicitRun{act: converts, value: key})
+		}
+
+		prover.exposeValue(object)
 	} else {
 		prover.value(operand)
 	}
@@ -160,6 +192,8 @@ func (prover *prover) numericLiteral(node *shimast.Node) value {
 // value converts to, NaN for undefined (ECMAScript, Postfix Increment Operator).
 func (prover *prover) postfixUnary(node *shimast.Node) value {
 	unary := node.AsPostfixUnaryExpression()
+	defer prover.forgetTarget(prover.evaluateTarget(unary.Operand))
+
 	old := prover.value(unary.Operand)
 	prover.increment(unary.Operand, unary.Operator, old)
 
@@ -210,8 +244,8 @@ func (prover *prover) readSymbol(identifier *shimast.Node, symbol *shimast.Symbo
 		return absentValue()
 	}
 
-	if symbol != nil && isConstant(symbol) {
-		return prover.outerConstant(identifier, symbol)
+	if constant := prover.analyzer.withoutAlias(symbol); constant != nil && isConstant(constant) {
+		return prover.outerConstant(identifier, constant)
 	}
 
 	return prover.opaqueOf(identifier, name+" (declared outside this function)")
@@ -241,7 +275,7 @@ func (prover *prover) outerConstant(identifier *shimast.Node, symbol *shimast.Sy
 		return cached
 	}
 
-	cached := prover.opaqueOf(identifier, identifier.Text()+" (declared outside this function)")
+	cached := prover.trustedValue(identifier, symbol)
 	prover.outerConstants[symbol] = cached
 
 	return cached

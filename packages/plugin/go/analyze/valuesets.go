@@ -150,8 +150,8 @@ func bitsOf(literal string) (int64, bool) {
 // expression, where source gives a text.
 func readersOfClasses() map[string]string {
 	return map[string]string{
-		"Date":   "Date.prototype.getTime",
-		"RegExp": "Object.getOwnPropertyDescriptor(RegExp.prototype, \"global\")!.get!",
+		dateObject: "Date.prototype.getTime",
+		"RegExp":   "Object.getOwnPropertyDescriptor(RegExp.prototype, \"global\")!.get!",
 	}
 }
 
@@ -193,7 +193,7 @@ func (edits *fileEdits) readableHelperSource() string {
 // classOfLibraryShape resolves a type of the standard library that is checked
 // by its name: Date, RegExp and Function.
 func classOfLibraryShape(name string) (*shape, bool) {
-	if name == "Function" {
+	if name == functionTypeName {
 		return newShape(shapeFunction, name), true
 	}
 

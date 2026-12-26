@@ -5,7 +5,7 @@
       {
         "code": "CP200",
         "file": "src/handlers.tsx",
-        "line": 12,
+        "line": 10,
         "contains": [
           "[CP200] Contract not proven for import of \"fake-jsx/jsx-runtime\" in module top level.",
           "condition:   the JavaScript does what vendor/fake-jsx/jsx-runtime.d.ts declares",

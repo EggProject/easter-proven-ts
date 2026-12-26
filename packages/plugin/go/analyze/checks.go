@@ -140,7 +140,7 @@ func helperBaseNames() map[shapeKind]func(current *shape) string {
 				helperBaseName(current.members[valueMember])
 		},
 		shapeSet:          func(current *shape) string { return "SetOf" + helperBaseName(current.element()) },
-		shapeFunction:     fixed("Function"),
+		shapeFunction:     fixed(functionTypeName),
 		shapeNonPrimitive: fixed("Object"),
 		shapeNonNullish:   fixed("NonNullable"),
 		shapeNever:        fixed("Never"),

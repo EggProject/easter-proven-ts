@@ -2,8 +2,8 @@ package analyze_test
 
 import "testing"
 
-// wrongProgram has a value that breaks a condition, and want what is reported.
-type wrongProgram struct {
+// reportedProgram has a value that breaks a condition, and want what is reported.
+type reportedProgram struct {
 	source string
 	want   []string
 }
@@ -14,12 +14,12 @@ func analyzeComputedTypes(test *testing.T, source string) []string {
 	const importOfContracts = "import type { PositiveNumber } from \"@easter-proven-ts/types\";"
 
 	return analyzeProject(test, temporaryProject{
-		files: map[string]string{"main.ts": importOfContracts + source + "export type Used = PositiveNumber;\n"},
+		files: map[string]string{mainModule: importOfContracts + source + "export type Used = PositiveNumber;\n"},
 		links: nil, options: nil, roots: nil, exclude: nil,
 	})
 }
 
-func expectWrongPrograms(test *testing.T, programs map[string]wrongProgram) {
+func expectWrongPrograms(test *testing.T, programs map[string]reportedProgram) {
 	test.Helper()
 
 	for name, one := range programs {
@@ -55,7 +55,7 @@ const unprovenCode = "[CP200]"
 // type of the object says what it stands for.
 func TestWrongValuesOfGenericTypes(test *testing.T) {
 	test.Parallel()
-	expectWrongPrograms(test, map[string]wrongProgram{
+	expectWrongPrograms(test, map[string]reportedProgram{
 		"the argument of a method of a generic type": {want: isViolated(), source: `
 interface Box<Type> { value: Type; set(value: Type): void; list: Type[] }
 export function wrong(box: Box<PositiveNumber>): void { box.set(-1); }
@@ -104,7 +104,7 @@ export function wrong(): ReturnType<Shop["price"]> { return -1; }
 // only the comparison of the plugin decides which condition holds.
 func TestWrongBranchesByFields(test *testing.T) {
 	test.Parallel()
-	expectWrongPrograms(test, map[string]wrongProgram{
+	expectWrongPrograms(test, map[string]reportedProgram{
 		"an object without a field that is optional in a type of only such fields": {want: isViolated(), source: `
 interface Item { size: number }
 type Of<Type> = Type extends { name?: string } ? number : PositiveNumber;
@@ -129,7 +129,7 @@ export function wrong(): Of<void> { return -1; }
 // The comparison of the types that are no plain objects.
 func TestWrongBranchesByKindOfType(test *testing.T) {
 	test.Parallel()
-	expectWrongPrograms(test, map[string]wrongProgram{
+	expectWrongPrograms(test, map[string]reportedProgram{
 		"a text and a member of an enum with the same text": {want: isUndecided(), source: `
 enum Color { Red = "red" }
 type Of<Type> = Type extends Color ? number : PositiveNumber;

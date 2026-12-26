@@ -96,6 +96,8 @@ func (prover *prover) fold(node, callee *shimast.Node, receiver value) (value, b
 	}
 
 	initial := prover.foldInitial(node, receiver)
+	prover.exposeFolded(callback, initial, receiver.array)
+
 	if !initial.isScalar() {
 		return prover.opaqueOf(
 				node,
@@ -114,7 +116,7 @@ func (prover *prover) fold(node, callee *shimast.Node, receiver value) (value, b
 			return false
 		},
 		iterationLength: nil, node: node, guard: nil, kind: method + " loop", unrollReason: "",
-		carried: []*shimast.Symbol{symbol}, guardAfterBody: false,
+		carried: []*shimast.Symbol{symbol}, guardAfterBody: false, changes: false,
 	}
 
 	prover.iterate(specification, receiver)
@@ -135,6 +137,29 @@ func (prover *prover) fold(node, callee *shimast.Node, receiver value) (value, b
 	delete(prover.state, symbol)
 
 	return result, true
+}
+
+// exposeFolded exposes the objects that reduce or reduceRight gives its callback:
+// the initial value and the elements, through the types of its parameters and of
+// its result, which can be each of them.
+func (prover *prover) exposeFolded(callback *shimast.Node, initial value, elements *arrayHandle) {
+	accumulator, element := callback.Parameters()[settings.FirstElement], callback.Parameters()[singleArgument]
+	for _, place := range []*shimast.Node{accumulator, callback} {
+		prover.exposeTo(prover.annotatedShape(place), initial)
+		prover.exposeElements(prover.annotatedShape(place), elements)
+	}
+
+	prover.exposeElements(prover.annotatedShape(element), elements)
+}
+
+// annotatedShape is the type written for a parameter or for the result of a
+// function, or a shape without checks.
+func (prover *prover) annotatedShape(declaration *shimast.Node) *shape {
+	if declaration.Type() == nil {
+		return anythingShape()
+	}
+
+	return prover.analyzer.shapeOf(declaration.Type())
 }
 
 // foldInitial is the accumulator before the first iteration: the initial
@@ -166,6 +191,7 @@ func (prover *prover) foldIteration(callback *shimast.Node, receiver value, labe
 			path:      "",
 			condition: nil,
 			optional:  false,
+			written:   false,
 		})
 	}
 
@@ -216,20 +242,21 @@ func (prover *prover) permutation(node, callee *shimast.Node, receiver value) (v
 	}
 
 	source := receiver.array
-	length, called := prover.snapshotOf(source).length, prover.epoch
+	copied, called := prover.snapshotOf(source), prover.epoch
 
-	if method == sortMethod || !prover.analyzer.changesNothing(node) ||
-		slices.ContainsFunc(node.Arguments(), prover.analyzer.changesInCallback) {
+	if method == sortMethod || slices.ContainsFunc(node.Arguments(), prover.analyzer.changesInCallback) {
 		prover.nextEpoch()
 	}
 
 	result := &arrayHandle{
-		element: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true, identity: newIdentity(),
-		split: groupsOf(source),
+		element: nil, given: givenElement(source), label: label, mutable: false, epoch: prover.epoch, fresh: true,
+		identity: newIdentity(), split: groupsOf(source),
 		snapshot: &arraySnapshot{
-			length: length,
+			length: copied.length,
 			element: func(node *shimast.Node, elementLabel string, exists smt.Term) (value, []smt.Term) {
-				return prover.permutedElement(called, source, node, elementLabel, exists)
+				element, facts := prover.copiedElement(called, source, node, elementLabel, exists)
+
+				return prover.unordered(element, elementLabel), facts
 			},
 			indexed: map[int]value{}, parts: nil, quantified: nil, read: nil, at: nil, literal: false,
 		},
@@ -238,23 +265,11 @@ func (prover *prover) permutation(node, callee *shimast.Node, receiver value) (v
 	if method == sortMethod {
 		result.identity, result.mutable, result.element, result.fresh = source.identity, true, source.element, false
 		result.split = source.split
+	} else {
+		shareElements(result, source)
 	}
 
 	return arrayOf(result), true
-}
-
-// permutedElement is an element of a sorted array: an element of the source
-// at the time of the call whose position is not known.
-func (prover *prover) permutedElement(
-	called int,
-	source *arrayHandle,
-	node *shimast.Node,
-	label string,
-	exists smt.Term,
-) (value, []smt.Term) {
-	element, facts := prover.elementAsOf(called, source, node, label, exists)
-
-	return prover.unordered(element, label), facts
 }
 
 // unorderedReason describes a value read from a sorted array.
@@ -323,6 +338,7 @@ func (prover *prover) obligateComparator(node *shimast.Node, receiver value, met
 				path:      "",
 				condition: facts,
 				optional:  false,
+				written:   false,
 			})
 		})
 	}

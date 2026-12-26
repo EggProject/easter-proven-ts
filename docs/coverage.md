@@ -7,7 +7,7 @@ The main goal (AGENTS.md, Rules) is to prove every construct of TypeScript at bu
 ```mermaid
 flowchart TD
   A["The probe of a construct"] --> B{"ttsc check"}
-  B -->|"the wrong program is CP100, the correct one passes"| C["PROVEN"]
+  B -->|"the wrong program is CP100 or CP401 to CP403, the correct one passes"| C["PROVEN"]
   B -->|"CP200"| D{"Does the value come from outside the program, or does another text or field run than the plugin reads?"}
   D -->|yes| E["CP200-BY-DESIGN"]
   D -->|no| F["CP200"]
@@ -25,7 +25,7 @@ flowchart TD
 | Topic                                                          | Constructs                                                                 |
 | -------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | [Types](coverage/types.md)                                     | assertions, narrowing, generic, conditional, mapped, tuple and enum types  |
-| [Ownership](coverage/ownership.md)                             | who may change or keep a value: borrowed parameters, copies and resources  |
+| [Ownership](coverage/ownership.md)                             | who may change or keep a value: parameters, copies and resources           |
 | [Writes](coverage/writes.md)                                   | assignments and other changes, and reading a value again after them        |
 | [Calls](coverage/calls.md)                                     | parameters, callbacks, overloads, recursion and code of other packages     |
 | [Numbers and strings](coverage/numbers-and-strings.md)         | operators, `Math`, conversions, text and dates                             |
@@ -37,7 +37,7 @@ flowchart TD
 
 ## Statuses
 
-- PROVEN: a wrong program is CP100, or fails with the type error that a comment hides, and the correct one passes. The probe has a function of each kind.
+- PROVEN: a wrong program is CP100 or an error about its owners (CP401, CP402, CP403), or fails with the type error that a comment hides, and the correct one passes. The probe has a function of each kind.
 - CP200: the build fails with CP200 on a correct program, or gives CP200 instead of CP100 for a wrong one; the construct is not proven yet. The checker of typescript-go already provides narrowing, conditional type resolution, overload resolution and the control-flow graph, which most planned approaches use.
 - CP200-BY-DESIGN: the value comes from outside the analysed program and needs a guard (`if (!(Number.isFinite(value) && value >= 0)) throw ...`). The build fails with CP200 until the guard is there. Two rows are without a value from outside, and no guard helps there: for "Text that is not valid UTF-8" the bytes have to be [repaired](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error#the-reason-is-the-byte--is-not-valid-utf-8), and for "Field name in two spellings, one of them with split surrogates" the name has to be written in one way.
 - RUNTIME-ONLY: the build passes and the emitted runtime check stops the wrong value of the probe where it is returned or passed as a type with a condition. The same wrong value that does not reach such a place passes, also at run time.
@@ -53,4 +53,4 @@ A row that stays CP200 after the web search and an attempt of our own starts wit
 
 ## Probes
 
-Each probe is a file of a fixture under `tests/fixtures`. The name of the fixture ends with the topic: `coverage-<topic>` for PROVEN, CP200 and CP200-BY-DESIGN, `coverage-runtime-only-<topic>` for RUNTIME-ONLY, `known-hole-silent-<topic>` for SILENT, and `known-hole-false-disproof-<topic>` (CP100 for a correct program, or CP200 where the row says so), `known-hole-false-violation-<topic>` (a correct program that throws at run time) and `known-hole-static-block` (a crash) for BUG. A topic can have more than one fixture where a construct needs other compiler options. The expect.json of a `known-hole-*` fixture asserts today's wrong behaviour, so it fails once the hole is fixed ([Inside the plugin](wiki/Inside-the-Plugin.md#where-a-behaviour-is-tested)). The status was set from the actual result at this commit (z3 5.5.0); the survey at commit 5e86557 (z3 4.13.4) is the source of the first rows, and those whose result changed since then say so.
+Each probe is a file of a fixture under `tests/fixtures`. The name of the fixture ends with the topic: `coverage-<topic>` for PROVEN, CP200 and CP200-BY-DESIGN, `coverage-runtime-only-<topic>` for RUNTIME-ONLY, `known-hole-silent-<topic>` for SILENT, and `known-hole-false-disproof-<topic>` (CP100 for a correct program, or CP200 where the row says so), `known-hole-false-violation-<topic>` (a correct program that throws at run time) and `known-hole-static-block` (a crash) for BUG. A topic can have more than one fixture where a construct needs other compiler options or changes the result of the code beside it. The expect.json of a `known-hole-*` fixture asserts today's wrong behaviour, so it fails once the hole is fixed ([Inside the plugin](wiki/Inside-the-Plugin.md#where-a-behaviour-is-tested)). The status was set from the actual result at this commit (z3 5.5.0); the survey at commit 5e86557 (z3 4.13.4) is the source of the first rows, and those whose result changed since then say so.

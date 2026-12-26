@@ -13,7 +13,7 @@ export class Shelf<Label> {
 
 func TestWrongValuesOfTheTypeThis(test *testing.T) {
 	test.Parallel()
-	expectWrongPrograms(test, map[string]wrongProgram{
+	expectWrongPrograms(test, map[string]reportedProgram{
 		"an argument": {want: isViolated(), source: itemWithThis + `
 export function wrong(item: Item, more: Item["more"]): number { return item.more({ price: -1, more }); }
 `},
@@ -50,7 +50,7 @@ export function wrong(more: Item["more"]): number { return more({ price: -1, mor
 
 func TestWrongFieldsOfTheTypeThis(test *testing.T) {
 	test.Parallel()
-	expectWrongPrograms(test, map[string]wrongProgram{
+	expectWrongPrograms(test, map[string]reportedProgram{
 		"a field that is written": {want: isViolated(), source: `
 export interface Item { price: PositiveNumber; next?: this }
 export function wrong(item: Item): void { item.next = { price: -1 }; }
@@ -93,6 +93,15 @@ export class Item { readonly price: PositiveNumber = 1; more(): this { return { 
 func TestCorrectValuesOfTheTypeThis(test *testing.T) {
 	test.Parallel()
 	expectCorrectPrograms(test, map[string]string{
+		"methods of classes that extend a collection": `
+class Names extends Set<string> { override add(name: string): this { return this; } }
+class Prices extends Map<string, number> { more(): this { return this; } }
+class Items extends Array<number> { more(): this { return this; } }
+function make(): Names { const made = new Names(); return made; }
+function price(): Prices { const made = new Prices(); return made; }
+function item(): Items { const made = new Items(); return made; }
+export function correct(): number { make().add("a"); price().more(); item().more(); return 1; }
+`,
 		"an instance": itemWithThis + `
 export function same(first: Item, second: Item): number { return first.more(second); }
 export function shelf(first: Shelf<string>, second: Shelf<string>): number { return first.more(second); }

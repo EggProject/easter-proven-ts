@@ -31,7 +31,7 @@ const (
 	// incrementStep is what ++ adds and -- subtracts.
 	incrementStep = 1
 	noVariables   = 0
-	// noPosition orders a binding without a declaration before every other.
+	// noPosition is the place of what has none: it orders before every other.
 	noPosition = -1
 	// noFlags is a flag set with none of the flags tested.
 	noFlags = 0
@@ -106,6 +106,7 @@ type Analyzer struct {
 	// incomplete are the shapes that are being resolved, and waiting those that
 	// are filled after them.
 	incomplete map[*shape]bool
+	waiting    []waitingShape
 	// agreements remember which shapes the types of the checker confirm, and
 	// confirming are the positions of the shapes that are being compared.
 	agreements map[comparedType]agreement
@@ -113,7 +114,6 @@ type Analyzer struct {
 	// assumed are the comparisons whose agreement holds only when a shape that is
 	// still being compared agrees too.
 	assumed []comparedType
-	waiting []waitingShape
 	// comparing are the types that are being compared with each other, and
 	// identifying those whose identity is being built.
 	comparing   map[shapePair]bool
@@ -122,9 +122,39 @@ type Analyzer struct {
 	// contract is in it (declaresContract).
 	contractDeclarations map[*shimast.Node]bool
 	reported             map[string]bool
-	// summaries remembers for each function whether a call of it can change
-	// only its arguments for mutable parameters (changesOnlyItsParameters).
-	summaries map[*shimast.Node]bool
+	// classShapes are the types of this in the classes of the project, and
+	// bindingTypes those through which variables and parameters are written.
+	classShapes  map[*shimast.Node]*shape
+	bindingTypes map[*shimast.Symbol]*shape
+	// resolvingTypes are the expressions whose writtenType is being found.
+	resolvingTypes map[*shimast.Node]bool
+	// keptNames are the names whose uses nameKeeps is looking at.
+	keptNames map[*shimast.Symbol]bool
+	// typeTrusts are what is known of the values of names without an assertion.
+	typeTrusts map[*shimast.Symbol]typeTrust
+	// eitherShapes are the unions made for a value that is one of several, by
+	// their first member.
+	eitherShapes map[*shape][]*shape
+	// readonlyTypes remembers readonlyThroughout.
+	readonlyTypes map[*shimchecker.Type]bool
+	// implicit are the forms that run code without a call (implicitForms).
+	implicit map[shimast.Kind]func(node *shimast.Node) []implicitRun
+	// effects finds what a call of each function does with its arguments.
+	effects *effectsInference
+	forms   map[shimast.Kind]bool
+	// escapingFunctions remembers for each function walked the bindings that are
+	// used in it other than by calling them. A function is walked again in every
+	// round of effectsInference and to report, and the answer is the same each
+	// time.
+	escapingFunctions map[*shimast.Node]map[*shimast.Symbol]bool
+	// trusted remembers for each constant of a module whether its declared type
+	// always holds (trustedConstant).
+	trusted map[*shimast.Symbol]bool
+	// constants are the places that name a constant of a module, collected
+	// when the first constant is asked for.
+	constants *constantUses
+	// reportedPlaces remembers for a function what placesReported found.
+	reportedPlaces map[*shimast.Node]map[*shimast.Node]bool
 	// unchanged remembers for each constant whether nothing in its module can
 	// change its object (isUnchanged).
 	unchanged map[*shimast.Symbol]bool
@@ -168,6 +198,7 @@ func New(
 		identities:           map[*shape]int{},
 		intersections:        map[string]*shape{},
 		incomplete:           map[*shape]bool{},
+		keptNames:            map[*shimast.Symbol]bool{},
 		depth:                settings.EmptyLength,
 		agreements:           map[comparedType]agreement{},
 		confirming:           map[*shape]int{},
@@ -178,12 +209,24 @@ func New(
 		identifying:          map[*shape]bool{},
 		contractDeclarations: map[*shimast.Node]bool{},
 		reported:             map[string]bool{},
-		summaries:            map[*shimast.Node]bool{},
 		unchanged:            map[*shimast.Symbol]bool{},
 		ownership:            true,
 		library:              nil,
 		diagnostics:          nil,
 		proved:               noneProved,
+		classShapes:          map[*shimast.Node]*shape{},
+		bindingTypes:         map[*shimast.Symbol]*shape{},
+		resolvingTypes:       map[*shimast.Node]bool{},
+		typeTrusts:           map[*shimast.Symbol]typeTrust{},
+		eitherShapes:         map[*shape][]*shape{},
+		readonlyTypes:        map[*shimchecker.Type]bool{},
+		forms:                nil,
+		implicit:             nil,
+		effects:              newEffectsInference(),
+		escapingFunctions:    map[*shimast.Node]map[*shimast.Symbol]bool{},
+		trusted:              map[*shimast.Symbol]bool{},
+		constants:            nil,
+		reportedPlaces:       map[*shimast.Node]map[*shimast.Node]bool{},
 	}
 }
 
@@ -221,7 +264,6 @@ func (analyzer *Analyzer) Run() *Result {
 
 		edits := newFileEdits(file)
 		analyzer.checkForeignContracts(file)
-		analyzer.checkOwnedPlacement(file)
 		analyzer.checkModuleOwnership(file)
 		analyzer.proveStatements(file, moduleTopLevel, file.AsNode(), file.Statements.Nodes)
 		analyzer.visit(edits, file, file.AsNode())
@@ -240,6 +282,8 @@ func (analyzer *Analyzer) Run() *Result {
 // visit analyses every function, class static block and field initializer
 // in node and below it.
 func (analyzer *Analyzer) visit(edits *fileEdits, file *shimast.SourceFile, node *shimast.Node) {
+	analyzer.checkForm(file, node)
+
 	switch {
 	case shimast.IsFunctionLike(node) && node.Body() != nil || isRuleFunction(node):
 		analyzer.function(edits, file, node)
@@ -247,6 +291,8 @@ func (analyzer *Analyzer) visit(edits *fileEdits, file *shimast.SourceFile, node
 		analyzer.proveStatements(file, "class static block", node, node.Body().AsBlock().Statements.Nodes)
 	case node.Kind == shimast.KindPropertyDeclaration && node.Initializer() != nil:
 		analyzer.proveInitializer(file, node)
+	case isClass(node):
+		analyzer.checkFieldOwnership(file, node)
 	default:
 	}
 

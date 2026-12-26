@@ -3,17 +3,11 @@
     "exit": 2,
     "diagnostics": [
       {
-        "code": "CP403",
-        "file": "src/shared-object.ts",
-        "line": 4,
-        "contains": ["[CP403] shared is returned: shared is declared outside this function."]
-      },
-      {
-        "code": "CP402",
+        "code": "CP401",
         "file": "src/after-await.ts",
-        "line": 3,
+        "line": 11,
         "contains": [
-          "[CP402] names cannot be moved into the part of report after the await at src/after-await.ts:2, which runs after report returns: names is a parameter without Owned.\n  at:          src/after-await.ts:3\n  function:    report\n  suggestion:  declare the parameter as Owned to take ownership, or use it only before the first await"
+          "[CP401] names is used after it was moved into parameter names of report at src/after-await.ts:10, which uses it after its await at src/after-await.ts:2.\n  at:          src/after-await.ts:11\n  function:    clearedDuringReport\n  suggestion:  read what you need before the move, or pass a new object with the same fields"
         ]
       },
       {
@@ -91,6 +85,12 @@
         ]
       },
       {
+        "code": "CP403",
+        "file": "src/imported-object.ts",
+        "line": 4,
+        "contains": ["[CP403] shared is returned: shared is declared outside this function."]
+      },
+      {
         "code": "CP200",
         "file": "src/index-callback.ts",
         "line": 4,
@@ -106,6 +106,22 @@
           "Contract not proven for return value of lowest",
           "prices.reduce(",
           "its declared type has no contract"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/index-loop.ts",
+        "line": 8,
+        "contains": [
+          "[CP401] entries is used after it was moved into stored at src/index-loop.ts:9 in an earlier iteration of the loop.\n  at:          src/index-loop.ts:8\n  function:    storeAll\n  suggestion:  read what you need before the move, or pass a new object with the same fields"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/index-loop.ts",
+        "line": 9,
+        "contains": [
+          "[CP401] entries is used after it was moved into stored at src/index-loop.ts:9 in an earlier iteration of the loop.\n  at:          src/index-loop.ts:9\n  function:    storeAll\n  suggestion:  read what you need before the move, or pass a new object with the same fields"
         ]
       },
       {
@@ -134,18 +150,26 @@
       },
       {
         "code": "CP200",
+        "file": "src/lost-sight.ts",
+        "line": 11,
+        "contains": [
+          "[CP200] Contract not proven for parameter item.price of show when it returns.\n  at:          src/lost-sight.ts:11\n  function:    show\n  obligation:  parameter item.price when it returns\n  condition:   PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: item.price (may have been changed through a reference whose type has no contract)\n  candidate:   => leaves item.price = -4.029876833639909e-276\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/lost-sight.ts",
+        "line": 17,
+        "contains": [
+          "[CP401] item is used after it was moved into parameter item of show at src/lost-sight.ts:16, which is not proven to let it go: the analysis cannot follow it at src/lost-sight.ts:10.\n  at:          src/lost-sight.ts:17\n  function:    shownPrice\n  suggestion:  read what you need before the move, or pass a new object with the same fields"
+        ]
+      },
+      {
+        "code": "CP200",
         "file": "src/map-get.ts",
         "line": 8,
         "contains": [
           "[CP200] Contract not proven for return value of priceOf.\n  at:          src/map-get.ts:8\n  function:    priceOf\n  obligation:  return value\n  condition:   PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: price === undefined, return value (a value the prover does not analyse)\n  candidate:   sku = \"\" => returns NaN\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
-        ]
-      },
-      {
-        "code": "CP404",
-        "file": "src/misplaced-owned.ts",
-        "line": 5,
-        "contains": [
-          "[CP404] Owned<Item> is written outside the type annotation of a parameter: Owned marks only a parameter, in the signature of the function that takes ownership. Remove it here, and write it on the parameter that takes the value."
         ]
       },
       {
@@ -157,11 +181,11 @@
         ]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/module-object.ts",
-        "line": 20,
+        "line": 16,
         "contains": [
-          "[CP200] Contract not proven for argument target of clearItem in clearKeptItem.\n  at:          src/module-object.ts:20\n  function:    clearKeptItem\n  obligation:  argument target of clearItem\n  condition:   Item\n  hypotheses:  (none)\n  reason:      the proof depends on values the prover does not analyse: kept (an object the prover does not analyse)\n  suggestion:  guard the value before using it, for example with a comparison that throws or falls back"
+          "[CP100] Contract violated: variable kept.price of clearKept when it returns can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0).\n  at:              src/module-object.ts:16\n  hypotheses:      (none)\n  counterexample:  kept.price after clearPlain(...) = -4.029876833639909e-276 => leaves kept.price = -4.029876833639909e-276"
         ]
       },
       {
@@ -233,15 +257,7 @@
         "file": "src/passed-together.ts",
         "line": 13,
         "contains": [
-          "[CP403] pair.first and pair.second are passed to swap together, and parameter first of swap can change them.\n  at:          src/passed-together.ts:13\n  function:    swapPair\n  suggestion:  pass values that do not contain each other, or make the parameters of swap readonly"
-        ]
-      },
-      {
-        "code": "CP403",
-        "file": "src/project-callback.ts",
-        "line": 7,
-        "contains": [
-          "[CP403] names is captured by a function that can run after printTwice returns: names is a parameter without Owned.\n  at:          src/project-callback.ts:7\n  function:    printTwice\n  suggestion:  declare the parameter as Owned to take ownership, or capture a new object with the same fields"
+          "[CP403] pair.first and pair.second are passed to swap together, and parameter first of swap can change them.\n  at:          src/passed-together.ts:13\n  function:    swapPair\n  suggestion:  pass values that do not contain each other"
         ]
       },
       {
@@ -267,17 +283,17 @@
       {
         "code": "CP403",
         "file": "src/returned-borrow.ts",
-        "line": 3,
+        "line": 4,
         "contains": [
-          "[CP403] names is returned: names is a parameter without Owned.\n  at:          src/returned-borrow.ts:3\n  function:    sortNames\n  suggestion:  declare the parameter as Owned to take ownership, or return a new object with the same fields"
+          "[CP403] sharedNames is returned: sharedNames is declared outside this function.\n  at:          src/returned-borrow.ts:4\n  function:    allNames\n  suggestion:  return a new object with the same fields"
         ]
       },
       {
         "code": "CP403",
         "file": "src/returned-map.ts",
-        "line": 2,
+        "line": 4,
         "contains": [
-          "[CP403] prices is returned: prices is a parameter without Owned.\n  at:          src/returned-map.ts:2\n  function:    allPrices\n  suggestion:  declare the parameter as Owned to take ownership, or return a new object with the same fields"
+          "[CP403] sharedPrices is returned: sharedPrices is declared outside this function.\n  at:          src/returned-map.ts:4\n  function:    allPrices\n  suggestion:  return a new object with the same fields"
         ]
       },
       {
@@ -289,19 +305,33 @@
         ]
       },
       {
-        "code": "CP402",
+        "code": "CP401",
         "file": "src/runs-later.ts",
-        "line": 3,
+        "line": 9,
         "contains": [
-          "[CP402] names cannot be moved into the function at src/runs-later.ts:2, which can run after clearLater returns: names is a parameter without Owned.\n  at:          src/runs-later.ts:3\n  function:    clearLater\n  suggestion:  declare the parameter as Owned to take ownership, or capture a new object with the same fields"
+          "[CP401] names is used after it was moved into parameter names of clearLater at src/runs-later.ts:8, which stores it at src/runs-later.ts:2.\n  at:          src/runs-later.ts:9\n  function:    countAfterClearing\n  suggestion:  read what you need before the move, or pass a new object with the same fields"
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/shared-given-away.ts",
+        "line": 10,
+        "contains": [
+          "[CP402] sharedNames cannot be moved into parameter names of printLater, which stores it at src/shared-given-away.ts:4: sharedNames is declared outside this function.\n  at:          src/shared-given-away.ts:10\n  function:    printSharedNames\n  suggestion:  pass a new object with the same fields"
         ]
       },
       {
         "code": "CP403",
+        "file": "src/shared-object.ts",
+        "line": 4,
+        "contains": ["[CP403] shared is returned: shared is declared outside this function."]
+      },
+      {
+        "code": "CP403",
         "file": "src/stored-borrow.ts",
-        "line": 7,
+        "line": 9,
         "contains": [
-          "[CP403] item is stored in cart.items: item is a parameter without Owned.\n  at:          src/stored-borrow.ts:7\n  function:    store\n  suggestion:  declare the parameter as Owned to take ownership, or store a new object with the same fields"
+          "[CP403] sample is stored in cart.items: sample is declared outside this function.\n  at:          src/stored-borrow.ts:9\n  function:    addSample\n  suggestion:  store a new object with the same fields"
         ]
       },
       {
@@ -357,9 +387,9 @@
       {
         "code": "CP401",
         "file": "src/used-after-move.ts",
-        "line": 17,
+        "line": 14,
         "contains": [
-          "[CP401] item is used after it was moved into parameter item of addItem at src/used-after-move.ts:16.\n  at:          src/used-after-move.ts:17\n  function:    priceAfterAdding\n  suggestion:  use the value the callee returns, or pass a new value instead of item"
+          "[CP401] item is used after it was moved into parameter item of addItem at src/used-after-move.ts:13, which stores it at src/used-after-move.ts:7.\n  at:          src/used-after-move.ts:14\n  function:    priceAfterAdding\n  suggestion:  read what you need before the move, or pass a new object with the same fields"
         ]
       }
     ]

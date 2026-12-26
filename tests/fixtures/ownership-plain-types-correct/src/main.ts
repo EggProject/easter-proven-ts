@@ -1,5 +1,3 @@
-import type { Owned } from "@easter-proven-ts/types";
-
 type Person = { name: string };
 
 // A copy has its own holder.
@@ -20,9 +18,9 @@ export function namedPerson(name: string): Person {
   return { name };
 }
 
-// An Owned parameter may be changed and returned.
+// A parameter may be changed and returned.
 
-export function addedName(names: Owned<string[]>, name: string): string[] {
+export function addedName(names: string[], name: string): string[] {
   names.push(name);
   return names;
 }

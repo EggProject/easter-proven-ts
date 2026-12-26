@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -31,13 +32,21 @@ func missing(test *testing.T, what string) {
 	test.Skipf("%s not found; skipping locally (this fails in continuous integration)", what)
 }
 
+// locateZ3 finds z3 once for all tests of a package: to verify the binary its 30 MB
+// are read, which took longer than most proofs.
+//
+//nolint:gochecknoglobals // the tests of a package share it on purpose
+var locateZ3 = sync.OnceValues(func() (*solvers.Binary, error) {
+	return solvers.Locate(solvers.Z3, RepositoryRoot())
+})
+
 // Z3 returns the z3 binary of the platform package the repository builds
 // (npm run solvers:build), found and verified as the plugin finds and
 // verifies it.
 func Z3(test *testing.T) string {
 	test.Helper()
 
-	binary, locateError := solvers.Locate(solvers.Z3, RepositoryRoot())
+	binary, locateError := locateZ3()
 	if locateError != nil {
 		missing(test, "z3 (run npm run solvers:build): "+locateError.Error())
 

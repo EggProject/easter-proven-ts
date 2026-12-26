@@ -332,6 +332,11 @@ func isNamed(declared *shimchecker.Type, names ...string) bool {
 
 func (analyzer *Analyzer) membersAgree(part *shape, declared *shimchecker.Type) bool {
 	arguments := shimchecker.Checker_getTypeArguments(analyzer.checker, declared)
+	if part.kind != shapeTuple {
+		// What a class extends has one more: the type this of that class.
+		arguments = arguments[:min(len(arguments), len(part.members))]
+	}
+
 	if len(arguments) != len(part.members) {
 		return false
 	}

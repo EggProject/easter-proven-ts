@@ -91,8 +91,6 @@ type loop struct {
 	bodyHypotheses int
 	observeStart   int
 	obligations    span
-	// changes says that an iteration can change an object or an array.
-	changes bool
 }
 
 // loopSpecification describes a loop to runLoop.
@@ -108,6 +106,67 @@ type loopSpecification struct {
 	carried         []*shimast.Symbol
 	// guardAfterBody marks do...while, whose condition follows the body.
 	guardAfterBody bool
+	// changes is set when an iteration can change an object.
+	changes bool
+}
+
+// startLoopEpoch starts a new epoch for a loop that can change an object.
+func (prover *prover) startLoopEpoch(specification *loopSpecification) {
+	if specification.changes {
+		prover.nextEpoch()
+	}
+}
+
+// canChange reports whether the code of a loop is not proven to leave every
+// object as it is: a function that runs between two iterations, after an await
+// or a yield, can change them, too.
+func (analyzer *Analyzer) canChange(code *shimast.Node) bool {
+	if !analyzer.ownership || waits(code) {
+		return true
+	}
+
+	reader := analyzer.groupsOf(code)
+	if reader.others {
+		return true
+	}
+
+	for _, group := range reader.symbols {
+		if group != nil && group.root().changed {
+			return true
+		}
+	}
+
+	return false
+}
+
+// changesInCallback reports whether an argument is a function that can change an
+// object when it runs.
+func (analyzer *Analyzer) changesInCallback(argument *shimast.Node) bool {
+	callback := skipOuter(argument)
+	if !isFunctionExpression(callback) {
+		return false
+	}
+
+	if !analyzer.ownership {
+		return true
+	}
+
+	disturbed := analyzer.effectsOf(callback).disturbed
+
+	return !disturbed.changesNothing()
+}
+
+// waits reports whether other code can run before the code has ended.
+func waits(code *shimast.Node) bool {
+	switch {
+	case code.Kind == shimast.KindAwaitExpression, code.Kind == shimast.KindYieldExpression, isAwaitUsing(code),
+		code.Kind == shimast.KindForOfStatement && code.AsForInOrOfStatement().AwaitModifier != nil:
+		return true
+	case shimast.IsFunctionLike(code):
+		return false
+	default:
+		return code.ForEachChild(waits)
+	}
 }
 
 // runLoop executes a loop: the state it carries becomes new constants, the
@@ -115,6 +174,7 @@ type loopSpecification struct {
 // inferred (Houdini) and assumed, and the state after the loop is the state
 // at the start of an iteration whose condition is false.
 func (prover *prover) runLoop(specification *loopSpecification) {
+	specification.changes = prover.analyzer.canChange(specification.node)
 	current := prover.startLoop(specification)
 	loopsBefore, readByIndex := len(prover.loops), prover.readByIndex
 	prover.readByIndex = false
@@ -133,7 +193,7 @@ func (prover *prover) runLoop(specification *loopSpecification) {
 	prover.loops = append(prover.loops, current)
 	prover.inferInvariant(current)
 	prover.unroll(current, specification)
-	prover.leaveLoop(current, exit)
+	prover.leaveLoop(current, specification, exit)
 }
 
 // loopExit is the state after a loop and the condition under which it is left.
@@ -158,7 +218,6 @@ func (prover *prover) startLoop(specification *loopSpecification) *loop {
 		bindings:         nil,
 		unknown:          nil,
 		candidates:       nil,
-		changes:          false,
 		kept:             nil,
 		dropped:          nil,
 		entryPath:        prover.path,
@@ -173,8 +232,7 @@ func (prover *prover) startLoop(specification *loopSpecification) *loop {
 		obligations:      span{start: settings.EmptyLength, end: settings.EmptyLength},
 	}
 
-	current.changes = prover.analyzer.changesInLoop(specification.node)
-	prover.nextIteration(current)
+	prover.startLoopEpoch(specification)
 	current.before = copyState(prover.state)
 
 	for _, symbol := range specification.carried {
@@ -321,7 +379,7 @@ func (prover *prover) runIteration(specification *loopSpecification) (smt.Term, 
 }
 
 // leaveLoop sets the state after the loop.
-func (prover *prover) leaveLoop(current *loop, exit loopExit) {
+func (prover *prover) leaveLoop(current *loop, specification *loopSpecification, exit loopExit) {
 	prover.state = current.before
 	for index, binding := range current.bindings {
 		prover.state[binding.symbol] = exit.values[index]
@@ -332,16 +390,7 @@ func (prover *prover) leaveLoop(current *loop, exit loopExit) {
 	}
 
 	prover.path = appendTerm(current.entryPath, exit.condition)
-	prover.nextIteration(current)
-}
-
-// nextIteration starts a new epoch for a loop whose iterations can change an
-// object: at the start of any one of them, and behind the loop, the ones before
-// have run.
-func (prover *prover) nextIteration(current *loop) {
-	if current.changes {
-		prover.nextEpoch()
-	}
+	prover.startLoopEpoch(specification)
 }
 
 // unroll executes up to settings.MaximumUnrolledIterations iterations from the state
@@ -363,7 +412,7 @@ func (prover *prover) unroll(current *loop, specification *loopSpecification) {
 	prover.state, prover.path = copyState(current.before), current.entryPath
 
 	for iteration := range settings.MaximumUnrolledIterations {
-		prover.nextIteration(current)
+		prover.startLoopEpoch(specification)
 		observed := len(prover.observe)
 
 		prover.unrolledPosition = iteration
@@ -387,7 +436,7 @@ func (prover *prover) unroll(current *loop, specification *loopSpecification) {
 
 	prover.obligations, prover.observe = prover.obligations[:obligations], prover.observe[:observe]
 	prover.path, prover.hypothesisText = path, prover.hypothesisText[:text]
-	prover.nextIteration(current)
+	prover.startLoopEpoch(specification)
 }
 
 // iterationObservations labels the values an unrolled iteration observed

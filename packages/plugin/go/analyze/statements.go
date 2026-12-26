@@ -5,6 +5,7 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 )
@@ -33,9 +34,13 @@ func (prover *prover) statementExecutors() map[shimast.Kind]func(statement *shim
 	stops := func(*shimast.Node) bool { return true }
 
 	return map[shimast.Kind]func(statement *shimast.Node) bool{
-		shimast.KindEmptyStatement:          noEffect,
-		shimast.KindFunctionDeclaration:     noEffect,
-		shimast.KindClassDeclaration:        noEffect,
+		shimast.KindEmptyStatement:      noEffect,
+		shimast.KindFunctionDeclaration: noEffect,
+		shimast.KindClassDeclaration: func(statement *shimast.Node) bool {
+			prover.evaluatedClass(statement)
+
+			return false
+		},
 		shimast.KindInterfaceDeclaration:    noEffect,
 		shimast.KindTypeAliasDeclaration:    noEffect,
 		shimast.KindImportDeclaration:       noEffect,
@@ -54,12 +59,11 @@ func (prover *prover) statementExecutors() map[shimast.Kind]func(statement *shim
 		},
 		shimast.KindThrowStatement: func(statement *shimast.Node) bool {
 			prover.value(statement.AsThrowStatement().Expression)
+			prover.obligateBorrowedAt(statement, diagnostic.WhenItThrows)
 
 			return true
 		},
-		shimast.KindBlock: func(statement *shimast.Node) bool {
-			return prover.executeStatements(statement.AsBlock().Statements.Nodes)
-		},
+		shimast.KindBlock: prover.executeBlock,
 		shimast.KindIfStatement: func(statement *shimast.Node) bool {
 			return prover.executeIf(statement.AsIfStatement())
 		},
@@ -83,17 +87,32 @@ func (prover *prover) statementExecutors() map[shimast.Kind]func(statement *shim
 	}
 }
 
+// executeBlock executes the statements of a block, and what its using
+// declarations run at its end.
+func (prover *prover) executeBlock(block *shimast.Node) bool {
+	statements := block.AsBlock().Statements.Nodes
+	stopped := prover.executeStatements(statements)
+	prover.dispose(statements)
+
+	return stopped
+}
+
 func (prover *prover) executeIf(statement *shimast.IfStatement) bool {
 	condition := prover.condition(statement.Expression)
 	before, path := copyState(prover.state), prover.path
 	prover.path = appendTerm(path, condition)
+	exposed := len(prover.exposures)
 	thenStopped := prover.executeStatement(statement.ThenStatement)
 	thenState := prover.state
 	prover.state, prover.path = copyState(before), appendTerm(path, smt.Not(condition))
 
 	elseStopped := false
+
 	if statement.ElseStatement != nil {
+		taken := prover.takeExposuresBack(exposed)
 		elseStopped = prover.executeStatement(statement.ElseStatement)
+
+		exposeAgain(taken)
 	}
 
 	elseState := prover.state
@@ -219,6 +238,16 @@ func (prover *prover) executeUnknown(statement *shimast.Node) {
 	prover.executeUnknownBecause(statement, "assigned in a loop or another statement the prover does not analyse")
 }
 
+// executeUnknownPart executes a part of such a statement, or assigns the target
+// of a loop.
+func (prover *prover) executeUnknownPart(part *shimast.Node, why string) {
+	if isLoopTarget(part) {
+		prover.assign(part, prover.opaqueOf(part, nodeText(prover.file, part)+" ("+why+")"))
+	} else {
+		prover.executePart(part)
+	}
+}
+
 // executeUnknownBecause is executeUnknown with the reason the bindings the
 // statement assigns are unknown.
 func (prover *prover) executeUnknownBecause(statement *shimast.Node, why string) {
@@ -238,10 +267,12 @@ func (prover *prover) executeUnknownBecause(statement *shimast.Node, why string)
 				prover.state, prover.path = copyState(before), path
 				clause.ForEachChild(prover.executePart)
 			}
-		case isIterated(statement, child):
-			prover.assignLoopTarget(statement.AsForInOrOfStatement(), prover.value(child))
+		case iteratesOver(statement, child):
+			iterable := prover.value(child)
+			prover.implicitRun(statement)
+			prover.assignLoopTarget(statement.AsForInOrOfStatement(), iterable)
 		default:
-			prover.executePart(child)
+			prover.executeUnknownPart(child, why)
 		}
 
 		return false
@@ -250,9 +281,9 @@ func (prover *prover) executeUnknownBecause(statement *shimast.Node, why string)
 	prover.state, prover.path = before, path
 }
 
-// isIterated reports whether part is the expression a for...in or for...of
+// iteratesOver reports whether part is the expression a for...in or for...of
 // statement runs over.
-func isIterated(statement, part *shimast.Node) bool {
+func iteratesOver(statement, part *shimast.Node) bool {
 	return (statement.Kind == shimast.KindForInStatement || statement.Kind == shimast.KindForOfStatement) &&
 		statement.AsForInOrOfStatement().Expression == part
 }

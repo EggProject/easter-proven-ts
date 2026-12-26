@@ -3,6 +3,7 @@ package analyze
 import (
 	"slices"
 	"strconv"
+	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
@@ -16,16 +17,49 @@ import (
 // type. A call can change any mutable field or array, so it starts a new epoch,
 // unless the code of the callee shows that it changes nothing.
 func (prover *prover) call(node *shimast.Node) value {
+	return prover.callGiving(node, func(declaration *shimast.Node, arguments []value) (value, bool) {
+		return prover.callResult(node, declaration, nodeText(prover.file, skipOuter(node.Expression())), arguments)
+	})
+}
+
+// callGiving is call for a call whose result, or what its promise resolves to,
+// is the value resultOf makes after the call.
+func (prover *prover) callGiving(
+	node *shimast.Node, resultOf func(declaration *shimast.Node, arguments []value) (value, bool),
+) value {
 	callee := skipOuter(node.Expression())
-	if result, found := prover.specialCall(node, callee); found {
+
+	if node.Kind == shimast.KindCallExpression && node.AsCallExpression().QuestionDotToken != nil {
+		return prover.optionalCall(node, callee, resultOf)
+	}
+
+	if result, found := prover.builtin(node, callee); found {
 		return result
 	}
 
-	receiver := unknownValue()
-	if callee.Kind == shimast.KindPropertyAccessExpression || callee.Kind == shimast.KindElementAccessExpression {
-		receiver = prover.value(callee.Expression())
-		prover.recordChainStart(callee, receiver)
-	}
+	return prover.plainCall(node, callee, resultOf)
+}
+
+// optionalCall evaluates callee?.(...): what a call asks for has to hold for
+// the case that it runs. Whether it ran is not known, so neither its result nor
+// what its arguments assign is.
+func (prover *prover) optionalCall(
+	node, callee *shimast.Node, resultOf func(declaration *shimast.Node, arguments []value) (value, bool),
+) value {
+	label := nodeText(prover.file, node)
+
+	prover.recordChainStart(node, unknownValue())
+	prover.plainCall(node, callee, resultOf)
+	prover.havoc(node, "assigned in "+label+", which can be left out")
+
+	return prover.opaqueOf(node, label)
+}
+
+// plainCall evaluates a call of a function that is there.
+func (prover *prover) plainCall(
+	node, callee *shimast.Node, resultOf func(declaration *shimast.Node, arguments []value) (value, bool),
+) value {
+	then, receiver := prover.calledOn(node, callee)
 
 	if result, found := prover.modelledCall(node, callee, receiver); found {
 		return result
@@ -44,34 +78,247 @@ func (prover *prover) call(node *shimast.Node) value {
 	}
 
 	declaration := resolved.declaration
+	effects := prover.projectEffects(node, declaration)
 
-	if prover.analyzer.changesNothing(node) {
-		prover.obligateLent(prover.noLending(node), declaration, calleeName, argumentNodes, arguments)
-
-		return prover.resultOfCall(node, callee, declaration, calleeName, receiver, arguments)
+	if !prover.analyzer.makesOnlyError(declaration, argumentNodes) {
+		prover.obligateBorrowedBefore(node, effects)
 	}
 
-	lent := prover.lendingOf(node, declaration, arguments)
+	lent := prover.lendingOf(node, declaration, effects, arguments)
 	prover.obligateLent(lent, declaration, calleeName, argumentNodes, arguments)
 	prover.obligateArrayChange(node, callee, receiver, arguments)
-	prover.nextEpoch()
-	prover.lend(lent)
+	prover.libraryWrites(node, callee, declaration, receiver, arguments)
 
-	return prover.resultOfCall(node, callee, declaration, calleeName, receiver, arguments)
-}
+	prover.exposeReceiver(node, effects, receiver)
+	prover.changedByCall(effects, lent)
+	prover.obligateSettled(then)
 
-// resultOfCall is the result of a call of an analysed callee.
-func (prover *prover) resultOfCall(
-	node, callee, declaration *shimast.Node,
-	calleeName string,
-	receiver value,
-	arguments []value,
-) value {
-	if result, found := prover.callResult(node, declaration, calleeName, arguments); found {
-		return prover.withSplit(result, prover.resultSplit(node, callee, receiver))
+	result, found := resultOf(declaration, arguments)
+	if found {
+		result = prover.withSplit(result, prover.resultSplit(node, callee, receiver))
+	} else {
+		result = prover.opaqueOf(node, nodeText(prover.file, node)+" (its declared type has no contract)")
 	}
 
-	return prover.opaqueOf(node, nodeText(prover.file, node)+" (its declared type has no contract)")
+	if effects != nil {
+		prover.aliasResults(node, declaration, effects, result, receiver, arguments)
+	}
+
+	prover.aliasSettled(then, result)
+
+	return result
+}
+
+// calledOn is the value a method is called on, or the call of then whose
+// promise it is.
+func (prover *prover) calledOn(node, callee *shimast.Node) (*thenCall, value) {
+	if then := prover.thenCall(node); then != nil {
+		prover.recordChainStart(callee, unknownValue())
+
+		return then, unknownValue()
+	}
+
+	return nil, prover.receiverOf(callee)
+}
+
+// receiverOf is the value a method is called on, or an unknown value for any
+// other callee.
+func (prover *prover) receiverOf(callee *shimast.Node) value {
+	if callee.Kind == shimast.KindPropertyAccessExpression || callee.Kind == shimast.KindElementAccessExpression {
+		receiver := prover.value(callee.Expression())
+		prover.recordChainStart(callee, receiver)
+
+		return receiver
+	}
+
+	return unknownValue()
+}
+
+// changedByCall starts a new epoch after a call that can change something.
+func (prover *prover) changedByCall(effects *functionEffects, lent lending) {
+	if effects != nil && effects.disturbed.changesNothing() {
+		return
+	}
+
+	prover.exposeLentParts(lent)
+	prover.nextEpoch()
+	prover.lend(lent)
+}
+
+// makesOnlyError reports whether a declaration makes an error of the standard
+// library and runs no other code for these arguments. AggregateError steps
+// through its first argument, and every error reads the cause of its options and
+// makes a text of its message.
+func (analyzer *Analyzer) makesOnlyError(declaration *shimast.Node, arguments []*shimast.Node) bool {
+	owner := standardFunctionOf(declaration).owner
+
+	return isStandardLibraryFile(sourceFileOf(declaration)) && strings.HasSuffix(owner, "ErrorConstructor") &&
+		owner != "AggregateErrorConstructor" && all(arguments, func(argument *shimast.Node) bool {
+		return !analyzer.canBeObject(argument) || analyzer.isMadeInPlace(argument)
+	})
+}
+
+// projectEffects is what a call of a function of the project does, or nil
+// for a function declared outside it and without the ownership rules.
+func (prover *prover) projectEffects(node, declaration *shimast.Node) *functionEffects {
+	if !prover.analyzer.ownership || !prover.analyzer.isProjectFile(sourceFileOf(declaration)) {
+		return nil
+	}
+
+	return prover.analyzer.calledEffects(node, declaration)
+}
+
+// libraryWrites handles the functions of the standard library that write an
+// object without a proof: Object.assign and the functions like it write
+// their first argument, and a method of an array gives its elements to a
+// function whose parameter can have a weaker type.
+func (prover *prover) libraryWrites(
+	node, callee, declaration *shimast.Node, receiver value, arguments []value,
+) {
+	if !isStandardLibraryFile(sourceFileOf(declaration)) {
+		return
+	}
+
+	function := standardFunctionOf(declaration)
+	if slices.Contains(firstArgumentWriters()[function.owner], function.name) {
+		prover.exposeWritten(function, node.Arguments(), arguments)
+	}
+
+	if receiver.array != nil && isMemberAccess(callee) {
+		prover.elementsGiven(node, receiver.array)
+	}
+}
+
+// exposeWritten exposes the arguments that a function of the library writes.
+func (prover *prover) exposeWritten(function standardFunction, nodes []*shimast.Node, arguments []value) {
+	targets := writtenArguments(function, nodes).targets
+
+	for index, argument := range arguments {
+		if slices.Contains(targets, nodes[index]) {
+			prover.exposeValue(argument)
+		}
+	}
+}
+
+// elementsGiven exposes what a method of an array gives to the functions among
+// its arguments: the elements, and the array itself.
+func (prover *prover) elementsGiven(node *shimast.Node, handle *arrayHandle) {
+	for index, argument := range node.Arguments() {
+		whole := prover.analyzer.wholeArrayPosition(node, index)
+
+		for _, parameters := range prover.analyzer.callbackParameters(argument) {
+			for position, parameter := range parameters {
+				prover.givenTo(parameter, position == whole, handle)
+			}
+		}
+	}
+}
+
+// givenTo exposes what a parameter of a callback gets: the array as a whole, one
+// element, or both in the array of a rest parameter.
+func (prover *prover) givenTo(parameter *shimast.Node, isWhole bool, handle *arrayHandle) {
+	switch {
+	case isRestParameter(parameter):
+		element := prover.restElement(parameter)
+		prover.exposeElements(element, handle)
+		prover.exposeArrayTo(element, handle)
+	case isWhole:
+		prover.exposeArrayTo(prover.annotatedShape(parameter), handle)
+	default:
+		prover.exposeElements(prover.annotatedShape(parameter), handle)
+	}
+}
+
+// wholeArrayPosition is the position at which the function that is the argument
+// at index gets the array the method belongs to, as the library declares it:
+// (value: Type, index: number, array: Type[]) => void.
+func (analyzer *Analyzer) wholeArrayPosition(call *shimast.Node, index int) int {
+	declaration := analyzer.checker.GetResolvedSignature(call).Declaration()
+	if declaration == nil {
+		return noPosition
+	}
+
+	parameters := argumentParameters(declaration)
+	if index >= len(parameters) || parameters[index].Type() == nil ||
+		parameters[index].Type().Kind != shimast.KindFunctionType {
+		return noPosition
+	}
+
+	return slices.IndexFunc(argumentParameters(parameters[index].Type()), isWrittenArray)
+}
+
+// isWrittenArray reports whether a parameter is declared as Type[],
+// readonly Type[] or this.
+func isWrittenArray(parameter *shimast.Node) bool {
+	written := parameter.Type()
+	if written != nil && written.Kind == shimast.KindTypeOperator {
+		written = written.AsTypeOperatorNode().Type
+	}
+
+	return written != nil && (written.Kind == shimast.KindArrayType || written.Kind == shimast.KindThisType)
+}
+
+// restElement is the type of each argument that a rest parameter gets.
+func (prover *prover) restElement(parameter *shimast.Node) *shape {
+	if element := prover.analyzer.elementType(prover.annotatedShape(parameter)); element != nil {
+		return element
+	}
+
+	return anythingShape()
+}
+
+// callbackParameters are the parameters of the functions a value stands for
+// when they can change what they get, by function.
+func (analyzer *Analyzer) callbackParameters(argument *shimast.Node) [][]*shimast.Node {
+	if !analyzer.isCallable(argument) {
+		return nil
+	}
+
+	var parameters [][]*shimast.Node
+
+	for _, signature := range analyzer.callSignatures(analyzer.checker.GetTypeAtLocation(argument)) {
+		declaration := signature.Declaration()
+		if declaration == nil {
+			continue
+		}
+
+		if function := analyzer.functionValue(argument); function == nil ||
+			analyzer.effectsOf(function).onAnyArgument().changed {
+			parameters = append(parameters, argumentParameters(declaration))
+		}
+	}
+
+	return parameters
+}
+
+// exposeElements exposes an array whose elements a function gets through a
+// parameter of a type that does not keep their conditions.
+func (prover *prover) exposeElements(declared *shape, handle *arrayHandle) {
+	if handle.element == nil {
+		// Each element of a literal has a type of its own.
+		prover.exposeArrayTo(newShape(shapeArray, handle.label, declared), handle)
+
+		return
+	}
+
+	if !prover.analyzer.hasConditions(handle.element) {
+		return
+	}
+
+	element, _ := optionalInner(handle.element)
+	if element.kind != shapeObject && element.kind != shapeArray {
+		return
+	}
+
+	if declared.kind == shapeAnything || prover.analyzer.weakerName(declared, element) {
+		prover.exposeValue(arrayOf(handle))
+	}
+}
+
+// weakerName reports whether one object can have both types and the first
+// allows a write that breaks a condition of the second.
+func (analyzer *Analyzer) weakerName(name, relied *shape) bool {
+	return canBeSame(name, relied) && !analyzer.preserves(name, relied)
 }
 
 // obligateLent records the obligations of the arguments of an analysed
@@ -87,13 +334,29 @@ func (prover *prover) obligateLent(
 ) {
 	prover.lending = lent.identities
 
-	if prover.analyzer.isProjectFile(sourceFileOf(declaration)) {
+	switch file := sourceFileOf(declaration); {
+	case prover.analyzer.isProjectFile(file):
 		prover.obligateArguments(declaration, calleeName, argumentNodes, arguments)
-	} else {
+	case isStandardLibraryFile(file):
+		// libraryWrites knows which functions of it write an object they get.
+		arguments = withoutSources(arguments)
+
+		fallthrough
+	default:
 		prover.exposeUnanalysed(func() { prover.obligateArguments(declaration, calleeName, argumentNodes, arguments) })
 	}
 
 	prover.lending = nil
+}
+
+// withoutSources are values that no longer lead to the objects they can be.
+func withoutSources(values []value) []value {
+	values = slices.Clone(values)
+	for index := range values {
+		values[index].source = nil
+	}
+
+	return values
 }
 
 // modelledCall evaluates a call of a method the prover models: forEach, reduce
@@ -102,6 +365,21 @@ func (prover *prover) obligateLent(
 // callback of such a method runs in the call: what it changes is unknown from
 // then on.
 func (prover *prover) modelledCall(node, callee *shimast.Node, receiver value) (value, bool) {
+	result, found := prover.methodModel(node, callee, receiver)
+	if !found || !isMemberAccess(callee) || !prover.analyzer.replacesMethod(callee) {
+		return result, found
+	}
+
+	// A function of the project can stand in the place of the method. What the
+	// model asks for still has to hold, but it shows neither the result nor how
+	// often the callback runs and with which values.
+	label := nodeText(prover.file, node)
+	prover.havoc(node, "assigned in "+label+", whose method the project can replace")
+
+	return prover.opaqueOf(node, label), true
+}
+
+func (prover *prover) methodModel(node, callee *shimast.Node, receiver value) (value, bool) {
 	if prover.analyzer.isInlinedForEach(node) {
 		return prover.forEachLoop(node, callee, receiver), true
 	}
@@ -110,15 +388,25 @@ func (prover *prover) modelledCall(node, callee *shimast.Node, receiver value) (
 		prover.fold, prover.permutation, prover.arrayOperation, prover.textCall, prover.numberFormat,
 	} {
 		if result, found := model(node, callee, receiver); found {
-			if slices.ContainsFunc(node.Arguments(), prover.analyzer.changesInCallback) {
-				prover.nextEpoch()
-			}
+			prover.callbackRan(node, receiver)
 
 			return result, true
 		}
 	}
 
 	return unknownValue(), false
+}
+
+// callbackRan applies what the callback of a modelled method can have done with
+// the elements it got, and with everything else.
+func (prover *prover) callbackRan(node *shimast.Node, receiver value) {
+	if receiver.array != nil {
+		prover.elementsGiven(node, receiver.array)
+	}
+
+	if slices.ContainsFunc(node.Arguments(), prover.analyzer.changesInCallback) {
+		prover.nextEpoch()
+	}
 }
 
 // resolvedCallee is the declaration a call resolves to, or nil and why the
@@ -153,6 +441,7 @@ func (prover *prover) values(nodes []*shimast.Node) []value {
 	for index, node := range nodes {
 		if node.Kind == shimast.KindSpreadElement {
 			spread := prover.value(node.Expression())
+			prover.implicitRun(node)
 			prover.exposeUnanalysed(func() { prover.exposeTo(anythingShape(), spread) })
 			prover.nextEpoch()
 			evaluated[index] = prover.opaqueOf(node, nodeText(prover.file, node))
@@ -164,20 +453,6 @@ func (prover *prover) values(nodes []*shimast.Node) []value {
 	}
 
 	return evaluated
-}
-
-// specialCall evaluates an optional call (not analysed) and a Math or Number
-// builtin.
-func (prover *prover) specialCall(node, callee *shimast.Node) (value, bool) {
-	if node.Kind == shimast.KindCallExpression && node.AsCallExpression().QuestionDotToken != nil {
-		prover.recordChainStart(node, unknownValue())
-		prover.walk(node)
-		prover.nextEpoch()
-
-		return prover.opaqueOf(node, nodeText(prover.file, node)), true
-	}
-
-	return prover.builtin(node, callee)
 }
 
 // excludedPackage returns the excluded package that declares a callee, or "".
@@ -198,31 +473,29 @@ func (analyzer *Analyzer) excludedPackage(declaration *shimast.Node) string {
 
 // obligateArguments records the obligations of every argument passed to a
 // parameter with a declared type. The arguments of a rest parameter are its
-// elements.
+// elements. An argument behind a spread one of a length nobody knows has the
+// obligations of every parameter it can go to.
 func (prover *prover) obligateArguments(
 	declaration *shimast.Node,
 	calleeName string,
 	argumentNodes []*shimast.Node,
 	arguments []value,
 ) {
-	covered := settings.EmptyLength
+	parameters := argumentParameters(declaration)
 
-	for index, parameter := range argumentParameters(declaration) {
-		if index >= len(arguments) || parameter.Type() == nil {
-			break
+	for index := range arguments {
+		reached := prover.analyzer.parametersReached(parameters, argumentNodes, index)
+		if len(reached) == settings.EmptyLength || slices.ContainsFunc(reached, hasNoType) {
+			prover.exposeArguments(arguments[index : index+singleArgument])
 		}
 
-		if !prover.obligateArgument(parameter, calleeName, argumentNodes[index:], arguments[index:]) {
-			covered = len(arguments)
-
-			break
+		for _, parameter := range reached {
+			prover.obligateArgument(parameter, calleeName, argumentNodes, arguments, index)
 		}
-
-		covered = index + singleArgument
 	}
-
-	prover.exposeArguments(arguments[covered:])
 }
+
+func hasNoType(parameter *shimast.Node) bool { return parameter.Type() == nil }
 
 // exposeArguments exposes arguments passed to a callee the prover does not
 // analyse, to a parameter without a declared type or to no parameter: the
@@ -233,84 +506,74 @@ func (prover *prover) exposeArguments(arguments []value) {
 	}
 }
 
-// obligateArgument records the obligations of the first of the remaining
-// arguments, or of all of them for a rest parameter. It reports false when
-// no later parameter gets an argument: after a rest parameter, and after a
-// spread argument, whose elements have positions that are not known.
+// obligateArgument records the obligations of the argument at index for one
+// parameter it goes to, when that one has a type. The elements of a spread
+// argument have positions of their own.
 func (prover *prover) obligateArgument(
 	parameter *shimast.Node,
 	calleeName string,
 	argumentNodes []*shimast.Node,
 	arguments []value,
-) bool {
-	declared := prover.argumentShape(parameter, argumentNodes[settings.FirstElement].Parent)
-	if parameter.AsParameterDeclaration().DotDotDotToken != nil {
-		prover.obligateRest(declared, declarationName(parameter), calleeName, argumentNodes, arguments)
+	index int,
+) {
+	argumentNode, name := argumentNodes[index], declarationName(parameter)
+	asked := prover.argumentShape(parameter, callOfArgument(argumentNode))
+	declared := prover.analyzer.passedShape(asked, parameter, argumentNode)
+	isRest := parameter.AsParameterDeclaration().DotDotDotToken != nil
 
-		return false
+	if isRest {
+		name += "[" + strconv.Itoa(prover.analyzer.positionInRest(parameter, argumentNodes, index)) + "]"
 	}
 
-	argumentNode, argument := argumentNodes[settings.FirstElement], arguments[settings.FirstElement]
-	name := declarationName(parameter)
 	where := place{
 		node:      argumentNode,
 		target:    target(argumentPrefix+name, ofCallee+calleeName, passesPrefix+name, equalsText),
 		path:      "",
 		condition: nil,
 		optional:  parameter.QuestionToken() != nil || parameter.Initializer() != nil,
+		written:   false,
 	}
 
-	if argumentNode.Kind != shimast.KindSpreadElement {
-		prover.obligateShape(declared, argument, where)
-
-		return true
-	}
-
-	if prover.analyzer.hasConditions(declared) {
+	switch {
+	case isRest || !isSpread(argumentNode):
+		prover.obligateShape(declared, arguments[index], where)
+	case prover.analyzer.hasConditions(declared):
 		prover.obligateUnknown(declared, where, "the elements of "+nodeText(prover.file, argumentNode))
+	default:
 	}
-
-	return false
 }
 
-// obligateRest records the obligations of the arguments of a rest
-// parameter: each argument is an element, a spread argument is an array.
-func (prover *prover) obligateRest(
-	declared *shape,
-	name, calleeName string,
-	argumentNodes []*shimast.Node,
-	arguments []value,
-) {
+// callOfArgument is the call, the new expression or the tagged template that a node is an
+// argument of.
+func callOfArgument(argument *shimast.Node) *shimast.Node {
+	if argument.Parent.Kind == shimast.KindTemplateSpan {
+		return argument.Parent.Parent.Parent
+	}
+
+	return argument.Parent
+}
+
+// passedShape is the type that a parameter of a declared type asks of an
+// argument: for a rest parameter that of an element, or of all of them for a
+// spread argument.
+func (analyzer *Analyzer) passedShape(declared *shape, parameter, argument *shimast.Node) *shape {
+	if parameter.AsParameterDeclaration().DotDotDotToken == nil {
+		return declared
+	}
+
 	if declared.kind != shapeArray {
-		if prover.analyzer.hasConditions(declared) {
-			prover.obligateUnknown(declared, place{
-				node:      argumentNodes[settings.FirstElement],
-				target:    target(argumentPrefix+name, ofCallee+calleeName, passesPrefix+name, equalsText),
-				path:      "",
-				condition: nil,
-				optional:  false,
-			}, "the arguments of "+name)
+		if analyzer.hasConditions(declared) {
+			return newShape(shapeUnsupported, declared.name)
 		}
 
-		return
+		return anythingShape()
 	}
 
-	for index, argument := range arguments {
-		position := name + "[" + strconv.Itoa(index) + "]"
-		where := place{
-			node:      argumentNodes[index],
-			target:    target(argumentPrefix+position, ofCallee+calleeName, passesPrefix+position, equalsText),
-			path:      "",
-			condition: nil,
-			optional:  false,
-		}
-
-		if argumentNodes[index].Kind == shimast.KindSpreadElement {
-			prover.obligateShape(declared, argument, where)
-		} else {
-			prover.obligateShape(declared.element(), argument, where)
-		}
+	if isSpread(argument) {
+		return declared
 	}
+
+	return declared.element()
 }
 
 // callResult is the result of a call whose callee declares a return type

@@ -131,7 +131,7 @@ func (analyzer *Analyzer) thisIn(typeNode *shimast.Node) *shimast.Node {
 func (analyzer *Analyzer) inheritedWithThis(resolved *shape, declaration *shimast.Node) []*field {
 	var inherited []*field
 
-	for _, extended := range extendedBy(declaration) {
+	for _, extended := range heritageOf(declaration) {
 		for _, base := range analyzer.extendedDeclarations(extended) {
 			scope := analyzer.scopeOfUse(extended, base)
 			scope.self = resolved

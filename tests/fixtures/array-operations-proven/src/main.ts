@@ -1,4 +1,4 @@
-import type { NonEmptyString, PositiveOrZeroNumber, Owned, Percent, PositiveInteger } from "@easter-proven-ts/types";
+import type { NonEmptyString, PositiveOrZeroNumber, Percent, PositiveInteger } from "@easter-proven-ts/types";
 
 // Each function is proven only because the prover models the array method
 // it calls: map, filter and flatMap make arrays whose elements are known;
@@ -62,6 +62,6 @@ export function validPrices(values: readonly number[]): readonly PositiveOrZeroN
 }
 
 // flatMap: every element of the result is an element of an array the callback returns.
-export function allItems(carts: Owned<readonly Cart[]>): readonly Item[] {
-  return carts.flatMap((cart: Owned<Cart>): readonly Item[] => cart.items);
+export function allItems(carts: readonly Cart[]): readonly Item[] {
+  return carts.flatMap((cart: Cart): readonly Item[] => cart.items);
 }

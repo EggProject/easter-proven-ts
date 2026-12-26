@@ -32,18 +32,32 @@ func (prover *prover) builtin(node, callee *shimast.Node) (value, bool) {
 
 	method := callee.AsPropertyAccessExpression().Name().Text()
 
+	result := prover.numberCall(node, object, method)
+
+	if prover.analyzer.ownership && prover.analyzer.conversionRuns(node.Arguments()...) {
+		// The arguments are converted when all of them are evaluated.
+		prover.obligateBorrowedBefore(node, nil)
+		prover.nextEpoch()
+	}
+
+	return result, true
+}
+
+// numberCall is the result of a method of Math, Number or Date, which is known
+// when all arguments are numbers.
+func (prover *prover) numberCall(node *shimast.Node, object, method string) value {
 	arguments := prover.numberArguments(node)
 	if arguments.areNumbers {
 		if result, found := prover.describedCall(node, object, method, arguments.numbers); found {
-			return result, true
+			return result
 		}
 
 		if result, encoded := builtinCall(object, method, arguments); encoded {
-			return scalarValue(result), true
+			return scalarValue(result)
 		}
 	}
 
-	return prover.opaqueOf(node, nodeText(prover.file, node)+" (its declared type has no contract)"), true
+	return prover.opaqueOf(node, nodeText(prover.file, node)+" (its declared type has no contract)")
 }
 
 // builtinCall encodes a call of a method of Math or Number on numbers.

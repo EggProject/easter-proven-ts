@@ -16,7 +16,7 @@ function makeItem(price: PositiveNumber): Item { return { price, label: "a" }; }
 func TestTheTypeOfAValueWithoutAWrittenType(test *testing.T) {
 	test.Parallel()
 
-	programs := map[string]wrongProgram{}
+	programs := map[string]reportedProgram{}
 
 	for name, declared := range map[string]string{
 		"what a function returns":         "const sample = makeItem(1);",
@@ -27,11 +27,11 @@ func TestTheTypeOfAValueWithoutAWrittenType(test *testing.T) {
 		"what a type assertion says":      "const sample = JSON.parse(\"{}\") as Item;",
 		"another constant without a type": "const first = makeItem(1); const sample = first;",
 	} {
-		programs[name] = wrongProgram{want: isUnfollowedTwice(), source: pricedItem + declared +
+		programs[name] = reportedProgram{want: isUnfollowedTwice(), source: pricedItem + declared +
 			"\nexport function wrong(): typeof sample { return { price: -1, label: \"a\" }; }\n"}
 	}
 
-	programs["the variable of a loop"] = wrongProgram{want: isUnfollowedTwice(), source: pricedItem + `
+	programs["the variable of a loop"] = reportedProgram{want: isUnfollowedTwice(), source: pricedItem + `
 export function wrong(items: Item[]): void {
   for (const sample of items) {
     const change = (): typeof sample => ({ price: -1, label: sample.label });
@@ -39,7 +39,7 @@ export function wrong(items: Item[]): void {
   }
 }
 `}
-	programs["the instance of a generic class"] = wrongProgram{want: isUnfollowedTwice(), source: `
+	programs["the instance of a generic class"] = reportedProgram{want: isUnfollowedTwice(), source: `
 export class Shelf<Label> { price: PositiveNumber = 1; label?: Label; }
 export function wrong(): InstanceType<typeof Shelf> { return { price: -1 }; }
 `}

@@ -13,7 +13,7 @@ interface Box<Type> { value: Type; next?: Box<Type>; set(value: Type): void }
 func TestWrongWritesThroughAVariableWithSeveralValues(test *testing.T) {
 	test.Parallel()
 
-	programs := map[string]wrongProgram{}
+	programs := map[string]reportedProgram{}
 
 	for name, body := range map[string]string{
 		"the second value":       "let box = first; box = second; box.set(-1);",
@@ -28,11 +28,11 @@ func TestWrongWritesThroughAVariableWithSeveralValues(test *testing.T) {
 		"an assignment in a row": "let other = first; let box = first; box = other = second; box.set(-1);",
 		"a pattern":              "let { next: box = second } = first; box = first; box.set(-1);",
 	} {
-		programs[name] = wrongProgram{want: isViolated(), source: boxedValue + `
+		programs[name] = reportedProgram{want: isViolated(), source: boxedValue + `
 export function wrong(first: Box<number>, second: Box<PositiveNumber>): void { ` + body + endOfFunction}
 	}
 
-	programs["a value that a function assigns"] = wrongProgram{
+	programs["a value that a function assigns"] = reportedProgram{
 		want: append(isViolated(), "[CP403]"), source: boxedValue + `
 export function wrong(first: Box<number>, second: Box<PositiveNumber>): void {
   let box = first;
@@ -49,24 +49,24 @@ export function wrong(first: Box<number>, second: Box<PositiveNumber>): void {
 func TestVariablesWhoseValuesAreNotFollowed(test *testing.T) {
 	test.Parallel()
 
-	programs := map[string]wrongProgram{}
+	programs := map[string]reportedProgram{}
 
 	for name, body := range map[string]string{
 		"a pattern that assigns": "let box = first; [box] = [second]; box.set(-1);",
 		"a loop that assigns":    "let box = first; for (box of [second]) { box.set(-1); }",
 	} {
-		programs[name] = wrongProgram{want: isUnfollowed(), source: boxedValue + `
+		programs[name] = reportedProgram{want: isUnfollowed(), source: boxedValue + `
 export function wrong(first: Box<number>, second: Box<PositiveNumber>): void { ` + body + endOfFunction}
 	}
 
-	programs["an object that is not followed"] = wrongProgram{want: isUnfollowed(), source: boxedValue + `
+	programs["an object that is not followed"] = reportedProgram{want: isUnfollowed(), source: boxedValue + `
 export function wrong(first: Box<number>, second: Box<PositiveNumber>): void {
   let { box } = { box: second };
   box = first;
   box.set(-1);
 }
 `}
-	programs["an object in a field without a type"] = wrongProgram{want: isUnfollowed(), source: boxedValue + `
+	programs["an object in a field without a type"] = reportedProgram{want: isUnfollowed(), source: boxedValue + `
 declare function make(): Box<PositiveNumber>;
 export class Holder { box = make(); }
 export function wrong(holder: Holder): void { holder.box.value = -1; }
@@ -97,22 +97,29 @@ export function correct(first: Box<number>, second: Box<PositiveNumber>): void {
 func TestWritesToObjectsWithAHiddenCondition(test *testing.T) {
 	test.Parallel()
 
-	programs := map[string]wrongProgram{}
+	// The type of the parameter is undecided, and the value that is written is
+	// wrong for an index signature, whose type is known.
+	undecidedType := append([]string{unprovenCode}, isViolated()...)
+	programs := map[string]reportedProgram{}
 
-	for name, declared := range map[string]string{
-		"an argument of a mapped type":     "type Held = Partial<Record<string, PositiveNumber>>;",
-		"an index signature of conditions": "interface Held { [name: string]: PositiveNumber }",
-		"a generic index signature": `
+	for name, declared := range map[string]reportedProgram{
+		"an argument of a mapped type": {
+			want: isUndecided(), source: "type Held = Partial<Record<string, PositiveNumber>>;",
+		},
+		"an index signature of conditions": {
+			want: undecidedType, source: "interface Held { [name: string]: PositiveNumber }",
+		},
+		"a generic index signature": {want: undecidedType, source: `
 interface Of<Type> { [name: string]: Type }
-type Held = Of<PositiveNumber>;`,
-		"a type that extends another one": `
+type Held = Of<PositiveNumber>;`},
+		"a type that extends another one": {want: undecidedType, source: `
 interface Of<Type> { [name: string]: Type }
-interface Held extends Of<PositiveNumber> {}`,
-		"a mapped object of such a type": `
+interface Held extends Of<PositiveNumber> {}`},
+		"a mapped object of such a type": {want: isViolated(), source: `
 interface Item { price: PositiveNumber }
-type Held = { -readonly [Key in keyof Item]: Item[Key] };`,
+type Held = { -readonly [Key in keyof Item]: Item[Key] };`},
 	} {
-		programs[name] = wrongProgram{want: []string{"[CP"}, source: declared + `
+		programs[name] = reportedProgram{want: declared.want, source: declared.source + `
 export function wrong(held: Held): void { held["price"] = -1;` + endOfFunction}
 	}
 

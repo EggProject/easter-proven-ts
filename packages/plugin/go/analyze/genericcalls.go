@@ -129,7 +129,6 @@ func genericArguments(
 // ownTypeParameter returns the type parameter of declaration that typeNode
 // names directly, or nil.
 func ownTypeParameter(analyzer *Analyzer, declaration, typeNode *shimast.Node) *shimast.Symbol {
-	typeNode = analyzer.withoutOwned(typeNode)
 	if typeNode == nil || typeNode.Kind != shimast.KindTypeReference {
 		return nil
 	}
@@ -181,9 +180,9 @@ func mentionsTypeParameter(analyzer *Analyzer, typeNode *shimast.Node, typeParam
 // every type it can be when the object has one of several types.
 func (prover *prover) argumentShape(parameter, call *shimast.Node) *shape {
 	scopes, known := prover.callScopes(call, parameter.Parent)
-	if !known && prover.analyzer.projectFiles.has(sourceFileOf(parameter)) &&
+	if !known && parameter.Type() != nil && prover.analyzer.projectFiles.has(sourceFileOf(parameter)) &&
 		prover.isUnexplained(call, parameter.Parent, parameter.Type()) &&
-		!prover.isObjectWithoutContract(skipOuter(call.Expression())) {
+		!prover.isObjectWithoutContract(calleeOf(call)) {
 		return newShape(shapeUnsupported, nodeText(sourceFileOf(parameter), parameter.Type()))
 	}
 
@@ -284,7 +283,7 @@ func (analyzer *Analyzer) scopeOfClass(use, wanted *shimast.Node, outer *typeSco
 // of something around the callee, or the type this, and nothing at the call says
 // what it stands for. Inside of its own declaration it stands for itself.
 func (prover *prover) isUnexplained(call, callee, annotation *shimast.Node) bool {
-	accessed := skipOuter(call.Expression())
+	accessed := calleeOf(call)
 	isOfAnotherObject := isMemberAccess(accessed) && skipOuter(accessed.Expression()).Kind != shimast.KindThisKeyword
 
 	isOfThis := isMemberAccess(accessed) && !isOfAnotherObject

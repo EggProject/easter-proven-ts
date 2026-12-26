@@ -1,0 +1,124 @@
+package analyze_test
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
+)
+
+// projectMessages are the diagnostics of a virtual project.
+func projectMessages(test *testing.T, modules []moduleFile) []string {
+	test.Helper()
+
+	solver := &smt.Solver{Path: testenvironment.Z3(test), Rlimit: settings.ResourceLimit}
+
+	diagnostics := analyzeModules(test, modules, solver).Diagnostics
+	messages := make([]string, settings.EmptyLength, len(diagnostics))
+
+	for _, reported := range diagnostics {
+		messages = append(messages, reported.Message)
+	}
+
+	return messages
+}
+
+// sharedModules store an item through three files that import one another in
+// a circle, and use it afterwards.
+func sharedModules() []moduleFile {
+	return []moduleFile{
+		{name: mainModule, text: libraryImport + `
+import { first } from "./first";
+import { item } from "./shared";
+export interface Item { price: PositiveOrZeroNumber }
+export function use(): number { const own: Item = { price: 1 }; first(own, 3); return own.price; }
+export function give(): Item { return item; }
+`},
+		{name: "first.ts", text: `
+import type { Item } from "./main";
+import { second } from "./second";
+export function first(item: Item, count: number): void { second(item, count); }
+`},
+		{name: "second.ts", text: `
+import type { Item } from "./main";
+import { first } from "./first";
+import { keep } from "./shared";
+export function second(item: Item, count: number): void {
+  if (count > 0) { first(item, count - 1); } else { keep(item); }
+}
+`},
+		{name: "shared.ts", text: `
+import type { Item } from "./main";
+export const item: Item = { price: 1 };
+let last: Item = item;
+export function keep(kept: Item): void { last = kept; }
+export function lastPrice(): number { return last.price; }
+`},
+	}
+}
+
+// TestEffectsDoNotDependOnTheOrderOfFiles verifies that the diagnostics are
+// the same for every order of the files, although the functions of two files
+// call each other, and that a variable another file declares belongs to its
+// module like one of the same file.
+func TestEffectsDoNotDependOnTheOrderOfFiles(test *testing.T) {
+	test.Parallel()
+
+	baseline := projectMessages(test, sharedModules())
+	slices.Sort(baseline)
+	expectMessages(
+		test,
+		baseline,
+		"[CP200] Contract not proven for return value of give",
+		"[CP401] own is used after it was moved into parameter item of first at src/main.ts:6, "+
+			"which stores it at src/shared.ts:5",
+		"[CP403] item is returned: item is declared outside this function",
+	)
+
+	for offset := range sharedModules() {
+		reversed := sharedModules()
+		reversed = append(reversed[offset:], reversed[:offset]...)
+		slices.Reverse(reversed)
+
+		messages := projectMessages(test, reversed)
+		slices.Sort(messages)
+
+		if !slices.Equal(messages, baseline) {
+			test.Errorf("another order of the files changed the diagnostics:\n%q\nwant:\n%q", messages, baseline)
+		}
+	}
+}
+
+// TestEffectsDoNotDependOnTheOrderOfDeclarations verifies the same for the order
+// of the functions of one file that call each other.
+func TestEffectsDoNotDependOnTheOrderOfDeclarations(test *testing.T) {
+	test.Parallel()
+
+	declarations := []string{
+		"let last: Item | undefined = undefined;",
+		"export function use(): number { const own: Item = { price: 1 }; first(own, 3); return own.price; }",
+		"function first(item: Item, count: number): void { second(item, count); }",
+		"function second(item: Item, count: number): void { if (count > 0) { third(item, count); } }",
+		"function third(item: Item, count: number): void { " +
+			"if (count > 1) { first(item, count - 1); } else { last = item; } }",
+	}
+
+	for offset := range declarations {
+		ordered := append(slices.Clone(declarations[offset:]), declarations[:offset]...)
+
+		for _, source := range [][]string{ordered, reversedLines(ordered)} {
+			expectMessages(test, analyzeSource(test, ownershipTypes+strings.Join(source, "\n")),
+				"[CP401] own is used after it was moved into parameter item of first at src/main.ts:")
+		}
+	}
+}
+
+func reversedLines(lines []string) []string {
+	reversed := slices.Clone(lines)
+	slices.Reverse(reversed)
+
+	return reversed
+}

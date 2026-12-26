@@ -84,6 +84,18 @@ func (prover *prover) awaitExpression(node *shimast.Node) value {
 	return result
 }
 
+// yieldExpression evaluates yield operand. The code that runs through the
+// generator runs while it waits: it can write everything its types allow,
+// also what the generator has as readonly.
+func (prover *prover) yieldExpression(node *shimast.Node) value {
+	prover.walk(node)
+	prover.obligateBorrowedAt(node, diagnostic.WhenItYields)
+	prover.nextEpoch()
+	prover.resumed = prover.epoch
+
+	return prover.opaqueOf(node, nodeText(prover.file, node))
+}
+
 // settled is the value a promise expression resolves to when it is
 // fulfilled; a rejection never resumes the code that uses it. typed is the
 // await expression, whose TypeScript type is the type of that value, or nil
@@ -130,18 +142,16 @@ func (prover *prover) unanalysedSettled(node, typed *shimast.Node) value {
 // settledCall is the value a call that returns a promise settles to, or
 // false when the call is not one of the modelled forms.
 func (prover *prover) settledCall(call, typed *shimast.Node) (value, bool) {
-	if arguments, found := prover.promiseMethod(call, resolveMethod); found {
+	if arguments, found := prover.analyzer.promiseMethod(call, resolveMethod); found {
 		return prover.settledResolve(arguments)
 	}
 
-	if arguments, found := prover.promiseMethod(call, allMethod); found {
+	if arguments, found := prover.analyzer.promiseMethod(call, allMethod); found {
 		return prover.settledAll(arguments)
 	}
 
 	if declared, found := prover.thenResult(call); found {
-		prover.value(call)
-
-		return prover.declaredResult(declared, nodeText(prover.file, call), typed)
+		return prover.settledDeclared(call, typed, declared, nodeText(prover.file, call)), true
 	}
 
 	return prover.settledProjectCall(call, typed)
@@ -162,7 +172,7 @@ func (prover *prover) settledResolve(arguments []*shimast.Node) (value, bool) {
 
 // promiseMethod returns the arguments of a call of a static method of the
 // global Promise of the standard library, or false.
-func (prover *prover) promiseMethod(call *shimast.Node, method string) ([]*shimast.Node, bool) {
+func (analyzer *Analyzer) promiseMethod(call *shimast.Node, method string) ([]*shimast.Node, bool) {
 	callee := skipOuter(call.Expression())
 	if callee.Kind != shimast.KindPropertyAccessExpression || callee.Name() == nil ||
 		callee.Name().Text() != method || call.AsCallExpression().QuestionDotToken != nil {
@@ -171,7 +181,7 @@ func (prover *prover) promiseMethod(call *shimast.Node, method string) ([]*shima
 
 	object := skipOuter(callee.Expression())
 	if object.Kind != shimast.KindIdentifier || object.Text() != promiseTypeName ||
-		!prover.analyzer.isGlobalLibrary(object) {
+		!analyzer.isGlobalLibrary(object) {
 		return nil, false
 	}
 
@@ -264,14 +274,41 @@ func (prover *prover) settledProjectCall(call, typed *shimast.Node) (value, bool
 		return unknownValue(), false
 	}
 
-	prover.value(call)
+	return prover.settledDeclared(call, typed, prover.analyzer.shapeOf(promised), calleeName+"(...)"), true
+}
 
-	declared := prover.analyzer.shapeOf(promised)
-	if declared.kind == shapeAnything {
-		return prover.unanalysedSettled(call, typed), true
+// settledDeclared evaluates a call and is what its promise resolves to, a
+// value of a declared type.
+func (prover *prover) settledDeclared(call, typed *shimast.Node, declared *shape, label string) value {
+	if call.AsCallExpression().QuestionDotToken != nil {
+		return prover.settledOptional(call, typed, declared, label)
 	}
 
-	return prover.declaredResult(declared, calleeName+"(...)", typed)
+	return prover.chain(call, func(call *shimast.Node) value {
+		return prover.callGiving(call, func(*shimast.Node, []value) (value, bool) {
+			if declared.kind == shapeAnything {
+				return prover.unanalysedSettled(call, typed), true
+			}
+
+			return prover.declaredResult(declared, label, typed)
+		})
+	})
+}
+
+// settledOptional is settledDeclared for an optional call: undefined when
+// there is no function to call. The prover does not follow the arguments of
+// an optional call, so an object it resolves to can be one of them.
+func (prover *prover) settledOptional(call, typed *shimast.Node, declared *shape, label string) value {
+	prover.value(call)
+
+	if !holdsNoObject(declared) {
+		return prover.unanalysedSettled(call, typed)
+	}
+
+	result, _ := prover.declaredResult(declared, label, typed)
+	absent := prover.opaqueValue(smt.Boolean, label+" is undefined (an optional call)")
+
+	return result.withAbsent(absent.term)
 }
 
 // declaredResult is a value of a declared type: the facts of an object, an
@@ -299,12 +336,14 @@ func (prover *prover) declaredResult(declared *shape, label string, node *shimas
 func (prover *prover) listedArray(values []value, label string) *arrayHandle {
 	parts := make([]arrayPart, settings.EmptyLength, len(values))
 	for _, listed := range values {
-		parts = append(parts, arrayPart{spread: nil, value: prover.stored(listed), epoch: prover.epoch})
+		parts = append(parts, arrayPart{
+			spread: nil, copied: nil, value: prover.stored(listed), epoch: prover.epoch,
+		})
 	}
 
 	return &arrayHandle{
-		element: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true, identity: newIdentity(),
-		split: nil,
+		element: nil, given: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true,
+		identity: newIdentity(), split: nil,
 		snapshot: &arraySnapshot{
 			literal: true, parts: parts, length: smt.Number(float64(len(parts))), element: nil,
 			indexed: map[int]value{}, quantified: nil, read: nil, at: nil,

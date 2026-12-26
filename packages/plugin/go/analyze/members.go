@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"slices"
 	"strconv"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -22,7 +23,9 @@ func (prover *prover) assignMember(assigned *shimast.Node, stored value) {
 	case shimast.KindElementAccessExpression:
 		prover.assignElement(assigned, stored)
 	case shimast.KindArrayLiteralExpression, shimast.KindObjectLiteralExpression:
+		prover.patternRun(assigned)
 		prover.assignPattern(assigned, stored)
+		prover.patternRun(assigned)
 	default:
 	}
 
@@ -39,6 +42,7 @@ func (prover *prover) assignProperty(assigned *shimast.Node, stored value) {
 		path:      "",
 		condition: nil,
 		optional:  false,
+		written:   object.array == nil,
 	}
 
 	name := assigned.AsPropertyAccessExpression().Name()
@@ -48,7 +52,17 @@ func (prover *prover) assignProperty(assigned *shimast.Node, stored value) {
 		return
 	}
 
-	prover.obligateShape(prover.declaredShapeOf(name), stored, where)
+	written := []*shape{prover.declaredShapeOf(name)}
+	if written[settings.FirstElement].kind == shapeAnything {
+		// The name can be a key of an index signature.
+		written = append(written,
+			valuesUnder(prover.analyzer.writtenType(assigned.Expression()), []string{name.Text()})...)
+	}
+
+	for _, declared := range written {
+		prover.heldByWeaker(declared, stored, identityOf(object))
+		prover.obligateShape(declared, stored, where)
+	}
 }
 
 // assignLength stores a new length: a longer length leaves holes, which are
@@ -74,16 +88,41 @@ func (prover *prover) assignElement(assigned *shimast.Node, stored value) {
 		path:      "",
 		condition: nil,
 		optional:  false,
+		written:   false,
 	}
 
 	switch {
 	case object.array != nil:
 		if element := prover.writtenElement(access.Expression, object.array); element != nil {
+			prover.heldByWeaker(element, stored, object.array.identity)
 			prover.obligateShape(element, stored, where)
 		}
-	case object.array == nil:
-		prover.obligateShape(prover.declaredShapeOf(access.ArgumentExpression), stored, where)
 	default:
+		prover.exposeUntyped(access.Expression, object)
+		prover.assignKeyed(access, object, stored, where)
+	}
+}
+
+// assignKeyed stores a value in every field that object[key] can name.
+func (prover *prover) assignKeyed(
+	access *shimast.ElementAccessExpression, object, stored value, where place,
+) {
+	for _, declared := range prover.keyedTypes(access) {
+		if stored.source != nil && prover.keepsWritten(declared, stored.source, stored) {
+			continue
+		}
+
+		prover.heldByWeaker(declared, stored, identityOf(object))
+		prover.obligateShape(declared, stored, where)
+	}
+}
+
+// exposeUntyped ends the facts of every object that a changed list can be: the
+// prover does not analyse the list, and no annotation shows what its elements
+// have to satisfy.
+func (prover *prover) exposeUntyped(list *shimast.Node, changed value) {
+	if !changed.isKnown() && prover.analyzer.isArrayLikeNode(list) && prover.analyzer.writtenType(list) == nil {
+		prover.exposeSourceTo(anythingShape(), list)
 	}
 }
 
@@ -173,23 +212,69 @@ func (prover *prover) declaredBinding(identifier *shimast.Node) *shape {
 // that a field of a known object is written to gets that field, and a target for
 // a part of split gets the part; any other one gets an unknown value of its type.
 func (prover *prover) assignPattern(pattern *shimast.Node, stored value) {
-	position := settings.FirstElement
-
-	pattern.ForEachChild(func(part *shimast.Node) bool {
-		taken, known := prover.takenValue(part, position, stored)
-		position++
-
-		forEachTarget(part, func(target *shimast.Node) {
-			written := taken
-			if !known {
-				written = prover.destructured(target, stored)
+	if pattern.Kind == shimast.KindArrayLiteralExpression {
+		for position, element := range pattern.Elements() {
+			if taken, known := prover.takenValue(element, position, stored); known {
+				prover.assign(element, taken)
+			} else {
+				prover.assignPart(element, stored)
 			}
+		}
 
-			prover.assign(target, written)
-		})
+		return
+	}
 
-		return false
-	})
+	for _, property := range pattern.Properties() {
+		prover.assignPropertyPart(property, stored)
+	}
+}
+
+// assignPropertyPart does it for the target of one property.
+func (prover *prover) assignPropertyPart(property *shimast.Node, stored value) {
+	if taken, known := prover.takenValue(property, settings.FirstElement, stored); known {
+		written, _ := patternTargetOf(property)
+		prover.assign(written.target, taken)
+
+		return
+	}
+
+	switch property.Kind {
+	case shimast.KindShorthandPropertyAssignment:
+		prover.standsIn(property.AsShorthandPropertyAssignment().ObjectAssignmentInitializer)
+		prover.assignPart(property.Name(), stored)
+	case shimast.KindPropertyAssignment:
+		prover.implicitName(property.Name())
+		prover.assignPart(property.Initializer(), stored)
+	default:
+		prover.assignPart(property.Expression(), stored)
+	}
+}
+
+// assignPart does it for one target whose value is not known: a pattern itself,
+// a rest element or a target with a default value.
+func (prover *prover) assignPart(target *shimast.Node, stored value) {
+	target = skipOuter(target)
+
+	switch target.Kind {
+	case shimast.KindOmittedExpression:
+	case shimast.KindSpreadElement:
+		prover.assignPart(target.Expression(), stored)
+	case shimast.KindBinaryExpression:
+		prover.standsIn(target.AsBinaryExpression().Right)
+		prover.assignPart(target.AsBinaryExpression().Left, stored)
+	default:
+		prover.assign(target, prover.destructured(target, stored))
+	}
+}
+
+// standsIn evaluates the default value of a target, which runs or not.
+func (prover *prover) standsIn(standard *shimast.Node) {
+	if standard == nil {
+		return
+	}
+
+	prover.value(standard)
+	prover.havoc(standard, "assigned in a default value, which can be left out")
 }
 
 // takenValue is the value a part of an assignment pattern takes from the value
@@ -263,6 +348,12 @@ func (prover *prover) declaredShapeOf(name *shimast.Node) *shape {
 		return declared
 	}
 
+	return prover.openField(name)
+}
+
+// openField is the type of a field of an object that the plugin does not follow:
+// it cannot be checked when the object can have a condition.
+func (prover *prover) openField(name *shimast.Node) *shape {
 	if prover.isObjectWithoutContract(name.Parent) {
 		return anythingShape()
 	}
@@ -282,6 +373,12 @@ func declaresField(declaration *shimast.Node) bool {
 const (
 	pushMethod    = "push"
 	unshiftMethod = "unshift"
+	popMethod     = "pop"
+	valuesMethod  = "values"
+	entriesMethod = "entries"
+	keysMethod    = "keys"
+	getMethod     = "get"
+	shiftMethod   = "shift"
 	fillMethod    = "fill"
 	spliceMethod  = "splice"
 )
@@ -300,14 +397,20 @@ func arrayChangeArguments() map[string]int {
 }
 
 // changedElement is the element type the elements a method call adds to its
-// receiver must keep, or nil when the receiver is not a known array or the
-// type has no conditions.
+// receiver must keep, or nil when the receiver is no array or the type has no
+// conditions. The declared type shows it for one of two arrays that a condition
+// chooses.
 func (prover *prover) changedElement(callee *shimast.Node, receiver value) *shape {
-	if receiver.array == nil || callee.Kind != shimast.KindPropertyAccessExpression {
-		return nil
+	var element *shape
+
+	switch {
+	case receiver.array != nil:
+		element = prover.writtenElement(callee.Expression(), receiver.array)
+	case prover.analyzer.isArrayLikeNode(callee.Expression()):
+		element = prover.analyzer.elementType(prover.analyzer.writtenType(callee.Expression()))
+	default:
 	}
 
-	element := prover.writtenElement(callee.Expression(), receiver.array)
 	if element == nil || !prover.analyzer.hasConditions(element) {
 		return nil
 	}
@@ -318,47 +421,170 @@ func (prover *prover) changedElement(callee *shimast.Node, receiver value) *shap
 // obligateArrayChange records that every element push, unshift, splice or
 // fill adds to an array with a declared element type satisfies it.
 func (prover *prover) obligateArrayChange(node, callee *shimast.Node, receiver value, arguments []value) {
+	if !isMemberAccess(callee) {
+		return
+	}
+
+	prover.keepsLength(node, callee)
+
+	added := prover.addedArguments(node, callee)
+	if added.first < added.end {
+		prover.exposeUntyped(callee.Expression(), receiver)
+	}
+
 	element := prover.changedElement(callee, receiver)
 	if element == nil {
 		return
 	}
 
-	method := callee.AsPropertyAccessExpression().Name().Text()
-
-	first, found := arrayChangeArguments()[method]
-	if !found {
-		return
-	}
-
-	if method == fillMethod {
-		arguments = arguments[:min(len(arguments), singleArgument)]
-	}
-
 	calleeName := nodeText(prover.file, callee)
 
-	for index := first; index < len(arguments); index++ {
+	for index := added.first; index < added.end; index++ {
 		argumentNode := node.Arguments()[index]
-		position := "items[" + strconv.Itoa(index-first) + "]"
+		position := "items[" + strconv.Itoa(index-added.first) + "]"
 		where := place{
 			node:      argumentNode,
 			target:    target(argumentPrefix+position, ofCallee+calleeName, passesPrefix+position, equalsText),
 			path:      "",
 			condition: nil,
 			optional:  false,
+			written:   receiver.array == nil,
 		}
 
-		if argumentNode.Kind == shimast.KindSpreadElement {
-			prover.obligateUnknown(
-				element,
-				where,
-				"the elements of "+nodeText(prover.file, argumentNode),
-			)
-
-			continue
+		if receiver.array != nil || !prover.keepsWritten(element, argumentNode, arguments[index]) {
+			prover.obligateAdded(element, receiver, arguments[index], where)
 		}
-
-		prover.obligateShape(element, arguments[index], where)
 	}
+}
+
+// keepsLength leaves a call undecided that can change the number of the elements
+// of a tuple: TypeScript allows it, and goes on relying on the number.
+func (prover *prover) keepsLength(node, callee *shimast.Node) {
+	method, known := prover.analyzer.accessedName(callee)
+	if known && !slices.Contains([]string{pushMethod, popMethod, shiftMethod, unshiftMethod, spliceMethod}, method) {
+		return
+	}
+
+	if _, isTuple := prover.analyzer.lengthOfTuple(callee.Expression()); !isTuple {
+		return
+	}
+
+	text := nodeText(prover.file, callee.Expression())
+	prover.obligateUnknown(anythingShape(), place{
+		node: node,
+		target: target("number of elements of "+text, " after "+nodeText(prover.file, callee),
+			"leaves "+text, equalsText),
+		path: "", condition: nil, optional: false, written: false,
+	}, "the number of elements of "+text)
+}
+
+// obligateAdded records that an argument, or every element of a spread one,
+// satisfies the element type of the array it is added to.
+func (prover *prover) obligateAdded(element *shape, receiver, argument value, where place) {
+	if where.node.Kind == shimast.KindSpreadElement {
+		prover.obligateUnknown(element, where, "the elements of "+nodeText(prover.file, where.node))
+
+		return
+	}
+
+	prover.heldByWeaker(element, argument, identityOf(receiver))
+	prover.obligateShape(element, argument, where)
+}
+
+// keepsWritten reports whether the type of an argument that the prover does not
+// know, or of the elements of a spread one, asks for all that another type does.
+// A function captures names whose values the prover does not know, but their
+// types still hold.
+func (prover *prover) keepsWritten(declared *shape, expression *shimast.Node, argument value) bool {
+	var written *shape
+
+	switch {
+	case expression.Kind == shimast.KindSpreadElement:
+		written = prover.analyzer.checkedElements(expression.Expression())
+	case !argument.isKnown():
+		written = prover.analyzer.checkedType(expression)
+	default:
+	}
+
+	return written != nil && prover.analyzer.fulfils(written, declared, map[shapePair]bool{})
+}
+
+// fulfils reports whether every value of a written type has all that another
+// type asks for. Unlike in preserves, a readonly field has to have the
+// condition: the value that is read counts, and not what can be written.
+func (analyzer *Analyzer) fulfils(written, declared *shape, seen map[shapePair]bool) bool {
+	pair := shapePair{target: written, source: declared}
+	if written == declared || !analyzer.hasConditions(declared) || seen[pair] {
+		return true
+	}
+
+	seen[pair] = true
+
+	switch {
+	case written.kind == shapeUnion:
+		return all(written.members, func(member *shape) bool { return analyzer.fulfils(member, declared, seen) })
+	case written.kind == shapeLiteral && written.literal == undefinedText:
+		return acceptsUndefined(declared)
+	default:
+		asked, _ := optionalInner(declared)
+
+		return written.kind == asked.kind && analyzer.fulfilsKind(written, asked, seen)
+	}
+}
+
+// fulfilsKind is fulfils for two types of one kind.
+func (analyzer *Analyzer) fulfilsKind(written, declared *shape, seen map[shapePair]bool) bool {
+	switch declared.kind {
+	case shapeObject:
+		return analyzer.fulfilsFields(written, declared, seen)
+	case shapeArray:
+		return analyzer.fulfils(written.element(), declared.element(), seen)
+	case shapeScalar:
+		return sameContract(written, declared)
+	default:
+		return false
+	}
+}
+
+func (analyzer *Analyzer) fulfilsFields(written, declared *shape, seen map[shapePair]bool) bool {
+	return all(declared.fields, func(asked *field) bool {
+		found, isField := written.field(asked.name)
+
+		return !analyzer.hasConditions(asked.shape) || isField && analyzer.fulfils(found.shape, asked.shape, seen)
+	})
+}
+
+// argumentRange are the arguments of a call from first to the one before end.
+type argumentRange struct {
+	first int
+	end   int
+}
+
+// addedArguments are the arguments that a method adds to its array.
+func (prover *prover) addedArguments(node, callee *shimast.Node) argumentRange {
+	end := len(node.Arguments())
+
+	method, known := prover.analyzer.accessedName(callee)
+	if !known {
+		// Any of the methods that add elements can have the name.
+		return argumentRange{first: settings.FirstElement, end: end}
+	}
+
+	first, found := arrayChangeArguments()[method]
+	if !found {
+		return argumentRange{first: end, end: end}
+	}
+
+	if method == fillMethod {
+		end = min(end, singleArgument)
+	}
+
+	if spread := slices.IndexFunc(node.Arguments(), isSpread); spread >= settings.FirstElement {
+		// The elements of a spread argument have positions that are not known.
+		first = min(first, spread)
+	}
+
+	return argumentRange{first: first, end: end}
 }
 
 // isUndefinedIdentifier reports whether an identifier is the global undefined.

@@ -231,7 +231,7 @@ func signatureTypes(signature *shimast.Node) []*shimast.Node {
 // objectTypes are the types an interface or class extends and those of its
 // members.
 func objectTypes(declaration *shimast.Node) []*shimast.Node {
-	types := extendedBy(declaration)
+	types := heritageOf(declaration)
 
 	for _, member := range declaration.Members() {
 		switch member.Kind {

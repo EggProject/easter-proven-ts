@@ -16,7 +16,7 @@ func isUnfollowed() []string { return []string{unprovenCode} }
 func TestWrongValuesWrittenToComputedTypes(test *testing.T) {
 	test.Parallel()
 
-	expectWrongPrograms(test, map[string]wrongProgram{
+	expectWrongPrograms(test, map[string]reportedProgram{
 		"a position of a tuple under a computed key": {want: isViolated(), source: `
 export function wrong(pair: [PositiveNumber, PositiveNumber], index: number): void { pair[index] = -1; }
 `},
@@ -62,7 +62,7 @@ export function wrong({ box }: { box: Box<PositiveNumber> }): void { box.set(-1)
 
 func TestWrongValuesForObjectsMadeElsewhere(test *testing.T) {
 	test.Parallel()
-	expectWrongPrograms(test, map[string]wrongProgram{
+	expectWrongPrograms(test, map[string]reportedProgram{
 		"an argument of a method of a value of a Map": {want: isViolated(), source: box + `
 export function wrong(boxes: Map<string, Box<PositiveNumber>>): void {
   for (const [, box] of boxes) { box.set(-1); }
@@ -85,7 +85,8 @@ declare function made<Type>(name: string): Box<Type>;
 export function wrong(): void { made<PositiveNumber>("tea").set(-1); }
 `},
 		"an argument of a method of an object that a generic function returns again": {
-			want: isUndecided(), source: box + `
+			// A function without a body can also change the object it gets.
+			want: append(isUndecided(), unprovenCode), source: box + `
 declare function same<Type>(box: Box<Type>): Box<Type>;
 export function wrong(box: Box<PositiveNumber>): void { same(box).set(-1); }
 `,
@@ -115,7 +116,7 @@ export function wrong(): void { const box = new Box<PositiveNumber>(); box.set(-
 
 func TestWrongValuesOfNestedTypes(test *testing.T) {
 	test.Parallel()
-	expectWrongPrograms(test, map[string]wrongProgram{
+	expectWrongPrograms(test, map[string]reportedProgram{
 		"a type that the constraint of its own field names": {want: isViolated(), source: `
 interface Holder<Type extends Node[]> { readonly items: Type }
 interface Node { readonly price: PositiveNumber; readonly child?: Holder<Node[]> }

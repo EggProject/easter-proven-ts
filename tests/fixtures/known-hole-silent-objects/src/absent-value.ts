@@ -101,12 +101,6 @@ export function ofSplitEntries(item: Item, text: string): void {
     }
   }
 }
-const kept: readonly number[] = [1];
-export function ofAModuleArray(item: Item): void {
-  if (kept[5] === undefined) {
-    item.price = -1;
-  }
-}
 export function ofAnOptionalParameter(item: Item, prices?: readonly number[]): void {
   if (prices !== undefined && prices[5] === undefined) {
     item.price = -1;

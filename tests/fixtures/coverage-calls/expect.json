@@ -375,6 +375,66 @@
         "contains": [
           "Contract violated: argument items[0] of Array.of in arrayOfWrong can break PositiveOrZeroNumber"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/array-given-to-its-callback.ts",
+        "line": 11,
+        "contains": ["Contract not proven for parameter items[] of countWrong when it returns."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/optional-call-argument.ts",
+        "line": 6,
+        "contains": ["Contract not proven for return value of last"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/optional-call-wrong-argument.ts",
+        "line": 7,
+        "contains": ["Contract violated: argument price of keep in ofAFunction"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/optional-call-wrong-argument.ts",
+        "line": 10,
+        "contains": ["Contract violated: argument price of store.keep in ofAField"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/rest-parameter-of-callback.ts",
+        "line": 62,
+        "contains": ["kept is used after it was moved into parameter the elements of kept.map"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/rest-parameter-of-callback.ts",
+        "line": 71,
+        "contains": ["kept is used after it was moved into parameter the elements of kept.reduce"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/spread-argument.ts",
+        "line": 8,
+        "contains": ["Contract not proven for argument second of total in spread"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/spread-before-an-argument.ts",
+        "line": 17,
+        "contains": ["Contract violated: argument amount of price in pricedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/tagged-template-argument.ts",
+        "line": 10,
+        "contains": ["Contract violated: argument price of tag in taggedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/tagged-template-wrong-argument.ts",
+        "line": 7,
+        "contains": ["Contract violated: argument price of tag in tagged"]
       }
     ]
   }

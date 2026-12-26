@@ -19,14 +19,14 @@
     },
     {
       "module": "main.js",
-      "expression": "module.addOwned({ items: [1] }, 2).then((cart) => cart.items.join(\" \"))",
+      "expression": "module.addAndReturn({ items: [1] }, 2).then((cart) => cart.items.join(\" \"))",
       "resolves": "1 2"
     },
     {
       "module": "main.js",
-      "expression": "module.addOwned({ items: [-1] }, 2)",
+      "expression": "module.addAndReturn({ items: [-1] }, 2)",
       "rejects": "ContractViolation",
-      "message": "violated at addOwned parameter cart.items[0] (src/main.ts:14): got -1"
+      "message": "violated at addAndReturn parameter cart.items[0] (src/main.ts:15): got -1"
     }
   ]
 }

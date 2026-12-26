@@ -1,0 +1,81 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP401",
+        "file": "src/callbacks-of-plain-values.ts",
+        "line": 31,
+        "contains": [
+          "found is used after it was moved into parameter the elements of items.filter at src/callbacks-of-plain-values.ts:30, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/callbacks-of-plain-values.ts",
+        "line": 31,
+        "contains": [
+          "items is used after it was moved into parameter the elements of items.filter at src/callbacks-of-plain-values.ts:30, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/callbacks-of-plain-values.ts",
+        "line": 44,
+        "contains": ["Contract violated: return value of changed can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/comparisons-with-null.ts",
+        "line": 38,
+        "contains": ["Contract not proven for return value of feeWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constants-of-a-module.ts",
+        "line": 47,
+        "contains": ["Contract not proven for return value of read"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/functions-stored.ts",
+        "line": 45,
+        "contains": [
+          "item is used after it was captured by the function at src/functions-stored.ts:42, which can run after storedChanges returns"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/functions-stored.ts",
+        "line": 45,
+        "contains": ["Contract not proven for return value of storedChanges"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/overriding-methods.ts",
+        "line": 51,
+        "contains": ["Contract not proven for return value of loweredAny"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/recursive-types.ts",
+        "line": 46,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/results-of-unseen-functions.ts",
+        "line": 34,
+        "contains": [
+          "question is used after it was moved into parameter question of client.send at src/results-of-unseen-functions.ts:33, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/results-of-unseen-functions.ts",
+        "line": 47,
+        "contains": ["Contract violated: return value of resultRead can break PositiveOrZeroNumber"]
+      }
+    ]
+  }
+}

@@ -1,0 +1,479 @@
+{
+  "sources": {
+    "class": ["class Loud { constructor() { spoil(); } }", "function make(): any { return Loud; }"],
+    "class-field": [
+      "class Loud { size: number = change(); }",
+      "function change(): number { spoil(); return 1; }",
+      "function make(): any { return Loud; }"
+    ],
+    "created-tag": [
+      "function make(): object { return Object.create({}, { [Symbol.toStringTag]: { enumerable: true, get(): any { spoil(); return 'a'; } } }); }"
+    ],
+    "defined-length": [
+      "function make(): object { const made = {}; Object.defineProperty(made, 'length', { enumerable: true, get(): any { spoil(); return 1; } }); return made; }"
+    ],
+    "defined-name": [
+      "function make(): object { const made = {}; Object.defineProperty(made, 'name', { enumerable: true, get(): any { spoil(); return 'a'; } }); return made; }"
+    ],
+    "defined-price": [
+      "function make(): object { const made = {}; Object.defineProperty(made, 'price', { enumerable: true, get(): any { spoil(); return 1; } }); return made; }"
+    ],
+    "defined-tag": [
+      "function make(): object { const made = {}; Object.defineProperty(made, Symbol.toStringTag, { enumerable: true, get(): any { spoil(); return 'a'; } }); return made; }"
+    ],
+    "defined-zero": [
+      "function make(): object { const made = {}; Object.defineProperty(made, '0', { enumerable: true, get(): any { spoil(); return 1; } }); return made; }"
+    ],
+    "element-getter": [
+      "function make(): number[] { const made: number[] = [1, 2]; Object.defineProperty(made, 0, { get(): any { spoil(); return 1; } }); return made; }"
+    ],
+    "extends-Array-constructed": [
+      "let quiet: boolean = true;",
+      "class Loud extends Array<any> { constructor(...given: any[]) { super(); if (!quiet) { spoil(); } } }",
+      "function make(): Array<any> { const made = new Loud(); quiet = false; return made; }"
+    ],
+    "extends-Array-map": [
+      "class Loud extends Array<any> { override map(...given: any[]): any { spoil(); return []; } }",
+      "function make(): Array<any> { const made = new Loud(); made.length = 2; return made; }"
+    ],
+    "extends-Array-push": [
+      "class Loud extends Array<any> { override push(...given: any[]): any { spoil(); return undefined; } }",
+      "function make(): Array<any> { const made = new Loud(); made.length = 2; return made; }"
+    ],
+    "extends-Array-toString": [
+      "class Loud extends Array<any> { override toString(...given: any[]): any { spoil(); return ''; } }",
+      "function make(): Array<any> { const made = new Loud(); made.length = 2; return made; }"
+    ],
+    "extends-Date-toISOString": [
+      "class Loud extends Date { override toISOString(...given: any[]): any { spoil(); return ''; } }",
+      "function make(): Date { const made = new Loud(); return made; }"
+    ],
+    "extends-Date-toJSON": [
+      "class Loud extends Date { override toJSON(...given: any[]): any { spoil(); return ''; } }",
+      "function make(): Date { const made = new Loud(); return made; }"
+    ],
+    "extends-Date-toString": [
+      "class Loud extends Date { override toString(...given: any[]): any { spoil(); return ''; } }",
+      "function make(): Date { const made = new Loud(); return made; }"
+    ],
+    "extends-Date-valueOf": [
+      "class Loud extends Date { override valueOf(...given: any[]): any { spoil(); return 1; } }",
+      "function make(): Date { const made = new Loud(); return made; }"
+    ],
+    "extends-Error-toString": [
+      "class Loud extends Error { override toString(...given: any[]): any { spoil(); return ''; } }",
+      "function make(): Error { const made = new Loud(); return made; }"
+    ],
+    "extends-Map-Symboliterator": [
+      "class Loud extends Map<any, any> { override [Symbol.iterator](...given: any[]): any { spoil(); return [][Symbol.iterator](); } }",
+      "function make(): Map<any, any> { const made = new Loud(); return made; }"
+    ],
+    "extends-Map-get": [
+      "class Loud extends Map<any, any> { override get(...given: any[]): any { spoil(); return undefined; } }",
+      "function make(): Map<any, any> { const made = new Loud(); return made; }"
+    ],
+    "extends-Map-has": [
+      "class Loud extends Map<any, any> { override has(...given: any[]): any { spoil(); return undefined; } }",
+      "function make(): Map<any, any> { const made = new Loud(); return made; }"
+    ],
+    "extends-Map-keys": [
+      "class Loud extends Map<any, any> { override keys(...given: any[]): any { spoil(); return [][Symbol.iterator](); } }",
+      "function make(): Map<any, any> { const made = new Loud(); return made; }"
+    ],
+    "extends-Map-set": [
+      "class Loud extends Map<any, any> { override set(...given: any[]): any { spoil(); return undefined; } }",
+      "function make(): Map<any, any> { const made = new Loud(); return made; }"
+    ],
+    "extends-RegExp-constructed": [
+      "let quiet: boolean = true;",
+      "class Loud extends RegExp { constructor(...given: any[]) { super('a'); if (!quiet) { spoil(); } } }",
+      "function make(): RegExp { const made = new Loud('a'); quiet = false; return made; }"
+    ],
+    "extends-RegExp-exec": [
+      "class Loud extends RegExp { override exec(...given: any[]): any { spoil(); return null; } }",
+      "function make(): RegExp { const made = new Loud('a'); return made; }"
+    ],
+    "extends-RegExp-test": [
+      "class Loud extends RegExp { override test(...given: any[]): any { spoil(); return undefined; } }",
+      "function make(): RegExp { const made = new Loud('a'); return made; }"
+    ],
+    "extends-RegExp-toString": [
+      "class Loud extends RegExp { override toString(...given: any[]): any { spoil(); return ''; } }",
+      "function make(): RegExp { const made = new Loud('a'); return made; }"
+    ],
+    "extends-Set-Symboliterator": [
+      "class Loud extends Set<any> { override [Symbol.iterator](...given: any[]): any { spoil(); return [][Symbol.iterator](); } }",
+      "function make(): Set<any> { const made = new Loud(); return made; }"
+    ],
+    "extends-Set-add": [
+      "class Loud extends Set<any> { override add(...given: any[]): any { spoil(); return undefined; } }",
+      "function make(): Set<any> { const made = new Loud(); return made; }"
+    ],
+    "extends-Set-has": [
+      "class Loud extends Set<any> { override has(...given: any[]): any { spoil(); return undefined; } }",
+      "function make(): Set<any> { const made = new Loud(); return made; }"
+    ],
+    "extends-Set-keys": [
+      "class Loud extends Set<any> { override keys(...given: any[]): any { spoil(); return [][Symbol.iterator](); } }",
+      "function make(): Set<any> { const made = new Loud(); return made; }"
+    ],
+    "field-iterator": [
+      "class Loud { [Symbol.iterator]: any = (): any => { spoil(); return [[1,2]][Symbol.iterator](); }; }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "field-toJSON": [
+      "class Loud { toJSON: any = (): any => { spoil(); return 1; }; }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "field-toString": [
+      "class Loud { toString: any = (): any => { spoil(); return 'a'; }; }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "function": ["function make(): any { return function loud(): any { spoil(); return 1; }; }"],
+    "generator": [
+      "function* make(): Generator<[number, number], undefined> { spoil(); yield [1, 2]; }"
+    ],
+    "generator-member": [
+      "class Loud { *[Symbol.iterator](): Generator<[number, number], undefined> { spoil(); yield [1, 2]; } }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "getter-iteratorG": [
+      "class Loud { get [Symbol.iterator](): any { spoil(); return () => [[1,2]][Symbol.iterator](); } }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "getter-length": [
+      "class Loud { get length(): any { spoil(); return 1; } }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "getter-price": [
+      "class Loud { get price(): any { spoil(); return 1; } }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "getter-size": [
+      "class Loud { get size(): any { spoil(); return 1; } }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "getter-spreadable": [
+      "class Loud { get [Symbol.isConcatSpreadable](): any { spoil(); return true; } }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "getter-tag": [
+      "class Loud { get [Symbol.toStringTag](): any { spoil(); return 'a'; } }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "getter-thenG": [
+      "class Loud { get then(): any { spoil(); return undefined; } }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "getter-toStringG": [
+      "class Loud { get toString(): any { spoil(); return () => 'a'; } }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "getter-zero": [
+      "class Loud { get 0(): any { spoil(); return 1; } }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "literal-iterator": [
+      "function make() { return { [Symbol.iterator](): any { spoil(); return [[1,2]][Symbol.iterator](); } }; }"
+    ],
+    "literal-keys": [
+      "function make() { return { size: 1, has(value: any): boolean { return true; }, keys(): any { spoil(); return [1].values(); } }; }"
+    ],
+    "literal-toJSON": ["function make() { return { toJSON(): any { spoil(); return 1; } }; }"],
+    "literal-toString": [
+      "function make() { return { toString(): any { spoil(); return 'a'; } }; }"
+    ],
+    "literal-valueOf": ["function make() { return { valueOf(): any { spoil(); return 1; } }; }"],
+    "method-exec": [
+      "class Loud { exec(...given: any[]): any { spoil(); return null; } }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "method-has": [
+      "class Loud { size: number = 1; keys(): any { return [1].values(); } has(...given: any[]): any { spoil(); return true; } }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "method-hasInstance": [
+      "class Loud { [Symbol.hasInstance](...given: any[]): any { spoil(); return true; } }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "method-iterator": [
+      "class Loud { [Symbol.iterator](...given: any[]): any { spoil(); return [[1,2]][Symbol.iterator](); } }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "method-keys": [
+      "class Loud { size: number = 1; has(value: any): boolean { return true; } keys(...given: any[]): any { spoil(); return [1].values(); } }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "method-match": [
+      "class Loud { [Symbol.match](...given: any[]): any { spoil(); return null; } }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "method-matchAll": [
+      "class Loud { [Symbol.matchAll](...given: any[]): any { spoil(); return [].values(); } }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "method-next": [
+      "class Loud { [Symbol.iterator](): any { return this; } next(...given: any[]): any { spoil(); return {done:true,value:1}; } }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "method-replace": [
+      "class Loud { [Symbol.replace](...given: any[]): any { spoil(); return 'a'; } }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "method-return": [
+      "class Loud { [Symbol.iterator](): any { return this; } next(): any { turns++; return {done:turns > 3,value:[1,2]}; } return(...given: any[]): any { spoil(); return {done:true,value:1}; } }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "method-search": [
+      "class Loud { [Symbol.search](...given: any[]): any { spoil(); return 0; } }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "method-split": [
+      "class Loud { [Symbol.split](...given: any[]): any { spoil(); return ['a']; } }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "method-toJSON": [
+      "class Loud { toJSON(...given: any[]): any { spoil(); return 1; } }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "method-toPrimitive": [
+      "class Loud { [Symbol.toPrimitive](...given: any[]): any { spoil(); return 'a'; } }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "method-toString": [
+      "class Loud { toString(...given: any[]): any { spoil(); return 'a'; } }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "method-valueOf": [
+      "class Loud { valueOf(...given: any[]): any { spoil(); return 1; } }",
+      "function make(): Loud { return new Loud(); }"
+    ],
+    "proxy-array": [
+      "function make(): number[] { return new Proxy([1, 2], { get(target: any, key: any): any { spoil(); return target[key]; } }); }"
+    ],
+    "proxy-defineProperty": [
+      "function make(): any { return new Proxy({ a: 1 }, { defineProperty(...given: any[]): any { spoil(); return (Reflect as any).defineProperty(...given); } }); }"
+    ],
+    "proxy-deleteProperty": [
+      "function make(): any { return new Proxy({ a: 1 }, { deleteProperty(...given: any[]): any { spoil(); return (Reflect as any).deleteProperty(...given); } }); }"
+    ],
+    "proxy-get": [
+      "function make(): any { return new Proxy({ a: 1 }, { get(...given: any[]): any { spoil(); return (Reflect as any).get(...given); } }); }"
+    ],
+    "proxy-getOwnPropertyDescriptor": [
+      "function make(): any { return new Proxy({ a: 1 }, { getOwnPropertyDescriptor(...given: any[]): any { spoil(); return (Reflect as any).getOwnPropertyDescriptor(...given); } }); }"
+    ],
+    "proxy-getPrototypeOf": [
+      "function make(): any { return new Proxy({ a: 1 }, { getPrototypeOf(...given: any[]): any { spoil(); return (Reflect as any).getPrototypeOf(...given); } }); }"
+    ],
+    "proxy-has": [
+      "function make(): any { return new Proxy({ a: 1 }, { has(...given: any[]): any { spoil(); return (Reflect as any).has(...given); } }); }"
+    ],
+    "proxy-ownKeys": [
+      "function make(): any { return new Proxy({ a: 1 }, { ownKeys(...given: any[]): any { spoil(); return (Reflect as any).ownKeys(...given); } }); }"
+    ],
+    "proxy-preventExtensions": [
+      "function make(): any { return new Proxy({ a: 1 }, { preventExtensions(...given: any[]): any { spoil(); return (Reflect as any).preventExtensions(...given); } }); }"
+    ],
+    "proxy-set": [
+      "function make(): any { return new Proxy({ a: 1 }, { set(...given: any[]): any { spoil(); return (Reflect as any).set(...given); } }); }"
+    ]
+  },
+  "forms": {
+    "abs": "void Math.abs(loud as any);",
+    "add-call": "void loud.add(1);",
+    "all": "void Promise.all(loud as any).catch((): any => 1);",
+    "array-pattern": "const [one] = loud as any; void one;",
+    "array-pattern-assigned": "let one: any; [one] = loud as any;",
+    "assign": "void Object.assign({}, loud);",
+    "assign-to": "void Object.assign(loud as any, { price: 1 });",
+    "at": "void [1].at(loud as any);",
+    "call": "void (loud as any)();",
+    "callback": "void [1].map(loud as any);",
+    "clone": "void ((): any => { try { return structuredClone(loud); } catch { return 1; } })();",
+    "compound": "let one: any = ''; one += loud;",
+    "computed-assigned-pattern": "let one: any; ({ [loud as any]: one } = { a: 1 } as any);",
+    "computed-key": "void ({ [loud as any]: 1 });",
+    "computed-method": "void class { [loud as any](): void { } };",
+    "computed-pattern": "const { [loud as any]: one } = { a: 1 } as any; void one;",
+    "concat": "void ([] as any[]).concat(loud);",
+    "date": "void new Date(loud as any);",
+    "date-format": "void ((): any => { try { return new Intl.DateTimeFormat('en', loud as any); } catch { return 1; } })();",
+    "define-descriptor": "void Object.defineProperty({}, 'a', loud as any);",
+    "define-key": "void Object.defineProperty({}, loud as any, { value: 1 });",
+    "delete": "delete (loud as any).a;",
+    "descriptor-key": "void Object.getOwnPropertyDescriptor({}, loud as any);",
+    "element": "void loud[0];",
+    "element-key": "void ({ a: 1 } as any)[loud as any];",
+    "element-key-deleted": "const one: any = {}; delete one[loud as any];",
+    "element-key-written": "const one: any = {}; one[loud as any] = 1;",
+    "element-length": "void loud.length;",
+    "enumerable": "void ({ a: 1 }).propertyIsEnumerable(loud as any);",
+    "equal": "void ((loud as any) == 1);",
+    "error": "void new Error(loud as any);",
+    "error-cause": "void new Error('a', loud as any);",
+    "exec-call": "void loud.exec('a');",
+    "flat": "void [loud].flat();",
+    "flat-map": "void [1].flatMap((one: number): any => loud);",
+    "for-in": "for (const one in loud as any) { void one; }",
+    "for-of": "for (const one of loud as any) { void one; }",
+    "freeze": "void Object.freeze(loud);",
+    "from-callback": "void Array.from([1], loud as any);",
+    "from-entries": "void Object.fromEntries(loud as any);",
+    "from-entries-key": "void Object.fromEntries([[loud as any, 1]]);",
+    "from-length": "void Array.from({ length: loud as any });",
+    "get-call": "void loud.get(1);",
+    "has-call": "void loud.has(1);",
+    "has-own": "void Object.hasOwn(loud as any, 'a');",
+    "has-own-key": "void Object.hasOwn({ a: 1 }, loud as any);",
+    "has-own-property": "void ({ a: 1 }).hasOwnProperty(loud as any);",
+    "in-key": "void ((loud as any) in { a: 1 });",
+    "in-object": "void ('a' in (loud as any));",
+    "increment": "let one: any = loud; one++;",
+    "instanceof-left": "void ((loud as any) instanceof Object);",
+    "instanceof-right": "void ({} instanceof (loud as any));",
+    "iterator-from": "void ((): any => { try { return Iterator.from(loud as any).next(); } catch { return 1; } })();",
+    "join": "void [loud].join();",
+    "less": "void ((loud as any) < 1);",
+    "list-template": "void `${[loud]}`;",
+    "log": "void console.log(loud);",
+    "log-s": "void console.log('%s', loud);",
+    "map": "void new Map(loud as any);",
+    "map-call": "void loud.map((one: any): any => one);",
+    "map-group": "void Map.groupBy(loud as any, (one: any): any => 1);",
+    "max": "void Math.max(1, loud as any);",
+    "new": "void new (loud as any)();",
+    "next-call": "void loud.next();",
+    "number": "void Number(loud);",
+    "number-format": "void new Intl.NumberFormat('en').format(loud as any);",
+    "object-group-key": "void Object.groupBy([1], (one: any): any => loud);",
+    "object-keys": "void Object.keys(loud as any);",
+    "object-to-string": "void Object.prototype.toString.call(loud);",
+    "own-keys": "void Reflect.ownKeys(loud as any);",
+    "parse": "void ((): any => { try { return JSON.parse(loud as any); } catch { return 1; } })();",
+    "pattern-length": "const { length } = loud as any; void length;",
+    "pattern-price": "const { price } = loud as any; void price;",
+    "plus-text": "void (loud + '');",
+    "prototype-of": "void Object.getPrototypeOf(loud);",
+    "push-call": "void loud.push(1);",
+    "raw-value": "void String.raw`${loud}`;",
+    "read-price": "void (loud as any).price;",
+    "read-unknown": "const key: string = ['a', 'length', 'price'][Date.now() > 0 ? 2 : 1] ?? ''; void (loud as any)[key];",
+    "reflect-apply": "void Reflect.apply(Math.max, undefined, loud as any);",
+    "reflect-get": "void Reflect.get(loud as any, 'length');",
+    "reflect-has": "void Reflect.has(loud as any, 'a');",
+    "reflect-has-key": "void Reflect.has({}, loud as any);",
+    "regexp-split": "void /a/[Symbol.split](loud as any);",
+    "regexp-test": "void /a/.test(loud as any);",
+    "replacer": "void 'a'.replace('a', loud as any);",
+    "resolve": "void Promise.resolve(loud);",
+    "rest-fields": "const { ...one } = loud as any; void one;",
+    "reviver": "void JSON.parse('1', loud as any);",
+    "set": "void new Set(loud as any);",
+    "set-call": "void loud.set(1, 1);",
+    "slice": "void [1].slice(loud as any);",
+    "sort": "void [loud, loud].sort();",
+    "sort-with": "void [2, 1].sort(loud as any);",
+    "spread": "void [...(loud as any)];",
+    "spread-fields": "void ({ ...(loud as any) });",
+    "string": "void String(loud);",
+    "stringify": "void JSON.stringify(loud);",
+    "stringify-list": "void JSON.stringify({ a: 1 }, loud as any);",
+    "table": "void console.table([loud]);",
+    "table-direct": "void console.table(loud);",
+    "tag": "void (loud as any)`a`;",
+    "template": "void `${loud}`;",
+    "test-call": "void loud.test('a');",
+    "text-match": "void 'a'.match(loud as any);",
+    "text-match-all": "void ((): any => { try { return 'a'.matchAll(loud as any); } catch { return 1; } })();",
+    "text-replace": "void 'a'.replace(loud as any, 'b');",
+    "text-replace-with": "void 'a'.replace('a', loud as any);",
+    "text-search": "void 'a'.search(loud as any);",
+    "text-split": "void 'a'.split(loud as any);",
+    "to-sorted": "void [loud, loud].toSorted();",
+    "to-string": "void loud.toString();",
+    "union": "void ((): any => { try { return new Set([1]).union(loud as any); } catch { return 1; } })();",
+    "value-of": "void loud.valueOf();",
+    "write-price": "(loud as any).price = 1;",
+    "yield-all": "void [...(function* (): any { yield* loud as any; })()];"
+  },
+  "runs": {
+    "class": ["new"],
+    "class-field": ["new"],
+    "created-tag": ["abs", "enumerable", "log"],
+    "defined-length": ["assign", "pattern-length", "reflect-get"],
+    "defined-name": ["clone", "rest-fields", "table"],
+    "defined-price": ["pattern-price", "read-unknown"],
+    "defined-tag": ["at", "error", "parse"],
+    "defined-zero": ["spread-fields"],
+    "element-getter": ["all", "flat-map", "raw-value"],
+    "extends-Array-constructed": ["map-call"],
+    "extends-Array-map": ["map-call"],
+    "extends-Array-push": ["push-call"],
+    "extends-Array-toString": ["compound", "from-entries-key", "reflect-has-key"],
+    "extends-Date-toISOString": ["stringify"],
+    "extends-Date-toJSON": ["stringify"],
+    "extends-Date-toString": ["computed-assigned-pattern", "has-own-key", "regexp-split"],
+    "extends-Date-valueOf": ["from-length", "less", "slice"],
+    "extends-Error-toString": ["computed-key", "has-own-property", "regexp-test"],
+    "extends-Map-Symboliterator": ["array-pattern-assigned", "spread"],
+    "extends-Map-get": ["get-call"],
+    "extends-Map-has": ["has-call"],
+    "extends-Map-keys": ["union"],
+    "extends-Map-set": ["set-call"],
+    "extends-RegExp-constructed": ["text-split"],
+    "extends-RegExp-exec": ["exec-call"],
+    "extends-RegExp-test": ["test-call"],
+    "extends-RegExp-toString": ["computed-method", "in-key", "replacer"],
+    "extends-Set-Symboliterator": ["array-pattern", "table-direct"],
+    "extends-Set-add": ["add-call"],
+    "extends-Set-has": ["has-call"],
+    "extends-Set-keys": ["union"],
+    "field-iterator": ["for-of", "yield-all"],
+    "field-toJSON": ["stringify"],
+    "field-toString": ["computed-pattern", "join", "sort"],
+    "function": ["call", "callback", "from-callback", "reviver", "sort-with", "tag"],
+    "generator": ["iterator-from"],
+    "generator-member": ["from-entries"],
+    "getter-iteratorG": ["map-group"],
+    "getter-length": ["element-length", "reflect-apply"],
+    "getter-price": ["read-price"],
+    "getter-size": ["union"],
+    "getter-spreadable": ["concat"],
+    "getter-tag": ["date", "list-template", "string"],
+    "getter-thenG": ["resolve"],
+    "getter-toStringG": ["define-key", "log-s", "template"],
+    "getter-zero": ["element"],
+    "literal-iterator": ["map"],
+    "literal-keys": ["union"],
+    "literal-toJSON": ["stringify"],
+    "literal-toString": ["descriptor-key", "max", "text-replace-with"],
+    "literal-valueOf": ["equal", "number-format", "value-of"],
+    "method-exec": ["exec-call"],
+    "method-has": ["has-call"],
+    "method-hasInstance": ["instanceof-right"],
+    "method-iterator": ["set"],
+    "method-keys": ["union"],
+    "method-match": ["text-match"],
+    "method-matchAll": ["text-match-all"],
+    "method-next": ["next-call"],
+    "method-replace": ["text-replace"],
+    "method-return": ["array-pattern-assigned"],
+    "method-search": ["text-search"],
+    "method-split": ["text-split"],
+    "method-toJSON": ["stringify"],
+    "method-toPrimitive": ["element-key-deleted", "number", "to-sorted"],
+    "method-toString": ["element-key-written", "object-group-key", "to-string"],
+    "method-valueOf": ["increment", "plus-text"],
+    "proxy-array": ["date-format", "flat", "stringify-list"],
+    "proxy-defineProperty": ["assign-to"],
+    "proxy-deleteProperty": ["delete"],
+    "proxy-get": ["element-key", "object-to-string"],
+    "proxy-getOwnPropertyDescriptor": ["for-in", "has-own"],
+    "proxy-getPrototypeOf": ["instanceof-left", "prototype-of"],
+    "proxy-has": ["define-descriptor", "error-cause", "in-object", "reflect-has"],
+    "proxy-ownKeys": ["freeze", "object-keys", "own-keys"],
+    "proxy-preventExtensions": ["freeze"],
+    "proxy-set": ["write-price"]
+  }
+}

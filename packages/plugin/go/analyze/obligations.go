@@ -52,6 +52,9 @@ type place struct {
 	path      string
 	condition []smt.Term
 	optional  bool
+	// written is set where a value the prover does not know needs no obligation
+	// when its written type keeps the condition: in a list or under a key.
+	written bool
 }
 
 // at is the place of a part of the value.
@@ -62,6 +65,7 @@ func (current place) at(path string, condition []smt.Term, optional bool) place 
 		path:      current.path + path,
 		condition: slices.Concat(current.condition, condition),
 		optional:  optional,
+		written:   current.written,
 	}
 }
 
@@ -106,6 +110,12 @@ func hasCondition(declared *shape) bool {
 func (prover *prover) obligateShape(declared *shape, stored value, where place) {
 	prover.exposeTo(declared, stored)
 
+	if !where.written || stored.source == nil || !prover.keepsWritten(declared, stored.source, stored) {
+		prover.obligateParts(declared, stored, where)
+	}
+}
+
+func (prover *prover) obligateParts(declared *shape, stored value, where place) {
 	inner, union := optionalInner(declared)
 	stored, where = prover.defined(declared, inner, stored,
 		where.at("", nil, union || where.optional || acceptsUndefined(inner)))
@@ -218,14 +228,12 @@ func (prover *prover) obligateObject(declared *shape, stored value, where place)
 		return
 	}
 
-	// A checked object of a recursive type whose obligations are already
-	// being recorded for an arbitrary object of the same type adds nothing new.
-	if stored.object.shape == declared && prover.obligating[declared] {
+	if prover.addsNoObligation(declared, stored.object) {
 		return
 	}
 
-	prover.obligating[declared] = true
-	defer delete(prover.obligating, declared)
+	recorded := prover.obligate(declared, stored.object)
+	defer recorded()
 
 	for _, declaredField := range declared.fields {
 		prover.obligateField(declaredField, stored.object, where)
@@ -281,7 +289,8 @@ func (prover *prover) obligateArray(declared *shape, stored value, where place) 
 			continue
 		}
 
-		anyElement, facts := prover.anyElement(part.spread, nil, part.spread.label+anyElementPath)
+		anyElement, facts := prover.copiedElement(
+			part.epoch, part.spread, nil, part.spread.label+anyElementPath, smt.BooleanLiteral(true))
 		prover.obligateShape(element, anyElement, where.at(path, facts, false))
 	}
 }

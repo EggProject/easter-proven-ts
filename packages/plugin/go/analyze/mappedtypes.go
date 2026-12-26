@@ -160,7 +160,9 @@ func (analyzer *Analyzer) mappedFields(typeNode *shimast.Node, key *shape, sourc
 
 	origin := fieldNamed(sources, name)
 	if origin == nil {
-		origin = &field{shape: nil, name: name, optional: false, readonly: false, private: false, numeric: false}
+		origin = &field{
+			shape: nil, name: name, optional: false, readonly: false, private: false, numeric: false, method: false,
+		}
 	}
 
 	result := field{
@@ -170,6 +172,8 @@ func (analyzer *Analyzer) mappedFields(typeNode *shimast.Node, key *shape, sourc
 		readonly: isModified(mapped.ReadonlyToken, origin.readonly),
 		private:  false,
 		numeric:  false,
+		// A mapped type makes a property, which is written like any other.
+		method: false,
 	}
 
 	if result.optional || origin.optional {

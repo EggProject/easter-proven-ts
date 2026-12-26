@@ -1,0 +1,24 @@
+=== an object
+want: return value of f
+const w = (o: { l: { price: number } }): void => { console.log(o.l.price); o.l.price = -1; };
+export const f = (i: Good): PositiveOrZeroNumber => { w({ l: i }); return i.price; };
+
+=== a list
+want: return value of f
+const w = (o: { price: number }[]): void => { console.log(o.length); for (const one of o) { one.price = -1;
+  } };
+export const f = (i: Good): PositiveOrZeroNumber => { w([i]); return i.price; };
+
+=== one of two literals
+want: return value of f
+const w = (o: { l: { price: number } }): void => { o.l.price = -1; };
+export const f = (i: Good, j: Good, c: boolean): PositiveOrZeroNumber => { w(c ? { l: i } : { l: j });
+  return i.price; };
+
+=== its condition is kept
+const w = (o: { l: Good }): void => { console.log(o.l.price); o.l.price = 1; };
+export const f = (i: Good): PositiveOrZeroNumber => { w({ l: i }); return i.price; };
+
+=== it is only read
+const w = (o: { l: { price: number } }): void => { console.log(o.l.price); };
+export const f = (i: Good): PositiveOrZeroNumber => { w({ l: i }); return i.price; };

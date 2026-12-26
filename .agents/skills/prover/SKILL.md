@@ -50,9 +50,9 @@ flowchart TD
 
 ## Ownership
 
-No type marks ownership, because whoever writes the checked code could add the mark or leave it out. It has to be inferred from the bodies of the functions. Where a body is not visible, the strictest rule applies, and what cannot be inferred fails the build with full information.
+No type marks ownership, because whoever writes the checked code could add the mark or leave it out. It is inferred from the bodies of the functions. Where a body is not visible, the strictest rule applies, and what cannot be inferred fails the build with full information.
 
-The code is not built this way yet: it still reads the marker `Owned`, which is going to be removed and is not extended. Today's rules stand in the wiki: [One owner at a time](https://github.com/EggProject/easter-proven-ts/wiki/One-Owner-at-a-Time) and [Inside the ownership rules](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Ownership-Rules).
+Today's rules stand in the wiki: [One owner at a time](https://github.com/EggProject/easter-proven-ts/wiki/One-Owner-at-a-Time) and [Inside the ownership rules](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Ownership-Rules).
 
 ## Pitfalls
 

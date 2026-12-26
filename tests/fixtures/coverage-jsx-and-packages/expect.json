@@ -93,6 +93,18 @@
         "contains": [
           "Contract violated: argument value of Effect.succeed in priceWrong can break PositiveOrZeroNumber"
         ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/react-use-ref.tsx",
+        "line": 7,
+        "contains": ["Contract not proven for value assigned to last.current in Price."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/react-use-ref.tsx",
+        "line": 12,
+        "contains": ["Contract not proven for value assigned to last.current in PriceWrong."]
       }
     ]
   }

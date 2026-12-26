@@ -221,7 +221,7 @@ func (prover *prover) shapedField(
 		return prover.opaqueOf(node, label+" (not a field of "+objectShape.name+")")
 	}
 
-	if cached, found := object.cachedAt(name, prover.epoch); found {
+	if cached, found := prover.cachedField(object, name); found {
 		return cached
 	}
 
@@ -241,6 +241,13 @@ func (prover *prover) shapedField(
 	}
 
 	return fieldValue
+}
+
+// keepsReadonly reports whether a readonly part read in an epoch is still
+// the same: no other reference can write it, and the code that runs through a
+// generator has not run since.
+func (prover *prover) keepsReadonly(container *identity, epoch int) bool {
+	return min(epoch, prover.epoch) >= prover.resumed && !container.isLoose()
 }
 
 // literalField reads a field of an object literal: the value written in it,
@@ -282,9 +289,14 @@ func (prover *prover) objectLiteral(node *shimast.Node) value {
 // objectLiteralProperty evaluates one property of an object literal and
 // returns the fields it writes, or false when they are not known.
 func (prover *prover) objectLiteralProperty(property *shimast.Node) ([]objectField, bool) {
+	prover.implicitName(property.Name())
+
 	switch property.Kind {
 	case shimast.KindSpreadAssignment:
-		return prover.spreadFields(prover.value(property.Expression()))
+		spread := prover.value(property.Expression())
+		prover.implicitRun(property)
+
+		return prover.spreadFields(spread)
 	case shimast.KindPropertyAssignment:
 		written := prover.stored(prover.value(property.Initializer()))
 		name, named := fieldName(property)
@@ -401,6 +413,7 @@ func (prover *prover) bindArrayElement(element *shimast.Node, position int, init
 		}
 	}
 
+	prover.standsIn(element.Initializer())
 	prover.state[symbol] = prover.destructured(name, initial)
 }
 
@@ -455,11 +468,9 @@ func literalPropertyName(name *shimast.Node) (string, bool) {
 // unanalysed value, read once.
 func (prover *prover) bindUnknownPattern(pattern *shimast.Node) {
 	if pattern.Kind == shimast.KindBindingElement {
-		if name := pattern.Name(); name != nil && name.Kind == shimast.KindIdentifier {
-			prover.bindDestructured(name)
+		prover.bindUnknownElement(pattern)
 
-			return
-		}
+		return
 	}
 
 	pattern.ForEachChild(func(child *shimast.Node) bool {
@@ -467,6 +478,23 @@ func (prover *prover) bindUnknownPattern(pattern *shimast.Node) {
 
 		return false
 	})
+}
+
+// bindUnknownElement evaluates the computed key and the default value of an
+// element and binds its names.
+func (prover *prover) bindUnknownElement(element *shimast.Node) {
+	binding := element.AsBindingElement()
+	prover.implicitName(binding.PropertyName)
+
+	prover.standsIn(binding.Initializer)
+
+	switch name := element.Name(); {
+	case name == nil:
+	case name.Kind == shimast.KindIdentifier:
+		prover.bindDestructured(name)
+	default:
+		prover.bindUnknownPattern(name)
+	}
 }
 
 // bindDestructured binds a name of a destructuring pattern.

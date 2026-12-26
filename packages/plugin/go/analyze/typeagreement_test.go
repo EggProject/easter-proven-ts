@@ -33,7 +33,7 @@ func TestTypesAgreeWithTheChecker(test *testing.T) {
 		"Extract<%s, object>", "Exclude<%s, undefined | string>", "Deep<Mutable<%s>>",
 	}
 	operands := []string{
-		"Item", "Item[]", "readonly Item[]", "Price", "Price | undefined", "Item | Price", "Tree", "never", "null",
+		itemName, "Item[]", "readonly Item[]", "Price", "Price | undefined", "Item | Price", "Tree", "never", "null",
 		"{ a?: Price; readonly b: Item }", "(Price | undefined)[]", "`a${string}`", "Item & { extra: Price }",
 		"{ readonly 5: Price; name: string }",
 	}
@@ -60,7 +60,7 @@ func TestTypesAgreeWithTheChecker(test *testing.T) {
 	}
 
 	for _, message := range analyzeProject(test, temporaryProject{
-		files: map[string]string{"main.ts": source.String()}, links: nil, options: nil, roots: nil, exclude: nil,
+		files: map[string]string{mainModule: source.String()}, links: nil, options: nil, roots: nil, exclude: nil,
 	}) {
 		test.Error(message)
 	}

@@ -1,6 +1,5 @@
 import type {
   NonEmptyString,
-  Owned,
   Percent,
   PositiveInteger,
   PositiveOrZeroInteger,
@@ -179,12 +178,12 @@ interface Cart {
 const emptyCart = (): Cart => ({ items: [] });
 
 /**
- * Adds a line to a cart. It takes ownership of both (Owned): the new cart holds the lines of cart and item, so the caller cannot use them afterwards.
+ * Adds a line to a cart. Both types are readonly all the way down, so the new cart may share the lines of cart and item with the caller.
  * @param cart - The cart.
  * @param item - The line to add.
  * @returns A new cart with the line after the lines of cart.
  */
-const addItem = (cart: Owned<Cart>, item: Owned<Item>): Cart => ({ items: [...cart.items, item] });
+const addItem = (cart: Cart, item: Item): Cart => ({ items: [...cart.items, item] });
 
 /**
  * Reads a line from untrusted input.

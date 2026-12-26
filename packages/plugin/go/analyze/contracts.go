@@ -195,55 +195,10 @@ func (analyzer *Analyzer) contractThrough(typeNode *shimast.Node, seen map[*shim
 	case shimast.KindParenthesizedType:
 		return analyzer.contractThrough(typeNode.AsParenthesizedTypeNode().Type, seen)
 	case shimast.KindTypeReference, shimast.KindImportType:
-		if inner := analyzer.ownedInner(typeNode); inner != nil {
-			return analyzer.contractThrough(inner, seen)
-		}
-
 		return analyzer.referencedContract(typeNode, seen)
 	default:
 		return nil
 	}
-}
-
-// ownedName is the name of the library's ownership marker, Owned<Value>.
-const ownedName = "Owned"
-
-// ownedInner returns the type an Owned<Value> annotation wraps, or nil when
-// the annotation is not the library's ownership marker. Owned is a plain
-// identity alias, which the checker drops, so the marker is read from the
-// annotation itself.
-func (analyzer *Analyzer) ownedInner(typeNode *shimast.Node) *shimast.Node {
-	if typeNode == nil || typeNode.Kind != shimast.KindTypeReference {
-		return nil
-	}
-
-	reference := typeNode.AsTypeReferenceNode()
-	if reference.TypeArguments == nil || len(reference.TypeArguments.Nodes) != singleArgument {
-		return nil
-	}
-
-	declaration := typeAliasDeclaration(resolveTypeSymbol(analyzer.checker, reference.TypeName))
-	if declaration == nil || declaration.Name() == nil || declaration.Name().Text() != ownedName ||
-		!analyzer.isLibraryFile(sourceFileOf(declaration)) {
-		return nil
-	}
-
-	return reference.TypeArguments.Nodes[settings.FirstElement]
-}
-
-// withoutOwned is the type Owned wraps, or the type itself.
-func (analyzer *Analyzer) withoutOwned(typeNode *shimast.Node) *shimast.Node {
-	if inner := analyzer.ownedInner(typeNode); inner != nil {
-		return inner
-	}
-
-	return typeNode
-}
-
-// isOwnedMarker reports whether a parameter's type annotation is Owned<Value>:
-// the function takes ownership of its argument.
-func (analyzer *Analyzer) isOwnedMarker(typeNode *shimast.Node) bool {
-	return analyzer.ownedInner(typeNode) != nil
 }
 
 // referencedContract is the library contract a type reference names,

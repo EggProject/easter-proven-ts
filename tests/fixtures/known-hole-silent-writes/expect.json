@@ -43,26 +43,6 @@
       "returns": -2
     },
     {
-      "module": "module-variable-write.js",
-      "expression": "module.pushedToAConstant()",
-      "returns": -1
-    },
-    {
-      "module": "module-variable-write.js",
-      "expression": "module.writtenInAVariable()",
-      "returns": -1
-    },
-    {
-      "module": "module-variable-write.js",
-      "expression": "module.pushedToAField()",
-      "returns": -1
-    },
-    {
-      "module": "module-variable-write.js",
-      "expression": "module.filledInAConstant()",
-      "returns": -1
-    },
-    {
       "module": "pattern-write.js",
       "expression": "module.declaredWithAType()",
       "returns": -1
@@ -124,16 +104,6 @@
     },
     {
       "module": "captured-variable-write.js",
-      "expression": "module.ofAnArray()",
-      "returns": -1
-    },
-    {
-      "module": "captured-variable-write.js",
-      "expression": "((prices) => { module.ofAnElement(prices); return prices.join(\" \"); })([1])",
-      "returns": "-1"
-    },
-    {
-      "module": "captured-variable-write.js",
       "expression": "module.byAnIndexedForEach([1])",
       "returns": -1
     },
@@ -149,32 +119,12 @@
     },
     {
       "module": "lost-write.js",
-      "expression": "((item) => { module.inTheDefaultOfAPattern(item, {}); return item.price; })({ price: 1 })",
-      "returns": -1
-    },
-    {
-      "module": "lost-write.js",
-      "expression": "((item) => { module.inTheDefaultOfAnElement(item, []); return item.price; })({ price: 1 })",
-      "returns": -1
-    },
-    {
-      "module": "lost-write.js",
-      "expression": "((item) => { module.inAComputedKey(item); return item.price; })({ price: 1 })",
-      "returns": -1
-    },
-    {
-      "module": "lost-write.js",
       "expression": "((item) => { module.inAField(item); return item.price; })({ price: 1 })",
       "returns": -1
     },
     {
       "module": "lost-write.js",
       "expression": "((item) => { module.inAStaticField(item); return item.price; })({ price: 1 })",
-      "returns": -1
-    },
-    {
-      "module": "lost-write.js",
-      "expression": "((item) => { module.inTheKeyOfADelete(item, {}); return item.price; })({ price: 1 })",
       "returns": -1
     },
     {
@@ -215,6 +165,61 @@
     {
       "module": "split-name-in-type-argument.js",
       "expression": "((both) => { module.lowered(both); return both[\"\\u{1F600}\"]; })({ \"\\u{1F600}\": 1 })",
+      "returns": -1
+    },
+    {
+      "module": "weaker-name-of-unknown-value.js",
+      "expression": "((item) => { module.readFromAMap(new Map([[\"tea\", item]])); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "weaker-name-of-unknown-value.js",
+      "expression": "((item) => { module.destructured({ item }); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "weaker-name-of-unknown-value.js",
+      "expression": "((item) => { module.heldByAReference(item); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "weaker-name-of-unknown-value.js",
+      "expression": "((item) => { module.heldByAnArray(item); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "weaker-name-of-unknown-value.js",
+      "expression": "((item) => { module.heldByAMap(item); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "weaker-name-of-unknown-value.js",
+      "expression": "((item) => { module.readByObjectValues({ first: item }); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "weaker-name-of-unknown-value.js",
+      "expression": "((item) => { module.readBySlice([item]); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "weaker-name-of-unknown-value.js",
+      "expression": "((item) => { module.readByConcat([item]); return item.price; })({ price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "asserted-key.js",
+      "expression": "((item) => { module.assignedLater(item); return item.price; })({ note: 1, price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "asserted-key.js",
+      "expression": "((item) => { module.readFromAField(item); return item.price; })({ note: 1, price: 1 })",
+      "returns": -1
+    },
+    {
+      "module": "asserted-key.js",
+      "expression": "((item) => { module.readInALoop(item); return item.price; })({ note: 1, price: 1 })",
       "returns": -1
     }
   ]

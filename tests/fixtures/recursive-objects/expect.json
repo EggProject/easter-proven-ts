@@ -1,0 +1,91 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/changed-inside.ts",
+        "line": 17,
+        "contains": ["Contract not proven for return value.next.price of changedLocal"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/changed-inside.ts",
+        "line": 24,
+        "contains": ["Contract not proven for return value.next.next.price of changedDeeper"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/changed-inside.ts",
+        "line": 34,
+        "contains": [
+          "Contract violated: return value.next.price of changedByAFunction can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/changed-inside.ts",
+        "line": 40,
+        "contains": [
+          "Contract not proven for parameter given.price of changedParameter when it returns"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/changed-inside.ts",
+        "line": 40,
+        "contains": ["Contract not proven for return value.next.price of changedParameter"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/changed-inside.ts",
+        "line": 46,
+        "contains": [
+          "Contract not proven for parameter given.price of changedPartOfAParameter when it returns"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/changed-inside.ts",
+        "line": 46,
+        "contains": ["Contract not proven for return value.price of changedPartOfAParameter"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/changed-inside.ts",
+        "line": 52,
+        "contains": [
+          "Contract violated: return value.price of leadsToItself can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/changed-inside.ts",
+        "line": 59,
+        "contains": [
+          "Contract violated: return value.next.price of checkedOnce can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/changed-inside.ts",
+        "line": 70,
+        "contains": [
+          "Contract violated: return value.next.next.price of checkedTwice can break PositiveOrZeroNumber"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/parent-and-children.ts",
+        "line": 15,
+        "contains": ["Contract not proven for return value.children of rootOfTwo"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/parent-and-children.ts",
+        "line": 15,
+        "contains": ["Contract not proven for return value.price of rootOfTwo"]
+      }
+    ]
+  }
+}
