@@ -119,6 +119,8 @@ type Analyzer struct {
 	executions map[*shimast.Node]executionResult
 	// endingLoops are the loops of generators that end for every reader.
 	endingLoops map[*shimast.Node]bool
+	// mentions are the functions that code can run without naming them.
+	mentions    *functionMentions
 	diagnostics []driver.Diagnostic
 	options     configuration.Options
 	proved      int
@@ -158,6 +160,7 @@ func New(
 		listOperations:   nil,
 		executions:       map[*shimast.Node]executionResult{},
 		endingLoops:      map[*shimast.Node]bool{},
+		mentions:         nil,
 		ownership:        true,
 		library:          nil,
 		diagnostics:      nil,

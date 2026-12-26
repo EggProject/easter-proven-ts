@@ -38,9 +38,10 @@ func (analyzer *Analyzer) callTraversals(file *shimast.SourceFile, call *shimast
 		what = "new " + nodeText(file, callee) + "(...)"
 	}
 
-	for _, argument := range call.Arguments() {
+	for position, argument := range call.Arguments() {
 		if argument.Kind == shimast.KindSpreadElement || !analyzer.isIterable(argument) &&
-			!(isStandard && name != nil && slices.Contains(setComparisons(), name.Text())) {
+			!(isStandard && name != nil && slices.Contains(setComparisons(), name.Text())) ||
+			isStandard && !analyzer.walksParameter(signature, position) {
 			continue
 		}
 
@@ -52,6 +53,54 @@ func (analyzer *Analyzer) callTraversals(file *shimast.SourceFile, call *shimast
 	}
 
 	return found
+}
+
+// walksParameter reports whether a function of the standard library declares that it
+// reads the elements of an argument: its parameter is an iterable, an iterator, a
+// list, an object with keys, or a pattern of such values. A parameter of the type
+// any, unknown or of a type variable takes every value and promises no such thing.
+func (analyzer *Analyzer) walksParameter(signature *shimchecker.Signature, position int) bool {
+	if signature == nil || signature.Declaration() == nil {
+		return true
+	}
+
+	parameters := slices.DeleteFunc(slices.Clone(signature.Declaration().Parameters()),
+		func(parameter *shimast.Node) bool { return parameter.Name().Text() == "this" })
+	if len(parameters) == settings.EmptyLength {
+		return true
+	}
+
+	parameter := parameters[min(position, len(parameters)-singleArgument)]
+	if parameter.Type() == nil {
+		return true
+	}
+
+	declared := analyzer.checker.GetTypeFromTypeNode(parameter.Type())
+	if parameter.AsParameterDeclaration().DotDotDotToken != nil {
+		declared = analyzer.checker.GetIndexTypeOfType(declared, analyzer.checker.GetNumberType())
+	}
+
+	return analyzer.isWalked(declared)
+}
+
+// isWalked reports whether a type names a value that has elements or keys.
+func (analyzer *Analyzer) isWalked(declared *shimchecker.Type) bool {
+	switch {
+	case declared == nil:
+		return true
+	case declared.Flags()&shimchecker.TypeFlagsTypeParameter != noFlags:
+		limit := analyzer.checker.GetBaseConstraintOfType(declared)
+
+		return limit != nil && limit != declared && analyzer.isWalked(limit)
+	case declared.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
+		return slices.ContainsFunc(declared.Types(), analyzer.isWalked)
+	case declared.Flags()&shimchecker.TypeFlagsObject == noFlags:
+		return false
+	default:
+		return analyzer.hasIterator(declared) || analyzer.checker.GetPropertyOfType(declared, lengthProperty) != nil ||
+			analyzer.checker.GetPropertyOfType(declared, "keys") != nil ||
+			analyzer.checker.GetPropertyOfType(declared, "next") != nil
+	}
 }
 
 // setComparisons are the methods of a Set that read the keys of another value,
