@@ -6,6 +6,8 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // callbackRuns stand for all calls that the functions of the library make at one
@@ -58,8 +60,15 @@ func (flow *valueFlow) enterLibrary(call *callFlow, target *entity) {
 		flow.put(contents, made)
 	}
 
+	given := flow.callbacksAt(call.site, contents).given
 	if name == promiseFunction || !listed {
-		flow.put(flow.callbacksAt(call.site, contents).given, flow.resolver(call.site, contents))
+		flow.put(given, flow.resolver(call.site, contents))
+	}
+
+	// A callback of a Promise can get everything that is thrown. Any other callback
+	// gets what the function holds or makes.
+	if strings.HasPrefix(name, promiseTypeName) || !listed {
+		flow.move(flow.thrown, given)
 	}
 
 	flow.gather(call.receiver, contents, behaviour)
@@ -93,6 +102,14 @@ func (flow *valueFlow) enterLibrary(call *callFlow, target *entity) {
 	}
 
 	flow.runOwn(call, behaviour, contents)
+
+	if behaviour.deep && !slices.Contains(flow.trees, call.site) {
+		flow.trees = append(flow.trees, call.site)
+	}
+
+	if behaviour.flattens {
+		flow.flatten(call.site)
+	}
 
 	if !givesPrimitive(target.node) {
 		flow.move(contents, call.result)
@@ -213,8 +230,6 @@ func (flow *valueFlow) callbacksAt(site *shimast.Node, contents *valueCell) *cal
 	runs = &callbackRuns{given: newCell(), returned: newCell(), entered: map[*entity]bool{}}
 	flow.callbacks[site] = runs
 	flow.move(contents, runs.given)
-	flow.put(runs.given, flow.outside)
-	flow.move(flow.thrown, runs.given)
 	flow.move(flow.settle(site, runs.returned), contents)
 
 	return runs
@@ -285,8 +300,35 @@ func (flow *valueFlow) runOwn(call *callFlow, behaviour endingFunction, contents
 		flow.touch(call.site, contents)
 	}
 
+	for name := range strings.FieldsSeq(behaviour.calls) {
+		if name == thenMethod {
+			flow.move(flow.settle(call.site, contents), contents)
+		} else {
+			flow.runMember(call.site, contents, name, noArguments(), contents)
+		}
+	}
+
+	flow.convertNumbers(call)
+
 	for _, value := range append([]*valueCell{call.receiver}, call.arguments...) {
 		flow.each(value, func(held *entity) { flow.runOverridden(call.site, behaviour, held) })
+	}
+}
+
+// convertNumbers runs the conversion of an object that an assertion passes as a
+// number or a text, such as the index of at: a function of the library converts it.
+func (flow *valueFlow) convertNumbers(call *callFlow) {
+	if call.spread || call.site.Kind != shimast.KindCallExpression && call.site.Kind != shimast.KindNewExpression {
+		return
+	}
+
+	checker := flow.graph.analyzer.checker
+
+	for _, argument := range call.site.Arguments() {
+		current := checker.GetTypeAtLocation(argument)
+		if isPrimitiveType(current) || isAnyType(current) {
+			flow.convertValue(call.site, flow.of(argument))
+		}
 	}
 }
 
@@ -301,14 +343,14 @@ func (flow *valueFlow) touch(site *shimast.Node, value *valueCell) {
 	flow.convertValue(site, value)
 	flow.runMember(site, value, toJSONMember, noArguments(), value)
 	flow.move(flow.iterate(site, value), value)
-	flow.each(value, func(held *entity) { flow.runGetters(site, held, value, value) })
+	flow.each(value, func(held *entity) { flow.runGetters(site, held, value) })
 }
 
 // runGetters runs all accessors of an entity that give a value.
-func (flow *valueFlow) runGetters(site *shimast.Node, held *entity, receivers, result *valueCell) {
+func (flow *valueFlow) runGetters(site *shimast.Node, held *entity, result *valueCell) {
 	flow.family(held, map[*entity]bool{}, func(owner *entity) {
 		flow.each(owner.getters, func(accessor *entity) {
-			flow.runHidden(site, accessor, receivers, noArguments(), result)
+			flow.runHidden(site, accessor, flow.singleValue(held), noArguments(), result)
 		})
 	})
 }
@@ -317,20 +359,23 @@ func (flow *valueFlow) runGetters(site *shimast.Node, held *entity, receivers, r
 // of the library that it extends, and its constructor when the function makes a
 // new object of the same class.
 func (flow *valueFlow) runOverridden(site *shimast.Node, behaviour endingFunction, held *entity) {
-	if held.kind != objectEntity || !held.overrides || !isClass(held.node) {
+	isStatic := held.kind == classEntity
+	if !isStatic && held.kind != objectEntity || !isClass(held.node) ||
+		!flow.extendsLibrary(held.node, map[*shimast.Node]bool{}) {
 		return
 	}
 
-	if behaviour.species {
+	// Array.from and Promise.all make an object of the class that they are called on.
+	if behaviour.species || isStatic {
 		flow.runHidden(site, flow.class(held.node).held, newCell(), noArguments(), newCell())
 	}
 
-	if !behaviour.overrides {
+	if !behaviour.overrides && !isStatic {
 		return
 	}
 
 	for _, member := range held.node.Members() {
-		if flow.overridesLibrary(held.node, member) {
+		if isStaticMember(member) == isStatic && flow.overridesLibrary(held.node, member) {
 			flow.runHidden(
 				site, flow.function(member).held, flow.singleValue(held),
 				[]*valueCell{flow.singleValue(flow.outside)}, newCell(),
@@ -339,10 +384,28 @@ func (flow *valueFlow) runOverridden(site *shimast.Node, behaviour endingFunctio
 	}
 }
 
+// extendsLibrary reports whether a class extends, at any distance, a class of the
+// library or something that is not known.
+func (flow *valueFlow) extendsLibrary(class *shimast.Node, seen map[*shimast.Node]bool) bool {
+	heritage := baseExpression(class)
+	if heritage == nil || seen[class] {
+		return false
+	}
+
+	seen[class] = true
+	declarations := flow.declarationsOf(skipOuter(heritage))
+
+	return len(declarations) == settings.EmptyLength || slices.ContainsFunc(
+		declarations, func(declaration *shimast.Node) bool {
+			return !isClass(declaration) || flow.isForeign(declaration) || flow.extendsLibrary(declaration, seen)
+		},
+	)
+}
+
 // overridesLibrary reports whether a member of a class has the name of a member
 // of the class that it extends.
 func (flow *valueFlow) overridesLibrary(class, member *shimast.Node) bool {
-	if !isCode(member) || member.Kind == shimast.KindConstructor || isStaticMember(member) {
+	if !isCode(member) || member.Kind == shimast.KindConstructor {
 		return false
 	}
 
@@ -352,7 +415,13 @@ func (flow *valueFlow) overridesLibrary(class, member *shimast.Node) bool {
 	}
 
 	checker := flow.graph.analyzer.checker
-	base := checker.GetTypeAtLocation(baseClause(class))
+
+	extended := baseClause(class)
+	if isStaticMember(member) {
+		extended = baseExpression(class)
+	}
+
+	base := checker.GetTypeAtLocation(extended)
 
 	return base == nil || shimchecker.Checker_getTypeOfPropertyOfType(checker, base, name) != nil
 }

@@ -31,6 +31,13 @@ type valueFlow struct {
 	kinds   map[shimast.Kind]func(node *shimast.Node, into *valueCell)
 	unknown *entity
 	outside *entity
+	// ownLists says that a class of the project extends a list of the library.
+	ownLists bool
+	// trees are the calls of functions of the library that read whole trees.
+	trees []*shimast.Node
+	// runners are the codes of places that another code runs than the one around
+	// them: the base of a class without a constructor runs in its construction.
+	runners map[*shimast.Node]*shimast.Node
 	library map[*shimast.Node]*entity
 	// thrown is what a throw statement of the project throws.
 	thrown *valueCell
@@ -68,7 +75,7 @@ type classFlow struct {
 	passed *valueCell
 }
 
-func newValueFlow(graph *callGraph) *valueFlow {
+func (analyzer *Analyzer) newValueFlow(graph *callGraph, files []*shimast.SourceFile) *valueFlow {
 	flow := &valueFlow{
 		graph: graph, expressions: map[*shimast.Node]*valueCell{}, variables: map[*shimast.Symbol]*valueCell{},
 		functions: map[*shimast.Node]*functionFlow{}, classes: map[*shimast.Node]*classFlow{},
@@ -77,9 +84,11 @@ func newValueFlow(graph *callGraph) *valueFlow {
 		unknown: newEntity(unknownEntity, nil), outside: newEntity(outsideEntity, nil),
 		library: map[*shimast.Node]*entity{}, thrown: newCell(), handled: map[handling]*valueCell{},
 		resolvers: map[*shimast.Node]*entity{}, ending: endingFunctions(), bounds: map[*entity]*entity{},
-		callbacks: map[*shimast.Node]*callbackRuns{},
+		callbacks: map[*shimast.Node]*callbackRuns{}, ownLists: false, trees: nil,
+		runners: map[*shimast.Node]*shimast.Node{},
 	}
 	flow.put(flow.thrown, flow.outside)
+	flow.ownLists = analyzer.hasOwnLists(files)
 	flow.kinds = flow.expressionKinds()
 
 	return flow
@@ -97,6 +106,7 @@ func (flow *valueFlow) follow(files []*shimast.SourceFile) {
 	}
 
 	flow.spread()
+	flow.readAgain()
 
 	for _, call := range flow.calls {
 		flow.decide(call)
@@ -162,13 +172,19 @@ func (flow *valueFlow) of(node *shimast.Node) *valueCell {
 		return cell
 	}
 
-	cell := newCell()
+	cell, all := newCell(), newCell()
 	flow.expressions[node] = cell
 
+	flow.each(all, func(held *entity) {
+		if !flow.isExcluded(node, held) {
+			flow.put(cell, held)
+		}
+	})
+
 	if follow, found := flow.kinds[node.Kind]; found {
-		follow(node, cell)
+		follow(node, all)
 	} else {
-		flow.put(cell, flow.unknown)
+		flow.put(all, flow.unknown)
 	}
 
 	return cell
