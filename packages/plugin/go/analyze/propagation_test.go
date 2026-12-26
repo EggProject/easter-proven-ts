@@ -283,6 +283,8 @@ export function loop(amount: PositiveOrZeroNumber, limit: number): PositiveOrZer
 		test,
 		messages,
 		"[CP100] Contract violated: return value of minus",
+		// Twice zero is zero, so the loop never reaches a limit above it.
+		"[CP100] Contract violated: end of the while loop in loop",
 		"[CP100] Contract violated: return value of loop",
 	)
 }
