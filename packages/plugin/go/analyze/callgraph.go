@@ -75,7 +75,7 @@ func (analyzer *Analyzer) newCallGraph() *callGraph {
 		}
 	}
 
-	newValueFlow(graph).follow(files)
+	analyzer.newValueFlow(graph, files).follow(files)
 
 	for _, runs := range graph.runs {
 		slices.SortStableFunc(runs, func(left, right codeRun) int { return graph.order(left.site, right.site) })

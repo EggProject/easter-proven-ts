@@ -47,6 +47,10 @@ type endingFunction struct {
 	// simple says that a member of the object that it makes gives what the arguments
 	// hold, and never this object again.
 	simple bool
+	// calls are the names of the methods that it calls on what it gets.
+	calls string
+	// flattens says that it reads lists inside of lists as deep as its argument says.
+	flattens bool
 }
 
 // endingGroup are functions of the same interfaces that behave alike. The clause
@@ -105,10 +109,28 @@ func (function endingFunction) makingSimple() endingFunction {
 	return function
 }
 
+func (function endingFunction) calling(names string) endingFunction {
+	function.calls = names
+
+	return function
+}
+
+func (function endingFunction) flattening() endingFunction {
+	function.flattens = true
+
+	return function
+}
+
+func (function endingFunction) overriding() endingFunction {
+	function.overrides = true
+
+	return function
+}
+
 func behaving(way callbackWay) endingFunction {
 	return endingFunction{
 		clause: "", callbacks: way, converts: false, overrides: false, species: false, deep: false, held: false,
-		named: false, reveals: false, simple: false,
+		named: false, reveals: false, simple: false, calls: "", flattens: false,
 	}
 }
 
@@ -157,11 +179,14 @@ func listFunctions() []endingGroup {
 		{"Array", array, "copyWithin fill pop push reverse shift unshift", keeps},
 		{"Array", array, "splice", keeps.makingSame()},
 		{lists, array, "concat toSpliced with", keeps.makingSame()},
-		{lists, array, "filter flat flatMap map slice", runs.makingSame()},
-		{lists, array, "join toLocaleString toString", runs.runningOwn()},
-		{"ArrayConstructor", "sec-array.", "from fromAsync", runs.converting()},
+		{lists, array, "filter flatMap map slice", runs.makingSame()},
+		{lists, array, "flat", runs.makingSame().flattening()},
+		{lists, array, "join toString", runs.runningOwn()},
+		{lists, array, "toLocaleString", runs.runningOwn().readingTrees().calling("toLocaleString")},
+		{"ArrayConstructor", "sec-array.", "from", runs.converting()},
+		{"ArrayConstructor", "sec-array.", "fromAsync", runs.converting().calling(thenMethod)},
 		{"IteratorObject", "sec-iterator.prototype.", "drop every filter find flatMap forEach map reduce some take toArray",
-			runs},
+			runs.overriding().calling("next return")},
 		{"ArrayConstructor", "sec-array.", "isArray of", keeps},
 		{"IteratorConstructor", "sec-iterator.", "concat from zip zipKeyed", runs.converting()},
 		{"Generator", "sec-generator.prototype.", "next return throw", keeps},
@@ -183,7 +208,7 @@ func collectionFunctions() []endingGroup {
 		{"ReadonlySet", "sec-set.prototype.", "entries has keys values", keeps},
 		{"Set ReadonlySet", "sec-set.prototype.", "forEach", runs},
 		{"Set ReadonlySet", "sec-set.prototype.", "difference intersection isDisjointFrom isSubsetOf isSupersetOf " +
-			"symmetricDifference union", keeps.runningOwn()},
+			"symmetricDifference union", keeps.runningOwn().calling("has keys next")},
 		{"WeakSet", "sec-weakset.prototype.", "add delete has", keeps},
 		{"WeakRef", "sec-weak-ref.prototype.", "deref", keeps},
 		{"DisposableStack", "sec-disposablestack.prototype.", "adopt defer move use", keeps},
@@ -315,7 +340,7 @@ func objectFunctions() []endingGroup {
 }
 
 func promiseFunctions() []endingGroup {
-	running := behaving(runsCallbacks).runningOwn()
+	running := behaving(runsCallbacks).runningOwn().calling(thenMethod)
 
 	return []endingGroup{
 		{"PromiseConstructor", "sec-promise.", "all allSettled any race", running.makingSame()},
@@ -344,7 +369,7 @@ func constructingFunctions() []endingGroup {
 		{"", "sec-weakmap-iterable", "WeakMapConstructor.new", keeps.runningOwn()},
 		{"", "sec-set-iterable", "SetConstructor.new", keeps.runningOwn()},
 		{"", "sec-weakset-iterable", "WeakSetConstructor.new", keeps.runningOwn()},
-		{"", "sec-promise-executor", "PromiseConstructor.new", runs},
+		{"", "sec-promise-executor", "PromiseConstructor.new", runs.calling(thenMethod)},
 		{"", "sec-promise.withResolvers", "PromiseConstructor.withResolvers", runs},
 		{"", "sec-weak-ref-target", "WeakRefConstructor.new", keeps},
 		{"", "sec-disposablestack", "DisposableStackConstructor.new", keeps},

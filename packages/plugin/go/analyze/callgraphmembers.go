@@ -460,7 +460,7 @@ func (flow *valueFlow) copyOf(node *shimast.Node, value *valueCell) *valueCell {
 func (flow *valueFlow) copyMembers(site *shimast.Node, copied *entity, value *valueCell) {
 	flow.each(value, func(held *entity) {
 		flow.put(copied.copies, held)
-		flow.runGetters(site, held, value, flow.member(copied, anyMember))
+		flow.runGetters(site, held, flow.member(copied, anyMember))
 	})
 }
 

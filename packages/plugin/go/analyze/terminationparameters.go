@@ -9,9 +9,9 @@ import (
 )
 
 // areTwoLists reports whether two parameters of a function never hold the same
-// list: every call in the program shows it by itself (showsTwoLists). A program that
-// calls an exported function from outside sees a function of a package, whose end
-// its own check has to prove.
+// list: every call shows it by itself (showsTwoLists), and all calls stand in the
+// program. Nothing checks at the entry of a function that two lists differ, so one
+// that other programs can call stays open.
 func (analyzer *Analyzer) areTwoLists(first, second *shimast.Symbol) bool {
 	function := functionOfParameter(first)
 
@@ -148,17 +148,39 @@ func functionOfParameter(symbol *shimast.Symbol) *shimast.Node {
 // the arguments.
 func (analyzer *Analyzer) runsOnlyByName(function *shimast.Node, shows func(call *shimast.Node) bool) bool {
 	declaration := declarationOfFunction(function)
-	if declaration == nil {
+	if declaration == nil || isVisibleOutside(declaration) {
 		return false
 	}
 
 	name := declaration.Name()
 
 	return analyzer.everyNode(func(node *shimast.Node) bool {
-		return !analyzer.givesModule(node) && (node == name || !isNamed(node, nameText(name)) ||
-			isCalledName(node, shows) || declaration.Kind == shimast.KindMethodDeclaration && declaresName(node) ||
-			declaration.Kind != shimast.KindMethodDeclaration && !analyzer.canStandFor(node, declaration))
+		return node == name || !isNamed(node, nameText(name)) || isCalledName(node, shows) ||
+			declaration.Kind == shimast.KindMethodDeclaration && declaresName(node) ||
+			declaration.Kind != shimast.KindMethodDeclaration && !analyzer.canStandFor(node, declaration)
 	})
+}
+
+// isVisibleOutside reports whether another program can call a function by its name:
+// it is exported, it is a method without a private name, or its file is no module, so
+// that its name is known everywhere. TypeScript lets another program call a method
+// with the modifier private as list["add"](1). A name in an export specifier or in
+// export = is a mention that is no call.
+func isVisibleOutside(declaration *shimast.Node) bool {
+	switch declaration.Kind {
+	case shimast.KindMethodDeclaration:
+		return declaration.Name().Kind != shimast.KindPrivateIdentifier
+	case shimast.KindVariableDeclaration:
+		return isExportedVariable(declaration) || isGlobalName(declaration)
+	default:
+		return declaration.ModifierFlags()&shimast.ModifierFlagsExport != noFlags || isGlobalName(declaration)
+	}
+}
+
+// isGlobalName reports whether a declaration stands at the top of a file that is no
+// module.
+func isGlobalName(declaration *shimast.Node) bool {
+	return functionAround(declaration) == nil && sourceFileOf(declaration).ExternalModuleIndicator == nil
 }
 
 // declaresName reports whether a name is that of another declaration, which takes
@@ -298,41 +320,16 @@ func isNamed(node *shimast.Node, name string) bool {
 }
 
 // isCalledName reports whether a name is that of the function that a call runs whose
-// arguments are visible and pass a condition, or whether it takes the function under
-// the same name into another module.
+// arguments are visible and pass a condition.
 func isCalledName(name *shimast.Node, shows func(call *shimast.Node) bool) bool {
-	switch parent := name.Parent; parent.Kind {
-	case shimast.KindImportSpecifier, shimast.KindExportSpecifier:
-		return parent.PropertyName() == nil
-	case shimast.KindPropertyAccessExpression:
-		if parent.Name() == name {
-			name = parent
-		}
-	default:
+	if parent := name.Parent; parent.Kind == shimast.KindPropertyAccessExpression && parent.Name() == name {
+		name = parent
 	}
 
 	callee := withOuter(name)
 	call := callee.Parent
 
 	return call.Kind == shimast.KindCallExpression && call.Expression() == callee && !hidesArguments(call) && shows(call)
-}
-
-// givesModule reports whether a node makes an object of all exports of a module of
-// the program, which can give a function away without its name.
-func (analyzer *Analyzer) givesModule(node *shimast.Node) bool {
-	switch node.Kind {
-	case shimast.KindImportKeyword, shimast.KindImportEqualsDeclaration, shimast.KindNamespaceExport:
-		return true
-	case shimast.KindNamespaceImport:
-		symbol := analyzer.checker.GetSymbolAtLocation(node.Name())
-
-		return symbol == nil || slices.ContainsFunc(
-			analyzer.checker.SkipAlias(symbol).Declarations(), func(declaration *shimast.Node) bool {
-				return !sourceFileOf(declaration).IsDeclarationFile
-			})
-	default:
-		return false
-	}
 }
 
 // ownListField is the field that an expression such as this.items reads, when the

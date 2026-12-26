@@ -40,8 +40,13 @@ type missingEnd struct {
 
 // newCall is a call at a place without arguments.
 func (flow *valueFlow) newCall(site *shimast.Node, result *valueCell) *callFlow {
+	runner, found := flow.runners[site]
+	if !found {
+		runner = flow.graph.runner(site)
+	}
+
 	return &callFlow{
-		site: site, runner: flow.graph.runner(site), receiver: newCell(), result: result,
+		site: site, runner: runner, receiver: newCell(), result: result,
 		entered: map[*entity]bool{}, values: map[*entity]bool{}, arguments: noArguments(), missing: nil,
 		known: false, outside: false, unknown: false, spread: false, direct: false, constructs: false,
 	}
@@ -398,15 +403,19 @@ func (flow *valueFlow) enterClass(call *callFlow, target *entity) {
 func (flow *valueFlow) runMember(
 	site *shimast.Node, receivers *valueCell, name string, arguments []*valueCell, result *valueCell,
 ) {
-	use := flow.newUse(site, receivers, newCell())
-	use.name, use.named, use.hidden = name, true, true
-
 	flow.each(receivers, func(held *entity) {
-		if held.kind != outsideEntity && held.kind != libraryEntity {
-			flow.read(held, use)
+		if held.kind == outsideEntity || held.kind == libraryEntity {
+			return
 		}
+
+		// this is the object that has the method, and no other one of the place.
+		owner := flow.singleValue(held)
+		use := flow.newUse(site, owner, newCell())
+		use.name, use.named, use.hidden = name, true, true
+
+		flow.read(held, use)
+		flow.each(use.into, func(target *entity) { flow.runHidden(site, target, owner, arguments, result) })
 	})
-	flow.each(use.into, func(target *entity) { flow.runHidden(site, target, receivers, arguments, result) })
 }
 
 // runHidden runs a function at a place that does not call it by its arguments: an
