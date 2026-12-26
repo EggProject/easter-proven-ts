@@ -180,6 +180,19 @@ type memberIndex struct {
 	// callsHidden reports whether a function can have a type that cannot be
 	// called (hidesFunctions).
 	callsHidden func() bool
+	// foreign are the declarations with members that are no class and no object
+	// literal of the project, by the names of their members (collectForeign), and
+	// behindClass remembers what foreignMembers found.
+	foreign     func() map[string][]*shimast.Node
+	behindClass map[foreignKey][]memberFunction
+	// claimed are the classes whose type an assertion gives an object, or nil for
+	// the type any, by what the object is (collectClaimed).
+	claimed map[*shimast.Symbol][]*shimast.Node
+	// unseen are the types of objects that do not show who made the object, by
+	// the names of their members (collectUnseen), and fromAny those that a value
+	// of the type any gets.
+	unseen  map[string][]*shimchecker.Type
+	fromAny func() map[string][]*shimchecker.Type
 	// errorClasses are the types of the errors the project declares.
 	errorClasses []*shimchecker.Type
 	// typedCalls are the calls that show only the type of the function they run.
@@ -264,8 +277,15 @@ func (analyzer *Analyzer) memberEffects(callee, declaration *shimast.Node) *func
 		return invisibleEffects(declaration)
 	}
 
-	return analyzer.effectsOfMember(memberKey{name: name, kind: calledMember}, declaration,
-		analyzer.checker.GetTypeAtLocation(callee.Expression()))
+	key := memberKey{name: name, kind: calledMember}
+	receiver := analyzer.checker.GetTypeAtLocation(callee.Expression())
+
+	if analyzer.namesClass(skipOuter(callee.Expression())) {
+		// The name of a class always stands for that class.
+		return analyzer.effectsOfMember(key, declaration, receiver, nil)
+	}
+
+	return analyzer.effectsOfMember(key, declaration, receiver, analyzer.foreignMembers(name, receiver))
 }
 
 // namesVariable reports whether a member is a variable of a namespace or of an
@@ -290,23 +310,31 @@ func memberNameOf(access *shimast.Node) *shimast.Node {
 
 // effectsOfMember joins what the member TypeScript resolves, its overrides and
 // every function with its name do (named); without a declaration it resolves
-// none. Every call of the member gets the same result, so nobody may change it.
+// none. foreign are the functions of objects that no class of the project made
+// (foreignMembers). Every call of the member gets the same result, so nobody may
+// change it.
 func (analyzer *Analyzer) effectsOfMember(
-	key memberKey, declaration *shimast.Node, receiver *shimchecker.Type,
+	key memberKey, declaration *shimast.Node, receiver *shimchecker.Type, foreign []memberFunction,
 ) *functionEffects {
 	asked := joinedKey{
-		member: key, resolved: declaration, byName: false,
+		member: key, resolved: declaration, foreign: nil, byName: false,
 		ofArray: receiver != nil && analyzer.isArrayLike(receiver),
+	}
+
+	if len(foreign) > settings.EmptyLength {
+		asked.foreign = receiver
 	}
 
 	return analyzer.effects.joinedOnce(asked, func() *functionEffects {
 		result := noEffects(declaration)
 		analyzer.includeResolved(result, key, declaration)
 
-		for _, member := range analyzer.named(key, receiver) {
-			if member.declaration == nil || member.declaration != declaration {
-				result.include(analyzer.effectsBehind(member))
-			}
+		others := slices.DeleteFunc(slices.Concat(analyzer.named(key, receiver), foreign),
+			func(member memberFunction) bool {
+				return member.declaration != nil && member.declaration == declaration
+			})
+		for _, member := range others {
+			result.include(analyzer.effectsBehind(member))
 		}
 
 		named := analyzer.disturbanceByName(key)
@@ -374,7 +402,7 @@ func (analyzer *Analyzer) accessorEffects(node *shimast.Node, name string, kind 
 	}
 
 	effects := analyzer.effectsOfMember(key, analyzer.declaredAccessor(node, name, kind),
-		analyzer.checker.GetTypeAtLocation(node.Expression()))
+		analyzer.checker.GetTypeAtLocation(node.Expression()), nil)
 	if behind.changesNothing() {
 		return effects
 	}
@@ -459,7 +487,7 @@ func isAccessor(declaration *shimast.Node, kind memberKind) bool {
 // disturbanceByName is what the functions of the project that a member with a
 // name can run do not leave as it is.
 func (analyzer *Analyzer) disturbanceByName(key memberKey) disturbance {
-	asked := joinedKey{member: key, resolved: nil, byName: true, ofArray: false}
+	asked := joinedKey{member: key, resolved: nil, byName: true, ofArray: false, foreign: nil}
 
 	return analyzer.effects.joinedOnce(asked, func() *functionEffects {
 		result := noEffects(nil)
@@ -511,6 +539,9 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		declared:   map[*shimast.Node]map[memberKey]*shimast.Node{}, names: nil,
 		runs: map[memberKey][]memberFunction{}, inheriting: nil, holders: map[*shimast.Node]bool{},
 		disguised: false, generates: false, moves: false, callsHidden: sync.OnceValue(analyzer.hidesFunctions),
+		foreign: sync.OnceValue(analyzer.collectForeign), behindClass: map[foreignKey][]memberFunction{},
+		claimed: map[*shimast.Symbol][]*shimast.Node{},
+		unseen:  map[string][]*shimchecker.Type{}, fromAny: sync.OnceValue(analyzer.collectFromAny),
 		narrowed: map[*shimast.Symbol]bool{}, elementNarrowed: false,
 		misled: map[*shimast.Symbol]bool{}, loose: map[*shimast.Symbol]bool{},
 		named: map[askedMember][]memberFunction{}, replaced: map[string]bool{}, errorClasses: nil, givesErrors: false,
@@ -855,7 +886,7 @@ func (analyzer *Analyzer) isUncallable(member *shimast.Node) bool {
 	switch member.Kind {
 	case shimast.KindPropertyDeclaration, shimast.KindPropertyAssignment:
 		return !analyzer.holdsFunction(member.Initializer())
-	case shimast.KindShorthandPropertyAssignment:
+	case shimast.KindShorthandPropertyAssignment, shimast.KindParameter:
 		return !analyzer.holdsFunction(member.Name())
 	default:
 		return false
@@ -876,6 +907,10 @@ func (analyzer *Analyzer) declaredFunction(node *shimast.Node, name string) (*sh
 		return analyzer.functionValue(node.Initializer()), true
 	case shimast.KindShorthandPropertyAssignment:
 		return analyzer.functionOfSymbol(analyzer.checker.GetShorthandAssignmentValueSymbol(node)), true
+	case shimast.KindParameter:
+		// constructor(readonly run: () => void) declares a field, and the caller
+		// writes it.
+		return nil, isParameterProperty(node)
 	default:
 		return nil, false
 	}
@@ -969,8 +1004,8 @@ func (analyzer *Analyzer) canTypeBeCalled(current *shimchecker.Type) bool {
 // nameWrittenIn is the name a member of a class or an object literal is
 // written with, or anyName for another node and for a name that is not known.
 func (analyzer *Analyzer) nameWrittenIn(member *shimast.Node) (string, bool) {
-	if member.Parent == nil || !isClass(member.Parent) && member.Parent.Kind != shimast.KindObjectLiteralExpression ||
-		member.Name() == nil {
+	if member.Parent == nil || member.Name() == nil || !isParameterProperty(member) &&
+		!isClass(member.Parent) && member.Parent.Kind != shimast.KindObjectLiteralExpression {
 		return anyName, false
 	}
 

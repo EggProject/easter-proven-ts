@@ -86,9 +86,15 @@ func (analyzer *Analyzer) fits(owner, receiver *shimchecker.Type) bool {
 		return true
 	}
 
+	return analyzer.hasMembersOf(owner, receiver)
+}
+
+// hasMembersOf reports whether an object of one type has every member that
+// another type requires.
+func (analyzer *Analyzer) hasMembersOf(owner, receiver *shimchecker.Type) bool {
 	if receiver.Flags()&shimchecker.TypeFlagsUnion != noFlags {
 		return slices.ContainsFunc(receiver.Types(), func(member *shimchecker.Type) bool {
-			return analyzer.isReferenceType(member) && analyzer.fits(owner, member)
+			return analyzer.isReferenceType(member) && analyzer.hasMembersOf(owner, member)
 		})
 	}
 
@@ -106,8 +112,19 @@ func (analyzer *Analyzer) hasRequired(owner *shimchecker.Type, required *shimast
 	found := analyzer.checker.GetPropertyOfType(owner, required.Name())
 	declaration := required.ValueDeclaration()
 
-	return found != nil &&
+	return found != nil && !analyzer.isOtherValue(found, required) &&
 		(declaration == nil || !isHiddenMember(declaration) || found.ValueDeclaration() == declaration)
+}
+
+// isOtherValue reports whether a member has no value for one that has to be a
+// number, a string or another value that is no object.
+func (analyzer *Analyzer) isOtherValue(found, required *shimast.Symbol) bool {
+	wanted := shimchecker.Checker_getTypeOfSymbol(analyzer.checker, required)
+	given := shimchecker.Checker_getTypeOfSymbol(analyzer.checker, found)
+
+	return wanted.Flags()&shimchecker.TypeFlagsPrimitive != noFlags &&
+		given.Flags()&(shimchecker.TypeFlagsPrimitive|shimchecker.TypeFlagsObject) != noFlags &&
+		!analyzer.checker.IsTypeAssignableTo(given, wanted)
 }
 
 // isHiddenMember reports whether a member is private or protected.
@@ -123,16 +140,31 @@ func (analyzer *Analyzer) collectLoose(node *shimast.Node) {
 	case shimast.KindSpreadAssignment:
 		analyzer.loosen(analyzer.checker.GetTypeAtLocation(node.Expression()))
 	case shimast.KindCallExpression:
-		if writerName(calleeOf(node)) != assignMethod || !analyzer.declaredInStandardLibrary(node) {
-			return
-		}
-
-		for _, source := range node.Arguments()[min(singleArgument, len(node.Arguments())):] {
-			analyzer.loosen(analyzer.checker.GetTypeAtLocation(source))
-		}
+		analyzer.collectAssigned(node)
 	case shimast.KindAsExpression, shimast.KindTypeAssertionExpression:
 		analyzer.collectAsserted(node)
+	case shimast.KindTypePredicate:
+		analyzer.collectPromised(node)
 	default:
+	}
+}
+
+// collectAssigned records the objects whose members Object.assign copies.
+func (analyzer *Analyzer) collectAssigned(call *shimast.Node) {
+	if writerName(calleeOf(call)) != assignMethod || !analyzer.declaredInStandardLibrary(call) {
+		return
+	}
+
+	for _, source := range call.Arguments()[min(singleArgument, len(call.Arguments())):] {
+		analyzer.loosen(analyzer.checker.GetTypeAtLocation(source))
+	}
+}
+
+// collectPromised records the type that a predicate without a proof gives.
+func (analyzer *Analyzer) collectPromised(predicate *shimast.Node) {
+	promised := predicate.AsTypePredicateNode().Type
+	if promised != nil && !analyzer.provesPredicate(predicate.Parent) {
+		analyzer.collectUnseen(analyzer.checker.GetTypeAtLocation(promised))
 	}
 }
 
@@ -146,6 +178,7 @@ func (analyzer *Analyzer) collectAsserted(node *shimast.Node) {
 
 	if target.Flags()&shimchecker.TypeFlagsAny != noFlags || !analyzer.checker.IsTypeAssignableTo(source, target) {
 		analyzer.loosen(source)
+		analyzer.collectClaimed(source, target)
 	}
 }
 

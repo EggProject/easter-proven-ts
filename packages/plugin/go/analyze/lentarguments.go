@@ -192,13 +192,7 @@ func (walker *ownershipWalker) givenAway(lent *lentArgument) []*holder {
 // leave it alone, too. Any other call holds it.
 func (walker *ownershipWalker) heldUntilSettled(node *shimast.Node, lent *lentArgument, record *moveRecord) {
 	if walker.settlesHere(node) {
-		for _, current := range lent.holders {
-			if effect := walker.effectOn(current); effect != nil && effect.awaited == nil {
-				effect.awaited = lent.effect.awaited
-			}
-		}
-
-		walker.starts(node, lent)
+		walker.waitsFor(node, lent)
 
 		return
 	}
@@ -209,6 +203,22 @@ func (walker *ownershipWalker) heldUntilSettled(node *shimast.Node, lent *lentAr
 	record.stores = ", which uses it after its await at " +
 		walker.analyzer.location(sourceFileOf(lent.effect.awaited), lent.effect.awaited)
 	walker.moveInto(lent.node, mutable, record, "await the call where it is written")
+}
+
+// waitsFor records what a call that is awaited where it is written still uses
+// after its first await.
+func (walker *ownershipWalker) waitsFor(node *shimast.Node, lent *lentArgument) {
+	for _, current := range lent.holders {
+		if effect := walker.effectOn(current); effect != nil && effect.awaited == nil {
+			effect.awaited = lent.effect.awaited
+		}
+	}
+
+	if canAbandon(node, lent.effect.abandoned) {
+		walker.abandons(node, lent)
+	}
+
+	walker.starts(node, lent)
 }
 
 // settlesHere reports whether the promise a call returns is awaited where
@@ -228,7 +238,7 @@ func settlesHere(analyzer *Analyzer, node, function *shimast.Node) bool {
 	case placed.parent.Kind == shimast.KindAwaitExpression:
 		return true
 	case placed.parent.Kind == shimast.KindReturnStatement:
-		return !leavesThroughFinally(placed.parent)
+		return functionAround(placed.parent) == function && !leavesThroughFinally(placed.parent)
 	case placed.parent.Kind == shimast.KindArrowFunction:
 		return placed.parent == function
 	case placed.parent.Kind == shimast.KindArrayLiteralExpression:
@@ -478,12 +488,22 @@ func (walker *ownershipWalker) lentTo(
 
 		// An argument without a parameter gets into the function in arguments only.
 		if parameter := parameterAt(parameters, position.index); argument != nil && parameter != nil {
-			effect := walker.analyzer.atArgument(effects, arguments, index)
-			lent = append(lent, walker.lentThrough(argument, parameter, effect))
+			through := walker.lentThrough(argument, parameter, walker.analyzer.atArgument(effects, arguments, index))
+			through.reaches(walker.analyzer, walker.analyzer.parametersReached(parameters, arguments, index))
+
+			lent = append(lent, through)
 		}
 	}
 
 	return lent
+}
+
+// reaches sets what holds for an argument that can go to several parameters:
+// each of them has a type of its own.
+func (lent *lentArgument) reaches(analyzer *Analyzer, parameters []*shimast.Node) {
+	if len(parameters) > singleArgument {
+		lent.declared, lent.readonly = nil, all(parameters, analyzer.readonlyParameter)
+	}
 }
 
 // lentThrough is an argument with its holders that a parameter gets.
