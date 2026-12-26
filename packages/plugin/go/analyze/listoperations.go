@@ -152,10 +152,18 @@ func (analyzer *Analyzer) makesOwnList(node *shimast.Node) *shimchecker.Type {
 }
 
 // madeByProxy is the type of a Proxy that can be a list. Code that names Proxy
-// without new can make every value with it.
+// without new and without a call of Proxy.revocable can make every value with it.
 func (analyzer *Analyzer) madeByProxy(name *shimast.Node) *shimchecker.Type {
 	made := withOuter(name).Parent
-	if made.Kind != shimast.KindNewExpression || skipOuter(made.Expression()) != name {
+	call := callOf(made)
+
+	switch {
+	case made.Kind == shimast.KindNewExpression && skipOuter(made.Expression()) == name:
+	case made.Kind == shimast.KindPropertyAccessExpression && made.Name().Text() == "revocable" && call != nil &&
+		len(call.Arguments()) > settings.EmptyLength:
+		// The Proxy has the type of the object that it stands for.
+		made = call.Arguments()[settings.FirstArgument]
+	default:
 		return analyzer.checker.GetAnyType()
 	}
 
