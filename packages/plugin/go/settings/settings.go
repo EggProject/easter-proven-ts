@@ -18,9 +18,9 @@ const (
 	// LibraryPackage is the package of the library: only a contract declared
 	// in it is accepted.
 	LibraryPackage = NpmScope + "/types"
-	// RunForeverName is the function of the library for work that is endless on
-	// purpose.
-	RunForeverName = "runForever"
+	// RunForever is the function of the library for work that is endless on
+	// purpose: every message about a loop that is not proven to end names it.
+	RunForever = "runForever"
 	// PluginVersion is the version that "plugin version" prints. It is a
 	// placeholder, the same as in every package.json in packages/: no file
 	// states the version of a release after 0.2.3, its tag and its GitHub
@@ -69,6 +69,10 @@ const (
 	ExecutionStepLimit = 100_000
 	// ExecutionDepthLimit is how many calls an execution nests.
 	ExecutionDepthLimit = 200
+	// MaximumPairedMeasures is the number of measures of a loop up to which pairs
+	// of them are tried: each number that a loop changes gives two, and every
+	// further one adds a query for each other one.
+	MaximumPairedMeasures = 8
 	// LongestPadding is the length from which on the result of padStart is
 	// described by its length instead of its text: the filler is written out in the
 	// query as often as the length says.

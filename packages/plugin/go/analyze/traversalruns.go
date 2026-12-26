@@ -134,6 +134,8 @@ func (analyzer *Analyzer) executed(code *shimast.Node) executionResult {
 	result := executionResult{endless: nil, ends: false}
 
 	switch {
+	case analyzer.searchListReplacements().changed != "":
+		// Nothing says what the elements of an array are.
 	case code.Kind == shimast.KindSourceFile:
 		run := analyzer.newExecution(code)
 		leave := run.enter(run.outer)
@@ -163,6 +165,10 @@ func (analyzer *Analyzer) executed(code *shimast.Node) executionResult {
 // nothing is known about what ran before. A state that comes back there is no
 // proof of the opposite, because the program may never reach it.
 func (analyzer *Analyzer) endsAlone(found traversal) bool {
+	if analyzer.searchListReplacements().changed != "" {
+		return false
+	}
+
 	run := analyzer.newExecution(found.whole)
 	leave := run.enter(run.outer)
 

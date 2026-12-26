@@ -106,11 +106,22 @@ type Analyzer struct {
 	// unchanged remembers for each constant whether nothing in its module can
 	// change its object (isUnchanged).
 	unchanged map[*shimast.Symbol]bool
+	// growths remembers what the code of each loop can make larger (growthIn).
+	growths map[*shimast.Node]*growth
+	// uses remembers for each file where its variables are named (usesOf).
+	uses map[*shimast.SourceFile]map[*shimast.Symbol][]*shimast.Node
+	// accessors are the names of the getters and setters, once read.
+	accessors map[string]bool
+	// listOperations are the places that replace an operation of a list, once
+	// searched (replacedListOperation).
+	listOperations *listReplacements
 	// library is every contract of the library, ordered by name, once read.
 	library          []*Contract
 	workingDirectory string
 	// executions are what the runs of functions and modules showed.
-	executions  map[*shimast.Node]executionResult
+	executions map[*shimast.Node]executionResult
+	// endingLoops are the loops of generators that end for every reader.
+	endingLoops map[*shimast.Node]bool
 	diagnostics []driver.Diagnostic
 	options     configuration.Options
 	proved           int
@@ -144,6 +155,11 @@ func New(
 		summaries:        map[*shimast.Node]bool{},
 		unchanged:        map[*shimast.Symbol]bool{},
 		executions:       map[*shimast.Node]executionResult{},
+		endingLoops:      map[*shimast.Node]bool{},
+		growths:          map[*shimast.Node]*growth{},
+		uses:             map[*shimast.SourceFile]map[*shimast.Symbol][]*shimast.Node{},
+		accessors:        nil,
+		listOperations:   nil,
 		ownership:        true,
 		library:          nil,
 		diagnostics:      nil,
