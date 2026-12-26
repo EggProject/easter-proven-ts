@@ -1,0 +1,165 @@
+package analyze
+
+import (
+	"strconv"
+	"strings"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// violationPlace are the parameters of a helper that name a value and its place.
+const violationPlace = "name: string, location: string"
+
+// readingParameters are the first parameters of the helpers that read the elements of a
+// value.
+const readingParameters = "(held: any, read: (held: any) => any, "
+
+// givesMissing gives a missing value back as it is, so that the place which reads it ends
+// with the error that it has without the check.
+const givesMissing = "if (held === undefined || held === null) { return read(held); } "
+
+// guardHelpersSource generates the helpers of the checks that keep a loop from being
+// endless.
+func (edits *fileEdits) guardHelpersSource() string {
+	if !edits.asksSizes() && !edits.checksLimits && !edits.checksTypes && !edits.checksPlaces {
+		return ""
+	}
+
+	var source strings.Builder
+
+	source.WriteString(edits.grewSource())
+
+	for _, helper := range []struct {
+		source   func() string
+		isNeeded bool
+	}{
+		{edits.typedSource, edits.checksTypes},
+		{edits.sizeSource, edits.asksSizes()},
+		{edits.mappedSource, edits.checksMapped},
+		{edits.comparedSource, edits.checksComparisons},
+		{edits.targetSource, edits.checksTargets},
+		{edits.stepsSource, edits.checksSteps || edits.checksMapped || edits.checksComparisons},
+		{edits.elementsSource, edits.copiesSteps},
+		{edits.callbackSource, edits.checksCallbacks},
+		{edits.limitSource, edits.checksLimits},
+	} {
+		if helper.isNeeded {
+			source.WriteString(helper.source())
+		}
+	}
+
+	return source.String()
+}
+
+// asksSizes reports whether a check asks for the size of a value.
+func (edits *fileEdits) asksSizes() bool {
+	return edits.checksSizes || edits.checksCallbacks || edits.checksSteps || edits.copiesSteps ||
+		edits.checksMapped || edits.checksComparisons
+}
+
+// stops renders the call that stops a loop.
+func (edits *fileEdits) stops() string {
+	return edits.prefix + grewHelper + "(name, location); "
+}
+
+// roundsLimit renders the largest number of elements that a reader may take.
+func (edits *fileEdits) roundsLimit() string {
+	return "limit === undefined ? " + edits.prefix + sizeHelper + "(held, name, location) : " +
+		"typeof limit === \"number\" ? limit : " + edits.prefix + sizeHelper + "(limit, name, location)"
+}
+
+// grewSource is the helper that throws. The error has the name of every violation, so a
+// caller finds both alike.
+func (edits *fileEdits) grewSource() string {
+	return functionKeyword + edits.prefix + grewHelper + "(" + violationPlace +
+		", reason = \"other code changes its size while the loop runs\"): never { " +
+		"const violation = new RangeError(\"" + settings.ViolationPrefix +
+		"the loop that reads \" + name + \" (\" + location + " +
+		"\") was stopped: \" + reason + \", so the loop may never end\"); " +
+		"violation.name = \"ContractViolation\"; throw violation; } "
+}
+
+// typedSource is the helper that checks the type of a value. Without a value there is
+// nothing to read: the loop reads another one, as in text ?? "", or ends with an error of
+// its own.
+func (edits *fileEdits) typedSource() string {
+	return functionKeyword + edits.prefix + typedHelper +
+		"(held: any, isText: boolean, " + violationPlace + resultStart +
+		"return typeof held === \"string\" || !isText && ArrayBuffer.isView(held) || " +
+		"held === undefined || held === null ? held : " +
+		edits.prefix + grewHelper + "(name, location, \"the value is not what its type says\"); } "
+}
+
+func (edits *fileEdits) sizeSource() string {
+	return functionKeyword + edits.prefix + sizeHelper + "(held: any, " + violationPlace + "): number { " +
+		"const isView = ArrayBuffer.isView(held); const size: unknown = " +
+		"isView ? held.buffer.maxByteLength ?? held.byteLength : " + edits.prefix + isArrayHelper +
+		"(held) || held.size === undefined ? held.length : held.size; " +
+		"return typeof size === \"number\" && size <= (isView ? " + strconv.Itoa(longestBuffer) + " : " +
+		strconv.Itoa(longestArray) + ") ? size : " + edits.stops() + "} "
+}
+
+func (edits *fileEdits) mappedSource() string {
+	return functionKeyword + edits.prefix + mappedHelper + "(callback: any, " + violationPlace + resultStart +
+		"return function (this: any, ...values: any[]): any { return " + edits.prefix + stepsHelper +
+		"(callback.apply(this, values), " + namesHeld + " => held, name, location); }; } "
+}
+
+func (edits *fileEdits) comparedSource() string {
+	return functionKeyword + edits.prefix + comparedHelper + "(held: any, " + violationPlace + resultStart +
+		"return held === undefined || held === null ? held : { get size(): any { return held.size; }, " +
+		"has: (value: any): any => held.has(value), " +
+		"keys: (): any => " + edits.prefix + stepsHelper +
+		"(held, " + namesHeld + " => held.keys(), name, location) }; } "
+}
+
+func (edits *fileEdits) targetSource() string {
+	return functionKeyword + edits.prefix + targetHelper + "(write: (held: any) => void" + resultStart +
+		"return { set value(held: any) { write(held); } }; } "
+}
+
+func (edits *fileEdits) stepsSource() string {
+	return functionKeyword + edits.prefix + stepsHelper + readingParameters + violationPlace +
+		", limit?: any, lead = 0" + resultStart + givesMissing +
+		"return " + edits.prefix + countedHelper + "(held, read, name, location, limit, lead); } " +
+		functionKeyword + "* " + edits.prefix + countedHelper + readingParameters + violationPlace +
+		", limit: any, lead: number" + resultStart +
+		"let rounds = lead > 0 ? 0 : " + edits.roundsLimit() + statementEnd +
+		"for (const element of read(held)) { if (lead > 0) { lead--; if (lead === 0) { yield element; rounds = " +
+		edits.roundsLimit() + "; continue; } } else if (--rounds < 0) { " + edits.stops() + "} yield element; } } "
+}
+
+// elementsSource is the helper that reads all elements at once. A list with the iterator of
+// every list is read by its index, which costs less. Its length is asked before every step,
+// as that iterator does.
+func (edits *fileEdits) elementsSource() string {
+	return functionKeyword + edits.prefix + elementsHelper + readingParameters + violationPlace + ", limit?: any" +
+		resultStart + givesMissing +
+		"let rounds = " + edits.roundsLimit() + "; const source = read(held); const elements: any[] = []; " +
+		"if (source === held && " + edits.prefix + isArrayHelper + "(held) && held[Symbol.iterator] === " +
+		edits.prefix + listIterator + ") { " +
+		"for (let index = 0; index < held.length; index++) { if (index >= rounds) { " + edits.stops() +
+		"} elements[index] = held[index]; } return elements; } " +
+		"for (const element of source) { if (--rounds < 0) { " + edits.stops() +
+		"} elements[elements.length] = element; } return elements; } "
+}
+
+func (edits *fileEdits) callbackSource() string {
+	return functionKeyword + edits.prefix + callbackHelper +
+		"(held: any, run: (held: any, counted: any) => any, " + violationPlace + resultStart +
+		"let rounds = held === undefined || held === null ? 0 : " + edits.prefix + sizeHelper +
+		"(held, name, location); " +
+		"return run(held, (callback: any): any => typeof callback !== \"function\" ? callback : " +
+		"function (this: any, value: any, key: any, all: any): void { if (--rounds < 0) { " +
+		edits.stops() + "} callback.call(this, value, key, all); }); } "
+}
+
+func (edits *fileEdits) limitSource() string {
+	return functionKeyword + edits.prefix + limitHelper +
+		"(value: any, before: any, direction: number, " + violationPlace +
+		"): any { if (typeof value !== \"number\" || " +
+		"(direction === " + strconv.Itoa(int(neverRises)) + " ? value > before : " +
+		"direction === " + strconv.Itoa(int(neverFalls)) + " ? value < before : " +
+		"before === undefined ? value > " + strconv.Itoa(longestArray) + " : value !== before)) { " +
+		edits.stops() + "} return value; } "
+}

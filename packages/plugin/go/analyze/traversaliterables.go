@@ -20,6 +20,8 @@ type traversalSearch struct {
 	generators map[*shimast.Node]bool
 	// present are the variables that hold the key of the element that is read.
 	present map[*shimast.Symbol]bool
+	// reader is the expression that reads an iterator which was made somewhere else.
+	reader *shimast.Node
 	// lent are the parameters in the code that stand for the iterable itself.
 	lent map[*shimast.Symbol]*shimast.Node
 	// code runs between two elements.
@@ -60,7 +62,7 @@ func (search *traversalSearch) endOf(iterable *shimast.Node) string {
 		}
 	case shimast.KindIdentifier:
 		if made := search.analyzer.madeIterator(iterable); made != nil {
-			return search.withOtherElements().endOf(made)
+			return search.readBy(iterable).endOf(made)
 		}
 	case shimast.KindCallExpression:
 		if reason, known := search.endOfCall(iterable); known {
@@ -68,7 +70,7 @@ func (search *traversalSearch) endOf(iterable *shimast.Node) string {
 		}
 	case shimast.KindNewExpression:
 		if method := search.analyzer.ownIterator(iterable); method != nil {
-			return search.endOfIterator(method)
+			return search.readBy(iterable).endOfIterator(method)
 		}
 	default:
 	}
@@ -125,9 +127,7 @@ func (search *traversalSearch) endOfCall(call *shimast.Node) (string, bool) {
 		return "", false
 	case name.Text() == "matchAll":
 		// Each match begins behind the one before.
-		if !search.runsNothing() {
-			analyzer.guardType(callee.Expression(), isText)
-		}
+		search.guardText(callee.Expression())
 
 		return "", true
 	case isLazy(name.Text(), returned):
@@ -170,6 +170,17 @@ func (search *traversalSearch) withOtherElements() *traversalSearch {
 	inner.present = nil
 
 	return &inner
+}
+
+// readBy is withOtherElements for an iterator that an expression only reads. The first
+// one that does so stands where the traversal is.
+func (search *traversalSearch) readBy(reader *shimast.Node) *traversalSearch {
+	inner := search.withOtherElements()
+	if inner.reader == nil {
+		inner.reader = reader
+	}
+
+	return inner
 }
 
 // endOfMapped is why the elements that the function of flatMap gives for one element
@@ -296,9 +307,7 @@ func (search *traversalSearch) endOfValue(iterable *shimast.Node, current *shimc
 
 	switch kind {
 	case fixedCollection:
-		search.guardFixed(iterable)
-
-		return ""
+		return search.guardFixed(iterable)
 	case listCollection, keyedCollection:
 		return search.growthOf(iterable)
 	default:

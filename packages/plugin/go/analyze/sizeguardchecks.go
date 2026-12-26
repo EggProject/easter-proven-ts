@@ -1,8 +1,10 @@
 package analyze
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
+	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 
@@ -12,7 +14,11 @@ import (
 // The helpers of the checks that keep a loop from being endless. sizeOf gives the
 // number of elements of a value, and grew throws. steps reads an iterable and counts,
 // callback counts the calls of a function, limit checks a value that a loop reads, and
-// typed checks that a value is what its type says.
+// typed checks that a value is what its type says. elements is steps for a place where
+// nothing runs between two elements: it reads all of them and returns a list. counted is
+// the generator behind steps. target runs a function with the value that a pattern gets
+// from an outer one, mapped counts the elements of each value that a function returns, and
+// compared gives a method of a Set the keys of another one.
 const (
 	sizeHelper     = "_sizeOf"
 	grewHelper     = "_grew"
@@ -20,44 +26,50 @@ const (
 	callbackHelper = "_callback"
 	limitHelper    = "_limit"
 	typedHelper    = "_typed"
+	elementsHelper = "_elements"
+	countedHelper  = "_counted"
+	targetHelper   = "_target"
+	mappedHelper   = "_mapped"
+	comparedHelper = "_compared"
+	// listIterator is the iterator of every array, captured when the module loads.
+	listIterator = "_listIterator"
 )
 
 // stateBase begins the names of the variables that the checks declare.
 const stateBase = "_state"
+
+// anyType is the type of the names in the checks: they hold values whose type may not be
+// true.
+const anyType = ": any"
+
+// The parts of the emitted code that several checks share.
+const (
+	assignment    = " = "
+	blockEnd      = " }"
+	statementEnd  = "; "
+	valueStart    = "(("
+	parameterName = "held"
+	resultStart   = "): any { "
+	callEnd       = "), "
+	// namesHeld is the parameter list of a function that gets the value which is read.
+	namesHeld = settings.OpenParenthesis + parameterName + anyType + settings.CloseParenthesis + anyType
+)
 
 // longestArray is the largest length of an array, and more than an engine gives a Set or
 // a Map
 // (https://tc39.es/ecma262/multipage/indexed-collections.html#sec-properties-of-array-instances).
 const longestArray = 1<<32 - 1
 
+// longestBuffer is the largest number of bytes that a buffer may have
+// (https://tc39.es/ecma262/multipage/abstract-operations.html#sec-toindex).
+const longestBuffer = 1<<53 - 1
+
 // guardSizes writes the checks of the loops and traversals of a node and of those below
 // it: the ones outside first, so that insertClosing closes them last.
 func (analyzer *Analyzer) guardSizes(edits *fileEdits, node *shimast.Node) {
-	guards := analyzer.guards
-
-	if held := guards.rounds[node]; held != nil {
-		analyzer.guardRounds(edits, node, held)
-	}
-
-	if limits := guards.reads[node]; limits != nil {
-		analyzer.guardLimits(edits, node, limits)
-	}
-
-	if held := guards.steps[node]; held != nil {
-		edits.checksSteps = true
-		edits.wrap(node, edits.prefix+stepsHelper+"((", "), "+analyzer.guardedName(edits, held))
-		edits.insertClosing(held.End(), "), (held: any): any => (held")
-	}
-
-	if guard, isGuarded := guards.types[node]; isGuarded {
-		edits.checksTypes = true
-		edits.wrap(node, edits.prefix+typedHelper+"(", argumentSeparator+strconv.FormatBool(guard == isText)+
-			argumentSeparator+analyzer.guardedName(edits, node))
-	}
-
-	if guards.callbacks[node] {
-		analyzer.guardCallback(edits, node)
-	}
+	analyzer.guardLoop(edits, node)
+	analyzer.guardReading(edits, node)
+	analyzer.guardValue(edits, node)
 
 	node.ForEachChild(func(part *shimast.Node) bool {
 		analyzer.guardSizes(edits, part)
@@ -66,16 +78,82 @@ func (analyzer *Analyzer) guardSizes(edits *fileEdits, node *shimast.Node) {
 	})
 }
 
+// guardLoop writes the checks that stand around a loop.
+func (analyzer *Analyzer) guardLoop(edits *fileEdits, node *shimast.Node) {
+	guards := analyzer.guards
+
+	if guard, isGuarded := guards.rounds[node]; isGuarded {
+		analyzer.guardRounds(edits, node, guard)
+	}
+
+	if limits := guards.reads[node]; limits != nil {
+		analyzer.guardLimits(edits, node, limits)
+	}
+}
+
+// guardReading writes the checks of what reads the elements of a value.
+func (analyzer *Analyzer) guardReading(edits *fileEdits, node *shimast.Node) {
+	guards := analyzer.guards
+
+	if patterns := guards.moved[node]; patterns != nil {
+		analyzer.movePatterns(edits, node, patterns)
+	}
+
+	if guard, isGuarded := guards.steps[node]; isGuarded {
+		analyzer.guardSteps(edits, node, guard)
+	}
+}
+
+// guardValue writes the checks that get a value or a function and give one back.
+func (analyzer *Analyzer) guardValue(edits *fileEdits, node *shimast.Node) {
+	guards := analyzer.guards
+
+	if held := guards.mapped[node]; held != nil {
+		edits.checksMapped = true
+		edits.wrapCall(node, mappedHelper, analyzer.guardedName(edits, held))
+	}
+
+	if guards.comparisons[node] {
+		edits.checksComparisons = true
+		edits.wrapCall(node, comparedHelper, analyzer.guardedName(edits, node))
+	}
+
+	if guard, isGuarded := guards.types[node]; isGuarded {
+		edits.checksTypes = true
+		edits.wrapCall(node, typedHelper,
+			strconv.FormatBool(guard == isText)+argumentSeparator+analyzer.guardedName(edits, node))
+	}
+
+	if guards.callbacks[node] {
+		analyzer.guardCallback(edits, node)
+	}
+}
+
 // guardedName renders the arguments that name a value and its place in a violation.
 func (analyzer *Analyzer) guardedName(edits *fileEdits, held *shimast.Node) string {
 	return javaScriptString(nodeText(edits.file, held)) + argumentSeparator +
-		javaScriptString(analyzer.location(edits.file, held)) + ")"
+		javaScriptString(analyzer.location(edits.file, held)) + settings.CloseParenthesis
+}
+
+// startOf is where the text of a node starts, behind the comments in front of it.
+func (edits *fileEdits) startOf(node *shimast.Node) int {
+	return skipTrivia(edits.file.Text(), node.Pos())
 }
 
 // wrap inserts text around a node.
 func (edits *fileEdits) wrap(node *shimast.Node, before, behind string) {
-	edits.insert(skipTrivia(edits.file.Text(), node.Pos()), before)
-	edits.insertClosing(node.End(), behind)
+	edits.insert(edits.startOf(node), before)
+	edits.closeAt(node, behind)
+}
+
+// wrapCall makes a node the first argument of a helper; the others follow it.
+func (edits *fileEdits) wrapCall(node *shimast.Node, helper, others string) {
+	edits.wrap(node, edits.prefix+helper+settings.OpenParenthesis, argumentSeparator+others)
+}
+
+// closeAt inserts the text that closes a check around a node.
+func (edits *fileEdits) closeAt(node *shimast.Node, text string) {
+	edits.insertClosing(edits.startOf(node), node.End(), text)
 }
 
 // wrapLoop declares a variable in front of a loop, also of its labels, in a block of its
@@ -86,29 +164,111 @@ func (edits *fileEdits) wrapLoop(loop *shimast.Node, declaration string) {
 		statement = statement.Parent
 	}
 
-	edits.wrap(statement, "{ let "+declaration+"; ", " }")
+	edits.wrap(statement, "{ let "+declaration+statementEnd, blockEnd)
+}
+
+// guardSteps gives a reader the elements of a value from something that counts them. A
+// pattern of an assignment moves into a function that gets the value; one of a
+// declaration is written by movePatterns.
+func (analyzer *Analyzer) guardSteps(edits *fileEdits, node *shimast.Node, guard stepGuard) {
+	switch {
+	case node.Kind == shimast.KindArrayBindingPattern:
+	case isArrayPattern(node):
+		edits.checksTargets = true
+		edits.wrap(node, edits.prefix+targetHelper+valueStart+parameterName+anyType+"): void => { (",
+			assignment+analyzer.countedName(edits, parameterName, guard)+"); }).value")
+	default:
+		// The name of the method that gives the iterator stands behind the value.
+		view := callEnd + namesHeld + " => (" + parameterName
+		if guard.held != node {
+			view += chainText(guard.held)
+		}
+
+		edits.wrap(node, edits.noteSteps(guard)+valueStart, callEnd+analyzer.guardedPlace(edits, guard)+chainText(node))
+		edits.closeAt(guard.held, view)
+	}
+}
+
+// countedName renders the counted elements of a value that has a name.
+func (analyzer *Analyzer) countedName(edits *fileEdits, name string, guard stepGuard) string {
+	return edits.noteSteps(guard) + settings.OpenParenthesis + name + argumentSeparator + namesHeld + " => " +
+		parameterName + argumentSeparator + analyzer.guardedPlace(edits, guard)
+}
+
+// noteSteps is the name of the helper that counts the elements of a value.
+func (edits *fileEdits) noteSteps(guard stepGuard) string {
+	if guard.isCopied {
+		edits.copiesSteps = true
+
+		return edits.prefix + elementsHelper
+	}
+
+	edits.checksSteps = true
+
+	return edits.prefix + stepsHelper
+}
+
+// guardedPlace renders the last arguments of the helpers that count elements.
+func (analyzer *Analyzer) guardedPlace(edits *fileEdits, guard stepGuard) string {
+	place := strings.TrimSuffix(analyzer.guardedName(edits, guard.held), settings.CloseParenthesis)
+
+	switch {
+	case guard.lead > settings.EmptyLength:
+		return place + argumentSeparator + cmp.Or(guard.limit, undefinedText) + argumentSeparator +
+			strconv.Itoa(guard.lead) + settings.CloseParenthesis
+	case guard.limit != "":
+		return place + argumentSeparator + guard.limit + settings.CloseParenthesis
+	default:
+		return place + settings.CloseParenthesis
+	}
+}
+
+// chainText is what keeps an optional chain alive behind a value that gets a check: the
+// question mark of its first link ends all of it, and the check cuts it into two.
+func chainText(value *shimast.Node) string {
+	access := value.Parent
+	if !isMemberRead(access) || access.Expression() != value ||
+		access.Flags&shimast.NodeFlagsOptionalChain == noFlags || access.QuestionDotToken() != nil {
+		return ""
+	}
+
+	if access.Kind == shimast.KindElementAccessExpression {
+		return "?."
+	}
+
+	return "?"
 }
 
 // guardRounds counts the rounds of a for...of statement. An array, a Set or a Map that
 // gets no element has at most as many rounds as elements at the start.
-func (analyzer *Analyzer) guardRounds(edits *fileEdits, loop, held *shimast.Node) {
-	edits.checksSizes = true
+func (analyzer *Analyzer) guardRounds(edits *fileEdits, loop *shimast.Node, guard stepGuard) {
+	held := guard.held
 	name := edits.stateName()
 	value, rounds := name+"_value", name+"_rounds"
 
-	edits.wrapLoop(loop, value+": any, "+rounds+" = 0")
+	edits.wrapLoop(loop, value+anyType+argumentSeparator+rounds+assignment+strconv.Itoa(settings.Zero))
 
 	place := analyzer.guardedName(edits, held)
-	edits.wrap(held, "("+value+" = (", "), "+rounds+" = "+edits.prefix+sizeHelper+"("+value+argumentSeparator+place+
-		argumentSeparator+value+")")
+	size := edits.prefix + sizeHelper + settings.OpenParenthesis + cmp.Or(guard.limit, value) + argumentSeparator +
+		place
 
-	check := "if (--" + rounds + " < 0) { " + edits.prefix + grewHelper + "(" + place + "; } "
+	if guard.limit == strconv.Itoa(longestArray) {
+		size = guard.limit
+		edits.checksPlaces = true
+	} else {
+		edits.checksSizes = true
+	}
+
+	edits.wrap(held, settings.OpenParenthesis+value+assignment+settings.OpenParenthesis,
+		callEnd+rounds+assignment+size+argumentSeparator+value+settings.CloseParenthesis+chainText(held))
+
+	check := "if (--" + rounds + " < 0) { " + edits.prefix + grewHelper + settings.OpenParenthesis + place + "; } "
 
 	body := loop.Statement()
 	if body.Kind == shimast.KindBlock {
-		edits.insert(skipTrivia(edits.file.Text(), body.Pos())+len("{"), " "+check)
+		edits.insert(edits.startOf(body)+len("{"), settings.Space+check)
 	} else {
-		edits.wrap(body, "{ "+check, " }")
+		edits.wrap(body, "{ "+check, blockEnd)
 	}
 }
 
@@ -117,7 +277,7 @@ func (analyzer *Analyzer) guardRounds(edits *fileEdits, loop, held *shimast.Node
 func (analyzer *Analyzer) guardLimits(edits *fileEdits, loop *shimast.Node, limits map[*shimast.Node]limitGuard) {
 	edits.checksLimits = true
 
-	reads := make([]*shimast.Node, 0, len(limits))
+	reads := make([]*shimast.Node, settings.EmptyLength, len(limits))
 	for read := range limits {
 		reads = append(reads, read)
 	}
@@ -137,15 +297,18 @@ func (analyzer *Analyzer) guardLimits(edits *fileEdits, loop *shimast.Node, limi
 		}
 
 		names[text] = edits.stateName()
-		declaration += names[text] + ": any = " + firstLimit(read, limits[read])
+		declaration += names[text] + anyType + assignment + firstLimit(read, limits[read])
 	}
 
 	edits.wrapLoop(loop, declaration)
 
 	for _, read := range reads {
 		state := names[nodeText(edits.file, read)]
-		edits.wrap(read, "("+state+" = "+edits.prefix+limitHelper+"(", argumentSeparator+state+argumentSeparator+
-			strconv.Itoa(int(limits[read]))+argumentSeparator+analyzer.guardedName(edits, read)+")")
+		direction := strconv.Itoa(int(limits[read]))
+		others := []string{"", state, direction, analyzer.guardedName(edits, read)}
+
+		edits.wrap(read, settings.OpenParenthesis+state+assignment+edits.prefix+limitHelper+settings.OpenParenthesis,
+			strings.Join(others, argumentSeparator)+settings.CloseParenthesis)
 	}
 }
 
@@ -171,9 +334,9 @@ func (analyzer *Analyzer) guardCallback(edits *fileEdits, call *shimast.Node) {
 	callback := call.Arguments()[settings.FirstArgument]
 	held := skipOuter(call.Expression()).Expression()
 
-	edits.wrap(call, edits.prefix+callbackHelper+"((", "), "+analyzer.guardedName(edits, held))
-	edits.insertClosing(held.End(), "), (held: any, counted: any): any => (held")
-	edits.wrap(callback, "counted(", ")")
+	edits.wrap(call, edits.prefix+callbackHelper+valueStart, callEnd+analyzer.guardedName(edits, held))
+	edits.closeAt(held, "), (held: any, counted: any): any => (held")
+	edits.wrap(callback, "counted(", settings.CloseParenthesis)
 }
 
 // stateName is a new name for the state of a check.
@@ -181,69 +344,4 @@ func (edits *fileEdits) stateName() string {
 	edits.states++
 
 	return edits.prefix + stateBase + strconv.Itoa(edits.states)
-}
-
-// guardHelpersSource generates the helpers of the checks that keep a loop from being
-// endless. The error has the name of every violation, so a caller finds both alike.
-func (edits *fileEdits) guardHelpersSource() string {
-	if !edits.checksSizes && !edits.checksSteps && !edits.checksCallbacks && !edits.checksLimits && !edits.checksTypes {
-		return ""
-	}
-
-	const (
-		place  = "name: string, location: string"
-		growth = "other code changes its size while the loop runs"
-		untrue = "the value is not what its type says"
-	)
-
-	source := functionKeyword + edits.prefix + grewHelper + "(" + place + ", reason = \"" + growth + "\"): never { " +
-		"const violation = new RangeError(\"" + settings.ViolationPrefix +
-		"the loop that reads \" + name + \" (\" + location + " +
-		"\") was stopped: \" + reason + \", so the loop may never end\"); " +
-		"violation.name = \"ContractViolation\"; throw violation; } "
-
-	if edits.checksTypes {
-		// Without a value there is nothing to read: the loop reads another one, as in
-		// text ?? "", or ends with an error of its own.
-		source += functionKeyword + edits.prefix + typedHelper + "(held: any, isText: boolean, " + place + "): any { " +
-			"return typeof held === \"string\" || !isText && ArrayBuffer.isView(held) || " +
-			"held === undefined || held === null ? held : " +
-			edits.prefix + grewHelper + "(name, location, \"" + untrue + "\"); } "
-	}
-
-	if edits.checksSizes || edits.checksSteps || edits.checksCallbacks {
-		source += functionKeyword + edits.prefix + sizeHelper + "(held: any, " + place + "): number { " +
-			"const size: unknown = " + edits.prefix + isArrayHelper +
-			"(held) || held.size === undefined ? held.length : held.size; " +
-			"return typeof size === \"number\" && size <= " + strconv.Itoa(longestArray) + " ? size : " +
-			edits.prefix + grewHelper + "(name, location); } "
-	}
-
-	if edits.checksSteps {
-		source += functionKeyword + "* " + edits.prefix + stepsHelper +
-			"(held: any, read: (held: any) => any, " + place + "): any { " +
-			"let rounds = " + edits.prefix + sizeHelper + "(held, name, location); " +
-			"for (const element of read(held)) { if (--rounds < 0) { " + edits.prefix + grewHelper +
-			"(name, location); } yield element; } } "
-	}
-
-	if edits.checksCallbacks {
-		source += functionKeyword + edits.prefix + callbackHelper +
-			"(held: any, run: (held: any, counted: any) => any, " + place + "): any { " +
-			"let rounds = " + edits.prefix + sizeHelper + "(held, name, location); " +
-			"return run(held, (callback: any): any => typeof callback !== \"function\" ? callback : " +
-			"function (this: any, value: any, key: any, all: any): void { if (--rounds < 0) { " +
-			edits.prefix + grewHelper + "(name, location); } callback.call(this, value, key, all); }); } "
-	}
-
-	if edits.checksLimits {
-		source += functionKeyword + edits.prefix + limitHelper +
-			"(value: any, before: any, direction: number, " + place + "): any { if (typeof value !== \"number\" || " +
-			"(direction === " + strconv.Itoa(int(neverRises)) + " ? value > before : " +
-			"direction === " + strconv.Itoa(int(neverFalls)) + " ? value < before : " +
-			"before === undefined ? value > " + strconv.Itoa(longestArray) + " : value !== before)) { " +
-			edits.prefix + grewHelper + "(name, location); } return value; } "
-	}
-
-	return source
 }

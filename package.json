@@ -152,6 +152,7 @@
     "tests/fixtures/termination-members-correct",
     "tests/fixtures/termination-members-wrong",
     "tests/fixtures/termination-outside-code",
+    "tests/fixtures/termination-outside-iterators",
     "tests/fixtures/termination-own-fields-correct",
     "tests/fixtures/termination-own-fields-wrong",
     "tests/fixtures/termination-own-lists-correct",

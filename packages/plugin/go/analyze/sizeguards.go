@@ -1,10 +1,10 @@
 package analyze
 
 import (
+	"slices"
+
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
-
-	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // sizeGuards are the checks that the emitted code makes while it reads a list, a Set
@@ -15,15 +15,24 @@ import (
 // when it does. The check counts the rounds or compares the length; it does not ask
 // which code has run, so nothing can hide from it.
 //
+// The steps of an iterator are such code too: an object of another program behind the
+// type of a list can give elements without an end while the loop itself runs nothing. So
+// every value is counted that is not proven to be a list of the program's own making.
+//
 // The method is the one of a termination contract: a size that has to fall is checked
 // while the program runs (https://arxiv.org/abs/1808.02101).
 type sizeGuards struct {
-	// rounds are the for...of statements whose rounds are counted, with the expression
-	// of the value whose size limits them.
-	rounds map[*shimast.Node]*shimast.Node
-	// steps are the iterables that a function of the library reads, with the expression
-	// of the value whose size limits the steps.
-	steps map[*shimast.Node]*shimast.Node
+	// rounds are the for...of statements whose rounds are counted.
+	rounds map[*shimast.Node]stepGuard
+	// steps are the iterables whose elements are counted while something else than a
+	// for...of statement reads them. A pattern stands for the value that it reads.
+	steps map[*shimast.Node]stepGuard
+	// moved are the patterns that a declaration reads behind itself, by the declaration.
+	moved map[*shimast.Node][]*shimast.Node
+	// mapped are the functions of flatMap whose results are counted.
+	mapped map[*shimast.Node]*shimast.Node
+	// comparisons are the values whose keys a method of a Set reads.
+	comparisons map[*shimast.Node]bool
 	// callbacks are the calls of forEach of a Set or a Map whose callback is counted.
 	callbacks map[*shimast.Node]bool
 	// reads are the limits that a round of a loop reads.
@@ -38,8 +47,10 @@ type sizeGuards struct {
 
 func newSizeGuards() *sizeGuards {
 	return &sizeGuards{
-		rounds: map[*shimast.Node]*shimast.Node{}, steps: map[*shimast.Node]*shimast.Node{},
-		callbacks: map[*shimast.Node]bool{}, reads: map[*shimast.Node]map[*shimast.Node]limitGuard{},
+		rounds: map[*shimast.Node]stepGuard{}, steps: map[*shimast.Node]stepGuard{},
+		moved: map[*shimast.Node][]*shimast.Node{}, mapped: map[*shimast.Node]*shimast.Node{},
+		comparisons: map[*shimast.Node]bool{},
+		callbacks:   map[*shimast.Node]bool{}, reads: map[*shimast.Node]map[*shimast.Node]limitGuard{},
 		types: map[*shimast.Node]typeGuard{}, readers: map[*shimast.Node]bool{},
 	}
 }
@@ -48,9 +59,11 @@ func newSizeGuards() *sizeGuards {
 type typeGuard int
 
 const (
+	// noGuard is a value that is asked for nothing.
+	noGuard typeGuard = iota
 	// isText is a text: its letters stay the same, and its methods are those of the
 	// library.
-	isText typeGuard = iota + 1
+	isText
 	// isView is a typed array, whose number of elements has a limit.
 	isView
 )
@@ -70,13 +83,18 @@ const (
 
 // guardGrowth makes sure that code from outside of the program cannot make a traversal
 // endless, and is the reason why it can when no check can stand there.
-func (search *traversalSearch) guardGrowth(held *shimast.Node, isAlone bool) string {
+func (search *traversalSearch) guardGrowth(held *shimast.Node) string {
 	analyzer := search.analyzer
-	if isAlone || analyzer.holdsOwnCollection(held) || search.runsNothing() || search.countsSteps(held) {
+	if analyzer.holdsOwnCollection(held) || search.countsSteps(held) ||
+		search.runsNothing() && search.countsReader() {
 		return ""
 	}
 
 	name := nodeText(sourceFileOf(held), held)
+	if search.runsNothing() {
+		return "an object of another program can stand behind the type of " + name + ", and it " + addsElement + name +
+			" in every step; the emitted code cannot count the elements here"
+	}
 
 	return "code that the program does not show can run between two elements, such as a setter of another program, " +
 		"and it " + addsElement + name + "; the emitted code cannot count the elements here"
@@ -92,60 +110,156 @@ func (analyzer *Analyzer) guardType(value *shimast.Node, guard typeGuard) {
 	}
 }
 
-// guardFixed makes sure that a text or a typed array that a traversal reads is one,
-// where code runs that could add elements to another value. A value that can also be a
-// list is not asked, because growthOf judges the list and counts its rounds.
-func (search *traversalSearch) guardFixed(value *shimast.Node) {
-	if search.runsNothing() {
-		return
+// guardFixed makes sure that a text or a typed array that a traversal reads is one, and
+// is the reason why that is not known. An object of another program behind one of these
+// types has an iterator of its own. A value that can also be a list is not asked, because
+// growthOf judges the list and counts its elements.
+func (search *traversalSearch) guardFixed(value *shimast.Node) string {
+	guard := search.analyzer.fixedKind(value)
+
+	switch {
+	case guard == noGuard:
+		return ""
+	case isArrayPattern(value):
+	case guard == isText:
+		search.guardText(value)
+
+		return ""
+	case !search.runsNothing():
+		search.analyzer.guardType(value, isView)
+	default:
 	}
 
+	// A typed array never gets longer than its buffer may get, so its elements are counted
+	// also where something reads on after a pause.
+	if search.analyzer.makesCollection(value) || search.countsFixed(value) {
+		return ""
+	}
+
+	name := nodeText(sourceFileOf(value), value)
+
+	return "an object of another program can stand behind the type of " + name +
+		" and give elements without an end; the emitted code cannot count them here"
+}
+
+// guardText makes the emitted code check a text that a traversal reads, where neither the
+// expression nor the entry of the function makes sure of it.
+func (search *traversalSearch) guardText(value *shimast.Node) {
+	if !search.runsNothing() || !search.analyzer.isCheckedText(value) {
+		search.analyzer.guardType(value, isText)
+	}
+}
+
+// fixedKind is what a value has to be when its type allows only texts and typed arrays, or
+// noGuard when it allows another value.
+func (analyzer *Analyzer) fixedKind(value *shimast.Node) typeGuard {
 	guard := isText
 
-	kinds := []*shimchecker.Type{search.analyzer.checker.GetTypeAtLocation(value)}
-	if kinds[settings.FirstElement].Flags()&shimchecker.TypeFlagsUnion != noFlags {
-		kinds = kinds[settings.FirstElement].Types()
-	}
-
-	for _, kind := range kinds {
+	for _, kind := range membersOf(analyzer.checker.GetTypeAtLocation(value)) {
 		switch {
 		case kind.Flags()&(shimchecker.TypeFlagsStringLike|shimchecker.TypeFlagsNullable) != noFlags:
-		case search.analyzer.collectionOf(kind) == fixedCollection:
+		case analyzer.collectionOf(kind) == fixedCollection:
 			guard = isView
 		default:
-			return
+			return noGuard
 		}
 	}
 
-	search.analyzer.guardType(value, guard)
+	return guard
+}
+
+// membersOf are the types of a union, or the type alone.
+func membersOf(kind *shimchecker.Type) []*shimchecker.Type {
+	if kind.Flags()&shimchecker.TypeFlagsUnion != noFlags {
+		return kind.Types()
+	}
+
+	return []*shimchecker.Type{kind}
+}
+
+// isCheckedText reports whether an expression is a text for certain: a written one, or a
+// parameter that nothing assigns and whose type the function checks at its entry.
+func (analyzer *Analyzer) isCheckedText(expression *shimast.Node) bool {
+	expression = skipOuter(expression)
+	if isPrimitiveLiteral(expression) || expression.Kind == shimast.KindTemplateExpression {
+		return true
+	}
+
+	symbol := analyzer.namedVariable(expression)
+	if symbol == nil || symbol.ValueDeclaration() == nil || symbol.ValueDeclaration().Kind != shimast.KindParameter {
+		return false
+	}
+
+	return analyzer.isCheckedParameter(symbol.ValueDeclaration()) && !analyzer.isAssignedAnywhere(symbol)
+}
+
+// isCheckedParameter reports whether the check at the entry of a function makes sure that a
+// parameter is a text.
+func (analyzer *Analyzer) isCheckedParameter(declaration *shimast.Node) bool {
+	parameter := declaration.AsParameterDeclaration()
+	if parameter.Type == nil || parameter.DotDotDotToken != nil || parameter.QuestionToken != nil ||
+		declaration.Name().Kind != shimast.KindIdentifier {
+		return false
+	}
+
+	checked := analyzer.shapeOf(parameter.Type)
+
+	return analyzer.checker.GetTypeFromTypeNode(parameter.Type).Flags()&shimchecker.TypeFlagsStringLike != noFlags &&
+		checked.kind == shapeScalar && checked.contract.DefinitionError == nil
 }
 
 // holdsOwnCollection reports whether no code outside of the program can reach an array,
 // a Set or a Map: the expression makes it without a method that other code can replace,
-// or a constant of a module holds it that no other file and no other value gets.
+// the call makes it for a rest parameter that alone holds it, or a constant of a module
+// holds it that no other file and no other value gets.
 func (analyzer *Analyzer) holdsOwnCollection(expression *shimast.Node) bool {
 	expression = skipOuter(expression)
 
 	switch expression.Kind {
 	case shimast.KindArrayLiteralExpression:
-		return true
+		// The pattern of an assignment reads a list, and is none.
+		return !isArrayPattern(expression)
 	case shimast.KindNewExpression:
 		return analyzer.makesCollection(expression)
 	case shimast.KindCallExpression:
-		callee := skipOuter(expression.Expression())
-		if accessedName(callee) == nil || !analyzer.makesCollection(expression) {
-			return false
-		}
-
-		object := skipOuter(callee.Expression())
-
-		return object.Kind == shimast.KindIdentifier && analyzer.isGlobalLibrary(object) ||
-			isPrimitiveLiteral(object) || analyzer.holdsOwnCollection(object)
+		return analyzer.makesOwnCollection(expression)
+	case shimast.KindArrayBindingPattern:
+		return isRestParameter(expression.Parent)
 	case shimast.KindIdentifier:
-		root := analyzer.rootOf(expression)
+		return analyzer.namesOwnCollection(expression)
+	default:
+		return false
+	}
+}
 
-		return root.origin == moduleOrigin && !root.isPath && !isVisibleOutside(root.symbol.ValueDeclaration()) &&
-			analyzer.neverGrows(root.symbol)
+// makesOwnCollection is holdsOwnCollection for a call: it makes the value, and the method
+// is one of the library.
+func (analyzer *Analyzer) makesOwnCollection(call *shimast.Node) bool {
+	callee := skipOuter(call.Expression())
+	if accessedName(callee) == nil || !analyzer.makesCollection(call) {
+		return false
+	}
+
+	object := skipOuter(callee.Expression())
+
+	return object.Kind == shimast.KindIdentifier && analyzer.isGlobalLibrary(object) ||
+		isPrimitiveLiteral(object) || analyzer.holdsOwnCollection(object)
+}
+
+// namesOwnCollection is holdsOwnCollection for a name.
+func (analyzer *Analyzer) namesOwnCollection(name *shimast.Node) bool {
+	root := analyzer.rootOf(name)
+	if root.symbol == nil || root.isPath {
+		return false
+	}
+
+	declaration := root.symbol.ValueDeclaration()
+
+	switch root.origin {
+	case parameterOrigin:
+		return isRestParameter(declaration) && analyzer.holdsAlone(root.symbol)
+	case moduleOrigin:
+		return !isVisibleOutside(declaration) && analyzer.neverGrows(root.symbol)
 	default:
 		return false
 	}
@@ -153,27 +267,21 @@ func (analyzer *Analyzer) holdsOwnCollection(expression *shimast.Node) bool {
 
 // runsNothing reports whether the code between two elements runs no other code.
 func (search *traversalSearch) runsNothing() bool {
-	if search.others {
-		return false
+	return !search.others && !slices.ContainsFunc(search.code, func(code *shimast.Node) bool {
+		return code != nil && slices.ContainsFunc(calledParts(code), func(part *shimast.Node) bool {
+			return part != nil && !search.analyzer.runsNoOtherCode(part)
+		})
+	})
+}
+
+// calledParts are the parts of a function that a call runs, or the code itself.
+func calledParts(code *shimast.Node) []*shimast.Node {
+	function := skipOuter(code)
+	if !isFunctionExpression(function) {
+		return []*shimast.Node{code}
 	}
 
-	for _, code := range search.code {
-		if code == nil {
-			continue
-		}
-
-		if function := skipOuter(code); isFunctionExpression(function) {
-			for _, part := range append(parameterCode(function), function.Body()) {
-				if part != nil && !search.analyzer.runsNoOtherCode(part) {
-					return false
-				}
-			}
-		} else if !search.analyzer.runsNoOtherCode(code) {
-			return false
-		}
-	}
-
-	return true
+	return append(parameterCode(function), function.Body())
 }
 
 // runsNoOtherCode reports whether code consists of statements, written values and
@@ -191,29 +299,22 @@ func (analyzer *Analyzer) runsNoOtherCode(node *shimast.Node) bool {
 		return true
 	case shimast.KindIdentifier:
 		return isNameOfDeclaration(node) || analyzer.namesOwnVariable(node)
-	case shimast.KindBinaryExpression:
-		if !joinsWithoutCode(node.AsBinaryExpression().OperatorToken.Kind) {
-			return false
-		}
-	case shimast.KindPrefixUnaryExpression:
-		if node.AsPrefixUnaryExpression().Operator != shimast.KindExclamationToken {
-			return false
-		}
-	case shimast.KindVariableDeclarationList:
-		if node.Flags&shimast.NodeFlagsUsing != noFlags {
-			return false
-		}
+	case shimast.KindBinaryExpression, shimast.KindPrefixUnaryExpression, shimast.KindVariableDeclarationList:
+		return isQuietForm(node) && analyzer.partsRunNoOtherCode(node)
 	case shimast.KindBlock, shimast.KindEmptyStatement, shimast.KindExpressionStatement, shimast.KindIfStatement,
 		shimast.KindVariableStatement, shimast.KindVariableDeclaration, shimast.KindReturnStatement,
 		shimast.KindBreakStatement, shimast.KindContinueStatement, shimast.KindLabeledStatement,
 		shimast.KindThrowStatement, shimast.KindConditionalExpression, shimast.KindParenthesizedExpression,
 		shimast.KindAsExpression, shimast.KindSatisfiesExpression, shimast.KindNonNullExpression,
-		shimast.KindTypeOfExpression, shimast.KindVoidExpression, shimast.KindConstKeyword,
-		shimast.KindExclamationToken, shimast.KindQuestionToken, shimast.KindColonToken:
+		shimast.KindTypeOfExpression, shimast.KindVoidExpression:
+		return analyzer.partsRunNoOtherCode(node)
 	default:
-		return isPrimitiveLiteral(node) || node.Kind >= shimast.KindFirstToken && node.Kind <= shimast.KindLastToken
+		return isWrittenToken(node)
 	}
+}
 
+// partsRunNoOtherCode is runsNoOtherCode for every part of a node.
+func (analyzer *Analyzer) partsRunNoOtherCode(node *shimast.Node) bool {
 	runsNothing := true
 
 	node.ForEachChild(func(part *shimast.Node) bool {
@@ -223,6 +324,18 @@ func (analyzer *Analyzer) runsNoOtherCode(node *shimast.Node) bool {
 	})
 
 	return runsNothing
+}
+
+// isQuietForm reports whether an operator, or the keyword of a declaration, runs no code.
+func isQuietForm(node *shimast.Node) bool {
+	switch node.Kind {
+	case shimast.KindBinaryExpression:
+		return joinsWithoutCode(node.AsBinaryExpression().OperatorToken.Kind)
+	case shimast.KindPrefixUnaryExpression:
+		return node.AsPrefixUnaryExpression().Operator == shimast.KindExclamationToken
+	default:
+		return node.Flags&shimast.NodeFlagsUsing == noFlags
+	}
 }
 
 // joinsWithoutCode reports whether an operator converts none of its operands.
@@ -252,101 +365,10 @@ func (analyzer *Analyzer) namesOwnVariable(name *shimast.Node) bool {
 	return sourceFileOf(declaration) == sourceFileOf(name)
 }
 
-// countsSteps notes the check that counts the elements of a value while they are read,
-// and reports whether there is a place for it.
-func (search *traversalSearch) countsSteps(held *shimast.Node) bool {
-	analyzer := search.analyzer
-	collection := wholeChoice(held)
-	read := collection
-
-	if access := collection.Parent; access.Kind == shimast.KindPropertyAccessExpression ||
-		access.Kind == shimast.KindElementAccessExpression {
-		call := callOf(access)
-		if call != nil && access.Flags&shimast.NodeFlagsOptionalChain == noFlags {
-			if viewed, _ := analyzer.viewOf(call); viewed != call && skipOuter(viewed) == skipOuter(collection) {
-				read = withOuter(call)
-			}
-		}
-	}
-
-	if generator := enclosingFunction(held); generator != nil && makesGenerator(generator) {
-		// The steps of a generator run with every reader of it. One that stops and goes
-		// on later may add elements meanwhile.
-		if !analyzer.knownReadersEnd(generator) {
-			return false
-		}
-	} else if !isInside(held, search.whole) {
-		return false
-	}
-
-	return analyzer.countsAt(collection, read)
-}
-
-// wholeChoice is the outermost expression whose value is the one of an expression, or
-// another one of the same kind: values in values ?? [].
-func wholeChoice(expression *shimast.Node) *shimast.Node {
-	for {
-		expression = withOuter(expression)
-
-		switch parent := expression.Parent; parent.Kind {
-		case shimast.KindConditionalExpression:
-			if parent.AsConditionalExpression().Condition == expression {
-				return expression
-			}
-		case shimast.KindBinaryExpression:
-			if !skipsRightSide(parent.AsBinaryExpression().OperatorToken.Kind) {
-				return expression
-			}
-		default:
-			return expression
-		}
-
-		expression = expression.Parent
-	}
-}
-
-// countsAt notes the check for the place that reads an iterable: the statement counts
-// its rounds, forEach the calls of its callback, and every other place gets an iterator
-// that counts its steps.
-func (analyzer *Analyzer) countsAt(collection, read *shimast.Node) bool {
-	guards := analyzer.guards
-
-	switch parent := read.Parent; parent.Kind {
-	case shimast.KindForOfStatement:
-		if parent.Expression() != read || isForAwait(parent) {
-			return false
-		}
-
-		guards.rounds[parent] = collection
-
-		return true
-	case shimast.KindYieldExpression:
-	case shimast.KindPropertyAccessExpression:
-		call := callOf(parent)
-		if call == nil || parent.Flags&shimast.NodeFlagsOptionalChain != noFlags {
-			return false
-		}
-
-		if read == collection {
-			isForEach := parent.Name().Text() == forEachMethod && !holdsPause(call)
-			guards.callbacks[call] = isForEach
-
-			return isForEach
-		}
-	case shimast.KindCallExpression:
-		name := accessedName(skipOuter(parent.Expression()))
-		if name == nil || !analyzer.callsStandardLibrary(parent) ||
-			parent.Arguments()[settings.FirstArgument] != read ||
-			name.Text() != "from" && name.Text() != "groupBy" {
-			return false
-		}
-	default:
-		return false
-	}
-
-	guards.steps[read] = collection
-
-	return true
+// isRestParameter reports whether a declaration is a parameter that takes all further
+// arguments: the call makes its array.
+func isRestParameter(declaration *shimast.Node) bool {
+	return declaration.Kind == shimast.KindParameter && declaration.AsParameterDeclaration().DotDotDotToken != nil
 }
 
 // holdsPause reports whether an expression holds an await or a yield, which cannot

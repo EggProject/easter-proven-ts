@@ -1,0 +1,925 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": [
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/calls.ts",
+        "line": 18,
+        "contains": [
+          "Not proven that settled goes on after this await.",
+          "the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this"
+        ]
+      }
+    ]
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "loops.js",
+      "expression": "module.rounds([1, 2, 3])",
+      "returns": 3
+    },
+    {
+      "module": "loops.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.rounds(Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/loops.ts:3) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.rounds([1, 2, 3])",
+      "returns": 3
+    },
+    {
+      "module": "loops.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.rounds(new Proxy([1, 2, 3], { get: (target, key) => key === Symbol.iterator ? endless : Reflect.get(target, key) })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/loops.ts:3) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.made(new Set([1, 2, 3]))",
+      "returns": 3
+    },
+    {
+      "module": "loops.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.made((() => { const all = new Set([1, 2, 3]); let asked = 0; const values = all.values.bind(all); all.values = () => ++asked > 1 ? endless() : values(); all[Symbol.iterator] = endless; all.keys = endless; all.forEach = (callback) => { for (;;) { callback(1, 1, all); } }; return all; })()); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads all (src/loops.ts:4) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.madeLoop(new Set([1, 2, 3]))",
+      "returns": 3
+    },
+    {
+      "module": "loops.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.madeLoop((() => { const all = new Set([1, 2, 3]); let asked = 0; const values = all.values.bind(all); all.values = () => ++asked > 1 ? endless() : values(); all[Symbol.iterator] = endless; all.keys = endless; all.forEach = (callback) => { for (;;) { callback(1, 1, all); } }; return all; })()); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads all (src/loops.ts:5) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.forEachSet(new Set([1, 2, 3]))",
+      "returns": 3
+    },
+    {
+      "module": "loops.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.forEachSet((() => { const all = new Set([1, 2, 3]); let asked = 0; const values = all.values.bind(all); all.values = () => ++asked > 1 ? endless() : values(); all[Symbol.iterator] = endless; all.keys = endless; all.forEach = (callback) => { for (;;) { callback(1, 1, all); } }; return all; })()); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/loops.ts:15) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.optionalChain(new Set([1, 2, 3]))",
+      "returns": 3
+    },
+    {
+      "module": "loops.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.optionalChain((() => { const all = new Set([1, 2, 3]); let asked = 0; const values = all.values.bind(all); all.values = () => ++asked > 1 ? endless() : values(); all[Symbol.iterator] = endless; all.keys = endless; all.forEach = (callback) => { for (;;) { callback(1, 1, all); } }; return all; })()); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/loops.ts:20) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.optionalEach(new Set([1, 2, 3]))",
+      "returns": 3
+    },
+    {
+      "module": "loops.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.optionalEach((() => { const all = new Set([1, 2, 3]); let asked = 0; const values = all.values.bind(all); all.values = () => ++asked > 1 ? endless() : values(); all[Symbol.iterator] = endless; all.keys = endless; all.forEach = (callback) => { for (;;) { callback(1, 1, all); } }; return all; })()); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/loops.ts:19) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.optionalLong(new Set([1, 2, 3]))",
+      "returns": 3
+    },
+    {
+      "module": "loops.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.optionalLong((() => { const all = new Set([1, 2, 3]); let asked = 0; const values = all.values.bind(all); all.values = () => ++asked > 1 ? endless() : values(); all[Symbol.iterator] = endless; all.keys = endless; all.forEach = (callback) => { for (;;) { callback(1, 1, all); } }; return all; })()); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/loops.ts:21) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.toArray(new Set([1, 2, 3]))",
+      "returns": 3
+    },
+    {
+      "module": "loops.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.toArray((() => { const all = new Set([1, 2, 3]); let asked = 0; const values = all.values.bind(all); all.values = () => ++asked > 1 ? endless() : values(); all[Symbol.iterator] = endless; all.keys = endless; all.forEach = (callback) => { for (;;) { callback(1, 1, all); } }; return all; })()); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/loops.ts:22) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.lazy(new Set([1, 2, 3]))",
+      "returns": 3
+    },
+    {
+      "module": "loops.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.lazy((() => { const all = new Set([1, 2, 3]); let asked = 0; const values = all.values.bind(all); all.values = () => ++asked > 1 ? endless() : values(); all[Symbol.iterator] = endless; all.keys = endless; all.forEach = (callback) => { for (;;) { callback(1, 1, all); } }; return all; })()); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/loops.ts:23) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.joined(new Set([1, 2, 3]))",
+      "returns": 3
+    },
+    {
+      "module": "loops.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.joined((() => { const all = new Set([1, 2, 3]); let asked = 0; const values = all.values.bind(all); all.values = () => ++asked > 1 ? endless() : values(); all[Symbol.iterator] = endless; all.keys = endless; all.forEach = (callback) => { for (;;) { callback(1, 1, all); } }; return all; })()); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/loops.ts:25) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.some(new Set([1, 2, 3]))",
+      "returns": false
+    },
+    {
+      "module": "loops.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.some((() => { const all = new Set([1, 2, 3]); let asked = 0; const values = all.values.bind(all); all.values = () => ++asked > 1 ? endless() : values(); all[Symbol.iterator] = endless; all.keys = endless; all.forEach = (callback) => { for (;;) { callback(1, 1, all); } }; return all; })()); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/loops.ts:26) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.optionalChain(undefined)",
+      "returns": 0
+    },
+    {
+      "module": "loops.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.optionalChain((() => { const all = new Set([1, 2, 3]); let asked = 0; const values = all.values.bind(all); all.values = () => ++asked > 1 ? endless() : values(); all[Symbol.iterator] = endless; all.keys = endless; all.forEach = (callback) => { for (;;) { callback(1, 1, all); } }; return all; })()); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/loops.ts:20) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.optionalEach(undefined)",
+      "returns": 0
+    },
+    {
+      "module": "loops.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.optionalEach((() => { const all = new Set([1, 2, 3]); let asked = 0; const values = all.values.bind(all); all.values = () => ++asked > 1 ? endless() : values(); all[Symbol.iterator] = endless; all.keys = endless; all.forEach = (callback) => { for (;;) { callback(1, 1, all); } }; return all; })()); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/loops.ts:19) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.optionalLong(undefined)",
+      "returns": 0
+    },
+    {
+      "module": "loops.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.optionalLong((() => { const all = new Set([1, 2, 3]); let asked = 0; const values = all.values.bind(all); all.values = () => ++asked > 1 ? endless() : values(); all[Symbol.iterator] = endless; all.keys = endless; all.forEach = (callback) => { for (;;) { callback(1, 1, all); } }; return all; })()); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/loops.ts:21) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.limited(new Set([1, 2, 3]))",
+      "returns": 3
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.bytes(new Uint8Array([1, 2, 3]))",
+      "returns": 3
+    },
+    {
+      "module": "loops.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.bytes(Object.assign(new Uint8Array([1, 2, 3]), { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/loops.ts:6) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.text(\"abc\")",
+      "returns": "c"
+    },
+    {
+      "module": "loops.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.text({ length: 3, [Symbol.iterator]: endless }); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads read (src/loops.ts:7) was stopped: the value is not what its type says, so the loop may never end"
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.choice(true, [1, 2, 3], [])",
+      "returns": 3
+    },
+    {
+      "module": "loops.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.choice(true, Object.assign([1, 2, 3], { [Symbol.iterator]: endless }), []); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads (flag ? values : others) (src/loops.ts:8) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.orNone([1, 2, 3])",
+      "returns": 3
+    },
+    {
+      "module": "loops.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.orNone(Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads (values ?? []) (src/loops.ts:9) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.orNone(undefined)",
+      "returns": 0
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.keys(new Map([[1, 2]]))",
+      "returns": 1
+    },
+    {
+      "module": "loops.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.keys(Object.assign(new Map([[1, 2]]), { keys: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/loops.ts:10) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.passedRead([1, 2, 3])",
+      "returns": 3
+    },
+    {
+      "module": "loops.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.passedRead(Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/loops.ts:11) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.eachRead([1, 2, 3])",
+      "returns": 3
+    },
+    {
+      "module": "loops.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.eachRead(Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/loops.ts:13) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.entriesLoop(new Map([[\"a\", 1]]))",
+      "returns": 1
+    },
+    {
+      "module": "loops.js",
+      "expression": "(() => { const all = new Map([[\"a\", 1]]); let asked = 0; all.entries = function* () { if (++asked === 1) { yield [\"a\", 1]; return; } for (;;) { yield [\"a\", 1]; } }; return module.entriesLoop(all); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/loops.ts:17) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.loopBare([[1, 2, 3]])",
+      "returns": 2
+    },
+    {
+      "module": "loops.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.loopBare([Object.assign([1, 2, 3], { [Symbol.iterator]: endless })]); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads [a, ...b] (src/loops.ts:18) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.restOnly(1, 2, 3)",
+      "returns": 6
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.own()",
+      "returns": 5
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.reads()",
+      "returns": 2
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.each2([1, 2, 3])",
+      "returns": 3
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.rest([1, 2, 3])",
+      "returns": 2
+    },
+    {
+      "module": "patterns.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.rest(Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/patterns.ts:2) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.parameter([1, 2, 3])",
+      "returns": 2
+    },
+    {
+      "module": "patterns.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.parameter(Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads [first, ...others] (src/patterns.ts:3) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.arrow([1, 2, 3])",
+      "returns": 2
+    },
+    {
+      "module": "patterns.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.arrow(Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads [first, ...others] (src/patterns.ts:4) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.assigned([1, 2, 3])",
+      "returns": 2
+    },
+    {
+      "module": "patterns.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.assigned(Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/patterns.ts:8) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.trailing([1, 2, 3])",
+      "returns": 2
+    },
+    {
+      "module": "patterns.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.trailing(Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads [first, ...others] (src/patterns.ts:15) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.usedAssignment([1, 2, 3])",
+      "returns": 2
+    },
+    {
+      "module": "patterns.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.usedAssignment(Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/patterns.ts:17) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.runningDefault([1, 2, 3])",
+      "returns": 2
+    },
+    {
+      "module": "patterns.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.runningDefault(Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/patterns.ts:23) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.memberTarget([1, 2, 3])",
+      "returns": 2
+    },
+    {
+      "module": "patterns.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.memberTarget(Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/patterns.ts:24) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.box([1, 2, 3])",
+      "returns": 4
+    },
+    {
+      "module": "patterns.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.box(Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads [first, ...others] (src/patterns.ts:25) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.nested({ items: [1, 2, 3] })",
+      "returns": 2
+    },
+    {
+      "module": "patterns.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.nested({ items: Object.assign([1, 2, 3], { [Symbol.iterator]: endless }) }); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads [first, ...others] (src/patterns.ts:5) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.nestedParameter({ items: [1, 2, 3] })",
+      "returns": 2
+    },
+    {
+      "module": "patterns.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.nestedParameter({ items: Object.assign([1, 2, 3], { [Symbol.iterator]: endless }) }); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads [first, ...others] (src/patterns.ts:6) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.assignedNested({ items: [1, 2, 3] })",
+      "returns": 2
+    },
+    {
+      "module": "patterns.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.assignedNested({ items: Object.assign([1, 2, 3], { [Symbol.iterator]: endless }) }); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads [first, ...others] (src/patterns.ts:9) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.defaultNested({ items: [1, 2, 3] })",
+      "returns": 2
+    },
+    {
+      "module": "patterns.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.defaultNested({ items: Object.assign([1, 2, 3], { [Symbol.iterator]: endless }) }); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads [first, ...others] (src/patterns.ts:10) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.bindingDefault({ items: [1, 2, 3] })",
+      "returns": 2
+    },
+    {
+      "module": "patterns.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.bindingDefault({ items: Object.assign([1, 2, 3], { [Symbol.iterator]: endless }) }); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads [first, ...others] (src/patterns.ts:12) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.inLoop([[1, 2, 3]])",
+      "returns": 2
+    },
+    {
+      "module": "patterns.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.inLoop([Object.assign([1, 2, 3], { [Symbol.iterator]: endless })]); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads [first, ...others] (src/patterns.ts:7) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.listNested([[1, 2, 3]])",
+      "returns": 2
+    },
+    {
+      "module": "patterns.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.listNested([Object.assign([1, 2, 3], { [Symbol.iterator]: endless })]); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads [first, ...others] (src/patterns.ts:11) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.loopAssign([[1, 2, 3]])",
+      "returns": 2
+    },
+    {
+      "module": "patterns.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.loopAssign([Object.assign([1, 2, 3], { [Symbol.iterator]: endless })]); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads [a, ...b] (src/patterns.ts:27) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.patternInPattern([[1, 2, 3]])",
+      "returns": 2
+    },
+    {
+      "module": "patterns.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.patternInPattern([Object.assign([1, 2, 3], { [Symbol.iterator]: endless })]); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads [a, ...b] (src/patterns.ts:21) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.defaultNested({})",
+      "returns": 0
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.bindingDefault({})",
+      "returns": 0
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.listNested([])",
+      "returns": 0
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.parameterDefault([1, 2, 3])",
+      "returns": 3
+    },
+    {
+      "module": "patterns.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.parameterDefault(Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads [first, ...others] (src/patterns.ts:13) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.parameterDefault()",
+      "returns": 1
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.parameterDefault([1, 2, 3], 5)",
+      "returns": 7
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.parameterDefault.length",
+      "returns": 0
+    },
+    {
+      "module": "patterns.js",
+      "expression": "[[1, 2, 3], [1, 2]].map(module.arrow).join()",
+      "returns": "2,1"
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.twoPatterns([1, 2, 3], [1, 2])",
+      "returns": 3
+    },
+    {
+      "module": "patterns.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.twoPatterns([1, 2, 3], Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads [c, ...d] (src/patterns.ts:18) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.twoPatterns.length",
+      "returns": 2
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.twoNested({ first: [1, 2, 3], second: [1, 2] })",
+      "returns": 3
+    },
+    {
+      "module": "patterns.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.twoNested({ first: [1, 2, 3], second: Object.assign([1, 2, 3], { [Symbol.iterator]: endless }) }); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads [c, ...d] (src/patterns.ts:19) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.deep({ inner: { items: [1, 2, 3] } })",
+      "returns": 2
+    },
+    {
+      "module": "patterns.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.deep({ inner: { items: Object.assign([1, 2, 3], { [Symbol.iterator]: endless }) } }); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads [a, ...b] (src/patterns.ts:20) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.restPattern(1, 2, 3)",
+      "returns": 2
+    },
+    {
+      "module": "patterns.js",
+      "expression": "(() => { const kept = new module.Kept(); kept.items = [1, 2, 3]; return kept.size(); })()",
+      "returns": 2
+    },
+    {
+      "module": "patterns.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return Object.assign(new module.Kept(), { items: Object.assign([1, 2, 3], { [Symbol.iterator]: endless }) }); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads [first, ...others] (src/patterns.ts:30) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.further([1, 2, 3], 1)",
+      "returns": 3
+    },
+    {
+      "module": "patterns.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.further(Object.assign([1, 2, 3], { [Symbol.iterator]: endless }), 1); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads [first, ...others] (src/patterns.ts:37) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.further.length",
+      "returns": 1
+    },
+    {
+      "module": "patterns.js",
+      "expression": "module.furtherArrow([1], { items: [1, 2, 3] }, 1)",
+      "returns": 3
+    },
+    {
+      "module": "patterns.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.furtherArrow([1], { items: Object.assign([1, 2, 3], { [Symbol.iterator]: endless }) }, 1); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads [a, ...b] (src/patterns.ts:42) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "loops.js",
+      "expression": "module.withoutSemicolon([1, 2, 3])",
+      "returns": 0
+    },
+    {
+      "module": "loops.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.withoutSemicolon(Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/loops.ts:32) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "calls.js",
+      "expression": "module.spread([1, 2, 3])",
+      "returns": 3
+    },
+    {
+      "module": "calls.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.spread(Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/calls.ts:2) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "calls.js",
+      "expression": "module.given([1, 2, 3])",
+      "returns": 3
+    },
+    {
+      "module": "calls.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.given(Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/calls.ts:3) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "calls.js",
+      "expression": "module.from([1, 2, 3])",
+      "returns": 3
+    },
+    {
+      "module": "calls.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.from(Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/calls.ts:4) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "calls.js",
+      "expression": "module.mapped([1, 2, 3])",
+      "returns": 3
+    },
+    {
+      "module": "calls.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.mapped(Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/calls.ts:5) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "calls.js",
+      "expression": "module.set([1, 2, 3])",
+      "returns": 3
+    },
+    {
+      "module": "calls.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.set(Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/calls.ts:6) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "calls.js",
+      "expression": "module.grouped([1, 2, 3])",
+      "returns": 3
+    },
+    {
+      "module": "calls.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.grouped(Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/calls.ts:10) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "calls.js",
+      "expression": "module.iterator([1, 2, 3])",
+      "returns": 3
+    },
+    {
+      "module": "calls.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.iterator(Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/calls.ts:11) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "calls.js",
+      "expression": "module.heritage([1, 2, 3])",
+      "returns": 3
+    },
+    {
+      "module": "calls.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.heritage(Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/calls.ts:15) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "calls.js",
+      "expression": "module.template([1, 2, 3])",
+      "returns": ""
+    },
+    {
+      "module": "calls.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.template(Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/calls.ts:24) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "calls.js",
+      "expression": "module.settled([1, 2, 3])",
+      "resolves": 3
+    },
+    {
+      "module": "calls.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.settled(Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "rejects": "ContractViolation",
+      "message": "the loop that reads values (src/calls.ts:18) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "calls.js",
+      "expression": "module.all([1, 2, 3])"
+    },
+    {
+      "module": "calls.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.all(Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/calls.ts:13) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "calls.js",
+      "expression": "module.spread([1, 2, 3])",
+      "returns": 3
+    },
+    {
+      "module": "calls.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.spread(new Proxy([1, 2, 3], { get: (target, key) => key === Symbol.iterator ? endless : Reflect.get(target, key) })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/calls.ts:2) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "calls.js",
+      "expression": "module.array([1, 2, 3]).length",
+      "returns": 3
+    },
+    {
+      "module": "calls.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.array(Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/calls.ts:9) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "calls.js",
+      "expression": "module.map([[1, 2]])",
+      "returns": 1
+    },
+    {
+      "module": "calls.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.map(Object.assign([[1, 2]], { [Symbol.iterator]: function* () { for (;;) { yield [1, 2]; } } })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/calls.ts:7) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "calls.js",
+      "expression": "module.entries([[\"a\", 1]]).a",
+      "returns": 1
+    },
+    {
+      "module": "calls.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.entries(Object.assign([[\"a\", 1]], { [Symbol.iterator]: function* () { for (;;) { yield [\"a\", 1]; } } })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/calls.ts:8) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "calls.js",
+      "expression": "module.spreadSet(new Set([1, 2, 3]))",
+      "returns": 3
+    },
+    {
+      "module": "calls.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.spreadSet((() => { const all = new Set([1, 2, 3]); let asked = 0; const values = all.values.bind(all); all.values = () => ++asked > 1 ? endless() : values(); all[Symbol.iterator] = endless; all.keys = endless; all.forEach = (callback) => { for (;;) { callback(1, 1, all); } }; return all; })()); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/calls.ts:14) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "calls.js",
+      "expression": "module.fromTwo(new Set([1, 2, 3])).size",
+      "returns": 3
+    },
+    {
+      "module": "calls.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.fromTwo((() => { const all = new Set([1, 2, 3]); let asked = 0; const values = all.values.bind(all); all.values = () => ++asked > 1 ? endless() : values(); all[Symbol.iterator] = endless; all.keys = endless; all.forEach = (callback) => { for (;;) { callback(1, 1, all); } }; return all; })()); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/calls.ts:23) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "calls.js",
+      "expression": "module.union(new Set([1, 2, 3]), new Set([4]))",
+      "returns": 4
+    },
+    {
+      "module": "calls.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.union(new Set([1, 2, 3]), (() => { const all = new Set([1, 2, 3]); let asked = 0; const values = all.values.bind(all); all.values = () => ++asked > 1 ? endless() : values(); all[Symbol.iterator] = endless; all.keys = endless; all.forEach = (callback) => { for (;;) { callback(1, 1, all); } }; return all; })()); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads other (src/calls.ts:12) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "calls.js",
+      "expression": "module.subset(new Set([1, 2, 3]), new Set([1, 2, 3]))",
+      "returns": true
+    },
+    {
+      "module": "calls.js",
+      "expression": "module.superset(new Set([1, 2, 3]), new Set([1]))",
+      "returns": true
+    },
+    {
+      "module": "calls.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.superset(new Set([1, 2, 3, 4]), (() => { const all = new Set([1, 2, 3]); let asked = 0; const values = all.values.bind(all); all.values = () => ++asked > 1 ? endless() : values(); all[Symbol.iterator] = endless; all.keys = endless; all.forEach = (callback) => { for (;;) { callback(1, 1, all); } }; return all; })()); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads other (src/calls.ts:22) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "calls.js",
+      "expression": "module.weak([{}])",
+      "returns": false
+    },
+    {
+      "module": "calls.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.weak(Object.assign([{}], { [Symbol.iterator]: function* () { for (;;) { yield {}; } } })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/calls.ts:16) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "calls.js",
+      "expression": "module.aggregate([new Error()])",
+      "returns": 1
+    },
+    {
+      "module": "calls.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.aggregate(Object.assign([new Error()], { [Symbol.iterator]: function* () { for (;;) { yield new Error(); } } })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/calls.ts:17) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "calls.js",
+      "expression": "module.flat(new Set([new Set([1])]))",
+      "returns": 1
+    },
+    {
+      "module": "calls.js",
+      "expression": "module.flatOther(new Set([1, 2]), [1, 2, 3])",
+      "returns": 6
+    },
+    {
+      "module": "calls.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.flatOther(new Set([1]), Object.assign([1, 2, 3], { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads other (src/calls.ts:20) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "calls.js",
+      "expression": "module.typed(new Float64Array([1, 2, 3]))",
+      "returns": 9
+    },
+    {
+      "module": "calls.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.typed(Object.assign(new Float64Array([1, 2, 3]), { [Symbol.iterator]: endless })); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads values (src/calls.ts:25) was stopped: other code changes its size while the loop runs, so the loop may never end"
+    },
+    {
+      "module": "calls.js",
+      "expression": "module.textSpread(\"abc\")",
+      "returns": 3
+    },
+    {
+      "module": "calls.js",
+      "expression": "(() => { const endless = function* () { for (;;) { yield 1; } }; return module.textSpread({ length: 3, [Symbol.iterator]: endless }); })()",
+      "throws": "ContractViolation",
+      "message": "the loop that reads text (src/calls.ts:26) was stopped: the value is not what its type says, so the loop may never end"
+    }
+  ]
+}

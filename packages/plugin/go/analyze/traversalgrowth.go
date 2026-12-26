@@ -74,6 +74,16 @@ type holderRoot struct {
 	isCaptured bool
 }
 
+// addition is the code that adds an element which the traversal reads too, or nil. An
+// element that is there already counts only when other code removes elements.
+func (growth *growthSearch) addition() *shimast.Node {
+	if growth.added == nil && growth.removes {
+		return growth.repeated
+	}
+
+	return growth.added
+}
+
 // growthOf is why an array, a Set or a Map may get elements while it is read, or
 // "" when it does not.
 func (search *traversalSearch) growthOf(held *shimast.Node) string {
@@ -81,19 +91,15 @@ func (search *traversalSearch) growthOf(held *shimast.Node) string {
 	read := held
 	held, isPath := search.lentValue(held)
 
-	if len(search.code) == settings.EmptyLength && !search.others {
-		return ""
-	}
-
 	if !isPath && analyzer.makesCollection(held) {
-		return search.guardGrowth(read, false)
+		return search.guardGrowth(read)
 	}
 
 	root := analyzer.rootOf(held)
 	root.isPath = root.isPath || isPath
 	if root.symbol != nil && !root.isPath && root.origin != parameterOrigin && root.origin != unknownOrigin &&
 		analyzer.neverGrows(root.symbol) {
-		return search.guardGrowth(read, false)
+		return search.guardGrowth(read)
 	}
 
 	name := nodeText(sourceFileOf(held), held)
@@ -116,13 +122,14 @@ func (search *traversalSearch) growthOf(held *shimast.Node) string {
 		}
 	}
 
-	found := growth.added
-	if found == nil && growth.removes {
-		found = growth.repeated
-	}
+	found := growth.addition()
 
-	if found == nil {
-		return search.guardGrowth(read, growth.isAlone)
+	switch {
+	case found == nil && growth.isAlone:
+		return ""
+	case found == nil:
+		return search.guardGrowth(read)
+	default:
 	}
 
 	return nodeText(sourceFileOf(found), found) + " at " + analyzer.location(sourceFileOf(found), found) +

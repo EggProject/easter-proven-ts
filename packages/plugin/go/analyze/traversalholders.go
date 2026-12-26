@@ -145,7 +145,7 @@ func (search *mentionSearch) useOf(mention *shimast.Node) mentionUse {
 	parent := node.Parent
 
 	switch parent.Kind {
-	case shimast.KindVariableDeclaration:
+	case shimast.KindVariableDeclaration, shimast.KindParameter:
 		if parent.Name() == node {
 			return readsValue
 		}
