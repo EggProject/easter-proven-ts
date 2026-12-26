@@ -532,8 +532,7 @@ type startedCall struct {
 // settledArray is the array written as the argument of Promise.all or
 // Promise.allSettled, or nil for any other call.
 func (walker *ownershipWalker) settledArray(call *shimast.Node) *shimast.Node {
-	if !slices.Contains(settlingCallees(), nodeText(walker.file, calleeOf(call))) ||
-		len(call.Arguments()) != singleArgument || !walker.analyzer.declaredInStandardLibrary(call) {
+	if len(call.Arguments()) != singleArgument || !walker.analyzer.settlesTogether(call) {
 		return nil
 	}
 
@@ -588,6 +587,15 @@ func (walker *ownershipWalker) startedPair(together string, first, second starte
 	}
 }
 
-// settlingCallees are the functions that settle when every promise of an
-// array has settled.
-func settlingCallees() []string { return []string{"Promise.all", "Promise.allSettled"} }
+// settlesTogether reports whether a call settles when every promise of an array
+// has settled: Promise.all or Promise.allSettled of the standard library,
+// however the call is written.
+func (analyzer *Analyzer) settlesTogether(call *shimast.Node) bool {
+	if call.Kind != shimast.KindCallExpression || !analyzer.declaredInStandardLibrary(call) {
+		return false
+	}
+
+	function := standardFunctionOf(analyzer.checker.GetResolvedSignature(call).Declaration())
+
+	return function.owner == "PromiseConstructor" && (function.name == "all" || function.name == "allSettled")
+}

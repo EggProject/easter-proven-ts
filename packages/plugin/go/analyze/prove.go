@@ -38,6 +38,9 @@ type prover struct {
 	groups *groupReader
 	// exposedSources are the unknown values stored so far, for sourceExposed.
 	exposedSources []exposedSource
+	// exposing are the unknown values that the exposure at work has met, or nil
+	// between two of them: what a value holds can lead back to it.
+	exposing       map[exposedSource]bool
 	returnShape    *shape
 	analyzer       *Analyzer
 	unstable       map[string]bool
@@ -130,6 +133,7 @@ func (analyzer *Analyzer) newProver(
 		scope:          scope,
 		groups:         nil,
 		exposedSources: nil,
+		exposing:       nil,
 		name:           name,
 		state:          map[*shimast.Symbol]value{},
 		declared:       map[*shimast.Symbol]*shape{},

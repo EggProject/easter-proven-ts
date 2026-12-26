@@ -376,6 +376,10 @@ func withoutSources(values []value) []value {
 // then on.
 func (prover *prover) modelledCall(node, callee *shimast.Node, receiver value) (value, bool) {
 	result, found := prover.methodModel(node, callee, receiver)
+	if found && receiver.array == nil {
+		prover.ranReplaced(node, callee, node.Arguments()...)
+	}
+
 	if !found || !isMemberAccess(callee) || !prover.analyzer.replacesMethod(callee) {
 		return result, found
 	}

@@ -206,3 +206,45 @@ func TestAPassOfALoopSeesWhatTheOneBeforeChanged(test *testing.T) {
 	test.Parallel()
 	expectPrograms(test, "changed-by-the-pass-before.txt")
 }
+
+// TestUnknownValuesInARing verifies that an unknown value that can be a part of
+// what holds it is exposed once.
+func TestUnknownValuesInARing(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "unknown-values-in-a-ring.txt")
+}
+
+// TestADisposalEndsWhatIsKnown verifies that what a using declaration runs at the end
+// of a block ends what is known, in every kind of block.
+func TestADisposalEndsWhatIsKnown(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "disposed-at-the-end.txt")
+}
+
+// TestTypesThatReferToThemselves verifies that an intersection of a type with a Record
+// inside that type asks for all of its fields.
+func TestTypesThatReferToThemselves(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "types-that-refer-to-themselves.txt")
+}
+
+// TestFunctionsPutIntoTheLibrary verifies that a call of a function of the library that
+// the project replaced ends what is known, however it was put there.
+func TestFunctionsPutIntoTheLibrary(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "functions-put-into-the-library.txt")
+}
+
+// TestFieldsBehindASpread verifies that a spread can write fields that the type of its
+// object does not show.
+func TestFieldsBehindASpread(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "fields-behind-a-spread.txt")
+}
+
+// TestMembersOfPackages verifies that only a type that can stand for an object of a package
+// with a value among its members has a getter of the package.
+func TestMembersOfPackages(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "members-of-packages.txt")
+}

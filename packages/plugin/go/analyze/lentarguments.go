@@ -254,9 +254,7 @@ func settlesHere(analyzer *Analyzer, node, function *shimast.Node) bool {
 func (analyzer *Analyzer) settlesInArray(array, function *shimast.Node) bool {
 	list := outerParent(array)
 
-	return list.parent != nil && list.parent.Kind == shimast.KindCallExpression &&
-		slices.Contains(settlingCallees(), nodeText(sourceFileOf(array), calleeOf(list.parent))) &&
-		analyzer.declaredInStandardLibrary(list.parent) && settlesHere(analyzer, list.parent, function)
+	return list.parent != nil && analyzer.settlesTogether(list.parent) && settlesHere(analyzer, list.parent, function)
 }
 
 // leavesThroughFinally reports whether a finally block runs between a return

@@ -20,6 +20,7 @@ const (
 	proxyClass              = "Proxy"
 	preventExtensionsMethod = "preventExtensions"
 	revocableMethod         = "revocable"
+	constructMethod         = "construct"
 	descriptorPosition      = 2
 )
 
@@ -64,7 +65,7 @@ func codeMakers() []string {
 // written under its name somewhere; a changed prototype of a class also
 // changes the constructor super(...) runs.
 func (analyzer *Analyzer) collectLibraryWrite(node *shimast.Node) {
-	name := writerName(calleeOf(node))
+	name := analyzer.writerOf(node)
 	if !slices.Contains(memberWriters(), name) || analyzer.isForwarded(node) {
 		return
 	}
@@ -201,7 +202,34 @@ func (analyzer *Analyzer) isOwnPlace(object *shimast.Node) bool {
 // can stand in an object of the library.
 func (analyzer *Analyzer) collectMove(node *shimast.Node) {
 	analyzer.effects.members.moves = analyzer.effects.members.moves ||
-		isCalledOnWriter(calleeOf(node)) && analyzer.movesMembers(writerName(calleeOf(node)), node.Arguments())
+		(isCalledOnWriter(calleeOf(node)) || analyzer.standardWriter(node) != "") &&
+			analyzer.movesMembers(analyzer.writerOf(node), node.Arguments())
+}
+
+// writerOf is the name of the function that a call runs: that of a function of
+// Object or Reflect however the call is written, and otherwise the last name of
+// the callee.
+func (analyzer *Analyzer) writerOf(call *shimast.Node) string {
+	if name := analyzer.standardWriter(call); name != "" {
+		return name
+	}
+
+	return writerName(calleeOf(call))
+}
+
+// standardWriter is the name of the function of Object or Reflect that a call
+// resolves to, or "" for any other one.
+func (analyzer *Analyzer) standardWriter(call *shimast.Node) string {
+	if !analyzer.declaredInStandardLibrary(call) {
+		return ""
+	}
+
+	function := standardFunctionOf(analyzer.checker.GetResolvedSignature(call).Declaration())
+	if function.owner != objectConstructor && function.owner != reflectNamespace {
+		return ""
+	}
+
+	return function.name
 }
 
 func (analyzer *Analyzer) movesMembers(writer string, arguments []*shimast.Node) bool {
@@ -213,7 +241,7 @@ func (analyzer *Analyzer) movesMembers(writer string, arguments []*shimast.Node)
 			skipOuter(arguments[settings.FirstElement]).Kind != shimast.KindNullKeyword
 	case assignMethod:
 		return len(arguments) > settings.EmptyLength && !analyzer.isOwnPlace(arguments[settings.FirstElement])
-	case "construct":
+	case constructMethod:
 		// The third argument has the prototype of the object.
 		return len(arguments) > descriptorPosition || slices.ContainsFunc(arguments, isSpread)
 	default:
@@ -235,34 +263,48 @@ func writerName(callee *shimast.Node) string {
 
 // collectWriterUse finds a use of Object, Reflect or Proxy that does not show
 // which of their functions is called where: const define =
-// Object.defineProperty, Object[name], call(Reflect); and a text that is run as
-// code.
+// Object.defineProperty, Object[name], call(Reflect), globalThis.Object; and a
+// text that is run as code.
 func (analyzer *Analyzer) collectWriterUse(identifier *shimast.Node) {
 	owner := slices.Contains(writerOwners(), identifier.Text())
-	if !owner && !slices.Contains(codeMakers(), identifier.Text()) || isDeclarationName(identifier) {
+	if !owner && !slices.Contains(codeMakers(), identifier.Text()) {
 		return
 	}
 
-	if owner && !analyzer.showsWriter(identifier) || !owner && isCalled(identifier) {
+	used := usedByName(identifier)
+	if used != nil && (owner && !analyzer.showsWriter(used) || !owner && isCalled(used)) {
 		analyzer.addUnderAnyName()
+	}
+}
+
+// usedByName is the expression that a name gives: the name itself, the member
+// it names, or nil for the name of a declaration.
+func usedByName(identifier *shimast.Node) *shimast.Node {
+	switch {
+	case !isDeclarationName(identifier):
+		return identifier
+	case identifier.Parent.Kind == shimast.KindPropertyAccessExpression:
+		return identifier.Parent
+	default:
+		return nil
 	}
 }
 
 // showsWriter reports whether a use of an object of writerOwners shows which
 // of its functions is called.
-func (analyzer *Analyzer) showsWriter(identifier *shimast.Node) bool {
-	placed := outerParent(identifier)
+func (analyzer *Analyzer) showsWriter(used *shimast.Node) bool {
+	placed := outerParent(used)
 
 	switch {
 	case placed.parent == nil, isTypeNode(placed.parent),
-		placed.parent.Kind == shimast.KindExpressionWithTypeArguments, isCalled(identifier):
+		placed.parent.Kind == shimast.KindExpressionWithTypeArguments, isCalled(used):
 		return true
 	case placed.parent.Kind == shimast.KindBinaryExpression:
 		return !isAssignmentOperator(placed.parent.AsBinaryExpression().OperatorToken.Kind)
 	case isMemberAccess(placed.parent) && placed.parent.Expression() == placed.child:
 		name, known := analyzer.accessedName(placed.parent)
 
-		return known && !slices.Contains(memberWriters(), name) ||
+		return known && !slices.Contains(append(memberWriters(), assignMethod, constructMethod), name) ||
 			placed.parent.Kind == shimast.KindPropertyAccessExpression && isCalled(placed.parent)
 	default:
 		return false

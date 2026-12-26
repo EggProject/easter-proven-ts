@@ -392,6 +392,8 @@ func (prover *prover) taggedTemplate(node *shimast.Node) value {
 		return prover.calledTag(node, tag)
 	}
 
+	defer prover.ranReplaced(node, tag)
+
 	raw := func(part *shimast.Node) string { return rawText(nodeText(prover.file, part)) }
 
 	if tagged.Template.Kind == shimast.KindNoSubstitutionTemplateLiteral {

@@ -259,6 +259,23 @@ func (prover *prover) exposeSourceTo(declared *shape, source *shimast.Node) {
 		return
 	}
 
+	// The type that shows nothing is a new shape at every step.
+	exposed := exposedSource{declared: declared, source: source}
+	if declared.kind == shapeAnything {
+		exposed.declared = nil
+	}
+
+	if prover.exposing[exposed] {
+		return
+	}
+
+	if prover.exposing == nil {
+		prover.exposing = map[exposedSource]bool{}
+
+		defer func() { prover.exposing = nil }()
+	}
+
+	prover.exposing[exposed] = true
 	prover.exposedSources = append(prover.exposedSources, exposedSource{declared: declared, source: source})
 
 	for symbol, current := range prover.state {

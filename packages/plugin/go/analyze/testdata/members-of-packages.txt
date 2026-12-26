@@ -1,0 +1,7 @@
+=== a spread of an object with methods only
+import type { PositiveNumber } from "@easter-proven-ts/types";
+import { createContext, useContext, useRef } from "react";
+interface Api { run(): void }
+const context = createContext<Api>({ run(): void { } });
+export function g(): number { useContext(context).run(); return useRef(1).current; }
+export function f(item: Good, api: Api): PositiveNumber { if (item.price === 0) { return 1; } const copy = { ...api }; return item.price; }

@@ -350,7 +350,7 @@ func (prover *prover) forEachIteration(callback *shimast.Node, receiver value, l
 
 	body := callback.Body()
 	if body.Kind == shimast.KindBlock {
-		return prover.executeStatements(body.AsBlock().Statements.Nodes)
+		return prover.executeBlock(body)
 	}
 
 	prover.value(body)

@@ -59,3 +59,7 @@ export async function f(): Promise<Item> { const a: Item = { price: 1 }; await o
 === the only work has failed
 async function later(item: Item): Promise<void> { await Promise.resolve(); item.price = 3; }
 export async function f(): Promise<Item> { const a: Item = { price: 1 }; try { await later(a); } catch { a.price = 6; } a.price = 5; return a; }
+
+=== the array of promises is given to a member in brackets
+async function later(item: Item): Promise<void> { await Promise.resolve(); item.price = 3; }
+export async function f(): Promise<Item> { const a: Item = { price: 1 }; const b: Item = { price: 1 }; await Promise["all"]([later(a), later(b)]); b.price = 3; return a; }

@@ -139,7 +139,7 @@ func (prover *prover) executeIf(statement *shimast.IfStatement) bool {
 // the statement unknown.
 func (prover *prover) executeTry(statement *shimast.TryStatement) bool {
 	before, path := copyState(prover.state), prover.path
-	tryStopped := prover.executeStatements(statement.TryBlock.AsBlock().Statements.Nodes)
+	tryStopped := prover.executeBlock(statement.TryBlock)
 	tried := branch{state: prover.state, stopped: tryStopped}
 	stopped := tryStopped
 
@@ -168,7 +168,7 @@ type branch struct {
 // block, and reports whether both stopped.
 func (prover *prover) executeCatch(statement *shimast.TryStatement, tried branch) bool {
 	prover.havoc(statement.TryBlock, "assigned in a try block")
-	catchStopped := prover.executeStatements(statement.CatchClause.AsCatchClause().Block.AsBlock().Statements.Nodes)
+	catchStopped := prover.executeBlock(statement.CatchClause.AsCatchClause().Block)
 	caught := branch{state: prover.state, stopped: catchStopped}
 
 	switch {
@@ -194,7 +194,7 @@ func (prover *prover) executeFinally(statement *shimast.TryStatement, before map
 	prover.state = copyState(before)
 	prover.havoc(statement.AsNode(), "assigned in a try statement")
 
-	if prover.executeStatements(statement.FinallyBlock.AsBlock().Statements.Nodes) {
+	if prover.executeBlock(statement.FinallyBlock) {
 		return true
 	}
 

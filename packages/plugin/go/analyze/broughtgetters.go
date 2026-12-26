@@ -45,18 +45,18 @@ func (analyzer *Analyzer) bringsGetters(brought *shimchecker.Type) {
 
 		index.bringsUnknown = index.bringsUnknown || current.Flags()&shimchecker.TypeFlagsAnyOrUnknown != noFlags
 
-		if index.readsBrought[current] || hidesObject(current) || !analyzer.isReferenceType(current) {
+		if index.searched[current] || hidesObject(current) || !analyzer.isReferenceType(current) {
 			continue
 		}
 
-		index.readsBrought[current] = true
+		index.searched[current] = true
 
 		parts := analyzer.broughtValues(current)
 		index.broughtParts += len(parts)
 
 		analyzer.countParts(current)
 
-		index.bringsAll = len(index.readsBrought) > settings.MaximumBroughtTypes ||
+		index.bringsAll = len(index.searched) > settings.MaximumBroughtTypes ||
 			index.broughtParts > settings.MaximumBroughtParts
 
 		open = append(open, parts...)
