@@ -1,7 +1,44 @@
 {
   "check": {
     "exit": 0,
-    "diagnostics": []
+    "diagnostics": [
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/main.ts",
+        "line": 14
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/main.ts",
+        "line": 32
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/main.ts",
+        "line": 38
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/main.ts",
+        "line": 48
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/main.ts",
+        "line": 55
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/main.ts",
+        "line": 67
+      }
+    ]
   },
   "build": {
     "exit": 0

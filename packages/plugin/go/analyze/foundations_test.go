@@ -319,6 +319,20 @@ func TestSourceOfASecondCopyOfAPackage(test *testing.T) {
 	}
 }
 
+// weakerIndex is index.d.ts of the library with a condition that allows more.
+func weakerIndex(test *testing.T) string {
+	test.Helper()
+
+	index := libraryFile(test, libraryIndex)
+
+	weaker := strings.Replace(index, "value >= 0", "value >= -9", settings.EveryMatch)
+	if weaker == index {
+		test.Fatal("packages/types/index.d.ts has no condition \"value >= 0\"")
+	}
+
+	return weaker
+}
+
 const (
 	secondFolder  = "two"
 	marketFolder  = "node_modules/market"
@@ -366,7 +380,7 @@ func TestSecondCopyOfTheLibrary(test *testing.T) {
 	test.Parallel()
 
 	index, internal := libraryFile(test, libraryIndex), libraryFile(test, libraryInternal)
-	weaker := strings.Replace(index, "value >= 0", "value >= -9", settings.EveryMatch)
+	weaker := weakerIndex(test)
 	reported := []string{secondFolder + secondLibrary}
 
 	for name, one := range map[string]struct {
@@ -386,6 +400,30 @@ func TestSecondCopyOfTheLibrary(test *testing.T) {
 			test.Parallel()
 
 			project := withSecondLibrary(test, secondFolder, one.index, one.internal, one.exclude)
+			expectMessages(test, analyzeProject(test, project), one.want...)
+		})
+	}
+}
+
+// The declarations for ES modules count when the copy has them, whichever of the two
+// files TypeScript leaves out.
+func TestSecondCopyWithOtherDeclarationsForModules(test *testing.T) {
+	test.Parallel()
+
+	index, internal := libraryFile(test, libraryIndex), libraryFile(test, libraryInternal)
+
+	for name, one := range map[string]struct {
+		modules string
+		want    []string
+	}{
+		"the same text":      {modules: index, want: nil},
+		"a weaker condition": {modules: weakerIndex(test), want: []string{secondFolder + secondLibrary}},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			project := withSecondLibrary(test, secondFolder, index, internal, nil)
+			project.files[secondFolder+"/node_modules/"+settings.LibraryPackage+"/"+libraryModuleIndex] = one.modules
 			expectMessages(test, analyzeProject(test, project), one.want...)
 		})
 	}
@@ -428,10 +466,12 @@ func TestLibraryDigests(test *testing.T) {
 	test.Parallel()
 
 	for name, want := range map[string]string{
-		libraryIndex:    settings.LibraryIndexDigest,
-		libraryInternal: settings.LibraryInternalDigest,
-		libraryScript:   settings.LibraryScriptDigest,
-		projectManifest: settings.LibraryManifestDigest,
+		libraryIndex:       settings.LibraryIndexDigest,
+		libraryModuleIndex: settings.LibraryIndexDigest,
+		libraryInternal:    settings.LibraryInternalDigest,
+		libraryScript:      settings.LibraryScriptDigest,
+		libraryModule:      settings.LibraryModuleDigest,
+		projectManifest:    settings.LibraryManifestDigest,
 	} {
 		got := analyze.LibraryDigest(libraryFile(test, name))
 		if name == projectManifest {
@@ -453,10 +493,7 @@ func TestLibraryIsKnownByItsContent(test *testing.T) {
 
 	const notTheLibrary = "which is not the library of this plugin"
 
-	weaker := strings.Replace(index, "value >= 0", "value >= -9", settings.EveryMatch)
-	if weaker == index {
-		test.Fatal("packages/types/index.d.ts has no condition \"value >= 0\"")
-	}
+	weaker := weakerIndex(test)
 
 	for name, one := range map[string]struct {
 		files map[string]string

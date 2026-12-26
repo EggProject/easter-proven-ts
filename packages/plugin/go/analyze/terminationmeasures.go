@@ -216,7 +216,8 @@ func (prover *prover) knowledgeOf(current *loop, loopNode *shimast.Node) roundKn
 	}
 
 	found := prover.analyzer.growthIn(loopNode)
-	if found.isNone() && prover.analyzer.replacedListOperation() == "" {
+	replaced := prover.analyzer.searchListReplacements()
+	if found.isNone() && replaced.changed == "" && replaced.arrays == "" {
 		return roundKnowledge{known: prover.allPositions(), path: path}
 	}
 

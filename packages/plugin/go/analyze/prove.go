@@ -111,6 +111,8 @@ type prover struct {
 	// returnShape is Type, and a returned expression is proven by the value
 	// it resolves to.
 	resolves bool
+	// code is the function that is executed, or the class for its constructor.
+	code *shimast.Node
 }
 
 // newProver makes the prover of the code in scope, whose nodes can be nil.
@@ -160,6 +162,7 @@ func (analyzer *Analyzer) newProver(file *shimast.SourceFile, name string, scope
 
 		scope: scope, judged: map[*shimast.Node]bool{}, iterated: map[*shimast.Node]value{},
 		rounds: nil, reads: nil, inputs: noVariables, unjudged: false,
+		code: nil,
 	}
 	prover.expressions = prover.recordingReads(prover.expressionEvaluators())
 	prover.statements = prover.statementExecutors()
@@ -253,6 +256,7 @@ func (analyzer *Analyzer) proveFunction(file *shimast.SourceFile, function *shim
 	}
 
 	prover.inputs = len(prover.declarations)
+	prover.startCode(function)
 
 	body := function.Body()
 	if body.Kind != shimast.KindBlock {

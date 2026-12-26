@@ -10,15 +10,13 @@ import (
 
 // functionMentions are the functions that code can run without a call that names
 // them: every method, getter and setter, and every function that the program uses as
-// a value. A function that stands directly in a call is none of them, because the
-// ownership rules compare what it changes with the other arguments (CP403).
+// a value. Only a function that stands in a call of a method of an array, a text, a
+// Set or a Map is none of them, because it runs in this call and never behind it.
 type functionMentions struct {
 	functions []*shimast.Node
 	// values are the variables and functions that stand somewhere else than in
 	// front of the arguments of a call.
 	values map[*shimast.Symbol]bool
-	// members are the names of the fields and methods that do.
-	members map[string]bool
 }
 
 // searchMentions searches every file of the program that is no declaration, once.
@@ -27,7 +25,7 @@ func (analyzer *Analyzer) searchMentions() *functionMentions {
 		return analyzer.mentions
 	}
 
-	found := &functionMentions{functions: nil, values: map[*shimast.Symbol]bool{}, members: map[string]bool{}}
+	found := &functionMentions{functions: nil, values: map[*shimast.Symbol]bool{}}
 	analyzer.mentions = found
 
 	var functions []*shimast.Node
@@ -57,7 +55,7 @@ func (analyzer *Analyzer) searchMentions() *functionMentions {
 	}
 
 	found.functions = slices.DeleteFunc(functions, func(function *shimast.Node) bool {
-		return !found.runsAsValue(function)
+		return !analyzer.runsAsValue(function)
 	})
 
 	return found
@@ -79,14 +77,10 @@ func (analyzer *Analyzer) recordMention(name *shimast.Node, found *functionMenti
 		return
 	case shimast.KindPropertyAccessExpression:
 		if parent.Name() == name {
-			if !isCalledPlainly(parent) {
-				found.members[name.Text()] = true
-			}
-
 			return
 		}
 	default:
-		if parent.Name() == name || isCalledPlainly(name) {
+		if parent.Name() == name || callOf(name) != nil {
 			return
 		}
 	}
@@ -96,71 +90,38 @@ func (analyzer *Analyzer) recordMention(name *shimast.Node, found *functionMenti
 	}
 }
 
-// isCalledPlainly reports whether an expression is called, and every argument stands
-// in the call for itself.
-func isCalledPlainly(callee *shimast.Node) bool {
-	call := callOf(callee)
-
-	return call != nil && !slices.ContainsFunc(call.Arguments(), func(argument *shimast.Node) bool {
-		return argument.Kind == shimast.KindSpreadElement
-	})
-}
-
 // runsAsValue reports whether code can run a function without naming it in a call.
-func (found *functionMentions) runsAsValue(function *shimast.Node) bool {
+func (analyzer *Analyzer) runsAsValue(function *shimast.Node) bool {
 	switch function.Kind {
 	case shimast.KindMethodDeclaration, shimast.KindGetAccessor, shimast.KindSetAccessor:
 		return true
 	case shimast.KindFunctionDeclaration:
-		return function.Symbol() == nil || found.values[function.Symbol()]
+		return function.Symbol() == nil || analyzer.mentions.values[function.Symbol()]
 	case shimast.KindFunctionExpression, shimast.KindArrowFunction:
 		parent := withOuter(function).Parent
 		if parent.Kind == shimast.KindVariableDeclaration && isConstantDeclaration(parent) && parent.Symbol() != nil {
-			return found.values[parent.Symbol()]
+			return analyzer.mentions.values[parent.Symbol()]
 		}
 
-		return parent.Kind != shimast.KindCallExpression && parent.Kind != shimast.KindNewExpression ||
-			passesArguments(parent)
+		return !analyzer.runsInCall(parent)
 	default:
 		return false
 	}
 }
 
-// passesArguments reports whether a call gives its arguments to a function that it
-// does not name, as call, apply and bind do.
-func passesArguments(call *shimast.Node) bool {
-	name := accessedName(skipOuter(call.Expression()))
-
-	return name != nil && slices.Contains([]string{"call", "apply", "bind", "construct"}, name.Text())
-}
-
-// isOnlyCalled reports whether every place of the program that names a function
-// calls it with the arguments that stand there. Only then the ownership rules see
-// that no two parameters get the same value.
-func (analyzer *Analyzer) isOnlyCalled(function *shimast.Node) bool {
-	found := analyzer.searchMentions()
-
-	switch function.Kind {
-	case shimast.KindConstructor:
-		return function.Parent.Symbol() != nil && !found.values[function.Parent.Symbol()]
-	case shimast.KindFunctionDeclaration:
-		return function.Symbol() != nil && !found.values[function.Symbol()]
-	case shimast.KindMethodDeclaration:
-		return function.Name().Kind == shimast.KindIdentifier && !found.members[function.Name().Text()]
-	case shimast.KindFunctionExpression, shimast.KindArrowFunction:
-		parent := withOuter(function).Parent
-
-		switch parent.Kind {
-		case shimast.KindVariableDeclaration:
-			return isConstantDeclaration(parent) && parent.Symbol() != nil && !found.values[parent.Symbol()]
-		case shimast.KindPropertyAssignment, shimast.KindPropertyDeclaration:
-			return parent.Name().Kind == shimast.KindIdentifier && !found.members[parent.Name().Text()]
-		default:
-			return false
-		}
-	default:
+// runsInCall reports whether a node is a call of a method of an array, a text, a Set
+// or a Map: such a method runs the functions that it gets before it returns, and
+// keeps none of them.
+func (analyzer *Analyzer) runsInCall(call *shimast.Node) bool {
+	if call.Kind != shimast.KindCallExpression || !analyzer.callsStandardLibrary(call) {
 		return false
 	}
+
+	callee := skipOuter(call.Expression())
+
+	return callee.Kind == shimast.KindPropertyAccessExpression && analyzer.collectionOf(
+		analyzer.checker.GetTypeAtLocation(callee.Expression()),
+	) != noCollection
 }
 
 // inValues searches the functions that code can run which the search does not see.
@@ -242,76 +203,4 @@ func (analyzer *Analyzer) classOf(name *shimast.Node) *shimast.Node {
 	}
 
 	return symbol.ValueDeclaration()
-}
-
-// isOnlyField reports whether an expression is a private field of this that holds a
-// new value which nothing else holds: every use of the field reads it or calls a
-// method of the library on it.
-func (analyzer *Analyzer) isOnlyField(expression *shimast.Node) bool {
-	expression = skipOuter(expression)
-	if expression.Kind != shimast.KindPropertyAccessExpression ||
-		skipOuter(expression.Expression()).Kind != shimast.KindThisKeyword {
-		return false
-	}
-
-	symbol := analyzer.checker.GetSymbolAtLocation(expression.Name())
-	if symbol == nil || symbol.ValueDeclaration() == nil {
-		return false
-	}
-
-	declaration := symbol.ValueDeclaration()
-
-	return declaration.Kind == shimast.KindPropertyDeclaration && declaration.Initializer() != nil &&
-		(declaration.Name().Kind == shimast.KindPrivateIdentifier ||
-			declaration.ModifierFlags()&shimast.ModifierFlagsPrivate != noFlags) &&
-		analyzer.makesValue(declaration.Initializer()) && analyzer.keepsField(symbol)
-}
-
-// keepsField reports whether no use of a private field gives its value away.
-func (analyzer *Analyzer) keepsField(symbol *shimast.Symbol) bool {
-	keeps := true
-
-	var visit func(node *shimast.Node) bool
-
-	visit = func(node *shimast.Node) bool {
-		if node.Kind == shimast.KindStringLiteral && node.Text() == symbol.Name() ||
-			(node.Kind == shimast.KindIdentifier || node.Kind == shimast.KindPrivateIdentifier) &&
-				node.Parent.Name() == node && node.Parent.Kind != shimast.KindPropertyDeclaration &&
-				analyzer.checker.GetSymbolAtLocation(node) == symbol && !analyzer.keepsInField(node.Parent) {
-			keeps = false
-		}
-
-		node.ForEachChild(visit)
-
-		return !keeps
-	}
-	sourceFileOf(symbol.ValueDeclaration()).AsNode().ForEachChild(visit)
-
-	return keeps
-}
-
-// keepsInField reports whether the use of a field reads its value or calls a method of
-// the library on it that does not return it.
-func (analyzer *Analyzer) keepsInField(access *shimast.Node) bool {
-	if access.Kind != shimast.KindPropertyAccessExpression || isWriteTarget(access) {
-		return false
-	}
-
-	access = withOuter(access)
-
-	switch parent := access.Parent; parent.Kind {
-	case shimast.KindSpreadElement:
-		return true
-	case shimast.KindForOfStatement:
-		return parent.Expression() == access
-	case shimast.KindElementAccessExpression:
-		return parent.Expression() == access && callOf(parent) == nil
-	case shimast.KindPropertyAccessExpression:
-		call := callOf(parent)
-
-		return call == nil || call.Kind == shimast.KindCallExpression && analyzer.callsStandardLibrary(call) &&
-			!analyzer.givesReceiver(call, parent.Name().Text())
-	default:
-		return false
-	}
 }

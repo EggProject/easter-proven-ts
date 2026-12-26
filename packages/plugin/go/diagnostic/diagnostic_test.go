@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/samchon/ttsc/packages/ttsc/driver"
+
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/internal/testenvironment"
@@ -78,6 +80,46 @@ func TestDisprovedCarriesCounterexample(test *testing.T) {
 
 	if diagnostic.Disproved.String() != "CP100" || diagnostic.MissingParameterType.String() != "CP001" {
 		test.Fatal("code spelling")
+	}
+}
+
+// TestUnsettledStatesThePlace verifies the CP201 rendering.
+func TestUnsettledStatesThePlace(test *testing.T) {
+	test.Parallel()
+
+	report := diagnostic.UnsettledReport{
+		Location: "src/b.ts:7",
+		Function: "render",
+		Place:    "yield",
+		Promise:  "the awaited Promise",
+		Awaited:  "lookupPrice(price)",
+	}
+
+	want := "[CP201] Not proven that render goes on after this yield.\n" +
+		"  at:        src/b.ts:7\n" +
+		"  function:  render\n" +
+		"  reason:    the proof that the program goes on stops at this yield, because it is not proven that " +
+		"the awaited Promise settles; the build does not fail for this\n" +
+		"  awaited:   lookupPrice(price)"
+	if message := report.Format(); message != want {
+		test.Errorf("got\n%s\nwant\n%s", message, want)
+	}
+}
+
+// TestOnlyAnUnsettledPromiseIsAWarning verifies that every code fails the
+// build, except the one for a Promise that may never settle.
+func TestOnlyAnUnsettledPromiseIsAWarning(test *testing.T) {
+	test.Parallel()
+
+	for _, information := range diagnostic.All() {
+		want := driver.SeverityError
+		if information.Code == diagnostic.UnsettledPromise {
+			want = driver.SeverityWarning
+		}
+
+		if severity := information.Code.Severity(); severity != want {
+			test.Errorf("%s: got severity %d, want %d", information.Code, severity, want)
+		}
 	}
 }
 

@@ -1,0 +1,225 @@
+# The proof that every function ends
+
+The plugin proves at build time that every function of the checked project ends. This document describes the method, says why each rule is right, and names its limits. What a message means and what to write instead stands in the wiki: [Reading an error](https://github.com/EggProject/easter-proven-ts/wiki/Reading-an-Error) and [Work without an end](https://github.com/EggProject/easter-proven-ts/wiki/Work-Without-an-End).
+
+A function has ended when it returns or when it throws an `Error`. A function that always throws ends too; one with the return type `never` that loops does not. Three things can repeat code: a loop, a call that comes back to the same function, and a value that hands out elements while something reads them. Code that has none of them ends when everything that it calls ends.
+
+```mermaid
+flowchart TD
+  A["A function, a field initializer or the top level of a module"] --> B{"What repeats code in it?"}
+  B -->|"a loop"| C["A value of the loop has to rise or fall in every round"]
+  B -->|"a call that can come back"| D["The arguments have to become smaller around every circle of calls"]
+  B -->|"a traversal: for...of, a spread, Array.from"| E["The values have to come to an end, and nothing may add new ones"]
+  B -->|"a callback or an async function that starts itself"| F["What stands between two rounds decides"]
+  B -->|nothing| G(["It ends"])
+  C --> H{"Is it proven?"}
+  D --> H
+  E --> H
+  F --> H
+  H -->|yes| G
+  H -->|"the opposite is proven, and the program reaches it"| I(["CP100 with the values"])
+  H -->|"neither"| J(["CP200 with the reason"])
+```
+
+The plugin proposes what could rise or fall, in a fixed order, and z3 only checks it. So a wrong proposal costs time and proves nothing. Every number in a query is a Float64, as everywhere in the plugin.
+
+## A loop
+
+### A value that rises or falls in every round
+
+A round of the loop starts at its head with any values that the invariants of the loop allow, and it comes back to the head. When one value is strictly larger, or strictly smaller, at the end of every such round, the loop ends. For each candidate the plugin asks z3 whether a round exists that comes back to the head and in which the value is not strictly larger (or smaller). The answer `unsat` is the proof.
+
+```mermaid
+flowchart TD
+  A["The state at the head of the loop: any values that the proven invariants allow"] --> B["One round: the condition holds and the path comes back to the head, also through continue"]
+  B --> C{"Does any path come back?"}
+  C -->|no| Z(["The loop has one round and ends"])
+  C -->|yes| D["The next candidate: a list that is emptied or filled, a number, a text that gets shorter, a pair"]
+  D --> E{"z3: is there a round in which it does not rise or fall?"}
+  E -->|unsat| Z
+  E -->|"sat or unknown, and a candidate is left"| D
+  E -->|"sat or unknown, and none is left"| F{"Is it proven that the loop never leaves, and that it is reached?"}
+  F -->|yes| G(["CP100"])
+  F -->|no| H(["CP200"])
+```
+
+**Why this is enough for a number.** Float64 has a finite number of values, so a chain in which each value is strictly larger than the one before it is finite. No smallest step and no bound has to be proven. The comparison has to be strict on the Float64 values themselves:
+
+- `2 ** 53 + 1 === 2 ** 53`. A counter that has reached 2^53 stays there, so `count < limit` with `limit: PositiveOrZeroNumber` is not proven. With an integer type of the library, which ends at 2^53 - 1, or with a constant it is.
+- `NaN` compares false with everything, so a value that can be `NaN` neither rises nor falls.
+- `value * 0.1` reaches 0 after 324 rounds from 1, and `value * 0.9` stays at the number 2.5e-323 for ever, because the result is rounded up to the same number. z3 tells the two apart, because it calculates with the rounding.
+
+**Why it is not enough for a `bigint`.** It has no largest value, so a rising `bigint` needs a proven bound. The plugin does not calculate with `bigint`, so a loop that ends only because of one is `CP200`.
+
+### The length of something that can grow
+
+In `for (let index = 0; index < values.length; index++) { values.push(1); }` the index rises in every round, and it is a Float64. The loop ends only when the memory does. The argument above does not fail here because of the number: it fails because the proof that `index + 1` is larger than `index` needs an upper bound, and the only one comes from `index < values.length`, where the plugin knows that a length is at most 2^32 - 1. That bound is true, but no program reaches it.
+
+So **the upper bound of a length is no hypothesis of the check when the repetition can make a list, a set, a map or a text longer.** The same holds for every value that is made during such a repetition, because the bound can hide behind it: the result of `size(values)` with the return type `PositiveOrZeroInteger`, a getter, an element. Values that exist before the repetition and do not change keep their bounds. What is left as a proof does not use the bound:
+
+- a list that only one variable holds loses an element in every round, and the condition asks whether one is left;
+- a list that only one variable holds gets an element in every round, and the condition keeps its length below a fixed limit, as in `while (values.length < 10) { values.push(1); }`;
+- a text gets shorter in every round, or longer while the condition keeps it below a fixed limit;
+- another number of the loop rises or falls by itself.
+
+`push` without an argument or with a spread can add nothing, and `pop` of an empty list takes nothing away, so neither counts as such a round. When code that the plugin does not see can change the list, the change is not known. An `await` and a `yield` are such places: other code runs there, and it can hold the same list, also when the parameter is `readonly`. The search for what can grow counts every kind of syntax that it does not know as such code.
+
+### Two values in an order
+
+`left` falls, or it stays the same and `right` falls. Such a pair cannot go on for ever either: `left` can fall only finitely often, and between two of its falls `right` can fall only finitely often. **It has to be the same pair in the same order on every path.** When one path lowers `left` and raises `right`, and another does the opposite, each of them falls sometimes, and the loop never ends.
+
+### When a loop is reported as endless
+
+`CP100` says that the program is wrong, so it needs a proof of its own: that no proof of an end was found is not enough. A loop never ends exactly when there is a set of states that the program reaches and that no round leaves. The plugin finds two forms of it:
+
+- **No round can leave.** The invariants prove that every round comes back to the head, and nothing in the body can throw. `for (;;) {}` is the simplest one.
+- **A round that changes nothing.** The state at the start of the loop comes back unchanged. The comparison is `=` of SMT-LIB and not `===`: `0 === -0`, but `1 / 0` and `1 / -0` differ, so a loop can leave with one and stay with the other. The comparison covers everything that the round reads or changes.
+
+In both cases the program has to reach the loop with these values, so the code in front of the loop and in it has to be known exactly. A value that the plugin only knows by its type, for example the result of a call, may never occur, so a loop behind it is `CP200` and not `CP100`. A loop in which one number stays and another one changes, such as a counter of pages beside a step of 0, is `CP200` as well: no state comes back.
+
+## Recursion
+
+### Which code can run which
+
+The call graph has an edge from each piece of code to each piece that it can run. A missing edge would hide an endless recursion, so the graph follows the values and not their types: a function that goes through `any` or a cast keeps its edges. What it follows: variables, parameters, results, fields by their name, elements of lists. Besides the visible calls, code runs through a getter and a setter, `toString`, `valueOf`, `Symbol.toPrimitive` and `toJSON`, an iterator, a constructor with the initializers of its fields and its base classes, the default value of a parameter, a tagged template, `instanceof`, `using` and the `then` of an awaited object.
+
+A function that is given away runs at once or later:
+
+| Runs at once: an edge                                                                                                                                | Runs later: no edge                                                  |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| the callback of an array method, the executor of `new Promise`, the listeners of an event when `dispatchEvent`, `abort`, `emit` or `click` is called | `setTimeout`, `setInterval`, `setImmediate`, `requestAnimationFrame` |
+| `then`, `catch`, `finally`, `queueMicrotask`, `process.nextTick`: they run later, but before anything else gets its turn, so they repeat like a call |                                                                      |
+
+**A call whose target is not known is `CP200`.** The field-based call graphs of the literature leave out computed names, `call`, `apply` and reflection on purpose and are incomplete by design. Here each of them has to be an edge or `CP200`.
+
+### The arguments become smaller around every circle
+
+Only functions that can come back to themselves matter: the strongly connected parts of the graph. For each call inside such a part the plugin asks z3 how each argument relates to each parameter of the caller at its entry: strictly smaller, smaller or equal, or neither. The same is asked for strictly larger. That gives one small graph for each call.
+
+The size-change principle then decides: put the graphs of calls that can follow each other together until nothing new appears. **When every graph from a function to itself that is equal to its composition with itself has an arc from a parameter to the same parameter that is strict, every endless run would contain an endless strict chain.** There is none, because a Float64 has finitely many values and a length is never below 0. So no run is endless.
+
+```mermaid
+flowchart TD
+  A["The strongly connected parts of the call graph"] --> B["For each call in a part: which argument is smaller or larger than which parameter, asked of z3"]
+  B --> C["Compose the graphs of calls that follow each other until nothing new appears"]
+  C --> D{"Has every graph that repeats itself a strict arc from a parameter to itself?"}
+  D -->|yes| E(["Every run of the part ends"])
+  D -->|no| F{"Does a function call itself with the same arguments, and can nothing else change?"}
+  F -->|"yes, on a path that is reached"| G(["CP100 with the arguments"])
+  F -->|no| H(["CP200"])
+```
+
+- **Rising and falling belong into one graph.** A rising value is the falling value `-value`, so the plugin treats each number as two parameters. An arc never leads from one kind to the other.
+- **It is not enough that each call lowers something.** In `swing(left, right)` one call lowers `left` and raises `right`, the other does the opposite. The composition of both has no strict arc, so it is not proven, and it never ends.
+- **`count - 1` is not smaller for every number:** `2 ** 54 - 1 === 2 ** 54`. A counter needs an integer type of the library, or a test of its size.
+- **The rule about lengths holds here too.** `grow(values, index + 1)` behind `index < values.length` with a `push` before the call is not proven.
+- **The same arguments are no proof that a recursion is endless.** `drain(values)` after `values.pop()` passes the same list and ends. So `CP100` needs that the function reads nothing that can change between the two calls.
+
+## A traversal
+
+`for...of`, a spread, `Array.from`, a pattern with a rest element, `yield*`, `new Set(values)`, `Promise.all(values)` and the methods of an iterator read values until the source says that it is done. They end when the source ends and nothing adds values on the way.
+
+- **A list and a text** end when nothing can make them longer during the traversal: the iterator of an array reads the length again in each step. `forEach`, `map` and `filter` of an array read it once, at the start.
+- **A `Set` and a `Map`** count what is added, not their size. An element that is deleted and added again is visited again, so `all.delete(item); all.add(item);` never ends although the size stays 1.
+- **A generator** may be endless. Then two things are proven: each step ends (no endless path between two `yield`s, and none in a `finally`, which runs when the reader leaves), and the reader leaves. A reader that leaves on every path needs only the first. A reader that goes to the end needs a generator that ends.
+- `filter` of an endless generator does not keep the first of the two: one step can search for ever.
+- An iterator that is written by hand is code like any other: its `next` and `return` are proven to end. That it says at some time that it is done is proven only by the run that the next section describes. The run follows an iterator in an object literal; one that an object of a class gives, with a `next` of its own, is `CP200`.
+
+### A run of the code itself
+
+A generator and the code that reads it often depend on nothing from outside. Then the plugin runs both step by step, as JavaScript does, for at most 100,000 steps:
+
+```mermaid
+flowchart TD
+  A["Run the function from its start, with every value that is known"] --> B{"Does a branch or a call need a value that is not known?"}
+  B -->|yes| C["Stop: the other rules decide"]
+  B -->|no| D{"What does the run show?"}
+  D -->|"the reader leaves, or the source ends"| E(["Proven"])
+  D -->|"a state that it had before comes back"| F(["CP100 with the values of the state"])
+  D -->|"neither within the limit of steps"| C
+```
+
+**Why a state that comes back is a proof.** The state has everything that decides the next step: the variables of every open scope with the objects behind them, and how far each traversal is. The same state leads to the same steps, and so to the same state again. The run began at the start of the function and used no unknown value, so every call of the function gets there. Without this second half it is no proof, and the answer stays `CP200`.
+
+So `for (const value of digits()) { if (value === 3) { break; } }` is proven, where `digits` counts from 0 to 9 and begins again, and with `value === 11` it is `CP100`. A generator without an end whose reader leaves by a counter of its own beside a condition from outside is `CP200` today, `numbers().take(1000)` in its place is proven.
+
+## Repetition in asynchronous code
+
+Code that starts itself again without a loop does not fill the stack, and each call ends. What decides is whether anything else gets its turn, and whether a `Promise` waits for its own successor.
+
+| Form                                                                           | Result                                     | Why                                                                                                                                                                         |
+| ------------------------------------------------------------------------------ | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a timer whose callback starts the timer again                                  | proven                                     | each call ends, and other work runs in between                                                                                                                              |
+| `queueMicrotask`, `process.nextTick` or `then` that starts itself              | needs a value that falls, like a recursion | the queue is emptied before anything else runs, and it never gets empty. In a trial of 200 ms it ran 1,598,553 rounds, and a timer of 10 ms did not run once                |
+| an async function that waits for its own next call (`return f()`, `await f()`) | needs a value that falls                   | its `Promise` never settles                                                                                                                                                 |
+| an async function that starts itself and does not wait (`void f()`)            | decided by what stands before the call     | without an `await` it is a recursion; behind one that waits only for microtasks it is the second row; behind a timer that this call made it is the first; otherwise `CP200` |
+
+A `Promise` that was stored before may be settled already, and an `await` of a settled `Promise` waits only for microtasks. So only a timer that is made in the same round counts as one.
+
+## Endless on purpose
+
+The main loop of a server has no end, and no proof can give it one. It is written with `runForever` of `@easter-proven-ts/types`, which calls its callback, waits for it and does this again. The plugin does not prove that `runForever` ends. It proves the rest: every round ends, and every round lets other work run, because an `await` stands on every path that ends the round normally.
+
+`runForever` is known by the digest of the library and not by its name, so a function of a project with the same name gets no exception. The round has to be written into the call. A wait counts as none only when it is proven to end with the microtasks: `await undefined`, `await Promise.resolve()`, a function whose own waits are of this kind. A `Promise` that was made in front of the rounds can be settled already, and nothing shows it; for it there is only the warning at the `await`.
+
+An `await` is a border of the proof. Whether the `Promise` behind it settles is not proven yet, so each `await` gets the warning `CP201`, and the build does not fail for it.
+
+## A loop that waits for something from outside
+
+`while (!(await isReady())) {}`, reading until `done` and `for await` over a source from outside have no end that can be proven, because the input can be endless. No tool proves it. They are `CP200`, and the message shows the form that can be proven: a counter with a limit, and an `Error` behind it.
+
+## Code that the plugin does not read
+
+A function of ECMAScript or of the platform ends when its specification says so, and the plugin has a list of them, each with its clause. The list also says whether the function runs code of the project: `sort` runs its comparator, `JSON.stringify` runs `toJSON`, `setTimeout` runs its callback later. `dispatchEvent`, `abort`, `click` and `emit` are left out on purpose, because they run every listener before they return.
+
+A function that is not in the list, and every function of a package that the project does not `exclude`, is `CP200`: its code can run for ever, and no declaration says it. Reading the JavaScript of packages is [#47](https://github.com/EggProject/easter-proven-ts/issues/47).
+
+## What the proof does not cover
+
+- **The depth of the stack.** A recursion that ends can still be too deep. The limit depends on the engine: the same recursion reached 12,524 levels, 6,328 with `--stack-size=500` and 25,528 with `--stack-size=2000`. ECMAScript states no limit.
+- **The time.** `for (let index = 0; index < 9007199254740991; index++) {}` ends. With a thousand million rounds in a second that takes 104 days.
+- **A regular expression that needs exponential time.** `/^(a+)+$/` on 28 letters `a` and a `!` took 2.4 seconds, and each further letter doubles the time.
+- **A value that contains itself.** `{ readonly parent: Category | undefined }` allows a category that is its own parent. A walk along such a field without a limit is `CP200`; that the value has no circle can only follow from who holds it ([#30](https://github.com/EggProject/easter-proven-ts/issues/30)). The check that the plugin writes at the entry of a function follows the same fields. For a value with a circle it ends with `RangeError: Maximum call stack size exceeded` and not with a `ContractViolation`, also when the function itself has a limit ([#33](https://github.com/EggProject/easter-proven-ts/issues/33)).
+- **The memory and the limits of an engine.** A `Set` in V8 throws an error after 16,777,216 elements, a text when it gets longer than about 2^29 letters. A loop that would end only by such an error counts as endless.
+
+## Where it is in the code
+
+| Part              | Code                                                                                                                                                                                                                                                                                                                                                                               | Programs                                                                                                                                                                                                                                                                                                                         |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| loops             | [termination.go](../packages/plugin/go/analyze/termination.go), [terminationmeasures.go](../packages/plugin/go/analyze/terminationmeasures.go), [terminationlists.go](../packages/plugin/go/analyze/terminationlists.go), [terminationgrowth.go](../packages/plugin/go/analyze/terminationgrowth.go), [terminationendless.go](../packages/plugin/go/analyze/terminationendless.go) | [correct](../tests/fixtures/termination-loops-correct/src/main.ts), [wrong](../tests/fixtures/termination-loops-wrong/src/main.ts)                                                                                                                                                                                               |
+| recursion         | [callgraph.go](../packages/plugin/go/analyze/callgraph.go), [recursion.go](../packages/plugin/go/analyze/recursion.go), [recursionmeasures.go](../packages/plugin/go/analyze/recursionmeasures.go), [recursionreports.go](../packages/plugin/go/analyze/recursionreports.go), [endingfunctions.go](../packages/plugin/go/analyze/endingfunctions.go)                               | [correct](../tests/fixtures/termination-recursion-correct/src/mutual-falling.ts), [wrong](../tests/fixtures/termination-recursion-wrong/src/swing.ts), [hidden calls](../tests/fixtures/termination-recursion-hidden/src/getter-recursion.ts), [undecided](../tests/fixtures/termination-recursion-undecided/src/cyclic-tree.ts) |
+| traversal         | [traversal.go](../packages/plugin/go/analyze/traversal.go), [traversalgrowth.go](../packages/plugin/go/analyze/traversalgrowth.go), [generators.go](../packages/plugin/go/analyze/generators.go), [traversalruns.go](../packages/plugin/go/analyze/traversalruns.go)                                                                                                               | [correct](../tests/fixtures/termination-generators-proven/src/readers.ts), [wrong](../tests/fixtures/termination-generators-wrong/src/readers.ts), [collections that grow](../tests/fixtures/termination-traversal-wrong/src/growing-collections.ts)                                                                             |
+| asynchronous code | [callgraphturns.go](../packages/plugin/go/analyze/callgraphturns.go), [settling.go](../packages/plugin/go/analyze/settling.go)                                                                                                                                                                                                                                                     | [correct](../tests/fixtures/termination-recursion-async-correct/src/timer-self.ts), [wrong](../tests/fixtures/termination-recursion-async-wrong/src/microtask-self.ts), [the warnings](../tests/fixtures/termination-await-warnings/src/main.ts)                                                                                 |
+| `runForever`      | [foreverrules.go](../packages/plugin/go/analyze/foreverrules.go), [the library](../packages/types/index.mjs)                                                                                                                                                                                                                                                                       | [rounds](../tests/fixtures/termination-run-forever-rules/src/silent-rounds.ts), [a run](../tests/fixtures/termination-run-forever-runtime/expect.json)                                                                                                                                                                           |
+
+## What was tried and does not work
+
+| Idea                                                           | Why it is wrong                                                           |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| The bound of a length as a hypothesis, or a rising index alone | every loop that fills the list it reads would be proven                   |
+| A measure of its own for each call or for each path            | `swing` would be proven                                                   |
+| The size of a `Set` as the limit of its traversal              | delete and add again keeps the size                                       |
+| Reading the call graph from the types                          | `any`, a cast and a stored closure hide a call                            |
+| The same arguments as a proof that a recursion is endless      | `drain` ends                                                              |
+| `===` for a round that changes nothing                         | `0` and `-0` are equal and lead to different paths                        |
+| A `CP100` as soon as the entry of a loop is satisfiable        | the result of a call is known only by its type, so the path may never run |
+
+## Sources
+
+Each claim about something outside this repository rests on the first source and is confirmed by the others.
+
+| Claim                                                                                                                            | Sources                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Float64 has 18,437,736,874,454,810,627 different values as a JavaScript number, and a `bigint` can be of any size                | [ECMA-262, the Number type and the BigInt type](https://tc39.es/ecma262/multipage/ecmascript-data-types-and-values.html#sec-ecmascript-language-types-number-type), [MDN on the largest safe integer](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number/MAX_SAFE_INTEGER), [MDN on BigInt](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/BigInt) |
+| The end of a floating-point loop is decided with its rounding: `* 0.1` ends, `* 0.9` does not, `- 1` does not for a large number | [Chen and others, 2018](https://ora.ox.ac.uk/objects/uuid:cd7de2f3-92df-43b3-af8b-7fad50688894/files/mfd7f1c435bbfe9b1f102c57dee3bd1e9), [David, Kroening, Lewis, 2015](https://arxiv.org/pdf/1410.5089), [Maurica, Mesnard, Payet, slides of 2018](https://raim2018.sciencesconf.org/data/pages/raim_maurica.pdf)                                                                                                        |
+| The size-change principle                                                                                                        | [Lee, Jones, Ben-Amram, 2001](https://khoury.northeastern.edu/~pete/courses/Formal-methods/2008-Fall/readings/lee01sizechange.pdf), [Nguyễn and others, 2019](https://arxiv.org/pdf/1808.02101), [Jones, Bohr, 2008](https://ar5iv.labs.arxiv.org/html/0801.0882)                                                                                                                                                         |
+| A loop never ends exactly when a set of states exists that is reached and never left                                             | [Nimkar, 2015](https://discovery.ucl.ac.uk/id/eprint/1469424/1/thesis.pdf), [Fuhs, 2014](https://cs.utexas.edu/~hunt/FMCAD/FMCAD14/slides/fuhs-fmcad2014.pdf), [David, Kroening, Lewis, 2015](https://arxiv.org/pdf/1410.5089)                                                                                                                                                                                            |
+| Call graphs of JavaScript that follow fields by name are incomplete                                                              | [Antal and others, 2024](https://arxiv.org/html/2405.07206v1), [Laursen, Xu, Møller, 2024](https://www.cs.au.dk/~amoeller/papers/approx/paper.pdf), [the text of js-callgraph](https://raw.githubusercontent.com/Persper/js-callgraph/master/README.md)                                                                                                                                                                   |
+| The iterator of an array reads the length in each step; an element of a `Set` that is added again is visited again               | [ECMA-262, array iterators](https://tc39.es/ecma262/multipage/indexed-collections.html#sec-%25arrayiteratorprototype%25.next), [ECMA-262, Set.prototype.forEach](https://tc39.es/ecma262/multipage/keyed-collections.html#sec-set.prototype.foreach), [MDN](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Set/forEach)                                                                 |
+| An endless generator is right when each of its steps ends, and `filter` does not keep that                                       | [Rocq](https://rocq-prover.org/refman/language/core/coinductive.html), [Agda](https://agda.readthedocs.io/en/stable/language/coinduction.html), [Dafny, iterators](https://dafny.org/dafny/DafnyRef/DafnyRef)                                                                                                                                                                                                             |
+| Microtasks run before anything else, so one that starts itself stops all other work                                              | [HTML standard](https://html.spec.whatwg.org/multipage/webappapis.html#perform-a-microtask-checkpoint), [MDN](https://developer.mozilla.org/en-US/docs/Web/API/HTML_DOM_API/Microtask_guide), [Node.js](https://nodejs.org/api/process.html#processnexttickcallback-args)                                                                                                                                                 |
+| The listeners of an event run inside the call that raises it                                                                     | [MDN](https://developer.mozilla.org/en-US/docs/Web/API/EventTarget/dispatchEvent), [Node.js](https://nodejs.org/api/events.html), [DOM standard](https://dom.spec.whatwg.org/)                                                                                                                                                                                                                                            |
+| Work that reads from outside cannot be proven to end                                                                             | [Lean](https://lean-lang.org/functional_programming_in_lean/Hello___-World___/Worked-Example___--cat/), [Dafny](https://dafny.org/dafny/OnlineTutorial/Termination), [F*](https://fstar-lang.org/tutorial/book/part4/part4_div.html)                                                                                                                                                                                      |
+| A function that throws has ended                                                                                                 | [JML](https://www.cs.ucf.edu/~leavens/JML/jmlrefman/jmlrefman_9.html), [KeY](https://formal.kastel.kit.edu/biblio/projects/key/chapter8.pdf), [Koka](https://koka-lang.github.io/koka/doc/book.html)                                                                                                                                                                                                                      |
+| The depth of the stack is no part of the language                                                                                | [Node.js, January 2026](https://nodejs.org/en/blog/vulnerability/january-2026-dos-mitigation-async-hooks), [Stainless](https://epfl-lara.github.io/stainless/limitations.html), a run of ours with three sizes of the stack                                                                                                                                                                                               |
+| A regular expression can need exponential time                                                                                   | [OWASP](https://community.owasp.org/attacks/Regular_expression_Denial_of_Service_-_ReDoS), a run of ours with 20, 24 and 28 letters                                                                                                                                                                                                                                                                                       |

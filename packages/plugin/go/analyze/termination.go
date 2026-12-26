@@ -208,7 +208,7 @@ func isFalse(current smt.Term) bool { return current.Text == settings.FalseText 
 func (prover *prover) reportEnd(node *shimast.Node, end loopEnd) {
 	prover.judged[node] = true
 
-	if end.reason == "" && !end.endless {
+	if end.reason == "" && !end.endless || prover.isReportedAsTraversal(node) {
 		return
 	}
 
@@ -223,6 +223,19 @@ func (prover *prover) reportEnd(node *shimast.Node, end loopEnd) {
 	} else {
 		analyzer.report(prover.file, node, diagnostic.Unproven, report.Format())
 	}
+}
+
+// isReportedAsTraversal reports whether checkTraversals has a message for a
+// for...of statement or a forEach, so that one loop gets one message. That check
+// also finds a state that comes back, which disproves the end.
+func (prover *prover) isReportedAsTraversal(node *shimast.Node) bool {
+	if node.Kind != shimast.KindForOfStatement && node.Kind != shimast.KindCallExpression {
+		return false
+	}
+
+	ends, _ := prover.traversalEnds(node, prover.iterated[node])
+
+	return !ends
 }
 
 // judgeApart runs a loop that the prover does not analyse, because of break,

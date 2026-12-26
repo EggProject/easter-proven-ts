@@ -1,0 +1,499 @@
+package analyze
+
+import (
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// callFlow is a call: what it passes, what it gives, and what it can run.
+type callFlow struct {
+	site *shimast.Node
+	// runner is the code that makes the call.
+	runner   *shimast.Node
+	receiver *valueCell
+	result   *valueCell
+	// entered are the targets that were followed, values those of them that the
+	// callee itself can hold. The others are only declared by its type.
+	entered   map[*entity]bool
+	values    map[*entity]bool
+	arguments []*valueCell
+	missing   []missingEnd
+	// known says that the call runs a target whose code the graph follows, outside
+	// that it can run a function that comes from outside of the project, unknown
+	// that its target can be a value that the graph does not follow.
+	known   bool
+	outside bool
+	unknown bool
+	// spread says that every argument can go to every parameter.
+	spread bool
+	direct bool
+	// constructs marks new and super.
+	constructs bool
+}
+
+// missingEnd is a target of which nothing shows that it ends.
+type missingEnd struct {
+	target *entity
+	reason string
+}
+
+// newCall is a call at a place without arguments.
+func (flow *valueFlow) newCall(site *shimast.Node, result *valueCell) *callFlow {
+	return &callFlow{
+		site: site, runner: flow.graph.runner(site), receiver: newCell(), result: result,
+		entered: map[*entity]bool{}, values: map[*entity]bool{}, arguments: noArguments(), missing: nil,
+		known: false, outside: false, unknown: false, spread: false, direct: false, constructs: false,
+	}
+}
+
+// callExpression is a call or a new expression. The code of a module runs once,
+// so import() repeats nothing.
+func (flow *valueFlow) callExpression(node *shimast.Node, into *valueCell) {
+	callee := skipOuter(node.Expression())
+	if callee.Kind == shimast.KindImportKeyword {
+		return
+	}
+
+	call := flow.newCall(node, into)
+	call.constructs = node.Kind == shimast.KindNewExpression || callee.Kind == shimast.KindSuperKeyword
+	call.direct = true
+	flow.calls = append(flow.calls, call)
+	flow.passArguments(call, node)
+
+	if callee.Kind == shimast.KindSuperKeyword {
+		flow.superCall(call, node)
+
+		return
+	}
+
+	flow.receive(call, callee)
+
+	if flow.callsThrough(call, callee) {
+		return
+	}
+
+	flow.each(flow.of(callee), func(target *entity) { flow.enter(call, target) })
+	flow.declaredCallee(call)
+}
+
+// passArguments are the values of the arguments of a call. After a spread the
+// positions are not known.
+func (flow *valueFlow) passArguments(call *callFlow, node *shimast.Node) {
+	for _, argument := range node.Arguments() {
+		if argument.Kind == shimast.KindSpreadElement {
+			call.spread, call.direct = true, false
+			call.arguments = append(call.arguments, flow.iterate(argument, flow.of(argument.Expression())))
+		} else {
+			call.arguments = append(call.arguments, flow.of(argument))
+		}
+	}
+}
+
+// receive notes the object of a method call: for super.method() it is this.
+func (flow *valueFlow) receive(call *callFlow, callee *shimast.Node) {
+	if callee.Kind != shimast.KindPropertyAccessExpression && callee.Kind != shimast.KindElementAccessExpression {
+		return
+	}
+
+	if callee.Expression().Kind == shimast.KindSuperKeyword {
+		flow.thisValue(call.site, call.receiver)
+	} else {
+		call.receiver = flow.of(callee.Expression())
+	}
+}
+
+// superCall runs the constructor of the base class on the same instance.
+func (flow *valueFlow) superCall(call *callFlow, node *shimast.Node) {
+	for parent := node.Parent; parent != nil; parent = parent.Parent {
+		if isClass(parent) {
+			made := flow.class(parent)
+			call.receiver = made.self
+			flow.each(made.base, func(target *entity) { flow.enter(call, target) })
+
+			return
+		}
+	}
+}
+
+// taggedTemplate is a call of the tag with the texts and the values.
+func (flow *valueFlow) taggedTemplate(node *shimast.Node, into *valueCell) {
+	tagged := node.AsTaggedTemplateExpression()
+	call := flow.newCall(node, into)
+	call.arguments = append(call.arguments, newCell())
+	flow.calls = append(flow.calls, call)
+
+	if tagged.Template.Kind == shimast.KindTemplateExpression {
+		for _, span := range tagged.Template.AsTemplateExpression().TemplateSpans.Nodes {
+			call.arguments = append(call.arguments, flow.of(span.Expression()))
+		}
+	}
+
+	tag := skipOuter(tagged.Tag)
+	flow.receive(call, tag)
+	flow.each(flow.of(tag), func(target *entity) { flow.enter(call, target) })
+	flow.declaredCallee(call)
+}
+
+// declaredCallee adds the function that the type checker finds for a call.
+func (flow *valueFlow) declaredCallee(call *callFlow) {
+	signature := flow.graph.analyzer.checker.GetResolvedSignature(call.site)
+	if signature == nil || signature.Declaration() == nil {
+		return
+	}
+
+	declaration := signature.Declaration()
+
+	switch {
+	case isPlatformFile(sourceFileOf(declaration)):
+		flow.run(call, flow.libraryFunction(declaration))
+	case flow.isForeign(declaration):
+		flow.run(call, flow.foreign(declaration))
+	case declaration.Kind == shimast.KindConstructor:
+		flow.run(call, flow.class(declaration.Parent).held)
+	case isCode(declaration):
+		flow.run(call, flow.function(declaration).held)
+	default:
+	}
+}
+
+// isForeign reports whether a declaration describes code that the project does
+// not contain.
+func (flow *valueFlow) isForeign(declaration *shimast.Node) bool {
+	file := sourceFileOf(declaration)
+
+	return !flow.graph.analyzer.isProjectFile(file) || file.IsDeclarationFile || isAmbient(declaration)
+}
+
+// callsThrough follows call, apply and bind of a function: the target is the
+// receiver, and every argument can go to every parameter and to this.
+func (flow *valueFlow) callsThrough(call *callFlow, callee *shimast.Node) bool {
+	if callee.Kind != shimast.KindPropertyAccessExpression || !flow.graph.analyzer.callsPlatform(call.site) {
+		return false
+	}
+
+	binds := callee.Name().Text() == "bind"
+	if !binds && callee.Name().Text() != "call" && callee.Name().Text() != "apply" {
+		return false
+	}
+
+	call.direct, call.spread = false, true
+	targets, given := call.receiver, newCell()
+	call.receiver = given
+
+	for _, argument := range call.arguments {
+		flow.move(argument, given)
+		flow.move(flow.iterate(call.site, argument), given)
+	}
+
+	call.arguments = []*valueCell{given}
+
+	flow.each(targets, func(target *entity) {
+		if binds {
+			flow.bindFunction(call, target)
+		} else {
+			flow.enter(call, target)
+		}
+	})
+
+	return true
+}
+
+// bindFunction gives the arguments of bind to a function without running it. The
+// bound function gets the arguments of its calls at other positions.
+func (flow *valueFlow) bindFunction(call *callFlow, target *entity) {
+	call.known = true
+
+	switch target.kind {
+	case functionEntity:
+		flow.pass(call, flow.function(target.node))
+		flow.put(call.result, flow.boundOf(target))
+	case classEntity:
+		flow.move(call.receiver, flow.class(target.node).passed)
+		flow.put(call.result, flow.boundOf(target))
+	default:
+		flow.put(call.result, target)
+	}
+}
+
+// boundOf is the value of a function after bind.
+func (flow *valueFlow) boundOf(target *entity) *entity {
+	if target.bound {
+		return target
+	}
+
+	held, found := flow.bounds[target]
+	if !found {
+		held = newEntity(target.kind, target.node)
+		held.bound = true
+		flow.put(held.copies, target)
+		flow.bounds[target] = held
+	}
+
+	return held
+}
+
+// callsPlatform reports whether a call resolves to a function of ECMAScript or of
+// the platform.
+func (analyzer *Analyzer) callsPlatform(node *shimast.Node) bool {
+	signature := analyzer.checker.GetResolvedSignature(node)
+
+	return signature != nil && signature.Declaration() != nil && isPlatformFile(sourceFileOf(signature.Declaration()))
+}
+
+// enter lets a call run one of the values that its callee can hold.
+func (flow *valueFlow) enter(call *callFlow, target *entity) {
+	call.values[target] = true
+	flow.run(call, target)
+}
+
+// run lets a call run a target once.
+func (flow *valueFlow) run(call *callFlow, target *entity) {
+	if call.entered[target] {
+		return
+	}
+
+	call.entered[target] = true
+
+	switch target.kind {
+	case functionEntity:
+		flow.enterFunction(call, target)
+	case classEntity:
+		flow.enterClass(call, target)
+	case libraryEntity:
+		flow.enterLibrary(call, target)
+	case packageEntity:
+		flow.enterPackage(call, target)
+	case resolverEntity:
+		call.known = true
+
+		for _, argument := range call.arguments {
+			flow.move(flow.settle(call.site, argument), target.settles)
+		}
+	case outsideEntity, unknownEntity:
+		call.outside = call.outside || target.kind == outsideEntity
+		call.unknown = call.unknown || target.kind == unknownEntity
+		flow.put(call.result, target)
+		flow.giveAway(call)
+	case objectEntity:
+		// An object that is no function cannot be called: the call throws.
+	default:
+	}
+}
+
+// enterPackage is a call of a function without a body in the project. Nothing
+// shows that it ends, unless it belongs to the library of the plugin or to a
+// package that the project excludes.
+func (flow *valueFlow) enterPackage(call *callFlow, target *entity) {
+	file := sourceFileOf(target.node)
+
+	if flow.graph.analyzer.excludedPackage(target.node) != "" || file != nil && flow.graph.analyzer.isLibraryFile(file) {
+		call.known = true
+	} else {
+		call.missing = append(call.missing, missingEnd{
+			target: target, reason: "no analysis of the package shows that " + foreignName(target.node) + " ends",
+		})
+	}
+
+	if !flow.graph.analyzer.isPrimitive(call.site) {
+		flow.put(call.result, target)
+	}
+
+	flow.giveAway(call)
+}
+
+// giveAway runs every function of the project that a call gives to code that the
+// graph does not see, also inside of an object: that code can run it at once.
+func (flow *valueFlow) giveAway(call *callFlow) {
+	for _, argument := range call.arguments {
+		given, isNew := flow.result(call.site, argument, "given")
+		if !isNew {
+			continue
+		}
+
+		flow.move(argument, given)
+		flow.each(given, func(held *entity) {
+			flow.membersOf(held, given)
+
+			if held.kind == functionEntity {
+				flow.runHidden(call.site, held, flow.singleValue(flow.outside), []*valueCell{flow.singleValue(flow.outside)}, newCell())
+			}
+		})
+	}
+}
+
+// enterFunction adds the edge to a function, and connects the arguments with its
+// parameters and its result with the result of the call.
+func (flow *valueFlow) enterFunction(call *callFlow, target *entity) {
+	made := flow.function(target.node)
+	passing := *call
+	passing.direct, passing.spread = call.direct && !target.bound, call.spread || target.bound
+	call.known = true
+
+	if target.node != nearestFunction(call.site) || !flow.startsNewTurn(call.site) {
+		flow.graph.add(codeRun{from: call.runner, code: target.node, site: call.site, direct: passing.direct})
+	}
+
+	flow.pass(&passing, made)
+
+	switch {
+	case call.constructs:
+		flow.put(call.result, flow.unknown)
+	case isGenerator(target.node):
+		flow.put(call.result, made.iterator)
+	default:
+		flow.move(made.result, call.result)
+	}
+}
+
+// pass connects the arguments of a call with the parameters of a function.
+func (flow *valueFlow) pass(call *callFlow, made *functionFlow) {
+	first := firstParameter(made.held.node)
+
+	for index, argument := range call.arguments {
+		flow.move(argument, made.passed)
+
+		switch position := index + first; {
+		case call.spread:
+			for _, parameter := range made.parameters {
+				flow.move(argument, parameter)
+			}
+		case position < len(made.parameters):
+			flow.move(argument, made.parameters[position])
+		default:
+		}
+	}
+
+	flow.move(call.receiver, made.this)
+}
+
+// enterClass adds the edge to the constructor of a class and the initializers of
+// its fields.
+func (flow *valueFlow) enterClass(call *callFlow, target *entity) {
+	made := flow.class(target.node)
+	constructor := constructorOf(target.node)
+	passing := *call
+	passing.receiver = made.self
+	passing.direct = call.direct && !target.bound && constructor != nil
+	passing.spread = call.spread || target.bound
+	call.known = true
+	flow.graph.add(codeRun{from: call.runner, code: target.node, site: call.site, direct: passing.direct})
+	flow.put(call.result, made.instance)
+
+	for _, argument := range call.arguments {
+		flow.move(argument, made.passed)
+	}
+
+	if constructor == nil {
+		return
+	}
+
+	function := flow.function(constructor)
+	flow.pass(&passing, function)
+	flow.move(function.result, call.result)
+}
+
+// runMember runs a member of a value that the language or the library runs
+// without a call in the source.
+func (flow *valueFlow) runMember(
+	site *shimast.Node, receivers *valueCell, name string, arguments []*valueCell, result *valueCell,
+) {
+	use := flow.newUse(site, receivers, newCell())
+	use.name, use.named, use.hidden = name, true, true
+
+	flow.each(receivers, func(held *entity) {
+		if held.kind != outsideEntity && held.kind != libraryEntity {
+			flow.read(held, use)
+		}
+	})
+	flow.each(use.into, func(target *entity) { flow.runHidden(site, target, receivers, arguments, result) })
+}
+
+// runHidden runs a function at a place that does not call it by its arguments: an
+// accessor, a callback of the library, a conversion.
+func (flow *valueFlow) runHidden(
+	site *shimast.Node, target *entity, receivers *valueCell, arguments []*valueCell, result *valueCell,
+) {
+	call := flow.newCall(site, result)
+	call.arguments, call.receiver = arguments, receivers
+	flow.enter(call, target)
+
+	if call.unknown || len(call.missing) > settings.EmptyLength {
+		flow.undecideOnce(site, !call.unknown, hiddenRun)
+	}
+}
+
+// hiddenRun is the reason for a place that runs a function which is not known
+// without a call in the source.
+const hiddenRun = "it runs code that is not known"
+
+// decide tells the graph why the target or the end of a call is not known.
+func (flow *valueFlow) decide(call *callFlow) {
+	followed := call.known || call.outside
+
+	for _, missing := range call.missing {
+		if call.values[missing.target] || !followed {
+			flow.undecideOnce(call.site, true, missing.reason)
+		}
+	}
+
+	if call.unknown || !followed && len(call.missing) == settings.EmptyLength {
+		flow.undecideOnce(call.site, false, "the function that it calls is not known")
+	}
+}
+
+// foreignName names a function of a package, or a function without a body.
+func foreignName(declaration *shimast.Node) string {
+	if name := libraryName(declaration); name != "" {
+		return name
+	}
+
+	return "a function without a body"
+}
+
+// libraryName names a function by its declaration: the interface and the member,
+// new for a constructor, call for a call of the object itself, or the plain name.
+func libraryName(declaration *shimast.Node) string {
+	name := ""
+
+	switch declaration.Kind {
+	case shimast.KindCallSignature:
+		name = "call"
+	case shimast.KindConstructSignature, shimast.KindConstructor:
+		name = "new"
+	case shimast.KindFunctionType, shimast.KindConstructorType, shimast.KindTypeLiteral, shimast.KindParenthesizedType:
+		if declaration.Parent != nil {
+			return libraryName(declaration.Parent)
+		}
+	default:
+		if declared := declaration.Name(); declared != nil {
+			name = nodeText(sourceFileOf(declaration), declared)
+		}
+	}
+
+	return ownerPrefix(declaration.Parent) + name
+}
+
+// globalScope is the name of the block in which a module declares names that are
+// known everywhere: declare global.
+const globalScope = "global"
+
+// ownerPrefix is the name of the interface, the class or the object type around a
+// declaration, followed by a point, or nothing.
+func ownerPrefix(owner *shimast.Node) string {
+	switch {
+	case owner == nil:
+		return ""
+	case owner.Kind == shimast.KindInterfaceDeclaration || isClass(owner):
+		if owner.Name() != nil {
+			return owner.Name().Text() + "."
+		}
+	case owner.Kind == shimast.KindTypeLiteral && owner.Parent != nil && owner.Parent.Name() != nil:
+		return owner.Parent.Name().Text() + "."
+	case owner.Kind == shimast.KindModuleBlock && owner.Parent.Name().Text() != globalScope:
+		return owner.Parent.Name().Text() + "."
+	default:
+	}
+
+	return ""
+}

@@ -1,9 +1,9 @@
-import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
+import type { PositiveOrZeroInteger, PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function even(count: PositiveOrZeroNumber): PositiveOrZeroNumber {
+export function even(count: PositiveOrZeroInteger): PositiveOrZeroNumber {
   return count < 1 ? 1 : odd(count - 1);
 }
-function odd(count: PositiveOrZeroNumber): PositiveOrZeroNumber {
+function odd(count: PositiveOrZeroInteger): PositiveOrZeroNumber {
   return count < 1 ? 0 : even(count - 1);
 }
 export function evenWrong(count: PositiveOrZeroNumber): PositiveOrZeroNumber {

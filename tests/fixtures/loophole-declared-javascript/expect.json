@@ -25,6 +25,12 @@
         "contains": [
           "[CP200] Contract not proven for import of \"./lowest\" in module top level.\n  at:          src/renamed.ts:1\n  function:    module top level\n  obligation:  import of \"./lowest\"\n  condition:   the JavaScript does what src/lowest.d.ts declares\n  hypotheses:  (none)\n  reason:      unsupported construct: a declaration file of the project describes JavaScript the prover does not read\n  suggestion:  write the module in TypeScript, or use export type when only its types are needed"
         ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/later.ts",
+        "line": 2
       }
     ]
   },

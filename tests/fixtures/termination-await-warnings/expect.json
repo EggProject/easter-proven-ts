@@ -1,0 +1,189 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": [
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/main.ts",
+        "line": 14,
+        "contains": [
+          "[CP201] Not proven that discounted goes on after this await.\n  at:        src/main.ts:14\n  function:  discounted\n  reason:    the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this\n  awaited:   lookupPrice(price)"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/main.ts",
+        "line": 23,
+        "contains": [
+          "[CP201] Not proven that lowest goes on after this await.\n  at:        src/main.ts:23\n  function:  lowest\n  reason:    the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this\n  awaited:   lookupPrice(first)"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/main.ts",
+        "line": 23,
+        "contains": [
+          "[CP201] Not proven that lowest goes on after this await.\n  at:        src/main.ts:23\n  function:  lowest\n  reason:    the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this\n  awaited:   lookupPrice(second)"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/main.ts",
+        "line": 28,
+        "contains": [
+          "[CP201] Not proven that Shop.price goes on after this await.\n  at:        src/main.ts:28\n  function:  Shop.price\n  reason:    the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this\n  awaited:   lookupPrice(price)"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/main.ts",
+        "line": 33,
+        "contains": [
+          "[CP201] Not proven that shopPrice goes on after this await.\n  at:        src/main.ts:33\n  function:  shopPrice\n  reason:    the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this\n  awaited:   new Shop().price(price)"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/main.ts",
+        "line": 43,
+        "contains": [
+          "[CP201] Not proven that counted goes on after this await.\n  at:        src/main.ts:43\n  function:  counted\n  reason:    the proof that the program goes on stops at this await, because it is not proven that each Promise this loop waits for settles; the build does not fail for this\n  awaited:   prices()"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/main.ts",
+        "line": 55,
+        "contains": [
+          "[CP201] Not proven that disposed goes on after this await.\n  at:        src/main.ts:55\n  function:  disposed\n  reason:    the proof that the program goes on stops at this await, because it is not proven that the Promise of the disposal at the end of its scope settles; the build does not fail for this\n  awaited:   held"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/main.ts",
+        "line": 61,
+        "contains": [
+          "[CP201] Not proven that disposedInALoop goes on after this await.\n  at:        src/main.ts:61\n  function:  disposedInALoop\n  reason:    the proof that the program goes on stops at this await, because it is not proven that the Promise of the disposal at the end of its scope settles; the build does not fail for this\n  awaited:   held"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/main.ts",
+        "line": 73,
+        "contains": [
+          "[CP201] Not proven that ownName goes on after this await.\n  at:        src/main.ts:73\n  function:  ownName\n  reason:    the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this\n  awaited:   runForever()"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/main.ts",
+        "line": 79,
+        "contains": [
+          "[CP201] Not proven that announced goes on after this yield.\n  at:        src/main.ts:79\n  function:  announced\n  reason:    the proof that the program goes on stops at this yield, because it is not proven that the Promise that an async generator awaits here settles; the build does not fail for this\n  awaited:   lookupPrice(1)"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/main.ts",
+        "line": 80,
+        "contains": [
+          "[CP201] Not proven that announced goes on after this yield*.\n  at:        src/main.ts:80\n  function:  announced\n  reason:    the proof that the program goes on stops at this yield*, because it is not proven that the Promise that an async generator awaits here settles; the build does not fail for this\n  awaited:   prices()"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/main.ts",
+        "line": 81,
+        "contains": [
+          "[CP201] Not proven that announced goes on after this return.\n  at:        src/main.ts:81\n  function:  announced\n  reason:    the proof that the program goes on stops at this return, because it is not proven that the Promise that an async generator awaits here settles; the build does not fail for this\n  awaited:   lookupPrice(5)"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/main.ts",
+        "line": 86,
+        "contains": [
+          "[CP201] Not proven that announcedPrices goes on after this await.\n  at:        src/main.ts:86\n  function:  announcedPrices\n  reason:    the proof that the program goes on stops at this await, because it is not proven that each Promise this loop waits for settles; the build does not fail for this\n  awaited:   announced()"
+        ]
+      },
+      {
+        "severity": "warning",
+        "code": "CP201",
+        "file": "src/main.ts",
+        "line": 93,
+        "contains": [
+          "[CP201] Not proven that module top level goes on after this await.\n  at:        src/main.ts:93\n  function:  module top level\n  reason:    the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this\n  awaited:   lookupPrice(4)"
+        ]
+      }
+    ]
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "main.js",
+      "expression": "module.discounted(5, 2)",
+      "resolves": 3
+    },
+    {
+      "module": "main.js",
+      "expression": "module.discounted(-1, 2)",
+      "rejects": "ContractViolation",
+      "message": "got -1"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.lowest(4, 3)",
+      "resolves": 3
+    },
+    {
+      "module": "main.js",
+      "expression": "module.shopPrice(4)",
+      "resolves": 4
+    },
+    {
+      "module": "main.js",
+      "expression": "module.counted()",
+      "resolves": 3
+    },
+    {
+      "module": "main.js",
+      "expression": "module.disposed()",
+      "resolves": 1
+    },
+    {
+      "module": "main.js",
+      "expression": "module.disposedInALoop()",
+      "resolves": 1
+    },
+    {
+      "module": "main.js",
+      "expression": "module.ownName()",
+      "resolves": 3
+    },
+    {
+      "module": "main.js",
+      "expression": "module.announcedPrices()",
+      "resolves": 4
+    },
+    {
+      "module": "main.js",
+      "expression": "module.loaded",
+      "returns": 4
+    }
+  ]
+}

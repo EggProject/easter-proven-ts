@@ -369,6 +369,95 @@
         "contains": [
           "[CP401] item is used after it was moved into parameter item of addItem at src/used-after-move.ts:16.\n  at:          src/used-after-move.ts:17\n  function:    priceAfterAdding\n  suggestion:  use the value the callee returns, or pass a new value instead of item"
         ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/after-await.ts",
+        "line": 2
+      },
+      {
+        "code": "CP200",
+        "file": "src/category-level.ts",
+        "line": 7,
+        "contains": [
+          "[CP200] End not proven for the recursion levelOf -> levelOf.\n  at:          src/category-level.ts:7\n  function:    levelOf\n  reason:      no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls\n  suggestion:  let a parameter fall in every call and stop below a limit, for example count - 1 with count: PositiveOrZeroInteger; work that is endless on purpose is written with runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/endless-recursion.ts",
+        "line": 2,
+        "contains": [
+          "[CP100] Endless recursion: countDown -> countDown calls itself again with the same arguments.\n  at:              src/endless-recursion.ts:2\n  function:        countDown\n  counterexample:  count = NaN\n  suggestion:      let an argument fall in every call and stop below a limit; work that is endless on purpose is written with runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/endless-service.ts",
+        "line": 14,
+        "contains": [
+          "[CP200] Contract not proven for end of the for loop in takeOrders.\n  at:          src/endless-service.ts:14\n  function:    takeOrders\n  obligation:  end of the for loop\n  condition:   that every run of the loop ends\n  hypotheses:  (none)\n  reason:      every round waits for something outside the loop, and nothing shows that it comes: the input can be endless\n  suggestion:  limit the rounds, for example: for (let parts = 0; parts < 1000; parts++) { ... } throw new Error(\"The work did not end within 1000 parts.\"); work that is endless on purpose is written with runForever of @easter-proven-ts/types"
+        ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/endless-service.ts",
+        "line": 15
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/endless-service.ts",
+        "line": 15
+      },
+      {
+        "code": "CP200",
+        "file": "src/endless-service.ts",
+        "line": 21,
+        "contains": [
+          "Contract not proven for end of the for loop in readOrder",
+          "every round waits for something outside the loop, and nothing shows that it comes: the input can be endless"
+        ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/endless-service.ts",
+        "line": 22
+      },
+      {
+        "code": "CP200",
+        "file": "src/growing-set.ts",
+        "line": 3,
+        "contains": [
+          "End not proven for the for...of over found in reachable",
+          "found.add(next) at src/growing-set.ts:5 can add an element to found during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/page-count.ts",
+        "line": 5,
+        "contains": [
+          "Contract not proven for end of the for loop in pageCount",
+          "no number and no text of the loop is proven to rise or to fall in every round"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/silent-round.ts",
+        "line": 7,
+        "contains": [
+          "[CP200] Wait not proven: a round of runForever in closeWhenAsked may let no other code run.\n  at:          src/silent-round.ts:7\n  function:    closeWhenAsked\n  reason:      a path through the round ends without an await that can wait for something from outside, so between two rounds no timer and no request gets its turn\n  suggestion:  await something from outside on every path of the round, such as the next request or a timer"
+        ]
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/silent-round.ts",
+        "line": 9
       }
     ]
   }

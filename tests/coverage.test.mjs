@@ -141,7 +141,7 @@ const runtimeResult = (expectation, file) => {
 };
 
 /**
- * The result the expect.json of a fixture records for one probe of it: BUG when the check crashes or a known-hole fixture records a disproof (a false CP100) or a false violation, CP200 or PROVEN by the diagnostics of the probe's file (a type error that a comment hides counts like a CP100), and otherwise the result of its runtime calls.
+ * The result the expect.json of a fixture records for one probe of it: BUG when the check crashes or a known-hole fixture records a disproof (a false CP100) or a false violation, CP200 or PROVEN by the errors of the probe's file (a type error that a comment hides counts like a CP100, and a warning is no failing result), and otherwise the result of its runtime calls.
  * @param {Expectation} expectation - The expect.json of the fixture.
  * @param {string} fixture - The name of the fixture.
  * @param {string} file - The probe, relative to the fixture.
@@ -150,7 +150,7 @@ const runtimeResult = (expectation, file) => {
 const recordedResult = (expectation, fixture, file) => {
   const codes = new Set(
     expectation.check.diagnostics
-      .filter((diagnostic) => diagnostic.file === file)
+      .filter((diagnostic) => diagnostic.file === file && diagnostic.severity !== "warning")
       .map((diagnostic) => diagnostic.code),
   );
   const isKnownHole = fixture.startsWith(KNOWN_HOLE_PREFIX);
