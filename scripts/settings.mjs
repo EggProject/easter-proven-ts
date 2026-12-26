@@ -1,6 +1,6 @@
 // The settings of the scripts, of the Node.js tests and of the container: versions, addresses, digests, limits, permissions, names and paths. A setting is a value that can change while the code stays correct. A new one is added here, with a comment that says why it has its value; the other central files, for the plugin and for the examples, are named by CENTRAL_FILES in scripts/settings-checks.mjs. tests/settings.test.mjs finds a repeated name or text; a repeated number under a new name is found only by the review, and so is a new setting under a new name in another file that is no version, web address or digest (docs/wiki/Inside-the-Plugin.md, Settings).
 //
-// It imports only what Node.js brings, because scripts/container.mjs imports it, and "npm run container" works without the installed packages (README.md, Development). scripts/setup.sh runs before Node.js exists and reads the constants it needs from the lines of this file: such a constant stands on one line, as const NAME = "value";.
+// It imports only what Node.js brings, because scripts/container.mjs imports it, and "npm run container" works without the installed packages (README.md, Development). scripts/setup.sh runs before Node.js exists and reads the constants it needs from the lines of this file: such a constant stands on one line, as const NAME = "value"; or, for a number, without the quotation marks.
 import path from "node:path";
 
 // The names of the project and where it stands.
@@ -13,13 +13,22 @@ const DIRECTORIES_ADDRESS = `${REPOSITORY_ADDRESS}/tree/main/`;
 // The issues, as the rows of docs/coverage link to them.
 const ISSUES_ADDRESS = `${REPOSITORY_ADDRESS}/issues/`;
 
-// Node.js: the newest release that every tool of the repository runs on. Its digests are published in SHASUMS256.txt next to the archives.
+// Node.js and the linter of the Go code: the newest releases that work here. mise.toml repeats both versions for mise, which installs them, and mise.lock has the digests.
 const NODE_VERSION = "26.15.1";
-const NODE_RELEASES_ADDRESS = "https://nodejs.org/dist";
-const NODE_LINUX_X64_SHA256 = "1866b4e5a0116e006cdffd40c32980429760613406df18fa5e8900efd0a662cd";
-const NODE_LINUX_ARM64_SHA256 = "445cbe20f8dd106dabd470c81bcb0f7758684dac81dc2b68dffcb8af6de927b5";
-// Where scripts/setup.sh installs it, from the root of a checkout: Git ignores the directory above, so the copy into the container neither brings nor deletes it. scripts/container-entrypoint.sh and .gitignore repeat it.
-const NODE_DIRECTORY = ".tools/node";
+// The npm that comes with this Node.js. Turborepo reads from the field packageManager of package.json which program manages the packages.
+const NPM_VERSION = "11.21.3";
+const GOLANGCI_LINT_VERSION = "2.16.0";
+// The program mise, which scripts/setup.sh downloads: the newest release, with the digests it publishes in SHASUMS256.txt.
+const MISE_VERSION = "2026.12.18";
+const MISE_RELEASES_ADDRESS = "https://github.com/jdx/mise/releases/download";
+// How often scripts/setup.sh repeats a download that failed.
+const DOWNLOAD_RETRIES = 3;
+// How many milliseconds scripts/build-solver-packages.mjs waits before it tries again.
+const DOWNLOAD_RETRY_WAIT = 1000;
+const MISE_LINUX_X64_SHA256 = "a893a2fe6f59886986587b6aaa982cd0d7f978eba68b30a5e0959ad564183438";
+const MISE_LINUX_ARM64_SHA256 = "e8588cfda7830a6970146e1de6d23dd4d8f5d8ad03c29555df485cec5ab64c67";
+// Where scripts/setup.sh puts everything that it installs, from the root of a checkout: Git ignores the directory, so the copy into the container neither brings nor deletes it. scripts/container-entrypoint.sh and .gitignore repeat it.
+const TOOLS_DIRECTORY = ".tools";
 
 // The version of the Go language the go.work asks for: the one the modules of ttsc need.
 const GO_VERSION = "1.27";
@@ -27,27 +36,6 @@ const GO_VERSION = "1.27";
 const BUNDLED_MODULE_VERSION = "v0.0.0";
 // The Go module of ttsc.
 const TTSC_MODULE = "github.com/samchon/ttsc/packages/ttsc";
-
-// The linter of the Go code: the newest release, with the digests it publishes in golangci-lint-<version>-checksums.txt.
-const GOLANGCI_LINT_VERSION = "2.16.0";
-const GOLANGCI_LINT_ADDRESS = "https://github.com/golangci/golangci-lint/releases/download";
-// The archive of each platform, by the npm name of the platform: its own name for the platform and its SHA-256 digest.
-const GOLANGCI_LINT_ARCHIVES = new Map([
-  [
-    "linux-arm64",
-    {
-      platform: "linux-arm64",
-      sha256: "528fd13315d32c624407cbd1f8e0193cbb469c3911ff5c998fbc5a40091e1066",
-    },
-  ],
-  [
-    "linux-x64",
-    {
-      platform: "linux-amd64",
-      sha256: "9bb2f6f4a1d527a30f4dbf185efcb6435e86578f3bef62eb0a476467ca15e758",
-    },
-  ],
-]);
 
 // The check for known vulnerabilities (scripts/audit.mjs): the registry that npm asks, how many milliseconds one answer of it may take, the names a lock file of npm has, the name of the settings of npm in a project, the severities that do not fail the check, the oldest npm that knows the options allow-file, allow-git and allow-remote, and a package that the registry has to report each time. This version contains malware, so nobody repairs or withdraws its advisory; it is only asked about, never installed.
 const REGISTRY_ADDRESS = "https://registry.npmjs.org/";
@@ -107,23 +95,53 @@ const TESTS_PATH = path.join(REPOSITORY_ROOT, "tests");
 const FIXTURES_PATH = path.join(TESTS_PATH, "fixtures");
 const EXAMPLES_PATH = path.join(REPOSITORY_ROOT, "examples");
 const WIKI_PATH = path.join(REPOSITORY_ROOT, "docs", "wiki");
-// The tools of the release and of the title check stand in a folder of their own: npm obeys overrides only in the package.json it installs from, and the lock file of the root is a part of the keys of the caches.
+// The tools of the release and of the title check stand in a folder of their own: npm obeys overrides only in the package.json it installs from, and Turborepo counts the lock file of the root for every task.
 const RELEASE_TOOLS_PATH = path.join(SCRIPTS_PATH, "release");
 const WORKFLOWS_PATH = path.join(REPOSITORY_ROOT, ".github", "workflows");
 const GO_WORK_PATH = path.join(REPOSITORY_ROOT, "go.work");
+// Turborepo: its tasks, and the file by which it tells the results of one kind of computer from those of another (scripts/test.mjs writes it).
+const TURBOREPO_CONFIGURATION_PATH = path.join(REPOSITORY_ROOT, "turbo.json");
+// The programs without which, as without golangci-lint, a test skips itself on a computer of a developer.
+const SKIPPED_WITHOUT = ["jq", "python3"];
+// The plugin and the tests need no C compiler. ttsc names a built plugin after the content of these programs, which two computers with the same system can have in different versions, and would then build a stored plugin again.
+const NO_C_COMPILER = {
+  AR: "none",
+  CC: "none",
+  CGO_ENABLED: "0",
+  CXX: "none",
+  FC: "none",
+  GCCGO: "none",
+  PKG_CONFIG: "none",
+};
+// Turborepo sends nothing to its maker.
+const NO_TELEMETRY = { TURBO_TELEMETRY_DISABLED: "1" };
+const CACHE_KEY_PATH = path.join(REPOSITORY_ROOT, "turbo-cache-key.json");
 const GO_LINT_CONFIGURATION_PATH = path.join(REPOSITORY_ROOT, ".golangci.yml");
 const OXLINT_CONFIGURATION_PATH = path.join(REPOSITORY_ROOT, ".oxlintrc.json");
 
-// The paths of what is installed: the npm packages, the programs in them and golangci-lint with the stamp of its archive.
+// The paths of what is installed: the npm packages, and the programs in them.
 const NODE_MODULES_PATH = path.join(REPOSITORY_ROOT, "node_modules");
 const TTSC_PACKAGE_PATH = path.join(NODE_MODULES_PATH, "ttsc");
 const TTSC_PATH = path.join(TTSC_PACKAGE_PATH, "lib", "launcher", "ttsc.js");
+const TURBOREPO_PATH = path.join(NODE_MODULES_PATH, ".bin", "turbo");
 const OXLINT_PATH = path.join(NODE_MODULES_PATH, ".bin", "oxlint");
-const GOLANGCI_LINT_PATH = path.join(REPOSITORY_ROOT, ".tools", "golangci-lint", "golangci-lint");
-const GOLANGCI_LINT_STAMP_PATH = `${GOLANGCI_LINT_PATH}.sha256`;
-// Where ttsc keeps the built plugin. The examples and the tests share it, so that it is built once. In the container the Dockerfile sets TTSC_CACHE_DIR to another place.
-const DEFAULT_PLUGIN_CACHE_PATH = path.join(NODE_MODULES_PATH, ".cache", "ttsc");
-const PLUGIN_CACHE_PATH = process.env.TTSC_CACHE_DIR ?? DEFAULT_PLUGIN_CACHE_PATH;
+// Where ttsc keeps the built plugin. The examples and the tests share it, so that it is built once, and it stands outside of node_modules, which every new installation deletes.
+const PLUGIN_CACHE_PATH = path.join(REPOSITORY_ROOT, ".cache", "ttsc");
+
+// What decides under which name and where ttsc keeps the built plugin. Every task gets it, also one without a trace, because turbo.json stores this folder.
+const PLUGIN_ENVIRONMENT = { ...NO_C_COMPILER, TTSC_CACHE_DIR: PLUGIN_CACHE_PATH };
+// What a traced task finds in its environment, whoever starts it. The home folder is one of this repository, where the caches of npm, Go and golangci-lint stay and nobody has settings. The time zone and the language are those that Bazel gives its tests.
+const TASK_ENVIRONMENT = {
+  ...PLUGIN_ENVIRONMENT,
+  GIT_CONFIG_NOSYSTEM: "1",
+  HOME: path.join(REPOSITORY_ROOT, ".cache", "home"),
+  LC_CTYPE: "C.UTF-8",
+  TZ: "UTC",
+};
+// What a traced task gets from the environment of its computer besides the variables that turbo.json names: where the programs and the temporary files are, and who signs for the server that the network goes through.
+const KEPT_VARIABLES = ["NODE_EXTRA_CA_CERTS", "PATH", "TMPDIR"];
+// How many seconds "npm test" waits for the first answer of the cache server.
+const CACHE_SERVER_TIMEOUT = 20;
 
 // How many issues one description can name, because GitHub is asked about all of them at once, and anyone can write a description.
 const MOST_ISSUES = 20;
@@ -148,25 +166,28 @@ export {
   ARGUMENTS_START,
   BINARIES_PATH,
   BUNDLED_MODULE_VERSION,
+  CACHE_KEY_PATH,
+  CACHE_SERVER_TIMEOUT,
+  KEPT_VARIABLES,
+  NO_C_COMPILER,
+  NO_TELEMETRY,
+  SKIPPED_WITHOUT,
   COMMAND_FAILED,
   CONTAINER_CHECKOUT_PATH,
   CONTAINER_COMMAND,
   CONTAINER_DIGEST_LENGTH,
   CONTAINER_LABEL,
   CONTAINER_VOLUME_PATH,
-  DEFAULT_PLUGIN_CACHE_PATH,
   DIRECTORIES_ADDRESS,
   EMPTY_LENGTH,
   EXAMPLES_PATH,
+  DOWNLOAD_RETRIES,
+  DOWNLOAD_RETRY_WAIT,
   EXECUTABLE_MODE,
   FILES_ADDRESS,
   FILE_MODE,
   FIXTURES_PATH,
   GIT_ATTRIBUTES_FILE,
-  GOLANGCI_LINT_ADDRESS,
-  GOLANGCI_LINT_ARCHIVES,
-  GOLANGCI_LINT_PATH,
-  GOLANGCI_LINT_STAMP_PATH,
   GOLANGCI_LINT_VERSION,
   GO_LINT_CONFIGURATION_PATH,
   GO_VERSION,
@@ -177,22 +198,25 @@ export {
   LOCK_FILES,
   MAIN_BRANCH,
   MILLISECONDS_IN_SECOND,
-  NODE_DIRECTORY,
-  NODE_LINUX_ARM64_SHA256,
-  NODE_LINUX_X64_SHA256,
-  NODE_MODULES_PATH,
-  NODE_RELEASES_ADDRESS,
-  NODE_VERSION,
+  MISE_LINUX_ARM64_SHA256,
+  MISE_LINUX_X64_SHA256,
+  MISE_RELEASES_ADDRESS,
+  MISE_VERSION,
   MOST_ISSUES,
+  NODE_MODULES_PATH,
+  NODE_VERSION,
   NOT_FOUND,
   NPM_SETTINGS_FILE,
+  NPM_VERSION,
   NO_LINE,
   OLDEST_NPM,
   OXLINT_CONFIGURATION_PATH,
   OXLINT_PATH,
   PACKAGES_PATH,
   PLUGIN_CACHE_PATH,
+  PLUGIN_ENVIRONMENT,
   PLUGIN_GO_PATH,
+  TASK_ENVIRONMENT,
   PROJECT_NAME,
   REGISTRY_ADDRESS,
   REGISTRY_TIMEOUT,
@@ -206,9 +230,12 @@ export {
   SUCCESS,
   TESTS_PATH,
   TOLERATED_SEVERITIES,
+  TOOLS_DIRECTORY,
   TTSC_MODULE,
   TTSC_PACKAGE_PATH,
   TTSC_PATH,
+  TURBOREPO_CONFIGURATION_PATH,
+  TURBOREPO_PATH,
   VULNERABLE_PACKAGE,
   WIKI_ADDRESS,
   WIKI_PATH,

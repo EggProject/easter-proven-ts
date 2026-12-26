@@ -1,4 +1,4 @@
-// The cases of tests/renaming.test.mjs. scripts/steps.mjs reads them too, because each case is a step of its own.
+// The cases of tests/renaming.test.mjs. The package.json of each fixture has the task check:renaming.
 /**
  * A fixture, the identifier renamed in it and the names it gets.
  * @typedef {{ readonly fixture: string, readonly renamedIdentifier: string, readonly otherNames: readonly string[] }} RenamingCase
