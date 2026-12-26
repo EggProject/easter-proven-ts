@@ -11,7 +11,7 @@ import (
 func TestPackageFoldersEndAtTheRoot(test *testing.T) {
 	test.Parallel()
 
-	analyzer, _ := functionOf(test, "export function start(): number { return 1; }", "start")
+	analyzer := functionOf(test, "export function start(): number { return 1; }", "start").analyzer
 	manifests := newPackageManifests(analyzer.program)
 
 	if found := manifests.packageFolders(newImportedModule("C:/work/app", "shop")); len(found) != settings.EmptyLength {

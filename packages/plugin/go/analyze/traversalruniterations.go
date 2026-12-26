@@ -43,20 +43,12 @@ func (run *execution) each(
 	switch object := iterable.object; object.kind {
 	case listForm:
 		return run.eachElement(object, valuesMethod, read)
-	case setForm, mapForm:
-		return run.eachEntry(place, object, "", read)
+	case setForm:
+		return run.eachEntry(place, object, valuesMethod, read)
+	case mapForm:
+		return run.eachEntry(place, object, entriesMethod, read)
 	case viewForm:
-		if object.finished {
-			return undecided()
-		}
-
-		object.finished = true
-
-		if object.viewed.is(listForm) {
-			return run.eachElement(object.viewed.object, object.view, read)
-		}
-
-		return run.eachEntry(place, object.viewed.object, object.view, read)
+		return run.eachViewed(place, object, read)
 	case generatorForm:
 		return run.eachYield(object, read)
 	case plainForm:
@@ -64,6 +56,25 @@ func (run *execution) each(
 	default:
 		return undecided()
 	}
+}
+
+// eachViewed reads an iterator over an array, a Set or a Map, once.
+func (run *execution) eachViewed(
+	place *shimast.Node,
+	iterator *executedObject,
+	read func(element executedValue) completion,
+) completion {
+	if iterator.finished {
+		return undecided()
+	}
+
+	iterator.finished = true
+
+	if iterator.viewed.is(listForm) {
+		return run.eachElement(iterator.viewed.object, iterator.view, read)
+	}
+
+	return run.eachEntry(place, iterator.viewed.object, iterator.view, read)
 }
 
 func readText(text string, read func(element executedValue) completion) completion {
@@ -83,13 +94,13 @@ func (run *execution) eachElement(
 	view string,
 	read func(element executedValue) completion,
 ) completion {
-	position := 0
+	position := settings.FirstElement
 
 	counted := run.count(&position)
 	defer counted()
 
 	for ; position < len(list.elements); position++ {
-		if !run.countStep(1) {
+		if !run.countStep(singleStep) {
 			return undecided()
 		}
 
@@ -132,23 +143,9 @@ func (run *execution) eachEntry(
 	view string,
 	read func(element executedValue) completion,
 ) completion {
-	if view == "" && collection.kind == mapForm {
-		view = "entries"
-	}
-
-	position := 0
+	position := settings.FirstElement
 	open := len(run.positions)
-	run.positions = append(run.positions, func() int {
-		passed := 0
-
-		for _, entry := range collection.entries[:min(position, len(collection.entries))] {
-			if !entry.isRemoved {
-				passed++
-			}
-		}
-
-		return passed
-	})
+	run.positions = append(run.positions, func() int { return collection.passed(position) })
 
 	defer func() { run.positions = run.positions[:open] }()
 
@@ -172,6 +169,19 @@ func (run *execution) eachEntry(
 	}
 
 	return normalCompletion()
+}
+
+// passed counts the entries before a position that were not taken away.
+func (object *executedObject) passed(position int) int {
+	passed := settings.Zero
+
+	for _, entry := range object.entries[:min(position, len(object.entries))] {
+		if !entry.isRemoved {
+			passed++
+		}
+	}
+
+	return passed
 }
 
 // eachYield runs a generator and gives each element to the reader. When the
@@ -219,7 +229,7 @@ func (run *execution) runGenerator(
 	switch {
 	case last.kind == endsUndecided:
 		return last, unknownExecuted()
-	case last.kind == endsWithThrow && !(reader.closes && reader.left.kind == endsWithThrow):
+	case last.kind == endsWithThrow && (!reader.closes || reader.left.kind != endsWithThrow):
 		return last, unknownExecuted()
 	case reader.closes:
 		return reader.left, unknownExecuted()
@@ -247,6 +257,12 @@ func (run *execution) evaluateYield(node *shimast.Node) (executedValue, bool) {
 		return run.give(given)
 	}
 
+	return run.passOn(node, given)
+}
+
+// passOn gives every element of an iterable to the reader of the generator, and returns
+// what another generator returns.
+func (run *execution) passOn(node *shimast.Node, given executedValue) (executedValue, bool) {
 	pass := func(element executedValue) completion {
 		if _, known := run.give(element); !known {
 			return run.pending
@@ -309,8 +325,8 @@ func (run *execution) eachStep(
 ) completion {
 	iterator := valueOfObject(iterable)
 
-	if make, found := iterable.fields[iteratorField]; found {
-		made, known := run.call(make, nil, false)
+	if method, found := iterable.fields[iteratorField]; found {
+		made, known := run.call(method, nil, callerGoesOn)
 		if !known {
 			return run.pending
 		}
@@ -322,11 +338,21 @@ func (run *execution) eachStep(
 		iterator = made
 	}
 
-	step, found := iterator.object.fields[nextMember]
+	next, found := iterator.object.fields[nextMember]
 	if !found {
 		return undecided()
 	}
 
+	return run.eachGiven(place, iterator, next, read)
+}
+
+// eachGiven reads what the method next of an iterator gives until it is done.
+func (run *execution) eachGiven(
+	place *shimast.Node,
+	iterator executedValue,
+	next executedValue,
+	read func(element executedValue) completion,
+) completion {
 	open := len(run.iterators)
 	run.iterators = append(run.iterators, iterator)
 	// An error would call the method return of the iterator.
@@ -338,50 +364,66 @@ func (run *execution) eachStep(
 	}()
 
 	for rounds := newRepetition(place); ; {
-		if !run.goesOn(rounds) {
-			return undecided()
-		}
-
-		given, known := run.call(step, nil, false)
+		result, known := run.takeNext(rounds, next)
 		if !known {
 			return run.pending
 		}
 
-		element, isDone, known := elementOfStep(given)
-
-		switch {
-		case !known:
-			return undecided()
-		case isDone:
+		if result.isDone.isTrue {
 			return normalCompletion()
 		}
 
-		if last := read(element); last.kind != endsNormally {
+		if last := read(result.element); last.kind != endsNormally {
 			return run.closeIterator(iterator.object, last)
 		}
 	}
 }
 
-// elementOfStep takes the result of next apart.
-func elementOfStep(given executedValue) (element executedValue, isDone, known bool) {
+// iteratorResult is what the method next of an iterator gives.
+type iteratorResult struct {
+	element executedValue
+	isDone  answer
+}
+
+// takeNext calls the method next for a further round.
+func (run *execution) takeNext(rounds *repetition, next executedValue) (iteratorResult, bool) {
+	unknown := iteratorResult{element: unknownExecuted(), isDone: notKnown()}
+
+	if !run.goesOn(rounds) {
+		run.pending = undecided()
+
+		return unknown, false
+	}
+
+	given, known := run.call(next, nil, callerGoesOn)
+	if !known {
+		return unknown, false
+	}
+
+	result := resultOfNext(given)
+	if !result.isDone.isKnown {
+		run.pending = undecided()
+	}
+
+	return result, result.isDone.isKnown
+}
+
+func resultOfNext(given executedValue) iteratorResult {
 	if !given.is(plainForm) {
-		return unknownExecuted(), false, false
+		return iteratorResult{element: unknownExecuted(), isDone: notKnown()}
 	}
 
-	done, found := given.object.fields["done"]
-	if found {
-		isDone, known = done.truth()
-		if !known {
-			return unknownExecuted(), false, false
-		}
+	isDone := answered(false)
+	if done, found := given.object.fields["done"]; found {
+		isDone = done.truth()
 	}
 
-	element, found = given.object.fields["value"]
+	element, found := given.object.fields["value"]
 	if !found {
 		element = undefinedValue()
 	}
 
-	return element, isDone, true
+	return iteratorResult{element: element, isDone: isDone}
 }
 
 // closeIterator calls return of an iterator that is left before its end.
@@ -391,7 +433,7 @@ func (run *execution) closeIterator(iterator *executedObject, last completion) c
 		return last
 	}
 
-	if _, known := run.call(closing, []executedValue{undefinedValue()}, false); !known &&
+	if _, known := run.call(closing, []executedValue{undefinedValue()}, callerGoesOn); !known &&
 		(run.pending.kind == endsUndecided || last.kind != endsWithThrow) {
 		return run.pending
 	}
@@ -404,65 +446,77 @@ func (run *execution) closeIterator(iterator *executedObject, last completion) c
 func (run *execution) bindElements(pattern *shimast.Node, content executedValue) completion {
 	elements := pattern.AsBindingPattern().Elements.Nodes
 
-	var (
-		found []executedValue
-		rest  *shimast.Node
-	)
-
-	if last := len(elements) - 1; last >= 0 && elements[last].Kind == shimast.KindBindingElement &&
-		elements[last].AsBindingElement().DotDotDotToken != nil {
-		rest, elements = elements[last], elements[:last]
-	}
-
-	position := 0
-	place := pattern
-
+	rest := restOf(elements)
 	if rest != nil {
-		place = rest
+		elements = elements[:len(elements)-singleMember]
 	}
 
-	if len(elements) > settings.EmptyLength || rest != nil {
-		leaves := completion{target: pattern, value: undefinedValue(), kind: endsWithBreak}
+	if len(elements) == settings.EmptyLength && rest == nil {
+		return normalCompletion()
+	}
 
-		counted := run.count(&position)
-		last := run.each(place, content, func(element executedValue) completion {
-			found = append(found, element)
-			position = min(position+1, len(elements))
-
-			if rest == nil && position == len(elements) {
-				return leaves
-			}
-
-			return normalCompletion()
-		})
-
-		counted()
-
-		if last.kind != endsNormally && (last.kind != endsWithBreak || last.target != pattern) {
-			return last
-		}
+	found, last := run.takeElements(pattern, rest, content, len(elements))
+	if last.kind != endsNormally {
+		return last
 	}
 
 	return run.bindFound(elements, rest, found)
 }
 
+// takeElements are the first elements of an iterable, as many as a pattern names, or all
+// of them where it has a rest element.
+func (run *execution) takeElements(
+	pattern, rest *shimast.Node,
+	content executedValue,
+	count int,
+) ([]executedValue, completion) {
+	place := pattern
+	if rest != nil {
+		place = rest
+	}
+
+	var found []executedValue
+
+	position := settings.FirstElement
+	leaves := completion{target: pattern, value: undefinedValue(), kind: endsWithBreak}
+
+	counted := run.count(&position)
+	defer counted()
+
+	last := run.each(place, content, func(element executedValue) completion {
+		found = append(found, element)
+		position = min(position+singleMember, count)
+
+		if rest == nil && position == count {
+			return leaves
+		}
+
+		return normalCompletion()
+	})
+	if last.kind == endsWithBreak && last.target == pattern {
+		return found, normalCompletion()
+	}
+
+	return found, last
+}
+
+// restOf is the rest element at the end of an array pattern, or nil.
+func restOf(elements []*shimast.Node) *shimast.Node {
+	if len(elements) == settings.EmptyLength {
+		return nil
+	}
+
+	last := elements[len(elements)-singleMember]
+	if last.Kind != shimast.KindBindingElement || last.AsBindingElement().DotDotDotToken == nil {
+		return nil
+	}
+
+	return last
+}
+
 func (run *execution) bindFound(elements []*shimast.Node, rest *shimast.Node, found []executedValue) completion {
 	for position, element := range elements {
-		if element.Kind != shimast.KindBindingElement || element.Name() == nil {
-			continue
-		}
-
-		// A default runs between two steps of the iterator, and here after them.
-		if !isCalm(element.Initializer()) {
-			return undecided()
-		}
-
-		content := undefinedValue()
-		if position < len(found) {
-			content = found[position]
-		}
-
-		if last := run.bindElement(element, content); last.kind != endsNormally {
+		if last := run.bindPosition(element, valueAt(found, position)); last.kind != endsNormally {
 			return last
 		}
 	}
@@ -472,4 +526,18 @@ func (run *execution) bindFound(elements []*shimast.Node, rest *shimast.Node, fo
 	}
 
 	return run.bind(rest.Name(), listValue(slices.Clone(found[min(len(elements), len(found)):])))
+}
+
+// bindPosition binds one element of an array pattern, which can be left out.
+func (run *execution) bindPosition(element *shimast.Node, content executedValue) completion {
+	if element.Kind != shimast.KindBindingElement || element.Name() == nil {
+		return normalCompletion()
+	}
+
+	// A default runs between two steps of the iterator, and here after them.
+	if !isCalm(element.Initializer()) {
+		return undecided()
+	}
+
+	return run.bindElement(element, content)
 }

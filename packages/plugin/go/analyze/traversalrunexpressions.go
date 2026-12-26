@@ -3,6 +3,7 @@ package analyze
 import (
 	"math"
 	"slices"
+	"strings"
 	"unicode/utf16"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -51,7 +52,7 @@ func (run *execution) evaluate(expression *shimast.Node) (executedValue, bool) {
 	expression = skipOuter(expression)
 
 	evaluate, found := run.expressions[expression.Kind]
-	if !found || !run.countStep(1) {
+	if !found || !run.countStep(singleStep) {
 		return run.stop()
 	}
 
@@ -79,7 +80,7 @@ func (run *execution) evaluateIdentifier(node *shimast.Node) (executedValue, boo
 	case name == notNumber && run.analyzer.isGlobalLibrary(node):
 		return numberValue(math.NaN()), true
 	case name == unlimited && run.analyzer.isGlobalLibrary(node):
-		return numberValue(math.Inf(1)), true
+		return numberValue(math.Inf(settings.PositiveSign)), true
 	default:
 	}
 
@@ -93,7 +94,11 @@ func (run *execution) evaluateIdentifier(node *shimast.Node) (executedValue, boo
 
 func (run *execution) evaluateTemplate(node *shimast.Node) (executedValue, bool) {
 	template := node.AsTemplateExpression()
-	text, isKnown := template.Head.Text(), true
+	isKnown := true
+
+	var text strings.Builder
+
+	text.WriteString(template.Head.Text())
 
 	for _, span := range template.TemplateSpans.Nodes {
 		part, known := run.evaluatePrimitive(span.AsTemplateSpan().Expression)
@@ -103,14 +108,15 @@ func (run *execution) evaluateTemplate(node *shimast.Node) (executedValue, bool)
 
 		written, hasText := part.asText()
 		isKnown = isKnown && hasText
-		text += written + span.AsTemplateSpan().Literal.Text()
+
+		text.WriteString(written + span.AsTemplateSpan().Literal.Text())
 	}
 
 	if !isKnown {
 		return unknownExecuted(), true
 	}
 
-	return textValue(text), true
+	return textValue(text.String()), true
 }
 
 // evaluatePrimitive evaluates an operand that becomes a number or a text. An
@@ -167,35 +173,42 @@ func (run *execution) evaluateAll(expressions []*shimast.Node) ([]executedValue,
 	evaluated := make([]executedValue, settings.EmptyLength, len(expressions))
 
 	for _, expression := range expressions {
-		if expression.Kind != shimast.KindSpreadElement {
-			element, known := run.evaluate(expression)
-			if !known {
-				return nil, false
-			}
-
-			evaluated = append(evaluated, element)
-
-			continue
-		}
-
-		iterable, known := run.evaluate(expression.Expression())
+		extended, known := run.extend(evaluated, expression)
 		if !known {
 			return nil, false
 		}
 
-		last := run.each(expression, iterable, func(element executedValue) completion {
-			evaluated = append(evaluated, element)
-
-			return normalCompletion()
-		})
-		if last.kind != endsNormally {
-			run.pending = last
-
-			return nil, false
-		}
+		evaluated = extended
 	}
 
 	return evaluated, true
+}
+
+// extend adds the value of an expression to a list, or every element of a spread.
+func (run *execution) extend(values []executedValue, expression *shimast.Node) ([]executedValue, bool) {
+	if expression.Kind != shimast.KindSpreadElement {
+		element, known := run.evaluate(expression)
+
+		return append(values, element), known
+	}
+
+	iterable, known := run.evaluate(expression.Expression())
+	if !known {
+		return nil, false
+	}
+
+	last := run.each(expression, iterable, func(element executedValue) completion {
+		values = append(values, element)
+
+		return normalCompletion()
+	})
+	if last.kind != endsNormally {
+		run.pending = last
+
+		return nil, false
+	}
+
+	return values, true
 }
 
 // iteratorField is the name of the field for Symbol.iterator. No text of a
@@ -270,12 +283,12 @@ func (run *execution) evaluateVoid(node *shimast.Node) (executedValue, bool) {
 func (run *execution) evaluateConditional(node *shimast.Node) (executedValue, bool) {
 	choice := node.AsConditionalExpression()
 
-	isTrue, known := run.condition(choice.Condition)
+	condition := run.condition(choice.Condition)
 
 	switch {
-	case !known:
+	case !condition.isKnown:
 		return unknownExecuted(), false
-	case isTrue:
+	case condition.isTrue:
 		return run.evaluate(choice.WhenTrue)
 	default:
 		return run.evaluate(choice.WhenFalse)
@@ -287,72 +300,94 @@ func (run *execution) evaluatePrefix(node *shimast.Node) (executedValue, bool) {
 
 	switch expression.Operator {
 	case shimast.KindPlusPlusToken, shimast.KindMinusMinusToken:
-		_, changed, known := run.step(expression.Operand, expression.Operator)
+		stepped, known := run.step(expression.Operand, expression.Operator)
 
-		return changed, known
+		return stepped.changed, known
 	case shimast.KindExclamationToken:
-		evaluated, known := run.evaluate(expression.Operand)
-		if !known {
-			return evaluated, false
-		}
-
-		isTrue, known := evaluated.truth()
-		if !known {
-			return unknownExecuted(), true
-		}
-
-		return booleanValue(!isTrue), true
+		return run.evaluateNot(expression.Operand)
 	default:
-		evaluated, known := run.evaluatePrimitive(expression.Operand)
+		return run.evaluateSign(expression)
+	}
+}
 
-		switch {
-		case !known:
-			return evaluated, false
-		case evaluated.kind == numberKind && expression.Operator == shimast.KindMinusToken:
-			return numberValue(-evaluated.number), true
-		case evaluated.kind == numberKind && expression.Operator == shimast.KindPlusToken:
-			return evaluated, true
-		default:
-			return unknownExecuted(), true
-		}
+func (run *execution) evaluateNot(operand *shimast.Node) (executedValue, bool) {
+	evaluated, known := run.evaluate(operand)
+	if !known {
+		return evaluated, false
+	}
+
+	truth := evaluated.truth()
+	if !truth.isKnown {
+		return unknownExecuted(), true
+	}
+
+	return booleanValue(!truth.isTrue), true
+}
+
+// evaluateSign is the operator + or -. The result of any other one is not known.
+func (run *execution) evaluateSign(expression *shimast.PrefixUnaryExpression) (executedValue, bool) {
+	evaluated, known := run.evaluatePrimitive(expression.Operand)
+
+	switch {
+	case !known:
+		return evaluated, false
+	case evaluated.kind == numberKind && expression.Operator == shimast.KindMinusToken:
+		return numberValue(-evaluated.number), true
+	case evaluated.kind == numberKind && expression.Operator == shimast.KindPlusToken:
+		return evaluated, true
+	default:
+		return unknownExecuted(), true
 	}
 }
 
 func (run *execution) evaluatePostfix(node *shimast.Node) (executedValue, bool) {
 	expression := node.AsPostfixUnaryExpression()
-	before, _, known := run.step(expression.Operand, expression.Operator)
+	stepped, known := run.step(expression.Operand, expression.Operator)
 
-	return before, known
+	return stepped.before, known
+}
+
+// steppedValue is what a place holds before and after ++ or --.
+type steppedValue struct {
+	before, changed executedValue
 }
 
 // step adds 1 to a variable or a field, or takes 1 away.
-func (run *execution) step(target *shimast.Node, operator shimast.Kind) (before, changed executedValue, known bool) {
+func (run *execution) step(target *shimast.Node, operator shimast.Kind) (steppedValue, bool) {
 	place, known := run.placeOf(target)
 	if !known {
-		return unknownExecuted(), unknownExecuted(), false
+		return steppedValue{before: unknownExecuted(), changed: unknownExecuted()}, false
 	}
 
-	before = place.read()
+	before := place.read()
 	if !run.isOperand(target, before) {
 		_, known = run.stop()
 
-		return before, before, known
+		return steppedValue{before: before, changed: before}, known
 	}
 
-	changed = unknownExecuted()
-
+	changed := unknownExecuted()
 	if before.kind == numberKind {
-		amount := 1.0
-		if operator == shimast.KindMinusMinusToken {
-			amount = -1
-		}
-
-		changed = numberValue(before.number + amount)
+		changed = numberValue(before.number + amountOfStep(operator))
 	}
 
 	place.write(changed)
 
-	return before, changed, true
+	return steppedValue{before: before, changed: changed}, true
+}
+
+// amountOfStep is what ++ or -- adds.
+func amountOfStep(operator shimast.Kind) float64 {
+	const (
+		oneMore = 1.0
+		oneLess = -1.0
+	)
+
+	if operator == shimast.KindMinusMinusToken {
+		return oneLess
+	}
+
+	return oneMore
 }
 
 // executedPlace is a variable, a field or an element that an assignment writes.
@@ -365,38 +400,56 @@ type executedPlace struct {
 // value is evaluated, as JavaScript does.
 func (run *execution) placeOf(target *shimast.Node) (executedPlace, bool) {
 	target = skipOuter(target)
-	nowhere := executedPlace{read: nil, write: nil}
 
 	switch target.Kind {
 	case shimast.KindIdentifier:
-		if variable := run.variable(run.analyzer.namedVariable(target)); variable != nil {
-			return executedPlace{
-				read:  func() executedValue { return variable.content },
-				write: func(content executedValue) { variable.content = content },
-			}, true
-		}
+		return run.variablePlace(target)
 	case shimast.KindPropertyAccessExpression:
-		object, known := run.evaluate(target.Expression())
-		if !known {
-			return nowhere, false
-		}
-
-		name := target.Name().Text()
-
-		if current, found := object.fieldOf(name); found {
-			return executedPlace{
-				read:  func() executedValue { return current },
-				write: func(content executedValue) { object.object.write(name, content) },
-			}, true
-		}
+		return run.fieldPlace(target)
 	case shimast.KindElementAccessExpression:
 		return run.elementPlace(target)
 	default:
+		return run.nowhere()
 	}
+}
 
+// nowhere stops the run at a place that it does not know.
+func (run *execution) nowhere() (executedPlace, bool) {
 	run.pending = undecided()
 
-	return nowhere, false
+	return executedPlace{read: nil, write: nil}, false
+}
+
+func (run *execution) variablePlace(name *shimast.Node) (executedPlace, bool) {
+	variable := run.variable(run.analyzer.namedVariable(name))
+	if variable == nil {
+		return run.nowhere()
+	}
+
+	return executedPlace{
+		read:  func() executedValue { return variable.content },
+		write: func(content executedValue) { variable.content = content },
+	}, true
+}
+
+// fieldPlace is a field that an object has.
+func (run *execution) fieldPlace(target *shimast.Node) (executedPlace, bool) {
+	object, known := run.evaluate(target.Expression())
+	if !known {
+		return executedPlace{read: nil, write: nil}, false
+	}
+
+	name := target.Name().Text()
+
+	current, found := object.fieldOf(name)
+	if !found {
+		return run.nowhere()
+	}
+
+	return executedPlace{
+		read:  func() executedValue { return current },
+		write: func(content executedValue) { object.object.write(name, content) },
+	}, true
 }
 
 // fieldOf is a field that an object has.
@@ -425,15 +478,13 @@ func (run *execution) elementPlace(target *shimast.Node) (executedPlace, bool) {
 	}
 
 	if !list.is(listForm) || !index.isIndex() || index.number > float64(len(list.object.elements)) {
-		run.pending = undecided()
-
-		return nowhere, false
+		return run.nowhere()
 	}
 
 	position := int(index.number)
 
 	return executedPlace{
-		read: func() executedValue { return list.object.element(position) },
+		read: func() executedValue { return valueAt(list.object.elements, position) },
 		write: func(content executedValue) {
 			if position < len(list.object.elements) {
 				list.object.elements[position] = content
@@ -446,16 +497,16 @@ func (run *execution) elementPlace(target *shimast.Node) (executedPlace, bool) {
 
 // isIndex reports whether a value is a number that can name an element.
 func (current *executedValue) isIndex() bool {
-	return current.kind == numberKind && current.number == math.Trunc(current.number) && current.number >= 0
+	return current.kind == numberKind && current.number == math.Trunc(current.number) && current.number >= settings.Zero
 }
 
-// element is an element of an array, or undefined behind the last one.
-func (object *executedObject) element(position int) executedValue {
-	if position >= len(object.elements) {
+// valueAt is an element of a list, or undefined behind the last one.
+func valueAt(values []executedValue, position int) executedValue {
+	if position >= len(values) {
 		return undefinedValue()
 	}
 
-	return object.elements[position]
+	return values[position]
 }
 
 // assignElements takes an array apart into places, such as [left, right] =
@@ -477,31 +528,26 @@ func (run *execution) assignElements(pattern *shimast.Node, content executedValu
 			return false
 		}
 
-		place.write(content.object.element(position))
+		place.write(valueAt(content.object.elements, position))
 	}
 
 	return true
 }
 
 func (run *execution) evaluateProperty(node *shimast.Node) (executedValue, bool) {
-	const lengthName = "length"
-
 	object, known := run.evaluate(node.Expression())
 	if !known {
 		return object, false
 	}
 
+	if object.kind == unknownKind {
+		return run.readUnknown(node)
+	}
+
 	name := node.Name().Text()
 
-	switch {
-	case object.kind == unknownKind:
-		return run.readUnknown(node)
-	case object.kind == textKind && name == lengthName:
-		return numberValue(float64(len(utf16.Encode([]rune(object.text))))), true
-	case object.is(listForm) && name == lengthName:
-		return numberValue(float64(len(object.object.elements))), true
-	case (object.is(setForm) || object.is(mapForm)) && name == "size":
-		return numberValue(float64(len(object.object.live()))), true
+	if size, hasSize := object.sizeOf(name); hasSize {
+		return numberValue(float64(size)), true
 	}
 
 	if content, found := object.fieldOf(name); found {
@@ -516,6 +562,25 @@ func (run *execution) evaluateProperty(node *shimast.Node) (executedValue, bool)
 	return run.stop()
 }
 
+// sizeOf is the length of a text or an array, or the size of a Set or a Map.
+func (current *executedValue) sizeOf(name string) (int, bool) {
+	const (
+		lengthName = "length"
+		sizeName   = "size"
+	)
+
+	switch {
+	case current.kind == textKind && name == lengthName:
+		return len(utf16.Encode([]rune(current.text))), true
+	case current.is(listForm) && name == lengthName:
+		return len(current.object.elements), true
+	case (current.is(setForm) || current.is(mapForm)) && name == sizeName:
+		return len(current.object.live()), true
+	default:
+		return settings.Zero, false
+	}
+}
+
 // readUnknown reads a field of a value that is not known. A getter can stand
 // behind it: one that is declared stops the run, and what another one could change
 // is forgotten. Where an error of it would lead to other code, the run stops.
@@ -524,7 +589,7 @@ func (run *execution) readUnknown(access *shimast.Node) (executedValue, bool) {
 		return unknownExecuted(), true
 	}
 
-	if run.guarded > 0 || run.analyzer.runsAccessor(access) || !run.forgetOuter() {
+	if run.guarded > settings.Zero || run.analyzer.runsAccessor(access) || !run.forgetOuter() {
 		return run.stop()
 	}
 

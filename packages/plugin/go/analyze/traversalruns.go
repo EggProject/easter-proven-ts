@@ -22,34 +22,45 @@ type execution struct {
 	expressions map[shimast.Kind]func(expression *shimast.Node) (executedValue, bool)
 	// started is the code that the run began with.
 	started *shimast.Node
-	// pending is why the last expression has no value.
-	pending completion
 	// endless is the state that came back.
 	endless *endlessState
 	// scope is the innermost scope, outer holds the variables from outside of the
 	// code, and active are the scopes of everything that has not ended.
-	scope  *executionScope
-	outer  *executionScope
-	active []*executionScope
+	scope *executionScope
+	outer *executionScope
 	// reader gets the elements of the generator that runs.
 	reader *elementReader
+	// awaited is the expression whose promise an await waits for.
+	awaited *shimast.Node
+	// forever keeps which called expressions are runForever.
+	forever map[*shimast.Node]bool
+	active  []*executionScope
 	// traversals are the places whose traversal has not ended.
 	traversals []*shimast.Node
 	// positions are what the traversals have counted, and iterators the ones that
 	// are written by hand.
 	positions []func() int
 	iterators []executedValue
-	// awaited is the expression whose promise an await waits for, and waits says
-	// that the caller waits for the promise that the function returns.
-	awaited *shimast.Node
-	waits   bool
+	// pending is why the last expression has no value.
+	pending completion
+	caller  callerWay
 	// guarded counts the open places that an error would lead to other code.
 	guarded int
-	// forever keeps which called expressions are runForever.
-	forever map[*shimast.Node]bool
 	steps   int
 	depth   int
 }
+
+// callerWay says whether the code that calls a function waits for the promise that the
+// function returns.
+type callerWay int
+
+const (
+	callerGoesOn callerWay = iota
+	callerWaits
+)
+
+// singleStep is what a statement, an expression or an element counts.
+const singleStep = 1
 
 // endlessState is a state that a run came back to.
 type endlessState struct {
@@ -117,11 +128,11 @@ func (analyzer *Analyzer) newExecution(started *shimast.Node) *execution {
 		positions:   nil,
 		iterators:   nil,
 		awaited:     nil,
-		waits:       true,
-		guarded:     0,
+		caller:      callerWaits,
+		guarded:     settings.Zero,
 		forever:     map[*shimast.Node]bool{},
-		steps:       0,
-		depth:       0,
+		steps:       settings.Zero,
+		depth:       settings.Zero,
 	}
 	run.statements = run.statementExecutors()
 	run.expressions = run.expressionEvaluators()
@@ -195,14 +206,7 @@ func (analyzer *Analyzer) endsAlone(found *traversal) bool {
 	}
 
 	if len(found.code) == settings.EmptyLength && !found.waits {
-		iterable, known := run.evaluate(found.iterable)
-		if !known {
-			return run.result(run.pending).ends
-		}
-
-		return run.result(
-			run.each(found.node, iterable, func(executedValue) completion { return normalCompletion() }),
-		).ends
+		return run.result(run.readAll(found)).ends
 	}
 
 	if _, known := run.evaluate(found.whole); !known {
@@ -210,6 +214,16 @@ func (analyzer *Analyzer) endsAlone(found *traversal) bool {
 	}
 
 	return run.endless == nil
+}
+
+// readAll takes every element of a traversal without code of its own.
+func (run *execution) readAll(found *traversal) completion {
+	iterable, known := run.evaluate(found.iterable)
+	if !known {
+		return run.pending
+	}
+
+	return run.each(found.node, iterable, func(executedValue) completion { return normalCompletion() })
 }
 
 // endlessStateAt is the state in which the repetition at a node never ends, or "".
@@ -235,10 +249,12 @@ func codeAround(node *shimast.Node) *shimast.Node {
 // stateText writes a state for a message: the values of the variables at the start
 // of a round, and how many rounds later they are the same again.
 func (analyzer *Analyzer) stateText(found *endlessState) string {
+	const singleRound = 1
+
 	place := " at " + analyzer.location(sourceFileOf(found.loop), found.loop)
 
 	rounds := "a further round"
-	if found.rounds != 1 {
+	if found.rounds != singleRound {
 		rounds = strconv.Itoa(found.rounds) + " further rounds"
 	}
 
@@ -307,12 +323,8 @@ func (run *execution) variable(symbol *shimast.Symbol) *executedVariable {
 		return nil
 	}
 
-	for scope := run.scope; scope != nil; scope = scope.parent {
-		for _, variable := range scope.variables {
-			if variable.symbol == symbol {
-				return variable
-			}
-		}
+	if variable := run.scope.variable(symbol); variable != nil {
+		return variable
 	}
 
 	declaration := symbol.ValueDeclaration()
@@ -328,6 +340,19 @@ func (run *execution) variable(symbol *shimast.Symbol) *executedVariable {
 	}
 
 	return variable
+}
+
+// variable is the variable of a symbol in a scope or in one around it, or nil.
+func (scope *executionScope) variable(symbol *shimast.Symbol) *executedVariable {
+	for ; scope != nil; scope = scope.parent {
+		for _, variable := range scope.variables {
+			if variable.symbol == symbol {
+				return variable
+			}
+		}
+	}
+
+	return nil
 }
 
 // isOutside reports whether a declaration stands outside of the code that the run
@@ -353,9 +378,7 @@ func (run *execution) outerValue(symbol *shimast.Symbol, declaration *shimast.No
 	}
 
 	made := skipOuter(declaration.Initializer())
-	isKept := made.Kind == shimast.KindObjectLiteralExpression || run.analyzer.makesCollection(made)
-
-	if !isFunctionExpression(made) && !isPrimitiveLiteral(made) && !(isKept && run.analyzer.neverChanges(symbol)) {
+	if !run.analyzer.keepsFirstContent(symbol, made) {
 		return unknownExecuted()
 	}
 
@@ -369,6 +392,17 @@ func (run *execution) outerValue(symbol *shimast.Symbol, declaration *shimast.No
 	}
 
 	return content
+}
+
+// keepsFirstContent reports whether a constant always has what its initializer makes: a
+// function, a written value, or an object that is only read.
+func (analyzer *Analyzer) keepsFirstContent(constant *shimast.Symbol, made *shimast.Node) bool {
+	if isFunctionExpression(made) || isPrimitiveLiteral(made) {
+		return true
+	}
+
+	return (made.Kind == shimast.KindObjectLiteralExpression || analyzer.makesCollection(made)) &&
+		analyzer.neverChanges(constant)
 }
 
 // forgetOuter forgets what other code can have changed during an await. It
@@ -400,7 +434,7 @@ type repetition struct {
 }
 
 func newRepetition(loop *shimast.Node) *repetition {
-	return &repetition{loop: loop, saved: "", rounds: 0, limit: 0}
+	return &repetition{loop: loop, saved: "", rounds: settings.Zero, limit: settings.Zero}
 }
 
 // goesOn reports whether the run may take a further round of a loop: the state at
@@ -408,17 +442,18 @@ func newRepetition(loop *shimast.Node) *repetition {
 func (run *execution) goesOn(current *repetition) bool {
 	const (
 		bytesOfStep = 16
+		firstLimit  = 1
 		doubled     = 2
 	)
 
 	state := newStateText(run)
 	text := state.text()
 
-	if !run.countStep(1 + len(text)/bytesOfStep) {
+	if !run.countStep(singleStep + len(text)/bytesOfStep) {
 		return false
 	}
 
-	if current.limit > 0 && text == current.saved {
+	if current.limit > settings.Zero && text == current.saved {
 		run.endless = &endlessState{
 			loop: current.loop, values: state.readable(), rounds: current.rounds,
 			traversals: slices.Clone(run.traversals),
@@ -428,7 +463,7 @@ func (run *execution) goesOn(current *repetition) bool {
 	}
 
 	if current.rounds == current.limit {
-		current.saved, current.rounds, current.limit = text, 0, max(1, current.limit*doubled)
+		current.saved, current.rounds, current.limit = text, settings.Zero, max(firstLimit, current.limit*doubled)
 	}
 
 	current.rounds++
@@ -441,9 +476,9 @@ func (run *execution) goesOn(current *repetition) bool {
 // the traversals have counted, and which readers have left their generator.
 type stateText struct {
 	run     *execution
-	builder strings.Builder
 	objects map[*executedObject]int
 	scopes  map[*executionScope]int
+	builder strings.Builder
 }
 
 func newStateText(run *execution) *stateText {
@@ -513,8 +548,8 @@ func (state *stateText) value(current executedValue) {
 	state.objects[object] = len(state.objects)
 	fmt.Fprintf(&state.builder, "%d%s%d%t(", object.kind, object.view, object.position, object.finished)
 
-	if object.function != nil {
-		fmt.Fprintf(&state.builder, "%s:%d", sourceFileOf(object.function).FileName(), object.function.Pos())
+	if function := object.function; function != nil {
+		fmt.Fprintf(&state.builder, "%s:%d", sourceFileOf(function).FileName(), function.Pos())
 		state.scope(object.scope)
 	}
 

@@ -80,12 +80,12 @@ type executedEntry struct {
 func newObject(kind executedForm) *executedObject {
 	return &executedObject{
 		function: nil, scope: nil, fields: map[string]executedValue{}, viewed: nil, view: "", names: nil, elements: nil,
-		entries: nil, position: 0, kind: kind, finished: false,
+		entries: nil, position: settings.Zero, kind: kind, finished: false,
 	}
 }
 
 func plainValue(kind executedKind) executedValue {
-	return executedValue{object: nil, text: "", number: 0, kind: kind, boolean: false}
+	return executedValue{object: nil, text: "", number: settings.Zero, kind: kind, boolean: false}
 }
 
 func unknownExecuted() executedValue { return plainValue(unknownKind) }
@@ -194,12 +194,12 @@ func (object *executedObject) live() []*executedEntry {
 // whether two keys are the same.
 func (object *executedObject) find(key executedValue) (*executedEntry, bool) {
 	for _, entry := range object.live() {
-		same, known := sameValue(entry.key, key)
-		if !known {
+		same := sameValue(entry.key, key)
+		if !same.isKnown {
 			return nil, false
 		}
 
-		if same || entry.key.isNaN() && key.isNaN() {
+		if same.isTrue || entry.key.isNaN() && key.isNaN() {
 			return entry, true
 		}
 	}
@@ -211,45 +211,55 @@ func (current *executedValue) isNaN() bool {
 	return current.kind == numberKind && math.IsNaN(current.number)
 }
 
-// sameValue is the operator ===. It reports false when a value is not known.
-func sameValue(left, right executedValue) (same, known bool) {
-	switch {
-	case left.kind == unknownKind || right.kind == unknownKind:
-		return false, false
-	case left.kind != right.kind:
-		return false, true
+// answer is what a run knows about a question with the answers yes and no.
+type answer struct {
+	isTrue, isKnown bool
+}
+
+func answered(isTrue bool) answer { return answer{isTrue: isTrue, isKnown: true} }
+
+func notKnown() answer { return answer{isTrue: false, isKnown: false} }
+
+// sameValue is the operator ===. The answer is not known when a value is not.
+func sameValue(left, right executedValue) answer {
+	if left.kind == unknownKind || right.kind == unknownKind {
+		return notKnown()
+	}
+
+	if left.kind != right.kind {
+		return answered(false)
 	}
 
 	switch left.kind {
 	case numberKind:
-		return left.number == right.number, true
+		return answered(left.number == right.number)
 	case textKind:
-		return left.text == right.text, true
+		return answered(left.text == right.text)
 	case booleanKind:
-		return left.boolean == right.boolean, true
+		return answered(left.boolean == right.boolean)
 	case objectKind:
-		return left.object == right.object, true
+		return answered(left.object == right.object)
 	default:
-		return true, true
+		return answered(true)
 	}
 }
 
-// truth is whether a condition takes a value for true. It reports false when the
-// value is not known.
-func (current *executedValue) truth() (isTrue, known bool) {
+// truth is whether a condition takes a value for true. The answer is not known when the
+// value is not.
+func (current *executedValue) truth() answer {
 	switch current.kind {
 	case unknownKind:
-		return false, false
+		return notKnown()
 	case undefinedKind, nullKind:
-		return false, true
+		return answered(false)
 	case numberKind:
-		return current.number != 0 && !math.IsNaN(current.number), true
+		return answered(current.number != settings.Zero && !math.IsNaN(current.number))
 	case textKind:
-		return current.text != "", true
+		return answered(current.text != "")
 	case booleanKind:
-		return current.boolean, true
+		return answered(current.boolean)
 	default:
-		return true, true
+		return answered(true)
 	}
 }
 
@@ -284,7 +294,7 @@ func plainNumberText(number float64) (string, bool) {
 	size := math.Abs(number)
 
 	switch {
-	case number == 0:
+	case number == settings.Zero:
 		return "0", true
 	case size >= smallestPlainNumber && size < largestPlainNumber:
 		return strconv.FormatFloat(number, 'f', shortestDigits, settings.DoubleBits), true
@@ -314,31 +324,37 @@ func (current *executedValue) describe() string {
 
 // describe writes an object for a message.
 func (object *executedObject) describe() string {
-	var parts []string
-
 	switch object.kind {
 	case listForm:
+		parts := make([]string, settings.EmptyLength, len(object.elements))
 		for _, element := range object.elements {
 			parts = append(parts, element.short())
 		}
 
 		return "[" + strings.Join(parts, ", ") + "]"
 	case setForm, mapForm:
-		for _, entry := range object.live() {
-			part := entry.key.short()
-			if object.kind == mapForm {
-				part += " => " + entry.content.short()
-			}
-
-			parts = append(parts, part)
-		}
-
-		return "{" + strings.Join(parts, ", ") + "}"
+		return object.describeEntries()
 	case generatorForm, viewForm:
 		return "an iterator"
 	default:
 		return "an object"
 	}
+}
+
+func (object *executedObject) describeEntries() string {
+	entries := object.live()
+	parts := make([]string, settings.EmptyLength, len(entries))
+
+	for _, entry := range entries {
+		part := entry.key.short()
+		if object.kind == mapForm {
+			part += " => " + entry.content.short()
+		}
+
+		parts = append(parts, part)
+	}
+
+	return "{" + strings.Join(parts, ", ") + "}"
 }
 
 // short is describe without the parts of an object.

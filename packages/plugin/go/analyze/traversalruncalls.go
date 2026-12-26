@@ -21,16 +21,20 @@ func (run *execution) countCall() bool {
 }
 
 func (run *execution) evaluateCall(node *shimast.Node) (executedValue, bool) {
-	isAwaited := run.awaited == node
+	caller := callerGoesOn
+	if run.awaited == node {
+		caller = callerWaits
+	}
+
 	callee := skipOuter(node.Expression())
 
 	switch {
 	case node.AsCallExpression().QuestionDotToken != nil:
 		return run.stop()
 	case run.isForever(callee):
-		return run.evaluateForever(node, isAwaited)
+		return run.evaluateForever(node, caller)
 	case callee.Kind == shimast.KindPropertyAccessExpression:
-		return run.evaluateMethod(node, callee, isAwaited)
+		return run.evaluateMethod(node, callee, caller)
 	case callee.Kind == shimast.KindElementAccessExpression && run.analyzer.isIteratorAccess(callee):
 		object, known := run.evaluate(callee.Expression())
 		if !known {
@@ -50,7 +54,7 @@ func (run *execution) evaluateCall(node *shimast.Node) (executedValue, bool) {
 		return unknownExecuted(), false
 	}
 
-	return run.call(called, arguments, isAwaited)
+	return run.call(called, arguments, caller)
 }
 
 func (run *execution) isForever(callee *shimast.Node) bool {
@@ -65,7 +69,7 @@ func (run *execution) isForever(callee *shimast.Node) bool {
 
 // call runs a function. An asynchronous one goes on after its first await only
 // when its caller waits, so every other call of it stops the run.
-func (run *execution) call(called executedValue, arguments []executedValue, isAwaited bool) (executedValue, bool) {
+func (run *execution) call(called executedValue, arguments []executedValue, caller callerWay) (executedValue, bool) {
 	if !called.isFunction() || called.object.function.Body() == nil {
 		return run.stop()
 	}
@@ -73,18 +77,17 @@ func (run *execution) call(called executedValue, arguments []executedValue, isAw
 	function := called.object.function
 	isAsync := function.ModifierFlags()&shimast.ModifierFlagsAsync != noFlags
 
-	if isAsync && (makesGenerator(function) || !isAwaited && runsOthers([]*shimast.Node{function.Body()})) ||
-		!run.countCall() {
+	if isAsync && !canWaitFor(function, caller) || !run.countCall() {
 		return run.stop()
 	}
 
 	leave := run.enter(called.object.scope)
-	reader, awaited, waits := run.reader, run.awaited, run.waits
-	run.reader, run.awaited, run.waits = nil, nil, isAwaited
+	reader, awaited, outer := run.reader, run.awaited, run.caller
+	run.reader, run.awaited, run.caller = nil, nil, caller
 
 	defer func() {
 		run.depth--
-		run.reader, run.awaited, run.waits = reader, awaited, waits
+		run.reader, run.awaited, run.caller = reader, awaited, outer
 
 		leave()
 	}()
@@ -103,6 +106,12 @@ func (run *execution) call(called executedValue, arguments []executedValue, isAw
 	}
 
 	return run.returned(run.executeBody(function), isAsync)
+}
+
+// canWaitFor reports whether a run can follow an asynchronous function to its end.
+func canWaitFor(function *shimast.Node, caller callerWay) bool {
+	return !makesGenerator(function) &&
+		(caller == callerWaits || !runsOthers([]*shimast.Node{function.Body()}))
 }
 
 // returned is the value of a call whose body has ended.
@@ -127,12 +136,7 @@ func (run *execution) bindParameters(function *shimast.Node, arguments []execute
 			return run.bind(parameter.Name(), listValue(slices.Clone(arguments[min(position, len(arguments)):])))
 		}
 
-		content := undefinedValue()
-		if position < len(arguments) {
-			content = arguments[position]
-		}
-
-		if last := run.bindElement(parameter, content); last.kind != endsNormally {
+		if last := run.bindElement(parameter, valueAt(arguments, position)); last.kind != endsNormally {
 			return last
 		}
 	}
@@ -141,8 +145,8 @@ func (run *execution) bindParameters(function *shimast.Node, arguments []execute
 }
 
 // evaluateForever runs the rounds of runForever, for a caller that waits for it.
-func (run *execution) evaluateForever(node *shimast.Node, isAwaited bool) (executedValue, bool) {
-	if !isAwaited || len(node.Arguments()) != singleArgument {
+func (run *execution) evaluateForever(node *shimast.Node, caller callerWay) (executedValue, bool) {
+	if caller == callerGoesOn || len(node.Arguments()) != singleArgument {
 		return run.stop()
 	}
 
@@ -157,23 +161,29 @@ func (run *execution) evaluateForever(node *shimast.Node, isAwaited bool) (execu
 	defer func() { run.traversals = run.traversals[:open] }()
 
 	for rounds := newRepetition(node); ; {
-		if !run.goesOn(rounds) {
-			return run.stop()
-		}
-
-		settled, known := run.call(round, nil, true)
-		if !known {
-			return settled, false
-		}
-
-		if !settled.is(promiseForm) {
-			return run.stop()
-		}
-
-		if thrown, known := run.settle(settled); !known {
+		if thrown, known := run.awaitRound(rounds, round); !known {
 			return thrown, false
 		}
 	}
+}
+
+// awaitRound calls the callback of runForever for a further round, and waits for its
+// promise.
+func (run *execution) awaitRound(rounds *repetition, round executedValue) (executedValue, bool) {
+	if !run.goesOn(rounds) {
+		return run.stop()
+	}
+
+	settled, known := run.call(round, nil, callerWaits)
+	if !known {
+		return settled, false
+	}
+
+	if !settled.is(promiseForm) {
+		return run.stop()
+	}
+
+	return run.settle(settled)
 }
 
 // iteratorOf is what the method [Symbol.iterator] of an object returns.
@@ -186,7 +196,7 @@ func (run *execution) iteratorOf(object executedValue) (executedValue, bool) {
 	case object.is(generatorForm) || object.is(viewForm):
 		return object, true
 	case object.is(plainForm):
-		return run.call(object.object.fields[iteratorField], nil, false)
+		return run.call(object.object.fields[iteratorField], nil, callerGoesOn)
 	default:
 		return run.stop()
 	}
@@ -233,19 +243,7 @@ func (run *execution) fill(node *shimast.Node, collection *executedObject) (exec
 	}
 
 	last := run.each(arguments[settings.FirstArgument], iterable, func(element executedValue) completion {
-		key, content := element, element
-
-		if collection.kind == mapForm {
-			const partsOfEntry = 2
-
-			if !element.is(listForm) || len(element.object.elements) != partsOfEntry {
-				return undecided()
-			}
-
-			key, content = element.object.elements[0], element.object.elements[1]
-		}
-
-		if !collection.set(key, content) {
+		if !collection.add(element) {
 			return undecided()
 		}
 
@@ -260,12 +258,30 @@ func (run *execution) fill(node *shimast.Node, collection *executedObject) (exec
 	return valueOfObject(collection), true
 }
 
+// An entry of a Map is an array with its key and its content.
+const (
+	keyOfEntry     = 0
+	contentOfEntry = 1
+	partsOfEntry   = 2
+)
+
+// add adds an element to a Set, or an entry to a Map. It reports false when the entry or
+// the keys are not known.
+func (object *executedObject) add(element executedValue) bool {
+	if object.kind != mapForm {
+		return object.set(element, element)
+	}
+
+	return element.is(listForm) && len(element.object.elements) == partsOfEntry &&
+		object.set(element.object.elements[keyOfEntry], element.object.elements[contentOfEntry])
+}
+
 // set adds an entry or replaces the content of the one that has the key. It
 // reports whether the keys are known.
 func (object *executedObject) set(key, content executedValue) bool {
-	if key.kind == numberKind && key.number == 0 {
+	if key.kind == numberKind && key.number == settings.Zero {
 		// The key -0 becomes 0.
-		key.number = 0
+		key.number = settings.Zero
 	}
 
 	entry, known := object.find(key)
@@ -286,7 +302,7 @@ func (object *executedObject) set(key, content executedValue) bool {
 
 // evaluateMethod calls a method: of an object that the run made, or a function of
 // the standard library.
-func (run *execution) evaluateMethod(node, callee *shimast.Node, isAwaited bool) (executedValue, bool) {
+func (run *execution) evaluateMethod(node, callee *shimast.Node, caller callerWay) (executedValue, bool) {
 	name := callee.Name().Text()
 
 	owner := skipOuter(callee.Expression())
@@ -305,14 +321,23 @@ func (run *execution) evaluateMethod(node, callee *shimast.Node, isAwaited bool)
 	}
 
 	if object.is(plainForm) {
-		return run.call(object.object.fields[name], arguments, isAwaited)
+		return run.call(object.object.fields[name], arguments, caller)
 	}
 
+	return run.callKnown(callee, object, arguments)
+}
+
+// callKnown calls a method of an array, a Set or a Map.
+func (run *execution) callKnown(
+	callee *shimast.Node,
+	object executedValue,
+	arguments []executedValue,
+) (executedValue, bool) {
 	if object.kind != objectKind || !run.countStep(len(object.object.elements)+len(object.object.entries)) {
 		return run.stop()
 	}
 
-	method, found := run.methods(callee, object)[name]
+	method, found := run.methods(callee, object)[callee.Name().Text()]
 	if !found {
 		return run.stop()
 	}
@@ -333,21 +358,25 @@ func (run *execution) callStatic(node *shimast.Node, name string) (executedValue
 
 		return undefinedValue(), known
 	case "Promise.resolve":
-		evaluated, known := run.evaluateAll(arguments)
-
-		switch {
-		case !known:
-			return unknownExecuted(), false
-		case len(evaluated) == settings.EmptyLength:
-			return settledValue(undefinedValue(), false), true
-		case evaluated[settings.FirstArgument].is(promiseForm):
-			return evaluated[settings.FirstArgument], true
-		default:
-			return settledValue(evaluated[settings.FirstArgument], false), true
-		}
+		return run.resolved(arguments)
 	default:
 		return run.callMath(arguments, name)
 	}
+}
+
+// resolved is Promise.resolve.
+func (run *execution) resolved(arguments []*shimast.Node) (executedValue, bool) {
+	evaluated, known := run.evaluateAll(arguments)
+	if !known {
+		return unknownExecuted(), false
+	}
+
+	content := valueAt(evaluated, settings.FirstArgument)
+	if content.is(promiseForm) {
+		return content, true
+	}
+
+	return settledValue(content, false), true
 }
 
 // callMath calls a function of Math that Go calculates alike.
@@ -397,30 +426,23 @@ func (run *execution) collect(arguments []*shimast.Node) (executedValue, bool) {
 
 	var elements []executedValue
 
-	index := 0
+	read := func(element executedValue) completion {
+		elements = append(elements, element)
 
-	if len(evaluated) > singleArgument && evaluated[singleArgument].isFunction() {
-		counted := run.count(&index)
-		defer counted()
+		return normalCompletion()
+	}
+	index := settings.FirstElement
+
+	if len(evaluated) > singleArgument {
+		read = run.mapped(evaluated[settings.SecondArgument], &index, read)
+
+		if evaluated[settings.SecondArgument].isFunction() {
+			counted := run.count(&index)
+			defer counted()
+		}
 	}
 
-	last := run.each(arguments[settings.FirstArgument], evaluated[settings.FirstArgument],
-		func(element executedValue) completion {
-			if len(evaluated) > singleArgument {
-				mapped, known := run.call(
-					evaluated[singleArgument], []executedValue{element, numberValue(float64(index))}, false)
-				if !known {
-					return run.pending
-				}
-
-				element = mapped
-				index++
-			}
-
-			elements = append(elements, element)
-
-			return normalCompletion()
-		})
+	last := run.each(arguments[settings.FirstArgument], evaluated[settings.FirstArgument], read)
 	if last.kind != endsNormally {
 		run.pending = last
 
@@ -430,12 +452,30 @@ func (run *execution) collect(arguments []*shimast.Node) (executedValue, bool) {
 	return listValue(elements), true
 }
 
+// mapped gives a reader what a function makes of each element and of its index.
+func (run *execution) mapped(
+	function executedValue,
+	index *int,
+	read func(element executedValue) completion,
+) func(element executedValue) completion {
+	return func(element executedValue) completion {
+		made, known := run.call(function, []executedValue{element, numberValue(float64(*index))}, callerGoesOn)
+		if !known {
+			return run.pending
+		}
+
+		*index++
+
+		return read(made)
+	}
+}
+
+// executedMethod is a method of an object that a run made.
+type executedMethod = func(arguments []executedValue) (executedValue, bool)
+
 // methods are the methods of an array, a Set or a Map that an execution knows.
-func (run *execution) methods(
-	callee *shimast.Node,
-	object executedValue,
-) map[string]func(arguments []executedValue) (executedValue, bool) {
-	found := map[string]func(arguments []executedValue) (executedValue, bool){}
+func (run *execution) methods(callee *shimast.Node, object executedValue) map[string]executedMethod {
+	found := map[string]executedMethod{}
 
 	for _, view := range []string{keysMethod, valuesMethod, entriesMethod} {
 		found[view] = func([]executedValue) (executedValue, bool) { return viewValue(object, view), true }
@@ -453,8 +493,8 @@ func (run *execution) methods(
 
 			return numberValue(float64(len(object.object.elements))), true
 		}
-		found[popMethod] = func([]executedValue) (executedValue, bool) { return object.object.take(false), true }
-		found[shiftMethod] = func([]executedValue) (executedValue, bool) { return object.object.take(true), true }
+		found[popMethod] = func([]executedValue) (executedValue, bool) { return object.object.takeLast(), true }
+		found[shiftMethod] = func([]executedValue) (executedValue, bool) { return object.object.takeFirst(), true }
 	case setForm, mapForm:
 		run.addKeyedMethods(found, callee, object)
 	default:
@@ -464,56 +504,37 @@ func (run *execution) methods(
 	return found
 }
 
-// take removes the first or the last element of an array and returns it.
-func (object *executedObject) take(isFirst bool) executedValue {
-	last := len(object.elements) - 1
+// takeFirst removes the first element of an array and returns it.
+func (object *executedObject) takeFirst() executedValue {
+	taken := valueAt(object.elements, settings.FirstElement)
+	object.elements = slices.Clone(object.elements[min(singleMember, len(object.elements)):])
 
-	switch {
-	case last < 0:
-		return undefinedValue()
-	case isFirst:
-		taken := object.elements[0]
-		object.elements = slices.Clone(object.elements[1:])
-
-		return taken
-	default:
-		taken := object.elements[last]
-		object.elements = object.elements[:last]
-
-		return taken
-	}
+	return taken
 }
 
+// takeLast removes the last element of an array and returns it.
+func (object *executedObject) takeLast() executedValue {
+	if len(object.elements) == settings.EmptyLength {
+		return undefinedValue()
+	}
+
+	last := len(object.elements) - singleMember
+	taken := object.elements[last]
+	object.elements = object.elements[:last]
+
+	return taken
+}
+
+// addKeyedMethods adds the methods of a Set or a Map.
 func (run *execution) addKeyedMethods(
-	found map[string]func(arguments []executedValue) (executedValue, bool),
+	found map[string]executedMethod,
 	callee *shimast.Node,
 	object executedValue,
 ) {
 	collection := object.object
 
-	withEntry := func(use func(entry *executedEntry) executedValue) func([]executedValue) (executedValue, bool) {
-		return func(arguments []executedValue) (executedValue, bool) {
-			if len(arguments) != singleArgument {
-				return run.stop()
-			}
-
-			entry, known := collection.find(arguments[settings.FirstArgument])
-			if !known {
-				return run.stop()
-			}
-
-			return use(entry), true
-		}
-	}
-
-	found["has"] = withEntry(func(entry *executedEntry) executedValue { return booleanValue(entry != nil) })
-	found["delete"] = withEntry(func(entry *executedEntry) executedValue {
-		if entry != nil {
-			entry.isRemoved = true
-		}
-
-		return booleanValue(entry != nil)
-	})
+	found["has"] = run.withEntry(collection, isEntry)
+	found["delete"] = run.withEntry(collection, removeEntry)
 	found["clear"] = func([]executedValue) (executedValue, bool) {
 		for _, entry := range collection.entries {
 			entry.isRemoved = true
@@ -526,20 +547,55 @@ func (run *execution) addKeyedMethods(
 	}
 
 	if collection.kind == mapForm {
-		found["get"] = withEntry(func(entry *executedEntry) executedValue {
-			if entry == nil {
-				return undefinedValue()
-			}
+		found["get"] = run.withEntry(collection, readEntry)
+		found["set"] = run.settingEntry(object)
+	} else {
+		found[addMethod] = run.settingEntry(object)
+	}
+}
 
-			return entry.content
-		})
+// withEntry is a method that uses the entry with the key that it gets.
+func (run *execution) withEntry(
+	collection *executedObject,
+	use func(entry *executedEntry) executedValue,
+) executedMethod {
+	return func(arguments []executedValue) (executedValue, bool) {
+		if len(arguments) != singleArgument {
+			return run.stop()
+		}
+
+		entry, known := collection.find(arguments[settings.FirstArgument])
+		if !known {
+			return run.stop()
+		}
+
+		return use(entry), true
+	}
+}
+
+func isEntry(entry *executedEntry) executedValue { return booleanValue(entry != nil) }
+
+func removeEntry(entry *executedEntry) executedValue {
+	if entry != nil {
+		entry.isRemoved = true
 	}
 
-	found[map[executedForm]string{setForm: addMethod, mapForm: "set"}[collection.kind]] = func(
-		arguments []executedValue,
-	) (executedValue, bool) {
-		if len(arguments) == settings.EmptyLength || !collection.set(
-			arguments[settings.FirstArgument], arguments[len(arguments)-1]) {
+	return booleanValue(entry != nil)
+}
+
+func readEntry(entry *executedEntry) executedValue {
+	if entry == nil {
+		return undefinedValue()
+	}
+
+	return entry.content
+}
+
+// settingEntry is add of a Set and set of a Map.
+func (run *execution) settingEntry(object executedValue) executedMethod {
+	return func(arguments []executedValue) (executedValue, bool) {
+		if len(arguments) == settings.EmptyLength ||
+			!object.object.set(arguments[settings.FirstArgument], arguments[len(arguments)-singleArgument]) {
 			return run.stop()
 		}
 
@@ -558,8 +614,10 @@ func (run *execution) visitEntries(
 	}
 
 	last := run.eachVisited(place, object, func(key, content executedValue) completion {
-		if _, known := run.call(
-			arguments[settings.FirstArgument], []executedValue{content, key, object}, false); !known {
+		_, known := run.call(
+			arguments[settings.FirstArgument], []executedValue{content, key, object}, callerGoesOn,
+		)
+		if !known {
 			return run.pending
 		}
 
@@ -581,6 +639,6 @@ func (run *execution) eachVisited(
 	visit func(key, content executedValue) completion,
 ) completion {
 	return run.each(place, viewValue(object, entriesMethod), func(entry executedValue) completion {
-		return visit(entry.object.elements[0], entry.object.elements[1])
+		return visit(entry.object.elements[keyOfEntry], entry.object.elements[contentOfEntry])
 	})
 }

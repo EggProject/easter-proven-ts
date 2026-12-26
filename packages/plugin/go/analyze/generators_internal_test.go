@@ -3,6 +3,7 @@ package analyze
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -12,9 +13,14 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
-// functionOf loads a module and returns its function with a name, and an analyzer
-// that has not run.
-func functionOf(test *testing.T, source, name string) (*Analyzer, *shimast.Node) {
+// loadedFunction is a function of a loaded module, and an analyzer that has not run.
+type loadedFunction struct {
+	analyzer *Analyzer
+	node     *shimast.Node
+}
+
+// functionOf loads a module and returns its function with a name.
+func functionOf(test *testing.T, source, name string) loadedFunction {
 	test.Helper()
 
 	// The temporary directory of macOS is a symbolic link; TypeScript names the
@@ -24,13 +30,29 @@ func functionOf(test *testing.T, source, name string) (*Analyzer, *shimast.Node)
 		test.Fatal(resolveError)
 	}
 
+	analyzer := New(loadModule(test, directory, source), directory, configuration.Defaults(), nil)
+
+	function := analyzer.functionNamed(name)
+	if function == nil {
+		test.Fatalf("the module has no function %s", name)
+	}
+
+	return loadedFunction{analyzer: analyzer, node: function}
+}
+
+// loadModule writes a program of one module into a directory and loads it.
+func loadModule(test *testing.T, directory, source string) *driver.Program {
+	test.Helper()
+
 	configurationPath := filepath.Join(directory, "tsconfig.json")
 
 	for path, content := range map[string]string{
-		configurationPath:                   `{"compilerOptions": {"target": "ESNext", "strict": true, "types": []}, "files": ["main.ts"]}`,
+		configurationPath: `{"compilerOptions": {"target": "ESNext", "strict": true, "types": []}, ` +
+			`"files": ["main.ts"]}`,
 		filepath.Join(directory, "main.ts"): source,
 	} {
-		if writeError := os.WriteFile(path, []byte(content), settings.PrivateFileMode); writeError != nil {
+		writeError := os.WriteFile(path, []byte(content), settings.PrivateFileMode)
+		if writeError != nil {
 			test.Fatal(writeError)
 		}
 	}
@@ -43,7 +65,8 @@ func functionOf(test *testing.T, source, name string) (*Analyzer, *shimast.Node)
 	}
 
 	test.Cleanup(func() {
-		if closeError := program.Close(); closeError != nil {
+		closeError := program.Close()
+		if closeError != nil {
 			test.Error(closeError)
 		}
 	})
@@ -52,24 +75,99 @@ func functionOf(test *testing.T, source, name string) (*Analyzer, *shimast.Node)
 		test.Fatalf("TypeScript error in the test source: %s", typeScriptDiagnostic.Message)
 	}
 
-	analyzer := New(program, directory, configuration.Defaults(), nil)
+	return program
+}
 
-	for _, file := range program.SourceFiles() {
+func (analyzer *Analyzer) functionNamed(name string) *shimast.Node {
+	for _, file := range analyzer.program.SourceFiles() {
 		if !analyzer.isProjectFile(file) {
 			continue
 		}
 
-		for _, statement := range file.Statements.Nodes {
-			if statement.Kind == shimast.KindFunctionDeclaration && statement.Name().Text() == name &&
-				statement.Body() != nil {
-				return analyzer, statement
-			}
+		index := slices.IndexFunc(file.Statements.Nodes, func(statement *shimast.Node) bool {
+			return statement.Kind == shimast.KindFunctionDeclaration && statement.Name().Text() == name &&
+				statement.Body() != nil
+		})
+		if index >= settings.FirstElement {
+			return file.Statements.Nodes[index]
 		}
 	}
 
-	test.Fatalf("the module has no function %s", name)
+	return nil
+}
 
-	return nil, nil
+func firstLoopOf(function *shimast.Node) *shimast.Node {
+	var loop *shimast.Node
+
+	holdsOutsideFunctions(function.Body(), func(node *shimast.Node) bool {
+		if isLoop(node) {
+			loop = node
+		}
+
+		return loop != nil
+	})
+
+	return loop
+}
+
+// generatorProgram is a module, and whether every step of its generator ends.
+type generatorProgram struct {
+	source  string
+	decided bool
+}
+
+func generatorPrograms() map[string]generatorProgram {
+	const (
+		generator = "function* generator(): Generator<number> "
+		readsAll  = "export const all = (list: number[]): number[] => [...generator(list)];"
+		overList  = "function* generator(list: number[]): Generator<number> { for (const item of list) "
+		yieldsBig = "{ if (item > 3) { yield item; } } }"
+	)
+
+	return map[string]generatorProgram{
+		"a yield in every round": {
+			source:  generator + "{ let next = 0; for (;;) { yield next; next = next + 1; } }",
+			decided: true,
+		},
+		"a round without a yield": {
+			source:  generator + "{ let next = 0; for (;;) { if (next > 3) { yield next; } next = next + 1; } }",
+			decided: false,
+		},
+		"a round that swallows an error before its yield": {
+			source: "declare function check(): void; " + generator +
+				"{ for (;;) { try { check(); yield 1; } catch {} } }",
+			decided: false,
+		},
+		"an endless loop in a finally": {
+			source:  generator + "{ let left = true; try { yield 1; left = false; } finally { while (left) {} } }",
+			decided: false,
+		},
+		"a yield of an iterable that may be empty": {
+			source:  generator + "{ for (;;) { yield* []; } }",
+			decided: false,
+		},
+		"a list that every reader only reads": {source: overList + yieldsBig + " " + readsAll, decided: true},
+		"a list that its own code enlarges": {
+			source:  overList + "{ list.push(1); if (item > 3) { yield item; } } } " + readsAll,
+			decided: false,
+		},
+		"a list that a reader enlarges": {
+			source: overList + yieldsBig + " export function read(): void " +
+				"{ const own: number[] = [4]; for (const item of generator(own)) { own.push(item); } }",
+			decided: false,
+		},
+		"a list that a reader outside of the project can enlarge": {
+			source: "export " + overList + yieldsBig, decided: false,
+		},
+		"a list of its own that is given away": {
+			source: "export function* generator(): Generator<number[]> " +
+				"{ const own: number[] = [1]; for (const item of own) { if (item > 3) { yield own; } } }",
+			decided: false,
+		},
+		"a loop of an ordinary function": {
+			source: "export function generator(): void { for (;;) {} }", decided: false,
+		},
+	}
 }
 
 // TestGeneratorLoopEnds asks for the first loop of the function generator in each
@@ -77,83 +175,14 @@ func functionOf(test *testing.T, source, name string) (*Analyzer, *shimast.Node)
 func TestGeneratorLoopEnds(test *testing.T) {
 	test.Parallel()
 
-	const readsAll = "export const all = (list: number[]): number[] => [...generator(list)];"
-
-	for name, current := range map[string]struct {
-		source  string
-		decided bool
-	}{
-		"a yield in every round": {
-			source:  "function* generator(): Generator<number> { let next = 0; for (;;) { yield next; next = next + 1; } }",
-			decided: true,
-		},
-		"a round without a yield": {
-			source: "function* generator(): Generator<number> { let next = 0; for (;;) { if (next > 3) { yield next; } " +
-				"next = next + 1; } }",
-			decided: false,
-		},
-		"a round that swallows an error before its yield": {
-			source: "declare function check(): void; function* generator(): Generator<number> { for (;;) { try { check(); " +
-				"yield 1; } catch {} } }",
-			decided: false,
-		},
-		"an endless loop in a finally": {
-			source: "function* generator(): Generator<number> { let left = true; try { yield 1; left = false; } finally { " +
-				"while (left) {} } }",
-			decided: false,
-		},
-		"a yield of an iterable that may be empty": {
-			source:  "function* generator(): Generator<number> { for (;;) { yield* []; } }",
-			decided: false,
-		},
-		"a list that every reader only reads": {
-			source: "function* generator(list: number[]): Generator<number> { for (const item of list) { if (item > 3) { " +
-				"yield item; } } } " + readsAll,
-			decided: true,
-		},
-		"a list that its own code enlarges": {
-			source: "function* generator(list: number[]): Generator<number> { for (const item of list) { list.push(1); " +
-				"if (item > 3) { yield item; } } } " + readsAll,
-			decided: false,
-		},
-		"a list that a reader enlarges": {
-			source: "function* generator(list: number[]): Generator<number> { for (const item of list) { if (item > 3) { " +
-				"yield item; } } } export function read(): void { const own: number[] = [4]; " +
-				"for (const item of generator(own)) { own.push(item); } }",
-			decided: false,
-		},
-		"a list that a reader outside of the project can enlarge": {
-			source: "export function* generator(list: number[]): Generator<number> { for (const item of list) { " +
-				"if (item > 3) { yield item; } } }",
-			decided: false,
-		},
-		"a list of its own that is given away": {
-			source: "export function* generator(): Generator<number[]> { const own: number[] = [1]; for (const item of own) { " +
-				"if (item > 3) { yield own; } } }",
-			decided: false,
-		},
-		"a loop of an ordinary function": {
-			source:  "export function generator(): void { for (;;) {} }",
-			decided: false,
-		},
-	} {
+	for name, current := range generatorPrograms() {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
-			analyzer, function := functionOf(test, current.source, "generator")
-			prover := analyzer.newProver(sourceFileOf(function), "generator", function)
+			function := functionOf(test, current.source, "generator")
+			prover := function.analyzer.newProver(sourceFileOf(function.node), "generator", function.node)
 
-			var loop *shimast.Node
-
-			holdsOutsideFunctions(function.Body(), func(node *shimast.Node) bool {
-				if isLoop(node) {
-					loop = node
-				}
-
-				return loop != nil
-			})
-
-			if ends := prover.generatorLoopEnds(loop); ends != current.decided {
+			if ends := prover.generatorLoopEnds(firstLoopOf(function.node)); ends != current.decided {
 				test.Errorf("generatorLoopEnds() = %t, want %t", ends, current.decided)
 			}
 		})

@@ -56,8 +56,8 @@ func (run *execution) evaluateLogical(expression *shimast.BinaryExpression) (exe
 		return left, false
 	}
 
-	isTrue, known := left.truth()
-	if !known {
+	truth := left.truth()
+	if !truth.isKnown {
 		return run.stop()
 	}
 
@@ -65,9 +65,9 @@ func (run *execution) evaluateLogical(expression *shimast.BinaryExpression) (exe
 
 	switch expression.OperatorToken.Kind {
 	case shimast.KindAmpersandAmpersandToken:
-		isEnough = !isTrue
+		isEnough = !truth.isTrue
 	case shimast.KindBarBarToken:
-		isEnough = isTrue
+		isEnough = truth.isTrue
 	default:
 		isEnough = left.kind != undefinedKind && left.kind != nullKind
 	}
@@ -90,12 +90,12 @@ func (run *execution) evaluateEquality(expression *shimast.BinaryExpression) (ex
 		return right, false
 	}
 
-	same, known := sameValue(left, right)
-	if !known {
+	same := sameValue(left, right)
+	if !same.isKnown {
 		return unknownExecuted(), true
 	}
 
-	return booleanValue(same == (expression.OperatorToken.Kind == shimast.KindEqualsEqualsEqualsToken)), true
+	return booleanValue(same.isTrue == (expression.OperatorToken.Kind == shimast.KindEqualsEqualsEqualsToken)), true
 }
 
 // evaluateOperator is an operator of numbers and texts.
@@ -104,7 +104,9 @@ func (run *execution) evaluateOperator(expression *shimast.BinaryExpression) (ex
 		return run.evaluateCompound(expression, operator)
 	}
 
-	operator := arithmeticOperators()[expression.OperatorToken.Kind] + relationOperators()[expression.OperatorToken.Kind]
+	kind := expression.OperatorToken.Kind
+
+	operator := arithmeticOperators()[kind] + relationOperators()[kind]
 	if operator == "" {
 		return run.stop()
 	}
@@ -152,14 +154,7 @@ func (run *execution) evaluateCompound(
 // is not known is unknown.
 func operate(operator string, left, right executedValue) executedValue {
 	if operator == addition && (left.kind == textKind || right.kind == textKind) {
-		first, isFirst := left.asText()
-		second, isSecond := right.asText()
-
-		if !isFirst || !isSecond {
-			return unknownExecuted()
-		}
-
-		return textValue(first + second)
+		return joined(left, right)
 	}
 
 	if left.kind != numberKind || right.kind != numberKind {
@@ -167,6 +162,18 @@ func operate(operator string, left, right executedValue) executedValue {
 	}
 
 	return operateOnNumbers(operator, left.number, right.number)
+}
+
+// joined is the text of two operands, one behind the other.
+func joined(left, right executedValue) executedValue {
+	first, isFirst := left.asText()
+	second, isSecond := right.asText()
+
+	if !isFirst || !isSecond {
+		return unknownExecuted()
+	}
+
+	return textValue(first + second)
 }
 
 // operateOnNumbers calculates as JavaScript does: both use the numbers of IEEE
@@ -183,6 +190,13 @@ func operateOnNumbers(operator string, left, right float64) executedValue {
 		return numberValue(float64(left / right))
 	case remainder:
 		return numberValue(math.Mod(left, right))
+	default:
+		return compareNumbers(operator, left, right)
+	}
+}
+
+func compareNumbers(operator string, left, right float64) executedValue {
+	switch operator {
 	case settings.LessThan:
 		return booleanValue(left < right)
 	case settings.LessOrEqual:

@@ -52,7 +52,7 @@ func (run *execution) statementExecutors() map[shimast.Kind]func(statement *shim
 
 func (run *execution) execute(statement *shimast.Node) completion {
 	execute, found := run.statements[statement.Kind]
-	if !found || !run.countStep(1) {
+	if !found || !run.countStep(singleStep) {
 		return undecided()
 	}
 
@@ -96,7 +96,7 @@ func (run *execution) executeBody(function *shimast.Node) completion {
 // evaluateReturned is a returned value. A caller that waits for the call waits for
 // the promise that it returns, too.
 func (run *execution) evaluateReturned(expression *shimast.Node) (executedValue, bool) {
-	if !run.waits {
+	if run.caller == callerGoesOn {
 		return run.evaluate(expression)
 	}
 
@@ -114,21 +114,15 @@ func (run *execution) evaluateAwaited(expression *shimast.Node) (executedValue, 
 }
 
 func (run *execution) executeDeclarations(list *shimast.Node) completion {
-	if list.Flags&(shimast.NodeFlagsLet|shimast.NodeFlagsConst) == 0 ||
+	if list.Flags&(shimast.NodeFlagsLet|shimast.NodeFlagsConst) == noFlags ||
 		list.Flags&shimast.NodeFlagsUsing == shimast.NodeFlagsUsing {
 		return undecided()
 	}
 
 	for _, declaration := range list.AsVariableDeclarationList().Declarations.Nodes {
-		content := undefinedValue()
-
-		if declaration.Initializer() != nil {
-			evaluated, known := run.evaluate(declaration.Initializer())
-			if !known {
-				return run.pending
-			}
-
-			content = evaluated
+		content, known := run.firstContent(declaration)
+		if !known {
+			return run.pending
 		}
 
 		if last := run.bind(declaration.Name(), content); last.kind != endsNormally {
@@ -139,34 +133,42 @@ func (run *execution) executeDeclarations(list *shimast.Node) completion {
 	return normalCompletion()
 }
 
+// firstContent is what the initializer of a declaration gives, or undefined.
+func (run *execution) firstContent(declaration *shimast.Node) (executedValue, bool) {
+	if declaration.Initializer() == nil {
+		return undefinedValue(), true
+	}
+
+	return run.evaluate(declaration.Initializer())
+}
+
 // condition evaluates a condition; without one the answer is true.
-func (run *execution) condition(expression *shimast.Node) (isTrue, known bool) {
+func (run *execution) condition(expression *shimast.Node) answer {
 	if expression == nil {
-		return true, true
+		return answered(true)
 	}
 
 	evaluated, known := run.evaluate(expression)
 	if !known {
-		return false, false
+		return notKnown()
 	}
 
-	isTrue, known = evaluated.truth()
-	if !known {
+	truth := evaluated.truth()
+	if !truth.isKnown {
 		run.pending = undecided()
 	}
 
-	return isTrue, known
+	return truth
 }
 
 func (run *execution) executeIf(node *shimast.Node) completion {
 	statement := node.AsIfStatement()
-
-	isTrue, known := run.condition(statement.Expression)
+	condition := run.condition(statement.Expression)
 
 	switch {
-	case !known:
+	case !condition.isKnown:
 		return run.pending
-	case isTrue:
+	case condition.isTrue:
 		return run.execute(statement.ThenStatement)
 	case statement.ElseStatement != nil:
 		return run.execute(statement.ElseStatement)
@@ -188,16 +190,21 @@ func (run *execution) executeSwitch(node *shimast.Node) completion {
 		return run.pending
 	}
 
+	last := run.executeClauses(clauses[first:])
+	if last.kind == endsWithBreak && last.target == node {
+		return normalCompletion()
+	}
+
+	return last
+}
+
+// executeClauses runs the clauses of a switch one after the other, until one leaves.
+func (run *execution) executeClauses(clauses []*shimast.Node) completion {
 	leave := run.enter(run.scope)
 	defer leave()
 
-	for _, clause := range clauses[first:] {
-		last := run.executeAll(clause.Statements())
-		if last.kind == endsWithBreak && last.target == node {
-			return normalCompletion()
-		}
-
-		if last.kind != endsNormally {
+	for _, clause := range clauses {
+		if last := run.executeAll(clause.Statements()); last.kind != endsNormally {
 			return last
 		}
 	}
@@ -217,24 +224,27 @@ func (run *execution) selectClause(clauses []*shimast.Node, selected executedVal
 			continue
 		}
 
-		tried, known := run.evaluate(clause.Expression())
-		if !known {
-			return 0, false
-		}
-
-		same, known := sameValue(selected, tried)
-		if !known {
-			run.pending = undecided()
-
-			return 0, false
-		}
-
-		if same {
-			return position, true
+		if fits := run.fitsClause(clause, selected); !fits.isKnown || fits.isTrue {
+			return position, fits.isKnown
 		}
 	}
 
 	return otherwise, true
+}
+
+// fitsClause compares the value of a switch with the one of a clause.
+func (run *execution) fitsClause(clause *shimast.Node, selected executedValue) answer {
+	tried, known := run.evaluate(clause.Expression())
+	if !known {
+		return notKnown()
+	}
+
+	same := sameValue(selected, tried)
+	if !same.isKnown {
+		run.pending = undecided()
+	}
+
+	return same
 }
 
 func (run *execution) executeTry(node *shimast.Node) completion {
@@ -321,29 +331,41 @@ func afterRound(loop *shimast.Node, last completion) (completion, bool) {
 	}
 }
 
+// startRound says whether a further round of a loop begins, or the way in which the loop
+// ends before it.
+func (run *execution) startRound(rounds *repetition, condition *shimast.Node) (completion, bool) {
+	if !run.goesOn(rounds) {
+		return undecided(), false
+	}
+
+	checked := run.condition(condition)
+	if !checked.isKnown {
+		return run.pending, false
+	}
+
+	return normalCompletion(), checked.isTrue
+}
+
 func (run *execution) executeWhile(loop *shimast.Node) completion {
 	parts := partsOfLoop(loop)
 	rounds := newRepetition(loop)
 
-	for isFirst := true; ; isFirst = false {
-		if !run.goesOn(rounds) {
-			return undecided()
-		}
+	condition := parts.condition
+	if loop.Kind == shimast.KindDoStatement {
+		// The first round of do begins without the condition.
+		condition = nil
+	}
 
-		if !isFirst || loop.Kind == shimast.KindWhileStatement {
-			isTrue, known := run.condition(parts.condition)
-			if !known {
-				return run.pending
-			}
-
-			if !isTrue {
-				return normalCompletion()
-			}
+	for {
+		if last, starts := run.startRound(rounds, condition); !starts {
+			return last
 		}
 
 		if last, another := afterRound(loop, run.execute(parts.body)); !another {
 			return last
 		}
+
+		condition = parts.condition
 	}
 }
 
@@ -357,18 +379,14 @@ func (run *execution) executeFor(loop *shimast.Node) completion {
 		return last
 	}
 
+	return run.executeRounds(loop, parts)
+}
+
+// executeRounds runs the rounds of a for loop.
+func (run *execution) executeRounds(loop *shimast.Node, parts loopParts) completion {
 	for rounds := newRepetition(loop); ; {
-		if !run.goesOn(rounds) {
-			return undecided()
-		}
-
-		isTrue, known := run.condition(parts.condition)
-		if !known {
-			return run.pending
-		}
-
-		if !isTrue {
-			return normalCompletion()
+		if last, starts := run.startRound(rounds, parts.condition); !starts {
+			return last
 		}
 
 		if last, another := afterRound(loop, run.execute(parts.body)); !another {
@@ -377,14 +395,14 @@ func (run *execution) executeFor(loop *shimast.Node) completion {
 
 		run.renewVariables()
 
-		if parts.between != nil {
-			if _, known := run.evaluate(parts.between); !known {
-				return run.pending
-			}
+		if last := run.executeInitializer(parts.between); last.kind != endsNormally {
+			return last
 		}
 	}
 }
 
+// executeInitializer runs what stands before the first round of a for loop, or between two
+// rounds.
 func (run *execution) executeInitializer(initializer *shimast.Node) completion {
 	switch {
 	case initializer == nil:
@@ -409,7 +427,7 @@ func (run *execution) renewVariables() {
 			renewed.variables, &executedVariable{symbol: variable.symbol, content: variable.content})
 	}
 
-	run.active[len(run.active)-1] = renewed
+	run.active[len(run.active)-singleMember] = renewed
 	run.scope = renewed
 }
 
@@ -424,29 +442,36 @@ func (run *execution) executeForOf(loop *shimast.Node) completion {
 		return run.pending
 	}
 
-	name := statement.Initializer.AsVariableDeclarationList().Declarations.Nodes[settings.FirstElement].Name()
 	scope := run.scope
 
 	last := run.each(statement.Expression, iterable, func(element executedValue) completion {
-		leave := run.enter(scope)
-		defer leave()
-
-		if bound := run.bind(name, element); bound.kind != endsNormally {
-			return bound
-		}
-
-		round, another := afterRound(loop, run.execute(statement.Statement))
-		if another || round.kind != endsNormally {
-			return round
-		}
-
-		return completion{target: loop, value: undefinedValue(), kind: endsWithBreak}
+		return run.executeElement(loop, scope, element)
 	})
 	if last.kind == endsWithBreak && last.target == loop {
 		return normalCompletion()
 	}
 
 	return last
+}
+
+// executeElement runs a round of a for of loop with its element.
+func (run *execution) executeElement(loop *shimast.Node, scope *executionScope, element executedValue) completion {
+	statement := loop.AsForInOrOfStatement()
+	name := statement.Initializer.AsVariableDeclarationList().Declarations.Nodes[settings.FirstElement].Name()
+
+	leave := run.enter(scope)
+	defer leave()
+
+	if bound := run.bind(name, element); bound.kind != endsNormally {
+		return bound
+	}
+
+	round, another := afterRound(loop, run.execute(statement.Statement))
+	if another || round.kind != endsNormally {
+		return round
+	}
+
+	return completion{target: loop, value: undefinedValue(), kind: endsWithBreak}
 }
 
 // bind gives the names of a declaration their values.
@@ -471,26 +496,30 @@ func (run *execution) bindFields(pattern *shimast.Node, content executedValue) c
 	}
 
 	for _, element := range pattern.AsBindingPattern().Elements.Nodes {
-		property := element.PropertyName()
-		if property == nil {
-			property = element.Name()
-		}
-
-		if element.AsBindingElement().DotDotDotToken != nil || property.Kind != shimast.KindIdentifier {
-			return undecided()
-		}
-
-		field, found := content.object.fields[property.Text()]
-		if !found {
-			field = undefinedValue()
-		}
-
-		if last := run.bindElement(element, field); last.kind != endsNormally {
+		if last := run.bindField(element, content.object); last.kind != endsNormally {
 			return last
 		}
 	}
 
 	return normalCompletion()
+}
+
+func (run *execution) bindField(element *shimast.Node, object *executedObject) completion {
+	property := element.PropertyName()
+	if property == nil {
+		property = element.Name()
+	}
+
+	if element.AsBindingElement().DotDotDotToken != nil || property.Kind != shimast.KindIdentifier {
+		return undecided()
+	}
+
+	field, found := object.fields[property.Text()]
+	if !found {
+		field = undefinedValue()
+	}
+
+	return run.bindElement(element, field)
 }
 
 // bindElement binds one part of a pattern, with its default for undefined.
