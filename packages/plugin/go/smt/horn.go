@@ -88,23 +88,24 @@ func clauseText(clause Clause, declarations []Declaration) string {
 		mentioned[symbol] = true
 	}
 
-	bound := make([]string, settings.EmptyLength, len(mentioned))
+	constants := make([]string, settings.EmptyLength, len(mentioned))
 
 	for _, declaration := range declarations {
 		if mentioned[declaration.Name] {
-			bound = append(
-				bound,
+			constants = append(
+				constants,
 				settings.OpenParenthesis+declaration.Name+settings.Space+
 					declaration.Sort.SMT()+settings.CloseParenthesis,
 			)
 		}
 	}
 
-	if len(bound) == settings.EmptyLength {
-		return implication.Text
+	if len(constants) == settings.EmptyLength {
+		return written(implication)
 	}
 
-	return "(forall (" + strings.Join(bound, settings.Space) + ") " + implication.Text + settings.CloseParenthesis
+	return "(forall (" + strings.Join(constants, settings.Space) + ") " + written(implication) +
+		settings.CloseParenthesis
 }
 
 // term is the application as a boolean term.
@@ -163,7 +164,11 @@ func Symbols(current Term) []string {
 	var symbols []string
 
 	scanSymbols(current.Text, func(symbol string) string {
-		symbols = append(symbols, symbol)
+		if used := current.uses.find(symbol); used != nil {
+			symbols = append(symbols, used.symbols()...)
+		} else {
+			symbols = append(symbols, symbol)
+		}
 
 		return symbol
 	})
@@ -174,22 +179,18 @@ func Symbols(current Term) []string {
 // Substitute replaces every constant named in replacements, as a whole
 // symbol outside string literals, by its replacement.
 func Substitute(current Term, replacements map[string]Term) Term {
-	text := scanSymbols(current.Text, func(symbol string) string {
-		if replacement, found := replacements[symbol]; found {
-			return replacement.Text
-		}
+	replacing := substitution{replacements: replacements, replaced: map[string]Term{}}
 
-		return symbol
-	})
-
-	return term(text, current.Sort)
+	return replacing.apply(current)
 }
 
 // Replace puts another term in place of every occurrence of a term that is no
 // symbol. A term ends with the parenthesis it starts with, so its text is never
-// a part of another word.
+// a part of another word. The definitions the term names are replaced too.
 func Replace(current, replaced, replacement Term) Term {
-	return term(strings.ReplaceAll(current.Text, replaced.Text, replacement.Text), current.Sort)
+	replacing := replacingTerm{replaced: replaced, replacement: replacement, known: map[string]Term{}}
+
+	return replacing.apply(current)
 }
 
 // scanSymbols rewrites every symbol of an SMT-LIB2 text with rewrite and
@@ -255,14 +256,16 @@ func stringLiteralEnd(text string, start int) int {
 // Conjuncts splits a term at its top-level and into the terms it requires,
 // in order. A term that is not a conjunction is its only conjunct.
 func Conjuncts(current Term) []Term {
-	parts := listParts(current.Text)
+	content := opened(current)
+
+	parts := listParts(content.Text)
 	if len(parts) == settings.EmptyLength || parts[settings.FirstElement] != "and" {
 		return []Term{current}
 	}
 
 	var conjuncts []Term
 	for _, argument := range parts[settings.FirstElement+singleTerm:] {
-		conjuncts = append(conjuncts, Conjuncts(term(argument, Boolean))...)
+		conjuncts = append(conjuncts, Conjuncts(termWith(argument, Boolean, content.uses))...)
 	}
 
 	return conjuncts
@@ -274,7 +277,9 @@ func Conjuncts(current Term) []Term {
 func Relax(current Term) (Term, bool) {
 	relaxed := map[string]string{floatLessThan: "fp.leq", floatGreaterThan: floatGreaterOrEqual}
 
-	parts := listParts(current.Text)
+	content := opened(current)
+
+	parts := listParts(content.Text)
 	if len(parts) == settings.EmptyLength {
 		return current, false
 	}
@@ -286,7 +291,9 @@ func Relax(current Term) (Term, bool) {
 
 	parts[settings.FirstElement] = weaker
 
-	return term(settings.OpenParenthesis+strings.Join(parts, settings.Space)+settings.CloseParenthesis, Boolean), true
+	text := settings.OpenParenthesis + strings.Join(parts, settings.Space) + settings.CloseParenthesis
+
+	return named(termWith(text, Boolean, content.uses)), true
 }
 
 // listParts returns the head and the arguments of a list, or nothing for an

@@ -17,6 +17,9 @@ const notExposed = -2
 // may have been changed through an alias without its contract.
 const exposedReason = " (may have been changed through a reference whose type has no contract)"
 
+// notLoosened is the loosenedIn of an object that no walk loosened.
+const notLoosened = 0
+
 // identity is the runtime object an object or array value stands for. The
 // copies a binding makes of a value (bound, stored) share it, because they
 // are the same object. parentObject and parentArray are the container the
@@ -42,6 +45,8 @@ type identity struct {
 	// exposedSince is the epoch in which a reference whose type does not
 	// carry the contract started to point to the object, or notExposed.
 	exposedSince int
+	// loosenedIn is the number of the last walk that loosened the object.
+	loosenedIn int
 	// aliasedSince is exposedSince when the reference is code the prover
 	// analyses (a variable or parameter of a weaker type, a cast, delete),
 	// not a call it does not analyse; notExposed otherwise.
@@ -57,8 +62,8 @@ type identity struct {
 func newIdentity() *identity {
 	return &identity{
 		parentObject: nil, parentArray: nil, origins: nil, elementOrigins: nil, contract: nil,
-		contractEpoch: noEpoch, contractCall: "", exposedSince: notExposed, aliasedSince: notExposed,
-		loose: false, outer: false, snapshots: map[int]*arraySnapshot{},
+		contractEpoch: noEpoch, contractCall: "", exposedSince: notExposed, loosenedIn: notLoosened,
+		aliasedSince: notExposed, loose: false, outer: false, snapshots: map[int]*arraySnapshot{},
 	}
 }
 
@@ -380,13 +385,13 @@ func patternAround(symbol *shimast.Symbol) *shimast.Node {
 }
 
 func (prover *prover) exposeObjectTo(declared *shape, object *objectValue) {
-	if object.merged != nil {
-		prover.exposeObjectTo(declared, object.merged.whenTrue)
-		prover.exposeObjectTo(declared, object.merged.whenFalse)
-
-		return
+	for _, choice := range object.choices() {
+		prover.exposeChoiceTo(declared, choice)
 	}
+}
 
+// exposeChoiceTo is exposeObjectTo for one object.
+func (prover *prover) exposeChoiceTo(declared *shape, object *objectValue) {
 	if object.shape != nil && !prover.analyzer.preserves(declared, object.shape) {
 		prover.expose(object.identity)
 		prover.exposeObjectParts(object)
@@ -528,8 +533,9 @@ func earlierEpoch(first, second int) int {
 func (prover *prover) exposeValue(current value) {
 	switch {
 	case current.object != nil && current.object.merged != nil:
-		prover.exposeValue(objectOf(current.object.merged.whenTrue))
-		prover.exposeValue(objectOf(current.object.merged.whenFalse))
+		for _, choice := range current.object.choices() {
+			prover.exposeValue(objectOf(choice))
+		}
 	case current.object != nil:
 		prover.expose(current.object.identity)
 		prover.exposeObjectParts(current.object)
@@ -546,8 +552,9 @@ func (prover *prover) exposeValue(current value) {
 // the objects it can be.
 func (prover *prover) exposeObjectParts(object *objectValue) {
 	if object.merged != nil {
-		prover.exposeNested(objectOf(object.merged.whenTrue))
-		prover.exposeNested(objectOf(object.merged.whenFalse))
+		for _, choice := range object.choices() {
+			prover.exposeNested(objectOf(choice))
+		}
 	}
 
 	for _, name := range slices.Sorted(maps.Keys(object.cache)) {

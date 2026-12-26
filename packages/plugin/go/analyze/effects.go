@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -32,6 +33,9 @@ type parameterEffect struct {
 	// awaited is the first await after which the function still uses the value,
 	// or nil: the part after it runs when the call has returned its promise.
 	awaited *shimast.Node
+	// abandoned is set when the promise of the call can be rejected while code
+	// that it started still uses the value.
+	abandoned bool
 	// asserted is set when a type assertion gives the value another type.
 	asserted bool
 	// loosened is set when the place that keeps the value has a type that
@@ -60,7 +64,7 @@ func invisiblePlace() *keptPlace { return &keptPlace{file: nil, node: nil, unpro
 func noEffect() parameterEffect {
 	return parameterEffect{
 		kept: nil, awaited: nil, asserted: false, loosened: false, changed: false, written: false, returned: false,
-		escaped: nil, thrown: false, enclosed: false,
+		escaped: nil, thrown: false, enclosed: false, abandoned: false,
 	}
 }
 
@@ -68,7 +72,7 @@ func noEffect() parameterEffect {
 func anyEffect() parameterEffect {
 	return parameterEffect{
 		kept: invisiblePlace(), escaped: invisiblePlace(), awaited: nil, asserted: false, loosened: false,
-		changed: true, written: false, returned: true, thrown: true, enclosed: true,
+		changed: true, written: false, returned: true, thrown: true, enclosed: true, abandoned: false,
 	}
 }
 
@@ -185,17 +189,25 @@ func (effects *functionEffects) onAnyArgument() parameterEffect {
 // and of two awaits it names the first in the project (firstPlace), so that
 // the message does not depend on the order in which effects are joined.
 func (effect parameterEffect) joined(other parameterEffect) parameterEffect {
+	effect = effect.changing(other)
 	effect.kept = firstPlace(effect.kept, other.kept)
 	effect.escaped = firstPlace(effect.escaped, other.escaped)
 
 	effect.awaited = firstNamed(effect.awaited, other.awaited)
 	effect.asserted = effect.asserted || other.asserted
 	effect.loosened = effect.loosened || other.loosened
-	effect.changed = effect.changed || other.changed
-	effect.written = effect.written || other.written
 	effect.returned = effect.returned || other.returned
 	effect.thrown = effect.thrown || other.thrown
 	effect.enclosed = effect.enclosed || other.enclosed
+
+	return effect
+}
+
+// changing joins what the two effects do to the value itself.
+func (effect parameterEffect) changing(other parameterEffect) parameterEffect {
+	effect.abandoned = effect.abandoned || other.abandoned
+	effect.changed = effect.changed || other.changed
+	effect.written = effect.written || other.written
 
 	return effect
 }
@@ -329,9 +341,12 @@ type effectsInference struct {
 // of a type, with the declaration TypeScript resolves.
 type joinedKey struct {
 	resolved *shimast.Node
-	member   memberKey
-	byName   bool
-	ofArray  bool
+	// foreign is the type of the value when an object of another kind can stand
+	// behind it (foreignMembers), or nil.
+	foreign *shimchecker.Type
+	member  memberKey
+	byName  bool
+	ofArray bool
 }
 
 // effectsAsker is who uses an effect of the round before: a function whose body
@@ -343,7 +358,8 @@ type effectsAsker struct {
 
 func functionAsker(function *shimast.Node) effectsAsker {
 	return effectsAsker{function: function, member: joinedKey{
-		resolved: nil, member: memberKey{name: anyName, kind: calledMember}, byName: false, ofArray: false,
+		resolved: nil, foreign: nil, byName: false, ofArray: false,
+		member: memberKey{name: anyName, kind: calledMember},
 	}}
 }
 

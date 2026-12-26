@@ -192,13 +192,7 @@ func (walker *ownershipWalker) givenAway(lent *lentArgument) []*holder {
 // leave it alone, too. Any other call holds it.
 func (walker *ownershipWalker) heldUntilSettled(node *shimast.Node, lent *lentArgument, record *moveRecord) {
 	if walker.settlesHere(node) {
-		for _, current := range lent.holders {
-			if effect := walker.effectOn(current); effect != nil && effect.awaited == nil {
-				effect.awaited = lent.effect.awaited
-			}
-		}
-
-		walker.starts(node, lent)
+		walker.waitsFor(node, lent)
 
 		return
 	}
@@ -209,6 +203,22 @@ func (walker *ownershipWalker) heldUntilSettled(node *shimast.Node, lent *lentAr
 	record.stores = ", which uses it after its await at " +
 		walker.analyzer.location(sourceFileOf(lent.effect.awaited), lent.effect.awaited)
 	walker.moveInto(lent.node, mutable, record, "await the call where it is written")
+}
+
+// waitsFor records what a call that is awaited where it is written still uses
+// after its first await.
+func (walker *ownershipWalker) waitsFor(node *shimast.Node, lent *lentArgument) {
+	for _, current := range lent.holders {
+		if effect := walker.effectOn(current); effect != nil && effect.awaited == nil {
+			effect.awaited = lent.effect.awaited
+		}
+	}
+
+	if canAbandon(node, lent.effect.abandoned) {
+		walker.abandons(node, lent)
+	}
+
+	walker.starts(node, lent)
 }
 
 // settlesHere reports whether the promise a call returns is awaited where
@@ -228,7 +238,7 @@ func settlesHere(analyzer *Analyzer, node, function *shimast.Node) bool {
 	case placed.parent.Kind == shimast.KindAwaitExpression:
 		return true
 	case placed.parent.Kind == shimast.KindReturnStatement:
-		return !leavesThroughFinally(placed.parent)
+		return functionAround(placed.parent) == function && !leavesThroughFinally(placed.parent)
 	case placed.parent.Kind == shimast.KindArrowFunction:
 		return placed.parent == function
 	case placed.parent.Kind == shimast.KindArrayLiteralExpression:
@@ -478,12 +488,22 @@ func (walker *ownershipWalker) lentTo(
 
 		// An argument without a parameter gets into the function in arguments only.
 		if parameter := parameterAt(parameters, position.index); argument != nil && parameter != nil {
-			effect := walker.analyzer.atArgument(effects, arguments, index)
-			lent = append(lent, walker.lentThrough(argument, parameter, effect))
+			through := walker.lentThrough(argument, parameter, walker.analyzer.atArgument(effects, arguments, index))
+			through.reaches(walker.analyzer, walker.analyzer.parametersReached(parameters, arguments, index))
+
+			lent = append(lent, through)
 		}
 	}
 
 	return lent
+}
+
+// reaches sets what holds for an argument that can go to several parameters:
+// each of them has a type of its own.
+func (lent *lentArgument) reaches(analyzer *Analyzer, parameters []*shimast.Node) {
+	if len(parameters) > singleArgument {
+		lent.declared, lent.readonly = nil, all(parameters, analyzer.readonlyParameter)
+	}
 }
 
 // lentThrough is an argument with its holders that a parameter gets.
@@ -617,34 +637,40 @@ func parameterAt(parameters []*shimast.Node, index int) *shimast.Node {
 // the type arguments can have a condition, which TypeScript does not show:
 // only a promise, which settles once, keeps it.
 func (analyzer *Analyzer) foreignType(current *shimchecker.Type) bool {
-	return analyzer.foreignInside(current, map[*shimchecker.Type]bool{})
+	known, found := analyzer.foreignTypes[current]
+	if !found {
+		known = analyzer.newTypeSearch().isForeign(current)
+		analyzer.foreignTypes[current] = known
+	}
+
+	return known
 }
 
-// foreignInside searches a type that can refer to itself. A generic type can
+// isForeign searches a type that can refer to itself. A generic type can
 // make a new type at every step (type Grow<Value> = Map<string,
-// Grow<Value[]>>), so the search also ends after a number of types, and then
-// the value counts as one of the project.
-func (analyzer *Analyzer) foreignInside(current *shimchecker.Type, seen map[*shimchecker.Type]bool) bool {
-	foreign := func(part *shimchecker.Type) bool { return analyzer.foreignInside(part, seen) }
+// Grow<Value[]>>), so the search has an end (typeSearch), and then the value
+// counts as one of the project.
+func (search *typeSearch) isForeign(current *shimchecker.Type) bool {
+	analyzer := search.analyzer
 
 	switch {
 	case current == nil:
 		return false
-	case seen[current]:
+	case search.seen[current]:
 		return true
-	case len(seen) >= settings.MaximumSearchedTypes:
+	case search.isEndless():
 		return false
 	case current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
-		seen[current] = true
+		search.enter(current)
 
-		return all(current.Types(), foreign)
+		return all(current.Types(), search.isForeign)
 	case current.Flags()&referenceFlags == noFlags:
 		return true
 	default:
-		seen[current] = true
+		search.enter(current)
 
 		return analyzer.namedOutside(current) && !analyzer.hidesCondition(current) &&
-			all(analyzer.typeArguments(current), foreign)
+			all(analyzer.typeArguments(current), search.isForeign)
 	}
 }
 

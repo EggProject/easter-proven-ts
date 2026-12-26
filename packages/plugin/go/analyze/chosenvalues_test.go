@@ -149,9 +149,31 @@ func TestObjectsBesideOneThatIsGivenAway(test *testing.T) {
 	expectPrograms(test, "objects-given-away.txt")
 }
 
-// TestPackagesAsObjects verifies that a constant stays trusted when a package is
-// taken as an object: no package holds a module of the project.
+// TestPackagesAsObjects verifies that a constant that is not exported stays
+// trusted when a package is taken as an object.
 func TestPackagesAsObjects(test *testing.T) {
 	test.Parallel()
 	expectPrograms(test, "packages-as-objects.txt")
+}
+
+// TestObjectsBehindTheTypeOfAClass verifies that a method called through a class
+// is not taken for the one that the class declares where an object that no class
+// of the project made can stand behind the type.
+func TestObjectsBehindTheTypeOfAClass(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "objects-behind-a-class.txt")
+}
+
+// TestWorkGoesOnAfterAFailure verifies that a function that was started keeps
+// its object when the wait for it ends with the failure of something else.
+func TestWorkGoesOnAfterAFailure(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "failures-of-started-work.txt")
+}
+
+// TestArgumentBehindASpreadReachesEveryParameter verifies that an argument
+// behind an array whose length is not known can reach each parameter after it.
+func TestArgumentBehindASpreadReachesEveryParameter(test *testing.T) {
+	test.Parallel()
+	expectPrograms(test, "arguments-behind-a-spread.txt")
 }

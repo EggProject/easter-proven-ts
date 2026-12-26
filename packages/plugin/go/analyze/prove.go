@@ -97,6 +97,8 @@ type prover struct {
 	// unrolledPosition is the iteration bounded unrolling executes, or
 	// notUnrolling.
 	unrolledPosition int
+	// loosenings counts the walks of loosen.
+	loosenings int
 	// resumed is the epoch in which the code that runs through a generator
 	// last ran.
 	resumed int
@@ -163,7 +165,7 @@ func (analyzer *Analyzer) newProver(
 		readByIndex:    false,
 		chainStops:     nil,
 
-		exposingUnanalysed: false, resumed: firstEpoch,
+		exposingUnanalysed: false, resumed: firstEpoch, loosenings: notLoosened,
 
 		unrolledPosition: notUnrolling,
 	}

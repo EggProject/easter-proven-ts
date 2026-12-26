@@ -54,7 +54,7 @@ func TestGetterInALargeTypeIsRead(test *testing.T) {
 	test.Parallel()
 
 	const (
-		many     = settings.MaximumSearchedTypes + settings.MaximumSearchedTypes
+		many     = 200
 		alone    = "Part%d"
 		inArrays = "ReadonlyArray<ReadonlyArray<Part%d>>"
 	)
@@ -65,7 +65,7 @@ func TestGetterInALargeTypeIsRead(test *testing.T) {
 	}{
 		"a small type":      {part: alone, last: settings.MaximumPathSteps},
 		"within the search": {part: alone, last: many},
-		"beyond the search": {part: alone, last: settings.MaximumBroughtTypes + many},
+		"beyond the search": {part: alone, last: settings.MaximumSearchedTypes + many},
 		"inside arrays":     {part: inArrays, last: many},
 		"inside an alias":   {part: "Readonly<Part%d>", last: many},
 	} {
@@ -89,7 +89,7 @@ func TestLengthOfAnArrayRunsNothing(test *testing.T) {
 	test.Parallel()
 
 	expectMessages(test, slices.DeleteFunc(projectMessages(test, []moduleFile{
-		{name: outsideModule, text: largeType(settings.MaximumBroughtTypes)},
+		{name: outsideModule, text: largeType(settings.MaximumSearchedTypes)},
 		{name: mainModule, text: libraryImport + `
 import { computed } from "./outside";
 interface Item { price: number }

@@ -19,13 +19,6 @@ func (analyzer *Analyzer) writtenType(expression *shimast.Node) *shape {
 	}
 
 	expression = skipOuter(expression)
-	if analyzer.resolvingTypes[expression] {
-		// first = this.second; second = this.first: no annotation shows the type.
-		return nil
-	}
-
-	analyzer.resolvingTypes[expression] = true
-	defer delete(analyzer.resolvingTypes, expression)
 
 	switch expression.Kind {
 	case shimast.KindIdentifier:
@@ -225,7 +218,15 @@ func (analyzer *Analyzer) memberType(symbol *shimast.Symbol) *shape {
 		return nil
 	}
 
-	switch declaration := symbol.ValueDeclaration(); declaration.Kind {
+	return analyzer.writtenTypes.answer(typeQuestion{symbol: symbol, about: memberValue}, func() *shape {
+		return analyzer.madeMemberType(symbol.ValueDeclaration())
+	})
+}
+
+// madeMemberType is the type of the value that a field without a declared type
+// is made with.
+func (analyzer *Analyzer) madeMemberType(declaration *shimast.Node) *shape {
+	switch declaration.Kind {
 	case shimast.KindPropertyDeclaration, shimast.KindPropertyAssignment:
 		if declaration.Initializer() == nil {
 			return nil
@@ -291,15 +292,9 @@ func (analyzer *Analyzer) bindingType(symbol *shimast.Symbol) *shape {
 		return nil
 	}
 
-	if known, found := analyzer.bindingTypes[symbol]; found {
-		return known
-	}
-
-	// A variable can be read from itself.
-	analyzer.bindingTypes[symbol] = nil
-	analyzer.bindingTypes[symbol] = analyzer.declarationType(symbol.ValueDeclaration())
-
-	return analyzer.bindingTypes[symbol]
+	return analyzer.writtenTypes.answer(typeQuestion{symbol: symbol, about: variableValue}, func() *shape {
+		return analyzer.declarationType(symbol.ValueDeclaration())
+	})
 }
 
 func (analyzer *Analyzer) declarationType(declaration *shimast.Node) *shape {
@@ -400,15 +395,24 @@ func (analyzer *Analyzer) spreadType(list *shimast.Node) *shape {
 // with, also under the name of a constant, or nil.
 func (analyzer *Analyzer) givenElementType(list *shimast.Node) *shape {
 	list = skipOuter(list)
-	if list.Kind == shimast.KindIdentifier {
-		initializer := constantInitializer(analyzer.valueSymbol(list))
-		if initializer == nil {
-			return nil
-		}
-
-		list = skipOuter(initializer)
+	if list.Kind != shimast.KindIdentifier {
+		return analyzer.listedElementType(list)
 	}
 
+	symbol := analyzer.valueSymbol(list)
+
+	initializer := constantInitializer(symbol)
+	if initializer == nil {
+		return nil
+	}
+
+	return analyzer.writtenTypes.answer(typeQuestion{symbol: symbol, about: constantElements}, func() *shape {
+		return analyzer.listedElementType(skipOuter(initializer))
+	})
+}
+
+// listedElementType is the type of the elements of an array literal, or nil.
+func (analyzer *Analyzer) listedElementType(list *shimast.Node) *shape {
 	if list.Kind != shimast.KindArrayLiteralExpression || len(list.Elements()) == settings.EmptyLength {
 		return nil
 	}

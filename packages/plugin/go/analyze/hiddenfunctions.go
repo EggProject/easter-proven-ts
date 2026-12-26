@@ -2,7 +2,6 @@ package analyze
 
 import (
 	"slices"
-	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
@@ -31,8 +30,19 @@ const wholeContext = 0
 // hiddenFunctionSearch is the state of hidesFunctions.
 type hiddenFunctionSearch struct {
 	analyzer *Analyzer
-	known    map[*shimchecker.Type]typeForms
-	members  map[string][]namedMember
+	// own remembers ownForm, known the forms of a type and together those of
+	// more types in one place, by their numbers. searched are the types whose
+	// members are collected.
+	own      map[*shimchecker.Type]valueForm
+	known    map[*shimchecker.Type]*typeForms
+	together map[string]*typeForms
+	searched map[*shimchecker.Type]bool
+	// lost remembers loses, and mixes mixed.
+	lost  map[formsPair]bool
+	mixes map[mixedForms]bool
+	// silent are the forms below a type that says nothing.
+	silent  *typeForms
+	members map[string]namedMembers
 	// conflict is whether a member can hold a function in one type of an object
 	// and an object in another type of it. unrelated is the same for two types
 	// that no assignment gives to one object, and asserts whether something
@@ -44,9 +54,13 @@ type hiddenFunctionSearch struct {
 // that cannot be called.
 func (analyzer *Analyzer) hidesFunctions() bool {
 	search := &hiddenFunctionSearch{
-		analyzer: analyzer, known: map[*shimchecker.Type]typeForms{}, members: map[string][]namedMember{},
+		analyzer: analyzer, own: map[*shimchecker.Type]valueForm{}, known: map[*shimchecker.Type]*typeForms{},
+		together: map[string]*typeForms{}, searched: map[*shimchecker.Type]bool{},
+		lost: map[formsPair]bool{}, mixes: map[mixedForms]bool{}, silent: newTypeForms(),
+		members:  map[string]namedMembers{},
 		conflict: false, unrelated: false, asserts: false,
 	}
+	search.silent.own = unknownForm
 
 	return slices.ContainsFunc(analyzer.program.SourceFiles(), func(file *shimast.SourceFile) bool {
 		return analyzer.isProjectFile(file) && search.hides(file.AsNode())
@@ -84,7 +98,7 @@ func (search *hiddenFunctionSearch) hidesInForm(node *shimast.Node) bool {
 	case shimast.KindParameter:
 		return search.hidesReceiver(node)
 	case shimast.KindThrowStatement:
-		return search.formsOf(node.Expression())[""]&functionForm != noForm
+		return search.formsOf(node.Expression()).own&functionForm != noForm
 	case shimast.KindForOfStatement:
 		return search.hidesInLoop(node.AsForInOrOfStatement())
 	case shimast.KindCallExpression, shimast.KindNewExpression:
@@ -100,7 +114,7 @@ func (search *hiddenFunctionSearch) hidesInForm(node *shimast.Node) bool {
 // it stands.
 func (search *hiddenFunctionSearch) hidesValue(node *shimast.Node) bool {
 	own := search.formsOf(node)
-	if own.mixed(functionForm, objectForm|parameterForm) && !search.isLibraryFunction(node) {
+	if search.mixed(own, functionForm, objectForm|parameterForm) && !search.isLibraryFunction(node) {
 		return true
 	}
 
@@ -108,12 +122,13 @@ func (search *hiddenFunctionSearch) hidesValue(node *shimast.Node) bool {
 		search.asserts = true
 	}
 
-	return assertedType(node) != nil && loses(search.formsOf(skipOuter(node)), own) || search.hidesInPlace(node, own)
+	return assertedType(node) != nil && search.loses(search.formsOf(skipOuter(node)), own) ||
+		search.hidesInPlace(node, own)
 }
 
 // hidesInPlace compares an expression with the type that its place expects. A
 // pattern without a type expects nothing.
-func (search *hiddenFunctionSearch) hidesInPlace(node *shimast.Node, own typeForms) bool {
+func (search *hiddenFunctionSearch) hidesInPlace(node *shimast.Node, own *typeForms) bool {
 	if node.Parent.Kind == shimast.KindVariableDeclaration && node.Parent.Type() == nil {
 		return false
 	}
@@ -124,11 +139,11 @@ func (search *hiddenFunctionSearch) hidesInPlace(node *shimast.Node, own typeFor
 	}
 
 	wanted := search.forms(expected)
-	if own.inside().becomesObject(wanted) || wanted.inside().becomesObject(own) {
+	if search.becomesObject(own, wanted) || search.becomesObject(wanted, own) {
 		search.asserts = true
 	}
 
-	return loses(own, wanted)
+	return search.loses(own, wanted)
 }
 
 // isLibraryFunction reports whether an expression has the type of a function
@@ -148,7 +163,7 @@ func (search *hiddenFunctionSearch) isLibraryFunction(node *shimast.Node) bool {
 func (search *hiddenFunctionSearch) hidesReceiver(parameter *shimast.Node) bool {
 	return parameter.Name().Kind == shimast.KindIdentifier && parameter.Name().Text() == "this" &&
 		parameter.Type() != nil && parameter.Type().Kind != shimast.KindVoidKeyword &&
-		search.formsOf(parameter)[""]&functionForm == noForm
+		search.formsOf(parameter).own&functionForm == noForm
 }
 
 // hidesInLoop reports whether a loop gives a function to a target that was
@@ -160,16 +175,17 @@ func (search *hiddenFunctionSearch) hidesInLoop(loop *shimast.ForInOrOfStatement
 
 	elements := search.formsOf(loop.Expression)
 
-	return search.formsOf(loop.Initializer)[""]&functionForm == noForm &&
-		(elements.hasForm(functionForm) || elements.at(elementStep)&(openForm|unknownForm) != noForm)
+	return search.formsOf(loop.Initializer).own&functionForm == noForm &&
+		(search.hasForm(elements, functionForm) ||
+			search.at(search.belowSilent(elements), elementStep).form()&(openForm|unknownForm) != noForm)
 }
 
 // extendsFunction reports whether an assignment writes a function into a
 // member of a function, which is then the this of its call.
 func (search *hiddenFunctionSearch) extendsFunction(assignment *shimast.BinaryExpression) bool {
 	return isAssignmentOperator(assignment.OperatorToken.Kind) && isMemberAccess(assignment.Left) &&
-		search.formsOf(assignment.Left.Expression())[""]&functionForm != noForm &&
-		search.formsOf(assignment.Right)[""]&functionForm != noForm
+		search.formsOf(assignment.Left.Expression()).own&functionForm != noForm &&
+		search.formsOf(assignment.Right).own&functionForm != noForm
 }
 
 // hidesOverload reports whether an overload says something else of a value
@@ -186,20 +202,13 @@ func (search *hiddenFunctionSearch) hidesOverload(node *shimast.Node) bool {
 
 		declared, runs := search.signatureForms(overload), search.signatureForms(node)
 
-		return loses(declared, runs) || loses(runs, declared)
+		return search.loses(declared, runs) || search.loses(runs, declared)
 	})
 }
 
-func (search *hiddenFunctionSearch) signatureForms(function *shimast.Node) typeForms {
-	forms := typeForms{}
-	checker := search.analyzer.checker
-
-	signature := checker.GetSignatureFromDeclaration(function)
-	search.collectForms(forms, resultStep, shimchecker.Checker_getReturnTypeOfSignature(checker, signature), nil)
-
-	for index, parameter := range signature.Parameters() {
-		search.collectParameter(forms, "", index, parameter, nil)
-	}
+func (search *hiddenFunctionSearch) signatureForms(function *shimast.Node) *typeForms {
+	forms := newTypeForms()
+	search.collectSignature(forms, search.analyzer.checker.GetSignatureFromDeclaration(function))
 
 	return forms
 }
@@ -223,11 +232,11 @@ func (search *hiddenFunctionSearch) hidesArgument(call *shimast.Node) bool {
 
 	for index, argument := range call.Arguments() {
 		if isSpread(argument) {
-			return search.formsOf(argument.Expression())[elementStep]&functionForm != noForm
+			return search.exactly(search.formsOf(argument.Expression()), elementStep).form()&functionForm != noForm
 		}
 
 		if index < len(parameters) &&
-			loses(search.formsOf(argument), search.expectedForms(parameters[index])) {
+			search.loses(search.formsOf(argument), search.expectedForms(parameters[index])) {
 			return true
 		}
 	}
@@ -247,21 +256,17 @@ func (search *hiddenFunctionSearch) projectParameters(call *shimast.Node) []*shi
 }
 
 // expectedForms are the forms of an argument for a parameter.
-func (search *hiddenFunctionSearch) expectedForms(parameter *shimast.Node) typeForms {
+func (search *hiddenFunctionSearch) expectedForms(parameter *shimast.Node) *typeForms {
 	declared := search.formsOf(parameter)
 	if !isRestParameter(parameter) {
 		return declared
 	}
 
-	forms := typeForms{}
-
-	for path, form := range declared {
-		if inner, isElement := strings.CutPrefix(path, elementStep); isElement {
-			forms[inner] = form
-		}
+	if held := search.exactly(declared, elementStep).forms; held != nil {
+		return held
 	}
 
-	return forms
+	return newTypeForms()
 }
 
 func (search *hiddenFunctionSearch) writesFunction(call *shimast.Node) bool {
@@ -272,7 +277,7 @@ func (search *hiddenFunctionSearch) writesFunction(call *shimast.Node) bool {
 
 	return slices.Contains(
 		[]string{assignMethod, setPrototypeMethod, bindMethod, "call", "apply"}, writerName(callee)) &&
-		search.formsOf(arguments[settings.FirstElement])[""]&functionForm != noForm
+		search.formsOf(arguments[settings.FirstElement]).own&functionForm != noForm
 }
 
 // parsesText reports whether an expression is the value JSON.parse makes of a

@@ -94,11 +94,10 @@ type Analyzer struct {
 	openShapes     *openShapes
 	scalarShapes   map[string]*shape
 	// classShapes are the types of this in the classes of the project, and
-	// bindingTypes those through which variables and parameters are written.
+	// writtenTypes those through which variables, parameters and fields are
+	// written.
 	classShapes  map[*shimast.Node]*shape
-	bindingTypes map[*shimast.Symbol]*shape
-	// resolvingTypes are the expressions whose writtenType is being found.
-	resolvingTypes map[*shimast.Node]bool
+	writtenTypes *typeAnswers
 	// typeTrusts are what is known of the values of names without an assertion.
 	typeTrusts map[*shimast.Symbol]typeTrust
 	// eitherShapes are the unions made for a value that is one of several, by
@@ -106,6 +105,10 @@ type Analyzer struct {
 	eitherShapes map[*shape][]*shape
 	// readonlyTypes remembers readonlyThroughout.
 	readonlyTypes map[*shimchecker.Type]bool
+	// foreignTypes remembers foreignType, occurring typeOccursIn, and fitting
+	// holdsFitting.
+	foreignTypes       map[*shimchecker.Type]bool
+	occurring, fitting map[typePair]bool
 	// implicit are the forms that run code without a call (implicitForms).
 	implicit   map[shimast.Kind]func(node *shimast.Node) []implicitRun
 	conditions map[*shape]bool
@@ -162,11 +165,13 @@ func New(
 		openShapes:        &openShapes{waiting: map[*shape][]*filledShape{}, filled: nil},
 		scalarShapes:      map[string]*shape{},
 		classShapes:       map[*shimast.Node]*shape{},
-		bindingTypes:      map[*shimast.Symbol]*shape{},
-		resolvingTypes:    map[*shimast.Node]bool{},
+		writtenTypes:      newTypeAnswers(),
 		typeTrusts:        map[*shimast.Symbol]typeTrust{},
 		eitherShapes:      map[*shape][]*shape{},
 		readonlyTypes:     map[*shimchecker.Type]bool{},
+		foreignTypes:      map[*shimchecker.Type]bool{},
+		occurring:         map[typePair]bool{},
+		fitting:           map[typePair]bool{},
 		conditions:        map[*shape]bool{},
 		analysed:          map[*shape]bool{},
 		reported:          map[string]bool{},

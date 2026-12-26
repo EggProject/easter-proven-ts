@@ -60,12 +60,13 @@ const JUDGED_FIXTURES = [
 ].map((name) => `${path.relative(REPOSITORY_ROOT, path.join(FIXTURES_PATH, name))}/src/`);
 
 /**
- * What the Go tests of a package read besides the Go files.
+ * What the Go tests of a package read besides the Go files. By the convention of Go, the programs in a folder testdata/ belong to the tests beside it.
  * @type {Readonly<Partial<Record<string, readonly string[]>>>}
  */
 const TEST_DATA = {
   // The folder tests/go-virtual-project/ is that of a project that the test makes up; it has no files, but the program looks for them.
   analyze: [
+    `${GO_SOURCES}/analyze/testdata/`,
     "packages/types/",
     "tests/go-virtual-project/",
     "tests/library-runs/programs.json",
@@ -78,6 +79,12 @@ const TEST_DATA = {
   smt: Z3_PLACE,
   solvers: Z3_PLACE,
 };
+
+/**
+ * The npm packages of the root that the programs of the Go tests of a package import; only their types are read.
+ * @type {Readonly<Partial<Record<string, readonly string[]>>>}
+ */
+const TEST_PACKAGES = { analyze: ["@types/react"] };
 
 /**
  * The names that an expression finds in the texts of Go files.
@@ -168,13 +175,14 @@ const goSteps = (packages) => {
   return Array.from(packages, ([item, { hasTests }]) => {
     const inputs = { files: goInputs(packages, item), packages: ["ttsc"] };
     const data = TEST_DATA[item] ?? [];
+    const testPackages = TEST_PACKAGES[item] ?? [];
     const step = { directory: PLUGIN_GO_PATH, isParallel: true, item };
     const vet = { ...step, command: [GO, "vet", `./${item}`], inputs, name: "vet" };
     // Without -count=1 Go answers from its cache of test results. It does not see the files of z3 there, which stand outside of the Go module, so it kept the old result when another z3 stood in their place.
     const run = {
       ...step,
       command: [GO, "test", "-count=1", `-timeout=${GO_TEST_TIMEOUT}`, "-v", `./${item}`],
-      inputs: join([inputs, { files: data }]),
+      inputs: join([inputs, { files: data, packages: testPackages }]),
       name: "go",
       // A test that asks z3 skips itself when there is none, and the others run.
       usesZ3: data.includes(Z3_PACKAGE),

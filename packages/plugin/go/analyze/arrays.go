@@ -230,13 +230,13 @@ func quantifiedFacts(snapshot *arraySnapshot, element value, inBounds smt.Term) 
 }
 
 // addQuantified adds a fact that every element of an array satisfies when
-// its guard holds, and instantiates it for the elements read so far.
-func (prover *prover) addQuantified(handle *arrayHandle, fact quantifiedFact, text string) {
+// its guard holds, and instantiates it for the elements read before it.
+func (prover *prover) addQuantified(handle *arrayHandle, fact quantifiedFact, before []readElement, text string) {
 	snapshot := prover.snapshotOf(handle)
 	snapshot.quantified = append(snapshot.quantified, fact)
 
-	for index := range snapshot.read {
-		read := &snapshot.read[index]
+	for index := range before {
+		read := &before[index]
 		if holds, known := fact.holds(read.value); known {
 			prover.assume([]smt.Term{implies(smt.And(fact.guard, read.inBounds), holds)}, text)
 		}

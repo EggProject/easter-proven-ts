@@ -32,12 +32,13 @@ func (analyzer *Analyzer) collectBrought(call *shimast.Node) {
 
 // bringsGetters records the members of a type, and of the types of its parts,
 // that are declared outside the project. A search that does not end within
-// settings.MaximumBroughtTypes counts every member as one of them: also the one
+// its typeSearch counts every member as one of them: also the one
 // in interface Box<Value> with a member of type Box<Box<Value>>, which gives a
 // new type at every step.
 func (analyzer *Analyzer) bringsGetters(brought *shimchecker.Type) {
 	index := analyzer.effects.members
 	open := []*shimchecker.Type{brought}
+	search := analyzer.newTypeSearch()
 
 	for len(open) > settings.EmptyLength && !index.bringsAll {
 		current := open[settings.FirstElement]
@@ -45,66 +46,19 @@ func (analyzer *Analyzer) bringsGetters(brought *shimchecker.Type) {
 
 		index.bringsUnknown = index.bringsUnknown || current.Flags()&shimchecker.TypeFlagsAnyOrUnknown != noFlags
 
-		if index.readsBrought[current] || hidesObject(current) || !analyzer.isReferenceType(current) {
+		if index.readsBrought[current] || hidesObject(current) || search.isNoObject(current) {
 			continue
 		}
 
 		index.readsBrought[current] = true
 
 		parts := analyzer.broughtValues(current)
-		index.broughtParts += len(parts)
+		search.enter(current)
 
-		analyzer.countParts(current)
-
-		index.bringsAll = len(index.readsBrought) > settings.MaximumBroughtTypes ||
-			index.broughtParts > settings.MaximumBroughtParts
+		index.bringsAll = search.isEndless()
 
 		open = append(open, parts...)
 	}
-}
-
-// countParts adds the parts of a type to the size of the search, each type
-// once: its members, the types of a union or of a template, the length of a
-// text, and the type arguments with their own parts. An argument that is longer
-// at every step is counted here, because the search visits none that is no
-// object, and none of an alias.
-func (analyzer *Analyzer) countParts(current *shimchecker.Type) {
-	index := analyzer.effects.members
-	if index.counted[current] || index.broughtParts > settings.MaximumBroughtParts {
-		return
-	}
-
-	index.counted[current] = true
-
-	parts := slices.Concat(analyzer.typeArguments(current), current.Alias().TypeArguments())
-	if current.Flags()&(shimchecker.TypeFlagsUnionOrIntersection|shimchecker.TypeFlagsTemplateLiteral) != noFlags {
-		parts = append(parts, current.Types()...)
-	}
-
-	index.broughtParts += incrementStep + len(parts) + lengthOfTexts(current)/settings.CharactersOfAPart
-
-	for _, part := range parts {
-		analyzer.countParts(part)
-	}
-}
-
-// lengthOfTexts is the number of characters in the type of a text or of a
-// template.
-func lengthOfTexts(current *shimchecker.Type) int {
-	if current.Flags()&shimchecker.TypeFlagsTemplateLiteral != noFlags {
-		length := settings.EmptyLength
-		for _, text := range current.AsTemplateLiteralType().Texts() {
-			length += len(text)
-		}
-
-		return length
-	}
-
-	if current.Flags()&shimchecker.TypeFlagsStringLiteral != noFlags {
-		return len(current.AsLiteralType().String())
-	}
-
-	return settings.EmptyLength
 }
 
 // broughtValues records the members of one type, and returns the types of its

@@ -46,11 +46,15 @@ const (
 	toTextMethod = "toJSON"
 	// joinMethod is the method that converting an array to a string runs.
 	joinMethod = "join"
+	// convertMethod is the method that converting another object to a text runs.
+	convertMethod = "toString"
+	// localeTextMethod is the method that converting an array for a reader runs.
+	localeTextMethod = "toLocaleString"
 )
 
 func conversionNames() []string {
 	return []string{
-		symbolNameSign + "toPrimitive", "toString", "valueOf", "toLocaleString", "toISOString", joinMethod,
+		symbolNameSign + "toPrimitive", convertMethod, "valueOf", localeTextMethod, "toISOString", joinMethod,
 	}
 }
 
@@ -107,12 +111,14 @@ func (analyzer *Analyzer) runMembers(key memberKey) []memberFunction {
 	return index.runs[key]
 }
 
+// distinct leaves each member out that is there twice. A function that is put
+// into several objects stays once for each kind of place.
 func distinct(members []memberFunction) []memberFunction {
-	seen := map[*shimast.Node]bool{}
+	seen := map[memberFunction]bool{}
 
 	return slices.DeleteFunc(members, func(member memberFunction) bool {
-		found := seen[member.declaration]
-		seen[member.declaration] = true
+		found := seen[member]
+		seen[member] = true
 
 		return found
 	})
@@ -352,20 +358,34 @@ func (analyzer *Analyzer) canBeObject(value *shimast.Node) bool {
 // library that runs no function of the project by itself, and whose parts are
 // such objects, too, or no objects.
 func (analyzer *Analyzer) madeByLibrary(current *shimchecker.Type) bool {
-	switch {
-	case current == nil:
+	return analyzer.newTypeSearch().isMadeByLibrary(current)
+}
+
+// isMadeByLibrary searches a type that can be a part of itself, as in
+// type Json = string | Json[]. The answer for a type without an end is no.
+func (search *typeSearch) isMadeByLibrary(current *shimchecker.Type) bool {
+	if current == nil || search.isEndless() {
 		return false
+	}
+
+	if search.seen[current] {
+		return true
+	}
+
+	search.enter(current)
+
+	switch {
 	case current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
-		return all(current.Types(), analyzer.madeByLibrary)
+		return all(current.Types(), search.isMadeByLibrary)
 	case current.Flags()&shimchecker.TypeFlagsNever != noFlags:
 		// An assertion can give every value this type.
 		return false
 	case current.Flags()&referenceFlags == noFlags:
 		return true
-	case current.Flags()&shimchecker.TypeFlagsObject == noFlags || !analyzer.isLibraryObject(current):
+	case current.Flags()&shimchecker.TypeFlagsObject == noFlags || !search.analyzer.isLibraryObject(current):
 		return false
 	default:
-		return all(analyzer.typeArguments(current), analyzer.madeByLibrary)
+		return all(search.analyzer.typeArguments(current), search.isMadeByLibrary)
 	}
 }
 

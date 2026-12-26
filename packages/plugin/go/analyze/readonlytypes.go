@@ -22,35 +22,33 @@ func (analyzer *Analyzer) readonlyThroughout(current *shimchecker.Type) bool {
 		return known
 	}
 
-	result := analyzer.readonlyInside(current, map[*shimchecker.Type]bool{})
+	result := analyzer.newTypeSearch().isReadonly(current)
 	analyzer.readonlyTypes[current] = result
 
 	return result
 }
 
-// readonlyInside searches a type that can refer to itself. A generic type can
-// make a new type at every step, so the search ends after a number of types,
-// and then the value counts as one that can be written.
-func (analyzer *Analyzer) readonlyInside(current *shimchecker.Type, seen map[*shimchecker.Type]bool) bool {
-	inside := func(part *shimchecker.Type) bool { return analyzer.readonlyInside(part, seen) }
-
+// isReadonly searches a type that can refer to itself. A generic type can
+// make a new type at every step, so the search has an end (typeSearch), and then
+// the value counts as one that can be written.
+func (search *typeSearch) isReadonly(current *shimchecker.Type) bool {
 	switch {
 	case current == nil:
 		return false
-	case seen[current], !analyzer.isReferenceType(current):
+	case search.leaves(current):
 		return true
-	case len(seen) >= settings.MaximumSearchedTypes:
+	case search.isEndless():
 		return false
 	default:
 	}
 
-	seen[current] = true
+	search.enter(current)
 
 	if current.Flags()&shimchecker.TypeFlagsUnion != noFlags {
-		return all(current.Types(), inside)
+		return all(current.Types(), search.isReadonly)
 	}
 
-	return analyzer.readonlyObject(current, inside)
+	return search.analyzer.readonlyObject(current, search.isReadonly)
 }
 
 // readonlyObject does it for a type that is no union.

@@ -121,17 +121,17 @@ func (solver *Solver) Script(query *Query) string {
 	}
 
 	for _, hypothesis := range query.Hypotheses {
-		fmt.Fprintf(&builder, "(assert %s)\n", hypothesis.Text)
+		fmt.Fprintf(&builder, "(assert %s)\n", written(hypothesis))
 	}
 
-	fmt.Fprintf(&builder, "(assert (not %s))\n", query.Goal.Text)
+	fmt.Fprintf(&builder, "(assert (not %s))\n", written(query.Goal))
 	builder.WriteString(checkCommand(query))
 	builder.WriteString("(get-info :reason-unknown)\n")
 
 	if len(query.Observe) > settings.EmptyLength {
 		observed := make([]string, settings.EmptyLength, len(query.Observe))
 		for _, current := range query.Observe {
-			observed = append(observed, current.Term.Text)
+			observed = append(observed, written(current.Term))
 		}
 
 		builder.WriteString("(get-value (" + strings.Join(observed, settings.Space) + "))\n")

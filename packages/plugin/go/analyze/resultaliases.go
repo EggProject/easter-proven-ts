@@ -5,8 +5,6 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
-
-	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // resultAlias is the result of a call that can be, hold or be a part of an
@@ -144,12 +142,7 @@ func (prover *prover) aliasLiteral(alias *resultAlias) {
 
 	switch argument := alias.argument; {
 	case argument.object != nil && argument.object.merged != nil:
-		whenTrue, whenFalse := *alias, *alias
-		whenTrue.argument = objectOf(argument.object.merged.whenTrue)
-		whenFalse.argument = objectOf(argument.object.merged.whenFalse)
-
-		prover.aliasResult(&whenTrue)
-		prover.aliasResult(&whenFalse)
+		prover.aliasChoices(alias)
 	case argument.object != nil:
 		for _, literalField := range argument.object.literal {
 			prover.aliasPart(alias, literalField.value)
@@ -160,6 +153,16 @@ func (prover *prover) aliasLiteral(alias *resultAlias) {
 		}
 	default:
 		prover.aliasUnknown(alias)
+	}
+}
+
+// aliasChoices handles an argument that is one of several objects.
+func (prover *prover) aliasChoices(alias *resultAlias) {
+	for _, choice := range alias.argument.object.choices() {
+		chosen := *alias
+		chosen.argument = objectOf(choice)
+
+		prover.aliasResult(&chosen)
 	}
 }
 
@@ -298,35 +301,40 @@ func (analyzer *Analyzer) typeOccursIn(result, container *shimast.Node) bool {
 
 	wanted = analyzer.checker.GetNonNullableType(wanted)
 
-	return analyzer.typeHolds(analyzer.checker.GetTypeAtLocation(container),
-		func(part *shimchecker.Type) bool { return part == wanted }, map[*shimchecker.Type]bool{})
+	pair := typePair{first: analyzer.checker.GetTypeAtLocation(container), second: wanted}
+
+	occurs, found := analyzer.occurring[pair]
+	if !found {
+		occurs = analyzer.newTypeSearch().holds(pair.first,
+			func(part *shimchecker.Type) bool { return part == wanted })
+		analyzer.occurring[pair] = occurs
+	}
+
+	return occurs
 }
 
-// typeHolds searches a type for a wanted one. A type can refer to itself, and
-// can make a new type at every step: the search ends after a number of types,
-// and then the wanted one counts as one that does not occur, which keeps less.
-func (analyzer *Analyzer) typeHolds(
-	container *shimchecker.Type, wanted func(part *shimchecker.Type) bool, seen map[*shimchecker.Type]bool,
-) bool {
+// holds searches a type for a wanted one. A type can refer to itself, and
+// can make a new type at every step: the search has an end (typeSearch), and
+// then isEndless tells that a false is no answer. For typeOccursIn it keeps less.
+func (search *typeSearch) holds(container *shimchecker.Type, wanted func(part *shimchecker.Type) bool) bool {
+	analyzer := search.analyzer
+	inside := func(part *shimchecker.Type) bool { return search.holds(part, wanted) }
+
 	switch {
-	case container == nil || seen[container] || len(seen) >= settings.MaximumSearchedTypes:
+	case container == nil || search.seen[container] || search.isEndless():
 		return false
 	case wanted(container):
 		return true
 	case container.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
-		return slices.ContainsFunc(container.Types(), func(member *shimchecker.Type) bool {
-			return analyzer.typeHolds(member, wanted, seen)
-		})
-	case container.Flags()&referenceFlags == noFlags:
+		return slices.ContainsFunc(container.Types(), inside)
+	case search.leaves(container):
 		return false
 	}
 
-	seen[container] = true
+	search.enter(container)
 
 	if analyzer.isArrayLike(container) {
-		return slices.ContainsFunc(analyzer.typeArguments(container), func(element *shimchecker.Type) bool {
-			return analyzer.typeHolds(element, wanted, seen)
-		})
+		return slices.ContainsFunc(analyzer.typeArguments(container), inside)
 	}
 
 	if analyzer.declaredOutside(container.Symbol()) {
@@ -335,7 +343,7 @@ func (analyzer *Analyzer) typeHolds(
 
 	return slices.ContainsFunc(shimchecker.Checker_getPropertiesOfType(analyzer.checker, container),
 		func(property *shimast.Symbol) bool {
-			return analyzer.typeHolds(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property), wanted, seen)
+			return inside(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property))
 		})
 }
 
@@ -344,12 +352,13 @@ func (analyzer *Analyzer) typeHolds(
 func (prover *prover) loosenValue(current value) {
 	switch {
 	case current.object != nil && current.object.merged != nil:
-		prover.loosenValue(objectOf(current.object.merged.whenTrue))
-		prover.loosenValue(objectOf(current.object.merged.whenFalse))
+		for _, choice := range current.object.choices() {
+			prover.loosenValue(objectOf(choice))
+		}
 	case current.object != nil:
-		current.object.identity.loosen()
+		prover.loosen(current.object.identity)
 	case current.array != nil:
-		current.array.identity.loosen()
+		prover.loosen(current.array.identity)
 	default:
 	}
 }
@@ -358,8 +367,9 @@ func (prover *prover) loosenValue(current value) {
 // allows writing what the value has as readonly.
 func (prover *prover) loosenTo(declared *shape, stored value) {
 	if stored.object != nil && stored.object.merged != nil {
-		prover.loosenTo(declared, objectOf(stored.object.merged.whenTrue))
-		prover.loosenTo(declared, objectOf(stored.object.merged.whenFalse))
+		for _, choice := range stored.object.choices() {
+			prover.loosenTo(declared, objectOf(choice))
+		}
 
 		return
 	}
@@ -411,13 +421,20 @@ func loosensField(target *shape, sourceField *field, seen map[shapePair]bool) bo
 // type of that reference does not keep the conditions of the place, the facts
 // of the container are unknown after the next write or call.
 func (prover *prover) heldByWeaker(declared *shape, stored value, container *identity) {
-	if stored.object != nil && stored.object.merged != nil {
-		prover.heldByWeaker(declared, objectOf(stored.object.merged.whenTrue), container)
-		prover.heldByWeaker(declared, objectOf(stored.object.merged.whenFalse), container)
+	if stored.object == nil {
+		prover.choiceHeldByWeaker(declared, stored, container)
 
 		return
 	}
 
+	for _, choice := range stored.object.choices() {
+		prover.choiceHeldByWeaker(declared, objectOf(choice), container)
+	}
+}
+
+// choiceHeldByWeaker is heldByWeaker for a value that is not one of several
+// objects.
+func (prover *prover) choiceHeldByWeaker(declared *shape, stored value, container *identity) {
 	own := ownShapeOf(stored)
 	if own == nil || container == nil {
 		return
@@ -440,10 +457,26 @@ func (current *identity) isLoose() bool {
 
 // loosen records that another reference can write what the declared type of
 // the object, or of one of its origins, has as readonly.
-func (current *identity) loosen() {
-	current.loose = true
+func (prover *prover) loosen(object *identity) {
+	prover.loosenings++
+	object.loosenOnce(prover.loosenings)
+}
 
-	for _, origin := range current.sources() {
-		origin.loosen()
+// loosenOnce visits each origin once: two objects can have the same one, so the
+// ways to it double with every step. The number of the walk is kept in the
+// object, because a set of the visited ones costs memory for every call.
+func (current *identity) loosenOnce(walk int) {
+	if current.loosenedIn == walk {
+		return
+	}
+
+	current.loosenedIn, current.loose = walk, true
+
+	for _, origin := range current.origins {
+		origin.loosenOnce(walk)
+	}
+
+	for _, origin := range current.elementOrigins {
+		origin.loosenOnce(walk)
 	}
 }

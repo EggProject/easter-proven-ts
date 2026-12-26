@@ -1,0 +1,19 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "file": "src/many-conditions.ts",
+        "line": 37,
+        "code": "CP100",
+        "contains": ["seed = -0, first = NaN => returns NaN"]
+      },
+      {
+        "file": "src/text-of-a-text.ts",
+        "line": 13,
+        "code": "CP100",
+        "contains": ["source = \"\", step = 4.450147717014405e-308 => returns 0"]
+      }
+    ]
+  }
+}

@@ -63,8 +63,21 @@ func (path partPath) after(read partPath) (partPath, bool) {
 }
 
 // partsOf are the values an expression gives, with the way to each of them in
-// what it gives.
+// what it gives. Each part is there once, in its first place: the two sides of a
+// condition can give the same one, and so twice as many at every step.
 func (walker *ownershipWalker) partsOf(expression *shimast.Node) []heldPart {
+	found := map[heldPart]bool{}
+
+	return slices.DeleteFunc(walker.everyPartOf(expression), func(part heldPart) bool {
+		repeated := found[part]
+		found[part] = true
+
+		return repeated
+	})
+}
+
+// everyPartOf is partsOf where a part can be there twice.
+func (walker *ownershipWalker) everyPartOf(expression *shimast.Node) []heldPart {
 	expression = skipOuter(expression)
 
 	switch expression.Kind {

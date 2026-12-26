@@ -97,7 +97,7 @@ func (prover *prover) lendingOf(
 // function goes on.
 func (prover *prover) disturbedAt(call *shimast.Node, effects *functionEffects, index int) valueDisturbance {
 	disturbed := effects.disturbed.at(index)
-	disturbed.held = disturbed.held || disturbed.later && !settlesHere(prover.analyzer, call, prover.scope)
+	disturbed.held = disturbed.held || disturbed.outlasts(prover.analyzer, call, prover.scope)
 
 	return disturbed
 }
@@ -453,8 +453,9 @@ func (prover *prover) renew(current value, before int, seen map[*identity]bool) 
 
 func (prover *prover) renewObject(object *objectValue, before int, seen map[*identity]bool) {
 	if object.merged != nil {
-		prover.renewObject(object.merged.whenTrue, before, seen)
-		prover.renewObject(object.merged.whenFalse, before, seen)
+		for _, choice := range object.choices() {
+			prover.renewObject(choice, before, seen)
+		}
 
 		return
 	}

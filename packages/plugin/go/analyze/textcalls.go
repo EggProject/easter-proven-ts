@@ -279,7 +279,7 @@ func (prover *prover) sliceBetween(call *textCallee) value {
 // An operation writes its text several times into its result, so a chain of them
 // would make a term that doubles with each one.
 func (prover *prover) named(text smt.Term) smt.Term {
-	if text.IsTextLiteral() || !strings.HasPrefix(text.Text, settings.OpenParenthesis) {
+	if !text.IsOperation() {
 		return text
 	}
 

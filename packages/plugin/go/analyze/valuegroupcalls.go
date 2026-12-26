@@ -150,6 +150,12 @@ func (reader *groupReader) usedBy(call *groupCall, effects *functionEffects) {
 	}
 }
 
+// goesOn reports whether a call can still run when the function that is read
+// ends.
+func (reader *groupReader) goesOn(call *shimast.Node, abandoned bool) bool {
+	return !settlesHere(reader.analyzer, call, reader.scope) || canAbandon(call, abandoned) && isFailureIgnored(call)
+}
+
 func (reader *groupReader) usedValue(
 	call *groupCall, group *valueGroup, effect parameterEffect, place *shimast.Node,
 ) {
@@ -163,7 +169,7 @@ func (reader *groupReader) usedValue(
 		group.lost(effect.kept)
 	}
 
-	if effect.awaited != nil && !settlesHere(reader.analyzer, call.node, reader.scope) {
+	if effect.awaited != nil && reader.goesOn(call.node, effect.abandoned) {
 		group.lost(reader.heldAt(place))
 	}
 
@@ -233,6 +239,7 @@ func (reader *groupReader) disturbedBy(call *groupCall, group *valueGroup, value
 		return nil
 	}
 
+	value.abandoned = value.later && value.changed && canAbandon(call.node, value.abandoned)
 	value.held = value.held || reader.outlives(call, value)
 	value.asserted = value.asserted && (value.returned || value.held)
 	group.disturb(value)
@@ -252,7 +259,7 @@ func (reader *groupReader) disturbedBy(call *groupCall, group *valueGroup, value
 // way that is not followed: a promise nobody waits for here, or a result that
 // is an object although its type says that it is none.
 func (reader *groupReader) outlives(call *groupCall, value valueDisturbance) bool {
-	return value.later && !settlesHere(reader.analyzer, call.node, reader.scope) ||
+	return value.outlasts(reader.analyzer, call.node, reader.scope) ||
 		value.returned && reader.hidesResult(call.node)
 }
 
@@ -764,7 +771,7 @@ func (reader *groupReader) iteratedArguments(call *groupCall) {
 func convertsElements(function standardFunction, arguments int) bool {
 	name := function.name
 
-	return isArrayOwner(function.owner) && (name == joinMethod || name == "toString" || name == "toLocaleString" ||
+	return isArrayOwner(function.owner) && (name == joinMethod || name == convertMethod || name == localeTextMethod ||
 		(name == sortMethod || name == toSortedMethod) && arguments == settings.EmptyLength)
 }
 

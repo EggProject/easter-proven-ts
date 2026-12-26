@@ -168,22 +168,41 @@ func (analyzer *Analyzer) startsOutside(value *shimast.Node) bool {
 // of a type.
 func (analyzer *Analyzer) bringsIn(brought *shimchecker.Type) {
 	index := analyzer.effects.members
-	open := []*shimchecker.Type{brought}
-	seen := map[*shimchecker.Type]bool{}
+	if !index.bringsNone[brought] {
+		index.bringsNone[brought] = true
+		index.bringsFunctions = index.bringsFunctions || analyzer.holdsFunctions(brought)
+	}
+}
 
-	for len(open) > settings.EmptyLength && !index.bringsFunctions {
+// holdsFunctions reports whether an object of a type holds a function that the
+// standard library does not declare.
+func (analyzer *Analyzer) holdsFunctions(brought *shimchecker.Type) bool {
+	open := []*shimchecker.Type{brought}
+	search := analyzer.newTypeSearch()
+
+	for len(open) > settings.EmptyLength {
 		current := open[settings.FirstElement]
 		open = open[singleArgument:]
 
-		if seen[current] || hidesObject(current) || !analyzer.isReferenceType(current) {
+		if hidesObject(current) || search.leaves(current) {
 			continue
 		}
 
-		seen[current] = true
-		index.bringsFunctions = len(seen) > settings.MaximumSearchedTypes ||
-			current.Flags()&shimchecker.TypeFlagsUnionOrIntersection == noFlags && analyzer.canTypeBeCalled(current)
+		search.enter(current)
+
+		if search.isEndless() || analyzer.isCallableItself(current) {
+			return true
+		}
+
 		open = append(open, analyzer.broughtParts(current)...)
 	}
+
+	return false
+}
+
+// isCallableItself does not count the parts of a union or an intersection.
+func (analyzer *Analyzer) isCallableItself(current *shimchecker.Type) bool {
+	return current.Flags()&shimchecker.TypeFlagsUnionOrIntersection == noFlags && analyzer.canTypeBeCalled(current)
 }
 
 // broughtParts are the types of what an object holds, without the members the
@@ -398,30 +417,39 @@ func (analyzer *Analyzer) namesGlobal(value *shimast.Node) bool {
 
 // crosses marks every member that can be called and is reached through a type of which an object
 // crosses the border. A type is searched once for the whole project; a search
-// that does not end within settings.MaximumSearchedTypes marks every member.
+// that does not end (typeSearch) marks every member.
 func (analyzer *Analyzer) crosses(first crossing) {
 	index := analyzer.effects.members
 	open := []crossing{first}
-	searched := settings.EmptyLength
+	search := analyzer.newTypeSearch()
 
 	for len(open) > settings.EmptyLength {
 		current := open[settings.FirstElement]
 		open = open[singleArgument:]
 
 		switch {
-		case index.crossed[current], current.current != nil && !analyzer.isReferenceType(current.current):
-		case searched >= settings.MaximumSearchedTypes:
+		case index.crossed[current], search.isNoObject(current.current):
+		case search.isEndless():
 			analyzer.markCrossed(anyName, first)
 
 			return
 		case hidesObject(current.current) && current.outward:
 			index.replaced[anyName] = true
 		case !hidesObject(current.current):
-			searched++
-			index.crossed[current] = true
+			search.enter(current.current)
+			analyzer.markSearched(current)
 			open = append(open, analyzer.crossingParts(current)...)
 		default:
 		}
+	}
+}
+
+// markSearched records that an object of a type crossed the border.
+func (analyzer *Analyzer) markSearched(found crossing) {
+	analyzer.effects.members.crossed[found] = true
+
+	if !found.outward && !found.uncertain {
+		analyzer.collectUnseen(found.current)
 	}
 }
 

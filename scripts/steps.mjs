@@ -74,6 +74,9 @@ const LINT_CONTEXT = [
   /^(?:examples|packages\/types)\/(?:.+\/)?[^./]+$/u,
 ];
 
+// Go tools leave out the folders testdata/, which hold the programs of the tests.
+const LINTED_GO = new RegExp(String.raw`^${PLUGIN_GO}(?!(?:.+/)?testdata/)`, "u");
+
 /**
  * The checks beside the tests.
  * @returns {Promise<BareStep[]>} The check of the format and the linters.
@@ -96,7 +99,7 @@ const checkSteps = async () => {
     "typescript",
     "yaml",
   ];
-  const goFiles = [PLUGIN_GO, GO_MODULE_FILES, ".golangci.yml"];
+  const goFiles = [LINTED_GO, GO_MODULE_FILES, ".golangci.yml"];
   return [
     {
       ...step,

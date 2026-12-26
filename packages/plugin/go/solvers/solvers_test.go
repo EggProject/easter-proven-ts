@@ -97,10 +97,11 @@ func pinnedPlatform(test *testing.T) solvers.Platform {
 	return pinned[solvers.Z3].Platforms[platformName(test)]
 }
 
-// TestLocateVerifiesThePinnedBinary verifies that the z3 package of the
-// repository is found from the repository root through the plugin package and
-// that every file of it is the pinned one.
-func TestLocateVerifiesThePinnedBinary(test *testing.T) {
+// TestThePinnedBinaryIsFoundAndVerified verifies that Locate finds the z3
+// package of the repository from the repository root through the plugin package,
+// and that Verify, which Locate does not call, accepts every file of it. The
+// helper of the tests calls both.
+func TestThePinnedBinaryIsFoundAndVerified(test *testing.T) {
 	test.Parallel()
 
 	binary := testenvironment.Z3(test)

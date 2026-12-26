@@ -4,7 +4,6 @@ import (
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
-	shimchecker "github.com/microsoft/typescript-go/shim/checker"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
@@ -13,11 +12,6 @@ import (
 // its modules.
 type constantUses struct {
 	names map[*shimast.Symbol][]*shimast.Node
-	// exported are the constants another module can name.
-	exported map[*shimast.Symbol]bool
-	// namespaces is set when a module of the project is taken as an object,
-	// which reaches its exported constants without naming them.
-	namespaces bool
 	// evaluates is set when a text is run, which can name every constant.
 	evaluates bool
 }
@@ -27,7 +21,9 @@ type constantUses struct {
 // declared as an object or an array and starts with a new value, where every
 // place that names it is proven to neither hold it under another name nor
 // change it where the change is not proven. A place whose form is not listed
-// here ends the trust. Every function that changes the constant is proven to
+// here ends the trust, and so does an export: whoever gets the module as an
+// object (import *, require, a loader the project does not show) can change the
+// constant without naming it. Every function that changes the constant is proven to
 // leave it with its declared type.
 func (analyzer *Analyzer) trustedConstant(symbol *shimast.Symbol) bool {
 	if !analyzer.ownership || symbol == nil {
@@ -45,7 +41,7 @@ func (analyzer *Analyzer) trustedConstant(symbol *shimast.Symbol) bool {
 }
 
 // isModuleConstant reports whether a symbol is a constant of the top level of
-// a module of the project.
+// a module of the project that is not exported where it is declared.
 func (analyzer *Analyzer) isModuleConstant(symbol *shimast.Symbol) bool {
 	if symbol == nil || !isConstant(symbol) {
 		return false
@@ -53,7 +49,8 @@ func (analyzer *Analyzer) isModuleConstant(symbol *shimast.Symbol) bool {
 
 	statement := symbol.ValueDeclaration().Parent.Parent
 
-	return statement.Kind == shimast.KindVariableStatement && statement.Parent.Kind == shimast.KindSourceFile &&
+	return statement.ModifierFlags()&shimast.ModifierFlagsExport == noFlags &&
+		statement.Kind == shimast.KindVariableStatement && statement.Parent.Kind == shimast.KindSourceFile &&
 		analyzer.isProjectFile(sourceFileOf(statement))
 }
 
@@ -109,7 +106,7 @@ func (analyzer *Analyzer) isNewPart(part *shimast.Node) bool {
 func (analyzer *Analyzer) usesKeep(symbol *shimast.Symbol) bool {
 	uses := analyzer.usesOfConstants()
 
-	return !uses.evaluates && (!uses.namespaces || !uses.exported[symbol]) &&
+	return !uses.evaluates &&
 		all(uses.names[symbol], func(name *shimast.Node) bool {
 			return analyzer.useKeeps(name) || analyzer.isReported(name)
 		})
@@ -121,8 +118,7 @@ func (analyzer *Analyzer) usesOfConstants() *constantUses {
 	}
 
 	analyzer.constants = &constantUses{
-		names: map[*shimast.Symbol][]*shimast.Node{}, exported: map[*shimast.Symbol]bool{}, namespaces: false,
-		evaluates: false,
+		names: map[*shimast.Symbol][]*shimast.Node{}, evaluates: false,
 	}
 
 	for _, file := range analyzer.program.SourceFiles() {
@@ -145,8 +141,6 @@ func (analyzer *Analyzer) collectUses(node *shimast.Node) {
 		uses.collectName(node, analyzer)
 	}
 
-	uses.namespaces = uses.namespaces || analyzer.takesModule(node)
-
 	node.ForEachChild(func(child *shimast.Node) bool {
 		analyzer.collectUses(child)
 
@@ -165,58 +159,6 @@ func (uses *constantUses) collectName(name *shimast.Node, analyzer *Analyzer) {
 	}
 
 	uses.names[symbol] = append(uses.names[symbol], name)
-
-	if name.Parent.Kind == shimast.KindExportSpecifier ||
-		symbol.ValueDeclaration().Parent.Parent.ModifierFlags()&shimast.ModifierFlagsExport != noFlags {
-		uses.exported[symbol] = true
-	}
-}
-
-// takesModule reports whether a node gives a module of the project as an
-// object.
-func (analyzer *Analyzer) takesModule(node *shimast.Node) bool {
-	switch node.Kind {
-	case shimast.KindNamespaceImport:
-		return analyzer.namesProjectModule(node.Parent.Parent.AsImportDeclaration().ModuleSpecifier)
-	case shimast.KindNamespaceExport:
-		return analyzer.namesProjectModule(node.Parent.AsExportDeclaration().ModuleSpecifier)
-	case shimast.KindExternalModuleReference:
-		return analyzer.namesProjectModule(node.Expression())
-	case shimast.KindCallExpression:
-		return node.Expression().Kind == shimast.KindImportKeyword &&
-			(len(node.Arguments()) == settings.EmptyLength ||
-				analyzer.namesProjectModule(node.Arguments()[settings.FirstElement]))
-	default:
-		return false
-	}
-}
-
-// namesProjectModule reports whether a module specifier can name a module of the
-// project: a specifier that is no text, and a module that is not found, count as
-// one.
-func (analyzer *Analyzer) namesProjectModule(specifier *shimast.Node) bool {
-	if specifier.Kind != shimast.KindStringLiteral && specifier.Kind != shimast.KindNoSubstitutionTemplateLiteral {
-		return true
-	}
-
-	module := analyzer.checker.GetSymbolAtLocation(specifier)
-
-	return module == nil || len(module.Declarations()) == settings.EmptyLength || analyzer.isOfProject(module) ||
-		slices.ContainsFunc(
-			shimchecker.Checker_getExportsOfModule(analyzer.checker, module),
-			func(exported *shimast.Symbol) bool {
-				value := analyzer.withoutAlias(exported)
-
-				return analyzer.isValue(value) && analyzer.isOfProject(value)
-			})
-}
-
-// isOfProject reports whether a file of the project declares a symbol. A
-// package can export one of them, too.
-func (analyzer *Analyzer) isOfProject(symbol *shimast.Symbol) bool {
-	return slices.ContainsFunc(symbol.Declarations(), func(declaration *shimast.Node) bool {
-		return analyzer.projectFiles.has(sourceFileOf(declaration))
-	})
 }
 
 // useKeeps reports whether a place that names a constant keeps its type.
@@ -304,7 +246,7 @@ func (analyzer *Analyzer) objectUseKeeps(node *shimast.Node) bool {
 	switch parent := placed.parent; parent.Kind {
 	case shimast.KindVariableDeclaration:
 		return parent.Name() == node
-	case shimast.KindExpressionStatement, shimast.KindExportSpecifier, shimast.KindImportSpecifier:
+	case shimast.KindExpressionStatement:
 		return true
 	case shimast.KindBinaryExpression:
 		return isEquality(parent.AsBinaryExpression().OperatorToken.Kind) || analyzer.replacementKeeps(placed)
@@ -365,7 +307,7 @@ func (analyzer *Analyzer) projectCallKeeps(call, given *shimast.Node, disturbed 
 // escapesFrom reports whether something can hold a value a call got after it.
 func (analyzer *Analyzer) escapesFrom(call *shimast.Node, value valueDisturbance) bool {
 	return value.held || value.asserted || value.returned && !isDropped(call) ||
-		value.later && !settlesHere(analyzer, call, functionAround(call))
+		value.outlasts(analyzer, call, functionAround(call))
 }
 
 // isDropped reports whether nothing uses the result of a call.
