@@ -1,15 +1,24 @@
 // Tests of the solver platform packages: they agree with the pins the plugin compiles in (packages/plugin/go/solvers/binaries.json) and with the optional dependencies, and every built file is a program for its platform with its pinned SHA-256. None of them is run here, because most are for another platform than the computer of the test: they are checked by digest and by the header of each file.
-import { PACKAGES_PATH, REPOSITORY_ROOT } from "#scripts/settings.mjs";
+import {
+  BINARIES_PATH,
+  NO_NETWORK,
+  PACKAGES_PATH,
+  PROJECT_NAME,
+  REPOSITORY_ROOT,
+  SCRIPTS_PATH,
+} from "#scripts/settings.mjs";
 import {
   buildSolverPackages,
   packageDirectory,
   pinnedSolvers,
 } from "#scripts/build-solver-packages.mjs";
-import { readFile, readdir } from "node:fs/promises";
+import { cp, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { buffer } from "node:stream/consumers";
 import { createReadStream } from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import { runCaptured } from "#scripts/child-process.mjs";
 import { test } from "node:test";
 
 const PLATFORM_PACKAGE_PREFIX = "z3-";
@@ -235,4 +244,46 @@ await test("every built solver file is a program for its platform, with the pinn
     kinds,
     files.map(({ platform }) => platformKinds.get(platform)),
   );
+});
+
+/**
+ * Copies the program that builds the packages, with the files that it reads.
+ * @param {string} directory - The folder that takes the place of the repository.
+ * @returns {Promise<void>} When they are copied.
+ */
+const copyBuild = async (directory) => {
+  const scripts = ["build-solver-packages.mjs", "settings.mjs", "zip.mjs"];
+  const files = [...scripts.map((file) => path.join(SCRIPTS_PATH, file)), BINARIES_PATH];
+  await Promise.all(
+    files.map(async (file) => {
+      await cp(file, path.join(directory, path.relative(REPOSITORY_ROOT, file)));
+    }),
+  );
+};
+
+/**
+ * Builds a package in a folder of its own, with an answer of the test in place of the download.
+ * @param {string} directory - The folder.
+ * @param {string} answer - What fetch does, as the body of an arrow function.
+ * @returns {Promise<import("#scripts/child-process.mjs").CapturedRun>} The exit status and the output.
+ */
+const buildWith = async (directory, answer) => {
+  const code = `globalThis.fetch = async () => ${answer}`;
+  const program = path.join(directory, "scripts", "build-solver-packages.mjs");
+  const replaced = `data:text/javascript,${encodeURIComponent(code)}`;
+  return runCaptured(process.execPath, ["--import", replaced, program, "linux-x64"], { directory });
+};
+
+await test("a build without a network ends with a status of its own, and one with a wrong file does not", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-`));
+  try {
+    await copyBuild(directory);
+    const offline = await buildWith(directory, '{ throw new TypeError("fetch failed"); }');
+    assert.equal(offline.status, NO_NETWORK, offline.output);
+    const wrong = await buildWith(directory, 'new Response("other")');
+    assert.match(wrong.output, /sha256 mismatch/u);
+    assert.notEqual(wrong.status, NO_NETWORK);
+  } finally {
+    await rm(directory, { force: true, recursive: true });
+  }
 });

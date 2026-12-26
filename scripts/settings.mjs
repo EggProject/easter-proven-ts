@@ -133,6 +133,8 @@ const MOST_ISSUES = 20;
 const SUCCESS = 0;
 // The status with which the command given to a script fails in a test.
 const COMMAND_FAILED = 3;
+// The status with which the build of the z3 packages ends without a network, that of a passing failure in sysexits.h.
+const NO_NETWORK = 75;
 // The position of the first argument in process.argv, after Node.js and the script.
 const ARGUMENTS_START = 2;
 const EMPTY_LENGTH = 0;
@@ -154,6 +156,7 @@ export {
   NO_TELEMETRY,
   SKIPPED_WITHOUT,
   COMMAND_FAILED,
+  NO_NETWORK,
   CONTAINER_CHECKOUT_PATH,
   CONTAINER_COMMAND,
   CONTAINER_DIGEST_LENGTH,

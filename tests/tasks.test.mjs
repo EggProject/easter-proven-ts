@@ -5,6 +5,7 @@ import {
   FIXTURES_PATH,
   PLUGIN_GO_PATH,
   REPOSITORY_ROOT,
+  SCRIPTS_PATH,
   TURBOREPO_CONFIGURATION_PATH,
 } from "#scripts/settings.mjs";
 import { isStated, patternsOf } from "#scripts/statement.mjs";
@@ -80,8 +81,8 @@ const [root, plugin, configuration] = await Promise.all([
   readManifest("packages/plugin"),
   readJson(TURBOREPO_CONFIGURATION_PATH),
 ]);
-const { remoteCache, tasks } =
-  /** @type {{ remoteCache: unknown, tasks: Readonly<Record<string, Readonly<Record<string, unknown>>>> }} */ (
+const { globalDependencies, remoteCache, tasks } =
+  /** @type {{ globalDependencies: readonly string[], remoteCache: unknown, tasks: Readonly<Record<string, Readonly<Record<string, unknown>>>> }} */ (
     configuration
   );
 /**
@@ -240,5 +241,37 @@ await test("the repository has no other link than the one to the skills, no subm
   assert.deepEqual(
     kinds.filter(({ isPlain }) => !isPlain).map(({ file }) => file),
     [LINK_TO_SKILLS],
+  );
+});
+
+/**
+ * Adds a script and what it imports from the other scripts.
+ * @param {Pick<Set<string>, "add" | "has">} loaded - The names so far.
+ * @param {string} file - The name of the script.
+ * @returns {Promise<void>} When they are added.
+ */
+const addLoaded = async (loaded, file) => {
+  if (loaded.has(file)) {
+    return;
+  }
+  loaded.add(file);
+  const text = await readFile(path.join(SCRIPTS_PATH, file), "utf8");
+  for (const { groups } of text.matchAll(/ from "\.\/(?<name>[^"]+)";/gu)) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- each call needs the names of the one before it
+    await addLoaded(loaded, groups?.name ?? "");
+  }
+};
+
+await test("what starts and guards the tasks counts for every task", async () => {
+  /**
+   * The names of the scripts.
+   * @type {Set<string>}
+   */
+  const loaded = new Set();
+  await addLoaded(loaded, "test.mjs");
+  await addLoaded(loaded, "run-task.mjs");
+  assert.deepEqual(
+    [...loaded].filter((file) => !globalDependencies.includes(`scripts/${file}`)),
+    [],
   );
 });

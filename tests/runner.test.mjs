@@ -1,7 +1,13 @@
 // Tests what "npm test" asks of Turborepo: which tasks, whether it looks at the change, and that a failure or an unknown name is never a success. The program runs as a copy in a folder of its own, where small programs stand in for Turborepo and for strace.
-import { ARGUMENTS_START, COMMAND_FAILED, SCRIPTS_PATH, SUCCESS } from "#scripts/settings.mjs";
+import {
+  ARGUMENTS_START,
+  COMMAND_FAILED,
+  NO_NETWORK,
+  SCRIPTS_PATH,
+  SUCCESS,
+} from "#scripts/settings.mjs";
 import { cp, mkdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
-import { takeCalls, withDirectory, writeExecutable } from "./setup-fakes.mjs";
+import { makeEmptyTtsc, takeCalls, withDirectory, writeExecutable } from "./setup-fakes.mjs";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { runCaptured } from "#scripts/child-process.mjs";
@@ -31,27 +37,15 @@ const CONFIGURATION = JSON.stringify({
 const LOCKED = JSON.stringify({ packages: { "": {} } });
 const INSTALLED = JSON.stringify({ packages: {} });
 const MANIFEST = JSON.stringify({ imports: { "#a": "./a.mjs" }, scripts: { one: "one" } });
-// Gives FAKE_PLAN as the plan of a run; otherwise logs the base of the comparison and the arguments, and fails for a task that FAKE_FAILURE names.
+// Gives FAKE_PLAN as the plan of a run; otherwise logs the base of the comparison and the arguments, and fails with FAKE_STATUS for a task that FAKE_FAILURE names.
 const FAKE_TURBOREPO = `#!/bin/sh
 case "$*" in *--dry=json) echo "$FAKE_PLAN"; exit 0 ;; esac
 echo "$TURBO_SCM_BASE $*" >>"$FAKE_LOG"
-case " $* " in *" $FAKE_FAILURE "*) exit ${COMMAND_FAILED} ;; esac
+case " $* " in *" $FAKE_FAILURE "*) exit "$FAKE_STATUS" ;; esac
 `;
 const BASE = "refs/remotes/origin/main";
 const AFFECTED = "--affected";
 const ONE = 1;
-
-/**
- * Makes the folders of ttsc from which the go.work is written.
- * @param {string} directory - The folder of the copy.
- * @returns {Promise<void>} When they exist.
- */
-const makeEmptyTtsc = async (directory) => {
-  const trees = ["bridge", "shim"].map((tree) =>
-    path.join(directory, "node_modules", "ttsc", tree),
-  );
-  await Promise.all(trees.map(async (tree) => mkdir(tree, { recursive: true })));
-};
 
 /**
  * Makes what is installed in the folder of the copy.
@@ -97,7 +91,7 @@ const writeCopy = async (directory, { before, hasBase, hasStrace, programs }) =>
 /**
  * Runs "npm test" in a folder of its own.
  * @param {readonly string[]} given - Its arguments.
- * @param {{ readonly before?: string, readonly failure?: string, readonly hasBase?: boolean, readonly installed?: string, readonly planned?: readonly string[], readonly hasStrace?: boolean, readonly variables?: Readonly<Record<string, string>> }} [situation] - The package.json of the root in the commit to compare with, the task that fails, whether Git has the commit to compare with, what npm says that it installed, the tasks that Turborepo would start, whether there is a strace, and more variables of the environment.
+ * @param {{ readonly before?: string, readonly failure?: string, readonly failureStatus?: number, readonly hasBase?: boolean, readonly installed?: string, readonly planned?: readonly string[], readonly hasStrace?: boolean, readonly variables?: Readonly<Record<string, string>> }} [situation] - The package.json of the root in the commit to compare with, the task that fails, its status, whether Git has the commit to compare with, what npm says that it installed, the tasks that Turborepo would start, whether there is a strace, and more variables of the environment.
  * @returns {Promise<Run>} The result.
  */
 const runTests = async (
@@ -105,6 +99,7 @@ const runTests = async (
   {
     before = MANIFEST,
     failure = "none",
+    failureStatus = COMMAND_FAILED,
     hasBase = true,
     hasStrace = true,
     installed = INSTALLED,
@@ -126,6 +121,7 @@ const runTests = async (
           FAKE_FAILURE: failure,
           FAKE_LOG: log,
           FAKE_PLAN: JSON.stringify({ tasks: planned.map((taskId) => ({ taskId })) }),
+          FAKE_STATUS: String(failureStatus),
           PATH: programs,
           ...variables,
         },
@@ -266,14 +262,21 @@ await test("a result without a trace never stands for one that was traced, and c
   }
 });
 
-await test("what needs z3 is left out with a notice where z3 cannot be built", async () => {
+await test("what needs z3 is left out with a notice where z3 cannot be downloaded, and no other failure of its build", async () => {
   const planned = [SOLVER_BUILD, NEEDS_SOLVER];
-  const local = await runTests([], { failure: SOLVER_BUILD, planned });
+  const local = await runTests([], {
+    failure: SOLVER_BUILD,
+    failureStatus: NO_NETWORK,
+    planned,
+  });
   assert.equal(local.status, SUCCESS, local.output);
-  assert.match(local.output, /^NOTICE: z3 cannot be built\. Not checked: \/\/#check:solver$/mu);
+  assert.match(
+    local.output,
+    /^NOTICE: z3 cannot be downloaded\. Not checked: \/\/#check:solver$/mu,
+  );
   assert.ok(local.calls.every((call) => !call.includes(NEEDS_SOLVER)));
-  const built = await runTests([], { planned });
-  assert.ok(built.calls.some((call) => call.includes(NEEDS_SOLVER)));
+  const defect = await runTests([], { failure: SOLVER_BUILD, planned });
+  assert.ok(defect.calls.some((call) => call.includes(NEEDS_SOLVER)));
 });
 
 await test("in continuous integration nothing is left out", async () => {

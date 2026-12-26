@@ -1,5 +1,5 @@
 // What "npm test" leaves out on a computer that cannot get z3, for example without a network: the tasks that need it. In continuous integration nothing is left out, so its build fails there.
-import { EMPTY_LENGTH, SUCCESS } from "./settings.mjs";
+import { EMPTY_LENGTH, NO_NETWORK } from "./settings.mjs";
 
 /**
  * The tasks of turbo.json by their name.
@@ -36,18 +36,18 @@ const tasksThatNeed = (tasks, chosen, build) => {
 };
 
 /**
- * The builds of z3 that a run would start. Only their failure leaves something out.
+ * The builds of z3 that a run would start and that fail without a network. Every other failure is a defect: the run starts such a build again and fails with it.
  * @param {readonly string[]} chosen - The names of the tasks that are going to run.
  * @param {Turborepo} turborepo - Asks and starts Turborepo.
- * @returns {Promise<readonly string[]>} The names of those that fail.
+ * @returns {Promise<readonly string[]>} The names of those without one.
  */
-const failedBuilds = async (chosen, { plan, run }) => {
+const buildsWithoutNetwork = async (chosen, { plan, run }) => {
   const planned = await plan(chosen);
   const builds = planned.filter((name) => BUILD.test(name));
   const failed = [];
   for (const build of builds) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- both write the package of this computer
-    if ((await run([build])) !== SUCCESS) {
+    if ((await run([build])) === NO_NETWORK) {
       failed.push(build);
     }
   }
@@ -66,10 +66,10 @@ const tasksWithoutSolver = async (tasks, chosen, turborepo) => {
   if (chosen.length === EMPTY_LENGTH || CI + GITHUB_ACTIONS !== "") {
     return [];
   }
-  const failed = await failedBuilds(chosen, turborepo);
+  const failed = await buildsWithoutNetwork(chosen, turborepo);
   const leftOut = failed.flatMap((build) => tasksThatNeed(tasks, chosen, build));
   if (leftOut.length !== EMPTY_LENGTH) {
-    console.log(`NOTICE: z3 cannot be built. Not checked: ${leftOut.join(", ")}`);
+    console.log(`NOTICE: z3 cannot be downloaded. Not checked: ${leftOut.join(", ")}`);
   }
   return leftOut;
 };

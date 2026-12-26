@@ -139,6 +139,13 @@ await test("what is no file does not count", () => {
 await test("a letter outside ASCII is read from its octal bytes", () => {
   const { found } = accessesOf([String.raw`access("/work/\303\251.txt", F_OK) = 0`]);
   assert.deepEqual(found, new Set(["/work/é.txt"]));
+  const inFolder = accessesOf([
+    String.raw`getdents64(4</\303\251>, 0x55d /* 5 entries */, 32768) = 144`,
+    String.raw`openat(AT_FDCWD</\303\251>, "a.txt", O_RDONLY) = 3</\303\251/a.txt>`,
+    'access("b.txt", F_OK) = 0',
+  ]);
+  assert.deepEqual(inFolder.listed, new Set(["/é"]));
+  assert.deepEqual(inFolder.found, new Set(["/é/a.txt", "/é/b.txt"]));
 });
 
 await test("a process that reads files unseen stops the run", () => {

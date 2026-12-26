@@ -80,7 +80,7 @@ npm test -- format       # these run only by their name: build, format, lint-go,
 - **Compared with another commit:** set `TURBO_SCM_BASE` to it.
 - **Without a stored result:** Turborepo's own command has the option, for example `npx turbo run check:fixtures --filter=@easter-proven-ts/fixture-loops-wrong --force`. Run `npm test` once before it, because it writes `turbo-cache-key.json`.
 - **One run at a time in a checkout.** Two would build the plugin into the same folder.
-- **Without a network** a z3 package that is not in place cannot be built. `npm test` then prints a notice with the chosen tasks that need it, leaves them out as whole tasks, the Go tests of `analyze`, `smt` and `solvers` among them, and runs the others. In the CI it fails.
+- **Without a network** a z3 package that is not in place cannot be downloaded. `npm test` then prints a notice with the chosen tasks that need it, leaves them out as whole tasks, the Go tests of `analyze`, `smt` and `solvers` among them, and runs the others. In the CI it fails. Every other failure of its build fails the run everywhere.
 - **After a change of `package-lock.json`** run `npm ci`. With other installed packages `npm test` stops, because it would store what the old packages gave as the result of the new ones.
 
 ## An example

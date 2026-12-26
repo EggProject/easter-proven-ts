@@ -93,6 +93,20 @@ const folderAfter = (line, { error = "", folder = "", name = "" }, { asked, curr
 };
 
 /**
+ * Reads a line of strace.
+ * @param {string} line - The line.
+ * @returns {Call} Its parts, with the name of the folder decoded.
+ */
+const callOf = (line) => {
+  /**
+   * The parts of the line.
+   * @type {Call}
+   */
+  const call = CALL.exec(line)?.groups ?? {};
+  return { ...call, folder: decodePath(call.folder ?? "") };
+};
+
+/**
  * Adds what one line of strace says to the accesses.
  * @param {string} line - The line.
  * @param {string} current - The folder of a relative path that names none.
@@ -101,11 +115,7 @@ const folderAfter = (line, { error = "", folder = "", name = "" }, { asked, curr
  * @throws {Error} When the process can read files that strace does not see.
  */
 const addCall = (line, current, accesses) => {
-  /**
-   * The parts of the line.
-   * @type {Call}
-   */
-  const call = CALL.exec(line)?.groups ?? {};
+  const call = callOf(line);
   const { error = "", file = "", folder = "", name } = call;
   if (name === UNSEEN_CALL && error === "") {
     throw new Error(`a process reads files in a way that strace does not see: ${line}`);

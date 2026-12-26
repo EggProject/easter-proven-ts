@@ -5,9 +5,11 @@ import {
   EMPTY_LENGTH,
   EXECUTABLE_MODE,
   FILE_MODE,
+  NO_NETWORK,
   PACKAGES_PATH,
 } from "./settings.mjs";
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import { constants } from "node:http2";
 import { createHash } from "node:crypto";
 import { extractMember } from "./zip.mjs";
 import path from "node:path";
@@ -100,19 +102,41 @@ const isBuilt = async (directory, platform) => {
 };
 
 /**
+ * The failure of a download that got no answer. Everything else that fails is a defect.
+ */
+class NetworkError extends Error {
+  name = "NetworkError";
+}
+
+/**
+ * Asks for a file.
+ * @param {string} address - Its address.
+ * @returns {Promise<{ readonly bytes: Buffer, readonly status: number }>} The answer.
+ * @throws {NetworkError} When there is none.
+ */
+const download = async (address) => {
+  try {
+    const response = await fetch(address);
+    return { bytes: Buffer.from(await response.arrayBuffer()), status: response.status };
+  } catch (error) {
+    throw new NetworkError(`build-solver-packages: no answer from ${address}`, { cause: error });
+  }
+};
+
+/**
  * Downloads a pinned wheel and returns it after its digest is checked.
  * @param {PinnedPlatform} platform - The pins of the package.
  * @returns {Promise<Buffer>} The wheel.
  * @throws {Error} When the download fails or the digest differs.
  */
 const downloadWheel = async (platform) => {
-  const response = await fetch(platform.wheel);
-  if (!response.ok) {
+  const { bytes, status } = await download(platform.wheel);
+  if (status !== constants.HTTP_STATUS_OK) {
     throw new Error(
-      `build-solver-packages: download of ${platform.wheel} failed with HTTP ${response.status}`,
+      `build-solver-packages: download of ${platform.wheel} failed with HTTP ${status}`,
     );
   }
-  return verified(Buffer.from(await response.arrayBuffer()), platform.wheelSha256, platform.wheel);
+  return verified(bytes, platform.wheelSha256, platform.wheel);
 };
 
 /**
@@ -198,13 +222,39 @@ const plannedBuilds = (pinned, platforms) => {
 const buildSolverPackages = async (platforms) =>
   buildInOrder(plannedBuilds(await pinnedSolvers(), platforms));
 
-if (import.meta.main) {
+/**
+ * Builds what the arguments name, and says what it built.
+ * @returns {Promise<void>} When it is built.
+ */
+const build = async () => {
   const platforms = process.argv.slice(ARGUMENTS_START);
   const built = await buildSolverPackages(
     platforms.map((platform) => (platform === CURRENT ? currentPlatform() : platform)),
   );
   for (const directory of built) {
     console.log(`built and verified ${directory}`);
+  }
+};
+
+/**
+ * Gives a missing network a status of its own.
+ * @param {unknown} error - Why the build failed.
+ * @returns {void}
+ * @throws {unknown} The error, when it is another one.
+ */
+const report = (error) => {
+  if (!(error instanceof NetworkError)) {
+    throw error;
+  }
+  console.error(error);
+  process.exitCode = NO_NETWORK;
+};
+
+if (import.meta.main) {
+  try {
+    await build();
+  } catch (error) {
+    report(error);
   }
 }
 

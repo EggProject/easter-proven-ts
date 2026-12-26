@@ -211,4 +211,16 @@ const setupCheckout = async (directory, { isPinned }) => {
   return { checkout, setup };
 };
 
-export { pathWith, setupCheckout, takeCalls, withDirectory, writeExecutable };
+/**
+ * Makes the folders of ttsc from which the go.work is written.
+ * @param {string} directory - The folder of the copy.
+ * @returns {Promise<void>} When they exist.
+ */
+const makeEmptyTtsc = async (directory) => {
+  const trees = ["bridge", "shim"].map((tree) =>
+    path.join(directory, "node_modules", "ttsc", tree),
+  );
+  await Promise.all(trees.map(async (tree) => mkdir(tree, { recursive: true })));
+};
+
+export { makeEmptyTtsc, pathWith, setupCheckout, takeCalls, withDirectory, writeExecutable };
