@@ -91,48 +91,49 @@ func TestHarmlessErrorsProveNoMoreThanRightCode(test *testing.T) {
 		hidden string
 		openly string
 		main   string
-		want   string
+		want   []string
 	}{
 		"a namespace nobody declares": {
 			hidden: "declare function least(): Missing.Price;\n",
 			openly: "declare function least(): any;\n",
-			main:   resultOf + "least(); }\n", want: unprovenResult,
+			main:   resultOf + "least(); }\n",
+			want:   []string{unprovenResult, notProvenEnd("least()")},
 		},
 		"an extended type of a namespace nobody declares": {
 			hidden: "interface Item extends Missing.Base { readonly price: number }\n",
 			openly: "interface Item { readonly price: number }\n",
-			main:   resultOfOne, want: violatedResult,
+			main:   resultOfOne, want: []string{violatedResult},
 		},
 		"an exported type in declare global": {
 			hidden: importOfItem + "declare global {\n  export type { Item } from './item';\n}\n",
 			openly: importOfItem + "declare global {\n  interface Item { readonly price: number }\n}\n",
-			main:   resultOfOne, want: violatedResult,
+			main:   resultOfOne, want: []string{violatedResult},
 		},
 		"a statement": {
 			hidden: "declare let least: number | undefined;\nleast = 1;\nimport('./item');\n",
 			openly: "declare let least: number | undefined;\n",
-			main:   resultOf + "least ?? 0; }\n", want: unprovenResult,
+			main:   resultOf + "least ?? 0; }\n", want: []string{unprovenResult},
 		},
 		"a key of a type that has it": {
 			hidden: "export type Get<Type> = Type['price'];\n",
 			openly: "export type Get<Type> = Type extends { price: infer Price } ? Price : unknown;\n",
 			main: importOfGet +
 				"export function price(value: Get<{ price: string }>): number { return value; }\n",
-			want: notNumber,
+			want: []string{notNumber},
 		},
 		"a key of a type that does not have it": {
 			hidden: "export type Get<Type> = Type['price'];\n",
 			openly: "export type Get<Type> = Type extends { price: infer Price } ? Price : unknown;\n",
 			main: importOfGet +
 				"export function price(value: Get<{ name: string }> & {}): number { return value; }\n",
-			want: notNumber,
+			want: []string{notNumber},
 		},
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
 			openly := analyzeGenerated(test, one.openly, one.main, true)
-			expectMessages(test, openly, one.want)
+			expectMessages(test, openly, one.want...)
 			expectMessages(test, analyzeGenerated(test, one.hidden, one.main, true), openly...)
 		})
 	}

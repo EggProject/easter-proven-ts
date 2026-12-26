@@ -820,9 +820,13 @@ func TestImportsThatStayAtRunTime(test *testing.T) {
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
-			expectMessages(
-				test, analyzeTypesImport(test, one.file, one.text, one.options), notProvenImport("./types"),
-			)
+
+			want := []string{notProvenImport("./types")}
+			if strings.Contains(one.text, callOfLowest) {
+				want = append(want, notProvenEnd(callOfLowest))
+			}
+
+			expectMessages(test, analyzeTypesImport(test, one.file, one.text, one.options), want...)
 		})
 	}
 }

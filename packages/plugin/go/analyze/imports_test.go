@@ -240,7 +240,8 @@ const (
 	importSourceOption = "jsxImportSource"
 
 	pageFile   = "src/page.tsx"
-	pageText   = "export const view: string = <p>hello</p>;\n"
+	paragraph  = "<p>hello</p>"
+	pageText   = "export const view: string = " + paragraph + ";\n"
 	ownFolder  = "own"
 	linkedOwn  = "node_modules/own"
 	helpersOwn = "node_modules/tslib"
@@ -274,16 +275,18 @@ func TestImportsTypeScriptAdds(test *testing.T) {
 	}{
 		"the JSX runtime of a linked folder": {
 			folder: ownFolder, links: map[string]string{linkedOwn: ownFolder}, options: ownRuntime,
-			file: pageFile, text: pageText, want: []string{notProvenImport("own/jsx-runtime")},
+			file: pageFile, text: pageText,
+			want: []string{notProvenImport("own/jsx-runtime"), notProvenEnd(paragraph)},
 		},
 		"the JSX runtime that a comment names by its path": {
 			folder: "src/node_modules/own", links: nil, options: map[string]any{jsxOption: automaticJSX},
 			file: pageFile,
 			text: "/** @jsxImportSource ./node_modules/own */\n" + pageText,
-			want: []string{notProvenImport("./node_modules/own/jsx-runtime")},
+			want: []string{notProvenImport("./node_modules/own/jsx-runtime"), notProvenEnd(paragraph)},
 		},
 		"the JSX runtime of an installed package": {
-			folder: linkedOwn, links: nil, options: ownRuntime, file: pageFile, text: pageText, want: nil,
+			folder: linkedOwn, links: nil, options: ownRuntime, file: pageFile, text: pageText,
+			want: []string{notProvenEnd(paragraph)},
 		},
 		// TypeScript adds the import only to a file with JSX in it.
 		"a file without JSX": {
@@ -570,7 +573,8 @@ func TestSecondCopyOfJavaScript(test *testing.T) {
 		main string
 		want []string
 	}{
-		"by its name": {main: byName, want: nil},
+		// Nothing shows that the function of a package ends, in either file.
+		"by its name": {main: byName, want: []string{notProvenEnd(callOfLowest), notProvenEnd(callOfLowest)}},
 		"by its path": {
 			main: callLowest(pathOfInstalledShop),
 			want: []string{
