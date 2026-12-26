@@ -1,6 +1,7 @@
 package analyze_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
@@ -41,6 +42,8 @@ func TestLargeTypesHideNoFunction(test *testing.T) {
 	// The search takes about 8,000 steps for this many function types.
 	const functionTypes = 12
 
+	const singleReplacement = 1
+
 	members := growingProgram{
 		name: "", steps: functionTypes,
 		start: "type Step0 = (name: string) => void;\n",
@@ -48,6 +51,10 @@ func TestLargeTypesHideNoFunction(test *testing.T) {
 		end: "interface Wide { (step: Step#): void; readonly step: Step#; readonly label: string }\n" +
 			"export function wide(value: Wide): Wide { return value; }\n",
 	}
+
+	parameters := members
+	parameters.end = "function both(first: Step#, second: Step#): void { first; second; }\n" +
+		"export function start(left: Step#, right: Step#): void { const kept = both; kept(left, right); }\n"
 
 	const namedLevels = `
 interface Box<Value> { readonly held: Value; (): Value }
@@ -60,6 +67,12 @@ export function box(value: First): First { return value; }
 		"five types of one interface": namedLevels,
 		"a union of many texts":       manyLiterals,
 		"a type with two members":     members.text(functionTypes),
+		"texts with an open part":     strings.Replace(manyLiterals, `| "b"`, `| string | "b"`, singleReplacement),
+		"a function that gives itself": `
+type Chain = () => Chain;
+export function chain(value: Chain): Chain { return value; }
+`,
+		"a function with two large parameters": parameters.text(functionTypes),
 	} {
 		messages := analyzeSource(test, convertedPlain+types)
 		if len(messages) != settings.EmptyLength {

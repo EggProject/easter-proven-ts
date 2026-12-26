@@ -5,8 +5,6 @@ import (
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
 	shimchecker "github.com/microsoft/typescript-go/shim/checker"
-
-	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
 // resultAlias is the result of a call that can be, hold or be a part of an
@@ -303,35 +301,32 @@ func (analyzer *Analyzer) typeOccursIn(result, container *shimast.Node) bool {
 
 	wanted = analyzer.checker.GetNonNullableType(wanted)
 
-	return analyzer.typeHolds(analyzer.checker.GetTypeAtLocation(container),
-		func(part *shimchecker.Type) bool { return part == wanted }, map[*shimchecker.Type]bool{})
+	return analyzer.newTypeSearch().holds(analyzer.checker.GetTypeAtLocation(container),
+		func(part *shimchecker.Type) bool { return part == wanted })
 }
 
-// typeHolds searches a type for a wanted one. A type can refer to itself, and
-// can make a new type at every step: the search ends after a number of types,
-// and then the wanted one counts as one that does not occur, which keeps less.
-func (analyzer *Analyzer) typeHolds(
-	container *shimchecker.Type, wanted func(part *shimchecker.Type) bool, seen map[*shimchecker.Type]bool,
-) bool {
+// holds searches a type for a wanted one. A type can refer to itself, and
+// can make a new type at every step: the search has an end (typeExtent), and
+// then the wanted one counts as one that does not occur, which keeps less.
+func (search *typeSearch) holds(container *shimchecker.Type, wanted func(part *shimchecker.Type) bool) bool {
+	analyzer := search.analyzer
+	inside := func(part *shimchecker.Type) bool { return search.holds(part, wanted) }
+
 	switch {
-	case container == nil || seen[container] || len(seen) >= settings.MaximumSearchedTypes:
+	case container == nil || search.seen[container] || search.extent.isEndless():
 		return false
 	case wanted(container):
 		return true
 	case container.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
-		return slices.ContainsFunc(container.Types(), func(member *shimchecker.Type) bool {
-			return analyzer.typeHolds(member, wanted, seen)
-		})
+		return slices.ContainsFunc(container.Types(), inside)
 	case container.Flags()&referenceFlags == noFlags:
 		return false
 	}
 
-	seen[container] = true
+	search.enter(container)
 
 	if analyzer.isArrayLike(container) {
-		return slices.ContainsFunc(analyzer.typeArguments(container), func(element *shimchecker.Type) bool {
-			return analyzer.typeHolds(element, wanted, seen)
-		})
+		return slices.ContainsFunc(analyzer.typeArguments(container), inside)
 	}
 
 	if analyzer.declaredOutside(container.Symbol()) {
@@ -340,7 +335,7 @@ func (analyzer *Analyzer) typeHolds(
 
 	return slices.ContainsFunc(shimchecker.Checker_getPropertiesOfType(analyzer.checker, container),
 		func(property *shimast.Symbol) bool {
-			return analyzer.typeHolds(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property), wanted, seen)
+			return inside(shimchecker.Checker_getTypeOfSymbol(analyzer.checker, property))
 		})
 }
 

@@ -169,18 +169,18 @@ func (analyzer *Analyzer) startsOutside(value *shimast.Node) bool {
 func (analyzer *Analyzer) bringsIn(brought *shimchecker.Type) {
 	index := analyzer.effects.members
 	open := []*shimchecker.Type{brought}
-	seen := map[*shimchecker.Type]bool{}
+	search := analyzer.newTypeSearch()
 
 	for len(open) > settings.EmptyLength && !index.bringsFunctions {
 		current := open[settings.FirstElement]
 		open = open[singleArgument:]
 
-		if seen[current] || hidesObject(current) || !analyzer.isReferenceType(current) {
+		if search.seen[current] || hidesObject(current) || !analyzer.isReferenceType(current) {
 			continue
 		}
 
-		seen[current] = true
-		index.bringsFunctions = len(seen) > settings.MaximumSearchedTypes ||
+		search.enter(current)
+		index.bringsFunctions = search.extent.isEndless() ||
 			current.Flags()&shimchecker.TypeFlagsUnionOrIntersection == noFlags && analyzer.canTypeBeCalled(current)
 		open = append(open, analyzer.broughtParts(current)...)
 	}
@@ -398,11 +398,11 @@ func (analyzer *Analyzer) namesGlobal(value *shimast.Node) bool {
 
 // crosses marks every member that can be called and is reached through a type of which an object
 // crosses the border. A type is searched once for the whole project; a search
-// that does not end within settings.MaximumSearchedTypes marks every member.
+// that does not end (typeExtent) marks every member.
 func (analyzer *Analyzer) crosses(first crossing) {
 	index := analyzer.effects.members
 	open := []crossing{first}
-	searched := settings.EmptyLength
+	extent := newTypeExtent()
 
 	for len(open) > settings.EmptyLength {
 		current := open[settings.FirstElement]
@@ -410,14 +410,14 @@ func (analyzer *Analyzer) crosses(first crossing) {
 
 		switch {
 		case index.crossed[current], current.current != nil && !analyzer.isReferenceType(current.current):
-		case searched >= settings.MaximumSearchedTypes:
+		case extent.isEndless():
 			analyzer.markCrossed(anyName, first)
 
 			return
 		case hidesObject(current.current) && current.outward:
 			index.replaced[anyName] = true
 		case !hidesObject(current.current):
-			searched++
+			extent.add(analyzer.measure(current.current))
 			index.crossed[current] = true
 			open = append(open, analyzer.crossingParts(current)...)
 		default:

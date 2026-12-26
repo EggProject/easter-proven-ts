@@ -175,8 +175,6 @@ type memberIndex struct {
 	// (broughtgetters.go). readsBrought remembers the types that fit one.
 	brought      map[string][]*shimchecker.Type
 	readsBrought map[*shimchecker.Type]bool
-	// counted are the types whose size the search has added (countParts).
-	counted map[*shimchecker.Type]bool
 	// callsHidden reports whether a function can have a type that cannot be
 	// called (hidesFunctions).
 	callsHidden func() bool
@@ -186,8 +184,6 @@ type memberIndex struct {
 	typedCalls []*shimast.Node
 	// thisUsers are the functions of namesThis in the order of the files.
 	thisUsers []*shimast.Node
-	// broughtParts is the size of the types searched for readsBrought.
-	broughtParts int
 	// disguised is set when an assertion hides a function, or an object of the
 	// project, under the type of an object of the library (collectDisguise).
 	disguised bool
@@ -517,8 +513,8 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		crossed: map[crossing]bool{}, typedCalls: nil, bringsFunctions: false,
 		thisUsers: nil, namesThis: map[*shimast.Node]bool{}, taken: map[takenMember]bool{},
 		detached: map[*shimast.Node]bool{}, brought: map[string][]*shimchecker.Type{},
-		readsBrought: map[*shimchecker.Type]bool{}, counted: map[*shimchecker.Type]bool{},
-		sends: false, bringsAll: false, bringsUnknown: false, broughtParts: settings.EmptyLength,
+		readsBrought: map[*shimchecker.Type]bool{},
+		sends:        false, bringsAll: false, bringsUnknown: false,
 	}
 
 	for _, file := range analyzer.program.SourceFiles() {

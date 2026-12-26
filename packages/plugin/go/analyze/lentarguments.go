@@ -617,34 +617,40 @@ func parameterAt(parameters []*shimast.Node, index int) *shimast.Node {
 // the type arguments can have a condition, which TypeScript does not show:
 // only a promise, which settles once, keeps it.
 func (analyzer *Analyzer) foreignType(current *shimchecker.Type) bool {
-	return analyzer.foreignInside(current, map[*shimchecker.Type]bool{})
+	known, found := analyzer.foreignTypes[current]
+	if !found {
+		known = analyzer.newTypeSearch().isForeign(current)
+		analyzer.foreignTypes[current] = known
+	}
+
+	return known
 }
 
-// foreignInside searches a type that can refer to itself. A generic type can
+// isForeign searches a type that can refer to itself. A generic type can
 // make a new type at every step (type Grow<Value> = Map<string,
-// Grow<Value[]>>), so the search also ends after a number of types, and then
-// the value counts as one of the project.
-func (analyzer *Analyzer) foreignInside(current *shimchecker.Type, seen map[*shimchecker.Type]bool) bool {
-	foreign := func(part *shimchecker.Type) bool { return analyzer.foreignInside(part, seen) }
+// Grow<Value[]>>), so the search has an end (typeExtent), and then the value
+// counts as one of the project.
+func (search *typeSearch) isForeign(current *shimchecker.Type) bool {
+	analyzer := search.analyzer
 
 	switch {
 	case current == nil:
 		return false
-	case seen[current]:
+	case search.seen[current]:
 		return true
-	case len(seen) >= settings.MaximumSearchedTypes:
+	case search.extent.isEndless():
 		return false
 	case current.Flags()&shimchecker.TypeFlagsUnionOrIntersection != noFlags:
-		seen[current] = true
+		search.enter(current)
 
-		return all(current.Types(), foreign)
+		return all(current.Types(), search.isForeign)
 	case current.Flags()&referenceFlags == noFlags:
 		return true
 	default:
-		seen[current] = true
+		search.enter(current)
 
 		return analyzer.namedOutside(current) && !analyzer.hidesCondition(current) &&
-			all(analyzer.typeArguments(current), foreign)
+			all(analyzer.typeArguments(current), search.isForeign)
 	}
 }
 
