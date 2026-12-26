@@ -170,6 +170,9 @@ type memberIndex struct {
 	namesThis map[*shimast.Node]bool
 	taken     map[takenMember]bool
 	detached  map[*shimast.Node]bool
+	// copied gives the getters that copying the fields of an object runs
+	// (collectCopied).
+	copied func() []memberFunction
 	// brought are the types of the objects that code outside the project made, by
 	// the members that hold a value: a getter of that code can be behind each
 	// (broughtgetters.go). searched are the types the search has met, and
@@ -563,7 +566,8 @@ func (analyzer *Analyzer) memberIndex() *memberIndex {
 		named: map[askedMember][]memberFunction{}, replaced: map[string]bool{}, errorClasses: nil, givesErrors: false,
 		crossed: map[crossing]bool{}, typedCalls: nil, bringsFunctions: false,
 		thisUsers: nil, namesThis: map[*shimast.Node]bool{}, taken: map[takenMember]bool{},
-		detached: map[*shimast.Node]bool{}, brought: map[string][]*shimchecker.Type{},
+		detached: map[*shimast.Node]bool{}, copied: sync.OnceValue(analyzer.collectCopied),
+		brought:  map[string][]*shimchecker.Type{},
 		searched: map[*shimchecker.Type]bool{}, readsBrought: map[*shimchecker.Type]bool{},
 		searchedForFunctions: map[*shimchecker.Type]bool{},
 		sends:                false, bringsAll: false, bringsUnknown: false,

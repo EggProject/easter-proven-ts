@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"maps"
 	"slices"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -282,9 +283,15 @@ func (analyzer *Analyzer) accessorFunctions(access *shimast.Node, kind memberKin
 	return analyzer.everyAccessor(current, kind)
 }
 
+// hasAccessors reports whether a value of a type can be an object with
+// accessors of the project. An array has none.
+func (analyzer *Analyzer) hasAccessors(current *shimchecker.Type) bool {
+	return analyzer.isReferenceType(current) && (current == nil || !analyzer.isArrayLike(current))
+}
+
 // everyAccessor are all accessors an object of a type can have.
 func (analyzer *Analyzer) everyAccessor(current *shimchecker.Type, kind memberKind) []memberFunction {
-	if !analyzer.isReferenceType(current) || current != nil && analyzer.isArrayLike(current) {
+	if !analyzer.hasAccessors(current) {
 		return nil
 	}
 
@@ -299,27 +306,36 @@ func (analyzer *Analyzer) everyAccessor(current *shimchecker.Type, kind memberKi
 	return functions
 }
 
-// copiedAccessors are the getters that copying the fields of an object runs: a
+// copiedAccessors are the getters that copying the fields of an object of a
+// type runs. Every type gets the same list, so nobody may change it.
+func (analyzer *Analyzer) copiedAccessors(current *shimchecker.Type) []memberFunction {
+	if !analyzer.hasAccessors(current) {
+		return nil
+	}
+
+	return analyzer.memberIndex().copied()
+}
+
+// collectCopied finds the getters that copying the fields of an object runs: a
 // spread, a rest element, Object.assign, Object.entries, Object.values and
 // JSON.stringify read only the own members that are enumerable (ECMAScript,
 // CopyDataProperties, EnumerableOwnProperties). An accessor of a class is
 // neither of the two, unless its property descriptor was read.
-func (analyzer *Analyzer) copiedAccessors(current *shimchecker.Type) []memberFunction {
-	return slices.DeleteFunc(analyzer.everyAccessor(current, getterMember), func(member memberFunction) bool {
-		return member.declaration != nil && !member.trap && isAccessorKind(member.declaration.Kind) &&
-			isClass(member.declaration.Parent) && !analyzer.isDescribed(member.declaration)
-	})
+func (analyzer *Analyzer) collectCopied() []memberFunction {
+	index := analyzer.memberIndex()
+	described := slices.DeleteFunc(slices.Collect(maps.Keys(index.taken)),
+		func(taken takenMember) bool { return !taken.described })
+
+	return slices.Clip(slices.DeleteFunc(slices.Clone(index.kinds[getterMember]), func(member memberFunction) bool {
+		return member.given || member.declaration != nil && !member.trap && isAccessorKind(member.declaration.Kind) &&
+			isClass(member.declaration.Parent) && !analyzer.isTakenByAny(member.declaration, described)
+	}))
 }
 
-// isDescribed reports whether a property descriptor can give an accessor.
-func (analyzer *Analyzer) isDescribed(accessor *shimast.Node) bool {
-	for taken := range analyzer.memberIndex().taken {
-		if taken.described && analyzer.isTakenBy(accessor, taken) {
-			return true
-		}
-	}
-
-	return false
+// isTakenByAny reports whether one of the members read as a value can be an
+// accessor.
+func (analyzer *Analyzer) isTakenByAny(accessor *shimast.Node, members []takenMember) bool {
+	return slices.ContainsFunc(members, func(taken takenMember) bool { return analyzer.isTakenBy(accessor, taken) })
 }
 
 // patternMembers are the functions that reading a value into a pattern runs:

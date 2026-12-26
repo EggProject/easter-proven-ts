@@ -113,6 +113,13 @@ func repeatingPrograms() []growingProgram {
 			end: "}\n",
 		},
 		{
+			name: "copies of objects with a getter", steps: thousandSteps,
+			start: "interface Box { readonly value: number }\nexport const box: Box = { value: 1 };\n",
+			step: "export const box#: Box = { get value(): number { return #; } };\n" +
+				"export const copy#: Box = { ...box };\n",
+			end: "",
+		},
+		{
 			name: "variables and conditions", steps: hundredsSteps,
 			start: "export function run(first: number, act: (value: number) => void): void {\n",
 			step:  "  const name#: number = first;\n  if (name# > 0) { act(first); }\n", end: "}\n",

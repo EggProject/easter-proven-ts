@@ -54,7 +54,7 @@ func (prover *prover) assignProperty(assigned *shimast.Node, stored value) {
 
 	// The name can be a key of an index signature, too.
 	written := append([]*shape{prover.declaredShapeOf(name)},
-		valuesUnder(prover.analyzer.writtenType(assigned.Expression()), []string{name.Text()})...)
+		valuesUnder(prover.analyzer.writtenType(assigned.Expression()), nameSet{name.Text(): true})...)
 
 	for _, declared := range written {
 		prover.heldByWeaker(declared, stored, identityOf(object))
