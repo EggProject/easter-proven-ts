@@ -314,6 +314,11 @@ func (analyzer *Analyzer) iterationMembers(current *shimchecker.Type) []memberFu
 	steps := analyzer.implicitMembers(current, calledMember, nextNames()...)
 
 	steps = slices.DeleteFunc(steps, func(step memberFunction) bool {
+		if step.trap || step.inherits {
+			// A class that extends Iterator steps through itself.
+			return false
+		}
+
 		// What is put into an object of a known type can only be a step of that object.
 		return (step.into != nil || !analyzer.memberIndex().reachesLibrary(step)) &&
 			!slices.ContainsFunc(functions, func(iterator memberFunction) bool {
