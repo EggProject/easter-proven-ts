@@ -38,8 +38,8 @@ const UNTESTED = [
   /^\.github\//u,
   /^\.claude\/skills$/u,
   /^\.idea\//u,
-  // Another test here finds the task of every test. The second file belongs to the test of the settings, which reads every file.
-  /^tests\/(?:[^/]+\.test|repeated-settings)\.mjs$/u,
+  // Another test here finds the task of every test. The other two files belong to tests that read every file.
+  /^tests\/(?:[^/]+\.test|affected-repository|repeated-settings)\.mjs$/u,
   // Programs that a person runs to record what the linter for texts is compared with.
   /^\.agents\/skills\/skill-authoring\/scripts\/test\/support\/record-/u,
   /^(?:Dockerfile|LICENSE|\.editorconfig|\.gitignore|\.oxfmtrc\.json|turbo\.json)$/u,
