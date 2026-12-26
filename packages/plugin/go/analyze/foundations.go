@@ -185,16 +185,26 @@ func (analyzer *Analyzer) replacesLibrary(missing shimtspath.RootedFilePath) boo
 	}
 
 	folder := path.Dir(string(missing))
-	files := analyzer.program.TSProgram.Host().FS()
 
 	for name, digest := range libraryDigests() {
-		text, read := files.ReadFile(shimtspath.RootedFilePath(path.Join(folder, name)))
-		if !read || LibraryDigest(text) != digest {
+		if analyzer.hasOtherContracts(path.Join(folder, name), digest) {
 			return true
 		}
 	}
 
 	return false
+}
+
+// hasOtherContracts reports whether a file of a copy of the library says something
+// else than the one with this digest. A copy can lack the declarations for one kind of
+// module, because then no import finds any there, but both kinds need the internal file.
+func (analyzer *Analyzer) hasOtherContracts(name, digest string) bool {
+	text, exists := analyzer.program.TSProgram.Host().FS().ReadFile(shimtspath.RootedFilePath(name))
+	if !exists {
+		return path.Base(name) == internalDeclarations
+	}
+
+	return LibraryDigest(text) != digest
 }
 
 // needsProof reports whether a file that is missing in the program, because
@@ -245,6 +255,12 @@ func (analyzer *Analyzer) checkLibrary() {
 		}
 
 		analyzer.checkLibraryImports(file)
+		analyzer.checkLibraryAdditions(file)
+
+		// The imports of a declaration file bring only types.
+		if analyzer.isProjectFile(file) {
+			analyzer.checkLibraryScripts(file)
+		}
 	}
 }
 

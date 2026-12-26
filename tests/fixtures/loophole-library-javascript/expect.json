@@ -1,0 +1,27 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP900",
+        "file": "src/added.ts",
+        "line": 4,
+        "contains": [
+          "declare module \"@easter-proven-ts/types\" adds to the library, and nothing proves that its JavaScript does what is declared here; remove it"
+        ]
+      },
+      {
+        "code": "CP900",
+        "file": "src/entry.ts",
+        "line": 2,
+        "contains": [
+          "the import of \"#forever\" can load ./vendor/fake.js, which does not belong to the library of this plugin, so runForever could do anything; install @easter-proven-ts/types from the release of the plugin without a change"
+        ]
+      }
+    ]
+  },
+  "build": {
+    "exit": 2,
+    "notWritten": ["added.js", "entry.js"]
+  }
+}

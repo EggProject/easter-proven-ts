@@ -33,6 +33,8 @@ func (prover *prover) call(node *shimast.Node) value {
 
 	argumentNodes := node.Arguments()
 	arguments := prover.values(argumentNodes)
+	prover.recordCall(node, arguments)
+
 	calleeName := nodeText(prover.file, callee)
 
 	resolved := prover.analysedCallee(node, calleeName)

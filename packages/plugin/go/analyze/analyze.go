@@ -86,6 +86,9 @@ type Analyzer struct {
 	// libraryFiles remembers for each file with the name of a library file
 	// whether it is one (isLibraryFile).
 	libraryFiles map[*shimast.SourceFile]bool
+	// libraryScripts remembers for each path of a script whether its text is the
+	// JavaScript of the library (changedScript).
+	libraryScripts map[string]bool
 	// projectFiles are the files that belong to the project itself.
 	projectFiles   *projectFiles
 	contracts      map[*shimast.Node]*Contract
@@ -112,11 +115,15 @@ type Analyzer struct {
 	// library is every contract of the library, ordered by name, once read.
 	library          []*Contract
 	workingDirectory string
-	diagnostics      []driver.Diagnostic
-	options          configuration.Options
-	proved           int
+	// executions are what the runs of functions and modules showed.
+	executions  map[*shimast.Node]executionResult
+	diagnostics []driver.Diagnostic
+	options     configuration.Options
+	proved      int
 	// ownership applies the ownership rules and lets the prover rely on them.
 	ownership bool
+	// recursion proves that the calls of the project end.
+	recursion *recursionProof
 }
 
 // New creates an analyzer for program.
@@ -133,6 +140,7 @@ func New(
 		options:          options,
 		solver:           solver,
 		libraryFiles:     map[*shimast.SourceFile]bool{},
+		libraryScripts:   map[string]bool{},
 		projectFiles:     findProjectFiles(program, options),
 		contracts:        map[*shimast.Node]*Contract{},
 		shapes:           map[*shimast.Node]*shape{},
@@ -146,10 +154,12 @@ func New(
 		uses:             map[*shimast.SourceFile]map[*shimast.Symbol][]*shimast.Node{},
 		accessors:        nil,
 		listOperations:   nil,
+		executions:       map[*shimast.Node]executionResult{},
 		ownership:        true,
 		library:          nil,
 		diagnostics:      nil,
 		proved:           noneProved,
+		recursion:        nil,
 	}
 }
 
@@ -175,6 +185,8 @@ func (analyzer *Analyzer) Run() *Result {
 	analyzer.checkEncodings()
 	analyzer.checkFieldNames()
 
+	analyzer.recursion = newRecursionProof(analyzer)
+
 	for _, file := range analyzer.program.SourceFiles() {
 		if !analyzer.isProjectFile(file) {
 			continue
@@ -191,11 +203,17 @@ func (analyzer *Analyzer) Run() *Result {
 		analyzer.checkModuleOwnership(file)
 		analyzer.proveStatements(file, moduleTopLevel, file.AsNode(), file.Statements.Nodes)
 		analyzer.visit(edits, file, file.AsNode())
+		analyzer.warnAwaits(file)
 
 		if len(edits.edits) > settings.EmptyLength {
 			result.Rewritten[string(file.FileName())] = edits.render()
 		}
 	}
+
+	for _, file := range result.Files {
+		analyzer.checkTraversals(file)
+	}
+	analyzer.recursion.prove()
 
 	result.Diagnostics = analyzer.diagnostics
 	result.Proved = analyzer.proved
@@ -245,7 +263,7 @@ func (analyzer *Analyzer) report(file *shimast.SourceFile, node *shimast.Node, c
 
 	analyzer.diagnostics = append(
 		analyzer.diagnostics,
-		driver.NewLintDiagnostic(file, start, end, int32(code), driver.SeverityError, message),
+		driver.NewLintDiagnostic(file, start, end, int32(code), code.Severity(), message),
 	)
 }
 

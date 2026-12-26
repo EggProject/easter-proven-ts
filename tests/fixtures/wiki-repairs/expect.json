@@ -1,7 +1,80 @@
 {
   "check": {
     "exit": 0,
-    "diagnostics": []
+    "diagnostics": [
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/after-await.ts",
+        "line": 3
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/after-await.ts",
+        "line": 9
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/captured-parameter.ts",
+        "line": 12
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/endless-service.ts",
+        "line": 17
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/endless-service.ts",
+        "line": 17
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/endless-service.ts",
+        "line": 28
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/endless-service.ts",
+        "line": 28
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/endless-service.ts",
+        "line": 30
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/endless-service.ts",
+        "line": 31
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/endless-service.ts",
+        "line": 41
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/silent-round.ts",
+        "line": 9
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/silent-round.ts",
+        "line": 11
+      }
+    ]
   },
   "build": {
     "exit": 0
@@ -769,6 +842,73 @@
       "module": "plain-statements.js",
       "expression": "module.keptInATry(5)",
       "returns": 5
+    },
+    {
+      "module": "endless-recursion.js",
+      "expression": "module.countDown(3)",
+      "returns": 0
+    },
+    {
+      "module": "endless-recursion.js",
+      "expression": "module.countDown(NaN)",
+      "throws": "ContractViolation",
+      "message": "violated at countDown parameter count"
+    },
+    {
+      "module": "category-level.js",
+      "expression": "module.levelOf({ name: 'tea', parent: { name: 'drinks', parent: undefined } }, 10)",
+      "returns": 1
+    },
+    {
+      "module": "category-level.js",
+      "expression": "(() => { const tea = { name: 'tea' }; tea.parent = tea; return module.levelOf(tea, 10); })()",
+      "throws": "RangeError",
+      "message": "The categories go on above the limit."
+    },
+    {
+      "module": "growing-set.js",
+      "expression": "module.reachable('a', (name) => (name === 'a' ? ['b', 'c'] : ['a']))",
+      "returns": 3
+    },
+    {
+      "module": "growing-set.js",
+      "expression": "module.reachable('a', (name) => [`${name}a`])",
+      "throws": "RangeError",
+      "message": "More than 1000 names are reachable."
+    },
+    {
+      "module": "page-count.js",
+      "expression": "module.pageCount(25, 10)",
+      "returns": 3
+    },
+    {
+      "module": "page-count.js",
+      "expression": "module.pageCount(25, 0)",
+      "throws": "ContractViolation",
+      "message": "violated at pageCount parameter size"
+    },
+    {
+      "module": "endless-service.js",
+      "expression": "module.readOrder(async () => ({ text: 'tea', isLast: true }))",
+      "resolves": "tea"
+    },
+    {
+      "module": "endless-service.js",
+      "expression": "module.readOrder(async () => ({ text: '', isLast: false }))",
+      "rejects": "Error",
+      "message": "The order did not end within 1000 parts."
+    },
+    {
+      "module": "endless-service.js",
+      "expression": "module.takeOrders(async () => { throw new RangeError('the queue is closed'); }, async () => {})",
+      "rejects": "RangeError",
+      "message": "the queue is closed"
+    },
+    {
+      "module": "silent-round.js",
+      "expression": "module.closeWhenAsked(() => true, async () => { throw new RangeError('the door is locked'); })",
+      "rejects": "RangeError",
+      "message": "the door is locked"
     }
   ]
 }

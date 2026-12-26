@@ -1,3 +1,19 @@
 {
-  "check": { "exit": 0, "diagnostics": [] }
+  "check": {
+    "exit": 0,
+    "diagnostics": [
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/waiting.ts",
+        "line": 12
+      },
+      {
+        "code": "CP201",
+        "severity": "warning",
+        "file": "src/waiting.ts",
+        "line": 41
+      }
+    ]
+  }
 }

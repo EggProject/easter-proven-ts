@@ -1,0 +1,606 @@
+package analyze
+
+import (
+	"strings"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimscanner "github.com/microsoft/typescript-go/shim/scanner"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+)
+
+// The members of the project that syntax and the library run without a call in
+// the source.
+const (
+	toStringMember    = "toString"
+	valueOfMember     = "valueOf"
+	toJSONMember      = "toJSON"
+	nextMember        = "next"
+	returnMember      = "return"
+	doneValueMember   = "value"
+	constructorMember = "constructor"
+	prototypeMember   = "prototype"
+	ancestorMember    = "__proto__"
+)
+
+// followedSymbols are the well-known symbols whose members the graph runs where
+// the language runs them, except toStringTag, which is only read.
+func followedSymbols() map[string]bool {
+	return map[string]bool{
+		symbolMember("iterator"): true, symbolMember("asyncIterator"): true, symbolMember("hasInstance"): true,
+		symbolMember("toPrimitive"): true, symbolMember("dispose"): true, symbolMember("asyncDispose"): true,
+		symbolMember("toStringTag"): true,
+	}
+}
+
+// thisValue is what this can hold: the receivers of the function around it, or
+// the instances of the class whose field it initializes.
+func (flow *valueFlow) thisValue(node *shimast.Node, into *valueCell) {
+	child := node
+
+	for parent := node.Parent; parent != nil; child, parent = parent, parent.Parent {
+		if parent.Kind == shimast.KindArrowFunction || child == parent.Name() {
+			continue
+		}
+
+		if held := flow.receiversOf(parent, child); held != nil {
+			flow.move(held, into)
+
+			return
+		}
+	}
+}
+
+// receiversOf is what this holds directly inside of a node, or nil when the node
+// does not change this.
+func (flow *valueFlow) receiversOf(node, child *shimast.Node) *valueCell {
+	switch {
+	case isCode(node):
+		return flow.function(node).this
+	case node.Kind == shimast.KindClassStaticBlockDeclaration:
+		return flow.class(node.Parent).statics
+	case node.Kind == shimast.KindPropertyDeclaration && child == node.Initializer():
+		if isStaticMember(node) {
+			return flow.class(node.Parent).statics
+		}
+
+		return flow.class(node.Parent).self
+	default:
+		return nil
+	}
+}
+
+// superValue is the object of super.member: what the instances, or the class,
+// inherit from.
+func (flow *valueFlow) superValue(node *shimast.Node, into *valueCell) {
+	child := node
+
+	for parent := node.Parent; parent != nil; child, parent = parent, parent.Parent {
+		switch {
+		case isClass(parent) && isStaticMember(child):
+			flow.move(flow.class(parent).held.parents, into)
+
+			return
+		case isClass(parent):
+			flow.move(flow.class(parent).instance.parents, into)
+
+			return
+		case parent.Kind == shimast.KindObjectLiteralExpression:
+			flow.put(into, flow.unknown)
+
+			return
+		default:
+		}
+	}
+}
+
+// objectLiteral is a new object with the members that the literal names.
+func (flow *valueFlow) objectLiteral(node *shimast.Node, into *valueCell) {
+	if isPattern(node) {
+		return
+	}
+
+	held := newEntity(objectEntity, node)
+	flow.put(into, held)
+
+	for _, property := range node.Properties() {
+		switch property.Kind {
+		case shimast.KindSpreadAssignment:
+			flow.copyMembers(property, held, flow.of(property.Expression()))
+		case shimast.KindShorthandPropertyAssignment:
+			value := flow.member(held, property.Name().Text())
+			if symbol := flow.graph.analyzer.checker.GetShorthandAssignmentValueSymbol(property); symbol != nil {
+				flow.symbolValue(property.Name(), flow.graph.analyzer.checker.SkipAlias(symbol), value)
+			}
+		case shimast.KindPropertyAssignment:
+			flow.move(flow.of(property.Initializer()), flow.memberCell(held, property, ""))
+		default:
+			flow.method(held, property, flow.singleValue(held))
+		}
+	}
+}
+
+// isPattern reports whether a literal is the target of an assignment.
+func isPattern(node *shimast.Node) bool { return isWriteTarget(node) }
+
+// memberCell is the cell of the member that a declaration names, or the cell of
+// every member when the name is not known.
+func (flow *valueFlow) memberCell(held *entity, declaration *shimast.Node, prefix string) *valueCell {
+	name, known := flow.memberName(declaration.Name())
+	if !known {
+		if declaration.Name().Kind == shimast.KindComputedPropertyName {
+			flow.convert(declaration, declaration.Name().Expression())
+		}
+
+		return flow.member(held, prefix+anyMember)
+	}
+
+	if name == ancestorMember {
+		return held.parents
+	}
+
+	if strings.HasPrefix(name, symbolPrefix) && !followedSymbols()[name] {
+		flow.undecideOnce(declaration, false, "the library runs "+name+" where the call graph does not follow it")
+	}
+
+	return flow.member(held, prefix+name)
+}
+
+// method adds a method or an accessor to an entity; this holds its receivers.
+func (flow *valueFlow) method(held *entity, declaration *shimast.Node, this *valueCell) {
+	if !isCode(declaration) {
+		return
+	}
+
+	prefix := ""
+
+	switch declaration.Kind {
+	case shimast.KindGetAccessor:
+		prefix = getterPrefix
+	case shimast.KindSetAccessor:
+		prefix = setterPrefix
+	default:
+	}
+
+	made := flow.function(declaration)
+	flow.move(this, made.this)
+	flow.put(flow.memberCell(held, declaration, prefix), made.held)
+}
+
+// arrayLiteral is a new list with the values of the elements.
+func (flow *valueFlow) arrayLiteral(node *shimast.Node, into *valueCell) {
+	if isPattern(node) {
+		return
+	}
+
+	elements := newCell()
+	flow.put(into, flow.listOf(node, elements))
+
+	for _, element := range node.AsArrayLiteralExpression().Elements.Nodes {
+		if element.Kind == shimast.KindSpreadElement {
+			flow.move(flow.iterate(element, flow.of(element.Expression())), elements)
+		} else {
+			flow.move(flow.of(element), elements)
+		}
+	}
+}
+
+func (flow *valueFlow) conditional(node *shimast.Node, into *valueCell) {
+	conditional := node.AsConditionalExpression()
+	flow.move(flow.of(conditional.WhenTrue), into)
+	flow.move(flow.of(conditional.WhenFalse), into)
+}
+
+// binary is an operator with two operands: an assignment, a choice between the
+// operands, or an operator that converts them.
+func (flow *valueFlow) binary(node *shimast.Node, into *valueCell) {
+	expression := node.AsBinaryExpression()
+	left, right := expression.Left, expression.Right
+
+	switch kind := expression.OperatorToken.Kind; kind {
+	case shimast.KindCommaToken:
+		flow.move(flow.of(right), into)
+	case shimast.KindEqualsToken:
+		flow.assign(left, flow.of(right))
+		flow.move(flow.of(right), into)
+	case shimast.KindAmpersandAmpersandEqualsToken, shimast.KindBarBarEqualsToken,
+		shimast.KindQuestionQuestionEqualsToken:
+		flow.assign(left, flow.of(right))
+		flow.move(flow.of(left), into)
+		flow.move(flow.of(right), into)
+	case shimast.KindAmpersandAmpersandToken, shimast.KindBarBarToken, shimast.KindQuestionQuestionToken:
+		flow.move(flow.of(left), into)
+		flow.move(flow.of(right), into)
+	case shimast.KindEqualsEqualsEqualsToken, shimast.KindExclamationEqualsEqualsToken:
+	case shimast.KindInKeyword:
+		if left.Kind != shimast.KindPrivateIdentifier {
+			flow.convert(node, left)
+		}
+	case shimast.KindInstanceOfKeyword:
+		flow.runMember(node, flow.of(right), symbolMember("hasInstance"), []*valueCell{flow.of(left)}, newCell())
+	default:
+		flow.convert(node, left)
+		flow.convert(node, right)
+
+		if isAssignmentOperator(kind) {
+			flow.assign(left, newCell())
+		}
+	}
+}
+
+func (flow *valueFlow) unary(node *shimast.Node, _ *valueCell) {
+	changed, operator := operandAndOperator(node)
+	if operator == shimast.KindExclamationToken {
+		return
+	}
+
+	flow.convert(node, changed)
+
+	if operator == shimast.KindPlusPlusToken || operator == shimast.KindMinusMinusToken {
+		flow.assign(changed, newCell())
+	}
+}
+
+// operandAndOperator is the operand and the operator of a unary expression.
+func operandAndOperator(node *shimast.Node) (*shimast.Node, shimast.Kind) {
+	if node.Kind == shimast.KindPrefixUnaryExpression {
+		return node.AsPrefixUnaryExpression().Operand, node.AsPrefixUnaryExpression().Operator
+	}
+
+	return node.AsPostfixUnaryExpression().Operand, node.AsPostfixUnaryExpression().Operator
+}
+
+func (flow *valueFlow) template(node *shimast.Node, _ *valueCell) {
+	for _, span := range node.AsTemplateExpression().TemplateSpans.Nodes {
+		flow.convert(span, span.Expression())
+	}
+}
+
+// convert runs what the conversion of an expression to a text or a number runs.
+func (flow *valueFlow) convert(site, expression *shimast.Node) {
+	flow.convertValue(site, flow.of(expression))
+}
+
+// convertValue runs what the conversion of a value to a text or a number runs. A
+// list converts its elements.
+func (flow *valueFlow) convertValue(site *shimast.Node, value *valueCell) {
+	if _, isNew := flow.result(site, value, toStringMember); !isNew {
+		return
+	}
+
+	for _, name := range []string{toStringMember, valueOfMember, symbolMember("toPrimitive")} {
+		flow.runMember(site, value, name, noArguments(), newCell())
+	}
+
+	flow.each(value, func(held *entity) {
+		if held.kind == objectEntity && !isClass(held.node) {
+			flow.convertValue(site, flow.member(held, elementsMember))
+		}
+	})
+}
+
+// handling is a value that a place of the source handles in one way.
+type handling struct {
+	site  *shimast.Node
+	value *valueCell
+	way   string
+}
+
+// result is the cell of what a place makes of a value in one way, and whether
+// it is new.
+func (flow *valueFlow) result(site *shimast.Node, value *valueCell, way string) (*valueCell, bool) {
+	step := handling{site: site, value: value, way: way}
+	if cell, found := flow.handled[step]; found {
+		return cell, false
+	}
+
+	cell := newCell()
+	flow.handled[step] = cell
+
+	return cell, true
+}
+
+// iterate is what the iteration of a value gives. An iterator of the project
+// runs in it.
+func (flow *valueFlow) iterate(site *shimast.Node, value *valueCell) *valueCell {
+	elements, isNew := flow.result(site, value, nextMember)
+	if !isNew {
+		return elements
+	}
+
+	iterators := newCell()
+
+	flow.each(value, func(held *entity) { flow.elementsOf(held, elements) })
+	flow.runMember(site, value, symbolMember("iterator"), noArguments(), iterators)
+	flow.runMember(site, value, symbolMember("asyncIterator"), noArguments(), iterators)
+	flow.each(iterators, func(held *entity) { flow.elementsOf(held, elements) })
+	flow.runIterator(site, iterators, elements)
+
+	return elements
+}
+
+// elementsOf adds the elements of an entity.
+func (flow *valueFlow) elementsOf(held *entity, elements *valueCell) {
+	switch held.kind {
+	case outsideEntity, unknownEntity, packageEntity:
+		flow.put(elements, held)
+	case functionEntity, classEntity, objectEntity, libraryEntity, resolverEntity:
+	}
+
+	flow.move(flow.member(held, elementsMember), elements)
+	flow.move(flow.member(held, anyMember), elements)
+}
+
+// runIterator runs next and return of iterators, and adds the values that they
+// give to elements.
+func (flow *valueFlow) runIterator(site *shimast.Node, iterators, elements *valueCell) {
+	rounds := newCell()
+	flow.runMember(site, iterators, nextMember, noArguments(), rounds)
+	flow.runMember(site, iterators, returnMember, noArguments(), rounds)
+
+	use := flow.newUse(site, rounds, elements)
+	use.name, use.named = doneValueMember, true
+	flow.each(rounds, func(held *entity) { flow.read(held, use) })
+}
+
+// settle is what awaiting a value gives. The method then of an object of the
+// project runs in it.
+func (flow *valueFlow) settle(site *shimast.Node, value *valueCell) *valueCell {
+	settled, isNew := flow.result(site, value, thenMethod)
+	if isNew {
+		flow.move(value, settled)
+		flow.runMember(site, value, thenMethod, []*valueCell{flow.singleValue(flow.resolver(site, settled))}, settled)
+	}
+
+	return settled
+}
+
+// resolver is a function that settles a Promise at a place with what it gets.
+func (flow *valueFlow) resolver(site *shimast.Node, settles *valueCell) *entity {
+	held, found := flow.resolvers[site]
+	if !found {
+		held = newEntity(resolverEntity, site)
+		held.settles = newCell()
+		flow.resolvers[site] = held
+	}
+
+	flow.move(held.settles, settles)
+
+	return held
+}
+
+func (flow *valueFlow) await(node *shimast.Node, into *valueCell) {
+	flow.move(flow.settle(node, flow.of(node.Expression())), into)
+}
+
+// yield hands a value to the code that reads the generator, and gives what that
+// code passes to next.
+func (flow *valueFlow) yield(node *shimast.Node, into *valueCell) {
+	flow.put(into, flow.outside)
+
+	function := nearestFunction(node)
+	if function == nil {
+		return
+	}
+
+	made := flow.function(function)
+	flow.move(flow.member(made.iterator, elementsMember), into)
+
+	operand := node.Expression()
+
+	switch {
+	case operand == nil:
+	case node.AsYieldExpression().AsteriskToken != nil:
+		flow.move(flow.iterate(node, flow.of(operand)), made.yields)
+	case isAsync(function):
+		flow.move(flow.settle(node, flow.of(operand)), made.yields)
+	default:
+		flow.move(flow.of(operand), made.yields)
+	}
+}
+
+// jsx is an element: a package creates it and runs the component. The elements
+// inside of an element belong to its report.
+func (flow *valueFlow) jsx(node *shimast.Node, into *valueCell) {
+	flow.put(into, flow.foreign(node))
+
+	if !isInsideElement(node) {
+		flow.undecideOnce(node, true, "a package creates and renders the element")
+	}
+
+	tag := node
+	if node.Kind == shimast.KindJsxElement {
+		tag = node.AsJsxElement().OpeningElement
+	}
+
+	if tag.Kind == shimast.KindJsxFragment {
+		return
+	}
+
+	component := tag.TagName()
+	if component.Kind != shimast.KindPropertyAccessExpression &&
+		(component.Kind != shimast.KindIdentifier || shimscanner.IsIntrinsicJsxName(component.Text())) {
+		return
+	}
+
+	flow.each(flow.of(component), func(target *entity) {
+		flow.runHidden(node, target, newCell(), []*valueCell{flow.singleValue(flow.outside)}, newCell())
+	})
+}
+
+// isInsideElement reports whether an element is a part of another element, and no
+// function stands between them.
+func isInsideElement(node *shimast.Node) bool {
+	for parent := node.Parent; parent != nil && !isCode(parent); parent = parent.Parent {
+		if parent.Kind == shimast.KindJsxElement || parent.Kind == shimast.KindJsxSelfClosingElement ||
+			parent.Kind == shimast.KindJsxFragment {
+			return true
+		}
+	}
+
+	return false
+}
+
+// visit follows a node and everything in it. Types and declarations of what
+// exists elsewhere run nothing.
+func (flow *valueFlow) visit(node *shimast.Node) {
+	if isTypeNode(node) || node.Kind == shimast.KindInterfaceDeclaration ||
+		node.Kind == shimast.KindTypeAliasDeclaration || isStatement(node) && isAmbient(node) {
+		return
+	}
+
+	switch {
+	case isCode(node):
+		flow.function(node)
+	case isClass(node):
+		flow.class(node)
+	default:
+		flow.statement(node)
+	}
+
+	if _, isExpression := flow.kinds[node.Kind]; isExpression && node.Kind != shimast.KindIdentifier &&
+		node.Kind != shimast.KindThisKeyword && node.Kind != shimast.KindSuperKeyword {
+		flow.of(node)
+	}
+
+	node.ForEachChild(func(child *shimast.Node) bool {
+		flow.visit(child)
+
+		return false
+	})
+}
+
+// statement follows a statement or a declaration.
+func (flow *valueFlow) statement(node *shimast.Node) {
+	switch node.Kind {
+	case shimast.KindVariableDeclaration:
+		flow.variableDeclaration(node)
+	case shimast.KindReturnStatement:
+		if function := nearestFunction(node); node.Expression() != nil && function != nil {
+			flow.returned(node, function, node.Expression())
+		}
+	case shimast.KindThrowStatement:
+		flow.move(flow.of(node.Expression()), flow.thrown)
+	case shimast.KindCatchClause:
+		if caught := node.AsCatchClause().VariableDeclaration; caught != nil {
+			flow.bind(caught.Name(), flow.thrown)
+		}
+	case shimast.KindForOfStatement:
+		flow.forOf(node)
+	case shimast.KindForInStatement:
+		if target := node.AsForInOrOfStatement().Initializer; target.Kind != shimast.KindVariableDeclarationList {
+			flow.assign(target, newCell())
+		}
+	case shimast.KindExportAssignment:
+		if symbol := node.Symbol(); symbol != nil {
+			flow.move(flow.of(node.Expression()), flow.variable(symbol))
+		}
+	case shimast.KindDecorator:
+		flow.undecideOnce(node, false, "a decorator is not analysed")
+		flow.each(flow.of(node.Expression()), func(target *entity) {
+			flow.runHidden(node, target, newCell(), []*valueCell{flow.singleValue(flow.outside)}, newCell())
+		})
+	default:
+	}
+}
+
+// variableDeclaration gives the initializer to the names. Leaving the block of a
+// using declaration runs the method that disposes of the value.
+func (flow *valueFlow) variableDeclaration(node *shimast.Node) {
+	if node.Initializer() == nil {
+		return
+	}
+
+	value := flow.of(node.Initializer())
+	flow.bind(node.Name(), value)
+
+	if node.Parent != nil && node.Parent.Flags&shimast.NodeFlagsUsing != noFlags {
+		flow.runMember(node, value, symbolMember("dispose"), noArguments(), newCell())
+		flow.runMember(node, value, symbolMember("asyncDispose"), noArguments(), newCell())
+	}
+}
+
+// forOf gives the elements of the iterated value to the variable of the loop.
+func (flow *valueFlow) forOf(node *shimast.Node) {
+	loop := node.AsForInOrOfStatement()
+
+	elements := flow.iterate(node, flow.of(loop.Expression))
+	if isForAwait(node) {
+		elements = flow.settle(node, elements)
+	}
+
+	if loop.Initializer.Kind != shimast.KindVariableDeclarationList {
+		flow.assign(loop.Initializer, elements)
+
+		return
+	}
+
+	for _, declaration := range loop.Initializer.AsVariableDeclarationList().Declarations.Nodes {
+		flow.bind(declaration.Name(), elements)
+	}
+}
+
+// returned gives an expression to the result of a function.
+func (flow *valueFlow) returned(site, function, expression *shimast.Node) {
+	made, value := flow.function(function), flow.of(expression)
+	if isAsync(function) {
+		value = flow.settle(site, value)
+	}
+
+	if isGenerator(function) {
+		flow.move(value, made.yields)
+	} else {
+		flow.move(value, made.result)
+	}
+}
+
+// function is what a function of the project gets and gives. The first use
+// connects its parameters with the names that they declare.
+func (flow *valueFlow) function(node *shimast.Node) *functionFlow {
+	if made, found := flow.functions[node]; found {
+		return made
+	}
+
+	made := &functionFlow{
+		held: newEntity(functionEntity, node), this: newCell(), passed: newCell(), parameters: nil,
+		result: newCell(), yields: newCell(), iterator: newEntity(objectEntity, node),
+	}
+	flow.functions[node] = made
+	flow.move(made.yields, flow.member(made.iterator, elementsMember))
+	flow.put(made.passed, flow.outside)
+
+	for _, parameter := range node.Parameters() {
+		cell := flow.singleValue(flow.outside)
+		made.parameters = append(made.parameters, cell)
+
+		value := newCell()
+		if parameter.AsParameterDeclaration().DotDotDotToken != nil {
+			flow.put(value, flow.listOf(parameter, made.passed))
+		} else {
+			flow.move(cell, value)
+		}
+
+		if parameter.Initializer() != nil {
+			flow.move(flow.of(parameter.Initializer()), value)
+		}
+
+		flow.bind(parameter.Name(), value)
+	}
+
+	if body := node.Body(); body.Kind != shimast.KindBlock {
+		flow.returned(body, node, body)
+	}
+
+	return made
+}
+
+// firstParameter is the number of parameters named this before the first one that
+// gets an argument.
+func firstParameter(function *shimast.Node) int {
+	if parameters := function.Parameters(); len(parameters) > settings.EmptyLength &&
+		isThisParameter(parameters[settings.FirstElement]) {
+		return singleParameter
+	}
+
+	return settings.EmptyLength
+}

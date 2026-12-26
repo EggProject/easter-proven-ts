@@ -1,0 +1,354 @@
+package analyze
+
+import (
+	"slices"
+	"strings"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
+)
+
+// prove decides every part of the call graph and reports the calls whose end is
+// not known.
+func (proof *recursionProof) prove() {
+	for _, part := range proof.graph.inOrder {
+		proof.provePart(part)
+	}
+
+	for index, call := range proof.graph.undecided {
+		if (index == settings.EmptyLength || proof.graph.undecided[index-singleMember].site != call.site) &&
+			!proof.isPartOfReport(call) {
+			proof.reportUndecided(proof.graph.undecided[index:])
+		}
+	}
+}
+
+// isPartOfReport reports whether a call that nobody wrote, such as a conversion
+// of what a package gives, stands around or inside of a call that is reported
+// because it waits for the analysis of packages.
+func (proof *recursionProof) isPartOfReport(call undecidedCall) bool {
+	return call.waiting && call.reason == hiddenRun && slices.ContainsFunc(
+		proof.graph.undecided, func(other undecidedCall) bool {
+			return other.waiting && other.reason != hiddenRun && sourceFileOf(other.site) == sourceFileOf(call.site) &&
+				(other.site.Pos() >= call.site.Pos() && other.site.End() <= call.site.End() ||
+					call.site.Pos() >= other.site.Pos() && call.site.End() <= other.site.End())
+		},
+	)
+}
+
+// reportUndecided reports the first call of a list with all of its reasons.
+func (proof *recursionProof) reportUndecided(calls []undecidedCall) {
+	site := calls[settings.FirstElement].site
+	file := sourceFileOf(site)
+	report := diagnostic.UndecidedCallReport{
+		Location: proof.analyzer.location(file, site), Function: codeName(proof.graph.runner(site)),
+		Call: shortened(nodeText(file, site)), Reason: "", Waiting: true,
+	}
+
+	var reasons []string
+
+	for _, call := range calls {
+		if call.site != site {
+			break
+		}
+
+		reasons = append(reasons, call.reason)
+		report.Waiting = report.Waiting && call.waiting
+	}
+
+	report.Reason = strings.Join(reasons, "; ")
+	proof.analyzer.report(file, site, diagnostic.Unproven, report.Format())
+}
+
+// shortened is the first line of a text.
+func shortened(text string) string {
+	line, _, _ := strings.Cut(text, "\n")
+
+	return line
+}
+
+// provePart proves that the calls between the codes of a part end, first with the
+// parameters at the same position, then with all pairs of parameters.
+func (proof *recursionProof) provePart(part *recursivePart) {
+	if alwaysFalls(proof.changes(part, false)) || alwaysFalls(proof.changes(part, true)) {
+		return
+	}
+
+	first := part.runs[settings.FirstElement]
+	report := diagnostic.RecursionReport{
+		Location: "", Function: codeName(first.from), Chain: proof.chain(part), Repeated: "",
+	}
+	site, code := first.site, diagnostic.Unproven
+
+	if repeated := proof.repeated(part); repeated != nil {
+		start := repeated.chain[settings.FirstElement]
+		site, code = start.site, diagnostic.Disproved
+		report.Function, report.Repeated = codeName(start.from), repeated.arguments
+		report.Chain = []string{codeName(start.from)}
+
+		for _, run := range repeated.chain {
+			report.Chain = append(report.Chain, codeName(run.code))
+		}
+	}
+
+	file := sourceFileOf(site)
+	report.Location = proof.analyzer.location(file, site)
+	proof.analyzer.report(file, site, code, report.Format())
+}
+
+// chain is a shortest chain of calls from the first code of a part to itself.
+func (proof *recursionProof) chain(part *recursivePart) []string {
+	first := part.runs[settings.FirstElement]
+	cameFrom := map[*shimast.Node]*shimast.Node{}
+	waiting := []*shimast.Node{first.code}
+	seen := map[*shimast.Node]bool{first.code: true}
+
+	for len(waiting) > settings.EmptyLength && !seen[first.from] {
+		code := waiting[settings.FirstElement]
+		waiting = waiting[singleMember:]
+
+		for _, run := range part.runs {
+			if run.from == code && !seen[run.code] {
+				seen[run.code] = true
+				cameFrom[run.code] = code
+				waiting = append(waiting, run.code)
+			}
+		}
+	}
+
+	names := []string{codeName(first.from)}
+	for code := first.from; code != nil && code != first.code; code = cameFrom[code] {
+		names = append(names, codeName(cameFrom[code]))
+	}
+
+	names = append(names, codeName(first.from))
+	slices.Reverse(names)
+
+	return names
+}
+
+// repeatedCall is a call that is reached again with the same arguments.
+type repeatedCall struct {
+	chain     []codeRun
+	arguments string
+}
+
+// repeated finds a call that provably repeats itself for ever: a cycle of
+// functions that read nothing but their parameters, and arguments with which each
+// of them calls the next one and the last one calls the first one with the
+// arguments that it started with. The first function is exported, so code outside
+// of the project can make this call.
+func (proof *recursionProof) repeated(part *recursivePart) *repeatedCall {
+	for _, code := range part.codes {
+		if !proof.isRepeatable(code) || !isExported(code) {
+			continue
+		}
+
+		if found := proof.repeatedFrom(part, code, nil); found != nil {
+			return found
+		}
+	}
+
+	return nil
+}
+
+// repeatedFrom continues a chain of calls that starts at a function.
+func (proof *recursionProof) repeatedFrom(part *recursivePart, start *shimast.Node, chain []codeRun) *repeatedCall {
+	last := start
+	if len(chain) > settings.EmptyLength {
+		last = chain[len(chain)-singleMember].code
+	}
+
+	for _, run := range part.runs {
+		if run.from != last || !run.direct || !proof.isRepeatable(run.code) ||
+			slices.ContainsFunc(chain, func(earlier codeRun) bool { return earlier.code == run.code }) {
+			continue
+		}
+
+		longer := append(slices.Clone(chain), run)
+		if run.code == start {
+			if found := proof.repeats(longer); found != nil {
+				return found
+			}
+
+			continue
+		}
+
+		if len(longer) < settings.RepeatedChainLimit {
+			if found := proof.repeatedFrom(part, start, longer); found != nil {
+				return found
+			}
+		}
+	}
+
+	return nil
+}
+
+// isExported reports whether code outside of the project can call a function.
+func isExported(code *shimast.Node) bool {
+	return code.ModifierFlags()&shimast.ModifierFlagsExport != noFlags
+}
+
+// repeats asks z3 for arguments with which a chain of calls comes back to its
+// first function with the arguments that it started with.
+func (proof *recursionProof) repeats(chain []codeRun) *repeatedCall {
+	query := smt.Query{Declarations: nil, Hypotheses: nil, Goal: smt.BooleanLiteral(false), Observe: nil}
+	start := chain[settings.FirstElement].from
+
+	for position, run := range chain {
+		calls := proof.calls[run.site]
+		if len(calls) != singleMember || len(calls[settings.FirstElement].arguments) != len(proof.entries[run.code]) {
+			return nil
+		}
+
+		call := calls[settings.FirstElement]
+		names := renamed(call.prover.declarations, position)
+		next := renamed(call.prover.declarations, position)
+
+		if following := position + singleMember; following < len(chain) {
+			next = renamed(proof.calls[chain[following].site][settings.FirstElement].prover.declarations, following)
+		} else {
+			next = renamed(proof.calls[chain[settings.FirstElement].site][settings.FirstElement].prover.declarations, 0)
+		}
+
+		for _, declaration := range call.prover.declarations {
+			query.Declarations = append(query.Declarations, smt.Declaration{
+				Name: names[declaration.Name].Text, Sort: declaration.Sort,
+			})
+		}
+
+		for _, hypothesis := range slices.Concat(call.prover.hypothesesAt(call.known, nil), call.path) {
+			query.Hypotheses = append(query.Hypotheses, smt.Substitute(hypothesis, names))
+		}
+
+		for index, argument := range call.arguments {
+			entry := proof.entries[run.code][index]
+			if !argument.value.isScalar() || !entry.value.isScalar() {
+				return nil
+			}
+
+			query.Hypotheses = append(query.Hypotheses, smt.Equal(
+				smt.Substitute(argument.value.term, names), smt.Substitute(entry.value.term, next),
+			))
+		}
+	}
+
+	names := renamed(proof.calls[chain[settings.FirstElement].site][settings.FirstElement].prover.declarations, 0)
+
+	for index, parameter := range start.Parameters() {
+		query.Observe = append(query.Observe, smt.Observed{
+			Label: parameter.Name().Text(), Term: smt.Substitute(proof.entries[start][index].value.term, names),
+		})
+	}
+
+	result, solveError := proof.analyzer.solver.Check(&query)
+	if solveError != nil || result.Status != smt.Disproved {
+		return nil
+	}
+
+	return &repeatedCall{chain: chain, arguments: renderModel(result.Model, "")}
+}
+
+// renamed gives the constants of the prover at a position of a chain names of
+// their own.
+func renamed(declarations []smt.Declaration, position int) map[string]smt.Term {
+	names := map[string]smt.Term{}
+	for _, declaration := range declarations {
+		names[declaration.Name] = smt.Variable(
+			"repeated"+strings.Repeat("next", position)+declaration.Name, declaration.Sort,
+		)
+	}
+
+	return names
+}
+
+// isRepeatable reports whether a function does the same thing for the same
+// arguments: every parameter is a number, a text or a boolean, the body reads
+// nothing but them and its own constants, and it calls nothing but the functions
+// of its part. Then nothing can change between two calls, and nothing before the
+// next call can throw or leave.
+func (proof *recursionProof) isRepeatable(code *shimast.Node) bool {
+	if !isCode(code) || isAsync(code) || isGenerator(code) || isClass(code.Parent) {
+		return false
+	}
+
+	if len(proof.entries[code]) != len(code.Parameters()) || slices.ContainsFunc(proof.entries[code], func(entry sizedValue) bool {
+		return !entry.value.isScalar() || entry.value.mayBeAbsent()
+	}) {
+		return false
+	}
+
+	return proof.readsOnlyItself(code, code.Body())
+}
+
+// readsOnlyItself reports whether code of a function has only syntax that reads
+// its parameters and constants, computes with them and calls its own part.
+func (proof *recursionProof) readsOnlyItself(code, node *shimast.Node) bool {
+	if isTypeNode(node) {
+		return true
+	}
+
+	switch node.Kind {
+	case shimast.KindIdentifier:
+		return proof.isOwnConstant(code, node)
+	case shimast.KindBlock, shimast.KindReturnStatement, shimast.KindIfStatement, shimast.KindVariableStatement,
+		shimast.KindVariableDeclarationList, shimast.KindVariableDeclaration, shimast.KindExpressionStatement,
+		shimast.KindEmptyStatement, shimast.KindParenthesizedExpression, shimast.KindAsExpression,
+		shimast.KindSatisfiesExpression, shimast.KindNonNullExpression, shimast.KindConditionalExpression,
+		shimast.KindPrefixUnaryExpression, shimast.KindStringLiteral, shimast.KindNumericLiteral,
+		shimast.KindNoSubstitutionTemplateLiteral, shimast.KindTrueKeyword, shimast.KindFalseKeyword,
+		shimast.KindQuestionToken, shimast.KindColonToken:
+	case shimast.KindBinaryExpression:
+		operator := node.AsBinaryExpression().OperatorToken.Kind
+		if isAssignmentOperator(operator) || operator == shimast.KindInstanceOfKeyword || operator == shimast.KindInKeyword {
+			return false
+		}
+
+		return proof.readsOnlyItself(code, node.AsBinaryExpression().Left) &&
+			proof.readsOnlyItself(code, node.AsBinaryExpression().Right)
+	case shimast.KindCallExpression:
+		runs := proof.graph.runs[code]
+		if !slices.ContainsFunc(runs, func(run codeRun) bool { return run.site == node && run.direct }) ||
+			slices.ContainsFunc(runs, func(run codeRun) bool {
+				return run.site == node && proof.graph.component(run.code) != proof.graph.component(code)
+			}) {
+			return false
+		}
+
+		return !slices.ContainsFunc(node.Arguments(), func(argument *shimast.Node) bool {
+			return !proof.readsOnlyItself(code, argument)
+		})
+	default:
+		return false
+	}
+
+	only := true
+
+	node.ForEachChild(func(child *shimast.Node) bool {
+		only = only && proof.readsOnlyItself(code, child)
+
+		return !only
+	})
+
+	return only
+}
+
+// isOwnConstant reports whether a name is a parameter or a constant of a
+// function that nothing assigns.
+func (proof *recursionProof) isOwnConstant(code, name *shimast.Node) bool {
+	symbol := proof.analyzer.checker.GetSymbolAtLocation(name)
+	if symbol == nil || symbol.ValueDeclaration() == nil {
+		return false
+	}
+
+	declaration := symbol.ValueDeclaration()
+	if declaration.Kind == shimast.KindParameter {
+		return declaration.Parent == code && !assignedNames(code.Body())[name.Text()]
+	}
+
+	return declaration.Kind == shimast.KindVariableDeclaration && nearestFunction(declaration) == code &&
+		declaration.Parent.Flags&shimast.NodeFlagsConst != noFlags
+}
