@@ -83,21 +83,22 @@ func TestDisprovedCarriesCounterexample(test *testing.T) {
 	}
 }
 
-// TestUnsettledStatesTheAwait verifies the CP201 rendering.
-func TestUnsettledStatesTheAwait(test *testing.T) {
+// TestUnsettledStatesThePlace verifies the CP201 rendering.
+func TestUnsettledStatesThePlace(test *testing.T) {
 	test.Parallel()
 
 	report := diagnostic.UnsettledReport{
 		Location: "src/b.ts:7",
 		Function: "render",
+		Place:    "yield",
 		Promise:  "the awaited Promise",
 		Awaited:  "lookupPrice(price)",
 	}
 
-	want := "[CP201] Not proven that render goes on after this await.\n" +
+	want := "[CP201] Not proven that render goes on after this yield.\n" +
 		"  at:        src/b.ts:7\n" +
 		"  function:  render\n" +
-		"  reason:    the proof that the program goes on stops at this await, because it is not proven that " +
+		"  reason:    the proof that the program goes on stops at this yield, because it is not proven that " +
 		"the awaited Promise settles; the build does not fail for this\n" +
 		"  awaited:   lookupPrice(price)"
 	if message := report.Format(); message != want {

@@ -18,6 +18,7 @@ import (
 
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/analyze"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/configuration"
+	"github.com/EggProject/easter-proven-ts/packages/plugin/go/diagnostic"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/smt"
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/solvers"
@@ -343,11 +344,13 @@ func write(
 }
 
 // withoutSolverFailures drops the per-obligation solver failures of a solver
-// that is missing or not the pinned one, which is reported once as CP900.
+// that is missing or not the pinned one, which is reported once as CP900. Only an
+// obligation can fail so: the message of another code can show source text with
+// the same words.
 func withoutSolverFailures(diagnostics []driver.Diagnostic) []driver.Diagnostic {
 	kept := make([]driver.Diagnostic, settings.EmptyLength, len(diagnostics))
 	for _, reported := range diagnostics {
-		if !strings.Contains(reported.Message, "the solver failed") {
+		if reported.Code != int32(diagnostic.Unproven) || !strings.Contains(reported.Message, "the solver failed") {
 			kept = append(kept, reported)
 		}
 	}
@@ -389,10 +392,7 @@ func emit(commandFlags flags, result *analyze.Result) int {
 	return exitSuccess
 }
 
-// warningCategory is the severity of a warning in the envelope of a transform.
-const warningCategory = "warning"
-
-// envelopeDiagnostic is a warning in the envelope of a transform, in the form
+// envelopeDiagnostic is a diagnostic in the envelope of a transform, in the form
 // ttsc reads (ITtscCompilerDiagnostic).
 type envelopeDiagnostic struct {
 	Start     *int   `json:"start,omitempty"`
@@ -405,19 +405,26 @@ type envelopeDiagnostic struct {
 	Code      int32  `json:"code"`
 }
 
-// envelopeWarnings writes warnings in the form of the envelope.
-func envelopeWarnings(warnings []driver.Diagnostic) []envelopeDiagnostic {
-	written := make([]envelopeDiagnostic, settings.EmptyLength, len(warnings))
-	for _, warning := range warnings {
+// envelopeDiagnostics writes diagnostics in the form of the envelope. The category
+// follows from the severity, because ttsc fails a build only for an error: one
+// that is written as a warning would pass.
+func envelopeDiagnostics(reported []driver.Diagnostic) []envelopeDiagnostic {
+	written := make([]envelopeDiagnostic, settings.EmptyLength, len(reported))
+	for _, one := range reported {
+		category := "warning"
+		if one.IsError() {
+			category = "error"
+		}
+
 		written = append(written, envelopeDiagnostic{
-			Start:     warning.Start,
-			Length:    warning.Length,
-			File:      warning.File,
-			Category:  warningCategory,
-			Message:   warning.Message,
-			Line:      warning.Line,
-			Character: warning.Column,
-			Code:      warning.Code,
+			Start:     one.Start,
+			Length:    one.Length,
+			File:      one.File,
+			Category:  category,
+			Message:   one.Message,
+			Line:      one.Line,
+			Character: one.Column,
+			Code:      one.Code,
 		})
 	}
 
@@ -441,7 +448,7 @@ func transform(commandFlags flags, result *analyze.Result, binary *solvers.Binar
 		HostInputHashes:    binary.Digests,
 		HostInputRealpaths: binary.RealPaths,
 		HostInputs:         slices.Sorted(maps.Keys(binary.Digests)),
-		Diagnostics:        envelopeWarnings(warnings),
+		Diagnostics:        envelopeDiagnostics(warnings),
 	}
 	// Every analysed file is listed, unchanged ones with their own text:
 	// bundler adapters treat a missing entry as a file outside the program

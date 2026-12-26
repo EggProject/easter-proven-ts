@@ -54,7 +54,8 @@ func All() []Information {
 		{
 			Code: UnsettledPromise,
 			Summary: "a warning, which does not fail the build: not proven that the program goes on after an " +
-				"await, because it is not proven that the awaited Promise settles",
+				"await, or after a yield or a return of an async generator, because it is not proven that the " +
+				"awaited Promise settles",
 		},
 		{
 			Code:    InvalidContractDefinition,
@@ -127,12 +128,15 @@ func (right *UnprovenReport) Format() string {
 	return Message(Unproven, builder.String())
 }
 
-// UnsettledReport describes a CP201 warning: the await at which the proof that
+// UnsettledReport describes a CP201 warning: the place at which the proof that
 // the program goes on stops.
 type UnsettledReport struct {
 	Location string
 	Function string
-	// Promise says what the await waits for: "the awaited Promise".
+	// Place is the keyword that waits: "await", or "yield", "yield*" and
+	// "return" of an async generator.
+	Place string
+	// Promise says what the place waits for: "the awaited Promise".
 	Promise string
 	// Awaited is the source text of the awaited expression.
 	Awaited string
@@ -142,13 +146,14 @@ type UnsettledReport struct {
 // its source text can have several lines.
 func (right *UnsettledReport) Format() string {
 	var builder strings.Builder
-	fmt.Fprintf(&builder, "Not proven that %s goes on after this await.\n", right.Function)
+	fmt.Fprintf(&builder, "Not proven that %s goes on after this %s.\n", right.Function, right.Place)
 	fmt.Fprintf(&builder, "  at:        %s\n", right.Location)
 	fmt.Fprintf(&builder, "  function:  %s\n", right.Function)
 	fmt.Fprintf(
 		&builder,
-		"  reason:    the proof that the program goes on stops at this await, because it is not proven that %s "+
+		"  reason:    the proof that the program goes on stops at this %s, because it is not proven that %s "+
 			"settles; the build does not fail for this\n",
+		right.Place,
 		right.Promise,
 	)
 	fmt.Fprintf(&builder, "  awaited:   %s", right.Awaited)

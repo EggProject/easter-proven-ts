@@ -20,6 +20,8 @@ import (
 const (
 	settlingSource  = "src/main.ts"
 	settlingLibrary = "src/index.d.ts"
+	// noLibrary is the text of a library that a test does not need.
+	noLibrary = "export {};\n"
 )
 
 // writeProjectFile writes a file of a project and the directories above it.
@@ -134,9 +136,25 @@ func headlines(test *testing.T, diagnostics []driver.Diagnostic) []string {
 	return lines
 }
 
+// expectWarnings fails unless the first lines of the warnings are the expected
+// ones, in this order.
+func expectWarnings(test *testing.T, warnings, expected []string) {
+	test.Helper()
+
+	if !slices.Equal(warnings, expected) {
+		test.Errorf("got\n%s\nwant\n%s", strings.Join(warnings, newline), strings.Join(expected, newline))
+	}
+}
+
 // warningIn is the first line of the warning of an await in a function.
 func warningIn(function string) string {
-	return "[CP201] Not proven that " + function + " goes on after this await."
+	return waitingIn(function, "await")
+}
+
+// waitingIn is the first line of the warning of a place in a function that
+// waits: an await, or a yield or a return of an async generator.
+func waitingIn(function, place string) string {
+	return "[CP201] Not proven that " + function + " goes on after this " + place + "."
 }
 
 // TestEveryAwaitIsWarned verifies that each form that waits gives one warning
@@ -171,7 +189,7 @@ export function without(): void {
   void waiting;
 }
 export const text: string = await waiting;
-`, "export {};\n")
+`, noLibrary)
 
 	inRounds := warningIn("rounds")
 
@@ -180,9 +198,95 @@ export const text: string = await waiting;
 		inRounds, inRounds, inRounds, inRounds, inRounds, inRounds, inRounds,
 		warningIn(moduleTopLevel),
 	}
-	if !slices.Equal(warnings, expected) {
-		test.Errorf("got\n%s\nwant\n%s", strings.Join(warnings, newline), strings.Join(expected, newline))
+	expectWarnings(test, warnings, expected)
+}
+
+// TestAsyncGeneratorWaitsAreWarned verifies that a yield and a return of an
+// async generator give a warning when their value can be a Promise, because the
+// generator awaits it there: also a Promise that an assertion calls a text, a
+// value of the type void, which an async function can give, and an object, whose
+// type can hide the method then. A yield* waits for each Promise of the other
+// generator. An await in the operand has its own warning, and what it gives is
+// never a Promise.
+func TestAsyncGeneratorWaitsAreWarned(test *testing.T) {
+	test.Parallel()
+
+	warnings := warningsOfSource(test, `
+declare const waiting: Promise<string>;
+declare const unknown: unknown;
+declare const hidden: { readonly name: string };
+declare const nothing: () => void;
+declare const either: string | Promise<string>;
+declare const nested: AsyncGenerator<string>;
+export async function* yields(): AsyncGenerator<unknown> {
+  yield waiting;
+  yield (waiting as unknown as string);
+  yield unknown;
+  yield hidden;
+  yield nothing();
+  yield either;
+  yield { ...hidden };
+  yield { then(resolve: (value: number) => void): void { resolve(1); } };
+}
+export async function* delegates(): AsyncGenerator<unknown> {
+  yield* nested;
+  yield* [waiting];
+}
+export async function* returns(): AsyncGenerator<string, string> {
+  try { return waiting; } finally { void 0; }
+}
+export async function* awaits(): AsyncGenerator<unknown> {
+  yield await waiting;
+}
+export class Shop {
+  async *prices(): AsyncGenerator<unknown> { yield waiting; }
+}
+`, noLibrary)
+
+	inYields := waitingIn("yields", "yield")
+
+	expected := []string{
+		inYields, inYields, inYields, inYields, inYields, inYields, inYields, inYields,
+		waitingIn("delegates", "yield*"), waitingIn("delegates", "yield*"),
+		waitingIn("returns", "return"),
+		waitingIn("awaits", "await"),
+		waitingIn("Shop.prices", "yield"),
 	}
+	expectWarnings(test, warnings, expected)
+}
+
+// TestValuesThatAreNoPromiseAreNotWarned verifies that no warning stands where
+// nothing waits: a yield and a return of an async generator with a value that is
+// never an object, that is written there as an object or a list, or without a
+// value, and those of the functions that do not await them, also inside of an
+// async generator.
+func TestValuesThatAreNoPromiseAreNotWarned(test *testing.T) {
+	test.Parallel()
+
+	warnings := warningsOfSource(test, `
+declare const waiting: Promise<string>;
+declare const branded: string & { readonly brand: "name" };
+export async function* values(count: number, text: string | undefined): AsyncGenerator<unknown, unknown> {
+  yield 1;
+  yield branded;
+  yield { name: text, nested: { waiting } };
+  yield [waiting];
+  yield count > 1;
+  yield text;
+  yield;
+  yield null;
+  if (count > 2) { return; }
+  const inner = async (): Promise<string> => { return waiting; };
+  const each = function* (): Generator<Promise<string>, Promise<string>> { yield waiting; return waiting; };
+  void inner;
+  void each;
+  return count;
+}
+export async function returned(): Promise<string> { return waiting; }
+export function* synchronous(): Generator<Promise<string>> { yield waiting; yield* [waiting]; }
+`, noLibrary)
+
+	expectWarnings(test, warnings, []string{})
 }
 
 // foreverLibrary declares runForever as the library does.
@@ -204,9 +308,7 @@ export async function whole(): Promise<void> { await (library.runForever((): Pro
 `, foreverLibrary)
 
 	expected := []string{warningIn("(anonymous function)")}
-	if !slices.Equal(warnings, expected) {
-		test.Errorf("got\n%s\nwant\n%s", strings.Join(warnings, newline), strings.Join(expected, newline))
-	}
+	expectWarnings(test, warnings, expected)
 }
 
 // TestOtherRunForeverIsWarned verifies that the name alone does not silence the

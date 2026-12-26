@@ -572,7 +572,7 @@ Source: [the message](https://github.com/EggProject/easter-proven-ts/blob/main/p
 
 ## CP201
 
-A warning at every `await`, `for await` and `await using`, except the call of `runForever` of the library, which goes on for ever on purpose. The program goes on behind such a place only when a `Promise` settles, and the plugin does not prove that one settles. The build does not fail: with this warning alone the exit code is 0 and the JavaScript is written. The value that arrives is proven as everywhere else.
+A warning at every `await`, `for await` and `await using`, except the call of `runForever` of the library, which goes on for ever on purpose. An async generator awaits by itself too: at a `yield` and a `return` of a value that can be a `Promise`, and at every `yield*`. The program goes on behind such a place only when a `Promise` settles, and the plugin does not prove that one settles. The build does not fail: with this warning alone the exit code is 0 and the JavaScript is written. The value that arrives is proven as everywhere else.
 
 ```ts
 const current = await lookupPrice(price);
@@ -585,6 +585,8 @@ const current = await lookupPrice(price);
   reason:    the proof that the program goes on stops at this await, because it is not proven that the awaited Promise settles; the build does not fail for this
   awaited:   lookupPrice(price)
 ```
+
+The first line names the place: `await`, `yield`, `yield*` or `return`. A `yield` or a `return` of an object has the warning also when its type is no `Promise`, because a type can leave out the method `then` of an object. It has none for a number, a text and every other value that is no object, for an array or an object without `then` that is written there, and for what an `await` gives.
 
 When a program waits for ever, look at the `Promise` that `awaited` names.
 
