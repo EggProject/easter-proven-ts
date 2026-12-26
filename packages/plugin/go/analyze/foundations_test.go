@@ -430,8 +430,15 @@ func TestLibraryDigests(test *testing.T) {
 	for name, want := range map[string]string{
 		libraryIndex:    settings.LibraryIndexDigest,
 		libraryInternal: settings.LibraryInternalDigest,
+		libraryScript:   settings.LibraryScriptDigest,
+		projectManifest: settings.LibraryManifestDigest,
 	} {
-		if got := analyze.LibraryDigest(libraryFile(test, name)); got != want {
+		got := analyze.LibraryDigest(libraryFile(test, name))
+		if name == projectManifest {
+			got = analyze.LibraryManifestDigest(libraryFile(test, name))
+		}
+
+		if got != want {
 			test.Errorf("packages/types/%s changed: its digest in settings.go is %s and has to be %s", name, want, got)
 		}
 	}
@@ -468,7 +475,7 @@ func TestLibraryIsKnownByItsContent(test *testing.T) {
 		},
 		"a copy with another internal file": {
 			files: map[string]string{copiedIndex: index, copiedInternal: internal + "\n"},
-			want:  []string{"\"./internal\" is declared in copy/internal.d.ts, " + notTheLibrary},
+			want:  []string{"\"./internal.d.ts\" is declared in copy/internal.d.ts, " + notTheLibrary},
 		},
 	} {
 		test.Run(name, func(test *testing.T) {
@@ -536,8 +543,8 @@ func TestConditionInADeclarationFileOfTheProject(test *testing.T) {
 	}
 }
 
-// The library has no JavaScript, so an import of it that stays at run time runs
-// something else, or fails.
+// An import of the library that stays at run time has to run the JavaScript of the
+// library. TestJavaScriptOfAnInstalledLibrary and the tests after it have the other ways to replace it.
 func TestImportOfTheLibraryThatStaysAtRunTime(test *testing.T) {
 	test.Parallel()
 
@@ -554,10 +561,10 @@ func TestImportOfTheLibraryThatStaysAtRunTime(test *testing.T) {
 	}{
 		"a copy without a name": {
 			main: "import \"" + pathOfCopy + ".js\";\nexport const one: number = 1;\n",
-			want: []string{notProvenImport(pathOfCopy + ".js")},
+			want: []string{copiedJavaScript + notOfTheLibrary},
 		},
 		"everything of a copy": {
-			main: "export * from \"" + pathOfCopy + endOfImport, want: []string{notProvenImport(pathOfCopy)},
+			main: "export * from \"" + pathOfCopy + endOfImport, want: []string{pathOfCopy + notOfTheLibrary},
 		},
 		"the types of a copy": {
 			main: "import type { PositiveOrZeroNumber } from \"" + pathOfCopy + endOfImport +
@@ -566,7 +573,7 @@ func TestImportOfTheLibraryThatStaysAtRunTime(test *testing.T) {
 		},
 		"the linked library itself": {
 			main: "export * from \"" + settings.LibraryPackage + endOfImport,
-			want: []string{notProvenImport(settings.LibraryPackage)},
+			want: nil,
 		},
 	} {
 		test.Run(name, func(test *testing.T) {

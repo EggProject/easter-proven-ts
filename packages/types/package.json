@@ -5,12 +5,15 @@
   "license": "MIT",
   "files": [
     "index.d.ts",
+    "index.js",
     "internal.d.ts"
   ],
+  "type": "module",
   "types": "./index.d.ts",
   "exports": {
     ".": {
-      "types": "./index.d.ts"
+      "types": "./index.d.ts",
+      "default": "./index.js"
     }
   },
   "scripts": {

@@ -1,0 +1,38 @@
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  },
+  "build": {
+    "exit": 0
+  },
+  "runtime": [
+    {
+      "module": "main.js",
+      "expression": "module.failInTheThirdRound()",
+      "rejects": "RangeError",
+      "message": "the third round failed"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.failedRounds()",
+      "returns": 3
+    },
+    {
+      "module": "main.js",
+      "expression": "module.throwAtOnce()",
+      "rejects": "TypeError",
+      "message": "no promise at all"
+    },
+    {
+      "module": "main.js",
+      "expression": "module.thrownRounds()",
+      "returns": 1
+    },
+    {
+      "module": "plain.js",
+      "expression": "module.start.toString()",
+      "returns": "function start() {\n    return (0, types_1.runForever)(async () => {\n        await fetch(\"https://shop.example/next\");\n    });\n}"
+    }
+  ]
+}

@@ -18,6 +18,7 @@
     "scripts",
     "tests/*.mjs",
     "packages/plugin/*.cjs",
+    "packages/types/*.js",
     "examples/*/verify.mjs",
     "examples/*/*.config.mjs",
     "examples/*/*.config.ts"

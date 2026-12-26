@@ -245,6 +245,12 @@ func (analyzer *Analyzer) checkLibrary() {
 		}
 
 		analyzer.checkLibraryImports(file)
+		analyzer.checkLibraryAdditions(file)
+
+		// The imports of a declaration file bring only types.
+		if analyzer.isProjectFile(file) {
+			analyzer.checkLibraryScripts(file)
+		}
 	}
 }
 

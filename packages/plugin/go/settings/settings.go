@@ -28,10 +28,14 @@ const (
 // The SHA-256 digests of the files of the library. The plugin knows the library
 // by its content, because a project can write a file with any name and any
 // package.json beside it. A change of packages/types changes them too;
-// TestLibraryDigests in package analyze prints the new ones.
+// TestLibraryDigests in package analyze prints the new ones. LibraryScriptDigest
+// is that of index.js, and LibraryManifestDigest that of what package.json says
+// without the version, because it names the file that an import loads.
 const (
-	LibraryIndexDigest    = "bc8cf09f315c161f4c6fa88280c92603dd0aba50787426afa47e44f297fd8833"
+	LibraryIndexDigest    = "6894ac1a12993ad8b6ebc136ce91dced6316baa060e8026df9915b1ac010a212"
 	LibraryInternalDigest = "0cd8e7fdb1c1412bc27647410d046fcdd824abc1397d216bdc8a4cd47c537e21"
+	LibraryScriptDigest   = "705b40d0cdcc2cfa20fef72cf5ff2a04528d26f82f11da01b1541a805356f570"
+	LibraryManifestDigest = "0d1db84c9022056a6710ac5263857a4b66a95cc05918358ae97b449c7b21bcc6"
 )
 
 // The limits of the proofs. They are deterministic: none of them depends on
