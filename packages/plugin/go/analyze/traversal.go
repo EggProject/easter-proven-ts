@@ -227,7 +227,7 @@ func (prover *prover) traversalEnds(statement *shimast.Node, _ value) (bool, str
 func (analyzer *Analyzer) traversalsOf(file *shimast.SourceFile, node *shimast.Node) []traversal {
 	switch node.Kind {
 	case shimast.KindForOfStatement:
-		if isForAwait(node) || leavesFirstRound(node) || analyzer.yieldsInEveryRound(node) {
+		if analyzer.waitsForInput(node) || leavesFirstRound(node) || analyzer.yieldsInEveryRound(node) {
 			return nil
 		}
 
@@ -266,8 +266,22 @@ func (analyzer *Analyzer) loopTraversal(file *shimast.SourceFile, statement *shi
 		node: loop.Expression, iterable: loop.Expression, whole: statement,
 		what: "the for...of over " + nodeText(file, loop.Expression),
 		code: []*shimast.Node{loop.Initializer, loop.Statement}, keys: analyzer.keysOfLoop(statement), values: nil,
-		waits: false,
+		waits: isForAwait(statement),
 	}
+}
+
+// waitsForInput reports whether a statement is a for await over anything but what a
+// generator of the project gives: its input can be endless, and the rules for loops
+// say so. A generator of the project is read like in a for...of, except that other
+// code runs between two elements.
+func (analyzer *Analyzer) waitsForInput(statement *shimast.Node) bool {
+	if !isForAwait(statement) {
+		return false
+	}
+
+	iterable := skipOuter(statement.Expression())
+
+	return iterable.Kind != shimast.KindCallExpression || analyzer.calledGenerator(iterable) == nil
 }
 
 // leavesFirstRound reports whether the body of a loop never comes to a second

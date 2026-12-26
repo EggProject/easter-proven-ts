@@ -33,7 +33,7 @@ func (prover *prover) endOfIteration(loop *shimast.Node) loopEnd {
 	switch {
 	case loop.Kind == shimast.KindForInStatement:
 		return prover.endOfKeys(loop, iterated)
-	case isForAwait(loop) && !isList:
+	case !isList && analyzer.waitsForInput(loop):
 		return waitingEnd(waitsOutside)
 	case !isText && !isList:
 		return prover.endOfTraversal(loop)
