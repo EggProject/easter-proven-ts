@@ -428,10 +428,12 @@ func TestLibraryDigests(test *testing.T) {
 	test.Parallel()
 
 	for name, want := range map[string]string{
-		libraryIndex:    settings.LibraryIndexDigest,
-		libraryInternal: settings.LibraryInternalDigest,
-		libraryScript:   settings.LibraryScriptDigest,
-		projectManifest: settings.LibraryManifestDigest,
+		libraryIndex:       settings.LibraryIndexDigest,
+		libraryModuleIndex: settings.LibraryIndexDigest,
+		libraryInternal:    settings.LibraryInternalDigest,
+		libraryScript:      settings.LibraryScriptDigest,
+		libraryModule:      settings.LibraryModuleDigest,
+		projectManifest:    settings.LibraryManifestDigest,
 	} {
 		got := analyze.LibraryDigest(libraryFile(test, name))
 		if name == projectManifest {
