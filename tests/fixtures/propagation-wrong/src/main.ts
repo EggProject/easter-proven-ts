@@ -1,6 +1,6 @@
-import type { PositiveOrZeroNumber, Owned } from "@easter-proven-ts/types";
+import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
-export function identity<Type>(value: Owned<Type>): Type {
+export function identity<Type>(value: Type): Type {
   return value;
 }
 

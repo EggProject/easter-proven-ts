@@ -27,7 +27,7 @@ func (prover *prover) textMethods() map[string]func(call *textCallee) value {
 	return map[string]func(call *textCallee) value{
 		"padStart":  prover.padStart,
 		"search":    prover.search,
-		"slice":     prover.slice,
+		sliceMethod: prover.slice,
 		splitMethod: prover.split,
 		"trim":      prover.trim,
 	}
@@ -144,6 +144,51 @@ func (prover *prover) excludes(condition smt.Term) bool {
 	negated := smt.Not(condition)
 
 	return slices.ContainsFunc(prover.path, func(known smt.Term) bool { return known.Text == negated.Text })
+}
+
+// callsTextMethod reports whether a call runs a method of a text or a number of
+// the standard library that changes no object. A function put in the place of the
+// method can change one, and so can the conversion of a value to a text or a
+// number, also of one whose type an assertion gives, and a callback.
+func (analyzer *Analyzer) callsTextMethod(node, callee *shimast.Node) bool {
+	if !isMemberAccess(callee) || !analyzer.callsStandardLibrary(node) ||
+		!analyzer.arePlainArguments(node.Arguments()) {
+		return false
+	}
+
+	name, known := analyzer.accessedName(callee)
+	if !known || !analyzer.isOfText(callee) {
+		return false
+	}
+
+	disturbed := analyzer.disturbedByMethod(callee, name)
+
+	return disturbed.changesNothing() && !analyzer.conversionRuns(callee.Expression()) &&
+		!analyzer.expressionRuns(callee, name, node.Arguments()) &&
+		all(node.Arguments(), func(argument *shimast.Node) bool {
+			return analyzer.regularExpression(argument) != nil || !analyzer.conversionRuns(argument)
+		})
+}
+
+// isOfText reports whether a member is one of a text or a number.
+func (analyzer *Analyzer) isOfText(callee *shimast.Node) bool {
+	_, isScalar := analyzer.sortOfType(callee.Expression())
+
+	return isScalar
+}
+
+// expressionRuns reports whether a method of a text can run a function of the project
+// that changes something where it reaches a regular expression: exec, the flags and
+// the symbols. The method asks a text for its symbol too, and match makes a regular
+// expression from a text (ECMAScript, RegExpExec, GetMethod).
+func (analyzer *Analyzer) expressionRuns(callee *shimast.Node, name string, arguments []*shimast.Node) bool {
+	return analyzer.isOfText(callee) && slices.Contains(patternMethods(), name) &&
+		analyzer.libraryRuns(slices.Concat([]*shimast.Node{callee.Expression()}, arguments), matchMember, speciesMember)
+}
+
+// patternMethods are the methods of a text that take a regular expression.
+func patternMethods() []string {
+	return []string{"match", "matchAll", "replace", "replaceAll", "search", splitMethod}
 }
 
 // arePlainArguments reports whether every argument is a number, a text,
@@ -382,18 +427,17 @@ const (
 )
 
 // taggedTemplate evaluates String.raw`...`, which joins the source text of the
-// fixed parts with the substitutions. Any other tag is a function the prover
-// does not analyse.
+// fixed parts with the substitutions. Any other tag is a function that gets the
+// values between the fixed parts as they are: nothing converts them to text.
 func (prover *prover) taggedTemplate(node *shimast.Node) value {
 	tagged := node.AsTaggedTemplateExpression()
 	tag := skipOuter(tagged.Tag)
 
 	if !prover.analyzer.isStringRaw(tag) {
-		prover.walk(node)
-		prover.nextEpoch()
-
-		return prover.opaqueOf(node, nodeText(prover.file, node))
+		return prover.calledTag(node, tag)
 	}
+
+	defer prover.ranReplaced(node, tag)
 
 	raw := func(part *shimast.Node) string { return rawText(nodeText(prover.file, part)) }
 
@@ -458,6 +502,35 @@ func (prover *prover) joinedTemplate(
 	return scalarValue(smt.Joined(parts))
 }
 
+// calledTag is the call of a tag: the values between the fixed parts are its
+// arguments after the first one, which is the array of the fixed parts. The
+// prover does not know the result.
+func (prover *prover) calledTag(node, tag *shimast.Node) value {
+	if isMemberAccess(tag) {
+		prover.receiverOf(tag)
+	} else {
+		prover.value(tag)
+	}
+
+	nodes := argumentsOf(node)
+	nodes[settings.FirstElement] = node.AsTaggedTemplateExpression().Template
+
+	arguments := slices.Concat([]value{unknownValue()}, prover.values(nodes[singleArgument:]))
+	calleeName := nodeText(prover.file, tag)
+
+	prover.obligateBorrowedDuring(node, calleeName, nil)
+
+	if resolved := prover.analysedCallee(node, calleeName); resolved.declaration != nil {
+		prover.obligateLent(prover.lendsNothing(tag, calleeName), resolved.declaration, calleeName, nodes, arguments)
+	} else {
+		prover.exposeUnanalysed(func() { prover.exposeArguments(arguments) })
+	}
+
+	prover.nextEpoch()
+
+	return prover.opaqueOf(node, nodeText(prover.file, node))
+}
+
 // convertedText is the text of a value the prover has no term for. The
 // conversion of an object runs its toString, which can change any value.
 func (prover *prover) convertedText(node *shimast.Node, current value) smt.Term {
@@ -467,6 +540,10 @@ func (prover *prover) convertedText(node *shimast.Node, current value) smt.Term 
 		prover.assume([]smt.Term{smt.IsNotEmpty(text)}, nodeText(prover.file, node)+" as text: never empty")
 
 		return text
+	}
+
+	if prover.analyzer.conversionRuns(node) {
+		prover.obligateBorrowedDuring(node, nodeText(prover.file, node), nil)
 	}
 
 	prover.exposeUnanalysed(func() { prover.exposeTo(anythingShape(), current) })

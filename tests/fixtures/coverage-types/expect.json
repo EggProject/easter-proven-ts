@@ -70,6 +70,22 @@
       },
       {
         "code": "CP100",
+        "file": "src/extended-type-alias.ts",
+        "line": 19,
+        "contains": [
+          "Contract violated: return value.price of teaWrong can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/extended-type-alias.ts",
+        "line": 23,
+        "contains": [
+          "Contract violated: value assigned to item.copy.price in copiedWrong can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
         "file": "src/generic-array-type.ts",
         "line": 7,
         "contains": ["Contract violated: return value[1] of pairWrong"]
@@ -153,6 +169,12 @@
         "contains": ["Contract violated: return value of priceWrong"]
       },
       {
+        "code": "CP200",
+        "file": "src/tuple-length.ts",
+        "line": 9,
+        "contains": ["Contract not proven for number of elements of pair after pair.push in longer"]
+      },
+      {
         "code": "CP100",
         "file": "src/type-alias.ts",
         "line": 9,
@@ -163,6 +185,18 @@
         "file": "src/type-assertion.ts",
         "line": 8,
         "contains": ["Contract violated: return value of assertedWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/type-that-refers-to-itself.ts",
+        "line": 17,
+        "contains": ["Contract violated: return value.price of leafWrong"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/type-that-refers-to-itself.ts",
+        "line": 21,
+        "contains": ["Contract violated: value assigned to tree.child.price in changedWrong"]
       },
       {
         "code": "CP100",
@@ -733,6 +767,50 @@
         "file": "src/suppressed-type-error.ts",
         "line": 7,
         "contains": ["Type 'string' is not assignable to type 'number'"]
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: value assigned to pair[0] in ofAParameter"],
+        "file": "src/tuple-element-write.ts",
+        "line": 4
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: value assigned to box.pair[1] in ofAField"],
+        "file": "src/tuple-element-write.ts",
+        "line": 7
+      },
+      {
+        "code": "CP100",
+        "contains": ["Contract violated: value assigned to rows[0]![0] in ofAnElement"],
+        "file": "src/tuple-element-write.ts",
+        "line": 10
+      },
+      {
+        "code": "CP100",
+        "file": "src/written-under-a-key.ts",
+        "line": 21,
+        "contains": ["Contract violated: value assigned to shop[\"tea\"].price in inherited"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/written-under-a-key.ts",
+        "line": 27,
+        "contains": [
+          "Contract violated: value assigned to shelf[\"tea\"].price in inheritedFromRecord"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/written-under-a-key.ts",
+        "line": 33,
+        "contains": ["Contract violated: value assigned to items[\"1\"].price in secondSignature"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/written-under-a-key.ts",
+        "line": 39,
+        "contains": ["Contract violated: value assigned to items.tea.price in afterADot"]
       }
     ]
   }

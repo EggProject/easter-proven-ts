@@ -26,7 +26,6 @@ const (
 	UsedAfterMove             Code = 401
 	MovedBorrow               Code = 402
 	SecondHolder              Code = 403
-	MisplacedOwned            Code = 404
 	Configuration             Code = 900
 )
 
@@ -52,17 +51,20 @@ func All() []Information {
 			Code:    InvalidContractDefinition,
 			Summary: "a contract in the library has a condition outside the whitelisted grammar",
 		},
-		{Code: UsedAfterMove, Summary: "a variable is used after its value was moved into an Owned parameter"},
-		{Code: MovedBorrow, Summary: "a value the function does not own is moved into an Owned parameter"},
 		{
-			Code: SecondHolder,
-			Summary: "a second live holder of a mutable object or array: a value the function borrows stored, " +
-				"returned or lent together with a part of it, or a value used after a function that can run " +
-				"later captured it",
+			Code: UsedAfterMove,
+			Summary: "a variable is used after its value was given away: to a function that stores it, or to a " +
+				"place that outlives the call",
 		},
 		{
-			Code:    MisplacedOwned,
-			Summary: "Owned is written somewhere other than the type annotation of a parameter",
+			Code:    MovedBorrow,
+			Summary: "a value the function does not own is given to a function that stores it or can run later",
+		},
+		{
+			Code: SecondHolder,
+			Summary: "a second live holder of a mutable object or array: a value declared outside the function " +
+				"stored or returned, a value lent together with a part of it, or a value used after a function " +
+				"that can run later captured it",
 		},
 		{Code: Configuration, Summary: "a configuration, a library or a solver the proofs cannot rely on"},
 	}
@@ -153,6 +155,22 @@ const WhenItReturns = " when it returns"
 // awaits".
 const WhenItAwaits = " when it awaits"
 
+// WhenItYields ends the obligation of a borrowed parameter at a yield of a
+// generator, where the code that runs through it runs again.
+const WhenItYields = " when it yields"
+
+// WhenItThrows ends the obligation of a borrowed parameter where the function
+// throws: its caller can catch the error and use the value.
+const WhenItThrows = " when it throws"
+
+// whenItCalls is the start of WhenItCalls.
+const whenItCalls = " when it calls "
+
+// WhenItCalls ends the obligation of a borrowed parameter at a call after
+// which other code can see the value: the callee can throw, or read a
+// variable declared outside the function.
+func WhenItCalls(callee string) string { return whenItCalls + callee }
+
 // obligationIn names an obligation with its function: "return value of f",
 // "argument price of lineTotal in render", "parameter item of f when it
 // returns", "parameter item of f when it awaits".
@@ -161,9 +179,9 @@ func obligationIn(obligation, function string) string {
 		return obligation + " of " + function
 	}
 
-	for _, when := range []string{WhenItReturns, WhenItAwaits} {
-		if parameter, found := strings.CutSuffix(obligation, when); found {
-			return parameter + " of " + function + when
+	for _, when := range []string{WhenItReturns, WhenItAwaits, WhenItYields, WhenItThrows, whenItCalls} {
+		if borrowed, _, found := strings.Cut(obligation, when); found {
+			return borrowed + " of " + function + strings.TrimPrefix(obligation, borrowed)
 		}
 	}
 

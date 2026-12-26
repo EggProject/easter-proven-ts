@@ -39,6 +39,12 @@
         "contains": ["Contract violated: argument price of need in module top level"]
       },
       {
+        "code": "CP200",
+        "file": "src/exported-object.ts",
+        "line": 11,
+        "contains": ["Contract not proven for return value of priceWrong."]
+      },
+      {
         "code": "CP100",
         "file": "src/namespace-blocks.ts",
         "line": 17,

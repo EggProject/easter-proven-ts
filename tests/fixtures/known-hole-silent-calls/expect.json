@@ -8,6 +8,16 @@
   },
   "runtime": [
     {
+      "module": "call-through-union.js",
+      "expression": "module.madeByMethod()",
+      "returns": -1
+    },
+    {
+      "module": "call-through-union.js",
+      "expression": "module.readByFunction()",
+      "returns": -1
+    },
+    {
       "module": "destructured-parameter.js",
       "expression": "module.priceOf({ price: -1 })",
       "returns": -1
@@ -155,16 +165,6 @@
     {
       "module": "this-argument.js",
       "expression": "module.price()",
-      "returns": -1
-    },
-    {
-      "module": "optional-call-wrong-argument.js",
-      "expression": "module.ofAFunction((price) => price)",
-      "returns": -1
-    },
-    {
-      "module": "optional-call-wrong-argument.js",
-      "expression": "module.ofAField({ keep: (price) => price })",
       "returns": -1
     },
     {

@@ -1,4 +1,4 @@
-import type { NonEmptyString, PositiveOrZeroNumber, Owned, PositiveInteger } from "@easter-proven-ts/types";
+import type { NonEmptyString, PositiveOrZeroNumber, PositiveInteger } from "@easter-proven-ts/types";
 
 // Each function breaks an element condition; z3 finds a counterexample.
 
@@ -20,7 +20,7 @@ export function pair(first: PositiveOrZeroNumber): readonly PositiveOrZeroNumber
   return [first, first - 1];
 }
 
-export function addEmptyItem(cart: Owned<Cart>, item: Item): Cart {
+export function addEmptyItem(cart: Cart, item: Item): Cart {
   return { items: [...cart.items, { ...item, sku: "" }] };
 }
 

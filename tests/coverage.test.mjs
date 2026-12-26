@@ -27,6 +27,8 @@ const HEADER = ["Construct", "Status", "Probe", "Planned approach or evidence"].
 const NOT_PROBED = "NOT PROBED";
 // The emitted code of a correct program throws, so its call looks like one a check stops.
 const FALSE_VIOLATION_PREFIX = `${KNOWN_HOLE_PREFIX}false-violation-`;
+// CP401, CP402 and CP403: a value is used after it was moved, or has two holders whose types do not fit.
+const OWNERSHIP_CODES = "CP4";
 const HOLE_STATUSES = new Set(["BUG", "SILENT"]);
 const LINK_TARGET = /\]\((?<target>[^)\s]+)\)/gu;
 // A row says this when only a check at run time can find the wrong value, so there is nothing to repair.
@@ -141,7 +143,7 @@ const runtimeResult = (expectation, file) => {
 };
 
 /**
- * The result the expect.json of a fixture records for one probe of it: BUG when the check crashes or a known-hole fixture records a disproof (a false CP100) or a false violation, CP200 or PROVEN by the diagnostics of the probe's file (a type error that a comment hides counts like a CP100), and otherwise the result of its runtime calls.
+ * The result the expect.json of a fixture records for one probe of it: BUG when the check crashes or a known-hole fixture records a disproof (a false CP100) or a false violation, CP200 or PROVEN by the diagnostics of the probe's file (a wrong owner and a type error that a comment hides count like a CP100), and otherwise the result of its runtime calls.
  * @param {Expectation} expectation - The expect.json of the fixture.
  * @param {string} fixture - The name of the fixture.
  * @param {string} file - The probe, relative to the fixture.
@@ -164,7 +166,9 @@ const recordedResult = (expectation, fixture, file) => {
   if (codes.has("CP200")) {
     return "CP200";
   }
-  const isWrong = codes.values().some((code) => code === "CP100" || code.startsWith("TS"));
+  const isWrong = codes
+    .values()
+    .some((code) => code === "CP100" || code.startsWith(OWNERSHIP_CODES) || code.startsWith("TS"));
   return isWrong ? "PROVEN" : runtimeResult(expectation, file);
 };
 

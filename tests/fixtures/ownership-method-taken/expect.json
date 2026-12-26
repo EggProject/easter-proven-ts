@@ -1,0 +1,21 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/method-taken-from-object.ts",
+        "line": 3,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/method-taken-from-object.ts",
+        "line": 34,
+        "contains": [
+          "parcel is used after it was moved into parameter this of parcel.depth at src/method-taken-from-object.ts:32, which stores it at src/method-taken-from-object.ts:17"
+        ]
+      }
+    ]
+  }
+}

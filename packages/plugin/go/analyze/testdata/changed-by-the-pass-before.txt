@@ -1,0 +1,69 @@
+=== a for loop
+want: Contract not proven for argument item.price of read in f
+function low(item: Item): void { item.price = -1; }
+function read(item: Good): number { return item.price; }
+export function f(): number { const item: Good = { price: 1 }; let sum = 0; for (let pass = 0; pass < 2; pass += 1) { sum = read(item); low(item); } return sum; }
+
+=== a do loop
+want: Contract not proven for argument item.price of read in f
+function low(item: Item): void { item.price = -1; }
+function read(item: Good): number { return item.price; }
+export function f(): number { const item: Good = { price: 1 }; let sum = 0; do { sum += 1; read(item); low(item); } while (sum < 2); return sum; }
+
+=== a loop over a list
+want: Contract not proven for argument item.price of read in f
+function low(item: Item): void { item.price = -1; }
+function read(item: Good): number { return item.price; }
+export function f(list: number[]): number { const item: Good = { price: 1 }; for (const one of list) { void one; read(item); low(item); } return 1; }
+
+=== a call of forEach
+want: Contract not proven for argument item.price of read in f
+function low(item: Item): void { item.price = -1; }
+function read(item: Good): number { return item.price; }
+export function f(list: number[]): number { const item: Good = { price: 1 }; list.forEach((one: number): void => { void one; read(item); low(item); }); return 1; }
+
+=== a loop with a break
+want: Contract not proven for argument item.price of read in f
+function low(item: Item): void { item.price = -1; }
+function read(item: Good): number { return item.price; }
+export function f(): number { const item: Good = { price: 1 }; let sum = 0; for (let pass = 0; pass < 2; pass += 1) { sum = read(item); if (sum > 5) { break; } low(item); } return sum; }
+
+=== a loop in a loop
+want: Contract not proven for argument item.price of read in f
+function low(item: Item): void { item.price = -1; }
+function read(item: Good): number { return item.price; }
+export function f(): number { const item: Good = { price: 1 }; let sum = 0; for (let pass = 0; pass < 2; pass += 1) { sum = read(item); for (let turn = 0; turn < 2; turn += 1) { low(item); } } return sum; }
+
+=== a write in the code itself
+want: Contract not proven for argument item.price of read in f
+function low(item: Item): void { item.price = -1; }
+function read(item: Good): number { return item.price; }
+export function f(): number { const item: Good = { price: 1 }; let sum = 0; for (let pass = 0; pass < 2; pass += 1) { sum = read(item); const other: Item = item; other.price = -1; } return sum; }
+
+=== two members of one result
+want: Contract not proven for argument item.price of read in f
+function low(item: Item): void { item.price = -1; }
+function read(item: Good): number { return item.price; }
+const make = (item: Good): { first: Good; second: Good } => ({ first: item, second: item });
+export function f(): number { const made = make({ price: 1 }); let sum = 0; for (let pass = 0; pass < 2; pass += 1) { sum = read(made.first); low(made.second); } return sum; }
+
+=== a value under a key
+want: Contract not proven for argument all of count in f
+function low(item: Item): void { item.price = -1; }
+function count(all: Record<string, Good>): number { return Object.keys(all).length; }
+export function f(): number { const item: Good = { price: 1 }; const all: Record<string, Good> = { a: item }; let sum = 0; for (let pass = 0; pass < 2; pass += 1) { sum = count(all); low(item); } return sum; }
+
+=== a new object in every pass
+function low(item: Item): void { item.price = -1; }
+function read(item: Good): number { return item.price; }
+export function f(): number { let sum = 0; for (let pass = 0; pass < 2; pass += 1) { const item: Good = { price: 1 }; sum = read(item); low(item); } return sum; }
+
+=== a write that keeps the condition
+function low(item: Item): void { item.price = -1; }
+function read(item: Good): number { return item.price; }
+export function f(): number { const item: Good = { price: 1 }; let sum = 0; for (let pass = 0; pass < 2; pass += 1) { sum = read(item); item.price = 3; } return sum; }
+
+=== two clauses of a switch
+function low(item: Item): void { item.price = -1; }
+function read(item: Good): number { return item.price; }
+export function f(kind: number): number { const item: Good = { price: 1 }; switch (kind) { case 1: return read(item); default: low(item); return 1; } }

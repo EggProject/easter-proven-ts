@@ -8,26 +8,6 @@
   },
   "runtime": [
     {
-      "module": "borrowed-in-callback.js",
-      "expression": "(() => { const item = { price: 1 }; module.spoil(item); return item.price; })()",
-      "returns": -1
-    },
-    {
-      "module": "borrowed-in-callback.js",
-      "expression": "(() => { const item = { price: 1 }; module.spoilWhileSorting(item); return item.price; })()",
-      "returns": -1
-    },
-    {
-      "module": "object-assign-borrowed.js",
-      "expression": "(() => { const item = { price: 1 }; module.spoil(item); return item.price; })()",
-      "returns": -1
-    },
-    {
-      "module": "reflect-set-borrowed.js",
-      "expression": "(() => { const item = { price: 1 }; module.spoil(item); return item.price; })()",
-      "returns": -1
-    },
-    {
       "module": "map-set.js",
       "expression": "(() => { const prices = new Map([[\"tea\", 1]]); module.spoil(prices); return prices.get(\"tea\"); })()",
       "returns": -1

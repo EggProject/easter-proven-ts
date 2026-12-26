@@ -1,0 +1,37 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP401",
+        "file": "src/attributes.tsx",
+        "line": 26,
+        "contains": ["item is used after it was moved into a JSX element at src/attributes.tsx:25"]
+      },
+      {
+        "code": "CP402",
+        "file": "src/attributes.tsx",
+        "line": 31,
+        "contains": [
+          "sharedItem cannot be moved into a JSX element: sharedItem is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/calls.ts",
+        "line": 23,
+        "contains": [
+          "item and (): number => item.price are passed to run together, and parameter item of run can change them"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/calls.ts",
+        "line": 33,
+        "contains": [
+          "item is used after it was moved into parameter item of addItem at src/calls.ts:32, which stores it at src/calls.ts:15"
+        ]
+      }
+    ]
+  }
+}

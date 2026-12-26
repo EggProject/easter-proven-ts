@@ -1,0 +1,20 @@
+=== all arguments of the trap
+want: item is used after it was moved into the setter proxy.item
+let kept: { price: number } | undefined;
+interface Holder { item: { price: number } }
+function spoil(): void { if (kept !== undefined) { kept.price = -5; } }
+export function use(): PositiveOrZeroNumber { const item: { price: PositiveOrZeroNumber } = { price: 1 }; const proxy: Holder = new Proxy<Holder>({ item: { price: 2 } }, { set(...parts: any[]): boolean { kept = parts[2]; return true; } }); proxy.item = item; spoil(); return item.price; }
+
+=== the name arguments
+want: item is used after it was moved into the setter proxy.item
+let kept: { price: number } | undefined;
+interface Holder { item: { price: number } }
+function spoil(): void { if (kept !== undefined) { kept.price = -5; } }
+export function use(): PositiveOrZeroNumber { const item: { price: PositiveOrZeroNumber } = { price: 1 }; const proxy: Holder = new Proxy<Holder>({ item: { price: 2 } }, { set(): boolean { kept = arguments[2]; return true; } }); proxy.item = item; spoil(); return item.price; }
+
+=== a parameter as the value
+want: item is used after it was moved into the setter proxy.item
+let kept: any[] = [];
+interface Holder { item: { price: number } }
+function put(proxy: Holder, item: { price: PositiveOrZeroNumber }): PositiveOrZeroNumber { proxy.item = item; for (const k of kept) { k.price = -5; } return item.price; }
+export function use(): number { const proxy: Holder = new Proxy<Holder>({ item: { price: 2 } }, { set(...parts: any[]): boolean { kept.push(parts[2]); return true; } }); return put(proxy, { price: 1 }); }

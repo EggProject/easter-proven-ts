@@ -81,7 +81,9 @@ func (prover *prover) declarePattern(variable *shimast.VariableDeclaration, init
 		prover.exposeTo(prover.analyzer.shapeOf(variable.Type), initial)
 	}
 
+	prover.patternRun(variable.Name())
 	prover.bindPattern(variable.Name(), initial)
+	prover.patternRun(variable.Name())
 }
 
 // bound is a value stored in a binding that can be reassigned, or that is
@@ -141,6 +143,7 @@ func (prover *prover) obligateDeclared(
 		path:      "",
 		condition: nil,
 		optional:  false,
+		written:   false,
 	})
 }
 

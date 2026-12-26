@@ -12,8 +12,12 @@ import (
 func (prover *prover) prefixUnary(node *shimast.Node) value {
 	unary := node.AsPrefixUnaryExpression()
 
+	if isIncrement(node) {
+		defer prover.forgetTarget(prover.evaluateTarget(unary.Operand))
+	}
+
 	operand := prover.value(unary.Operand)
-	if unary.Operator == shimast.KindPlusPlusToken || unary.Operator == shimast.KindMinusMinusToken {
+	if isIncrement(node) {
 		return prover.increment(unary.Operand, unary.Operator, operand)
 	}
 
@@ -93,6 +97,7 @@ func (prover *prover) assign(assigned *shimast.Node, stored value) {
 			path:      "",
 			condition: nil,
 			optional:  false,
+			written:   false,
 		})
 	} else {
 		declared = anythingShape()
@@ -101,6 +106,31 @@ func (prover *prover) assign(assigned *shimast.Node, stored value) {
 	if _, local := prover.state[symbol]; local {
 		prover.state[symbol] = prover.bound(stored, declared, assigned.Text())
 		prover.escape(assigned.Text(), stored)
+	}
+}
+
+// evaluateTarget evaluates the object and the key of the member an assignment
+// writes. They run once, before the right side, so the write finds their values
+// in targets until the function it returns is called.
+func (prover *prover) evaluateTarget(assigned *shimast.Node) []*shimast.Node {
+	assigned = skipOuter(assigned)
+	if !isMemberAccess(assigned) {
+		return nil
+	}
+
+	parts := targetPartsOf(assigned)
+	for _, part := range parts {
+		prover.targets[part] = prover.value(part)
+	}
+
+	return parts
+}
+
+// forgetTarget ends what evaluateTarget began: the parts are evaluated again
+// where they are read the next time.
+func (prover *prover) forgetTarget(parts []*shimast.Node) {
+	for _, part := range parts {
+		delete(prover.targets, part)
 	}
 }
 
@@ -155,6 +185,8 @@ func (prover *prover) binary(node *shimast.Node) value {
 
 	switch expression.OperatorToken.Kind {
 	case shimast.KindEqualsToken:
+		defer prover.forgetTarget(prover.evaluateTarget(expression.Left))
+
 		stored := prover.value(expression.Right)
 		prover.assign(expression.Left, stored)
 
@@ -180,10 +212,15 @@ func (prover *prover) binary(node *shimast.Node) value {
 // what the operator gives: the old value again when the right side does not run.
 func (prover *prover) compoundAssignment(node *shimast.Node) value {
 	expression := node.AsBinaryExpression()
+	defer prover.forgetTarget(prover.evaluateTarget(expression.Left))
 
 	operation, modelled := compoundOperators()[expression.OperatorToken.Kind]
 	if !modelled {
 		stored := prover.logicalAssigned(node)
+		if !stored.isKnown() {
+			stored.source = node
+		}
+
 		prover.assign(expression.Left, stored)
 
 		return stored

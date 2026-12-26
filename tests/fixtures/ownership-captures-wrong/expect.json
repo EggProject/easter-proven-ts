@@ -21,12 +21,19 @@
         ]
       },
       {
+        "code": "CP401",
+        "file": "src/main.ts",
+        "line": 38,
+        "contains": [
+          "cart is used after it was moved into parameter cart of clearLater at src/main.ts:37, which stores it at src/main.ts:31"
+        ]
+      },
+      {
         "code": "CP402",
         "file": "src/main.ts",
-        "line": 31,
+        "line": 46,
         "contains": [
-          "cart cannot be moved into the function at src/main.ts:30, which can run after capturesABorrow returns",
-          "cart is a parameter without Owned"
+          "shared cannot be moved into parameter cart of clearLater, which stores it at src/main.ts:31: shared is declared outside this function"
         ]
       }
     ]

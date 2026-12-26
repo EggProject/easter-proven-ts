@@ -13,10 +13,13 @@ import (
 // with its elements, or nothing (functions, values the prover does not
 // analyse). absent is the boolean term under which the value is undefined
 // (an element read past the end, a missing optional field, find without a
-// match); its Text is empty when the value is never undefined.
+// match); its Text is empty when the value is never undefined. source is the
+// expression of a value the prover does not analyse: it can be an object the
+// function has another name for.
 type value struct {
 	object *objectValue
 	array  *arrayHandle
+	source *shimast.Node
 	absent *smt.Term
 	term   smt.Term
 }
@@ -24,8 +27,7 @@ type value struct {
 // isScalar reports whether the value is a known number, string or boolean.
 func (current *value) isScalar() bool { return current.term.Text != "" }
 
-// isKnown reports whether the prover has a term, an object or an array for the
-// value.
+// isKnown reports whether the value is a known scalar, object or array.
 func (current *value) isKnown() bool {
 	return current.isScalar() || current.object != nil || current.array != nil
 }
@@ -111,6 +113,9 @@ type objectValue struct {
 	epoch int
 	// isLiteral marks an object literal.
 	isLiteral bool
+	// hides marks an object literal that can have more fields than literal: it
+	// has the fields of an object whose type does not show all of them.
+	hides bool
 	// mutable marks an object literal that can be changed through another
 	// reference: one stored in another object or array.
 	mutable bool
@@ -125,24 +130,32 @@ type objectField struct {
 	value value
 }
 
-// cachedField is a field read before, and the first and the last epoch in which
-// it has the value: a mutable field is read again after a call or a write, a
-// readonly field keeps its value.
+// cachedField is a field read before, and the epochs in which it is known to
+// have the value: a mutable field is read again after a call or a write.
 type cachedField struct {
-	value value
+	// constant are the epochs in which a readonly field has the value as long as
+	// no reference that can write it exists, or nil.
+	constant *epochRange
+	value    value
+	known    epochRange
+}
+
+// epochRange are the epochs from first to last.
+type epochRange struct {
 	first int
 	last  int
 }
 
-// holdsIn reports whether the field has the value in an epoch.
-func (cached *cachedField) holdsIn(epoch int) bool {
-	return cached.first <= epoch && epoch <= cached.last
+func (current *epochRange) holds(epoch int) bool {
+	return current.first <= epoch && epoch <= current.last
 }
 
-// cachedAt is the value a field was read with for an epoch.
-func (object *objectValue) cachedAt(name string, epoch int) (value, bool) {
-	for _, cached := range object.cache[name] {
-		if cached.holdsIn(epoch) {
+// cachedField is the value a field was read with for the current epoch.
+func (prover *prover) cachedField(object *objectValue, name string) (value, bool) {
+	for index := range object.cache[name] {
+		cached := &object.cache[name][index]
+		if cached.known.holds(prover.epoch) || cached.constant != nil && cached.constant.holds(prover.epoch) &&
+			prover.keepsReadonly(object.identity, cached.known.last) {
 			return cached.value, true
 		}
 	}
@@ -152,7 +165,9 @@ func (object *objectValue) cachedAt(name string, epoch int) (value, bool) {
 
 // remember keeps the value of a field read in an epoch.
 func (object *objectValue) remember(name string, read value, epoch int) {
-	object.cache[name] = append(object.cache[name], cachedField{value: read, first: epoch, last: epoch})
+	object.cache[name] = append(object.cache[name], cachedField{
+		constant: nil, value: read, known: epochRange{first: epoch, last: epoch},
+	})
 }
 
 // rememberReadonly is remember for a readonly field, which has the value since
@@ -161,12 +176,15 @@ func (object *objectValue) rememberReadonly(name string, read value, epoch int) 
 	first := firstEpoch
 
 	for _, earlier := range object.cache[name] {
-		if earlier.last < epoch {
-			first = max(first, earlier.last+followingEpoch)
+		if earlier.known.last < epoch {
+			first = max(first, earlier.known.last+followingEpoch)
 		}
 	}
 
-	object.cache[name] = append(object.cache[name], cachedField{value: read, first: first, last: math.MaxInt})
+	object.cache[name] = append(object.cache[name], cachedField{
+		constant: &epochRange{first: first, last: math.MaxInt}, value: read,
+		known: epochRange{first: epoch, last: epoch},
+	})
 }
 
 // forgetAfter ends what is known of the fields with an epoch: a callee can have
@@ -174,7 +192,11 @@ func (object *objectValue) rememberReadonly(name string, read value, epoch int) 
 func (object *objectValue) forgetAfter(epoch int) {
 	for _, fields := range object.cache {
 		for index := range fields {
-			fields[index].last = min(fields[index].last, epoch)
+			fields[index].known.last = min(fields[index].known.last, epoch)
+
+			if constant := fields[index].constant; constant != nil {
+				constant.last = min(constant.last, epoch)
+			}
 		}
 	}
 }
@@ -188,14 +210,16 @@ type mergedObject struct {
 
 func literalObject(fields []objectField, label string, epoch int) *objectValue {
 	return &objectValue{
-		isLiteral: true, literal: fields, shape: nil, merged: nil, cache: map[string][]cachedField{}, label: label,
+		isLiteral: true, literal: fields, hides: false, shape: nil, merged: nil,
+		cache: map[string][]cachedField{}, label: label,
 		epoch: epoch, mutable: false, identity: newIdentity(), unordered: false,
 	}
 }
 
 func shapedObject(declared *shape, label string) *objectValue {
 	return &objectValue{
-		shape: declared, label: label, isLiteral: false, literal: nil, merged: nil, cache: map[string][]cachedField{},
+		shape: declared, label: label, isLiteral: false, hides: false, literal: nil, merged: nil,
+		cache: map[string][]cachedField{},
 		epoch: noEpoch, mutable: false, identity: newIdentity(), unordered: false,
 	}
 }
@@ -209,7 +233,11 @@ func unknownObject(label string) *objectValue { return shapedObject(nil, label) 
 type arrayHandle struct {
 	// element is the declared shape of the elements, or nil for an array
 	// literal.
-	element  *shape
+	element *shape
+	// given is the shape of the elements of an array that map, filter, flatMap
+	// or toSorted made, or nil. Other references can hold these elements, but
+	// not the array.
+	given    *shape
 	snapshot *arraySnapshot
 	// identity is the runtime array, shared by the copies of the value.
 	identity *identity
@@ -253,9 +281,20 @@ type arraySnapshot struct {
 // arrayPart is a listed element or a spread array of an array literal.
 type arrayPart struct {
 	spread *arrayHandle
+	// copied is what is known about the spread array when it was copied.
+	copied *arraySnapshot
 	value  value
 	// epoch is when the literal copied the elements of the spread array.
 	epoch int
+}
+
+// held is the element of a part, or the array it spreads.
+func (part *arrayPart) held() value {
+	if part.spread != nil {
+		return arrayOf(part.spread)
+	}
+
+	return part.value
 }
 
 // readElement is an element read from an array and the condition under which
@@ -342,4 +381,23 @@ func mergeKnown(condition smt.Term, left, right value) value {
 	default:
 		return scalarValue(smt.IfThenElse(condition, left.term, right.term))
 	}
+}
+
+// partsOfValue are the values that an object or array literal was written with.
+func partsOfValue(current value) []value {
+	var parts []value
+
+	if current.object != nil {
+		for index := range current.object.literal {
+			parts = append(parts, current.object.literal[index].value)
+		}
+	}
+
+	if current.array != nil {
+		for index := range current.array.snapshot.parts {
+			parts = append(parts, current.array.snapshot.parts[index].value)
+		}
+	}
+
+	return parts
 }

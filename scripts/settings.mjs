@@ -56,6 +56,9 @@ const CONTAINER_COMMAND = ["npm", "test"];
 const CONTAINER_CHECKOUT_PATH = "/source";
 const CONTAINER_VOLUME_PATH = "/workspace";
 
+// How long one generated program of tests/wrong-programs may run, in milliseconds. Each ends in a few; one that takes longer hangs.
+const GENERATED_PROGRAM_TIMEOUT = 5000;
+
 // The permissions of the files the scripts and the tests write: everybody reads them, only the owner changes them.
 const EXECUTABLE_MODE = 0o755;
 const FILE_MODE = 0o644;
@@ -187,6 +190,7 @@ export {
   FILES_ADDRESS,
   FILE_MODE,
   FIXTURES_PATH,
+  GENERATED_PROGRAM_TIMEOUT,
   GIT_ATTRIBUTES_FILE,
   GOLANGCI_LINT_VERSION,
   GO_LINT_CONFIGURATION_PATH,

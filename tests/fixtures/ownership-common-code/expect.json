@@ -1,0 +1,171 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP401",
+        "file": "src/callbacks-of-plain-values.ts",
+        "line": 31,
+        "contains": [
+          "found is used after it was moved into parameter the elements of items.filter at src/callbacks-of-plain-values.ts:30, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/callbacks-of-plain-values.ts",
+        "line": 31,
+        "contains": [
+          "items is used after it was moved into parameter the elements of items.filter at src/callbacks-of-plain-values.ts:30, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/callbacks-of-plain-values.ts",
+        "line": 44,
+        "contains": ["Contract violated: return value of changed can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/comparisons-with-null.ts",
+        "line": 38,
+        "contains": ["Contract not proven for return value of feeWrong"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/constants-of-a-module.ts",
+        "line": 47,
+        "contains": ["Contract not proven for return value of read"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/functions-stored.ts",
+        "line": 45,
+        "contains": [
+          "item is used after it was captured by the function at src/functions-stored.ts:42, which can run after storedChanges returns"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/functions-stored.ts",
+        "line": 45,
+        "contains": ["Contract not proven for return value of storedChanges"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/overriding-methods.ts",
+        "line": 51,
+        "contains": ["Contract not proven for return value of loweredAny"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/recursive-types.ts",
+        "line": 46,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP401",
+        "file": "src/results-of-unseen-functions.ts",
+        "line": 34,
+        "contains": [
+          "question is used after it was moved into parameter question of client.send at src/results-of-unseen-functions.ts:33, which can store it, because its body is not visible"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/results-of-unseen-functions.ts",
+        "line": 47,
+        "contains": ["Contract violated: return value of resultRead can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/services-called-together.ts",
+        "line": 51,
+        "contains": [
+          "counting and counting are passed to Promise.all together, and parameter this of counting.next can change them"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/services-called-together.ts",
+        "line": 83,
+        "contains": [
+          "view and view are passed to Promise.all together, and parameter this of view.lower can change them: readonly does not bind the function that is called"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/services-called-together.ts",
+        "line": 93,
+        "contains": [
+          "names and names are passed to use together, and parameter first of use can change them: readonly does not bind the function that is called"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/services-called-together.ts",
+        "line": 141,
+        "contains": [
+          "view and view are passed to Promise.all together, and parameter view of lowered can change them: readonly does not bind the function that is called"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/services-called-together.ts",
+        "line": 164,
+        "contains": [
+          "item and item are passed to uses[0] together, and parameter first of uses[0] can change them: readonly does not bind the function that is called"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/services-called-together.ts",
+        "line": 179,
+        "contains": [
+          "item and item are passed to throughArguments together, and parameter first of throughArguments can change them: readonly does not bind the function that is called"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/services-called-together.ts",
+        "line": 207,
+        "contains": [
+          "item and item are passed to comparing.compare together, and parameter first of comparing.compare can change them: readonly does not bind the function that is called"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/services-called-together.ts",
+        "line": 228,
+        "contains": [
+          "item and item are passed to weighing[0] together, and parameter first of weighing[0] can change them: readonly does not bind the function that is called"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/services-called-together.ts",
+        "line": 235,
+        "contains": [
+          "item and item are passed to methods[0] together, and parameter first of methods[0] can change them: readonly does not bind the function that is called"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-names-in-loops.ts",
+        "line": 45,
+        "contains": ["Contract not proven for value assigned to last in lastPrice"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-names-in-loops.ts",
+        "line": 50,
+        "contains": ["Contract not proven for parameter item.price of lastPrice when it returns"]
+      },
+      {
+        "code": "CP200",
+        "file": "src/weaker-names-in-loops.ts",
+        "line": 50,
+        "contains": ["Contract not proven for return value of lastPrice"]
+      }
+    ]
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/hidden-code-between-parts.ts",
+        "line": 29,
+        "contains": [
+          "Contract violated: return value of afterASpreadWrong can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/hidden-code-between-parts.ts",
+        "line": 37,
+        "contains": [
+          "Contract violated: return value of afterAKeyWrong can break PositiveOrZeroNumber (Number.isFinite(value) && value >= 0)."
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-code-between-parts.ts",
+        "line": 44,
+        "contains": ["Contract not proven for return value of afterADefaultWrong."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-code-between-parts.ts",
+        "line": 46,
+        "contains": ["Contract not proven for return value of afterADelegationWrong."]
+      }
+    ]
+  }
+}

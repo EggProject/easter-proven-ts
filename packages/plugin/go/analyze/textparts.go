@@ -149,12 +149,15 @@ func (prover *prover) knownSplit(call *textCallee) (value, bool) {
 func (prover *prover) arrayOfTexts(label string, texts []smt.Term, limit float64) value {
 	parts := make([]arrayPart, settings.EmptyLength, len(texts))
 	for _, text := range texts[:int(math.Min(limit, float64(len(texts))))] {
-		parts = append(parts, arrayPart{spread: nil, value: scalarValue(text), epoch: prover.epoch})
+		parts = append(parts, arrayPart{
+			spread: nil, copied: nil, value: scalarValue(text), epoch: prover.epoch,
+		})
 	}
 
 	return arrayOf(&arrayHandle{
-		element: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true, identity: newIdentity(),
-		split: &splitResult{hasGroup: false},
+		element: nil, given: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true,
+		identity: newIdentity(),
+		split:    &splitResult{hasGroup: false},
 		snapshot: &arraySnapshot{
 			literal: true, parts: parts, length: smt.Number(float64(len(parts))), element: nil,
 			indexed: map[int]value{}, quantified: nil, read: nil, at: nil,
@@ -183,8 +186,9 @@ func (prover *prover) arrayOfParts(
 	label string, length smt.Term, result *splitResult, partAt func(position int) (value, []smt.Term, bool),
 ) value {
 	handle := &arrayHandle{
-		element: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true, identity: newIdentity(),
-		split: result,
+		element: nil, given: nil, label: label, mutable: false, epoch: prover.epoch, fresh: true,
+		identity: newIdentity(),
+		split:    result,
 		snapshot: &arraySnapshot{
 			length:  length,
 			element: prover.partOfText,

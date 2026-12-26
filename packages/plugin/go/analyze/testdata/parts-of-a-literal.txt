@@ -1,0 +1,33 @@
+=== a spread
+want: Contract not proven for return value of f
+export function f(): PositiveOrZeroNumber { const held: { item: Good } = { item: { price: 1 } }; const copy: { item: Item } = { ...held }; copy.item.price = -1; return held.item.price; }
+
+=== a pattern
+want: Contract not proven for return value of f
+export function f(): PositiveOrZeroNumber { const held: { item: Good } = { item: { price: 1 } }; const { item } = held; const other: Item = item; other.price = -1; return held.item.price; }
+
+=== a pattern in a pattern
+want: Contract not proven for return value of f
+export function f(): PositiveOrZeroNumber { const held: { inner: { item: Good } } = { inner: { item: { price: 1 } } }; const { inner: { item } } = held; const other: Item = item; other.price = -1; return held.inner.item.price; }
+
+=== a rest element
+want: Contract not proven for return value of f
+export function f(): PositiveOrZeroNumber { const held: { item: Good } = { item: { price: 1 } }; const { ...rest } = held; const other: Item = rest.item; other.price = -1; return held.item.price; }
+
+=== an assigned pattern in a pattern
+want: Contract not proven for return value of f
+export function f(): PositiveOrZeroNumber { const held: { inner: { item: Good } } = { inner: { item: { price: 1 } } }; let item: Item = { price: 1 }; ({ inner: { item } } = held); item.price = -1; return held.inner.item.price; }
+
+=== an assigned rest element
+want: Contract not proven for return value of f
+export function f(): PositiveOrZeroNumber { const held: { item: Good } = { item: { price: 1 } }; let rest: { item: Item } = { item: { price: 1 } }; ({ ...rest } = held); rest.item.price = -1; return held.item.price; }
+
+=== a spread list
+want: Contract not proven for return value of f
+export function f(): PositiveOrZeroNumber { const held: Good[] = [{ price: 1 }]; const copy: Item[] = [...held]; const one = copy[0]; if (one !== undefined) { one.price = -1; } const first = held[0]; return first === undefined ? 1 : first.price; }
+
+=== a write that keeps the condition
+export function f(): PositiveOrZeroNumber { const held: { item: Good } = { item: { price: 1 } }; const { item } = held; item.price = 5; return held.item.price; }
+
+=== a rest element of numbers
+export function f(): PositiveOrZeroNumber { const held: { readonly price: PositiveOrZeroNumber; readonly size: number } = { price: 1, size: 2 }; let rest: unknown = 0; ({ ...rest } = held); void rest; return held.price; }

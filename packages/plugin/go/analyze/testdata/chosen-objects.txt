@@ -1,0 +1,87 @@
+=== a condition
+want: return value of f
+const w = (o: { price: number }): void => { o.price = -1; };
+export const f = (i: Good, j: Good, c: boolean): PositiveOrZeroNumber => { w(c ? i : j); return i.price; };
+
+=== a condition under a name
+want: return value of f
+export const f = (i: Good, j: Good, c: boolean): PositiveOrZeroNumber => { const k: {
+  price: number } = c ? i : j; k.price = -1; return i.price; };
+
+=== a condition inside a literal
+want: return value of f
+export const f = (i: Good, j: Good, c: boolean): PositiveOrZeroNumber => { const k: { l: {
+  price: number } } = { l: c ? i : j }; k.l.price = -1; return i.price; };
+
+=== one of two lists
+want: return value of f
+const w = (o: { price: number }[]): void => { for (const one of o) { one.price = -1; } };
+export const f = (i: Good[], j: Good[], c: boolean): PositiveOrZeroNumber => { w(c ? i : j);
+  return i[0]?.price ?? 0; };
+
+=== a default
+want: return value of f
+const w = (o: { price: number }): void => { o.price = -1; };
+export const f = (i: Good, j: Good | undefined): PositiveOrZeroNumber => { w(j ?? i); return i.price; };
+
+=== an optional chain
+want: return value of f
+interface Hold { inner: Good }
+const w = (o: { price: number } | undefined): void => { if (o) { o.price = -1; } };
+export const f = (b: Hold | undefined, d: Good): PositiveOrZeroNumber => { w(b?.inner);
+  return b === undefined ? 1 : b.inner.price; };
+
+=== an element of a list
+want: return value of f
+const w = (o: { price: number } | undefined): void => { if (o) { o.price = -1; } };
+export const f = (b: Good[], c: number): PositiveOrZeroNumber => { w(b.at(c)); return b[0]?.price ?? 1; };
+
+=== an element that is found
+want: return value of f
+const w = (o: { price: number } | undefined): void => { if (o) { o.price = -1; } };
+export const f = (b: Good[], c: number): PositiveOrZeroNumber => {
+  w(b.find((g: Good): boolean => g.price > 0)); return b[0]?.price ?? 1; };
+
+=== a part of a chosen object
+want: return value of f
+interface Hold { inner: Good }
+const w = (o: { price: number }): void => { o.price = -1; };
+export const f = (a: Hold, b: Hold, c: boolean): PositiveOrZeroNumber => { w((c ? a : b).inner);
+  return a.inner.price; };
+
+=== a key of a literal
+want: return value of f
+const w = (o: { price: number }): void => { o.price = -1; };
+export const f = (a: Good, b: Good, c: "x" | "y"): PositiveOrZeroNumber => { w({ x: a, y: b }[c]);
+  return a.price; };
+
+=== a variable assigned on one path
+want: return value of f
+const w = (o: { price: number }[]): void => { for (const one of o) { one.price = -1; } };
+export const f = (a: Good[], b: Good[], c: boolean): PositiveOrZeroNumber => { let n: Good[] = b;
+  if (c) { n = a; } w(n); return a[0]?.price ?? 1; };
+
+=== the elements of a chosen list
+want: return value of f
+const w = (o: { price: number }): void => { o.price = -1; };
+export const f = (a: Good[], b: Good[], c: boolean): PositiveOrZeroNumber => {
+  for (const one of c ? a : b) { w(one); } return a[0]?.price ?? 1; };
+
+=== a chosen list as rest arguments
+want: return value of f
+const w = (...o: { price: number }[]): void => { for (const one of o) { one.price = -1; } };
+export const f = (a: Good[], b: Good[], c: boolean): PositiveOrZeroNumber => { w(...(c ? a : b));
+  return a[0]?.price ?? 1; };
+
+=== it is only read
+const w = (o: { price: number }): void => { console.log(o.price); };
+export const f = (a: Good, b: Good, c: boolean): PositiveOrZeroNumber => { w(c ? a : b); return a.price; };
+
+=== it is only logged
+export const f = (a: Good, b: Good, c: boolean): PositiveOrZeroNumber => { console.log(c ? a : b);
+  return a.price; };
+
+=== other objects are chosen
+const w = (o: { price: number }): void => { o.price = -1; };
+export const f = (a: Good, c: boolean): PositiveOrZeroNumber => { const x = { price: 1 };
+  const y = { price: 2 }; w(c ? x : y); return a.price; };

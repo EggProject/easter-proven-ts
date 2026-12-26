@@ -94,8 +94,8 @@ func TestExcludedLinkedPackage(test *testing.T) {
 	const (
 		declaredScale = "export declare function scale(value: number): number;\n" +
 			"export declare function keep<Value>(value: Value): Value;\n"
-		// An excluded package needs no Owned marker: a borrowed value may be
-		// passed to it, and what it returns is not tracked.
+		// What an excluded package returns is unknown, and it can store what it
+		// gets.
 		useOfScale = "import type { PositiveOrZeroNumber } from \"@easter-proven-ts/types\";\n" +
 			"import { keep, scale } from \"lodash\";\n" +
 			"type Item = { price: PositiveOrZeroNumber };\n" +
@@ -529,21 +529,30 @@ func TestSecondCopyOfAnExcludedLinkedPackage(test *testing.T) {
 	}
 }
 
-// A package can return its argument, and the caller would then hold a second name
-// for it. That exclude makes the result unknown does not take this check away where
-// TypeScript reads the types from @types.
-func TestExcludeLeavesTheOwnersOfTheTypes(test *testing.T) {
+// The code of an excluded package can store what it gets, also where TypeScript
+// reads its types from @types.
+func TestExcludedPackageKeepsItsArgument(test *testing.T) {
 	test.Parallel()
 
-	messages := analyzeProject(test, temporaryProject{
-		files: map[string]string{
-			"node_modules/@types/shop" + cellFile: "export interface Item { price: number }\n" +
-				"export declare function same(item: Item): Item;\n",
-			mainFile: "import { same, type Item } from \"shop\";\n" +
-				"export function read(item: Item): Item { return same(item); }\n",
-		},
-		links: nil, options: nil, roots: []string{mainFile}, exclude: []string{shopPackage},
-	})
+	const types = "export declare function same<Value>(value: Value): Value;\n"
 
-	expectMessages(test, messages, "[CP403] same(item) is returned: item is a parameter without Owned")
+	for name, files := range map[string]map[string]string{
+		"its own types":   {"node_modules/" + shopPackage + cellFile: types},
+		"types of @types": {"node_modules/@types/shop" + cellFile: types},
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
+
+			files[mainFile] = "import { same } from \"shop\";\ntype Item = { price: number };\n" +
+				"export function returned(item: Item): Item { return same(item); }\n" +
+				"export function used(): number { const item: Item = { price: 1 }; same(item); return item.price; }\n"
+
+			messages := analyzeProject(test, temporaryProject{
+				files: files, links: nil, options: nil, roots: []string{mainFile}, exclude: []string{shopPackage},
+			})
+
+			expectMessages(test, messages, "[CP401] item is used after it was moved into parameter argument 1 of same "+
+				"at src/main.ts:4, which can store it, because its body is not visible")
+		})
+	}
 }

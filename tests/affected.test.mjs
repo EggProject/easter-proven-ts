@@ -56,8 +56,25 @@ const cases = [
     ],
   },
   {
+    file: "packages/plugin/go/analyze/testdata/computed-keys.txt",
+    selects: [
+      ...PLUGIN,
+      "fixtures:output-folder",
+      "go:analyze",
+      "scripts:documentation",
+      "scripts:skill-prover",
+    ],
+  },
+  {
     file: "packages/types/index.d.ts",
-    selects: [...PLUGIN, "go:analyze", "go:predicate", LINT, "scripts:documentation"],
+    selects: [
+      ...PLUGIN,
+      "go:analyze",
+      "go:predicate",
+      LINT,
+      "scripts:documentation",
+      "scripts:wrong-programs",
+    ],
   },
   {
     file: ".agents/skills/clean/scripts/clean-inventory.mjs",

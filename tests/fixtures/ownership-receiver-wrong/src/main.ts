@@ -1,24 +1,16 @@
-import type { Owned } from "@easter-proven-ts/types";
-
 let lastCounter: Counter | undefined = undefined;
 
-// this is an implicit parameter of a method, borrowed by default.
+// this is an implicit parameter of a method: what the method does with it is
+// read from its body.
 
 class Counter {
   count = 0;
   names: string[] = [];
 
-  // CP403: a borrowed this is returned.
-  self(): Counter {
-    return this;
-  }
-
-  // CP403: a borrowed this is stored where it outlives the call.
   remember(): void {
     lastCounter = this;
   }
 
-  // CP402: a borrowed this cannot move into a function that runs later.
   later(): void {
     setTimeout((): void => {
       this.count = 1;
@@ -35,18 +27,30 @@ class Counter {
     this.merge(this.names);
   }
 
-  close(this: Owned<Counter>): number {
-    return this.count;
+  close(this: Counter): number {
+    const count = this.count;
+    lastCounter = this;
+    return count;
   }
 }
 
-// CP401: the receiver moved into the Owned this parameter of close.
+// CP401: the receiver is stored where it outlives the call.
 
-export function closedTwice(counter: Owned<Counter>): number {
+export function readAfterRemember(counter: Counter): number {
+  counter.remember();
+  return counter.count;
+}
+
+// CP401: a function that runs later holds the receiver.
+
+export function readAfterLater(counter: Counter): number {
+  counter.later();
+  return counter.count;
+}
+
+// CP401: the same through a declared this parameter.
+
+export function closedTwice(counter: Counter): number {
   counter.close();
   return counter.close();
 }
-
-// CP404: Owned is written outside the type annotation of a parameter.
-
-export type Shelf = { counter: Owned<Counter> };

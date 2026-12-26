@@ -1,0 +1,499 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP100",
+        "file": "src/abstract-field.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/abstract-field.ts",
+        "line": 11,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/assigned-in-a-function.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/assigned-in-a-function.ts",
+        "line": 13,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/assigned-members.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/assigned-members.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/borrowed-method.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/borrowed-method.ts",
+        "line": 13,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/borrowed-with-a-pattern.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/borrowed-with-a-pattern.ts",
+        "line": 13,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/caught-value.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/caught-value.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/computed-name.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/computed-name.ts",
+        "line": 13,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constructed-with-another-class.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/constructed-with-another-class.ts",
+        "line": 14,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/declared-this.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/declared-this.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/defined-property.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/defined-property.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/elements-of-an-array.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/elements-of-an-array.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/generic-base-class.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/generic-base-class.ts",
+        "line": 11,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/member-of-another-type.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/member-of-another-type.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/member-of-any.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/member-of-any.ts",
+        "line": 13,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/member-of-the-prototype.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/member-of-the-prototype.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/method-of-any.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/method-of-any.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/narrowed-with-in.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/narrowed-with-in.ts",
+        "line": 11,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/narrowed-with-instanceof.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/narrowed-with-instanceof.ts",
+        "line": 11,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/optional-in-both-types.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/optional-in-both-types.ts",
+        "line": 14,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/optional-member-added.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/optional-member-added.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/overload.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/overload.ts",
+        "line": 12,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/overridden-method.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/overridden-method.ts",
+        "line": 11,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/parameter-of-a-callback.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/parameter-of-a-callback.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/predicate-as-a-callback.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/predicate-as-a-callback.ts",
+        "line": 13,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/rest-of-a-pattern.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/rest-of-a-pattern.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/rest-parameter.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/rest-parameter.ts",
+        "line": 11,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/returned-by-an-iterator.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/returned-by-an-iterator.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/spread-argument.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/spread-argument.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/spread-members.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/spread-members.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/target-of-a-loop.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/target-of-a-loop.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/target-of-a-pattern.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/target-of-a-pattern.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/this-argument.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/this-argument.ts",
+        "line": 11,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/type-parameter.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/type-parameter.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/type-predicate.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/type-predicate.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/type-with-a-length.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/type-with-a-length.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/type-with-a-name.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/type-with-a-name.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/value-of-any.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/value-of-any.ts",
+        "line": 9,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/values-of-a-map.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/values-of-a-map.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/widened-field.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/widened-field.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/written-prototype.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/written-prototype.ts",
+        "line": 13,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/yielded-value.ts",
+        "line": 2,
+        "contains": ["Contract violated: return value of control can break PositiveOrZeroNumber"]
+      },
+      {
+        "code": "CP100",
+        "file": "src/yielded-value.ts",
+        "line": 10,
+        "contains": ["Contract violated: return value of look can break PositiveOrZeroNumber"]
+      }
+    ]
+  }
+}

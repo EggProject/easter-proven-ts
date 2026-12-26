@@ -234,8 +234,8 @@ await test("the error page has a heading for every code the plugin emits", () =>
 
 await test("a code without a heading is found", () => {
   const name = "Reading-an-Error";
-  const changed = { ...pages, [name]: pages[name].replace("\n## CP404\n", "\n") };
-  assert.deepEqual(undocumentedCodes(changed, emittedCodes), ["CP404"]);
+  const changed = { ...pages, [name]: pages[name].replace("\n## CP403\n", "\n") };
+  assert.deepEqual(undocumentedCodes(changed, emittedCodes), ["CP403"]);
 });
 
 await test("every code example is part of a tested file, and every message is one a fixture expects", () => {

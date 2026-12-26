@@ -1,6 +1,6 @@
 // Runs a command under strace and reads which paths it, and the processes that it starts, accessed. Linux only.
 import { PROJECT_NAME, SUCCESS } from "./settings.mjs";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, opendir, rm } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { createReadStream } from "node:fs";
 import os from "node:os";
@@ -142,16 +142,15 @@ const readTrace = async (directory, started) => {
    * @type {Readonly<Record<keyof Accesses, Set<string>>>}
    */
   const accesses = { found: new Set(), listed: new Set(), missing: new Set() };
-  const files = await readdir(directory);
-  await Promise.all(
-    files.map(async (file) => {
-      let current = started;
-      const lines = createInterface({ input: createReadStream(path.join(directory, file)) });
-      for await (const line of lines) {
-        current = addCall(line, current, accesses);
-      }
-    }),
-  );
+  const files = await opendir(directory);
+  // One after the other: a command that starts thousands of processes leaves more files than a process may have open.
+  for await (const { name } of files) {
+    let current = started;
+    const lines = createInterface({ input: createReadStream(path.join(directory, name)) });
+    for await (const line of lines) {
+      current = addCall(line, current, accesses);
+    }
+  }
   return accesses;
 };
 

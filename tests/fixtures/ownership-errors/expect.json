@@ -5,103 +5,79 @@
       {
         "code": "CP401",
         "file": "src/main.ts",
-        "line": 20,
+        "line": 25,
         "contains": [
-          "item is used after it was moved",
-          "parameter item of addItem",
-          "src/main.ts:19"
+          "item is used after it was moved into parameter item of addItem at src/main.ts:24, which stores it at src/main.ts:7"
         ]
       },
       {
         "code": "CP401",
         "file": "src/main.ts",
-        "line": 28,
+        "line": 33,
         "contains": [
-          "item is used after it was moved",
-          "parameter item of addItem",
-          "src/main.ts:26"
+          "item is used after it was moved into parameter item of addItem at src/main.ts:31, which stores it at src/main.ts:7"
         ]
       },
       {
         "code": "CP401",
         "file": "src/main.ts",
-        "line": 35,
+        "line": 40,
         "contains": [
-          "item is used after it was moved",
-          "parameter item of consume",
-          "an earlier iteration"
+          "item is used after it was moved into parameter item of consume at src/main.ts:40 in an earlier iteration of the loop, which stores it at src/main.ts:15"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/main.ts",
+        "line": 54,
+        "contains": [
+          "item is used after it was moved into parameter item of consumeThroughAnother at src/main.ts:53, which stores it at src/main.ts:15"
+        ]
+      },
+      {
+        "code": "CP401",
+        "file": "src/main.ts",
+        "line": 63,
+        "contains": [
+          "cart is used after it was moved into parameter cart of consumeFirst at src/main.ts:62, which stores it at src/main.ts:15"
         ]
       },
       {
         "code": "CP402",
-        "file": "src/main.ts",
-        "line": 43,
-        "contains": [
-          "item cannot be moved into parameter item of addItem",
-          "item is a parameter without Owned"
-        ]
-      },
-      {
-        "code": "CP402",
-        "file": "src/main.ts",
-        "line": 47,
-        "contains": [
-          "cart.items[0] cannot be moved into parameter item of consume",
-          "cart is a parameter without Owned"
-        ]
-      },
-      {
-        "code": "CP402",
-        "file": "src/main.ts",
-        "line": 53,
-        "contains": [
-          "item cannot be moved into parameter item of consume",
-          "captured by the function at src/main.ts:52"
-        ]
-      },
-      {
-        "code": "CP402",
-        "file": "src/main.ts",
-        "line": 58,
-        "contains": [
-          "item cannot be moved into the function at src/main.ts:57, which can run after capturedByAnEscapingFunction returns",
-          "item is a parameter without Owned"
-        ]
-      },
-      {
-        "code": "CP403",
-        "file": "src/main.ts",
-        "line": 67,
-        "contains": [
-          "item is stored in lastItem, a variable declared outside this function",
-          "item is a parameter without Owned"
-        ]
-      },
-      {
-        "code": "CP403",
         "file": "src/main.ts",
         "line": 71,
-        "contains": ["item is stored in cart.items", "item is a parameter without Owned"]
-      },
-      {
-        "code": "CP403",
-        "file": "src/main.ts",
-        "line": 75,
-        "contains": ["item is returned", "item is a parameter without Owned"]
-      },
-      {
-        "code": "CP403",
-        "file": "src/main.ts",
-        "line": 79,
-        "contains": ["{ items: [item] } is returned", "item is a parameter without Owned"]
-      },
-      {
-        "code": "CP403",
-        "file": "src/main.ts",
-        "line": 88,
         "contains": [
-          "cart and cart.items are passed to emptyBoth together",
-          "parameter target of emptyBoth can change"
+          "sharedItem cannot be moved into parameter item of consume, which stores it at src/main.ts:15: sharedItem is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/main.ts",
+        "line": 77,
+        "contains": [
+          "item cannot be moved into parameter item of consume, which stores it at src/main.ts:15: item is captured by the function at src/main.ts:76"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/main.ts",
+        "line": 83,
+        "contains": ["sharedItem is returned: sharedItem is declared outside this function"]
+      },
+      {
+        "code": "CP403",
+        "file": "src/main.ts",
+        "line": 87,
+        "contains": [
+          "{ items: [sharedItem] } is returned: sharedItem is declared outside this function"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/main.ts",
+        "line": 96,
+        "contains": [
+          "cart and cart.items are passed to emptyBoth together, and parameter target of emptyBoth can change them"
         ]
       }
     ]

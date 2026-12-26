@@ -11,7 +11,7 @@ import {
 import type { PositiveOrZeroNumber } from "@easter-proven-ts/types";
 
 /**
- * The total of the cart line a query describes. The query is borrowed, so it is read before the first await: the rest of the function runs after it returned its promise (CP402 otherwise).
+ * The total of the cart line a query describes.
  * @param query - The query of the request.
  * @returns The total, rounded to cents.
  */
