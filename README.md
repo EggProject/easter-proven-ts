@@ -90,6 +90,8 @@ Status: numbers, strings and booleans, objects, classes and arrays built from th
 6. Calls into packages listed in `exclude` are not analysed.
 7. Ownership: a parameter borrows its argument for the call, and so does the implicit `this` of a method; a parameter declared `Owned<T>` takes ownership, and the caller cannot use the variable it passed afterwards. A borrowed object or array must not outlive the call in another holder: it is not stored where it outlives the call, returned or captured by a function that runs later. A function that runs later holds what it captures. See [One owner at a time](docs/wiki/One-Owner-at-a-Time.md).
 
+Work that is endless on purpose, such as the main loop of a server, is written with the function `runForever` of `@easter-proven-ts/types`; [Work without an end](https://github.com/EggProject/easter-proven-ts/wiki/Work-Without-an-End) describes it.
+
 Bare `number` and `string` are allowed in signatures: a value read from an input or a request is a plain string or number. A bare type carries no condition beyond its `typeof`.
 
 ## Install
@@ -105,6 +107,8 @@ The packages are not published to npm yet. Each version is a [release on GitHub]
   "typescript": "7.1.2"
 }
 ```
+
+A program that calls `runForever` loads `@easter-proven-ts/types` when it runs, so without a bundler that package belongs into `dependencies`.
 
 The plugin ships its own z3 (5.5.0) in one package per platform, the way ttsc ships its compiler: `@easter-proven-ts/z3-linux-x64`, `-linux-arm64`, `-darwin-x64`, `-darwin-arm64` and `-win32-x64` are optional dependencies of the plugin, and npm installs the one whose `os` and `cpu` match the machine. Each holds the `z3` binary of the `z3-solver` 5.5.0.0 wheel on PyPI and z3's MIT licence; the Windows package also holds the Microsoft Visual C++ runtime libraries `z3.exe` loads, from the same wheel. The Linux binaries need glibc 2.27 (x64) or 2.38 (arm64), the macOS ones macOS 13.
 
