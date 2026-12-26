@@ -252,9 +252,8 @@ flowchart TD
     X -->|yes| Y["Take both repairs out, and give the defect an issue"]
     Y --> H{"Were there three runs or more, and is a finding left that has to be repaired?"} -->|yes| I["Read the findings of all runs and name their common cause; when the same class came in three runs, search the web and remove the cause everywhere at once"] --> R
     X -->|no| H -->|no| R["Repair the true ones that are left and have to be repaired, with a failing test"]
-    R --> G{"Is the number of lines above 0 now, and has /code-review not run, or did code change since its last run?"}
-    G -->|yes| U["Settle every finding, and commit, after three runs or more with the line Common cause"]
-    U --> K["Run the tests that the change affects once, until they are green"] --> P{"Which range does the rule below give?"}
+    R --> U["Settle every finding, and commit what changed; when code changed after three runs or more, with the line Common cause"] --> G{"Is the number of lines above 0 now, and has /code-review not run, or did code change since its last run?"}
+    G -->|yes| K["Run the tests that the change affects once, until they are green"] --> P{"Which range does the rule below give?"}
     P -->|"the whole change"| W["/code-review on the whole change"]
     P -->|"the repair: only in the plugin, from the third run on"| D["/code-review on the repair and on the other places with its class of defect"]
     W --> F
