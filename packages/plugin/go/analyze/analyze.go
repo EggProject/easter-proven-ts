@@ -117,6 +117,9 @@ type Analyzer struct {
 	workingDirectory string
 	// executions are what the runs of functions and modules showed.
 	executions map[*shimast.Node]executionResult
+	// guards are the checks that keep code from outside of the program from making a
+	// loop endless.
+	guards *sizeGuards
 	// endingLoops are the loops of generators that end for every reader.
 	endingLoops map[*shimast.Node]bool
 	// mentions are the functions that code can run without naming them.
@@ -159,6 +162,7 @@ func New(
 		accessors:        nil,
 		listOperations:   nil,
 		executions:       map[*shimast.Node]executionResult{},
+		guards:           newSizeGuards(),
 		endingLoops:      map[*shimast.Node]bool{},
 		mentions:         nil,
 		ownership:        true,
@@ -193,6 +197,10 @@ func (analyzer *Analyzer) Run() *Result {
 
 	analyzer.recursion = newRecursionProof(analyzer)
 
+	// The proof of the loops says which checks the emitted code needs, so it is written
+	// when every loop has been judged.
+	var changes []*fileEdits
+
 	for _, file := range analyzer.program.SourceFiles() {
 		if !analyzer.isProjectFile(file) {
 			continue
@@ -211,14 +219,21 @@ func (analyzer *Analyzer) Run() *Result {
 		analyzer.visit(edits, file, file.AsNode())
 		analyzer.warnAwaits(file)
 
-		if len(edits.edits) > settings.EmptyLength {
-			result.Rewritten[string(file.FileName())] = edits.render()
-		}
+		changes = append(changes, edits)
 	}
 
 	for _, file := range result.Files {
 		analyzer.checkTraversals(file)
 	}
+
+	for _, edits := range changes {
+		analyzer.guardSizes(edits, edits.file.AsNode())
+
+		if len(edits.edits) > settings.EmptyLength {
+			result.Rewritten[string(edits.file.FileName())] = edits.render()
+		}
+	}
+
 	analyzer.recursion.prove()
 
 	result.Diagnostics = analyzer.diagnostics

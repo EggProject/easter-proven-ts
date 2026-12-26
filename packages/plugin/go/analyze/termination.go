@@ -112,8 +112,12 @@ func (prover *prover) endOf(current *loop, node *shimast.Node) loopEnd {
 			return end
 		}
 
+		prover.analyzer.noteLimits(node)
+
 		return provenEnd()
 	case prover.movesList(node) || prover.hasMeasure(current, node):
+		prover.analyzer.noteLimits(node)
+
 		return provenEnd()
 	default:
 		if values, endless := prover.endlessValues(current, node); endless {

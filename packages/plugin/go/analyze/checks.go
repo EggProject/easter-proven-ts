@@ -323,12 +323,22 @@ func (edits *fileEdits) objectCheckBody(current *shape) string {
 	return failIf + isObjectCondition + failThen + edits.fail(current) + endBlock + edits.firstFailure(checks)
 }
 
+// stopsWhenLarger starts a round of the check of a value, and ends it when the value got
+// elements while it is checked: the
+// check reads fields, and a getter of another program can add an element each time. A
+// size that is no number, or larger than any there is, breaks the type as well.
+func (edits *fileEdits) stopsWhenLarger(current *shape) string {
+	return "if (!(--rounds >= 0 && rounds < " + strconv.Itoa(longestArray) + ")) { return " +
+		edits.fail(current) + "; } const failure = "
+}
+
 func (edits *fileEdits) arrayCheckBody(current *shape) string {
 	check := edits.part(current.element(), "checked[index]", "path + \"[\" + index + \"]\"")
 
 	loop := ""
 	if check != "" {
-		loop = "for (let index = 0; index < checked.length; index++) { const failure = " + check + returnFirstFailure
+		loop = "let rounds = checked.length; for (let index = 0; index < checked.length; index++) { " +
+			edits.stopsWhenLarger(current) + check + returnFirstFailure
 	}
 
 	return failIf + edits.isArrayCondition() + failThen + edits.fail(current) + endBlock + loop + noViolation
@@ -386,8 +396,8 @@ func (edits *fileEdits) mapCheckBody(current *shape) string {
 
 	loop := ""
 	if len(checks) > settings.EmptyLength {
-		loop = "for (const entry of checked.entries()) { const failure = " + strings.Join(checks, orElse) +
-			returnFirstFailure
+		loop = "let rounds = checked.size; for (const entry of checked.entries()) { " + edits.stopsWhenLarger(current) +
+			strings.Join(checks, orElse) + returnFirstFailure
 	}
 
 	return failIf + condition + failThen + edits.fail(current) + endBlock + loop + noViolation
@@ -399,7 +409,8 @@ func (edits *fileEdits) setCheckBody(current *shape) string {
 
 	loop := ""
 	if check := edits.part(current.element(), "element", "path + \" element\""); check != "" {
-		loop = "for (const element of checked.values()) { const failure = " + check + returnFirstFailure
+		loop = "let rounds = checked.size; for (const element of checked.values()) { " + edits.stopsWhenLarger(current) +
+			check + returnFirstFailure
 	}
 
 	return failIf + condition + failThen + edits.fail(current) + endBlock + loop + noViolation

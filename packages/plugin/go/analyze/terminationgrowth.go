@@ -38,6 +38,12 @@ type growth struct {
 	replaced bool
 	// unknown says that code runs that the search does not know.
 	unknown bool
+	// foreign says that code can run in the loop that the program does not show, such
+	// as a setter of an object that another program gives.
+	foreign bool
+	// limits are the values that the emitted code checks in every round, because the
+	// loop ends only when this code does not move them.
+	limits map[*shimast.Node]limitGuard
 }
 
 // The methods of a list that take an element away.
@@ -56,7 +62,8 @@ func (analyzer *Analyzer) growthIn(loop *shimast.Node) *growth {
 		analyzer: analyzer, loop: loop, functions: map[*shimast.Node]bool{}, enlarged: map[*shimast.Symbol]bool{},
 		fields: map[*shimast.Symbol]bool{}, shortened: map[*shimast.Symbol]bool{}, inBounds: map[*shimast.Symbol]bool{},
 		written:  map[string]bool{},
-		elements: false, replaced: false, unknown: false,
+		elements: false, replaced: false, unknown: false, foreign: !analyzer.runsNoOtherCode(loop),
+		limits: map[*shimast.Node]limitGuard{},
 	}
 
 	if loop.Kind == shimast.KindCallExpression {
@@ -150,10 +157,9 @@ func (found *growth) inNode(node *shimast.Node) {
 // inMember searches the getters and setters that reading or writing a field can
 // run. An interface does not say whether the object has one, so every one of the
 // program with this name counts. The code of a package is not known, and neither is
-// what a field of the platform does when it is written.
-//
-// This is an assumption and no proof: an object that another program gives can have a
-// setter that makes a list longer, and then the loop never ends without a message.
+// what a field of the platform does when it is written. An object of another program
+// can have an accessor that makes a list longer: the emitted code checks the limits of
+// the loop for that (checksLimit).
 func (found *growth) inMember(access *shimast.Node) {
 	analyzer := found.analyzer
 	object, name := access.Expression(), access.Name()
@@ -756,7 +762,7 @@ func (found *growth) isAssigned(symbol *shimast.Symbol) bool {
 		function := functionAround(use)
 
 		return isInside(use, found.loop) || found.functions[function] ||
-			found.unknown && function != functionAround(found.loop)
+			(found.unknown || found.foreign) && function != functionAround(found.loop)
 	})
 }
 

@@ -194,7 +194,7 @@ func (prover *prover) isReachable(found *growth, limit *shimast.Node) bool {
 	if limit.Kind == shimast.KindPropertyAccessExpression && limit.Name().Text() == lengthProperty &&
 		(prover.analyzer.isPrimitive(limit.Expression()) ||
 			prover.analyzer.isArrayLike(prover.analyzer.checker.GetTypeAtLocation(limit.Expression()))) {
-		return found.keepsSize(limit.Expression())
+		return found.isSteadyRead(limit)
 	}
 
 	symbol := prover.analyzer.variableOf(limit)

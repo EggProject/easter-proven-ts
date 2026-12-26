@@ -182,7 +182,11 @@ func (prover *prover) measuresOf(current *loop, loopNode *shimast.Node) []measur
 		}
 	}
 
-	return measures
+	doubted := prover.doubtOf(current, found)
+
+	return slices.DeleteFunc(measures, func(moved measure) bool {
+		return doubted.isAbout(moved.strict) || doubted.isAbout(moved.weak)
+	})
 }
 
 // isKeptShort reports whether a loop goes on only while a text is shorter than a
@@ -210,7 +214,7 @@ func (found *growth) isAssignedElsewhere(symbol *shimast.Symbol) bool {
 		function := functionAround(use)
 
 		return isWriteTarget(use) && (found.functions[function] && !isInside(found.loop, function) ||
-			found.unknown && function != functionAround(found.loop))
+			(found.unknown || found.foreign) && function != functionAround(found.loop))
 	})
 }
 
@@ -226,13 +230,29 @@ func (prover *prover) knowledgeOf(current *loop, loopNode *shimast.Node) roundKn
 	}
 
 	found := prover.analyzer.growthIn(loopNode)
+	path = slices.DeleteFunc(path, prover.doubtOf(current, found).isAbout)
+
 	replaced := prover.analyzer.searchListReplacements()
 	if found.isNone() && replaced.changed == "" && replaced.arrays == "" {
+		if found.foreign {
+			return prover.checkedKnowledge(current, found, path)
+		}
+
 		return roundKnowledge{known: prover.allPositions(), path: path}
 	}
 
-	knowledge := roundKnowledge{known: prover.steadyPositions(current, found), path: path}
-	knowledge.path = slices.Concat(path, candidateTerms(prover.keptBy(current, &knowledge, current.kept)))
+	return prover.steadyKnowledge(current, found, path)
+}
+
+// steadyKnowledge is what may be assumed about a round of a loop that can make
+// something larger.
+func (prover *prover) steadyKnowledge(current *loop, found *growth, path []smt.Term) roundKnowledge {
+	return prover.withKept(current, roundKnowledge{known: prover.steadyPositions(current, found), path: path})
+}
+
+// withKept adds the invariants of a loop that every round keeps true by what is known.
+func (prover *prover) withKept(current *loop, knowledge roundKnowledge) roundKnowledge {
+	knowledge.path = slices.Concat(knowledge.path, candidateTerms(prover.keptBy(current, &knowledge, current.kept)))
 
 	return knowledge
 }
@@ -276,18 +296,4 @@ func (prover *prover) steadyPositions(current *loop, found *growth) []int {
 	}
 
 	return positions
-}
-
-// isSteadyRead reports whether a field or an element that a loop reads has the same
-// value in every round, or is the length of a list or a text that gets no larger.
-func (found *growth) isSteadyRead(node *shimast.Node) bool {
-	if node == nil || !isMemberRead(node) {
-		return false
-	}
-
-	if node.Kind == shimast.KindPropertyAccessExpression && node.Name().Text() == lengthProperty {
-		return found.keepsSize(node.Expression())
-	}
-
-	return found.keepsPath(node)
 }

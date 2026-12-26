@@ -72,17 +72,22 @@ type holderRoot struct {
 // "" when it does not.
 func (search *traversalSearch) growthOf(held *shimast.Node) string {
 	analyzer := search.analyzer
+	read := held
 	held, isPath := search.lentValue(held)
 
-	if len(search.code) == settings.EmptyLength && !search.others || !isPath && analyzer.makesCollection(held) {
+	if len(search.code) == settings.EmptyLength && !search.others {
 		return ""
+	}
+
+	if !isPath && analyzer.makesCollection(held) {
+		return search.guardGrowth(read, false)
 	}
 
 	root := analyzer.rootOf(held)
 	root.isPath = root.isPath || isPath
 	if root.symbol != nil && !root.isPath && root.origin != parameterOrigin && root.origin != unknownOrigin &&
 		analyzer.neverGrows(root.symbol) {
-		return ""
+		return search.guardGrowth(read, false)
 	}
 
 	name := nodeText(sourceFileOf(held), held)
@@ -111,7 +116,7 @@ func (search *traversalSearch) growthOf(held *shimast.Node) string {
 	}
 
 	if found == nil {
-		return ""
+		return search.guardGrowth(read, growth.isAlone)
 	}
 
 	return nodeText(sourceFileOf(found), found) + " at " + analyzer.location(sourceFileOf(found), found) +
@@ -337,11 +342,8 @@ func (growth *growthSearch) inTarget(target *shimast.Node) {
 // makes. The setters of the program are found by the name of the field, because an
 // interface does not say whether the object has one. What a field of the platform or
 // of a package does when it is written is not known, and neither is it for a name
-// that is calculated.
-//
-// This is an assumption and no proof: an object that another program gives can have a
-// setter that adds an element to the value that is read, and then the traversal never
-// ends without a message. Only a check at the entry or a proof closes it.
+// that is calculated. The setter of an object of another program, which can add an
+// element too, is stopped by the check of guardGrowth.
 func (growth *growthSearch) inWrite(target *shimast.Node) {
 	root := growth.rootBehind(target.Expression())
 	if root.symbol != nil && root.origin == newOrigin && !root.isPath {

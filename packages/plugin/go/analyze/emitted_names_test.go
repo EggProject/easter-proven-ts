@@ -49,7 +49,7 @@ func isAllowedWord(token string) bool {
 		"null", "undefined", "any", "unknown", "string", "number", "object",
 		"RangeError", "JSON", "stringify", "name", "length", "get", "entries", "has", "values",
 		"value", "checked", "violation", "check", "failure", "label", "path", "location", "index", "entry",
-		"element", "Array", "isArray", "async", "await",
+		"element", "Array", "isArray", "async", "await", "rounds", "size",
 	}
 
 	return slices.Contains(allowed, token) || helperDefinition.MatchString(token)

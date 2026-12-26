@@ -148,17 +148,36 @@ func functionOfParameter(symbol *shimast.Symbol) *shimast.Node {
 // the arguments.
 func (analyzer *Analyzer) runsOnlyByName(function *shimast.Node, shows func(call *shimast.Node) bool) bool {
 	declaration := declarationOfFunction(function)
-	if declaration == nil || isVisibleOutside(declaration) {
+
+	return declaration != nil && !isVisibleOutside(declaration) && analyzer.isOnlyCalled(function, shows)
+}
+
+// isOnlyCalled is runsOnlyByName for the calls in the program: another program can
+// call the function too.
+func (analyzer *Analyzer) isOnlyCalled(function *shimast.Node, shows func(call *shimast.Node) bool) bool {
+	declaration := declarationOfFunction(function)
+	if declaration == nil || declaration.ModifierFlags()&shimast.ModifierFlagsDefault != noFlags {
 		return false
 	}
 
 	name := declaration.Name()
 
 	return analyzer.everyNode(func(node *shimast.Node) bool {
-		return node == name || !isNamed(node, nameText(name)) || isCalledName(node, shows) ||
+		return node == name || !isNamed(node, nameText(name)) || isCalledName(node, shows) || keepsName(node) ||
 			declaration.Kind == shimast.KindMethodDeclaration && declaresName(node) ||
 			declaration.Kind != shimast.KindMethodDeclaration && !analyzer.canStandFor(node, declaration)
 	})
+}
+
+// keepsName reports whether a name stands in an import or an export that gives the
+// function no second name.
+func keepsName(name *shimast.Node) bool {
+	switch specifier := name.Parent; specifier.Kind {
+	case shimast.KindImportSpecifier, shimast.KindExportSpecifier:
+		return specifier.PropertyName() == nil
+	default:
+		return false
+	}
 }
 
 // isVisibleOutside reports whether another program can call a function by its name:

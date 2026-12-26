@@ -228,15 +228,6 @@
         ]
       },
       {
-        "code": "CP200",
-        "file": "src/narrow-types.ts",
-        "line": 40,
-        "contains": [
-          "End not proven for the for...of over from in countIn",
-          "counter.count at src/narrow-types.ts:41 can add an element to from during the traversal, and every added element is read too"
-        ]
-      },
-      {
         "code": "CP403",
         "file": "src/narrow-types.ts",
         "line": 50,
