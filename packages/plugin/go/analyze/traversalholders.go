@@ -46,6 +46,35 @@ func (analyzer *Analyzer) neverGrows(symbol *shimast.Symbol) bool {
 	return analyzer.everyUse(symbol, func(mention *shimast.Node) bool { return search.useOf(mention) == readsValue })
 }
 
+// neverChanges reports whether every mention of a constant in the project only
+// reads the elements or the fields of its value.
+func (analyzer *Analyzer) neverChanges(symbol *shimast.Symbol) bool {
+	changing := slices.Concat(growingMethods(), shrinkingMethods(), sameArrayMethods())
+
+	return analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
+		node := withOuter(mention)
+
+		switch parent := node.Parent; parent.Kind {
+		case shimast.KindVariableDeclaration:
+			return parent.Name() == node
+		case shimast.KindImportSpecifier, shimast.KindExportSpecifier, shimast.KindForOfStatement:
+			return true
+		case shimast.KindSpreadElement:
+			return !isAssignmentTarget(parent.Parent)
+		case shimast.KindPropertyAccessExpression, shimast.KindElementAccessExpression:
+			name := accessedName(parent)
+
+			return parent.Expression() == node && analyzer.useOfMember(parent) == readsValue &&
+				(callOf(parent) == nil || !slices.Contains(changing, name.Text()))
+		case shimast.KindCallExpression, shimast.KindNewExpression:
+			return parent.Expression() != node && analyzer.callsStandardLibrary(parent) &&
+				analyzer.newMentionSearch().useOfArgument(parent, node) == readsValue
+		default:
+			return false
+		}
+	})
+}
+
 // holdsAlone reports whether nothing but a constant of a function holds its
 // value while the function waits: no function captured it, and no code got it
 // that can keep it.

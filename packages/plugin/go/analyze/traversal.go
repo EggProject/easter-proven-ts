@@ -18,6 +18,9 @@ type traversal struct {
 	// iterable is the expression whose elements are read, or the pattern when no
 	// expression names them.
 	iterable *shimast.Node
+	// whole is the statement or the expression that holds the traversal with the
+	// code that runs between two elements.
+	whole *shimast.Node
 	// what names the traversal in a message.
 	what string
 	// code runs between two elements: the body of a loop, a callback.
@@ -57,6 +60,7 @@ func (analyzer *Analyzer) checkTraversals(file *shimast.SourceFile) {
 			analyzer.checkTraversal(file, found)
 		}
 
+		analyzer.checkClosing(file, node)
 		analyzer.checkStart(file, node)
 		analyzer.checkForever(file, node)
 
@@ -90,15 +94,73 @@ func (analyzer *Analyzer) checkStart(file *shimast.SourceFile, node *shimast.Nod
 }
 
 func (analyzer *Analyzer) checkTraversal(file *shimast.SourceFile, found traversal) {
-	reason := analyzer.endOfTraversal(found)
+	reason, state := analyzer.judgeTraversal(found)
 	if reason == "" {
 		return
 	}
 
+	suggestion := suggestionFor(reason)
+	if state != "" {
+		reason = sameStateAgain
+	}
+
 	analyzer.reportRepetition(file, found.node, &diagnostic.RepetitionReport{
 		Location: analyzer.location(file, found.node), Function: enclosingName(found.node), Repetition: found.what,
-		State: "", MustWait: false, Reason: reason, Suggestion: suggestionFor(reason),
+		State: state, MustWait: false, Reason: reason, Suggestion: suggestion,
 	})
+}
+
+// sameStateAgain is the reason for a repetition that never ends.
+const sameStateAgain = "the code comes back to a state that it had before, so the same steps follow again without an end"
+
+// judgeTraversal is why a traversal may not come to its end, or "" when it is
+// proven to. The state is the one that comes back when it never ends. Where the
+// search finds a reason the code is run: a run with known values can follow what
+// the search cannot, such as the value of a variable in a round.
+func (analyzer *Analyzer) judgeTraversal(found traversal) (reason, state string) {
+	reason = analyzer.endOfTraversal(found)
+	if reason == "" {
+		return "", ""
+	}
+
+	if state = analyzer.endlessStateAt(found.node); state != "" {
+		return reason, state
+	}
+
+	if analyzer.executed(codeAround(found.node)).ends || analyzer.endsAlone(found) {
+		return "", ""
+	}
+
+	return reason, ""
+}
+
+// checkClosing reports a traversal that leaves a generator before its end, when
+// the finally block that runs then never ends.
+func (analyzer *Analyzer) checkClosing(file *shimast.SourceFile, node *shimast.Node) {
+	place, iterable := node, node
+
+	switch {
+	case node.Kind == shimast.KindForOfStatement && leavesFirstRound(node):
+		place, iterable = node.Expression(), node.Expression()
+	case node.Kind == shimast.KindArrayBindingPattern && len(patternTraversal(file, node)) == settings.EmptyLength &&
+		node.Parent.Initializer() != nil:
+		iterable = node.Parent.Initializer()
+	default:
+		return
+	}
+
+	iterable = skipOuter(iterable)
+	if iterable.Kind != shimast.KindCallExpression || analyzer.calledGenerator(iterable) == nil {
+		return
+	}
+
+	if state := analyzer.endlessStateAt(place); state != "" {
+		analyzer.reportRepetition(file, place, &diagnostic.RepetitionReport{
+			Location: analyzer.location(file, place), Function: enclosingName(place),
+			Repetition: "a step or the return of " + nodeText(file, iterable), State: state, MustWait: false,
+			Reason: sameStateAgain, Suggestion: generatorSuggestion,
+		})
+	}
 }
 
 // suggestionFor names a way out: a copy for a collection that other code can
@@ -153,7 +215,7 @@ func (analyzer *Analyzer) endOfTraversal(found traversal) string {
 // value of the iterable does not say it: it does not know who else holds it.
 func (prover *prover) traversalEnds(statement *shimast.Node, _ value) (bool, string) {
 	for _, found := range prover.analyzer.traversalsOf(prover.file, statement) {
-		if reason := prover.analyzer.endOfTraversal(found); reason != "" {
+		if reason, _ := prover.analyzer.judgeTraversal(found); reason != "" {
 			return false, reason
 		}
 	}
@@ -191,7 +253,9 @@ func (analyzer *Analyzer) traversalsOf(file *shimast.SourceFile, node *shimast.N
 
 // traversalOf is a traversal without code between two elements.
 func traversalOf(node, iterable *shimast.Node, what string) traversal {
-	return traversal{node: node, iterable: iterable, what: what, code: nil, keys: nil, values: nil, waits: false}
+	return traversal{
+		node: node, iterable: iterable, whole: iterable, what: what, code: nil, keys: nil, values: nil, waits: false,
+	}
 }
 
 // loopTraversal is the traversal of a for...of statement.
@@ -199,7 +263,7 @@ func (analyzer *Analyzer) loopTraversal(file *shimast.SourceFile, statement *shi
 	loop := statement.AsForInOrOfStatement()
 
 	return traversal{
-		node: loop.Expression, iterable: loop.Expression,
+		node: loop.Expression, iterable: loop.Expression, whole: statement,
 		what: "the for...of over " + nodeText(file, loop.Expression),
 		code: []*shimast.Node{loop.Initializer, loop.Statement}, keys: analyzer.keysOfLoop(statement), values: nil,
 		waits: false,

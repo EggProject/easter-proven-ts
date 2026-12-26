@@ -3,64 +3,112 @@
     "exit": 2,
     "diagnostics": [
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/generator-spread.ts",
         "line": 9,
-        "contains": ["End not proven for the spread of numbers() in generatorSpread"]
+        "contains": [
+          "Endless: the spread of numbers() in generatorSpread never ends",
+          "a round at src/generator-spread.ts:4, and nothing has changed after a further round"
+        ]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/growing-collections.ts",
         "line": 5,
-        "contains": ["all.add(item)"]
+        "contains": [
+          "Endless: the for...of over all in growingSet never ends",
+          "all = {1} at src/growing-collections.ts:5, and the same again after a further round"
+        ]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/growing-collections.ts",
         "line": 14,
-        "contains": ["values.set(key, 1)"]
+        "contains": [
+          "Endless: the for...of over values in growingMap never ends",
+          "values = {1 => 1} at src/growing-collections.ts:14, and the same again after a further round"
+        ]
       },
       {
-        "code": "CP200",
+        "code": "CP100",
         "file": "src/growing-collections.ts",
         "line": 23,
-        "contains": ["all.add(item)"]
+        "contains": [
+          "Endless: the for...of over all in clearedSet never ends",
+          "all = {1} at src/growing-collections.ts:23, and the same again after a further round"
+        ]
       },
       {
         "code": "CP200",
         "file": "src/growing-collections.ts",
         "line": 36,
-        "contains": ["target.add(item + 1)"]
+        "contains": [
+          "End not proven for the for...of over all in growingInCalledFunction",
+          "target.add(item + 1) at src/growing-collections.ts:31 can add an element to all during the traversal, and every added element is read too"
+        ]
       },
       {
         "code": "CP200",
         "file": "src/growing-collections.ts",
         "line": 45,
-        "contains": ["same.add(item + 1)"]
+        "contains": [
+          "End not proven for the for...of over all in growingThroughSecondName",
+          "same.add(item + 1) at src/growing-collections.ts:46 can add an element to all during the traversal, and every added element is read too"
+        ]
       },
       {
         "code": "CP200",
         "file": "src/growing-collections.ts",
         "line": 53,
-        "contains": ["list.push(item)"]
+        "contains": [
+          "End not proven for the for...of over list in growingArray",
+          "list.push(item) at src/growing-collections.ts:54 can add an element to list during the traversal, and every added element is read too"
+        ]
       },
       {
         "code": "CP200",
         "file": "src/growing-collections.ts",
         "line": 61,
-        "contains": ["list[list.length]"]
+        "contains": [
+          "End not proven for the for...of over list in growingArrayByIndex",
+          "list[list.length] at src/growing-collections.ts:62 can add an element to list during the traversal, and every added element is read too"
+        ]
       },
       {
         "code": "CP200",
         "file": "src/growing-collections.ts",
         "line": 69,
-        "contains": ["Reflect.apply(list.push, list, [item])"]
+        "contains": [
+          "End not proven for the for...of over list in growingArrayByReflection",
+          "Reflect.apply(list.push, list, [item]) at src/growing-collections.ts:70 can add an element to list during the traversal, and every added element is read too"
+        ]
       },
       {
         "code": "CP200",
         "file": "src/growing-collections.ts",
         "line": 77,
-        "contains": ["list.push(item)"]
+        "contains": [
+          "End not proven for the for...of over list in growingInComparator",
+          "list.push(item) at src/growing-collections.ts:79 can add an element to list during the traversal, and every added element is read too"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/own-iterator.ts",
+        "line": 12,
+        "contains": [
+          "Endless: the call Array.from(...) in ownIterator never ends",
+          "a round at src/own-iterator.ts:12, and nothing has changed after a further round"
+        ]
+      },
+      {
+        "code": "CP100",
+        "file": "src/own-iterator.ts",
+        "line": 16,
+        "contains": [
+          "Endless: the for...of over endless in ownIteratorInLoop never ends",
+          "a round at src/own-iterator.ts:16, and nothing has changed after a further round"
+        ]
       }
     ]
   }

@@ -10,10 +10,6 @@ import (
 	"github.com/EggProject/easter-proven-ts/packages/plugin/go/settings"
 )
 
-// runForeverName is the function of the library that repeats a round of work
-// without an end.
-const runForeverName = "runForever"
-
 // isRunForever reports whether an expression names runForever of the library: an
 // imported name, or a property of a namespace import, that leads to the library
 // through files that the plugin analyses. The declaration of a value alone does
@@ -36,6 +32,14 @@ func (analyzer *Analyzer) isRunForever(expression *shimast.Node) bool {
 	default:
 		return false
 	}
+}
+
+// callsRunForever reports whether an expression is a call of runForever of the
+// library.
+func (analyzer *Analyzer) callsRunForever(expression *shimast.Node) bool {
+	expression = skipOuter(expression)
+
+	return expression.Kind == shimast.KindCallExpression && analyzer.isRunForever(expression.Expression())
 }
 
 // importOf is the part of an import declaration that declares a name, or nil
@@ -89,7 +93,7 @@ func (analyzer *Analyzer) givesRunForever(
 	case file == nil || slices.Contains(visited, file):
 		return false
 	case analyzer.isLibraryFile(file):
-		return name == runForeverName && declaresFunction(file, name)
+		return name == settings.RunForeverName && declaresFunction(file, name)
 	case !analyzer.isProjectFile(file) || file.IsDeclarationFile || file.AsNode().Symbol() == nil:
 		return false
 	}
@@ -172,13 +176,13 @@ func (analyzer *Analyzer) checkForever(file *shimast.SourceFile, node *shimast.N
 		case analyzer.isRunForever(node.Expression()):
 			analyzer.checkRound(file, node)
 		case analyzer.looksLikeRunForever(node):
-			analyzer.reportHiddenRound(file, node, "the called value has the type of "+runForeverName+
+			analyzer.reportHiddenRound(file, node, "the called value has the type of "+settings.RunForeverName+
 				", but no import of "+settings.LibraryPackage+" gives it its name here, so another function can run")
 		default:
 		}
 	case shimast.KindIdentifier:
 		if analyzer.isHiddenMention(node) {
-			analyzer.reportHiddenRound(file, node, runForeverName+
+			analyzer.reportHiddenRound(file, node, settings.RunForeverName+
 				" is used as a value here, so the rounds that it gets are not known")
 		}
 	default:
@@ -196,7 +200,7 @@ func (analyzer *Analyzer) looksLikeRunForever(call *shimast.Node) bool {
 
 	name := signature.Declaration().Name()
 
-	return name != nil && name.Text() == runForeverName
+	return name != nil && name.Text() == settings.RunForeverName
 }
 
 // isHiddenMention reports whether a name stands for runForever in a place that is
@@ -240,13 +244,13 @@ func (analyzer *Analyzer) reportHiddenRound(file *shimast.SourceFile, node *shim
 	analyzer.reportRepetition(file, node, &diagnostic.RepetitionReport{
 		Location: analyzer.location(file, node), Function: enclosingName(node), Repetition: roundOfRunForever,
 		State: "", MustWait: true, Reason: reason,
-		Suggestion: "call " + runForeverName + " by the name that is imported from " + settings.LibraryPackage +
-			", and write the round into the call: " + runForeverName + "(async (): Promise<void> => { ... })",
+		Suggestion: "call " + settings.RunForeverName + " by the name that is imported from " + settings.LibraryPackage +
+			", and write the round into the call: " + settings.RunForeverName + "(async (): Promise<void> => { ... })",
 	})
 }
 
 // roundOfRunForever names the repetition in a message.
-const roundOfRunForever = "a round of " + runForeverName
+const roundOfRunForever = "a round of " + settings.RunForeverName
 
 // checkRound reports a round that can end without a wait for something from
 // outside, and one that never ends because it waits for another runForever.
@@ -267,7 +271,7 @@ func (analyzer *Analyzer) checkRound(file *shimast.SourceFile, call *shimast.Nod
 		analyzer.reportRepetition(file, inner, &diagnostic.RepetitionReport{
 			Location: analyzer.location(file, inner), Function: enclosingName(call), Repetition: roundOfRunForever,
 			State: "", MustWait: false,
-			Reason: "the round waits here for another " + runForeverName + ", which never ends, so there is no second round",
+			Reason: "the round waits here for another " + settings.RunForeverName + ", which never ends, so there is no second round",
 			Suggestion: "start both side by side, for example with Promise.all, or do the inner work once in each round",
 		})
 
@@ -277,7 +281,7 @@ func (analyzer *Analyzer) checkRound(file *shimast.SourceFile, call *shimast.Nod
 	if reason := analyzer.missingWait(round); reason != "" {
 		analyzer.reportRepetition(file, call, &diagnostic.RepetitionReport{
 			Location: analyzer.location(file, call), Function: enclosingName(call), Repetition: roundOfRunForever,
-			State: "", MustWait: true, Reason: reason, Suggestion: foreverSuggestion,
+			State: analyzer.endlessStateAt(call), MustWait: true, Reason: reason, Suggestion: foreverSuggestion,
 		})
 	}
 }
@@ -526,7 +530,7 @@ func (analyzer *Analyzer) runsForever(call *shimast.Node, visited map[*shimast.N
 		return false
 	}
 
-	if analyzer.isRunForever(call.Expression()) {
+	if analyzer.callsRunForever(call) {
 		return true
 	}
 
