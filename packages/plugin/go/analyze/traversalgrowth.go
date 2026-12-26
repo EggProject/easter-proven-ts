@@ -333,13 +333,29 @@ func (growth *growthSearch) inTarget(target *shimast.Node) {
 	}
 }
 
-// inWrite judges a write to a field: only an object that a literal of the function
-// makes is known to run no code.
+// inWrite judges a write to a field of an object that no literal of the function
+// makes. The setters of the program are found by the name of the field, because an
+// interface does not say whether the object has one. What a field of the platform or
+// of a package does when it is written is not known, and neither is it for a name
+// that is calculated.
+//
+// This is an assumption and no proof: an object that another program gives can have a
+// setter that adds an element to the value that is read, and then the traversal never
+// ends without a message. Only a check at the entry or a proof closes it.
 func (growth *growthSearch) inWrite(target *shimast.Node) {
 	root := growth.rootBehind(target.Expression())
-	if root.symbol == nil || root.origin != newOrigin || root.isPath {
-		growth.inUnknown(target)
+	if root.symbol != nil && root.origin == newOrigin && !root.isPath {
+		return
 	}
+
+	if target.Kind == shimast.KindPropertyAccessExpression {
+		symbol := growth.analyzer.checker.GetSymbolAtLocation(target.Name())
+		if symbol != nil && !isDeclaredOutside(symbol) && !growth.analyzer.canRunAccessor(target.Name()) {
+			return
+		}
+	}
+
+	growth.inUnknown(target)
 }
 
 func (growth *growthSearch) adds(code *shimast.Node) {
@@ -362,6 +378,10 @@ func (growth *growthSearch) inCall(call *shimast.Node) {
 	if function := growth.analyzer.calledFunction(call, callee); function != nil {
 		growth.inFunction(call, function)
 
+		return
+	}
+
+	if growth.analyzer.runsNoCode(call) {
 		return
 	}
 
@@ -445,7 +465,11 @@ func (growth *growthSearch) inLibrary(call, callee *shimast.Node) {
 		}
 	}
 
-	if growth.analyzer.runsProjectCode(call, callee) {
+	// A class of the project can stand behind the type of a list, and its method can
+	// change another one.
+	if growth.analyzer.runsProjectCode(call, callee) || name != nil &&
+		growth.analyzer.collectionOf(growth.analyzer.checker.GetTypeAtLocation(callee.Expression())) != noCollection &&
+		growth.analyzer.replacedOperationOf(callee.Expression()) != "" {
 		growth.inUnknown(call)
 	}
 }

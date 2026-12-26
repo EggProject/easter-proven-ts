@@ -235,6 +235,20 @@
         "file": "src/to-json-new.ts",
         "line": 7,
         "contains": ["End not proven for the recursion Row.toJSON -> Row.toJSON."]
+      },
+      {
+        "code": "CP200",
+        "file": "src/flat-map-iterable.ts",
+        "line": 7,
+        "contains": [
+          "End not proven for the call [1].values().flatMap((): Numbers => new Numbers()).toArray(...) in f"
+        ]
+      },
+      {
+        "code": "CP900",
+        "file": "src/require-itself.js",
+        "line": 1,
+        "contains": ["TypeScript does not check the types of this JavaScript file"]
       }
     ]
   }

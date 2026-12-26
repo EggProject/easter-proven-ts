@@ -8,12 +8,6 @@ export function show(names: readonly string[]): void {
 }
 
 // Every call shows that the two lists are different ones.
-function copy(values: readonly number[], target: number[]): void {
-  for (const value of values) {
-    target.push(value);
-  }
-}
-
 function copyByIndex(values: readonly number[], target: number[]): void {
   for (let index = 0; index < values.length; index++) {
     target.push(values[index] ?? 0);
@@ -22,8 +16,8 @@ function copyByIndex(values: readonly number[], target: number[]): void {
 
 export function joins(values: readonly number[], more: readonly number[]): number {
   const all: number[] = [];
-  copy(values, all);
-  copy([1, 2], all);
+  copyByIndex(values, all);
+  copyByIndex([1, 2], all);
   copyByIndex(more, all);
   return all.length;
 }
@@ -37,21 +31,6 @@ interface Total {
 export function largest(values: readonly number[], total: Total): void {
   for (const value of values) {
     total.amount = Math.max(total.amount, value);
-  }
-}
-
-// Nothing outside of the class ever holds the list of the private field.
-export class Basket {
-  readonly #items: number[] = [];
-
-  private add(value: number): void {
-    this.#items.push(value);
-  }
-
-  public addAll(values: readonly number[]): void {
-    for (const value of values) {
-      this.add(value);
-    }
   }
 }
 

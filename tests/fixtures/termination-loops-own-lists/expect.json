@@ -1,0 +1,210 @@
+{
+  "check": {
+    "exit": 2,
+    "diagnostics": [
+      {
+        "code": "CP200",
+        "file": "src/hidden-setters.ts",
+        "line": 9,
+        "contains": [
+          "End not proven for Object.defineProperty(...) in module top level",
+          "ObjectConstructor.defineProperty is not in the list of the functions that end"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-setters.ts",
+        "line": 16,
+        "contains": [
+          "Contract not proven for end of the for loop in definedSetter",
+          "list can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/hidden-setters.ts",
+        "line": 16,
+        "contains": [
+          "list is used after it was captured by the function at src/hidden-setters.ts:10, which can run after the module top level ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-setters.ts",
+        "line": 21,
+        "contains": [
+          "End not proven for console.log in module top level",
+          "it changes an object of the library or of a package"
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/hidden-setters.ts",
+        "line": 22,
+        "contains": [
+          "list cannot be moved into the function at src/hidden-setters.ts:21, which can run after the module top level ends: list is captured by the function at src/hidden-setters.ts:15"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/hidden-setters.ts",
+        "line": 22,
+        "contains": [
+          "list is used after it was captured by the function at src/hidden-setters.ts:10, which can run after the module top level ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-setters.ts",
+        "line": 26,
+        "contains": [
+          "Contract not proven for end of the for loop in replacedFunction",
+          "list can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/hidden-setters.ts",
+        "line": 26,
+        "contains": [
+          "list is used after it was captured by the function at src/hidden-setters.ts:10, which can run after the module top level ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-setters.ts",
+        "line": 31,
+        "contains": [
+          "End not proven for Math.random in module top level",
+          "it changes an object of the library or of a package"
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/hidden-setters.ts",
+        "line": 31,
+        "contains": [
+          "list cannot be moved into the function at src/hidden-setters.ts:31, which can run after the module top level ends: list is captured by the function at src/hidden-setters.ts:15"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/hidden-setters.ts",
+        "line": 31,
+        "contains": [
+          "list is used after it was captured by the function at src/hidden-setters.ts:10, which can run after the module top level ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-setters.ts",
+        "line": 34,
+        "contains": [
+          "Contract not proven for end of the for loop in replacedMath",
+          "list can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/hidden-setters.ts",
+        "line": 34,
+        "contains": [
+          "list is used after it was captured by the function at src/hidden-setters.ts:10, which can run after the module top level ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-setters.ts",
+        "line": 39,
+        "contains": [
+          "End not proven for new Proxy(...) in module top level",
+          "ProxyConstructor.new is not in the list of the functions that end"
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/hidden-setters.ts",
+        "line": 43,
+        "contains": [
+          "list cannot be moved into the function at src/hidden-setters.ts:42, which can run after the module top level ends: list is captured by the function at src/hidden-setters.ts:15"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/hidden-setters.ts",
+        "line": 43,
+        "contains": [
+          "list is used after it was captured by the function at src/hidden-setters.ts:10, which can run after the module top level ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-setters.ts",
+        "line": 50,
+        "contains": [
+          "Contract not proven for end of the for loop in proxySets",
+          "list can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/hidden-setters.ts",
+        "line": 50,
+        "contains": [
+          "list is used after it was captured by the function at src/hidden-setters.ts:10, which can run after the module top level ends"
+        ]
+      },
+      {
+        "code": "CP402",
+        "file": "src/hidden-setters.ts",
+        "line": 57,
+        "contains": [
+          "list cannot be moved into the function at src/hidden-setters.ts:55, which can run after the module top level ends: list is captured by the function at src/hidden-setters.ts:15"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/hidden-setters.ts",
+        "line": 57,
+        "contains": [
+          "list is used after it was captured by the function at src/hidden-setters.ts:10, which can run after the module top level ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/hidden-setters.ts",
+        "line": 65,
+        "contains": [
+          "Contract not proven for end of the for loop in ownSet",
+          "list can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      },
+      {
+        "code": "CP403",
+        "file": "src/hidden-setters.ts",
+        "line": 65,
+        "contains": [
+          "list is used after it was captured by the function at src/hidden-setters.ts:10, which can run after the module top level ends"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 14,
+        "contains": [
+          "End not proven for the for...of over values in everyElement",
+          "the program replaces an operation of the built-in lists at src/main.ts:4, so values can have elements without an end"
+        ]
+      },
+      {
+        "code": "CP200",
+        "file": "src/main.ts",
+        "line": 23,
+        "contains": [
+          "Contract not proven for end of the for loop in everyIndex",
+          "values can get elements while the loop runs, from its body or from other code that holds the list"
+        ]
+      }
+    ]
+  }
+}

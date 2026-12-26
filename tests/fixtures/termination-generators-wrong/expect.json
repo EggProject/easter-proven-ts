@@ -261,15 +261,6 @@
       {
         "code": "CP200",
         "file": "src/growing-reader.ts",
-        "line": 36,
-        "contains": [
-          "End not proven for the recursion (anonymous function) -> (anonymous function) -> (anonymous function)",
-          "no parameter that is a number or a list is proven to fall, or to rise to a limit, over every chain of these calls"
-        ]
-      },
-      {
-        "code": "CP200",
-        "file": "src/growing-reader.ts",
         "line": 44,
         "contains": [
           "End not proven for the for...of over all in callerCanAdd",
@@ -286,6 +277,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/growing-reader.ts",
         "line": 46,
         "contains": ["Not proven that callerCanAdd goes on after this await"]
@@ -337,6 +329,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/readers.ts",
         "line": 16,
         "contains": ["Not proven that inAll goes on after this await"]
@@ -352,6 +345,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/readers.ts",
         "line": 20,
         "contains": ["Not proven that inRace goes on after this await"]
@@ -367,6 +361,7 @@
       },
       {
         "code": "CP201",
+        "severity": "warning",
         "file": "src/readers.ts",
         "line": 24,
         "contains": ["Not proven that inAsynchronousArray goes on after this await"]

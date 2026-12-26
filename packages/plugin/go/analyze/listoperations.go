@@ -238,25 +238,24 @@ func (analyzer *Analyzer) extendedList(clause *shimast.Node) *shimchecker.Type {
 		return nil
 	}
 
-	if !isUnknownType(base) && !slices.ContainsFunc(clause.Parent.Members(), declaresOperation) {
+	if !isUnknownType(base) && !slices.ContainsFunc(clause.Parent.Members(), func(member *shimast.Node) bool {
+		return analyzer.replacesMember(base, member)
+	}) {
 		return nil
 	}
 
 	return base
 }
 
-// declaresOperation reports whether a member of a class has the name of an operation
-// of a list, or a name that is calculated, such as [Symbol.iterator].
-func declaresOperation(member *shimast.Node) bool {
+// replacesMember reports whether a member of a class has the name of a member of the
+// list that the class extends, or a name that is calculated, such as
+// [Symbol.iterator]. Also a method that only reads, such as at or has, can then run
+// code that changes another list.
+func (analyzer *Analyzer) replacesMember(base *shimchecker.Type, member *shimast.Node) bool {
 	name := member.Name()
-	if name == nil {
-		return false
-	}
 
-	return name.Kind == shimast.KindComputedPropertyName ||
-		isListOperation(nameText(name)) || slices.Contains([]string{
-		lengthProperty, "size", "values", "keys", "entries", "add", "set", "delete", "clear", spliceMethod,
-	}, nameText(name))
+	return name != nil && (name.Kind == shimast.KindComputedPropertyName ||
+		analyzer.checker.GetPropertyOfType(base, nameText(name)) != nil)
 }
 
 // mayBeList reports whether a value of a type can be a list of the library: it is

@@ -151,6 +151,9 @@ func (found *growth) inNode(node *shimast.Node) {
 // run. An interface does not say whether the object has one, so every one of the
 // program with this name counts. The code of a package is not known, and neither is
 // what a field of the platform does when it is written.
+//
+// This is an assumption and no proof: an object that another program gives can have a
+// setter that makes a list longer, and then the loop never ends without a message.
 func (found *growth) inMember(access *shimast.Node) {
 	analyzer := found.analyzer
 	object, name := access.Expression(), access.Name()
@@ -473,6 +476,10 @@ func (analyzer *Analyzer) runsNoCode(call *shimast.Node) bool {
 	signature := analyzer.checker.GetResolvedSignature(call)
 
 	if name := accessedName(skipOuter(call.Expression())); name != nil && analyzer.isReplaced(name.Text()) {
+		return false
+	}
+
+	if object.Kind == shimast.KindIdentifier && analyzer.isReplaced(object.Text()) {
 		return false
 	}
 
