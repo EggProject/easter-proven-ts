@@ -81,6 +81,12 @@ const (
 	// 29 - 24 units, and less than what the prover knows of every text, so that
 	// only the condition of the loop can prove it.
 	LongestMeasuredText = 1 << 30
+	// ExecutionStepLimit is how many steps an execution of code takes before its
+	// end counts as not proven: each expression, each statement and every 16 bytes
+	// of a compared state are one.
+	ExecutionStepLimit = 100_000
+	// ExecutionDepthLimit is how many calls an execution nests.
+	ExecutionDepthLimit = 200
 	// LongestPadding is the length from which on the result of padStart is
 	// described by its length instead of its text: the filler is written out in the
 	// query as often as the length says.

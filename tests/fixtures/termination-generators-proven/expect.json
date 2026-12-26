@@ -1,1 +1,6 @@
-{ "check": { "exit": 0, "diagnostics": [] } }
+{
+  "check": {
+    "exit": 0,
+    "diagnostics": []
+  }
+}

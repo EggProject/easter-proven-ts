@@ -47,6 +47,14 @@ func (analyzer *Analyzer) isDeclaredByLibrary(name *shimast.Node) bool {
 		})
 }
 
+// callsRunForever reports whether an expression is a call of runForever of the
+// library.
+func (analyzer *Analyzer) callsRunForever(expression *shimast.Node) bool {
+	expression = skipOuter(expression)
+
+	return expression.Kind == shimast.KindCallExpression && analyzer.isRunForever(expression.Expression())
+}
+
 // importOf is the part of an import declaration that declares a name, or nil
 // when something else declares it.
 func (analyzer *Analyzer) importOf(name *shimast.Node, kind shimast.Kind) *shimast.Node {
@@ -286,7 +294,7 @@ func (analyzer *Analyzer) checkRound(file *shimast.SourceFile, call *shimast.Nod
 	if reason := analyzer.missingWait(round); reason != "" {
 		analyzer.reportRepetition(file, call, &diagnostic.RepetitionReport{
 			Location: analyzer.location(file, call), Function: enclosingName(call), Repetition: roundOfRunForever,
-			State: "", MustWait: true, Reason: reason, Suggestion: foreverSuggestion,
+			State: analyzer.endlessStateAt(call), MustWait: true, Reason: reason, Suggestion: foreverSuggestion,
 		})
 	}
 }
@@ -535,7 +543,7 @@ func (analyzer *Analyzer) runsForever(call *shimast.Node, visited map[*shimast.N
 		return false
 	}
 
-	if analyzer.isRunForever(call.Expression()) {
+	if analyzer.callsRunForever(call) {
 		return true
 	}
 

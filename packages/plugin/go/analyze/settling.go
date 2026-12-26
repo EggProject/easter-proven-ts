@@ -81,11 +81,3 @@ func declaredNames(file *shimast.SourceFile, list *shimast.Node) string {
 
 	return strings.Join(names, ", ")
 }
-
-// callsRunForever reports whether an expression calls the function runForever of
-// the library, which goes on for ever on purpose.
-func (analyzer *Analyzer) callsRunForever(expression *shimast.Node) bool {
-	call := skipOuter(expression)
-
-	return call.Kind == shimast.KindCallExpression && analyzer.isRunForever(call.Expression())
-}

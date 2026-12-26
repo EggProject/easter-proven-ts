@@ -173,6 +173,115 @@ func (analyzer *Analyzer) yieldsInEveryRound(loop *shimast.Node) bool {
 	return function != nil && makesGenerator(function) && newPathSearch(analyzer.givesElement).everyRound(loop)
 }
 
+// generatorLoopEnds answers for a loop that belongs directly to a generator
+// whether every step of the generator through it ends. It decides two cases: every
+// round that another one follows gives an element, or the loop reads a value to
+// which neither its own code nor a reader of the generator can add. Every other
+// loop is not decided here and has to end by the rules for all loops. A loop
+// without an end is right only for a reader that stops, so this is no answer to
+// the question whether the generator can be read to its end: endOfGenerator asks
+// that for each reader.
+func (prover *prover) generatorLoopEnds(loop *shimast.Node) (decided, ends bool, reason string) {
+	analyzer := prover.analyzer
+
+	function := enclosingFunction(loop)
+	if !isLoop(loop) || function == nil || !makesGenerator(function) {
+		return false, false, ""
+	}
+
+	covered := analyzer.yieldsInEveryRound(loop) || analyzer.endsForEveryReader(loop, function)
+
+	return covered, covered, ""
+}
+
+// endsForEveryReader reports whether a for...of statement of a generator comes to
+// its end, whoever reads the generator.
+func (analyzer *Analyzer) endsForEveryReader(loop, function *shimast.Node) bool {
+	if loop.Kind != shimast.KindForOfStatement || isForAwait(loop) ||
+		analyzer.endOfTraversal(analyzer.loopTraversal(sourceFileOf(loop), loop)) != "" {
+		return false
+	}
+
+	viewed, _ := analyzer.viewOf(loop.Expression())
+	if analyzer.makesCollection(viewed) ||
+		analyzer.collectionOf(analyzer.checker.GetTypeAtLocation(viewed)) == fixedCollection {
+		return true
+	}
+
+	root := analyzer.rootOf(viewed)
+	if root.symbol != nil && !root.isPath && (root.origin == moduleOrigin && analyzer.neverGrows(root.symbol) ||
+		root.origin == newOrigin && analyzer.holdsAlone(root.symbol)) {
+		return true
+	}
+
+	return analyzer.everyReaderEnds(function, map[*shimast.Node]bool{})
+}
+
+// everyReaderEnds reports whether every reader of a generator is known and is
+// proven to come to its end, with the code that it runs between two elements. A
+// generator that is exported can have a reader outside of the project.
+func (analyzer *Analyzer) everyReaderEnds(function *shimast.Node, visited map[*shimast.Node]bool) bool {
+	if visited[function] {
+		return true
+	}
+
+	visited[function] = true
+
+	symbol := function.Symbol()
+	if symbol == nil || function.Name() == nil || function.Kind != shimast.KindFunctionDeclaration ||
+		function.ModifierFlags()&shimast.ModifierFlagsExport != noFlags {
+		return false
+	}
+
+	return analyzer.everyUse(symbol, func(mention *shimast.Node) bool {
+		if mention.Parent == function {
+			return true
+		}
+
+		call := withOuter(mention).Parent
+
+		return call != nil && call.Kind == shimast.KindCallExpression && call.Expression() == withOuter(mention) &&
+			analyzer.readerEnds(call, visited)
+	})
+}
+
+// readerEnds reports whether the code that reads the generator of a call comes to
+// its end. A generator that reads it has readers of its own.
+func (analyzer *Analyzer) readerEnds(call *shimast.Node, visited map[*shimast.Node]bool) bool {
+	place := withOuter(call).Parent
+	file := sourceFileOf(call)
+
+	if around := enclosingFunction(call); around != nil && makesGenerator(around) &&
+		!analyzer.everyReaderEnds(around, visited) {
+		return false
+	}
+
+	switch place.Kind {
+	case shimast.KindYieldExpression:
+		return true
+	case shimast.KindForOfStatement:
+		return leavesFirstRound(place) || analyzer.endOfTraversal(analyzer.loopTraversal(file, place)) == ""
+	case shimast.KindVariableDeclaration:
+		pattern := place.Name()
+		if pattern.Kind != shimast.KindArrayBindingPattern {
+			return false
+		}
+
+		return analyzer.everyEnds(patternTraversal(file, pattern))
+	case shimast.KindSpreadElement, shimast.KindCallExpression, shimast.KindNewExpression:
+		found := analyzer.traversalsOf(file, place)
+
+		return slices.ContainsFunc(found, func(read traversal) bool { return skipOuter(read.iterable) == call }) &&
+			analyzer.everyEnds(found)
+	default:
+		return false
+	}
+}
+
+func (analyzer *Analyzer) everyEnds(traversals []traversal) bool {
+	return !slices.ContainsFunc(traversals, func(read traversal) bool { return analyzer.endOfTraversal(read) != "" })
+}
+
 // givesElement reports whether a node is a yield, or a yield* of a written array
 // that is not empty. Every other yield* can give nothing.
 func (*Analyzer) givesElement(node *shimast.Node) bool {

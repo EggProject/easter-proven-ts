@@ -115,8 +115,10 @@ type Analyzer struct {
 	// library is every contract of the library, ordered by name, once read.
 	library          []*Contract
 	workingDirectory string
-	diagnostics      []driver.Diagnostic
-	options          configuration.Options
+	// executions are what the runs of functions and modules showed.
+	executions  map[*shimast.Node]executionResult
+	diagnostics []driver.Diagnostic
+	options     configuration.Options
 	proved           int
 	// ownership applies the ownership rules and lets the prover rely on them.
 	ownership bool
@@ -152,6 +154,7 @@ func New(
 		uses:             map[*shimast.SourceFile]map[*shimast.Symbol][]*shimast.Node{},
 		accessors:        nil,
 		listOperations:   nil,
+		executions:       map[*shimast.Node]executionResult{},
 		ownership:        true,
 		library:          nil,
 		diagnostics:      nil,
