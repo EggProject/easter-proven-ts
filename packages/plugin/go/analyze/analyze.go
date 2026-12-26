@@ -107,8 +107,8 @@ type Analyzer struct {
 	growths map[*shimast.Node]*growth
 	// uses remembers for each file where its variables are named (usesOf).
 	uses map[*shimast.SourceFile]map[*shimast.Symbol][]*shimast.Node
-	// accessors are the names of the getters and setters, once read.
-	accessors map[string]bool
+	// accessors are the getters and setters by their names, once read.
+	accessors map[string][]*shimast.Node
 	// listOperations are the places that replace an operation of a list, once
 	// searched (replacedListOperation).
 	listOperations *listReplacements
