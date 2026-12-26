@@ -210,10 +210,10 @@ func (prover *prover) isKeptShort(loop *shimast.Node, text *shimast.Symbol) bool
 	}
 
 	return slices.ContainsFunc(conjunctsOf(condition), func(part *shimast.Node) bool {
-		smaller, limit, _ := lessThan(part)
+		sides := lessThan(part)
 
-		return smaller != nil && prover.analyzer.lengthOwner(smaller) == text &&
-			prover.isReachable(prover.analyzer.growthIn(loop), limit)
+		return sides.smaller != nil && prover.analyzer.lengthOwner(sides.smaller) == text &&
+			prover.isReachable(prover.analyzer.growthIn(loop), sides.larger)
 	})
 }
 

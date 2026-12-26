@@ -48,10 +48,10 @@ func (analyzer *Analyzer) writtenVariable(expression *shimast.Node) *shimast.Sym
 // askedPosition is the variable that a condition asks for a position: it is false for
 // -1, which indexOf gives when it finds nothing. It is nil for any other condition.
 func (prover *prover) askedPosition(condition *shimast.Node) *shimast.Symbol {
-	if smaller, larger, equal := lessThan(condition); smaller != nil {
-		least, isNumber := signedNumber(smaller)
-		if isNumber && (least > nothingFound || least == nothingFound && !equal) {
-			return prover.analyzer.writtenVariable(larger)
+	if sides := lessThan(condition); sides.smaller != nil {
+		least, isNumber := signedNumber(sides.smaller)
+		if isNumber && (least > nothingFound || least == nothingFound && !sides.canBeEqual) {
+			return prover.analyzer.writtenVariable(sides.larger)
 		}
 
 		return nil

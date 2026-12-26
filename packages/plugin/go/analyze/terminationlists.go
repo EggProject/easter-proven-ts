@@ -39,14 +39,14 @@ func (prover *prover) movesToward(loop, part *shimast.Node) bool {
 		return prover.takesElements(loop, variable)
 	}
 
-	smaller, limit, _ := lessThan(part)
-	if smaller == nil {
+	sides := lessThan(part)
+	if sides.smaller == nil {
 		return false
 	}
 
-	list := prover.analyzer.lengthOwner(smaller)
+	list := prover.analyzer.lengthOwner(sides.smaller)
 
-	return list != nil && prover.fillsList(loop, list, limit)
+	return list != nil && prover.fillsList(loop, list, sides.larger)
 }
 
 // goesOnWhile is the condition under which a loop goes on, or nil.
@@ -68,17 +68,17 @@ func (analyzer *Analyzer) askedElement(condition *shimast.Node) *shimast.Symbol 
 
 // lengthAboveZero is the list that a comparison with <, <=, > or >= asks for an element.
 func (analyzer *Analyzer) lengthAboveZero(condition *shimast.Node) *shimast.Symbol {
-	smaller, larger, equal := lessThan(condition)
-	if smaller == nil {
+	sides := lessThan(condition)
+	if sides.smaller == nil {
 		return nil
 	}
 
-	least, isNumber := literalNumber(smaller)
-	if !isNumber || least < settings.Zero || least == settings.Zero && equal {
+	least, isNumber := literalNumber(sides.smaller)
+	if !isNumber || least < settings.Zero || least == settings.Zero && sides.canBeEqual {
 		return nil
 	}
 
-	return analyzer.lengthOwner(larger)
+	return analyzer.lengthOwner(sides.larger)
 }
 
 // lengthOtherThanZero is the list that a comparison with !== asks for an element.

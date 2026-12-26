@@ -171,7 +171,7 @@ func (found *growth) growingLimit(condition *shimast.Node) *shimast.Node {
 	}
 
 	for _, part := range conjunctsOf(condition) {
-		_, larger, _ := lessThan(part)
+		larger := lessThan(part).larger
 		if larger != nil && larger.Kind == shimast.KindPropertyAccessExpression &&
 			larger.Name().Text() == lengthProperty && !found.keepsSize(larger.Expression()) {
 			return larger.Expression()

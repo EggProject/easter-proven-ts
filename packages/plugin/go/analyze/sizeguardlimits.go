@@ -84,12 +84,12 @@ func (found *growth) sideInCondition(
 	}
 
 	for _, part := range conjunctsOf(condition) {
-		smaller, larger, _ := lessThan(part)
-		if larger == nil {
+		sides := lessThan(part)
+		if sides.larger == nil {
 			continue
 		}
 
-		if direction := sideOf(node, smaller, larger); direction != staysSame {
+		if direction := sideOf(node, sides.smaller, sides.larger); direction != staysSame {
 			return direction
 		}
 	}

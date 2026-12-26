@@ -485,9 +485,10 @@ func (analyzer *Analyzer) runsBelowLength(body *shimast.Node, counter, list *shi
 	}
 
 	return slices.ContainsFunc(conjunctsOf(guard), func(part *shimast.Node) bool {
-		smaller, larger, _ := lessThan(part)
+		sides := lessThan(part)
 
-		return smaller != nil && analyzer.variableOf(smaller) == counter && analyzer.lengthOwner(larger) == list
+		return sides.smaller != nil && analyzer.variableOf(sides.smaller) == counter &&
+			analyzer.lengthOwner(sides.larger) == list
 	})
 }
 
@@ -516,27 +517,38 @@ func conjunctsOf(condition *shimast.Node) []*shimast.Node {
 		conjunctsOf(condition.AsBinaryExpression().Right))
 }
 
-// lessThan are the smaller and the larger side of a comparison with <, <=, > or
-// >=, and whether the two sides can be equal, or nil for any other expression.
-func lessThan(comparison *shimast.Node) (*shimast.Node, *shimast.Node, bool) {
+// orderedSides are the two sides of a comparison that puts them in an order. Both are
+// nil for any other expression.
+type orderedSides struct {
+	smaller *shimast.Node
+	larger  *shimast.Node
+	// canBeEqual says that the comparison is true for equal sides too.
+	canBeEqual bool
+}
+
+// lessThan are the sides of a comparison with <, <=, > or >=.
+func lessThan(comparison *shimast.Node) orderedSides {
+	unordered := orderedSides{smaller: nil, larger: nil, canBeEqual: false}
+
 	comparison = skipOuter(comparison)
 	if comparison.Kind != shimast.KindBinaryExpression {
-		return nil, nil, false
+		return unordered
 	}
 
-	sides := comparison.AsBinaryExpression()
+	expression := comparison.AsBinaryExpression()
+	left, right := skipOuter(expression.Left), skipOuter(expression.Right)
 
-	switch sides.OperatorToken.Kind {
+	switch expression.OperatorToken.Kind {
 	case shimast.KindLessThanToken:
-		return skipOuter(sides.Left), skipOuter(sides.Right), false
+		return orderedSides{smaller: left, larger: right, canBeEqual: false}
 	case shimast.KindLessThanEqualsToken:
-		return skipOuter(sides.Left), skipOuter(sides.Right), true
+		return orderedSides{smaller: left, larger: right, canBeEqual: true}
 	case shimast.KindGreaterThanToken:
-		return skipOuter(sides.Right), skipOuter(sides.Left), false
+		return orderedSides{smaller: right, larger: left, canBeEqual: false}
 	case shimast.KindGreaterThanEqualsToken:
-		return skipOuter(sides.Right), skipOuter(sides.Left), true
+		return orderedSides{smaller: right, larger: left, canBeEqual: true}
 	default:
-		return nil, nil, false
+		return unordered
 	}
 }
 
