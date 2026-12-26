@@ -148,6 +148,9 @@ const (
 	// sharedFile holds the constant, and holderFile a module that can name it.
 	sharedFile = "src/shared.ts"
 	holderFile = "src/holder.ts"
+	// readNotProven is reported when the declared type of the constant is not
+	// trusted.
+	readNotProven = "Contract not proven for return value of read"
 )
 
 // constantModule holds a constant that other files name.
@@ -179,12 +182,16 @@ export function change(): void { second.price = -1; }`,
 export async function change(): Promise<void> {
   const all = await import("./shared"); const second: Loose = all.shared; second.price = -1;
 }`,
+		"a module that require gives": `declare const require: (name: string) => any;
+export function change(): void { require("./shared").shared.price = -1; }`,
+		"a loader nobody sees": `declare function load(): { shared: { price: number } };
+export function change(): void { load().shared.price = -1; }`,
 	} {
 		test.Run(name, func(test *testing.T) {
 			test.Parallel()
 
 			messages := projectMessages(test, []moduleFile{constantModule(), {name: "holder.ts", text: holding}})
-			if !strings.Contains(strings.Join(messages, "\n"), "Contract not proven for return value of read") {
+			if !strings.Contains(strings.Join(messages, "\n"), readNotProven) {
 				test.Errorf("the value of the constant is trusted, got %d diagnostics: %s", len(messages), messages)
 			}
 		})
@@ -213,43 +220,34 @@ const held: { shared: { price: number } } = all; export function change(): void 
 				},
 				links: nil, options: nil, roots: []string{sharedFile, holderFile}, exclude: nil,
 			}), lineEnd)
-			if !strings.Contains(messages, "Contract not proven for return value of read") {
+			if !strings.Contains(messages, readNotProven) {
 				test.Errorf("the value of the constant is trusted: %s", messages)
 			}
 		})
 	}
 }
 
-// TestConstantBesideAnAugmentedPackage verifies that a package that exports a
-// type the project adds to holds no constant of the project.
-func TestConstantBesideAnAugmentedPackage(test *testing.T) {
+// TestExportedConstantIsNotTrusted verifies that only a constant that its own
+// file alone can reach is trusted: whoever loads the module gets the others.
+func TestExportedConstantIsNotTrusted(test *testing.T) {
 	test.Parallel()
 
-	expectMessages(test, analyzeProject(test, temporaryProject{
-		files: map[string]string{
-			sharedFile:                         constantModule().text,
-			"node_modules/linked/index.d.ts":   `export { Options } from "./options";`,
-			"node_modules/linked/options.d.ts": `export interface Options { size: number }`,
-			holderFile: `import * as all from "linked";
-declare module "linked/options" { interface Options { color: string } }
-export type Colors = all.Options;`,
-		},
-		links: nil, options: nil, roots: []string{sharedFile, holderFile}, exclude: nil,
-	}))
-}
+	declared := "const shared: { price: PositiveOrZeroNumber } = { price: 5 };\n" +
+		"export function read(): PositiveOrZeroNumber { return shared.price; }\n"
+	for name, text := range map[string]string{
+		"declared": "export " + declared,
+		"named":    declared + "export { shared };",
+		"renamed":  declared + "export { shared as other };",
+		"default":  declared + "export default shared;",
+	} {
+		test.Run(name, func(test *testing.T) {
+			test.Parallel()
 
-// TestConstantIsReadByAnotherFile verifies that a constant stays trusted when
-// another file reads it, or changes it under its type.
-func TestConstantIsReadByAnotherFile(test *testing.T) {
-	test.Parallel()
+			expectMessages(test, analyzeSource(test, text), readNotProven)
+		})
+	}
 
-	reader := moduleFile{name: "reader.ts", text: libraryImport + `
-import { type Item, shared } from "./shared";
-function reset(item: Item): void { item.price = 0; }
-export function price(): PositiveOrZeroNumber { return shared.price; }
-export function change(): void { shared.price = 1; reset(shared); }
-`}
-	expectMessages(test, projectMessages(test, []moduleFile{constantModule(), reader}))
+	expectMessages(test, analyzeSource(test, declared))
 }
 
 // TestConstantIsChangedByAnotherFile verifies that a wrong value another file

@@ -128,8 +128,6 @@ type Analyzer struct {
 	bindingTypes map[*shimast.Symbol]*shape
 	// resolvingTypes are the expressions whose writtenType is being found.
 	resolvingTypes map[*shimast.Node]bool
-	// keptNames are the names whose uses nameKeeps is looking at.
-	keptNames map[*shimast.Symbol]bool
 	// typeTrusts are what is known of the values of names without an assertion.
 	typeTrusts map[*shimast.Symbol]typeTrust
 	// eitherShapes are the unions made for a value that is one of several, by
@@ -198,7 +196,6 @@ func New(
 		identities:           map[*shape]int{},
 		intersections:        map[string]*shape{},
 		incomplete:           map[*shape]bool{},
-		keptNames:            map[*shimast.Symbol]bool{},
 		depth:                settings.EmptyLength,
 		agreements:           map[comparedType]agreement{},
 		confirming:           map[*shape]int{},

@@ -244,9 +244,7 @@ func (prover *prover) permutation(node, callee *shimast.Node, receiver value) (v
 	source := receiver.array
 	copied, called := prover.snapshotOf(source), prover.epoch
 
-	if method == sortMethod || slices.ContainsFunc(node.Arguments(), prover.analyzer.changesInCallback) {
-		prover.nextEpoch()
-	}
+	prover.sortingRan(node, callee, method)
 
 	result := &arrayHandle{
 		element: nil, given: givenElement(source), label: label, mutable: false, epoch: prover.epoch, fresh: true,
@@ -270,6 +268,20 @@ func (prover *prover) permutation(node, callee *shimast.Node, receiver value) (v
 	}
 
 	return arrayOf(result), true
+}
+
+// sortingRan starts a new epoch when sorting can have changed something.
+func (prover *prover) sortingRan(node, callee *shimast.Node, method string) {
+	if method == sortMethod || slices.ContainsFunc(node.Arguments(), prover.analyzer.changesInCallback) {
+		prover.nextEpoch()
+	}
+
+	if len(node.Arguments()) == settings.EmptyLength {
+		// Without a comparator the elements are compared as texts.
+		prover.ranMembers(callee, method, convertedMember)
+	} else {
+		prover.ranMembers(callee, method)
+	}
 }
 
 // unorderedReason describes a value read from a sorted array.

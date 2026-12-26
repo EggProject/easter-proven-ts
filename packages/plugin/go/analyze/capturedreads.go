@@ -42,11 +42,8 @@ func (analyzer *Analyzer) losesNoObject(read *shimast.Node) bool {
 	switch placed.parent.Kind {
 	case shimast.KindForOfStatement:
 		loop := placed.parent.AsForInOrOfStatement()
-		if loop.Expression != placed.child || loop.Initializer.Kind != shimast.KindVariableDeclarationList {
-			return false
-		}
 
-		return all(loop.Initializer.AsVariableDeclarationList().Declarations.Nodes, analyzer.nameKeeps)
+		return loop.Expression == placed.child && analyzer.iterationKeeps(loop)
 	case shimast.KindBinaryExpression:
 		_, compared := equalityOperators()[placed.parent.AsBinaryExpression().OperatorToken.Kind]
 
@@ -58,44 +55,39 @@ func (analyzer *Analyzer) losesNoObject(read *shimast.Node) bool {
 	}
 }
 
+// iterationKeeps reports whether a loop only reads from the objects it goes
+// through. Only the body of the loop can name a let or a const of it. A var is
+// not followed: it can be read behind the loop, and in the expression of the loop.
+func (analyzer *Analyzer) iterationKeeps(loop *shimast.ForInOrOfStatement) bool {
+	return loop.Initializer.Kind == shimast.KindVariableDeclarationList &&
+		loop.Initializer.Flags&shimast.NodeFlagsBlockScoped != noFlags &&
+		all(loop.Initializer.AsVariableDeclarationList().Declarations.Nodes, func(declaration *shimast.Node) bool {
+			return analyzer.nameKeeps(declaration.Name(), loop.Statement)
+		})
+}
+
 // callbacksKeep reports whether the functions written among the arguments of a
 // call only read from the objects they get.
 func (analyzer *Analyzer) callbacksKeep(call *shimast.Node) bool {
 	return !slices.ContainsFunc(call.Arguments(), func(argument *shimast.Node) bool {
 		callback := skipOuter(argument)
 
-		return isFunctionExpression(callback) && !all(callback.Parameters(), analyzer.nameKeeps)
+		return isFunctionExpression(callback) && !all(callback.Parameters(), func(parameter *shimast.Node) bool {
+			return analyzer.nameKeeps(parameter.Name(), callback)
+		})
 	})
 }
 
-// nameKeeps reports whether the code around a parameter or a variable only reads
-// from the object it stands for. A pattern is not followed.
-func (analyzer *Analyzer) nameKeeps(declaration *shimast.Node) bool {
-	name := declaration.Name()
+// nameKeeps reports whether the code that can use a parameter or a variable
+// only reads from the object it stands for. A pattern is not followed.
+func (analyzer *Analyzer) nameKeeps(name, scope *shimast.Node) bool {
 	if !analyzer.canBeObject(name) {
 		return true
 	}
 
 	symbol := analyzer.valueSymbol(name)
-	if name.Kind != shimast.KindIdentifier || symbol == nil {
-		return false
-	}
 
-	// A loop can go through its own variable (var part of part.branches): the uses
-	// of a name that is being looked at are looked at once.
-	if analyzer.keptNames[symbol] {
-		return true
-	}
-
-	analyzer.keptNames[symbol] = true
-	defer delete(analyzer.keptNames, symbol)
-
-	around := declaration.Parent
-	if around.Kind == shimast.KindVariableDeclarationList {
-		around = around.Parent
-	}
-
-	return analyzer.onlyReadIn(around, name, symbol)
+	return name.Kind == shimast.KindIdentifier && symbol != nil && analyzer.onlyReadIn(scope, name, symbol)
 }
 
 // onlyReadIn reports whether every place in a node that names a variable only

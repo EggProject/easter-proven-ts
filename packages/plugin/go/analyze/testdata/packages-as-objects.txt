@@ -5,18 +5,11 @@ export const f = (): PositiveOrZeroNumber => limits.max;
 export const g = (): boolean => react.isValidElement(1);
 
 === a package loaded later leaves the constants alone
-export const limits: { max: PositiveOrZeroNumber } = { max: 5 };
+const limits: { max: PositiveOrZeroNumber } = { max: 5 };
 export const f = (): PositiveOrZeroNumber => limits.max;
 export const g = async (): Promise<void> => { await import("react"); };
 
-=== a module loaded by an unknown name can be one of the project
+=== another module can change an exported constant
 want: Contract not proven for return value of f
 export const limits: { max: PositiveOrZeroNumber } = { max: 5 };
 export const f = (): PositiveOrZeroNumber => limits.max;
-export const g = async (name: string): Promise<void> => { await import(name); };
-
-=== a name declared in the library can be one of a module of the project
-want: Contract not proven for return value of f
-export const limits: { max: PositiveOrZeroNumber } = { max: 5 };
-export const f = (): PositiveOrZeroNumber => limits.max;
-export const g = async (error: Error): Promise<void> => { await import(error.message); };
