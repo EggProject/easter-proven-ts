@@ -51,7 +51,12 @@ func (flow *valueFlow) enterLibrary(call *callFlow, target *entity) {
 	made := flow.madeBy(call.site)
 	made.named = made.named || behaviour.named
 	contents := flow.member(made, elementsMember)
-	flow.put(contents, made)
+
+	if behaviour.simple {
+		flow.put(call.result, made)
+	} else {
+		flow.put(contents, made)
+	}
 
 	if name == promiseFunction || !listed {
 		flow.put(flow.callbacksAt(call.site, contents).given, flow.resolver(call.site, contents))
@@ -64,8 +69,22 @@ func (flow *valueFlow) enterLibrary(call *callFlow, target *entity) {
 		flow.gatherArgument(call, behaviour, argument, contents)
 	}
 
+	if behaviour.reveals {
+		flow.put(call.result, flow.unknown)
+	}
+
+	if name == resolversFunction {
+		flow.put(contents, flow.resolver(call.site, contents))
+	}
+
 	if behaviour.callbacks == runsCallbacks {
-		flow.runCallbacks(call, contents)
+		flow.runCallbacks(call, contents, call.arguments)
+	}
+
+	if behaviour.held {
+		flow.runCallbacks(call, contents, []*valueCell{contents})
+		flow.runMember(call.site, contents, symbolMember("dispose"), noArguments(), newCell())
+		flow.runMember(call.site, contents, symbolMember("asyncDispose"), noArguments(), newCell())
 	}
 
 	flow.runOwn(call, behaviour, contents)
@@ -80,6 +99,8 @@ const (
 	assigningFunction = "ObjectConstructor.assign"
 	// promiseFunction gives its callback the functions that settle the new Promise.
 	promiseFunction = "PromiseConstructor.new"
+	// resolversFunction gives these functions back.
+	resolversFunction = "PromiseConstructor.withResolvers"
 )
 
 // mix gives the members of every argument of Object.assign to the first one, and
@@ -194,12 +215,12 @@ func (flow *valueFlow) callbacksAt(site *shimast.Node, contents *valueCell) *cal
 	return runs
 }
 
-// runCallbacks runs the functions among the arguments of a function of the
-// library that calls them before it returns, or in the queue of microtasks.
-func (flow *valueFlow) runCallbacks(call *callFlow, contents *valueCell) {
+// runCallbacks runs the functions among some values of a call of the library that
+// calls them before it returns, or in the queue of microtasks.
+func (flow *valueFlow) runCallbacks(call *callFlow, contents *valueCell, callbacks []*valueCell) {
 	runs := flow.callbacksAt(call.site, contents)
 
-	for _, argument := range call.arguments {
+	for _, argument := range callbacks {
 		flow.each(argument, func(held *entity) {
 			if !isFunctionValue(held) || runs.entered[held] {
 				return

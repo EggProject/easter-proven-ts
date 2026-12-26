@@ -6,9 +6,7 @@
         "code": "CP200",
         "file": "src/callback-to-itself.ts",
         "line": 4,
-        "contains": [
-          "End not proven for the recursion again -> again."
-        ]
+        "contains": ["End not proven for the recursion again -> again."]
       },
       {
         "code": "CP200",
@@ -22,81 +20,61 @@
         "code": "CP200",
         "file": "src/constructor-recursion.ts",
         "line": 3,
-        "contains": [
-          "End not proven for the recursion new Item -> new Item."
-        ]
+        "contains": ["End not proven for the recursion new Item -> new Item."]
       },
       {
         "code": "CP200",
         "file": "src/getter-recursion.ts",
         "line": 3,
-        "contains": [
-          "End not proven for the recursion Item.price -> Item.price."
-        ]
+        "contains": ["End not proven for the recursion Item.price -> Item.price."]
       },
       {
         "code": "CP200",
         "file": "src/literal-around-cycle.ts",
         "line": 4,
-        "contains": [
-          "End not proven for the recursion walk -> (anonymous function) -> walk."
-        ]
+        "contains": ["End not proven for the recursion walk -> (anonymous function) -> walk."]
       },
       {
         "code": "CP200",
         "file": "src/method-recursion.ts",
         "line": 3,
-        "contains": [
-          "End not proven for the recursion Item.total -> Item.total."
-        ]
+        "contains": ["End not proven for the recursion Item.total -> Item.total."]
       },
       {
         "code": "CP200",
         "file": "src/recursion-in-map.ts",
         "line": 1,
-        "contains": [
-          "End not proven for the recursion f -> (anonymous function) -> f."
-        ]
+        "contains": ["End not proven for the recursion f -> (anonymous function) -> f."]
       },
       {
         "code": "CP403",
         "file": "src/reviver-cycle.ts",
         "line": 6,
-        "contains": [
-          "this is stored in value: this is an implicit parameter without Owned."
-        ]
+        "contains": ["this is stored in value: this is an implicit parameter without Owned."]
       },
       {
         "code": "CP403",
         "file": "src/reviver-cycle.ts",
         "line": 6,
-        "contains": [
-          "value is returned: value is a parameter without Owned."
-        ]
+        "contains": ["value is returned: value is a parameter without Owned."]
       },
       {
         "code": "CP403",
         "file": "src/self-in-constructor.ts",
         "line": 3,
-        "contains": [
-          "this is stored in this.next: this is an implicit parameter without Owned."
-        ]
+        "contains": ["this is stored in this.next: this is an implicit parameter without Owned."]
       },
       {
         "code": "CP200",
         "file": "src/self-in-constructor.ts",
         "line": 4,
-        "contains": [
-          "End not proven for the recursion walk -> walk."
-        ]
+        "contains": ["End not proven for the recursion walk -> walk."]
       },
       {
         "code": "CP200",
         "file": "src/to-string-recursion.ts",
         "line": 3,
-        "contains": [
-          "End not proven for the recursion Item.toString -> Item.toString."
-        ]
+        "contains": ["End not proven for the recursion Item.toString -> Item.toString."]
       }
     ]
   }
