@@ -76,11 +76,6 @@ const (
 	// of them are tried: each number that a loop changes gives two, and every
 	// further one adds a query for each other one.
 	MaximumPairedMeasures = 8
-	// LongestMeasuredText is the length up to which a text that gets longer in
-	// every round ends a loop, 2 ** 30. It is more than the longest text of V8, 2 **
-	// 29 - 24 units, and less than what the prover knows of every text, so that
-	// only the condition of the loop can prove it.
-	LongestMeasuredText = 1 << 30
 	// ExecutionStepLimit is how many steps an execution of code takes before its
 	// end counts as not proven: each expression, each statement and every 16 bytes
 	// of a compared state are one.

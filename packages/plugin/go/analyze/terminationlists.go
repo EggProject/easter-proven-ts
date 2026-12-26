@@ -17,7 +17,7 @@ import (
 // (https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.pop).
 func (prover *prover) movesList(loop *shimast.Node) bool {
 	condition := goesOnWhile(loop)
-	if condition == nil {
+	if condition == nil || prover.analyzer.searchListReplacements().changed != "" {
 		return false
 	}
 
@@ -105,10 +105,17 @@ func (prover *prover) fillsList(loop *shimast.Node, list *shimast.Symbol, limit 
 }
 
 // isReachable reports whether a limit is a number that does not change in the loop
-// and is at most 2 ** 53 - 1, so that a length reaches it.
+// and is at most 2 ** 53 - 1, so that a length reaches it: such a literal, the
+// length of a value that gets no larger, or a variable that is proven to hold one.
 func (prover *prover) isReachable(found *growth, limit *shimast.Node) bool {
 	if number, isNumber := literalNumber(limit); isNumber {
 		return number <= smt.LargestSafeInteger
+	}
+
+	if limit.Kind == shimast.KindPropertyAccessExpression && limit.Name().Text() == lengthProperty &&
+		(prover.analyzer.isPrimitive(limit.Expression()) ||
+			prover.analyzer.isArrayLike(prover.analyzer.checker.GetTypeAtLocation(limit.Expression()))) {
+		return found.keepsSize(limit.Expression())
 	}
 
 	symbol := prover.analyzer.variableOf(limit)

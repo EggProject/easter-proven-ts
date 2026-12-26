@@ -91,17 +91,22 @@ func (prover *prover) judgeLoop(current *loop, specification *loopSpecification)
 		return
 	}
 
-	prover.reportEnd(node, prover.endOf(current, specification))
+	prover.reportEnd(node, prover.endOf(current, node))
 }
 
 // endOf decides whether a loop ends. A loop on which no path comes back to its
-// start has one round.
-func (prover *prover) endOf(current *loop, specification *loopSpecification) loopEnd {
-	node := specification.node
+// start has one round. In a generator, other code runs at every yield, so whether
+// a loop there comes back or ends is decided with the readers of the generator.
+func (prover *prover) endOf(current *loop, node *shimast.Node) loopEnd {
+	if slices.ContainsFunc(current.endPath, isFalse) {
+		return provenEnd()
+	}
+
+	if end, isDecided := prover.endInGenerator(node); isDecided {
+		return end
+	}
 
 	switch {
-	case slices.ContainsFunc(current.endPath, isFalse):
-		return provenEnd()
 	case node.Kind == shimast.KindForOfStatement || node.Kind == shimast.KindCallExpression:
 		return prover.endOfIteration(node)
 	case prover.movesList(node) || prover.hasMeasure(current, node):
@@ -113,6 +118,22 @@ func (prover *prover) endOf(current *loop, specification *loopSpecification) loo
 
 		return prover.openEndOf(current, node)
 	}
+}
+
+// endInGenerator decides whether a loop ends that belongs directly to a generator
+// function, and whether the rules for generators have an answer.
+func (prover *prover) endInGenerator(node *shimast.Node) (loopEnd, bool) {
+	function := functionAround(node)
+	if function == nil || function.BodyData() == nil || function.BodyData().AsteriskToken == nil {
+		return provenEnd(), false
+	}
+
+	isDecided, ends, reason := prover.generatorLoopEnds(node)
+	if !isDecided || ends {
+		return provenEnd(), isDecided
+	}
+
+	return openEnd(reason), true
 }
 
 // openEndOf says why no measure is found for a loop: a list in its condition can
@@ -127,7 +148,7 @@ func (prover *prover) openEndOf(current *loop, node *shimast.Node) loopEnd {
 			_, larger, _ := lessThan(part)
 			if larger != nil && larger.Kind == shimast.KindPropertyAccessExpression &&
 				larger.Name().Text() == lengthProperty && !found.keepsSize(larger.Expression()) {
-				return openEnd(growingList(nodeText(prover.file, larger.Expression())))
+				return openEnd(prover.growingList(larger.Expression()))
 			}
 		}
 	}
@@ -135,10 +156,28 @@ func (prover *prover) openEndOf(current *loop, node *shimast.Node) loopEnd {
 	switch {
 	case contains(node, func(part *shimast.Node) bool { return part.Kind == shimast.KindAwaitExpression }):
 		return waitingEnd(waitsOutside)
-	case len(prover.measuresOf(current, node)) == settings.EmptyLength && contains(node, waitsFor):
+	case !contains(node, prover.changesVariableAround(node)) && contains(node, waitsFor):
 		return waitingEnd(waitsUnchanged)
 	default:
 		return openEnd(noMeasure)
+	}
+}
+
+// changesVariableAround reports for a node of a loop whether it assigns a variable
+// that is declared in front of the loop.
+func (prover *prover) changesVariableAround(loop *shimast.Node) func(node *shimast.Node) bool {
+	return func(node *shimast.Node) bool {
+		if node.Kind != shimast.KindIdentifier || !isWriteTarget(node) {
+			return false
+		}
+
+		symbol := prover.analyzer.checker.GetSymbolAtLocation(node)
+		if symbol == nil || symbol.ValueDeclaration() == nil {
+			return false
+		}
+
+		return !isInside(symbol.ValueDeclaration(), loop) || loop.Kind == shimast.KindForStatement &&
+			isInside(symbol.ValueDeclaration(), loop.AsForStatement().Initializer)
 	}
 }
 
@@ -337,7 +376,12 @@ func (prover *prover) executeLabeled(statement *shimast.Node) bool {
 // executeForIn runs a for...in statement, which the prover does not analyse.
 func (prover *prover) executeForIn(statement *shimast.Node) bool {
 	if !prover.unjudged && prover.unrolledPosition == notUnrolling {
-		prover.reportEnd(statement, prover.endOfIteration(statement))
+		end, isDecided := prover.endInGenerator(statement)
+		if !isDecided {
+			end = prover.endOfIteration(statement)
+		}
+
+		prover.reportEnd(statement, end)
 	}
 
 	prover.executeUnknown(statement)
@@ -356,7 +400,7 @@ func (prover *prover) skip(statements []*shimast.Node) {
 // so that no loop stays without an answer.
 func (prover *prover) judgeSkippedLoops() {
 	for _, code := range prover.scope {
-		if code == nil {
+		if code == nil || shimast.IsFunctionLike(code) {
 			continue
 		}
 
