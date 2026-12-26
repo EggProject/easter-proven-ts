@@ -6,13 +6,12 @@ import path from "node:path";
 
 const FREE_RUNS = 3;
 const input = JSON.parse(readFileSync(0, "utf8"));
-writeFileSync(path.join(tmpdir(), "code-review-rounds-trial.log"), `${new Date().toISOString()} ${JSON.stringify(input.tool_input)} ${input.cwd}
+writeFileSync(path.join(tmpdir(), "code-review-rounds-trial.log"), `${new Date().toISOString()} ${JSON.stringify(input.tool_input)} ${input.cwd}\n`, { flag: "a" });
 // Only for the trial: a refusal shows also a hook that runs on another machine than the repository.
 if (input.tool_input?.skill === "keybindings-help") {
   process.stderr.write(`HOOK TRIAL: refused on purpose. host ${hostname()}, folder ${input.cwd}\n`);
   process.exit(2);
 }
-`, { flag: "a" });
 if (input.tool_input.skill !== "code-review") process.exit(0);
 
 // The plugin belongs to an account, so it also runs in projects without this rule: there it does nothing.
