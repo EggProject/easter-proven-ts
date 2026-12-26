@@ -1,177 +1,129 @@
-// Runs the tests that a change affects: go vet and the Go tests of each package (with the Go toolchain bundled with ttsc), the tests of the scripts and of those of every skill, the fixtures, the renaming test, the test of the bundled solver and the example projects. scripts/steps.mjs has every step with what it reads, and scripts/affected.mjs selects from it, here and in the CI: a change that cannot be judged selects everything. The platform package of z3 for this platform is built first (scripts/build-solver-packages.mjs). A tool that is missing locally skips its tests with a notice; in continuous integration (CI or GITHUB_ACTIONS set) a missing tool fails the run.
+// Runs the checks of the repository with Turborepo: "npm test" runs the tests, and names run only the checks of these kinds, among them the linters, the check of the format and the build of the plugin and of the z3 packages, which run only by their name. turbo.json has every task with what it reads; the kind of a task stands after "check:" in its name, and a build is of the kind build.
 //
-// Arguments: names (vet, go, scripts, fixtures, renaming, solver, examples) select among the affected steps, and an unknown one fails, so that a misspelled name never passes without a test. --all selects every step, or every one of the given names. The linters and the check of the format run only when their name is given. --base <commit> compares with another commit than the one where the branch left main. --list prints the name, the item and the command of the selected steps and runs nothing. --trace also proves with strace that each step reads what scripts/steps.mjs states, no more and no less (scripts/trace.mjs; Linux only).
-import { EMPTY_LENGTH, MILLISECONDS_IN_SECOND, SUCCESS } from "./settings.mjs";
-import { buildSolverPackages, currentPlatform } from "./build-solver-packages.mjs";
-import { bundledGo, writeGoWork } from "./go-environment.mjs";
-import { describe, labelOf, readRequest, select } from "./affected.mjs";
-import { GO } from "./go-steps.mjs";
+// Turborepo leaves out what the change does not affect, compared with the commit where the branch left main, and takes a result that it has already from its cache. --all does not look at the change. The cache on the server is used when the environment has its variables (README.md, Development).
+import {
+  EMPTY_LENGTH,
+  NO_TELEMETRY,
+  REPOSITORY_ROOT,
+  SUCCESS,
+  TURBOREPO_CONFIGURATION_PATH,
+  TURBOREPO_PATH,
+} from "./settings.mjs";
+import { glob, readFile } from "node:fs/promises";
+import { comparisonOf } from "./comparison.mjs";
 import os from "node:os";
-import { runCaptured } from "./child-process.mjs";
-import { runTraced } from "./trace.mjs";
+import { parseArgs as parseArguments } from "node:util";
+import { runInherited } from "./child-process.mjs";
+import { variablesOfCache } from "./cache-server.mjs";
+import { writeCacheKey } from "./cache-key.mjs";
+import { writeGoWork } from "./go-environment.mjs";
 
-/**
- * A step.
- * @typedef {import("./steps.mjs").Step} Step
- */
-
+const KIND = /(?:^|#)(?:check:)?(?<kind>[^#:]+)(?=:|$)/u;
+// They run only when their name is given.
+const NO_TESTS = new Set(["build", "format", "lint-go", "lint-typescript"]);
+// Each of these uses every processor by itself, and the linter of TypeScript needs the packages of the examples, which their tests install again.
+const ALONE = new Set(["lint-go", "lint-typescript", "renaming", "solver"]);
 const ONE_AT_A_TIME = 1;
-const SHOWN_DECIMALS = 1;
-const isContinuousIntegration =
-  (process.env.CI ?? "") !== "" || (process.env.GITHUB_ACTIONS ?? "") !== "";
+const ROOT_USER = 0;
+const zsh = await Array.fromAsync(glob("/bin/zsh"));
+const cacheVariables = await variablesOfCache(process.env);
 
 /**
- * Builds the z3 platform package of this platform, which the plugin and the tests use.
- * @returns {Promise<boolean>} True when it is built; false when it is unavailable.
+ * The tasks of turbo.json.
+ * @returns {Promise<Readonly<Record<string, object>>>} The tasks by the name that Turborepo takes.
  */
-const solverAvailable = async () => {
-  try {
-    await buildSolverPackages([currentPlatform()]);
-    return true;
-  } catch (error) {
-    console.warn(`NOTICE: z3 unavailable (${String(error)}).`);
-    return false;
-  }
+const readTasks = async () => {
+  const { tasks } = /** @type {{ tasks: Readonly<Record<string, object>> }} */ (
+    JSON.parse(await readFile(TURBOREPO_CONFIGURATION_PATH, "utf8"))
+  );
+  return tasks;
 };
 
 /**
- * Runs a command in place of runCaptured, for example under strace.
- * @typedef {(command: readonly string[], options: { readonly directory: string, readonly environment: Readonly<Record<string, string | undefined>> }, step: Step) => Promise<import("./child-process.mjs").CapturedRun>} Runner
+ * Where and how Turborepo runs.
+ * @param {string} base - The commit that the change is compared with.
+ * @returns {{ readonly directory: string, readonly environment: Readonly<Record<string, string | undefined>> }} The options.
  */
-
-/**
- * Runs a step and prints its output when it ended, so that the outputs of steps that run side by side do not mix.
- * @param {Step} step - The step.
- * @param {Runner} runCommand - Runs its command.
- * @returns {Promise<string[]>} The label of the step when it failed, or nothing.
- */
-const runStep = async (step, runCommand) => {
-  const started = performance.now();
-  const [program, ...commandArguments] = step.command;
-  const { output, status } = await runCommand(
-    [program === GO ? await bundledGo() : program, ...commandArguments],
-    { directory: step.directory, environment: process.env },
-    step,
-  );
-  const seconds = ((performance.now() - started) / MILLISECONDS_IN_SECOND).toFixed(SHOWN_DECIMALS);
-  console.log(
-    `\n=== ${labelOf(step)} (${seconds} s)\n$ ${step.command.join(" ")}\n${output.trimEnd()}`,
-  );
-  return status === SUCCESS ? [] : [labelOf(step)];
+const optionsOfTurborepo = (base) => {
+  return {
+    directory: REPOSITORY_ROOT,
+    environment: {
+      ...NO_TELEMETRY,
+      ...process.env,
+      ...cacheVariables,
+      // The test of the skill clean asks this program for its builtins, where it is there.
+      HAS_ZSH: String(zsh.length !== EMPTY_LENGTH),
+      // Two tasks of turbo.json name it: root reads every file, so a test of an unreadable one skips itself.
+      RUNS_AS_ROOT: String(process.getuid?.() === ROOT_USER),
+      TURBO_SCM_BASE: base,
+    },
+  };
 };
 
 /**
- * Runs steps, so many at a time, also after a failure.
- * @param {readonly Step[]} steps - The steps.
+ * Runs tasks with Turborepo.
+ * @param {readonly string[]} tasks - The names of the tasks.
  * @param {number} limit - How many run side by side.
- * @param {Runner} runCommand - Runs the command of a step.
- * @returns {Promise<string[]>} The labels of the failed ones.
+ * @param {{ readonly base: string, readonly options: readonly string[] }} comparison - The commit that the change is compared with, and the option that leaves out what the change does not affect.
+ * @returns {Promise<number>} The exit status.
  */
-const runSteps = async (steps, limit, runCommand) => {
-  // The workers share the iterator, so each step goes to the first one that is free.
-  const queue = steps.values();
-  const workers = Array.from({ length: limit }, async () => {
-    /**
-     * The labels of the steps that failed here.
-     * @type {string[]}
-     */
-    const failed = [];
-    for (const step of queue) {
-      // oxlint-disable-next-line eslint/no-await-in-loop -- a worker runs one step at a time
-      failed.push(...(await runStep(step, runCommand)));
-    }
-    return failed;
-  });
-  const failures = await Promise.all(workers);
-  return failures.flat();
+const runTasks = async (tasks, limit, { base, options }) => {
+  if (tasks.length === EMPTY_LENGTH) {
+    return SUCCESS;
+  }
+  // A failure stops only what needs the failed task.
+  const run = [`--concurrency=${String(limit)}`, "--continue=dependencies-successful"];
+  return runInherited(
+    TURBOREPO_PATH,
+    ["run", ...tasks, ...options, ...run],
+    optionsOfTurborepo(base),
+  );
 };
 
 /**
- * Says which steps the preparation left out.
- * @param {readonly Step[]} skipped - The steps.
+ * Requires that every name is a kind, because a misspelled one must never pass without a check.
+ * @param {readonly string[]} names - The names that were given.
+ * @param {ReadonlyMap<string, readonly string[]>} kinds - The tasks by their kind.
  * @returns {void}
- * @throws {Error} In continuous integration, when there is one: a step that did not run must never look like one that passed.
+ * @throws {Error} When a name is no kind.
  */
-const reportSkipped = (skipped) => {
-  const names = skipped.map((step) => labelOf(step)).join(", ");
-  if (isContinuousIntegration && names !== "") {
-    throw new Error(`did not run, although the CI needs them: ${names}`);
+const requireKnown = (names, kinds) => {
+  const unknown = names.filter((name) => !kinds.has(name));
+  if (unknown.length === EMPTY_LENGTH) {
+    return;
   }
-  if (names !== "") {
-    console.warn(`Skipped without z3: ${names}.`);
-  }
+  const known = kinds.keys().toArray().join(", ");
+  throw new Error(`no check is named ${unknown.join(", ")}; the names: ${known}`);
 };
 
-/**
- * Prepares what steps need besides the installed packages.
- * @param {readonly Step[]} steps - The steps.
- * @returns {Promise<Step[]>} Those that can run here: without z3 the others are skipped locally.
- */
-const prepare = async (steps) => {
-  if (steps.some(({ command }) => command.includes(GO))) {
-    await writeGoWork();
-  }
-  const isAsked = steps.some(({ needsZ3 = false, usesZ3 = false }) => needsZ3 || usesZ3);
-  const isMissing = isAsked && !(await solverAvailable());
-  const runnable = steps.filter(({ needsZ3 = false }) => !(isMissing && needsZ3));
-  reportSkipped(steps.filter((step) => !runnable.includes(step)));
-  return runnable;
-};
-
-/**
- * Runs the selected steps and sets the exit status.
- * @param {readonly Step[]} steps - The steps.
- * @param {Runner} runCommand - Runs the command of a step.
- * @returns {Promise<void>} When the steps ran.
- */
-const run = async (steps, runCommand) => {
-  const runnable = await prepare(steps);
-  const together = runnable.filter(({ isParallel = false }) => isParallel);
-  const alone = runnable.filter(({ isParallel = false }) => !isParallel);
-  const failed = [
-    ...(await runSteps(together, os.availableParallelism(), runCommand)),
-    ...(await runSteps(alone, ONE_AT_A_TIME, runCommand)),
-  ];
-  if (failed.length > EMPTY_LENGTH) {
-    console.error(`\nFailed: ${failed.join(", ")}.`);
-    process.exitCode = 1;
-  } else {
-    console.log(`\nAll of ${String(runnable.length)} steps passed.`);
-  }
-};
-
-const request = readRequest();
-const { leftOut, selected, steps } = await select(request);
-
-/**
- * Runs the command of a step, under strace when the request asks for it.
- * @type {Runner}
- */
-const runCommand = async ([program, ...commandArguments], options, step) => {
-  return request.isTraced
-    ? runTraced([program, ...commandArguments], options, { step, steps })
-    : runCaptured(program, commandArguments, options);
-};
-
-/**
- * Whether the request runs a step: a linter and the check of the format run only when their name is given.
- * @param {import("./affected.mjs").Selected} selection - The selected step.
- * @returns {boolean} True when it does.
- */
-const isRun = ({ step: { isCheck = false, name } }) => !isCheck || request.names.includes(name);
-
-const chosen = selected.map(({ step }) => step);
-const runs = selected.filter((selection) => isRun(selection)).map(({ step }) => step);
-const checks = selected.filter((selection) => !isRun(selection)).map(({ step }) => step);
-if (request.isList) {
-  console.log(JSON.stringify(chosen.map(({ command, item, name }) => ({ command, item, name }))));
-} else if (runs.length === EMPTY_LENGTH) {
-  console.log("No test is affected by the change.");
-} else {
-  console.log(describe({ leftOut, selected }));
-  await run(runs, runCommand);
+const { positionals, values } = parseArguments({
+  allowPositionals: true,
+  options: { all: { default: false, type: "boolean" } },
+});
+const everyTask = await readTasks();
+const kinds = Map.groupBy(Object.keys(everyTask), (name) => KIND.exec(name)?.groups?.kind ?? "");
+requireKnown(positionals, kinds);
+const tests = kinds
+  .keys()
+  .filter((kind) => !NO_TESTS.has(kind))
+  .toArray();
+const chosen = positionals.length === EMPTY_LENGTH ? tests : positionals;
+if (chosen === tests) {
+  const others = [...NO_TESTS].join(" ");
+  console.log(`These are the tests. The other checks run with: npm test -- ${others}`);
 }
-if (!request.isList && checks.length > EMPTY_LENGTH) {
-  const names = checks.map(({ name }) => name).join(" ");
-  console.log(`\nThe change affects these checks too, which did not run: npm test -- ${names}`);
-}
+const tasks = Map.groupBy(new Set(chosen), (kind) => ALONE.has(kind));
+const comparison = await comparisonOf(values.all);
+await writeCacheKey();
+// Before the tasks start, because a task that wrote it for the first time would disturb the build of the plugin.
+await writeGoWork();
+/**
+ * The tasks of the chosen kinds that run together with others, or alone.
+ * @param {boolean} isAlone - Whether they run alone.
+ * @returns {string[]} The names.
+ */
+const chosenTasks = (isAlone) =>
+  (tasks.get(isAlone) ?? []).flatMap((kind) => kinds.get(kind) ?? []);
+const together = await runTasks(chosenTasks(false), os.availableParallelism(), comparison);
+const alone = await runTasks(chosenTasks(true), ONE_AT_A_TIME, comparison);
+process.exitCode = together === SUCCESS ? alone : together;

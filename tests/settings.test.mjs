@@ -63,9 +63,11 @@ const { z3 } = await pinnedSolvers();
 const versions = [
   ["Go", settings.GO_VERSION],
   ["golangci-lint", settings.GOLANGCI_LINT_VERSION],
+  ["mise", settings.MISE_VERSION],
   ["node", NODE_VERSION],
   ["Node.js", NODE_VERSION],
   ["node-version", NODE_VERSION],
+  ["package manager", settings.NPM_VERSION],
   [PROJECT_NAME, names.PluginVersion],
   ["TypeScript", installed.get("typescript") ?? ""],
   ["z3", z3.version],

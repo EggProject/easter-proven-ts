@@ -175,14 +175,14 @@ These are rules, not a description. What the code does not do yet is the work of
 ```sh
 npm ci
 npm run solvers:build  # the z3 platform packages
-npm test               # the tests that the change affects (--all: every test); npm test -- <name> runs one kind: vet, go, scripts, fixtures, renaming, solver, examples
+npm test               # the tests that the change affects (--all: every test); npm test -- <name> runs one kind: build, vet, go, scripts, fixtures, renaming, solver, examples, format, lint-go, lint-typescript
 npm run lint:go
 npm run lint:ts
 npm run format         # npm run format:check only checks
 ```
 
 - **Before a push, everything that the change affects is green on the computer:** `npm test` and `npm test -- format lint-go lint-typescript`. Before the merge, the CI on GitHub is green ("Continuous integration").
-- In CI (`CI` or `GITHUB_ACTIONS` set) a missing tool fails; locally it skips with a notice.
+- In CI (`CI` or `GITHUB_ACTIONS` set) a missing tool fails; locally it skips with a notice. z3 is no such tool, because `npm test` builds it itself: when that fails, the tests that need it fail everywhere.
 - Every bug fix gets a regression test that fails without the fix.
 - Every linter runs at its strictest setting, and both linters and the format check report nothing.
 - A number in the code is a constant whose full-word name says what it is, never a placeholder.
@@ -191,7 +191,7 @@ npm run format         # npm run format:check only checks
 
 The CI runs on GitHub Actions and only there. Every job that runs on a pull request is a check that `main` requires by its name. A job that runs only on a comment, a review, an issue or a schedule is none: it does not run on every head, so it would stop every pull request. A pull request is merged only when everything is green on its final head; the skill `pull-requests` lists what that covers.
 
-- **The CI and the tests run only what depends on a change,** and the CI proves that it is neither more nor less. A change of documents alone starts no full CI. [docs/ci.md](docs/ci.md) says how, and what to do when a step reads something that it does not state.
+- **The CI and the tests run only what depends on a change,** and the CI proves that it is neither more nor less. A change of documents alone starts no full CI. [docs/ci.md](docs/ci.md) says how, and what to do when a task reads something that it does not state.
 - **A new job that runs on a pull request** goes into the ruleset of `main`; the skill `pull-requests` has the steps.
 
 ## Version and release

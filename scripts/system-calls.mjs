@@ -1,18 +1,20 @@
 // Runs a command under strace and reads which paths it, and the processes that it starts, accessed. Linux only.
+import { PROJECT_NAME, SUCCESS } from "./settings.mjs";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { createReadStream } from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { readdir } from "node:fs/promises";
 import { runCaptured } from "./child-process.mjs";
 
 /**
- * Absolute paths that a command opened or asked for, those of them that it opened, folders whose content it listed, and paths where it found nothing.
- * @typedef {{ readonly found: ReadonlySet<string>, readonly listed: ReadonlySet<string>, readonly opened: ReadonlySet<string>, readonly missing: ReadonlySet<string> }} Accesses
+ * Absolute paths that a command opened or asked for, folders whose content it listed, and paths where it found nothing.
+ * @typedef {{ readonly found: ReadonlySet<string>, readonly listed: ReadonlySet<string>, readonly missing: ReadonlySet<string> }} Accesses
  */
 
 /**
  * The accesses while they are collected.
- * @typedef {{ readonly found: Pick<Set<string>, "add">, readonly listed: Pick<Set<string>, "add">, readonly opened: Pick<Set<string>, "add">, readonly missing: Pick<Set<string>, "add"> }} CollectedAccesses
+ * @typedef {{ readonly found: Pick<Set<string>, "add">, readonly listed: Pick<Set<string>, "add">, readonly missing: Pick<Set<string>, "add"> }} CollectedAccesses
  */
 
 /**
@@ -21,9 +23,7 @@ import { runCaptured } from "./child-process.mjs";
  */
 
 const LISTING_CALL = "getdents64";
-const STARTING_CALL = "execve";
-// A file that is opened in this way cannot be read: the program only asks where it is.
-const PLACE_ONLY = "O_PATH";
+const MOVING_CALLS = new Set(["chdir", "fchdir"]);
 // It sets up a ring, through which a program can read files without a call that strace sees. It fails here, as it does in a container of Docker, and programs then use the ordinary calls.
 const UNSEEN_CALL = "io_uring_setup";
 // One file for each process, so that no other process splits a line, and the folder of each relative path resolved.
@@ -34,7 +34,7 @@ const STRACE = [
   "--decode-fds=path",
   "--signal=none",
   "--quiet=all",
-  `--trace=%file,${LISTING_CALL},${UNSEEN_CALL}`,
+  `--trace=%file,fchdir,${LISTING_CALL},${UNSEEN_CALL}`,
   `--inject=${UNSEEN_CALL}:error=EPERM`,
 ];
 // A line is, for example, openat(AT_FDCWD</folder>, "file", O_RDONLY) = 3</folder/file>, access("/folder/file", F_OK) = -1 ENOENT (...) or getdents64(3</folder>, ...) = 48.
@@ -65,21 +65,45 @@ const decodePath = (text) => {
  * @param {CollectedAccesses} accesses - The accesses so far.
  * @returns {void}
  */
-const addPath = ({ error = "", name, opened = "" }, asked, accesses) => {
+const addPath = ({ error = "", opened = "" }, asked, accesses) => {
   if (error === "") {
     accesses.found.add(asked);
   }
   if (NOTHING_THERE.has(error)) {
     accesses.missing.add(asked);
   }
-  if (opened !== "") {
+  // What is no file has a name such as pipe:[1] or anon_inode:[eventfd].
+  if (path.isAbsolute(opened)) {
     accesses.found.add(decodePath(opened));
-    accesses.opened.add(decodePath(opened));
   }
-  // A program that is started is read too, although the call returns no file.
-  if (name === STARTING_CALL && error === "") {
-    accesses.opened.add(asked);
+};
+
+/**
+ * The folder that a process works in after a call.
+ * @param {string} line - The line.
+ * @param {Call} call - What it says.
+ * @param {{ readonly asked: string, readonly current: string }} folders - The path that the call names, and the folder before the call.
+ * @returns {string} The folder, as far as the line shows it.
+ */
+const folderAfter = (line, { error = "", folder = "", name = "" }, { asked, current }) => {
+  if (error === "" && MOVING_CALLS.has(name)) {
+    return asked;
   }
+  return folder !== "" && line.includes(CURRENT_FOLDER) ? folder : current;
+};
+
+/**
+ * Reads a line of strace.
+ * @param {string} line - The line.
+ * @returns {Call} Its parts, with the name of the folder decoded.
+ */
+const callOf = (line) => {
+  /**
+   * The parts of the line.
+   * @type {Call}
+   */
+  const call = CALL.exec(line)?.groups ?? {};
+  return { ...call, folder: decodePath(call.folder ?? "") };
 };
 
 /**
@@ -91,11 +115,7 @@ const addPath = ({ error = "", name, opened = "" }, asked, accesses) => {
  * @throws {Error} When the process can read files that strace does not see.
  */
 const addCall = (line, current, accesses) => {
-  /**
-   * The parts of the line.
-   * @type {Call}
-   */
-  const call = CALL.exec(line)?.groups ?? {};
+  const call = callOf(line);
   const { error = "", file = "", folder = "", name } = call;
   if (name === UNSEEN_CALL && error === "") {
     throw new Error(`a process reads files in a way that strace does not see: ${line}`);
@@ -103,11 +123,11 @@ const addCall = (line, current, accesses) => {
   if (name === LISTING_CALL) {
     accesses.listed.add(folder);
   }
+  const asked = path.resolve(folder === "" ? current : folder, decodePath(file));
   if (file !== "") {
-    const reached = line.includes(PLACE_ONLY) ? { ...accesses, opened: new Set() } : accesses;
-    addPath(call, path.resolve(folder === "" ? current : folder, decodePath(file)), reached);
+    addPath(call, asked, accesses);
   }
-  return folder !== "" && line.includes(CURRENT_FOLDER) ? folder : current;
+  return folderAfter(line, call, { asked, current });
 };
 
 /**
@@ -121,7 +141,7 @@ const readTrace = async (directory, started) => {
    * The accesses of every process.
    * @type {Readonly<Record<keyof Accesses, Set<string>>>}
    */
-  const accesses = { found: new Set(), listed: new Set(), missing: new Set(), opened: new Set() };
+  const accesses = { found: new Set(), listed: new Set(), missing: new Set() };
   const files = await readdir(directory);
   await Promise.all(
     files.map(async (file) => {
@@ -150,4 +170,22 @@ const runUnderStrace = async (command, options, output) => {
   );
 };
 
-export { addCall, readTrace, runUnderStrace };
+/**
+ * Whether strace runs a command on this computer: it can be missing, too old for the options, or not allowed to trace.
+ * @returns {Promise<boolean>} True when it does.
+ */
+const canTrace = async () => {
+  if (process.platform !== "linux") {
+    return false;
+  }
+  const directory = await mkdtemp(path.join(os.tmpdir(), `${PROJECT_NAME}-trace-`));
+  try {
+    const options = { directory, environment: process.env };
+    const { status } = await runUnderStrace([process.execPath, "--version"], options, directory);
+    return status === SUCCESS;
+  } finally {
+    await rm(directory, { force: true, recursive: true });
+  }
+};
+
+export { addCall, canTrace, readTrace, runUnderStrace };

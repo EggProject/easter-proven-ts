@@ -143,25 +143,35 @@ npm ci
 npm run solvers:build  # the z3 5.5.0 platform packages, built from the pinned wheels, SHA-256 verified
 npm test             # the tests that the change affects, of these: Go unit tests, script tests, fixture tests, renaming test, bundled solver test, example projects; npm test -- fixtures runs one kind
 npm test -- --all    # every test
-npm run lint:go      # golangci-lint 2.16.0, every linter enabled
+npm run lint:go      # golangci-lint 2.16.0, every linter enabled; it has to be on PATH, see below
 npm run lint:ts      # Oxlint 1.99.0, type-aware, every category and eslint-plugin-unicorn
 npm run format       # Oxfmt 0.84.0 formats the repository; npm run format:check only checks it
 ```
 
-`npm run container` runs `npm test` in a Linux container. The computer needs Docker, and Node.js with npm; it does not need Go, z3, the linters or the installed packages (`npm ci`). `npm run container -- <command>` runs another command, for example `npm run container -- npm run lint:go`. The container works on a copy of the checkout: it writes nothing into it. The copy has no history of Git, so `npm test` runs every test there. `npm run container:clean` removes the container, the images, the volume with the packages and caches, and the builder of this checkout, also after a failed or interrupted run. Run it before you remove a worktree: the names come from the path of the checkout. The image `moby/buildkit`, which buildx pulls for the builder, stays, because other builders of the computer can use it. Without Docker, `scripts/setup.sh` installs the same tools into the checkout on Linux (x64 and arm64).
+`npm run container` runs `npm test` in a Linux container. The computer needs Docker, and Node.js with npm; it does not need Go, z3, the linters or the installed packages (`npm ci`). `npm run container -- <command>` runs another command, for example `npm run container -- npm run lint:go`. The container works on a copy of the checkout: it writes nothing into it. The copy has no history of Git, so `npm test` runs every test there. `npm run container:clean` removes the container, the images, the volume with the packages and caches, and the builder of this checkout, also after a failed or interrupted run. Run it before you remove a worktree: the names come from the path of the checkout. The image `moby/buildkit`, which buildx pulls for the builder, stays, because other builders of the computer can use it. Without Docker, `scripts/setup.sh` installs the same tools into the folder `.tools` of the checkout on Linux (x64 and arm64).
 
 ```mermaid
 flowchart LR
   A["npm run container"] --> B["Build the image, with a builder of this checkout"]
   B --> C["Copy the checkout into the volume"]
-  C --> D["scripts/setup.sh: Node.js, npm packages, z3, golangci-lint"]
+  C --> D["scripts/setup.sh: mise, and with it Node.js and golangci-lint; npm packages; z3 package of this platform"]
   D --> E["Run the command"]
   E --> F["npm run container:clean removes what was made for this checkout"]
 ```
 
+[mise.toml](mise.toml) names the versions of Node.js and golangci-lint, and [mise.lock](mise.lock) their digests. The CI, the container and `scripts/setup.sh` install them with [mise](https://mise.jdx.dev). On a computer that has mise, `mise install` does the same; without it, another way to install the same versions is as good, and a wrong version of golangci-lint is refused.
+
 `npm ci` also installs the hook of [`lefthook.yml`](lefthook.yml) into the Git folder, which all worktrees of the clone share. It stops a `git commit` that changes the code of the plugin when its message names no source of a web search (the message of the hook says what to add), and one whose staged changes or message contain the path of a home folder ([the wiki](https://github.com/EggProject/easter-proven-ts/wiki/Inside-the-Plugin#paths-of-home-folders) says what it does not check, where else the path is looked for, and what to do when the hook does not find lefthook).
 
-`npm test` and the CI select the tests and the checks by the files that a change touches; [docs/ci.md](docs/ci.md) describes how, and how the CI proves the selection.
+`npm test` and the CI run the tests and the checks with [Turborepo](https://turborepo.dev/docs), which selects them by the files that a change touches and takes a stored result where there is one; [docs/ci.md](docs/ci.md) describes how, and how each run proves the selection. The results are stored in the folder `.turbo` of the checkout. Nothing else is needed.
+
+Whoever has access to the cache server of the project can also use the results that are stored there. The variables `TURBO_API`, `TURBO_TOKEN`, `TURBO_TEAM` and `TURBO_REMOTE_CACHE_SIGNATURE_KEY` stand in no file of the repository. Load them for the one command, from a file outside of the checkout or from a password manager, and with a token that only reads:
+
+```sh
+( set -a; . "<file with the variables>"; TURBO_CACHE=local:rw,remote:r npm test )
+```
+
+`turbo login` and `turbo link` are not used: they are for the server of Vercel.
 
 Both linters report zero findings, the format check reports no file to format, and the CI on GitHub Actions fails otherwise. Their configurations (`.golangci.yml`, `.oxlintrc.json`) enable everything; a rule is turned off only where it contradicts a project rule or another enabled rule, with the reason next to it.
 
