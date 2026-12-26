@@ -320,8 +320,51 @@ func (growth *growthSearch) inMember(access *shimast.Node) {
 	case analyzer.isPrimitive(access.Expression()) ||
 		analyzer.isArrayLike(analyzer.checker.GetTypeAtLocation(access.Expression())):
 	default:
-		growth.inAccessors(access, analyzer.accessorsNamed(access.Name().Text(), accessOf(access)))
+		accessors := analyzer.accessorsNamed(access.Name().Text(), accessOf(access))
+		if analyzer.callsGlobalObject(access) {
+			accessors = slices.DeleteFunc(accessors, func(code *shimast.Node) bool {
+				return code.Kind == shimast.KindDecorator
+			})
+		}
+
+		growth.inAccessors(access, accessors)
 	}
+}
+
+// callsGlobalObject reports whether a use of a member is a call such as Math.max(1, 2)
+// of an object of the library that the program only uses to reach its members. No
+// decorator gives such an object a member: it does so only for its own class.
+func (analyzer *Analyzer) callsGlobalObject(access *shimast.Node) bool {
+	object := skipOuter(access.Expression())
+
+	return callOf(access) != nil && object.Kind == shimast.KindIdentifier && analyzer.isGlobalLibrary(object) &&
+		!analyzer.givesGlobal(object.Text())
+}
+
+// givesGlobal reports whether the program names an object of the library in another way
+// than in front of a member, and can give another value for it, as in
+// globalThis.Math = other or Object.assign(globalThis, { Math: other }).
+func (analyzer *Analyzer) givesGlobal(name string) bool {
+	if gives, isKnown := analyzer.givenGlobals[name]; isKnown {
+		return gives
+	}
+
+	gives := slices.ContainsFunc(analyzer.program.SourceFiles(), func(file *shimast.SourceFile) bool {
+		return !file.IsDeclarationFile && hasPart(file.AsNode(), func(part *shimast.Node) bool {
+			switch part.Kind {
+			case shimast.KindIdentifier:
+				return part.Text() == name && (part.Parent.Kind != shimast.KindPropertyAccessExpression ||
+					part.Parent.Expression() != part)
+			case shimast.KindStringLiteral, shimast.KindNoSubstitutionTemplateLiteral:
+				return part.Text() == name
+			default:
+				return false
+			}
+		})
+	})
+	analyzer.givenGlobals[name] = gives
+
+	return gives
 }
 
 // inMembers does the same for the fields that a node reads or writes without naming

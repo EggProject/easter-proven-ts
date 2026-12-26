@@ -112,6 +112,9 @@ type Analyzer struct {
 	accessors map[string][]memberCode
 	// hiding says for a class whether other code can get one of its objects (hidesObjects).
 	hiding map[*shimast.Node]bool
+	// givenGlobals says for an object of the library whether the program can replace it
+	// (givesGlobal).
+	givenGlobals map[string]bool
 	// listOperations are the places that replace an operation of a list, once
 	// searched (replacedListOperation).
 	listOperations *listReplacements
@@ -161,6 +164,7 @@ func New(
 		uses:             map[*shimast.SourceFile]map[*shimast.Symbol][]*shimast.Node{},
 		accessors:        nil,
 		hiding:           map[*shimast.Node]bool{},
+		givenGlobals:     map[string]bool{},
 		listOperations:   nil,
 		executions:       map[*shimast.Node]executionResult{},
 		endingLoops:      map[*shimast.Node]bool{},

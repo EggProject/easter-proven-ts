@@ -476,7 +476,10 @@
         "code": "CP200",
         "file": "src/same-list-in-calls.ts",
         "line": 171,
-        "contains": ["Contract not proven for end of the for...of loop in Members.addAll"]
+        "contains": [
+          "End not proven for the for...of over values in Members.addAll",
+          "this.items.push(value)"
+        ]
       },
       {
         "code": "CP200",
