@@ -46,7 +46,7 @@ flowchart TD
 A pull request is merged only when its branch contains the newest commit of the base branch. Where the ruleset of the base branch demands it, GitHub refuses every other merge, also one without a conflict; this command then prints `true`: `gh api repos/<owner>/<repo>/rules/branches/<base> --jq '.[] | select(.type == "required_status_checks") | .parameters.strict_required_status_checks_policy'`.
 
 - After `git fetch origin`, `git merge-base --is-ancestor refs/remotes/origin/<base> <head>` exits 0 when the branch contains the newest base branch, and 1 when it does not. `<head>` is `HEAD` in the checkout of the branch, or `origin/<branch>`. `gh pr view <n> --json mergeable` does not answer this: it reads `MERGEABLE` also for a branch that lacks the newest commit of the base branch.
-- On 1, at one of the three occasions below, merge `origin/<base>` into the branch, resolve a conflict when there is one, run what the change affects ("Checks"), and push. `gh pr update-branch <n>` does the same on GitHub for a pull request without a conflict whose branch is not checked out.
+- On 1, at one of the three occasions below, merge `origin/<base>` into the branch, resolve a conflict when there is one, run what the change affects ("Checks"), and push. `gh pr update-branch <n>` makes this merge on GitHub, for a pull request without a conflict whose branch is not checked out. No local run comes before it, so use it only when the CI follows on the new head, never before a review.
 - **Running work takes the base branch on three occasions, and on no other,** because every merge of it needs the checks that the change affects and a push again, and starts the CI of a pull request that is ready once more:
   1. right before a review starts, so that the review reads the state that is going to be merged;
   2. right before `gh pr ready`, and right before the merge when the base branch has moved again;
@@ -240,7 +240,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A["The tests that the change affects pass, in one run"] --> B{"How many lines of code changed?"}
+    A["What Checks asks for before a review is done"] --> B{"How many lines of code changed?"}
     B -->|"0"| S
     B -->|"1 or more"| L["/code-review on the whole change, with the command of the table; from the fourth run on, first the common cause, as the text below says"]
     L --> S{"Does the change, without its documents and tests, touch a sensitive part?"}
@@ -253,7 +253,7 @@ flowchart TD
     X -->|no| H -->|no| R["Repair the true ones that are left and have to be repaired, with a failing test"]
     I -->|"the plugin, after six rounds of repairs"| O["Ask the owner, and wait for the answer"] -->|"go on"| R
     R --> U["Close every finding, and commit what changed; when code changed after three runs or more, with the line Common cause"] --> G{"Is the number of lines above 0 now, and has /code-review not run, or did code change since its last run?"}
-    G -->|yes| K["Run the tests that the change affects once, until they are green"] --> P{"Which range does the rule below give?"}
+    G -->|yes| K["Do once more what Checks asks for before a review"] --> P{"Which range does the rule below give?"}
     P -->|"the whole change"| W["/code-review on the whole change"]
     P -->|"the repair: only in the plugin, from the third run on"| D["/code-review on the repair and on the other places with its class of defect"]
     W --> F
@@ -299,10 +299,10 @@ flowchart TD
     S -->|"an independent review: the change has no line of code, no accepted review is valid, and the next arrow does not fit"| A["Review everything outside the wiki, by the list of grounds; in the plugin from the third round on with the range of Who repairs a finding"]
     S -->|"only a small difference after an accepted review of the whole change, in a change without a line of code"| I
     A --> B{"Was a real defect found?"}
-    B -->|no| P
+    B -->|"no: decline each remark that is left, with its reason"| P
     B -->|yes| C{"Do the repairs have to stop?"}
-    C -->|"yes, in the plugin: six rounds of repairs are done"| O["Ask the owner before the seventh, with the common cause, and wait for the answer"] -->|"go on"| E
-    C -->|"yes, of a defect that the next arrow does not fit: the same class of defect in a third round, or outside the plugin a third run with a ground for a rejection"| E["Find the common cause in the findings of all rounds, search the web for it, and solve it in all places at once"]
+    C -->|"yes, in the plugin: six rounds of repairs are done"| AO["Ask the owner before the seventh, with the common cause, and wait for the answer"] -->|"go on"| E
+    C -->|"yes, of a defect that the next arrow does not fit: the same class of defect in a third round, or outside the plugin a third run with a ground for a rejection"| E["Find the common cause in the findings of all rounds, search the web for it, and solve it in all places at once, with the line Common cause in the commit"]
     E --> P
     C -->|"yes, of one defect: its second repair failed, the base branch has it too, and this work does not have to repair it"| J["Take both repairs out"]
     J --> M
@@ -361,7 +361,7 @@ The table is about the independent review and the reviews of the wiki; a finding
 - **A pull request with files of several kinds gets one review for everything outside the wiki.** The reviewer repairs what stands outside the plugin and reports the rest. A repair that has to change both follows the rule of the plugin.
 - **The reviewer repairs the cause, not the single case,** and commits and pushes the repair to the branch of the pull request. A repair of code comes with a test that fails without it.
 - **Nobody accepts a repair of their own.** The run that reads a repair is the review that "Merge" asks for on the new head. When it finds something in a file outside the plugin, it repairs that too, and the next fresh run reads its commits; in the plugin it only reports.
-- **In the plugin a change gets at most six rounds of repairs; before the seventh, ask the owner,** with the findings of all rounds and the cause they share. A round is all repairs between two runs. A pull request that changes the plugin and other files has this limit. **Outside the plugin a change gets at most three runs:** the review, and two that read a repair. When the third still finds a ground for a rejection, the single repairs stop: before a fourth run, the common cause is found, written down in the line `Common cause:` of the commit ("The author's own review") and solved in every place, and every run after that needs the same again. A remark of the third run is not repaired any more: it gets an issue with its proof, or is declined with its reason.
+- **In the plugin a change gets at most six rounds of repairs; before the seventh, ask the owner,** with the findings of all rounds and the cause they share. A round is all repairs between two runs. A pull request that changes the plugin and other files has this limit. **Outside the plugin a change gets at most three runs:** the review, and two that read a repair. When the third still finds a ground for a rejection, the single repairs stop: before a fourth run, the common cause is found, written down in the line `Common cause:` of the commit ("The author's own review") and solved in every place, and every run after that needs the same again. A remark of the third run is not repaired any more: when it is a real defect, it gets an issue with its proof, and otherwise it is declined with its reason.
 - **A small difference after the acceptance does not count towards the limits.** When the independent review accepted the whole change and a few sentences or lines outside the wiki change after that, one fresh run reads only this difference. When it finds a ground for a rejection, the ordinary rules go on.
 
 #### What rejects a change

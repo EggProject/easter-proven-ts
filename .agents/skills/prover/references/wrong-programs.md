@@ -5,7 +5,7 @@ Before every review of a change of the plugin, wrong programs run on the plugin 
 ```mermaid
 flowchart TD
     A["Take the complete list of the syntax kinds"] --> B["For each kind: a wrong program where the changed rule meets it, or the reason why there is none"]
-    B --> C["Run each program without the plugin: does it really return a wrong value?"]
+    B --> C{"Is each program really wrong, as step 3 says?"}
     C -->|no| B
     C -->|yes| D["Check all of them with the plugin of the base branch and with the changed one"]
     D --> E{"Is the control program CP100 in both?"}
@@ -15,16 +15,19 @@ flowchart TD
     G -->|yes| H["Repair the change, with the program as a fixture"]
     H --> D
     G -->|no| I{"Does a program pass on both?"}
-    I -->|yes| J["A known defect: repair it, or give it an issue"]
-    J --> K
-    I -->|no| K(["Write the numbers into the pull request: the review can start"])
+    I -->|yes| J{"A known defect: can it be repaired in the same work?"}
+    J -->|yes| L["Repair it, with the program as a fixture"]
+    L --> D
+    J -->|no| M["Give it an issue"]
+    M --> K
+    I -->|no| K(["Delete the project from both checkouts, write the numbers into the pull request, and go on with npm test"])
 ```
 
 1. **The list comes from the compiler, never from memory.** A list made by hand lacks exactly the form that nobody thought of, and then every test made from it lacks the form too. [docs/coverage-elements/syntax-kinds.md](../../../../docs/coverage-elements/syntax-kinds.md) has every kind of `SyntaxKind` of the installed TypeScript with a probe, or with the reason why no program contains it, and `tests/elements.test.mjs` fails when one is missing. When the change is about built-in functions, also take [the list of these](../../../../docs/coverage-elements/built-in-functions-and-values.md).
 2. **One wrong program for each kind,** with the construct in the place that the changed rule reads: for a rule about calls, for example, as the callee, as an argument and around the call. A probe of the list shows how the construct is written. Where a kind cannot stand there, write down the reason, for example that it is a token of a construct that another program has. Forms that only a combination gives, such as a conditional expression inside a spread, belong to the kind that stands outside.
-3. **A program is wrong only when a call returns a wrong value.** Compile the programs without the plugin and run them; one that returns a correct value shows nothing.
+3. **A program is wrong only when a call returns a wrong value.** Compile the programs without the plugin and run them; one that returns a correct value shows nothing. When the changed rule is not about a value but, for example, about a missing type (`CP001`) or a second holder of an object (`CP403`), the program is wrong when it breaks this rule, and this run is left out.
 4. **The control program** stands in the same project, for example a function that returns -1 as `PositiveOrZeroNumber`. When it is not `CP100`, the plugin did not read the project, and no other result counts.
-5. **Both plugins.** Make a worktree of the freshly fetched base branch, in the worktree folder, and run `npm ci`, `npm run solvers:build` and `npm run plugin:build` in it. Put the same project, with the `tsconfig.json` of a fixture, into a folder below `tests/fixtures/` of each checkout, and run `npx ttsc check --cwd <folder>` in each. Compare for each program whether it is reported, not the wording. The folder is not committed; a program that found a defect becomes a fixture.
+5. **Both plugins.** Make a worktree of the freshly fetched base branch, in the worktree folder, and run `npm ci`, `npm run solvers:build` and `npm run plugin:build` in it. Put the same project, with the `tsconfig.json` of a fixture, into a folder below `tests/fixtures/` of each checkout, and run `npx ttsc check --cwd <folder>` in each. Compare for each program whether it is reported, not the wording. The folder is not committed, and it is deleted before `npm test`, which takes every folder there for a fixture; keep the programs in the temp folder for the next round. A program that found a defect becomes a fixture.
 6. **What the result means:**
    - The base branch reports a program and the change lets it pass: a regression. It is repaired before the review starts, also when the form is rare.
    - Both let it pass: a known defect, which is repaired in the same work or gets an issue, as step 6 of the skill says.
